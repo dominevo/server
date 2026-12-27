@@ -1,10 +1,11 @@
-/** The two kinds of release notification, "Tomorrow's releases" and "Releases of the week", and their form. */
-import type { Locale, RuleKind } from '@dominevo/types'
+/** The kinds of release notification and their form. */
+import type { ConfigField, Locale, RuleKind } from '@dominevo/types'
 import { MEDIA_FEATURE } from '../people.js'
 import { TARGETS_MAX } from '../record-kinds.js'
-import { notifyText } from '../texts.js'
+import { notifyCountText, notifyText } from '../texts.js'
 import {
   defaultConfigOf,
+  IDLE_DAYS,
   RELEASE_KINDS,
   type ReleaseConfig,
   type ReleaseKind,
@@ -14,6 +15,14 @@ import {
 const KIND_IDS: Readonly<Record<ReleaseKind, string>> = {
   tomorrow: 'releases-tomorrow',
   week: 'releases-week',
+  news: 'release-news',
+  unwatched: 'unwatched-reminder',
+}
+const ICONS: Readonly<Record<ReleaseKind, string>> = {
+  tomorrow: 'calendar-days',
+  week: 'calendar-days',
+  news: 'bell',
+  unwatched: 'film',
 }
 const DAYS_IN_WEEK = 7
 /** A Sunday: day 0 of a schedule. */
@@ -27,6 +36,20 @@ export function releaseKindOf(kindId: string): ReleaseKind | null {
   return RELEASE_KINDS.find((kind) => KIND_IDS[kind] === kindId) ?? null
 }
 
+function idleDaysField(locale: Locale): ConfigField {
+  return {
+    type: 'select',
+    key: 'idleDays',
+    label: notifyText(locale, 'form.idleDays'),
+    description: notifyText(locale, 'form.idleDaysHelp'),
+    options: IDLE_DAYS.map((value) => ({
+      value,
+      label: notifyCountText(locale, 'form.days', Number(value)),
+    })),
+    required: true,
+  }
+}
+
 export function releaseKind(locale: Locale, kind: ReleaseKind): RuleKind {
   const text = (key: string): string => notifyText(locale, `release.${kind}.${key}`)
   const form = (key: string): string => notifyText(locale, `form.${key}`)
@@ -34,7 +57,7 @@ export function releaseKind(locale: Locale, kind: ReleaseKind): RuleKind {
     kindId: kindIdOf(kind),
     label: text('label'),
     description: text('description'),
-    icon: 'calendar-days',
+    icon: ICONS[kind],
     level: 'personal',
     cardinality: 'one-per-person',
     feature: MEDIA_FEATURE,
@@ -56,6 +79,7 @@ export function releaseKind(locale: Locale, kind: ReleaseKind): RuleKind {
               mode: 'times',
               required: true,
             },
+            ...(kind === 'unwatched' ? [idleDaysField(locale)] : []),
           ],
         },
         {

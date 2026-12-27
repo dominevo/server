@@ -319,6 +319,15 @@ export class LibraryStore {
     )
   }
 
+  /** Every position and watched mark of one person. */
+  async progressOf(userId: string): Promise<ProgressRow[]> {
+    return parseRows(
+      ProgressRowSchema,
+      await queryAll(this.db, PROGRESS, 'itemId', { where: { userId } }),
+      this.invalid(PROGRESS),
+    )
+  }
+
   // ── who sees what ─────────────────────────────────────────────────────
 
   /** What an administrator decided about `userId`. Throws when any of it cannot be read. */
@@ -397,7 +406,7 @@ export class LibraryStore {
   }
 
   /** `rows` without what the caller may not see. */
-  private async visible(userId: string, rows: readonly ItemRow[]): Promise<ItemRow[]> {
+  async visible(userId: string, rows: readonly ItemRow[]): Promise<ItemRow[]> {
     const rule = await this.ruleFor(userId)
     // Ages are read only for a person who has a limit: nobody else pays for them.
     const ages = rule.maxAge === null ? null : await this.agesOf(rows)
@@ -1420,7 +1429,7 @@ export class LibraryStore {
   private async *continueRows(userId: string, window: number): AsyncGenerator<ContinueRow> {
     /** Series whose latest row was already seen: only that row decides whether the series offers an up-next. */
     const decided = new Set<string>()
-    const hidden = await this.continueHidden(userId)
+    const hidden = await this.continueRemovals(userId)
     // Two reads of the continue index (started, finished), merged latest first and paged for as long as they are asked for.
     const started = this.progressStream(userId, false, window)
     const finished = this.progressStream(userId, true, window)
@@ -1453,7 +1462,7 @@ export class LibraryStore {
   }
 
   /** What `userId` took out of continue watching: when, on the hub's clock, per key (a series id, else an item id). */
-  private async continueHidden(userId: string): Promise<ReadonlyMap<string, number>> {
+  async continueRemovals(userId: string): Promise<ReadonlyMap<string, number>> {
     const rows = parseRows(
       ContinueHiddenRowSchema,
       await queryAll(this.db, CONTINUE_HIDDEN, 'key', { where: { userId } }),

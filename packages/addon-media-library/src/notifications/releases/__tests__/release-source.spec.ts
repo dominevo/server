@@ -1,10 +1,11 @@
-/** The two kinds and their rules as the front door reads them, beside the ready ones. */
+/** The release kinds and their rules as the front door reads them, beside the ready ones. */
 import { scheduleForSendTimes } from '@dominevo/types'
 import { RuleKindSchema, SourceRuleListSchema } from '@dominevo/types/notification-source'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FollowRelease } from '../../../follow-service.js'
 import { releaseSummary } from '../release-kinds.js'
-import { groupReleases, RELEASE_LINES_MAX, releaseWords } from '../release-text.js'
+import { RELEASE_LINES_MAX } from '../release-lines.js'
+import { groupReleases, releaseWords } from '../release-text.js'
 import { type ReleaseWorld, releaseWorld } from './release-world.js'
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
@@ -20,8 +21,8 @@ afterEach(() => w.close())
 describe('the kinds', () => {
   it('are personal, off, sent in the evening, to nobody yet', async () => {
     const { source } = w.made()
-    const kinds = (await source.listKinds({ locale: 'it', ownerUserId: 'ann' })).filter((k) =>
-      k.kindId.startsWith('releases-'),
+    const kinds = (await source.listKinds({ locale: 'it', ownerUserId: 'ann' })).filter(
+      (k) => !k.kindId.startsWith('ready'),
     )
     for (const kind of kinds) expect(RuleKindSchema.safeParse(kind).error).toBeUndefined()
     expect(kinds.map((k) => [k.kindId, k.label, k.level, k.cardinality, k.defaults])).toEqual([
@@ -39,6 +40,20 @@ describe('the kinds', () => {
         'one-per-person',
         { schedule: at([0], 19), targetIds: [] },
       ],
+      [
+        'release-news',
+        'Novità sulle uscite',
+        'personal',
+        'one-per-person',
+        { schedule: at(ALL_DAYS, 19), targetIds: [] },
+      ],
+      [
+        'unwatched-reminder',
+        'Da finire di vedere',
+        'personal',
+        'one-per-person',
+        { schedule: at([5], 19), targetIds: [], idleDays: '14' },
+      ],
     ])
     const { rules } = SourceRuleListSchema.parse(
       await source.listRules({ ownerUserId: 'ann', locale: 'it' }),
@@ -47,6 +62,8 @@ describe('the kinds', () => {
       ['me:ann', 0, false, { kind: 'ids', ids: [] }, 'Tutti i titoli seguiti'],
       ['release-tomorrow:ann', 0, false, { kind: 'ids', ids: [] }, 'Ogni giorno alle 19:00'],
       ['release-week:ann', 0, false, { kind: 'ids', ids: [] }, 'domenica alle 19:00'],
+      ['release-news:ann', 0, false, { kind: 'ids', ids: [] }, 'Ogni giorno alle 19:00'],
+      ['release-unwatched:ann', 0, false, { kind: 'ids', ids: [] }, 'venerdì alle 19:00'],
     ])
   })
 })
@@ -86,6 +103,18 @@ describe('a save', () => {
     const band = { windows: [{ days: [1], startMinute: 0, endMinute: 600 }] }
     expect(await invalid(band)).toContain('Choose one time of the day.')
     expect(await invalid(undefined)).toContain('invalid')
+  })
+
+  it('takes the reminder’s days from the three offered, and one day of the week', async () => {
+    const reminder = (idleDays: string, days: readonly number[]) =>
+      save({
+        kindId: 'unwatched-reminder',
+        id: 'release-unwatched:ann',
+        config: { schedule: at(days, 19), targetIds: [], idleDays },
+      })
+    expect(await reminder('30', [5])).toMatchObject({ status: 'saved' })
+    expect(await reminder('9', [5])).toMatchObject({ status: 'invalid' })
+    expect(await reminder('30', [4, 5])).toMatchObject({ status: 'invalid' })
   })
 
   it('is the owner’s own: no rule for everyone, no rule of somebody else', async () => {

@@ -2,17 +2,21 @@
  * What a release notification says, with no I/O. Several episodes of one series on one day are one
  * release. Only a season and episode numbers are said of an episode: its own name may tell the plot.
  */
-import { cutWithEllipsis, type Locale } from '@dominevo/types'
+import type { Locale } from '@dominevo/types'
 import type { FollowRelease, TitleRef } from '../../follow-service.js'
 import { runsOf } from '../ready-message.js'
 import { notifyCountText, notifyText } from '../texts.js'
-import type { ReleaseKind } from './record-kinds.js'
+import {
+  cutTitle,
+  longDay,
+  moreLine,
+  namesOrCount,
+  RELEASE_LINES_MAX,
+  type ReleaseWords,
+} from './release-lines.js'
 
-/** The most releases the body lists; the others are a number. */
-export const RELEASE_LINES_MAX = 10
-/** Up to this many titles are named in the title of the message. */
-const NAMED_TITLES_MAX = 2
-const TITLE_MAX = 80
+/** The kinds that tell what comes out on the days ahead. */
+export type ComingKind = 'tomorrow' | 'week'
 
 interface Episode {
   readonly season: number
@@ -27,11 +31,6 @@ export interface ReleaseGroup {
   readonly libraryItemId: string | null
   /** None for a movie. */
   readonly episodes: readonly Episode[]
-}
-
-export interface ReleaseWords {
-  readonly title: string
-  readonly body: string
 }
 
 function groupOf({ entry, title, libraryItemId }: FollowRelease): ReleaseGroup {
@@ -61,10 +60,6 @@ export function groupReleases(releases: readonly FollowRelease[]): readonly Rele
   return [...groups.values()]
 }
 
-function cut(text: string): string {
-  return cutWithEllipsis(text, TITLE_MAX)
-}
-
 function episodesText(locale: Locale, episodes: readonly Episode[]): string {
   const seasons = [...new Set(episodes.map(({ season }) => season))]
   const [season] = seasons
@@ -80,34 +75,26 @@ function lineOf(locale: Locale, { name, episodes }: ReleaseGroup): string {
   const count = episodes.length
   const what =
     count > 1
-      ? notifyText(locale, 'release.severalEpisodes', { title: cut(name), count })
-      : cut(name)
+      ? notifyText(locale, 'release.severalEpisodes', { title: cutTitle(name), count })
+      : cutTitle(name)
   return `${what} · ${episodesText(locale, episodes)}`
 }
 
 function dayHeading(locale: Locale, day: string): string {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number)
-  const text = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date(year, month - 1, date, 12))
+  const text = longDay(locale, day)
   return `${text.slice(0, 1).toLocaleUpperCase(locale)}${text.slice(1)}`
 }
 
-function titleOf(locale: Locale, kind: ReleaseKind, groups: readonly ReleaseGroup[]): string {
-  const names = new Map(groups.map(({ title, name }) => [title.followId, cut(name)]))
-  const what =
-    names.size <= NAMED_TITLES_MAX
-      ? new Intl.ListFormat(locale).format(names.values())
-      : notifyCountText(locale, 'release.count', groups.length)
+function titleOf(locale: Locale, kind: ComingKind, groups: readonly ReleaseGroup[]): string {
+  const names = new Map(groups.map(({ title, name }) => [title.followId, name]))
+  const what = namesOrCount(locale, names.values(), 'release.count', groups.length)
   return notifyText(locale, `release.${kind}.title`, { what })
 }
 
 /** The message about `groups`, at least one of them; the week names the day over its releases. */
 export function releaseWords(
   locale: Locale,
-  kind: ReleaseKind,
+  kind: ComingKind,
   groups: readonly ReleaseGroup[],
 ): ReleaseWords {
   const shown = groups.slice(0, RELEASE_LINES_MAX)
@@ -115,7 +102,6 @@ export function releaseWords(
     const newDay = kind === 'week' && group.day !== shown[at - 1]?.day
     return [...(newDay ? [dayHeading(locale, group.day)] : []), lineOf(locale, group)]
   })
-  const left = groups.length - shown.length
-  const more = left > 0 ? [notifyCountText(locale, 'release.more', left)] : []
+  const more = moreLine(locale, groups.length - shown.length)
   return { title: titleOf(locale, kind, groups), body: [...lines, ...more].join('\n') }
 }

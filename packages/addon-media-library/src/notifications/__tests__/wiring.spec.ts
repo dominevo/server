@@ -72,6 +72,10 @@ describe('the titles a form offers and a save takes', () => {
       records,
       store: {
         queryItems: async () => [],
+        queryAllItems: async () => [],
+        progressOf: async () => [],
+        continueRemovals: async () => new Map(),
+        visible: async () => [],
         queryFiles: async () => [],
         titleRuleFor: async (userId) => () => userId === 'boss',
         audienceOf: async (_ids, userIds) => ({ seen: userIds, unread: [], unknownIds: 0 }),
@@ -80,7 +84,8 @@ describe('the titles a form offers and a save takes', () => {
       follows: {
         followedSubject: async () => ({ followed: false, reason: 'movie-not-followed' }),
         listFollowed: async (sees) => [MOVIE, ...(sees === undefined || sees([]) ? [SERIES] : [])],
-        heldCalendar: async () => ({ releases: async () => [] }),
+        heldCalendar: async () => ({ titles: () => [], releases: async () => [] }),
+        datedFollows: async () => [],
         copiesOf: async () => [],
       },
       loadPoster: async () => null,

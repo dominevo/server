@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Two new notifications each person can switch on for themselves: "Tomorrow's releases", the evening before, and "Releases of the week". Each is one message, at the time and on the phones the person chooses
+- Two more notifications each person can switch on: "Release news", at most once a day, when a new season is announced or a release date appears or changes, and "Left to watch", once a week, up to five titles left unwatched for 7, 14 or 30 days
 
 ### Fixed
 

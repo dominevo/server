@@ -68,6 +68,10 @@ async function setUp(): Promise<void> {
     records,
     store: {
       queryItems: async () => [film],
+      queryAllItems: async () => [],
+      progressOf: async () => [],
+      continueRemovals: async () => new Map(),
+      visible: async () => [],
       queryFiles: async () => [],
       titleRuleFor: async () => () => true,
       audienceOf: async (ids, userIds) => {
@@ -79,7 +83,8 @@ async function setUp(): Promise<void> {
     follows: {
       followedSubject: async () => MOVIE_SUBJECT,
       listFollowed: async () => [],
-      heldCalendar: async () => ({ releases: async () => [] }),
+      heldCalendar: async () => ({ titles: () => [], releases: async () => [] }),
+      datedFollows: async () => [],
       copiesOf: async () => [],
     },
     loadPoster: async () => null,

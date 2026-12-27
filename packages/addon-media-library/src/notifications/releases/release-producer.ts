@@ -1,14 +1,11 @@
 /**
- * "Tomorrow's releases" and "Releases of the week" (planning#1661): one message per rule and window,
- * from the calendar of Media as the owner of the rule sees it. When one is due, that it leaves once
- * per target and what happens when it cannot is the shared engine's (D1291, `TimedSummaryEngine`).
- *
- * The follow list is the household's. A person gets what the calendar shows THEM, without the titles
- * they said they are never told about.
+ * "Tomorrow's releases", "Releases of the week", "Release news" and the reminder of what was left
+ * waiting (planning#1661): one message per rule and window, made for the owner of the rule. When one
+ * is due, that it leaves once per target and what happens when it cannot is the shared engine's
+ * (D1291, `TimedSummaryEngine`); what it says is `release-content.ts`.
  */
 import {
   type IScopedLogger,
-  type Locale,
   NOTIFICATION_RAISE_MAX_SUBJECT_IDS,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
@@ -28,21 +25,25 @@ import {
   type TimedSummarySendOutcome,
 } from '@dominevo/types'
 import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
-import type { FollowService, HeldCalendar, SeesTitle } from '../../follow-service.js'
+import type { FollowService, HeldCalendar } from '../../follow-service.js'
 import type { MediaPerson } from '../people.js'
-import { titleKeyOf } from '../title-key.js'
 import { type ReleaseConfig, sendTimeOf } from './record-kinds.js'
-import { releaseSubjectId } from './release-audience.js'
+import {
+  releaseContent,
+  type ReleaseContentDeps,
+  type ReleaseMessageContent,
+  type ReleaseTold,
+} from './release-content.js'
 import type { ReleasePosters } from './release-posters.js'
 import type { ReleaseRule, ReleaseRuleStore } from './release-store.js'
-import { groupReleases, type ReleaseGroup, releaseWords } from './release-text.js'
+import type { ReleaseWatch } from './release-watch.js'
+import type { RemindedTitles } from './reminded-titles.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const TICK_MS = MINUTE_MS
 const LOOKBACK_MS = 36 * HOUR_MS
 const RETRY_UNCHECKED_MS = 5 * MINUTE_MS
-const DAYS_OF_WEEK = 7
 /** The start of every occurrence key: with another one, a message half sent would leave twice. */
 const KEY_PREFIX = 'rel:v1'
 /** The Media app itself: it has no page for one day of its calendar. */
@@ -59,26 +60,27 @@ const POSTER_REFUSALS: readonly string[] = [
   'media-not-readable',
 ]
 
-export interface ReleaseMessage extends TimedSummaryRaiseMessage {
+export interface ReleaseMessage {
+  /** The phones it is for; `null`: all of the rule. */
+  readonly targetIds: readonly string[] | null
+  readonly words: TimedSummaryRaiseMessage
   readonly subject: NotificationRaiseSubject
+  readonly told: ReleaseTold | null
 }
 
 type BuildInput = TimedSummaryBuildInput<ReleaseRule, ReleaseConfig, MediaPerson>
-type Delivery = TimedSummaryDelivery<ReleaseRule, ReleaseConfig, ReleaseMessage>
+type Delivery = TimedSummaryDelivery<ReleaseRule, ReleaseConfig, readonly ReleaseMessage[]>
 
-export interface ReleaseProducerDeps {
-  readonly store: Pick<ReleaseRuleStore, 'list' | 'get' | 'note'>
+export interface ReleaseProducerDeps extends ReleaseContentDeps {
+  readonly store: Pick<ReleaseRuleStore, 'list' | 'get' | 'note' | 'noteNews'>
   readonly follows: Pick<FollowService, 'heldCalendar'>
-  /** What that person may see. A throw: could not be read. */
-  readonly seesOf: (userId: string) => Promise<SeesTitle>
-  /** The titles that person is never told about, by `titleKeyOf`. A throw: could not be read. */
-  readonly stoppedBy: (userId: string) => Promise<readonly string[]>
+  readonly watch: Pick<ReleaseWatch, 'observe' | 'changesOf'>
+  readonly reminded: Pick<RemindedTitles, 'before' | 'note'>
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
   readonly door: NotificationSendDoor
   readonly posters: Pick<ReleasePosters, 'of' | 'tidy'>
-  readonly language: () => Locale
   readonly logger: IScopedLogger
   readonly now: () => number
 }
@@ -108,7 +110,7 @@ export class ReleaseProducer {
   private readonly engine: TimedSummaryEngine<
     ReleaseRule,
     ReleaseConfig,
-    ReleaseMessage,
+    readonly ReleaseMessage[],
     MediaPerson
   >
 
@@ -150,6 +152,7 @@ export class ReleaseProducer {
   async tick(): Promise<void> {
     this.calendar = null
     try {
+      await this.deps.watch.observe()
       await this.engine.tick()
     } finally {
       this.calendar = null
@@ -163,74 +166,79 @@ export class ReleaseProducer {
     return this.calendar
   }
 
-  private async build(input: BuildInput): Promise<TimedSummaryContent<ReleaseMessage>> {
-    const { rule, window, nowMs } = input
-    const today = dayOf(nowMs)
-    const from = addDays(dayOf(window.endMs), 1)
-    if (rule.kind === 'tomorrow' && today >= from) {
-      return { kind: 'nothing', why: 'the day it is about has already begun' }
-    }
-    // A late week leaves out the days that are over.
-    const range = {
-      from: today > from ? today : from,
-      to: rule.kind === 'tomorrow' ? from : addDays(from, DAYS_OF_WEEK - 1),
-    }
-    const sees = await this.deps.seesOf(rule.ownerUserId)
-    const stopped = new Set(await this.deps.stoppedBy(rule.ownerUserId))
-    const releases = await (await this.calendarOfPass()).releases(range, sees)
-    const wanted = releases.filter(
-      ({ title }) => !stopped.has(titleKeyOf(title.kind, title.tmdbId)),
-    )
-    const left = releases.length - wanted.length
-    if (wanted.length === 0) {
-      const why = left === 0 ? 'nothing comes out' : 'only titles its owner stopped come out'
-      return { kind: 'nothing', why }
-    }
-    const groups = groupReleases(wanted)
-    const message = await this.messageOf(input, groups)
-    return { kind: 'message', message, facts: { releases: groups.length, stopped: left } }
+  private async build(input: BuildInput): Promise<TimedSummaryContent<readonly ReleaseMessage[]>> {
+    const { rule, window, nowMs, firstTriedMs } = input
+    const content = await releaseContent(this.deps, {
+      rule,
+      windowEndMs: window.endMs,
+      nowMs,
+      firstTriedMs,
+      calendar: () => this.calendarOfPass(),
+    })
+    if (content.kind === 'nothing') return content
+    const message: ReleaseMessage[] = []
+    for (const one of content.messages) message.push(await this.messageOf(input, one))
+    return { kind: 'message', message, facts: content.facts }
   }
 
   private async messageOf(
     { rule, window }: BuildInput,
-    groups: readonly ReleaseGroup[],
+    { targetIds, after, wordsIn, subjectIds, pictured, told }: ReleaseMessageContent,
   ): Promise<ReleaseMessage> {
-    const wordsIn = (locale: Locale) => releaseWords(locale, rule.kind, groups)
-    const ids = [...new Set(groups.map(({ title }) => releaseSubjectId(title)))]
-    const [only, ...others] = groups
     const posterId =
-      only === undefined || others.length > 0 || only.libraryItemId === null
+      pictured === null
         ? null
         : await this.deps.posters.of({
-            id: `${rule.id}:${String(window.endMs)}`,
+            id: `${rule.id}:${String(window.endMs)}${after === null ? '' : `:${String(after)}`}`,
             ownerUserId: rule.ownerUserId,
-            subjectId: releaseSubjectId(only.title),
-            libraryItemId: only.libraryItemId,
+            ...pictured,
           })
     return {
-      ...wordsIn(this.deps.language()),
-      translations: Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l, wordsIn(l)])),
-      category: 'media',
-      open: OPEN_MEDIA,
+      targetIds,
+      words: {
+        ...wordsIn(this.deps.language()),
+        translations: Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l, wordsIn(l)])),
+        category: 'media',
+        open: OPEN_MEDIA,
+        ...(posterId === null ? {} : { media: [{ artifactId: posterId, mediaType: 'image' }] }),
+      },
       // The titles that are named are the first ones; past the limit they are only a number.
-      subject: { ids: ids.slice(0, NOTIFICATION_RAISE_MAX_SUBJECT_IDS) },
-      ...(posterId === null ? {} : { media: [{ artifactId: posterId, mediaType: 'image' }] }),
+      subject: { ids: [...new Set(subjectIds)].slice(0, NOTIFICATION_RAISE_MAX_SUBJECT_IDS) },
+      told,
     }
   }
 
   private async send(delivery: Delivery): Promise<TimedSummarySendOutcome> {
-    const { rule, window, message } = delivery
+    const { rule, window, targetId } = delivery
+    const message = delivery.message.find(
+      ({ targetIds }) => targetIds === null || targetIds.includes(targetId),
+    )
+    if (message === undefined) {
+      this.deps.logger.info('release notification: nothing new for this phone', {
+        meta: { ruleId: rule.id, windowEndMs: window.endMs, targetId },
+      })
+      return { kind: 'settled' }
+    }
     const barred = await this.recipientBarred(delivery)
     if (barred !== null) return barred
     const notAfter =
       rule.kind === 'tomorrow'
         ? Math.min(delivery.notAfter, dayStartMs(addDays(dayOf(window.endMs), 1)))
         : delivery.notAfter
-    return raiseTimedSummary(
+    const outcome = await raiseTimedSummary(
       (input) => this.raise(input, message.subject, delivery),
-      { ...delivery, notAfter },
+      { ...delivery, message: message.words, notAfter },
       () => undefined,
     )
+    const taken = outcome.kind === 'settled' && outcome.why === undefined
+    if (taken && message.told !== null) await this.remember(delivery, message.told)
+    return outcome
+  }
+
+  private remember({ rule, window, targetId }: Delivery, told: ReleaseTold): Promise<void> {
+    return told.kind === 'news'
+      ? this.deps.store.noteNews(rule.id, targetId, told.until)
+      : this.deps.reminded.note(rule.ownerUserId, window.endMs, told.keys)
   }
 
   /**
@@ -242,8 +250,14 @@ export class ReleaseProducer {
     targetId,
   }: Delivery): Promise<TimedSummarySendOutcome | null> {
     const { targets } = await this.deps.targets()
-    const ownerUserId = targets.find(({ id }) => id === targetId)?.ownerUserId
+    const target = targets.find(({ id }) => id === targetId)
+    // Not there any more, or not read: whose it is is not known.
+    if (target === undefined) return { kind: 'owed', why: 'not-seen', retryMs: RETRY_UNCHECKED_MS }
+    const { ownerUserId } = target
+    // One that belongs to nobody is shared, and was chosen on purpose.
     if (ownerUserId === undefined || ownerUserId === rule.ownerUserId) return null
+    // What a person watches never goes to the phone of another, whoever chose it.
+    if (rule.kind === 'unwatched') return { kind: 'settled', why: 'not-allowed' }
     const people = await this.deps.people()
     const access = people.find(({ id }) => id === ownerUserId)?.access ?? 'gone'
     if (access === 'allowed') return null

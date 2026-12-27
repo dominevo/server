@@ -25,6 +25,7 @@ import { ReadySender } from './ready-sender.js'
 import { readyRecordKinds } from './record-kinds.js'
 import { createReleaseNotifications } from './releases/index.js'
 import type { ReleaseProducer } from './releases/release-producer.js'
+import type { WaitingReads } from './releases/waiting-titles.js'
 import { createReadyRuleSource } from './rule-source.js'
 import { mediaRuleSource } from './rule-sources.js'
 import { personalRuleId, ReadyRuleStore } from './rule-store.js'
@@ -40,10 +41,11 @@ export interface NotificationsDeps {
   readonly store: Pick<
     LibraryStore,
     'queryItems' | 'queryFiles' | 'titleRuleFor' | 'audienceOf' | 'accessVersion'
-  >
+  > &
+    WaitingReads
   readonly follows: Pick<
     FollowService,
-    'followedSubject' | 'listFollowed' | 'heldCalendar' | 'copiesOf'
+    'followedSubject' | 'listFollowed' | 'heldCalendar' | 'copiesOf' | 'datedFollows'
   >
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined

@@ -197,8 +197,36 @@ export interface FollowRelease {
   readonly libraryItemId: string | null
 }
 
+/** One dated thing of a title: an episode, or a movie (`season` and `episode` are `null`). */
+export interface DatedPart {
+  readonly season: number | null
+  readonly episode: number | null
+  readonly date: string | null
+}
+
+/** A followed title and when its dates were last answered. */
+export interface DatedFollow {
+  readonly title: TitleRef
+  readonly followedAt: number
+  /** `null`: they were never read. */
+  readonly checkedAt: number | null
+  /** Its dates, the specials left out. */
+  readonly parts: () => Promise<readonly DatedPart[]>
+}
+
+/** A followed title as a person may see it. */
+export interface FollowedTitle {
+  readonly title: TitleRef
+  readonly name: string
+  /** The first season wanted; 1 for a movie. */
+  readonly fromSeason: number
+  readonly libraryItemId: string | null
+}
+
 /** The follow list and its dates as they were at one moment. */
 export interface HeldCalendar {
+  /** The followed titles among what `sees` lets through. */
+  readonly titles: (sees?: SeesTitle) => readonly FollowedTitle[]
   /** What airs or comes out on the days of `range` among what `sees` lets through, soonest first. */
   readonly releases: (range: DayRange, sees?: SeesTitle) => Promise<readonly FollowRelease[]>
 }
@@ -850,6 +878,18 @@ export class FollowService {
       return read
     }
     return {
+      titles: (sees) => {
+        const shown = shownRows(follows, titles, sees)
+        const movies = new Map(movieEntries(shown.filter(isMovie), titles).map((m) => [m.id, m]))
+        return shown.map((row) => ({
+          title: titleRefOf(row),
+          name: row.title,
+          fromSeason: row.fromSeason,
+          libraryItemId: isMovie(row)
+            ? (movies.get(row.id)?.libraryItemId ?? null)
+            : (libraryIn(titles, row)?.id ?? null),
+        }))
+      },
       releases: async (range, sees) => {
         const within = (date: string | null): date is string =>
           date !== null && date >= range.from && date <= range.to
@@ -896,6 +936,21 @@ export class FollowService {
         return out.toSorted((a, b) => byDate(a.entry, b.entry))
       },
     }
+  }
+
+  /** The followed titles with the dates TMDB last gave, one more read for the dates of a series. */
+  async datedFollows(): Promise<readonly DatedFollow[]> {
+    return (await this.followRows()).map((row) => ({
+      title: titleRefOf(row),
+      followedAt: row.createdAt,
+      checkedAt: (isMovie(row) ? row.releaseCheckedAt : row.catalogCheckedAt) ?? null,
+      parts: async () =>
+        isMovie(row)
+          ? [{ season: null, episode: null, date: row.releaseDate ?? null }]
+          : (await this.catalogRows(row.id)).flatMap(({ season, episode, airDate }) =>
+              season < 1 ? [] : [{ season, episode, date: airDate }],
+            ),
+    }))
   }
 
   /**
@@ -1317,6 +1372,10 @@ function realOrResolved(path: string): string {
     const parent = dirname(full)
     return parent === full ? full : join(realOrResolved(parent), basename(full))
   }
+}
+
+function titleRefOf(row: TitleRow): TitleRef {
+  return { kind: isMovie(row) ? 'movie' : 'series', tmdbId: row.tmdbId, followId: row.id }
 }
 
 function isMovie(row: TitleRow): boolean {

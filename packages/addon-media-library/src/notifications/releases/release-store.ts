@@ -14,7 +14,7 @@ import {
 } from './record-kinds.js'
 
 const READ_PAGE = 200
-const RULE_ID = /^release-(tomorrow|week):(.+)$/
+const RULE_ID = /^release-([a-z]+):(.+)$/
 
 export interface ReleaseRuleRef {
   readonly kind: ReleaseKind
@@ -79,14 +79,24 @@ function unsavedRule(ref: ReleaseRuleRef): ReleaseRule {
   }
 }
 
-/** Whether what was not sent until now starts to be: switched on, another time, a first target. */
+/** Whether it was silent until now: switched on, or given its first target. */
+function goesOn(from: ReleaseRule, to: ReleaseRuleEdit): boolean {
+  if (!to.enabled) return false
+  return !from.enabled || (from.config.targetIds.length === 0 && to.config.targetIds.length > 0)
+}
+
+/** Whether an hour that passed before now is not owed: it goes on, or has another time. */
 function startsAnew(from: ReleaseRule, to: ReleaseRuleEdit): boolean {
   if (!to.enabled) return false
   return (
-    !from.enabled ||
-    (from.config.targetIds.length === 0 && to.config.targetIds.length > 0) ||
-    JSON.stringify(from.config.schedule) !== JSON.stringify(to.config.schedule)
+    goesOn(from, to) || JSON.stringify(from.config.schedule) !== JSON.stringify(to.config.schedule)
   )
+}
+
+/** From when each target is told news: one that is added, or a rule that goes on, starts now. */
+function newsUntilOf(from: ReleaseRule, to: ReleaseRuleEdit, at: number): Record<string, number> {
+  const known = goesOn(from, to) ? {} : (from.newsUntil ?? {})
+  return Object.fromEntries(to.config.targetIds.map((id) => [id, known[id] ?? at]))
 }
 
 export class ReleaseRuleStore {
@@ -157,6 +167,9 @@ export class ReleaseRuleStore {
         config,
         rev: current.rev + 1,
         readySince: startsAnew(current, { enabled, config }) ? at : current.readySince,
+        ...(ref.kind === 'news'
+          ? { newsUntil: newsUntilOf(current, { enabled, config }, at) }
+          : {}),
         createdAt: current.rev === 0 ? at : current.createdAt,
         updatedAt: at,
       }
@@ -180,11 +193,25 @@ export class ReleaseRuleStore {
       await this.write({
         ...rule,
         ...noted,
+        // A target with no news is done with the window too, and was sent nothing: `noteNews` says when.
+        ...(rule.kind === 'news' ? { lastSentAt } : {}),
         ...(tried === undefined
           ? {}
           : { progress: { ...tried, settledTargetIds: [...tried.settledTargetIds] } }),
       })
       return true
+    })
+  }
+
+  /** That target took what changed up to `until`. */
+  noteNews(id: string, targetId: string, until: number): Promise<void> {
+    return this.locked(async () => {
+      const current = await this.get(id)
+      if (current === null || !current.config.targetIds.includes(targetId)) return
+      const known = current.newsUntil ?? {}
+      // Never back: the target may have been chosen again since.
+      const newsUntil = { ...known, [targetId]: Math.max(known[targetId] ?? 0, until) }
+      await this.write({ ...current, newsUntil, lastSentAt: this.now() })
     })
   }
 

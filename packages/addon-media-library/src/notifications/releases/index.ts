@@ -17,13 +17,16 @@ import { ReleasePosters } from './release-posters.js'
 import { ReleaseProducer } from './release-producer.js'
 import { createReleaseRuleSource } from './release-source.js'
 import { ReleaseRuleStore } from './release-store.js'
+import { ReleaseWatch } from './release-watch.js'
+import { RemindedTitles } from './reminded-titles.js'
+import type { WaitingReads } from './waiting-titles.js'
 
 const POSTER_OWNER_KIND = 'release-poster'
 
 export interface ReleaseNotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
-  readonly store: Pick<LibraryStore, 'titleRuleFor' | 'accessVersion'>
-  readonly follows: Pick<FollowService, 'heldCalendar' | 'copiesOf'>
+  readonly store: Pick<LibraryStore, 'titleRuleFor' | 'accessVersion' | 'audienceOf'> & WaitingReads
+  readonly follows: Pick<FollowService, 'heldCalendar' | 'copiesOf' | 'datedFollows'>
   /** The titles that person is never told about. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
   readonly posters: Omit<PosterDeps, 'ownerKind'>
@@ -55,7 +58,11 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
     people,
     maySee: async (subjectId, userId) => {
       const ref = releaseSubjectRef(subjectId)
-      if (ref === null) return false
+      if (ref === null) {
+        const { seen, unread, error } = await store.audienceOf([subjectId], [userId])
+        if (unread.length > 0) throw error
+        return seen.length > 0
+      }
       return (await whoMaySeeReleases({ store, follows, logger }, [ref], [userId])).length > 0
     },
     accessVersion: () => store.accessVersion(),
@@ -63,11 +70,20 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
     now,
     wait: waitFor,
   })
+  const reminded = new RemindedTitles(records.kind(releaseRecordKinds['release-reminded']), now)
   const producer = new ReleaseProducer({
     store: rules,
     follows,
     seesOf: (userId) => store.titleRuleFor(userId),
     stoppedBy: deps.stoppedBy,
+    watch: new ReleaseWatch({
+      rows: records.kind(releaseRecordKinds['release-dates']),
+      follows,
+      logger,
+      now,
+    }),
+    library: store,
+    reminded,
     people,
     targets: deps.targets,
     door: deps.door,
@@ -76,5 +92,10 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
     logger,
     now,
   })
-  return { source: createReleaseRuleSource({ store: rules, logger }), producer }
+  const source = createReleaseRuleSource({
+    store: rules,
+    forget: (userId) => reminded.forget(userId),
+    logger,
+  })
+  return { source, producer }
 }

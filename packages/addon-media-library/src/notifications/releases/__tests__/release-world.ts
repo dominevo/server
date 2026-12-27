@@ -10,19 +10,37 @@ import {
   scheduleForSendTimes,
 } from '@dominevo/types'
 import { openRealDb, recordingLogger, type RealDb } from '../../../__tests__/helpers.js'
+import { LibraryStore } from '../../../library-store.js'
 import { FollowService, type SeesTitle } from '../../../follow-service.js'
-import { COLLECTIONS, FOLLOWED, FOLLOWED_EPISODES, ITEMS } from '../../../rows.js'
+import { COLLECTIONS, FILES, FOLLOWED, FOLLOWED_EPISODES, ITEMS, PROGRESS } from '../../../rows.js'
 import { createMediaNotifications, type MediaNotifications } from '../../index.js'
 import type { MediaAccount } from '../../people.js'
 import type { PosterDeps } from '../../posters.js'
 import { readyRecordKinds } from '../../record-kinds.js'
-import { releaseRecordKinds } from '../record-kinds.js'
+import { type ReleaseKind, releaseRecordKinds } from '../record-kinds.js'
+import { kindIdOf } from '../release-kinds.js'
 
 export const MIN = 60_000
-/** Sunday 7 June 2026, 19:00 in the home's time zone: both kinds are due by their defaults. */
+/** Sunday 7 June 2026, 19:00 in the home's time zone; the `tomorrow`, `week` and `news` kinds are due by default. */
 export const SUNDAY_EVENING: number = new Date(2026, 5, 7, 19).getTime()
 
 export const QUEUED: NotificationRaiseResult = { recipient: 0, status: 'queued', deliveryId: 'd' }
+
+const NO_DETAILS = {
+  parentId: null,
+  year: null,
+  seasonNumber: null,
+  episodeNumber: null,
+  overview: null,
+  tvdbId: null,
+  tmdbId: null,
+  imdbId: null,
+  posterSource: null,
+  fanartSource: null,
+  sourceId: 'folder',
+  topLevel: true,
+  seenAt: 1,
+} as const
 
 export interface PhoneSpec {
   readonly id: string
@@ -39,6 +57,12 @@ export interface ReleaseWorld {
   beforeRule: () => void
   /** A throw: the calendar cannot be read. */
   beforeCalendar: () => void
+  /** A throw: the dates of the followed titles cannot be read. */
+  beforeDates: () => void
+  /** A throw: what a person watched cannot be read. */
+  beforeProgress: () => void
+  /** Called at every read of the phones, before they are read. */
+  beforePhones: () => void
   answer: (input: NotificationRaiseInput) => NotificationRaiseResult
   loadPoster: PosterDeps['load']
   readonly raised: NotificationRaiseInput[]
@@ -47,6 +71,7 @@ export interface ReleaseWorld {
   readonly log: ReturnType<typeof recordingLogger>
   readonly said: (what: string) => number
   readonly follows: FollowService
+  readonly records: ReturnType<typeof makeInMemoryRecords>['records']
   /** How often each collection of the library was read. */
   readonly reads: Map<string, number>
   readonly made: () => MediaNotifications
@@ -57,11 +82,40 @@ export interface ReleaseWorld {
     title: string,
     days: Readonly<Record<string, string | null>>,
   ) => Promise<void>
+  /** The catalogue answers for a title: a series by `SxE`, a movie by its one date. */
+  readonly answers: (
+    tmdbId: number,
+    title: string,
+    dates: Readonly<Record<string, string | null>> | string | null,
+    follow?: { readonly createdAt?: number; readonly fromSeason?: number },
+  ) => Promise<void>
+  /** The library has these files since `at`, and lists them since `listedAt`: a movie, or the episodes of a series. */
+  readonly files: (
+    id: string,
+    tmdbId: number,
+    episodes: readonly string[] | null,
+    at: number,
+    listedAt?: number,
+  ) => Promise<void>
+  /** `deviceAt`: when the device says it was; the hub heard of it at `at`. */
+  readonly watch: (
+    userId: string,
+    itemId: string,
+    at: number,
+    watched?: boolean,
+    deviceAt?: number,
+  ) => Promise<void>
+  readonly store: LibraryStore
   readonly holds: (id: string, kind: 'movie' | 'series', tmdbId: number) => Promise<void>
   readonly save: (
-    kind: 'tomorrow' | 'week',
+    kind: ReleaseKind,
     userId: string,
-    patch?: { readonly targetIds?: readonly string[]; readonly hour?: number },
+    patch?: {
+      readonly targetIds?: readonly string[]
+      readonly hour?: number
+      readonly days?: readonly number[]
+      readonly idleDays?: string
+    },
   ) => Promise<string>
   readonly close: () => void
 }
@@ -104,13 +158,30 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
     const names = world.hidden[userId] ?? []
     return (copies) => copies.every((row) => !names.includes(row.id))
   }
+  const store = new LibraryStore(
+    real.db,
+    log,
+    () => 'en',
+    () => world.now,
+  )
+  await store.init()
   let artifacts = 0
   const wire = (): MediaNotifications =>
     createMediaNotifications({
       records,
       store: {
-        queryItems: async () => [],
-        queryFiles: async () => [],
+        queryItems: (filter) => store.queryItems(filter),
+        queryAllItems: (filter) => store.queryAllItems(filter),
+        queryFiles: (filter) => store.queryFiles(filter),
+        progressOf: (userId) => {
+          world.beforeProgress()
+          return store.progressOf(userId)
+        },
+        continueRemovals: (userId) => store.continueRemovals(userId),
+        visible: async (userId, rows) => {
+          const names = world.hidden[userId] ?? []
+          return rows.filter((r) => !names.includes(r.id) && !names.includes(r.parentId ?? ''))
+        },
         titleRuleFor: seesOf,
         audienceOf: async (_ids, userIds) => ({ seen: userIds, unread: [], unknownIds: 0 }),
         accessVersion: () => JSON.stringify(world.hidden),
@@ -121,6 +192,10 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         heldCalendar: async () => {
           world.beforeCalendar()
           return follows.heldCalendar()
+        },
+        datedFollows: async () => {
+          world.beforeDates()
+          return follows.datedFollows()
         },
         copiesOf: (refs) => follows.copiesOf(refs),
       },
@@ -143,16 +218,17 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         },
       },
       targetsApi: {
-        ...instanceApiOverTargets(() =>
-          world.phones.map(({ id, owner }) => ({
+        ...instanceApiOverTargets(() => {
+          world.beforePhones()
+          return world.phones.map(({ id, owner }) => ({
             id,
             name: id,
             kind: 'app',
             addonId: 'notifier',
             enabled: true,
             config: owner === undefined ? {} : { ownerUserId: owner },
-          })),
-        ),
+          }))
+        }),
         addons: { list: { query: async () => [] } },
       },
       people: {
@@ -187,6 +263,9 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
     hidden: {},
     beforeRule: () => undefined,
     beforeCalendar: () => undefined,
+    beforeDates: () => undefined,
+    beforeProgress: () => undefined,
+    beforePhones: () => undefined,
     answer: () => QUEUED,
     loadPoster: async () => null,
     raised,
@@ -196,6 +275,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       log.lines.filter(({ message, meta }) => `${message} ${JSON.stringify(meta)}`.includes(what))
         .length,
     follows,
+    records,
     reads,
     /** The hub after a restart: the same rows, a new engine. */
     made: () => {
@@ -239,6 +319,65 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         }),
       )
     },
+    answers: async (tmdbId, title, dates, { createdAt = 1, fromSeason = 1 } = {}) => {
+      const isMovie = dates === null || typeof dates === 'string'
+      const id = `${isMovie ? 'tmdb-movie' : 'tmdb'}:${String(tmdbId)}`
+      if (!isMovie) {
+        await real.db.deleteWhere(FOLLOWED_EPISODES, { where: { followId: id } })
+        await world.episodes(tmdbId, title, dates)
+      }
+      const checked = isMovie
+        ? { kind: 'movie', releaseDate: dates, releaseCheckedAt: world.now }
+        : { kind: 'series', catalogCheckedAt: world.now }
+      const row = { id, tmdbId, title, year: 2026, fromSeason, createdAt, ...checked }
+      await real.db.upsertMany(FOLLOWED, ['id'], [row])
+    },
+    files: async (id, tmdbId, episodes, at, listedAt = at) => {
+      const itemOf = (patch: Readonly<Record<string, unknown>>) => ({
+        ...NO_DETAILS,
+        title: id,
+        sortTitle: id,
+        titleFold: id,
+        addedAt: listedAt,
+        ...patch,
+      })
+      const kind = episodes === null ? 'movie' : 'series'
+      const path = (name: string) => `/media/${id}/${name}`
+      const own = { id, kind, tmdbId, filePath: episodes === null ? path('film') : null }
+      const parts = (episodes ?? []).map((number) => {
+        const [seasonNumber, episodeNumber] = number.split('x').map(Number)
+        const place = { parentId: id, topLevel: false, seasonNumber, episodeNumber }
+        return itemOf({ id: `${id}:${number}`, kind: 'episode', filePath: path(number), ...place })
+      })
+      const items = [itemOf(own), ...parts]
+      await real.db.upsertMany(ITEMS, ['id'], items)
+      const files = (episodes ?? ['film']).map((name) => ({
+        path: path(name),
+        sizeBytes: 1,
+        mtimeMs: at,
+        probedAt: at,
+        probeOk: false,
+        streams: [],
+      }))
+      await real.db.upsertMany(FILES, ['path'], files)
+    },
+    watch: (userId, itemId, at, watched = true, deviceAt = at) =>
+      real.db.upsertMany(
+        PROGRESS,
+        ['userId', 'itemId'],
+        [
+          {
+            userId,
+            itemId,
+            positionMs: 5,
+            durationMs: 9,
+            updatedAt: deviceAt,
+            receivedAt: at,
+            watched,
+          },
+        ],
+      ),
+    store,
     holds: (id, kind, tmdbId) =>
       real.db.upsertMany(
         ITEMS,
@@ -270,16 +409,18 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       ),
     save: async (kind, userId, patch = {}) => {
       const id = `release-${kind}:${userId}`
-      const days = kind === 'week' ? [0] : [0, 1, 2, 3, 4, 5, 6]
+      const [day] = kind === 'week' ? [0] : kind === 'unwatched' ? [5] : []
+      const days = patch.days ?? (day === undefined ? [0, 1, 2, 3, 4, 5, 6] : [day])
       const saved = await made.source.saveRule({
-        kindId: `releases-${kind}`,
+        kindId: kindIdOf(kind),
         id,
         ownerUserId: userId,
         name: '',
         enabled: true,
         config: {
-          schedule: scheduleForSendTimes([{ days, minute: (patch.hour ?? 19) * 60 }]),
+          schedule: scheduleForSendTimes([{ days: [...days], minute: (patch.hour ?? 19) * 60 }]),
           targetIds: [...(patch.targetIds ?? [`${userId}-phone`])],
+          ...(patch.idleDays === undefined ? {} : { idleDays: patch.idleDays }),
         },
       })
       if (saved.status !== 'saved') throw new Error(JSON.stringify(saved))

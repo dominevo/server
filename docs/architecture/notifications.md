@@ -7154,8 +7154,8 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
 - **What is in it is what the Media calendar shows that person.** The follow list is the household's, so
   there is no list per person: the titles are cut by the person's own age limit and hidden titles, and
   by the "never tell me about" list of their "Ready to watch" rule. A title left out is not counted.
-  `FollowService.releases` is the one read, for the calendar and for the messages, and
-  `calendar-day.ts` the one calculation of a day, in the hub's time zone.
+  `FollowService.heldCalendar` is the one read, for the calendar and for the messages: once a pass, then
+  cut per person. Its days are those of `calendar-day.ts`, in the hub's time zone.
 - **One message per window.** The day after the send, or the seven days after it. Episodes of one title
   on one day are one line. Nothing comes out: no message, and the log says so. A calendar that cannot
   be read is not an empty one: the window stays owed and is tried again.
@@ -7171,3 +7171,42 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
   most and the message goes without it. Its one reader is the owner of the rule; it is taken back after
   7 days, or when they may not see the title any more.
 - **A tap opens Media at its home.** The app has no route to a day of its calendar.
+
+### Media: "Release news" and "Left to watch" (planning#1661)
+
+Two more kinds of the same folder, stored, sent and judged like the two above: `release-news`, every day
+at 19:00, and `unwatched-reminder`, Friday at 19:00 with `idleDays` (7, 14 or 30, default 14). What each
+kind says is `release-content.ts`.
+
+- **News is what changed in the dates TMDB gives**: a season nobody knew of, a first date, a date that
+  moved. `release-watch.ts` compares every followed title once after each daily refresh, whoever has a
+  rule, and keeps the dates and 14 days of changes in one row per title (`release-dates`). A title seen
+  for the first time, or followed again, is only written down.
+- **A refresh that failed changes nothing**, because the catalogue it would replace is kept. A date that
+  is missing from one answer is told only when the next answer has none either.
+- **Not news**: a day that is already past, a season before the first one wanted, a special, and the
+  first date of an episode in a season that already opened, which every running series gets weekly. A
+  season that moved says it for its episodes; episodes that moved on their own are one line.
+- **Each phone gets what changed since it was last told** (`newsUntil`, one time per phone in the rule). It
+  starts when the phone is chosen or the rule is switched on, and moves only when that phone took a
+  message, not when a window closes: a phone that failed for days, or an evening the hub was off, is made
+  up at the next send, for as long as the changes are kept. A phone with nothing new gets nothing.
+  Every try of one window tells what was known at its first try: that one may have arrived without an
+  answer, so what is newer waits for the next window.
+- **A line that cannot be written is left out**, with a log line, and blocks no other.
+- **Several changes of one date are one**: the first `from` against the last `to`. A date that came back as
+  it was is no news, also after two answers without it; the changes of one date leave the store together,
+  14 days after the last. When the comparison fails, the message stays owed.
+- **"Left to watch" reads one person's own progress** (`waiting-titles.ts`): a title they started, or one
+  that is followed, with something ready after the place they stopped. It waits since the later of the
+  last time they watched it, on the hub's clock, and the date of the file; a file dated later than now
+  has no date. The copies of a title count as one.
+- **Five titles at most, each once in 30 days** (`release-reminded`), noted only once a phone took the
+  message. Left out: a title taken out of "Continue watching" and not watched since, and "never tell me
+  about".
+- **Only to the phones the person chose**, shared ones that belong to nobody included, and never to the
+  phone of another person, also when an administrator names it. A phone that is missing from the read made
+  just before the send is owed, not taken for a shared one.
+- **What the library does not know.** TMDB is read by episode, so a season announced without any is not
+  seen. When a file arrived is not stored: a title that a source listed long before its file counts from
+  the file's own date, which may be older than its arrival.

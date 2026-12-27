@@ -1,5 +1,5 @@
 /**
- * The two release kinds as `notification-source` offers them. A rule is always one person's, and
+ * The release kinds as `notification-source` offers them. A rule is always one person's, and
  * there is one per kind: there is nothing to create, and no level for everyone.
  */
 import type {
@@ -36,6 +36,8 @@ const ISSUE_TEXTS: Readonly<Record<Locale, z.core.$ZodErrorMap>> = {
 
 export interface ReleaseSourceDeps {
   readonly store: ReleaseRuleStore
+  /** Drops what else is kept about a person. */
+  readonly forget: (userId: string) => Promise<void>
   readonly logger: IScopedLogger
 }
 
@@ -70,9 +72,9 @@ function refOfSave({ kindId, id, ownerUserId }: SaveSourceRuleInput): ReleaseRul
 }
 
 export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationSourceProvider {
-  const { store, logger } = deps
+  const { store, forget, logger } = deps
 
-  /** Both rules of a person; a stored one that cannot be read is named, the other is answered. */
+  /** Every rule of a person; a stored one that cannot be read is named, the others are answered. */
   async function rulesOf(ownerUserId: string): Promise<ReleaseRules> {
     const rules: ReleaseRule[] = []
     const unreadable: UnreadableReleaseRule[] = []
@@ -149,6 +151,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
       for (const kind of RELEASE_KINDS) {
         if (await store.remove(releaseRuleId({ kind, ownerUserId: userId }))) had += 1
       }
+      await forget(userId)
       logger.info('release notifications: the rules of a removed person are gone', {
         meta: { userId, had },
       })

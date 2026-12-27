@@ -1,5 +1,6 @@
 /**
- * What the two release notifications keep: a rule per person and kind, and the posters they sent.
+ * What the release notifications keep: a rule per person and kind, the posters they sent, the dates of
+ * the followed titles as last compared, and which titles a person was reminded of.
  *
  * @durable class=config owner=media-library
  *   write="a save, a switch or a delete of a release rule through `app-rules`; the send pass notes what
@@ -9,41 +10,81 @@
  *   write="the send pass stores the poster of a message about one release"
  *   retention="a row goes with its poster, 7 days after the send or when its reader may not see the
  *     title any more; the daily sweep deletes what is older than 30 days"
+ * @durable class=ledger owner=media-library
+ *   write="the pass after a followed title was refreshed stores its dates and what changed in them"
+ *   retention="changes 14 days; the row of a title nobody follows any more goes 60 days after its
+ *     last refresh"
+ * @durable class=ledger owner=media-library
+ *   write="a phone took a reminder: the titles it named are added to the row of that person"
+ *   retention="a title 30 days; the row goes with its person, or 45 days after the last reminder"
  */
 import { NcScheduleSchema, scheduleForSendTimes, sendTimesOfSchedule } from '@dominevo/types'
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
 import { StoredPosterSchema, TARGETS_MAX } from '../record-kinds.js'
 
-const RELEASE_POSTER_TTL_MS = 30 * 86_400_000
+const DAY_MS = 86_400_000
+const RELEASE_POSTER_TTL_MS = 30 * DAY_MS
+/** A followed title is written again every day: this only clears what is not followed any more. */
+const RELEASE_DATES_TTL_MS = 60 * DAY_MS
+const REMINDED_TTL_MS = 45 * DAY_MS
 const EVENING_MINUTE = 19 * 60
 const SUNDAY = 0
 const EVERY_DAY: readonly number[] = [0, 1, 2, 3, 4, 5, 6]
 
-/** `tomorrow`: what comes out the day after. `week`: what comes out in the seven days after. */
-export const RELEASE_KINDS = ['tomorrow', 'week'] as const
+const FRIDAY = 5
+
+/**
+ * `tomorrow`: what comes out the day after. `week`: what comes out in the seven days after. `news`: the
+ * dates that changed since the last message. `unwatched`: what its owner left waiting.
+ */
+export const RELEASE_KINDS = ['tomorrow', 'week', 'news', 'unwatched'] as const
 export type ReleaseKind = (typeof RELEASE_KINDS)[number]
+
+/** After how many days a title counts as left waiting; a form offers words, not numbers. */
+export const IDLE_DAYS = ['7', '14', '30'] as const
+const IDLE_DAYS_DEFAULT = '14'
+
+export function idleDaysOf({ idleDays }: ReleaseConfig): number {
+  return Number(idleDays ?? IDLE_DAYS_DEFAULT)
+}
 
 /** A key this version does not know is kept: a newer one stored it. */
 export const ReleaseConfigSchema = z.looseObject({
   schedule: NcScheduleSchema,
   /** Empty: nothing is sent. */
   targetIds: z.array(z.string().min(1)).max(TARGETS_MAX),
+  /** `unwatched` only: how many days a title waits before it is named. */
+  idleDays: z.enum(IDLE_DAYS).optional(),
 })
 export type ReleaseConfig = z.infer<typeof ReleaseConfigSchema>
 
-/** Every day at 19:00, and Sunday at 19:00. */
-export function defaultConfigOf(kind: ReleaseKind): ReleaseConfig {
-  const days = kind === 'tomorrow' ? EVERY_DAY : [SUNDAY]
-  return { schedule: scheduleForSendTimes([{ days, minute: EVENING_MINUTE }]), targetIds: [] }
+const DEFAULT_DAYS: Readonly<Record<ReleaseKind, readonly number[]>> = {
+  tomorrow: EVERY_DAY,
+  news: EVERY_DAY,
+  week: [SUNDAY],
+  unwatched: [FRIDAY],
 }
+
+/** At 19:00: every day, or on the one day of a weekly message. */
+export function defaultConfigOf(kind: ReleaseKind): ReleaseConfig {
+  const days = DEFAULT_DAYS[kind]
+  return {
+    schedule: scheduleForSendTimes([{ days, minute: EVENING_MINUTE }]),
+    targetIds: [],
+    ...(kind === 'unwatched' ? { idleDays: IDLE_DAYS_DEFAULT } : {}),
+  }
+}
+
+/** One message a week, so one day; the others leave at most once a day. */
+const isWeekly = (kind: ReleaseKind): boolean => kind === 'week' || kind === 'unwatched'
 
 export interface ReleaseSendTime {
   readonly days: readonly number[]
   readonly minute: number
 }
 
-/** Why a schedule cannot be used: one message per window needs one hour, and for the week one day. */
+/** Why a schedule cannot be used: one message per window needs one hour, and a weekly one one day. */
 export type ScheduleProblem = 'one-time' | 'one-day'
 
 export function sendTimeOf(
@@ -56,7 +97,7 @@ export function sendTimeOf(
     return 'one-time'
   }
   const days = [...new Set(times.flatMap((time) => time.days))].toSorted((a, b) => a - b)
-  return kind === 'week' && days.length !== 1 ? 'one-day' : { days, minute: first.minute }
+  return isWeekly(kind) && days.length !== 1 ? 'one-day' : { days, minute: first.minute }
 }
 
 export const ReleaseRuleBodySchema = z.object({
@@ -67,6 +108,11 @@ export const ReleaseRuleBodySchema = z.object({
   rev: z.number().int().min(1),
   /** Since when it can send as it is: a time of day that passed before that is not made up for. */
   readySince: z.number().int(),
+  /**
+   * `news` only, by target: up to when it was told what changed. It starts when the target is chosen or
+   * the rule is switched on, and moves only when the target took a message.
+   */
+  newsUntil: z.record(z.string(), z.number().int()).optional(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   generatedAt: z.number().optional(),
@@ -89,6 +135,45 @@ export const ReleasePosterBodySchema = z.object({
 })
 export type ReleasePosterBody = z.infer<typeof ReleasePosterBodySchema>
 
+/** A date that is followed: an episode, or a movie (`season` and `episode` are `null`). */
+const WatchedDateSchema = z.object({
+  season: z.number().int().nullable(),
+  episode: z.number().int().nullable(),
+  /** `YYYY-MM-DD`; `null`: it has none. */
+  date: z.string().nullable(),
+  /** The first episode of its season, or a movie. */
+  opens: z.boolean(),
+  /** The last answer had no date for it, and nobody was told: the next one confirms it. */
+  missing: z.boolean().optional(),
+})
+export type WatchedDate = z.infer<typeof WatchedDateSchema>
+
+const DateChangeSchema = z.object({
+  season: z.number().int().nullable(),
+  episode: z.number().int().nullable(),
+  opens: z.boolean(),
+  /** A season nobody knew of. */
+  announced: z.boolean(),
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  /** When it was seen, on the hub's clock. */
+  at: z.number().int(),
+})
+export type DateChange = z.infer<typeof DateChangeSchema>
+
+export const ReleaseDatesBodySchema = z.object({
+  followedAt: z.number().int(),
+  checkedAt: z.number().int(),
+  parts: z.array(WatchedDateSchema),
+  changes: z.array(DateChangeSchema),
+})
+export type ReleaseDatesBody = z.infer<typeof ReleaseDatesBodySchema>
+
+export const ReminderLedgerBodySchema = z.object({
+  told: z.array(z.object({ key: z.string().min(1), windowEndMs: z.number().int() })),
+})
+export type ReminderLedgerBody = z.infer<typeof ReminderLedgerBodySchema>
+
 export const releaseRecordKinds = defineRecordKinds({
   'release-rules': {
     schema: ReleaseRuleBodySchema,
@@ -107,5 +192,24 @@ export const releaseRecordKinds = defineRecordKinds({
     device: 'none',
     at: 'required',
     retention: { ttlMs: RELEASE_POSTER_TTL_MS, from: 'at' },
+  },
+  'release-dates': {
+    schema: ReleaseDatesBodySchema,
+    database: 'events',
+    class: 'ledger',
+    writeTrigger:
+      'the pass after the catalogue of a followed title was refreshed, one row per title',
+    device: 'none',
+    at: 'required',
+    retention: { ttlMs: RELEASE_DATES_TTL_MS, from: 'at' },
+  },
+  'release-reminded': {
+    schema: ReminderLedgerBodySchema,
+    database: 'events',
+    class: 'ledger',
+    writeTrigger: 'a phone took a reminder: one row per person, the titles it named',
+    device: 'none',
+    at: 'required',
+    retention: { ttlMs: REMINDED_TTL_MS, from: 'at' },
   },
 })
