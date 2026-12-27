@@ -2337,7 +2337,7 @@
 
 ### `app-rules` → `appRules.*`
 
-- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:209`
+- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:212`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppRulesProvider`
@@ -4987,7 +4987,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:728`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:736`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -5018,7 +5018,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4098`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4105`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -5061,7 +5061,7 @@
 
 ### `notification-send` → `notificationSend.*`
 
-- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:303`
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:309`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationSendProvider`
@@ -5075,7 +5075,7 @@
 
 ### `notification-source` → `notificationSource.*`
 
-- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:218`
+- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:229`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `INotificationSourceProvider`
