@@ -16297,7 +16297,8 @@
         "disarm": "Disarm {{name}}?",
         "garageOpen": "Open {{name}}?",
         "garageClose": "Close {{name}}?",
-        "siren": "Sound {{name}}?"
+        "siren": "Sound {{name}}?",
+        "action": "{{name}}: {{action}}?"
       },
       "refused": {
         "noAccess": "You cannot do this",
@@ -16811,6 +16812,23 @@
       },
       "removed": "A device was removed",
       "partialRemoved": "{{op}}, {{used}} of {{total}}: a device was removed"
+    },
+    "detail": {
+      "title": "Device",
+      "set": "Set",
+      "history": "Last 24 hours",
+      "noHistory": "No history is kept for this device",
+      "needsInput": "{{action}}: it needs a code and cannot be done from here",
+      "away": "The hub is not connected: nothing can be sent",
+      "reading": "Reading the device",
+      "less": "{{name}}: less",
+      "more": "{{name}}: more",
+      "sweep": {
+        "span": "Width",
+        "from": "From",
+        "to": "To",
+        "angle": "Direction"
+      }
     }
   },
   "apps": {

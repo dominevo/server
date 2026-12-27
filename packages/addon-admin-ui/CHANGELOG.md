@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Dashboards: a press on a device opens its detail for everyone, not only administrators: state, readings, the last 24 hours, and the controls that person may use
+- The large device card on a dashboard shows the same detail to people who are not administrators, instead of not available
+
+## [0.1.192] - 2026-12-27
+### Changed
+
 - New choice Keep in front (off, 1, 2 or 5 minutes) in the form of every notification rule.
 - Dashboards are now an app of their own in the phone app and the web app, next to Admin, and have an entry in the admin menu
 - Dashboards on a phone: back goes from the editor to the page before leaving, an empty page offers Edit, and a live view the phone does not start by itself has a play button

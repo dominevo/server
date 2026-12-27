@@ -12,7 +12,7 @@ import { Check, Gamepad2 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TONE_FILL, useIcon } from './TileFrame'
-import { tenths } from './tenths'
+import { withUnit } from './tenths'
 import { runsPrimary, type ShownControls } from './tile-controls'
 import { type TileCommands, useSteppedValue } from './use-tile-commands'
 
@@ -115,25 +115,13 @@ function TogglePart(props: PartProps<PartOf<'toggle'>>): ReactNode {
   )
 }
 
-const UNIT_WITHOUT_SPACE = /^[%°]/
-
-function useSteppedText(value: number | null, unit: string | null): string {
-  const { i18n } = useTranslation()
-  if (value === null) return '—'
-  const number = tenths(value, i18n.language)
-  if (unit === null) return number
-  // A setpoint reads "21°", as on every small surface; the scale is the one of the home.
-  if (unit.startsWith('°')) return `${number}°`
-  return UNIT_WITHOUT_SPACE.test(unit) ? `${number}${unit}` : `${number} ${unit}`
-}
-
 function StepperPart({ part, commands }: PartProps<PartOf<'stepper'>>): ReactNode {
   const { value, step } = useSteppedValue(part.value, part.min, part.max, (next) =>
     commands.ask({ command: part.command, label: part.plus.label.text, value: next }),
   )
   const Minus = useIcon(part.minus.icon)
   const Plus = useIcon(part.plus.icon)
-  const text = useSteppedText(value, part.unit)
+  const text = withUnit(value, part.unit, useTranslation().i18n.language)
   const end = cn(PRESSABLE, 'w-7.5 hover:bg-border')
   return (
     <span className="inline-flex h-8 items-center rounded-lg bg-surface-hover text-foreground">

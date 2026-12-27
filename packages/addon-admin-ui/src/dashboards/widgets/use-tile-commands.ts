@@ -22,7 +22,8 @@ export interface TileAsk {
   readonly command: TileRowCommand
   /** What the button says, also the confirm button of the question. */
   readonly label: string
-  readonly confirm?: TileConfirm | null
+  /** `action`: a question no tile word names, asked in the words of the command. */
+  readonly confirm?: TileConfirm | 'action' | null
   readonly needsInput?: boolean
   readonly value?: number | string
 }
@@ -51,7 +52,8 @@ const REFUSALS: Readonly<Record<TileRunRefusal, string>> = {
   'open-devices': 'dashboards.tile.refused.openDevices',
 }
 
-const CONFIRMS: Readonly<Record<TileConfirm, string>> = {
+const CONFIRMS: Readonly<Record<TileConfirm | 'action', string>> = {
+  action: 'dashboards.tile.confirm.action',
   unlock: 'dashboards.tile.confirm.unlock',
   disarm: 'dashboards.tile.confirm.disarm',
   'garage-open': 'dashboards.tile.confirm.garageOpen',
@@ -109,13 +111,32 @@ function refusalText(result: TileRunResult, t: TFunction): string | null {
   return result.status === 'ok' ? null : t(REFUSALS[result.reason])
 }
 
+/** What a surface does with the answer of a command. */
+export interface CommandEffects {
+  readonly connected: boolean
+  /** The tile the hub answered. */
+  readonly replace: (tile: DeviceTile) => void
+  /** Read again shortly: the device is still moving. */
+  readonly settle: () => void
+  readonly reload: () => void
+}
+
 /** `deviceId` is the one the widget names: a tile can stand for another. */
 export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommands {
+  const { replace, settle, reload, connected } = usePageTilesContext()
+  const effects = useMemo<CommandEffects>(
+    () => ({ connected, settle, reload, replace: (next) => replace(deviceId, next) }),
+    [connected, settle, reload, replace, deviceId],
+  )
+  return useCommands(tile, effects)
+}
+
+export function useCommands(tile: DeviceTile, effects: CommandEffects): TileCommands {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const navigate = useNavigate()
   const send = useSend(tile)
-  const { replace, settle, reload, connected } = usePageTilesContext()
+  const { replace, settle, reload, connected } = effects
   const { text: problem, tell } = useProblem()
   const [running, setRunning] = useState(0)
   const device = tile.ref.kind === 'device' ? tile.ref.deviceId : tile.authority
@@ -128,7 +149,7 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
         const refused = refusalText(result, t)
         if (result.status === 'refused') reload()
         else {
-          if (result.tile) replace(deviceId, result.tile)
+          if (result.tile) replace(result.tile)
           if (result.pending || !result.tile) settle()
         }
         return refused
@@ -145,7 +166,7 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
         setRunning((n) => n - 1)
       }
     },
-    [send, t, reload, replace, settle, deviceId],
+    [send, t, reload, replace, settle],
   )
 
   const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])
@@ -163,7 +184,7 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
         return refused === null
       }
       return confirm({
-        title: t(CONFIRMS[asked.confirm], { name: tile.name }),
+        title: t(CONFIRMS[asked.confirm], { name: tile.name, action: asked.label }),
         message: t('dashboards.tile.confirm.now', { state: tile.stateText.text }),
         confirmLabel: asked.label,
         action: async () => {

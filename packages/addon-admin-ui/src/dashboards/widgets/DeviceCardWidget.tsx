@@ -1,4 +1,7 @@
-/** The large card of a device, as its page draws it. The hub gives what is on it to admins only. */
+/**
+ * The large card of a device, as its page draws it. The hub gives what is on it to administrators
+ * only: everyone else sees the detail the hub draws for them.
+ */
 import type { DeviceTile } from '@dominevo/types'
 import {
   ConnectedDeviceCard,
@@ -9,7 +12,8 @@ import {
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../contexts/auth-context'
-import { MissingTile, NotReadLink, TileOfDevice, Waiting } from './TileCard'
+import { DeviceDetailView } from '../detail/DeviceDetailView'
+import { NotReadLink, TileOfDevice, Waiting } from './TileCard'
 import { type CoreWidgetProps, textSetting } from './widget-props'
 
 interface LineProps {
@@ -71,14 +75,23 @@ function NamedCard({ deviceId, name, nameHidden }: NamedCardProps): ReactNode {
 }
 
 export function DeviceCardWidget({ widget }: CoreWidgetProps): ReactNode {
-  const { t } = useTranslation()
-  const isAdmin = useAuth().user?.isAdmin === true
+  const { user } = useAuth()
   const title = textSetting(widget, 'title')
   const draw = (tile: DeviceTile, deviceId: number): ReactNode => {
     const name = title ?? tile.name
-    if (!isAdmin) return <MissingTile name={name} line={t('dashboards.tile.unavailable')} />
+    const nameHidden = widget.look?.title === 'hidden'
+    if (user?.isAdmin === true) {
+      return <NamedCard deviceId={deviceId} name={name} nameHidden={nameHidden} />
+    }
     return (
-      <NamedCard deviceId={deviceId} name={name} nameHidden={widget.look?.title === 'hidden'} />
+      <section aria-label={name} className="h-full overflow-y-auto bg-surface p-3">
+        <DeviceDetailView
+          callerId={user?.id ?? ''}
+          deviceId={deviceId}
+          title={title}
+          nameHidden={nameHidden}
+        />
+      </section>
     )
   }
   return (

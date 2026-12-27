@@ -16319,7 +16319,8 @@
         "disarm": "Disinserire {{name}}?",
         "garageOpen": "Aprire {{name}}?",
         "garageClose": "Chiudere {{name}}?",
-        "siren": "Far suonare {{name}}?"
+        "siren": "Far suonare {{name}}?",
+        "action": "{{name}}: {{action}}?"
       },
       "refused": {
         "noAccess": "Non puoi farlo",
@@ -16833,6 +16834,23 @@
       },
       "removed": "Un dispositivo è stato rimosso",
       "partialRemoved": "{{op}}, {{used}} su {{total}}: un dispositivo è stato rimosso"
+    },
+    "detail": {
+      "title": "Dispositivo",
+      "set": "Imposta",
+      "history": "Ultime 24 ore",
+      "noHistory": "Per questo dispositivo non si conserva uno storico",
+      "needsInput": "{{action}}: serve un codice, da qui non si può",
+      "away": "L'hub non è connesso: non si può inviare nulla",
+      "reading": "Lettura del dispositivo",
+      "less": "{{name}}: meno",
+      "more": "{{name}}: più",
+      "sweep": {
+        "span": "Ampiezza",
+        "from": "Da",
+        "to": "A",
+        "angle": "Direzione"
+      }
     }
   },
   "apps": {

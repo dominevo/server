@@ -2139,5 +2139,16 @@ to start a camera's video by itself gets a play button over the tile
 A press on a widget opens the card of its device (`?device=<id>`, so back closes it)
 where `usualTap` is `card` in `dashboards/widgets/registry.ts`, and a press on a row of
 an automatic list opens the card of that row's device. The controls inside keep their own
-press, a drag is not a press (`dashboards/widgets/press.tsx`), and who is not an
-administrator has no card to open.
+press, and a drag is not a press (`dashboards/widgets/press.tsx`).
+That card reads what the hub gives to administrators only, so everyone else gets the
+detail the hub draws for them: `DeviceDetailSheet` (`?detail=<id>`, back closes it too),
+and the same `DeviceDetailView` inside the cell of a `device-card`. It is drawn from
+`deviceTiles.getDetail`, acts through `run` / `runControl` and reads the last day with
+`deviceHistory.listSeries` and `query`, one series at a time (`queryMany` is for
+administrators). Its spec runs over a client that knows only those five methods. The
+hub sends no controls to who may only look, and nothing for a device a person may not
+see: no press, and no name. A detail carries the question of an action but none for a
+toggle or a slider, so `dashboards/detail/detail-asks.ts` holds the two rules left: a
+siren that starts asks, and the position of a gate, a garage or a door is only shown.
+Its sliders are the library's `ValueBar`: on a page that scrolls the first movement of
+the finger decides, and a scroll that starts on a bar never changes the device.
