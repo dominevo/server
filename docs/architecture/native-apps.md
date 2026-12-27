@@ -3,6 +3,12 @@ title: Native apps in the viewer shell
 covers:
   - packages/types/src/capabilities/app-source.cap.ts
   - packages/types/src/capabilities/apps.cap.ts
+  - packages/types/src/app-builds/app-builds.ts
+  - app-tracks.json
+  - scripts/app-tracks.ts
+  - scripts/lib/app-tracks.ts
+  - scripts/lib/app-track-packages.ts
+  - scripts/check-app-tracks.ts
   - packages/develop/src/rn-plugin/**
   - packages/develop/templates/rn-plugin-react-shim.js
   - packages/viewer-kit/index.d.ts
@@ -87,8 +93,8 @@ sequenceDiagram
 What each step guarantees:
 
 - **Declaration.** `app-source.listApps` is called on the addon each time the shell lists apps, so
-  an addon whose bundles are not built simply returns `[]` (net-tools and the example do this with
-  `readPluginVersion`). `entry.native` and `entry.web` are asset paths relative to the addon's
+  an addon whose bundles are not built simply returns `[]` (net-tools does this with `readAppEntry`,
+  the example with its own `readPluginVersion`). `entry.native` and `entry.web` are asset paths relative to the addon's
   package root, and the hub serves them at `/api/addon-assets/<addonId>/<path>`. The package
   must ship `dist/` (the `files` of `package.json`), because `dominevo deploy` ships what is built.
 - **A build is known by its bytes.** Where the hub gives a digest (below), that is the build, and `version`
@@ -181,10 +187,49 @@ also carry:
 - They are fields of `rn-plugin` and not a new entry `kind`, because a viewer drops an entry whose kind
   it does not know.
 
-**Nothing builds `beta` or checks `signature` yet.** The hub passes the three fields
-through as the addon wrote them, without checking even their shape: a client treats `beta` and
-`signature` as unchecked input. The build tool writes none of them, the publish makes no beta, and
-neither the hub nor the viewer verifies a signature. A `signature` in the list proves nothing today.
+- `nativeModules` names every host module the bundle requires to start. One it only loads with
+  `import()` is left out, because the app has an answer for a host without it.
+- **An app may have only a beta:** `{ kind: 'rn-plugin', beta }`, with none of the stable fields. It is
+  listed and gets its digests like any other. A viewer that knows no `beta` drops that one app from its
+  list and keeps the others. Where another addon declares the same app id with an entry everybody can
+  open, that one is listed.
+
+The hub passes the three fields through as the addon wrote them, and a client checks their shape itself.
+`signature` is optional. It belongs to a build: `signature` of that build in `app-tracks.json`, from
+there `build.json`, from there the entry. Neither the hub nor the viewer verifies a signature yet: one in
+the list proves nothing today.
+
+An addon does not write these fields by hand. `readAppEntry(packageDir, 'dist/rn-app', hostApi)` of
+`@dominevo/types/node` reads the builds in the package and returns the entry, or `null` when there is
+none; every app of this repository uses it. `check-viewer-kit-parity` compares the fields of a build
+with the ones the viewer reads.
+
+### Stable and beta builds: how each is published
+
+A published package carries both builds of an app, and `app-tracks.json` at the root of the repository
+says which is which (D1304):
+
+| In the package | Holds |
+| --- | --- |
+| `<app dir>/index.{native,web}.js`, `build.json` | the stable build; absent for an app never promoted |
+| `<app dir>/beta/…` | the beta; absent while it is the same build as the stable one |
+
+`build.json` holds `hostApi`, `nativeModules` and, in a published package, the `version` the build keeps
+for life. A build in `app-tracks.json` is named by the npm version that first carried it, its directory
+there and the digests of both bundles; the file holds no bytes. An app that is not in the file has one
+build, the one just made, and so does any package built and deployed by hand.
+
+| Step | Command | What changes |
+| --- | --- | --- |
+| Start tracking an app | `npm run app-tracks -- track <appId> <packages/addon-…> <dist/rn-app[/<app>]>`, once a version with a `build.json` is on npm; `--beta-only` for an app nobody has yet | the build on npm becomes its stable one; commit `app-tracks.json` |
+| Release a beta | the ordinary Publish Packages run | after the build, `app-tracks assemble` moves each tracked app just built to `beta/` and puts its stable build back, fetched from npm by version and checked by digest. Same bytes, same name: only an app that really changed gets a new beta. The run commits the file |
+| Promote | the Promote App run, with the app id (`app-tracks promote`) | the package is taken from npm as it is. The stable build of that app, the package version and the changelog change, nothing else, and nothing is built: unreleased work on main stays unreleased. The run publishes it and commits the file |
+
+A promotion does not commit the package version: the next publish sees npm ahead and continues from
+there, and work not published yet stays selected. If the publish worked and the commit did not, run the
+promotion again: it finds itself on npm and only writes the file. `npm run app-tracks -- status` lists
+both builds of every tracked app. `scripts/check-app-tracks.ts` refuses a commit that changes the file
+in any other way.
 
 ### The refusal paths
 
@@ -402,6 +447,8 @@ runs that source. There is no second copy. Why each step exists:
   block scoping, which made esbuild's re-export getters all read the last key. A spec keeps
   this honest on both builds.
 - **Two files, one source**: native and web differ only by the host's `react-native` mapping.
+- **`build.json` beside them**: the host modules the bundle needs, and `hostApi` when the entry module
+  writes it as a plain number.
 - **A dependency is taken by its `module` export**: a package that ships a per-file build beside
   its single-file one is bundled file by file, so an app that imports two functions of
   `@dominevo/types` does not carry the whole of it. A value import that reaches a module with a

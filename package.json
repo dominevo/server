@@ -46,6 +46,7 @@
     "design:doctor": "tsx scripts/design/doctor.ts",
     "docs:subsystems": "tsx scripts/check-subsystem-map.ts",
     "docs:public-stale": "tsx scripts/check-public-docs-staleness.ts",
+    "app-tracks": "tsx scripts/app-tracks.ts",
     "changelog:add": "tsx scripts/changelog-add.ts",
     "readme:generate": "tsx scripts/readme-generate.ts",
     "test:scripts": "vitest run scripts/__tests__ --exclude '**/check-public-docs-staleness.spec.ts' --exclude '**/skill-pointers.spec.ts'",

@@ -317,7 +317,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (11)
+## Available but not wired into CI (12)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -325,6 +325,7 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | Guard | Refuses |
 | --- | --- |
 | `scripts/check-addon-types-reachability.ts` | Types-reachability guard on the BUILT addon dists (D1074, amends D28). |
+| `scripts/check-app-tracks.ts` | A promotion of a native app changes the stable build of that app and nothing else; a beta release changes only betas (planning#909). |
 | `scripts/check-capability-activation-single-authority.ts` | Capability activation has ONE authority: the addon manifest's `autoActivate`. |
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-family-icon-copies.ts` | The app icons shipped with `@dominevo/develop` are the icons the apps really serve. |
