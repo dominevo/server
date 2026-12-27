@@ -14,11 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New capabilities for a weather forecast: the forecast and the places of a person, the choice of its source for administrators, and the contract a source implements.
-### Changed
-
 - A parcel delivery event says how the parcel was seen: by the detector or by comparing the scene, its score and the node
-### Changed
-
 - A condition that cannot be read is now "not known" instead of false, in every automation and scheduler, the ones you already have included: "NOT (the door is closed)" no longer counts as true while the door cannot be read, so the automation does not run, and its run list says what was not known. Active after the update, nothing to save again.
 - In a condition, "is different from" a number or an on/off value no longer counts as true while the device says it has no value, so an automation that ran for that no longer does. The trigger "becomes different from" is unchanged. It does not count as false either: the same value coming back does not start the automation again.
 - "Else" no longer runs when a number or an on/off value of the condition is empty: neither side runs, and the run says why.
