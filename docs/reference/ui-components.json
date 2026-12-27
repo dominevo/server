@@ -856,6 +856,12 @@
       "notes": "One unit per chart on a device surface; slots, never hex; the selected point's tooltip is built into the chart (mouse, touch, arrow keys). `Tooltip` is for a control hint. See `admin-patterns.md`"
     },
     {
+      "need": "A device value set by finger on a surface that scrolls (a sheet, a dashboard)",
+      "admin": "`ValueBar`",
+      "viewer": "`CommandSlider`, a native range",
+      "notes": "A scroll that starts on it changes nothing; the value goes out once, on release; `onCommit` resolves `false` to put the served value back"
+    },
+    {
       "need": "Points on a 24 h day the operator drags (a scheduler's timeline)",
       "admin": "`TimelineSlider`",
       "viewer": "—",
@@ -25960,6 +25966,52 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/scope-picker.tsx",
       "summary": "Validation helper. The wire schema (`TokenScopeSchema`) requires every scope to carry a usable target and `access.length >= 1`; a v3 device selector additionally requires a non-empty list for every kind except `all`. …"
+    },
+    {
+      "name": "ValueBar",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/value-bar.tsx",
+      "summary": "ValueBar — a value as a filled bar large enough for a finger, on a surface that scrolls.",
+      "propsExtends": ["BarGestureOptions"],
+      "props": [
+        {
+          "name": "ariaLabel",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "valueText",
+          "type": "(value: number) => string",
+          "optional": false,
+          "doc": "The value in words, with its unit; also what a screen reader says."
+        },
+        {
+          "name": "fillFrom",
+          "type": "'start' | 'end'",
+          "optional": true,
+          "doc": "Where the fill starts: `end` = from the top (a blind that comes down) or from the right."
+        },
+        {
+          "name": "fillClassName",
+          "type": "string",
+          "optional": true,
+          "doc": "The fill, as a background token class of the tone."
+        },
+        {
+          "name": "children",
+          "type": "(shown: number | null) => ReactNode",
+          "optional": true,
+          "doc": "Drawn over the bar with the value it shows; `null` = not reported."
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "ValueChip",

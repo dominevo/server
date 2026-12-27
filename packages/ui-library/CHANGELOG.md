@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ValueBar: a large bar for a device value that never changes it when the page is scrolled from it
+
 ### Changed
 
 - On an iPhone, the options of a select inside a settings sheet open from the bottom of the screen; the ring of the picked colour is not cut off.
