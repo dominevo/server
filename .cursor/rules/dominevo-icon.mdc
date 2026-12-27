@@ -1,0 +1,12 @@
+---
+description: Dominevo app and addon icons — the family rules and pieces, check, preview next to the existing icons, install
+globs: packages/develop/src/icons/**, packages/develop/icons/**
+alwaysApply: false
+---
+<!-- Written by `npx tsx scripts/skills/gen-skill-pointers.ts` — a pointer, not a copy. The procedure lives in the skill below. -->
+
+**An icon for an app or an addon** → follow the `dominevo-icon` skill — `.claude/skills/dominevo-icon/SKILL.md`. Cursor also offers it as an Agent Skill; any other agent reads the file.
+
+Long-form reference: `docs/decisions/adr-1299-an-icon-is-drawn-by-the-calling-ai-and-an-svg-is-read-against-an-allow-list-and-printed-again.md`.
+
+- @.claude/skills/dominevo-icon/SKILL.md
