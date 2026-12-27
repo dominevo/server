@@ -27,12 +27,19 @@ declare module 'react-native' {
     readonly paddingVertical?: number
     readonly marginTop?: number
     readonly marginLeft?: number
+    readonly marginHorizontal?: number
     readonly marginRight?: number
+    readonly marginBottom?: number
     readonly gap?: number
     readonly backgroundColor?: string
     readonly borderRadius?: number
     readonly borderBottomRightRadius?: number
     readonly borderWidth?: number
+    readonly borderTopWidth?: number
+    readonly borderBottomWidth?: number
+    readonly borderLeftWidth?: number
+    readonly borderTopLeftRadius?: number
+    readonly borderTopRightRadius?: number
     readonly borderColor?: string
     readonly overflow?: 'hidden' | 'visible'
     readonly justifyContent?: 'center' | 'flex-start' | 'flex-end' | 'space-between'
@@ -48,7 +55,11 @@ declare module 'react-native' {
   }
   export interface TextStyle extends ViewStyle {
     readonly color?: string
+    readonly fontFamily?: string
     readonly fontSize?: number
+    readonly fontStyle?: 'normal' | 'italic'
+    readonly fontVariant?: 'tabular-nums'[]
+    readonly textDecorationLine?: 'underline' | 'line-through'
     readonly fontWeight?: '400' | '500' | '600' | '700'
     readonly lineHeight?: number
     readonly textAlign?: 'left' | 'center' | 'right'
@@ -64,7 +75,7 @@ declare module 'react-native' {
   }
   export interface AccessibilityProps {
     readonly accessible?: boolean
-    readonly accessibilityRole?: 'button' | 'text'
+    readonly accessibilityRole?: 'button' | 'text' | 'header' | 'link'
     readonly accessibilityLabel?: string
     readonly accessibilityHint?: string
     readonly accessibilityState?: { readonly disabled?: boolean }
@@ -77,11 +88,12 @@ declare module 'react-native' {
     readonly 'aria-hidden'?: boolean
     readonly testID?: string
   }
+  export type LayoutEvent = NativeSyntheticEvent<{ readonly layout: { readonly width: number } }>
   export interface ViewProps extends AccessibilityProps {
     readonly style?: StyleProp<ViewStyle>
     readonly children?: ReactNode
     readonly pointerEvents?: 'none' | 'auto'
-    readonly onLayout?: () => void
+    readonly onLayout?: (event: LayoutEvent) => void
     readonly ref?: Ref<ViewHandle>
   }
   /** The imperative handle of a View ref. */
@@ -97,6 +109,8 @@ declare module 'react-native' {
     readonly numberOfLines?: number
     readonly selectable?: boolean
     readonly onPress?: () => void
+    /** A browser only: a phone has no keys on a text. */
+    readonly onKeyDown?: (event: KeyPressEvent) => void
     readonly children?: ReactNode
   }
   export interface PressableProps extends AccessibilityProps {
@@ -121,6 +135,7 @@ declare module 'react-native' {
     readonly ref?: Ref<ScrollViewHandle>
     readonly style?: StyleProp<ViewStyle>
     readonly contentContainerStyle?: StyleProp<ViewStyle>
+    readonly horizontal?: boolean
     readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly keyboardDismissMode?: 'none' | 'on-drag' | 'interactive'
     readonly scrollEventThrottle?: number
@@ -161,6 +176,7 @@ declare module 'react-native' {
 
   export const View: ComponentType<ViewProps>
   export const Text: ComponentType<TextProps>
+  export const ScrollView: ComponentType<ScrollViewProps>
   export const Pressable: ComponentType<PressableProps>
   export const TextInput: ComponentType<TextInputProps>
   export const StyleSheet: {
@@ -172,6 +188,8 @@ declare module 'react-native' {
     readonly isPad?: boolean
     readonly isMacCatalyst?: boolean
   }
+  /** The system opens it; rejected when nothing can. */
+  export const Linking: { readonly openURL: (url: string) => Promise<unknown> }
   export const AccessibilityInfo: {
     readonly announceForAccessibility: (text: string) => void
   }
@@ -185,7 +203,12 @@ declare module 'react-native' {
       listener: (event: KeyboardEvent) => void,
     ) => { readonly remove: () => void }
   }
-  export function useWindowDimensions(): { readonly width: number; readonly height: number }
+  export function useWindowDimensions(): {
+    readonly width: number
+    readonly height: number
+    /** How much larger the person has the letters. */
+    readonly fontScale: number
+  }
 }
 
 declare module 'react-native-safe-area-context' {

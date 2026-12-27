@@ -5,6 +5,7 @@ import {
   type ChatState,
   canRedo,
   EMPTY_CHAT,
+  partsOf,
   reduceChat,
   turnsToAsk,
 } from '../chat-model.js'
@@ -67,7 +68,7 @@ describe('the answer', () => {
     expect(lastAnswer(waiting)).toEqual({ phase: 'waiting', since: 3 })
     expect(lastAnswer(write(write(waiting, 'Ci'), 'Ciao'))).toEqual({
       phase: 'writing',
-      text: 'Ciao',
+      parts: partsOf('Ciao'),
     })
   })
 
@@ -80,7 +81,7 @@ describe('the answer', () => {
     expect(state.run).toBeNull()
     expect(lastAnswer(state)).toEqual({
       phase: 'ended',
-      text: 'Ciao!',
+      parts: partsOf('Ciao!'),
       end: { kind: 'done', reach: 'hub-local', durationMs: 4200, truncated: true, droppedTurns: 2 },
     })
   })
@@ -97,7 +98,7 @@ describe('the answer', () => {
     const stopped = reduceChat(writing, { type: 'stopped' })
     expect(lastAnswer(stopped)).toEqual({
       phase: 'ended',
-      text: 'Ciao! Purtroppo',
+      parts: partsOf('Ciao! Purtroppo'),
       end: { kind: 'stopped' },
     })
     const late = play(
@@ -113,13 +114,13 @@ describe('the answer', () => {
   it('a run the shell ended (app hidden, server changed) reads as stopped', () => {
     expect(
       lastAnswer(settle(write(play(say('ciao')), 'Ci'), { status: 'cancelled' })),
-    ).toMatchObject({ text: 'Ci', end: { kind: 'stopped' } })
+    ).toMatchObject({ parts: partsOf('Ci'), end: { kind: 'stopped' } })
   })
 
   it('a lost connection keeps the part that arrived', () => {
     const lost: AiFailure = { status: 'unavailable', reason: 'hub-unreachable' }
     expect(lastAnswer(settle(write(play(say('ciao')), 'Ciao'), lost))).toMatchObject({
-      text: 'Ciao',
+      parts: partsOf('Ciao'),
       end: { kind: 'failed', failure: lost },
     })
   })
@@ -248,7 +249,7 @@ describe('a redo that brings no answer', () => {
 
   it('keeps the new words when some had arrived', () => {
     const state = reduceChat(write(redo(), 'Nuova'), { type: 'stopped' })
-    expect(lastAnswer(state)).toMatchObject({ text: 'Nuova', end: { kind: 'stopped' } })
+    expect(lastAnswer(state)).toMatchObject({ parts: partsOf('Nuova'), end: { kind: 'stopped' } })
     expect(state.notice).toBeNull()
   })
 

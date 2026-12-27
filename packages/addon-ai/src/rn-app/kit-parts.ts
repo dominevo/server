@@ -14,10 +14,12 @@ function part<T>(value: T | undefined, name: string): T {
 }
 
 export const ActionSheet = part(kit.ActionSheet, 'ActionSheet')
+export const Button = part(kit.Button, 'Button')
 export const CONTROL = part(kit.CONTROL, 'CONTROL')
 export const ICON = part(kit.ICON, 'ICON')
 export const MODAL_DISMISS_SETTLE_MS = part(kit.MODAL_DISMISS_SETTLE_MS, 'MODAL_DISMISS_SETTLE_MS')
 export const SCREEN_GUTTER = part(kit.SCREEN_GUTTER, 'SCREEN_GUTTER')
+export const TABULAR = part(kit.TABULAR, 'TABULAR')
 export const useDateLocale = part(kit.useDateLocale, 'useDateLocale')
 export const useKitAi = part(kit.useKitAi, 'useKitAi')
 export const useKitCatalog = part(kit.useKitCatalog, 'useKitCatalog')

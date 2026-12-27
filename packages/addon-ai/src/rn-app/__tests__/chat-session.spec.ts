@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { partsOf } from '../chat-model.js'
 import { type ChatSession, createChatSession } from '../chat-session.js'
 import { FakeEngine } from './host-stubs/fake-engine.js'
 
@@ -35,12 +36,12 @@ describe('one run', () => {
   it('shows the pieces as they come and ends with the answer', async () => {
     say('ciao')
     engine.write('Ci')
-    expect(session.state().exchanges[0]?.answer).toEqual({ phase: 'writing', text: 'Ci' })
+    expect(session.state().exchanges[0]?.answer).toEqual({ phase: 'writing', parts: partsOf('Ci') })
     now = 1900
     engine.finish('Ciao!')
     await heard()
     expect(session.state().exchanges[0]?.answer).toMatchObject({
-      text: 'Ciao!',
+      parts: partsOf('Ciao!'),
       end: { kind: 'done', durationMs: 1900 },
     })
   })
@@ -60,7 +61,7 @@ describe('one run', () => {
     session.stop()
     expect(engine.runs[0]?.cancelled).toBe(true)
     expect(session.state().exchanges[0]?.answer).toMatchObject({
-      text: 'Ciao',
+      parts: partsOf('Ciao'),
       end: { kind: 'stopped' },
     })
   })
@@ -142,11 +143,11 @@ describe('consent', () => {
     await heard()
     engine.answer = { state: 'consent-needed', reach: 'hub-cloud' }
     session.redo()
-    expect(session.state().exchanges[0]?.answer).toMatchObject({ text: 'Ciao!' })
+    expect(session.state().exchanges[0]?.answer).toMatchObject({ parts: partsOf('Ciao!') })
     engine.consent('declined')
     await heard()
     expect(engine.runs).toHaveLength(1)
-    expect(session.state().exchanges[0]?.answer).toMatchObject({ text: 'Ciao!' })
+    expect(session.state().exchanges[0]?.answer).toMatchObject({ parts: partsOf('Ciao!') })
   })
 })
 

@@ -2,9 +2,9 @@
  * tokens — the scales the screens build their StyleSheets from, typed by the kit's own theme so a scale the kit
  * changes stops compiling instead of drifting. Colours always come from `useKitTheme()`.
  */
-import type { KitTheme } from '@dominevo/viewer-kit'
+import type { ColorTokens, KitTheme, ThemeMode } from '@dominevo/viewer-kit'
 
-export { CONTROL, ICON, SCREEN_GUTTER } from './kit-parts.js'
+export { CONTROL, ICON, SCREEN_GUTTER, TABULAR } from './kit-parts.js'
 
 export const SPACING: KitTheme['spacing'] = {
   xs: 2,
@@ -25,3 +25,8 @@ export const TYPOGRAPHY: KitTheme['typography'] = {
 export const COLUMN_WIDTH = 720
 /** The text of a message, the question and the answer alike. */
 export const MESSAGE_TEXT = { fontSize: TYPOGRAPHY.size.lg, lineHeight: SPACING['2xl'] } as const
+
+/** The amber as a word: on a light page `primary` is too pale to be read, and the kit's dark amber takes its place. */
+export function accentInk(mode: ThemeMode, colors: ColorTokens): string {
+  return mode === 'light' ? colors.warningFill : colors.primary
+}

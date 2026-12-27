@@ -3,18 +3,22 @@
  * a live region, or a screen reader would read it all again at every piece; `SpokenStatus` says when it is ready.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Cursor } from './Cursor.js'
 import { whoOf } from './chat-answerer.js'
 import type { AnswerEnd, Answer as ChatAnswer } from './chat-model.js'
 import { answerText } from './chat-model.js'
 import { failureNote, type NoteAction } from './chat-notes.js'
 import { useDateLocale } from './kit-parts.js'
+import { Markup } from './markup/Markup.js'
+import { type SpokenActions, SpokenActionsContext } from './markup/markup-actions.js'
 import { NoteCard } from './NoteCard.js'
-import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
+import { MESSAGE_TEXT, SPACING, TYPOGRAPHY } from './tokens.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 import { usePassed } from './use-passed.js'
+import { useStable } from './use-stable.js'
 
 /** After this long without a word, say why it takes time. */
 const SLOW_MS = 3_000
@@ -95,11 +99,6 @@ function EndLine({ end, onRedo }: EndLineProps): React.JSX.Element | null {
   )
 }
 
-function Cursor(): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return <View style={[styles.cursor, { backgroundColor: colors.primary }]} />
-}
-
 export function Answer(props: AnswerProps): React.JSX.Element {
   const { answer, onRedo, onSettings, onMenu, onCopy } = props
   const { colors } = useKitTheme()
@@ -111,29 +110,48 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   const failed = answer.phase === 'ended' && answer.end.kind === 'failed' ? answer.end : null
   usePassed(failed?.limit ?? null)
   const act = (action: NoteAction): void => (action === 'retry' ? onRedo?.() : onSettings())
-  const actions = [
-    { name: 'copy', label: text('chat.copy') },
-    ...(onRedo === undefined ? [] : [{ name: 'redo', label: text('chat.redo') }]),
-  ]
+  const parts = answer.phase === 'waiting' ? [] : answer.parts
+  const redoable = onRedo !== undefined
+  const copyLabel = text('chat.copy')
+  const redoLabel = text('chat.redo')
+  const onSpoken = useStable((name: string) => (name === 'redo' ? onRedo?.() : onCopy()))
+  // The same object until the answer ends: every block of it is drawn again with another one.
+  const spoken = useMemo<SpokenActions>(
+    () =>
+      ended
+        ? {
+            accessibilityActions: [
+              { name: 'copy', label: copyLabel },
+              ...(redoable ? [{ name: 'redo', label: redoLabel }] : []),
+            ],
+            onAccessibilityAction: ({ nativeEvent }) => onSpoken(nativeEvent.actionName),
+          }
+        : {},
+    [ended, redoable, copyLabel, redoLabel, onSpoken],
+  )
   return (
     <View style={styles.root} aria-busy={!ended} testID="chat-answer">
       {ended && words === '' ? null : (
         <Pressable
           testID="chat-answer-text"
-          accessibilityRole="text"
+          // A screen reader goes from block to block, each with the actions of the answer.
+          accessible={false}
           focusable={false}
           disabled={!ended}
-          accessibilityActions={ended ? actions : []}
-          onAccessibilityAction={({ nativeEvent }) =>
-            nativeEvent.actionName === 'redo' ? onRedo?.() : onCopy()
-          }
           onLongPress={onMenu}
           style={styles.words}
         >
-          <Text style={[MESSAGE_TEXT, { color: colors.foreground }]}>
-            {words}
-            {ended ? null : <Cursor />}
-          </Text>
+          {parts.length === 0 ? (
+            <Text style={MESSAGE_TEXT}>
+              <Cursor />
+            </Text>
+          ) : (
+            <SpokenActionsContext value={spoken}>
+              {parts.map((part, index) => (
+                <Markup key={index} text={part.text} open={!ended && index === parts.length - 1} />
+              ))}
+            </SpokenActionsContext>
+          )}
         </Pressable>
       )}
       {slow ? (
@@ -164,7 +182,7 @@ const LINE_TEXT = { fontSize: TYPOGRAPHY.size.sm, lineHeight: SPACING.xl } as co
 
 const styles = StyleSheet.create({
   root: { gap: SPACING.sm },
-  words: { marginLeft: SPACING.sm, marginRight: SPACING['2xl'] },
+  words: { marginHorizontal: SPACING.sm, gap: SPACING.lg },
   line: {
     marginLeft: SPACING.sm,
     marginRight: SPACING['2xl'],
@@ -173,11 +191,5 @@ const styles = StyleSheet.create({
   lineText: LINE_TEXT,
   row: { flexDirection: 'row', marginLeft: SPACING.sm, marginRight: SPACING['2xl'] },
   redo: { fontWeight: TYPOGRAPHY.weight.bold },
-  cursor: {
-    width: SPACING.md,
-    height: TYPOGRAPHY.size.lg,
-    marginLeft: SPACING.sm,
-    borderRadius: RADIUS.sm / 2,
-  },
   note: { marginTop: SPACING.md },
 })

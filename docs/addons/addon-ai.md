@@ -231,7 +231,7 @@ The gates, the reach rules, the bounds and the chat's wire are in
 
 ## The Chat app (`src/rn-app`)
 
-The text-only Chat of the viewer: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
+The Chat of the viewer, where one writes and reads text: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
 `dist/rn-app/` and declares through `app-source`, on the hub only.
 
 - **Declared by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `true`; set to `false`, `listApps` answers
@@ -248,6 +248,25 @@ The text-only Chat of the viewer: a React Native plugin (`docs/architecture/nati
   its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
   React, so a second tap on Send finds the first one's run already there. The screens only draw. A redo that ends
   without a word puts the answer it was to replace back, and says why above the field.
+- **An answer is a list of parts** (`AnswerPart`), so that something other than words can stand in one later. There is
+  one kind today, `markup`: the Markdown the model wrote, which is also what is copied and sent back with the next
+  message.
+- **Markdown is read and drawn by the app itself** (`markup/`), with no dependency and nothing of the kit above its
+  `hostApi`. `blocks.ts`, `inline.ts`, `href.ts` and `table.ts` are pure; the `.tsx` files only draw. The instructions of
+  the chat (`chat-instructions.ts`) allow Markdown and forbid HTML and pictures, but nothing relies on the model obeying.
+  - **Only the last block can change while an answer grows.** A line that may still become something else (`#`, a fence,
+    the names of a table) is held back until it is decided. The finished blocks are therefore not drawn again, and the
+    growing one at most ten times a second (`use-paced.ts`). `blocks.spec.ts` checks it on every prefix of an answer; a
+    new construct must keep it true, and must read a text in a time that grows with its length alone ("soon done").
+  - **Nothing in an answer is loaded or opened by itself.** HTML stays the text it is, except `<br>`; a picture and a
+    formula stay as written. Only `http`, `https` and `mailto` addresses on the short list of `href.ts` become links, the
+    others stay as written; a tap shows the host and the whole address before anything opens. `privacy.spec.ts` fails when a source names something that loads
+    or draws an address.
+  - **A table** is a grid when each column has room, else it scrolls sideways and opens on the whole screen
+    (`TablePage.tsx`), where it can be searched and copied as tab-separated text. The app has one toolbar at a time: the
+    opened table puts its own in place of the chat's. What is open belongs to one chat (`use-answer-pages.tsx`).
+  - **A screen reader goes from block to block**: a heading is a heading, a row is read as "column: value", and each
+    block has the actions of the answer.
 - **Leaving ends it.** The app does not use `useKitKeepFrame`: closing it unmounts the screen, which stops the run and
   forgets the conversation. So does signing out or another person, also in a frame that stays mounted
   (`use-person-gone.ts`). The limit: the kit names no person, so the app watches the kit's per-person store, which is
@@ -264,6 +283,7 @@ The text-only Chat of the viewer: a React Native plugin (`docs/architecture/nati
 - **`hostApi` 29 is the lowest that fits**: every kit export the app uses is there, and `chat` of `useKitAi` is missing
   at 28. Using a newer export raises the number here, in `CHAT_HOST_API` and in the text of `kit-parts.ts`.
 - **The specs steer a fake assistant** (`__tests__/host-stubs/fake-engine.ts`); the pictures of the app use the same one.
+  `plugin-bundle.spec.ts` builds the bundles and runs them as the viewer does, on a host with only what the app may use.
 
 ## Testing
 

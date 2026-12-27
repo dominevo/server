@@ -40,10 +40,24 @@ export type AnswerEnd =
     }
   | KeptEnd
 
+/**
+ * One piece of an answer. All an engine writes today is Markdown; an answer is a list so that a piece of another kind
+ * takes its place between two texts.
+ */
+export interface AnswerPart {
+  readonly kind: 'markup'
+  /** As the engine wrote it. */
+  readonly text: string
+}
+
 export type Answer =
   | { readonly phase: 'waiting'; readonly since: number }
-  | { readonly phase: 'writing'; readonly text: string }
-  | { readonly phase: 'ended'; readonly text: string; readonly end: AnswerEnd }
+  | { readonly phase: 'writing'; readonly parts: readonly AnswerPart[] }
+  | {
+      readonly phase: 'ended'
+      readonly parts: readonly AnswerPart[]
+      readonly end: AnswerEnd
+    }
 
 /** A message of the person and the answer to it. */
 export interface Exchange {
@@ -120,9 +134,14 @@ export function canRedo(state: ChatState): boolean {
   return state.run === null && !state.asking && state.exchanges.length > 0
 }
 
-/** The text of an answer so far. */
+/** What an engine wrote, as parts. */
+export function partsOf(text: string): readonly AnswerPart[] {
+  return text === '' ? [] : [{ kind: 'markup', text }]
+}
+
+/** The text of an answer so far, as it is copied and sent along with the next question. */
 export function answerText(answer: Answer): string {
-  return answer.phase === 'waiting' ? '' : answer.text
+  return answer.phase === 'waiting' ? '' : answer.parts.map(({ text }) => text).join('\n\n')
 }
 
 /** A message that no engine would take again: sent along, it would stop the next one too. */
@@ -158,7 +177,7 @@ function ended(state: ChatState, end: KeptEnd): ChatState {
   const replaced = state.run?.replaced ?? null
   if (text === '' && replaced !== null)
     return { ...withLastAnswer(state, replaced), run: null, notice: { kind: 'kept', end } }
-  return { ...withLastAnswer(state, { phase: 'ended', text, end }), run: null }
+  return { ...withLastAnswer(state, { phase: 'ended', parts: partsOf(text), end }), run: null }
 }
 
 function noticeOf(failure: AiFailure): ChatNotice | null {
@@ -207,7 +226,10 @@ function settled(
     truncated: outcome.truncated,
     droppedTurns: outcome.droppedTurns,
   }
-  return { ...withLastAnswer(state, { phase: 'ended', text: outcome.text, end }), run: null }
+  return {
+    ...withLastAnswer(state, { phase: 'ended', parts: partsOf(outcome.text), end }),
+    run: null,
+  }
 }
 
 export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
@@ -250,7 +272,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
     }
     case 'progress':
       if (state.run?.id !== event.runId || event.progress.text === '') return state
-      return withLastAnswer(state, { phase: 'writing', text: event.progress.text })
+      return withLastAnswer(state, { phase: 'writing', parts: partsOf(event.progress.text) })
     case 'settled':
       if (state.run?.id !== event.runId) return state
       return settled(state, state.run, event.outcome, event.now)

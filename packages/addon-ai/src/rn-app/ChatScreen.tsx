@@ -4,17 +4,20 @@
  */
 import { KitScreenScroll, ScreenToolbar, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import React, { useRef } from 'react'
-import { Platform, StyleSheet, type TextInputHandle, View, type ViewHandle } from 'react-native'
+import { Platform, StyleSheet, View, type ViewHandle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Composer } from './Composer.js'
 import { canRedo } from './chat-model.js'
 import { noticeNote } from './chat-notes.js'
 import { useDateLocale } from './kit-parts.js'
+import { MarkupActionsContext } from './markup/markup-actions.js'
 import { NewChat } from './NewChat.js'
 import { SpokenStatus } from './SpokenStatus.js'
+import { TablePage } from './TablePage.js'
 import { Transcript } from './Transcript.js'
 import { COLUMN_WIDTH, SCREEN_GUTTER, SPACING } from './tokens.js'
 import { useAnswerMenu } from './use-answer-menu.js'
+import { useAnswerPages } from './use-answer-pages.js'
 import { useChatSession } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
 import { useFollow } from './use-follow.js'
@@ -38,7 +41,6 @@ export function ChatScreen(): React.JSX.Element {
   const view = useChatSession()
   const { state, session, answerer } = view
   const root = useRef<ViewHandle | null>(null)
-  const input = useRef<TextInputHandle | null>(null)
   const keyboard = useKeyboardOverlap(root)
   const follow = useFollow()
 
@@ -47,6 +49,7 @@ export function ChatScreen(): React.JSX.Element {
     session.redo()
   })
   const menu = useAnswerMenu(state, session, redo)
+  const pages = useAnswerPages(state.chatId)
   const openMenu = useStable(menu.open)
   const copy = useStable(menu.copy)
   const openSettings = useStable(view.openSettings)
@@ -65,17 +68,12 @@ export function ChatScreen(): React.JSX.Element {
     follow.resume()
     session.send()
   }
-  const pick = (suggestion: string): void => {
-    session.type(suggestion)
-    input.current?.focus()
-  }
 
   const said = state.notice
   usePassed(said?.kind === 'kept' && said.end.kind === 'failed' ? said.end.limit : null)
   const notice =
     said === null ? null : noticeNote(said, answerer, Date.now(), locale, Platform.OS === 'web')
   const fresh = state.exchanges.length === 0
-  const loading = answerer.kind === 'checking'
   const nobody = answerer.kind === 'none' || view.late
   const canSend = answerer.kind === 'ready' && !state.asking && state.draft.trim() !== ''
   const paddingBottom = Math.max(keyboard, insets.bottom) + SPACING.lg
@@ -86,61 +84,89 @@ export function ChatScreen(): React.JSX.Element {
       testID="chat"
       style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
     >
-      <ScreenToolbar
-        title={text('chat.title')}
-        actions={
-          fresh
-            ? []
-            : [{ id: 'new', icon: 'plus', label: text('chat.new'), onPress: () => void renew() }]
-        }
-      />
-      <WhoAnswers view={view} />
-      <KitScreenScroll
-        ref={follow.ref}
-        testID="chat-scroll"
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}
-        maintainVisibleContentPosition={KEEP_PLACE}
-        onScroll={follow.onScroll}
-        onContentSizeChange={follow.onResize}
-        onLayout={follow.onResize}
-      >
-        {fresh ? null : (
-          <Transcript
-            key={state.chatId}
-            exchanges={state.exchanges}
-            redoable={canRedo(state)}
-            onEarlier={follow.shift}
-            onRedo={redo}
-            onSettings={openSettings}
-            onMenu={openMenu}
-            onCopy={copy}
-          />
-        )}
-        {fresh && !nobody ? <NewChat loading={loading} onPick={pick} /> : null}
-      </KitScreenScroll>
-      <View style={styles.composer}>
-        <Composer
-          ref={input}
-          draft={state.draft}
-          note={notice}
-          writing={state.run !== null}
-          canSend={canSend}
-          onType={session.type}
-          onSend={send}
-          onStop={session.stop}
+      {pages.table === null ? (
+        <ScreenToolbar
+          title={text('chat.title')}
+          actions={
+            fresh
+              ? []
+              : [{ id: 'new', icon: 'plus', label: text('chat.new'), onPress: () => void renew() }]
+          }
         />
+      ) : (
+        <ScreenToolbar
+          title={text('chat.table.title')}
+          onBack={pages.closeTable}
+          actions={[
+            {
+              id: 'copy-table',
+              icon: 'copy',
+              label: text('chat.table.copy'),
+              onPress: pages.copyTable,
+            },
+          ]}
+        />
+      )}
+      <View style={styles.body}>
+        {/* Under an opened table the chat keeps its place, and is not read. */}
+        <View aria-hidden={pages.table !== null} style={styles.body}>
+          <WhoAnswers view={view} />
+          <KitScreenScroll
+            ref={follow.ref}
+            testID="chat-scroll"
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            maintainVisibleContentPosition={KEEP_PLACE}
+            onScroll={follow.onScroll}
+            onContentSizeChange={follow.onResize}
+            onLayout={follow.onResize}
+          >
+            {fresh ? null : (
+              <MarkupActionsContext value={pages.actions}>
+                <Transcript
+                  key={state.chatId}
+                  exchanges={state.exchanges}
+                  redoable={canRedo(state)}
+                  onEarlier={follow.shift}
+                  onRedo={redo}
+                  onSettings={openSettings}
+                  onMenu={openMenu}
+                  onCopy={copy}
+                />
+              </MarkupActionsContext>
+            )}
+            {fresh && !nobody ? <NewChat /> : null}
+          </KitScreenScroll>
+          <View style={styles.composer}>
+            <Composer
+              draft={state.draft}
+              note={notice}
+              writing={state.run !== null}
+              canSend={canSend}
+              onType={session.type}
+              onSend={send}
+              onStop={session.stop}
+            />
+          </View>
+        </View>
+        {pages.table === null ? null : (
+          <MarkupActionsContext value={pages.actions}>
+            <TablePage table={pages.table} onClose={pages.closeTable} />
+          </MarkupActionsContext>
+        )}
       </View>
       <SpokenStatus state={state} notice={notice} />
       {menu.sheet}
+      {pages.linkSheet}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  body: { flex: 1 },
   scroll: { flex: 1 },
   content: {
     flexGrow: 1,

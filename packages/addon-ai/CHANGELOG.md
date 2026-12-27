@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Chat: answers are drawn with headings, lists, quotes, code with its own Copy, and tables; a wide table opens on the whole screen with search, and a link shows its address before it opens. A new chat starts empty.
+
 ## [0.1.9] - 2026-12-26
 
 ### Added

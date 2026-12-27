@@ -5,7 +5,14 @@
  */
 import type { KitTextVars } from '@dominevo/viewer-kit'
 import type { ReactNode, Ref } from 'react'
-import { createElement, useImperativeHandle, useMemo, useRef, useSyncExternalStore } from 'react'
+import {
+  createElement,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
 import { FakeEngine } from './fake-engine.js'
 
 interface Common {
@@ -17,6 +24,15 @@ export interface FakeHost {
   engine: FakeEngine
   settingsOpened: number
   copied: string[]
+  /** The clipboard refuses. */
+  copyFails: boolean
+  /** Each address handed to the system. */
+  addresses: string[]
+  /** Nothing on this device can open it. */
+  openFails: boolean
+  notices: string[]
+  /** The Back of the shell, while a piece of the app answers it. */
+  back: (() => boolean) | null
   /** What the person says when asked. */
   sure: boolean
   confirms: number
@@ -54,6 +70,11 @@ const blank = (): FakeHost => ({
   engine: new FakeEngine(),
   settingsOpened: 0,
   copied: [],
+  copyFails: false,
+  addresses: [],
+  openFails: false,
+  notices: [],
+  back: null,
   sure: true,
   confirms: 0,
   toEnd: 0,
@@ -86,6 +107,11 @@ export function resetHost(): void {
 // react-native -------------------------------------------------------------------------------------------------------
 
 interface BoxProps extends Common {
+  readonly accessible?: boolean
+  readonly accessibilityRole?: string
+  readonly accessibilityActions?: readonly { readonly name: string }[]
+  readonly onAccessibilityAction?: (event: object) => void
+  readonly onKeyDown?: (event: unknown) => void
   readonly accessibilityLabel?: string
   readonly onPress?: () => void
   readonly onLongPress?: () => void
@@ -111,6 +137,12 @@ function bottomOf(style: unknown): number | undefined {
   return typeof style.paddingBottom === 'number' ? style.paddingBottom : undefined
 }
 
+/** The styles of a list of them, the later ones over the earlier. */
+function styleOf(style: unknown): Readonly<Record<string, unknown>> {
+  if (Array.isArray(style)) return Object.assign({}, ...style.map(styleOf))
+  return typeof style === 'object' && style !== null ? { ...style } : {}
+}
+
 const box =
   (tag: string) =>
   (props: BoxProps): ReactNode => {
@@ -134,6 +166,17 @@ const box =
         ref: element,
         'data-testid': testID,
         'data-padding-bottom': bottomOf(props.style),
+        'data-text-align': styleOf(props.style).textAlign,
+        'data-font': styleOf(props.style).fontFamily,
+        'data-role': props.accessibilityRole,
+        'data-accessible': props.accessible,
+        'data-actions': props.accessibilityActions?.map(({ name }) => name).join(' '),
+        // A screen reader does the first action of the block.
+        onDoubleClick: () =>
+          props.onAccessibilityAction?.({
+            nativeEvent: { actionName: props.accessibilityActions?.[0]?.name },
+          }),
+        onKeyDown: props.onKeyDown,
         'aria-label': props.accessibilityLabel,
         'aria-live': props['aria-live'],
         'aria-busy': props['aria-busy'],
@@ -178,7 +221,7 @@ interface ScrollProps extends Common, ScrollCalls {
 }
 
 function Scroll({ children, testID, ref, ...calls }: ScrollProps): ReactNode {
-  host.scroll = calls
+  if (testID === 'chat-scroll') host.scroll = calls
   useImperativeHandle(
     ref,
     () => ({
@@ -197,6 +240,7 @@ export const reactNative = {
   View: box('div'),
   Text: box('span'),
   Pressable: box('div'),
+  ScrollView: box('div'),
   TextInput,
   StyleSheet: { create: <T>(styles: T): T => styles },
   Platform: { OS: 'web' },
@@ -207,7 +251,13 @@ export const reactNative = {
       return { remove: () => void host.keyboard.delete(name) }
     },
   },
-  useWindowDimensions: () => WINDOW,
+  Linking: {
+    openURL: (url: string) => {
+      host.addresses.push(url)
+      return host.openFails ? Promise.reject(new Error('nothing opens it')) : Promise.resolve()
+    },
+  },
+  useWindowDimensions: () => ({ ...WINDOW, fontScale: 1 }),
 }
 
 // the kit ------------------------------------------------------------------------------------------------------------
@@ -228,6 +278,23 @@ interface Action {
   readonly onPress: () => void
 }
 
+interface ToolbarProps {
+  readonly title: string
+  readonly actions: readonly Action[]
+  readonly onBack?: () => void
+}
+interface LabelledProps {
+  readonly label: string
+  readonly testID?: string
+  readonly onPress: () => void
+}
+interface SearchProps {
+  readonly value: string
+  readonly placeholder?: string
+  readonly testID?: string
+  readonly onChange: (value: string) => void
+}
+
 const button = ({ id, label, onPress }: Action): ReactNode =>
   createElement(
     'button',
@@ -246,14 +313,23 @@ export const kit = {
   useKitClipboard: () => ({
     copy: (text: string) => {
       host.copied.push(text)
-      return Promise.resolve(true)
+      return Promise.resolve(!host.copyFails)
     },
   }),
   useConfirm: () => () => {
     host.confirms += 1
     return Promise.resolve(host.sure)
   },
-  useNotice: () => () => undefined,
+  useNotice:
+    () =>
+    ({ title }: { readonly title: string }) =>
+      void host.notices.push(title),
+  useHostBack: (handler: () => boolean) => {
+    useEffect(() => {
+      host.back = handler
+      return () => void (host.back = null)
+    })
+  },
   useKitAi: () => {
     useSyncExternalStore(
       (listener) => {
@@ -282,12 +358,29 @@ export const kit = {
   ICON: { sm: 14, md: 16, lg: 18 },
   Icon: ({ name }: { readonly name: string }): ReactNode =>
     createElement('i', { 'data-icon': name }),
+  Button: ({ label, testID, onPress }: LabelledProps): ReactNode =>
+    createElement('button', { type: 'button', 'data-testid': testID, onClick: onPress }, label),
+  EmptyState: ({ title }: { readonly title: string }): ReactNode => createElement('p', null, title),
+  SearchField: (props: SearchProps): ReactNode =>
+    createElement('input', {
+      'data-testid': props.testID,
+      value: props.value,
+      placeholder: props.placeholder,
+      onChange: (event: { readonly target: { readonly value: string } }) =>
+        props.onChange(event.target.value),
+    }),
+  SheetHeader: ({ title }: { readonly title: string }): ReactNode =>
+    createElement('h2', null, title),
+  SheetModal: (props: Common & { readonly visible: boolean }): ReactNode =>
+    props.visible ? createElement('div', { 'data-testid': props.testID }, props.children) : null,
+  TABULAR: { fontVariant: ['tabular-nums'] },
   SkeletonBox: (): ReactNode => createElement('i', { 'data-skeleton': true }),
   KitScreenScroll: Scroll,
-  ScreenToolbar: (props: { readonly title: string; readonly actions: readonly Action[] }) =>
+  ScreenToolbar: (props: ToolbarProps) =>
     createElement(
       'header',
       null,
+      props.onBack === undefined ? null : button({ id: 'back', label: '<', onPress: props.onBack }),
       createElement('h1', null, props.title),
       props.actions.map(button),
     ),

@@ -3,7 +3,7 @@
  * and Shift+Enter breaks the line; where one types on glass Enter breaks the line.
  */
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
-import React, { type Ref, useState } from 'react'
+import React, { useState } from 'react'
 import {
   type KeyPressEvent,
   Platform,
@@ -11,7 +11,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  type TextInputHandle,
   View,
 } from 'react-native'
 import type { Note } from './chat-notes.js'
@@ -20,7 +19,6 @@ import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 
 export interface ComposerProps {
-  readonly ref?: Ref<TextInputHandle>
   readonly draft: string
   /** Why the message was not sent. */
   readonly note: Note | null
@@ -43,7 +41,7 @@ function isSend({ nativeEvent }: KeyPressEvent): boolean {
 }
 
 export function Composer(props: ComposerProps): React.JSX.Element {
-  const { ref, draft, note, writing, canSend, onType, onSend, onStop } = props
+  const { draft, note, writing, canSend, onType, onSend, onStop } = props
   const { colors, mode } = useKitTheme()
   const text = useChatText()
   const device = useDeviceNoun()
@@ -78,7 +76,6 @@ export function Composer(props: ComposerProps): React.JSX.Element {
             <Text aria-hidden style={[styles.input, styles.mirror]}>{`${draft}\u200b`}</Text>
           ) : null}
           <TextInput
-            ref={ref}
             testID="chat-input"
             accessibilityLabel={text('chat.placeholder')}
             multiline

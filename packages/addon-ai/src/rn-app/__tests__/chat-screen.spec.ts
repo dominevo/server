@@ -42,17 +42,15 @@ describe('a new chat', () => {
   it('says who answers and that nothing is kept; there is no "Nuova" yet', () => {
     mount()
     expect(it_('chat-who')).toBe('Risponde il tuo hub')
-    expect(it_('chat-scroll')).toContain('Questa chat non viene conservata.')
+    expect(it_('chat-scroll')).toBe('Le chat non vengono conservate')
     expect(view.queryByTestId('action-new')).toBeNull()
     expect(isOff('chat-send')).toBe(true)
   })
 
-  it('a suggestion goes into the field and sends nothing', () => {
+  it('is as empty while nobody has said who answers', () => {
+    host.engine.answer = { state: 'unknown' }
     mount()
-    press('chat.suggest.ideas')
-    expect(field()).toBe('Dammi tre idee per la cena')
-    expect(host.engine.runs).toHaveLength(0)
-    expect(isOff('chat-send')).toBe(false)
+    expect(it_('chat-scroll')).toBe('Le chat non vengono conservate')
   })
 })
 

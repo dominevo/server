@@ -11,7 +11,7 @@ import { ChatRequestSchema } from '../assist/chat-contract.js'
 import { answererOf } from '../rn-app/chat-answerer.js'
 import { CHAT_INSTRUCTIONS } from '../rn-app/chat-instructions.js'
 import { reachedLimit } from '../rn-app/chat-limit.js'
-import type { AnswerEnd } from '../rn-app/chat-model.js'
+import { type AnswerEnd, partsOf } from '../rn-app/chat-model.js'
 import { failureNote, type Note, nobodyNote, unavailableNote } from '../rn-app/chat-notes.js'
 import { type ChatSession, createChatSession } from '../rn-app/chat-session.js'
 import wire from './fixtures/ai-chat-wire.json'
@@ -103,7 +103,7 @@ describe('a conversation', () => {
     expect(app.session.state().exchanges.map(({ answer }) => answer)).toEqual(
       ['Hello there.', 'Hello there.'].map((text) => ({
         phase: 'ended',
-        text,
+        parts: partsOf(text),
         end: expect.objectContaining({ kind: 'done', reach: 'hub-local' }),
       })),
     )
