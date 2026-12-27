@@ -1,12 +1,12 @@
 /** The devices a rule finds now. What did not answer is said: it is never "nothing". */
-import { type DeviceRule, readDeviceRule, type ResolvedWidget } from '@dominevo/types'
+import { type DeviceRule, type ResolvedWidget, readDeviceRule } from '@dominevo/types'
 import { CircleCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutoWidgets } from '../data/auto-widgets'
 import type { AutoRow } from '../data/pressed-rows'
 import { AutoListRow } from './AutoListRow'
-import { answerOf, AutoState, MayBeOld, NotAllRead } from './AutoState'
+import { AutoState, answerOf, MayBeOld, NotAllRead } from './AutoState'
 import { ListTile } from './ListTile'
 import { allWellText, KIND_ICONS, ruleName } from './rule-texts'
 import { type CoreWidgetProps, textSetting } from './widget-props'
@@ -62,10 +62,13 @@ export interface AutoListBodyProps {
   readonly rows: readonly AutoRow[]
   /** It could not be read again. */
   readonly stale: boolean
+  /** A press on a row opens the card of its device. */
+  readonly opensCards?: boolean
   readonly onPress: (deviceId: number, sent: boolean) => void
 }
 
-export function AutoListBody({ rule, answer, rows, stale, onPress }: AutoListBodyProps): ReactNode {
+export function AutoListBody(props: AutoListBodyProps): ReactNode {
+  const { rule, answer, rows, stale, opensCards = false, onPress } = props
   const { t } = useTranslation()
   const { matched, checked, unread } = answer
   if (rows.length === 0) return <NothingFound rule={rule} answer={answer} stale={stale} />
@@ -79,6 +82,7 @@ export function AutoListBody({ rule, answer, rows, stale, onPress }: AutoListBod
             kind={rule.kind}
             row={row}
             number={answer}
+            opensCard={opensCards}
             onPress={(sent) => onPress(row.deviceId, sent)}
           />
         ))}
@@ -122,6 +126,7 @@ export function AutoListWidget({ widget }: CoreWidgetProps): ReactNode {
         answer={answer}
         rows={auto.rowsOf(widget.id)}
         stale={auto.stale}
+        opensCards={widget.tap === undefined}
         onPress={(deviceId, sent) => auto.pressed(widget.id, deviceId, sent)}
       />
     </ListTile>

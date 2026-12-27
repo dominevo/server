@@ -5,7 +5,8 @@
  * sidebar and top bar but drops what the shell owns (account, theme, language,
  * release). A page framed without a hello, or opened standalone, is unchanged. The
  * hook announces `ready` once, routes a `navigate` message, and reports the current
- * path so the drawer marks the active entry.
+ * path so the drawer marks the active entry. A `hello` or a theme that came before the page was
+ * mounted counts too (`lib/app-shell-greeting.ts`).
  */
 import { useThemeMode } from '@dominevo/ui-library'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -16,6 +17,7 @@ import {
   shellPathOf,
   shellSenderOf,
 } from '../lib/app-shell-bridge'
+import { shellGreeting } from '../lib/app-shell-greeting'
 
 /** A search the shell asked for; `id` changes on every request so the same text can be asked twice. */
 export interface ShellSearchRequest {
@@ -34,7 +36,7 @@ export function useAppShell(): AppShellState {
   const path = shellPathOf(location)
   const latestPath = useRef(path)
   latestPath.current = path
-  const [framed, setFramed] = useState(false)
+  const [framed, setFramed] = useState(() => shellGreeting().framed)
   const [search, setSearch] = useState<ShellSearchRequest | null>(null)
   const theme = useThemeMode()
   const setMode = theme?.setMode
@@ -54,6 +56,9 @@ export function useAppShell(): AppShellState {
       } else if (message.type === 'theme') setMode?.(message.mode)
     }
     window.addEventListener('message', listener)
+    const early = shellGreeting()
+    if (early.framed) setFramed(true)
+    if (early.mode !== null) setMode?.(early.mode)
     // `ready` asks the shell for its hello; the listener is attached first so the answer is not missed.
     send?.({ dominevo: 'app-bridge', v: 1, type: 'ready', path: latestPath.current })
     return () => window.removeEventListener('message', listener)

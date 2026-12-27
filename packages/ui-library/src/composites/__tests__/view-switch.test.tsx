@@ -237,6 +237,8 @@ describe('ViewSwitch', () => {
     const picked = screen.getByRole('radio', { name: 'Colour 2' })
     expect(picked.getAttribute('aria-checked')).toBe('true')
     expect(picked.className).toMatch(/\bbg-danger\b/)
+    // Room for the ring around the first dot: a scrolling form clips what is outside the group.
+    expect(screen.getByRole('radiogroup').className).toMatch(/\bp-1\b/)
     expect(picked.querySelector('svg')).not.toBeNull()
     expect(screen.getByRole('radio', { name: 'Colour 1' }).querySelector('svg')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Colour 3' }))

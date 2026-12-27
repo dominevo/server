@@ -64,10 +64,11 @@ export interface WidgetCellProps {
 export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
   const answers = useAnswers(widget)
   const labelOf = useWidgetLabel(usePageTilesContext())
-  const Core = coreWidgetOf(widget)?.component
+  const core = coreWidgetOf(widget)
+  const Core = core?.component
   if (!Core && widget.source !== 'addon') return <UnknownWidget widget={widget} />
   return (
-    <TapCell widget={widget} name={labelOf(widget)}>
+    <TapCell widget={widget} name={labelOf(widget)} usual={core?.usualTap ?? 'own'}>
       <CellBoundary
         name={`widget ${widget.widgetId}`}
         drawnFrom={[widget, ...answers]}

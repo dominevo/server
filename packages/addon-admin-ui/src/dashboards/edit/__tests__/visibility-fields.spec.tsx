@@ -157,6 +157,19 @@ describe('the condition', () => {
     expect(done()).toBeUndefined()
   })
 
+  it('that the hub cannot check says so, and why', async () => {
+    const when: AutomationWhen = { kind: 'device-fault-is', deviceId: 101, codes: [] }
+    await openRule({ visible: { when }, caller: 'bob', verdict: 'unknown' })
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'It cannot be checked now, so the widget shows. A device in the condition is no longer there, or you cannot see it.',
+    )
+  })
+
+  it('that holds says nothing', async () => {
+    await openRule({ visible: { when: WHEN }, verdict: 'shown' })
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('is left as it is by who is not an admin', async () => {
     const done = await openRule({ visible: { when: WHEN }, caller: 'bob' })
     expect(screen.queryByRole('switch', { name: 'Only if…' })).toBeNull()

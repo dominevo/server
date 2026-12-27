@@ -1,13 +1,13 @@
-/** What pressing a widget does once something else than usual was chosen for it. */
+/** What pressing a widget does: the card of its device, or what was chosen for it. */
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider, DeviceQuickDetailProvider } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tilesOf } from '../../__fixtures__/addon-widgets'
 import { widget } from '../../__fixtures__/documents'
-import { lampOff, lampOn } from '../../__fixtures__/tiles'
-import { PageTilesContext } from '../../data/page-tiles'
+import { lampOff, lampOn, offline, reading, scene } from '../../__fixtures__/tiles'
+import { PageTilesContext, type TileRead } from '../../data/page-tiles'
 import { type WidgetTaps, WidgetTapsContext } from '../Tap'
 import { WidgetCell } from '../WidgetCell'
 
@@ -24,16 +24,21 @@ const TITLES: Readonly<Record<string, string>> = { pagebeds: 'Bedrooms' }
 interface Drawn {
   readonly mayOpenDevice?: boolean
   readonly editing?: boolean
+  readonly widgetId?: string
+  readonly read?: TileRead
 }
 
-function draw(tap: DashboardWidget['tap'], { mayOpenDevice = true, editing }: Drawn = {}): void {
+const LAMP: TileRead = { status: 'ok', tile: lampOn(101) }
+
+function draw(tap: DashboardWidget['tap'], how: Drawn = {}): void {
+  const { mayOpenDevice = true, editing, widgetId = 'device-tile', read = LAMP } = how
   const taps: WidgetTaps = { pageTitle: (id) => TITLES[id], openPage, mayOpenDevice }
-  const lamp = { ...widget('tilelamp', 'device-tile', [101]), ...(tap && { tap }) }
+  const lamp = { ...widget('tilelamp', widgetId, [101]), ...(tap && { tap }) }
   render(
     <MemoryRouter>
       <ConfirmDialogProvider>
         <DeviceQuickDetailProvider open={openDevice}>
-          <PageTilesContext.Provider value={tilesOf({ status: 'ok', tile: lampOn(101) })}>
+          <PageTilesContext.Provider value={tilesOf(read)}>
             <WidgetTapsContext.Provider value={editing ? null : taps}>
               <WidgetCell widget={lamp} size={{ w: 2, h: 1 }} />
             </WidgetTapsContext.Provider>
@@ -84,15 +89,58 @@ it('opens the card of the device for who may see it, and says so to who may not'
 })
 
 it.each([
-  ['nothing was chosen', undefined, {}],
+  ['nothing was chosen and the card is not for this person', undefined, { mayOpenDevice: false }],
+  ['nothing was chosen and the device is gone', undefined, { read: { status: 'gone' } }],
   ['the choice is nothing', { kind: 'none' }, {}],
   ['the page is gone', { kind: 'page', pageId: 'pagegone' }, {}],
   ['it is being edited', { kind: 'page', pageId: 'pagebeds' }, { editing: true }],
 ] as const)('opens nothing when %s', (_why, tap, how) => {
   draw(tap, how)
-  fireEvent.click(screen.getByText('Lamp'))
+  fireEvent.click(screen.getByText(/^(Lamp|Device)$/))
   expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull()
   expect(openPage).not.toHaveBeenCalled()
+  expect(openDevice).not.toHaveBeenCalled()
+})
+
+describe('when nothing was chosen', () => {
+  it.each([
+    ['device-tile', LAMP, 'Lamp'],
+    ['device-tile', { status: 'ok', tile: offline(101) }, 'Fan'],
+    ['media-player', LAMP, 'Lamp'],
+    ['scene-button', { status: 'ok', tile: scene(101) }, 'Good night'],
+    ['sensor-chart', { status: 'ok', tile: offline(101, 'Cellar') }, 'Cellar'],
+  ] as const)('a %s opens the card of its device', (widgetId, read, name) => {
+    draw(undefined, { widgetId, read })
+    fireEvent.click(screen.getByText(name))
+    fireEvent.click(screen.getByRole('button', { name: `Open the card of ${name}` }))
+    expect(openDevice.mock.calls).toEqual([[101], [101]])
+    expect(hub.run).not.toHaveBeenCalled()
+  })
+
+  it('the button of a scene still runs it, and opens nothing', () => {
+    draw(undefined, { widgetId: 'scene-button', read: { status: 'ok', tile: scene(101) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+    expect(hub.run).toHaveBeenCalledTimes(1)
+    expect(openDevice).not.toHaveBeenCalled()
+  })
+
+  it('a drag that ends on the widget is not a press', () => {
+    draw(undefined, { read: { status: 'ok', tile: reading(101, 'humidity', 'Cellar', '61%') } })
+    const name = screen.getByText('Cellar')
+    fireEvent.pointerDown(name, { clientX: 10, clientY: 10 })
+    fireEvent.click(name, { clientX: 60, clientY: 10 })
+    expect(openDevice).not.toHaveBeenCalled()
+    fireEvent.pointerDown(name, { clientX: 10, clientY: 10 })
+    fireEvent.click(name, { clientX: 12, clientY: 11 })
+    expect(openDevice).toHaveBeenCalledWith(101)
+  })
+
+  it('a press that began on a control is of the control, wherever its click arrives', () => {
+    draw(undefined)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Turn off' }))
+    fireEvent.click(screen.getByText('Lamp'))
+    expect(openDevice).not.toHaveBeenCalled()
+  })
 })
 
 it('a camera opens its live view only when nothing else was chosen', () => {

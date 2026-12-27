@@ -1,7 +1,7 @@
 /** An automatic list as it is drawn: what it found, what it could not read, and its commands. */
 import type { DeviceTile, ResolvedWidget } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { ConfirmDialogProvider, DeviceQuickDetailProvider } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import { widget } from '../../__fixtures__/documents'
 import { lampOff, lampOn, offline } from '../../__fixtures__/tiles'
 import { type AutoRead, type AutoWidgets, AutoWidgetsContext } from '../../data/auto-widgets'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
+import { type WidgetTaps, WidgetTapsContext } from '../Tap'
 import { WidgetCell } from '../WidgetCell'
 
 const hub = vi.hoisted(() => ({ run: vi.fn() }))
@@ -34,6 +35,7 @@ const list = (rule: unknown = LIGHTS): DashboardWidget =>
   widget('list0001', 'auto-list', [], { rule })
 
 const pressed = vi.fn()
+const openDevice = vi.fn()
 
 interface Drawn {
   readonly read: AutoRead
@@ -41,9 +43,12 @@ interface Drawn {
   readonly tileOf?: (id: number) => DeviceTile
   readonly isPressed?: boolean
   readonly stale?: boolean
+  /** On a dashboard page; without it the list is drawn as in the editor. */
+  readonly taps?: WidgetTaps
 }
 
-function draw({ read, one = list(), tileOf = lampOn, isPressed = false, stale = false }: Drawn) {
+function draw(drawn: Drawn) {
+  const { read, one = list(), tileOf = lampOn, isPressed = false, stale = false, taps } = drawn
   const rows = read.status === 'ok' && read.answer.kind === 'list' ? read.answer.rows : []
   const auto: AutoWidgets = {
     readOf: () => read,
@@ -67,7 +72,11 @@ function draw({ read, one = list(), tileOf = lampOn, isPressed = false, stale = 
       <MemoryRouter>
         <AutoWidgetsContext.Provider value={auto}>
           <PageTilesContext.Provider value={tiles}>
-            <WidgetCell widget={one} size={{ w: 4, h: 4 }} />
+            <DeviceQuickDetailProvider open={openDevice}>
+              <WidgetTapsContext.Provider value={taps ?? null}>
+                <WidgetCell widget={one} size={{ w: 4, h: 4 }} />
+              </WidgetTapsContext.Provider>
+            </DeviceQuickDetailProvider>
           </PageTilesContext.Provider>
         </AutoWidgetsContext.Provider>
       </MemoryRouter>
@@ -79,6 +88,7 @@ const ok = (answer: ListAnswer): AutoRead => ({ status: 'ok', answer })
 beforeEach(() => {
   hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
   pressed.mockReset()
+  openDevice.mockReset()
 })
 afterEach(cleanup)
 
@@ -203,5 +213,46 @@ describe('a command', () => {
   it('says of a device that went away that it is offline', () => {
     draw({ read: ok(found([101])), tileOf: (id) => offline(id) })
     expect(within(screen.getByRole('listitem')).getByText('Not reachable')).toBeTruthy()
+  })
+})
+
+describe('a press on a row', () => {
+  const taps: WidgetTaps = { pageTitle: () => undefined, openPage: vi.fn(), mayOpenDevice: true }
+  const named = (id: number): DeviceTile => lampOn(id, `Lamp ${id}`)
+  const cards = () => screen.queryAllByRole('button', { name: /^Open the card/ })
+
+  it('opens the card of its own device, also from the keyboard', () => {
+    draw({ read: ok(found([101, 102])), tileOf: named, taps })
+    fireEvent.click(screen.getByText('Lamp 102'))
+    fireEvent.click(screen.getByRole('button', { name: 'Open the card of Lamp 101' }))
+    expect(openDevice.mock.calls).toEqual([[102], [101]])
+    expect(hub.run).not.toHaveBeenCalled()
+  })
+
+  it('is not the press on its button', async () => {
+    draw({ read: ok(found([101])), tileOf: named, taps })
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off: Lamp 101' }))
+    await waitFor(() => expect(hub.run).toHaveBeenCalledTimes(1))
+    expect(openDevice).not.toHaveBeenCalled()
+  })
+
+  it('opens nothing in the editor, for who may not see the card, or when nothing was chosen to open', () => {
+    draw({ read: ok(found([101])), tileOf: named })
+    fireEvent.click(screen.getByText('Lamp 101'))
+    expect(cards()).toHaveLength(0)
+    cleanup()
+    draw({ read: ok(found([101])), tileOf: named, taps: { ...taps, mayOpenDevice: false } })
+    fireEvent.click(screen.getByText('Lamp 101'))
+    expect(cards()).toHaveLength(0)
+    cleanup()
+    draw({
+      read: ok(found([101])),
+      tileOf: named,
+      taps,
+      one: { ...list(), tap: { kind: 'none' } },
+    })
+    fireEvent.click(screen.getByText('Lamp 101'))
+    expect(cards()).toHaveLength(0)
+    expect(openDevice).not.toHaveBeenCalled()
   })
 })

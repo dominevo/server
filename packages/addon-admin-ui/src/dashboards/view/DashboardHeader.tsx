@@ -58,8 +58,8 @@ export interface DashboardHeaderProps {
   readonly titleRef: Ref<HTMLButtonElement>
   readonly content: DashboardContent
   readonly narrow: boolean
-  /** The dashboard has the whole window: on a phone it needs its own way back. */
-  readonly standalone: boolean
+  /** Nothing around the page leads out of it: on a phone it needs its own way back. */
+  readonly wayBack: boolean
   readonly onShowList: () => void
   readonly tabs: ReactNode
   /** Absent for who may only look. */
@@ -67,7 +67,7 @@ export interface DashboardHeaderProps {
 }
 
 export function DashboardHeader(props: DashboardHeaderProps): ReactNode {
-  const { titleRef, content, narrow, standalone, onShowList, tabs, onEdit } = props
+  const { titleRef, content, narrow, wayBack, onShowList, tabs, onEdit } = props
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
@@ -77,7 +77,7 @@ export function DashboardHeader(props: DashboardHeaderProps): ReactNode {
         narrow ? 'px-3.5' : 'px-5',
       )}
     >
-      {narrow && standalone && (
+      {narrow && wayBack && (
         <Button
           type="button"
           variant="unstyled"

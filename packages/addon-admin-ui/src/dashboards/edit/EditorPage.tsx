@@ -7,7 +7,7 @@ import { Button, cn, useConfirm } from '@dominevo/ui-library'
 import { Plus } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
 import { useFoldMenuWhileOpen } from '../../hooks/use-menu-fold'
 import { AutoWidgetsContext, autoItemsOf, useAutoWidgetsRead } from '../data/auto-widgets'
@@ -17,7 +17,7 @@ import { useDashboardToEdit } from '../data/use-dashboards'
 import type { GridCanvasHandle } from '../grid/GridCanvas'
 import { breakpointOf } from '../model/breakpoints'
 import { conditionsOf, devicesRead, widgetsOf } from '../model/visibility'
-import { type DashboardBase, dashboardPath } from '../view/dashboard-path'
+import { type DashboardBase, dashboardPath, isOverView } from '../view/dashboard-path'
 import { StaleNotice } from '../view/PageCanvas'
 import { devicesOf } from '../view/page-parts'
 import { LoadingPage } from '../view/states'
@@ -118,6 +118,7 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const navigate = useNavigate()
+  const overView = isOverView(useLocation().state)
   const { user } = useAuth()
   const isAdmin = user?.isAdmin === true
   // Inside the admin layout the menu, the page and the catalogue do not fit side by side.
@@ -141,7 +142,11 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const { draft, page, dirty, problem } = editor
   const { mayLeave, leaving } = useLeaveGuard({ dirty, saving: editor.saving })
   leaveTo.current = (shown) =>
-    leaving(() => void navigate(dashboardPath(base, id, shown), { replace: true }))
+    leaving(() => {
+      // The view under the editor shows the page the editor was opened on.
+      if (overView && shown === pageId) return void navigate(-1)
+      void navigate(dashboardPath(base, id, shown), { replace: true })
+    })
 
   const grid = useRef<GridCanvasHandle>(null)
   const inView = useCallback(() => grid.current?.sectionInView() ?? null, [])
