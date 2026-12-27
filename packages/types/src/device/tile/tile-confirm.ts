@@ -31,12 +31,20 @@ function garageWordOf(controlId: string): TileConfirm | null {
   return controlId === 'cover.close' ? 'garage-close' : null
 }
 
+/**
+ * The way out of an armed panel: its control names no question, while the main action of the tile
+ * asks one (`tile-look.ts`). Both do the same thing, so both ask.
+ */
+const isDisarm = (identity: TileIdentity, controlId: string): boolean =>
+  identity.kind === 'alarm' && controlId === 'alarm.disarm'
+
 /** What the control `controlId` of this device asks, from the word the hero gave it (`null` = nothing). */
 export function controlAskOf(
   identity: TileIdentity,
   controlId: string,
   word: string | null,
 ): ControlAsk {
+  if (isDisarm(identity, controlId)) return { confirm: 'disarm', opensDevice: false }
   if (word === null) return RUNS
   const confirm =
     (isWayIn(identity) ? garageWordOf(controlId) : null) ??

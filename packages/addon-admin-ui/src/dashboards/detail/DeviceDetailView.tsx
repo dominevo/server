@@ -22,7 +22,7 @@ import { DetailControlPart } from './DetailControls'
 import { DetailGroup } from './DetailGroup'
 import { DetailHistory } from './DetailHistory'
 import { DetailOscillation } from './DetailOscillation'
-import { useDeviceDetail } from './use-device-detail'
+import { drawnDevice, useDeviceDetail } from './use-device-detail'
 
 const BADGE_OF: Readonly<Record<HeroTone, BadgeProps['variant']>> = {
   success: 'success',
@@ -209,7 +209,7 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
           <ChartLine className="size-4" aria-hidden />
           {t('dashboards.detail.history')}
         </Button>
-        {history && <DetailHistory callerId={callerId} deviceId={deviceId} />}
+        {history && <DetailHistory callerId={callerId} deviceId={drawnDevice(tile, deviceId)} />}
       </div>
     </>
   )

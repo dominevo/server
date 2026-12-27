@@ -133,6 +133,28 @@ export const sirenDetail = (deviceId: number, on: boolean | null): DeviceDetail 
     ],
   })
 
+/** The panel names no question of its own for the way out, exactly as the hub sends it. */
+export const alarmDetail = (deviceId: number): DeviceDetail =>
+  detailOf(
+    tile(deviceId, {
+      kind: 'alarm',
+      role: 'alarm',
+      icon: 'shield-check',
+      name: 'House alarm',
+      state: 'armed_away',
+      stateText: text('Armed away'),
+      primary: action('disarm', 'Disarm', { confirm: 'disarm' }),
+    }),
+    {
+      rows: [
+        row('alarm', {
+          icon: 'shield-check',
+          controls: [press('alarm.disarm', 'Disarm', { emphasis: 'primary' })],
+        }),
+      ],
+    },
+  )
+
 /** It cannot be reached: what it last said is still there. */
 export const offlineDetail = (deviceId: number): DeviceDetail =>
   detailOf(offline(deviceId), {
