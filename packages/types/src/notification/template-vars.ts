@@ -84,6 +84,8 @@ const ALARM: readonly NcSystemEventKind[] = [
   // The row is about the SENSOR (its name is the title).
   'alarm-sensor-bypass',
   'alarm-check-failed',
+  // The row is about the LOCK (its name is the title).
+  'alarm-lock-failed',
 ]
 // The COMBINED alarm row (event-intake.ts `combinedAlarmText`): an alarm a
 // DETECTION rule set off speaks that rule's vocabulary — class, identity, zones,

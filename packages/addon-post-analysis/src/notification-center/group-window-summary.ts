@@ -366,6 +366,10 @@ function lineKeyOf(
   if (kind === 'node-inference-unavailable') return 'summary.line.node-inference-unavailable'
   if (kind === 'node-decode-failed') return 'summary.line.node-decode-failed'
   if (kind === 'addon-crash-loop') return 'summary.line.addon-crash-loop'
+  // The row is the panel's: only this line says WHICH lock.
+  if (kind === 'alarm-lock-failed' && params['deviceName'] !== undefined) {
+    return 'system.alarm-lock-failed.title'
+  }
   return bodyKey ?? 'summary.line.device-offline'
 }
 

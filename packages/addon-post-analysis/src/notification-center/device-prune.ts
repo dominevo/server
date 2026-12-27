@@ -31,6 +31,7 @@
  * Those either age out on their own or are a record of what happened.
  */
 
+import { relockEveryWithout } from './alarm/alarm-relock-settings.js'
 import type {
   NcAlarmSettings,
   NcConditions,
@@ -109,9 +110,13 @@ export interface NcPruneAlarmView {
   readonly nonBlocking: NcAlarmSettings['nonBlocking']
   readonly blocking: NcAlarmSettings['blocking']
   readonly secureOnArmOff: NcAlarmSettings['secureOnArmOff']
+  /** The locks with an interval (D1296). */
+  readonly relockEvery?: NcAlarmSettings['relockEvery']
   readonly announceTargets: readonly string[]
   /** The CURRENT arm's excluded devices. */
   readonly excluded: readonly number[]
+  /** The locks the panel keeps something about, in a list or not (D1296). */
+  readonly locks?: readonly number[]
 }
 
 export interface NcAlarmPruneEdit {
@@ -119,8 +124,10 @@ export interface NcAlarmPruneEdit {
   readonly nonBlocking?: NcAlarmSettings['nonBlocking']
   readonly blocking?: NcAlarmSettings['blocking']
   readonly secureOnArmOff?: NcAlarmSettings['secureOnArmOff']
+  readonly relockEvery?: NcAlarmSettings['relockEvery']
   readonly announceTargets?: readonly string[]
-  readonly forgetExcluded: readonly number[]
+  /** Devices the panel drops from its exclusions and its lock records. */
+  readonly forget: readonly number[]
   /** Every subject an alarm list lost — device ids as strings, or target ids. */
   readonly dropped: readonly string[]
   /** What `dropped` holds. */
@@ -354,8 +361,15 @@ function planAlarmDevices(
   const nonBlocking = stripDeadFromLists(alarm.nonBlocking, isDead)
   const blocking = stripDeadFromLists(alarm.blocking, isDead)
   const secureOnArmOff = stripDeadFromLists(alarm.secureOnArmOff, isDead)
-  const forgetExcluded = alarm.excluded.filter(isDead)
-  const deadIds = [...nonBlocking.dead, ...blocking.dead, ...secureOnArmOff.dead, ...forgetExcluded]
+  const relockEvery = relockEveryWithout(alarm.relockEvery ?? [], isDead)
+  const forget = [...new Set([...alarm.excluded, ...(alarm.locks ?? [])])].filter(isDead)
+  const deadIds = [
+    ...nonBlocking.dead,
+    ...blocking.dead,
+    ...secureOnArmOff.dead,
+    ...relockEvery.dead,
+    ...forget,
+  ]
   if (deadIds.length === 0) return null
   return {
     dropped: deviceSubjects([...new Set(deadIds)]),
@@ -363,7 +377,8 @@ function planAlarmDevices(
     ...(nonBlocking.dead.length > 0 ? { nonBlocking: nonBlocking.next } : {}),
     ...(blocking.dead.length > 0 ? { blocking: blocking.next } : {}),
     ...(secureOnArmOff.dead.length > 0 ? { secureOnArmOff: secureOnArmOff.next } : {}),
-    forgetExcluded,
+    ...(relockEvery.dead.length > 0 ? { relockEvery: relockEvery.next } : {}),
+    forget,
   }
 }
 
@@ -413,7 +428,9 @@ export function referencedDeviceIds(snapshot: NcPruneSnapshot): ReadonlySet<numb
   for (const list of snapshot.alarm?.nonBlocking ?? []) add(list.deviceIds)
   for (const list of snapshot.alarm?.blocking ?? []) add(list.deviceIds)
   for (const list of snapshot.alarm?.secureOnArmOff ?? []) add(list.deviceIds)
+  for (const list of snapshot.alarm?.relockEvery ?? []) add(list.locks.map((l) => l.deviceId))
   add(snapshot.alarm?.excluded)
+  add(snapshot.alarm?.locks)
   add(snapshot.mutedDeviceIds)
   return ids
 }
@@ -509,7 +526,7 @@ export function planTargetPrune(
   const alarm: NcAlarmPruneEdit | null = announce.some(isDead)
     ? {
         announceTargets: announce.filter((id) => !isDead(id)),
-        forgetExcluded: [],
+        forget: [],
         dropped: announce.filter(isDead),
         droppedKind: 'target',
       }

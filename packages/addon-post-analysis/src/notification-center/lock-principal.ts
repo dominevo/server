@@ -12,7 +12,7 @@
  * this file adds the rule subject's view of it. The intake settle (`pipeline-analytics/services/lock-operation-settle.ts`)
  * and the rule subject read the same function, so they cannot disagree on "current".
  */
-import { type DevicePrincipal, readLockOperation } from '@dominevo/types'
+import { type DevicePrincipal, EventFireSchema, readLockOperation } from '@dominevo/types'
 
 /** The sensor kind of a lock (`lock-control`'s event kind). */
 export const LOCK_SENSOR_KIND = 'lock'
@@ -28,4 +28,14 @@ export function lockPrincipalOf(
 ): DevicePrincipal | null | undefined {
   if (kind.trim().toLowerCase() !== LOCK_SENSOR_KIND) return undefined
   return readLockOperation(value, eventTs).principal
+}
+
+const FirePrincipalSchema = EventFireSchema.pick({ principal: true })
+
+/** Who a device names as the cause of the event it sent, or `null` when it names nobody. */
+export function eventPrincipalOf(
+  value: Readonly<Record<string, unknown>> | null,
+): DevicePrincipal | null {
+  const fire = FirePrincipalSchema.safeParse(value?.['lastEvent'])
+  return fire.success ? (fire.data.principal ?? null) : null
 }

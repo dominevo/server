@@ -9,6 +9,7 @@
  * `deviceReading`, `scene`) follow. A scoped rule stays scoped. No I/O here:
  * the pruner re-reads each row fresh and writes it.
  */
+import { relockEveryMoved } from './alarm/alarm-relock-settings.js'
 import {
   appTargetId,
   type NcAlarmSettings,
@@ -51,6 +52,7 @@ export interface NcAlarmRepointEdit {
   readonly nonBlocking?: NcAlarmSettings['nonBlocking']
   readonly blocking?: NcAlarmSettings['blocking']
   readonly secureOnArmOff?: NcAlarmSettings['secureOnArmOff']
+  readonly relockEvery?: NcAlarmSettings['relockEvery']
   /** The target ids the panel announces to: a merged phone's app target moves with it. */
   readonly announceTargets?: readonly string[]
   readonly merged: boolean
@@ -276,16 +278,20 @@ function planAlarm(
   const nonBlocking = moveAlarmLists(alarm.nonBlocking, from, to)
   const blocking = moveAlarmLists(alarm.blocking, from, to)
   const secure = moveAlarmLists(alarm.secureOnArmOff, from, to)
+  const relock = relockEveryMoved(alarm.relockEvery ?? [], from, to)
   const announce = moveTargetIds(alarm.announceTargets, targetPair(from, to))
   const moves = [...nonBlocking.moves, ...blocking.moves, ...secure.moves]
-  if (moves.length === 0 && announce === null) return null
+  if (moves.length === 0 && relock.outcome === null && announce === null) return null
   return {
-    merged: [...moves.map((m) => m.outcome), ...(announce === null ? [] : [announce.outcome])].some(
-      (outcome) => outcome === 'merged',
-    ),
+    merged: [
+      ...moves.map((m) => m.outcome),
+      relock.outcome,
+      ...(announce === null ? [] : [announce.outcome]),
+    ].some((outcome) => outcome === 'merged'),
     ...(nonBlocking.moves.length > 0 ? { nonBlocking: nonBlocking.next } : {}),
     ...(blocking.moves.length > 0 ? { blocking: blocking.next } : {}),
     ...(secure.moves.length > 0 ? { secureOnArmOff: secure.next } : {}),
+    ...(relock.outcome !== null ? { relockEvery: relock.next } : {}),
     ...(announce === null ? {} : { announceTargets: announce.next }),
   }
 }

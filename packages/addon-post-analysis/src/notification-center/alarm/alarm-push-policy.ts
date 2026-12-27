@@ -13,6 +13,7 @@
  * | it triggers at once (entry delay 0) | unchanged: the D126 combined row supersedes it |
  * | the sensor is EXCLUDED by the current arm | not sent: the panel's bypass logic speaks for it (D735) |
  * | the operator BYPASSED this (rule, input) until disarm | not sent: the panel counts and logs the drop |
+ * | the LOCK moved because the alarm itself locked it | not sent: the outcome is told by `alarm-lock-failed` (D1296) |
  * | no alarm phase | unchanged |
  *
  * An INTRUSION push is the rule's own row with its title replaced by the locations of the
@@ -25,6 +26,8 @@
  * silenced the only notification would be a blackout, not a de-duplication.
  */
 import type { AlarmArmMode } from '@dominevo/types'
+import type { NcRuleFireRef } from '../rule-engine.js'
+import type { NcAlarmLockMove } from './alarm-lock-record.js'
 
 /** Where the alarm stood for one match, as the panel classified it BEFORE pressing it. */
 export type NcAlarmMatchPhase =
@@ -43,6 +46,11 @@ export type NcAlarmMatchPhase =
    * operator asked to stop hearing. The panel counts and logs every drop.
    */
   | { readonly kind: 'bypassed'; readonly ruleId: string; readonly sensorDeviceId: number }
+  /**
+   * The lock moved because of the alarm's own command: a bolt that meets something reports
+   * `unlocked` and then `jammed`, and neither is an intrusion (D1296).
+   */
+  | { readonly kind: 'own-lock-command'; readonly sensorDeviceId: number }
   /** This match starts the entry delay — or is the subject that already started it. */
   | { readonly kind: 'starts-entry-delay'; readonly mode: AlarmArmMode }
   /** The entry delay is 0: the alarm triggers on this match (D126 combines it). */
@@ -67,6 +75,8 @@ export type NcAlarmPushSuppressReason =
   | 'alarm-sensor-excluded'
   /** The operator bypassed this (rule, input) until disarm; the panel counts and logs the drop. */
   | 'alarm-input-bypassed'
+  /** The alarm's own lock command moved the lock; `alarm-lock-failed` says how it ended. */
+  | 'alarm-own-lock-command'
 
 export type NcAlarmPushVerdict =
   | { readonly kind: 'plain' }
@@ -89,7 +99,7 @@ export interface NcAlarmPushDecision {
    *  excluded sensor is never waived: no alarm row would carry it — that is the point. */
   readonly waived?: Exclude<
     NcAlarmPushSuppressReason,
-    'alarm-sensor-excluded' | 'alarm-input-bypassed'
+    'alarm-sensor-excluded' | 'alarm-input-bypassed' | 'alarm-own-lock-command'
   >
 }
 
@@ -105,6 +115,8 @@ export function alarmPushDecision(
       return { verdict: { kind: 'suppress', reason: 'alarm-sensor-excluded' } }
     case 'bypassed':
       return { verdict: { kind: 'suppress', reason: 'alarm-input-bypassed' } }
+    case 'own-lock-command':
+      return { verdict: { kind: 'suppress', reason: 'alarm-own-lock-command' } }
     case 'triggered':
       return { verdict: { kind: 'intrusion' } }
     case 'starts-entry-delay':
@@ -137,6 +149,18 @@ export function intrusionLocations(
     if (!out.includes(word)) out.push(word)
   }
   return out
+}
+
+/** What a match says about a lock, or `null` when it does not say what moved, or which way. */
+export function lockMoveOf(ref: NcRuleFireRef): NcAlarmLockMove | null {
+  const word = ref.sensorWord ?? ref.sensorChange
+  if (word === undefined) return null
+  return {
+    kind: word.kind,
+    state: word.state,
+    at: ref.timestamp,
+    byPerson: ref.sensorWord?.byPerson === true,
+  }
 }
 
 /** The device a match's location is read from: the SENSOR when there is one, else the camera. */

@@ -23,9 +23,9 @@
  *  - **`alarm-disarmed`** — somebody turned it off; `previous` says whether an
  *    entry countdown or a siren was cancelled with it.
  *
- * Three more ride the same shape without being a state change — the panel
- * REPORTS them through the same hook: `alarm-arm-refused`, `alarm-check-failed`
- * and `alarm-sensor-bypass`.
+ * Four more ride the same shape without being a state change — the panel
+ * REPORTS them through the same hook: `alarm-arm-refused`, `alarm-check-failed`,
+ * `alarm-sensor-bypass` and `alarm-lock-failed`.
  *
  * A null `previous` is the FIRST publish and produces nothing. A hub restarting
  * while armed re-publishes `armed_away`, and nobody armed anything — every
@@ -37,6 +37,7 @@
 
 import type { AlarmArmMode, AlarmState, NcSystemEventKind } from '@dominevo/types'
 import type { NcRuleFireRef } from '../rule-engine.js'
+import type { NcAlarmLockFailure } from './alarm-lock-words.js'
 import { armModeOf, shouldAnnounceArm } from './alarm-mode-coverage.js'
 import type { AlarmEntryDelay, AlarmExitDelay } from './alarm-state-machine.js'
 
@@ -57,6 +58,7 @@ export type NcAlarmTransitionKind = Extract<
   | 'alarm-arm-refused'
   | 'alarm-check-failed'
   | 'alarm-sensor-bypass'
+  | 'alarm-lock-failed'
 >
 
 /** One sensor the current arm ignored, or stopped ignoring. */
@@ -124,6 +126,8 @@ export interface NcAlarmTransition {
   readonly blocking?: readonly NcAlarmBlockingDevice[]
   /** Set only on `alarm-sensor-bypass`. */
   readonly sensor?: NcAlarmBypassedSensor
+  /** Set only on `alarm-lock-failed`: the lock, and why it is not locked. */
+  readonly lock?: NcAlarmLockFailure
   /**
    * Set on `alarm-disarmed` when the panel auto-disarmed after a bounded
    * `disableAfter` window (not a human disarm during the siren).

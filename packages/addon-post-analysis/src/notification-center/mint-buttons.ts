@@ -76,6 +76,7 @@ export function alarmButtonKind(kind: NcSystemEventKind | undefined): NcAlarmBut
     case 'alarm-check-failed':
     case 'alarm-arm-refused':
     case 'alarm-sensor-bypass':
+    case 'alarm-lock-failed':
       return kind
     default:
       return null

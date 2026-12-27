@@ -9,6 +9,7 @@ import type {
   NcAlarmPushVerdict,
   NcAlarmRowsHeard,
 } from './alarm/alarm-push-policy.js'
+import { DEVICE_PRINCIPAL_METHODS_OF_A_PERSON } from './alarm/alarm-lock-words.js'
 import { alarmPushDecision, intrusionLocations } from './alarm/alarm-push-policy.js'
 import { notificationZones } from './build-entries.js'
 import { deviceDisplayName, NcDeviceDirectory } from './device-directory.js'
@@ -50,6 +51,16 @@ export const GROUPED_ALARM_PHASE_TTL_MS = 30 * 60_000
 export function groupedAlarmPhaseKey(ruleId: string, trackId: string): string {
   return `${ruleId}|${trackId}`
 }
+/** What moved, and which way: the state a sensor reports, or the token of an event it sent. */
+function sensorWordOf(subject: NcRuleSubject): Pick<NcRuleFireRef, 'sensorWord'> {
+  const { sensorKind: kind, sensorState, eventType, eventPrincipal } = subject
+  const state = sensorState ?? eventType
+  if (kind === undefined || state === undefined) return {}
+  const byPerson =
+    eventPrincipal !== undefined && DEVICE_PRINCIPAL_METHODS_OF_A_PERSON.has(eventPrincipal.method)
+  return { sensorWord: { kind, state, ...(byPerson ? { byPerson } : {}) } }
+}
+
 /**
  * ONE match, as provenance an actuated device can carry.
  *
@@ -86,6 +97,7 @@ export function fireRefFor(
     // The SENSOR, when there is one. Provenance the alarm panel reads to know
     // whether this trigger came from a contact it excluded at arm time.
     ...(subject.sourceDeviceId !== undefined ? { sourceDeviceId: subject.sourceDeviceId } : {}),
+    ...sensorWordOf(subject),
     ...(subject.sensorKind !== undefined &&
     subject.sensorState !== undefined &&
     sensorName !== undefined
@@ -167,10 +179,21 @@ export function runRuleActions(
 ): NcAlarmMatchPhase {
   if (controls.runActions === false) return NO_ALARM_PHASE
   const triggerOff = host.isTriggerOffSubject(subject)
-  const phase = triggerOff ? NO_ALARM_PHASE : host.autoTriggerAlarmPanel(rule, subject, kind)
+  // The alarm's report that it could not lock a door never sets the alarm off (D1296).
+  const ownReport = subject.systemEvent?.kind === 'alarm-lock-failed'
+  const phase =
+    triggerOff || ownReport ? NO_ALARM_PHASE : host.autoTriggerAlarmPanel(rule, subject, kind)
   if (host.actionRunner === null) return phase
   const actionIds = triggerOff ? rule.actions?.onTriggerOff : rule.actions?.onTrigger
   if (actionIds === undefined || actionIds.length === 0) return phase
+  // An alarm rule may sound a siren by itself: the alarm's own lock command is no intrusion.
+  if (phase.kind === 'own-lock-command') {
+    host.logger.info('alarm rule actions not run — the lock moved because the alarm locked it', {
+      tags: { deviceId: phase.sensorDeviceId },
+      meta: { ruleId: rule.id, rule: rule.name },
+    })
+    return phase
+  }
   const className = subject.classNames[0]
   const sensorName = sensorNameOf(host, subject)
   const deviceName = sensorName ?? host.deviceDirectory.displayName(subject.deviceId)

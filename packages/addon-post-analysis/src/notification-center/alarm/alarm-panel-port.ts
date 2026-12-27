@@ -26,7 +26,8 @@ export function ncAlarmPanelPort(panel: NcAlarmPanelDevice): NcAlarmPanelPort {
     announceLifted: (deviceId, now) => panel.announceLifted(deviceId, now),
     excludedDevices: () => panel.excludedDevices(),
     exclusionPhases: () => panel.exclusionPhases(),
-    forgetExcluded: (deviceId) => panel.forgetExcluded(deviceId),
+    rememberedLocks: () => panel.rememberedLocks(),
+    forgetDevice: (deviceId) => panel.forgetDevice(deviceId),
     bypassInput: (input) => panel.bypassInput(input),
     inputBypasses: () => panel.inputBypasses(),
     pruneInputBypasses: (keep) => panel.pruneInputBypasses(keep),
@@ -35,6 +36,9 @@ export function ncAlarmPanelPort(panel: NcAlarmPanelDevice): NcAlarmPanelPort {
     armWith: (mode, options) => panel.armWith(mode, options),
     armAnyway: (refusalId) => panel.armAnyway(refusalId),
     disarm: (userId) => panel.disarm(userId),
+    observeLock: (deviceId, change, at) => panel.observeLock(deviceId, change, at),
+    reconcileLocks: () => panel.reconcileLocks(),
+    lockViews: (lockIds) => panel.lockViews(lockIds),
     observeOpening: (deviceId, reading, now, options) =>
       panel.observeOpening(deviceId, reading, now, options),
   }

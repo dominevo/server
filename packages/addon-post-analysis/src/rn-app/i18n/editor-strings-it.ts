@@ -782,6 +782,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.systemKinds.alarm-disarmed': 'Allarme disinserito',
   'v2.nc.rules.editor.systemKinds.alarm-pending': 'Ritardo di ingresso allarme avviato',
   'v2.nc.rules.editor.systemKinds.alarm-rearmed': 'Allarme reinserito',
+  'v2.nc.rules.editor.systemKinds.alarm-lock-failed': "Serratura non chiusa dall'allarme",
   'v2.nc.rules.editor.systemKinds.alarm-sensor-bypass': 'Sensore allarme escluso o ripristinato',
   'v2.nc.rules.editor.systemKinds.alarm-triggered': 'Allarme scattato',
   'v2.nc.rules.editor.systemKinds.alert-critical': 'Avviso critico aperto',

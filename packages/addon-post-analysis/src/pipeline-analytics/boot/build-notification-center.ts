@@ -20,6 +20,7 @@ import {
   sensorLevelCapOf,
   viewerLinkBaseOf,
 } from '@dominevo/types'
+import { readAlarmLock } from '../../notification-center/alarm/alarm-lock-reading.js'
 import { readAlarmOpenings } from '../../notification-center/alarm/alarm-openings.js'
 import { batteryCapCensusOver } from '../../notification-center/alerts/battery-cap-census.js'
 import { pickArtifactBaseUrl } from '../../notification-center/link-endpoints.js'
@@ -690,6 +691,12 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           return null
         }
       },
+      readAlarmLock: (id) =>
+        readAlarmLock(
+          id,
+          (deviceId) => api.deviceManager.loadRuntimeState.query({ deviceId }),
+          this.ctx.logger,
+        ),
       readDeviceOpenings: (ids) =>
         readAlarmOpenings(
           ids,

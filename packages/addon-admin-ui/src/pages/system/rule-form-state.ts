@@ -296,6 +296,7 @@ const NC_ALARM_KINDS: ReadonlySet<string> = new Set([
   'alarm-triggered',
   'alarm-rearmed',
   'alarm-sensor-bypass',
+  'alarm-lock-failed',
   'alarm-disarmed',
 ])
 

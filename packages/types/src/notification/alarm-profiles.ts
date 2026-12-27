@@ -11,6 +11,7 @@
  * be deleted. Switching active applies that profile's blob for arm decisions.
  */
 import type { NcAlarmSettings } from '../capabilities/notification-rules.cap.js'
+import { cloneRelockEvery } from './alarm-relock.js'
 
 /** Stable id of the always-present Default profile (migrated from flat settings). */
 export const NC_ALARM_DEFAULT_PROFILE_ID = 'default'
@@ -32,6 +33,7 @@ export function ncAlarmSystemDefaultSettings(): NcAlarmSettings {
     nonBlocking: [],
     blocking: [],
     secureOnArmOff: [],
+    relockEvery: [],
     modeDelays: [],
   }
 }
@@ -88,6 +90,9 @@ export function cloneAlarmSettings(settings: NcAlarmSettings): NcAlarmSettings {
       mode: l.mode,
       deviceIds: [...l.deviceIds],
     })),
+    ...(settings.relockEvery !== undefined
+      ? { relockEvery: cloneRelockEvery(settings.relockEvery) }
+      : {}),
     modeDelays: settings.modeDelays.map((e) => ({
       mode: e.mode,
       ...(e.exitDelaySec !== undefined ? { exitDelaySec: e.exitDelaySec } : {}),

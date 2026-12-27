@@ -3044,6 +3044,14 @@ export {
   resolveModeDelays,
   resolveModeNotifyPolicy,
 } from './notification/alarm-settings.js'
+// ── Alarm: "lock it again every N minutes" lists (D1296) ───────────────
+export {
+  alarmRelockMinutes,
+  applyRelockEveryEdit,
+  cloneRelockEvery,
+  type NcAlarmRelockEditResult,
+  sameRelockEvery,
+} from './notification/alarm-relock.js'
 // ── Alarm configuration profiles (named NcAlarmSettings blobs) ──────────
 export {
   activateAlarmProfile,

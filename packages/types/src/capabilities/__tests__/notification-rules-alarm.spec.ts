@@ -20,6 +20,7 @@ describe('alarm kinds', () => {
       'alarm-triggered',
       'alarm-rearmed',
       'alarm-sensor-bypass',
+      'alarm-lock-failed',
       'alarm-disarmed',
     ])
   })

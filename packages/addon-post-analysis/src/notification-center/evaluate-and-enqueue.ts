@@ -37,6 +37,7 @@ import {
   isCoolingDown,
   isLinkedSetSubject,
   matchedSystemEventKind,
+  notifiesOnlyAsStandIn,
   ruleShipsNoStill,
   siteOption,
 } from './rule-engine.js'
@@ -408,7 +409,14 @@ export async function evaluateAndEnqueue(
     // by default: a rule's sequence opens gates and unlocks doors, and an
     // operator checking what a notification looks like has not asked for
     // that. Every live producer omits the control and keeps running them.
-    const alarmPhase = host.runRuleActions(rule, subject, kind, controls)
+    // A rule that hears an event only as a stand-in notifies, and runs nothing (D1296).
+    const standIn = notifiesOnlyAsStandIn(rule.conditions.systemEvent?.kinds, subject.systemEvent)
+    const alarmPhase = host.runRuleActions(
+      rule,
+      subject,
+      kind,
+      standIn ? { ...controls, runActions: false } : controls,
+    )
     // ── D706: an ALARM rule's own push follows where the alarm stood ──────
     //
     // The match that starts the entry delay is told by the entry-delay notification, and

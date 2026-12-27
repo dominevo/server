@@ -763,6 +763,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.systemKinds.alarm-disarmed': 'Alarm disarmed',
   'v2.nc.rules.editor.systemKinds.alarm-pending': 'Alarm entry delay started',
   'v2.nc.rules.editor.systemKinds.alarm-rearmed': 'Alarm re-armed',
+  'v2.nc.rules.editor.systemKinds.alarm-lock-failed': 'Lock not locked by the alarm',
   'v2.nc.rules.editor.systemKinds.alarm-sensor-bypass': 'Alarm sensor bypassed or restored',
   'v2.nc.rules.editor.systemKinds.alarm-triggered': 'Alarm triggered',
   'v2.nc.rules.editor.systemKinds.alert-critical': 'Critical alert raised',

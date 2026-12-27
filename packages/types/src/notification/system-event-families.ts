@@ -87,6 +87,7 @@ export const NC_SYSTEM_EVENT_FAMILY: Readonly<
   'alarm-pending': 'alarm',
   'alarm-rearmed': 'alarm',
   'alarm-sensor-bypass': 'alarm',
+  'alarm-lock-failed': 'alarm',
   'alarm-check-failed': 'alarm',
   'camera-online': null,
   'camera-offline': null,

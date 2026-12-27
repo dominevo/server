@@ -1399,6 +1399,17 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
       }),
   },
   {
+    name: 'alarm lock failed (a lock the alarm could not lock)',
+    build: () =>
+      alarm({
+        kind: 'alarm-lock-failed',
+        state: 'armed_away',
+        previous: 'armed_away',
+        at: SYS_AT,
+        lock: { deviceId: 701, reason: 'jammed' },
+      }),
+  },
+  {
     name: 'alarm check failed (armed without reading the openings)',
     build: () =>
       alarm({

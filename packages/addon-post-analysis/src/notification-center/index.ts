@@ -43,6 +43,8 @@ const NC_OWNER_ADDON_ID = 'pipeline-analytics'
 
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import { toRetrainVerdict } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
+import { alarmLockPorts as runAlarmLockPorts } from './alarm-locks.js'
+import type { NcAlarmLockPorts } from './alarm/alarm-panel-device.js'
 import {
   type AliasResolveFailure,
   resolveMediaOwnerId,
@@ -3297,6 +3299,10 @@ export class NotificationCenter implements NcEventConsumer {
       announceRefusal: (input) => this.announceArmRefused(input),
       announceCheckFailed: (input) => this.announceArmCheckFailed(input),
     }
+  }
+  /** What the panel's lock keeper borrows from the centre (D1296). */
+  alarmLockPorts(): NcAlarmLockPorts {
+    return runAlarmLockPorts(this.alarmArmHost())
   }
   private alarmRuntimeHost(): AlarmRuntimeHost {
     const self = this

@@ -5458,7 +5458,7 @@ device is ignored; that is announced once per sensor per arm, and only once the
 panel is armed (not during the exit delay).
 
 **Every transition is announced, to the panel's own recipients.** Rules may add
-more; `announceTargets` get all nine kinds (`NC_ALARM_SYSTEM_EVENT_KINDS`),
+more; `announceTargets` get all ten kinds (`NC_ALARM_SYSTEM_EVENT_KINDS`),
 skipping any target a rule already reached. `announceArm` is parsed and never
 read (kept one release so an older admin's patch round-trips); an install whose
 switch was off now receives everything. No target ⇒ one
@@ -5474,7 +5474,45 @@ switch was off now receives everything. No target ⇒ one
 | `alarm-triggered` | the siren | Disarma (+ Bypass when a rule caused it), then the other modes |
 | `alarm-rearmed` | `triggered → armed_X` after `triggeredDurationSec` | Disarma, then the other modes |
 | `alarm-sensor-bypass` | an excluded device's trigger was ignored, or it closed and opened and is monitored again; the row is about the SENSOR | — |
+| `alarm-lock-failed` | a lock the alarm told to lock is not locked (`jammed`, `not-locked`, `no-answer`, `command-failed`); the row is the panel's and names the LOCK | — |
 | `alarm-disarmed` | from any state; carries `previous` | one Arma per mode |
+
+**The locks are locked, and kept locked** ([D1296](../decisions/adr-1296-the-alarm-locks-every-lock-it-secures-and-says-when-one-did-not-lock.md)).
+`NcAlarmLockKeeper` (`alarm/alarm-lock-keeper.ts`; the decisions are pure, in
+`alarm-lock-record.ts`) sends `lock` to every lock the mode secures:
+
+| When | Sent | Not sent (one INFO line per lock, `reason`) |
+| --- | --- | --- |
+| every arm | whatever the lock reports, unknown included | `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
+| 10 s after its door closed again | once, however many openings | `locked-itself`, `jammed` |
+| every `relockEvery` minutes, when set | counted from the last command | `door-open`, `jammed` |
+
+- Nothing is sent during an entry delay or a siren, nor once disarmed (`disarmed`).
+- The outcome is judged within 45 s, or at 55 s for a lock that says `locked` and never showed its
+  bolt running. One that said `locked` all along and reported nothing is `not-known`: logged, not
+  told, and the last failure stays; so is one that was `locked` and says only `locking` since. A
+  lock operation the lock reports counts as its arrival. The 55 s are an assumption, not a bound a
+  lock promises. A failure is one `alarm-lock-failed`, once per problem: a lock
+  that becomes locked, a door that opens or a new arm starts a new one. A jammed lock gets no
+  automatic command until its state changes or the next arm.
+- **What our own command makes the lock report is not an intrusion**: `locking`, `locked`,
+  `unlocking`, `unlocked` and `jammed` of that lock are `own-lock-command`: no press, no action of
+  the alarm rule, no push. So are the events the lock sends (`device-event`) with the token
+  `locked`, a jam, or `unlocked` without a person's credential. Everything else on the device
+  counts (door open, contact, tamper, forced).
+- **How long that lasts**: 10 s after a bolt seen running ends `locked`; 55 s from the command when
+  it was never seen running; 60 s more after a failure, 115 s from the command at most. A door that
+  opens on that device, or an unlock with a person's credential, ends it at once. An unlock by the
+  thumb turn in that time cannot be told from the bolt backing out.
+- Armed at home, somebody who steps out is behind a locked door 10 s after it closes.
+- A rule that lists any status kind (not only `alarm-pending` / `alarm-triggered`) hears
+  `alarm-lock-failed` without listing it; it then notifies only, with the event's own words.
+- `relockEvery` is `[{ mode, locks: [{ deviceId, minutes }] }]`, 15 to 1440 minutes, in the panel's
+  settings and in each profile; `relockEveryEdit { mode, deviceId, minutes | null }` edits one.
+- Persisted with the panel (`lockKeeper`): after a restart nothing is sent for 60 s, then one lock
+  every 5 s. A clock set back puts nothing off: what is owed counts from the new time.
+- `live.locks` of `getAlarmConfig` gives each covered lock's `lastFailure` (reason and time; `null` =
+  none since the last command that worked; absent = not known). It survives a restart.
 
 **Bypassing one input until disarm** (`alarm/alarm-input-bypasses.ts`). A false
 positive that keeps re-triggering the alarm is silenced without disarming it:
@@ -5679,7 +5717,7 @@ state-word transition.
 - **Alarm named profiles + secure-on-arm.** Profiles snapshot a mode's
   membership / delays for seasonal swaps (`createAlarmProfile` family).
   Controllable openings default to **secure on arm** (close/lock when that
-  mode arms); opt-out is per-device `secureOnArmOff`. Exporters prefer
+  mode arms; a lock whatever it reports, D1296); opt-out is per-device `secureOnArmOff`. Exporters prefer
   `targetMode` when writing arm/disarm actions so a profile-selected mode is
   what the button arms.
 

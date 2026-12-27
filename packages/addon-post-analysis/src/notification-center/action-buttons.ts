@@ -242,6 +242,13 @@ export type NcAlarmButtonKind =
   | 'alarm-check-failed'
   | 'alarm-arm-refused'
   | 'alarm-sensor-bypass'
+  | 'alarm-lock-failed'
+
+/** Kinds that say something and leave nothing to press. */
+const REPORT_ONLY: ReadonlySet<NcAlarmButtonKind> = new Set<NcAlarmButtonKind>([
+  'alarm-sensor-bypass',
+  'alarm-lock-failed',
+])
 
 /** What one alarm button's grant is minted for. */
 export type NcAlarmButtonMint = NcAlarmButtonGrantSpec & {
@@ -383,7 +390,7 @@ function bypassMarker(
  * | `alarm-arming`, `alarm-armed`, `alarm-pending`, `alarm-triggered`, `alarm-rearmed`, `alarm-check-failed` | **Disarm**, destructive, then the other modes |
  * | `alarm-disarmed` | every mode |
  * | `alarm-arm-refused` | **Arm anyway**, bound to the row's refusal, then the modes |
- * | `alarm-sensor-bypass` | nothing — it reports, there is nothing to undo |
+ * | `alarm-sensor-bypass`, `alarm-lock-failed` | nothing — it reports, there is nothing to undo |
  *
  * `alarm-triggered` and `alarm-pending` rows a RULE caused also carry **Bypass
  * this input** after Disarm, bound to the row's (rule, input) pair: that one
@@ -413,7 +420,7 @@ function bypassMarker(
  * disable setting, so the modes shown are exactly what the panel declares.
  */
 export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly NotificationAction[] {
-  if (input.panel === null || input.kind === 'alarm-sensor-bypass') return []
+  if (input.panel === null || REPORT_ONLY.has(input.kind)) return []
   const current = input.kind === 'alarm-disarmed' ? 'disarmed' : input.current
   const available = input.panel.availableModes
   // Every list is built in the order it is drawn: the minter matches a link to its button by

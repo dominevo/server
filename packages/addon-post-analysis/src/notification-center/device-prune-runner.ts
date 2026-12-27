@@ -92,8 +92,10 @@ export interface NcPruneAlarmPort {
   settings(): NcAlarmSettings
   applySettings(patch: NcAlarmSettingsPatch): Promise<NcAlarmSettings>
   excludedDevices(): readonly number[]
-  /** Drop one device from the CURRENT arm's exclusions (it was deleted). */
-  forgetExcluded(deviceId: number): void
+  /** The locks it keeps something about (D1296). */
+  rememberedLocks(): readonly number[]
+  /** Drop one deleted device from the exclusions and from what is kept about locks. */
+  forgetDevice(deviceId: number): void
 }
 
 /**
@@ -351,8 +353,10 @@ export class NcDeletedSubjectPruner {
                 nonBlocking: settings.nonBlocking,
                 blocking: settings.blocking,
                 secureOnArmOff: settings.secureOnArmOff,
+                relockEvery: settings.relockEvery,
                 announceTargets: settings.announceTargets,
                 excluded: panel.excludedDevices(),
+                locks: panel.rememberedLocks(),
               },
             },
             from,
@@ -363,6 +367,7 @@ export class NcDeletedSubjectPruner {
             ...(again.nonBlocking !== undefined ? { nonBlocking: again.nonBlocking } : {}),
             ...(again.blocking !== undefined ? { blocking: again.blocking } : {}),
             ...(again.secureOnArmOff !== undefined ? { secureOnArmOff: again.secureOnArmOff } : {}),
+            ...(again.relockEvery !== undefined ? { relockEvery: again.relockEvery } : {}),
             ...(again.announceTargets !== undefined
               ? { announceTargets: [...again.announceTargets] }
               : {}),
@@ -634,8 +639,10 @@ export class NcDeletedSubjectPruner {
               nonBlocking: settings.nonBlocking,
               blocking: settings.blocking,
               secureOnArmOff: settings.secureOnArmOff,
+              relockEvery: settings.relockEvery,
               announceTargets: settings.announceTargets,
               excluded: panel.excludedDevices(),
+              locks: panel.rememberedLocks(),
             }
           : null,
       mutedDeviceIds: this.deps.mutes.listMuted(),
@@ -811,8 +818,10 @@ export class NcDeletedSubjectPruner {
         nonBlocking: settings.nonBlocking,
         blocking: settings.blocking,
         secureOnArmOff: settings.secureOnArmOff,
+        relockEvery: settings.relockEvery,
         announceTargets: settings.announceTargets,
         excluded: panel.excludedDevices(),
+        locks: panel.rememberedLocks(),
       },
     }).alarm
     if (edit === null) return
@@ -821,12 +830,13 @@ export class NcDeletedSubjectPruner {
         ...(edit.nonBlocking !== undefined ? { nonBlocking: edit.nonBlocking } : {}),
         ...(edit.blocking !== undefined ? { blocking: edit.blocking } : {}),
         ...(edit.secureOnArmOff !== undefined ? { secureOnArmOff: edit.secureOnArmOff } : {}),
+        ...(edit.relockEvery !== undefined ? { relockEvery: edit.relockEvery } : {}),
         ...(edit.announceTargets !== undefined
           ? { announceTargets: [...edit.announceTargets] }
           : {}),
       }
       if (Object.keys(patch).length > 0) await panel.applySettings(patch)
-      for (const deviceId of edit.forgetExcluded) panel.forgetExcluded(deviceId)
+      for (const deviceId of edit.forget) panel.forgetDevice(deviceId)
       for (const subject of edit.dropped) {
         this.deps.logger.info('deleted subject pruned from the alarm panel', {
           ...(edit.droppedKind === 'device' ? { tags: { deviceId: Number(subject) } } : {}),

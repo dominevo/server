@@ -109,6 +109,8 @@ export class FakeAlarm implements NcPruneAlarmPort {
   readonly deviceId = 900
   current: NcAlarmSettings
   excluded: number[]
+  /** The locks the panel remembers something about. */
+  locks: number[] = []
   readonly forgotten: number[] = []
 
   constructor(settings: NcAlarmSettings, excluded: readonly number[] = []) {
@@ -124,6 +126,7 @@ export class FakeAlarm implements NcPruneAlarmPort {
     this.current = {
       ...this.current,
       ...(patch.nonBlocking !== undefined ? { nonBlocking: patch.nonBlocking } : {}),
+      ...(patch.relockEvery !== undefined ? { relockEvery: patch.relockEvery } : {}),
       ...(patch.announceTargets !== undefined
         ? { blocking: [], secureOnArmOff: [], announceTargets: patch.announceTargets }
         : {}),
@@ -135,7 +138,12 @@ export class FakeAlarm implements NcPruneAlarmPort {
     return this.excluded
   }
 
-  forgetExcluded(deviceId: number): void {
+  rememberedLocks(): readonly number[] {
+    return this.locks
+  }
+
+  forgetDevice(deviceId: number): void {
+    this.locks = this.locks.filter((id) => id !== deviceId)
     this.forgotten.push(deviceId)
     this.excluded = this.excluded.filter((id) => id !== deviceId)
   }

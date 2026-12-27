@@ -325,6 +325,9 @@ export const NcSystemEventKindSchema = z.enum([
   // The arm went ahead because the openings could not be read (D49: an
   // unreadable state never blocks, and never goes unreported).
   'alarm-check-failed',
+  // A lock the alarm told to lock did not end up locked (it jammed, stayed
+  // unlocked, did not answer, or the command failed). Said once per problem.
+  'alarm-lock-failed',
   // Completed (not merely available) package/server updates, plus a footage
   // export that finished rendering. `addon-updated` is coalesced across a
   // 30 s window so a bulk job is one notification of N addons, not N pushes.
@@ -425,6 +428,7 @@ export const NC_ALARM_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = [
   'alarm-triggered',
   'alarm-rearmed',
   'alarm-sensor-bypass',
+  'alarm-lock-failed',
   'alarm-disarmed',
 ]
 
@@ -2677,6 +2681,7 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
       { value: 'alarm-triggered', label: 'Alarm triggered' },
       { value: 'alarm-rearmed', label: 'Alarm re-armed after siren' },
       { value: 'alarm-sensor-bypass', label: 'Alarm sensor bypass' },
+      { value: 'alarm-lock-failed', label: 'Lock not locked by the alarm' },
       { value: 'alarm-disarmed', label: 'Alarm disarmed' },
     ],
     operator: 'in',
@@ -3658,6 +3663,46 @@ export const NcAlarmSecureOnArmEditSchema = z.object({
 export type NcAlarmSecureOnArmEdit = z.infer<typeof NcAlarmSecureOnArmEditSchema>
 
 /**
+ * How often an armed mode may lock a lock again on its own, in minutes. The floor is a
+ * battery question: a cycle runs the motor, and most locks run on batteries.
+ */
+export const NC_ALARM_RELOCK_MIN_MINUTES = 15
+export const NC_ALARM_RELOCK_MAX_MINUTES = 1440
+
+const NcAlarmRelockMinutesSchema = z
+  .number()
+  .int()
+  .min(NC_ALARM_RELOCK_MIN_MINUTES)
+  .max(NC_ALARM_RELOCK_MAX_MINUTES)
+
+/** One lock the armed mode locks again every `minutes`. */
+export const NcAlarmRelockSchema = z.object({
+  deviceId: z.number().int().positive(),
+  minutes: NcAlarmRelockMinutesSchema,
+})
+export type NcAlarmRelock = z.infer<typeof NcAlarmRelockSchema>
+
+/** One arm mode's locks with an interval. A lock that is not here has none (the default). */
+export const NcAlarmModeRelocksSchema = z.object({
+  mode: AlarmArmModeSchema,
+  locks: z.array(NcAlarmRelockSchema).max(NC_ALARM_NONBLOCKING_MAX),
+})
+export type NcAlarmModeRelocks = z.infer<typeof NcAlarmModeRelocksSchema>
+
+/** Set ONE lock's interval in ONE mode, or `null` to turn it off. */
+export const NcAlarmRelockEveryEditSchema = z.object({
+  mode: AlarmArmModeSchema,
+  deviceId: z.number().int().positive(),
+  minutes: NcAlarmRelockMinutesSchema.nullable(),
+})
+export type NcAlarmRelockEveryEdit = z.infer<typeof NcAlarmRelockEveryEditSchema>
+
+const NcAlarmRelockEveryListSchema = z
+  .array(NcAlarmModeRelocksSchema)
+  .max(8)
+  .refine(uniqueModes, { message: 'relockEvery: at most one list per arm mode' })
+
+/**
  * One arm mode's device-id list (non-blocking, blocking, or secure-on-arm-off).
  */
 export const NcAlarmModeDeviceListSchema = z.object({
@@ -3770,6 +3815,12 @@ export const NcAlarmSettingsSchema = z.object({
    */
   secureOnArmOff: NcAlarmSecureOnArmOffListSchema.default([]),
   /**
+   * Per arm mode, the locks that are locked again at an interval while the mode is armed
+   * (D1296). Applies only to a lock the mode secures on arm; every such lock is locked again
+   * after each opening whether or not it is here. Absent = no lock has an interval.
+   */
+  relockEvery: NcAlarmRelockEveryListSchema.optional(),
+  /**
    * Per arm mode, the delays that mode OVERRIDES (D697). A mode with no entry, or an entry
    * without a field, uses the global value above — so `[]`, the default, is exactly the
    * behaviour of a blob stored before this field existed. Read through `resolveModeDelays`.
@@ -3842,6 +3893,7 @@ export const NcAlarmSettingsPatchSchema = NcAlarmSettingsSchema.extend({
   nonBlockingEdit: NcAlarmNonBlockingEditSchema,
   blockingEdit: NcAlarmBlockingEditSchema,
   secureOnArmEdit: NcAlarmSecureOnArmEditSchema,
+  relockEveryEdit: NcAlarmRelockEveryEditSchema,
 })
   .partial()
   .refine((p) => p.nonBlocking === undefined || p.nonBlockingEdit === undefined, {
@@ -3852,6 +3904,9 @@ export const NcAlarmSettingsPatchSchema = NcAlarmSettingsSchema.extend({
   })
   .refine((p) => p.secureOnArmOff === undefined || p.secureOnArmEdit === undefined, {
     message: 'secureOnArmOff and secureOnArmEdit are exclusive — send the whole lists or one edit',
+  })
+  .refine((p) => p.relockEvery === undefined || p.relockEveryEdit === undefined, {
+    message: 'relockEvery and relockEveryEdit are exclusive — send the whole lists or one edit',
   })
 export type NcAlarmSettingsPatch = z.infer<typeof NcAlarmSettingsPatchSchema>
 
@@ -3958,6 +4013,36 @@ export const NcAlarmInputBypassViewSchema = z.object({
 })
 export type NcAlarmInputBypassView = z.infer<typeof NcAlarmInputBypassViewSchema>
 
+/** Why a lock the alarm told to lock did not end up locked (D1296). */
+export const NcAlarmLockFailReasonSchema = z.enum([
+  // The bolt met something and stopped.
+  'jammed',
+  // It answered, and it is not locked.
+  'not-locked',
+  // Nothing came back in time, or its state cannot be read.
+  'no-answer',
+  // The command itself was refused or failed.
+  'command-failed',
+])
+export type NcAlarmLockFailReason = z.infer<typeof NcAlarmLockFailReasonSchema>
+
+/** One lock a mode covers, and how the alarm's last command to it ended. */
+export const NcAlarmLockViewSchema = z.object({
+  deviceId: z.number().int(),
+  /**
+   * The last time it did not lock; null = none since the alarm last locked it. It stands until a
+   * later command of the alarm succeeds, a restart included; what the lock reads NOW is its state.
+   */
+  lastFailure: z
+    .object({
+      reason: NcAlarmLockFailReasonSchema,
+      /** When the outcome was judged (ms epoch). */
+      at: z.number(),
+    })
+    .nullable(),
+})
+export type NcAlarmLockView = z.infer<typeof NcAlarmLockViewSchema>
+
 export const NcAlarmLiveSchema = z.object({
   state: AlarmStateSchema,
   /** The mode being armed into (exit delay) or held; null when disarmed. */
@@ -3970,6 +4055,11 @@ export const NcAlarmLiveSchema = z.object({
    * Defaulted so an older hub answer still parses (as "none known").
    */
   bypassedInputs: z.array(NcAlarmInputBypassViewSchema).default([]),
+  /**
+   * The covered locks (D1296). Absent = not known (an older hub, or the panel has not started
+   * keeping them), and a lock missing from the list is not known either: never "no failure".
+   */
+  locks: z.array(NcAlarmLockViewSchema).optional(),
 })
 export type NcAlarmLive = z.infer<typeof NcAlarmLiveSchema>
 

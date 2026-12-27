@@ -16,7 +16,11 @@
  * fails here.
  */
 
-import { type AlarmArmMode, NC_ALARM_SYSTEM_EVENT_KINDS } from '@dominevo/types'
+import {
+  type AlarmArmMode,
+  NC_ALARM_SYSTEM_EVENT_KINDS,
+  type NcAlarmLockFailReason,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { incomingFromAlarmTransition } from '../../event-intake.js'
 import { NC_LANGUAGES, NC_TEXT_BUNDLES, NcTextCatalog } from '../../text-catalog.js'
@@ -27,6 +31,13 @@ import {
   type NcAlarmModeCoverage,
 } from '../alarm-mode-coverage.js'
 import type { NcAlarmTransition, NcAlarmTriggerSource } from '../alarm-transitions.js'
+
+const LOCK_FAIL_REASONS: readonly NcAlarmLockFailReason[] = [
+  'jammed',
+  'not-locked',
+  'no-answer',
+  'command-failed',
+]
 
 const MODES: readonly AlarmArmMode[] = ['home', 'away', 'night']
 
@@ -114,6 +125,15 @@ function sampleTransitions(): readonly NcAlarmTransition[] {
       at,
       sensor: { deviceId: 3243, name: 'Finestra porch', event: 'lifted' },
     },
+    ...LOCK_FAIL_REASONS.map(
+      (reason): NcAlarmTransition => ({
+        kind: 'alarm-lock-failed',
+        state: 'armed_away',
+        previous: 'armed_away',
+        at,
+        lock: { deviceId: 3243, reason },
+      }),
+    ),
   )
   return out
 }
@@ -217,6 +237,9 @@ describe('the alarm text keys', () => {
     expect(keys).toContain('system.alarm-pending.body.rule')
     expect(keys).toContain('system.alarm-sensor-bypass.body.ignored')
     expect(keys).toContain('system.alarm-sensor-bypass.body.lifted')
+    for (const reason of LOCK_FAIL_REASONS) {
+      expect(keys).toContain(`system.alarm-lock-failed.body.${reason}`)
+    }
     expect(keys).toContain('alarm.combined.title')
     // D706: a rule-caused trigger names the intrusion's locations.
     expect(keys).toContain('alarm.intrusion.body')

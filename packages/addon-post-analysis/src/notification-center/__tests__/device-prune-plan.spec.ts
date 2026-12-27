@@ -236,7 +236,7 @@ describe('planDevicePrune — alarm and mutes', () => {
       { mode: 'away', deviceIds: [LIVE] },
       { mode: 'night', deviceIds: [] },
     ])
-    expect(plan.alarm?.forgetExcluded).toEqual([DEAD])
+    expect(plan.alarm?.forget).toEqual([DEAD])
   })
 
   it('an alarm that does not reference the id plans nothing', () => {

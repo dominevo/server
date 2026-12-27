@@ -98,6 +98,7 @@ describe('every kind has exactly one family', () => {
       'alarm-triggered',
       'alarm-rearmed',
       'alarm-sensor-bypass',
+      'alarm-lock-failed',
       'alarm-disarmed',
     ])
   })

@@ -14,7 +14,13 @@
  *    one contact is asleep, and must not show that contact as closed.
  */
 
-import type { AlarmArmMode, AlarmState, NcAlarmConfig, NcAlarmSettings } from '@dominevo/types'
+import type {
+  AlarmArmMode,
+  AlarmState,
+  NcAlarmConfig,
+  NcAlarmLockView,
+  NcAlarmSettings,
+} from '@dominevo/types'
 import { armModeOf, type NcDeviceNameLookup } from './alarm-mode-coverage.js'
 import { classifyCoveredOpening, type NcAlarmOpening } from './alarm-openings.js'
 import type { NcAlarmInputBypassRecord } from './alarm-input-bypasses.js'
@@ -44,6 +50,8 @@ export interface NcAlarmLiveInput {
   /** The rule's CURRENT name, or undefined when the rule is gone (its frozen name is used). */
   readonly ruleName: (ruleId: string) => string | undefined
   readonly name: NcDeviceNameLookup
+  /** The covered locks; `null` = not known, and the view then leaves them out. */
+  readonly locks: readonly NcAlarmLockView[] | null
 }
 
 /** Every covered id across all modes, ascending, once — what the one read asks for. */
@@ -95,5 +103,6 @@ export function buildAlarmLive(input: NcAlarmLiveInput): NcAlarmLive {
       since: b.at,
       dropped: b.dropped,
     })),
+    ...(input.locks !== null ? { locks: [...input.locks] } : {}),
   }
 }

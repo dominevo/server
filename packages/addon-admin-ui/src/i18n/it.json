@@ -3794,7 +3794,8 @@
       "storage-drain-complete": "Svuotamento storage completato",
       "addon-event": "Evento addon",
       "climate-window-open": "Finestra aperta con il clima acceso",
-      "node-decode-failed": "Decodifica video del nodo senza frame"
+      "node-decode-failed": "Decodifica video del nodo senza frame",
+      "alarm-lock-failed": "Serratura non chiusa dall'allarme"
     },
     "systemEventGroups": {
       "device-state": "Stato del dispositivo",

@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link LiveIntakeHost}.
  */
 
+import { observeLockEvent } from './alarm-locks.js'
 import { alarmOpeningFromSensorEvent } from './alarm/alarm-openings.js'
 import type { NcObserveOpeningResult } from './alarm/alarm-panel-device.js'
 import { NO_MATCH_REPORT_INTERVAL_MS } from './build-entries.js'
@@ -294,6 +295,7 @@ export function observeOpeningEvent(
 ): NcObserveOpeningResult {
   const panel = host.alarmPanel
   if (panel === null) return 'unchanged'
+  observeLockEvent(panel, event)
   const opening = alarmOpeningFromSensorEvent(event.kind, event.value)
   if (opening.kind !== 'reading') return 'unchanged'
   // D706: the lift is ANNOUNCED after this event's evaluation, not here — see

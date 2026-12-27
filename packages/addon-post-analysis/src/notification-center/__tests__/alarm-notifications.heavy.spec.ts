@@ -88,7 +88,11 @@ function makePanel(): FakePanel {
     armWith: async () => ({ outcome: 'armed', excluded: [] }),
     armAnyway: async () => ({ outcome: 'rejected', reason: 'unknown-refusal' }),
     exclusionPhases: () => [],
-    forgetExcluded: (deviceId) => {
+    observeLock: () => undefined,
+    reconcileLocks: async () => undefined,
+    lockViews: () => null,
+    rememberedLocks: () => [],
+    forgetDevice: (deviceId) => {
       exclusions.forget(deviceId)
     },
     bypassInput: () => ({ outcome: 'refused', reason: 'disarmed' }),

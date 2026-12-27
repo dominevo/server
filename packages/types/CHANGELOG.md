@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Disarming an alarm panel from its own control asks first, as it does from the tile
+### Changed
+
+- Alarm settings: lock a lock again every N minutes while armed (relockEvery), the alarm-lock-failed notification kind, and each lock's last failure in the alarm status
 
 ## [0.1.164] - 2026-12-27
 

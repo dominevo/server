@@ -288,6 +288,10 @@ function systemEventKeys(kind: NcSystemEventKind): {
   if (kind === 'alarm-sensor-bypass') {
     return { titleKey: `system.${kind}.title`, bodyKey: `system.${kind}.body.ignored` }
   }
+  // One body per reason, and no plain one; the jam is the one a person must act on.
+  if (kind === 'alarm-lock-failed') {
+    return { titleKey: `system.${kind}.title`, bodyKey: `system.${kind}.body.jammed` }
+  }
   if (kind === 'device-consumable-low') {
     return {
       titleKey: `system.${kind}.title`,

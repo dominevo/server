@@ -233,6 +233,7 @@ describe('the system-event kind vocabulary', () => {
       'alarm-triggered',
       'alarm-rearmed',
       'alarm-sensor-bypass',
+      'alarm-lock-failed',
       'alarm-disarmed',
     ])
   })

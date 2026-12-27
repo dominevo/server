@@ -22,6 +22,7 @@ import {
   type AlarmPanelStatus,
   type AlarmState,
   alarmPanelCapability,
+  alarmRelockMinutes,
   applyBlockingEdit,
   applyModeDelaysEdits,
   applyNonBlockingEdit,
@@ -43,6 +44,7 @@ import {
   type NcAlarmSettings,
   type NcAlarmSettingsPatch,
   type NcAlarmProfilesState,
+  type NcAlarmLockView,
   type NcAlarmProfilesView,
   type NcAlarmProfileCreateSource,
   activateAlarmProfile as activateAlarmProfilePure,
@@ -82,8 +84,17 @@ import {
   type NcAlarmInputBypassRequest,
   NcAlarmInputBypasses,
 } from './alarm-input-bypasses.js'
+import { NcAlarmLockKeeper, type NcAlarmLockKeeperPorts } from './alarm-lock-keeper.js'
+import {
+  alarmLockViews,
+  lockFailuresAfter,
+  lockFailuresFromPersisted,
+  lockFailuresWithout,
+} from './alarm-lock-failures.js'
+import type { NcAlarmLockChange } from './alarm-lock-reading.js'
 import { armModeOf, armedStateFor } from './alarm-mode-coverage.js'
 import { modeDelaysFromPersisted } from './alarm-mode-delays.js'
+import { relockEveryAfterPatch, relockEveryFromPersisted } from './alarm-relock-settings.js'
 import {
   type AlarmDelays,
   type AlarmMachine,
@@ -98,7 +109,7 @@ import {
   stateAt,
   trigger,
 } from './alarm-state-machine.js'
-import { intrusionDeviceOf, type NcAlarmMatchPhase } from './alarm-push-policy.js'
+import { intrusionDeviceOf, lockMoveOf, type NcAlarmMatchPhase } from './alarm-push-policy.js'
 import {
   alarmTransition,
   NC_ALARM_INCIDENT_MAX_FOLLOWERS,
@@ -119,7 +130,12 @@ export type NcObserveOpeningResult = 'unchanged' | 'closed' | 'lifted'
  * `ignored-excluded` (the sensor was open when the alarm was armed; logged),
  * `ignored-bypassed` (the operator bypassed this rule's input until disarm; logged, counted).
  */
-export type NcAlarmPressOutcome = 'accepted' | 'refused' | 'ignored-excluded' | 'ignored-bypassed'
+export type NcAlarmPressOutcome =
+  | 'accepted'
+  | 'refused'
+  | 'ignored-excluded'
+  | 'ignored-bypassed'
+  | 'ignored-own-lock-command'
 
 /** A bypass request, plus when the notification it came from was about (the session check). */
 export interface NcAlarmInputBypassInput extends NcAlarmInputBypassRequest {
@@ -246,6 +262,15 @@ const ncAlarmPanelSchema = z.object({
   secureOnArmOff: z
     .array(z.object({ mode: z.string(), deviceIds: z.array(z.number().int()) }))
     .default([]),
+  /** Per arm mode, the locks with an interval (D1296). Loose, read back through a guard. */
+  relockEvery: z.array(z.unknown()).default([]),
+  /**
+   * What the lock keeper is in the middle of (D1296): a door waiting to close, a command whose
+   * outcome is not known, a jam. Persisted so a restart while armed resumes it.
+   */
+  lockKeeper: z.array(z.unknown()).default([]),
+  /** The last time each lock did not lock, for the screens (D1296). */
+  lockFailures: z.array(z.unknown()).default([]),
   /**
    * Per arm mode, the delays that override the global ones (D697). Loose on purpose — `mode` is
    * a string and the numbers are unbounded here — and read back through
@@ -383,6 +408,9 @@ export interface NcAlarmArmOptions {
   readonly onlyIfUnchanged?: boolean
 }
 
+/** What the centre lends the panel's lock keeper (D1296). */
+export type NcAlarmLockPorts = Pick<NcAlarmLockKeeperPorts, 'covered' | 'read' | 'lock'>
+
 /** The covered devices' openings, as the centre read them for one arm. */
 export interface NcAlarmOpenings {
   /** Covered devices that read OPEN now. */
@@ -415,6 +443,11 @@ export function nonBlockingFromPersisted(
   raw: readonly { readonly mode: string; readonly deviceIds: readonly number[] }[],
 ): NcAlarmModeDeviceList[] {
   return modeDeviceListFromPersisted(raw)
+}
+
+/** The open devices whose lock said so: locks whatever the directory calls them. */
+function openLockIds(openings: NcAlarmOpenings): readonly number[] {
+  return openings.open.filter((d) => d.cap === 'lock-control').map((d) => d.deviceId)
 }
 
 /** One profile's settings as stored under the panel config — loose record. */
@@ -520,6 +553,7 @@ function settingsBlobFromPersisted(raw: PersistedProfileSettings): NcAlarmSettin
     nonBlocking: lists('nonBlocking'),
     blocking: lists('blocking'),
     secureOnArmOff: lists('secureOnArmOff'),
+    relockEvery: relockEveryFromPersisted(raw['relockEvery']),
     modeDelays: modeDelaysFromPersisted(modeDelaysLoose).entries,
   }
 }
@@ -542,6 +576,7 @@ function settingsToPersisted(settings: NcAlarmSettings): PersistedProfileSetting
       mode: l.mode,
       deviceIds: [...l.deviceIds],
     })),
+    relockEvery: settings.relockEvery ?? [],
     modeDelays: settings.modeDelays.map((e) => ({ ...e })),
   }
 }
@@ -747,6 +782,8 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * moves `machine.changedAt`, and `armAnyway` then finds it stale.
    */
   private refusal: NcAlarmRefusal | null = null
+  /** Keeps the armed mode's locks locked (D1296). Null until the centre lends it its ports. */
+  private lockKeeper: NcAlarmLockKeeper | null = null
   private scheduleSiteSource: (() => TimeSite | undefined) | null = null
   /** The refusal whose Arm anyway was pressed last — a second press is `used`. */
   private spentRefusalId: string | null = null
@@ -826,6 +863,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       nonBlocking: modeDeviceListFromPersisted(this.config.get('nonBlocking')),
       blocking: modeDeviceListFromPersisted(this.config.get('blocking')),
       secureOnArmOff: modeDeviceListFromPersisted(this.config.get('secureOnArmOff')),
+      relockEvery: relockEveryFromPersisted(this.config.get('relockEvery')),
       modeDelays: modeDelaysFromPersisted(this.config.get('modeDelays')).entries,
     }
   }
@@ -913,8 +951,15 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         )
       }
     }
+    const relockEdit = patch.relockEveryEdit
+    if (relockEdit !== undefined) this.refuseUnofferedMode(relockEdit.mode, relockEdit.deviceId)
+    const relockEvery = relockEveryAfterPatch(
+      relockEveryFromPersisted(this.config.get('relockEvery')),
+      patch,
+    )
     // Phase 2 — every list write is CALLED here, synchronously; none awaited yet.
     const listWrites: Promise<void>[] = []
+    if (relockEvery !== null) listWrites.push(this.config.set('relockEvery', relockEvery))
     if (patch.nonBlocking !== undefined) {
       listWrites.push(
         this.config.set(
@@ -1038,6 +1083,13 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     await this.persistProfilesState(
       syncActiveAlarmProfileSettings(this.readProfilesState(), settled),
     )
+    if (relockEdit !== undefined) {
+      this.ctx.logger.info('alarm lock-again interval changed', {
+        tags: { deviceId: relockEdit.deviceId },
+        meta: { panelId: this.id, mode: relockEdit.mode, minutes: relockEdit.minutes },
+      })
+    }
+    this.lockKeeper?.sync(Date.now())
     return settled
   }
 
@@ -1162,11 +1214,13 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         'secureOnArmOff',
         blob.secureOnArmOff.map((l) => ({ mode: l.mode, deviceIds: [...l.deviceIds] })),
       ),
+      this.config.set('relockEvery', blob.relockEvery ?? []),
       this.config.set(
         'modeDelays',
         blob.modeDelays.map((e) => ({ ...e })),
       ),
     ])
+    this.lockKeeper?.sync(Date.now())
   }
 
   private profilesRefuseError(reason: string, detail?: string): Error {
@@ -1317,6 +1371,9 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     }
     const mode = armModeOf(this.machine.target, NC_ALARM_MODES)
     if (mode === null) return { kind: 'none' }
+    if (this.lockKeeper?.isOwnMove(intrusionDeviceOf(ref), lockMoveOf(ref)) === true) {
+      return { kind: 'own-lock-command', sensorDeviceId: intrusionDeviceOf(ref) }
+    }
     const state = stateAt(this.machine, now)
     if (state === 'triggered') return { kind: 'triggered', mode }
     const key = subjectKeyOf(ref)
@@ -1357,6 +1414,64 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
   /** Wire the openings check and the refusal / check-failed announcements. */
   setArmGuard(hook: NcAlarmArmGuardHook | null): void {
     this.armGuard = hook
+  }
+
+  /**
+   * Start keeping the armed mode's locks locked (D1296): the centre says which devices the mode
+   * covers and reaches them, the panel says where it stands and what the operator set.
+   */
+  setLockPorts(ports: NcAlarmLockPorts): void {
+    this.lockKeeper?.stop()
+    const now = Date.now()
+    const keeper = new NcAlarmLockKeeper({
+      ...ports,
+      panelDeviceId: this.id,
+      logger: this.ctx.logger,
+      phase: (at) => {
+        const state = stateAt(this.machine, at)
+        return {
+          mode: armModeOf(this.machine.target, NC_ALARM_MODES),
+          hold: state === 'pending' || state === 'triggered',
+        }
+      },
+      optedOut: (mode) => this.secureOnArmOffFor(mode),
+      minutes: (mode, deviceId) =>
+        alarmRelockMinutes(
+          relockEveryFromPersisted(this.config.get('relockEvery')),
+          mode,
+          deviceId,
+        ),
+      announce: (lock, at) => {
+        const state = stateAt(this.machine, at)
+        this.reportUnmoved({ kind: 'alarm-lock-failed', state, previous: state, at, lock })
+      },
+      judged: (deviceId, verdict, at) => {
+        const before = lockFailuresFromPersisted(this.config.get('lockFailures'))
+        const after = lockFailuresAfter(before, deviceId, verdict, at)
+        if (before.length === 0 && after.length === 0) return
+        void this.config.set('lockFailures', [...after])
+      },
+      persist: (records) => void this.config.set('lockKeeper', [...records]),
+    })
+    keeper.restore(this.config.get('lockKeeper'), now)
+    this.lockKeeper = keeper
+    keeper.sync(now)
+  }
+
+  /** One sensor event of a covered lock, or of the contact on it. */
+  observeLock(deviceId: number, change: NcAlarmLockChange, at: number): void {
+    this.lockKeeper?.observe(deviceId, change, at)
+  }
+
+  /** Those locks, each with the last time it did not lock; `null` = not keeping locks yet. */
+  lockViews(lockIds: readonly number[]): readonly NcAlarmLockView[] | null {
+    if (this.lockKeeper === null) return null
+    return alarmLockViews(lockIds, lockFailuresFromPersisted(this.config.get('lockFailures')))
+  }
+
+  /** The periodic read behind the lock events (D8). */
+  async reconcileLocks(): Promise<void> {
+    await this.lockKeeper?.reconcile()
   }
 
   /** Where a mode's activation schedule reads the season / holiday from (planning#1137). */
@@ -1418,6 +1533,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       })),
       now,
       request,
+      openLockIds(read.openings),
     )
   }
 
@@ -1544,6 +1660,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       ],
       now,
       request,
+      openLockIds(read.openings),
     )
   }
 
@@ -1719,13 +1836,23 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     return starter !== null && intrusionDeviceOf(starter) === deviceId
   }
 
+  /** The locks this panel keeps something about: a record, or the last failure. */
+  rememberedLocks(): readonly number[] {
+    const failed = lockFailuresFromPersisted(this.config.get('lockFailures'))
+    return [...new Set([...(this.lockKeeper?.known() ?? []), ...failed.map((f) => f.deviceId)])]
+  }
+
   /**
-   * A DELETED device leaves the current arm's exclusions: it can never report
-   * the close that would lift it, and the live view would list it forever.
-   * Called by the notification centre's deleted-device prune, only after the
+   * A DELETED device leaves the lock keeper, and the current arm's exclusions: it can never
+   * report the close that would lift it, and the live view would list it forever. Called by the notification centre's deleted-device prune, only after the
    * device manager confirmed the row is gone.
    */
-  forgetExcluded(deviceId: number): void {
+  forgetDevice(deviceId: number): void {
+    this.lockKeeper?.forget(deviceId)
+    const failures = lockFailuresFromPersisted(this.config.get('lockFailures'))
+    if (failures.some((f) => f.deviceId === deviceId)) {
+      void this.config.set('lockFailures', [...lockFailuresWithout(failures, deviceId)])
+    }
     if (!this.exclusions.forget(deviceId)) return
     this.persist()
     this.ctx.logger.info('alarm exclusion dropped — the device was deleted', {
@@ -1738,6 +1865,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    *  persisted, so nothing is lost — only the announcements stop. */
   stopCountdown(): void {
     this.stopTicking()
+    this.lockKeeper?.stop()
   }
 
   // ── internals ───────────────────────────────────────────────────────
@@ -1796,16 +1924,19 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * Controllable openings with secure-on-arm: fire-and-forget close/lock/off,
    * only when the arm proceeds. A refused or an overtaken arm must not slam
    * shutters. They are tolerated (default) and excluded; the exit delay gives
-   * the hardware time to move.
+   * the hardware time to move. Locks are not here: the lock keeper locks EVERY covered
+   * lock, whatever it reports (D1296).
    */
   private secureOpenings(mode: AlarmArmMode, openings: NcAlarmOpenings): void {
     const secureOnArmOff = this.secureOnArmOffFor(mode)
-    const toSecure = openings.open.filter((d) =>
-      alarmDeviceSecureOnArm({
-        controllable: d.controllable,
-        deviceId: d.deviceId,
-        secureOnArmOff,
-      }),
+    const toSecure = openings.open.filter(
+      (d) =>
+        d.cap !== 'lock-control' &&
+        alarmDeviceSecureOnArm({
+          controllable: d.controllable,
+          deviceId: d.deviceId,
+          secureOnArmOff,
+        }),
     )
     if (toSecure.length > 0) this.armGuard?.secureOnArm(toSecure)
   }
@@ -1876,6 +2007,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     exclusions: readonly NcArmExclusion[] | null,
     now: number,
     request: number,
+    openLocks: readonly number[] = [],
   ): NcAlarmArmOutcome {
     const excluded = (exclusions ?? []).map((e) => e.device)
     if (exclusions !== null) {
@@ -1918,6 +2050,8 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         meta: { panelDeviceId: this.id, mode, name: device.name, state: device.state, why },
       })
     }
+    // Last, and it only starts work: the arm has landed and waits for no lock.
+    this.lockKeeper?.arm(mode, openLocks, Date.now())
     const state = stateAt(this.machine, now)
     return { outcome: state === 'arming' ? 'arming' : 'armed', excluded }
   }
@@ -2082,6 +2216,22 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       return 'ignored-bypassed'
     }
     const armed = armModeOf(this.machine.target, NC_ALARM_MODES)
+    if (
+      source !== null &&
+      sensor !== undefined &&
+      this.lockKeeper?.isOwnMove(sensor, lockMoveOf(source)) === true
+    ) {
+      this.ctx.logger.info('alarm trigger ignored — the lock moved because the alarm locked it', {
+        tags: { deviceId: sensor },
+        meta: {
+          panelDeviceId: this.id,
+          ruleId: source.ruleId,
+          rule: source.ruleName,
+          state: stateAt(this.machine, now),
+        },
+      })
+      return 'ignored-own-lock-command'
+    }
     const resolved = this.delaysFor(armed)
     const next = trigger(this.machine, resolved, now)
     if (next === this.machine) {
@@ -2161,6 +2311,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     this.runtimeState.setCapState('alarm-panel', this.status(now))
     this.persist()
     this.report(state, now, autoCleared)
+    this.lockKeeper?.sync(now)
     // `clearAt` counts too: a bounded siren has to keep ticking so the panel
     // ANNOUNCES its own re-arm. Without it the state was already correct to
     // anyone who asked, and silently wrong to everyone watching.
@@ -2319,16 +2470,21 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * not touched and the next real transition is still computed from it.
    */
   private announceBypass(sensor: NcAlarmBypassedSensor, now: number): void {
-    const hook = this.onPublish
-    if (hook === null) return
     const state = stateAt(this.machine, now)
-    const transition: NcAlarmTransition = {
+    this.reportUnmoved({
       kind: 'alarm-sensor-bypass',
       state,
       previous: state,
       at: now,
       sensor,
-    }
+    })
+  }
+
+  /** Say something through the publish hook without the panel having moved. */
+  private reportUnmoved(transition: NcAlarmTransition): void {
+    const hook = this.onPublish
+    if (hook === null) return
+    const { state } = transition
     try {
       hook({ state, target: this.machine.target, transition })
     } catch (err) {

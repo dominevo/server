@@ -51,7 +51,7 @@ import type {
   NcAlarmSettingsPatch,
   NcRule,
 } from '@dominevo/types'
-import { ruleAutoTriggersAlarm } from '@dominevo/types'
+import { DeviceType, ruleAutoTriggersAlarm } from '@dominevo/types'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
 
 /**
@@ -339,6 +339,10 @@ export async function alarmLive(
     bypasses: panel.inputBypasses(),
     ruleName: (ruleId) => host.rules.get(ruleId)?.name,
     name: host.deviceNameFromDirectory(),
+    // A device the directory cannot place is left out: whether it is a lock is not known.
+    locks: panel.lockViews(
+      ids.filter((id) => host.deviceDirectory.get(id)?.type === DeviceType.Lock),
+    ),
   })
 }
 /**
@@ -672,6 +676,12 @@ export function scheduleAlarmTransition(
       const reached = new Set(report.outcomes.flatMap((o) => o.targetIds))
       const announced = await host.enqueueAlarmAnnouncement(panel, incoming, announcement, reached)
       await host.settleCombinedAlarm(transition, incoming, report, reached, announced)
+      if (transition.lock !== undefined && reached.size === 0 && announced.length === 0) {
+        host.logger.warn('nobody was told that a lock is not locked — no alarm rule notifies', {
+          tags: { deviceId: transition.lock.deviceId },
+          meta: { panelDeviceId: panel.deviceId, reason: transition.lock.reason },
+        })
+      }
     } catch (err) {
       host.logger.warn('alarm transition evaluation failed', {
         tags: { deviceId: panel.deviceId },

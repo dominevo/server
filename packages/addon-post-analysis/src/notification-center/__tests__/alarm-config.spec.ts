@@ -12,6 +12,7 @@
  * notification, because "Away armed" followed by an unwatched night is worse
  * than silence.
  */
+import { relockEveryAfterPatch } from '../alarm/alarm-relock-settings.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
 import type {
   AlarmArmMode,
@@ -66,6 +67,8 @@ function globalFields(patch: NcAlarmSettingsPatch): Partial<NcAlarmSettings> {
     blockingEdit: _ble,
     secureOnArmOff: _so,
     secureOnArmEdit: _soe,
+    relockEvery: _re,
+    relockEveryEdit: _ree,
     modeDelays: _md,
     ...scalars
   } = patch
@@ -122,6 +125,7 @@ function makeFakePanel(initial?: Partial<NcAlarmSettings>): NcAlarmPanelPort {
       if (secureApplied?.kind === 'refused') {
         throw new Error(`secure-on-arm edit refused: ${secureApplied.reason}`)
       }
+      const relocks = relockEveryAfterPatch(settings.relockEvery ?? [], patch)
       settings = {
         ...settings,
         ...globalFields(patch),
@@ -131,6 +135,7 @@ function makeFakePanel(initial?: Partial<NcAlarmSettings>): NcAlarmPanelPort {
         ...(blockingApplied?.kind === 'applied' ? { blocking: blockingApplied.lists } : {}),
         ...(patch.secureOnArmOff !== undefined ? { secureOnArmOff: patch.secureOnArmOff } : {}),
         ...(secureApplied?.kind === 'applied' ? { secureOnArmOff: secureApplied.lists } : {}),
+        ...(relocks !== null ? { relockEvery: relocks } : {}),
         ...(patch.modeDelays !== undefined
           ? { modeDelays: applyModeDelaysEdits(settings.modeDelays, patch.modeDelays) }
           : {}),
@@ -185,7 +190,11 @@ function makeFakePanel(initial?: Partial<NcAlarmSettings>): NcAlarmPanelPort {
     armWith: async () => ({ outcome: 'armed', excluded: [] }),
     armAnyway: async () => ({ outcome: 'rejected', reason: 'unknown-refusal' }),
     exclusionPhases: () => [],
-    forgetExcluded: () => undefined,
+    observeLock: () => undefined,
+    reconcileLocks: async () => undefined,
+    lockViews: () => null,
+    rememberedLocks: () => [],
+    forgetDevice: () => undefined,
     bypassInput: () => ({ outcome: 'refused', reason: 'disarmed' }),
     inputBypasses: () => [],
     pruneInputBypasses: () => undefined,

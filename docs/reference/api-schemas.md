@@ -6834,12 +6834,21 @@ Enum: `"idle" \| "cleaning" \| "spot" \| "following" \| "goto" \| "returning" \|
 - `settings`: `NcAlarmSettingsSchema`
 - `profiles?`: `NcAlarmProfilesViewSchema`
 - `coverage`: `NcAlarmModeCoverageSchema[]`
-- `live?`: `{ state: AlarmStateSchema; targetMode: AlarmArmModeSchema \| null; availableModes: AlarmArmModeSchema[]; openings: ({ mode: AlarmArmModeSchema; devices: ({ deviceId: number; name: string; state: string; blocking: boolean })[]; unknown: number[] })[]; exclusions: ({ deviceId: number; name: string; phase: "open" \| "closed" })[]; bypassedInputs?: ({ ruleId: string; ruleName: string; deviceId: number; name: string; since: number; dropped: number })[] = [] }`
+- `live?`: `{ state: AlarmStateSchema; targetMode: AlarmArmModeSchema \| null; availableModes: AlarmArmModeSchema[]; openings: ({ mode: AlarmArmModeSchema; devices: ({ deviceId: number; name: string; state: string; blocking: boolean })[]; unknown: number[] })[]; exclusions: ({ deviceId: number; name: string; phase: "open" \| "closed" })[]; bypassedInputs?: ({ ruleId: string; ruleName: string; deviceId: number; name: string; since: number; dropped: number })[] = []; locks?: NcAlarmLockViewSchema[] }`
 
 ### `NcAlarmCreateProfileInputSchema`
 
 - `name`: `string`
 - `cloneFromId?`: `string`
+
+### `NcAlarmLockFailReasonSchema`
+
+Enum: `"jammed" \| "not-locked" \| "no-answer" \| "command-failed"`
+
+### `NcAlarmLockViewSchema`
+
+- `deviceId`: `number`
+- `lastFailure`: `{ reason: NcAlarmLockFailReasonSchema; at: number } \| null`
 
 ### `NcAlarmModeCoverageSchema`
 
@@ -6874,6 +6883,11 @@ Enum: `"idle" \| "cleaning" \| "spot" \| "following" \| "goto" \| "returning" \|
 - `notifySensorRewatched?`: `boolean`
 - `notifySensorIgnored?`: `boolean`
 
+### `NcAlarmModeRelocksSchema`
+
+- `mode`: `AlarmArmModeSchema`
+- `locks`: `NcAlarmRelockSchema[]`
+
 ### `NcAlarmNonBlockingEditSchema`
 
 - `mode`: `AlarmArmModeSchema`
@@ -6898,6 +6912,17 @@ Enum: `"rearmAfter" \| "disableAfter" \| "doNothing"`
 
 - `activeId`: `string`
 - `items`: `NcAlarmProfileMetaSchema[]`
+
+### `NcAlarmRelockEveryEditSchema`
+
+- `mode`: `AlarmArmModeSchema`
+- `deviceId`: `number`
+- `minutes`: `number \| null`
+
+### `NcAlarmRelockSchema`
+
+- `deviceId`: `number`
+- `minutes`: `number`
 
 ### `NcAlarmRenameProfileInputSchema`
 
@@ -6943,10 +6968,12 @@ Enum: `"open" \| "closed" \| "unknown" \| "not-opening"`
 - `nonBlocking?`: `NcAlarmBlockingSchema[]`
 - `blocking?`: `NcAlarmBlockingSchema[]`
 - `secureOnArmOff?`: `NcAlarmBlockingSchema[]`
+- `relockEvery?`: `NcAlarmModeRelocksSchema[]`
 - `modeDelays?`: `NcAlarmModeDelaysEditSchema[]`
 - `nonBlockingEdit?`: `NcAlarmNonBlockingEditSchema`
 - `blockingEdit?`: `NcAlarmBlockingEditSchema`
 - `secureOnArmEdit?`: `NcAlarmSecureOnArmEditSchema`
+- `relockEveryEdit?`: `NcAlarmRelockEveryEditSchema`
 
 ### `NcAlarmSettingsSchema`
 
@@ -6959,6 +6986,7 @@ Enum: `"open" \| "closed" \| "unknown" \| "not-opening"`
 - `nonBlocking?`: `NcAlarmBlockingSchema[] = []`
 - `blocking?`: `NcAlarmBlockingSchema[] = []`
 - `secureOnArmOff?`: `NcAlarmBlockingSchema[] = []`
+- `relockEvery?`: `NcAlarmModeRelocksSchema[]`
 - `modeDelays?`: `NcAlarmModeDelaysSchema[] = []`
 
 ### `NcAlarmSkippedDeviceSchema`
@@ -7569,7 +7597,7 @@ Enum: `"instant" \| "summary"`
 
 ### `NcSystemEventKindSchema`
 
-Enum: `"device-online" \| "device-offline" \| "device-disabled" \| "device-enabled" \| "device-battery-low" \| "device-battery-normal" \| "device-consumable-low" \| "device-consumable-normal" \| "stream-online" \| "stream-offline" \| "node-online" \| "node-offline" \| "node-restarting" \| "node-updating" \| "node-inference-unavailable" \| "node-decode-failed" \| "detection-blind" \| "motion-noisy" \| "motion-calm" \| "package-llm-silent" \| "package-llm-answered" \| "recording-stalled" \| "recording-healthy" \| "recording-degraded" \| "device-attention-required" \| "device-attention-resolved" \| "device-command" \| "climate-window-open" \| "storage-location-low" \| "storage-location-critical" \| "storage-location-ok" \| "storage-drain-progress" \| "storage-drain-complete" \| "addon-crash-loop" \| "addon-update-available" \| "server-update-available" \| "wrapper-update-available" \| "alarm-triggered" \| "alarm-armed" \| "alarm-disarmed" \| "alarm-arming" \| "alarm-arm-refused" \| "alarm-pending" \| "alarm-rearmed" \| "alarm-sensor-bypass" \| "alarm-check-failed" \| "addon-updated" \| "server-updated" \| "export-completed" \| "backup-completed" \| "addon-event" \| "alert-critical" \| "alert-error" \| "alert-critical-resolved" \| "rule-broken" \| "rule-repaired" \| "camera-online" \| "camera-offline" \| "camera-disabled" \| "camera-enabled"`
+Enum: `"device-online" \| "device-offline" \| "device-disabled" \| "device-enabled" \| "device-battery-low" \| "device-battery-normal" \| "device-consumable-low" \| "device-consumable-normal" \| "stream-online" \| "stream-offline" \| "node-online" \| "node-offline" \| "node-restarting" \| "node-updating" \| "node-inference-unavailable" \| "node-decode-failed" \| "detection-blind" \| "motion-noisy" \| "motion-calm" \| "package-llm-silent" \| "package-llm-answered" \| "recording-stalled" \| "recording-healthy" \| "recording-degraded" \| "device-attention-required" \| "device-attention-resolved" \| "device-command" \| "climate-window-open" \| "storage-location-low" \| "storage-location-critical" \| "storage-location-ok" \| "storage-drain-progress" \| "storage-drain-complete" \| "addon-crash-loop" \| "addon-update-available" \| "server-update-available" \| "wrapper-update-available" \| "alarm-triggered" \| "alarm-armed" \| "alarm-disarmed" \| "alarm-arming" \| "alarm-arm-refused" \| "alarm-pending" \| "alarm-rearmed" \| "alarm-sensor-bypass" \| "alarm-check-failed" \| "alarm-lock-failed" \| "addon-updated" \| "server-updated" \| "export-completed" \| "backup-completed" \| "addon-event" \| "alert-critical" \| "alert-error" \| "alert-critical-resolved" \| "rule-broken" \| "rule-repaired" \| "camera-online" \| "camera-offline" \| "camera-disabled" \| "camera-enabled"`
 
 ### `NcTaggedRuleKindSchema`
 

@@ -110,6 +110,8 @@ export const NcGroupMemberFateSchema = z.union([
     'alarm-sensor-excluded',
     // The operator bypassed the member's (rule, input) until disarm.
     'alarm-input-bypassed',
+    // D1296: the alarm's own lock command moved the member's lock.
+    'alarm-own-lock-command',
   ]),
   z.templateLiteral(['failed-condition:', z.string()]),
 ])

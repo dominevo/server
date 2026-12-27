@@ -10,6 +10,7 @@ import type {
   RetrainVerdictSubject,
   SiteModesReading,
   SiteReading,
+  NcAlarmLockView,
 } from '@dominevo/types'
 import type { NcAlarmZoneState } from './alarm/alarm-zone-gate.js'
 import type { CalendarDigestAdoptPort } from './calendar-events/calendar-events-handover.js'
@@ -21,6 +22,7 @@ import type { DeviceReportChartPublisher } from './device-report/device-report-c
 import type { DeviceReportHistoryPort } from './device-report/device-report-read.js'
 import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
+import type { NcAlarmLockChange, NcAlarmLockRead } from './alarm/alarm-lock-reading.js'
 import type { NcAlarmOpening } from './alarm/alarm-openings.js'
 import type {
   NcAlarmArmOptions,
@@ -318,6 +320,11 @@ export interface NotificationCenterDeps {
   readonly readDeviceOpenings?: (
     ids: readonly number[],
   ) => Promise<ReadonlyMap<number, NcAlarmOpening>>
+  /**
+   * ONE lock, with the words the lock keeper needs (D1296): `null` when the read failed,
+   * `not-a-lock` when the device has no lock slice.
+   */
+  readonly readAlarmLock?: (deviceId: number) => Promise<NcAlarmLockRead | null>
   /**
    * WHO every device id is (name + type), for the system-event intake: the
    * kind a `device.offline` becomes is decided by whether the device is a
@@ -783,10 +790,18 @@ export interface NcAlarmPanelPort {
     now?: number,
     options?: NcObserveOpeningOptions,
   ): NcObserveOpeningResult
+  /** One event of a covered lock, or of the contact on it (D1296). */
+  observeLock(deviceId: number, change: NcAlarmLockChange, at: number): void
+  /** Read the armed mode's locks again: their events may be dropped (D8). Never throws. */
+  reconcileLocks(): Promise<void>
+  /** Those locks with their last failure, for the live view; `null` = not known. */
+  lockViews(lockIds: readonly number[]): readonly NcAlarmLockView[] | null
   /** The same exclusions with their two-phase lift position — the live view's list. */
   exclusionPhases(): readonly NcAlarmExclusionPhase[]
-  /** Drop a DELETED device from the current arm's exclusions (`device-prune-runner.ts`). */
-  forgetExcluded(deviceId: number): void
+  /** The locks the panel keeps something about (D1296). */
+  rememberedLocks(): readonly number[]
+  /** Drop a DELETED device from the exclusions and the lock keeper (`device-prune-runner.ts`). */
+  forgetDevice(deviceId: number): void
   /** "Bypass this input until disarm" — one (rule, input) pair, for this arm session only. */
   bypassInput(input: NcAlarmInputBypassInput): NcAlarmInputBypassOutcome
   /** The (rule, input) pairs this arm session ignores — the live view's list. */

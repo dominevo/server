@@ -382,8 +382,10 @@ export function pressLocalPanel(
 }
 export async function observeAlarmOpenings(host: AlarmArmHost): Promise<void> {
   const panel = host.alarmPanel
+  if (panel === null) return
+  await panel.reconcileLocks()
   const read = host.deps.readDeviceOpenings
-  if (panel === null || read === undefined) return
+  if (read === undefined) return
   const excluded = panel.excludedDevices()
   if (excluded.length === 0) return
   let openings: ReadonlyMap<number, NcAlarmOpening>

@@ -29,7 +29,11 @@ import type {
   NcSubjectKind,
   NcSystemEventExcludingFilter,
 } from './rule-engine.js'
-import { effectiveMediaPolicyForRule, isLinkedSetSubject } from './rule-engine.js'
+import {
+  effectiveMediaPolicyForRule,
+  isLinkedSetSubject,
+  notifiesOnlyAsStandIn,
+} from './rule-engine.js'
 import { targetDelivery, targetsInSchedule } from './target-settings.js'
 import { NcRuleStore } from './rule-store.js'
 import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
@@ -286,6 +290,7 @@ export function buildEntries(
     // A failure is never worded by a template written for a success (planning#1580).
     const template =
       subject.systemEvent?.failure !== true &&
+      !notifiesOnlyAsStandIn(rule.conditions.systemEvent?.kinds, subject.systemEvent) &&
       (own.texts !== undefined || rule.template !== undefined)
         ? { ...rule.template, ...own.texts }
         : undefined

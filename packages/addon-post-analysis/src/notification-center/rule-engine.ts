@@ -42,7 +42,7 @@ import type {
   ZoneCrossing,
 } from '@dominevo/types'
 import { lockMethodMatches, lockUserMatches } from '@dominevo/types'
-import { lockPrincipalOf } from './lock-principal.js'
+import { eventPrincipalOf, lockPrincipalOf } from './lock-principal.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import type { NcAudienceConcern } from './audience/concerns.js'
@@ -131,6 +131,12 @@ export interface NcSensorChange {
   readonly state: string
 }
 
+/** The kind and the word of what moved — see {@link NcRuleFireRef.sensorWord}. */
+export interface NcSensorWord extends Pick<NcSensorChange, 'kind' | 'state'> {
+  /** An event that names the credential of a person as its cause. */
+  readonly byPerson?: true
+}
+
 export interface NcRuleFireRef {
   readonly ruleId: string
   readonly ruleName: string
@@ -153,6 +159,12 @@ export interface NcRuleFireRef {
    * when the slice could not say which way the sensor moved.
    */
   readonly sensorChange?: NcSensorChange
+  /**
+   * The same kind and word, also when nobody can name the sensor yet: the alarm tells the moves
+   * its own lock command causes from an intrusion by them (D1296). For an event a device sends,
+   * the word is its token.
+   */
+  readonly sensorWord?: NcSensorWord
   /** The evaluated record id, so the rule's own row can be found again. */
   readonly recordId: string
   readonly trackId?: string
@@ -203,6 +215,11 @@ export interface NcSystemEventSubject {
    * that kind still hears it. A rule matches on the first of its own kinds.
    */
   readonly alsoKinds?: readonly NcSystemEventKind[]
+  /**
+   * A rule that hears it only through {@link alsoKinds} NOTIFIES and does nothing else: its
+   * actions, and the words of its template, were written for another event (D1296).
+   */
+  readonly standInNotifiesOnly?: true
   /** Good news in the night: delivered without a sound, whatever the rule's priority. */
   readonly silent?: true
   /**
@@ -585,6 +602,8 @@ export interface NcRuleSubject {
    * fails closed on null, `lockMethods` reads it as `unknown`.
    */
   readonly lockPrincipal?: DevicePrincipal | null
+  /** DEVICE-EVENT that a device sent itself: who it names as the cause. No condition reads it. */
+  readonly eventPrincipal?: DevicePrincipal
   /**
    * DEVICE-EVENT: this subject is a sensor DWELL (planning#1145) — the sensor has
    * stayed in a state, or has just left it after a notified dwell. Built only by
@@ -804,6 +823,7 @@ export function subjectFromSensorEvent(
   const sensorRaised = sensorRaisedOf(ev.kind, ev.value)
   const sensorState = sensorStateWordOf(ev.kind, ev.value, sensorRaised)
   const lockPrincipal = lockPrincipalOf(ev.kind, ev.value, ev.timestamp)
+  const eventPrincipal = eventPrincipalOf(ev.value)
   return {
     kind: 'device-event',
     // `String`, deliberately: an event id is a rowid since D474 but a TRACK id
@@ -833,6 +853,7 @@ export function subjectFromSensorEvent(
     ...(sensorRaised !== undefined ? { sensorRaised } : {}),
     ...(sensorState !== undefined ? { sensorState } : {}),
     ...(lockPrincipal !== undefined ? { lockPrincipal } : {}),
+    ...(eventPrincipal !== null ? { eventPrincipal } : {}),
     // ONE evaluation for the whole linked set (ADR 0632): every camera it
     // shows, primary first — the same shape the unowned subject uses.
     ...(linked !== undefined
@@ -1762,6 +1783,15 @@ export function matchedSystemEventKind(
   subject: Pick<NcSystemEventSubject, 'kind' | 'alsoKinds'>,
 ): NcSystemEventKind | undefined {
   return [subject.kind, ...(subject.alsoKinds ?? [])].find((kind) => kinds.includes(kind))
+}
+
+/** Does a rule on these kinds hear this only as a stand-in that may notify and nothing else? */
+export function notifiesOnlyAsStandIn(
+  kinds: readonly NcSystemEventKind[] | undefined,
+  subject: NcSystemEventSubject | undefined,
+): boolean {
+  if (subject?.standInNotifiesOnly !== true || kinds === undefined) return false
+  return matchedSystemEventKind(kinds, subject) !== subject.kind
 }
 
 function subjectNodes(subject: NcSystemEventSubject): readonly string[] {

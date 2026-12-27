@@ -37,6 +37,55 @@ describe('deleted-device prune — alarm and mutes', () => {
     expect(h.alarm.forgotten).toEqual([DEAD])
   })
 
+  it('a deleted lock loses its interval, and a mode left with none is no list', async () => {
+    const h = await makePruneHarness()
+    h.alarm = new FakeAlarm(
+      NcAlarmSettingsSchema.parse({
+        exitDelaySec: 0,
+        entryDelaySec: 0,
+        triggeredDurationSec: 0,
+        nonBlocking: [],
+        blocking: [],
+        secureOnArmOff: [],
+        announceTargets: [],
+        relockEvery: [
+          {
+            mode: 'away',
+            locks: [
+              { deviceId: LIVE, minutes: 30 },
+              { deviceId: DEAD, minutes: 15 },
+            ],
+          },
+          { mode: 'night', locks: [{ deviceId: DEAD, minutes: 15 }] },
+        ],
+      }),
+    )
+    h.gone.add(DEAD)
+    await h.pruner.onDeviceDeleted(DEAD)
+    expect(h.alarm.current.relockEvery).toEqual([
+      { mode: 'away', locks: [{ deviceId: LIVE, minutes: 30 }] },
+    ])
+  })
+
+  it('a deleted lock is forgotten when no list of the panel names it', async () => {
+    const settings = NcAlarmSettingsSchema.parse({
+      exitDelaySec: 0,
+      entryDelaySec: 0,
+      triggeredDurationSec: 0,
+      nonBlocking: [],
+      blocking: [],
+      secureOnArmOff: [],
+      announceTargets: [],
+    })
+    const h = await makePruneHarness()
+    h.alarm = new FakeAlarm(settings)
+    h.alarm.locks = [LIVE, DEAD]
+    h.gone.add(DEAD)
+    await h.pruner.onDeviceDeleted(DEAD)
+    expect(h.alarm.forgotten).toEqual([DEAD])
+    expect(h.alarm.locks).toEqual([LIVE])
+  })
+
   it('a deleted device is unmuted', async () => {
     const h = await makePruneHarness()
     await h.mutes.setMuted(DEAD, true)

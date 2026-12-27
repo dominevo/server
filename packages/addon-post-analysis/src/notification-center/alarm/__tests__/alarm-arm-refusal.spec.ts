@@ -61,6 +61,8 @@ interface Harness {
   unknown: number[]
   /** Devices handed to secure-on-arm on a successful arm. */
   secured: NcAlarmOpenDevice[]
+  /** Locks the arm sent a lock command to (D1296). */
+  locked: number[]
   /** Rebuild the device from the config blob it persisted — a deploy. */
   restart(): Harness
 }
@@ -108,6 +110,12 @@ function buildPanel(persisted: Record<string, unknown> = {}): Harness {
     announceCheckFailed: (input) => checkFailures.push({ mode: input.mode, error: input.error }),
   }
   panel.setArmGuard(guard)
+  const locked: number[] = []
+  panel.setLockPorts({
+    covered: () => open.map((d) => ({ deviceId: d.deviceId, kind: 'other' })),
+    read: async () => ({ state: 'unlocked', contactOpen: null, changedAt: 1, operation: null }),
+    lock: async (deviceId) => void locked.push(deviceId),
+  })
   panel.setPublishHook((report) => reports.push(report))
   const harness: Harness = {
     device: panel,
@@ -120,6 +128,7 @@ function buildPanel(persisted: Record<string, unknown> = {}): Harness {
     open,
     unknown,
     secured,
+    locked,
     restart: () => buildPanel(config),
   }
   return harness
@@ -168,6 +177,7 @@ describe('a plain arm with a device open', () => {
     expect(h.device.currentState()).toBe('disarmed')
     // A refused arm must not slam shutters / locks.
     expect(h.secured).toEqual([])
+    expect(h.locked).toEqual([])
     // …and the operator was TOLD, on the channel that reaches a phone — with
     // the id the notification's Arm anyway will carry, and the EXACT ids.
     expect(h.refusals).toHaveLength(1)
@@ -185,7 +195,7 @@ describe('a plain arm with a device open', () => {
     h.open.push(LOCK_OPEN)
     const outcome = await h.device.armWith('away')
     expect(outcome).toEqual({ outcome: 'armed', excluded: [LOCK_OPEN] })
-    expect(h.secured).toEqual([LOCK_OPEN])
+    await vi.waitFor(() => expect(h.locked).toEqual([RETRO]))
   })
 
   it('a second plain press is refused AGAIN, with a new id — it never bypasses', async () => {
@@ -968,6 +978,7 @@ describe('an arm whose openings read was overtaken', () => {
         expect(await request).toEqual(dropped)
         expect(h.device.currentState()).toBe('disarmed')
         expect(h.secured).toEqual([])
+        expect(h.locked).toEqual([])
       }
     })
 
@@ -991,7 +1002,7 @@ describe('an arm whose openings read was overtaken', () => {
       answer(0)
       expect(await request).not.toEqual(dropped)
       expect(h.device.currentState()).toBe('armed_home')
-      expect(h.secured).toEqual([LOCK_OPEN])
+      await vi.waitFor(() => expect(h.locked).toEqual([RETRO]))
     })
   })
 
@@ -1018,6 +1029,7 @@ describe('an arm whose openings read was overtaken', () => {
     answer(0)
     expect(await request).toEqual({ outcome: 'rejected', reason: 'stale' })
     expect(h.secured).toEqual([])
+    expect(h.locked).toEqual([])
   })
 
   it('is not overtaken by the clock: a delay that ends during the read is nobody changing it', async () => {

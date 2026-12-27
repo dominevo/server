@@ -21,6 +21,7 @@ import {
   type NcAlarmSettingsPatch,
   type NcSchedule,
 } from '../capabilities/notification-rules.cap.js'
+import { alarmRelockMinutes, sameRelockEvery } from './alarm-relock.js'
 
 export type NcAlarmDelayField = 'exitDelaySec' | 'entryDelaySec' | 'triggeredDurationSec'
 export const NC_ALARM_DELAY_FIELDS: readonly NcAlarmDelayField[] = [
@@ -494,6 +495,15 @@ export function alarmPatchLanded(
     // secureOnArm true ⇔ NOT on the opt-out list
     const off = listHolds(returned.secureOnArmOff, e.mode, e.deviceId)
     if (off === e.secureOnArm) return false
+  }
+  if (
+    patch.relockEvery !== undefined &&
+    !sameRelockEvery(patch.relockEvery, returned.relockEvery ?? [])
+  )
+    return false
+  if (patch.relockEveryEdit !== undefined) {
+    const e = patch.relockEveryEdit
+    if (alarmRelockMinutes(returned.relockEvery, e.mode, e.deviceId) !== e.minutes) return false
   }
   return true
 }

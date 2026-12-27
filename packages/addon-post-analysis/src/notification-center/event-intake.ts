@@ -2544,10 +2544,18 @@ function alarmTextKeys(
         readonly titleKeySuffix?: 'all'
       }
     | undefined,
+  lockNamed: boolean,
 ): { readonly titleKey: string; readonly bodyKey: string } {
   const { kind, source } = transition
   const combined = combinedAlarmText(kind, source, transition.followers)
   if (combined !== null) return combined
+  // The lock's name is the whole title; one the directory cannot name is "a lock", never the panel.
+  if (kind === 'alarm-lock-failed' && transition.lock !== undefined) {
+    return {
+      titleKey: `system.${kind}.title${lockNamed ? '' : '.unnamed'}`,
+      bodyKey: `system.${kind}.body.${transition.lock.reason}`,
+    }
+  }
   const baseTitle =
     transition.mode !== undefined
       ? `system.${kind}.title.${transition.mode}`
@@ -2609,6 +2617,9 @@ function alarmSubjectDevice(transition: NcAlarmTransition, panelDeviceId: number
  * the name the body reads out ("ALLARME — Front door"), and the device a rule
  * scoping `deviceIds` means. One sentence, and both halves of it are testable.
  * A SENSOR BYPASS is about the sensor — its name is the title.
+ * A LOCK THAT DID NOT LOCK (D1296) is the panel's event, so it reaches whoever hears the
+ * panel, whatever devices their rules name; the lock is only NAMED in it. It also stands for
+ * the alarm's status kinds: a rule written before this kind existed hears it.
  */
 export function incomingFromAlarmTransition(input: {
   readonly transition: NcAlarmTransition
@@ -2637,8 +2648,11 @@ export function incomingFromAlarmTransition(input: {
   const deviceId = alarmSubjectDevice(transition, panelDeviceId)
   const identity = input.lookup(deviceId)
   const kind = transition.kind
-  const keys = alarmTextKeys(transition, input.body)
   const sensor = transition.sensor
+  const lock = transition.lock
+  const lockParams =
+    lock !== undefined ? deviceTextParams(lock.deviceId, input.lookup(lock.deviceId)) : undefined
+  const keys = alarmTextKeys(transition, input.body, lockParams?.['deviceName'] !== undefined)
   // PENDING and TRIGGERED both carry the rule that pressed the button: the
   // entry-delay push is the first alarm notification the operator sees, and
   // without the source it is text-only even when the sensor already owns a
@@ -2674,7 +2688,9 @@ export function incomingFromAlarmTransition(input: {
     // one millisecond are two facts.
     eventId: `alarm:${kind}:${String(transition.at)}${
       sensor !== undefined ? `:${String(sensor.deviceId)}` : ''
-    }${transition.refusalId !== undefined ? `:${transition.refusalId}` : ''}`,
+    }${transition.refusalId !== undefined ? `:${transition.refusalId}` : ''}${
+      lock !== undefined ? `:${String(lock.deviceId)}` : ''
+    }`,
     timestamp: transition.at,
     category: `alarm.${kind.slice('alarm-'.length)}`,
     data: {
@@ -2690,16 +2706,18 @@ export function incomingFromAlarmTransition(input: {
       // — never whatever the panel refused last.
       ...(transition.refusalId !== undefined ? { refusalId: transition.refusalId } : {}),
       ...(sensor !== undefined ? { sensorDeviceId: sensor.deviceId, event: sensor.event } : {}),
+      ...(lock !== undefined ? { lockDeviceId: lock.deviceId, reason: lock.reason } : {}),
     },
   }
-  const deviceParams = deviceTextParams(deviceId, identity)
-  return systemSubject({
+  const deviceParams = lockParams ?? deviceTextParams(deviceId, identity)
+  const incoming = systemSubject({
     facts,
     kind,
     // The panel's OWN subject line, always — `alarm:<panel>` is one dedup slot
     // for the whole lifecycle, so an arm and the disarm that follows it cannot
     // collide with the camera's liveness slot.
-    subject: `alarm:${String(panelDeviceId)}`,
+    // A lock has a slot of its own: two that failed together are two facts.
+    subject: `alarm:${String(panelDeviceId)}${lock !== undefined ? `:lock:${String(lock.deviceId)}` : ''}`,
     // A COMBINED row is the exception to the alarm's own keys, deliberately:
     // its title is the severity marker over the camera's name, and its body is
     // the sentence the triggering rule's own notification would have carried.
@@ -2731,6 +2749,38 @@ export function incomingFromAlarmTransition(input: {
     ...(alarmSource !== undefined ? { alarmSource } : {}),
     ...(alarmFollowers !== undefined ? { alarmFollowers } : {}),
   })
+  return lock === undefined ? incoming : asLockFailure(incoming)
+}
+
+/**
+ * The kinds a rule may already list to hear how the alarm is doing. NOT `alarm-pending` and
+ * `alarm-triggered`: a rule on those is the siren's, and nothing has been set off.
+ */
+const LOCK_FAILURE_ALSO: readonly NcSystemEventKind[] = [
+  'alarm-check-failed',
+  'alarm-arm-refused',
+  'alarm-armed',
+  'alarm-arming',
+  'alarm-disarmed',
+  'alarm-rearmed',
+  'alarm-sensor-bypass',
+]
+
+/**
+ * Said once per problem, so a cooldown the arm's own notification started seconds ago must not
+ * swallow it.
+ */
+function asLockFailure(incoming: NcIncomingEvent): NcIncomingEvent {
+  const systemEvent = incoming.subject.systemEvent
+  if (systemEvent === undefined) return incoming
+  return {
+    ...incoming,
+    controls: { ...incoming.controls, bypassCooldown: true },
+    subject: {
+      ...incoming.subject,
+      systemEvent: { ...systemEvent, alsoKinds: LOCK_FAILURE_ALSO, standInNotifiesOnly: true },
+    },
+  }
 }
 
 /** Re-stamp a live-producer envelope as a boot-reconcile replay of the same
