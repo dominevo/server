@@ -31,7 +31,7 @@ const people = [
 
 const reach = new Map(
   Array.from(
-    { length: 200 },
+    { length: 300 },
     (_, id) => [id, { level: 'command', camera: true, chart: true }] as const,
   ),
 )

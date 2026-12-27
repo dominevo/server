@@ -107,6 +107,9 @@ const lights = (roomId: string): DashboardWidget =>
 
 const rooms = (roomId: string): DashboardWidget => widget(`all${roomId}`, 'room', [], { roomId })
 
+const people = (id: string, devices: number[], config = {}): DashboardWidget =>
+  widget(`ppl${id}`, 'people', devices, config)
+
 interface DemoSection {
   readonly id: string
   readonly title: string
@@ -122,7 +125,16 @@ const SECTIONS: readonly DemoSection[] = [
   {
     id: 'theroom1',
     title: 'Rooms',
-    widgets: [rooms('living'), rooms('bedroom'), rooms('studio'), rooms('porch')],
+    widgets: [
+      people('home1', [231, 232, 233]),
+      people('other', [231, 233, 234, 235]),
+      people('named', [236, 235], { homePlaceId: 'pl-house' }),
+      people('nobdy', [299]),
+      rooms('living'),
+      rooms('bedroom'),
+      rooms('studio'),
+      rooms('porch'),
+    ],
   },
   {
     id: 'nothing1',
@@ -138,11 +150,13 @@ const SECTIONS: readonly DemoSection[] = [
   },
 ]
 
-const HEIGHT = 2
+const heightOf = ({ widgetId }: DashboardWidget): number => (widgetId === 'people' ? 1 : 2)
+const heightsOf = (widgets: readonly DashboardWidget[]): number =>
+  widgets.reduce((sum, one) => sum + heightOf(one), 0)
 const itemsOf = ({ widgets }: DemoSection) =>
-  widgets.map(({ id }, row) => at(id, 0, row * HEIGHT, 4, HEIGHT))
+  widgets.map((one, i) => at(one.id, 0, heightsOf(widgets.slice(0, i)), 4, heightOf(one)))
 const topOf = (index: number): number =>
-  SECTIONS.slice(0, index).reduce((top, { widgets }) => top + widgets.length * HEIGHT + 1, 0)
+  SECTIONS.slice(0, index).reduce((top, { widgets }) => top + heightsOf(widgets) + 1, 0)
 
 export const DEMO_ROOMS: DashboardContent = {
   title: 'Home',

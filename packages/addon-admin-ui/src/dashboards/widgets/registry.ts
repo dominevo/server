@@ -16,6 +16,7 @@ import { EnergyWidget } from './EnergyWidget'
 import { isLargeReading } from './large/ReadingTile'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
+import { PeopleWidget } from './PeopleWidget'
 import { RoomLightsWidget } from './RoomLightsWidget'
 import { RoomWidget } from './RoomWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
@@ -209,6 +210,17 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     defaultSize: size(4, 2),
     // The id of the room, never its name nor its devices: they are read for whoever looks.
     configSchema: z.object({ ...TITLE, roomId: z.string().optional() }),
+  },
+  people: {
+    component: PeopleWidget,
+    devices: 'none',
+    usualTap: 'own',
+    // How many are at home stands where the name of the others is.
+    named: false,
+    icon: null,
+    sizes: [size(4, 1), size(6, 1)],
+    defaultSize: size(4, 1),
+    configSchema: z.object({ ...TITLE, homePlaceId: z.string().optional() }),
   },
   clock: {
     component: ClockWidget,

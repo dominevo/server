@@ -88,6 +88,7 @@ describe('devicesOfDashboard', () => {
       energy: 'view',
       room: 'view',
       'room-lights': 'view',
+      people: 'view',
     })
   })
 })

@@ -18,6 +18,7 @@ import { autoName } from '../widgets/rule-texts'
 import { AutoListFields } from './AutoListFields'
 import { fittingSize } from './auto-draft'
 import { CamerasField } from './CamerasField'
+import { PeopleField } from './PeopleFields'
 import { ComputedValueFields } from './ComputedValueFields'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
@@ -111,6 +112,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const content = (
     <>
       {count === 'many' && <CamerasField value={devices} onChange={setDevices} />}
+      {core !== undefined && widget.widgetId === 'people' && (
+        <PeopleField value={devices} onChange={setDevices} />
+      )}
       {count === 'one' && (
         <FormField label={t('dashboards.edit.settings.device')}>
           <DeviceValuePicker

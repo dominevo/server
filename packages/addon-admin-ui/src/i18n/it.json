@@ -16322,7 +16322,8 @@
       "weather": "Meteo",
       "energy": "Energia",
       "room-lights": "Luci di una stanza",
-      "room": "Stanza"
+      "room": "Stanza",
+      "people": "Persone in casa"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16523,6 +16524,10 @@
           "title": "Stanza",
           "description": "La temperatura e cosa è aperto, le luci, il clima e le coperture",
           "pick": "Quale stanza?"
+        },
+        "people": {
+          "title": "Persone in casa",
+          "description": "Chi è in casa, e da quando qualcuno è fuori"
         }
       },
       "settings": {
@@ -16673,7 +16678,26 @@
     },
     "people": {
       "owner": "Il proprietario",
-      "nameless": "Una persona senza nome"
+      "nameless": "Una persona senza nome",
+      "count_one": "{{count}} in casa",
+      "count_other": "{{count}} in casa",
+      "none": "Nessuno in casa",
+      "notKnown": "Non si sa chi è in casa",
+      "nobody": "Nessuno da mostrare",
+      "home": "{{name}} in casa",
+      "out": "{{name}} fuori",
+      "outFor": "{{name}} fuori da {{time}}",
+      "at": "{{name}} a {{place}}",
+      "unknown": "{{name}} non si sa",
+      "homeWord": "Casa",
+      "people": "Persone",
+      "allHelp": "Se non scegli nessuno, il widget è di tutti i telefoni che puoi vedere, o dei dispositivi di presenza se non ci sono telefoni, anche di quelli aggiunti dopo.",
+      "homePlace": "Quale luogo è la casa",
+      "homePlaceHelp": "Un telefono dice il nome del luogo in cui si trova.",
+      "homeByName": "Quello che si chiama Casa",
+      "placeGone": "Un luogo che non c’è più",
+      "placeKept": "Il luogo scelto prima",
+      "placesUnread": "I luoghi non sono stati letti"
     },
     "allHidden": {
       "title": "Niente da mostrare ora",

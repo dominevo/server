@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A dashboard can show the energy of the house: solar, grid, heat pump, home and battery, with today's total.
 - Dashboards: a widget for the lights of a room, with how many are on, one button and one brightness for all of them
 - Dashboards: a widget for a room, with its temperature, what is open, and its lights, climate and covers
+- Dashboards: a widget for the people at home, with who is out and since when
 
 ## [0.1.194] - 2026-12-27
 

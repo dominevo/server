@@ -12,6 +12,7 @@ import {
   CloudSun,
   Lamp,
   Sofa,
+  Users,
   LayoutPanelTop,
   Lightbulb,
   ListFilter,
@@ -116,6 +117,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
   { source: 'core', id: 'weather', icon: CloudSun },
   { source: 'core', id: 'room', icon: Sofa, needsRoom: true },
   { source: 'core', id: 'room-lights', icon: Lamp, needsRoom: true },
+  { source: 'core', id: 'people', icon: Users },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
 ]

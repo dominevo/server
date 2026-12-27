@@ -11,6 +11,12 @@ import {
   READING_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-readings'
 import {
+  HOUSE_PLACE,
+  PEOPLE_TILES,
+  personStatus,
+  trackerOf,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-people'
+import {
   ROOM_SECTIONS,
   ROOM_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-rooms'
@@ -227,8 +233,26 @@ const ROOMS = {
   containers: [],
 }
 
-const sectionsOf = (): object =>
-  new URLSearchParams(window.location.search).get('dashboards') === 'rooms' ? ROOM_SECTIONS : ROOMS
+const isRooms = (): boolean =>
+  new URLSearchParams(window.location.search).get('dashboards') === 'rooms'
+
+/** Who is of the house; the other pages ask for no such list. */
+const household = (): object | null =>
+  isRooms()
+    ? (failedAs() ??
+      PEOPLE_TILES.map(({ authority, name }) => ({
+        ...trackerOf(authority),
+        name,
+        stableId: `p${authority}`,
+        addonId: 'demo',
+        location: null,
+        parentDeviceId: null,
+        online: true,
+        features: [],
+      })))
+    : null
+
+const sectionsOf = (): object => (isRooms() ? ROOM_SECTIONS : ROOMS)
 
 const AREAS = ROOMS.locations.map(({ id, name, icon }) => ({
   id,
@@ -360,7 +384,7 @@ const DETAILS = new Map([
 
 const TILES = new Map([
   ...DEMO_TILES,
-  ...[...LARGE_TILES, ...READING_TILES, ...ROOM_TILES].map(
+  ...[...LARGE_TILES, ...READING_TILES, ...ROOM_TILES, ...PEOPLE_TILES].map(
     (tile) => [tile.authority, tile] as const,
   ),
 ])
@@ -394,6 +418,10 @@ export default defineFixtures({
     'deviceManager.listAreas': AREAS,
     'deviceTiles.listSections': () => failedAs() ?? sectionsOf(),
     'deviceManager.search': search,
+    'deviceManager.listAll': household,
+    'places.list': [HOUSE_PLACE],
+    'presence.getStatus': ({ deviceId }: { readonly deviceId: number }) =>
+      personStatus(deviceId, Date.now()),
     // A camera with no stream: the live view opens, and stays without a picture.
     'webrtcSession.listStreams': [],
     'turnProvider.getTurnServers': [],

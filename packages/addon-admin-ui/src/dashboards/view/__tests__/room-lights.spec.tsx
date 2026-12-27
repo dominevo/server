@@ -11,7 +11,7 @@ import { openWidget, roomsWith, settled, slideTo, tilesFrom } from './room-host'
 
 const hub = vi.hoisted(() => ({
   client: { current: null as unknown },
-  listeners: new Map<string, (event: unknown) => void>(),
+  listeners: new Map<string, ReadonlySet<(event: unknown) => void>>(),
   sections: vi.fn(),
   run: vi.fn(),
 }))
@@ -19,7 +19,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => hub.client.current,
   useLiveEvent: (category: string, listener: (event: unknown) => void) => {
-    hub.listeners.set(category, listener)
+    hub.listeners.set(category, new Set([...(hub.listeners.get(category) ?? []), listener]))
   },
 }))
 vi.mock('../../../contexts/auth-context', () => ({
@@ -51,6 +51,7 @@ beforeEach(() => {
     new DOMRect(0, 0, 1000, 94),
   )
   tiles = [dimmerOn(1), dimmerOff(2), plainOn(3), lampOff(4), silent(dimmerOn(5))]
+  hub.listeners.clear()
   hub.sections.mockReset().mockImplementation(async () => roomsWith(tiles.map((t) => t.authority)))
   hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
   const person = personClient({
@@ -175,7 +176,9 @@ describe('the room itself', () => {
     tiles = [dimmerOn(1), dimmerOff(2)]
     const told = hub.listeners.get('device.meta-changed')
     if (!told) throw new Error(`no listener in ${[...hub.listeners.keys()].join()}`)
-    act(() => told({ data: { deviceId: 2 }, source: { type: 'device', id: 2 } }))
+    act(() =>
+      told.forEach((tell) => tell({ data: { deviceId: 2 }, source: { type: 'device', id: 2 } })),
+    )
     await waitFor(() => expect(screen.getByText('1 of 2 on')).toBeTruthy(), { timeout: 8000 })
   }, 12_000)
 
