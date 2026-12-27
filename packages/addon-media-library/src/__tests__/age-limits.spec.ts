@@ -108,6 +108,7 @@ describe('an age limit holds wherever the library is read', () => {
   let real: RealDb
   let store: LibraryStore
   let provider: CatalogueProvider
+  let follows: FollowService
   let broken: boolean
   let elsewhere: number
   /** Requests the online subtitle service got. */
@@ -191,6 +192,17 @@ describe('an age limit holds wherever the library is read', () => {
       elsewhere += 1
       return []
     }
+    follows = new FollowService({
+      db,
+      logger,
+      now: () => 1,
+      tmdb: refused,
+      seriesRoots: refused,
+      movieRoots: refused,
+      tmdbClient: refused,
+      libraryRoots: refused,
+      rescan: () => false,
+    })
     provider = createMediaLibraryProvider(
       store,
       new ScanController(scanRig(db, logger).deps, async () => ARR_SOURCES, logger),
@@ -213,17 +225,7 @@ describe('an age limit holds wherever the library is read', () => {
         logger,
         hash: async () => null,
       }),
-      new FollowService({
-        db,
-        logger,
-        now: () => 1,
-        tmdb: refused,
-        seriesRoots: refused,
-        movieRoots: refused,
-        tmdbClient: refused,
-        libraryRoots: refused,
-        rescan: () => false,
-      }),
+      follows,
       { secret: async () => 's', now: () => 1 },
       async () => [
         { id: 'root', username: 'Root' },
@@ -238,7 +240,7 @@ describe('an age limit holds wherever the library is read', () => {
   afterEach(() => real.close())
 
   it('who may be told about a title is the same rule (planning#1589)', async () => {
-    const audience = createAudienceProvider(store)
+    const audience = createAudienceProvider({ store, follows, logger })
     const ask = async (
       asked: readonly string[],
       callerAddonId = 'pipeline-analytics',

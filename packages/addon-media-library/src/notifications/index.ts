@@ -23,13 +23,17 @@ import { type PeopleReads, readMediaPeople } from './people.js'
 import { type PosterArtifactsApi, type PosterDeps, ReadyPosters } from './posters.js'
 import { ReadySender } from './ready-sender.js'
 import { readyRecordKinds } from './record-kinds.js'
+import { createReleaseNotifications } from './releases/index.js'
+import type { ReleaseProducer } from './releases/release-producer.js'
 import { createReadyRuleSource } from './rule-source.js'
-import { ReadyRuleStore } from './rule-store.js'
+import { mediaRuleSource } from './rule-sources.js'
+import { personalRuleId, ReadyRuleStore } from './rule-store.js'
 import { notifyText } from './texts.js'
 import { titleKeyOf } from './title-key.js'
 import { titleTokens } from './title-tokens.js'
 
 export { readyRecordKinds } from './record-kinds.js'
+export { releaseRecordKinds } from './releases/record-kinds.js'
 
 export interface NotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
@@ -37,7 +41,10 @@ export interface NotificationsDeps {
     LibraryStore,
     'queryItems' | 'queryFiles' | 'titleRuleFor' | 'audienceOf' | 'accessVersion'
   >
-  readonly follows: Pick<FollowService, 'followedSubject' | 'listFollowed'>
+  readonly follows: Pick<
+    FollowService,
+    'followedSubject' | 'listFollowed' | 'releases' | 'copiesOf'
+  >
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
   readonly artifacts: PosterArtifactsApi
@@ -56,6 +63,7 @@ export interface MediaNotifications {
   readonly source: INotificationSourceProvider
   readonly answers: INotificationAnswersProvider
   readonly sender: ReadySender
+  readonly releases: ReleaseProducer
   /** Before the scan stores the items of these files. */
   expect(files: readonly AppearedFile[]): Promise<void>
   note(files: readonly AppearedFile[]): Promise<void>
@@ -80,27 +88,41 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
       label: notifyText(locale, `option.${followed.kind}`, { title: followed.title }),
     }))
   }
+  const posters = { load: deps.loadPoster, peerBytes: deps.peerBytes, api: deps.artifacts }
+  const people = (): ReturnType<typeof readMediaPeople> =>
+    readMediaPeople(deps.people, (error) =>
+      logger.warn('who may use Media cannot be read; what is due for them stays owed', {
+        meta: { error: String(error) },
+      }),
+    )
+  const targets = (): ReturnType<typeof readAllTargets> => readAllTargets(deps.targetsApi)
+  const releases = createReleaseNotifications({
+    records: deps.records,
+    store: deps.store,
+    follows: deps.follows,
+    // "Never tell me about" is said once, on the ready rule, and counts here too.
+    stoppedBy: async (userId) =>
+      (await rules.get(personalRuleId(userId)))?.config.exceptTitles ?? [],
+    posters,
+    people,
+    targets,
+    door: deps.notificationSend,
+    language: deps.language,
+    logger,
+    now,
+  })
   const sender = new ReadySender({
     arrivals: new ReadyArrivals(deps.records.kind(readyRecordKinds['ready-arrivals']), now, logger),
     occurrences,
     rules,
-    posters: new ReadyPosters({
-      load: deps.loadPoster,
-      peerBytes: deps.peerBytes,
-      api: deps.artifacts,
-    }),
+    posters: new ReadyPosters(posters),
     subjectOf: (file) => deps.follows.followedSubject(file),
     itemOf: async (id) => (await deps.store.queryItems({ whereIn: { id: [id] }, limit: 1 }))[0],
     readTitle: (occurrence) => readReadyTitle(deps.store, occurrence),
     audienceOf: (ids, userIds) => deps.store.audienceOf(ids, userIds),
     accessVersion: () => deps.store.accessVersion(),
-    people: () =>
-      readMediaPeople(deps.people, (error) =>
-        logger.warn('who may use Media cannot be read; what is due for them stays owed', {
-          meta: { error: String(error) },
-        }),
-      ),
-    targets: () => readAllTargets(deps.targetsApi),
+    people,
+    targets,
     raise: (input) => raiseAboutSubject(deps.notificationSend, input),
     language: deps.language,
     windowMin: deps.windowMin,
@@ -108,15 +130,19 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     now,
   })
   return {
-    source: createReadyRuleSource({
-      store: rules,
-      titles,
-      tokens: () => titleTokens(deps.titleSecret),
-      logger,
-      newId: randomUUID,
-    }),
+    source: mediaRuleSource(
+      createReadyRuleSource({
+        store: rules,
+        titles,
+        tokens: () => titleTokens(deps.titleSecret),
+        logger,
+        newId: randomUUID,
+      }),
+      releases.source,
+    ),
     answers: createReadyAnswers({ store: rules, occurrences, logger }),
     sender,
+    releases: releases.producer,
     expect: (files) => sender.expect(files),
     note: (files) => sender.note(files),
   }

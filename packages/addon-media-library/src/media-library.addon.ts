@@ -33,9 +33,14 @@ import {
 import { type CastSessions, createCastSessions } from './cast/cast-sessions.js'
 import { buildApp } from './app-source.js'
 import { createAudienceProvider } from './audience-provider.js'
-import { createMediaNotifications, readyRecordKinds } from './notifications/index.js'
+import {
+  createMediaNotifications,
+  readyRecordKinds,
+  releaseRecordKinds,
+} from './notifications/index.js'
 import type { PeopleReads } from './notifications/people.js'
 import type { ReadySender } from './notifications/ready-sender.js'
+import type { ReleaseProducer } from './notifications/releases/release-producer.js'
 import { localeOf } from './notifications/texts.js'
 import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
@@ -138,6 +143,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private castSessions: CastSessions | null = null
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
+  private releaseProducer: ReleaseProducer | null = null
   /** The quiet window of the "ready to watch" grouping, held in memory: read each time a batch is armed. */
   private readyWindowMin = 10
 
@@ -179,7 +185,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const db = settingsStoreDb(ctx.api.settingsStore)
     const records = ctx.records
     if (records === undefined) throw new Error('media-library: ctx.records is required')
-    await records.declare({ ...mediaLibraryRecordKinds, ...readyRecordKinds })
+    await records.declare({
+      ...mediaLibraryRecordKinds,
+      ...readyRecordKinds,
+      ...releaseRecordKinds,
+    })
     const auditKind = records.kind(mediaLibraryRecordKinds.audit)
     const audit = createAuditWriter({ kind: auditKind, logger, now: () => Date.now() })
     // The server's default language: read off the hot path, answered from memory, English when unknown.
@@ -433,6 +443,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     })
     this.readySender = notifications.sender
     notifications.sender.start()
+    this.releaseProducer = notifications.releases
+    notifications.releases.start()
 
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
@@ -686,7 +698,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         },
         { capability: mediaCastCapability, provider: createMediaCastProvider(castSessions) },
         { capability: auditSourceCapability, provider: auditSource },
-        { capability: notificationAudienceCapability, provider: createAudienceProvider(store) },
+        {
+          capability: notificationAudienceCapability,
+          provider: createAudienceProvider({ store, follows, logger }),
+        },
         { capability: notificationSourceCapability, provider: notifications.source },
         { capability: notificationAnswersCapability, provider: notifications.answers },
         { capability: appSourceCapability, provider: apps },
@@ -733,6 +748,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.readyNotifier = null
     this.readySender?.stop()
     this.readySender = null
+    this.releaseProducer?.stop()
+    this.releaseProducer = null
     this.trickplayService = null
     this.markerService = null
   }

@@ -4,6 +4,7 @@ import type { ItemRow } from '../../rows.js'
 import type { AppearedFile } from '../../scanner.js'
 import type { MediaPerson } from '../people.js'
 import { readyRecordKinds } from '../record-kinds.js'
+import { releaseRecordKinds } from '../releases/record-kinds.js'
 
 export const SERIES_ID = 'folder:s:nord'
 export const MOVIE_ID = 'folder:m:faro'
@@ -12,7 +13,7 @@ export const MOVIE_KEY = 'movie:20'
 
 export async function recordsWorld(): Promise<ReturnType<typeof makeInMemoryRecords>> {
   const world = makeInMemoryRecords('media-library')
-  await world.records.declare(readyRecordKinds)
+  await world.records.declare({ ...readyRecordKinds, ...releaseRecordKinds })
   return world
 }
 

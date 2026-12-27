@@ -15,7 +15,7 @@ import {
 } from '@dominevo/types'
 import type { StoredPoster } from './record-kinds.js'
 
-const OWNER_KIND = 'ready-poster'
+const READY_OWNER_KIND = 'ready-poster'
 const ADDON_ID = 'media-library'
 
 export interface PosterArtifactsApi {
@@ -48,6 +48,8 @@ export interface PosterDeps {
   ) => Promise<{ readonly bytes: Buffer; readonly mime: ArtifactMime } | null>
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
   readonly api: PosterArtifactsApi
+  /** What the store files them under; `ready-poster` when absent. */
+  readonly ownerKind?: string
 }
 
 /** `why`: there is no picture this time. The caller says it, once per reason. */
@@ -56,7 +58,11 @@ export type PosterFiled =
   | { readonly why: string; readonly detail?: string | undefined }
 
 export class ReadyPosters {
-  constructor(private readonly deps: PosterDeps) {}
+  private readonly ownerKind: string
+
+  constructor(private readonly deps: PosterDeps) {
+    this.ownerKind = deps.ownerKind ?? READY_OWNER_KIND
+  }
 
   /**
    * Files the poster for these readers (`null`: any signed-in person). `note` stores its id before it
@@ -77,7 +83,7 @@ export class ReadyPosters {
       const offer = await this.deps.peerBytes?.offerBuffer({
         bytes: image.bytes,
         contentType: image.mime,
-        label: OWNER_KIND,
+        label: this.ownerKind,
       })
       if (offer === undefined) return without('no-peer-bytes')
       if (offer.kind === 'refused') return without('offer-refused', offer.code)
@@ -116,6 +122,6 @@ export class ReadyPosters {
   }
 
   private ownerOf(recordId: string): ArtifactOwner {
-    return { addonId: ADDON_ID, kind: OWNER_KIND, recordId }
+    return { addonId: ADDON_ID, kind: this.ownerKind, recordId }
   }
 }

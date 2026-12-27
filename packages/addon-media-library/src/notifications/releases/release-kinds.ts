@@ -1,0 +1,98 @@
+/** The two kinds of release notification, "Tomorrow's releases" and "Releases of the week", and their form. */
+import type { Locale, RuleKind } from '@dominevo/types'
+import { MEDIA_FEATURE } from '../people.js'
+import { TARGETS_MAX } from '../record-kinds.js'
+import { notifyText } from '../texts.js'
+import {
+  defaultConfigOf,
+  RELEASE_KINDS,
+  type ReleaseConfig,
+  type ReleaseKind,
+  sendTimeOf,
+} from './record-kinds.js'
+
+const KIND_IDS: Readonly<Record<ReleaseKind, string>> = {
+  tomorrow: 'releases-tomorrow',
+  week: 'releases-week',
+}
+const DAYS_IN_WEEK = 7
+/** A Sunday: day 0 of a schedule. */
+const A_SUNDAY = { year: 2026, month: 0, date: 4 } as const
+
+export function kindIdOf(kind: ReleaseKind): string {
+  return KIND_IDS[kind]
+}
+
+export function releaseKindOf(kindId: string): ReleaseKind | null {
+  return RELEASE_KINDS.find((kind) => KIND_IDS[kind] === kindId) ?? null
+}
+
+export function releaseKind(locale: Locale, kind: ReleaseKind): RuleKind {
+  const text = (key: string): string => notifyText(locale, `release.${kind}.${key}`)
+  const form = (key: string): string => notifyText(locale, `form.${key}`)
+  return {
+    kindId: kindIdOf(kind),
+    label: text('label'),
+    description: text('description'),
+    icon: 'calendar-days',
+    level: 'personal',
+    cardinality: 'one-per-person',
+    feature: MEDIA_FEATURE,
+    canCreate: false,
+    canTest: false,
+    targetFields: ['targetIds'],
+    defaults: { ...defaultConfigOf(kind) },
+    form: {
+      sections: [
+        {
+          id: 'when',
+          title: form('whenSection'),
+          fields: [
+            {
+              type: 'schedule',
+              key: 'schedule',
+              label: form('sendAt'),
+              description: text('sendAtHelp'),
+              mode: 'times',
+              required: true,
+            },
+          ],
+        },
+        {
+          id: 'recipients',
+          title: form('recipientsSection'),
+          fields: [
+            {
+              type: 'notification-target-multiselect',
+              key: 'targetIds',
+              label: form('recipients'),
+              description: form('recipientsHelp'),
+              maxItems: TARGETS_MAX,
+            },
+          ],
+        },
+      ],
+    },
+  }
+}
+
+/** "Every day at 19:00", "Sunday at 19:00". */
+export function releaseSummary(locale: Locale, kind: ReleaseKind, config: ReleaseConfig): string {
+  const sent = sendTimeOf(kind, config)
+  if (typeof sent === 'string') return notifyText(locale, `form.${sent}`)
+  const { days, minute } = sent
+  const { year, month, date } = A_SUNDAY
+  const clock = new Date(year, month, date, 0, minute)
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(clock)
+  if (days.length === DAYS_IN_WEEK) return notifyText(locale, 'release.everyDay', { time })
+  const names = days.map((day) =>
+    new Intl.DateTimeFormat(locale, { weekday: days.length === 1 ? 'long' : 'short' }).format(
+      new Date(year, month, date + day),
+    ),
+  )
+  return notifyText(locale, 'release.someDays', { days: names.join(', '), time })
+}

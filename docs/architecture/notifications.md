@@ -7053,8 +7053,8 @@ delivers what such a rule raises.
 
 "One message per window, tried again, never twice" is one engine, `TimedSummaryEngine` in
 `@dominevo/types`. An addon gives it the rules and the content; when a window is due, the ledger per
-target, the retries and the reason nothing was sent are the engine's. The calendar digest runs on
-it. The device reports, the state summary and the old calendar events of the centre still have
+target, the retries and the reason nothing was sent are the engine's. The calendar digest and
+the release notifications of Media run on it. The device reports, the state summary and the old calendar events of the centre still have
 their own producer. How to add one: [timed-summaries.md](timed-summaries.md).
 
 ### The calendar digests moved to the calendars (planning#1452)
@@ -7143,3 +7143,31 @@ chosen ones; no recipient means nothing is sent.
   sends the button only to a person's own app, never to a shared target.
 - **An older rule on the event `media-library/ready`** is not moved: it is replaced by hand. The event
   is still emitted, so a person who has both gets two.
+
+### Media: "Tomorrow's releases" and "Releases of the week" (planning#1661)
+
+`packages/addon-media-library/src/notifications/releases/`. Two kinds, `releases-tomorrow` and
+`releases-week`: one rule per person, administrators included, no rule for the house, off until the
+person switches it on. The form is the shared one, a `schedule` field in `times` mode and the phones.
+The default is every day at 19:00, and Sunday at 19:00. No phone chosen means nothing is sent.
+
+- **What is in it is what the Media calendar shows that person.** The follow list is the household's, so
+  there is no list per person: the titles are cut by the person's own age limit and hidden titles, and
+  by the "never tell me about" list of their "Ready to watch" rule. A title left out is not counted.
+  `FollowService.releases` is the one read, for the calendar and for the messages, and
+  `calendar-day.ts` the one calculation of a day, in the hub's time zone.
+- **One message per window.** The day after the send, or the seven days after it. Episodes of one title
+  on one day are one line. Nothing comes out: no message, and the log says so. A calendar that cannot
+  be read is not an empty one: the window stays owed and is tried again.
+- **"Tomorrow" ends at midnight.** A message still owed when its day begins is dropped, with a log
+  line. A late week leaves out the days that are over. A date that moves after the send is not told
+  again; until the send, every try reads the calendar as it is.
+- **Switched on, moved to another time, or given its first phone, a rule starts from then**
+  (`readySince`): it does not make up for an hour that had already passed.
+- **`subject`** names each title by its follow (`follow:<kind>:<tmdb id>:<follow id>`), because most of
+  them are not in the library yet. `audience-provider.ts` answers for these ids too, by the rule the
+  calendar is cut by, so the centre judges the titles again at the send.
+- **A poster** only when the message is about one title that is in the library. It waits 15 seconds at
+  most and the message goes without it. Its one reader is the owner of the rule; it is taken back after
+  7 days, or when they may not see the title any more.
+- **A tap opens Media at its home.** The app has no route to a day of its calendar.

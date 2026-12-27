@@ -16,7 +16,9 @@ A timed summary is one message about a window of time, sent when the window clos
 same for all of them
 ([D1291](../decisions/adr-1291-one-engine-sends-every-timed-summary-once-per-window-and-target.md)).
 The addon says what is in it. The calendar digest is the example to copy:
-`packages/system/src/builtins/calendars/digest/digest-producer.ts`.
+`packages/system/src/builtins/calendars/digest/digest-producer.ts`; one with a schedule
+per person and nothing to configure but the phones is
+`packages/addon-media-library/src/notifications/releases/release-producer.ts`.
 
 | The addon | The engine |
 | --- | --- |

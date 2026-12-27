@@ -32,8 +32,11 @@ export function buildApp(version: string | null): AppDeclaration {
             hostApi: PLUGIN_HOST_API,
             version,
           },
-    /** A title, by its library id (`item:<id>`): `landingPath` turns it into the title's page. */
-    acceptsTargets: ['item'],
+    /**
+     * A title, by its library id (`item:<id>`): `landingPath` turns it into the title's page. `home`
+     * is the app itself, for a notification that is about no single page.
+     */
+    acceptsTargets: ['item', 'home'],
     reach: { kind: 'hub' },
     adminOnly: false,
     nav: [],

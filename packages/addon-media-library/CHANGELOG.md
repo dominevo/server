@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Two new notifications each person can switch on for themselves: "Tomorrow's releases", the evening before, and "Releases of the week". Each is one message, at the time and on the phones the person chooses
+
+### Fixed
+
+- The releases calendar shows every episode on its own day also in the weeks when the clocks change
+
 ## [0.1.58] - 2026-12-26
 
 ### Changed

@@ -1,0 +1,152 @@
+/** The two kinds and their rules as the front door reads them, beside the ready ones. */
+import { scheduleForSendTimes } from '@dominevo/types'
+import { RuleKindSchema, SourceRuleListSchema } from '@dominevo/types/notification-source'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { FollowRelease } from '../../../follow-service.js'
+import { releaseSummary } from '../release-kinds.js'
+import { groupReleases, RELEASE_LINES_MAX, releaseWords } from '../release-text.js'
+import { type ReleaseWorld, releaseWorld } from './release-world.js'
+
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
+const at = (days: readonly number[], hour: number) =>
+  scheduleForSendTimes([{ days, minute: hour * 60 }])
+let w: ReleaseWorld
+
+beforeEach(async () => {
+  w = await releaseWorld()
+})
+afterEach(() => w.close())
+
+describe('the kinds', () => {
+  it('are personal, off, sent in the evening, to nobody yet', async () => {
+    const { source } = w.made()
+    const kinds = (await source.listKinds({ locale: 'it', ownerUserId: 'ann' })).filter((k) =>
+      k.kindId.startsWith('releases-'),
+    )
+    for (const kind of kinds) expect(RuleKindSchema.safeParse(kind).error).toBeUndefined()
+    expect(kinds.map((k) => [k.kindId, k.label, k.level, k.cardinality, k.defaults])).toEqual([
+      [
+        'releases-tomorrow',
+        'Uscite di domani',
+        'personal',
+        'one-per-person',
+        { schedule: at(ALL_DAYS, 19), targetIds: [] },
+      ],
+      [
+        'releases-week',
+        'Uscite della settimana',
+        'personal',
+        'one-per-person',
+        { schedule: at([0], 19), targetIds: [] },
+      ],
+    ])
+    const { rules } = SourceRuleListSchema.parse(
+      await source.listRules({ ownerUserId: 'ann', locale: 'it' }),
+    )
+    expect(rules.map((r) => [r.id, r.rev, r.enabled, r.targets, r.summary])).toEqual([
+      ['me:ann', 0, false, { kind: 'ids', ids: [] }, 'Tutti i titoli seguiti'],
+      ['release-tomorrow:ann', 0, false, { kind: 'ids', ids: [] }, 'Ogni giorno alle 19:00'],
+      ['release-week:ann', 0, false, { kind: 'ids', ids: [] }, 'domenica alle 19:00'],
+    ])
+  })
+})
+
+describe('a save', () => {
+  const save = (over: Record<string, unknown> = {}) =>
+    w.made().source.saveRule({
+      kindId: 'releases-week',
+      id: 'release-week:ann',
+      ownerUserId: 'ann',
+      name: '',
+      enabled: true,
+      config: { schedule: at([5], 8), targetIds: ['ann-phone'] },
+      ...over,
+    })
+
+  it('keeps the day and the hour; an old revision is a conflict', async () => {
+    expect(await save({ ifRev: 0 })).toMatchObject({
+      status: 'saved',
+      rule: { rev: 1, enabled: true, summary: 'Friday at 08:00' },
+    })
+    expect(await save({ ifRev: 0, enabled: false })).toMatchObject({
+      status: 'conflict',
+      rule: { rev: 1, enabled: true },
+    })
+  })
+
+  it('takes one hour, and for the week one day', async () => {
+    const twoHours = scheduleForSendTimes([
+      { days: [1], minute: 480 },
+      { days: [1], minute: 1140 },
+    ])
+    const invalid = async (schedule: unknown) =>
+      save({ config: { schedule, targetIds: [] } }).then((r) => JSON.stringify(r))
+    expect(await invalid(at([1, 2], 8))).toContain('Choose one day of the week.')
+    expect(await invalid(twoHours)).toContain('Choose one time of the day.')
+    const band = { windows: [{ days: [1], startMinute: 0, endMinute: 600 }] }
+    expect(await invalid(band)).toContain('Choose one time of the day.')
+    expect(await invalid(undefined)).toContain('invalid')
+  })
+
+  it('is the owner’s own: no rule for everyone, no rule of somebody else', async () => {
+    expect(await save({ ownerUserId: null })).toEqual({ status: 'not-found' })
+    expect(await save({ id: 'release-week:ben' })).toEqual({ status: 'not-found' })
+    expect(await save({ id: 'release-tomorrow:ann' })).toEqual({ status: 'not-found' })
+    const { rules } = await w.made().source.listRules({ ownerUserId: null })
+    expect(rules).toEqual([])
+  })
+
+  it('goes with its person, and leaves the rules of the others', async () => {
+    await save()
+    await w.save('week', 'ben')
+    const { source } = w.made()
+    await source.removeUser({ userId: 'ann' })
+    const { rules } = await source.listRules({})
+    expect(rules.map((r) => r.id)).toEqual(['release-week:ben'])
+    expect(await source.deleteRule({ id: 'release-week:ann' })).toEqual({ status: 'not-found' })
+  })
+})
+
+describe('the words', () => {
+  const film = (id: number, day = '2026-06-08'): FollowRelease => ({
+    entry: {
+      kind: 'movie',
+      followId: `f${String(id)}`,
+      title: `Film ${String(id)}`,
+      year: 2026,
+      releaseDate: day,
+    },
+    title: { kind: 'movie', tmdbId: id, followId: `f${String(id)}` },
+    libraryItemId: null,
+  })
+
+  it('list a bounded number, and count the others', () => {
+    const many = Array.from({ length: RELEASE_LINES_MAX + 3 }, (_, i) => film(i))
+    const { title, body } = releaseWords('it', 'tomorrow', groupReleases(many))
+    expect(title).toBe('Domani: 13 uscite')
+    expect(body.split('\n')).toHaveLength(RELEASE_LINES_MAX + 1)
+    expect(body).toMatch(/e altre 3$/)
+  })
+
+  it('a very long title keeps the message inside the limits of the send door', () => {
+    const long = [film(1), film(2)].map(
+      (release): FollowRelease => ({
+        ...release,
+        entry: {
+          kind: 'movie',
+          followId: release.title.followId,
+          title: 'x'.repeat(400),
+          year: null,
+          releaseDate: '2026-06-08',
+        },
+      }),
+    )
+    const { title } = releaseWords('en', 'week', groupReleases(long))
+    expect(title.length).toBeLessThanOrEqual(200)
+  })
+
+  it('a rule of some days names them', () => {
+    const config = { schedule: at([1, 5], 20), targetIds: [] }
+    expect(releaseSummary('en', 'tomorrow', config)).toBe('Mon, Fri at 20:00')
+  })
+})

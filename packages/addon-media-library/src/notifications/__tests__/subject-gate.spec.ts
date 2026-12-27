@@ -76,7 +76,12 @@ async function setUp(): Promise<void> {
       },
       accessVersion: () => '0',
     },
-    follows: { followedSubject: async () => MOVIE_SUBJECT, listFollowed: async () => [] },
+    follows: {
+      followedSubject: async () => MOVIE_SUBJECT,
+      listFollowed: async () => [],
+      releases: async () => [],
+      copiesOf: async () => [],
+    },
     loadPoster: async () => null,
     peerBytes: undefined,
     artifacts: {
