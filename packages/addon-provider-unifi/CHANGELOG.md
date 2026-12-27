@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A network client keeps the time it came or left, also over a restart, and is not shown as away before the controller has answered
+
 ## [0.1.5] - 2026-12-04
 
 ### Removed
