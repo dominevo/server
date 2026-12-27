@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the movie collection methods of the media library.
+
 ## [0.1.104] - 2026-12-27
 
 ### Added
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue describes the dates of a followed movie as they are now: the home release and, apart, the day in cinemas
-- The API catalogue lists the movie collection methods of the media library.
 
 ## [0.1.103] - 2026-12-27
 

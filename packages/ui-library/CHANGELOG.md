@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
+
 ## [0.1.125] - 2026-12-27
 
 ### Changed
@@ -19,9 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device history says when a person made a command through the assistant.
 - ValueBar can be drawn in steps, with a handle, or as a reading nobody can move; Dial can be drawn as a reading
-### Changed
-
-- The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
 
 ## [0.1.123] - 2026-12-27
 
