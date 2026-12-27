@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1785 shared schemas.**
+**1788 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7365,6 +7365,14 @@ Enum: `"raised" \| "cleared"`
 
 Enum: `"rule" \| "device" \| "all"`
 
+### `NcStandingStateSchema`
+
+- `batteryLowPercent`: `number`
+- `batteries`: `({ deviceId: number; since: number })[] \| null`
+- `consumables`: `({ deviceId: number; key: string; thresholdPercent: number; since: number })[] \| null`
+- `nodesDown`: `({ nodeId: string; since: number \| null })[] \| null`
+- `updates`: `({ name: string; nodeId: string; version: string \| null; failed: boolean; since: number \| null })[] \| null`
+
 ### `NcStateSummaryPreviewRowSchema`
 
 - `section?`: `NcStateSummarySectionIdSchema`
@@ -9657,6 +9665,19 @@ Enum: `"stores-unavailable" \| "owner-not-ready" \| "store-read-failed" \| "thre
 - `residentBytes?`: `number`
 - `residentOldestMs?`: `number \| null`
 
+### `RecordingFleetCameraSchema`
+
+- `deviceId`: `number`
+- `state`: `"recording" \| "stopped" \| "waiting" \| "unread"`
+- `stoppedSince`: `number \| null`
+- `oldestMs`: `number \| null`
+
+### `RecordingFleetStateSchema`
+
+- `cameras`: `RecordingFleetCameraSchema[]`
+- `archiveComplete`: `boolean`
+- `lastDayBytes`: `number \| null`
+
 ### `RecordingLocationUsageSchema`
 
 - `locationId`: `string \| null`
@@ -11282,7 +11303,7 @@ Enum: `"off" \| "on" \| "opt-in"`
 
 ### `StorageBeginDownloadInputSchema`
 
-- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; capacity?: { totalBytes: number; availableBytes: number } \| null; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
+- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; capacity?: { totalBytes: number; availableBytes: number; volumeId?: string } \| null; pressure?: { band: "ok" \| "low" \| "critical"; floorPercent?: number }; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
 - `relativePath`: `string`
 
 ### `StorageBeginDownloadResultSchema`
@@ -11292,7 +11313,7 @@ Enum: `"off" \| "on" \| "opt-in"`
 
 ### `StorageBeginUploadInputSchema`
 
-- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; capacity?: { totalBytes: number; availableBytes: number } \| null; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
+- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; capacity?: { totalBytes: number; availableBytes: number; volumeId?: string } \| null; pressure?: { band: "ok" \| "low" \| "critical"; floorPercent?: number }; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
 - `relativePath`: `string`
 - `sizeBytes?`: `number`
 

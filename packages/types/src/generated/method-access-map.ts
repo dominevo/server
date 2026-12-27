@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2024 method paths across 270 capabilities.
+ * Coverage: 2030 method paths across 270 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -594,10 +594,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceStatus.getStatus': { capName: "device-status", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'deviceTiles.deleteGridPreset': { capName: "device-tiles", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.getCameraTiles': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'deviceTiles.getClusterSummary': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.getDetail': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'deviceTiles.getDeviceAttention': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.getDeviceDesigns': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.getGridPreset': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.getOwnTileChoiceOptions': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'deviceTiles.getRecordingSummary': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'deviceTiles.getSystemSummary': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.getTileChoice': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'deviceTiles.getTiles': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.listGridPresets': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
@@ -1194,6 +1198,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.getHistory': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.getRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.getRuleLastRuns': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationRules.getStandingState': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.getTemplateCatalog': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'notificationRules.listDeviceMutes': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.listRules': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -1598,6 +1603,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'recordingArchive.getDeviceConfig': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'recordingArchive.getDeviceLiveContribution': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'recordingArchive.getDeviceSettingsContribution': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
+  'recordingArchive.getFleetState': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'recordingArchive.getPlacement': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'recordingArchive.getRelocateResidue': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'recordingArchive.getStatus': { capName: "recording-archive", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,

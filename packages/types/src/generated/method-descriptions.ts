@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2008 of 2024 methods.
+ * Coverage: 2014 of 2030 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -570,10 +570,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "deviceTiles.deleteGridPreset": "Delete one of the caller's presets; deleted is false when it was not theirs or is gone.",
   "deviceTiles.getCameraTiles": "The tiles a camera shows in its notification: the linked actions then the linked devices, in stored order. notification is on each tile only with includeHidden.",
+  "deviceTiles.getClusterSummary": "The nodes with their processor and memory, and the video analysis. Administrators only.",
   "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
+  "deviceTiles.getDeviceAttention": "What needs a hand among the devices the caller sees: low batteries, low or full consumables (one row each) and devices offline, by the rules the system notifications use. Answered from state the hub holds: no device is asked. A family that could not be read is unread alone.",
   "deviceTiles.getDeviceDesigns": "The design of each requested device at every level (S / M / L / Row), in the caller's language, with the commands and controls its buttons bind. Same visibility and view-only rules as getDetail: a device the caller may not see is unavailable, one whose read failed is failed, one it may see but not act on is drawn with no actions. known maps a device id to the designVersion the client holds. choiceFrom maps a device id to the choiceFrom of the tile it is drawn beside (a tile that stands in for a container): the design, its version and the commands follow that container's choice.",
   "deviceTiles.getGridPreset": "One of the caller's presets. null ONLY when it was deleted or is not the caller's; a read that failed is an error, never null, so a widget keeps its last layout.",
   "deviceTiles.getOwnTileChoiceOptions": "The candidates a person picks their OWN value and controls from: the answer of getTileChoice at the caller's own level, for any device they may see, null otherwise. Every value is listed; a control only when the caller may run it, and none when the tile is view-only for them, also in automatic. What applies WITHOUT an own choice is, per field, stored unless its key is in stale, else automatic; the labels are in values and controls. stored is the household's, so it may name a control that is not in controls: one this caller may not run. The person's choice is kept by the app and sent on each read; the hub stores nothing.",
+  "deviceTiles.getRecordingSummary": "Which cameras record, the days each one keeps, and the space. Administrators only.",
+  "deviceTiles.getSystemSummary": "The system at a glance: the three families of getDeviceAttention, nodes down, updates waiting, disks nearly full. Each part is fine, a number with its worst names, or not known. Only an administrator is answered: the provider reads the role of the caller now.",
   "deviceTiles.getTileChoice": "What a picker needs to choose a device's primary value and controls: the stored choice (and which of its keys no longer exist), the candidate values (label + what each reads now), the candidate controls (label + kind toggle / stepper / modes, and which slot each may take) and what the automatic rules pick now. A container shown as its primary child answers from that child. Administrators only.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
   "deviceTiles.listGridPresets": "The caller's own grid presets; another user's are never listed.",
@@ -1158,6 +1162,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.getHistory": "The history of notifications sent: the rule that fired, a summary of the subject, target, status, times and the error of a failed one. Newest first, at most filter.limit. An entry is kept as long as its delivery record, there is no separate retention. Administrators only.",
   "notificationRules.getRule": "Fetch one notification rule by id; null when absent.",
   "notificationRules.getRuleLastRuns": "The newest delivery of every rule, in ONE bounded read of the outbox — the \"Last run\" column. Never a getHistory per rule. A rule with no delivery inside horizonMs is absent from runs; see NcRuleLastRunsSchema for what absent means. A store that cannot answer FAILS the call rather than answering \"nothing ran\". Admin-only, like getHistory, of which it is a projection.",
+  "notificationRules.getStandingState": "What is open now — low batteries and consumables, nodes down, updates waiting — as the ledgers of the system notifications hold it. From memory: no device is asked.",
   "notificationRules.getTemplateCatalog": "The declared {{var}} vocabulary; editors filter it with templateVarsFor.",
   "notificationRules.listDeviceMutes": "PERMANENT per-camera mute — the notifications half of the per-camera function switch group.",
   "notificationRules.listRules": "List the notification rules.",
@@ -1562,6 +1567,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "recordingArchive.getDeviceConfig": "READ the camera's recording intent.",
   "recordingArchive.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "recordingArchive.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
+  "recordingArchive.getFleetState": "Every camera whose recording is switched on, and whether it writes: stopped by the same window that raises the \"recording stopped\" notification. No footage is scanned.",
   "recordingArchive.getPlacement": "The placement plan in force plus operator pins. Drives the Locations admin page: Auto vs a named recordings location, per camera.",
   "recordingArchive.getRelocateResidue": "What a location STILL holds, asked of the durable hour ledger.",
   "recordingArchive.getStatus": "The device's current status as reported by this capability; null when unknown.",
