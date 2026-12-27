@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a battery widget, and one shared tone for the level of a battery
 - Dashboards: the weather widget is part of the widget list.
 - Dashboards: the energy widget is part of the widget list.
+- Dashboards: a widget for the lights of a room
 
 ## [0.1.166] - 2026-12-27
 

@@ -16298,7 +16298,8 @@
       "computed-value": "Computed value",
       "battery": "Battery",
       "weather": "Weather",
-      "energy": "Energy"
+      "energy": "Energy",
+      "room-lights": "Lights of a room"
     },
     "tile": {
       "device": "Device",
@@ -16489,6 +16490,11 @@
           "title": "Energy",
           "description": "What the sun gives, and what the grid, the house and the battery do now",
           "pick": "Which energy system?"
+        },
+        "room-lights": {
+          "title": "Lights of a room",
+          "description": "How many are on, one button and one brightness for all",
+          "pick": "The lights of which room?"
         }
       },
       "settings": {
@@ -16926,6 +16932,25 @@
       "produced": "{{kwh}} kWh produced today",
       "imported": "{{kwh}} kWh from the grid today",
       "nothing": "This system reports no part yet"
+    },
+    "room": {
+      "room": "Room",
+      "nothing": "Nothing to show from this room",
+      "kept": "The room chosen before",
+      "roomsUnread": "The rooms could not be read",
+      "lightsOf": "Lights, {{room}}",
+      "lightsOn_one": "{{count}} of {{total}} on",
+      "lightsOn_other": "{{count}} of {{total}} on",
+      "noLights": "No lights to show",
+      "silent_one": "{{count}} does not answer",
+      "silent_other": "{{count}} do not answer",
+      "unread_one": "{{count}} device not read",
+      "unread_other": "{{count}} devices not read",
+      "brightness": "Brightness of the lights",
+      "allOn": "Turn all on",
+      "allOff": "Turn all off",
+      "someFailed_one": "{{count}} of {{total}} did not do it",
+      "someFailed_other": "{{count}} of {{total}} did not do it"
     }
   },
   "apps": {

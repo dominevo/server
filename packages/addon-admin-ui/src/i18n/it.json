@@ -16320,7 +16320,8 @@
       "computed-value": "Valore calcolato",
       "battery": "Batteria",
       "weather": "Meteo",
-      "energy": "Energia"
+      "energy": "Energia",
+      "room-lights": "Luci di una stanza"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16511,6 +16512,11 @@
           "title": "Energia",
           "description": "Quanto dà il sole e cosa fanno ora rete, casa e batteria",
           "pick": "Quale impianto?"
+        },
+        "room-lights": {
+          "title": "Luci di una stanza",
+          "description": "Quante sono accese, un pulsante e una luminosità per tutte",
+          "pick": "Le luci di quale stanza?"
         }
       },
       "settings": {
@@ -16948,6 +16954,25 @@
       "produced": "{{kwh}} kWh prodotti oggi",
       "imported": "{{kwh}} kWh dalla rete oggi",
       "nothing": "Questo impianto non segnala ancora nulla"
+    },
+    "room": {
+      "room": "Stanza",
+      "nothing": "Niente da mostrare di questa stanza",
+      "kept": "La stanza scelta prima",
+      "roomsUnread": "Le stanze non sono state lette",
+      "lightsOf": "Luci, {{room}}",
+      "lightsOn_one": "{{count}} di {{total}} accesa",
+      "lightsOn_other": "{{count}} di {{total}} accese",
+      "noLights": "Nessuna luce da mostrare",
+      "silent_one": "{{count}} non risponde",
+      "silent_other": "{{count}} non rispondono",
+      "unread_one": "{{count}} dispositivo non letto",
+      "unread_other": "{{count}} dispositivi non letti",
+      "brightness": "Luminosità delle luci",
+      "allOn": "Accendi tutte",
+      "allOff": "Spegni tutte",
+      "someFailed_one": "{{count}} di {{total}} non ha eseguito",
+      "someFailed_other": "{{count}} di {{total}} non hanno eseguito"
     }
   },
   "apps": {

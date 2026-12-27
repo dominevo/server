@@ -638,6 +638,23 @@ describe('adding', () => {
     expect(screen.getAllByRole('group')).toHaveLength(3)
   })
 
+  it('the lights of a room ask only which room, and keep its id alone', async () => {
+    const { port } = await openEditor()
+    press(/^Lights of a room/)
+    fireEvent.click(await screen.findByRole('button', { name: /^Hall/ }))
+    expect(await screen.findByText('Lights, Hall')).toBeTruthy()
+    press('Save')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+    const read = await port.get('dash1')
+    const widgets =
+      read.status === 'ok' ? read.dashboard.content.pages[0]?.sections[0]?.widgets : undefined
+    expect(widgets?.at(-1)).toMatchObject({
+      widgetId: 'room-lights',
+      devices: [],
+      config: { roomId: 'hall' },
+    })
+  })
+
   it('what is of no device is added at once', async () => {
     await openEditor()
     press(/^Note/)

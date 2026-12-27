@@ -11,6 +11,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
 import { useFoldMenuWhileOpen } from '../../hooks/use-menu-fold'
 import { AutoWidgetsContext, autoItemsOf, useAutoWidgetsRead } from '../data/auto-widgets'
+import { FollowedContext, useFollowedRead } from '../data/followed'
 import { PageTilesContext, usePageTiles } from '../data/page-tiles'
 import type { Dashboard } from '../data/port'
 import { useDashboardToEdit } from '../data/use-dashboards'
@@ -155,11 +156,18 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const { question, ask } = questions
   const openSettings = useCallback((widgetId: string) => ask({ kind: 'settings', widgetId }), [ask])
   // The editor says of a condition how its device is now.
-  const autoItems = useMemo(() => autoItemsOf(widgetsOf(page)), [page])
+  const onPage = useMemo(() => widgetsOf(page), [page])
+  const autoItems = useMemo(() => autoItemsOf(onPage), [onPage])
   const auto = useAutoWidgetsRead(callerId, autoItems)
+  const followed = useFollowedRead(callerId, onPage)
   const deviceIds = useMemo(
-    () => [...devicesOf(page), ...devicesRead(conditionsOf(page)), ...auto.deviceIds],
-    [page, auto.deviceIds],
+    () => [
+      ...devicesOf(page),
+      ...devicesRead(conditionsOf(page)),
+      ...auto.deviceIds,
+      ...followed.deviceIds,
+    ],
+    [page, auto.deviceIds, followed.deviceIds],
   )
   const tiles = usePageTiles(callerId, deviceIds)
   useAddonWidgetsReread(page)
@@ -184,86 +192,88 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
 
   return (
     <AutoWidgetsContext.Provider value={auto}>
-      <PageTilesContext.Provider value={tiles}>
-        <EditorHeader
-          title={draft.content.title}
-          narrow={narrow}
-          hasSizes={hasSizes}
-          breakpoint={breakpoint}
-          onBreakpoint={showSize}
-          saving={editor.saving}
-          dirty={dirty}
-          onRename={questions.renameDashboard}
-          onAddSection={additions.askSection}
-          onCancel={() => void cancel()}
-          onSave={editor.save}
-        />
-        <div className="flex flex-1 items-stretch">
-          <div className={cn('min-w-0 flex-1', narrow ? 'px-3.5 pb-24 pt-3' : 'px-5 pb-24 pt-4')}>
-            {problem && (
-              <SaveProblem
-                problem={problem}
-                content={draft.content}
-                tiles={tiles}
-                onReload={() => void reload()}
-                onKeepMine={editor.keepMine}
+      <FollowedContext.Provider value={followed}>
+        <PageTilesContext.Provider value={tiles}>
+          <EditorHeader
+            title={draft.content.title}
+            narrow={narrow}
+            hasSizes={hasSizes}
+            breakpoint={breakpoint}
+            onBreakpoint={showSize}
+            saving={editor.saving}
+            dirty={dirty}
+            onRename={questions.renameDashboard}
+            onAddSection={additions.askSection}
+            onCancel={() => void cancel()}
+            onSave={editor.save}
+          />
+          <div className="flex flex-1 items-stretch">
+            <div className={cn('min-w-0 flex-1', narrow ? 'px-3.5 pb-24 pt-3' : 'px-5 pb-24 pt-4')}>
+              {problem && (
+                <SaveProblem
+                  problem={problem}
+                  content={draft.content}
+                  tiles={tiles}
+                  onReload={() => void reload()}
+                  onKeepMine={editor.keepMine}
+                />
+              )}
+              <EditorPages
+                pages={draft.content.pages}
+                currentId={page.id}
+                onShow={editor.showPage}
+                onRename={questions.renamePage}
+                onRenameDashboard={narrow && hasSizes ? questions.renameDashboard : undefined}
+                onDelete={(one) => void questions.deletePage(one)}
+                onAdd={() => ask({ kind: 'new-page' })}
+              />
+              <div className={cn('mx-auto mt-4 w-full', !narrow && CANVAS_WIDTH[breakpoint])}>
+                <StaleNotice tiles={tiles} auto={auto} followed={followed} />
+                <EditorCanvas
+                  key={page.id}
+                  ref={grid}
+                  callerId={callerId}
+                  isAdmin={isAdmin}
+                  editor={editor}
+                  breakpoint={breakpoint}
+                  additions={additions}
+                  onRenameSection={questions.renameSection}
+                  onOpenSettings={openSettings}
+                />
+              </div>
+            </div>
+            {beside && (
+              <CatalogueColumn
+                isAdmin={isAdmin}
+                additions={additions}
+                onGrab={(event, offer) => grid.current?.grabNew(event, offer)}
               />
             )}
-            <EditorPages
-              pages={draft.content.pages}
-              currentId={page.id}
-              onShow={editor.showPage}
-              onRename={questions.renamePage}
-              onRenameDashboard={narrow && hasSizes ? questions.renameDashboard : undefined}
-              onDelete={(one) => void questions.deletePage(one)}
-              onAdd={() => ask({ kind: 'new-page' })}
-            />
-            <div className={cn('mx-auto mt-4 w-full', !narrow && CANVAS_WIDTH[breakpoint])}>
-              <StaleNotice tiles={tiles} auto={auto} />
-              <EditorCanvas
-                key={page.id}
-                ref={grid}
-                callerId={callerId}
-                isAdmin={isAdmin}
-                editor={editor}
-                breakpoint={breakpoint}
-                additions={additions}
-                onRenameSection={questions.renameSection}
-                onOpenSettings={openSettings}
-              />
+          </div>
+          {!beside && (
+            <div className="pointer-events-none sticky bottom-0 z-30 flex justify-center pb-5">
+              <Button
+                type="button"
+                size="lg"
+                className="pointer-events-auto rounded-full shadow-lg"
+                onClick={() => additions.openCatalogue(null)}
+              >
+                <Plus className="size-4" aria-hidden />
+                {t('dashboards.edit.add')}
+              </Button>
             </div>
-          </div>
-          {beside && (
-            <CatalogueColumn
-              isAdmin={isAdmin}
-              additions={additions}
-              onGrab={(event, offer) => grid.current?.grabNew(event, offer)}
-            />
           )}
-        </div>
-        {!beside && (
-          <div className="pointer-events-none sticky bottom-0 z-30 flex justify-center pb-5">
-            <Button
-              type="button"
-              size="lg"
-              className="pointer-events-auto rounded-full shadow-lg"
-              onClick={() => additions.openCatalogue(null)}
-            >
-              <Plus className="size-4" aria-hidden />
-              {t('dashboards.edit.add')}
-            </Button>
-          </div>
-        )}
-        <EditorDialogs
-          callerId={callerId}
-          isAdmin={isAdmin}
-          editor={editor}
-          additions={additions}
-          breakpoint={breakpoint}
-          question={question}
-          onClose={() => ask(null)}
-        />
-      </PageTilesContext.Provider>
+          <EditorDialogs
+            callerId={callerId}
+            isAdmin={isAdmin}
+            editor={editor}
+            additions={additions}
+            breakpoint={breakpoint}
+            question={question}
+            onClose={() => ask(null)}
+          />
+        </PageTilesContext.Provider>
+      </FollowedContext.Provider>
     </AutoWidgetsContext.Provider>
   )
 }
