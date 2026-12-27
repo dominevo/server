@@ -11,8 +11,7 @@
       "training-provider.cap.ts:describeTypes": "runtime read, not CRUD: the orchestrator routes a training job by the type catalogue each provider describes (api-ports describeTypes); the entries themselves are instances since the training-modal entries-to-records migration",
       "training-provider.cap.ts:listEntries": "runtime read, not CRUD: the orchestrator resolves which provider addon owns an entry id (api-ports addonForEntry); no page lists or edits entries through it"
     },
-    "addon-settings": {
-    },
+    "addon-settings": {},
     "permanent": {
       "storage.cap.ts:listLocations": "runtime read of the locations with occupancy and state, not the CRUD of the configured rows",
       "storage.cap.ts:listLocationDeclarations": "runtime read of the locations a node declares (describe()), feeds the instance kinds",
@@ -30,7 +29,9 @@
       "recording.cap.ts:listSources": "per-device read of the recordable sources of a camera, not configured instances",
       "videoclips.cap.ts:listSources": "per-device read of the clip sources of a camera, not configured instances",
       "terminal-session.cap.ts:listProfiles": "the pre-declared terminal profiles an operator may open, a fixed catalogue; terminal sessions have their own typed cap",
-      "app-rules.cap.ts:listSources": "runtime read of the rule kinds the running addons offer a person, not configured instances"
+      "app-rules.cap.ts:listSources": "runtime read of the rule kinds the running addons offer a person, not configured instances",
+      "weather-forecast-admin.cap.ts:listSources": "read of the forecast sources with their state, for choosing one; the sources are integrations and are created there",
+      "weather-forecast-source.cap.ts:listSources": "each source addon names what it offers; its accounts are integration instances"
     }
   }
 }
