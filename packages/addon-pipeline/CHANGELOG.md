@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-27
+
 ### Added
 
 - Live video over a secure WebSocket (off by default) also shows cameras whose format the device cannot play: converted, with a lighter stream of the camera until the conversion is there

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.235] - 2026-12-27
+
 ### Changed
 
 - A notification kept in front makes the others reach the same phone without a sound for a few minutes; alarms, dangers and urgent ones still sound. Calendar rules have the choice too.

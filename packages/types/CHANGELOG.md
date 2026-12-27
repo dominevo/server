@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.165] - 2026-12-27
+
 ### Added
 
 - A live picture that stays smaller than asked because its conversion failed is told apart from one that will get better.

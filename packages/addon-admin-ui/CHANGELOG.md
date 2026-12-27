@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.193] - 2026-12-27
+
 ### Changed
 
 - Dashboards: a press on a device opens its detail for everyone, not only administrators: state, readings, the last 24 hours, and the controls that person may use

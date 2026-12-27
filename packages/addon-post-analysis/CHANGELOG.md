@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Settings the analytics addon keeps for itself are no longer listed as stale.
+## [0.1.111] - 2026-12-27
 
 ### Changed
 
 - Debug tools: a notification about how many are in a zone asks whether the count was right; a wrong one is reported with the real number and the zone does not change. When something arrived, the picture goes to the Library with the answer; when something left, only the number is asked and no picture is kept
 - Event rules, summaries, timelapses and device reports can keep their notification in front for 1, 2 or 5 minutes; doorbell rules start at 2 minutes.
+
+### Fixed
+
+- Settings the analytics addon keeps for itself are no longer listed as stale.
 
 ## [0.1.110] - 2026-12-27
 

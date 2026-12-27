@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-27
+
 ### Changed
 
 - The judgement whether detection has room for a film is shared with the live pictures; what it decides is unchanged
