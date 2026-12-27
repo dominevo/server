@@ -3136,9 +3136,33 @@ can still end a state:
 | stream offline (one row per DEVICE, `stream:<deviceId>`) | ANY `stream.online` — a recreated broker's `first-packet` one included, which the gate drops |
 | switched off | `device-enabled` |
 | detecting nothing | a DETECTION on that camera |
-| update available | the next `update.available` LIST for that (target, node), which REPLACES the node's rows — an empty list clears them; also `addon.updated` / `server-updated` |
+| update available | the next LIST for that (target, node), which REPLACES the node's rows — an empty list clears them. A check with news sends it as `update.available`, one without as `update.snapshot`, which is state and never a notification; also `addon.updated` / `server-updated`, and the proof below. The row of a container image is closed only by its own list |
 | crash-looped runner | `addon.started` / `addon.restarted` of one of its addons on that node; the node's liveness edge; a server update on it; the RUNNER STATE read once per summary (D708 — `core-blocks.list` for a `core-block-<id>` runner, `nodes.getNodeAddons` for the rest): only a positive "running" closes, a failed read changes nothing (`runner-recovery.ts`). A core block emits no `addon.started`, so before D708 its row never closed |
 | node cannot infer | the balancer placing a camera on the node (`pipeline.camera-assigned`, not pinned — placement skips a node that cannot infer); the node's liveness edge |
+
+**An update row is proved before it is listed (planning#1678).** Before each summary, preview and
+test, the nodes that hold a standing addon or server row are asked what they have installed: the
+same question the rollouts ask (`NcUpdateRollouts.proveStanding`). A row whose version the node
+already has is closed, with one info line
+(`state summary: updates the nodes already have are closed`); a node that does not answer keeps
+its rows (D49).
+
+**A released image is said once ([D1298](../decisions/adr-1298-an-image-is-compared-with-the-newest-released-image.md)).** At once to a rule that is
+told at once, else in its first summary, and in no later one (`dropped: said-once`). This holds
+per recipient. When a message naming the image is stored in the outbox, whichever path built it,
+the rule's row in `state-summary-stamps` keeps, per node, the version and the outbox row of each
+recipient (`saidImages`). Whether it was said is then read from that outbox row
+(`said-images.ts`): waiting or really sent, yes; dead, replaced by another rule, silenced by a
+snooze or gone, no. So nothing has to take a mark back, and a restart changes nothing. A
+recipient who is owed the image gets it in the next summary, and the others get that summary
+without it, or none when nothing else is in it. An event that was lost, a window that was missed,
+a node directory that did not answer or a send time that was edited leave the image owed too. A
+preview, a test and a refused row leave no mark; a mark that could not be written says the image
+twice, never zero times. Before the outbox drops its old rows, what they say is written on the
+mark (`settleSaidImages`). The marks go with the rule. The row of the image stays
+open, and the Cluster page shows it, until the image is replaced. An event without
+`releasedImage: true` comes from a server that still compares its baked closure with npm: it is no
+news, and its old rows are closed at boot.
 
 **Every row is reconciled before it is listed** (the D8 reconcile,
 `state-sources.ts`): a device item only while the device exists in the device
@@ -3154,6 +3178,16 @@ only while a COMPLETE `nodes.directory` — read once per summary, never
 does not call it online. An unanswered directory makes its sections
 "unavailable", never a guess. A deleted device's open states leave with it
 (the D633 prune port).
+
+**Available and installed read apart (planning#1678).** A message about updates and nothing else —
+a summary, one of its sections, a grouped burst — is titled by `updateTitleOf` (`update-title.ts`):
+"2 updates available", "4 nodes updated to 0.1.134", "5 updates installed", or both counts,
+"2 updates available, 1 installed". Every row says how its update stands (`update.outcome.*`).
+With both in one message the headings are "Available" and "Installed" instead of the nodes, and
+each row names its node. The drawing and the plain text are built from the same groups
+(`update-list.ts`). A title the operator worded before still wins: `formerTitleKey` names it, as
+`formerBodyKey` does for the body. A package only an agent has is named by that agent
+(`packageDisplayName` of `nodes.getNodeAddons`).
 
 **When.** The send time is the END of a window, as for the fixed-time
 digest — COMPUTED, not scanned (`scheduleTransitions` in `@dominevo/types`, shared with every
@@ -3184,7 +3218,7 @@ exactly as the combined text words it — is its own row, record id
 a replayed window sends each section once, and the stamp is still last). A
 read section with nothing open sends nothing. The row's title and body are
 `system.state-summary.section.{title,body}` — `{{summarySection}}: {{summaryCount}}`
-(e.g. "Nodes with problems: 1", "Aggiornamenti addon: 3") and the section's LINES (the title already names the section, so the body
+(e.g. "Nodes with problems: 1"; a section of updates is titled by how they stand, see "Available and installed" above) and the section's LINES (the title already names the section, so the body
 does not repeat the heading). `{{summarySection}}` is the section's name (on a
 combined row: every section it reports, comma-joined); the section's own
 variable (`{{summaryBattery}}`, ...) carries its block and every other section

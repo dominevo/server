@@ -26,6 +26,7 @@ import type {
 } from '@dominevo/types'
 import {
   HUB_ROOT_SPEC,
+  type ImageRelease,
   type NpmExecFn,
   type RootRestartUpdate,
   RootUpdateService,
@@ -61,6 +62,8 @@ export interface ServerUpdateServiceOptions {
   /** Overrides for tests. */
   readonly dataDir?: string
   readonly execNpm?: NpmExecFn
+  /** Reads the newest released image; absent = the image is not judged. */
+  readonly readImageRelease?: () => Promise<ImageRelease>
   readonly ensureNativePrebuilds?: EnsureNativePrebuildsFn
   readonly applyClosurePatches?: ApplyClosurePatchesFn
   readonly env?: NodeJS.ProcessEnv
@@ -139,6 +142,9 @@ export class ServerUpdateService extends RootUpdateService {
         options.applyClosurePatches ?? buildSystemApplyClosurePatches(options.logger),
       env: options.env,
       now: options.now,
+      ...(options.readImageRelease !== undefined
+        ? { readImageRelease: options.readImageRelease }
+        : {}),
       ...(options.readWrapperProbes !== undefined
         ? { readWrapperProbes: options.readWrapperProbes }
         : {}),

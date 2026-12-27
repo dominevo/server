@@ -218,10 +218,9 @@ export interface SyntheticInput {
    */
   readonly oldestFootageMs: number | null
   /**
-   * The HUB's seed-vs-contract verdict (`ServerPackageStatus.imageContract.state`)
-   * — the 2026-08-02 guasto (`runningVersion` current, container image weeks
-   * old). `null` = absent (a hub whose framework train predates the field) or
-   * unread this pass.
+   * Is the image or app the HUB runs in older than the newest one released
+   * (`ServerPackageStatus.imageContract.state`, D1298)? A current server can run in a container
+   * weeks old. `null` = absent (a hub whose server predates the field) or unread this pass.
    */
   readonly imageContractState: string | null
 }

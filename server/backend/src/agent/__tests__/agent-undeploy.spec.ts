@@ -139,8 +139,15 @@ describe('undeployFromAgent', () => {
     ])
     const seam = fakeSeam(addonsDir, loaded, [{ name: 'ml', addonIds: ['a', 'b'] }])
 
-    const result = await undeployFromAgent(seam, { packageName: '@dominevo/addon-a' })
+    // The list misses `b` until the respawn: said before it, or a check reads `b` as gone.
+    const evicted = vi.fn(() => expect(seam.respawn).not.toHaveBeenCalled())
 
+    const result = await undeployFromAgent(
+      { ...seam, evicted },
+      { packageName: '@dominevo/addon-a' },
+    )
+
+    expect(evicted).toHaveBeenCalledOnce()
     expect(seam.stopped).toEqual(['ml'])
     // b's row is dropped so discovery re-adds it into a fresh runner.
     expect(loaded.has('b')).toBe(false)

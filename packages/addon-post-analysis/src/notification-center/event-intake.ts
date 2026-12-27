@@ -28,6 +28,7 @@
  */
 
 import type { NcNodeNameLookup } from './node-names.js'
+import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
 import {
   addonEventSubjectIds,
@@ -74,6 +75,7 @@ import {
   type NcDeviceIdentity,
   type NcDeviceLookup,
 } from './device-directory.js'
+import { isRecord } from './durable-reread.js'
 import {
   eventLabelTextParams,
   faultRefsTextParams,
@@ -854,8 +856,12 @@ export function systemSubject(input: {
   readonly textCount?: number
   /** Set on a message about updates: what it lists, per node. */
   readonly updates?: readonly NcUpdateFact[]
+  /** Set only on `wrapper-update-available`. */
+  readonly releasedImages?: readonly NcReleasedImage[]
   /** The key of the sentence it was before it became a list: see `NcSystemEventSubject`. */
   readonly formerBodyKey?: string
+  /** The same for the title. */
+  readonly formerTitleKey?: string
   /** Set only on `alarm-triggered`, and only when a RULE set it off. */
   readonly alarmSource?: NcRuleFireRef
   /** Set only beside `alarmSource` on `alarm-triggered` (D705). */
@@ -898,6 +904,7 @@ export function systemSubject(input: {
         titleKey: input.titleKey,
         bodyKey: input.bodyKey,
         ...(input.formerBodyKey !== undefined ? { formerBodyKey: input.formerBodyKey } : {}),
+        ...(input.formerTitleKey !== undefined ? { formerTitleKey: input.formerTitleKey } : {}),
         textParams: input.textParams,
         ...(input.deviceId !== undefined ? { deviceId: input.deviceId } : {}),
         ...(input.deviceType !== undefined ? { deviceType: input.deviceType } : {}),
@@ -907,6 +914,7 @@ export function systemSubject(input: {
         ...(input.packageNames !== undefined ? { packageNames: input.packageNames } : {}),
         ...(input.textCount !== undefined ? { textCount: input.textCount } : {}),
         ...(input.updates !== undefined ? { updates: input.updates } : {}),
+        ...(input.releasedImages !== undefined ? { releasedImages: input.releasedImages } : {}),
         ...(input.alarmSource !== undefined ? { alarmSource: input.alarmSource } : {}),
         ...(input.alarmFollowers !== undefined && input.alarmFollowers.length > 0
           ? { alarmFollowers: input.alarmFollowers }
@@ -1932,41 +1940,54 @@ export type UpdatePackageRow = {
 /** The shells whose update has its own sentence. Anything else gets the plain
  *  one: a body that names a shell nobody observed is worse than a vague body. */
 const WRAPPER_BODY_KINDS: ReadonlySet<string> = new Set(['docker', 'electron', 'native'])
+/** The shells that are an installed app, not a container image. */
+const WRAPPER_APP_KINDS: ReadonlySet<string> = new Set(['electron', 'native'])
+
+const WRAPPER_TITLE_KEY = 'system.wrapper-update-available.title'
+const WRAPPER_BODY_KEY = 'system.wrapper-update-available.body'
+
+/** Is this the news of a RELEASED image (planning#1678)? An older server compares with npm. */
+export function namesReleasedImage(data: Readonly<Record<string, unknown>>): boolean {
+  return data['releasedImage'] === true
+}
 
 /**
- * The SHELL announcement (D437) — the container / app bundle a node runs
- * inside is behind the release contract.
+ * The SHELL announcement (D437) — a newer container image, or desktop app, than
+ * the one this node runs in was released.
  *
  * It is deliberately NOT folded into `server-update-available`: the versions
- * here are the shell's (a seed closure, an app bundle), not the running code's,
- * and on 2026-08-02 the running code was perfectly current on a hub whose image
- * was 13 days old from a repository nothing rebuilt. It also mints no button —
- * no process can replace the shell it is running inside — so the BODY is the
- * whole delivery, and it is chosen by `wrapperKind` so a docker operator is
- * handed the exact command instead of a button that cannot exist.
+ * here are the shell's (its product version, planning#1678), not the running
+ * code's. It also mints no button — no process can replace the shell it is
+ * running inside — so the BODY is the whole delivery, and it is chosen by
+ * `wrapperKind` so a docker operator is handed the exact command.
  */
 function incomingFromWrapperUpdate(
   facts: NcSystemEventFacts,
   data: Readonly<Record<string, unknown>>,
 ): NcIncomingEvent | null {
-  const packages = updatePackages(data)
-  if (packages.length === 0) return null
-  const head = packages[0]!
+  if (!namesReleasedImage(data)) return null
+  const head = updatePackages(data)[0]
+  if (head === undefined) return null
   const nodeId = head.nodeId ?? stringField(data, 'nodeId')
   const wrapperKind = stringField(data, 'wrapperKind')
-  const bodySuffix =
-    wrapperKind !== undefined && WRAPPER_BODY_KINDS.has(wrapperKind) ? wrapperKind : null
+  const own = wrapperKind !== undefined && WRAPPER_BODY_KINDS.has(wrapperKind) ? wrapperKind : null
+  const bodyKey = own === null ? WRAPPER_BODY_KEY : `${WRAPPER_BODY_KEY}.${own}`
+  const app = own !== null && WRAPPER_APP_KINDS.has(own)
   return systemSubject({
     facts,
     kind: 'wrapper-update-available',
     // One shell per node, so the node IS the dedup slot — a second sweep that
     // finds the same divergence must not announce it twice.
     subject: `wrapper:${nodeId ?? 'hub'}`,
-    titleKey: 'system.wrapper-update-available.title',
-    bodyKey:
-      bodySuffix === null
-        ? 'system.wrapper-update-available.body'
-        : `system.wrapper-update-available.body.${bodySuffix}`,
+    titleKey: app ? `${WRAPPER_TITLE_KEY}.app` : WRAPPER_TITLE_KEY,
+    ...(app ? { formerTitleKey: WRAPPER_TITLE_KEY } : {}),
+    // An image that does not say its version: the sentence does not either (D313).
+    ...(head.currentVersion === ''
+      ? {
+          bodyKey: `${WRAPPER_BODY_KEY}${own === 'docker' ? '.docker' : ''}.unversioned`,
+          formerBodyKey: bodyKey,
+        }
+      : { bodyKey }),
     textParams: {
       currentVersion: head.currentVersion,
       latestVersion: head.latestVersion,
@@ -1982,6 +2003,7 @@ function incomingFromWrapperUpdate(
         outcome: 'available',
       }),
     ],
+    releasedImages: [{ nodeId: nodeId ?? 'hub', version: head.latestVersion }],
     packageName: head.packageName,
     packageNames: [head.packageName],
     ...(nodeId !== undefined ? { nodeId, nodeIds: [nodeId] } : {}),
@@ -2425,45 +2447,22 @@ export function updatePackages(
   data: Readonly<Record<string, unknown>>,
 ): readonly UpdatePackageRow[] {
   const raw = data['packages']
-  if (Array.isArray(raw) && raw.length > 0) {
-    const rows: UpdatePackageRow[] = []
-    for (const item of raw) {
-      if (item === null || typeof item !== 'object' || Array.isArray(item)) continue
-      const row = item as Record<string, unknown>
-      const packageName = stringField(row, 'packageName')
-      const currentVersion = stringField(row, 'currentVersion')
-      const latestVersion = stringField(row, 'latestVersion')
-      if (
-        packageName === undefined ||
-        currentVersion === undefined ||
-        latestVersion === undefined
-      ) {
-        continue
-      }
-      const nodeId = stringField(row, 'nodeId')
-      rows.push({
-        packageName,
-        currentVersion,
-        latestVersion,
-        ...(nodeId !== undefined ? { nodeId } : {}),
-      })
-    }
-    if (rows.length > 0) return rows
-  }
-  const packageName = stringField(data, 'packageName')
-  const currentVersion = stringField(data, 'currentVersion')
-  const latestVersion = stringField(data, 'latestVersion')
-  if (packageName === undefined || currentVersion === undefined || latestVersion === undefined) {
-    return []
-  }
-  const nodeId = stringField(data, 'nodeId')
+  const rows = Array.isArray(raw) ? raw.flatMap(packageRowOf) : []
+  return rows.length > 0 ? rows : packageRowOf(data)
+}
+
+/** The row, or nothing when it names no package or no new version. */
+function packageRowOf(row: unknown): readonly UpdatePackageRow[] {
+  if (!isRecord(row)) return []
+  const packageName = stringField(row, 'packageName')
+  const latestVersion = stringField(row, 'latestVersion')
+  const currentVersion = row['currentVersion']
+  // `''` is a version nobody knows, and is told apart from a field that is not there.
+  if (packageName === undefined || latestVersion === undefined) return []
+  if (typeof currentVersion !== 'string') return []
+  const nodeId = stringField(row, 'nodeId')
   return [
-    {
-      packageName,
-      currentVersion,
-      latestVersion,
-      ...(nodeId !== undefined ? { nodeId } : {}),
-    },
+    { packageName, currentVersion, latestVersion, ...(nodeId !== undefined ? { nodeId } : {}) },
   ]
 }
 

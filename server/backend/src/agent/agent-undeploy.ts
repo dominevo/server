@@ -99,6 +99,8 @@ export interface AgentUndeploySeam {
   readonly unregisterProvider: (capName: string, addonId: string) => void
   /** Re-run deployed-addon discovery so survivors of a shared runner come back. */
   readonly respawnSurvivors?: () => Promise<unknown>
+  /** The survivors are off the list until {@link respawnSurvivors} has put them back. */
+  readonly evicted?: () => void
   /** Re-run the atomic upward `registerNode` (D3). */
   readonly reconcileNodeRegistration?: () => void
   readonly logger: IScopedLogger
@@ -334,6 +336,8 @@ export async function undeployFromAgent(
     for (const cap of target.capsByAddon.get(id) ?? []) seam.unregisterProvider(cap, id)
     seam.loadedAddons.delete(id)
   }
+
+  if (runners.survivors.length > 0) seam.evicted?.()
 
   const removedDirs = removeDirs(seam, request, target)
   const warnings = [...runners.warnings]

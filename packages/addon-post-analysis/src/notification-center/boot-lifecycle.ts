@@ -402,6 +402,8 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
       // `null` is the operator's "keep forever": no cutoff, no sweep. It must
       // never become `now - 0`, which prunes the entire outbox.
       if (windowMs !== null) {
+        // What the rows about to go say of a released image is kept first (planning#1678).
+        await host.stateSummary.settleSaidImages()
         await host.outbox.pruneBefore(host.now() - windowMs)
       }
     }))

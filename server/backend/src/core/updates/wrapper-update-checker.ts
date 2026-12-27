@@ -1,6 +1,6 @@
 /**
  * WrapperUpdateChecker — the fifth sweep target: is the SHELL this node runs
- * inside behind the release contract?
+ * inside older than the newest one released?
  *
  * ## Why it is not the fourth one
  *
@@ -13,23 +13,19 @@
  *
  * ## What it publishes, and what it refuses to publish
  *
- * The verdict already exists: `assessImageContract` compares the baked seed —
- * the one image fingerprint readable from inside a container — against the
- * release the contract delivers. This adds nothing to it. It adds the WHO
- * (`WrapperIdentity.kind`), because that is what turns "behind" into an
+ * The verdict already exists: `assessImageContract` compares the product
+ * version of the image with the newest one RELEASED (planning#1678). This adds
+ * the WHO (`WrapperIdentity.kind`), because that is what turns "behind" into an
  * instruction, and it puts both on the wire through the same
- * {@link UpdateAvailabilityEmitter} the other four targets use, so dedup and
- * durability stay in one place.
- *
- * Three outcomes, and the difference between them is the whole point:
+ * {@link UpdateAvailabilityEmitter} the other four targets use: one released
+ * image is announced once per node.
  *
  *  - **`behind-patch` / `behind-series`** → publish the row.
  *  - **`in-sync`** → publish an EMPTY snapshot, which clears any standing
  *    announcement. This is the only case where "nothing available" is a fact.
- *  - **`unknown` / `ahead`** → publish NOTHING, and log it. Neither verdict
- *    knows anything; an empty snapshot here would clear the dedup state and
- *    read as "the image is fine", which is the fake green this whole path
- *    exists to kill.
+ *  - **`unknown` / `ahead`** → publish NOTHING, and log it: nothing was proved.
+ *  - **a verdict without `imageVersion`** → the node's server still compares its
+ *    baked server with npm. Another scale: publish nothing, and log it.
  *
  * A node that cannot answer at all REJECTS, so `UpdateCheckScheduler.attempt`
  * records it as a failed check. A failed check is an error, never "no update".
@@ -80,22 +76,24 @@ export class WrapperUpdateChecker {
       )
     }
 
-    if (contract.state === 'in-sync') {
+    if (contract.state === 'in-sync' && contract.imageVersion !== undefined) {
       // The one case where an empty snapshot is a fact rather than a guess.
       this.emitter.publishSnapshot('wrapper', [], nodeId)
       return
     }
 
-    const seedVersion = contract.seedVersion
-    const contractVersion = contract.contractVersion
+    const { imageVersion, contractVersion } = contract
     const behind = contract.state === 'behind-patch' || contract.state === 'behind-series'
-    if (!behind || seedVersion === null || contractVersion === null) {
-      // `unknown` (no seed, or no registry answer yet) and `ahead` (a stale
-      // check) both mean "nothing was proved". Publishing an empty snapshot
-      // would clear a standing announcement on no evidence at all.
+    if (!behind || imageVersion === undefined || contractVersion === null) {
+      // Publishing an empty snapshot would clear a standing announcement on no evidence at all.
       this.logger.warn('Wrapper check inconclusive — nothing published', {
         tags: { nodeId },
-        meta: { state: contract.state, wrapperKind: wrapper.kind, seedVersion, contractVersion },
+        meta: {
+          state: contract.state,
+          wrapperKind: wrapper.kind,
+          imageVersion: imageVersion ?? null,
+          contractVersion,
+        },
       })
       return
     }
@@ -103,14 +101,12 @@ export class WrapperUpdateChecker {
     const candidate: UpdateAvailablePayload = {
       target: 'wrapper',
       packageName: WRAPPER_PACKAGE_NAME,
-      // The SHELL's versions, not the running code's. `wrapper.currentVersion`
-      // is what the shell says about ITSELF (an Electron app version), which
-      // is not on the same scale as a release; the seed is, and the seed is
-      // what `contractVersion` was compared against.
-      currentVersion: seedVersion,
+      // `''`: the image does not say its version, and its baked server proves it older.
+      currentVersion: imageVersion ?? '',
       latestVersion: contractVersion,
       nodeId,
       wrapperKind: wrapper.kind,
+      releasedImage: true,
     }
     this.emitter.publishSnapshot('wrapper', [candidate], nodeId)
   }

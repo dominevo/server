@@ -550,21 +550,23 @@ entrypoint, boot seed) only changes on a container recreate, so `runningVersion`
 can be current while the image is weeks old — on 2026-08-02 the hub ran a
 13-day-old image from a RENAMED repository (`dominevo-server:intel-1.1.74`)
 with every version surface green. Each node's status therefore carries
-`imageContract` (`packages/node-root/src/image-contract.ts`): the baked seed
-version — the one image fingerprint visible from inside a container — compared
-against the release the contract delivers, warn-logged by `checkServerUpdate`
-and exported to Home Assistant as a sensor. It surfaces the fact; recreating the
-container stays an operator decision ([D40](../decisions/adr-0040.md)).
+`imageContract` (`packages/node-root/src/image-contract.ts`): the product version the image or the
+desktop app declares (`DOMINEVO_PRODUCT_VERSION`) against the newest product RELEASE
+([D1298](../decisions/adr-1298-an-image-is-compared-with-the-newest-released-image.md), amending [D40](../decisions/adr-0040.md)). It was the
+baked server against npm's `@dominevo/server`: another scale, that moves many times between two
+images, so every image read as behind with nothing newer to install.
 
-**Only `behind-series` reaches the screen** (2026-08-27). The Cluster page banner
-used to render `behind-patch` in amber too — but a seed behind the contract
-within the same series is what EVERY node looks like the moment it takes a
-runtime update, because `applyServerUpdate` installs into the data root and by
-design never rewrites the image. The hub sat in `behind-patch` permanently (seed
-1.2.175 vs contract 1.2.179), so the banner was furniture that read as a fault.
-A full major.minor behind is the pinned-tag / dead-repo shape a `docker pull`
-cannot fix — rare, actionable, still red. The verdict itself is unchanged: both
-states are still computed, still warn-logged, still exported.
+- **Where the release is read.** `readNewestImageRelease` (`image-release.ts`) asks the public
+  release list once per update check, cached for 10 minutes. A failed read keeps the last answer,
+  and with none the verdict is `unknown`.
+- **An image that declares no product version** (built before it existed) is only called behind
+  when its baked server is older than the one named in the notes of the newest release. Otherwise
+  the verdict is `unknown` and nothing is said.
+- **Where it shows.** The Cluster page names the newer image and the one in use for both
+  `behind-*` states. The notification is sent once per released image. `checkServerUpdate` logs it
+  and Home Assistant gets it as a sensor. Recreating the container stays an operator decision.
+- **A node on an older server** sends no `imageVersion`: its `behind-patch` is not shown and its
+  verdict is not announced.
 
 ### A fresh node is brought to the release before its addons install (planning#999)
 

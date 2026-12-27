@@ -1,4 +1,5 @@
 import type { IScopedLogger } from '@dominevo/types'
+import { bounded } from './bounded.js'
 import type { NcNodeDirectoryAnswer } from './state-summary/state-summary-service.js'
 
 /** A node's operator-given name, or undefined when none is known. */
@@ -31,7 +32,7 @@ export type NcNodeNamesDeps = NcNamesDeps<NcNodeDirectoryAnswer>
 export class NcNames {
   private names: ReadonlyMap<string, string> = new Map()
   private lastRefreshAt = Number.NEGATIVE_INFINITY
-  private refreshing = false
+  private refreshing: Promise<void> | null = null
 
   /** `what` names the mirror in its log line. */
   constructor(
@@ -46,14 +47,13 @@ export class NcNames {
   /** Kick a throttled refresh; never throws, never awaited by the event path. */
   refresh(): void {
     const read = this.deps.read
-    if (read === undefined || this.refreshing) return
+    if (read === undefined || this.refreshing !== null) return
     const at = this.deps.now()
     if (at - this.lastRefreshAt < NODE_NAMES_REFRESH_MIN_INTERVAL_MS) return
-    this.refreshing = true
     this.lastRefreshAt = at
     // `Promise.resolve().then` so a read that throws synchronously is a failed
     // read like any other, never an exception on the event path.
-    void Promise.resolve()
+    this.refreshing = Promise.resolve()
       .then(read)
       .then((answer) => {
         // A partial answer (`complete: false`) must not drop names it did not list.
@@ -65,8 +65,17 @@ export class NcNames {
         })
       })
       .finally(() => {
-        this.refreshing = false
+        this.refreshing = null
       })
+  }
+
+  /** {@link refresh}, waited for by who words a message off the event path; never throws. */
+  async refreshed(boundMs: number): Promise<void> {
+    this.refresh()
+    const { refreshing } = this
+    if (refreshing === null) return
+    // A read that hangs leaves the names that were known.
+    await bounded(refreshing, boundMs).catch(() => undefined)
   }
 }
 

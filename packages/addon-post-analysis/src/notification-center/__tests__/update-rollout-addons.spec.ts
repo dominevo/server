@@ -63,10 +63,8 @@ describe('an addon that came with the server update of its node', () => {
     await world.pass(SETTLED + MINUTE)
     const said = about(world, PIPELINE)
     expect(said).toHaveLength(1)
-    const [ofA, ofB] = (said[0]?.body ?? '').split('Agent B:')
-    expect(ofB).toContain(`• ${PIPELINE} 1.0.0 → 1.0.1`)
-    expect(ofA).toContain('Agent A:')
-    expect(ofA).not.toContain(PIPELINE)
+    const lines = (said[0]?.body ?? '').split('\n').filter((line) => line.includes(PIPELINE))
+    expect(lines).toEqual([`• ${PIPELINE} 1.0.0 → 1.0.1 — Agent B, available`])
   })
 
   it('is gone from a scheduled summary too', async () => {

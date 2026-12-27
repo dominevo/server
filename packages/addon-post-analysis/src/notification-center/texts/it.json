@@ -248,11 +248,14 @@
   "system.server-update-available.body.list": "{{list}}",
   "system.server-update-available.body.onNode": "{{packageName}} {{latestVersion}} è disponibile (attuale {{currentVersion}}) sul nodo {{nodeName}}",
   "system.server-update-available.body.onNodes": "{{packageName}} {{latestVersion}} è disponibile (attuale {{currentVersion}}) su {{nodes}}",
-  "system.wrapper-update-available.title": "Il contenitore o l'app di {{nodeName}} è indietro",
-  "system.wrapper-update-available.body": "Il guscio in cui gira questo nodo porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Aggiornare il server tiene il codice aggiornato ma non sostituisce mai il guscio.",
-  "system.wrapper-update-available.body.docker": "L'immagine di questo nodo porta il seed {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Un container non può sostituire la propria immagine — ricrealo dall'immagine del contratto: docker compose pull && docker compose up -d",
-  "system.wrapper-update-available.body.electron": "L'app desktop su {{nodeName}} porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. L'app scarica da sola la nuova build e la installa alla prossima chiusura.",
-  "system.wrapper-update-available.body.native": "L'app installata su {{nodeName}} porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Reinstallala dal rilascio corrente per allinearla.",
+  "system.wrapper-update-available.title": "Nuova immagine disponibile per {{nodeName}}",
+  "system.wrapper-update-available.title.app": "Nuova versione dell'app disponibile per {{nodeName}}",
+  "system.wrapper-update-available.body": "È uscita la {{latestVersion}} di Dominevo: {{nodeName}} usa la {{currentVersion}}. L'aggiornamento del server non la installa: va sostituito il contenitore o l'app.",
+  "system.wrapper-update-available.body.docker": "È uscita l'immagine {{latestVersion}}: {{nodeName}} usa la {{currentVersion}}. Un container non può sostituire la propria immagine, va ricreato: docker compose pull && docker compose up -d",
+  "system.wrapper-update-available.body.electron": "È uscita l'app desktop {{latestVersion}}: {{nodeName}} usa la {{currentVersion}}. L'app scarica da sola la nuova versione e la installa alla prossima chiusura.",
+  "system.wrapper-update-available.body.native": "È uscita l'app {{latestVersion}}: {{nodeName}} usa la {{currentVersion}}. Va reinstallata dall'ultimo rilascio.",
+  "system.wrapper-update-available.body.unversioned": "È uscita la {{latestVersion}} di Dominevo, più nuova di quella di {{nodeName}}. L'aggiornamento del server non la installa: va sostituito il contenitore o l'app.",
+  "system.wrapper-update-available.body.docker.unversioned": "È uscita l'immagine {{latestVersion}}, più nuova di quella di {{nodeName}}. Un container non può sostituire la propria immagine, va ricreato: docker compose pull && docker compose up -d",
   "system.addon-updated.title": {
     "one": "{{count}} addon aggiornato",
     "other": "{{count}} addon aggiornati"
@@ -263,8 +266,8 @@
   "system.server-updated.body.toOnly": "{{packageName}} sul nodo {{nodeName}} è ora {{toVersion}}",
   "system.server-updated.body.plain": "{{packageName}} sul nodo {{nodeName}} è stato aggiornato",
   "system.server-updated.title.nodes": {
-    "one": "{{count}} nodo aggiornato a {{toVersion}}",
-    "other": "{{count}} nodi aggiornati a {{toVersion}}"
+    "one": "{{count}} nodo aggiornato alla {{toVersion}}",
+    "other": "{{count}} nodi aggiornati alla {{toVersion}}"
   },
   "system.server-updated.body.list": "{{list}}",
   "system.server-updated.body.someFailed": "{{list}}\nNon aggiornati: {{names}}",
@@ -539,6 +542,14 @@
   "summary.body.truncated": "mostrati i {{shown}} più rilevanti su {{total}}",
   "summary.body.empty": "nessun evento in questa finestra",
   "system.state-summary.title": "{{summarySection}}: {{summaryCount}}",
+  "system.state-summary.title.addon-updates": {
+    "one": "{{summaryCount}} aggiornamento addon disponibile",
+    "other": "{{summaryCount}} aggiornamenti addon disponibili"
+  },
+  "system.state-summary.title.server-updates": {
+    "one": "{{summaryCount}} aggiornamento server disponibile",
+    "other": "{{summaryCount}} aggiornamenti server disponibili"
+  },
   "group.window.device-online": {
     "one": "{{summaryCount}} dispositivo di nuovo online",
     "other": "{{summaryCount}} dispositivi di nuovo online"
@@ -561,6 +572,11 @@
     "one": "{{summaryCount}} aggiornamento disponibile",
     "other": "{{summaryCount}} aggiornamenti disponibili"
   },
+  "group.window.updates-installed": {
+    "one": "{{summaryCount}} aggiornamento installato",
+    "other": "{{summaryCount}} aggiornamenti installati"
+  },
+  "group.window.updates-mixed": "{{summaryUpdates}}",
   "group.window.device-battery-low": {
     "one": "{{summaryCount}} batteria scarica",
     "other": "{{summaryCount}} batterie scariche"
@@ -592,7 +608,11 @@
   "summary.section.nodes": "Nodi con problemi",
   "summary.section.addons": "Addon fermati",
   "summary.section.addon-updates": "Aggiornamenti addon",
+  "summary.section.addon-updates.available": "Aggiornamenti addon disponibili",
+  "summary.section.addon-updates.installed": "Aggiornamenti addon installati",
   "summary.section.updates": "Aggiornamenti server",
+  "summary.section.updates.available": "Aggiornamenti server disponibili",
+  "summary.section.updates.installed": "Aggiornamenti server installati",
   "summary.section.unavailable": "{{section}}: non disponibile — lo stato non è leggibile",
   "summary.row.since": "da {{since}}",
   "summary.row.offline": "Non raggiungibili",
@@ -816,6 +836,35 @@
   "update.outcome.available": "disponibile",
   "update.outcome.updating": "in aggiornamento",
   "update.outcome.installed": "installato",
+  "update.group.available": "Disponibili",
+  "update.group.updating": "In corso",
+  "update.group.installed": "Installati",
+  "update.group.failed": "Non riusciti",
+  "update.count.available": {
+    "one": "{{count}} aggiornamento disponibile",
+    "other": "{{count}} aggiornamenti disponibili"
+  },
+  "update.count.updating": {
+    "one": "{{count}} aggiornamento in corso",
+    "other": "{{count}} aggiornamenti in corso"
+  },
+  "update.count.installed": {
+    "one": "{{count}} aggiornamento installato",
+    "other": "{{count}} aggiornamenti installati"
+  },
+  "update.count.failed": {
+    "one": "{{count}} aggiornamento non riuscito",
+    "other": "{{count}} aggiornamenti non riusciti"
+  },
+  "update.more.updating": "{{count}} in corso",
+  "update.more.installed": {
+    "one": "{{count}} installato",
+    "other": "{{count}} installati"
+  },
+  "update.more.failed": {
+    "one": "{{count}} non riuscito",
+    "other": "{{count}} non riusciti"
+  },
   "update.brief.failed": "{{name}} non aggiornato",
   "update.outcome.failed": "non riuscito",
   "update.outcome.failed.since": "non riuscito da {{since}}",

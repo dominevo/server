@@ -164,6 +164,8 @@ const NodeAddonEntrySchema = z.object({
   status: z.string(),
   version: z.string().optional(),
   packageName: z.string().optional(),
+  /** The short name its package declares. Absent from a node that does not report it. */
+  packageDisplayName: z.string().optional(),
 })
 
 const SuccessSchema = z.object({ success: z.boolean() })

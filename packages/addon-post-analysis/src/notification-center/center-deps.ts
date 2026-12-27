@@ -44,6 +44,7 @@ import type { NcDeviceMuteSettings } from './device-mute-store.js'
 import type { NcDispatcherDeps } from './dispatcher.js'
 import type { NcRecognitionOutlook, NcRecognitionOutlookQuery } from './grouped/grouped-inputs.js'
 import type { NcLinkedSnapshotState } from './linked-stills.js'
+import type { NcNamesAnswer } from './node-names.js'
 import type { PruneWindows } from './prune-windows.js'
 import type { NcActionsPort } from './rule-actions.js'
 import type { NcRuleFireRef } from './rule-engine.js'
@@ -652,7 +653,7 @@ export interface NotificationCenterDeps {
    */
   readonly readNodeDirectory?: () => Promise<NcNodeDirectoryAnswer>
   /** The readable name each installed package declares. Absent = a package is listed by its name. */
-  readonly readPackageNames?: () => Promise<ReadonlyMap<string, string>>
+  readonly readPackageNames?: () => Promise<NcNamesAnswer>
   /**
    * `device-history` for ONE consumable's level — the state summary of a single
    * item says since when it is empty and when it was last refilled

@@ -87,7 +87,10 @@ describe('addon packages from any npm scope (planning#868)', () => {
 
   it('the update sweep offers an update for a non-@dominevo addon', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
-    const updates = await build().checkUpdatesForInstalled([{ name: NAME, version: '0.3.0' }])
+    const updates = await build().checkUpdatesForInstalled({
+      packages: [{ name: NAME, version: '0.3.0' }],
+      complete: true,
+    })
     expect(updates).toHaveLength(1)
     expect(updates[0]?.latestVersion).toBe('0.4.0')
   })

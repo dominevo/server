@@ -22,7 +22,7 @@
  * `nodeId`-pinned. The status query is gated on `node.isOnline`.
  */
 import { isHubNotConnectedError } from '@dominevo/sdk'
-import type { ServerUpdateActionResult } from '@dominevo/types'
+import type { ImageContract, ServerUpdateActionResult } from '@dominevo/types'
 import {
   Button,
   formatLocaleDateTime,
@@ -187,6 +187,51 @@ export interface ServerManagementNode {
 
 interface NodeServerManagementSectionProps {
   readonly node: ServerManagementNode
+}
+
+/**
+ * The image or app of the node is older than the newest RELEASED one (planning#1678). A server
+ * update never replaces it, so this stays until the operator does.
+ *
+ * A node that does not send `imageVersion` still compares its baked server with the npm version:
+ * the baked server is behind after every server update, so of that verdict only a whole release
+ * series is worth saying (a pinned tag, a repository that gets no builds).
+ */
+function NodeImageBanner({ contract }: { readonly contract: ImageContract }) {
+  const { t } = useTranslation()
+  const { state, imageVersion, contractVersion } = contract
+  const behind =
+    state === 'behind-series' || (state === 'behind-patch' && imageVersion !== undefined)
+  if (!behind) return null
+  const released = imageVersion !== undefined && contractVersion !== null
+  return (
+    <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning">
+      <p className="mb-0.5 font-semibold">
+        {released
+          ? t('serverManagement.imageReleased', 'Newer image available: {{to}}', {
+              to: contractVersion,
+            })
+          : t(
+              'serverManagement.imageContractDiverged',
+              'Container image diverges from the deployment contract',
+            )}
+      </p>
+      <p>
+        {!released
+          ? contract.message
+          : imageVersion === null
+            ? t(
+                'serverManagement.imageReleasedUnknown',
+                'The image of this node is older and does not say its version. A server update does not replace it: recreate the container, or update the app.',
+              )
+            : t(
+                'serverManagement.imageReleasedFrom',
+                'This node uses image {{from}}. A server update does not replace it: recreate the container, or update the app.',
+                { from: imageVersion },
+              )}
+      </p>
+    </div>
+  )
 }
 
 export function NodeServerManagementSection({ node }: NodeServerManagementSectionProps) {
@@ -408,42 +453,8 @@ export function NodeServerManagementSection({ node }: NodeServerManagementSectio
         </div>
       )}
 
-      {/*
-        Image-contract divergence — the fact no surface carried on 2026-08-02,
-        when the hub ran a 13-day-old image from a RENAMED repository while
-        `runningVersion` (applyServerUpdate) said "up to date". The verdict is
-        computed server-side (RootUpdateService → assessImageContract); this
-        banner only refuses to let it be missed.
-
-        `behind-patch` is NOT shown (2026-08-27). It means the baked seed is
-        behind the contract within the same release series — which is the
-        NORMAL, expected state of every node that has ever taken a runtime
-        update: applyServerUpdate installs the newer code into the data root
-        and by design never touches the image, so the seed is older by
-        construction the moment an update lands. The hub sat in `behind-patch`
-        continuously (seed 1.2.175 vs contract 1.2.179 on 2026-08-27), so the
-        banner was permanent furniture and read as a fault that was not one.
-
-        `behind-series` stays: a full major.minor behind is the shape of a
-        pinned tag or a dead image repository, where a docker pull fixes
-        nothing. That is the 2026-08-02 failure, it is rare, and it is the only
-        one the operator can act on.
-
-        Nothing else changes — `assessImageContract` still computes both states,
-        `RootUpdateService` still WARNs on either, and the Home Assistant export
-        still publishes `imageContract.state` as a sensor. Only the always-on
-        banner is gone.
-      */}
-      {node.isOnline && status?.imageContract?.state === 'behind-series' && (
-        <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs leading-relaxed text-danger">
-          <p className="mb-0.5 font-semibold">
-            {t(
-              'serverManagement.imageContractDiverged',
-              'Container image diverges from the deployment contract',
-            )}
-          </p>
-          <p>{status.imageContract.message}</p>
-        </div>
+      {node.isOnline && status?.imageContract != null && (
+        <NodeImageBanner contract={status.imageContract} />
       )}
 
       {node.isOnline && workspaceMode && (

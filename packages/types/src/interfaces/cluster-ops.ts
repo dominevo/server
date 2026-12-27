@@ -164,6 +164,7 @@ export interface NodeServerStatus {
   readonly imageContract?: {
     readonly state: 'in-sync' | 'behind-patch' | 'behind-series' | 'ahead' | 'unknown'
     readonly seedVersion: string | null
+    readonly imageVersion?: string | null
     readonly contractVersion: string | null
     readonly message?: string
   }
@@ -263,6 +264,18 @@ export function wrapperVerdict(status: NodeServerStatus): WrapperVerdict {
       instructions: [],
     }
   }
+  if (contract.imageVersion === undefined) {
+    return {
+      kind,
+      behind: null,
+      state: 'unknown',
+      from: null,
+      to: null,
+      message:
+        'the server of this node still compares its baked version with npm, which says nothing about the image or app; update the server of the node to know',
+      instructions: [],
+    }
+  }
   const behind =
     contract.state === 'behind-patch' || contract.state === 'behind-series'
       ? true
@@ -273,7 +286,7 @@ export function wrapperVerdict(status: NodeServerStatus): WrapperVerdict {
     kind,
     behind,
     state: contract.state,
-    from: contract.seedVersion,
+    from: contract.imageVersion,
     to: contract.contractVersion,
     message: contract.message ?? null,
     instructions: behind === true ? [...wrapperInstructions(kind)] : [],

@@ -1,7 +1,8 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ImageRelease } from '../image-release.js'
 import { HUB_ROOT_SPEC } from '../root-package-spec.js'
 import { rootPackageDir, serverRootDir } from '../root-state.js'
 import { readPendingRootSwap, writePendingRootSwap } from '../root-single-copy.js'
@@ -344,102 +345,120 @@ describe('getServerPackageStatus', () => {
   })
 })
 
-describe('image contract (seed vs the release the contract delivers)', () => {
-  /** Bake a seed dir the way the image does — a package.json at seedDir. */
-  function writeSeed(version: string): string {
-    const seedDir = path.join(tmp, 'seed')
-    fs.mkdirSync(seedDir, { recursive: true })
-    fs.writeFileSync(
-      path.join(seedDir, 'package.json'),
-      JSON.stringify({ name: '@dominevo/server', version }),
-      'utf-8',
-    )
-    return seedDir
+describe('image contract (the image of this node vs the newest one released)', () => {
+  const RELEASE = { version: '0.1.5', serverVersion: '1.1.55' }
+
+  function imageService(
+    imageVersion: string,
+    readImageRelease: () => Promise<ImageRelease>,
+    options: { readonly execNpm?: NpmExecFn; readonly now?: () => number } = {},
+  ): { readonly service: RootUpdateService; readonly warns: string[] } {
+    const warns: string[] = []
+    const service = new RootUpdateService({
+      spec: HUB_ROOT_SPEC,
+      envNames: ENV_NAMES,
+      logger: { ...makeLogger(), warn: (message) => void warns.push(message) },
+      restartServer: () => undefined,
+      dataDir,
+      runningPackageJsonPath: runningPkgPath,
+      workspaceProbeDir: tmp,
+      // npm has a newer server than the one baked in any image.
+      execNpm: options.execNpm ?? (async () => ({ stdout: '1.1.99\n' })),
+      readImageRelease,
+      env: { DOMINEVO_SERVER_BOOT_MODE: 'data-root', DOMINEVO_PRODUCT_VERSION: imageVersion },
+      now: options.now ?? (() => NOW),
+    })
+    return { service, warns }
   }
 
-  it('status flags a stale image with NO registry check — running proves it (2026-08-02 hub)', async () => {
-    // The real numbers, scaled to the harness: the data-root runs 1.1.50 while
-    // the baked image seed is a series behind. Every other field says healthy.
-    const seedDir = writeSeed('1.0.10')
-    const svc = makeService({
-      DOMINEVO_SERVER_BOOT_MODE: 'data-root',
-      DOMINEVO_SERVER_ACTIVE_VERSION: '1.1.50',
-      DOMINEVO_SEED_SERVER_DIR: seedDir,
+  it('knows nothing before a check', async () => {
+    const { service } = imageService('0.1.5', async () => RELEASE)
+    expect((await service.getServerPackageStatus()).imageContract?.state).toBe('unknown')
+  })
+
+  it('is in sync on the newest image, though npm has a newer server', async () => {
+    const { service, warns } = imageService('0.1.5', async () => RELEASE)
+    await service.checkServerUpdate()
+    const status = await service.getServerPackageStatus()
+    expect(status.imageContract).toMatchObject({
+      state: 'in-sync',
+      imageVersion: '0.1.5',
+      contractVersion: '0.1.5',
     })
-    const status = await svc.getServerPackageStatus()
-    expect(status.imageContract?.state).toBe('behind-series')
-    expect(status.imageContract?.seedVersion).toBe('1.0.10')
-    expect(status.imageContract?.contractVersion).toBe('1.1.50')
-    expect(status.imageContract?.contractSource).toBe('running')
-  })
-
-  it('status uses the registry latest as the contract once a check has run', async () => {
-    const seedDir = writeSeed('1.1.50')
-    const svc = makeService(
-      {
-        DOMINEVO_SERVER_BOOT_MODE: 'data-root',
-        DOMINEVO_SERVER_ACTIVE_VERSION: '1.1.50',
-        DOMINEVO_SEED_SERVER_DIR: seedDir,
-      },
-      async () => ({ stdout: '1.1.55\n' }),
-    )
-    await svc.checkServerUpdate()
-    const status = await svc.getServerPackageStatus()
-    expect(status.imageContract?.state).toBe('behind-patch')
-    expect(status.imageContract?.contractVersion).toBe('1.1.55')
-    expect(status.imageContract?.contractSource).toBe('registry')
-  })
-
-  it('checkServerUpdate WARN-logs a diverged image — silence reads as "never happened"', async () => {
-    const warns: string[] = []
-    const seedDir = writeSeed('1.0.10')
-    const logger: RootUpdateLogger = {
-      debug: () => undefined,
-      info: () => undefined,
-      warn: (message) => warns.push(message),
-      error: () => undefined,
-    }
-    const svc = makeService(
-      {
-        DOMINEVO_SERVER_BOOT_MODE: 'data-root',
-        DOMINEVO_SERVER_ACTIVE_VERSION: '1.1.50',
-        DOMINEVO_SEED_SERVER_DIR: seedDir,
-      },
-      async () => ({ stdout: '1.1.55\n' }),
-      undefined,
-      logger,
-    )
-    await svc.checkServerUpdate()
-    expect(warns.some((m) => m.includes('image'))).toBe(true)
-  })
-
-  it('checkServerUpdate stays quiet when the image matches the contract', async () => {
-    const warns: string[] = []
-    const seedDir = writeSeed('1.1.55')
-    const logger: RootUpdateLogger = {
-      debug: () => undefined,
-      info: () => undefined,
-      warn: (message) => warns.push(message),
-      error: () => undefined,
-    }
-    const svc = makeService(
-      {
-        DOMINEVO_SERVER_BOOT_MODE: 'data-root',
-        DOMINEVO_SERVER_ACTIVE_VERSION: '1.1.50',
-        DOMINEVO_SEED_SERVER_DIR: seedDir,
-      },
-      async () => ({ stdout: '1.1.55\n' }),
-      undefined,
-      logger,
-    )
-    await svc.checkServerUpdate()
     expect(warns).toEqual([])
   })
 
-  it('status reports unknown (not in-sync) in a dev workspace with no seed', async () => {
-    const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'workspace' })
-    const status = await svc.getServerPackageStatus()
-    expect(status.imageContract?.state).toBe('unknown')
+  it('says a newer image is released, and logs it at the check', async () => {
+    const { service, warns } = imageService('0.1.1', async () => RELEASE)
+    await service.checkServerUpdate()
+    const status = await service.getServerPackageStatus()
+    expect(status.imageContract).toMatchObject({
+      state: 'behind-patch',
+      imageVersion: '0.1.1',
+      contractVersion: '0.1.5',
+    })
+    expect(warns.filter((line) => line.includes('image'))).toHaveLength(1)
+  })
+
+  it('keeps the last answer when the release list cannot be read, and the server check goes on', async () => {
+    let now = NOW
+    const read = vi
+      .fn<() => Promise<ImageRelease>>()
+      .mockResolvedValueOnce(RELEASE)
+      .mockRejectedValue(new Error('rate limited'))
+    const { service, warns } = imageService('0.1.5', read, { now: () => now })
+    await service.checkServerUpdate()
+    now += 60 * 60_000
+    const check = await service.checkServerUpdate()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(check).toMatchObject({ error: null, latestVersion: '1.1.99' })
+    expect((await service.getServerPackageStatus()).imageContract?.state).toBe('in-sync')
+    expect(warns).toHaveLength(1)
+  })
+
+  it('claims nothing when the release list was never read', async () => {
+    const { service } = imageService('0.1.1', async () => {
+      throw new Error('offline')
+    })
+    await service.checkServerUpdate()
+    expect((await service.getServerPackageStatus()).imageContract).toMatchObject({
+      state: 'unknown',
+      contractVersion: null,
+    })
+  })
+
+  it('does not take a blank product version for one', async () => {
+    const { service } = imageService(' ', async () => RELEASE)
+    await service.checkServerUpdate()
+    expect((await service.getServerPackageStatus()).imageContract).toMatchObject({
+      state: 'unknown',
+      imageVersion: null,
+    })
+  })
+
+  it('takes an npm answer with no version for a failed check, and keeps the version it knew', async () => {
+    let stdout = '1.1.99\n'
+    const { service, warns } = imageService('0.1.5', async () => RELEASE, {
+      execNpm: async () => ({ stdout }),
+    })
+    await service.checkServerUpdate()
+    stdout = '\n'
+    expect(await service.checkServerUpdate()).toMatchObject({
+      error: 'npm answered with no version',
+      latestVersion: '1.1.99',
+      updateAvailable: false,
+    })
+    expect(warns).toHaveLength(1)
+  })
+
+  it('answers about the image also when npm cannot be asked', async () => {
+    const { service } = imageService('0.1.1', async () => RELEASE, {
+      execNpm: async () => {
+        throw new Error('registry down')
+      },
+    })
+    await service.checkServerUpdate()
+    expect((await service.getServerPackageStatus()).imageContract?.state).toBe('behind-patch')
   })
 })
 

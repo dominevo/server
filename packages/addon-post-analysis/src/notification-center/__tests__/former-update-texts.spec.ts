@@ -143,7 +143,7 @@ describe('an update text the operator worded before the message became a list', 
 
   it('is not used when he never touched it', async () => {
     const [said] = await bodies(oneWaits, {})
-    expect(said).toBe(`Agent A:\n\u2022 Server 1.0.0 \u2192 ${NEW}`)
+    expect(said).toBe(`Agent A:\n\u2022 Server 1.0.0 \u2192 ${NEW} \u2014 available`)
   })
 
   it('goes with the drawing when that one is cut, not alone', async () => {

@@ -48,6 +48,7 @@ import { FileUpdateAvailabilityStore } from '../core/update-availability-store.j
 import {
   ELECTRON_APP_VERSION_ENV,
   HUB_ROOT_SPEC,
+  type ImageRelease,
   type NpmExecFn,
   type RootRestartUpdate,
   type RootUpdateLogger,
@@ -161,6 +162,8 @@ export interface AgentUpdateServiceOptions {
   /** Overrides for tests. */
   readonly restartAgent?: (requestedBy: string) => void
   readonly execNpm?: NpmExecFn
+  /** Reads the newest released image; absent = the image is not judged. */
+  readonly readImageRelease?: () => Promise<ImageRelease>
   readonly ensureNativePrebuilds?: EnsureNativePrebuildsFn
   readonly applyClosurePatches?: ApplyClosurePatchesFn
   readonly env?: NodeJS.ProcessEnv
@@ -302,6 +305,9 @@ export class AgentUpdateService extends RootUpdateService {
         options.applyClosurePatches ?? buildSystemApplyClosurePatches(options.logger),
       env: options.env,
       now: options.now,
+      ...(options.readImageRelease !== undefined
+        ? { readImageRelease: options.readImageRelease }
+        : {}),
       ...(options.readWrapperProbes !== undefined
         ? { readWrapperProbes: options.readWrapperProbes }
         : {}),

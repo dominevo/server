@@ -72,7 +72,7 @@ import {
 } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewFieldOf } from './review-plane.js'
-import { bodyOverContent, systemBodyKey } from './body-over-content.js'
+import { bodyOverContent, systemBodyKey, systemTitleKey } from './body-over-content.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
 import { WithinMsTimeout, withinMs } from './within-ms.js'
 import { contentPathOf } from './content-plane.js'
@@ -6030,12 +6030,12 @@ export function renderRowTitle(
   const count = systemEvent?.textCount
   const rendered = renderRowText(texts, {
     template: intrusion !== undefined ? undefined : titleTemplateOf(entry),
-    key: titleKeyFor(entry),
+    key: titleKeyFor(texts, entry),
     vars: intrusion !== undefined ? { ...vars, locations: intrusion.locations.join(', ') } : vars,
     ...(count !== undefined ? { count } : {}),
     frozen: systemEvent?.title ?? entry.payload.ruleName,
   })
-  return finishCatalogTitle(entry, rendered, vars)
+  return finishCatalogTitle(texts, entry, rendered, vars)
 }
 
 /**
@@ -6070,6 +6070,7 @@ const DEVICE_PRESENCE_TITLE_KEYS: ReadonlySet<string> = new Set([
  * catalog titles still capitalise their first letter.
  */
 function finishCatalogTitle(
+  texts: NcTextCatalog,
   entry: NcOutboxEntry,
   rendered: string,
   vars: Readonly<Record<string, string>>,
@@ -6082,7 +6083,7 @@ function finishCatalogTitle(
   if (!intrusion && entry.payload.subject.sensor !== undefined && sensorName.length === 0) {
     return entry.payload.ruleName
   }
-  const key = titleKeyFor(entry)
+  const key = titleKeyFor(texts, entry)
   if (DEVICE_PRESENCE_TITLE_KEYS.has(key) && (vars['deviceName'] ?? '').trim().length === 0) {
     return entry.payload.ruleName
   }
@@ -6093,10 +6094,10 @@ function finishCatalogTitle(
 }
 
 /** The default TITLE key — same shape, same pre-catalog reasoning. */
-function titleKeyFor(entry: NcOutboxEntry): string {
+function titleKeyFor(texts: NcTextCatalog, entry: NcOutboxEntry): string {
   const systemEvent = entry.payload.subject.systemEvent
   if (entry.payload.subject.sensorDwell?.phase === 'end') return 'sensor.dwell.end.title'
-  if (systemEvent !== undefined) return systemEvent.titleKey ?? ''
+  if (systemEvent !== undefined) return systemTitleKey(texts, systemEvent) ?? ''
   if (entry.payload.subject.applianceCycle !== undefined) return 'appliance.finished.title'
   // D706: an alarm rule's push during the entry delay or after the trigger.
   if (entry.payload.alarmIntrusion !== undefined) return 'alarm.intrusion.title'

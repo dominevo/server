@@ -59,27 +59,20 @@ const ServerUpdateStateSchema = z.enum([
 ])
 
 /**
- * Verdict of comparing the node's IMMUTABLE baked seed (the Docker image / the
- * desktop app bundle) against the release the deployment contract would
- * deliver today. `applyServerUpdate` swaps the data-root closure and NEVER
- * touches the image, so `runningVersion` can be perfectly current while the
- * container is weeks old, from a renamed repository nothing rebuilds — which
- * is exactly what happened on 2026-08-02 (hub on `dominevo-server:intel-1.1.74`
- * while every existing surface said "up to date"). The seed version is the one
- * image fingerprint a container can see from inside (no docker socket).
+ * Is the IMMUTABLE shell the node runs in (the Docker image, the desktop app)
+ * older than the newest one RELEASED? `applyServerUpdate` swaps the data-root
+ * closure and NEVER touches the image, so `runningVersion` can be perfectly
+ * current while the container is weeks old. Both are named by PRODUCT version
+ * (D943), never by npm's server version, which moves with no new image
+ * (planning#1678).
  *
- *  - `in-sync`       — seed equals the current release; the node runs the
- *                      contract image.
- *  - `behind-patch`  — same release series, older patch: the image predates
- *                      the current release. Normal between deliberate image
- *                      refreshes, but the starter/entrypoint are still old.
- *  - `behind-series` — the seed's major/minor predates the current release
- *                      series. The shape of a pinned tag or a dead image
- *                      repository; a `docker pull` may fix nothing.
- *  - `ahead`         — seed newer than the best-known release (stale registry
- *                      check).
- *  - `unknown`       — no seed (dev workspace) or nothing to compare against
- *                      yet.
+ *  - `in-sync`       — the node runs the newest released image.
+ *  - `behind-patch`  — a newer image of the same series is released.
+ *  - `behind-series` — the image is a major.minor behind, or it declares no
+ *                      version and its baked server proves it older.
+ *  - `ahead`         — newer than the newest release (a build of our own).
+ *  - `unknown`       — nothing was proved: the release could not be read, or
+ *                      the image does not say what it is.
  */
 const ImageContractStateSchema = z.enum([
   'in-sync',
@@ -93,13 +86,17 @@ const ImageContractSchema = z.object({
   state: ImageContractStateSchema,
   /** The baked seed closure version — the image/app-bundle fingerprint. */
   seedVersion: z.string().nullable(),
-  /** Best-known version the deployment contract delivers today. */
+  /**
+   * The product version the image or app declares; `null` when it declares none.
+   * Absent from a node whose server still compares the baked seed with npm: its
+   * verdict is on another scale and says nothing about the image.
+   */
+  imageVersion: z.string().nullable().optional(),
+  /** The newest released image, by product version. */
   contractVersion: z.string().nullable(),
   /**
-   * Where `contractVersion` came from: a real registry check (`registry`), or
-   * the node's own running version (`running` — a node can never run code
-   * newer than the newest release, so `seed < running` proves image staleness
-   * even before any registry check has run).
+   * Where `contractVersion` came from: the release list (`registry`). `running`
+   * is answered only by a node on an older server.
    */
   contractSource: z.enum(['registry', 'running']).nullable(),
   /** One operator-grade sentence: this node runs image X; the contract says Y. */

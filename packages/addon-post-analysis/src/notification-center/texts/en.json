@@ -248,11 +248,14 @@
   "system.server-update-available.body.list": "{{list}}",
   "system.server-update-available.body.onNode": "{{packageName}} {{latestVersion}} is available (current {{currentVersion}}) on node {{nodeName}}",
   "system.server-update-available.body.onNodes": "{{packageName}} {{latestVersion}} is available (current {{currentVersion}}) on {{nodes}}",
-  "system.wrapper-update-available.title": "The container or app on {{nodeName}} is out of date",
-  "system.wrapper-update-available.body": "The shell this node runs inside carries {{currentVersion}}; the release contract delivers {{latestVersion}}. Updating the server keeps the code current but never replaces the shell.",
-  "system.wrapper-update-available.body.docker": "This node's image carries seed {{currentVersion}}; the release contract delivers {{latestVersion}}. A container cannot replace its own image — recreate it from the contract image: docker compose pull && docker compose up -d",
-  "system.wrapper-update-available.body.electron": "The desktop app on {{nodeName}} carries {{currentVersion}}; the release contract delivers {{latestVersion}}. The app downloads the new build on its own and installs it the next time it quits.",
-  "system.wrapper-update-available.body.native": "The installed app on {{nodeName}} carries {{currentVersion}}; the release contract delivers {{latestVersion}}. Reinstall it from the current release to converge.",
+  "system.wrapper-update-available.title": "New image available for {{nodeName}}",
+  "system.wrapper-update-available.title.app": "New app version available for {{nodeName}}",
+  "system.wrapper-update-available.body": "Dominevo {{latestVersion}} is released: {{nodeName}} runs {{currentVersion}}. A server update does not install it: the container or the app has to be replaced.",
+  "system.wrapper-update-available.body.docker": "Image {{latestVersion}} is released: {{nodeName}} runs {{currentVersion}}. A container cannot replace its own image, it has to be recreated: docker compose pull && docker compose up -d",
+  "system.wrapper-update-available.body.electron": "Desktop app {{latestVersion}} is released: {{nodeName}} runs {{currentVersion}}. The app downloads the new version on its own and installs it the next time it quits.",
+  "system.wrapper-update-available.body.native": "App {{latestVersion}} is released: {{nodeName}} runs {{currentVersion}}. Reinstall it from the latest release.",
+  "system.wrapper-update-available.body.unversioned": "Dominevo {{latestVersion}} is released, newer than the one on {{nodeName}}. A server update does not install it: the container or the app has to be replaced.",
+  "system.wrapper-update-available.body.docker.unversioned": "Image {{latestVersion}} is released, newer than the one on {{nodeName}}. A container cannot replace its own image, it has to be recreated: docker compose pull && docker compose up -d",
   "system.addon-updated.title": {
     "one": "{{count}} addon updated",
     "other": "{{count}} addons updated"
@@ -539,6 +542,14 @@
   "summary.body.truncated": "showing the {{shown}} most relevant of {{total}}",
   "summary.body.empty": "nothing was seen in this window",
   "system.state-summary.title": "{{summarySection}}: {{summaryCount}}",
+  "system.state-summary.title.addon-updates": {
+    "one": "{{summaryCount}} addon update available",
+    "other": "{{summaryCount}} addon updates available"
+  },
+  "system.state-summary.title.server-updates": {
+    "one": "{{summaryCount}} server update available",
+    "other": "{{summaryCount}} server updates available"
+  },
   "group.window.device-online": {
     "one": "{{summaryCount}} device back online",
     "other": "{{summaryCount}} devices back online"
@@ -561,6 +572,11 @@
     "one": "{{summaryCount}} update available",
     "other": "{{summaryCount}} updates available"
   },
+  "group.window.updates-installed": {
+    "one": "{{summaryCount}} update installed",
+    "other": "{{summaryCount}} updates installed"
+  },
+  "group.window.updates-mixed": "{{summaryUpdates}}",
   "group.window.device-battery-low": {
     "one": "{{summaryCount}} low battery",
     "other": "{{summaryCount}} low batteries"
@@ -592,7 +608,11 @@
   "summary.section.nodes": "Nodes with problems",
   "summary.section.addons": "Addons stopped",
   "summary.section.addon-updates": "Addon updates",
+  "summary.section.addon-updates.available": "Addon updates available",
+  "summary.section.addon-updates.installed": "Addon updates installed",
   "summary.section.updates": "Server updates",
+  "summary.section.updates.available": "Server updates available",
+  "summary.section.updates.installed": "Server updates installed",
   "summary.section.unavailable": "{{section}}: unavailable — the state could not be read",
   "summary.row.since": "since {{since}}",
   "summary.row.offline": "Offline",
@@ -816,6 +836,29 @@
   "update.outcome.available": "available",
   "update.outcome.updating": "updating",
   "update.outcome.installed": "installed",
+  "update.group.available": "Available",
+  "update.group.updating": "Under way",
+  "update.group.installed": "Installed",
+  "update.group.failed": "Failed",
+  "update.count.available": {
+    "one": "{{count}} update available",
+    "other": "{{count}} updates available"
+  },
+  "update.count.updating": {
+    "one": "{{count}} update under way",
+    "other": "{{count}} updates under way"
+  },
+  "update.count.installed": {
+    "one": "{{count}} update installed",
+    "other": "{{count}} updates installed"
+  },
+  "update.count.failed": {
+    "one": "{{count}} update failed",
+    "other": "{{count}} updates failed"
+  },
+  "update.more.updating": "{{count}} under way",
+  "update.more.installed": "{{count}} installed",
+  "update.more.failed": "{{count}} failed",
   "update.brief.failed": "{{name}} not updated",
   "update.outcome.failed": "failed",
   "update.outcome.failed.since": "failed since {{since}}",

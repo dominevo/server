@@ -885,6 +885,7 @@ export function buildNodesProvider(
           status: r.process?.state ?? 'unknown',
           version: r.manifest.packageVersion,
           packageName: r.manifest.packageName,
+          packageDisplayName: r.manifest.packageDisplayName,
         }))
       }
       // Agent branch: forward to `$agent.status` and pick out its `addons`
@@ -898,6 +899,7 @@ export function buildNodesProvider(
             status: string
             version?: string
             packageName?: string
+            packageDisplayName?: string
           }[]
         }>('$agent.status', {}, { nodeID: input.nodeId, timeout: 5_000 })
         type AgentAddonRow = {
@@ -905,12 +907,16 @@ export function buildNodesProvider(
           status: string
           version?: string
           packageName?: string
+          packageDisplayName?: string
         }
         return (status.addons ?? []).map((a: AgentAddonRow) => ({
           id: a.id,
           status: a.status,
           ...(a.version !== undefined ? { version: a.version } : {}),
           ...(a.packageName !== undefined ? { packageName: a.packageName } : {}),
+          ...(a.packageDisplayName !== undefined
+            ? { packageDisplayName: a.packageDisplayName }
+            : {}),
         }))
       } catch {
         return []
@@ -1816,7 +1822,7 @@ export function buildAddonsProvider(
       }
       // Agent: same roster source as listUpdates — stamp agent versions onto
       // hub manifests so cards show what that node actually runs.
-      const agentPackages = await fetchAgentInstalledPackages(broker, nodeId)
+      const { packages: agentPackages } = await fetchAgentInstalledPackages(broker, nodeId)
       const versionByPackage = new Map<string, string>()
       for (const pkg of agentPackages) {
         versionByPackage.set(pkg.name, pkg.version)
@@ -1971,8 +1977,8 @@ export function buildAddonsProvider(
       const nodeId = input.nodeId
       if (nodeId === undefined || isHubNode(nodeId)) return ps.checkUpdates(true)
       // Agent rosters carry no hub-side cache — the diff is always live.
-      const installed = await fetchAgentInstalledPackages(broker, nodeId)
-      return ps.checkUpdatesForInstalled(installed, nodeId)
+      const roster = await fetchAgentInstalledPackages(broker, nodeId)
+      return ps.checkUpdatesForInstalled(roster, nodeId)
     },
     restartServer: async () => ps.restartServer(ctx.user?.username ?? ctx.user?.id),
     getLastRestart: async () => {

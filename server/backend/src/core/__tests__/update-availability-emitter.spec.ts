@@ -2,14 +2,19 @@ import type { IEventBus, SystemEvent } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { UpdateAvailabilityEmitter } from '../update-availability-emitter.js'
 
+/** The bus as a listener of the NEWS hears it: `update.snapshot` is state and announces nothing. */
 function busOf(emit: (event: SystemEvent) => void): IEventBus {
-  return { emit } as unknown as IEventBus
+  return {
+    emit: (event: SystemEvent) => {
+      if (event.category !== 'update.snapshot') emit(event)
+    },
+  } as unknown as IEventBus
 }
 
 describe('UpdateAvailabilityEmitter', () => {
   it('deduplicates repeated snapshots and emits again for a new version pair', () => {
     const emit = vi.fn<(event: SystemEvent) => void>()
-    const bus = { emit } as unknown as IEventBus
+    const bus = busOf(emit)
     const updates = new UpdateAvailabilityEmitter(bus, { type: 'core', id: 'updates' })
     const first = {
       target: 'addon' as const,
@@ -172,7 +177,7 @@ describe('UpdateAvailabilityEmitter', () => {
 
   it('keeps hub and agent addon snapshots independent', () => {
     const emit = vi.fn<(event: SystemEvent) => void>()
-    const updates = new UpdateAvailabilityEmitter({ emit } as unknown as IEventBus, {
+    const updates = new UpdateAvailabilityEmitter(busOf(emit), {
       type: 'core',
       id: 'updates',
     })
@@ -189,5 +194,55 @@ describe('UpdateAvailabilityEmitter', () => {
     updates.publishSnapshot('addon', [hub])
 
     expect(emit).toHaveBeenCalledTimes(2)
+  })
+
+  describe('a check with no news (planning#1678)', () => {
+    const pipeline = {
+      target: 'addon' as const,
+      packageName: '@dominevo/addon-pipeline',
+      currentVersion: '1.2.3',
+      latestVersion: '1.2.4',
+    }
+    const ai = { ...pipeline, packageName: '@dominevo/addon-ai' }
+
+    function world() {
+      const events: SystemEvent[] = []
+      const bus = {
+        emit: (event: SystemEvent) => void events.push(event),
+      } as unknown as IEventBus
+      return {
+        events,
+        updates: new UpdateAvailabilityEmitter(bus, { type: 'core', id: 'updates' }),
+      }
+    }
+
+    it('says that nothing is behind any more, at every check', () => {
+      const { events, updates } = world()
+      updates.publishSnapshot('addon', [pipeline], 'agent-a')
+      updates.publishSnapshot('addon', [], 'agent-a')
+      updates.publishSnapshot('addon', [], 'agent-a')
+      expect(events.map((event) => event.category)).toEqual([
+        'update.available',
+        'update.snapshot',
+        'update.snapshot',
+      ])
+      expect(events[1]?.data).toEqual({ target: 'addon', nodeId: 'agent-a', packages: [] })
+    })
+
+    it('says what is left when one of the packages caught up', () => {
+      const { events, updates } = world()
+      updates.publishSnapshot('addon', [pipeline, ai], 'hub')
+      updates.publishSnapshot('addon', [ai], 'hub')
+      expect(events[1]).toMatchObject({
+        category: 'update.snapshot',
+        data: { packages: [{ packageName: '@dominevo/addon-ai', nodeId: 'hub' }] },
+      })
+    })
+
+    it('says nothing after a check that was only partial', () => {
+      const { events, updates } = world()
+      updates.publishCandidates([])
+      expect(events).toEqual([])
+    })
   })
 })

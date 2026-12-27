@@ -10,6 +10,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { IScopedLogger, SystemEvent } from '@dominevo/types'
+import { ServiceBroker } from 'moleculer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Both resolve against the `vi.mock`s below, which vitest hoists above every
 // import. The `execFile` fake reads `npmViewResult` only when CALLED, so the
@@ -19,6 +20,10 @@ import {
   MIN_UPDATE_CHECK_INTERVAL_SECONDS,
 } from '../../updates/update-check-scheduler.js'
 import { AddonPackageService } from '../addon-package.service.js'
+import { failedAddonEntry } from '../../../agent/agent-group-runner.js'
+import { createAddonRosterReadiness } from '../../../agent/addon-roster-readiness.js'
+import { createAgentService, type LoadedAddonEntry } from '../../../agent/agent-service.js'
+import { fetchAgentInstalledPackages } from '../../updates/agent-installed-packages.js'
 
 type ExecFileCallback = (err: Error | null, out?: { stdout: string; stderr: string }) => void
 
@@ -90,6 +95,8 @@ function buildService(): Built {
   return { service, emitted, warnings }
 }
 
+const listed = (packages: unknown): number => (Array.isArray(packages) ? packages.length : -1)
+
 function availabilityEvents(events: readonly SystemEvent[]): readonly SystemEvent[] {
   return events.filter((event) => event.category === 'update.available')
 }
@@ -132,7 +139,10 @@ describe('a failed registry lookup never looks like "no updates"', () => {
 
   it('keeps the dedup state intact when one lookup fails mid-check', async () => {
     const { service, emitted, warnings } = buildService()
-    const installed = [{ name: '@dominevo/addon-pipeline', version: '1.2.3' }]
+    const installed = {
+      packages: [{ name: '@dominevo/addon-pipeline', version: '1.2.3' }],
+      complete: true,
+    }
 
     latestByName = { '@dominevo/addon-pipeline': '1.2.4' }
     await service.checkUpdatesForInstalled(installed, 'agent-a')
@@ -155,7 +165,10 @@ describe('a failed registry lookup never looks like "no updates"', () => {
 
   it('still clears the scope when a COMPLETE check finds nothing', async () => {
     const { service, emitted } = buildService()
-    const installed = [{ name: '@dominevo/addon-pipeline', version: '1.2.3' }]
+    const installed = {
+      packages: [{ name: '@dominevo/addon-pipeline', version: '1.2.3' }],
+      complete: true,
+    }
 
     latestByName = { '@dominevo/addon-pipeline': '1.2.4' }
     await service.checkUpdatesForInstalled(installed, 'agent-a')
@@ -164,13 +177,82 @@ describe('a failed registry lookup never looks like "no updates"', () => {
     // Operator installed it. A clean, complete check drops the row…
     latestByName = { '@dominevo/addon-pipeline': '1.2.4' }
     await service.checkUpdatesForInstalled(
-      [{ name: '@dominevo/addon-pipeline', version: '1.2.4' }],
+      { packages: [{ name: '@dominevo/addon-pipeline', version: '1.2.4' }], complete: true },
       'agent-a',
     )
     // …so the same version becomes announceable again if it ever regresses.
     latestByName = { '@dominevo/addon-pipeline': '1.2.4' }
     await service.checkUpdatesForInstalled(installed, 'agent-a')
     expect(availabilityEvents(emitted)).toHaveLength(2)
+  })
+
+  it('closes nothing for a node that is still loading its addons (planning#1678)', async () => {
+    const { service, emitted } = buildService()
+    latestByName = { '@dominevo/addon-pipeline': '1.2.4' }
+    const loadedAddons = new Map<string, LoadedAddonEntry>()
+    const roster = createAddonRosterReadiness()
+    const broker = new ServiceBroker({ nodeID: 'agent-a', transporter: 'Fake', logger: false })
+    broker.createService(
+      createAgentService({
+        addonsDir: path.join(dataDir, 'addons'),
+        agentName: 'agent-a',
+        configPath: path.join(dataDir, 'agent.json'),
+        dataDir,
+        loadedAddons,
+        roster,
+      }),
+    )
+    await broker.start()
+    const list = async (): Promise<void> => {
+      loadedAddons.set('pipeline', {
+        id: 'pipeline',
+        status: 'running',
+        packageName: '@dominevo/addon-pipeline',
+        packageVersion: '1.2.3',
+      })
+    }
+    const check = async (): Promise<readonly string[]> => {
+      emitted.length = 0
+      await service.checkUpdatesForInstalled(
+        await fetchAgentInstalledPackages(broker, 'agent-a'),
+        'agent-a',
+      )
+      return emitted.map(({ category, data }) => `${category} ${listed(data['packages'])}`)
+    }
+    try {
+      await roster.boot(list)
+      expect(await check()).toEqual(['update.available 1'])
+
+      // A delivery takes the addon off the list; the reload that follows puts it back.
+      loadedAddons.clear()
+      roster.evicted()
+      expect(await check()).toEqual([])
+      await roster.reload(async () => {
+        expect(await check()).toEqual([])
+        await list()
+      })
+      expect(await check()).toEqual(['update.snapshot 1'])
+
+      // One that could not start has finished loading, and is still installed.
+      loadedAddons.set(
+        'pipeline',
+        failedAddonEntry('pipeline', {
+          packageName: '@dominevo/addon-pipeline',
+          packageVersion: '1.2.3',
+        }),
+      )
+      expect(await check()).toEqual(['update.snapshot 1'])
+
+      // It does not keep the row of another one, uninstalled since.
+      latestByName = { '@dominevo/addon-other': '2.0.0' }
+      expect(await check()).toEqual(['update.snapshot 0'])
+
+      // Nothing installed, said by a node that has finished loading.
+      loadedAddons.clear()
+      expect(await check()).toEqual(['update.snapshot 0'])
+    } finally {
+      await broker.stop()
+    }
   })
 })
 

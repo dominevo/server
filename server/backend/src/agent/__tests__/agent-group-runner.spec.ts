@@ -82,6 +82,7 @@ describe('readPackageManifestAddons', () => {
       name: '@dominevo/addon-pipeline',
       version: '1.0.4',
       dominevo: {
+        displayName: 'Pipeline',
         addons: [
           {
             id: 'pipeline-runner',
@@ -100,6 +101,7 @@ describe('readPackageManifestAddons', () => {
     expect(m).not.toBeNull()
     expect(m?.packageName).toBe('@dominevo/addon-pipeline')
     expect(m?.packageVersion).toBe('1.0.4')
+    expect(m?.packageDisplayName).toBe('Pipeline')
     expect(m?.declarations.map((d) => d.id)).toEqual(['pipeline-runner', 'recorder'])
     // The parsed declarations feed the placement helpers directly.
     expect(m?.declarations.every((d) => isGroupRunnerAddon(d))).toBe(true)
@@ -241,7 +243,9 @@ describe('ensureGroupRunner', () => {
       [candidate()],
     )
 
-    expect(loadedAddons.get('a1')?.status).toBe('error')
+    // Still installed: the row names its package, for whoever compares versions (planning#1678).
+    const { packageName, packageVersion } = candidate()
+    expect(loadedAddons.get('a1')).toMatchObject({ status: 'error', packageName, packageVersion })
     expect(capabilityRegistry.registerProvider).not.toHaveBeenCalled()
   })
 })

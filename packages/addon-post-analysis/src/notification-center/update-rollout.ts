@@ -38,11 +38,13 @@
  */
 import type { ClusterUpdateJob, IScopedLogger, SystemEvent } from '@dominevo/types'
 import { compareVersions, EventCategory, errMsg } from '@dominevo/types'
+import { bounded } from './bounded.js'
 import { DurableGate } from './durable-gate.js'
 import { updatePackages, type NcIncomingEvent } from './event-intake.js'
 import type { AddonUpdateComplete } from './addon-update-complete.js'
 import type { NcNodeNameLookup } from './node-names.js'
 import type { NcSystemEventSubject } from './rule-engine.js'
+import type { NcUpdateNodes } from './state-summary/state-summary-service.js'
 import type { NcStandingNodeFailure } from './state-summary/system-state-ledger.js'
 import {
   failureMessageId,
@@ -123,6 +125,8 @@ export interface NcUpdateFailureLedger {
   stepsDone(): void
   /** The addon versions a node has: what was available and it proves installed is over. */
   addonsInstalled(nodeId: string, installed: ReadonlyMap<string, string>): void
+  /** The server version a node runs: the server update it proves done is over. */
+  serverRunning(nodeId: string, version: string): void
 }
 
 /** A restart announcement or a landing, as the intake froze it. */
@@ -291,6 +295,20 @@ export class NcUpdateRollouts {
       this.putNode(row, { ...node, status: 'failed', failure: { reason: 'unconfirmed' } })
     }
     return announce
+  }
+
+  /**
+   * Asks each node what it has, before a summary lists what is available there (planning#1678).
+   * Every read is bounded; one that fails says nothing and closes nothing (D49).
+   */
+  async proveStanding(nodes: NcUpdateNodes): Promise<void> {
+    await Promise.all([
+      ...nodes.addons.map((nodeId) => this.askAddons(nodeId)),
+      ...nodes.servers.map(async (nodeId) => {
+        const version = await this.runningVersionOf(nodeId)
+        if (version !== null) this.deps.standing.serverRunning(nodeId, version)
+      }),
+    ])
   }
 
   /** One pass: the job, the nodes still updating, what settled, what is released. */
@@ -935,18 +953,5 @@ function nodeUpdateFact(system: NcSystemEventSubject): NodeUpdateFact | null {
     packageName,
     ...(fromVersion !== undefined ? { fromVersion } : {}),
     ...(toVersion !== undefined ? { toVersion } : {}),
-  }
-}
-
-/** Rejects past the bound; the read keeps running and its late answer is ignored. */
-async function bounded<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const bound = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms)
-  })
-  try {
-    return await Promise.race([work, bound])
-  } finally {
-    if (timer !== undefined) clearTimeout(timer)
   }
 }

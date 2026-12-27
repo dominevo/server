@@ -128,6 +128,8 @@ export const NC_SYSTEM_EVENT_CATEGORIES: readonly EventCategory[] = [
   EventCategory.AddonRestarted,
   EventCategory.PipelineCameraAssigned,
   EventCategory.UpdateAvailable,
+  // The same check with no news in it: closes the standing updates a node has caught up with.
+  EventCategory.UpdateSnapshot,
   EventCategory.AddonUpdated,
   EventCategory.SystemRestartCompleted,
   // A node announcing its own restart (D723) — `node-restarting` /

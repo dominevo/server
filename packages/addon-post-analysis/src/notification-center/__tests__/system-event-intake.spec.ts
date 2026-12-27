@@ -369,7 +369,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('Server aggiornato — hub:\n• Server Dominevo 1.2.137 → 1.2.138')
+    ).toBe('Server aggiornato — hub:\n• Server Dominevo 1.2.137 → 1.2.138 — installato')
   })
 
   it('never drops a version it HAS because the other one is missing', () => {
@@ -390,7 +390,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('Server aggiornato — hub:\n• Server Dominevo → 1.2.138')
+    ).toBe('Server aggiornato — hub:\n• Server Dominevo → 1.2.138 — installato')
   })
 
   it('a completed ADDON update reads both versions and the node', () => {
@@ -408,7 +408,7 @@ describe('an update notification names the node and the versions', () => {
           },
         ),
       ),
-    ).toBe('1 addon aggiornato — hub:\n• @dominevo/addon-terminal 0.1.47 → 0.1.51')
+    ).toBe('1 addon aggiornato — hub:\n• @dominevo/addon-terminal 0.1.47 → 0.1.51 — installato')
   })
 
   it('an UNKNOWN predecessor is left out of the sentence, not printed as a version', () => {
@@ -429,7 +429,9 @@ describe('an update notification names the node and the versions', () => {
         },
       ),
     )
-    expect(rendered).toBe('1 addon aggiornato — hub:\n• @dominevo/addon-terminal → 0.1.51')
+    expect(rendered).toBe(
+      '1 addon aggiornato — hub:\n• @dominevo/addon-terminal → 0.1.51 — installato',
+    )
     expect(rendered).not.toContain('0.0.0')
   })
 
@@ -503,7 +505,7 @@ describe('an update notification names the node and the versions', () => {
     expect(system?.titleKey).toBe('system.addon-update-available.title.onNode')
     expect(sentence(event)).toBe(
       '2 aggiornamenti addon disponibili su agent-a — ' +
-        'agent-a:\n• @dominevo/addon-pipeline 1.2.3 → 1.2.4\n• @dominevo/addon-ai 0.4.8 → 0.4.13',
+        'agent-a:\n• @dominevo/addon-pipeline 1.2.3 → 1.2.4 — disponibile\n• @dominevo/addon-ai 0.4.8 → 0.4.13 — disponibile',
     )
   })
 
@@ -537,7 +539,7 @@ describe('an update notification names the node and the versions', () => {
     )?.subject.systemEvent
     expect(system?.titleKey).toBe('system.addon-update-available.title')
     expect(updateListParam(texts, system?.updates)).toEqual({
-      list: 'hub:\n• @dominevo/addon-pipeline 1.2.3 → 1.2.4\nagent-a:\n• @dominevo/addon-ai 0.4.8 → 0.4.13',
+      list: 'hub:\n• @dominevo/addon-pipeline 1.2.3 → 1.2.4 — disponibile\nagent-a:\n• @dominevo/addon-ai 0.4.8 → 0.4.13 — disponibile',
     })
   })
 })

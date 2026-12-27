@@ -83,6 +83,7 @@ import { readRunningServerAddonMinimums } from './core/addon/addon-requirements.
 import { readInstalledAddonVersions } from './core/addon/installed-addon-versions.js'
 import { UpdateCheckScheduler } from './core/updates/update-check-scheduler.js'
 import { WrapperUpdateChecker } from './core/updates/wrapper-update-checker.js'
+import { readNewestImageRelease } from './server-root/index.js'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -470,6 +471,7 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
   })
   const serverUpdateService = new ServerUpdateService({
     runnerBootCheck: () => hubRunnerBootCheck.current(),
+    readImageRelease: () => readNewestImageRelease(),
     logger: loggingService.createLogger('ServerUpdate'),
     restartServer: (requestedBy, update) => addonPackageService.restartServer(requestedBy, update),
     eventBus: eventBusService,
@@ -568,8 +570,8 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
       checkFrameworkPackages: () => addonPackageService.listFrameworkPackages(),
       checkAgentAddons: async (nodeId) => {
         const broker: AgentStatusBroker = moleculerService.broker
-        const installed = await fetchAgentInstalledPackages(broker, nodeId)
-        return addonPackageService.checkUpdatesForInstalled(installed, nodeId)
+        const roster = await fetchAgentInstalledPackages(broker, nodeId)
+        return addonPackageService.checkUpdatesForInstalled(roster, nodeId)
       },
       checkNodeServerUpdate: async (nodeId, isHub) => {
         if (isHub) return serverUpdateService.checkServerUpdate()

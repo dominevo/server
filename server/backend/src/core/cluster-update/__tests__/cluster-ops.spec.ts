@@ -216,6 +216,7 @@ describe('checkClusterUpdates', () => {
           imageContract: {
             state: 'behind-patch',
             seedVersion: '1.0.0',
+            imageVersion: '1.0.0',
             contractVersion: '1.1.0',
           },
         }),
@@ -225,5 +226,24 @@ describe('checkClusterUpdates', () => {
     expect(a?.wrapper).toMatchObject({ behind: true, kind: 'docker' })
     expect(a?.wrapper?.instructions.join(' ')).toContain('RECREATE')
     expect(out.summary.wrapperUpdateNeeded).toContain('agent-a')
+  })
+  it('claims nothing about the image of a node whose server compares it with npm (planning#1678)', async () => {
+    const out = await checkClusterUpdates(
+      ports({
+        readServerStatus: async () => ({
+          ...STATUS,
+          wrapper: { kind: 'docker' },
+          imageContract: {
+            state: 'behind-patch',
+            seedVersion: '1.0.0',
+            contractVersion: '1.1.0',
+          },
+        }),
+      }),
+    )
+    const a = out.nodes?.find((n) => n.id === 'agent-a')
+    expect(a?.wrapper).toMatchObject({ behind: null, state: 'unknown', from: null, to: null })
+    expect(a?.wrapper?.instructions).toEqual([])
+    expect(out.summary.wrapperUpdateNeeded).toEqual([])
   })
 })

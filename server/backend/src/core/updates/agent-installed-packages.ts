@@ -29,7 +29,16 @@ export interface InstalledPackageRef {
   readonly version: string
 }
 
+/** What a node has installed, as far as its answer says. */
+export interface InstalledRoster {
+  readonly packages: readonly InstalledPackageRef[]
+  /** `false`: a load of the node has not finished, so what is not listed may be installed. */
+  readonly complete: boolean
+}
+
 interface AgentStatusReply {
+  /** Absent from an agent older than planning#1678. */
+  readonly addonsComplete?: boolean
   readonly addons?: readonly {
     readonly id: string
     readonly status: string
@@ -44,17 +53,20 @@ export const AGENT_STATUS_TIMEOUT_MS = 5_000
 export async function fetchAgentInstalledPackages(
   broker: AgentStatusBroker,
   nodeId: string,
-): Promise<readonly InstalledPackageRef[]> {
+): Promise<InstalledRoster> {
   const status = await broker.call<AgentStatusReply>(
     '$agent.status',
     {},
     { nodeID: nodeId, timeout: AGENT_STATUS_TIMEOUT_MS },
   )
-  const out: InstalledPackageRef[] = []
-  for (const addon of status.addons ?? []) {
+  const packages: InstalledPackageRef[] = []
+  const addons = status.addons ?? []
+  for (const addon of addons) {
     if (typeof addon.packageName !== 'string' || typeof addon.version !== 'string') continue
     if (isFrameworkPackage(addon.packageName)) continue
-    out.push({ name: addon.packageName, version: addon.version })
+    packages.push({ name: addon.packageName, version: addon.version })
   }
-  return out
+  // An older agent does not say it: an empty list is then no answer, as it is for whoever asks a
+  // node which updates it has (`askAddons` of the notification centre).
+  return { packages, complete: status.addonsComplete ?? addons.length > 0 }
 }

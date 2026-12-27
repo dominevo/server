@@ -34,6 +34,7 @@ import {
 import type { NcTextCatalog } from './text-catalog.js'
 import { updatePackages } from './event-intake.js'
 import { latestUpdates, type NcUpdateFact, updateOfState } from './update-list.js'
+import type { NcUpdateTitle } from './update-title.js'
 import {
   NC_STATE_SUMMARY_SECTION_IDS,
   type NcStateItem,
@@ -50,6 +51,7 @@ import { groupWindowTitleChoice } from './group-window-title.js'
 import {
   NC_STATE_SUMMARY_BODY_KEY,
   NC_STATE_SUMMARY_TITLE_KEY,
+  titleKeysOf,
 } from './state-summary/state-summary-delivery.js'
 import { isSafetyRow } from './safety-notification.js'
 
@@ -91,7 +93,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
       ...(safety ? { safety: true as const } : {}),
       ...(concerns.length > 0 ? { concerns } : {}),
       subject: `group-window:${input.rule.id}:${input.targetId}`,
-      titleKey: title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY,
+      ...titleKeysOf(title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY, built.updateTitle),
       bodyKey: NC_STATE_SUMMARY_BODY_KEY,
       textParams: {
         summaryText: built.text,
@@ -103,6 +105,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
               onlineCount: String(title.onlineCount),
             }
           : {}),
+        ...built.updateTitle?.params,
       },
       textCount: title?.count ?? built.count,
       data: {
@@ -159,6 +162,8 @@ interface BurstText {
   readonly section: string
   /** The kind of each thing listed: a message that lists several updates counts as many. */
   readonly kinds: readonly string[]
+  /** The title, when updates are all it is about. */
+  readonly updateTitle?: NcUpdateTitle
 }
 
 function burstText(input: GroupWindowSummaryInput): BurstText | null {
@@ -183,7 +188,8 @@ function burstText(input: GroupWindowSummaryInput): BurstText | null {
   const titles = words?.sections.map((part) => part.title).join(', ') ?? ''
   const section = titles.length > 0 ? titles : input.rule.name
   const kinds = [...items.map(({ subject }) => subject.kind), ...orphans.map(({ kind }) => kind)]
-  return { text, count, section, kinds }
+  const updateTitle = orphans.length === 0 ? words?.updateTitle : undefined
+  return { text, count, section, kinds, ...(updateTitle !== undefined ? { updateTitle } : {}) }
 }
 
 function linesOnly(words: { readonly sections: readonly { readonly body: string }[] }): string {

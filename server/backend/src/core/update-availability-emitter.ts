@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { type EventCatalog, EventCategory, type EventSource, type IEventBus } from '@dominevo/types'
 import type { IUpdateAvailabilityStore } from './update-availability-store.js'
 
@@ -26,8 +27,10 @@ export type UpdateAvailablePackage = {
  * re-emitted the whole held map, so the notifications differed by one line and
  * read as identical. A list is only actionable if it belongs to somebody.
  *
- * A successful empty snapshot clears prior state for that scope; failed checks
- * should not call this method.
+ * A successful snapshot with no news still says what it found, as
+ * `update.snapshot` (planning#1678): the list may have shrunk, or be empty, and
+ * whoever keeps the standing updates of a node has to hear it. That event is
+ * never a notification. Failed checks should not call this method.
  *
  * When a {@link IUpdateAvailabilityStore} is injected the dedup state is
  * DURABLE: a restart does not re-announce what the operator already saw, and a
@@ -78,8 +81,8 @@ export class UpdateAvailabilityEmitter {
       this.dirty = true
     }
     this.persistIfDirty()
-    if (!latestChanged) return
-    this.emitList(target, scope)
+    if (latestChanged) this.emitList(target, scope)
+    else this.emitSnapshot(target, scope)
   }
 
   /** Publish a partial candidate set without treating omissions as up-to-date. */
@@ -126,27 +129,43 @@ export class UpdateAvailabilityEmitter {
     })
   }
 
-  /** Announce ONE scope's full list. `scope` is the node id, `hub` for the hub. */
-  private emitList(target: UpdateAvailablePayload['target'], scope: string): void {
-    const list = [...this.held.values()].filter(
+  private listOf(
+    target: UpdateAvailablePayload['target'],
+    scope: string,
+  ): readonly UpdateAvailablePayload[] {
+    return [...this.held.values()].filter(
       (candidate) => candidate.target === target && scopeOf(candidate) === scope,
     )
+  }
+
+  /** What is behind on ONE scope now, with no news in it. */
+  private emitSnapshot(target: UpdateAvailablePayload['target'], scope: string): void {
+    const list = this.listOf(target, scope)
+    this.eventBus.emit({
+      id: randomUUID(),
+      timestamp: new Date(),
+      source: this.source,
+      category: EventCategory.UpdateSnapshot,
+      data: {
+        target,
+        nodeId: scope,
+        packages: packagesOf(list, scope),
+        ...(list[0]?.releasedImage !== undefined ? { releasedImage: list[0].releasedImage } : {}),
+      },
+    })
+  }
+
+  /** Announce ONE scope's full list. `scope` is the node id, `hub` for the hub. */
+  private emitList(target: UpdateAvailablePayload['target'], scope: string): void {
+    const list = this.listOf(target, scope)
     if (list.length === 0) return
-    // Every row names its node, the hub's included: the row a caller published
-    // without a nodeId is still ABOUT a node, and an unlabelled line in a
-    // cluster-wide list is unreadable.
-    const packages: UpdateAvailablePackage[] = list.map((candidate) => ({
-      packageName: candidate.packageName,
-      currentVersion: candidate.currentVersion,
-      latestVersion: candidate.latestVersion,
-      nodeId: scope,
-    }))
+    const packages = packagesOf(list, scope)
     const head = list[0]!
     // `target: 'wrapper'` carries WHICH shell, and it has to survive the
     // rebuild here or the notification loses the only thing that makes it
     // actionable — a docker node would be told to press a button that cannot
     // exist. Absent for every other target.
-    const wrapperKind = head.wrapperKind
+    const { wrapperKind, releasedImage } = head
     this.eventBus.emit({
       id: `update.available:${target}:${scope}:${packages
         .map((pkg) => `${pkg.packageName}@${pkg.latestVersion}`)
@@ -164,6 +183,7 @@ export class UpdateAvailabilityEmitter {
         nodeId: scope,
         nodeIds: [scope],
         ...(wrapperKind !== undefined ? { wrapperKind } : {}),
+        ...(releasedImage !== undefined ? { releasedImage } : {}),
       },
     })
   }
@@ -171,6 +191,22 @@ export class UpdateAvailabilityEmitter {
   private key(candidate: UpdateAvailablePayload): string {
     return `${candidate.target}:${scopeOf(candidate)}:${candidate.packageName}`
   }
+}
+
+/**
+ * Every row names its node, the hub's included: the row a caller published without a nodeId is
+ * still ABOUT a node, and an unlabelled line in a cluster-wide list is unreadable.
+ */
+function packagesOf(
+  list: readonly UpdateAvailablePayload[],
+  scope: string,
+): readonly UpdateAvailablePackage[] {
+  return list.map(({ packageName, currentVersion, latestVersion }) => ({
+    packageName,
+    currentVersion,
+    latestVersion,
+    nodeId: scope,
+  }))
 }
 
 /** The node an availability row belongs to. A row without one is the hub's. */

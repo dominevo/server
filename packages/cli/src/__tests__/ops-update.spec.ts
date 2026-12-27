@@ -74,6 +74,7 @@ function answers(w: World): { [path: string]: unknown } {
         imageContract: {
           state: 'behind-patch',
           seedVersion: '1.0.0',
+          imageVersion: '1.0.0',
           contractVersion: '2.0.0',
         },
         wrapper: { kind: 'docker' },

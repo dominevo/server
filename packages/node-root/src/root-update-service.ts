@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type {
+  ImageContract,
   DesktopAppStatus,
   InstallDesktopUpdateResult,
   RunnerBootCheck,
@@ -49,6 +50,7 @@ import {
   writeDesktopInstallRequest,
 } from './desktop-app-channel.js'
 import { assessImageContract } from './image-contract.js'
+import type { ImageRelease } from './image-release.js'
 import type { RootPackageSpec } from './root-package-spec.js'
 import { requestedVersionRefusal } from './requested-version.js'
 import { compareSemver } from './semver-compare.js'
@@ -261,6 +263,11 @@ export interface RootUpdateServiceOptions {
    * on its own.
    */
   readonly execNpm: NpmExecFn
+  /**
+   * Reads the newest released image ({@link readNewestImageRelease}), once per update check. A throw
+   * is no answer. Absent = nobody asks, and the image verdict stays `unknown`.
+   */
+  readonly readImageRelease?: () => Promise<ImageRelease>
   /** Overrides for tests. */
   readonly env?: NodeJS.ProcessEnv
   readonly now?: () => number
@@ -301,6 +308,10 @@ interface CheckCache {
 }
 
 const NPM_VIEW_TIMEOUT_MS = 20_000
+/** The newest released image is not read again sooner than this, however often a check is asked. */
+const IMAGE_RELEASE_TTL_MS = 10 * 60_000
+/** The product version the image or the desktop app declares (D943). */
+const PRODUCT_VERSION_ENV = 'DOMINEVO_PRODUCT_VERSION'
 
 /**
  * How many times the staging install is attempted, and the pause before each
@@ -467,6 +478,9 @@ export class RootUpdateService {
    */
   private readonly loadedVersion: string | null
 
+  private readonly readImageReleaseFn: (() => Promise<ImageRelease>) | null
+  /** The newest released image as last read; a failed read keeps it (D49). */
+  private imageRelease: { readonly release: ImageRelease; readonly readAt: number } | null = null
   private checkCache: CheckCache | null = null
   private inFlight: 'idle' | 'checking' | 'staging' = 'idle'
 
@@ -481,6 +495,7 @@ export class RootUpdateService {
     this.installedAddonVersionsFn = options.installedAddonVersions ?? null
     this.runnerBootCheckFn = options.runnerBootCheck ?? (() => undefined)
     this.execNpm = options.execNpm
+    this.readImageReleaseFn = options.readImageRelease ?? null
     this.ensureNativePrebuildsFn = options.ensureNativePrebuilds ?? (async () => undefined)
     this.applyClosurePatchesFn = options.applyClosurePatches ?? (async () => undefined)
     this.env = options.env ?? process.env
@@ -665,15 +680,9 @@ export class RootUpdateService {
       rolledBack: null,
       stateFileCorrupt: false,
       lastCheckedAtMs: this.checkCache?.checkedAtMs ?? null,
-      // Seed-vs-contract verdict: `runningVersion` can be perfectly current
-      // (applyServerUpdate) while the IMAGE is weeks old from a dead repo —
-      // 2026-08-02, hub on `dominevo-server:intel-1.1.74` with every other
-      // field green. See `image-contract.ts` for the full account.
-      imageContract: assessImageContract({
-        seedVersion: this.seedVersion(),
-        latestVersion,
-        runningVersion,
-      }),
+      // `runningVersion` can be perfectly current (applyServerUpdate) while the IMAGE is weeks
+      // old. See `image-contract.ts` for the full account.
+      imageContract: this.imageContract(),
       // The other half of the same question. `imageContract` says the shell is
       // BEHIND; this says WHAT the shell is, which is the only thing that can
       // turn that verdict into an instruction the operator can act on.
@@ -686,6 +695,35 @@ export class RootUpdateService {
   }
 
   // ── Check ─────────────────────────────────────────────────────────────
+
+  /** Is the image or app this node runs in older than the newest one released? */
+  private imageContract(): ImageContract {
+    const declared = this.env[PRODUCT_VERSION_ENV]?.trim() ?? ''
+    return assessImageContract({
+      imageVersion: declared === '' ? null : declared,
+      seedVersion: this.seedVersion(),
+      release: this.imageRelease?.release ?? null,
+    })
+  }
+
+  /** Never throws: an unreadable release list leaves the last answer, or none. */
+  private async refreshImageRelease(): Promise<void> {
+    const read = this.readImageReleaseFn
+    const known = this.imageRelease
+    if (read === null) return
+    if (known !== null && this.now() - known.readAt < IMAGE_RELEASE_TTL_MS) return
+    try {
+      this.imageRelease = { release: await read(), readAt: this.now() }
+    } catch (err) {
+      this.logger.warn('the newest released image could not be read: nothing is said about it', {
+        tags: this.logTags,
+        meta: {
+          error: err instanceof Error ? err.message : String(err),
+          known: known?.release.version ?? null,
+        },
+      })
+    }
+  }
 
   async checkServerUpdate(): Promise<ServerUpdateCheckResult> {
     const runningVersion = this.runningVersion()
@@ -704,6 +742,8 @@ export class RootUpdateService {
       }
     }
     this.inFlight = 'checking'
+    // Two independent questions: neither failure spoils the other's answer.
+    const releaseRead = this.refreshImageRelease()
     try {
       const registry = this.env['DOMINEVO_NPM_REGISTRY']
       const args = [
@@ -713,29 +753,23 @@ export class RootUpdateService {
         ...buildNpmRegistryArgs(registry),
       ]
       const { stdout } = await this.execNpm(args, { timeoutMs: NPM_VIEW_TIMEOUT_MS })
-      const latestVersion = stdout.trim().length > 0 ? stdout.trim() : null
+      const latestVersion = stdout.trim()
+      // No version is no answer: read as one, it would say this server is the newest there is.
+      if (latestVersion === '') throw new Error('npm answered with no version')
       this.checkCache = { latestVersion, checkedAtMs: this.now(), error: null }
-      // The one moment this node holds a FRESH registry answer — say it out
-      // loud if the image diverges from the contract. A stale image is
-      // invisible in every other field (the 2026-08-02 renamed-repo hub), and
-      // a divergence nothing logs reads as "never happened". Logged here, not
-      // in getServerPackageStatus, which the UI polls every 10s.
-      const imageContract = assessImageContract({
-        seedVersion: this.seedVersion(),
-        latestVersion,
-        runningVersion,
-      })
+      await releaseRead
+      // Logged here, not in getServerPackageStatus, which the UI polls every 10s.
+      const imageContract = this.imageContract()
       if (imageContract.state === 'behind-patch' || imageContract.state === 'behind-series') {
-        this.logger.warn(
-          `image seed diverges from the release contract: ${imageContract.message}`,
-          {
-            meta: {
-              state: imageContract.state,
-              seedVersion: imageContract.seedVersion,
-              contractVersion: imageContract.contractVersion,
-            },
+        this.logger.warn(`a newer image is released: ${imageContract.message}`, {
+          tags: this.logTags,
+          meta: {
+            state: imageContract.state,
+            imageVersion: imageContract.imageVersion ?? null,
+            seedVersion: imageContract.seedVersion,
+            contractVersion: imageContract.contractVersion,
           },
-        )
+        })
       }
       const updateAvailable = this.isUpdateAvailable(latestVersion, runningVersion, pendingVersion)
       return {
@@ -749,6 +783,7 @@ export class RootUpdateService {
         restartRequired,
       }
     } catch (err) {
+      await releaseRead
       const message = err instanceof Error ? err.message : String(err)
       this.checkCache = {
         latestVersion: this.checkCache?.latestVersion ?? null,

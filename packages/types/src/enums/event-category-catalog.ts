@@ -103,6 +103,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'TLS certificate changed',
   ),
   [EventCategory.UpdateAvailable]: e(EventCategory.UpdateAvailable, 'system', 'Update available'),
+  [EventCategory.UpdateSnapshot]: e(
+    EventCategory.UpdateSnapshot,
+    'system',
+    'Updates of a node checked',
+  ),
   [EventCategory.SystemReadyState]: e(
     EventCategory.SystemReadyState,
     'system',

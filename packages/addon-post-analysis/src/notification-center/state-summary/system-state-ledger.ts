@@ -167,20 +167,20 @@ export function isUpdateTarget(value: unknown): value is NcUpdateTarget {
 }
 
 /**
- * One `update.available` event: the FULL list of what is behind, for the
- * nodes it names. Every node in `nodeIds` is REPLACED by `rows` (D647 review
+ * One check of a node, news (`update.available`) or not (`update.snapshot`): the
+ * FULL list of what is behind, for the nodes it names. Every node in `nodeIds` is REPLACED by `rows` (D647 review
  * I3): a package a later list no longer carries is current.
  *
- * THE LIMIT: the emitter sends a list only when a `latestVersion` changes, and
- * never an empty one. A package made current with no newer release anywhere
- * (so no new list) and no `addon.updated` / `server-updated` for it stays
- * listed until the next list for its node replaces it — the limit the ADR
- * records.
+ * An empty list is a fact: the node is current. A package made current between
+ * two checks, with no event for it, is closed by the question the summary asks
+ * its node before it is written ({@link NcSystemStateLedger.standingUpdates}).
  */
 export interface NcUpdateList {
   readonly target: NcUpdateTarget
   readonly nodeIds: readonly string[]
   readonly rows: readonly NcUpdateAvailableRow[]
+  /** The rows name a RELEASED image, by product version (planning#1678). */
+  readonly releasedImage?: true
 }
 
 function updateKind(target: NcUpdateTarget): NcSystemEventKind {
@@ -220,6 +220,19 @@ export interface NcStandingNodeFailure {
   readonly toVersion: string
 }
 
+/** An update said to be available, of a package its node can be asked about. */
+export interface NcStandingUpdate {
+  readonly key: string
+  readonly nodeId: string
+  readonly target: 'addon' | 'server'
+}
+
+/** The mark of a row that names a released image. */
+const RELEASED_IMAGE = 'releasedImage'
+
+/** The package whose running version a node can be asked for. */
+const SERVER_PACKAGE = '@dominevo/server'
+
 const UPDATE_STEP_FAILED_KEY = 'update-failed:step'
 
 function updateFailedKey(nodeId: string): string {
@@ -254,6 +267,19 @@ const DEVICE_STREAM_KEY = /^stream:\d+$/
 export class NcSystemStateLedger {
   constructor(private readonly deps: NcSystemStateLedgerDeps) {
     this.closeLegacyStreamKeys()
+    this.closeLegacyImageRows()
+  }
+
+  /**
+   * An image used to be compared with npm's server version (planning#1678): such a row names two
+   * versions no image has, and nothing would ever close it.
+   */
+  private closeLegacyImageRows(): void {
+    this.closeWhere(
+      'legacy-image-rows',
+      (row) => row.kind === 'wrapper-update-available' && row.params[RELEASED_IMAGE] === undefined,
+      'legacy-image-row',
+    )
   }
 
   /**
@@ -391,7 +417,9 @@ export class NcSystemStateLedger {
         'update-list',
       )
     }
-    for (const pkg of list.rows) this.openUpdate(list.target, pkg, atMs)
+    const marks: Readonly<Record<string, string>> =
+      list.releasedImage === true ? { [RELEASED_IMAGE]: 'true' } : {}
+    for (const pkg of list.rows) this.openUpdate(list.target, pkg, atMs, marks)
   }
 
   /**
@@ -449,6 +477,33 @@ export class NcSystemStateLedger {
     )
   }
 
+  /** The server version a node RUNS: closes the server update it proves done. */
+  observeServerRunning(nodeId: string, version: string): void {
+    this.closeWhere(
+      `server-running:${nodeId}`,
+      (row) => {
+        const wanted = row.params['latestVersion']
+        return (
+          row.key === updateStateKey('server', nodeId, SERVER_PACKAGE) &&
+          wanted !== undefined &&
+          compareVersions(version, wanted) >= 0
+        )
+      },
+      'server-running',
+    )
+  }
+
+  /** The updates that stand and that the node itself can prove or disprove. */
+  standingUpdates(): readonly NcStandingUpdate[] {
+    return (this.openRows() ?? []).flatMap((row): readonly NcStandingUpdate[] => {
+      const nodeId = row.nodeId ?? HUB_NODE
+      if (row.kind === 'addon-update-available') return [{ key: row.key, nodeId, target: 'addon' }]
+      return row.kind === 'server-update-available' && row.packageName === SERVER_PACKAGE
+        ? [{ key: row.key, nodeId, target: 'server' }]
+        : []
+    })
+  }
+
   /**
    * An update that did not make it (planning#1580). A rule that only sends a summary
    * is told of it nowhere else.
@@ -466,9 +521,9 @@ export class NcSystemStateLedger {
       kind: 'server-updated',
       since: held?.since ?? atMs,
       ...(step ? {} : { nodeId: failure.nodeId }),
-      packageName: '@dominevo/server',
+      packageName: SERVER_PACKAGE,
       params: {
-        packageName: '@dominevo/server',
+        packageName: SERVER_PACKAGE,
         toVersion: toVersion ?? '',
         reason: failure.reason,
         ...(step ? { step: failure.step } : { nodeId: failure.nodeId }),
@@ -536,20 +591,28 @@ export class NcSystemStateLedger {
     })
   }
 
-  private openUpdate(target: NcUpdateTarget, pkg: NcUpdateAvailableRow, atMs: number): void {
+  private openUpdate(
+    target: NcUpdateTarget,
+    pkg: NcUpdateAvailableRow,
+    atMs: number,
+    marks: Readonly<Record<string, string>>,
+  ): void {
     const key = updateStateKey(target, pkg.nodeId, pkg.packageName)
     const held = this.deps.rows.get(key)
     const kind = updateKind(target)
+    // Another image is another piece of news; a package behind is behind since it first was.
+    const same = target !== 'wrapper' || held?.params['latestVersion'] === pkg.latestVersion
     this.deps.rows.put({
       key,
       kind,
-      since: held?.since ?? atMs,
+      since: (same ? held?.since : undefined) ?? atMs,
       ...(pkg.nodeId !== undefined ? { nodeId: pkg.nodeId } : {}),
       packageName: pkg.packageName,
       params: {
         packageName: pkg.packageName,
         currentVersion: pkg.currentVersion,
         latestVersion: pkg.latestVersion,
+        ...marks,
         ...(pkg.nodeId !== undefined ? { nodeId: pkg.nodeId } : {}),
       },
     })
@@ -626,8 +689,8 @@ export class NcSystemStateLedger {
       `server-update:${nodeId}`,
       (row) =>
         (row.nodeId ?? HUB_NODE) === nodeId &&
+        // Not the image: a server update never replaces it (planning#1678).
         (row.kind === 'server-update-available' ||
-          row.kind === 'wrapper-update-available' ||
           row.kind === 'addon-crash-loop' ||
           row.kind === 'node-inference-unavailable'),
       'server-updated',

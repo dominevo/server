@@ -57,6 +57,10 @@ export interface SentMessage {
 
 export class RolloutWorld {
   readonly sent: SentMessage[] = []
+  /** The target of each sent message, in the same order. */
+  readonly reached: string[] = []
+  /** The targets whose push service answers nothing but errors. */
+  readonly pushDown = new Set<string>()
   /** What each node RUNS; a node missing here cannot be read. */
   readonly running = new Map<string, string>()
   /** The addon versions each node has; what a spec announces as available is installed at 1.0.0. */
@@ -73,6 +77,8 @@ export class RolloutWorld {
   readonly packageNames = new Map<string, string>()
   job: ClusterUpdateJob | null = null
   jobReadable = true
+  /** The node directory answers; `false` = it cannot be read. */
+  directoryAnswers = true
   /** The outbox refuses every write; every other record is stored. */
   outboxRefuses = false
   readonly records: InMemoryRecords = makeNcRecords()
@@ -121,6 +127,12 @@ export class RolloutWorld {
     await this.center?.textCatalogEditor.setOverrides('en', texts)
   }
 
+  /** The running centre. */
+  current(): NotificationCenter {
+    if (this.center === null) throw new Error('the centre is stopped')
+    return this.center
+  }
+
   removeNode(nodeId: string): void {
     this.center?.removeNodeData(nodeId)
   }
@@ -135,8 +147,18 @@ export class RolloutWorld {
       dispatcher: {
         listTargets: async () => [
           { id: 'target-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },
+          {
+            id: 'target-2',
+            addonId: 'notifiers',
+            name: 'other phone',
+            kind: 'ntfy',
+            enabled: true,
+            ownerUserId: 'user-2',
+          },
         ],
         send: async (input) => {
+          if (this.pushDown.has(input.targetId)) return { success: false, error: 'push is down' }
+          this.reached.push(input.targetId)
           const { title, body, priority } = input.notification
           this.sent.push({ title: title ?? '', body: body ?? '', priority: priority ?? 3 })
           return { success: true }
@@ -150,11 +172,14 @@ export class RolloutWorld {
         { deviceId: 7, type: DeviceType.Camera, name: 'Camera 7', isCamera: true },
       ],
       pruneWindows: async () => resolvePruneWindows({}),
-      readNodeDirectory: async () => ({
-        nodes: Object.entries(NAMES).map(([id, name]) => ({ id, name, isOnline: true })),
-        complete: true,
-      }),
-      readPackageNames: async () => this.packageNames,
+      readNodeDirectory: async () => {
+        if (!this.directoryAnswers) throw new Error('node directory not reachable')
+        return {
+          nodes: Object.entries(NAMES).map(([id, name]) => ({ id, name, isOnline: true })),
+          complete: true,
+        }
+      },
+      readPackageNames: async () => ({ names: this.packageNames, complete: true }),
       readSiteReading: async () => ({ location: null, timeZone: 'Europe/Rome' }),
       readRunningServerVersion: async (nodeId) => {
         const version = this.running.get(nodeId)
@@ -343,6 +368,53 @@ export class RolloutWorld {
             nodeId,
           })),
         },
+      ),
+    )
+  }
+
+  /** The image check of a node. `released: false`: an older server, which compares with npm. */
+  image(
+    nodeId: string,
+    currentVersion: string,
+    latestVersion: string,
+    { released = true, news = true }: { released?: boolean; news?: boolean } = {},
+  ): void {
+    const pkg = { packageName: 'dominevo-wrapper', currentVersion, latestVersion, nodeId }
+    const mark = released ? { releasedImage: true as const } : {}
+    const source = { type: 'core' as const, id: 'wrapper-update-check' }
+    this.emit(
+      news
+        ? createEvent('update.available', source, {
+            target: 'wrapper',
+            ...pkg,
+            packages: [pkg],
+            wrapperKind: 'docker',
+            ...mark,
+          })
+        : createEvent('update.snapshot', source, {
+            target: 'wrapper',
+            nodeId,
+            packages: [pkg],
+            ...mark,
+          }),
+    )
+  }
+
+  /** A check of a node that has no news: the whole list of what is behind there now. */
+  checked(
+    target: 'server' | 'addon' | 'wrapper',
+    nodeId: string,
+    packages: readonly {
+      readonly packageName: string
+      readonly currentVersion: string
+      readonly latestVersion: string
+    }[],
+  ): void {
+    this.emit(
+      createEvent(
+        'update.snapshot',
+        { type: 'core', id: 'update-availability' },
+        { target, nodeId, packages: packages.map((pkg) => ({ ...pkg, nodeId })) },
       ),
     )
   }

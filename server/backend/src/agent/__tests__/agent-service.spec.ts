@@ -38,6 +38,33 @@ describe('$agent service', () => {
     expect(status.addons).toEqual([])
   })
 
+  it('reports the short name of a package, which the hub may not have (planning#1678)', async () => {
+    broker = new ServiceBroker({ nodeID: 'agent-test', transporter: 'Fake', logger: false })
+    broker.createService(
+      createAgentService({
+        addonsDir: path.join(tmpDir, 'addons'),
+        agentName: 'test-agent',
+        configPath: '/tmp/test-agent.json',
+        dataDir: tmpDir,
+        loadedAddons: new Map<string, LoadedAddonEntry>([
+          [
+            'agent-ui',
+            {
+              id: 'agent-ui',
+              status: 'running',
+              packageName: '@example/addon-agent-ui',
+              packageVersion: '1.0.0',
+              packageDisplayName: 'Agent UI',
+            },
+          ],
+        ]),
+      }),
+    )
+    await broker.start()
+    const status = (await broker.call('$agent.status')) as Record<string, unknown>
+    expect(status.addons).toMatchObject([{ packageDisplayName: 'Agent UI' }])
+  })
+
   it('lists installed addons', async () => {
     broker = new ServiceBroker({ nodeID: 'agent-test', transporter: 'Fake', logger: false })
     const loadedAddons = new Map<string, LoadedAddonEntry>([

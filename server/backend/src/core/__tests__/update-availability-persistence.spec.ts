@@ -14,8 +14,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UpdateAvailabilityEmitter } from '../update-availability-emitter.js'
 import { FileUpdateAvailabilityStore } from '../update-availability-store.js'
 
+/** The bus as a listener of the NEWS hears it: `update.snapshot` is state and announces nothing. */
 function busOf(emit: (event: SystemEvent) => void): IEventBus {
-  return { emit } as unknown as IEventBus
+  return {
+    emit: (event: SystemEvent) => {
+      if (event.category !== 'update.snapshot') emit(event)
+    },
+  } as unknown as IEventBus
 }
 
 function silentLogger(): IScopedLogger {

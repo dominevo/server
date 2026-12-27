@@ -4805,6 +4805,7 @@ Enum: `"off" \| "heat" \| "cool" \| "auto" \| "heat_cool" \| "fan_only" \| "dry"
 
 - `state`: `ImageContractStateSchema`
 - `seedVersion`: `string \| null`
+- `imageVersion?`: `string \| null`
 - `contractVersion`: `string \| null`
 - `contractSource`: `"registry" \| "running" \| null`
 - `message`: `string`

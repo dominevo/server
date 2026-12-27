@@ -290,6 +290,7 @@
   "eventCategory.system.runner-check": "Verifica dei runner",
   "eventCategory.system.tls-cert-changed": "Certificato TLS cambiato",
   "eventCategory.update.available": "Aggiornamento disponibile",
+  "eventCategory.update.snapshot": "Aggiornamenti di un nodo controllati",
   "eventCategory.worker.offline": "Worker offline",
   "eventCategory.worker.online": "Worker online",
   "eventCategory.workload.crashed": "Carico di lavoro in crash",

@@ -46,6 +46,7 @@ import { eventPrincipalOf, lockPrincipalOf } from './lock-principal.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import type { NcAudienceConcern } from './audience/concerns.js'
+import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
 import {
   canonicalStoredDeviceType,
@@ -253,6 +254,8 @@ export interface NcSystemEventSubject {
    * `bodyKey` when the operator worded it: his words outlive a change of ours.
    */
   readonly formerBodyKey?: string
+  /** The same for the title (planning#1678). */
+  readonly formerTitleKey?: string
   readonly textParams?: Readonly<Record<string, string>>
   /**
    * LEGACY frozen sentences — written before the keys existed, READ forever.
@@ -276,6 +279,8 @@ export interface NcSystemEventSubject {
   readonly textCount?: number
   /** What a message about updates lists, per node (`update-list.ts`): its `{{list}}` and its drawing. */
   readonly updates?: readonly NcUpdateFact[]
+  /** The released images this message names: once it is queued, no summary of its rule says them. */
+  readonly releasedImages?: readonly NcReleasedImage[]
   /**
    * `alarm-triggered` only, and only when a RULE's action sequence pressed the
    * button: the rule and the subject that did it.

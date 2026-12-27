@@ -71,8 +71,10 @@ describe('one hub and three agents', () => {
     world.addonUpdated('@dominevo/addon-pipeline', '1.0.1', '1.0.2', 'agent-a')
     await world.pass(SETTLED)
     expect(world.sent).toHaveLength(1)
-    const addon = '• @dominevo/addon-pipeline 1.0.1 → 1.0.2'
-    expect(world.sent[0]?.body).toBe(`Hub:\n• Server ${OLD} → ${NEW}\n${addon}\nAgent A:\n${addon}`)
+    const addon = '• @dominevo/addon-pipeline 1.0.1 → 1.0.2 — installed'
+    expect(world.sent[0]?.body).toBe(
+      `Hub:\n• Server ${OLD} → ${NEW} — installed\n${addon}\nAgent A:\n${addon}`,
+    )
   })
 
   it('is drawn with the same list, each package under the readable name it declares', async () => {
@@ -83,7 +85,7 @@ describe('one hub and three agents', () => {
     world.addonUpdated('@dominevo/addon-pipeline', '1.0.1', '1.0.2', 'agent-a')
     await world.pass(SETTLED)
     expect(world.sent[0]?.body).toBe(
-      `Hub:\n• Server ${OLD} → ${NEW}\nAgent A:\n• Pipeline 1.0.1 → 1.0.2`,
+      `Hub:\n• Server ${OLD} → ${NEW} — installed\nAgent A:\n• Pipeline 1.0.1 → 1.0.2 — installed`,
     )
     const [drawing] = world.drawings()
     for (const word of ['Hub', 'Agent A', 'Pipeline', '1.0.1 → 1.0.2']) {
@@ -98,7 +100,7 @@ describe('one hub and three agents', () => {
     const world = await start(DAY, UPDATE_KINDS, { template: { body: 'Done: {{list}}' } })
     await rollNode(world, 'hub', NEW)
     await world.pass(SETTLED)
-    expect(world.sent[0]?.body).toBe(`Done: Hub:\n• Server ${OLD} → ${NEW}`)
+    expect(world.sent[0]?.body).toBe(`Done: Hub:\n• Server ${OLD} → ${NEW} — installed`)
     expect(world.drawings()).toEqual([undefined])
     expect(world.closed()).toEqual([undefined])
   })

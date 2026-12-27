@@ -40,6 +40,7 @@ export function isCapless(node: TopologyNode, count: number): boolean {
 const ImageContractShape = z.looseObject({
   state: z.enum(['in-sync', 'behind-patch', 'behind-series', 'ahead', 'unknown']),
   seedVersion: z.string().nullable(),
+  imageVersion: z.string().nullable().optional(),
   contractVersion: z.string().nullable(),
   message: z.string().optional(),
 })

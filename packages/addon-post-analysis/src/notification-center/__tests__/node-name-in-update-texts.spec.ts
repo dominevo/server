@@ -106,6 +106,7 @@ describe('node name in update notifications', () => {
       {
         target,
         wrapperKind: 'electron',
+        releasedImage: true,
         packageName: '@dominevo/addon-x',
         currentVersion: '1',
         latestVersion: '2',

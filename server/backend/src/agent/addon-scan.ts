@@ -160,6 +160,7 @@ export function planClosureBuiltinCandidates(
       version: decl.version ?? '0.0.0',
       packageName: manifest.packageName,
       packageVersion: manifest.packageVersion,
+      packageDisplayName: manifest.packageDisplayName,
       capabilities: decl.capabilities ?? [],
     })
   }

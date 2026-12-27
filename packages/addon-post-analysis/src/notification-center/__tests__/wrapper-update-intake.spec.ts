@@ -37,6 +37,7 @@ function wrapperEvent(
       nodeId,
       nodeIds: [nodeId],
       wrapperKind,
+      releasedImage: true,
       packages: [
         {
           packageName: 'dominevo-wrapper',
@@ -81,6 +82,7 @@ describe('wrapper-update-available intake', () => {
         { type: 'core', id: 'updates' },
         {
           target: 'wrapper',
+          releasedImage: true,
           packageName: 'dominevo-wrapper',
           currentVersion: '1.1.74',
           latestVersion: '1.2.32',

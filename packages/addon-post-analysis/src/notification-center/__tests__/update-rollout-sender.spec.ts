@@ -110,6 +110,7 @@ describe('an update event that names no node or no package', () => {
         nodeUpdated: vi.fn(),
         stepsDone: vi.fn(),
         addonsInstalled: vi.fn(),
+        serverRunning: vi.fn(),
       },
       availableIncoming: () => null,
       isNight: () => false,

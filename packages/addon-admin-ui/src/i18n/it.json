@@ -2320,7 +2320,10 @@
     "desktopRefusedNoState": "L'app desktop non ha ancora comunicato il suo stato.",
     "desktopRefusedStale": "L'app desktop ha smesso di comunicare: probabilmente non è in esecuzione.",
     "desktopRefusedNotDownloaded": "Nessun aggiornamento scaricato.",
-    "outcomeNotSent": "L'hub non è connesso, quindi il comando non è stato inviato e non verrà eseguito. Riprova quando la connessione è tornata."
+    "outcomeNotSent": "L'hub non è connesso, quindi il comando non è stato inviato e non verrà eseguito. Riprova quando la connessione è tornata.",
+    "imageReleased": "Nuova immagine disponibile: {{to}}",
+    "imageReleasedFrom": "Questo nodo usa l'immagine {{from}}. L'aggiornamento del server non la sostituisce: ricrea il container, o aggiorna l'app.",
+    "imageReleasedUnknown": "L'immagine di questo nodo è più vecchia e non dice la sua versione. L'aggiornamento del server non la sostituisce: ricrea il container, o aggiorna l'app."
   },
   "ai": {
     "addProfile": "Aggiungi profilo",

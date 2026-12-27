@@ -453,6 +453,7 @@ describe('setup_wizard: against a hub', () => {
           imageContract: {
             state: 'behind-patch',
             seedVersion: '0.1.99',
+            imageVersion: '0.1.99',
             contractVersion: '0.1.104',
             message: 'the image is behind',
           },

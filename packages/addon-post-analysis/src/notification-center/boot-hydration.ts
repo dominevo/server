@@ -92,6 +92,8 @@ export async function enqueueStateSummary(
   rule: NcRule,
   subject: NcRuleSubject,
   origin: NcStateSummaryOrigin,
+  /** The recipients this row is worded for; absent = all of the rule's. */
+  only?: ReadonlySet<string>,
 ): Promise<NcStateSummaryEnqueued> {
   // A custom body that names none of the summary's content would send an
   // empty summary: its text is appended instead (review M3).
@@ -106,7 +108,7 @@ export async function enqueueStateSummary(
   }
   const sent = appended ?? rule
   const userTargets = await host.resolveUserTargets(sent, subject.deviceId)
-  const entries = host.buildEntries(
+  const built = host.buildEntries(
     sent,
     subject,
     'system-event',
@@ -114,7 +116,8 @@ export async function enqueueStateSummary(
     userTargets,
     origin,
   )
-  if (entries.length === 0) {
+  const entries = built.filter(({ targetId }) => only?.has(targetId) ?? true)
+  if (built.length === 0) {
     // Users reach ADMINS only on a summary row (it spans devices), so a rule
     // addressed only to non-admin users reaches nobody — said, not silent.
     host.logger.warn(

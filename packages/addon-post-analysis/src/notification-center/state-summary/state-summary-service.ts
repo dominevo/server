@@ -19,11 +19,12 @@ import type { NcDeviceIdentity, NcDeviceNameResolver } from '../device-directory
 import { drawnContent } from '../drawn-content.js'
 import { EnqueueRetry, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcEnqueueRowResult } from '../enqueue-result.js'
-import { updatePackages } from '../event-intake.js'
+import { namesReleasedImage, updatePackages } from '../event-intake.js'
 import type { NcLivenessRow } from '../liveness-ledger.js'
 import type { NcRuleSubject, NcSystemEventSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
+import type { NcUpdateTitle } from '../update-title.js'
 import type { NcRolloutFailure } from '../update-rollout-store.js'
 import type { AddonUpdateComplete } from '../addon-update-complete.js'
 import { type NcRunnerStateReads, readRunningRunners } from './runner-recovery.js'
@@ -41,8 +42,11 @@ import {
   isEmptyStateSummary,
   type NcStateSummary,
   type NcStateSummaryText,
+  releasedImagesOf,
   stateSummaryText,
+  withoutImages,
 } from './state-summary.js'
+import { type NcReadOutboxRow, saidVerdict } from './said-images.js'
 import { stateSummaryBlocks } from './state-summary-blocks.js'
 import {
   stateSummarySectionOf,
@@ -53,7 +57,7 @@ import {
   NcStateSummaryScheduler,
   type NcStateSummaryTickReport,
 } from './state-summary-scheduler.js'
-import { NcStateSummaryStampStore } from './state-summary-stamps.js'
+import { type NcReleasedImage, NcStateSummaryStampStore } from './state-summary-stamps.js'
 import type { NcStateSummaryTest } from './state-summary-test.js'
 import {
   HUB_NODE,
@@ -62,6 +66,7 @@ import {
   NcSystemStateStore,
   type NcStandingNodeFailure,
   type NcUpdateList,
+  type NcStandingUpdate,
 } from './system-state-ledger.js'
 
 export interface NcStateSummaryServiceDeps extends DurableKindDeps {
@@ -90,6 +95,11 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
    * rows close only on their events, as before.
    */
   readonly readRunners?: NcRunnerStateReads
+  /**
+   * Asks these nodes what they really have (planning#1678). An answer closes the updates it proves
+   * done, in the ledger; no answer closes nothing. Bounded, never throws. Absent = nobody to ask.
+   */
+  readonly proveUpdates?: (nodes: NcUpdateNodes) => Promise<void>
   readonly livenessHoldoffMs: number
   readonly isMuted: (deviceId: number) => boolean
   readonly texts: () => NcTextCatalog
@@ -106,12 +116,39 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
   readonly readConsumableLevels?: (query: NcConsumableLevelQuery) => Promise<NcLevelSeries | null>
   /** How long the history may take before the summary is worded without it. */
   readonly historyTimeoutMs?: number
-  /** Build the rule's outbox rows for this subject and enqueue them. */
+  /** Build the rule's outbox rows for this subject (`only` these recipients) and enqueue them. */
   readonly enqueue: (
     rule: NcRule,
     subject: NcRuleSubject,
     origin: NcStateSummaryOrigin,
+    only?: ReadonlySet<string>,
   ) => Promise<NcStateSummaryEnqueued>
+  /** Who a rule speaks to, and what became of a message (planning#1678). Absent = no image was said. */
+  readonly saidImages?: NcSaidImagesReads
+}
+
+export interface NcSaidImagesReads {
+  readonly readRow: NcReadOutboxRow
+  /** The target ids a summary of the rule addresses. */
+  readonly recipients: (rule: NcRule) => Promise<readonly string[]>
+}
+
+/** Who has had which released image, among the recipients of one rule. */
+interface NcImagesHad {
+  readonly recipients: readonly string[]
+  readonly had: (targetId: string, image: NcReleasedImage) => boolean
+}
+
+/** One wording of a summary, and who gets it (absent = everybody). */
+interface NcWordedFor {
+  readonly summary: NcStateSummary
+  readonly only?: ReadonlySet<string>
+}
+
+/** The nodes a standing update names, by what has to be asked. */
+export interface NcUpdateNodes {
+  readonly addons: readonly string[]
+  readonly servers: readonly string[]
 }
 
 /** One read of an item's level history: a recent raw window and an older hourly one. */
@@ -162,23 +199,30 @@ function stringOf(data: Readonly<Record<string, unknown>>, key: string): string 
 }
 
 /**
- * The full list an `update.available` event carries, and the nodes it speaks
- * for: every node a row names, plus the event's own `nodeId`. The emitter
- * never sends an empty list (it emits only when a `latestVersion` changes), so
- * the empty case is defensive, not a path that clears anything today — see
- * {@link NcUpdateList} for the limit that leaves.
+ * The full list a check of a node carries (`update.available`, or
+ * `update.snapshot` when it has no news), and the nodes it speaks for: every
+ * node a row names, plus the event's own `nodeId`. An empty list says that node
+ * is current.
  */
 export function updateListOf(data: Readonly<Record<string, unknown>>): NcUpdateList | null {
   const target = data['target']
   if (!isUpdateTarget(target)) return null
   const rows = updatePackages(data)
+  const released = namesReleasedImage(data)
+  // An older server names the baked server and npm's: no image has either version.
+  if (target === 'wrapper' && rows.length > 0 && !released) return null
   const eventNode = stringOf(data, 'nodeId')
   const nodes = new Set(rows.map((row) => row.nodeId ?? eventNode ?? HUB_NODE))
   if (eventNode !== undefined) nodes.add(eventNode)
   const withNode = rows.map((row) =>
     row.nodeId === undefined && eventNode !== undefined ? { ...row, nodeId: eventNode } : row,
   )
-  return { target, nodeIds: [...nodes], rows: withNode }
+  return {
+    target,
+    nodeIds: [...nodes],
+    rows: withNode,
+    ...(released ? { releasedImage: true as const } : {}),
+  }
 }
 
 export class NcStateSummaryService {
@@ -230,7 +274,7 @@ export class NcStateSummaryService {
   /**
    * The RAW bus event, before the intake's gates (D647 review I1/I3/I5): the
    * facts that close or replace a state even when no notification is owed —
-   * any `stream.online`, the full `update.available` list of a node, an addon
+   * any `stream.online`, the full list of what is behind on a node, an addon
    * that started, a camera the balancer placed.
    */
   observeRawEvent(
@@ -245,9 +289,15 @@ export class NcStateSummaryService {
         if (typeof deviceId === 'number') this.ledger.observeStreamOnline(deviceId)
         return
       }
-      case 'update.available': {
+      case 'update.available':
+      case 'update.snapshot': {
         const list = updateListOf(data)
         if (list !== null) this.ledger.observeUpdateList(list, atMs)
+        else if (data['target'] === 'wrapper') {
+          this.deps.logger.info('an image compared with npm is not news — the server is older', {
+            meta: { nodeId: data['nodeId'], latestVersion: data['latestVersion'] },
+          })
+        }
         return
       }
       case 'addon.started':
@@ -281,6 +331,10 @@ export class NcStateSummaryService {
 
   observeAddonUpdated(update: AddonUpdateComplete): void {
     this.ledger.observeAddonUpdated(update)
+  }
+
+  observeServerRunning(nodeId: string, version: string): void {
+    this.ledger.observeServerRunning(nodeId, version)
   }
 
   observeAddonsInstalled(nodeId: string, installed: ReadonlyMap<string, string>): void {
@@ -327,13 +381,15 @@ export class NcStateSummaryService {
       : split === 'section'
         ? text.sections.map((section) => ({
             section: section.id,
-            title: section.title,
+            title: this.previewTitle(section.updateTitle) ?? section.title,
             text: section.body,
             count: section.count,
           }))
         : [
             {
-              title: text.sections.map((section) => section.title).join(', '),
+              title:
+                this.previewTitle(text.updateTitle) ??
+                text.sections.map((section) => section.title).join(', '),
               text: text.text,
               count: text.count,
             },
@@ -353,6 +409,16 @@ export class NcStateSummaryService {
       dropped: { ...summary.dropped },
       excludedGroups: [...summary.excludedGroups],
     }
+  }
+
+  /** The title a row about updates is sent with. */
+  private previewTitle(title: NcUpdateTitle | undefined): string | undefined {
+    if (title === undefined) return undefined
+    return this.deps.texts().text({
+      key: title.titleKey,
+      count: title.count,
+      vars: { summaryCount: String(title.count), ...title.params },
+    })
   }
 
   /**
@@ -426,9 +492,95 @@ export class NcStateSummaryService {
     nowMs: number,
     isMuted: (deviceId: number) => boolean = this.deps.isMuted,
   ): Promise<NcStateSummary> {
-    const nodes = await this.nodeView()
+    const [nodes] = await Promise.all([this.nodeView(), this.proveUpdates()])
     await this.reconcileCrashLoops()
-    return collectStateSummary({ rule, nowMs, isMuted, sources: this.sourcesNow(nodes) })
+    const images = 'id' in rule ? await this.imagesHad(rule) : null
+    return collectStateSummary({
+      rule,
+      nowMs,
+      isMuted,
+      sources: this.sourcesNow(nodes),
+      ...(images !== null
+        ? {
+            saidImage: (image: NcReleasedImage) =>
+              images.recipients.every((targetId) => images.had(targetId, image)),
+          }
+        : {}),
+    })
+  }
+
+  /** `null` = nobody was told of any image. An outbox row that cannot be read says "had" (D49). */
+  private async imagesHad(rule: NcRule): Promise<NcImagesHad | null> {
+    const reads = this.deps.saidImages
+    const marked = Object.entries(this.stampStore.images(rule.id))
+    if (reads === undefined || marked.length === 0) return null
+    const recipients = await reads.recipients(rule)
+    if (recipients.length === 0) return null
+    const had = new Set<string>()
+    const key = (targetId: string, { nodeId, version }: NcReleasedImage): string =>
+      JSON.stringify([targetId, nodeId, version])
+    for (const [nodeId, { version, rows }] of marked) {
+      for (const targetId of recipients) {
+        const rowId = rows[targetId]
+        if (rowId === undefined) continue
+        const verdict = rowId === null ? 'settled' : await saidVerdict(reads.readRow, rowId)
+        if (verdict === 'unknown') {
+          this.deps.logger.warn('state summary: a message could not be read, its image waits', {
+            meta: { ruleId: rule.id, targetId, rowId, nodeId, version },
+          })
+        }
+        if (verdict !== 'owed') had.add(key(targetId, { nodeId, version }))
+      }
+    }
+    return { recipients, had: (targetId, image) => had.has(key(targetId, image)) }
+  }
+
+  /** A recipient who has had an image gets the summary without it; one with nothing left, none. */
+  private async wordedFor(rule: NcRule, summary: NcStateSummary): Promise<readonly NcWordedFor[]> {
+    const images = summary.sections.flatMap(({ items }) => releasedImagesOf(items))
+    const known = images.length === 0 ? null : await this.imagesHad(rule)
+    if (known === null) return [{ summary }]
+    const groups = new Map<string, { readonly first: string; readonly only: Set<string> }>()
+    for (const targetId of known.recipients) {
+      const key = images.map((image) => (known.had(targetId, image) ? '1' : '0')).join('')
+      const group = groups.get(key) ?? { first: targetId, only: new Set<string>() }
+      group.only.add(targetId)
+      groups.set(key, group)
+    }
+    return [...groups.values()]
+      .map(({ first, only }) => ({
+        summary: withoutImages(summary, (image) => known.had(first, image)),
+        only,
+      }))
+      .filter(({ summary: left, only }) => {
+        if (!isEmptyStateSummary(left)) return true
+        this.deps.logger.info('state summary: nothing new for some recipients', {
+          meta: { ruleId: rule.id, targetIds: [...only] },
+        })
+        return false
+      })
+  }
+
+  /** The message `rowId` names these images to this recipient. */
+  markImagesSaid(
+    ruleId: string,
+    targetId: string,
+    rowId: string,
+    images: readonly NcReleasedImage[],
+  ): Promise<void> {
+    return this.stampStore.markImages(ruleId, targetId, rowId, images)
+  }
+
+  /** The outbox is about to forget old rows: what they say of an image is written down first. */
+  async settleSaidImages(): Promise<void> {
+    const reads = this.deps.saidImages
+    if (reads === undefined) return
+    await this.stampStore.settleImages((rowId) => saidVerdict(reads.readRow, rowId))
+  }
+
+  /** The rule is deleted. */
+  forgetRule(ruleId: string): Promise<void> {
+    return this.stampStore.forgetRule(ruleId)
   }
 
   private sourcesNow(nodes: NcNodeView | null): NcStateSources {
@@ -451,6 +603,27 @@ export class NcStateSummaryService {
       alerts: this.deps.alerts(),
       sources: this.sourcesNow(await this.nodeView()),
       nowMs: this.deps.now(),
+    })
+  }
+
+  /**
+   * Close every standing update its node already has (planning#1678): it reached the node with
+   * nobody saying so. A preview runs it too, like {@link reconcileCrashLoops}.
+   */
+  private async proveUpdates(): Promise<void> {
+    const prove = this.deps.proveUpdates
+    if (prove === undefined) return
+    const standing = this.ledger.standingUpdates()
+    if (standing.length === 0) return
+    const nodesOf = (target: NcStandingUpdate['target']): readonly string[] => [
+      ...new Set(standing.filter((row) => row.target === target).map((row) => row.nodeId)),
+    ]
+    await prove({ addons: nodesOf('addon'), servers: nodesOf('server') })
+    const left = new Set(this.ledger.standingUpdates().map((row) => row.key))
+    const closed = standing.filter((row) => !left.has(row.key)).map((row) => row.key)
+    if (closed.length === 0) return
+    this.deps.logger.info('state summary: updates the nodes already have are closed', {
+      meta: { closed, left: left.size },
     })
   }
 
@@ -643,28 +816,10 @@ export class NcStateSummaryService {
     // The window's END is the moment the summary speaks for: "since" is
     // measured from it, like every other word of the row.
     await this.deps.ensureNames?.()
-    const text = await this.word(rule, summary, window.endMs)
-    const subjects = stateSummarySubjects({
-      rule,
-      summary,
-      text,
-      window,
-      split: systemEventSummarySplitOf(rule),
-    })
-    if (subjects.length === 0) {
-      this.deps.logger.warn('state summary produced no row — not sent', {
-        meta: { ruleId: rule.id, sections: text.sections.length },
-      })
-      return 0
-    }
     let inserted = 0
     const rows: NcEnqueueRowResult[] = []
-    for (const subject of subjects) {
-      const enqueued = await this.deps.enqueue(
-        rule,
-        this.drawn(rule, summary, subject, window.endMs),
-        'system',
-      )
+    for (const worded of await this.wordedFor(rule, summary)) {
+      const enqueued = await this.enqueueWindow(rule, worded, window)
       inserted += enqueued.inserted
       rows.push(...enqueued.rows)
     }
@@ -680,5 +835,34 @@ export class NcStateSummaryService {
     )
     if (!settled.done) throw new Error('the notification queue refused part of the summary')
     return inserted
+  }
+
+  private async enqueueWindow(
+    rule: NcRule,
+    { summary, only }: NcWordedFor,
+    window: ClosedWindow,
+  ): Promise<Pick<NcStateSummaryEnqueued, 'inserted' | 'rows'>> {
+    const text = await this.word(rule, summary, window.endMs)
+    const subjects = stateSummarySubjects({
+      rule,
+      summary,
+      text,
+      window,
+      split: systemEventSummarySplitOf(rule),
+    })
+    if (subjects.length === 0) {
+      this.deps.logger.warn('state summary produced no row — not sent', {
+        meta: { ruleId: rule.id, sections: text.sections.length },
+      })
+    }
+    let inserted = 0
+    const rows: NcEnqueueRowResult[] = []
+    for (const subject of subjects) {
+      const drawn = this.drawn(rule, summary, subject, window.endMs)
+      const enqueued = await this.deps.enqueue(rule, drawn, 'system', only)
+      inserted += enqueued.inserted
+      rows.push(...enqueued.rows)
+    }
+    return { inserted, rows }
   }
 }

@@ -294,7 +294,7 @@ describe('a slow store never holds the push (planning#1550)', () => {
 })
 
 describe('the closed text of a row that draws a list (planning#1607)', () => {
-  const WHOLE = 'Main:\n• P → 1.1'
+  const WHOLE = 'Main:\n• P → 1.1 — installed'
   const CLOSED = { total: 5, body: 'One\nTwo\nThree\nand 2 more' }
   /** A row of the centre's own list: no template, a catalog body that is the list alone. */
   const listed = (

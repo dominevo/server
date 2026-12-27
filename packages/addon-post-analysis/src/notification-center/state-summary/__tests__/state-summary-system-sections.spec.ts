@@ -11,7 +11,12 @@
  * - A rule saved with the pre-D708 kinds keeps working: sections are derived
  *   from the kinds, nothing is stored about them.
  */
-import { NcRuleInputSchema, type NcRule, type NcSystemEventKind } from '@dominevo/types'
+import {
+  NcRuleInputSchema,
+  scheduleForSendTimes,
+  type NcRule,
+  type NcSystemEventKind,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { systemEventTapPath } from '../../system-event-tap-url.js'
 import { NcTextCatalog } from '../../text-catalog.js'
@@ -20,7 +25,6 @@ import { type NcNodeView, type NcStateSourcePorts, stateSources } from '../state
 import { sectionsOfRule } from '../state-model.js'
 import { collectStateSummary, stateSummaryText } from '../state-summary.js'
 import {
-  NC_STATE_SUMMARY_SECTION_TITLE_KEY,
   sectionKindOf,
   stateSummarySectionOf,
   stateSummarySubjects,
@@ -118,6 +122,10 @@ function ruleOf(kinds: readonly NcSystemEventKind[]): NcRule {
       name: 'Sistema',
       delivery: 'system-event',
       conditions: { systemEvent: { kinds } },
+      systemEventDelivery: {
+        mode: 'summary',
+        schedule: scheduleForSendTimes([{ days: [2], minute: 8 * 60 }], 'UTC'),
+      },
       targets: [{ targetId: 't' }],
     }),
     id: 'rule-sys',
@@ -154,10 +162,10 @@ function rows(language: 'en' | 'it', over: Partial<NcStateSourcePorts> = {}, rul
   const subjects = stateSummarySubjects({ rule, summary, text, window: WINDOW, split: 'section' })
   const title = (section: string): string | undefined => {
     const row = subjects.find((subject) => stateSummarySectionOf(subject) === section)
-    const params = row?.systemEvent?.textParams
-    return params === undefined
+    const { titleKey, textParams, textCount } = row?.systemEvent ?? {}
+    return titleKey === undefined
       ? undefined
-      : texts.text({ key: NC_STATE_SUMMARY_SECTION_TITLE_KEY, vars: params })
+      : texts.text({ key: titleKey, vars: textParams, count: textCount })
   }
   return { subjects, text, title }
 }
@@ -182,13 +190,13 @@ describe('D708 — system sections of a split state summary', () => {
     const en = rows('en')
     expect(en.title('nodes')).toBe('Nodes with problems: 1')
     expect(en.title('addons')).toBe('Addons stopped: 1')
-    expect(en.title('addon-updates')).toBe('Addon updates: 3')
-    expect(en.title('updates')).toBe('Server updates: 2')
+    expect(en.title('addon-updates')).toBe('3 addon updates available')
+    expect(en.title('updates')).toBe('2 updates available')
     const it_ = rows('it')
     expect(it_.title('nodes')).toBe('Nodi con problemi: 1')
     expect(it_.title('addons')).toBe('Addon fermati: 1')
-    expect(it_.title('addon-updates')).toBe('Aggiornamenti addon: 3')
-    expect(it_.title('updates')).toBe('Aggiornamenti server: 2')
+    expect(it_.title('addon-updates')).toBe('3 aggiornamenti addon disponibili')
+    expect(it_.title('updates')).toBe('2 aggiornamenti disponibili')
   })
 
   it('an update body has one heading per node — the hub first, then by name', () => {
@@ -196,15 +204,20 @@ describe('D708 — system sections of a split state summary', () => {
     expect(bodyOf(subjects, 'addon-updates')).toBe(
       [
         'zz-hub:',
-        '• @dominevo/addon-onvif 1.0.0 → 1.0.1',
+        '• @dominevo/addon-onvif 1.0.0 → 1.0.1 — available',
         'agent-a:',
-        '• @dominevo/addon-recorder 1.0.0 → 1.0.1',
+        '• @dominevo/addon-recorder 1.0.0 → 1.0.1 — available',
         'Mac mini:',
-        '• @dominevo/addon-recorder 1.0.0 → 1.0.1',
+        '• @dominevo/addon-recorder 1.0.0 → 1.0.1 — available',
       ].join('\n'),
     )
     expect(bodyOf(subjects, 'updates')).toBe(
-      ['zz-hub:', '• Server 1.2.377 → 1.2.378', 'Mac mini:', '• Container 1.0 → 1.1'].join('\n'),
+      [
+        'zz-hub:',
+        '• Server 1.2.377 → 1.2.378 — available',
+        'Mac mini:',
+        '• Container 1.0 → 1.1 — available',
+      ].join('\n'),
     )
   })
 
@@ -213,13 +226,13 @@ describe('D708 — system sections of a split state summary', () => {
     expect(text.text).toContain(
       [
         'zz-hub:',
-        '• Server 1.2.377 → 1.2.378',
-        '• @dominevo/addon-onvif 1.0.0 → 1.0.1',
+        '• Server 1.2.377 → 1.2.378 — available',
+        '• @dominevo/addon-onvif 1.0.0 → 1.0.1 — available',
         'agent-a:',
-        '• @dominevo/addon-recorder 1.0.0 → 1.0.1',
+        '• @dominevo/addon-recorder 1.0.0 → 1.0.1 — available',
         'Mac mini:',
-        '• Container 1.0 → 1.1',
-        '• @dominevo/addon-recorder 1.0.0 → 1.0.1',
+        '• Container 1.0 → 1.1 — available',
+        '• @dominevo/addon-recorder 1.0.0 → 1.0.1 — available',
       ].join('\n'),
     )
     expect(text.text).not.toContain('updates:')

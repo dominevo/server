@@ -127,12 +127,20 @@ describe('a grouped message about updates', () => {
         title: 'Main',
         count: 2,
         rows: [
-          { title: 'Server', value: versions, tone: 'info' },
-          { title: ADDON, value: versions, tone: 'info' },
+          { title: 'Server', value: versions, detail: 'available', tone: 'info' },
+          { title: ADDON, value: versions, detail: 'available', tone: 'info' },
         ],
       },
-      { title: 'Attic', count: 1, rows: [{ title: ADDON, value: versions, tone: 'info' }] },
-      { title: 'Barn', count: 1, rows: [{ title: ADDON, value: versions, tone: 'info' }] },
+      {
+        title: 'Attic',
+        count: 1,
+        rows: [{ title: ADDON, value: versions, detail: 'available', tone: 'info' }],
+      },
+      {
+        title: 'Barn',
+        count: 1,
+        rows: [{ title: ADDON, value: versions, detail: 'available', tone: 'info' }],
+      },
     ])
   })
 
@@ -140,12 +148,12 @@ describe('a grouped message about updates', () => {
     expect(groupWindowSubject(input)?.systemEvent?.textParams?.['summaryText']).toBe(
       [
         'Main:',
-        '• Server 0.1.104 → 0.1.105',
-        `• ${ADDON} 0.1.104 → 0.1.105`,
+        '• Server 0.1.104 → 0.1.105 — available',
+        `• ${ADDON} 0.1.104 → 0.1.105 — available`,
         'Attic:',
-        `• ${ADDON} 0.1.104 → 0.1.105`,
+        `• ${ADDON} 0.1.104 → 0.1.105 — available`,
         'Barn:',
-        `• ${ADDON} 0.1.104 → 0.1.105`,
+        `• ${ADDON} 0.1.104 → 0.1.105 — available`,
       ].join('\n'),
     )
   })
@@ -171,11 +179,12 @@ describe('a grouped message about updates', () => {
     )?.[0]?.sections
     expect(sections).toMatchObject([
       {
-        title: 'Main',
-        rows: [
-          { title: 'Server', detail: 'available', tone: 'info' },
-          { title: ADDON, detail: 'installed', tone: 'success' },
-        ],
+        title: 'Available',
+        rows: [{ title: 'Server', detail: 'Main, available', tone: 'info' }],
+      },
+      {
+        title: 'Installed',
+        rows: [{ title: ADDON, detail: 'Main, installed', tone: 'success' }],
       },
     ])
   })
@@ -219,10 +228,10 @@ describe('a single message about updates', () => {
       {
         title: 'Attic',
         count: 1,
-        rows: [{ title: ADDON, value: '0.1.104 → 0.1.105', tone: 'info' }],
+        rows: [{ title: ADDON, value: '0.1.104 → 0.1.105', detail: 'available', tone: 'info' }],
       },
     ])
-    expect(textOf(system)).toBe(`Attic:\n• ${ADDON} 0.1.104 → 0.1.105`)
+    expect(textOf(system)).toBe(`Attic:\n• ${ADDON} 0.1.104 → 0.1.105 — available`)
     expect(system.bodyKey).toBe('system.addon-update-available.body')
     expect(available('server', 'hub').bodyKey).toBe('system.server-update-available.body.list')
   })
@@ -232,7 +241,7 @@ describe('a single message about updates', () => {
     const named = withPackageNames(incoming.subject.systemEvent, (name) =>
       name === ADDON ? 'AI' : undefined,
     )
-    expect(textOf(named)).toBe('Main:\n• AI 0.1.104 → 0.1.105')
+    expect(textOf(named)).toBe('Main:\n• AI 0.1.104 → 0.1.105 — available')
   })
 
   const row = (over: Partial<NcRolloutRow>): NcRolloutRow => ({
@@ -273,14 +282,14 @@ describe('a single message about updates', () => {
         title: 'Main',
         count: 2,
         rows: [
-          { title: 'Server', value: '→ 2.0.0', tone: 'success' },
-          { title: ADDON, value: '1.0.0 → 1.1.0', tone: 'success' },
+          { title: 'Server', value: '→ 2.0.0', detail: 'installed', tone: 'success' },
+          { title: ADDON, value: '1.0.0 → 1.1.0', detail: 'installed', tone: 'success' },
         ],
       },
       {
         title: 'Attic',
         count: 1,
-        rows: [{ title: 'Server', value: '1.9.0 → 2.0.0', tone: 'success' }],
+        rows: [{ title: 'Server', value: '1.9.0 → 2.0.0', detail: 'installed', tone: 'success' }],
       },
       {
         title: 'Barn',
@@ -327,7 +336,7 @@ describe('a single message about updates', () => {
       }),
     })
     expect(textOf(system)).toBe(
-      'Main:\n• Server → 2.0.0\n• Addons → 2.0.0 — failed: registry unreachable',
+      'Main:\n• Server → 2.0.0 — installed\n• Addons → 2.0.0 — failed: registry unreachable',
     )
   })
 })

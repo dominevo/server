@@ -985,6 +985,25 @@ export interface EventCatalog {
      * `canSelfUpdate` boolean, because nothing would read one.
      */
     readonly wrapperKind?: WrapperKind
+    /**
+     * `target: 'wrapper'` only: `latestVersion` is a RELEASED image, by product version
+     * (planning#1678), and `currentVersion` the image's own, `''` when it does not say. Absent on
+     * an event of an older server, which compared the baked server with npm: that is no news.
+     */
+    readonly releasedImage?: true
+  }
+  /** One node's full list of what is behind for one target. Empty = the node is current. */
+  'update.snapshot': {
+    readonly target: 'addon' | 'server' | 'wrapper'
+    readonly nodeId: string
+    readonly packages: readonly {
+      readonly packageName: string
+      readonly currentVersion: string
+      readonly latestVersion: string
+      readonly nodeId?: string
+    }[]
+    /** See `update.available`. */
+    readonly releasedImage?: true
   }
   'system.ready-state': SystemReadyStatePayload
   /** A dashboard changed. A hint, delivered only to the people who may open it, or could before. */

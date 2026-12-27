@@ -8,6 +8,8 @@ import type { LoadedAddonEntry } from './agent-service.js'
 export interface PackageManifestAddons {
   readonly packageName: string
   readonly packageVersion: string
+  /** The short name the package declares (`dominevo.displayName`). */
+  readonly packageDisplayName?: string | undefined
   readonly declarations: readonly AddonDeclaration[]
 }
 
@@ -31,10 +33,12 @@ export function readPackageManifestAddons(dir: string): PackageManifestAddons | 
     const raw = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as {
       name?: unknown
       version?: unknown
-      dominevo?: { addons?: unknown }
+      dominevo?: { addons?: unknown; displayName?: unknown }
     }
     const packageName = typeof raw.name === 'string' ? raw.name : ''
     const packageVersion = typeof raw.version === 'string' ? raw.version : '0.0.0'
+    const displayName = raw.dominevo?.displayName
+    const packageDisplayName = typeof displayName === 'string' ? displayName : undefined
     const entries = Array.isArray(raw.dominevo?.addons) ? raw.dominevo.addons : []
     const declarations: AddonDeclaration[] = []
     for (const entry of entries) {
@@ -49,7 +53,7 @@ export function readPackageManifestAddons(dir: string): PackageManifestAddons | 
       }
     }
     if (!packageName || declarations.length === 0) return null
-    return { packageName, packageVersion, declarations }
+    return { packageName, packageVersion, packageDisplayName, declarations }
   } catch {
     return null
   }
@@ -68,6 +72,8 @@ export interface GroupCandidate {
   readonly version: string
   readonly packageName: string
   readonly packageVersion: string
+  /** The short name the package declares (`dominevo.displayName`). */
+  readonly packageDisplayName?: string | undefined
   readonly capabilities: ReadonlyArray<string | { readonly name: string }>
 }
 
@@ -159,7 +165,22 @@ export function registerGroupRunnerProviders(
       version: a.version,
       packageName: a.packageName,
       packageVersion: a.packageVersion,
+      packageDisplayName: a.packageDisplayName,
     })
+  }
+}
+
+/** An addon that failed to load is still installed: its row names the package (planning#1678). */
+export function failedAddonEntry(
+  id: string,
+  pkg: Pick<GroupCandidate, 'packageName' | 'packageVersion' | 'packageDisplayName'>,
+): LoadedAddonEntry {
+  return {
+    id,
+    status: 'error',
+    packageName: pkg.packageName,
+    packageVersion: pkg.packageVersion,
+    packageDisplayName: pkg.packageDisplayName,
   }
 }
 
@@ -204,7 +225,7 @@ export async function ensureGroupRunner(
     const msg = err instanceof Error ? (err.stack ?? err.message) : String(err)
     deps.logger.error(`failed to ensure group "${groupId}": ${msg}`)
     for (const a of addons) {
-      deps.loadedAddons.set(a.addonId, { id: a.addonId, status: 'error' })
+      deps.loadedAddons.set(a.addonId, failedAddonEntry(a.addonId, a))
     }
   }
 }

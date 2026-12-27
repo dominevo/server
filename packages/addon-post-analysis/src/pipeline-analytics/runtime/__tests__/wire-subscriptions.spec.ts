@@ -142,6 +142,7 @@ describe('the system-event subscription topology', () => {
         // D723: an agent's restart announcement crosses only when declared.
         EventCategory.SystemRestarting,
         EventCategory.UpdateAvailable,
+        EventCategory.UpdateSnapshot,
         EventCategory.WorkerOffline,
         EventCategory.WorkerOnline,
       ].toSorted(),

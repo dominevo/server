@@ -31,6 +31,7 @@
  */
 
 import type { OccupancyChange, OccupancyWitness } from './occupancy-watcher.js'
+import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
 import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
 import { loggedOccurrenceKey } from './raise/logged-key.js'
@@ -819,6 +820,8 @@ export interface NcOutboxPayload {
       readonly textCount?: number
       /** What a message about updates lists, per node; worded at delivery. */
       readonly updates?: readonly NcUpdateFact[]
+      /** The released images the message names (`state-summary/said-images.ts`). */
+      readonly releasedImages?: readonly NcReleasedImage[]
       /** Delivered without a sound; read back by a burst built from this row. */
       readonly silent?: true
       /** It names a failure: worded by the catalogue, never by the rule's template. */
@@ -1096,6 +1099,8 @@ export interface NcOutboxDeps extends DurableKindDeps {
    * the boot reconcile writes what a crash between the two lost.
    */
   readonly onSent?: (entry: NcOutboxEntry) => Promise<void>
+  /** The row `id` is in the store, by this call or an earlier one. Synchronous; never throws. */
+  readonly onStored?: (id: string, input: NcOutboxEnqueueInput) => void
 }
 
 /** One raised key of one addon, as the cancels in progress are held by. */
@@ -1168,7 +1173,7 @@ function sentState(summary: NcOutboxEntry): SummaryState {
 }
 
 /** Every summary a folded member follows. */
-function memberSummaries(entry: NcOutboxEntry): readonly string[] {
+export function memberSummaries(entry: NcOutboxEntry): readonly string[] {
   const { groupedInto, foldedSummaries } = entry.payload
   if (foldedSummaries !== undefined && foldedSummaries.length > 0) return foldedSummaries
   return groupedInto === undefined ? [] : [groupedInto]
@@ -1263,6 +1268,7 @@ export class NcOutbox {
   /** A summary that just went terminal, for the members resolved in the same breath. */
   private readonly justSettled = new Map<string, SummaryState>()
   private readonly onSent: NcOutboxDeps['onSent']
+  private readonly onStored: NcOutboxDeps['onStored']
   /**
    * Has {@link load} landed?
    *
@@ -1278,6 +1284,7 @@ export class NcOutbox {
 
   constructor(deps: NcOutboxDeps) {
     this.onSent = deps.onSent
+    this.onStored = deps.onStored
     this.rows = deps.records.kind(ncDurableRecordKinds.outbox)
     this.meta = deps.records.kind(ncDurableRecordKinds.meta)
     this.logger = deps.logger
@@ -1832,6 +1839,7 @@ export class NcOutbox {
       // would put a row already SENT back to pending.
       const row = await this.withIdLock(id, () => this.enqueueOne(input, id, now))
       if (row.status === 'queued') inserted += 1
+      if (row.status !== 'failed') this.onStored?.(id, input)
       rows.push(row)
     }
     return { inserted, rows }

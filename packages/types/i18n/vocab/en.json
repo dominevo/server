@@ -291,6 +291,7 @@
   "eventCategory.system.runner-check": "Runner check",
   "eventCategory.system.tls-cert-changed": "TLS certificate changed",
   "eventCategory.update.available": "Update available",
+  "eventCategory.update.snapshot": "Updates of a node checked",
   "eventCategory.worker.offline": "Worker offline",
   "eventCategory.worker.online": "Worker online",
   "eventCategory.workload.crashed": "Workload crashed",

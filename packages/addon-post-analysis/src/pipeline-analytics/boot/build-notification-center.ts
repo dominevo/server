@@ -72,6 +72,7 @@ import {
 } from './consumable-level-series.js'
 import { BuildNotificationCenterBase } from './build-notification-center-deps.js'
 import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
+import { readPackageNames } from './package-names.js'
 import { sleepingCameraProbe } from './sleeping-camera-probe.js'
 import { addVerdictFrameFromBytes } from './verdict-frame.js'
 
@@ -209,14 +210,13 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // list — registry plus durable history, never `nodes.topology` (D315).
       readNodeDirectory: () => api.nodes.directory.query(),
       // The short name an update message lists a package under.
-      readPackageNames: async () =>
-        new Map(
-          (await api.addons.list.query({})).flatMap(({ manifest }) =>
-            manifest.packageDisplayName
-              ? [[manifest.packageName, manifest.packageDisplayName] as const]
-              : [],
-          ),
-        ),
+      readPackageNames: () =>
+        readPackageNames({
+          hubPackages: async () =>
+            (await api.addons.list.query({})).map(({ manifest }) => manifest),
+          nodes: async () => (await api.nodes.directory.query()).nodes,
+          nodeAddons: (nodeId) => api.nodes.getNodeAddons.query({ nodeId }),
+        }),
       // The state summary of one consumable reads its level history (planning#1498).
       readConsumableLevels: async (query) => {
         const result = await api.deviceHistory.query.query({

@@ -8720,7 +8720,10 @@
     "desktopRefusedNoState": "The desktop app has not reported its state yet.",
     "desktopRefusedStale": "The desktop app stopped reporting — it is probably not running.",
     "desktopRefusedNotDownloaded": "No update is downloaded yet.",
-    "outcomeNotSent": "The hub is not connected, so the command was not sent and will not run. Try again when the connection is back."
+    "outcomeNotSent": "The hub is not connected, so the command was not sent and will not run. Try again when the connection is back.",
+    "imageReleased": "Newer image available: {{to}}",
+    "imageReleasedFrom": "This node uses image {{from}}. A server update does not replace it: recreate the container, or update the app.",
+    "imageReleasedUnknown": "The image of this node is older and does not say its version. A server update does not replace it: recreate the container, or update the app."
   },
   "uiLibrary": {
     "accountSignIn": {

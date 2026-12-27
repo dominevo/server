@@ -21,8 +21,11 @@ import { localizedRowParams } from '../localized-text-params.js'
 import { evaluateRule, NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import { type NcUpdateFact, updatesText } from '../update-list.js'
+import { type NcUpdateTitle, updateTitleOf } from '../update-title.js'
 import type { NcConsumableHistoryFacts } from './consumable-history.js'
 import { singleConsumableText } from './single-consumable.js'
+import type { NcReleasedImage } from './state-summary-stamps.js'
+import { HUB_NODE } from './system-state-ledger.js'
 import {
   excludedGroupsOfRule,
   NC_STATE_SECTION_VAR,
@@ -60,6 +63,8 @@ export interface NcStateSummaryInput {
   readonly sources: NcStateSources
   readonly nowMs: number
   readonly isMuted: (deviceId: number) => boolean
+  /** Has every recipient of the rule had this released image? It is said once. Absent = no. */
+  readonly saidImage?: (image: NcReleasedImage) => boolean
 }
 
 /** Nothing to say: no item, and every section READ. Such a summary is not sent. */
@@ -98,6 +103,10 @@ export function collectStateSummary(input: NcStateSummaryInput): NcStateSummary 
         drop('muted')
         return false
       }
+      if (releasedImagesOf([item]).some((image) => input.saidImage?.(image) === true)) {
+        drop('said-once')
+        return false
+      }
       const verdict = evaluateRule(judge, ruleSubjectOf(item, input.nowMs))
       if (verdict.matched) return true
       drop(verdict.excludedBySystemEventFilter ?? verdict.failedCondition ?? 'unknown')
@@ -107,11 +116,36 @@ export function collectStateSummary(input: NcStateSummaryInput): NcStateSummary 
   }
   return {
     sections,
-    itemCount: sections.reduce((sum, section) => sum + section.items.length, 0),
+    itemCount: itemCountOf(sections),
     unavailableCount: sections.filter((section) => section.status === 'unavailable').length,
     dropped,
     excludedGroups: excludedGroupsOfRule(condition),
   }
+}
+
+function itemCountOf(sections: readonly NcStateSectionResult[]): number {
+  return sections.reduce((sum, section) => sum + section.items.length, 0)
+}
+
+/** The summary for a recipient who has had these images already. */
+export function withoutImages(
+  summary: NcStateSummary,
+  had: (image: NcReleasedImage) => boolean,
+): NcStateSummary {
+  const sections = summary.sections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => !releasedImagesOf([item]).some(had)),
+  }))
+  return { ...summary, sections, itemCount: itemCountOf(sections) }
+}
+
+/** The released images these items name: each is said once, and stands on the page of its node. */
+export function releasedImagesOf(items: readonly NcStateItem[]): readonly NcReleasedImage[] {
+  return items.flatMap(({ subject, params }) => {
+    const version = params['latestVersion']
+    if (subject.kind !== 'wrapper-update-available' || version === undefined) return []
+    return [{ nodeId: subject.nodeId ?? HUB_NODE, version }]
+  })
 }
 
 function bySince(a: NcStateItem, b: NcStateItem): number {
@@ -149,6 +183,8 @@ export interface NcStateSectionText {
   readonly status: NcStateSectionResult['status']
   /** The localized names of this section's named items, de-duplicated, in listed order. */
   readonly itemNames: readonly string[]
+  /** The title of its own row, when it is about updates (planning#1678). */
+  readonly updateTitle?: NcUpdateTitle
 }
 
 /** The summary as a notification says it. */
@@ -166,6 +202,8 @@ export interface NcStateSummaryText {
   readonly itemNames: readonly string[]
   /** The sections that have something to say, in section order — what a split sends. */
   readonly sections: readonly NcStateSectionText[]
+  /** The title of the whole, when updates are all it is about (planning#1678). */
+  readonly updateTitle?: NcUpdateTitle
 }
 
 export interface NcStateSummaryTextInput {
@@ -241,7 +279,24 @@ export function lineOf(input: StateWording, item: NcStateItem): string {
 }
 
 export function sectionTitle(input: StateWording, section: NcStateSectionResult): string {
-  return input.texts.text({ key: `summary.section.${section.id}` })
+  const key = `summary.section.${section.id}`
+  const outcomes = new Set(section.items.map(({ update }) => update?.outcome))
+  const [outcome] = outcomes
+  const stated = `${key}.${outcome ?? ''}`
+  // "Addon updates available": the plain name stays for a mix, and when an operator worded it.
+  const says = outcomes.size === 1 && input.texts.has(stated) && !input.texts.isEdited(key)
+  return input.texts.text({ key: says ? stated : key })
+}
+
+/** The title of a message about these items, when every one of them is an update. */
+function updateTitleOfItems(
+  input: StateWording,
+  items: readonly NcStateItem[],
+  split: boolean,
+): { readonly updateTitle?: NcUpdateTitle } {
+  if (items.some(({ update }) => update === undefined)) return {}
+  const updateTitle = updateTitleOf(input.texts, updatesOf(input, items), split)
+  return updateTitle === null ? {} : { updateTitle }
 }
 
 /** A section's words: its block, and the body a per-section row sends. `null` = nothing to say. */
@@ -388,6 +443,7 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
       count: section.items.length,
       status: section.status,
       itemNames: words.itemNames,
+      ...updateTitleOfItems(input, section.items, true),
     })
   }
   return {
@@ -396,6 +452,13 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
     sectionVars,
     itemNames: [...new Set(sections.flatMap((section) => section.itemNames))],
     sections,
+    ...(input.summary.unavailableCount === 0
+      ? updateTitleOfItems(
+          input,
+          input.summary.sections.flatMap(({ items }) => items),
+          false,
+        )
+      : {}),
   }
 }
 

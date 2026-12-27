@@ -1,153 +1,110 @@
 /**
- * image-contract — compares the node's IMMUTABLE baked seed (the Docker image
- * / desktop app bundle) against the release the deployment contract would
- * deliver today, and says so in one operator-grade sentence.
+ * image-contract — is the IMMUTABLE shell this node runs in (the Docker image, the desktop app)
+ * older than the newest one RELEASED?
  *
  * ## The failure this exists for (2026-08-02)
  *
- * `scripts/check-deployment-templates.ts` proved every template declared
- * `ghcr.io/dominevo/dominevo:intel-latest` — and passed daily while the hub
- * actually ran `dominevo-server:intel-1.1.74`, a 13-day-old image from a
- * repository that had been RENAMED and received no builds. A `docker pull`
- * could never have fixed it. The agent was on the right repository, pinned to
- * `intel-1.2.0`. Every existing surface was green: `runningVersion` was
- * current (applyServerUpdate swaps the data-root and NEVER touches the image),
- * so "up to date" showed on a node whose starter, entrypoint and boot seed
- * were weeks old. The declaration was right; reality was not; nothing compared
- * them.
+ * The hub ran a 13-day-old image from a repository that had been renamed and received no builds,
+ * while `runningVersion` was current: `applyServerUpdate` swaps the data root and NEVER touches the
+ * image. Every surface said "up to date"; nothing compared the image.
  *
- * ## What a container can honestly see
+ * ## What is compared (planning#1678)
  *
- * There is no docker socket inside the node, so the image reference itself
- * (`repo:tag`) is invisible. What IS visible is `seedVersion` — the version of
- * the baked `@dominevo/server` closure, i.e. what `@latest` resolved to when
- * the image was built (Dockerfile stage 1). That is the image's fingerprint,
- * and the release workflow guarantees (scripts/ci/verify-release-npm.mjs)
- * that the contract image `intel-X.Y.Z` carries seed `X.Y.Z`. So:
+ * The product version the shell declares (`DOMINEVO_PRODUCT_VERSION`, set when the image or the app
+ * is built) against the product version of the newest release. Never npm's `@dominevo/server`
+ * version: it is another scale (D943) and moves many times between two images, so comparing the
+ * baked server with it called every image behind, for ever, with nothing newer to install.
  *
- *   seed vs the current release  ==  running image vs the contract image.
+ * An image built before the product version existed declares none. Its baked server closure (the
+ * seed) is still a fact: older than the server baked into the newest release proves the image is
+ * older too. Anything else proves nothing, and the verdict is `unknown`, never `in-sync`.
  *
- * The "current release" reference is the registry latest when a check has run;
- * otherwise the node's own running version — a node can never run code newer
- * than the newest release, so `seed < running` proves image staleness with no
- * network at all. When neither proves anything (`seed == running`, no check),
- * the verdict is `unknown`, NOT `in-sync`: claiming sync without evidence is
- * exactly the fake-green this module exists to kill.
- *
- * Zero-dep (bundled next to the starter); the shape it returns is
- * `ImageContractSchema` in `@dominevo/types` (type-only import).
+ * Zero-dep (bundled next to the starter); the shape it returns is `ImageContractSchema` in
+ * `@dominevo/types` (type-only import).
  */
 import type { ImageContract } from '@dominevo/types'
+import type { ImageRelease } from './image-release.js'
 import { compareSemver } from './semver-compare.js'
 
 export interface ImageContractInputs {
+  /** The product version the shell declares; `null` when it declares none. */
+  readonly imageVersion: string | null
   /** Baked seed closure version (null in a dev workspace). */
   readonly seedVersion: string | null
-  /** Registry latest from the most recent check (null = never checked). */
-  readonly latestVersion: string | null
-  /** Version of the code the running process actually loaded. */
-  readonly runningVersion: string | null
+  /** The newest released image; `null` while nobody could read it. */
+  readonly release: ImageRelease | null
 }
 
 /** `major.minor` of a version string, for the series comparison. */
-function releaseSeries(version: string): readonly [number, number] {
-  const [major, minor] = version.split('.').map((seg) => {
-    const n = Number.parseInt(seg, 10)
-    return Number.isNaN(n) ? 0 : n
-  })
-  return [major ?? 0, minor ?? 0]
-}
-
-function sameSeries(a: string, b: string): boolean {
-  const [aMajor, aMinor] = releaseSeries(a)
-  const [bMajor, bMinor] = releaseSeries(b)
-  return aMajor === bMajor && aMinor === bMinor
-}
-
-function behindMessage(seed: string, contract: string, series: boolean): string {
-  const base =
-    `This node is running an image whose baked seed is @dominevo/server@${seed}; ` +
-    `the deployment contract currently delivers ${contract}. applyServerUpdate ` +
-    'keeps the code current but NEVER updates the image — the starter, the ' +
-    'entrypoint and the boot fallback are still the old copies.'
-  if (!series) {
-    return `${base} Recreate the container from the contract image to converge.`
-  }
-  return (
-    `${base} The seed is a full release series behind — the shape of a pinned tag ` +
-    'or an image repository that no longer receives builds, where a docker pull ' +
-    "fixes nothing. Verify the container's image reference against the deployment templates."
-  )
+function releaseSeries(version: string): string {
+  return version.split('.').slice(0, 2).join('.')
 }
 
 /**
  * Pure verdict — see the module docblock for the semantics. Computed by
- * `RootUpdateService.getServerPackageStatus` on every node role (hub + agent
- * share the one implementation, D16-style) and rendered by the Cluster page.
+ * `RootUpdateService.getServerPackageStatus` on every node role and rendered by the Cluster page.
  */
 export function assessImageContract(inputs: ImageContractInputs): ImageContract {
-  const { seedVersion, latestVersion, runningVersion } = inputs
-
-  if (seedVersion === null) {
-    return {
-      state: 'unknown',
-      seedVersion: null,
-      contractVersion: latestVersion,
-      contractSource: latestVersion !== null ? 'registry' : null,
-      message: 'No baked seed closure detected (dev workspace) — no image contract to compare.',
-    }
-  }
-
-  const contractVersion =
-    latestVersion ??
-    (runningVersion !== null && compareSemver(seedVersion, runningVersion) < 0
-      ? runningVersion
-      : null)
-  if (contractVersion === null) {
-    return {
-      state: 'unknown',
-      seedVersion,
-      contractVersion: null,
-      contractSource: null,
-      message:
-        `This node is running an image whose baked seed is @dominevo/server@${seedVersion}; ` +
-        'no registry check has run yet, so the release the contract image delivers is ' +
-        'unknown. Run a server-update check to verify the image against the contract.',
-    }
-  }
-  const contractSource = latestVersion !== null ? 'registry' : 'running'
-
-  const cmp = compareSemver(seedVersion, contractVersion)
-  if (cmp === 0) {
-    return {
-      state: 'in-sync',
-      seedVersion,
-      contractVersion,
-      contractSource,
-      message:
-        `Image seed @dominevo/server@${seedVersion} matches the current release — ` +
-        'this node is running the image the deployment contract names.',
-    }
-  }
-  if (cmp > 0) {
-    return {
-      state: 'ahead',
-      seedVersion,
-      contractVersion,
-      contractSource,
-      message:
-        `Image seed @dominevo/server@${seedVersion} is NEWER than the best-known ` +
-        `release ${contractVersion} — the registry check is stale or the registry ` +
-        'was unreachable. Re-run a server-update check.',
-    }
-  }
-
-  const series = !sameSeries(seedVersion, contractVersion)
-  return {
-    state: series ? 'behind-series' : 'behind-patch',
+  const { imageVersion, seedVersion, release } = inputs
+  const facts = {
     seedVersion,
-    contractVersion,
-    contractSource,
-    message: behindMessage(seedVersion, contractVersion, series),
+    imageVersion,
+    contractVersion: release?.version ?? null,
+    contractSource: release === null ? null : ('registry' as const),
+  }
+  if (release === null) {
+    return {
+      ...facts,
+      state: 'unknown',
+      message: 'The newest released image is not known yet. Run a server-update check to read it.',
+    }
+  }
+  if (imageVersion === null) {
+    const older =
+      seedVersion !== null &&
+      release.serverVersion !== null &&
+      compareSemver(seedVersion, release.serverVersion) < 0
+    return older
+      ? {
+          ...facts,
+          state: 'behind-series',
+          message:
+            `This image does not say its version, and its baked server ${seedVersion} is older than ` +
+            `the ${release.serverVersion} of image ${release.version}. ${REPLACE}`,
+        }
+      : {
+          ...facts,
+          state: 'unknown',
+          message:
+            `The version of this node's image or app is not known, so it cannot be compared with ` +
+            `the newest release ${release.version}.`,
+        }
+  }
+  const order = compareSemver(imageVersion, release.version)
+  if (order === 0) {
+    return {
+      ...facts,
+      state: 'in-sync',
+      message: `This node runs image ${imageVersion}, the newest release.`,
+    }
+  }
+  if (order > 0) {
+    return {
+      ...facts,
+      state: 'ahead',
+      message: `This node runs image ${imageVersion}, newer than the newest release ${release.version}.`,
+    }
+  }
+  return {
+    ...facts,
+    state:
+      releaseSeries(imageVersion) === releaseSeries(release.version)
+        ? 'behind-patch'
+        : 'behind-series',
+    message: `This node runs image ${imageVersion}; ${release.version} is released. ${REPLACE}`,
   }
 }
+
+const REPLACE =
+  'Updating the server keeps the code current but never replaces the image: recreate the container ' +
+  'from the new one, or update the app.'

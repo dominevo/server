@@ -130,68 +130,56 @@ describe('NodeServerManagementSection', () => {
 })
 
 /**
- * The image-contract banner gate.
- *
- * `behind-patch` says the baked image seed is older than the release the
- * contract delivers, WITHIN the same series. That is what every node looks like
- * the moment it takes a runtime update — applyServerUpdate installs into the
- * data root and never rewrites the image — so the hub sat in that state
- * continuously (seed 1.2.175 vs contract 1.2.179 on 2026-08-27) and the banner
- * was permanent furniture. It is not shown.
- *
- * `behind-series` is a whole major.minor behind: a pinned tag or an image
- * repository that no longer receives builds, where a docker pull fixes nothing.
- * That is the 2026-08-02 failure. It stays.
- *
- * Only the RENDER is gated. `assessImageContract` still computes both,
- * `RootUpdateService` still WARNs on both, and the Home Assistant export still
- * publishes the state as a sensor.
+ * The image banner (planning#1678): shown while a newer image is released, whatever the distance,
+ * and gone when there is none. A node that still compares its baked server with npm sends no
+ * `imageVersion`: its `behind-patch` is what every server update leaves behind, and says nothing.
  */
-describe('NodeServerManagementSection — image-contract banner', () => {
-  const BANNER = /Container image diverges from the deployment contract/i
+describe('NodeServerManagementSection — image banner', () => {
+  const contract = (over: Partial<ImageContract>): ImageContract => ({
+    state: 'behind-patch',
+    seedVersion: '1.2.175',
+    imageVersion: '0.1.1',
+    contractVersion: '0.1.5',
+    contractSource: 'registry',
+    message: 'the verdict of the node',
+    ...over,
+  })
+  const text = (over: Partial<ImageContract>): string => {
+    contractHolder.current = contract(over)
+    const { container, unmount } = render(<NodeServerManagementSection node={HUB} />)
+    const shown = container.textContent ?? ''
+    unmount()
+    return shown
+  }
 
   beforeEach(() => {
     contractHolder.current = null
   })
 
-  it('says nothing when the seed is merely behind the contract by a patch', () => {
-    contractHolder.current = {
-      state: 'behind-patch',
-      seedVersion: '1.2.175',
-      contractVersion: '1.2.179',
-      contractSource: 'registry',
-      message: 'Image seed is behind the contract image.',
+  it('names the released image and the one the node uses', () => {
+    for (const state of ['behind-patch', 'behind-series'] as const) {
+      expect(text({ state })).toContain('Newer image available: 0.1.5')
+      expect(text({ state })).toContain('This node uses image 0.1.1.')
     }
-    render(<NodeServerManagementSection node={HUB} />)
-    expect(screen.queryByText(BANNER)).toBeNull()
-    expect(screen.queryByText('Image seed is behind the contract image.')).toBeNull()
   })
 
-  it('still shouts when the seed is a whole release series behind', () => {
-    contractHolder.current = {
-      state: 'behind-series',
-      seedVersion: '1.1.74',
-      contractVersion: '1.2.179',
-      contractSource: 'registry',
-      message: 'The seed is a full release series behind.',
-    }
-    render(<NodeServerManagementSection node={HUB} />)
-    expect(screen.getByText(BANNER)).toBeTruthy()
-    expect(screen.getByText('The seed is a full release series behind.')).toBeTruthy()
+  it('names no version for an image that does not say its own', () => {
+    const shown = text({ state: 'behind-series', imageVersion: null })
+    expect(shown).toContain('Newer image available: 0.1.5')
+    expect(shown).toContain('does not say its version')
+  })
+
+  it('of an older node says only a whole release series', () => {
+    const old = { imageVersion: undefined, contractVersion: '1.2.179' }
+    expect(text({ ...old, state: 'behind-patch' })).not.toMatch(/image/i)
+    const shown = text({ ...old, state: 'behind-series' })
+    expect(shown).toContain('Container image diverges from the deployment contract')
+    expect(shown).toContain('the verdict of the node')
   })
 
   it('says nothing for in-sync, ahead or unknown', () => {
     for (const state of ['in-sync', 'ahead', 'unknown'] as const) {
-      contractHolder.current = {
-        state,
-        seedVersion: '1.2.179',
-        contractVersion: '1.2.179',
-        contractSource: 'registry',
-        message: `verdict ${state}`,
-      }
-      const { unmount } = render(<NodeServerManagementSection node={HUB} />)
-      expect(screen.queryByText(BANNER)).toBeNull()
-      unmount()
+      expect(text({ state })).not.toMatch(/image/i)
     }
   })
 })

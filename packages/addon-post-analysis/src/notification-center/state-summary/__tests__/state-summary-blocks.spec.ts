@@ -197,8 +197,8 @@ describe('the state sections as rows', () => {
         title: 'Main',
         count: 2,
         rows: [
-          { title: 'Server', value: versions, tone: 'info' },
-          { title: 'pkg', value: versions, tone: 'info' },
+          { title: 'Server', value: versions, detail: 'available', tone: 'info' },
+          { title: 'pkg', value: versions, detail: 'available', tone: 'info' },
         ],
       },
       {
@@ -212,7 +212,7 @@ describe('the state sections as rows', () => {
             brief: 'Server (Attic) not updated',
             tone: 'danger',
           },
-          { title: 'pkg', value: versions, tone: 'info' },
+          { title: 'pkg', value: versions, detail: 'available', tone: 'info' },
         ],
       },
     ])

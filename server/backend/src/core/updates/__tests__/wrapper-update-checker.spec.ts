@@ -12,22 +12,26 @@
  *    clears the dedup state and reads as "everything is fine";
  *  - and a branch that drops work says so, with the node id on the line.
  */
-import type { EventCategory, IEventBus, IScopedLogger, ServerPackageStatus } from '@dominevo/types'
+import type { IEventBus, IScopedLogger, ServerPackageStatus } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { UpdateAvailabilityEmitter } from '../../update-availability-emitter.js'
 import { WrapperUpdateChecker, WRAPPER_PACKAGE_NAME } from '../wrapper-update-checker.js'
 
-type Emitted = { readonly category: EventCategory; readonly data: Record<string, unknown> }
+type Emitted = { readonly category: string; readonly data: Record<string, unknown> }
 
 function recordingBus(): { bus: IEventBus; events: Emitted[] } {
   const events: Emitted[] = []
   const bus = {
-    emit: (event: { category: EventCategory; data: Record<string, unknown> }) => {
+    emit: (event: { category: string; data: Record<string, unknown> }) => {
       events.push({ category: event.category, data: event.data })
     },
   } as unknown as IEventBus
   return { bus, events }
 }
+
+/** What is announced; `update.snapshot` is state. */
+const news = (events: readonly Emitted[]): readonly Emitted[] =>
+  events.filter((event) => event.category === 'update.available')
 
 function recordingLogger(): { logger: IScopedLogger; warns: { message: string; meta: unknown }[] } {
   const warns: { message: string; meta: unknown }[] = []
@@ -59,9 +63,10 @@ function status(overrides: Partial<ServerPackageStatus>): ServerPackageStatus {
     stateFileCorrupt: false,
     lastCheckedAtMs: 1,
     imageContract: {
-      state: 'behind-series',
+      state: 'behind-patch',
       seedVersion: '1.1.74',
-      contractVersion: '1.2.32',
+      imageVersion: '0.1.1',
+      contractVersion: '0.1.5',
       contractSource: 'registry',
       message: 'behind',
     },
@@ -85,7 +90,7 @@ function makeChecker(readStatus: (nodeId: string, isHub: boolean) => Promise<Ser
 }
 
 describe('WrapperUpdateChecker', () => {
-  it('announces the 2026-08-02 hub: seed behind the contract, on a docker shell', async () => {
+  it('announces a newer released image by product version, on a docker shell', async () => {
     const { checker, events } = makeChecker(async () => status({}))
 
     await checker.check('hub', true)
@@ -94,8 +99,9 @@ describe('WrapperUpdateChecker', () => {
     expect(events[0]?.data).toMatchObject({
       target: 'wrapper',
       packageName: WRAPPER_PACKAGE_NAME,
-      currentVersion: '1.1.74',
-      latestVersion: '1.2.32',
+      currentVersion: '0.1.1',
+      latestVersion: '0.1.5',
+      releasedImage: true,
       nodeId: 'hub',
       // The shell decides the sentence — there is no button to decide instead.
       wrapperKind: 'docker',
@@ -108,7 +114,7 @@ describe('WrapperUpdateChecker', () => {
     await checker.check('hub', true)
     await checker.check('hub', true)
 
-    expect(events).toHaveLength(1)
+    expect(news(events)).toHaveLength(1)
   })
 
   it('announces even when the shell is contradictory — the divergence is still real', async () => {
@@ -140,7 +146,8 @@ describe('WrapperUpdateChecker', () => {
       imageContract: {
         state: 'in-sync',
         seedVersion: '1.2.32',
-        contractVersion: '1.2.32',
+        imageVersion: '0.1.5',
+        contractVersion: '0.1.5',
         contractSource: 'registry',
         message: 'in sync',
       },
@@ -149,8 +156,59 @@ describe('WrapperUpdateChecker', () => {
 
     await checker.check('hub', true)
 
-    expect(events).toHaveLength(0)
+    expect(events).toEqual([
+      { category: 'update.snapshot', data: { target: 'wrapper', nodeId: 'hub', packages: [] } },
+    ])
     expect(warns).toHaveLength(0)
+  })
+
+  it('announces one released image once, and the next one again', async () => {
+    let released = '0.1.5'
+    const { checker, events } = makeChecker(async () => {
+      const base = status({})
+      return base.imageContract === undefined
+        ? base
+        : { ...base, imageContract: { ...base.imageContract, contractVersion: released } }
+    })
+    await checker.check('hub', true)
+    await checker.check('hub', true)
+    released = '0.1.6'
+    await checker.check('hub', true)
+    expect(news(events).map((event) => event.data['latestVersion'])).toEqual(['0.1.5', '0.1.6'])
+  })
+
+  it('does not say a version the image never said', async () => {
+    const { checker, events } = makeChecker(async () =>
+      status({
+        imageContract: {
+          state: 'behind-series',
+          seedVersion: '0.1.60',
+          imageVersion: null,
+          contractVersion: '0.1.5',
+          contractSource: 'registry',
+          message: 'older',
+        },
+      }),
+    )
+    await checker.check('hub', true)
+    expect(events[0]?.data).toMatchObject({ currentVersion: '', latestVersion: '0.1.5' })
+  })
+
+  it('says nothing about a node that still compares its baked server with npm', async () => {
+    const { checker, events, warns } = makeChecker(async () =>
+      status({
+        imageContract: {
+          state: 'behind-patch',
+          seedVersion: '0.1.107',
+          contractVersion: '0.1.134',
+          contractSource: 'registry',
+          message: 'behind',
+        },
+      }),
+    )
+    await checker.check('agent-a', false)
+    expect(events).toEqual([])
+    expect(warns).toHaveLength(1)
   })
 
   it('does NOT publish when the contract verdict is unknown, and logs the drop with the node id', async () => {
@@ -159,6 +217,7 @@ describe('WrapperUpdateChecker', () => {
         imageContract: {
           state: 'unknown',
           seedVersion: null,
+          imageVersion: null,
           contractVersion: null,
           contractSource: null,
           message: 'no seed',
@@ -184,7 +243,8 @@ describe('WrapperUpdateChecker', () => {
       imageContract: {
         state: 'ahead',
         seedVersion: '1.3.0',
-        contractVersion: '1.2.32',
+        imageVersion: '0.1.6',
+        contractVersion: '0.1.5',
         contractSource: 'registry',
         message: 'stale check',
       },
@@ -197,7 +257,7 @@ describe('WrapperUpdateChecker', () => {
     await checker.check('hub', true)
     await checker.check('hub', true)
 
-    expect(events).toHaveLength(1)
+    expect(news(events)).toHaveLength(1)
   })
 
   it('THROWS when the node cannot answer, so the scheduler records an error and never a clean bill', async () => {

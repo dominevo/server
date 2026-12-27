@@ -38,6 +38,7 @@ import { requestedVersionRefusal, type RootRestartUpdate } from '../../server-ro
 import type { UpdateAvailablePayload } from '../update-availability-emitter.js'
 import { UpdateAvailabilityEmitter } from '../update-availability-emitter.js'
 import type { IUpdateAvailabilityStore } from '../update-availability-store.js'
+import type { InstalledRoster } from '../updates/agent-installed-packages.js'
 import {
   clampUpdateCheckInterval,
   DEFAULT_UPDATE_CHECK_INTERVAL_SECONDS,
@@ -797,12 +798,12 @@ export class AddonPackageService {
    * per deploy, and `forceRefresh` must always be live).
    */
   async checkUpdatesForInstalled(
-    installed: readonly { name: string; version: string }[],
+    roster: InstalledRoster,
     nodeId?: string,
   ): Promise<readonly PackageUpdate[]> {
     // De-dup by package name — one npm package may bundle several addons.
     const seen = new Map<string, string>()
-    for (const pkg of installed) {
+    for (const pkg of roster.packages) {
       if (pkg.name.length > 0 && !seen.has(pkg.name)) seen.set(pkg.name, pkg.version)
     }
     const updates: PackageUpdate[] = []
@@ -853,7 +854,7 @@ export class AddonPackageService {
         })
       }),
     )
-    this.publishAddonAvailability(updates, failures, nodeId)
+    this.publishAddonAvailability(updates, failures, nodeId, roster.complete)
     return updates
   }
 
@@ -1651,7 +1652,6 @@ export class AddonPackageService {
         const buildId = hubPkgDir !== null ? computeDistBuildId(path.join(hubPkgDir, 'dist')) : null
 
         let latestVersion: string | null = null
-        let lookupFailed = false
         try {
           const args = [
             'view',
@@ -1666,7 +1666,6 @@ export class AddonPackageService {
           const trimmed = stdout.trim()
           latestVersion = trimmed.length > 0 ? trimmed : null
         } catch (err) {
-          lookupFailed = true
           this.logger.debug('listFrameworkPackages: npm view failed', {
             meta: { packageName, error: errMsg(err) },
           })
@@ -1675,9 +1674,7 @@ export class AddonPackageService {
         // STRICTLY newer, never merely different. The hub runs
         // `1.2.x-dev.<timestamp>` builds that are AHEAD of the npm tag, and
         // `latest !== current` lit an "update available" badge whose only
-        // possible outcome was a downgrade. `publishFrameworkAvailability`
-        // already gated on this; the row the UI reads did not, so the same
-        // page disagreed with itself.
+        // possible outcome was a downgrade.
         const hasUpdate =
           latestVersion !== null &&
           currentVersion !== 'unknown' &&
@@ -1689,58 +1686,12 @@ export class AddonPackageService {
           latestVersion,
           hasUpdate,
           buildId,
-          lookupFailed,
           ...(description !== undefined ? { description } : {}),
         }
       }),
     )
 
-    this.publishFrameworkAvailability(rows)
-
-    return rows.map(({ lookupFailed: _lookupFailed, ...row }) => row)
-  }
-
-  /**
-   * Announce framework updates. This surface SHOWED `@dominevo/server` had an
-   * update and emitted nothing, so the operator was never told — it was the
-   * only discovery path with no publish at all.
-   *
-   * Two rules it must not break:
-   *  - **Strictly newer only.** `hasUpdate` is `latest !== current`, which is
-   *    true for a hub running a `-dev.<timestamp>` build AHEAD of the npm tag.
-   *    Announcing that would be telling the operator to downgrade.
-   *  - **A failed lookup publishes nothing.** Not even an empty snapshot: an
-   *    empty snapshot means "up to date" and would clear the dedup state, so
-   *    the next successful poll would re-announce everything.
-   */
-  private publishFrameworkAvailability(
-    rows: readonly {
-      packageName: string
-      currentVersion: string
-      latestVersion: string | null
-      lookupFailed: boolean
-    }[],
-  ): void {
-    const failed = rows.filter((row) => row.lookupFailed)
-    if (failed.length > 0) {
-      this.logger.warn('Framework update check incomplete — availability not published', {
-        meta: { packages: failed.map((row) => row.packageName) },
-      })
-      return
-    }
-    const candidates: UpdateAvailablePayload[] = []
-    for (const row of rows) {
-      if (row.latestVersion === null || row.currentVersion === 'unknown') continue
-      if (!isVersionNewer(row.latestVersion, row.currentVersion)) continue
-      candidates.push({
-        target: 'server',
-        packageName: row.packageName,
-        currentVersion: row.currentVersion,
-        latestVersion: row.latestVersion,
-        nodeId: this.resolveNodeId(),
-      })
-    }
-    this.updateAvailability.publishSnapshot('server', candidates, this.resolveNodeId())
+    return rows
   }
 
   /** Node id stamped on availability events emitted by THIS process. */
@@ -2302,6 +2253,7 @@ export class AddonPackageService {
     updates: readonly PackageUpdate[],
     failures: number,
     nodeId?: string,
+    rosterComplete = true,
   ): void {
     // The hub's own sweep passes no nodeId — but its rows are about a NODE
     // like any other, and a list whose lines cannot be attributed is what made
@@ -2317,6 +2269,15 @@ export class AddonPackageService {
         latestVersion: update.latestVersion,
         nodeId: scope,
       }))
+    if (!rosterComplete) {
+      // What the node did not list is not known to be gone: nothing is closed.
+      this.logger.info('The node did not name all its addons — availability published as partial', {
+        tags: { nodeId: scope },
+        meta: { published: candidates.length },
+      })
+      this.updateAvailability.publishCandidates(candidates)
+      return
+    }
     if (failures > 0) {
       this.logger.warn('Addon update check incomplete — availability published as partial', {
         tags: { nodeId: scope },

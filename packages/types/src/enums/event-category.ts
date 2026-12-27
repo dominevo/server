@@ -31,6 +31,13 @@ export enum EventCategory {
    */
   UpdateAvailable = 'update.available',
   /**
+   * A successful check that has nothing NEW to announce: the full list of what
+   * is behind on one node, possibly empty. State, never news: it closes what a
+   * node has caught up with and is notified by nobody. Repeated at every check
+   * (D8), so a lost one is repaired by the next.
+   */
+  UpdateSnapshot = 'update.snapshot',
+  /**
    * Readiness transition for a capability provider. Every producer emits
    * this event on `onInitialize` completion, `onDestroy`, and
    * `$node.reconnect`; every consumer that needs to gate on a cross-process

@@ -189,8 +189,8 @@ describe('the system-state ledger across a restart (D698)', () => {
     })
   })
 
-  // pendingCloses is 2: the stream.online AND the one-time close of the pre-D883
-  // per-cam-stream keys that every ledger registers when it is built.
+  // pendingCloses is 3: the stream.online AND the two one-time closes every ledger registers when
+  // it is built — the pre-D883 per-cam-stream keys and the images compared with npm.
   it('LOW-3: a load that FAILS says how many closes are left pending', async () => {
     const world = await seededWorld()
     const logger = makeSilentLogger()
@@ -204,7 +204,7 @@ describe('the system-state ledger across a restart (D698)', () => {
     expect(warn).toHaveBeenCalledWith('boot window NOT settled — the load did not answer', {
       meta: {
         collection: 'notification-center:system-state',
-        pendingCloses: 2,
+        pendingCloses: 3,
         provisionalRows: 0,
       },
     })

@@ -108,22 +108,24 @@ describe('addon requirements (D989)', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(registryRequiring('>=1.3.0'))
     const service = build('1.2.0')
 
-    const updates = await service.checkUpdatesForInstalled([
-      { name: '@dominevo/addon-x', version: '1.2.0' },
-    ])
+    const updates = await service.checkUpdatesForInstalled({
+      packages: [{ name: '@dominevo/addon-x', version: '1.2.0' }],
+      complete: true,
+    })
 
     expect(updates).toHaveLength(1)
     expect(updates[0]?.blockedBy).toEqual([
       { kind: 'server-too-old', required: '1.3.0', running: '1.2.0' },
     ])
-    expect(emit).not.toHaveBeenCalled()
+    expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ category: 'update.available' }))
   })
 
   it('the update sweep offers an update normally when the server meets the minimum', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(registryRequiring('>=1.3.0'))
-    const updates = await build('1.3.0').checkUpdatesForInstalled([
-      { name: '@dominevo/addon-x', version: '1.2.0' },
-    ])
+    const updates = await build('1.3.0').checkUpdatesForInstalled({
+      packages: [{ name: '@dominevo/addon-x', version: '1.2.0' }],
+      complete: true,
+    })
     expect(updates).toHaveLength(1)
     expect(updates[0]?.blockedBy).toBeUndefined()
     expect(updates[0]?.latestVersion).toBe('1.3.0')

@@ -42,6 +42,15 @@ export function systemBodyKey(
   return bodyKey !== undefined && texts.isEdited(bodyKey) ? bodyKey : formerBodyKey
 }
 
+/** The same choice for the title: a title the operator worded outlives the one that replaced it. */
+export function systemTitleKey(
+  texts: NcTextCatalog,
+  { titleKey, formerTitleKey }: Pick<NcSystemEventSubject, 'titleKey' | 'formerTitleKey'>,
+): string | undefined {
+  if (formerTitleKey === undefined || !texts.isEdited(formerTitleKey)) return titleKey
+  return titleKey !== undefined && texts.isEdited(titleKey) ? titleKey : formerTitleKey
+}
+
 /** `key` = the catalog text the row is worded with when nobody wrote a body for it. */
 export function bodyOverContent(
   texts: NcTextCatalog,

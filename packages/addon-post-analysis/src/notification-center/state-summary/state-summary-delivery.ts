@@ -26,15 +26,25 @@ import {
   systemEventDeliveryModesOf,
   templateCarriesSummary,
 } from '@dominevo/types'
-import { NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
+import {
+  NC_SYSTEM_DEVICE_ID,
+  type NcRuleSubject,
+  type NcSystemEventSubject,
+} from '../rule-engine.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
+import type { NcUpdateTitle } from '../update-title.js'
 import {
   isStateSectionId,
   NC_STATE_SECTION_VAR,
   type NcStateSectionId,
   sectionKinds,
 } from './state-model.js'
-import type { NcStateSectionText, NcStateSummary, NcStateSummaryText } from './state-summary.js'
+import {
+  type NcStateSectionText,
+  type NcStateSummary,
+  type NcStateSummaryText,
+  releasedImagesOf,
+} from './state-summary.js'
 
 export const NC_STATE_SUMMARY_TITLE_KEY = 'system.state-summary.title'
 export const NC_STATE_SUMMARY_BODY_KEY = 'system.state-summary.body'
@@ -82,6 +92,27 @@ function recordBaseOf(input: NcStateSummarySubjectInput): string {
   return input.recordBase ?? stateSummaryRecordId(input.rule.id, input.window.endMs)
 }
 
+/** A summary about updates says how they stand; a title an operator worded still wins. */
+export function titleKeysOf(
+  key: string,
+  updateTitle: NcUpdateTitle | undefined,
+): Pick<NcSystemEventSubject, 'titleKey' | 'formerTitleKey'> {
+  return updateTitle === undefined || updateTitle.titleKey === key
+    ? { titleKey: key }
+    : { titleKey: updateTitle.titleKey, formerTitleKey: key }
+}
+
+/** The released images a row says, of one section or of all. */
+function namedImages(
+  summary: NcStateSummary,
+  only?: NcStateSectionId,
+): Pick<NcSystemEventSubject, 'releasedImages'> {
+  const releasedImages = summary.sections
+    .filter(({ id }) => only === undefined || id === only)
+    .flatMap(({ items }) => releasedImagesOf(items))
+  return releasedImages.length === 0 ? {} : { releasedImages }
+}
+
 /** `null` when the rule has no system-event condition (the guard refuses that). */
 export function stateSummarySubject(input: NcStateSummarySubjectInput): NcRuleSubject | null {
   const kind = input.rule.conditions.systemEvent?.kinds[0]
@@ -96,7 +127,7 @@ export function stateSummarySubject(input: NcStateSummarySubjectInput): NcRuleSu
     systemEvent: {
       kind,
       subject: `state-summary:${input.rule.id}`,
-      titleKey: NC_STATE_SUMMARY_TITLE_KEY,
+      ...titleKeysOf(NC_STATE_SUMMARY_TITLE_KEY, input.text.updateTitle),
       bodyKey: NC_STATE_SUMMARY_BODY_KEY,
       textParams: {
         summaryText: input.text.text,
@@ -110,8 +141,10 @@ export function stateSummarySubject(input: NcStateSummarySubjectInput): NcRuleSu
         offlineCount: '0',
         onlineCount: '0',
         ...input.text.sectionVars,
+        ...input.text.updateTitle?.params,
       },
       textCount: input.text.count,
+      ...namedImages(input.summary),
       data: {
         stateSummary: true,
         windowStartMs: input.window.startMs,
@@ -187,7 +220,7 @@ function sectionSubject(
     systemEvent: {
       kind,
       subject: `state-summary:${input.rule.id}:${section.id}`,
-      titleKey: NC_STATE_SUMMARY_SECTION_TITLE_KEY,
+      ...titleKeysOf(NC_STATE_SUMMARY_SECTION_TITLE_KEY, section.updateTitle),
       bodyKey: NC_STATE_SUMMARY_SECTION_BODY_KEY,
       textParams: {
         summaryText: section.body,
@@ -197,8 +230,10 @@ function sectionSubject(
         offlineCount: '0',
         onlineCount: '0',
         ...sectionVars,
+        ...section.updateTitle?.params,
       },
       textCount: section.count,
+      ...namedImages(input.summary, section.id),
       data: {
         stateSummary: true,
         section: section.id,

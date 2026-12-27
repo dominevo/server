@@ -360,6 +360,7 @@ import { NcRuleAiAnalyst } from './rule-ai-analyst.js'
 import { NcRuleAiStore } from './rule-ai-store.js'
 import {
   cooldownKey,
+  NC_SYSTEM_DEVICE_ID,
   isCoolingDown,
   type NcDeviceReadingLookup,
   type NcDeviceStateLookup,
@@ -526,6 +527,8 @@ export const NC_DEVICE_ALERT_FALLBACK_FOR_TEST: NcDeviceAlertSettings = NC_DEVIC
 
 /** How long a render waits for a cold device directory before it words "unnamed". */
 const NC_DEVICE_NAMES_WARM_MS = 3_000
+/** How long a summary waits for the readable names of the packages it lists. */
+const PACKAGE_NAMES_BOUND_MS = 3_000
 /** How long `start()` waits for the first site-location read before rules evaluate. */
 const SCHEDULE_SITE_FIRST_READ_MS = 3_000
 
@@ -1309,12 +1312,9 @@ export class NotificationCenter implements NcEventConsumer {
       now: () => this.now(),
     })
     this.nodeNames.refresh()
-    const readPackageNames = deps.readPackageNames
     this.packageNames = new NcNames(
       {
-        ...(readPackageNames !== undefined
-          ? { read: async () => ({ names: await readPackageNames(), complete: true }) }
-          : {}),
+        ...(deps.readPackageNames !== undefined ? { read: deps.readPackageNames } : {}),
         logger: this.logger.child('package-names'),
         now: () => this.now(),
       },
@@ -1344,6 +1344,7 @@ export class NotificationCenter implements NcEventConsumer {
         stepsDone: () => this.stateSummary.observeUpdateStepsDone(),
         addonsInstalled: (nodeId, installed) =>
           this.stateSummary.observeAddonsInstalled(nodeId, installed),
+        serverRunning: (nodeId, version) => this.stateSummary.observeServerRunning(nodeId, version),
       },
       availableIncoming: (event) =>
         incomingFromSystemEvent(event, this.deviceDirectory.lookup(), undefined, (nodeId) =>
@@ -1554,6 +1555,12 @@ export class NotificationCenter implements NcEventConsumer {
       ensureNames: () => this.warmDeviceNames(),
       ...(deps.readNodeDirectory !== undefined ? { readNodes: deps.readNodeDirectory } : {}),
       packageName: (packageName) => this.packageNames.name(packageName),
+      proveUpdates: async (nodes) => {
+        await Promise.all([
+          this.updateRollouts.proveStanding(nodes),
+          this.packageNames.refreshed(PACKAGE_NAMES_BOUND_MS),
+        ])
+      },
       ...(deps.readConsumableLevels !== undefined
         ? { readConsumableLevels: deps.readConsumableLevels }
         : {}),
@@ -1563,7 +1570,16 @@ export class NotificationCenter implements NcEventConsumer {
       livenessHoldoffMs: deps.livenessHoldoffMs ?? DEVICE_LIVENESS_HOLDOFF_MS,
       isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
       texts: () => this.texts,
-      enqueue: (rule, subject, origin) => this.enqueueStateSummary(rule, subject, origin),
+      enqueue: (rule, subject, origin, only) =>
+        this.enqueueStateSummary(rule, subject, origin, only),
+      saidImages: {
+        readRow: (rowId) => this.outbox.readRowState(rowId),
+        recipients: async (rule) => {
+          const users = await this.resolveUserTargets(rule, NC_SYSTEM_DEVICE_ID)
+          const all = new Set([...rule.targets, ...users].map(({ targetId }) => targetId))
+          return [...all].filter((targetId) => !rule.disabledTargetIds.includes(targetId))
+        },
+      },
     })
     this.confirmGate =
       deps.generateVision !== undefined
@@ -1739,6 +1755,7 @@ export class NotificationCenter implements NcEventConsumer {
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
       ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry, this.logger.child('outbox')),
       onSent: (entry) => this.inboxCenter?.onSent(entry) ?? Promise.resolve(),
+      onStored: (id, input) => this.noteSaidImages(id, input),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
     this.raiseProvider =
@@ -4081,8 +4098,9 @@ export class NotificationCenter implements NcEventConsumer {
     rule: NcRule,
     subject: NcRuleSubject,
     origin: NcStateSummaryOrigin,
+    only?: ReadonlySet<string>,
   ): Promise<NcStateSummaryEnqueued> {
-    return runEnqueueStateSummary(this.bootHydrationHost(), rule, subject, origin)
+    return runEnqueueStateSummary(this.bootHydrationHost(), rule, subject, origin, only)
   }
 
   /**
@@ -4517,8 +4535,12 @@ export class NotificationCenter implements NcEventConsumer {
     return this.pruner.listPrunes()
   }
 
-  /** `nc.deleteRule` — the rule's pending deliveries are cancelled, not left to retry (planning#1169). */
-  cancelRuleDeliveries(ruleId: string): Promise<number> {
+  /**
+   * `nc.deleteRule` — the rule's pending deliveries are cancelled, not left to retry
+   * (planning#1169), and what it has said is forgotten.
+   */
+  async cancelRuleDeliveries(ruleId: string): Promise<number> {
+    await this.stateSummary.forgetRule(ruleId)
     return this.outbox.cancelRule(ruleId)
   }
 
@@ -4609,6 +4631,13 @@ export class NotificationCenter implements NcEventConsumer {
 
   private snoozeGate(input: NcSnoozeGateInput): Promise<string | null> {
     return runSnoozeGate(this.drainSnoozeHost(), input)
+  }
+
+  /** A row naming a released image is queued: the rule's row remembers it. A test says nothing. */
+  private noteSaidImages(id: string, { ruleId, targetId, payload }: NcOutboxEnqueueInput): void {
+    const images = payload.subject.systemEvent?.releasedImages ?? []
+    if (images.length === 0 || payload.synthetic === true || this.rules.get(ruleId) === null) return
+    void this.stateSummary.markImagesSaid(ruleId, targetId, id, images)
   }
 
   private snoozeDecision(input: NcSnoozeGateInput): NcSnoozeVerdict {

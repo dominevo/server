@@ -1,6 +1,6 @@
 /**
  * What a message about updates lists (planning#1607): one section per NODE, by the name the operator
- * gave it, and one row per package. The facts are frozen from the event's own fields; the words, drawn
+ * gave it, and one row per package, which says how the update stands. The facts are frozen from the event's own fields; the words, drawn
  * and plain, are made from them here and nowhere else, so both have the same sections.
  */
 import {
@@ -20,7 +20,9 @@ const HUB_NODE = 'hub'
 const PARTS = ['server', 'shell', 'backup', 'addons', 'job', 'addon'] as const
 export type NcUpdatePart = (typeof PARTS)[number]
 
-type NcUpdateOutcome = 'available' | 'updating' | 'installed' | 'failed'
+/** How an update stands. A message that has several says them in this order. */
+export const NC_UPDATE_OUTCOMES = ['available', 'updating', 'installed', 'failed'] as const
+export type NcUpdateOutcome = (typeof NC_UPDATE_OUTCOMES)[number]
 
 /** One package on one node. */
 export interface NcUpdateFact {
@@ -122,15 +124,41 @@ function standBoth({ outcome: a }: NcUpdateFact, { outcome: b }: NcUpdateFact): 
   return (a === 'failed' && b === 'available') || (a === 'available' && b === 'failed')
 }
 
-interface NodeUpdates {
+/** Rows under one heading. */
+interface UpdateGroup {
   readonly name: string
   readonly rows: NotificationListRow[]
+}
+
+interface NodeUpdates {
+  readonly name: string
+  readonly own: readonly NcUpdateFact[]
+}
+
+/**
+ * One group per node. What is available and what was installed are never under one heading
+ * (planning#1678): a message with both has a group for each, and its rows name their node.
+ */
+function groupsOf(texts: NcTextCatalog, facts: readonly NcUpdateFact[]): readonly UpdateGroup[] {
+  const nodes = perNode(texts, facts)
+  const outcomes = new Set(nodes.flatMap(({ own }) => own.map(({ outcome }) => outcome)))
+  if (!outcomes.has('available') || !outcomes.has('installed')) {
+    return nodes.map(({ name, own }) => ({
+      name,
+      rows: own.map((fact) => rowOf(texts, fact, { inDetail: false, inBrief: nodes.length > 1 })),
+    }))
+  }
+  return NC_UPDATE_OUTCOMES.filter((outcome) => outcomes.has(outcome)).map((outcome) => ({
+    name: texts.text({ key: `update.group.${outcome}` }),
+    rows: nodes
+      .flatMap(({ own }) => own.filter((fact) => fact.outcome === outcome))
+      .map((fact) => rowOf(texts, fact, { inDetail: true, inBrief: true })),
+  }))
 }
 
 /** The hub first, then the nodes by name; the server first in its node, the rest as they came. */
 function perNode(texts: NcTextCatalog, facts: readonly NcUpdateFact[]): readonly NodeUpdates[] {
   const updates = latestUpdates(facts)
-  const outcomes = new Set(updates.map((fact) => fact.outcome).filter((one) => one !== 'failed'))
   const byNode = new Map<string, readonly NcUpdateFact[]>()
   for (const fact of updates) {
     byNode.set(fact.nodeId, [...(byNode.get(fact.nodeId) ?? []), fact])
@@ -145,38 +173,33 @@ function perNode(texts: NcTextCatalog, facts: readonly NcUpdateFact[]): readonly
     )
     .map(({ name, own }) => ({
       name,
-      rows: own
-        .toSorted((a, b) => PARTS.indexOf(a.part) - PARTS.indexOf(b.part))
-        .map((fact) => rowOf(texts, fact, { outcome: outcomes.size > 1, node: byNode.size > 1 })),
+      own: own.toSorted((a, b) => PARTS.indexOf(a.part) - PARTS.indexOf(b.part)),
     }))
 }
 
-/** What the rows of one message have to say because it is not the same for all of them. */
-interface RowSays {
-  readonly outcome: boolean
-  /** Only in the brief: the section says it where the list is drawn. */
-  readonly node: boolean
+/** Where a row names its node, when its heading does not. */
+interface RowNode {
+  readonly inDetail: boolean
+  readonly inBrief: boolean
 }
 
-function rowOf(texts: NcTextCatalog, fact: NcUpdateFact, says: RowSays): NotificationListRow {
+function rowOf(texts: NcTextCatalog, fact: NcUpdateFact, node: RowNode): NotificationListRow {
   const value = versionsOf(fact)
-  const detail =
+  const state =
     fact.outcome === 'failed'
       ? failureText(texts, fact)
-      : says.outcome
-        ? texts.text({ key: `update.outcome.${fact.outcome}` })
-        : undefined
+      : texts.text({ key: `update.outcome.${fact.outcome}` })
   const title =
     fact.part === 'addon'
       ? (fact.displayName ?? fact.packageName)
       : texts.text({ key: `update.part.${fact.part}` })
   return {
     title,
-    ...(detail !== undefined ? { detail } : {}),
+    detail: node.inDetail ? `${fact.nodeName}, ${state}` : state,
     ...(value !== undefined ? { value } : {}),
     // Its versions alone would read as an update that landed.
     ...(fact.outcome === 'failed'
-      ? { brief: failedBrief(texts, says.node ? `${title} (${fact.nodeName})` : title, fact) }
+      ? { brief: failedBrief(texts, node.inBrief ? `${title} (${fact.nodeName})` : title, fact) }
       : {}),
     tone: TONES[fact.outcome],
   }
@@ -185,7 +208,9 @@ function rowOf(texts: NcTextCatalog, fact: NcUpdateFact, says: RowSays): Notific
 /** "1.2.3 → 1.2.4", or "→ 1.2.4" when the version before is not known (D313). */
 function versionsOf({ fromVersion, toVersion }: NcUpdateFact): string | undefined {
   if (toVersion === undefined || toVersion === '') return undefined
-  return fromVersion === undefined ? `→ ${toVersion}` : `${fromVersion} → ${toVersion}`
+  return fromVersion === undefined || fromVersion === ''
+    ? `→ ${toVersion}`
+    : `${fromVersion} → ${toVersion}`
 }
 
 function failureText(texts: NcTextCatalog, { failure, failedSince }: NcUpdateFact): string {
@@ -214,7 +239,7 @@ export function updateSections(
   texts: NcTextCatalog,
   facts: readonly NcUpdateFact[],
 ): NotificationListSection[] {
-  return perNode(texts, facts).map(({ name, rows }) => ({ title: name, count: rows.length, rows }))
+  return groupsOf(texts, facts).map(({ name, rows }) => ({ title: name, count: rows.length, rows }))
 }
 
 export function updateBlocks(
@@ -233,9 +258,9 @@ export function updateListParam(
   return updates === undefined ? {} : { list: updatesText(texts, updates) }
 }
 
-/** The same sections in plain words: the node, then one bullet per package. */
+/** The same sections in plain words: the heading, then one bullet per package. */
 export function updatesText(texts: NcTextCatalog, facts: readonly NcUpdateFact[]): string {
-  return perNode(texts, facts)
+  return groupsOf(texts, facts)
     .flatMap(({ name, rows }) => [`${name}:`, ...rows.map((row) => `• ${lineOfRow(row)}`)])
     .join('\n')
 }

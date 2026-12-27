@@ -988,6 +988,7 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
       fromBus('update.available', {
         target: 'wrapper',
         wrapperKind: 'docker',
+        releasedImage: true,
         packageName: 'dominevo/hub',
         currentVersion: '2026.09.01',
         latestVersion: '2026.09.20',

@@ -17,6 +17,7 @@ import {
   probePlatform,
   createKernelHwAccel,
 } from '@dominevo/server/system'
+import type { AddonRosterReadiness } from './addon-roster-readiness.js'
 import { type DecodeSlice, readDecodeSlice } from './decode-slice.js'
 import type { AgentHealth, IMetricsProvider, IScopedLogger } from '@dominevo/types'
 
@@ -165,6 +166,8 @@ interface LoadedAddonEntry {
    * is `1.0.4`) makes `listUpdates` show a permanent phantom update.
    */
   readonly packageVersion?: string
+  /** The short name the package declares: the hub may not have the package (planning#1678). */
+  readonly packageDisplayName?: string | undefined
   readonly addon?: {
     shutdown?(): Promise<void>
     onHubReachable?(): Promise<void> | void
@@ -197,6 +200,8 @@ interface AgentServiceDeps {
    * harnesses can build a service without driving the full bootstrap.
    */
   readonly reloadDeployedAddons?: () => Promise<readonly string[]>
+  /** Whether {@link loadedAddons} names all this node has. Absent = the answer does not say. */
+  readonly roster?: Pick<AddonRosterReadiness, 'complete' | 'evicted'>
   /**
    * Re-derive this node's COMPLETE capability manifest from the live
    * capability registry and re-run the atomic `$hub.registerNode` handshake
@@ -462,6 +467,8 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             // (`onnx` / `openvino` / `coreml` / `edgetpu`). Was declared on
             // AgentInfo but never reported, so every node badge stayed empty.
             pythonRuntimes: localSupportedPythonRuntimes(),
+            // `false`: an addon this list does not name may still be installed.
+            ...(deps.roster !== undefined ? { addonsComplete: deps.roster.complete() } : {}),
             addons: [...deps.loadedAddons.values()].map((a) => ({
               id: a.id,
               status: a.status,
@@ -469,6 +476,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               // version) so the hub's per-node update check is accurate.
               version: a.packageVersion ?? a.version,
               packageName: a.packageName,
+              packageDisplayName: a.packageDisplayName,
             })),
           }
         },
@@ -668,9 +676,11 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             // keyed by the addon DECLARATION id — they differ for scoped
             // packages, so we read the extracted manifest to bridge them.
             onApplied: (addonDir) => {
+              let evicted = false
               for (const declId of readDeployedAddonIds(addonDir)) {
-                deps.loadedAddons.delete(declId)
+                if (deps.loadedAddons.delete(declId)) evicted = true
               }
+              if (evicted) deps.roster?.evicted()
             },
           }
 
@@ -780,6 +790,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               destroyService: (addonId) => broker.destroyService(addonId),
               unregisterProvider: (capName, addonId) => deps.unregisterProvider?.(capName, addonId),
               respawnSurvivors: deps.reloadDeployedAddons,
+              evicted: () => deps.roster?.evicted(),
               reconcileNodeRegistration: deps.reconcileNodeRegistration,
               logger: deploySwapLogger,
             },

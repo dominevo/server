@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A notification kept in front makes the others reach the same phone without a sound for a few minutes; alarms, dangers and urgent ones still sound. Calendar rules have the choice too.
 - An app file can be asked for by its SHA-256: the hub answers exactly those bytes, which a device may keep for ever, or says that the file is another build.
+- A node compares its container image with the newest released image, no longer with the npm version of the server.
+- An update check with no answer, or a node still loading its addons, no longer clears the updates already found.
 
 ## [0.1.234] - 2026-12-27
 

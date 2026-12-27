@@ -98,6 +98,7 @@ import {
   startingAddonEntries,
   type StartingAddons,
 } from './starting-addons.js'
+import { createAddonRosterReadiness } from './addon-roster-readiness.js'
 import { createAgentMeshGate } from './agent-mesh-gate.js'
 import { createAgentShutdown, killSelfHard } from './agent-shutdown.js'
 import { createLocalPairingAnnouncer } from './agent-pairing-local.js'
@@ -116,6 +117,7 @@ import type { AgentMeshTls } from './agent-config.js'
 import { loadAgentConfig } from './agent-config.js'
 import {
   ensureGroupRunner,
+  failedAddonEntry,
   type GroupCandidate,
   isGroupRunnerAddon,
   readPackageManifestAddons,
@@ -160,6 +162,7 @@ import {
   agentRuntimeManifestEntry,
   scheduleAgentRestart,
 } from './agent-update-service.js'
+import { readNewestImageRelease } from '../server-root/index.js'
 import { deriveHubUrlForExport, deriveHubUrlFromHubAddress } from './derive-hub-url.js'
 import type { InfraResolution } from './infra-boot-guard.js'
 import { assertRequiredInfraResolved } from './infra-boot-guard.js'
@@ -447,6 +450,7 @@ async function startAgent(configPath?: string): Promise<void> {
   })
 
   const loadedAddons = new Map<string, LoadedAddonEntry>()
+  const roster = createAddonRosterReadiness()
 
   // D3 subtree registry: accumulates manifests from every group-runner child
   // that calls `$agent.registerNode`. The agent re-registers the UNION of its
@@ -656,6 +660,7 @@ async function startAgent(configPath?: string): Promise<void> {
     logger: consoleLogger,
     dataDir: config.dataDir,
     runnerBootCheck: () => agentRunnerBootCheck?.current(),
+    readImageRelease: () => readNewestImageRelease(),
   })
   capabilityRegistry.registerProvider(
     'server-management',
@@ -754,6 +759,7 @@ async function startAgent(configPath?: string): Promise<void> {
       },
     ),
     agentVersion: readAgentVersion(),
+    roster,
     // Drives `$agent.reload` — re-runs the same discovery pass the bootstrap
     // does at startup, picking up tarballs just landed via `$agent.deploy`.
     // `storageProvider` is resolved lazily on each call because this closure
@@ -761,14 +767,16 @@ async function startAgent(configPath?: string): Promise<void> {
     reloadDeployedAddons: async (): Promise<readonly string[]> => {
       const before = new Set(loadedAddons.keys())
       const storage = capabilityRegistry.getSingleton<IStorageProvider>('storage') ?? undefined
-      await loadDeployedAddons(
-        broker,
-        config.addonsDir,
-        config.dataDir,
-        loadedAddons,
-        storage,
-        loggerFactory,
-        capabilityRegistry,
+      await roster.reload(() =>
+        loadDeployedAddons(
+          broker,
+          config.addonsDir,
+          config.dataDir,
+          loadedAddons,
+          storage,
+          loggerFactory,
+          capabilityRegistry,
+        ),
       )
       const loaded: string[] = []
       for (const id of loadedAddons.keys()) {
@@ -1463,18 +1471,20 @@ async function startAgent(configPath?: string): Promise<void> {
   // traffic rides the broker mesh.
 
   // ── Phase 1.5: Load cluster-capable addon packages (forkable → child process) ──
-  await loadClusterCapableAddons(broker, config, capabilityRegistry, loadedAddons)
+  await roster.boot(async () => {
+    await loadClusterCapableAddons(broker, config, capabilityRegistry, loadedAddons)
 
-  // ── Phase 2: Load deployed addons (from hub $agent.deploy) ──
-  await loadDeployedAddons(
-    broker,
-    config.addonsDir,
-    config.dataDir,
-    loadedAddons,
-    storageProvider,
-    loggerFactory,
-    capabilityRegistry,
-  )
+    // ── Phase 2: Load deployed addons (from hub $agent.deploy) ──
+    await loadDeployedAddons(
+      broker,
+      config.addonsDir,
+      config.dataDir,
+      loadedAddons,
+      storageProvider,
+      loggerFactory,
+      capabilityRegistry,
+    )
+  })
 
   // ── D3: Fire the initial upward hub registration carrying the agent's
   // complete in-process manifest (+ any children that already registered).
@@ -1663,6 +1673,7 @@ async function bootCoreAddons(
         version: addon.declaration.version,
         packageName: addon.packageName,
         packageVersion: addon.packageVersion,
+        packageDisplayName: addon.packageDisplayName,
         addon: instance,
       })
       startingAddons.finish(addonId)
@@ -1778,6 +1789,7 @@ async function loadClusterCapableAddons(
         version: registered.declaration.version ?? '0.0.0',
         packageName: registered.packageName,
         packageVersion: registered.packageVersion,
+        packageDisplayName: registered.packageDisplayName,
         capabilities: registered.declaration.capabilities ?? [],
       })
     }
@@ -1818,7 +1830,7 @@ async function loadClusterCapableAddons(
         const msg = err instanceof Error ? (err.stack ?? err.message) : String(err)
         console.error(`[Agent] Failed to spawn group "${groupId}": ${msg}`)
         for (const a of addons) {
-          loadedAddons.set(a.addonId, { id: a.addonId, status: 'error' })
+          loadedAddons.set(a.addonId, failedAddonEntry(a.addonId, a))
         }
       }
     }
@@ -1887,6 +1899,7 @@ async function loadDeployedAddons(
           version: decl.version ?? '0.0.0',
           packageName: manifest.packageName,
           packageVersion: manifest.packageVersion,
+          packageDisplayName: manifest.packageDisplayName,
           capabilities: decl.capabilities ?? [],
         })
       } else {
@@ -1998,6 +2011,7 @@ async function loadInProcessDeployedAddons(
           version: registered.declaration.version,
           packageName: registered.packageName,
           packageVersion: registered.packageVersion,
+          packageDisplayName: registered.packageDisplayName,
           addon: instance,
         })
 
@@ -2005,7 +2019,7 @@ async function loadInProcessDeployedAddons(
       } catch (err) {
         const msg = errMsg(err)
         console.error(`[Agent] Failed to load deployed addon "${addonId}": ${msg}`)
-        loadedAddons.set(addonId, { id: addonId, status: 'error' })
+        loadedAddons.set(addonId, failedAddonEntry(addonId, registered))
       }
     }
   }
