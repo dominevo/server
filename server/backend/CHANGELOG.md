@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification kept in front makes the others reach the same phone without a sound for a few minutes; alarms, dangers and urgent ones still sound. Calendar rules have the choice too.
+
 ## [0.1.234] - 2026-12-27
 
 ### Added
@@ -63,9 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An API answer keeps its status and content type when it is compressed, so a tunnel, a proxy or a monitor sees a refusal as a refusal
-### Changed
-
-- A notification kept in front makes the others reach the same phone without a sound for a few minutes; alarms, dangers and urgent ones still sound. Calendar rules have the choice too.
 
 ## [0.1.229] - 2026-12-26
 

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A training frame can carry what people said of the count of a zone on it, and a notification names a review that has only the count to ask by its own field
+### Changed
+
+- Every notification rule can keep its notification in front for 1, 2 or 5 minutes: the other notifications reach the same phone without a sound meanwhile. Doorbell rules start at 2 minutes.
 
 ## [0.1.164] - 2026-12-27
 
@@ -80,9 +83,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every action that makes a siren sound carries its question, from its own controls, its switch and its timer; stopping it never asks.
 - A siren has its own icon and is red while it sounds, a lock that is opening shows an open padlock, and a fan's mode has a capital letter.
 - Decimal numbers in device readings have a comma in Italian.
-### Changed
-
-- Every notification rule can keep its notification in front for 1, 2 or 5 minutes: the other notifications reach the same phone without a sound meanwhile. Doorbell rules start at 2 minutes.
 
 ## [0.1.159] - 2026-12-26
 
