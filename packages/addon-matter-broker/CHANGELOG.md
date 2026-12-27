@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A lock that is already locked no longer stays on "locking" after a lock command, nor one already unlocked on "unlocking"
+
 ## [0.1.21] - 2026-12-24
 
 ### Changed

@@ -163,7 +163,9 @@ export class MatterLockRegistrar {
 
   /**
    * Send lockDoor / unlockDoor. The final locked/unlocked state arrives on the
-   * attribute subscription — this method only records the in-flight transition.
+   * attribute subscription — this method only records the in-flight transition, and only when
+   * there is one: a lock already where the command takes it reports no change, and nothing would
+   * end the word.
    * A PIN is forwarded on the command and nowhere else.
    */
   private async invokeLock(
@@ -187,15 +189,21 @@ export class MatterLockRegistrar {
       throw new Error('matter-broker: this lock requires a PIN for remote operation')
     }
     const previous = this.runtimeState.getCapState<LockControlStatus>('lock-control')
-    this.runtimeState.patchCapState('lock-control', {
-      state: pending,
-      lastChangedAt: Date.now(),
-    })
+    const target: LockControlStatus['state'] = pending === 'locking' ? 'locked' : 'unlocked'
+    // The seed says `unlocked` too, and nobody has read that lock yet.
+    const alreadyThere = previous?.state === target && previous.lastChangedAt !== 0
+    if (!alreadyThere) {
+      this.runtimeState.patchCapState('lock-control', {
+        state: pending,
+        lastChangedAt: Date.now(),
+      })
+    }
     try {
       const args = 'pinCode' in plan.args ? plan.args : undefined
       await this.invoke(MatterClusterId.DoorLock, commandName, args)
     } catch (err) {
-      if (previous !== undefined) this.runtimeState.setCapState('lock-control', previous)
+      if (previous !== undefined && !alreadyThere)
+        this.runtimeState.setCapState('lock-control', previous)
       throw err
     }
   }
