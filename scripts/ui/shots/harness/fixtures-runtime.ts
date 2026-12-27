@@ -6,6 +6,7 @@
  * consulted in the order given, then `shell` (always on) — so an area can
  * override a shell answer.
  */
+import { METHOD_ACCESS_MAP } from '@dominevo/types'
 import type { FixtureArea, Resolved } from '../fixtures/_define'
 
 const modules = import.meta.glob<{ default: FixtureArea }>(
@@ -40,7 +41,22 @@ function selectedAreas(): FixtureArea[] {
 
 const LAYERS = selectedAreas()
 
+/** Routers of the hub itself, which the access map does not hold: these are for administrators. */
+const ADMIN_ROUTERS = ['capabilities.']
+
+/** `?as=person`: the hub refuses such a person what is for administrators, fixture or not. */
+function refusedToPerson(path: string): boolean {
+  if (new URLSearchParams(window.location.search).get('as') !== 'person') return false
+  return (
+    METHOD_ACCESS_MAP[path]?.role === 'admin' ||
+    ADMIN_ROUTERS.some((router) => path.startsWith(router))
+  )
+}
+
 export function resolveFixture(path: string, input: unknown, mutation: boolean): Resolved {
+  if (refusedToPerson(path)) {
+    return { found: true, error: `${path} is for administrators`, code: 'FORBIDDEN' }
+  }
   const key = mutation ? `mut:${path}` : path
   for (const area of LAYERS) {
     if (!(key in area.handlers)) continue

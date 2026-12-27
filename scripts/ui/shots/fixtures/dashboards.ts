@@ -3,7 +3,7 @@ import { demoAnswerOf } from '../../../../packages/addon-admin-ui/src/dashboards
 import { DEMO_TILES } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-home'
 import {
   LARGE_DETAILS,
-  LARGE_SLICES,
+  LARGE_STATUS,
   LARGE_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-large'
 import {
@@ -55,6 +55,15 @@ function dayOf({ from, to }: ReadManyInput) {
     return { t, count: 1, min: v, max: v, mean: v, twMean: v, last: v }
   })
   return { resolution: 'raw', series: [{ scope: '', points, before: null }] }
+}
+
+/** `?status=denied|failed|pending`: the hub does not say what an alarm or a player reports. */
+function statusOf({ deviceId }: { readonly deviceId: number }) {
+  const wanted = new URLSearchParams(window.location.search).get('status')
+  if (wanted === 'pending') return { __hang: true }
+  if (wanted === 'failed') return { __error: 'no answer' }
+  if (wanted === 'denied') return { __error: 'not for this person', __code: 'FORBIDDEN' }
+  return LARGE_STATUS.get(deviceId) ?? null
 }
 
 interface SearchInput {
@@ -308,8 +317,8 @@ export default defineFixtures({
       if (!detail) return { __error: 'not shared with this user', __code: 'FORBIDDEN' }
       return { unchanged: false, revision: 'r1', detail }
     },
-    'deviceState.getCapSlice': ({ deviceId }: { readonly deviceId: number }) =>
-      LARGE_SLICES.get(deviceId) ?? null,
+    'alarmPanel.getStatus': statusOf,
+    'mediaPlayer.getStatus': statusOf,
     'deviceHistory.query': dayOf,
     'deviceHistory.queryMany': (input: ReadManyInput) => ({
       results: [{ ok: true, result: dayOf(input) }],
