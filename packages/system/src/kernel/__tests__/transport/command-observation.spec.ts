@@ -11,7 +11,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import type { AddonDeclaration, DeviceCommandObservation } from '@dominevo/types'
 import { commandOrigin, nodePin } from '@dominevo/types/addon'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createUdsAddonContext } from '../../moleculer/addon-context-factory.js'
 import type { CapCallInput } from '../../transport/child-cap-protocol.js'
 import { createLocalTransport } from '../../transport/create-local-transport.js'
@@ -35,18 +35,20 @@ describe('the UDS parent reports a forked addon’s device commands', () => {
   let tmpDir: string
   let observed: DeviceCommandObservation[]
   let unowned: CapCallInput[]
+  let answer: () => Promise<unknown>
 
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmd-obs-'))
     observed = []
     unowned = []
+    answer = async () => ({ ok: true })
     registry = new LocalChildRegistry({
       server: createLocalTransport().createServer(PARENT_NODE),
       ownNodeId: PARENT_NODE,
       commandObserver: (obs) => void observed.push(obs),
       onUnownedCall: async (input) => {
         unowned.push(input)
-        return { ok: true }
+        return answer()
       },
     })
     registry.onReadinessSnapshotRequest(() => [])
@@ -146,6 +148,35 @@ describe('the UDS parent reports a forked addon’s device commands', () => {
       origin: JSON.parse('{"kind":"user","userId":"root"}'),
     })
     expect(observed[0]?.actor).toEqual({ kind: 'addon', addonId: CALLER_ID, nodeId: PARENT_NODE })
+  })
+
+  it('the outcome is the call’s own: open while it runs, kept when it returns (planning#1683)', async () => {
+    let finish: () => void = () => undefined
+    answer = () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true })
+      })
+    const call = (await api()).switch.setState.mutate({ deviceId: 7, on: true })
+    await vi.waitFor(() => expect(unowned).toHaveLength(1))
+    let settled = false
+    const outcome = observed[0]?.outcome?.then(() => {
+      settled = true
+    })
+    expect(outcome).toBeDefined()
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+    expect(settled).toBe(false)
+    finish()
+    await call
+    await outcome
+    expect(settled).toBe(true)
+  })
+
+  it('a command that throws is a failed one, not an ok at departure (planning#1683)', async () => {
+    answer = async () => {
+      throw new Error('device unreachable')
+    }
+    await expect((await api()).switch.setState.mutate({ deviceId: 7, on: true })).rejects.toThrow()
+    await expect(observed[0]?.outcome).rejects.toThrow('device unreachable')
   })
 
   it('does not report a call that is not a command', async () => {

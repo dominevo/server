@@ -8,7 +8,12 @@ import {
 import type { CapUsageCallRecord } from '../moleculer/cap-usage-registry.js'
 import { PARENT_ROUTED_PROVIDER_ADDON_ID } from '../moleculer/cap-usage-registry.js'
 import { matchesPattern } from '../moleculer/event-bus-core.js'
-import { addonCommandActor, reportCommand, type CommandObserver } from '../command-observation.js'
+import {
+  addonCommandActor,
+  commandOutcome,
+  reportCommand,
+  type CommandObserver,
+} from '../command-observation.js'
 import {
   capActionLabel,
   createCapActionCensus,
@@ -841,6 +846,7 @@ export class LocalChildRegistry {
     callerChildId: string | null,
     out: CapCallOutMessage,
     materialise: () => unknown,
+    outcome: Promise<void> | undefined,
   ): void {
     const sink = this.commandObserver
     if (sink === undefined || callerChildId === null) return
@@ -856,10 +862,31 @@ export class LocalChildRegistry {
           claim.success ? claim.data : undefined,
           this.ownNodeId,
         ),
+        ...(outcome !== undefined ? { outcome } : {}),
       })
     } catch {
       // Observation is best-effort and never affects the caller.
     }
+  }
+
+  /**
+   * Answer one child request; when it is an observed command, its outcome is the answer's own
+   * (returned or thrown), not `ok` at departure (planning#1683).
+   */
+  private answerObserved(
+    body: unknown,
+    answer: (outcome: Promise<void> | undefined) => Promise<unknown>,
+  ): Promise<unknown> {
+    const msg = body as ChildToParentRequest // wire-boundary: trusted local UDS channel
+    const observed =
+      this.commandObserver !== undefined &&
+      msg.kind === 'cap-call-out' &&
+      isCommand(msg.capName, msg.method)
+    if (!observed) return answer(undefined)
+    const outcome = commandOutcome()
+    const answered = answer(outcome.promise)
+    answered.then(() => outcome.resolve(), outcome.reject)
+    return answered
   }
 
   /**
@@ -1292,7 +1319,11 @@ export class LocalChildRegistry {
       // parent must silently drop a new child's unknown frame, never throw).
     })
 
-    const answerRequest = async (body: unknown, payload?: Uint8Array): Promise<unknown> => {
+    const answerRequest = async (
+      body: unknown,
+      payload: Uint8Array | undefined,
+      outcome: Promise<void> | undefined,
+    ): Promise<unknown> => {
       const msg = body as ChildToParentRequest // wire-boundary: trusted local UDS channel
       if (msg.kind === 'register') {
         if (childId !== null && childId !== msg.childId) {
@@ -1427,7 +1458,7 @@ export class LocalChildRegistry {
         })
         // A device command is reported once, before any route below answers or
         // redirects it (D1022); `getStatus` and every other call is not a command.
-        this.recordCommand(childId, out, materialise)
+        this.recordCommand(childId, out, materialise, outcome)
         // `getStatus` of a CLAIMED cap — the hub mirror answers (D663, S3),
         // before any name-based resolution below. See
         // `LocalChildRegistryOptions.claimedStatus`. The device is the lifted
@@ -1623,7 +1654,7 @@ export class LocalChildRegistry {
       withCommandFollowUp(
         this.commandFollowUp,
         childId === null ? null : this.childCommandTarget(body),
-        answerRequest(body, payload),
+        this.answerObserved(body, (outcome) => answerRequest(body, payload, outcome)),
       ),
     )
     channel.onClose(() => {

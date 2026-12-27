@@ -360,6 +360,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A slow service no longer delays the points of a scheduler that do not name it
 - A weather forecast read for a place is never shown as older than the place itself
 - Who is asking is stated by the signed-in session
+- The interactions of a device show a command sent by an add-on as failed when it failed
 
 ### Removed
 

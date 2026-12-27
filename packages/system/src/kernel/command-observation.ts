@@ -176,6 +176,13 @@ function deferred(): Deferred {
   return { promise, resolve, reject }
 }
 
+/** An outcome a seam settles when the call does. Its rejection is quiet when nobody listens. */
+export function commandOutcome(): Deferred {
+  const outcome = deferred()
+  outcome.promise.catch(() => undefined)
+  return outcome
+}
+
 function kebab(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
 }
@@ -201,10 +208,8 @@ export function commandObserverLink<TRouter extends AnyRouter>(options: {
       if (!isCommand(capName, method)) return next(op)
       const downstream = next(op)
       return observable((observer) => {
-        const settled = deferred()
+        const settled = commandOutcome()
         const outcome = settled.promise
-        // A rejected outcome is consumed by the correlator; this keeps an unobserved one quiet.
-        outcome.catch(() => undefined)
         reportCommand(options.sink, {
           capName,
           method,
@@ -303,9 +308,7 @@ export function runObservedCommand(
   call: () => unknown,
 ): unknown {
   if (sink === undefined || !isCommand(facts.capName, facts.method)) return call()
-  const settled = deferred()
-  // The correlator consumes the rejection; this keeps an unobserved one quiet.
-  settled.promise.catch(() => undefined)
+  const settled = commandOutcome()
   reportCommand(sink, { ...facts, outcome: settled.promise })
   try {
     const result = call()

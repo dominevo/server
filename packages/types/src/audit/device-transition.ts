@@ -194,6 +194,6 @@ export interface DeviceCommandObservation {
   readonly args: Readonly<Record<string, unknown>>
   readonly actor: CommandActor
   readonly at: number
-  /** Present where the seam can see the call settle (the hub tRPC mount): a rejection means `failed`. */
+  /** Present where the seam can see the call settle (the hub tRPC mount, the UDS parent, an in-process client): a rejection means `failed`. */
   readonly outcome?: Promise<void>
 }

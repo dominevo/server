@@ -63,8 +63,8 @@ export class CommandRecorder {
 
   /**
    * A command left its caller. Where the seam can see the call settle (`obs.outcome`), the row is
-   * written when it does; where it cannot (the UDS parent and in-process clients report only the
-   * departure) the call is recorded as `ok` at once, since a throw there is not observable.
+   * written when it does: that is every seam of the kernel. An observation without one is written
+   * `ok` at once.
    */
   recordCommand(obs: DeviceCommandObservation): void {
     const effect = commandEffect(obs.capName, obs.method, obs.args)
