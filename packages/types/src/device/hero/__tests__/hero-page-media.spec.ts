@@ -101,6 +101,21 @@ describe('the page part of a media player', () => {
     }
   })
 
+  it('says shuffle and repeat in every state, when the player declares and reports them', () => {
+    const features = [...ALL, DeviceFeature.MediaPlayerShuffle, DeviceFeature.MediaPlayerRepeat]
+    for (const state of ['playing', 'off'] as const) {
+      expect(part({ state, shuffle: true, repeat: 'one' }, { features })).toMatchObject({
+        shuffle: {
+          on: true,
+          turnOff: { call: { method: 'setShuffle', args: { shuffle: false } } },
+        },
+        repeat: { current: 'one', options: ['off', 'all', 'one'], call: { method: 'setRepeat' } },
+      })
+    }
+    expect(part({ state: 'off' }, { features })).toMatchObject({ shuffle: null, repeat: null })
+    expect(part({ shuffle: true, repeat: 'one' })).toMatchObject({ shuffle: null, repeat: null })
+  })
+
   it('a state that is only guessed, or not known, gets separate keys and no main one', () => {
     const features = [DeviceFeature.MediaPlayerStop]
     const blind = part({ stateSource: 'assumed', assumedFields: ['state'] }, { features })

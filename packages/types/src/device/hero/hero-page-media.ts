@@ -17,6 +17,7 @@ import type { HeroPageMedia, HeroPageParts } from './hero-page-schema.js'
 import { deriveMediaPlayerView, type MediaPlayerView } from './media-player-view.js'
 
 const CAP = 'media-player'
+const REPEAT_MODES = ['off', 'all', 'one'] as const
 type Can = (feature: DeviceFeature, method: string) => boolean
 type Command = Draft<HeroPageMedia>['transport'][number]
 
@@ -163,6 +164,29 @@ function sourceOf(
   }
 }
 
+function shuffleOf(status: MediaPlayerStatus | null, can: Can): Draft<HeroPageMedia>['shuffle'] {
+  const on = status?.shuffle ?? null
+  if (on === null || !can(DeviceFeature.MediaPlayerShuffle, 'setShuffle')) return null
+  const turn = (id: string, label: HeroPhrase, shuffle: boolean): Command =>
+    action(`playback.shuffle.${id}`, label, 'shuffle', CAP, 'setShuffle', { shuffle })
+  return {
+    on,
+    turnOn: turn('on', heroPhrase('core.modeControls.turnOn.shuffle', 'Shuffle on'), true),
+    turnOff: turn('off', heroPhrase('core.modeControls.turnOff.shuffle', 'Shuffle off'), false),
+  }
+}
+
+function repeatOf(status: MediaPlayerStatus | null, can: Can): Draft<HeroPageMedia>['repeat'] {
+  const current = status?.repeat ?? null
+  if (current === null || !can(DeviceFeature.MediaPlayerRepeat, 'setRepeat')) return null
+  return {
+    current,
+    options: [...REPEAT_MODES],
+    call: { cap: CAP, method: 'setRepeat', args: {} },
+    valueArg: 'repeat',
+  }
+}
+
 function seekOf(
   view: MediaPlayerView,
   status: MediaPlayerStatus | null,
@@ -204,6 +228,8 @@ export function mediaPart(input: HeroPageInput): Draft<HeroPageParts> {
       transport: transportOf(view, can, has),
       volume: volumeOf(status, input.features.includes(DeviceFeature.MediaPlayerVolume), can, has),
       source: sourceOf(view, status, can),
+      shuffle: shuffleOf(status, can),
+      repeat: repeatOf(status, can),
     },
   }
 }

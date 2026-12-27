@@ -237,6 +237,18 @@ export interface HeroPageMedia {
     readonly call: HeroCall | null
     readonly valueArg: string
   } | null
+  /** `null` = not declared, or not reported. The rows have the two only while the player is on. */
+  readonly shuffle: {
+    readonly on: boolean
+    readonly turnOn: HeroAction
+    readonly turnOff: HeroAction
+  } | null
+  readonly repeat: {
+    readonly current: string
+    readonly options: readonly string[]
+    readonly call: HeroCall
+    readonly valueArg: string
+  } | null
 }
 
 /** An alarm panel: its modes, Disarmed first, and whether it wants a code. No code is ever in here. */
@@ -362,6 +374,17 @@ const HeroPageMediaSchema: z.ZodType<HeroPageMedia> = z.object({
       current: z.string().nullable(),
       options: z.array(z.string()),
       call: HeroCallSchema.nullable(),
+      valueArg: z.string(),
+    })
+    .nullable(),
+  shuffle: z
+    .object({ on: z.boolean(), turnOn: HeroActionSchema, turnOff: HeroActionSchema })
+    .nullable(),
+  repeat: z
+    .object({
+      current: z.string(),
+      options: z.array(z.string()),
+      call: HeroCallSchema,
       valueArg: z.string(),
     })
     .nullable(),
