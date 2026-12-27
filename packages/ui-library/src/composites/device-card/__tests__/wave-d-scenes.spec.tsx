@@ -5,7 +5,7 @@
  * which card a device type resolves to, the two-step confirmations, the code
  * pad, and every mockup fixture rendering through the shell.
  */
-import { DeviceRole, DeviceType } from '@dominevo/types'
+import { DeviceRole, DeviceType, petFaultOf } from '@dominevo/types'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { UnitPreferencesProvider } from '../../../contexts/unit-preferences'
@@ -22,7 +22,6 @@ import { connectedCardKindOf } from '../connected/ConnectedDeviceCard'
 import { humidifierActivityOf } from '../connected/humidifier-model'
 import { lockDoorOpen, lockReadingOf } from '../connected/lock-model'
 import {
-  petFaultOf,
   petFeedInput,
   petFeederActivityOf,
   petFountainActivityOf,

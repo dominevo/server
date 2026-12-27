@@ -80,6 +80,17 @@ export const HERO_LOOK_DEFAULT: HeroLook = lookOf({
   standby: WARN,
 })
 
+/** A phone, a tablet, a watch: what it is stays on the card also when nobody knows where it is. */
+const personalLook = (icon: VocabIcon): HeroLook =>
+  lookOf({
+    icon,
+    on: ['success', 'plain', 'none'],
+    off: MUTED,
+    running: ['primary', 'plain', 'pulse'],
+    idle: INFO,
+    standby: WARN,
+  })
+
 const SWITCH_LOOK = lookOf({
   icon: 'power',
   on: ['success', 'glow', 'glow'],
@@ -469,7 +480,7 @@ export const HERO_LOOK_BY_TYPE: Readonly<Record<DeviceType, HeroLook>> = {
   [DeviceType.HeatPump]: HEAT_PUMP_LOOK,
   [DeviceType.EnergySystem]: HERO_LOOK_DEFAULT,
   [DeviceType.Vehicle]: HERO_LOOK_DEFAULT,
-  [DeviceType.PersonalDevice]: HERO_LOOK_DEFAULT,
+  [DeviceType.PersonalDevice]: personalLook('smartphone'),
   [DeviceType.Workload]: HERO_LOOK_DEFAULT,
   [DeviceType.Fan]: FAN_LOOK,
   [DeviceType.MediaPlayer]: MEDIA_PLAYER_LOOK,
@@ -573,9 +584,9 @@ export const HERO_LOOK_BY_ROLE = {
   [DeviceRole.Host]: 'inherit',
   [DeviceRole.Ups]: 'inherit',
   [DeviceRole.PersonalPhone]: 'inherit',
-  [DeviceRole.PersonalTablet]: 'inherit',
-  [DeviceRole.PersonalEReader]: 'inherit',
-  [DeviceRole.PersonalWatch]: 'inherit',
+  [DeviceRole.PersonalTablet]: personalLook('tablet'),
+  [DeviceRole.PersonalEReader]: personalLook('book-open'),
+  [DeviceRole.PersonalWatch]: personalLook('watch'),
   [DeviceRole.PersonalOther]: 'inherit',
 } as const satisfies Record<DeviceRole, HeroLook | 'inherit'>
 

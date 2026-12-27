@@ -28,6 +28,7 @@ import {
 } from '../../capabilities/vacuum-control.cap.js'
 import { WorkloadStatusSchema, type WorkloadState } from '../../capabilities/workload.cap.js'
 import { DeviceFeature } from '../device-type.js'
+import { petFaultOf } from '../pet-fault.js'
 import type { VocabIcon } from './cap-vocabulary-icon.js'
 import {
   action,
@@ -524,7 +525,8 @@ function feederWords(slice: PetFeederStatus | undefined): StateWords | null {
   if (slice.status === 'offline') {
     return { state: 'offline', title: heroPhrase('devices.feederWords.title.offline', 'Offline') }
   }
-  if (slice.error !== null) return { state: 'alert', title: heroValue(slice.error) }
+  const fault = petFaultOf(slice.error)
+  if (fault !== null) return { state: 'alert', title: heroValue(fault) }
   if (slice.feeding)
     return {
       state: 'running',
@@ -672,7 +674,7 @@ const feederContribution = contribution('pet-feeder', PetFeederStatusSchema, (sl
 
 const fountainContribution = contribution('pet-fountain', PetFountainStatusSchema, (slice) => {
   const pump = slice?.pumpRunning ?? null
-  const fault = slice?.error ?? null
+  const fault = petFaultOf(slice?.error ?? null)
   const empty = slice?.empty === true
   const state: HeroState =
     slice === undefined
@@ -756,7 +758,8 @@ const fountainContribution = contribution('pet-fountain', PetFountainStatusSchem
                     {
                       id: 'water-volume',
                       label: heroPhrase('devices.fountain.tiles.left.volume', 'Volume'),
-                      value: heroValue(`${Math.round(slice.waterVolume)} ml`),
+                      // The cap states litres (D944); a fountain's bowl reads better in millilitres.
+                      value: heroValue(`${Math.round(slice.waterVolume * 1000)} ml`),
                     },
                   ]),
             ],

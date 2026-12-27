@@ -8844,7 +8844,7 @@
         },
         "pet-fountain": {
           "waterLevel": 28,
-          "waterVolume": 60,
+          "waterVolume": 0.06,
           "empty": null,
           "pumpRunning": false,
           "error": null,
@@ -23505,7 +23505,7 @@
         },
         "pet-fountain": {
           "waterLevel": 75,
-          "waterVolume": 28,
+          "waterVolume": 0.028,
           "empty": null,
           "pumpRunning": null,
           "error": "Some title",

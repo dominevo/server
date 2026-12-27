@@ -1381,5 +1381,10 @@
   "hero.tile.choice.control.turnOn": "Accensione",
   "hero.tile.choice.value.contact": "Contatto",
   "hero.tile.choice.value.motion": "Movimento",
-  "hero.tile.choice.value.text": "Stato"
+  "hero.tile.choice.value.text": "Stato",
+  "hero.build.personal.online": "Online",
+  "history.petFeeder.bowlFood": "Cibo nella ciotola",
+  "history.petFeeder.food1": "Serbatoio 1",
+  "history.petFeeder.food2": "Serbatoio 2",
+  "history.petFeeder.foodLevel": "Livello del cibo"
 }

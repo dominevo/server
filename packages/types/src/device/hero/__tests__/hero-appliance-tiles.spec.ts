@@ -126,7 +126,7 @@ describe('the tiles that match the appliance mockups', () => {
     const fountain = build(DeviceType.PetFountain, ['pet-fountain'], {
       'pet-fountain': {
         waterLevel: 70,
-        waterVolume: 180,
+        waterVolume: 0.18,
         empty: false,
         pumpRunning: true,
         error: null,

@@ -1381,5 +1381,10 @@
   "hero.tile.choice.control.turnOn": "c749a5e6",
   "hero.tile.choice.value.contact": "73ac94c3",
   "hero.tile.choice.value.motion": "aad07647",
-  "hero.tile.choice.value.text": "005ef20f"
+  "hero.tile.choice.value.text": "005ef20f",
+  "hero.build.personal.online": "bc3b88aa",
+  "history.petFeeder.bowlFood": "dc0a9971",
+  "history.petFeeder.food1": "77559574",
+  "history.petFeeder.food2": "7a559a2d",
+  "history.petFeeder.foodLevel": "4149c84b"
 }

@@ -8,6 +8,7 @@
  * slice that is missing or does not parse is "not answered": unknown is never
  * off (D315/D393), a heater whose switch has not reported renders `unknown`.
  */
+import { BatteryStatusSchema } from '../../capabilities/battery.cap.js'
 import type { PersonalDeviceMovement } from '../../capabilities/personal-device-app.cap.js'
 import type { SwitchOptions } from '../../capabilities/switch.cap.js'
 import { RunningStateStatusSchema } from '../../capabilities/running-state.cap.js'
@@ -165,6 +166,20 @@ function runningOf(input: HeroModelInput): boolean | null | undefined {
   return parsed.success ? parsed.data.running : null
 }
 
+/**
+ * What an online device without a state says. A personal device whose position nobody knows says its
+ * charge, or that it is online: a dash would read as a device that does not answer. The state stays
+ * `unknown`, because a personal device that is "on" reads as home.
+ */
+function unreadTitle(input: HeroModelInput): HeroPhrase {
+  if (input.device.type !== DeviceType.PersonalDevice) return STATE_TEXT.unknown
+  const battery = BatteryStatusSchema.safeParse(input.slices['battery'])
+  const level = battery.success && input.caps.includes('battery') ? battery.data.level : null
+  return level === null
+    ? heroPhrase('build.personal.online', 'Online')
+    : heroPhrase('core.battery.badge.label.else', 'Battery {level}%', { level: String(level) })
+}
+
 function stateOf(
   input: HeroModelInput,
   readings: readonly StateReading[],
@@ -175,7 +190,7 @@ function stateOf(
 } {
   if (!input.device.online) return { state: 'offline', assumed: false, title: STATE_TEXT.offline }
   const picked = pickReading(readings)
-  if (picked === null) return { state: 'unknown', assumed: false, title: STATE_TEXT.unknown }
+  if (picked === null) return { state: 'unknown', assumed: false, title: unreadTitle(input) }
   // A heater that is switched off draws nothing: a quiet meter is "off", not "idle".
   const switchOff = readings.some((r) => r.source === 'switch' && r.state === 'off')
   if (picked.source === 'running-state' && picked.state === 'idle' && switchOff) {

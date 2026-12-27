@@ -45,6 +45,9 @@
  *
  * And once more for planning#1422: a louvre follows its reading, not a declared feature, as on the web card. 5 cases
  * gained or lost a louvre, everything else proved equal.
+ *
+ * And once more for planning#1422: a fountain's volume is in litres, as its capability says. The input of 2 cases
+ * was written in millilitres and is now in litres; no expected value changed.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

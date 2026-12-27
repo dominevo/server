@@ -1,6 +1,7 @@
 import {
   PET_FEEDER_MANUAL_FEED_MAX,
   PET_FEEDER_MANUAL_FEED_MIN,
+  petFaultOf,
   type PetFeederStatus,
 } from '@dominevo/types'
 import type { ReactElement } from 'react'
@@ -47,7 +48,7 @@ function feederPower(
   }
   return { battery: { level: display.batteryPower }, note }
 }
-import { petFaultOf, petFeedInput, petFeederActivityOf } from './pet-model'
+import { petFeedInput, petFeederActivityOf } from './pet-model'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import { useCardStateGate } from './use-card-state-gate'

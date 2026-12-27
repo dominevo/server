@@ -209,6 +209,12 @@ describe('pet-feeder', () => {
     })
     expect(methods(m, 'feeder')).toEqual(['feed', 'callPet', 'setChildLock', 'setChildLock'])
   })
+  it('a feeder that reports "no_error" is healthy, a named fault is an alert', () => {
+    const healthy = build(DeviceType.PetFeeder, caps, feeder({ error: 'no_error' }))
+    expect([healthy.state, healthy.title.en]).toEqual(['idle', 'Ready'])
+    const broken = build(DeviceType.PetFeeder, caps, feeder({ error: 'Motor jammed' }))
+    expect([broken.state, broken.title.en]).toEqual(['alert', 'Motor jammed'])
+  })
   it('no previous portion falls back to the hardware minimum; a dual hopper targets both', () => {
     expect(
       primaryOf(build(DeviceType.PetFeeder, caps, feeder({ lastFeedGrams: null })), 'feeder')?.call
@@ -258,6 +264,10 @@ describe('pet-fountain', () => {
     expect(m.scene).toMatchObject({ id: 'pet-fountain', level: 0.7 })
     expect(rowOf(m, 'fountain').controls[0]).toMatchObject({ kind: 'toggle', on: true })
     expect(m.look.background).toBe('water')
+  })
+  it('a fountain that reports "no_error" is healthy', () => {
+    const m = build(DeviceType.PetFountain, caps, fountain({ error: 'no_error' }))
+    expect([m.state, m.title.en]).toEqual(['running', 'Pump running'])
   })
   it('pump off is off; an empty tank or a fault is an alert; a low level warns', () => {
     expect(build(DeviceType.PetFountain, caps, fountain({ pumpRunning: false })).state).toBe('off')

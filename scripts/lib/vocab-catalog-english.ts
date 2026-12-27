@@ -18,6 +18,7 @@ import { DEVICE_TEMPLATE_CATALOGUE_TEXT } from '../../packages/types/src/device-
 import { EVENT_CATEGORY_CATALOG } from '../../packages/types/src/enums/event-category-catalog.ts'
 import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/templates.ts'
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
+import { HISTORY_FIELD_LABELS } from '../../packages/types/src/i18n/history-field-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
 import { PROVIDER_LABELS } from '../../packages/types/src/i18n/provider-labels.ts'
 import {
@@ -37,6 +38,7 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
   VOCAB_TEMPLATES,
   PROVIDER_LABELS,
   STATE_LABELS,
+  HISTORY_FIELD_LABELS,
   EVENT_KIND_LABELS,
   Object.fromEntries(
     Object.entries(REMOTE_ROLE_VOCABULARY).map(([role, entry]) => [role, entry.label]),

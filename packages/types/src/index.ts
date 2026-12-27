@@ -3259,6 +3259,9 @@ export type {
   TimelapseRulePatch,
   TimelapseTemplate,
 } from './notification/timelapse-rule.js'
+export { petFaultOf } from './device/pet-fault.js'
+// The words of a recorded field that is not a trigger (planning#1422).
+export { HISTORY_FIELD_LABELS, historyFieldLabel } from './i18n/history-field-labels.js'
 // The ONE dictionary of state-word labels both rule editors render (R7, D690).
 export type { StateLabel, StateLabelKey, StateLabelLocale } from './i18n/state-labels.js'
 export {
