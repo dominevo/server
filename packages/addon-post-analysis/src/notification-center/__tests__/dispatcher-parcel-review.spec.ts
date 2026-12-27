@@ -5,7 +5,7 @@
  */
 import type { MediaFile } from '@dominevo/types'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
 import {
   type LogLine,
@@ -100,7 +100,8 @@ interface World {
   readonly target?: NcTargetRef
   readonly frames?: readonly MediaFile[]
   readonly tracks?: readonly NcTrackAtInstant[]
-  readonly ring?: Rgb
+  readonly ring?: Rgb | 'slow' | 'refused'
+  readonly tracksFail?: boolean
   readonly trail?: readonly NcSubjectTrailPoint[]
 }
 
@@ -120,11 +121,16 @@ async function ship(row: NcOutboxEntry, world: World = {}) {
     },
     getMediaForOwner: async (owner) => (owner === 'track' ? frames : []),
     getSubjectTrail: async () => world.trail ?? [],
-    getTracksAt: async () => world.tracks ?? [],
+    getTracksAt: async () => {
+      if (world.tracksFail === true) throw new Error('trail store down')
+      return world.tracks ?? []
+    },
     getZones: async () => [],
     getDeviceName: async () => 'Porch',
     getPastStill: async (_deviceId, atMs) => {
       asked.push(atMs)
+      if (world.ring === 'refused') throw new Error('ring closed')
+      if (world.ring === 'slow') return new Promise(() => undefined)
       return world.ring === undefined
         ? null
         : { base64: await jpeg(world.ring), contentType: 'image/jpeg' }
@@ -145,7 +151,9 @@ async function ship(row: NcOutboxEntry, world: World = {}) {
   })
   await dispatcher.deliver(row)
   const why = lines.filter((l) => l.message === 'review set not frozen')
-  return { sends, sets, asked, why, notification: sends[0]?.notification }
+  const notes = lines.filter((l) => l.message === 'review set built with gaps')
+  const ringMiss = lines.filter((l) => l.message.startsWith('parcel ring frame not available'))
+  return { sends, sets, asked, why, notes, ringMiss, notification: sends[0]?.notification }
 }
 
 async function pixel(bytes: Uint8Array, x: number, y: number): Promise<readonly number[]> {
@@ -171,7 +179,7 @@ describe('a delivered parcel to the app', () => {
 
   it('keeps how it was seen, on which node, and what the model check said', async () => {
     const packageDebug: NcOutboxPayload['subject']['packageDebug'] = {
-      seen: { by: 'detector', score: 0.71, nodeId: 'node-b' },
+      seen: { by: 'detector', at: T0, score: 0.71, nodeId: 'node-b' },
       check: { package: true, confidence: 0.9, reason: 'a carton' },
     }
     const { sets } = await ship(entry({ packageDebug }))
@@ -191,6 +199,68 @@ describe('a delivered parcel to the app', () => {
       ['entry-uuid', own, 0.6],
       ['p', person, 0.8],
     ])
+  })
+
+  it('is one box when the detector has another track on the same parcel', async () => {
+    const same = { ...PARCEL, x: PARCEL.x + 0.02 }
+    const { sets } = await ship(entry(), {
+      tracks: [
+        { trackId: 'live-package', className: 'package', confidence: 0.6, bbox: same },
+        { trackId: 'far-package', className: 'package', bbox: { ...PARCEL, x: 0.7 } },
+      ],
+    })
+    expect(sets[0]?.row.boxes.map((b) => b.trackId)).toEqual(['entry-uuid', 'far-package'])
+  })
+
+  it('says the other boxes could not be read, and keeps its own', async () => {
+    const { sets, notes } = await ship(entry(), { tracksFail: true })
+    expect(sets[0]?.row.boxes.map((b) => b.trackId)).toEqual(['entry-uuid'])
+    expect(notes[0]?.extras).toMatchObject({ meta: { notes: ['tracks-unreadable'] } })
+  })
+
+  it('keeps the still it was judged on when a model check dated the row 15 s later', async () => {
+    const judged = T0 - 15_000
+    const crop = { mediaImage: 'crop' } as const
+    for (const payload of [{}, crop]) {
+      const { sets, asked, notification } = await ship(entry({ packageSeenAt: judged }, payload), {
+        frames: [
+          await file('sceneFrame', GREY, judged + 40_000),
+          await file('keyFrame', GREEN, judged),
+        ],
+        ring: BLUE,
+      })
+      expect(asked).toEqual([])
+      expect(sets[0]?.row.at).toBe(judged)
+      expect(sets[0]?.row.boxes[0]?.bbox).toEqual(PARCEL)
+      expect(notification?.review).toMatch(/^review\/dlv_/)
+    }
+  })
+
+  it.each([
+    ['slow', 'ring-timeout'],
+    ['refused', 'ring-refused'],
+  ] as const)('goes without a bar when the ring is %s, with its picture', async (ring, reason) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const frames = [await file('keyFrame', GREY, T0 - 300_000)]
+      const shipped = ship(entry(), { frames, ring })
+      let done = false
+      void shipped.finally(() => {
+        done = true
+      })
+      while (!done) {
+        await vi.advanceTimersByTimeAsync(1_000)
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+      const { asked, sets, why, ringMiss, notification } = await shipped
+      expect(asked).toEqual([T0])
+      expect(ringMiss[0]?.extras).toMatchObject({ meta: { reason } })
+      expect(sets).toEqual([])
+      expect(why[0]?.extras).toMatchObject({ meta: { reason: 'parcel-frame-too-far' } })
+      expect(notification?.attachments).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('takes the frame of the delivery from the ring when the stored one is too far, whatever the picture', async () => {
@@ -265,6 +335,20 @@ describe('a parcel to a notifier that is not the app', () => {
     const bytes = still?.bytes ?? new Uint8Array()
     expect(near(await pixel(bytes, 64, 66), GREEN)).toBe(false)
     expect(near(await pixel(bytes, 320, 270), GREEN)).toBe(true)
+  })
+
+  it('keeps the rule picture it would have without the flag', async () => {
+    const twoPictures: NcTargetRef = { ...other, severalImages: true }
+    const world = {
+      target: twoPictures,
+      frames: [await file('keyFrame', GREY, T0 - 300_000)],
+      ring: GREEN,
+    }
+    const { sends } = await ship(entry(), world)
+    const [own, still] = sends[0]?.notification.attachments ?? []
+    expect(own?.name).toBe('clean.jpg')
+    expect(near(await pixel(own?.bytes ?? new Uint8Array(), 320, 270), GREY)).toBe(true)
+    expect(near(await pixel(still?.bytes ?? new Uint8Array(), 320, 270), GREEN)).toBe(true)
   })
 
   it('gets a debug still for a pick-up too', async () => {

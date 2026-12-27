@@ -160,7 +160,7 @@ async function setup(
     })),
     now: T0,
     // Hub-only (planning#1650): the fixture below has none of it.
-    subjectJudged: { seen: { by: 'detector', score: 0.87, nodeId: 'secret-node' } },
+    subjectJudged: { seen: { by: 'detector', at: T0, score: 0.87, nodeId: 'secret-node' } },
   }).row
   await sets.ensure(built, over.frame?.jpeg ?? FRAME)
   const texts = new NcTextCatalog()

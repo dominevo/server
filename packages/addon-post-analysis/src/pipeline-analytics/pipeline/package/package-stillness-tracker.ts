@@ -69,7 +69,11 @@
  */
 
 import { iou } from '../stationary/stationary-match.js'
-import type { StationaryBbox, StationaryEntry } from '../stationary/stationary-types.js'
+import type {
+  PackageSceneDifference,
+  StationaryBbox,
+  StationaryEntry,
+} from '../stationary/stationary-types.js'
 
 /**
  * Distinct FRAMES a box must be re-seen on before it is a parked package.
@@ -170,7 +174,7 @@ export interface PackageSighting {
    *  on it — the delivered event's `importance` is fixed, its confidence is not. */
   readonly confidence?: number
   /** The box was drawn by the scene comparison (D931), not by the detector. */
-  readonly bySceneDifference?: true
+  readonly sceneDifference?: PackageSceneDifference
   readonly keyFrameMediaId?: number
 }
 
@@ -348,7 +352,7 @@ interface PackageCandidate {
   readonly sourceTrackId?: string
   readonly label?: string
   readonly confidence?: number
-  readonly bySceneDifference?: true
+  readonly sceneDifference?: PackageSceneDifference
   readonly keyFrameMediaId?: number
 }
 
@@ -678,7 +682,7 @@ export class PackageStillnessTracker {
       ...(s.trackId !== undefined ? { sourceTrackId: s.trackId } : {}),
       ...(s.label !== undefined ? { label: s.label } : {}),
       ...(s.confidence !== undefined ? { confidence: s.confidence } : {}),
-      ...(s.bySceneDifference === true ? { bySceneDifference: true } : {}),
+      ...(s.sceneDifference !== undefined ? { sceneDifference: s.sceneDifference } : {}),
       ...(s.keyFrameMediaId !== undefined ? { keyFrameMediaId: s.keyFrameMediaId } : {}),
     }
   }
@@ -692,10 +696,10 @@ function confirm(
   s: PackageSighting,
 ): PackageCandidate {
   // Who drew the box goes with the box: the latest sighting says it, both ways.
-  const { bySceneDifference: _replaced, ...kept } = prev
+  const { sceneDifference: _replaced, ...kept } = prev
   return {
     ...kept,
-    ...(s.bySceneDifference === true ? { bySceneDifference: true } : {}),
+    ...(s.sceneDifference !== undefined ? { sceneDifference: s.sceneDifference } : {}),
     bbox: { ...s.bbox },
     frameWidth: input.frameWidth,
     frameHeight: input.frameHeight,
@@ -821,7 +825,7 @@ function toEntry(c: PackageCandidate): StationaryEntry {
     ...(c.sourceTrackId !== undefined ? { sourceTrackId: c.sourceTrackId } : {}),
     ...(c.label !== undefined ? { label: c.label } : {}),
     ...(c.confidence !== undefined ? { confidence: c.confidence } : {}),
-    ...(c.bySceneDifference === true ? { bySceneDifference: true } : {}),
+    ...(c.sceneDifference !== undefined ? { sceneDifference: c.sceneDifference } : {}),
     ...(c.keyFrameMediaId !== undefined ? { keyFrameMediaId: c.keyFrameMediaId } : {}),
   }
 }

@@ -4344,15 +4344,16 @@ or removes it. A person always confirms; no wrong mark trains a negative on its 
 
 ### The picture of a parcel delivery
 
-The picture of a delivery is the stored frame NEAREST the moment the parcel was
-settled (the row's `timestamp`), across the track and the stationary entry, not
+The picture of a delivery is the stored frame NEAREST the look that delivered the
+parcel (`packageSeenAt`; the row's own `timestamp` is up to 30 s later after a model
+check, and stands in on an older row), across the track and the stationary entry, not
 the first frame of the source track (that one can show the parcel in a hand). The
 row's own box is drawn only when that frame lies within
-`NC_PARCEL_BOX_BEFORE_MS` (5 s) before or `NC_PARCEL_BOX_AFTER_MS` (60 s) after the
-delivery. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
+`NC_PARCEL_BOX_BEFORE_MS` (5 s) before or `NC_PARCEL_BOX_AFTER_MS` (60 s) after that
+look. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
 at the row's own instant, the moment the delivery was confirmed and the parcel at
 rest, and the row's box is drawn on that; it asks only for a
-`crop` rule or a debug still, once per delivery whatever the targets. The delivery has ONE deadline,
+`crop` rule, a debug still or the correction bar; a frame that came serves every target. The delivery has ONE deadline,
 `NC_STILL_WAIT_MS`, shared by the cut and the still poll and measured on elapsed
 time: a miss is not remembered, so each poll asks again until the deadline is
 spent, a cut in flight is shared, and after the deadline no new cut starts. A
@@ -6290,13 +6291,15 @@ A parcel (D1288, `review-parcel.ts`) has the same set, on its own box:
 
 | The row | The frame | The parcel's box |
 | --- | --- | --- |
-| delivered | the clean frame nearest the delivery; one from the clip ring when none is within the bound | its track's on that frame, else the one the event froze, when the frame is 5 s before to 60 s after the delivery |
+| delivered | the clean frame nearest the look that delivered it, which is that look's own still when stored; one from the clip ring when none is within the bound | its track's on that frame, however far; else the one the event froze, when the frame is 5 s before to 60 s after the look |
 | picked up | none | no bar: the picture is of who took it, and the spot is empty whether the pick-up is right or wrong |
 
 `review set not frozen` names what stopped it: `parcel-picked-up`, `parcel-box-unknown`, or
 `parcel-frame-too-far` with `offsetMs`. The push goes as it would without the flag. The box's score is null when
-nothing scored the parcel (the scene comparison has none). The event stores `packageSeen` (`by`, `score`,
-`nodeId`), the outbox row of a flagged target freezes it with the model check as `packageDebug`, and the verdict
+the detector did not score the parcel (a scene comparison has a score only when the detector had a box there too).
+A detector track over the parcel's box is left out: it is the same parcel. The rule's own picture is the one it
+would be without the flag. The event stores `packageSeen` (`by`, `at`, `score`, `nodeId`); `at` is the look, since
+a model check dates the row up to 30 s later, and every delivery's picture is chosen on it (`packageSeenAt`). The outbox row of a flagged target freezes it with the model check as `packageDebug`, and the verdict
 ledger keeps both under `judged`, with the class, the score and the box answered about. `judged` never leaves
 the hub. An answer changes nothing on the parcel itself. A parcel with no track has none to mark for retraining;
 its frame lands all the same.

@@ -383,6 +383,9 @@ export function buildEntries(
         // the sentence at delivery time, and the row may drain days later.
         ...(subject.packagePhase !== undefined ? { packagePhase: subject.packagePhase } : {}),
         ...(subject.packagePossible === true ? { packagePossible: true } : {}),
+        ...(subject.packagePhase === 'delivered' && subject.packageSeen !== undefined
+          ? { packageSeenAt: subject.packageSeen.at }
+          : {}),
         ...(own.settings?.debugTools === true ? frozenPackageDebug(subject) : {}),
         // SOUND — what was heard, frozen for `{{sounds}}` / `{{hitPercent}}`
         // / `{{db}}`. `hitPercent` is LEVEL mode only.

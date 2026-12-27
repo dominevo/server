@@ -301,13 +301,15 @@ function toSighting(input: PackageSceneStepInput, cropBox: StationaryBbox): Pack
     w: cropBox.w * scaleX,
     h: cropBox.h * scaleY,
   }
-  let confidence = PACKAGE_SCENE_DIFF_CONFIDENCE
-  for (const model of input.modelBoxes) {
-    if (model.score === undefined) continue
-    if (iou(bbox, model.bbox) < 0.3) continue
-    if (model.score > confidence) confidence = model.score
+  const scores = input.modelBoxes.flatMap((model) =>
+    model.score !== undefined && iou(bbox, model.bbox) >= 0.3 ? [model.score] : [],
+  )
+  return {
+    className: 'package',
+    bbox,
+    confidence: Math.max(PACKAGE_SCENE_DIFF_CONFIDENCE, ...scores),
+    sceneDifference: scores.length > 0 ? { detectorScore: Math.max(...scores) } : {},
   }
-  return { className: 'package', bbox, confidence, bySceneDifference: true }
 }
 
 function copyBytes(bytes: Uint8Array): Uint8Array {

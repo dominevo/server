@@ -8757,6 +8757,7 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 ### `PackageSeenSchema`
 
 - `by`: `"detector" \| "scene-difference"`
+- `at`: `number`
 - `score?`: `number`
 - `nodeId?`: `string`
 

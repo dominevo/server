@@ -759,6 +759,10 @@ export interface NcOutboxPayload {
      * field, which keeps the ordinary delivery words.
      */
     readonly packagePossible?: boolean
+    /** A DELIVERED parcel only (planning#1650): the instant of the look its box is from. The row is
+     *  dated later when a model check ran in between. Absent on a row written before this field,
+     *  which reads as `timestamp`. */
+    readonly packageSeenAt?: number
     /** A DELIVERED parcel to a target with `debugTools` only (planning#1650): what it was
      *  judged with, kept on its review box and beside the answer. */
     readonly packageDebug?: ReviewJudged

@@ -136,6 +136,8 @@ export interface BuildReviewSetInput {
   readonly height: number
   /** Every track at the instant; `null` = the read FAILED (not the same as no tracks). */
   readonly tracks: readonly NcTrackAtInstant[] | null
+  /** The read FAILED though `tracks` has a box: the subject's own, known without it. */
+  readonly tracksUnreadable?: boolean
   /** `null` = the zone read failed. */
   readonly zones: readonly ReviewZoneInput[] | null
   /** The notified subject's trail, normalised, oldest first; `null` = the read failed. */
@@ -208,7 +210,7 @@ function round4(n: number): number {
 export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
   const notes: ReviewSetNote[] = []
   const tracks = input.tracks ?? []
-  if (input.tracks === null) notes.push('tracks-unreadable')
+  if (input.tracks === null || input.tracksUnreadable === true) notes.push('tracks-unreadable')
   if (input.zones === null) notes.push('zones-unreadable')
   const subjectBoxOf = input.subjectBoxOf === undefined ? input.subjectTrackId : input.subjectBoxOf
   const subject = tracks.find((t) => t.trackId === subjectBoxOf)

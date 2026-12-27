@@ -664,9 +664,9 @@ interface MemoEntry {
 }
 
 /**
- * How far a frame may be from the delivery and still show the parcel where the
- * row says it is. The row is dated when the parcel had stood still long enough
- * to be delivered, so a frame just before it still shows the parcel at rest;
+ * How far a frame may be from the look that delivered the parcel and still show
+ * it where the row says it is. By that look the parcel had stood still long
+ * enough, so a frame just before it still shows the parcel at rest;
  * one much earlier can show it in a hand. After it the parcel stays put until
  * a pick-up, which is a row of its own and is only concluded after five minutes
  * unseen, so a minute after is safe.
@@ -674,7 +674,16 @@ interface MemoEntry {
 export const NC_PARCEL_BOX_BEFORE_MS = 5_000
 export const NC_PARCEL_BOX_AFTER_MS = 60_000
 
-/** Is a frame `offsetMs` from the delivery close enough to wear the row's box? */
+/** How far a frame is from the look the parcel's box is from. The row's own date can be a model
+ *  check later (planning#1650); a row that does not say falls back on it. */
+export function parcelFrameOffsetMs(
+  subject: Pick<NcOutboxPayload['subject'], 'packageSeenAt' | 'timestamp'>,
+  frameAt: number,
+): number {
+  return frameAt - (subject.packageSeenAt ?? subject.timestamp)
+}
+
+/** Is a frame `offsetMs` from that look close enough to wear the row's box? */
 export function parcelFrameInBound(offsetMs: number): boolean {
   return offsetMs >= -NC_PARCEL_BOX_BEFORE_MS && offsetMs <= NC_PARCEL_BOX_AFTER_MS
 }
@@ -708,7 +717,7 @@ function deliveredParcelBox(
   if (!withSubject || subject.packagePhase !== 'delivered' || subject.bbox === undefined) {
     return { box: null }
   }
-  const offsetMs = frameAt - subject.timestamp
+  const offsetMs = parcelFrameOffsetMs(subject, frameAt)
   if (!parcelFrameInBound(offsetMs)) {
     return { box: null, offsetMs }
   }

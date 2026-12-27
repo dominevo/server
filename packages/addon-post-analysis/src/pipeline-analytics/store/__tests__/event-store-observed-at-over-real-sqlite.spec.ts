@@ -111,7 +111,7 @@ describe('a pick-up row keeps its instant over the real SQLite store (D684)', ()
     })
     await EventStore.declareObjectCollection(store)
     const events = new EventStore({ store, logger: makeSilentLogger(), ...ledgers })
-    const packageSeen = { by: 'detector', score: 0.7, nodeId: 'node-b' } as const
+    const packageSeen = { by: 'detector', at: CONCLUDED_AT, score: 0.7, nodeId: 'node-b' } as const
     await events.insertObject(pickUpDraft({ state: 'idle', packageSeen }))
     const rows = await events.queryObjectSince({ since: 0, until: CONCLUDED_AT + 1 })
     expect(rows[0]?.packageSeen).toEqual(packageSeen)

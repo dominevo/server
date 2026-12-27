@@ -44,7 +44,7 @@ function sighting(over: Partial<PackageSighting> = {}): PackageSighting {
     ...(over.trackId !== undefined ? { trackId: over.trackId } : {}),
     ...(over.label !== undefined ? { label: over.label } : {}),
     ...(over.confidence !== undefined ? { confidence: over.confidence } : {}),
-    ...(over.bySceneDifference === true ? { bySceneDifference: true } : {}),
+    ...(over.sceneDifference !== undefined ? { sceneDifference: over.sceneDifference } : {}),
     ...(over.keyFrameMediaId !== undefined ? { keyFrameMediaId: over.keyFrameMediaId } : {}),
   }
 }
@@ -172,11 +172,12 @@ describe('promotion criterion', () => {
       const t = makeTracker()
       return marks.map(
         (mark, i) =>
-          observe(t, i * 400, [sighting(mark ? { bySceneDifference: true } : {})]).promoted[0],
+          observe(t, i * 400, [sighting(mark ? { sceneDifference: { detectorScore: 0.7 } } : {})])
+            .promoted[0],
       )[2]
     }
-    expect(last(false, false, true)?.bySceneDifference).toBe(true)
-    expect(last(true, true, false)).not.toHaveProperty('bySceneDifference')
+    expect(last(false, false, true)?.sceneDifference).toEqual({ detectorScore: 0.7 })
+    expect(last(true, true, false)).not.toHaveProperty('sceneDifference')
   })
 
   it('carries the key-frame media id and label from the latest sighting', () => {

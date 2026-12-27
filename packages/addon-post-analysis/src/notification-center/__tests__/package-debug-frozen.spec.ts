@@ -12,7 +12,7 @@ import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-de
 
 const T0 = 1_790_000_000_000
 const check = { package: true, confidence: 0.9, reason: 'a carton' }
-const seen = { by: 'scene-difference', nodeId: 'node-b' } as const
+const seen = { by: 'scene-difference', at: T0 - 15_000, nodeId: 'node-b' } as const
 
 const event = (state: 'idle' | 'left'): ObjectEvent => ({
   id: 7,
@@ -78,7 +78,7 @@ async function rowsFor(phase: 'delivered' | 'picked-up') {
     stored().map((row) => {
       // Documented type boundary: the payload JSON round-trips as `unknown` through the fake store.
       const payload = row['payload'] as NcOutboxPayload
-      return [String(row['targetId']), payload.subject.packageDebug]
+      return [String(row['targetId']), payload.subject]
     }),
   )
 }
@@ -86,11 +86,13 @@ async function rowsFor(phase: 'delivered' | 'picked-up') {
 describe('the facts of a parcel on the outbox row', () => {
   it('a delivery carries them for the flagged target alone', async () => {
     const rows = await rowsFor('delivered')
-    expect(rows.get('flagged')).toEqual({ seen, check })
-    expect(rows.get('plain')).toBeUndefined()
+    expect(rows.get('flagged')?.packageDebug).toEqual({ seen, check })
+    expect(rows.get('plain')?.packageDebug).toBeUndefined()
+    // The look its box is from is every delivery's: the picture is chosen on it.
+    expect([...rows.values()].map((s) => s.packageSeenAt)).toEqual([T0 - 15_000, T0 - 15_000])
   })
 
   it('a pick-up carries none: nothing is asked about it', async () => {
-    expect((await rowsFor('picked-up')).get('flagged')).toBeUndefined()
+    expect((await rowsFor('picked-up')).get('flagged')?.packageDebug).toBeUndefined()
   })
 })

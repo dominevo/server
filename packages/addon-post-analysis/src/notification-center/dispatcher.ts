@@ -150,6 +150,7 @@ import {
   type NcRenderedImage,
   type NcTrackAtInstant,
   parcelFrameInBound,
+  parcelFrameOffsetMs,
   payloadImageMode,
   primaryImageCamera,
 } from './notification-image.js'
@@ -2966,13 +2967,14 @@ export class NcDispatcher {
    * The review set of a flagged row, frozen once per send and only when an app delivery is about
    * to register (planning#1499): the confirm gate has passed and a recipient will hold the id.
    */
-  private reviewSetOf(
+  private async reviewSetOf(
     entry: NcOutboxEntry,
     built: NcBuiltNotification,
   ): Promise<string | undefined> {
-    if (entry.payload.targetSettings?.debugTools !== true) return Promise.resolve(undefined)
+    if (entry.payload.targetSettings?.debugTools !== true) return undefined
+    const source = await this.reviewSourceOf(entry, built)
     const camera = primaryImageCamera(entry.payload)
-    return freezeReviewSet(
+    const id = await freezeReviewSet(
       {
         logger: this.deps.logger,
         ...(this.deps.reviewSets !== undefined ? { reviewSets: this.deps.reviewSets } : {}),
@@ -2985,10 +2987,11 @@ export class NcDispatcher {
       },
       {
         entry,
-        source: built.reviewSource,
+        source,
         cameraDeviceId: camera === 'composite' ? null : camera,
       },
-    ).then((id) => id ?? undefined)
+    )
+    return id ?? undefined
   }
 
   /** The content of a row, frozen (never judged here) when an app delivery is about to register (planning#1502). */
@@ -5054,8 +5057,8 @@ export class NcDispatcher {
   }
 
   /**
-   * A delivery whose rule draws or crops the parcel (or whose target has
-   * `debugTools`, planning#1650), and whose stored frames
+   * A delivery whose rule draws or crops the parcel (or that is `reviewed`,
+   * planning#1650: a frame for the boxes of its review set), and whose stored frames
    * are all outside the bound of the row's box, gets ONE frame from the clip
    * ring at the row's own instant (the row is dated when the delivery was
    * confirmed, the parcel at rest, so the row's box is true then). The capture
@@ -5067,16 +5070,17 @@ export class NcDispatcher {
     entry: NcOutboxEntry,
     pool: MediaFileBytes[],
     deadlineAt: number | undefined,
+    reviewed = false,
   ): Promise<MediaFileBytes[]> {
     const subject = entry.payload.subject
     const mode = payloadImageMode(entry.payload)
-    // A flagged row's frame also carries its review boxes, whatever the picture (planning#1650).
-    const reviewed = entry.payload.targetSettings?.debugTools === true && mode !== 'none'
     if (mode !== 'crop' && mode !== 'scene-boxes' && !reviewed) return pool
     if (subject.bbox === undefined) return pool
     const pastStill = this.deps.getPastStill
     if (pastStill === undefined) return pool
-    const near = pool.filter((file) => parcelFrameInBound(file.timestamp - subject.timestamp))
+    const near = pool.filter((file) =>
+      parcelFrameInBound(parcelFrameOffsetMs(subject, file.timestamp)),
+    )
     if (reviewed) {
       // A frame with a burnt-in box cannot be reviewed: a clean one near the delivery goes first.
       const clean = near.filter((file) => !isAnnotatedSceneKind(file.kind))
@@ -5175,8 +5179,8 @@ export class NcDispatcher {
   }
 
   /**
-   * Every stored frame of a delivered parcel, across owners, nearest the
-   * delivery first; the ladder's own order breaks a tie (the track's frames,
+   * Every stored frame of a delivered parcel, across owners, nearest the look
+   * its box is from first (the still that look stored); the ladder's own order breaks a tie (the track's frames,
    * then the event's, each by kind). Empty when no owner holds one.
    */
   private async deliveredParcelFrames(
@@ -5200,10 +5204,33 @@ export class NcDispatcher {
         })
       }
     }
-    const distance = (file: MediaFileBytes): number => Math.abs(file.timestamp - subject.timestamp)
+    const distance = (file: MediaFileBytes): number =>
+      Math.abs(parcelFrameOffsetMs(subject, file.timestamp))
     return ranked
       .sort((a, b) => distance(a.file) - distance(b.file) || a.rank - b.rank)
       .map((r) => r.file)
+  }
+
+  /**
+   * The frame a delivered parcel is reviewed on (planning#1650): a clean one its box is true on,
+   * from the clip ring when none is stored. Chosen apart from the rule's own picture, which the
+   * flag never changes. Every other row is reviewed on the frame its picture was made from.
+   */
+  private async reviewSourceOf(
+    entry: NcOutboxEntry,
+    built: NcBuiltNotification,
+  ): Promise<NcReviewSource | undefined> {
+    const subject = entry.payload.subject
+    if (!isDeliveredParcel(subject) || payloadImageMode(entry.payload) === 'none') {
+      return built.reviewSource
+    }
+    const stored = await this.deliveredParcelFrames(stillOwnersOf(subject), subject)
+    for (const file of await this.withDeliveryRingFrame(entry, stored, undefined, true)) {
+      const bytes = decodeStillBytes(file.base64)
+      if (bytes === null) continue
+      return { bytes, timestamp: file.timestamp, annotated: isAnnotatedSceneKind(file.kind) }
+    }
+    return undefined
   }
 
   /**
@@ -5225,9 +5252,7 @@ export class NcDispatcher {
     const subject = entry.payload.subject
     // D476: `subject.eventId` is always an OBJECT event id — see the note on
     // `NcDispatcherDeps.getMediaForOwner`. The scene frames live on the TRACK.
-    const owners: Array<{ kind: 'object' | 'track'; id: string }> = []
-    if (subject.trackId !== undefined) owners.push({ kind: 'track', id: subject.trackId })
-    if (subject.eventId !== undefined) owners.push({ kind: 'object', id: subject.eventId })
+    const owners = stillOwnersOf(subject)
     // A delivered parcel is at rest: the frame to show is the one NEAREST the
     // delivery, whichever owner holds it. The track owner leads the ladder, and
     // its best frame can be minutes older than the delivery (the parcel in a
@@ -6168,6 +6193,16 @@ function copyBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 /** A delivered package row: its parcel is at rest, so its picture is chosen by nearness to the delivery. */
+/** Who may hold a row's stored frames, in the ladder's order. */
+function stillOwnersOf(
+  subject: NcOutboxPayload['subject'],
+): ReadonlyArray<{ readonly kind: 'object' | 'track'; readonly id: string }> {
+  return [
+    ...(subject.trackId === undefined ? [] : [{ kind: 'track' as const, id: subject.trackId }]),
+    ...(subject.eventId === undefined ? [] : [{ kind: 'object' as const, id: subject.eventId }]),
+  ]
+}
+
 function isDeliveredParcel(subject: NcOutboxPayload['subject']): boolean {
   return subject.packagePhase === 'delivered'
 }

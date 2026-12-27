@@ -26,6 +26,11 @@ export interface StationaryBbox {
   readonly h: number
 }
 
+/** A parcel's box drawn by the scene comparison, with the detector's own score for that place. */
+export interface PackageSceneDifference {
+  readonly detectorScore?: number
+}
+
 /**
  * One parked object. Persisted (survives addon respawn so parked cars are not
  * re-discovered on every boot). `bbox`/`frameWidth`/`frameHeight` are in the
@@ -64,10 +69,11 @@ export interface StationaryEntry {
   readonly confidence?: number
   /**
    * The box comes from the comparison of the scene before and after (D931), not
-   * from the detector: `confidence` is then a fixed value, not a score. Set only
-   * by the package path, like `confidence`.
+   * from the detector. `confidence` is then never below a fixed value, so it is
+   * not a score: `detectorScore` is, when the detector had a box there too. Set
+   * only by the package path, like `confidence`.
    */
-  readonly bySceneDifference?: true
+  readonly sceneDifference?: PackageSceneDifference
   /** Native-resolution key-frame media key inherited from the source track,
    *  so the UI can show the parked object's best image without a live crop. */
   readonly keyFrameMediaId?: number

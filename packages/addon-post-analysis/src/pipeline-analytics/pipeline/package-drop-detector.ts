@@ -164,7 +164,7 @@ export interface PackageDropDetectorDeps {
    */
   readonly onPersisted?: (ev: ObjectEvent, phase: 'delivered' | 'picked-up') => void
   readonly onError?: (scope: string, err: unknown) => void
-  /** The node that held the frame the package path last looked at (planning#1650);
+  /** The node that held the camera's newest package look (planning#1650);
    *  `undefined` when there was none, and the row then names no node. Required: a
    *  missing wire would only show as rows without a node. */
   readonly frameNodeOf: (deviceId: number) => string | undefined
@@ -184,14 +184,20 @@ export interface PackageDropDetectorDeps {
   readonly onLlmSilence?: (edge: PackageLlmSilenceEdge) => void
 }
 
-/** How the parcel was seen, with only what the producer knew: a scene comparison has no score. */
-function packageSeenOf(entry: StationaryEntry, nodeId: string | undefined): PackageSeen {
-  const node = nodeId === undefined ? {} : { nodeId }
-  if (entry.bySceneDifference === true) return { by: 'scene-difference', ...node }
+/** How the parcel was seen, with only what the producer knew: `confidence` of a scene comparison
+ *  is not a score, the detector's own for that place is. */
+function packageSeenOf(
+  entry: StationaryEntry,
+  at: number,
+  nodeId: string | undefined,
+): PackageSeen {
+  const drawn = entry.sceneDifference
+  const score = drawn === undefined ? entry.confidence : drawn.detectorScore
   return {
-    by: 'detector',
-    ...(entry.confidence === undefined ? {} : { score: entry.confidence }),
-    ...node,
+    by: drawn === undefined ? 'detector' : 'scene-difference',
+    at,
+    ...(score === undefined ? {} : { score }),
+    ...(nodeId === undefined ? {} : { nodeId }),
   }
 }
 
@@ -387,7 +393,8 @@ export class PackageDropDetector {
 
   // ── appeared → package-delivered ─────────────────────────────────────
   private async onAppeared(entry: StationaryEntry, timestamp: number): Promise<void> {
-    // Read before the first await: later looks replace the camera's frame.
+    // The camera's newest look as the change arrives. The still was stored before it, so a later
+    // look may already have replaced the one that promoted this parcel.
     const nodeId = this.deps.frameNodeOf(entry.deviceId)
     const settings = await this.deps.resolveSettings(entry.deviceId)
     if (!settings.packageDropEnabled) {
@@ -580,7 +587,7 @@ export class PackageDropDetector {
       // The parcel crop resolves via the standard event-media plane.
       ...(entry.keyFrameMediaId !== undefined ? { mediaId: entry.keyFrameMediaId } : {}),
       importance: PACKAGE_IMPORTANCE,
-      packageSeen: packageSeenOf(entry, nodeId),
+      packageSeen: packageSeenOf(entry, timestamp, nodeId),
       ...llmRowFields,
     }
     // The id is the ROWID the insert assigned and there is nowhere else to

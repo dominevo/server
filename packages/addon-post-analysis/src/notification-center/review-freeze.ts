@@ -113,6 +113,7 @@ export async function freezeReviewSet(
       })
     }
   }
+  const tracksUnreadable = tracks === null
   if (packagePhase === 'delivered') {
     const parcel = parcelReviewAt(
       entry.payload.subject,
@@ -159,7 +160,9 @@ export async function freezeReviewSet(
     height: size.height,
     tracks: boxes === undefined ? tracks : occupancyDrawnBoxes(boxes),
     ...(boxes === undefined ? {} : { subjectBoxOf: changedId ?? null }),
-    ...(packagePhase === 'delivered' ? { subjectJudged: packageDebug ?? {} } : {}),
+    ...(packagePhase === 'delivered'
+      ? { subjectJudged: packageDebug ?? {}, tracksUnreadable }
+      : {}),
     zones:
       counted?.zoneId === undefined
         ? zones

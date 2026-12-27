@@ -224,7 +224,7 @@ describe('answerBox', () => {
   it('keeps what a parcel was judged with beside the answer, and an ordinary box has none (planning#1650)', async () => {
     const bbox = { x: 0.2, y: 0.6, w: 0.1, h: 0.1 }
     const judged = {
-      seen: { by: 'detector' as const, score: 0.7, nodeId: 'node-b' },
+      seen: { by: 'detector' as const, at: NOW, score: 0.7, nodeId: 'node-b' },
       check: { package: true, confidence: 0.9, reason: 'a carton' },
     }
     const h = await harness()

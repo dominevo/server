@@ -87,6 +87,8 @@ describe('package delivered — footage anchor', () => {
   it('a 12 s confirm moves the row (and the emit) 12 s later, so the window is not spent', async () => {
     const { row, emittedAt } = await deliver(true)
     expect(row?.timestamp).toBe(42_000)
+    // The look its box is from is not moved by the check (planning#1650).
+    expect(row?.packageSeen?.at).toBe(30_000)
     expect(emittedAt).toBe(42_000)
   })
 

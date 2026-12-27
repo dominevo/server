@@ -282,18 +282,27 @@ describe('PackageDropDetector — delivered gates', () => {
       return h.events.byKey(deliveredIdempotencyKey('entry-1'))?.packageSeen
     }
     const nodes = (deviceId: number) => (deviceId === 102 ? 'node-b' : undefined)
+    const at = expect.any(Number)
     expect(await seenOf({ confidence: 0.6 }, nodes)).toEqual({
       by: 'detector',
+      at,
       score: 0.6,
       nodeId: 'node-b',
     })
     // The scene difference has a fixed confidence: it is not a score.
-    expect(await seenOf({ confidence: 0.5, bySceneDifference: true }, nodes)).toEqual({
+    expect(await seenOf({ confidence: 0.5, sceneDifference: {} }, nodes)).toEqual({
       by: 'scene-difference',
+      at,
       nodeId: 'node-b',
     })
+    // The detector had a box there too: its score is a real one, whatever the confidence says.
+    expect(await seenOf({ confidence: 0.5, sceneDifference: { detectorScore: 0.42 } })).toEqual({
+      by: 'scene-difference',
+      at,
+      score: 0.42,
+    })
     // Nothing is made up for what the producer did not know.
-    expect(await seenOf({})).toEqual({ by: 'detector' })
+    expect(await seenOf({})).toEqual({ by: 'detector', at })
   })
 
   it('class gate — a non-package stationary object never delivers', async () => {

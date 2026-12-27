@@ -378,7 +378,7 @@ describe('package llm confirm', () => {
       return outcome
     })
     expect(events.rows).toHaveLength(1)
-    expect(events.rows[0]?.packageSeen).toEqual({ by: 'scene-difference' })
+    expect(events.rows[0]?.packageSeen).toEqual({ by: 'scene-difference', at: expect.any(Number) })
     expect(events.rows[0]?.packagePossible).toBeUndefined()
     expect(events.rows[0]?.packageLlmVerdict).toEqual({
       package: true,
@@ -580,6 +580,39 @@ describe('a lighting-mode flip is not a zone-wide change', () => {
     expect(out.rejections.map((r) => r.reason)).toEqual(['lighting-mode-changed'])
     expect(out.sightings).toEqual([])
     expect(out.state.before?.chromaSpread).toBe(0)
+  })
+
+  it('keeps the score the detector gave the same place, under the fixed value too (planning#1650)', () => {
+    const sightingWith = (score?: number) => {
+      const modelBoxes: StepModelBoxes = [
+        { bbox: { x: 16, y: 16, w: 8, h: 8 }, ...(score === undefined ? {} : { score }) },
+      ]
+      const { state } = leftAndSettled(WITH_BLOB, modelBoxes)
+      return stepPackageScene({
+        deviceId: DEVICE,
+        timestamp: T0 + 2_000 + PACKAGE_SCENE_DIFF_SETTLE_MS + PACKAGE_SCENE_DIFF_LOOK_GAP_MS,
+        detectBySceneDifference: true,
+        personInZone: false,
+        crop: WITH_BLOB,
+        cropOrigin: { x: 0, y: 0 },
+        frameWidth: W,
+        frameHeight: H,
+        minAreaFrac: PACKAGE_DROP_DEFAULTS.packageDropMinBboxAreaFrac,
+        occluders: [],
+        modelBoxes,
+        state,
+      }).sightings[0]
+    }
+    expect(sightingWith(0.75)).toMatchObject({
+      confidence: 0.75,
+      sceneDifference: { detectorScore: 0.75 },
+    })
+    expect(sightingWith(0.42)).toMatchObject({
+      confidence: 0.5,
+      sceneDifference: { detectorScore: 0.42 },
+    })
+    expect(sightingWith()).toMatchObject({ confidence: 0.5, sceneDifference: {} })
+    expect(sightingWith()?.sceneDifference).not.toHaveProperty('detectorScore')
   })
 
   it('a box above the area ceiling never opens via the flip path', () => {
