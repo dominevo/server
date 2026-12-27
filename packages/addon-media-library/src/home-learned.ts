@@ -22,8 +22,11 @@ export function homeLearned(row: HomeRow, homeDate: string | null, at: number): 
   if ((row.datesCheckedAt ?? null) === null) {
     return { homeLearnedAt: at, homeAskedAt: kept.homeAskedAt ?? at, homeGoneDate: null }
   }
-  // One answer without the date may be a slip: when the same one is back, nothing was learned.
-  if (homeDate === null) return { ...kept, homeGoneDate: held ?? gone }
+  // An answer without the date of a movie that is out may be a slip: when the same one is back, nothing
+  // was learned. One that goes while its day is ahead is withdrawn: nobody waits for that day any more.
+  if (homeDate === null) {
+    return { ...kept, homeGoneDate: held === null ? gone : held <= today ? held : null }
+  }
   if (homeDate === held || homeDate === gone) return { ...kept, homeGoneDate: null }
   const none = { homeLearnedAt: null, homeAskedAt: null, homeGoneDate: null }
   if (homeDate > today) return none

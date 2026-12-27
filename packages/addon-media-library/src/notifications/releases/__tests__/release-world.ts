@@ -97,6 +97,8 @@ export interface ReleaseWorld {
   beforePhones: () => void
   /** The addons whose phones cannot be read; the others answer. */
   downHolders: readonly string[]
+  /** The addons without phones whose targets cannot be read. */
+  downOthers: readonly string[]
   /** A throw: who may use Media cannot be read. */
   beforeFeatures: () => void
   /** A throw: the accounts cannot be read. */
@@ -328,10 +330,14 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         ),
         addons: {
           list: {
-            query: async () =>
-              world.downHolders.map((id) => ({
+            query: async () => [
+              ...world.downHolders.map((id) => ({
+                manifest: { id, capabilities: ['notification-output', 'personal-device-app'] },
+              })),
+              ...world.downOthers.map((id) => ({
                 manifest: { id, capabilities: ['notification-output'] },
               })),
+            ],
           },
         },
       },
@@ -375,6 +381,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
     beforeProgress: () => undefined,
     beforePhones: () => undefined,
     downHolders: [],
+    downOthers: [],
     beforeFeatures: () => undefined,
     beforeAccounts: () => undefined,
     health: () => ({}),

@@ -193,6 +193,12 @@ describe('what cannot be read is neither "no phone" nor "no choice"', () => {
     expect(await onOf('ann')).toHaveLength(RELEASE_KINDS.length)
   })
 
+  it('an addon that holds no phone and stays down keeps nobody waiting', async () => {
+    w.downOthers = ['chat-messages']
+    await looks()
+    expect(await onOf('ann')).toHaveLength(RELEASE_KINDS.length)
+  })
+
   it('a library that cannot be looked at: the problems are given once it can', async () => {
     const works = w.health
     w.health = failing('the library')

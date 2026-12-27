@@ -4,9 +4,9 @@ import type {
   IScopedLogger,
   Locale,
   NotificationSendDoor,
-  NotificationTargetsRead,
   RecordsAccess,
 } from '@dominevo/types'
+import type { AllTargetsRead } from '../all-targets.js'
 import type { FollowService } from '../../follow-service.js'
 import type { LibraryHealthReader } from '../../library-health.js'
 import type { LibraryStore } from '../../library-store.js'
@@ -34,7 +34,7 @@ export interface ReleaseNotificationsDeps {
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
   readonly posters: Omit<PosterDeps, 'ownerKind'>
   readonly people: () => Promise<readonly MediaPerson[]>
-  readonly targets: () => Promise<NotificationTargetsRead>
+  readonly targets: () => Promise<AllTargetsRead>
   readonly door: NotificationSendDoor
   readonly language: () => Locale
   readonly logger: IScopedLogger

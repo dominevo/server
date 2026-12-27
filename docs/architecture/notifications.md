@@ -7306,8 +7306,8 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
   date of any country or, without one, TMDB's own, and nothing stored says which. A movie TMDB does not
   answer is asked every hour for a day, then once a day, with one warning until it is read again.
 - **A home date may be learned after it has passed** (`home-learned.ts`). Such a movie counts from the day it
-  was LEARNED (`homeLearnedAt`), so "Followed and still missing" names it once its days have gone by from
-  there, and "New release dates" says "out since". The first answer after the follow, or after the update, is
+  was LEARNED (`homeLearnedAt`), so "Out but still missing" names it once its days have gone by from
+  there, and "New season or new date" says "out since". The first answer after the follow, or after the update, is
   a baseline and not news: only a movie that came out between the first question (`homeAskedAt`) and a late
   first answer counts as learned late.
 - **One message per window.** The day after the send, or the seven days after it. Episodes of one title
@@ -7454,7 +7454,8 @@ phones with the app ([D1300](../decisions/adr-1300-a-notification-that-is-on-by-
   loses the role keeps the four kinds anybody may have; the other two send nothing and say why.
 - **What cannot be read is neither "no phone" nor "no choice"**: people, targets or marks that do not
   answer end the look, and a stored rule that cannot be read is not written over. An addon that holds
-  phones and is down ends the look too, and the log names it, once. The app's targets leave
+  phones (it offers `personal-device-app`) and is down ends the look too, and the log names it, once;
+  one that only sends elsewhere keeps nobody waiting. The app's targets leave
   out, without a word, a phone they could not read, so the phones must be the same in two looks.
 - **The first message tells nothing old.** `newsUntil` and `readySince` start at the moment it is given, as
   for a rule switched on by hand. A given reminder also has `remindFrom`: a title that had already waited

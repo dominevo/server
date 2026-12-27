@@ -11,6 +11,8 @@ import {
 } from '@dominevo/types'
 
 const OUTPUT_CAP = 'notification-output'
+/** What the app on a phone calls about its own device: who offers it holds the phones. */
+const PHONES_CAP = 'personal-device-app'
 /** The `unreadable` entry of a roster that did not answer: no addon has this id. */
 const ROSTER = 'addon-roster'
 
@@ -29,24 +31,34 @@ export interface RosterApi {
   }
 }
 
-function offersTargets(capabilities: readonly unknown[] | undefined): boolean {
+function offers(capabilities: readonly unknown[] | undefined, cap: string): boolean {
   return (capabilities ?? []).some(
     (entry) =>
-      entry === OUTPUT_CAP ||
-      (typeof entry === 'object' && entry !== null && Reflect.get(entry, 'name') === OUTPUT_CAP),
+      entry === cap ||
+      (typeof entry === 'object' && entry !== null && Reflect.get(entry, 'name') === cap),
   )
 }
 
-export async function readAllTargets(
-  api: InstanceApi & RosterApi,
-): Promise<NotificationTargetsRead> {
+export interface AllTargetsRead extends NotificationTargetsRead {
+  /** Those of `unreadable` that hold phones with the app, or may: who is not in the roster may. */
+  readonly unreadPhones: NotificationTargetsRead['unreadable']
+}
+
+export async function readAllTargets(api: InstanceApi & RosterApi): Promise<AllTargetsRead> {
   const source = instanceSourceOverApi(api)
   let rosterError: string | null = null
   let installed: readonly string[] = []
+  let withoutPhones: ReadonlySet<string> = new Set()
   try {
-    installed = (await api.addons.list.query({}))
-      .filter(({ manifest }) => offersTargets(manifest.capabilities))
-      .map(({ manifest }) => manifest.id)
+    const holders = (await api.addons.list.query({})).filter(({ manifest }) =>
+      offers(manifest.capabilities, OUTPUT_CAP),
+    )
+    installed = holders.map(({ manifest }) => manifest.id)
+    withoutPhones = new Set(
+      holders
+        .filter(({ manifest }) => !offers(manifest.capabilities, PHONES_CAP))
+        .map(({ manifest }) => manifest.id),
+    )
   } catch (error: unknown) {
     rosterError = String(error)
   }
@@ -59,7 +71,13 @@ export async function readAllTargets(
       return source.describe(addonId)
     },
   })
-  return rosterError === null
-    ? read
-    : { ...read, unreadable: [...read.unreadable, { addonId: ROSTER, error: rosterError }] }
+  const unreadable =
+    rosterError === null
+      ? read.unreadable
+      : [...read.unreadable, { addonId: ROSTER, error: rosterError }]
+  return {
+    targets: read.targets,
+    unreadable,
+    unreadPhones: unreadable.filter(({ addonId }) => !withoutPhones.has(addonId)),
+  }
 }

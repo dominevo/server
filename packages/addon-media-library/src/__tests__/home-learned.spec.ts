@@ -25,6 +25,14 @@ describe('a date that is learned later', () => {
     expect(after(still, '2026-06-08', 12)).toBe('2026-06-12')
   })
 
+  it('withdrawn while its day was ahead, and back after it, counts from the day it is back', () => {
+    const held = read('2026-06-11')
+    const gone = { ...held, homeDate: null, ...homeLearned(held, null, at(10)) }
+    expect(after(gone, '2026-06-11', 14)).toBe('2026-06-14')
+    const onItsDay = { ...held, homeDate: null, ...homeLearned(held, null, at(11)) }
+    expect(after(onItsDay, '2026-06-11', 14)).toBe('2026-06-11')
+  })
+
   it('corrected to an earlier day, of a movie that is out, does not take it from who waits', () => {
     expect(after(read('2026-06-10'), '2026-06-02', 12)).toBe('2026-06-10')
     expect(after(read('2024-01-05'), '2023-01-05', 12)).toBe('2024-01-05')

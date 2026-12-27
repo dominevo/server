@@ -12,9 +12,9 @@ import {
   errMsg,
   type IScopedLogger,
   type NotificationTargetRef,
-  type NotificationTargetsRead,
   type RecordKindHandle,
 } from '@dominevo/types'
+import type { AllTargetsRead } from '../all-targets.js'
 import { isAdministrator, type MediaPerson } from '../people.js'
 import type { LibraryHealth } from '../../library-health.js'
 import { TARGETS_MAX } from '../record-kinds.js'
@@ -45,7 +45,7 @@ export interface ReleaseSeederDeps {
   readonly store: Pick<ReleaseRuleStore, 'get' | 'seed'>
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
-  readonly targets: () => Promise<NotificationTargetsRead>
+  readonly targets: () => Promise<AllTargetsRead>
   /** The library as it is now. A throw: it cannot be looked at. */
   readonly health: () => Promise<LibraryHealth>
   readonly logger: IScopedLogger
@@ -134,10 +134,10 @@ export class ReleaseSeeder {
       if (refs.length > 0) owed.set(ownerUserId, refs)
     }
     if (owed.size === 0) return
-    const { targets, unreadable } = await this.deps.targets()
+    const { targets, unreadPhones } = await this.deps.targets()
     // Whose phones a holder that is down has is not known: nobody is given a part of theirs.
-    if (unreadable.length > 0) {
-      const holders = unreadable.map(({ addonId, error }) => `${addonId}: ${error}`)
+    if (unreadPhones.length > 0) {
+      const holders = unreadPhones.map(({ addonId, error }) => `${addonId}: ${error}`)
       throw new Error(`the phones were not all read (${holders.join('; ')})`)
     }
     const before = this.seen
