@@ -247,9 +247,10 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
   Whether a limit has passed is judged by the wait alone, never by that midnight: the clock of a phone may be wrong.
 - **The conversation goes through the shell's assistant** (`useKitAi`). Who answers, consent, limits and the choice
   of engine are the shell's; the app draws what the kit answers. It has no store, file or log.
-- **Three things it asks the hub itself**, in `use-home-reader.ts` alone: `ai-assist.getChatLooks`, what was looked at in
+- **What it asks the hub itself.** In `use-home-reader.ts`: `ai-assist.getChatLooks`, what was looked at in
   the home for an answer, `getHomeConsent`, which service online answers and whether the person's yes stands, and
-  `answerHomeConsent`, that yes, a no, or taking the yes back.
+  `answerHomeConsent`, that yes, a no, or taking the yes back, and `home-change.answer`, the yes or no to one card. In
+  `use-home-switches.ts`: the state of the switches it draws, and `switch.setState` for a tap on one.
   `__tests__/privacy.spec.ts` fails on any other call, and on a store, a file or a log.
 - **The model is apart from the screens.** `chat-model.ts` is a pure reducer (one run at a time, every event carries
   its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
@@ -267,6 +268,12 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
     values, table). A kind of a newer hub becomes "update the app". A name of the home is escaped before it enters a
     table, so it is never read as a link. What the hub could not read stands under the result, with the reason, also
     when there is nothing else to draw.
+  - **A proposed change** ([D1294](../../docs/decisions/adr-1294-an-assistant-proposes-a-change-and-the-persons-answer-to-the-card-makes-it.md)) is a
+    card under a finished answer (`ChangeCard.tsx`), made of the hub's data. Where it stands is in the conversation's
+    state by its token (`CardState`). "Done" is said only after the hub said it. When a yes was not heard the card says
+    that it may have been done and asks again: the hub answers a used token with how it ended.
+  - **The switches of the devices card** act at once. Their state is read again every 10 seconds, in one call for the
+    whole conversation, only while there is a switch in it.
   - **The question about the home.** The kit has no word for it and answers `error`; the app then asks the hub why, asks
     the person, tells the hub, and sends the same message again, once. An answer given after Stop sends nothing.
   - **Who answers.** While a service online answers through the hub, the line above the conversation names it. While a

@@ -64,8 +64,8 @@ function only reads, text inside it can change nothing.
 
 - A new function is a line beside a cap method, seen by MCP clients too. The set
   stays at twelve or fewer with at most three flat arguments.
-- A light function never writes. Commands from a conversation need a decision of
-  their own, with the person's confirmation in the app.
+- A light function never writes. It may propose a change, which the person makes
+  or refuses in the app (D1294).
 - The bounds (calls, rounds, time, characters) belong to the hub.
 - A model that cannot use functions answers as before.
 - An answer names what could not be read, in a field of its own. A function that

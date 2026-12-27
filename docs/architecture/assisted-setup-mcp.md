@@ -65,6 +65,9 @@ at most three flat arguments and a short answer (`home_devices`, `home_active`,
 `home_batteries`, `home_events`, `home_weather`, `home_calendar`, `home_energy`).
 MCP clients see them among the `ops` tools; the Chat app offers the same ones to
 the model a person talks to (`docs/architecture/ai-for-people.md`).
+The light tools with the effect `propose` (`home_switch`, `home_cover`,
+`home_temperature`, `home_run`) are for that app alone and are not in `mcp.listTools`:
+they answer a card a person has to confirm there (D1294).
 
 ## The tools
 

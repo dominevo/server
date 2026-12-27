@@ -18,6 +18,7 @@ applies-to:
   - packages/addon-ai/src/assist/home-free-answers.ts
   - packages/addon-ai/src/assist/chat-looks.ts
   - packages/types/src/capabilities/home-read.cap.ts
+  - packages/types/src/capabilities/home-change.cap.ts
   - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
   - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
 covers:
@@ -344,8 +345,8 @@ taken the last one.
 
 ## What a model may ask of the home
 
-In a conversation the model may use functions that read the home. The decision
-record is [D1290](../decisions/adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md).
+In a conversation the model may use functions that read the home, and others that
+propose a change of it (next section). The decision record of the first is [D1290](../decisions/adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md).
 
 | Function | Answers |
 | --- | --- |
@@ -396,6 +397,14 @@ can be started within 2 seconds, each with 4 seconds.
 
 **`home_events`** counts what a camera saw. Events that came from a sensor or
 from sound are left out.
+
+**A count that stopped at its limit** is told to the model as "200 or more",
+never as a figure alone.
+
+**The rules it is given.** Whatever it says about the home, also that something
+does not exist, has to come from a function called for that question. A model of the
+house is asked at a low temperature when its profile sets none (`HOME_TEMPERATURE`);
+a service online is not, since some refuse the setting.
 
 **The loop.** The model asks for a function, the hub runs it, the answer goes
 back, until the model answers in words. The bounds for one question: 5 calls,
@@ -475,6 +484,64 @@ reads a key from a file, `--kind` names a service that is not
 `openai-compatible`. The spec (`scripts/__tests__/assistant-tools-eval.spec.ts`)
 drives the same code with a scripted model, and the `typecheck` of
 `packages/addon-ai` covers the scripts.
+
+## What a model may propose to change
+
+The decision record is
+[D1294](../decisions/adr-1294-an-assistant-proposes-a-change-and-the-persons-answer-to-the-card-makes-it.md).
+A model changes nothing. It proposes, the hub answers with a card, and the person
+says yes or no to it in the app.
+
+| Function | Proposes |
+| --- | --- |
+| `home_switch` | lights and plain switches on or off, by name or by room |
+| `home_cover` | a shutter, blind, curtain or awning to a position |
+| `home_temperature` | the target of a thermostat, inside its own limits |
+| `home_run` | a scene, script, automation or Action the person may run |
+
+They are the methods of the `home-change` capability, with the MCP effect
+`propose`. Only the person's own assistant is offered them (`mcp.functionsFor`);
+`mcp.listTools` leaves them out.
+
+**The proposal.** The hub finds the devices as the person, checks that they may
+command them, reads how they are now and keeps the exact calls under a token:
+32 random bytes, in memory, two minutes, one use, for that person. When it is not
+clear what is meant, or there is nothing to do, it proposes nothing and says why
+(`which_one`, `already`, `not_allowed`, `by_hand` and others), so that the model
+asks back. A device's own name decides for covers and thermostats; the word of a
+kind alone means all of them only for lights and switches.
+
+**The answer.** `homeChange.answer({ token, confirm })` is taken from the person's
+own signed-in session. The token is used up before the first call, so two taps make
+one change, and a second answer gets the ending of the first. The calls go through
+the hub's own routers as that person: permissions, features and scopes are checked
+again. The end is `done`, `partly`, `failed`, `refused`, `declined` or `gone`.
+
+**What is never proposed by itself.** Locks, alarm panels, sirens, valves, water
+heaters, garage doors, gates and doors, a switch with a protective role, a power
+restart, an Action that asks for values or whose steps reach any of these, however
+deep. The role of a device decides. A cover or a switch without one, and a helper
+switch, is judged by its own name, the name of the device it belongs to and its room:
+with a word for a way in (garage, gate, door, entrance) it is `by_hand`, without one it
+is proposed like a shutter or a plain switch (`way-in.ts`). A light is never a way in. Of the climate devices only
+those of a room are proposed, never the cabin of a car nor the water of a heat pump.
+The same guards are asked again at the yes, for each device.
+
+**The exception.** A script, an automation or an Action whose steps the hub cannot
+read is proposed to everybody who may run it, with the notice "Your hub cannot see
+what it changes" on its card, and runs only when that person confirms. For an Action
+with readable steps the card says what they do: three commands with their devices,
+then how many more.
+
+**What the model reads.** The change and "waiting for the person to confirm",
+never the token nor an id. With the next question it reads what became of the last
+changes, fenced as data, and only when the home may go to that model. Three changes
+at most in one answer.
+
+**What is recorded.** Every command carries the person as its actor with
+`via: 'assistant'`; the device's history reads "<name>, through the assistant".
+The usage row of the conversation holds the names of the functions and how each
+ended, never what was asked.
 
 ## Languages
 
