@@ -2,8 +2,8 @@
  * Apps Aggregator — hub-local builtin that owns the singleton `apps` cap (D1096).
  *
  * Walks every `app-source` (collection) provider, stamps each app with the
- * provider's addon id and filters by the caller's role. The shell reads it; no
- * app id is spelled anywhere else.
+ * provider's addon id and the digests of its files (D1297), and filters by the
+ * caller's role. The shell reads it; no app id is spelled anywhere else.
  */
 import { readFile } from 'node:fs/promises'
 import {
@@ -19,6 +19,7 @@ import {
 import { installedCatalogLookup } from '@dominevo/types/node'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { aggregateApps, appSourcesOf, APPS_PER_SOURCE_TIMEOUT_MS } from './aggregate-apps.js'
+import { AppAssetStamper } from './app-asset-stamper.js'
 import { AppFaces } from './app-face.js'
 import { renderAppFaceImage } from './app-face-image.js'
 
@@ -111,17 +112,28 @@ export class AppsAggregatorAddon extends BaseAddon {
       render: renderAppFaceImage,
       keep: (record, png) => this.keepFace(record, png),
     })
+    const { addonAssetFile, addonAssetDigest } = this.ctx.kernel
+    const assets = new AppAssetStamper({
+      logger: this.ctx.logger,
+      fileOf: (addonId, asset) => addonAssetFile?.(addonId, asset) ?? null,
+      digestOf: async (file) => {
+        if (addonAssetDigest === undefined) throw new Error('no asset digests on this host')
+        return addonAssetDigest(file)
+      },
+    })
     const provider: IAppsAggregatorProvider = {
       listApps: async (input): Promise<readonly AppInfo[]> => {
         const sources = appSourcesOf(this.capabilities)
         const roster = await this.roster()
-        return aggregateApps(
+        const apps = await aggregateApps(
           sources,
           input.caller,
           this.ctx.logger,
           this.lastGood,
           (addonId) => roster.get(addonId)?.version,
         )
+        // After `lastGood`: a snapshot must never bring back the digest of an older file.
+        return assets.stamp(apps)
       },
       faceOf: (query) => faces.faceOf(query),
       // Badges follow after the shell lands (D1096); an honest empty answer.

@@ -10,12 +10,25 @@ import { CatalogLangSchema } from '../i18n/translation.js'
  * it may offer here (D1096). `listApps` is filtered by the caller's role.
  */
 
+/** What the hub read of one file it serves (D1297). */
+export const AppAssetDigestSchema = z.object({
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().positive(),
+})
+export type AppAssetDigest = z.infer<typeof AppAssetDigestSchema>
+
 /** One app as the shell receives it: the declaration, stamped with its provider. */
 export const AppInfoSchema = z.object({
   addonId: z.string(),
   /** Version of the package that owns `addonId`. Absent when the hub cannot say. */
   addonVersion: z.string().optional(),
   app: AppDeclarationSchema,
+  /**
+   * The digest of every file the entry names, keyed by the asset path exactly as the entry spells
+   * it. Written by the hub only. A missing key: the hub could not read that file. Absent: the entry
+   * names no file the hub serves, or is malformed.
+   */
+  assets: z.record(z.string(), AppAssetDigestSchema).optional(),
 })
 export type AppInfo = z.infer<typeof AppInfoSchema>
 

@@ -10,6 +10,9 @@ covers:
   - packages/addon-core-apps/src/**
   - packages/addon-net-tools/src/rn-app/**
   - server/backend/src/api/static/addon-asset-response.ts
+  - server/backend/src/api/static/addon-asset-route.ts
+  - server/backend/src/api/static/asset-digests.ts
+  - packages/system/src/builtins/apps-aggregator/app-asset-stamper.ts
   - scripts/check-viewer-kit-parity.ts
 last-verified: 2026-12-15
 ---
@@ -39,9 +42,9 @@ A runnable minimal example lives in the public examples repository:
 | Piece | Where | Owns |
 | --- | --- | --- |
 | `app-source` capability | `packages/types/src/capabilities/app-source.cap.ts` | the declaration: id, label, icon, `entry`, reach, role, required feature |
-| `apps` capability (hub) | `packages/types/src/capabilities/apps.cap.ts` | aggregates every provider's apps, filtered by the caller's role and features; stamps `addonId` |
+| `apps` capability (hub) | `packages/types/src/capabilities/apps.cap.ts` | aggregates every provider's apps, filtered by the caller's role and features; stamps `addonId` and the digests of the files the entry names (`assets`, D1297) |
 | The bundle | the addon's `dist/rn-app/index.{native,web}.js` | the app: one CommonJS function body that sets `exports.default` and `exports.hostApi` |
-| `/api/addon-assets/<addonId>/<path>` | `server/backend/src/main.ts`, policy in `server/backend/src/api/static/addon-asset-response.ts` | serves a file under the addon's asset root (an installed addon: only `assets/`, `dist/rn-app/` and its manifest `icon`, never `package.json` or server code; a builtin: `assets/<addonId>/` of the closure, D1203); refuses paths that leave it, traversal and symlink escape |
+| `/api/addon-assets/<addonId>/<path>` | `server/backend/src/api/static/addon-asset-route.ts`, policy in `server/backend/src/api/static/addon-asset-response.ts` | serves a file under the addon's asset root (an installed addon: only `assets/`, `dist/rn-app/` and its manifest `icon`, never `package.json` or server code; a builtin: `assets/<addonId>/` of the closure, D1203); refuses paths that leave it, traversal and symlink escape |
 | The viewer's plugin host | `viewer/src/plugins/` | download, cache, host API check, evaluation, mount |
 | `@dominevo/viewer-kit` | host module, types in `packages/viewer-kit` | everything an app draws or asks of the hub |
 | `dominevo-develop build-rn-plugin` | `packages/develop/src/rn-plugin` | turns the app's TSX into the two bundles |
@@ -109,6 +112,29 @@ What each step guarantees:
   `ScrollView` or an unpadded list in an rn-app fails `scripts/check-rn-app-scroll-inset.ts`; a horizontal
   strip or a sheet body carries `// scroll-inset-ok: <reason>`. The bar is absent while a
   pushed screen hides it, and the inset is then 0.
+
+### The digest of what the hub serves
+
+`apps.listApps` carries, next to each `rn-plugin` app, `assets`: for every file the entry names, its
+`{ sha256, bytes }`, keyed by the path exactly as the entry spells it (D1297). The hub reads the file
+its asset route would serve and never takes the value from the addon, so the digest stays true after
+a package is deployed by hand over the same version. A missing key means the hub could not read that
+file, or not within a second; the hub logs `app asset has no digest` with the addon, the path and the
+reason, once per change. The rest of the list is not affected. An app that names no hub file has no
+`assets`, and neither has any app on a hub older than this.
+
+`GET /api/addon-assets/<addonId>/<path>?sha256=<64 lowercase hex>` asks for exactly those bytes:
+
+| Answer | When | Cache |
+| --- | --- | --- |
+| 200 and the file | the bytes sent have that digest | `public, max-age=31536000, immutable` |
+| 409 `{ error, reason: "sha256-mismatch" }` | the file is another build: list the apps again | `no-store` |
+| 400 `{ error, reason: "invalid-sha256" }` | the parameter is malformed or repeated | `no-store` |
+
+The digest is of the file, not of the gzip or brotli body it may travel in. A path the route does not
+serve answers 403 or 404 as without the parameter. Without the parameter nothing changed, and a hub
+that does not know it ignores it, so a client hashes what it received in any case. The viewer does not
+use `assets` or the parameter yet.
 
 ### The refusal paths
 

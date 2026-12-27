@@ -198,8 +198,18 @@ export {
   JobUpdateInputSchema,
   jobsCapability,
 } from './jobs.cap.js'
-export type { AppInfo, AppNavBadge, IAppsAggregatorProvider } from './apps.cap.js'
-export { AppInfoSchema, AppNavBadgeSchema, appsCapability } from './apps.cap.js'
+export type {
+  AppAssetDigest,
+  AppInfo,
+  AppNavBadge,
+  IAppsAggregatorProvider,
+} from './apps.cap.js'
+export {
+  AppAssetDigestSchema,
+  AppInfoSchema,
+  AppNavBadgeSchema,
+  appsCapability,
+} from './apps.cap.js'
 export type { IAddonPagesAggregatorProvider } from './addon-pages.cap.js'
 export { AddonPageInfoSchema, addonPagesCapability } from './addon-pages.cap.js'
 export type { IAddonPagesSourceProvider } from './addon-pages-source.cap.js'

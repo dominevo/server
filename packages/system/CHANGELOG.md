@@ -349,6 +349,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reading many calendars for a question about the home ends in time, and the calendars that were not read are named
 - A push to the app carries the question about a zone count when there is no picture to correct
 - The hub reads the names of a dishwasher's programmes for the app's own device page.
+- The app list says the SHA-256 and the size of every file of an installed app, read by the hub from the file it serves, so it stays right after an add-on is replaced under the same version.
 
 ### Removed
 

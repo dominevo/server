@@ -1,3 +1,4 @@
+import type { AppAssetDigest } from '../capabilities/apps.cap.js'
 import type { z } from 'zod'
 import type { DefinedAddonEvent } from '../events/addon-event-kinds.js'
 import type { FetchDeviceOptions } from '../device/device-context.js'
@@ -457,6 +458,11 @@ export interface IKernelServices {
    * `null` when it serves none (hub only). For a hub builtin that needs the picture itself.
    */
   readonly addonAssetFile?: (addonId: string, assetPath: string) => string | null
+  /**
+   * The digest of a file `addonAssetFile` returned, from the memo the asset route shares (hub only,
+   * D1297). Rejects when the file cannot be read, is empty, or keeps changing under the read.
+   */
+  readonly addonAssetDigest?: (file: string) => Promise<AppAssetDigest>
   /**
    * Told every time a register frame of a hub child changed the device-scoped
    * native caps that child lists (hub only; a direct call, not a bus event, so

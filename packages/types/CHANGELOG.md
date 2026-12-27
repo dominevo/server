@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A climate device shows its swing switches whenever it reports them, and a media player that only says it is on has a Play button on its page.
 - A kind of notification rule can say who it is for (audience) and explain itself in full (help)
 - The question a device control asks before it runs is exported to clients
+### Changed
+
+- The app list can carry the SHA-256 and the size of every file an app is made of.
 
 ## [0.1.164] - 2026-12-27
 

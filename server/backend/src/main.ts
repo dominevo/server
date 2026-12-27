@@ -143,7 +143,7 @@ import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
 import { markSseRequestNoCompression } from './api/sse-no-compression.js'
 import { registerWebResponseReply } from './api/web-response-reply.js'
-import { readAddonAssetResponse, resolveAddonAssetFile } from './api/static/addon-asset-response'
+import { registerAddonAssetRoute } from './api/static/addon-asset-route'
 import { registerFramePolicy } from './api/static/frame-policy'
 import {
   resolvePrecompressedAsset,
@@ -1441,52 +1441,11 @@ async function bootstrap() {
 
     // Serve static assets (icons, native app bundles) from an addon's asset root
     // (`getAddonAssetRoot`): the package dir, or `assets/<id>/` for a builtin.
-    const assetLogger = loggingService.createLogger('addon-assets')
-    const refusedAssetKeys = new Set<string>()
-    let refusedAssetKeysFullLogged = false
-    fastify.get<{ Params: { addonId: string; '*': string } }>(
-      '/api/addon-assets/:addonId/*',
-      async (request, reply) => {
-        const { addonId } = request.params
-        const assetPath = request.params['*'] ?? ''
-
-        const root = addonRegistry.getAddonAssetRoot(addonId)
-        if (!root) {
-          return reply.code(404).send({ error: 'Addon not found' })
-        }
-
-        const resolved = resolveAddonAssetFile(root, assetPath)
-        if (!resolved.ok) {
-          if (resolved.reason === 'not-found') {
-            return reply.code(404).send({ error: 'Asset not found' })
-          }
-          const refusedKey = `${addonId}|${resolved.reason}|${assetPath}`
-          if (refusedAssetKeys.has(refusedKey)) {
-            // already logged
-          } else if (refusedAssetKeys.size < 256) {
-            refusedAssetKeys.add(refusedKey)
-            assetLogger.debug('addon asset path refused', {
-              tags: { addonId },
-              meta: { reason: resolved.reason, path: assetPath },
-            })
-          } else if (!refusedAssetKeysFullLogged) {
-            refusedAssetKeysFullLogged = true
-            assetLogger.debug(
-              'addon asset refusals: dedupe table full, further refusals are not logged',
-              {
-                tags: { addonId },
-              },
-            )
-          }
-          return reply.code(403).send({ error: 'Access denied' })
-        }
-        const filePath = resolved.file
-
-        const asset = readAddonAssetResponse(filePath, request.headers['if-none-match'])
-        for (const [name, value] of Object.entries(asset.headers)) reply.header(name, value)
-        return reply.code(asset.status).send(asset.body)
-      },
-    )
+    registerAddonAssetRoute(fastify, {
+      rootOf: (addonId) => addonRegistry.getAddonAssetRoot(addonId),
+      digests: addonRegistry.assetDigests,
+      logger: loggingService.createLogger('addon-assets'),
+    })
 
     // ── SSO finish + browser handoff ────────────────────────────────
     // OIDC redirects to the finish with an HMAC-signed, single-use LOGIN

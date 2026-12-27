@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import type { AssetDigests } from './asset-digests'
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.svg': 'image/svg+xml',
@@ -30,9 +31,12 @@ const REVALIDATED_EXTENSIONS: ReadonlySet<string> = new Set([
 
 const DAY_CACHE_CONTROL = 'public, max-age=86400'
 const REVALIDATE_CACHE_CONTROL = 'no-cache'
+/** The URL names the bytes, so they never change under it. */
+const PINNED_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+const SHA256_HEX = /^[0-9a-f]{64}$/
 
 export interface AddonAssetResponse {
-  readonly status: 200 | 304
+  readonly status: 200 | 304 | 400 | 409
   readonly headers: Readonly<Record<string, string>>
   /** Absent on a 304. */
   readonly body?: Buffer
@@ -73,6 +77,42 @@ export function readAddonAssetResponse(
   const headers = { ...base, 'cache-control': REVALIDATE_CACHE_CONTROL, etag }
   if (matchesEtag(ifNoneMatch, etag)) return { status: 304, headers }
   return { status: 200, headers, body }
+}
+
+function refusal(status: 400 | 409, reason: string, error: string): AddonAssetResponse {
+  return {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    body: Buffer.from(JSON.stringify({ error, reason })),
+  }
+}
+
+/**
+ * The answer to `?sha256=`: those exact bytes, or a refusal (D1297). The memo only spares the read
+ * of a file already known to be another build; the bytes that ARE sent are always hashed
+ * themselves, because an update can replace the file between a check and the read.
+ */
+export async function readPinnedAddonAssetResponse(
+  filePath: string,
+  sha256: unknown,
+  digests: Pick<AssetDigests, 'peek'>,
+): Promise<AddonAssetResponse> {
+  if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256)) {
+    return refusal(400, 'invalid-sha256', 'sha256 must be 64 lowercase hex characters')
+  }
+  const mismatch = refusal(409, 'sha256-mismatch', 'The asset is not the build asked for')
+  const known = await digests.peek(filePath)
+  if (known !== null && known.sha256 !== sha256) return mismatch
+  const body = await fs.promises.readFile(filePath)
+  if (createHash('sha256').update(body).digest('hex') !== sha256) return mismatch
+  return {
+    status: 200,
+    headers: {
+      'content-type': addonAssetContentType(path.extname(filePath)),
+      'cache-control': PINNED_CACHE_CONTROL,
+    },
+    body,
+  }
 }
 
 /**

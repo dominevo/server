@@ -135,6 +135,7 @@ import { startDailyReap, type CredentialTokenService } from '../auth/credential-
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
 import { type AddonAssetRoot, resolveAddonAssetFile } from '../../api/static/addon-asset-response'
+import { AssetDigests } from '../../api/static/asset-digests'
 import { LEGACY_SYSTEM_PACKAGE_NAME } from '../../legacy-package-names'
 import { decidePrune, prunePlacementLeftovers } from './prune-misplaced-addons.js'
 import {
@@ -2900,6 +2901,9 @@ export class AddonRegistryService {
     return this.findAddonDirOnDisk(id)
   }
 
+  /** The one memo of asset digests: the `apps` list and the asset route read the same (D1297). */
+  readonly assetDigests = new AssetDigests()
+
   /**
    * The ONE resolver of what `/api/addon-assets/<id>/...` may serve. A builtin's
    * package is the whole framework closure, so it is confined to
@@ -4143,6 +4147,7 @@ export class AddonRegistryService {
           const found = root === null ? null : resolveAddonAssetFile(root, assetPath)
           return found?.ok === true ? found.file : null
         },
+        addonAssetDigest: (file: string) => this.assetDigests.digestOf(file),
         // D3: handshake-fed native-cap view of the whole cluster. Backed by
         // `HubNodeRegistry.listNativeCapEntries()` populated by every
         // `$hub.registerNode` re-handshake. Used by device-manager as the

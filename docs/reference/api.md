@@ -2365,7 +2365,7 @@
 
 ### `apps` → `apps.*`
 
-- **Source:** `packages/types/src/capabilities/apps.cap.ts:29`
+- **Source:** `packages/types/src/capabilities/apps.cap.ts:42`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppsAggregatorProvider`
