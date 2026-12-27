@@ -11,13 +11,22 @@ export type CalendarSheet =
   | { readonly kind: 'closed' }
   | { readonly kind: 'day'; readonly dayMs: number }
   | { readonly kind: 'detail'; readonly event: CalendarEvent }
-  | { readonly kind: 'form'; readonly initial: EventFormState; readonly editing: CalendarEvent | null }
+  | {
+      readonly kind: 'form'
+      readonly initial: EventFormState
+      readonly editing: CalendarEvent | null
+    }
 
 export const SHEET_CLOSED: CalendarSheet = { kind: 'closed' }
 
 /** What a tap on an event opens: the edit form when the session may update it, else the read-only detail. */
-export function sheetForEvent(event: CalendarEvent, calendar: CalendarEntry | undefined, canEditFeature: boolean): CalendarSheet {
-  if (canEditFeature && canWrite(calendar, 'update')) return { kind: 'form', initial: stateFromEvent(event), editing: event }
+export function sheetForEvent(
+  event: CalendarEvent,
+  calendar: CalendarEntry | undefined,
+  canEditFeature: boolean,
+): CalendarSheet {
+  if (canEditFeature && canWrite(calendar, 'update'))
+    return { kind: 'form', initial: stateFromEvent(event), editing: event }
   return { kind: 'detail', event }
 }
 

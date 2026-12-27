@@ -20,11 +20,16 @@ export interface SectionListInput {
 }
 
 export function sectionIds({ wide, notifyAbsent }: SectionListInput): readonly CalendarSectionId[] {
-  return ALL_SECTIONS.filter((id) => !(id === 'calendars' && wide) && !(id === 'notify' && notifyAbsent))
+  return ALL_SECTIONS.filter(
+    (id) => !(id === 'calendars' && wide) && !(id === 'notify' && notifyAbsent),
+  )
 }
 
 /** The section to show: the wanted one while it exists, the first one otherwise (the window became wide on "Calendars"). */
-export function shownSection(wanted: CalendarSectionId, ids: readonly CalendarSectionId[]): CalendarSectionId {
+export function shownSection(
+  wanted: CalendarSectionId,
+  ids: readonly CalendarSectionId[],
+): CalendarSectionId {
   return ids.includes(wanted) ? wanted : FIRST_SECTION
 }
 
