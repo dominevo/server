@@ -6,6 +6,11 @@ import { CircleHelp, CircleSlash, CloudOff, type LucideIcon, RefreshCw } from 'l
 import { createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
+import type { GridSize } from '../model/layout'
+import { CompactTile, type CompactTileProps } from './CompactTile'
+import { LargeControls } from './large/LargeControls'
+import { largeFormFor } from './large/large-form'
+import { PlayerTile } from './large/PlayerTile'
 import { TileControls } from './TileControls'
 import {
   IconTile,
@@ -84,6 +89,10 @@ export interface TileCardProps {
   readonly look?: DashboardWidgetLook | undefined
   /** What the line says instead of a state nobody knows, for what has no state (a scene). */
   readonly restingLine?: string | undefined
+  /** In cells, for a widget that changes its form with its size. */
+  readonly size?: GridSize
+  /** In one cell: what its one line says. */
+  readonly compact?: CompactTileProps['line'] | undefined
 }
 
 /** "On · 60%": the state and the value, once each. */
@@ -97,7 +106,7 @@ const isResting = ({ tone }: DeviceTile, lit: boolean): boolean =>
   !lit && tone !== 'danger' && tone !== 'warning'
 
 export function TileCard(props: TileCardProps): ReactNode {
-  const { deviceId, tile, title, look, restingLine } = props
+  const { deviceId, tile, title, look, restingLine, size: cells, compact } = props
   const { t } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const { ref, size } = useElementSize<HTMLDivElement>()
@@ -105,6 +114,17 @@ export function TileCard(props: TileCardProps): ReactNode {
   const hidden = useContext(ControlsHidden)
   const name = title ?? tile.name
   if (tile.state === 'offline') {
+    if (compact) {
+      return (
+        <CompactTile
+          look="offline"
+          icon={<IconTile icon={CloudOff} className={UNKNOWN_ICON} />}
+          name={name}
+          value={t('dashboards.tile.offline')}
+          line={compact}
+        />
+      )
+    }
     return (
       <MissingTile look="offline" icon={CloudOff} name={name} line={t('dashboards.tile.offline')} />
     )
@@ -114,39 +134,78 @@ export function TileCard(props: TileCardProps): ReactNode {
   const line =
     tile.state === 'unknown'
       ? (restingLine ?? t('dashboards.tile.unknown'))
-      : knownLine(tile) || restingLine
+      : knownLine(tile) || (restingLine ?? '')
   const accent = isResting(tile, lit) ? look?.accent : undefined
   const shown = shownControls(
     tile,
     size ? size.width - PADDING_PX : Number.POSITIVE_INFINITY,
     size?.height ?? 0,
   )
+  const frame = unknown ? 'unknown' : lit ? 'lit' : 'plain'
+  const iconTile = (
+    // The icon of a lock or a door shows a state: an unknown one is a question mark.
+    <IconTile
+      icon={unknown ? CircleHelp : icon}
+      className={unknown ? UNKNOWN_ICON : accent ? TONE_FILL[accent] : toneClass(tile.tone, lit)}
+    />
+  )
+  if (compact) {
+    // One thing in one line: the value says more than the word for the state beside it.
+    const value = tile.value?.text ?? ''
+    return (
+      <CompactTile
+        look={frame}
+        icon={iconTile}
+        name={name}
+        value={unknown || value === '' || value === '—' ? line : value}
+        line={compact}
+      />
+    )
+  }
+  const said =
+    commands.problem === null ? (
+      line
+    ) : (
+      <span role="status" className="text-danger">
+        {commands.problem}
+      </span>
+    )
+  const form = cells ? largeFormFor(tile, cells) : null
+  if (form === 'player') {
+    return (
+      <PlayerTile
+        tile={tile}
+        deviceId={deviceId}
+        commands={commands}
+        icon={iconTile}
+        name={name}
+        nameHidden={look?.title === 'hidden'}
+        line={said}
+        problem={commands.problem !== null}
+        controlsHidden={hidden}
+      />
+    )
+  }
   return (
     <TileFrame
       ref={ref}
-      look={unknown ? 'unknown' : lit ? 'lit' : 'plain'}
-      icon={
-        // The icon of a lock or a door shows a state: an unknown one is a question mark.
-        <IconTile
-          icon={unknown ? CircleHelp : icon}
-          className={
-            unknown ? UNKNOWN_ICON : accent ? TONE_FILL[accent] : toneClass(tile.tone, lit)
-          }
-        />
-      }
+      look={frame}
+      icon={iconTile}
       name={name}
       nameHidden={look?.title === 'hidden'}
-      line={
-        commands.problem === null ? (
-          line
-        ) : (
-          <span role="status" className="text-danger">
-            {commands.problem}
-          </span>
-        )
-      }
+      line={said}
     >
-      {!hidden && <TileControls tile={tile} commands={commands} shown={shown} />}
+      {hidden ? null : form !== null && cells ? (
+        <LargeControls
+          form={form}
+          size={cells}
+          tile={tile}
+          deviceId={deviceId}
+          commands={commands}
+        />
+      ) : (
+        <TileControls tile={tile} commands={commands} shown={shown} />
+      )}
     </TileFrame>
   )
 }
@@ -154,6 +213,7 @@ export function TileCard(props: TileCardProps): ReactNode {
 export interface TileOfDeviceProps {
   readonly deviceId: number | undefined
   readonly title?: string | undefined
+  readonly compact?: CompactTileProps['line'] | undefined
   readonly children: (tile: DeviceTile, deviceId: number) => ReactNode
 }
 
@@ -164,26 +224,31 @@ export function Waiting(): ReactNode {
 type WithoutTile = Exclude<TileRead['status'], 'ok'>
 
 /** What a widget draws while it has no tile; `children` draws the tile. */
-export function TileOfDevice({ deviceId, title, children }: TileOfDeviceProps): ReactNode {
+export function TileOfDevice(props: TileOfDeviceProps): ReactNode {
+  const { deviceId, title, compact, children } = props
   const { t } = useTranslation()
   const { reload } = usePageTilesContext()
   const read = useTile(deviceId)
   if (read.status === 'ok' && deviceId !== undefined) return children(read.tile, deviceId)
+  const name = title ?? t('dashboards.tile.device')
+  const missing = (icon: LucideIcon, value: string, link?: ReactNode): ReactNode =>
+    compact ? (
+      <CompactTile
+        look="missing"
+        icon={<IconTile icon={icon} className={UNKNOWN_ICON} />}
+        name={name}
+        value={value}
+        line={compact}
+      >
+        {link}
+      </CompactTile>
+    ) : (
+      <MissingTile icon={icon} name={name} line={link ?? value} />
+    )
   const drawn: Readonly<Record<WithoutTile, ReactNode>> = {
     pending: <Waiting />,
-    failed: (
-      <MissingTile
-        icon={RefreshCw}
-        name={title ?? t('dashboards.tile.device')}
-        line={<NotReadLink onPress={reload} />}
-      />
-    ),
-    gone: (
-      <MissingTile
-        name={title ?? t('dashboards.tile.device')}
-        line={t('dashboards.tile.unavailable')}
-      />
-    ),
+    failed: missing(RefreshCw, t('dashboards.tile.notRead'), <NotReadLink onPress={reload} />),
+    gone: missing(CircleSlash, t('dashboards.tile.unavailable')),
   }
   return read.status === 'ok' ? null : drawn[read.status]
 }

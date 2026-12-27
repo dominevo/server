@@ -74,7 +74,7 @@ export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
         drawnFrom={[widget, ...answers]}
         fallback={(retry) => <CrashedWidget widget={widget} retry={retry} />}
       >
-        {Core ? <Core widget={widget} /> : <AddonWidget widget={widget} size={size} />}
+        {Core ? <Core widget={widget} size={size} /> : <AddonWidget widget={widget} size={size} />}
       </CellBoundary>
     </TapCell>
   )

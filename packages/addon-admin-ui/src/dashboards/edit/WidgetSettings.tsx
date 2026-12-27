@@ -7,10 +7,12 @@ import {
 } from '@dominevo/types'
 import { autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
 import { DeviceValuePicker, FormField, Select } from '@dominevo/ui-library'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageTilesContext } from '../data/page-tiles'
 import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
+import { largeSizesOf } from '../widgets/large/large-form'
 import { coreWidgetOf } from '../widgets/registry'
 import { autoName } from '../widgets/rule-texts'
 import { AutoListFields } from './AutoListFields'
@@ -59,6 +61,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const [deviceId] = devices
   const [config, setConfig] = useState(widget.config)
   const auto = autoWidgetOf(widget)
+  const tiles = useContext(PageTilesContext)
   const [found, setFound] = useState<ResolvedWidget | null>(null)
   const cells = picked ?? fittingSize(found, columns) ?? size
   const ownName = autoName({ ...widget, config }, { t, language: i18n.language }) ?? props.ownName
@@ -67,7 +70,15 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     setConfig((old) => withSetting(old, key, value))
 
   const core = coreWidgetOf(widget)
-  const offered = (core?.sizes ?? []).filter(({ w }) => w <= columns)
+  const read = deviceId === undefined ? undefined : tiles?.tileOf(deviceId)
+  // The sizes of its large control: only what the hub offers of the device can tell them.
+  const large =
+    widget.widgetId === 'device-tile' && read?.status === 'ok' ? largeSizesOf(read.tile) : []
+  const own = core?.sizes ?? []
+  const offered = [
+    ...own,
+    ...large.filter((one) => !own.some((other) => sizeKey(other) === sizeKey(one))),
+  ].filter(({ w }) => w <= columns)
   // The one it was dragged to is a size like the others.
   const sizes = offered.some((one) => sizeKey(one) === sizeKey(cells))
     ? offered
@@ -130,6 +141,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       {auto === null && (
         <WidgetFields
           widget={{ ...widget, config, devices }}
+          size={cells}
           isAdmin={isAdmin}
           onChange={setSetting}
         />

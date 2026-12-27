@@ -16443,6 +16443,11 @@
         "computed-value": {
           "title": "Computed value",
           "description": "One number out of several devices: a sum, a mean, how many are on"
+        },
+        "large-control": {
+          "title": "Large control",
+          "description": "Brightness, position, temperature, volume or modes",
+          "pick": "Which device?"
         }
       },
       "settings": {
@@ -16489,7 +16494,10 @@
         "noCalendarChosen": "With none chosen it shows all of them.",
         "cameras": "Cameras",
         "noMore": "At most {{most}}.",
-        "oneCamera": "Choose at least one camera."
+        "oneCamera": "Choose at least one camera.",
+        "line": "Line under the icon",
+        "lineValue": "Value",
+        "lineName": "Name"
       },
       "problem": {
         "title": "The changes were not saved",
@@ -16829,6 +16837,17 @@
         "to": "To",
         "angle": "Direction"
       }
+    },
+    "large": {
+      "level": "Level",
+      "position": "How far open",
+      "speed": "Speed",
+      "volume": "Volume",
+      "colour": "Colour",
+      "mode": "Mode",
+      "target": "Target temperature",
+      "temperature": "Temperature",
+      "now": "now {{value}}"
     }
   },
   "apps": {

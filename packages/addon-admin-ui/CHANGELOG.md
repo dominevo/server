@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a press on a device, also in an automatic list, opens its card, unless something else was chosen for the widget.
 - The form of a notification rule shows the full explanation of its kind, when the addon gives one
 - Dashboards: the detail of a camera shows its picture, for everyone the camera is shared with, and a press on it opens the live view
+- Dashboards: a device can be one small cell, with its value or its name under the icon
+- Dashboards: large controls for lights, covers, thermostats, fans, players, locks, vacuums and alarms; pick Large control in the catalogue, or make the widget of the device larger
 
 ### Fixed
 

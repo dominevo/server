@@ -13,7 +13,7 @@ import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
 import { CORE_WIDGETS } from '../widgets/registry'
-import { needsDevice, offerOf, sizeOf, startConfigOf, type WidgetOffer } from './offers'
+import { needsDevice, offerOf, sizeOf, startConfigOf, type WidgetOffer, widgetIdOf } from './offers'
 import type { Editor } from './use-editor'
 
 /** `sectionId` is null when the person did not say which section. */
@@ -55,10 +55,16 @@ const targetOf = (page: DashboardPage, sectionId: string | null): DashboardSecti
   page.sections.find(({ id }) => id === sectionId) ?? page.sections.at(-1)
 
 const widgetOf = (
-  { source, id }: WidgetOffer,
+  offer: WidgetOffer,
   devices: readonly number[],
   config: DashboardWidget['config'] = {},
-): DashboardWidget => ({ id: newId(), source, widgetId: id, devices: [...devices], config })
+): DashboardWidget => ({
+  id: newId(),
+  source: offer.source,
+  widgetId: widgetIdOf(offer),
+  devices: [...devices],
+  config,
+})
 
 /** `sectionInView` is asked when a person adds without saying where, and no widget is selected. */
 export function useAdditions(

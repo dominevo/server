@@ -2158,3 +2158,15 @@ Its sliders are the library's `ValueBar`: on a page that scrolls the first movem
 the finger decides, and a scroll that starts on a bar never changes the device.
 The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
 `camera` widget is made of, so both ask for a still, and open the live view, by the same rules.
+**Size is the form of a device tile** (planning#1675). There is no widget of its own for a large
+control: `device-tile` in one cell is an icon with one line under it (`CompactTile`, the setting
+`line` picks the value or the name, the other is read out), and from the size its device allows it
+is a large control (`dashboards/widgets/large/`). `formOf` in `large-form.ts` picks the form from
+what the hub offers on the tile (`thermal`, `secondary`, `rowActions`), never from the type of the
+device; a tile that offers none stays a plain one at any size. A person who may only look gets no
+controls from the hub, so they get the plain tile. What no tile carries is read from `getDetail`
+(colours, the steps and the direction of a fan) or from the slice the device card reads (the cover
+and title of a player, all the modes of a panel). A large button asks what the main action of the
+tile asks (`askAction` in `Pad.tsx`), and a garage, a gate or a door shows its position without a
+bar to move. The dial is a drawing: only its two buttons change the target.
+`npm run ui:shots:bars` puts a finger on every bar in Chromium (real touches) and WebKit.

@@ -16465,6 +16465,11 @@
         "computed-value": {
           "title": "Valore calcolato",
           "description": "Un numero da più dispositivi: una somma, una media, quanti sono accesi"
+        },
+        "large-control": {
+          "title": "Controllo grande",
+          "description": "Luminosità, posizione, temperatura, volume o modalità",
+          "pick": "Quale dispositivo?"
         }
       },
       "settings": {
@@ -16511,7 +16516,10 @@
         "noCalendarChosen": "Se non ne scegli nessuno, li mostra tutti.",
         "cameras": "Telecamere",
         "noMore": "Al massimo {{most}}.",
-        "oneCamera": "Scegli almeno una telecamera."
+        "oneCamera": "Scegli almeno una telecamera.",
+        "line": "Riga sotto l'icona",
+        "lineValue": "Valore",
+        "lineName": "Nome"
       },
       "problem": {
         "title": "Le modifiche non sono state salvate",
@@ -16851,6 +16859,17 @@
         "to": "A",
         "angle": "Direzione"
       }
+    },
+    "large": {
+      "level": "Livello",
+      "position": "Apertura",
+      "speed": "Velocità",
+      "volume": "Volume",
+      "colour": "Colore",
+      "mode": "Modalità",
+      "target": "Temperatura obiettivo",
+      "temperature": "Temperatura",
+      "now": "ora {{value}}"
     }
   },
   "apps": {

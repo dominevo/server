@@ -1,9 +1,13 @@
 /** The settings of a chart: its reading belongs to its device. */
+import type { DeviceTile } from '@dominevo/types'
 import type { DashboardPage } from '@dominevo/types/client'
 import type { DeviceScopeListProps } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { dimmerOn } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
+import { reading } from '../../__fixtures__/tiles'
+import { PageTilesContext } from '../../data/page-tiles'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
 
 vi.mock('../../data/use-calendars', () => ({
@@ -261,5 +265,66 @@ describe('a widget of several cameras', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(onDone).not.toHaveBeenCalled()
     expect(screen.getByText('Choose at least one camera.')).toBeTruthy()
+  })
+})
+
+function tileSettings(shown: DeviceTile, size: WidgetSettingsProps['size']) {
+  const onDone = vi.fn<(change: WidgetChange) => void>()
+  const nothing = (): void => undefined
+  render(
+    <PageTilesContext.Provider
+      value={{
+        tileOf: () => ({ status: 'ok', tile: shown }),
+        stale: false,
+        connected: true,
+        reload: nothing,
+        replace: nothing,
+        settle: nothing,
+      }}
+    >
+      <WidgetSettings
+        widget={widget('tile0001', 'device-tile', [101])}
+        name="Lamp"
+        ownName="Lamp"
+        pages={[]}
+        size={size}
+        columns={4}
+        editing={EDITING}
+        onDone={onDone}
+        onClose={nothing}
+      />
+    </PageTilesContext.Provider>,
+  )
+  const pick = (field: string | RegExp, label: RegExp): void => {
+    fireEvent.click(screen.getByRole('combobox', { name: field }))
+    fireEvent.click(screen.getByRole('option', { name: label }))
+  }
+  const sizes = (): readonly (string | null)[] => {
+    fireEvent.click(screen.getByRole('combobox', { name: /^Size/ }))
+    return screen.getAllByRole('option').map((one) => one.textContent)
+  }
+  return { onDone, pick, sizes }
+}
+
+it('a tile offers the size of its large control, when its device has one', () => {
+  const tall = /^2 .* 3/
+  const { sizes } = tileSettings(dimmerOn(101), { w: 2, h: 1 })
+  expect(sizes().filter((one) => tall.test(one ?? ''))).toHaveLength(1)
+  cleanup()
+  const plain = tileSettings(reading(101, 'temperature', 'Bath', '21°'), { w: 2, h: 1 })
+  expect(plain.sizes().filter((one) => tall.test(one ?? ''))).toHaveLength(0)
+})
+
+it('in one cell it asks which line to show, and stores the choice', () => {
+  const { onDone, pick } = tileSettings(dimmerOn(101), { w: 2, h: 1 })
+  const field = 'Line under the icon'
+  expect(screen.queryByRole('combobox', { name: field })).toBeNull()
+  pick(/^Size/, /^1 .* 1/)
+  expect(screen.getByRole('combobox', { name: field }).textContent).toContain('Value')
+  pick(field, /Name/)
+  fireEvent.click(screen.getByRole('button', { name: /Done/ }))
+  expect(onDone.mock.calls[0]?.[0]).toMatchObject({
+    config: { line: 'name' },
+    size: { w: 1, h: 1 },
   })
 })

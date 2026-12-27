@@ -15,10 +15,10 @@ import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
 import { SensorChartWidget } from './SensorChartWidget'
-import type { CoreWidgetProps } from './widget-props'
+import type { SizedWidgetProps } from './widget-props'
 
 export interface CoreWidgetDefinition {
-  readonly component: ComponentType<CoreWidgetProps>
+  readonly component: ComponentType<SizedWidgetProps>
   /** The sizes offered when it is added, in cells; it can be drawn at any size. */
   readonly sizes: readonly GridSize[]
   readonly defaultSize: GridSize
@@ -45,10 +45,11 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     usualTap: 'card',
     named: true,
     icon: 'device',
-    sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
+    // And the sizes of its large control, which depend on the device (`large/large-form.ts`).
+    sizes: [size(1, 1), size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
     // Two beside each other in half a page, whatever the size of the page.
     defaultSize: size(2, 1),
-    configSchema: z.object(TITLE),
+    configSchema: z.object({ ...TITLE, line: z.enum(['value', 'name']).optional() }),
   },
   camera: {
     component: CameraWidget,
@@ -86,7 +87,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     usualTap: 'card',
     named: true,
     icon: 'device',
-    sizes: [size(3, 1), size(4, 1), size(4, 2)],
+    sizes: [size(3, 1), size(4, 1), size(4, 2), size(4, 3)],
     defaultSize: size(4, 1),
     configSchema: z.object(TITLE),
   },

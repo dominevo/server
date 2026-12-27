@@ -11,12 +11,15 @@ import {
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCalendars } from '../data/use-calendars'
+import type { GridSize } from '../model/layout'
 import { listSetting, textSetting } from '../widgets/widget-props'
 import type { withSetting } from './widget-options'
 
 export interface WidgetFieldsProps {
   /** With the settings and the device as chosen so far. */
   readonly widget: DashboardWidget
+  /** As chosen so far, in cells. */
+  readonly size: GridSize
   readonly isAdmin: boolean
   readonly onChange: (key: string, value: Parameters<typeof withSetting>[2]) => void
 }
@@ -40,6 +43,25 @@ function SeriesField({ widget, onChange }: WidgetFieldsProps): ReactNode {
           { value: '', label: t('dashboards.edit.settings.mainSeries') },
           ...kept.map(({ key, displayName }) => ({ value: key, label: displayName })),
           ...(unknown ? [{ value, label: value }] : []),
+        ]}
+      />
+    </FormField>
+  )
+}
+
+/** In one cell there is room for one line. */
+function LineField({ widget, onChange }: WidgetFieldsProps): ReactNode {
+  const { t } = useTranslation()
+  const label = t('dashboards.edit.settings.line')
+  return (
+    <FormField label={label}>
+      <Select
+        aria-label={label}
+        value={textSetting(widget, 'line') === 'name' ? 'name' : 'value'}
+        onChange={({ target }) => onChange('line', target.value === 'name' ? 'name' : '')}
+        options={[
+          { value: 'value', label: t('dashboards.edit.settings.lineValue') },
+          { value: 'name', label: t('dashboards.edit.settings.lineName') },
         ]}
       />
     </FormField>
@@ -135,8 +157,10 @@ function CalendarsField({ widget, onChange }: WidgetFieldsProps): ReactNode {
 const NOTE_LENGTH = 4000
 
 export function WidgetFields(props: WidgetFieldsProps): ReactNode {
-  const { widget, isAdmin } = props
+  const { widget, size, isAdmin } = props
   switch (widget.widgetId) {
+    case 'device-tile':
+      return size.w === 1 ? <LineField {...props} /> : null
     case 'camera':
       return <FitField {...props} />
     case 'sensor-chart':
