@@ -97,7 +97,7 @@ describe('restoreSession and the session cookie', () => {
       </AuthProvider>,
     )
     await waitFor(() => expect(cookiePosts).toBe(1))
-    // Let system.info resolve over the fake socket; the cookie POST is still pending.
+    // Let auth.me resolve over the fake socket; the cookie POST is still pending.
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(screen.getByTestId('who').textContent).toBe('loading')
     releaseCookie()
