@@ -118,7 +118,8 @@ export function ViewSwitch<T extends string>({
         cards
           ? 'flex flex-col gap-1.5'
           : swatches
-            ? 'flex flex-wrap gap-2'
+            ? // The ring of the picked dot is drawn outside it: a scrolling form would cut it off.
+              'flex flex-wrap gap-2 p-1'
             : cn(
                 // A strip wider than its container scrolls inside itself, never past it.
                 'max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border bg-background p-0.5',
