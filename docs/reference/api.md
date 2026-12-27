@@ -5075,7 +5075,7 @@
 
 ### `notification-source` → `notificationSource.*`
 
-- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:229`
+- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:237`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `INotificationSourceProvider`
