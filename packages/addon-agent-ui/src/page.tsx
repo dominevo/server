@@ -488,7 +488,9 @@ function AgentDashboard() {
       : null
   const memPct = typeof status?.memoryPercent === 'number' ? Math.round(status.memoryPercent) : null
   const memPctLabel = memPct === null ? t('dashboard.resources.unknown') : `${memPct}%`
-  const cpuPct = status?.cpuPercent ?? 0
+  const cpuPct = status?.cpuPercent ?? null
+  const cpuPctLabel = cpuPct === null ? t('dashboard.resources.unknown') : `${cpuPct}%`
+  const cpuTone = cpuPct !== null && cpuPct > 80 ? 'danger' : 'primary'
 
   if (ticketBoot === 'redeeming') {
     return (
@@ -573,8 +575,8 @@ function AgentDashboard() {
               <StatusMetricCard
                 icon={Cpu}
                 label={t('dashboard.overview.cpu')}
-                value={`${cpuPct}%`}
-                tone={cpuPct > 80 ? 'danger' : 'primary'}
+                value={cpuPctLabel}
+                tone={cpuTone}
               />
               <StatusMetricCard
                 icon={MemoryStick}
@@ -619,9 +621,9 @@ function AgentDashboard() {
                         })
                       : t('dashboard.resources.cpuCores', { cores: status?.cpuCores ?? 0 })}
                   </span>
-                  <span>{cpuPct}%</span>
+                  <span>{cpuPctLabel}</span>
                 </div>
-                <ProgressBar value={cpuPct} max={100} tone={cpuPct > 80 ? 'danger' : 'primary'} />
+                <ProgressBar value={cpuPct ?? 0} max={100} tone={cpuTone} />
               </div>
               <div>
                 <div className="flex justify-between text-xs text-foreground-subtle mb-1">

@@ -92,20 +92,17 @@ export async function readValues(
       deviceItems.push({ ...item, deviceId: item.deviceId })
     }
   })
-  if (clusterSlots.length > 0) {
-    const answered = await Promise.all(
-      clusterSlots.map((slot) => readClusterItem(deps, items[slot])),
-    )
-    clusterSlots.forEach((slot, n) => {
-      out[slot] = answered[n] ?? unread('read-failed')
-    })
-  }
-  if (deviceItems.length > 0) {
-    const answered = await readDeviceValues(deps, deviceItems)
-    deviceSlots.forEach((slot, n) => {
-      out[slot] = answered[n] ?? unread('read-failed')
-    })
-  }
+  // Side by side: a cluster item that is slow is bounded, and no device value waits behind it.
+  const [clusterAnswers, deviceAnswers] = await Promise.all([
+    Promise.all(clusterSlots.map((slot) => readClusterItem(deps, items[slot]))),
+    deviceItems.length === 0 ? [] : readDeviceValues(deps, deviceItems),
+  ])
+  clusterSlots.forEach((slot, n) => {
+    out[slot] = clusterAnswers[n] ?? unread('read-failed')
+  })
+  deviceSlots.forEach((slot, n) => {
+    out[slot] = deviceAnswers[n] ?? unread('read-failed')
+  })
   return out
 }
 

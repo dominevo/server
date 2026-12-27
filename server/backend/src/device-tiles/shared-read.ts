@@ -22,6 +22,14 @@ export interface SharedReadClock {
   readonly after: (ms: number, run: () => void) => () => void
 }
 
+export const REAL_CLOCK: SharedReadClock = {
+  now: Date.now,
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms)
+    return () => clearTimeout(timer)
+  },
+}
+
 /** `work`, or what `late` does when it takes longer than `ms`. */
 function inTime<T>(
   work: Promise<T>,

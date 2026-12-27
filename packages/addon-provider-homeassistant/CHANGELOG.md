@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A node's processor load is no longer sent to Home Assistant as 0 when it is not known.
+
 ## [0.1.19] - 2026-12-26
 
 ### Changed

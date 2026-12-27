@@ -335,8 +335,6 @@ const RETIRED_MIGRATION_IDS: readonly string[] = [
 export class ReolinkProviderAddon extends BaseDeviceProvider {
   /** The email-push SMTP password is hidden state — kept in the keychain (D787). */
   protected override readonly secretStatePaths = ['emailPushAuthPassword', 'mailboxPendingPassword']
-  /** State opened only when the mailbox bridge asks for it. */
-  protected override readonly internalSettingsKeys: readonly string[] = ['mailboxPending']
   protected readonly addonId = REOLINK_ADDON_ID
   protected readonly providerName = 'Reolink'
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {

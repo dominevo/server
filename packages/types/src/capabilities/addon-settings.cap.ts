@@ -185,7 +185,13 @@ export const addonSettingsCapability = {
     /** The settings keys an addon declares. */
     getDeclaredSettingsKeys: method(
       z.object({ addonId: z.string(), nodeId: z.string().optional() }),
-      z.object({ keys: z.array(z.string()) }).nullable(),
+      z
+        .object({
+          keys: z.array(z.string()),
+          /** The addon vouches that `keys` is all of them; absent from one that cannot say. */
+          complete: z.boolean().optional(),
+        })
+        .nullable(),
       { auth: 'admin' },
     ),
     /** Remove stored settings keys of an addon, reporting which were removed and which refused. */

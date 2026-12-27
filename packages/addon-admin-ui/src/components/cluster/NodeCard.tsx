@@ -80,7 +80,8 @@ export interface NodeData {
   readonly engines: readonly string[]
   readonly isHub: boolean
   readonly isOnline: boolean
-  readonly cpuPercent: number
+  /** `null` when it was not measured or not reported (D393): shown as unknown. */
+  readonly cpuPercent: number | null
   /** `null` when the node's memory read failed (D393): shown as unknown. */
   readonly memoryPercent: number | null
   readonly uptime?: number
@@ -415,7 +416,8 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
           )}
           {unpairButton}
           <span className="flex items-center gap-1">
-            <Cpu className="h-3 w-3" /> {node.cpuPercent}%
+            <Cpu className="h-3 w-3" />{' '}
+            {node.cpuPercent === null ? t('cluster.memoryUnknown') : `${node.cpuPercent}%`}
           </span>
           <span className="flex items-center gap-1">
             <MemoryStick className="h-3 w-3" />{' '}

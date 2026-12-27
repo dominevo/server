@@ -92,7 +92,8 @@ const TopologyNodeSchema = z.object({
   engines: z.array(z.string()).readonly(),
   isHub: z.boolean(),
   isOnline: z.boolean(),
-  cpuPercent: z.number(),
+  /** `null` when the node has not reported one (D393). */
+  cpuPercent: z.number().nullable(),
   /** `null` when the node's memory read failed or it has not reported one (D393). */
   memoryPercent: z.number().nullable(),
   uptime: z.number(),

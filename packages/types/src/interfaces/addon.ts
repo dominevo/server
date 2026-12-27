@@ -1200,7 +1200,11 @@ export interface IDominevoAddon {
    * Stale-data audit: the global-settings keys this addon still declares,
    * answered in its own process. See `BaseAddon.getDeclaredSettingsKeys`.
    */
-  getDeclaredSettingsKeys?(): Promise<{ readonly keys: readonly string[] }>
+  getDeclaredSettingsKeys?(): Promise<{
+    readonly keys: readonly string[]
+    /** Absent from an addon built before it could say: its undeclared keys are then unknown. */
+    readonly complete?: boolean | undefined
+  }>
   /** Stale-data audit: remove stored keys the addon no longer declares. */
   unsetStoredSettingsKeys?(keys: readonly string[]): Promise<{
     readonly removed: readonly string[]

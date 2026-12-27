@@ -29,7 +29,8 @@ interface Running<T> {
 
 export function heldRead<T>(
   source: string,
-  read: () => Promise<T>,
+  /** `null` = it answered that it does not know. */
+  read: () => Promise<T | null>,
   { clock, logger }: HeldReadDeps,
 ): HeldRead<T> {
   let held: { readonly value: T | null; readonly until: number } | null = null

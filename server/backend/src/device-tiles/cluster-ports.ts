@@ -28,6 +28,8 @@ import {
   type NodeMetricsPort,
 } from './cluster-metrics.js'
 import type { HealthPorts } from './health/health-reads.js'
+import { heldRead } from './health/held-read.js'
+import { REAL_CLOCK, type SharedReadClock } from './shared-read.js'
 
 export interface ClusterPortsDeps {
   readonly registry: CapabilityRegistry
@@ -37,6 +39,8 @@ export interface ClusterPortsDeps {
   readonly serverUpdate: ServerUpdateService | null
   readonly figuresOf: HealthPorts['figuresOf']
   readonly logger: IScopedLogger
+  /** The real one unless a spec gives another. */
+  readonly clock?: SharedReadClock
 }
 
 export interface ClusterPorts {
@@ -46,10 +50,7 @@ export interface ClusterPorts {
 
 /** What is read of a node's own answer, checked here because it comes over the wire. */
 const CachedSchema = z.object({ cpu: z.object({ loadAvg: z.array(z.number()) }) }).nullable()
-const CurrentSchema = z.object({
-  temperature: z.number().optional(),
-  diskPercent: z.number().optional(),
-})
+const CurrentSchema = z.object({ diskPercent: z.number().nullable().optional() })
 
 export function clusterPorts(deps: ClusterPortsDeps): ClusterPorts {
   const { registry, agentRegistry, moleculer, addonRegistry, serverUpdate, logger } = deps
@@ -60,6 +61,9 @@ export function clusterPorts(deps: ClusterPortsDeps): ClusterPorts {
     createNodeRootPackageLookup(moleculer, serverUpdate),
     logger,
   )
+  const clock = deps.clock ?? REAL_CLOCK
+  // One held list for the widget values and the summaries.
+  const directory = heldRead('nodes', async () => nodes.directory(), { clock, logger })
   // Never gated on the registry: `metrics-provider` is an infrastructure capability, and the hub
   // registers no agent's copy of one of those. The node says itself whether it has it.
   const metricsOf = (nodeId: string): NodeMetricsPort => {
@@ -72,16 +76,18 @@ export function clusterPorts(deps: ClusterPortsDeps): ClusterPorts {
   }
   return {
     clusterMetrics: createClusterMetrics({
-      nodes: () => nodes,
+      directory,
+      figuresOf: deps.figuresOf,
       metricsOf,
       orchestrator: () =>
         registry.getSingleton<IPipelineOrchestratorProvider>('pipeline-orchestrator') ?? null,
+      clock,
       logger,
     }),
     health: {
       standing: () =>
         registry.getSingleton<INotificationRulesProvider>('notification-rules') ?? null,
-      nodes: () => nodes,
+      directory,
       storage: () =>
         registry.getSingleton<InferProvider<typeof storageCapability>>('storage') ?? null,
       recordings: () =>

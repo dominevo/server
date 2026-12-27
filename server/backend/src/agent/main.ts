@@ -747,7 +747,7 @@ async function startAgent(configPath?: string): Promise<void> {
       () => {
         if (decideAgentBootMode(bootModeInput()) === 'full') return null
         if (unpairedMetrics === null) {
-          unpairedMetrics = new NativeMetricsProvider()
+          unpairedMetrics = new NativeMetricsProvider(config.dataDir)
           unpairedMetrics.startSampling(5000)
         }
         return unpairedMetrics

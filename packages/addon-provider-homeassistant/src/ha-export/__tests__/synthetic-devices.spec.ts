@@ -67,6 +67,16 @@ function at(
   return values.find((v) => v.topic === topic)?.value
 }
 
+describe('a figure a node did not measure', () => {
+  it('publishes nothing for its processor, never 0', () => {
+    const [hub] = INPUT.nodes
+    if (hub === undefined) throw new Error('no node')
+    const values = projectSynthetic({ ...INPUT, nodes: [{ ...hub, cpuPercent: null }] }, NOW)
+    expect(values.some(({ topic }) => topic.endsWith('_online'))).toBe(true)
+    expect(values.filter(({ topic }) => topic.endsWith('_cpu'))).toEqual([])
+  })
+})
+
 describe('syntheticPlans', () => {
   it('builds a LIST of devices, each with its own identity', () => {
     const plans = syntheticPlans(INPUT)

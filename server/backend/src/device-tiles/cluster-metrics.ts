@@ -1,19 +1,28 @@
 /**
  * The cluster readers behind `deviceTiles.readValues` for the two administrator kinds
- * (planning#1399): `node-metric` and `pipeline`. Both read what an existing provider already
- * answers (`nodes.topology`, the node's own `metrics-provider`, the orchestrator's metrics) —
- * no second copy, no retained series of our own. A measurement that FAILED answers a reason,
+ * (planning#1399): `node-metric` and `pipeline`. Both read what the hub
+ * already has (the node list the summaries hold, the figures every node broadcasts, the
+ * orchestrator's metrics); a node is asked itself only for its load and its disk, each on its own
+ * wait and hold, so one that hangs is only its own gap. An item is answered within
+ * {@link CLUSTER_ANSWER_MS}: a slow cluster never holds the rest of a request. A measurement that FAILED answers a reason,
  * never `0` (D393); `series` is absent because no provider retains one in the unit a widget draws.
  */
 import {
   WidgetNodeMetricSchema,
   WidgetPipelineMetricSchema,
   type IScopedLogger,
+  type NodeDirectory,
   type ReadValueReason,
   type WidgetNodeMetric,
   type WidgetPipelineMetric,
 } from '@dominevo/types'
 import { errorText } from '../camera-controls/linked-set.js'
+import { type HeldRead, heldRead, SOURCE_LIMIT_MS } from './health/held-read.js'
+import type { NodeFigures } from './health/node-resources.js'
+import type { SharedReadClock } from './shared-read.js'
+
+/** The longest a cluster item takes: one source, and a moment to put its answer together. */
+export const CLUSTER_ANSWER_MS = SOURCE_LIMIT_MS + 500
 
 /** One measurement, or why there is none. */
 export type MetricAnswer =
@@ -34,27 +43,12 @@ export interface ClusterMetricsReader {
 
 type MaybePromise<T> = T | Promise<T>
 
-/** What the reader needs of `nodes`: structural, so a real provider satisfies it as it is. */
-export interface TopologyPort {
-  topology(): MaybePromise<
-    readonly {
-      readonly id: string
-      readonly isOnline: boolean
-      readonly cpuPercent: number
-      readonly memoryPercent: number | null
-    }[]
-  >
-}
-
 /** What the reader needs of one node's `metrics-provider`. */
 export interface NodeMetricsPort {
   getCached(): Promise<{
     readonly cpu: { readonly loadAvg: readonly number[] }
   } | null>
-  getCurrent(): MaybePromise<{
-    readonly temperature?: number | undefined
-    readonly diskPercent?: number | undefined
-  }>
+  getCurrent(): Promise<{ readonly diskPercent?: number | null | undefined }>
 }
 
 /** What the reader needs of the pipeline orchestrator. */
@@ -75,10 +69,14 @@ export interface PipelineMetricsPort {
 }
 
 export interface ClusterMetricsDeps {
-  readonly nodes: () => TopologyPort | null
-  /** The `metrics-provider` of ONE node (the hub's when `nodeId` is `'hub'`). */
-  readonly metricsOf: (nodeId: string) => NodeMetricsPort | null
+  /** The node list, the same held read the summaries use. */
+  readonly directory: HeldRead<NodeDirectory>
+  /** The figures a node broadcast last; asks nobody. */
+  readonly figuresOf: (nodeId: string) => NodeFigures
+  /** The `metrics-provider` of ONE node, asked there. */
+  readonly metricsOf: (nodeId: string) => NodeMetricsPort
   readonly orchestrator: () => PipelineMetricsPort | null
+  readonly clock: SharedReadClock
   readonly logger: IScopedLogger
 }
 
@@ -93,14 +91,6 @@ const ok = (value: number | string, unit: string, precision: number | null): Met
   precision,
 })
 
-/** What a node contributes to one metric: a number, `null` = unknown. */
-interface NodeFigures {
-  readonly nodeId: string
-  readonly online: boolean
-  readonly cpu: number
-  readonly memory: number | null
-}
-
 const NODE_UNIT: Readonly<Record<WidgetNodeMetric, { unit: string; precision: number | null }>> = {
   cpu: { unit: '%', precision: 0 },
   memory: { unit: '%', precision: 0 },
@@ -110,71 +100,64 @@ const NODE_UNIT: Readonly<Record<WidgetNodeMetric, { unit: string; precision: nu
   'nodes-online': { unit: '', precision: 0 },
 }
 
-const mean = (values: readonly number[]): number | null =>
-  values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length
+type NodeFigure = Exclude<WidgetNodeMetric, 'nodes-online'>
+
+const mean = (values: readonly number[]): number =>
+  values.reduce((a, b) => a + b, 0) / values.length
 
 export function createClusterMetrics(deps: ClusterMetricsDeps): ClusterMetricsReader {
   const warn = (message: string, error: unknown, meta: Readonly<Record<string, unknown>>): void =>
     deps.logger.warn(message, { meta: { ...meta, error: errorText(error) } })
 
-  /** The one number a node answers for a metric the topology does not carry. */
-  async function readOwn(nodeId: string, metric: WidgetNodeMetric): Promise<number | null> {
-    const provider = deps.metricsOf(nodeId)
-    if (provider === null) return null
-    try {
-      if (metric === 'load') return (await provider.getCached())?.cpu.loadAvg[0] ?? null
-      const current = await provider.getCurrent()
-      if (metric === 'temperature') return current.temperature ?? null
-      return current.diskPercent ?? null
-    } catch (err) {
-      warn('readValues: a node metric could not be read', err, {
-        nodeId,
-        metric,
-      })
-      return null
-    }
+  /** What only the node itself knows, per node and metric. */
+  const asks = new Map<string, { readonly nodeId: string; readonly read: HeldRead<number> }>()
+  const ask = (nodeId: string, metric: 'load' | 'disk'): Promise<number | null> => {
+    const key = `${metric} of ${nodeId}`
+    const known = asks.get(key)
+    if (known !== undefined) return known.read()
+    const read = heldRead(
+      key,
+      async () => {
+        const provider = deps.metricsOf(nodeId)
+        return metric === 'load'
+          ? ((await provider.getCached())?.cpu.loadAvg[0] ?? null)
+          : ((await provider.getCurrent()).diskPercent ?? null)
+      },
+      deps,
+    )
+    asks.set(key, { nodeId, read })
+    return read()
+  }
+
+  /** One node's figure; `null` = not measured, and it stays out of what the cluster answers. */
+  const figureOf = async (nodeId: string, metric: NodeFigure): Promise<number | null> => {
+    if (metric === 'load' || metric === 'disk') return ask(nodeId, metric)
+    const { cpuPercent, memoryPercent, celsius } = deps.figuresOf(nodeId)
+    return { cpu: cpuPercent, memory: memoryPercent, temperature: celsius }[metric]
   }
 
   async function nodeMetric(nodeId: string | undefined, raw: string): Promise<MetricAnswer> {
     const parsed = WidgetNodeMetricSchema.safeParse(raw)
     if (!parsed.success) return failed('no-binding')
     const metric = parsed.data
-    const nodes = deps.nodes()
-    if (nodes === null) return failed('read-failed')
-    let topology: readonly NodeFigures[]
-    try {
-      topology = (await nodes.topology()).map((n) => ({
-        nodeId: n.id,
-        online: n.isOnline,
-        cpu: n.cpuPercent,
-        memory: n.memoryPercent,
-      }))
-    } catch (err) {
-      warn('readValues: the node list could not be read', err, { metric })
-      return failed('read-failed')
+    const directory = await deps.directory()
+    if (directory === null) return failed('read-failed')
+    const { nodes } = directory
+    for (const [key, { nodeId: asked }] of asks) {
+      if (!nodes.some(({ id }) => id === asked)) asks.delete(key)
     }
-    const scope = nodeId === undefined ? topology : topology.filter((n) => n.nodeId === nodeId)
+    const scope = nodeId === undefined ? nodes : nodes.filter(({ id }) => id === nodeId)
     if (scope.length === 0) return failed('no-value')
     const { unit, precision } = NODE_UNIT[metric]
-    const online = scope.filter((n) => n.online)
+    const online = scope.filter(({ isOnline }) => isOnline)
     if (metric === 'nodes-online') return ok(online.length, unit, precision)
-    if (online.length === 0) return failed('no-value')
-    if (metric === 'cpu') return finish(mean(online.map((n) => n.cpu)), unit, precision)
-    if (metric === 'memory') {
-      return finish(
-        mean(online.flatMap((n) => (n.memory === null ? [] : [n.memory]))),
-        unit,
-        precision,
-      )
-    }
-    const read = await Promise.all(online.map((n) => readOwn(n.nodeId, metric)))
-    const known = read.flatMap((v) => (v === null ? [] : [v]))
-    // The cluster answers the HIGHEST node: the one an operator looks at.
-    return finish(known.length === 0 ? null : Math.max(...known), unit, precision)
+    const read = await Promise.all(online.map(({ id }) => figureOf(id, metric)))
+    const known = read.flatMap((value) => (value === null ? [] : [value]))
+    if (known.length === 0) return failed('no-value')
+    // Processor and memory are the mean; of the rest, the HIGHEST node is the one to look at.
+    const value = metric === 'cpu' || metric === 'memory' ? mean(known) : Math.max(...known)
+    return ok(value, unit, precision)
   }
-
-  const finish = (value: number | null, unit: string, precision: number | null): MetricAnswer =>
-    value === null ? failed('no-value') : ok(value, unit, precision)
 
   async function pipelineMetric(raw: string): Promise<MetricAnswer> {
     const parsed = WidgetPipelineMetricSchema.safeParse(raw)
@@ -230,5 +213,20 @@ export function createClusterMetrics(deps: ClusterMetricsDeps): ClusterMetricsRe
     }
   }
 
-  return { nodeMetric, pipelineMetric }
+  /** `work`, or `read-failed` when it takes too long. What it brings late is held for the next ask. */
+  const inTime = (work: Promise<MetricAnswer>, metric: string): Promise<MetricAnswer> =>
+    new Promise((resolve, reject) => {
+      const cancel = deps.clock.after(CLUSTER_ANSWER_MS, () => {
+        deps.logger.warn('readValues: a cluster value was not read in time', {
+          meta: { metric, limitMs: CLUSTER_ANSWER_MS },
+        })
+        resolve(failed('read-failed'))
+      })
+      work.then(resolve, reject).finally(cancel)
+    })
+
+  return {
+    nodeMetric: (nodeId, metric) => inTime(nodeMetric(nodeId, metric), metric),
+    pipelineMetric: (metric) => inTime(pipelineMetric(metric), metric),
+  }
 }

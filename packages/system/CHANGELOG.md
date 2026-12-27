@@ -401,7 +401,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A widget declaration that cannot be read is left out and logged, instead of making the list of every addon's widgets fail
 - A call that names one provider of a collection capability is answered by that provider, also when the capability returns no list
 - In a group, the app no longer repeats as text the debug data it already draws
-- The stale data list no longer offers the hub's own records, or settings still in use, for removal.
+- The stale data list no longer offers the hub's own records, or settings that may still be in use, for removal.
+- Each node now reports how full its disk is.
 
 ## [1.2.537] - 2026-11-01
 

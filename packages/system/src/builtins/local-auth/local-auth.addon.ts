@@ -65,11 +65,7 @@ import { createUserLanguageAccess } from '../../auth/user-language-access.js'
 import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import { UserPreferencesStore } from './user-preferences-store.js'
 import { appSourcesOf } from '../apps-aggregator/aggregate-apps.js'
-import {
-  FEATURE_ROLE_OVERRIDES_STORE_KEY,
-  FeaturePolicy,
-  permissionsProviderOf,
-} from './feature-policy.js'
+import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
 import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
 import {
@@ -121,10 +117,6 @@ function toAuthResult(user: UserRecord): AuthResult {
 }
 
 export class LocalAuthAddon extends BaseAddon {
-  protected override readonly internalSettingsKeys: readonly string[] = [
-    FEATURE_ROLE_OVERRIDES_STORE_KEY,
-  ]
-
   private authManager: AuthManager | null = null
   private userManager: UserManager | null = null
   private oauthSessionManager: OauthSessionManager | null = null

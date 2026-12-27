@@ -26,7 +26,8 @@ export interface AgentStatus {
   readonly totalMemoryMB: number
   /** `null` when the memory read failed (D393). */
   readonly freeMemoryMB: number | null
-  readonly cpuPercent: number
+  /** `null` when it was not measured (D393). */
+  readonly cpuPercent: number | null
   /** `null` when the memory read failed (D393). */
   readonly memoryPercent: number | null
   readonly uptime: number

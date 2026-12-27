@@ -55,6 +55,13 @@ export interface UnsetOutcome {
   readonly secretsCleared: number
 }
 
+/** What a running addon says of its settings keys. */
+export interface DeclaredKeys {
+  readonly keys: readonly string[]
+  /** It listed its internal keys too. Without that, a key it does not name proves nothing. */
+  readonly complete: boolean
+}
+
 /** Everything the audit touches, injected so the verdicts can be proved without a hub. */
 export interface StaleDataPorts {
   /** `null` when the list cannot be read: every owner is then `unknown`. */
@@ -65,7 +72,7 @@ export interface StaleDataPorts {
   /** The raw stored global-settings map of an addon (markers, not values). */
   storedSettings(addonId: string): Promise<Readonly<Record<string, unknown>>>
   /** Ask the running addon; `null` when it did not answer. */
-  declaredKeys(addonId: string): Promise<readonly string[] | null>
+  declaredKeys(addonId: string): Promise<DeclaredKeys | null>
   unsetKeys(addonId: string, keys: readonly string[]): Promise<UnsetOutcome>
   releaseSecrets(refs: readonly string[], userId: string): Promise<number>
   readonly logger: IScopedLogger
@@ -249,9 +256,16 @@ export class StaleDataAudit {
       unknown.push({ subject: addonId, reason: 'the addon did not answer which keys it declares' })
       return []
     }
-    const declaredSet = new Set(declared)
+    const declaredSet = new Set(declared.keys)
     const staleKeys = keys.filter((key) => !declaredSet.has(baseKeyOf(key)))
     if (staleKeys.length === 0) return []
+    if (!declared.complete) {
+      unknown.push({
+        subject: addonId,
+        reason: `the addon has not listed its internal keys, so these may be in use: ${staleKeys.toSorted().join(', ')}`,
+      })
+      return []
+    }
 
     const live = new Set<string>()
     for (const key of keys) {

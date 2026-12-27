@@ -15,6 +15,7 @@ import type {
   NodeLiveness,
 } from '@dominevo/types'
 import { type AddonPlacement, EventCategory, resolveAddonPlacement } from '@dominevo/types'
+import { Errors } from 'moleculer'
 import type { AddonRegistryService } from '../addon/addon-registry.service'
 import { CapabilityService } from '../capability/capability.service'
 import { EventBusService } from '../events/event-bus.service'
@@ -342,6 +343,12 @@ function toSubProcess(p: Record<string, unknown>): Record<string, unknown> {
     addonIds: (p.addonIds as readonly string[] | undefined) ?? [],
     groupId: (p.groupId as string | undefined) ?? null,
   }
+}
+
+/** A node as the transport's catalog lists it. */
+interface RemoteNode {
+  readonly id: string
+  readonly hostname?: string | null
 }
 
 export class AgentRegistryService {
@@ -1700,7 +1707,7 @@ export class AgentRegistryService {
         remoteTargets.map((node) =>
           node.available
             ? // Online: one wave of `$agent.status` + `$process.list`.
-              this.buildRemoteEntry(node.id)
+              this.buildRemoteEntry(node)
             : // Offline: skip the RPC fan-out entirely (the node is unreachable —
               // those calls would just time out) and surface a minimal,
               // honestly-degraded row instead.
@@ -1729,13 +1736,15 @@ export class AgentRegistryService {
   /**
    * One online agent's row: `$agent.status` for the descriptor + live metrics,
    * `$process.list` for real sub-process stats. `null` when the node has no
-   * `$agent` service (it is then simply absent from the list, as before).
+   * `$agent` service (it is then simply absent from the list, as before). A
+   * status call that failed is not that: the agent stays, its figures unknown.
    *
    * The two calls are ONE wave, not two: `$process.list` never reads anything
    * from `$agent.status` — only its FALLBACK does, and the fallback is applied
    * after both have settled.
    */
-  private async buildRemoteEntry(nodeId: string): Promise<AgentListItem | null> {
+  private async buildRemoteEntry(node: RemoteNode): Promise<AgentListItem | null> {
+    const nodeId = node.id
     const [statusResult, processResult] = await Promise.allSettled([
       this.broker.call('$agent.status', {}, { nodeID: nodeId, timeout: 5000 }) as Promise<
         Record<string, unknown>
@@ -1744,8 +1753,15 @@ export class AgentRegistryService {
         readonly Record<string, unknown>[]
       >,
     ])
-    // No `$agent` service — skip the node, exactly as the sequential loop did.
-    if (statusResult.status === 'rejected') return null
+    if (statusResult.status === 'rejected') {
+      // No `$agent` service — skip the node, exactly as the sequential loop did.
+      if (statusResult.reason instanceof Errors.ServiceNotFoundError) return null
+      this.logger?.warn('an online agent did not report its status — its figures are unknown', {
+        tags: { nodeId },
+        meta: { error: String(statusResult.reason) },
+      })
+      return { ...this.buildBareEntry(node), isOnline: true, unreported: true }
+    }
     const status = statusResult.value
 
     const subProcesses: readonly unknown[] =
@@ -1786,7 +1802,7 @@ export class AgentRegistryService {
       localIps: Array.isArray(status.localIps) ? (status.localIps as string[]) : [],
       status: {
         activeCameras: 0,
-        cpuPercent: (status.cpuPercent as number) ?? 0,
+        cpuPercent: typeof status.cpuPercent === 'number' ? status.cpuPercent : null,
         memoryPercent: typeof status.memoryPercent === 'number' ? status.memoryPercent : null,
         processRssBytes: typeof status.processRssBytes === 'number' ? status.processRssBytes : null,
         fps: {},
@@ -1826,7 +1842,8 @@ export class AgentRegistryService {
    */
   async captureNodeHistory(entries: readonly AgentListItem[]): Promise<void> {
     if (!this.historyStore) return
-    const online = entries.filter((e) => e.isOnline !== false)
+    // A node that did not tell what it is would overwrite its last-known row with blanks.
+    const online = entries.filter((e) => e.isOnline !== false && e.unreported !== true)
     await Promise.allSettled(online.map((e) => this.historyStore!.snapshot(toDescriptor(e))))
   }
 
@@ -1834,11 +1851,16 @@ export class AgentRegistryService {
    * Minimal, honestly-degraded entry for a node Moleculer's registry still
    * remembers but marks `available: false`. No RPC round-trip is attempted
    * (the node is unreachable by definition) so every live-only field is
-   * zeroed/defaulted rather than guessed. `connectedSince: Date.now()`
+   * null/zeroed rather than guessed. `connectedSince: Date.now()`
    * keeps the downstream `uptime = Date.now() - connectedSince` topology
    * projection at ~0 instead of asserting a stale/undefined value.
    */
-  private buildOfflineEntry(node: { id: string; hostname?: string | null }): AgentListItem {
+  private buildOfflineEntry(node: RemoteNode): AgentListItem {
+    return { ...this.buildBareEntry(node), isOnline: false }
+  }
+
+  /** What is known of a node that told nothing: its name in the catalog. */
+  private buildBareEntry(node: RemoteNode): AgentListItem {
     return {
       info: {
         id: node.id,
@@ -1853,14 +1875,13 @@ export class AgentRegistryService {
       localIps: [],
       status: {
         activeCameras: 0,
-        cpuPercent: 0,
+        cpuPercent: null,
         memoryPercent: null,
         fps: {},
         errors: [],
       },
       connectedSince: Date.now(),
       isHub: false,
-      isOnline: false,
       subProcesses: [],
       agentAddons: [],
     }
@@ -1872,7 +1893,7 @@ export class AgentRegistryService {
     // Get live metrics from the metrics-provider capability (NativeMetricsProvider).
     // The cap contract only exposes async snapshots; the cached read is cheap
     // because the addon's background sampler keeps the snapshot warm.
-    let cpuPercent = 0
+    let cpuPercent: number | null = null
     let memoryPercent: number | null = null
     const registry = this.capabilityService.getRegistry()
     if (registry) {

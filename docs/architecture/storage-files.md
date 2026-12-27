@@ -253,9 +253,13 @@ touched). Deletion re-checks the verdict and names the operator.
   declares, which an operator may drop.
 - **`orphaned` changes no read and no write.** It only allows the operator's drop. A kind declared
   again is `declared` again, at that same call.
-- **A settings key no form names is listed by its addon** in `internalSettingsKeys` (`BaseAddon`): a
-  counter, the marker of a pass that runs once, a `this.state()` key opened only when first needed.
-  Without it the audit offers the key for removal.
+- **A settings key is `stale` only when its addon has listed every key it keeps.** An addon does so in
+  `internalSettingsKeys` (`BaseAddon`): a counter, the marker of a pass that runs once, a
+  `this.state()` key opened only when first needed. The list is a promise that nothing else is
+  written, and the answer carries it as `complete: true`. An addon that has not made it (`null`, the
+  default, and every bundle built before the field) gets `unknown` for the keys nothing declares:
+  reported by name, never removable. The device manager makes the promise, held by a spec that reads
+  the keys it writes from its sources.
 
 ## Traps
 

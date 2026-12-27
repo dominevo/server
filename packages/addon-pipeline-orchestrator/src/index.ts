@@ -261,10 +261,7 @@ import {
   buildGlobalSettingsSections,
   deriveRuntimeSettings,
 } from './settings-ui-schemas.js'
-import {
-  createDisplayPaletteProvider,
-  DISPLAY_PALETTE_STORE_KEY,
-} from './display-palette-provider.js'
+import { createDisplayPaletteProvider } from './display-palette-provider.js'
 import { placeEvents } from './places/place-events.js'
 import { startPlaces, type PlacesWiring } from './places/places-wiring.js'
 import { createViewerUiProvider } from './viewer-ui-provider.js'
@@ -401,14 +398,6 @@ export default class PipelineOrchestratorAddon
   extends BaseAddon
   implements IPipelineOrchestratorLocalProvider
 {
-  /** Written through `ctx.settings` or as state opened on first need; no form field names them. */
-  protected override readonly internalSettingsKeys: readonly string[] = [
-    DISPLAY_PALETTE_STORE_KEY,
-    SHARE_SOURCE_SETTING_KEY,
-    'placementEpisodes',
-    'autoBenchmarkAttempts',
-  ]
-
   /** This node's Moleculer nodeId (from this.ctx.kernel.localNodeId). */
   private localNodeId = 'hub'
   /**

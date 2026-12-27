@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The contract of a socket that serves many cameras, and the ws-live kind of viewer.
 ### Fixed
 
-- An addon can name the settings it keeps for itself, so the stale data list no longer offers them for removal.
+- The stale data list offers a leftover setting for removal only when its addon has listed every setting it keeps.
+- A node whose processor load is not known is shown as unknown instead of 0%.
 
 ## [0.1.162] - 2026-12-27
 

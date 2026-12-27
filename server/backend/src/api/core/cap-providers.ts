@@ -91,6 +91,7 @@ import {
   uninstallPackage,
 } from '../../core/addon/addon-uninstall.js'
 import { isAgentTrackedPackage } from '../../core/agent/agent-desired-set'
+import type { ClusterNodeDescriptor } from '../../core/agent/cluster-node-history-store.js'
 import type { AgentRegistryService } from '../../core/agent/agent-registry.service'
 import type { ConfigService } from '../../core/config/config.service'
 import type { FeatureService } from '../../core/feature/feature.service'
@@ -457,6 +458,33 @@ function registrationField(
   return { capabilitiesRegistered: isNodeRegistered(nodeId) }
 }
 
+/**
+ * An online agent that did not report its status now keeps the description it gave last time: only
+ * its figures are unknown. Any other node is what it reported.
+ */
+function withLastKnown(
+  node: AgentListItem,
+  last: ClusterNodeDescriptor | undefined,
+): AgentListItem {
+  if (node.unreported !== true || last === undefined) return node
+  return {
+    ...node,
+    info: {
+      ...node.info,
+      name: last.name,
+      hostname: last.hostname,
+      platform: last.platform,
+      arch: last.arch,
+      ...(last.cpuModel === null ? {} : { cpuModel: last.cpuModel }),
+      cpuCores: last.cpuCores,
+      memoryMB: last.memoryMB,
+      pythonRuntimes: last.engines,
+    },
+    localIps: last.localIps,
+    agentAddons: last.addonIds,
+  }
+}
+
 async function computeTopologyInternal(
   agentRegistry: AgentRegistryService,
   addonRegistry?: AddonRegistryService,
@@ -491,7 +519,8 @@ async function computeTopologyInternal(
     const category = a.declaration?.category ?? 'system'
     addonCategory.set(id, category)
   }
-  const liveNodes: TopologyNode[] = nodes.map((node) => {
+  const liveNodes: TopologyNode[] = nodes.map((listed) => {
+    const node = withLastKnown(listed, historyById.get(listed.info.id))
     const inGroupAddonIds = new Set(getInGroupAddonIds(node))
     const agentAddonIds: readonly string[] =
       (node as { agentAddons?: readonly string[] }).agentAddons ?? []
@@ -619,7 +648,7 @@ async function computeTopologyInternal(
       engines: [...(node.info.pythonRuntimes ?? [])],
       isHub: node.isHub,
       isOnline: node.isOnline !== false,
-      cpuPercent: node.status?.cpuPercent ?? 0,
+      cpuPercent: node.status?.cpuPercent ?? null,
       memoryPercent: node.status?.memoryPercent ?? null,
       uptime: Date.now() - node.connectedSince,
       // Fix (was hardcoded `new Date().toISOString()` — always "now", a bug
@@ -662,7 +691,7 @@ async function computeTopologyInternal(
       engines: [...persisted.engines],
       isHub: persisted.isHub,
       isOnline: false,
-      cpuPercent: 0,
+      cpuPercent: null,
       memoryPercent: null,
       uptime: 0,
       lastSeen: new Date(persisted.lastActive).toISOString(),

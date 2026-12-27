@@ -35,7 +35,6 @@ import { storageClasses } from './storage-space.js'
 import { systemSummary } from './system-summary.js'
 import { freshnessAt } from './widget-text.js'
 
-type MaybePromise<T> = T | Promise<T>
 type NoInput = Readonly<Record<string, never>>
 
 /** Structural, so the real providers satisfy them as they are. `null` = not installed now. */
@@ -43,7 +42,8 @@ export interface HealthPorts {
   readonly standing: () => {
     getStandingState(input: NoInput): Promise<NcStandingState>
   } | null
-  readonly nodes: () => { directory(): MaybePromise<NodeDirectory> } | null
+  /** Held already: the widget values read the same list. */
+  readonly directory: HeldRead<NodeDirectory>
   readonly storage: () => {
     listLocations(input: NoInput): Promise<readonly StorageLocation[]>
     listLocationDeclarations(): Promise<
@@ -98,7 +98,7 @@ export function healthReads(deps: HealthReadsDeps): HealthReads {
   const standing = held('notification-rules', async () =>
     present(ports.standing(), 'notification-rules').getStandingState({}),
   )
-  const directory = held('nodes', async () => present(ports.nodes(), 'nodes').directory())
+  const { directory } = ports
   const storage = held('storage', async () => {
     const port = present(ports.storage(), 'storage')
     const [locations, declarations] = await Promise.all([

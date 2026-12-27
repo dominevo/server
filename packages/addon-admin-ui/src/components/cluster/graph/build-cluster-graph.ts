@@ -24,7 +24,8 @@ export interface RunnerBlock {
 export interface ClusterGraphNodeIdentity {
   name: string
   ip: string
-  cpu: number
+  /** Percent; `null` when it was not measured or not reported (D393). */
+  cpu: number | null
   /** Percent; `null` when the node's memory read failed (D393). */
   mem: number | null
   platform: string

@@ -77,7 +77,8 @@ export interface AgentHealth {
   readonly hubConnected: boolean
   readonly hubAddress: string | null
   readonly addons: AgentHealthAddonCounts
-  readonly cpuPercent: number
+  /** `null` when it was not measured (D393). */
+  readonly cpuPercent: number | null
   /** `null` when the memory read failed (D393). */
   readonly memoryPercent: number | null
   /** ISO timestamp when this snapshot was generated. */
@@ -168,7 +169,8 @@ export interface AgentListItem {
   }
   readonly status: {
     readonly activeCameras: number
-    readonly cpuPercent: number
+    /** `null` when it was not measured or not reported (D393). */
+    readonly cpuPercent: number | null
     /** `null` when the memory read failed or was never reported (D393). */
     readonly memoryPercent: number | null
     /** RSS of the node's own (core) process; absent from an agent that predates the field. */
@@ -179,6 +181,8 @@ export interface AgentListItem {
   readonly connectedSince: number
   readonly isHub: boolean
   readonly isOnline?: boolean
+  /** Online, but its status call failed: what it is and what it runs is not known now. */
+  readonly unreported?: true
   readonly subProcesses: readonly unknown[]
   /** Addon IDs reported by $agent.status (for non-hub nodes) */
   readonly agentAddons?: readonly string[]

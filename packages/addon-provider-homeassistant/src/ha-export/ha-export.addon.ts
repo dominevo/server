@@ -1799,7 +1799,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       readonly id: string
       readonly name: string
       readonly isOnline: boolean
-      readonly cpuPercent: number
+      readonly cpuPercent: number | null
       readonly memoryPercent: number | null
       readonly uptime: number
       readonly isHub: boolean

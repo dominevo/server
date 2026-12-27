@@ -17,6 +17,7 @@ import { createGridPresets } from '../../grid-presets.js'
 import type { SharedReadClock } from '../../shared-read.js'
 import { createWidgetLibrary } from '../../widget-library.js'
 import type { HealthPorts } from '../health-reads.js'
+import { heldRead } from '../held-read.js'
 
 export const NOW = 1_800_000_000_000
 export const MINUTE = 60_000
@@ -149,12 +150,14 @@ export function world(options: WorldOptions = {}): World {
     ...NO_HEALTH_PORTS,
     standing: () =>
       standing === null ? null : { getStandingState: () => answer('standing', standing) },
-    nodes: () => ({
-      directory: () => {
+    directory: heldRead(
+      'nodes',
+      () => {
         options.duringRead?.()
         return answer('nodes', options.directory ?? { nodes: [], complete: true })
       },
-    }),
+      { clock, logger },
+    ),
     storage: () => ({
       listLocations: () => answer('storage', options.locations ?? []),
       listLocationDeclarations: async () => [{ id: 'recordings', displayName: 'Recordings' }],

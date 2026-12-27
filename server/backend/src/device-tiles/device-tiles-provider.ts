@@ -84,7 +84,7 @@ import type { TodayExtremesReader } from './today-extremes.js'
 import { type DeviceStatesPort, fleetReader } from './fleet-snapshot.js'
 import { type HealthPorts, healthReads } from './health/health-reads.js'
 import { type ResolvedPage, resolveWidgets as resolvePage } from './resolve-widgets.js'
-import { readInTime, type SharedReadClock, sharedRead } from './shared-read.js'
+import { REAL_CLOCK, readInTime, type SharedReadClock, sharedRead } from './shared-read.js'
 import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
 import { followsControlDefault, isShownInNotification } from '../camera-controls/quick-control.js'
 import {
@@ -282,14 +282,6 @@ export function revisionOf(
   return createHash('sha1')
     .update(JSON.stringify(choices.length === 0 ? [locale, rows] : [locale, rows, choices]))
     .digest('base64url')
-}
-
-const REAL_CLOCK: SharedReadClock = {
-  now: Date.now,
-  after: (ms, run) => {
-    const timer = setTimeout(run, ms)
-    return () => clearTimeout(timer)
-  },
 }
 
 const revisionOfPage = (widgets: readonly ResolvedWidget[], watch: readonly number[]): string =>

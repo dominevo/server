@@ -2,11 +2,14 @@
  * The readers behind `node-metric` and `pipeline` (planning#1399): what each metric maps to in
  * the existing providers, the cluster rule, and that a FAILED read is a reason, never 0 (D393).
  *
- * Disarm: make `finish` answer `ok(0, ...)` for null and the unknown-is-not-zero specs fail.
+ * Disarm: count an unknown figure as 0 and the unknown-is-not-zero specs fail; ask a node without
+ * `heldRead` and the slow-node ones do.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createClusterMetrics } from '../cluster-metrics.js'
+import { heldRead } from '../health/held-read.js'
+import type { SharedReadClock } from '../shared-read.js'
 
 const logger: IScopedLogger = {
   debug: () => undefined,
@@ -17,7 +20,12 @@ const logger: IScopedLogger = {
   withTags: () => logger,
 }
 
-const node = (id: string, isOnline: boolean, cpuPercent: number, memoryPercent: number | null) => ({
+const node = (
+  id: string,
+  isOnline: boolean,
+  cpuPercent: number | null,
+  memoryPercent: number | null,
+) => ({
   id,
   isOnline,
   cpuPercent,
@@ -28,7 +36,7 @@ interface World {
   readonly topology: ReturnType<typeof node>[]
   readonly own: Record<
     string,
-    { load: number | null; temperature?: number; diskPercent?: number } | 'throws'
+    { load: number | null; temperature?: number; diskPercent?: number | null } | 'throws' | 'hangs'
   >
   readonly global: {
     totalAgents: number
@@ -37,33 +45,63 @@ interface World {
     queueDepth: number
     avgInferenceTimeMs: number
   }
-  readonly cams: Record<number, { actualFps: number; droppedFrames: number } | 'throws'>
+  readonly cams: Record<number, { actualFps: number; droppedFrames: number } | 'throws' | 'hangs'>
 }
 
-function make(w: World) {
+/** Time stands still, and a wait runs out at once, the shorter ones first. */
+const clock: SharedReadClock = {
+  now: () => 1_000,
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms / 100)
+    return () => clearTimeout(timer)
+  },
+}
+
+function make(
+  w: World,
+  seen: string[] = [],
+  over: Partial<Parameters<typeof createClusterMetrics>[0]> = {},
+) {
   const deps: Parameters<typeof createClusterMetrics>[0] = {
-    nodes: () => ({ topology: async () => w.topology }),
+    directory: heldRead(
+      'nodes',
+      async () => {
+        seen.push('nodes')
+        return {
+          nodes: w.topology.map(({ id, isOnline }) => ({
+            id,
+            name: id,
+            isHub: id === 'hub',
+            isOnline,
+          })),
+          complete: true,
+        }
+      },
+      { clock, logger },
+    ),
+    figuresOf: (nodeId) => {
+      const own = w.own[nodeId]
+      const row = w.topology.find(({ id }) => id === nodeId)
+      return {
+        cpuPercent: row?.cpuPercent ?? null,
+        memoryPercent: row?.memoryPercent ?? null,
+        celsius: (typeof own === 'object' ? own.temperature : null) ?? null,
+      }
+    },
     metricsOf: (nodeId: string) => {
       const own = w.own[nodeId]
-      if (own === undefined) return null
+      const answer = async () => {
+        seen.push(nodeId)
+        if (own === 'hangs') return new Promise<never>(() => undefined)
+        if (own === undefined || own === 'throws') throw new Error('down')
+        return own
+      }
       return {
-        getCached: async () =>
-          own === 'throws'
-            ? Promise.reject(new Error('down'))
-            : own.load === null
-              ? null
-              : { cpu: { loadAvg: [own.load, 0, 0] } },
-        getCurrent: async () => {
-          if (own === 'throws') throw new Error('down')
-          return {
-            cpuPercent: 0,
-            memoryPercent: null,
-            memoryUsedMB: null,
-            memoryTotalMB: 1,
-            temperature: own.temperature,
-            diskPercent: own.diskPercent,
-          }
+        getCached: async () => {
+          const { load } = await answer()
+          return load === null ? null : { cpu: { loadAvg: [load, 0, 0] } }
         },
+        getCurrent: async () => ({ diskPercent: (await answer()).diskPercent }),
       }
     },
     orchestrator: () => ({
@@ -76,11 +114,14 @@ function make(w: World) {
         Object.keys(w.cams).map((id) => ({ deviceId: Number(id) })),
       getCameraMetrics: async ({ deviceId }: { deviceId: number }) => {
         const c = w.cams[deviceId]
+        if (c === 'hangs') return new Promise<never>(() => undefined)
         if (c === 'throws' || c === undefined) throw new Error('gone')
         return c
       },
     }),
+    clock,
     logger,
+    ...over,
   }
   // The fakes carry only the fields the reader reads.
   return createClusterMetrics(deps)
@@ -168,7 +209,50 @@ describe('node-metric', () => {
   })
 })
 
+describe('a node that is slow or did not measure', () => {
+  it('a processor that was not measured stays out of the average', async () => {
+    const r = make({
+      ...WORLD,
+      topology: [node('hub', true, 30, 50), node('a1', true, null, null)],
+    })
+    expect(await r.nodeMetric(undefined, 'cpu')).toMatchObject({ value: 30 })
+    expect(await r.nodeMetric('a1', 'cpu')).toEqual({ status: 'failed', reason: 'no-value' })
+  })
+
+  it('a node that hangs is only its own gap: the others answer', async () => {
+    const r = make({ ...WORLD, own: { ...WORLD.own, a1: 'hangs' } })
+    expect(await r.nodeMetric(undefined, 'load')).toMatchObject({ status: 'ok', value: 1.5 })
+    expect(await r.nodeMetric('a1', 'load')).toEqual({ status: 'failed', reason: 'no-value' })
+  })
+
+  it('a node list that never comes answers read-failed in time', async () => {
+    const r = make(WORLD, [], { directory: () => new Promise<never>(() => undefined) })
+    expect(await r.nodeMetric(undefined, 'load')).toEqual({
+      status: 'failed',
+      reason: 'read-failed',
+    })
+  })
+
+  it('the items of a request share one node list, and one call per node and figure', async () => {
+    const seen: string[] = []
+    const r = make(WORLD, seen)
+    await Promise.all([
+      r.nodeMetric(undefined, 'cpu'),
+      r.nodeMetric(undefined, 'nodes-online'),
+      r.nodeMetric(undefined, 'disk'),
+      r.nodeMetric('hub', 'disk'),
+      r.nodeMetric('a1', 'disk'),
+    ])
+    expect(seen.toSorted()).toEqual(['a1', 'hub', 'nodes'])
+  })
+})
+
 describe('pipeline', () => {
+  it('an orchestrator that hangs answers read-failed in time', async () => {
+    const r = make({ ...WORLD, cams: { 1: 'hangs' } })
+    expect(await r.pipelineMetric('fps')).toEqual({ status: 'failed', reason: 'read-failed' })
+  })
+
   it('maps queue, latency, active cameras and status from the global metrics', async () => {
     const r = make(WORLD)
     expect(await r.pipelineMetric('queue')).toMatchObject({ value: 5 })

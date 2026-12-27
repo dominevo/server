@@ -81,7 +81,10 @@ interface UnsetKeysInput {
   readonly keys: readonly string[]
 }
 
-const DeclaredKeysAnswer = z.object({ keys: z.array(z.string()) })
+const DeclaredKeysAnswer = z.object({
+  keys: z.array(z.string()),
+  complete: z.boolean().optional(),
+})
 const UnsetKeysAnswer = z.object({
   removed: z.array(z.string()),
   refused: z.array(z.object({ key: z.string(), reason: z.string() })),
@@ -318,7 +321,7 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
           const addon = getAddon(input.addonId)
           if (!addon || typeof addon.getDeclaredSettingsKeys !== 'function') return null
           const answer = await addon.getDeclaredSettingsKeys()
-          return { keys: [...answer.keys] }
+          return { keys: [...answer.keys], complete: answer.complete === true }
         }
         const raw = await gateway.callForked(
           input.addonId,

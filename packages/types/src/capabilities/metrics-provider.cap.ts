@@ -380,7 +380,8 @@ const SystemMetricsSchema = z.object({
   memoryPercent: z.number().nullable(),
   memoryUsedMB: z.number().nullable(),
   memoryTotalMB: z.number(),
-  diskPercent: z.number().optional(),
+  /** Used share of the volume the node keeps its data on; `null` when it could not be read. */
+  diskPercent: z.number().nullable().optional(),
   temperature: z.number().optional(),
   gpuPercent: z.number().optional(),
   gpuMemoryPercent: z.number().optional(),

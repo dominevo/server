@@ -93,8 +93,9 @@ export async function runLinkedDevicesManualBackfillAtBoot(pctx: ProviderContext
       meta: { manualIds: done },
     })
   }
+  // The marker alone: the write merges, and spreading the store read at the
+  // start would put back every value changed while the backfill ran.
   await pctx.settings.writeAddonStore({
-    ...addonStore,
     [LINKED_MANUAL_BACKFILL_MARKER_KEY]: LINKED_MANUAL_BACKFILL_VERSION,
   })
   logger.info('linked devices: manual backfill complete (D356)', {

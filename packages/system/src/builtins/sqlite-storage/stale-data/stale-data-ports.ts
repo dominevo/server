@@ -40,7 +40,7 @@ export function createStaleDataPorts(deps: StaleDataPortDeps): StaleDataPorts {
     declaredKeys: async (addonId) => {
       try {
         const answer = await api.addonSettings.getDeclaredSettingsKeys.query({ addonId })
-        return answer === null ? null : answer.keys
+        return answer === null ? null : { keys: answer.keys, complete: answer.complete === true }
       } catch {
         // An addon that cannot answer is `unknown` to the audit - never stale.
         return null

@@ -835,7 +835,8 @@ export interface TopologyNode {
   readonly engines: readonly string[]
   readonly isHub: boolean
   readonly isOnline: boolean
-  readonly cpuPercent: number
+  /** `null` when it was not measured or not reported (D393). */
+  readonly cpuPercent: number | null
   readonly memoryPercent: number | null
   readonly uptime: number
   readonly lastSeen: string

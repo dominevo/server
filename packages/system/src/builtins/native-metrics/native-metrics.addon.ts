@@ -245,7 +245,7 @@ export default class NativeMetricsAddon extends BaseAddon<NativeMetricsConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
-    const provider = new NativeMetricsProvider()
+    const provider = new NativeMetricsProvider(this.ctx.nodeDataDir)
     provider.setDiagnostics({
       warn: (message, meta) => this.ctx.logger.warn(message, { meta: meta ?? {} }),
     })

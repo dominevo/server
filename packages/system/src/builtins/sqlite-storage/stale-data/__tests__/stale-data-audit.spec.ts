@@ -40,6 +40,8 @@ interface World {
   kinds: StorageKind[]
   stored: Record<string, Record<string, unknown>>
   declared: Record<string, readonly string[] | null>
+  /** Addons that answer without having listed their internal keys. */
+  incomplete: readonly string[]
   marked: string[]
   dropped: string[]
   released: string[]
@@ -53,6 +55,7 @@ function world(over: Partial<World> = {}): World {
     kinds: [],
     stored: {},
     declared: {},
+    incomplete: [],
     marked: [],
     dropped: [],
     released: [],
@@ -87,7 +90,10 @@ function auditOf(w: World): StaleDataAudit {
       return { deleted: 2, secretRefs: ['secret://x/row/records:k/1/token'] }
     },
     storedSettings: async (id) => w.stored[id] ?? {},
-    declaredKeys: async (id) => w.declared[id] ?? null,
+    declaredKeys: async (id) => {
+      const keys = w.declared[id] ?? null
+      return keys === null ? null : { keys, complete: !w.incomplete.includes(id) }
+    },
     unsetKeys: async (id, keys) => {
       w.unset.push(...keys.map((k) => `${id}/${k}`))
       return { removed: keys, refused: [], secretsCleared: 1 }
@@ -215,6 +221,25 @@ describe('stale-data audit: settings keys and the keychain link', () => {
     const report = await auditOf(w).scan('manual')
     expect(report.settingsKeys).toEqual([])
     expect(report.unknown).toEqual([expect.objectContaining({ subject: 'auth-oidc' })])
+  })
+
+  it('an addon that did not list its internal keys has unknown keys, never stale ones', async () => {
+    const w = world({
+      addons: [{ id: 'cam', running: true }],
+      stored: { cam: { host: 'x', openedLater: 1 } },
+      declared: { cam: ['host'] },
+      incomplete: ['cam'],
+    })
+    const audit = auditOf(w)
+    const report = await audit.scan('manual')
+    expect(report.settingsKeys).toEqual([])
+    expect(report.unknown).toEqual([
+      { subject: 'cam', reason: expect.stringContaining('openedLater') },
+    ])
+    await expect(audit.unsetStaleSettingsKey('cam', 'openedLater', 'admin')).rejects.toThrow(
+      'not stale',
+    )
+    expect(w.unset).toEqual([])
   })
 
   it('an addon that is not running is not asked', async () => {

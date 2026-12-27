@@ -9,7 +9,8 @@
  * a minimal degraded row (`isOnline: false`) instead of attempting an
  * `$agent.status`/`$process.list` RPC round-trip that would just time out.
  */
-import { describe, it, expect } from 'vitest'
+import { Errors } from 'moleculer'
+import { describe, expect, it, vi } from 'vitest'
 import { AgentRegistryService } from '../core/agent/agent-registry.service.js'
 import type { EventBusService } from '../core/events/event-bus.service.js'
 import type { MoleculerService } from '../core/moleculer/moleculer.service.js'
@@ -21,7 +22,10 @@ interface FakeRegistryNode {
   readonly hostname?: string | null
 }
 
-function createFakes(nodeList: readonly FakeRegistryNode[], opts: { agentStatusCalls: string[] }) {
+function createFakes(
+  nodeList: readonly FakeRegistryNode[],
+  opts: { agentStatusCalls: string[]; status?: () => unknown },
+) {
   const fakeEventBus = { emit: () => {} } as unknown as EventBusService
 
   const fakeMoleculer = {
@@ -36,6 +40,7 @@ function createFakes(nodeList: readonly FakeRegistryNode[], opts: { agentStatusC
         if (action === '$process.list') return []
         if (action === '$agent.status') {
           if (options?.nodeID) opts.agentStatusCalls.push(options.nodeID)
+          if (opts.status !== undefined) return opts.status()
           return {
             hostname: `${options?.nodeID}-host`,
             name: options?.nodeID,
@@ -86,7 +91,7 @@ describe('AgentRegistryService.listNodes() — offline nodes', () => {
     expect(dead!.isOnline).toBe(false)
     expect(dead!.isHub).toBe(false)
     expect(dead!.info.hostname).toBe('dead-host')
-    expect(dead!.status.cpuPercent).toBe(0)
+    expect(dead!.status.cpuPercent).toBeNull()
     expect(dead!.status.memoryPercent).toBeNull()
 
     // The offline branch must never attempt the $agent.status RPC — the
@@ -104,5 +109,44 @@ describe('AgentRegistryService.listNodes() — offline nodes', () => {
     expect(nodes).toHaveLength(2) // hub + live-agent
     expect(nodes.some((n) => n.isOnline === false)).toBe(false)
     expect(agentStatusCalls).toEqual(['live-agent'])
+  })
+
+  const one = [{ id: 'slow-agent', available: true, hostname: 'slow-host' }]
+  const listed = async (status: () => unknown) => {
+    const service = createFakes(one, { agentStatusCalls: [], status })
+    return { service, row: (await service.listNodes()).find((n) => n.info.id === 'slow-agent') }
+  }
+
+  it('an online agent whose status call fails stays online, with unknown figures', async () => {
+    const { service, row } = await listed(() => {
+      throw new Errors.RequestTimeoutError({ action: '$agent.status', nodeID: 'slow-agent' })
+    })
+    expect(row).toMatchObject({
+      isOnline: true,
+      unreported: true,
+      info: { hostname: 'slow-host' },
+      status: { cpuPercent: null, memoryPercent: null },
+    })
+    // What it is was not learned: its last-known row is not overwritten with blanks.
+    const snapshot = vi.fn(async () => undefined)
+    Reflect.set(service, 'historyStore', { snapshot })
+    await service.captureNodeHistory(await service.listNodes())
+    expect(snapshot.mock.calls.map(([d]: unknown[]) => Reflect.get(Object(d), 'id'))).toEqual([
+      'hub',
+    ])
+  })
+
+  it('a peer with no agent service is no node', async () => {
+    const { row } = await listed(() => {
+      throw new Errors.ServiceNotFoundError({ action: '$agent.status', nodeID: 'slow-agent' })
+    })
+    expect(row).toBeUndefined()
+  })
+
+  it('a processor that was not measured is null, never 0', async () => {
+    const { service, row } = await listed(() => ({ name: 'slow-agent', cpuPercent: null }))
+    expect(row?.status.cpuPercent).toBeNull()
+    const hub = (await service.listNodes()).find((n) => n.isHub)
+    expect(hub?.status.cpuPercent).toBeNull()
   })
 })

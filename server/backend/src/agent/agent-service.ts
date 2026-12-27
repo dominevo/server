@@ -406,7 +406,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
         handler: async (ctx: Context) => {
           const { broker } = ctx
           const cpus = os.cpus()
-          let cpuPercent = 0
+          let cpuPercent: number | null = null
           let memoryPercent: number | null = null
           let freeMemoryBytes: number | null = null
           const metrics = deps.getMetricsProvider?.()
@@ -478,7 +478,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
       health: {
         handler: async (ctx: Context): Promise<AgentHealth> => {
           const { broker } = ctx
-          let cpuPercent = 0
+          let cpuPercent: number | null = null
           let memoryPercent: number | null = null
           const metrics = deps.getMetricsProvider?.()
           if (metrics) {

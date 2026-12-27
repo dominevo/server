@@ -105,7 +105,9 @@ export function NodeBox({ data }: NodeBoxProps) {
         <span className="font-semibold text-sm truncate flex-1 min-w-0">{data.identity.name}</span>
         <span className="text-xs text-muted-foreground shrink-0">{data.identity.ip}</span>
         {/* CPU + Mem */}
-        <span className="text-xs text-muted-foreground shrink-0">{data.identity.cpu}%</span>
+        <span className="text-xs text-muted-foreground shrink-0">
+          {data.identity.cpu === null ? t('cluster.memoryUnknown') : `${data.identity.cpu}%`}
+        </span>
         <span className="text-xs text-muted-foreground shrink-0">
           {data.identity.mem === null ? t('cluster.memoryUnknown') : `${data.identity.mem}%`}
         </span>

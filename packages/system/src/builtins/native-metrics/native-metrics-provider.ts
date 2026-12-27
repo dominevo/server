@@ -50,7 +50,8 @@ export class NativeMetricsProvider {
   private diagnostics: SamplingDiagnostics | null = null
   private consecutiveSampleErrors = 0
 
-  constructor() {
+  /** @param dataDir where the node keeps its data: the volume `getCurrent` measures. */
+  constructor(private readonly dataDir?: string) {
     this.prevCpu = aggregateCpuTimes()
   }
 
@@ -158,24 +159,37 @@ export class NativeMetricsProvider {
     memoryPercent: number | null
     memoryUsedMB: number | null
     memoryTotalMB: number
-    diskPercent?: number
+    diskPercent: number | null
     temperature?: number
     gpuPercent?: number
     gpuMemoryPercent?: number
   }> {
     const s = this.cachedSnapshot ?? (await this.collectSnapshot())
     const mb = (bytes: number) => Math.round(bytes / 1024 / 1024)
+    const diskPercent = await this.dataVolumePercent()
     return {
       cpuPercent: s.cpu.total,
       memoryPercent: s.memory.percent,
       memoryUsedMB: s.memory.usedBytes === null ? null : mb(s.memory.usedBytes),
       memoryTotalMB: mb(s.memory.totalBytes),
+      diskPercent,
       temperature: s.cpuTemperature ?? undefined,
       gpuPercent: s.gpu?.utilization,
       gpuMemoryPercent:
         s.gpu && s.gpu.memoryTotalBytes > 0
           ? Math.round((s.gpu.memoryUsedBytes / s.gpu.memoryTotalBytes) * 1000) / 10
           : undefined,
+    }
+  }
+
+  /** How full the volume of the node's data is; `null` when it could not be measured (D393). */
+  private async dataVolumePercent(): Promise<number | null> {
+    if (this.dataDir === undefined) return null
+    try {
+      const { totalBytes, percent } = await getDiskSpaceInternal(this.dataDir)
+      return totalBytes > 0 ? percent : null
+    } catch {
+      return null
     }
   }
 

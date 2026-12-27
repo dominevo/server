@@ -6,7 +6,11 @@
 import { describe, expect, it } from 'vitest'
 import { computeTopology } from '../../api/core/cap-providers'
 
-function agent(status: { memoryPercent: number | null; processRssBytes?: number | null }) {
+function agent(status: {
+  memoryPercent: number | null
+  cpuPercent?: number | null
+  processRssBytes?: number | null
+}) {
   return {
     info: {
       id: 'mac',
@@ -29,8 +33,11 @@ function agent(status: { memoryPercent: number | null; processRssBytes?: number 
   }
 }
 
-async function topologyOf(node: ReturnType<typeof agent>) {
-  const registry = { listNodes: async () => [node], getClusterNodeHistory: async () => [] }
+async function topologyOf(
+  node: ReturnType<typeof agent> & { unreported?: true },
+  history: readonly object[] = [],
+) {
+  const registry = { listNodes: async () => [node], getClusterNodeHistory: async () => history }
   // @ts-expect-error -- structural test double for AgentRegistryService
   const rows = await computeTopology(registry)
   return rows[0]!
@@ -46,5 +53,39 @@ describe('computeTopology — core process memory', () => {
   it('a failed memory read is null, not 0', async () => {
     const row = await topologyOf(agent({ memoryPercent: null }))
     expect(row.memoryPercent).toBeNull()
+  })
+
+  it('a processor nobody measured is null, not 0', async () => {
+    const row = await topologyOf(agent({ memoryPercent: 61, cpuPercent: null }))
+    expect(row.cpuPercent).toBeNull()
+  })
+
+  it('an online agent that did not tell what it is keeps its last-known row, online', async () => {
+    const silent = agent({ memoryPercent: null, cpuPercent: null })
+    const row = await topologyOf({ ...silent, unreported: true }, [
+      {
+        id: 'mac',
+        name: 'Studio',
+        hostname: 'studio.local',
+        platform: 'darwin',
+        arch: 'arm64',
+        cpuModel: 'M4',
+        cpuCores: 10,
+        memoryMB: 32768,
+        engines: ['onnx'],
+        isHub: false,
+        localIps: ['192.0.2.7'],
+        addonIds: ['pipeline-runner'],
+        lastActive: 1,
+      },
+    ])
+    expect(row).toMatchObject({
+      name: 'Studio',
+      cpuCores: 10,
+      isOnline: true,
+      cpuPercent: null,
+      localIps: ['192.0.2.7'],
+    })
+    expect(row.addons.map(({ id }) => id)).toEqual(['pipeline-runner'])
   })
 })

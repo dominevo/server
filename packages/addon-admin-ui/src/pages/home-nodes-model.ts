@@ -85,9 +85,9 @@ function dominevoMemoryPercent(node: TopologyNode, memoryBytes: number | null): 
  * so there is no Dominevo/system CPU split. RAM is split into Dominevo and the
  * rest. An offline node has nothing at all.
  *
- * `memoryPercent === null` means the node's status was absent, in which case
- * `cpuPercent` is the `?? 0` fallback of the same status: the total is unknown,
- * not 0%.
+ * A figure the node did not report is `null`. An agent from before that says 0
+ * for a processor it did not measure, beside a `memoryPercent` that is `null`:
+ * the total is unknown then too, not 0%.
  */
 export function nodeResources(node: TopologyNode): NodeResources {
   if (!node.isOnline) return { cpu: UNKNOWN, memory: UNKNOWN }

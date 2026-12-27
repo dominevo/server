@@ -2,7 +2,7 @@
  * Every key the device-manager keeps in its own global settings (planning#1668). None has a form
  * field: they are written through `ctx.settings`, so the addon names them itself and the stale-data
  * audit leaves them alone. A field added to one of the two store shapes does not compile until it is
- * named here.
+ * named here, and a spec reads the keys the code writes.
  */
 import { DEVICE_ALIAS_BACKFILL_MARKER_KEY, RESERVED_ALIASES_KEY } from './device-alias-actions.js'
 import type { AddonStore, DeviceBindingsStore } from './device-meta-types.js'

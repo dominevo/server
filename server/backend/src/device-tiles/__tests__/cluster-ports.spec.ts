@@ -5,13 +5,16 @@
  * here: a port that reads one nobody serves is seen as empty.
  *
  * Disarm: in `cluster-ports.ts` read `nodes` from the registry and every node case fails; answer an
- * agent's metrics from `getSingletonForNode` and the agent answers nothing.
+ * agent's metrics from `getSingletonForNode` and the agent answers nothing; take the disk out of the
+ * provider and both nodes have none.
  */
 import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import {
   AGENT_CAP_FWD_SERVICE,
   type AgentCapForwardParams,
   CapabilityRegistry,
+  NativeMetricsProvider,
   setProcessMeshPeerTransportLookup,
 } from '@dominevo/server/system'
 import { ALL_CAPABILITY_DEFINITIONS, type IScopedLogger } from '@dominevo/types'
@@ -28,6 +31,7 @@ import { MoleculerService } from '../../core/moleculer/moleculer.service.js'
 import type { StreamProbeService } from '../../core/streaming/stream-probe.service.js'
 import { type ClusterPorts, clusterPorts } from '../cluster-ports.js'
 import { NO_FIGURES } from '../health/node-resources.js'
+import { REAL_CLOCK } from '../shared-read.js'
 
 const mesh = vi.hoisted(() => ({
   namespace: `cluster-ports-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
@@ -58,14 +62,20 @@ const logger: IScopedLogger = {
   withTags: () => logger,
 }
 
-/** One node's `metrics-provider`: its figures tell which node answered. */
-const metrics = (load: number, temperature: number, diskPercent: number) => ({
-  getCached: async () => ({
-    cpu: { total: 10, loadAvg: [load, 0, 0] },
-    memory: { percent: 50 },
-  }),
-  getCurrent: async () => ({ cpuPercent: 10, memoryPercent: 50, temperature, diskPercent }),
-})
+/**
+ * One node's `metrics-provider`: the REAL one, measuring this machine, so a figure it does not answer
+ * is not here either. Only the load tells which node answered.
+ */
+function metrics(load: number) {
+  const real = new NativeMetricsProvider(tmpdir())
+  return {
+    getCached: async () => {
+      const { cpu, ...rest } = await real.collectSnapshot()
+      return { ...rest, cpu: { ...cpu, loadAvg: [load, 0, 0] } }
+    },
+    getCurrent: () => real.getCurrent(),
+  }
+}
 const runnerLoad = (attachedCameras: number) => ({
   getLocalLoad: async () => ({ attachedCameras, avgInferenceFps: 5 }),
 })
@@ -102,12 +112,14 @@ describe('the cluster ports of the widgets, on the wiring the hub runs', () => {
     logger: false,
   })
   let ports: ClusterPorts
+  let freshPorts: () => ClusterPorts
+  let agents: AgentRegistryService
 
   beforeAll(async () => {
-    registry.registerProvider('metrics-provider', 'metrics-native', metrics(1, 40, 11))
+    registry.registerProvider('metrics-provider', 'metrics-native', metrics(1))
     registry.registerProvider('pipeline-runner', 'pipeline-runner', runnerLoad(2))
     const served: Readonly<Record<string, Readonly<Record<string, () => Promise<unknown>>>>> = {
-      'metrics-provider': metrics(7, 71, 88),
+      'metrics-provider': metrics(7),
       'pipeline-runner': runnerLoad(3),
     }
     agent.createService({ name: '$agent', actions: { status: () => ({ name: 'Agent one' }) } })
@@ -134,14 +146,19 @@ describe('the cluster ports of the widgets, on the wiring the hub runs', () => {
       ],
     })
     await hub.broker.waitForServices(['$agent', AGENT_CAP_FWD_SERVICE], 10_000)
-    ports = clusterPorts({
-      registry,
-      agentRegistry: new AgentRegistryService(bus, hub, capability),
-      moleculer: hub,
-      serverUpdate: null,
-      figuresOf: () => NO_FIGURES,
-      logger,
-    })
+    agents = new AgentRegistryService(bus, hub, capability)
+    freshPorts = () =>
+      clusterPorts({
+        registry,
+        agentRegistry: agents,
+        moleculer: hub,
+        serverUpdate: null,
+        figuresOf: (nodeId) => ({ ...NO_FIGURES, celsius: nodeId === AGENT ? 71 : 40 }),
+        logger,
+        // Time stands still: what is held stays held.
+        clock: { ...REAL_CLOCK, now: () => 1_000 },
+      })
+    ports = freshPorts()
   }, 30_000)
 
   afterAll(async () => {
@@ -158,7 +175,7 @@ describe('the cluster ports of the widgets, on the wiring the hub runs', () => {
       status: 'ok',
       value: 2,
     })
-    const directory = await ports.health.nodes()?.directory()
+    const directory = await ports.health.directory()
     expect(directory?.nodes.map(({ id, isOnline }) => [id, isOnline])).toEqual(
       expect.arrayContaining([
         ['hub', true],
@@ -167,9 +184,22 @@ describe('the cluster ports of the widgets, on the wiring the hub runs', () => {
     )
   })
 
+  it('the values and the summaries share ONE read of the node list', async () => {
+    const { clusterMetrics, health } = freshPorts()
+    const read = vi.spyOn(agents, 'listNodeDirectory')
+    await Promise.all([
+      clusterMetrics.nodeMetric(undefined, 'nodes-online'),
+      clusterMetrics.nodeMetric('hub', 'temperature'),
+      health.directory(),
+    ])
+    await clusterMetrics.nodeMetric(AGENT, 'temperature')
+    expect(read).toHaveBeenCalledTimes(1)
+    read.mockRestore()
+  })
+
   it.each([
-    ['hub', { load: 1, temperature: 40, disk: 11 }],
-    [AGENT, { load: 7, temperature: 71, disk: 88 }],
+    ['hub', { load: 1, temperature: 40 }],
+    [AGENT, { load: 7, temperature: 71 }],
   ])('%s answers its own load, temperature and disk', async (nodeId, own) => {
     for (const [metric, value] of Object.entries(own)) {
       expect(await ports.clusterMetrics.nodeMetric(nodeId, metric), metric).toMatchObject({
@@ -177,6 +207,9 @@ describe('the cluster ports of the widgets, on the wiring the hub runs', () => {
         value,
       })
     }
+    const disk = await ports.clusterMetrics.nodeMetric(nodeId, 'disk')
+    expect(disk).toMatchObject({ status: 'ok', unit: '%' })
+    expect(disk.status === 'ok' ? disk.value : null).toBeGreaterThan(0)
   })
 
   it('every node that runs the analysis is asked for its own load', async () => {

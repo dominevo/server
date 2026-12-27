@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Dashboard widgets now show the online nodes and each node's load, temperature and disk, and the hub's own records are no longer listed as leftovers.
+- A slow or silent node no longer delays the other dashboard values, and stays listed as online with its figures unknown.
 
 ## [0.1.232] - 2026-12-27
 

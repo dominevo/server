@@ -110,7 +110,8 @@ export interface SyntheticNode {
   readonly id: string
   readonly name: string
   readonly online: boolean
-  readonly cpuPercent: number
+  /** `null` when it was not measured (D393). */
+  readonly cpuPercent: number | null
   /** `null` when unknown: no state is published (D393). */
   readonly memoryPercent: number | null
   /** Milliseconds since the node booted — the topology's `uptime` is `Date.now() - connectedSince`. */
@@ -791,14 +792,14 @@ export function projectSynthetic(
 
   for (const node of input.nodes) {
     const slug = toSlug(node.id)
-    values.push(
-      { topic: stateTopic(srv, `${slug}_online`), value: String(node.online) },
-      {
+    values.push({ topic: stateTopic(srv, `${slug}_online`), value: String(node.online) })
+    // An unknown figure publishes nothing (renders `unknown`), never 0 (D393).
+    if (node.cpuPercent !== null) {
+      values.push({
         topic: stateTopic(srv, `${slug}_cpu`),
         value: String(Math.round(node.cpuPercent)),
-      },
-    )
-    // Unknown memory publishes nothing (renders `unknown`), never 0 (D393).
+      })
+    }
     if (node.memoryPercent !== null) {
       values.push({
         topic: stateTopic(srv, `${slug}_memory`),

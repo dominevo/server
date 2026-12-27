@@ -114,8 +114,8 @@ describe('computeTopology — offline-node union (Track A)', () => {
     expect(offline!.cpuModel).toBe('N100')
     expect(offline!.engines).toEqual(['onnx'])
     expect(offline!.localIps).toEqual(['192.168.10.42'])
-    // Metrics zeroed; no processes/categories for an unreachable node.
-    expect(offline!.cpuPercent).toBe(0)
+    // Load not known; no processes/categories for an unreachable node.
+    expect(offline!.cpuPercent).toBeNull()
     expect(offline!.memoryPercent).toBeNull()
     expect(offline!.uptime).toBe(0)
     expect(offline!.processes).toEqual([])

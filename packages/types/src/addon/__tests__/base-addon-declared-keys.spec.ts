@@ -110,7 +110,39 @@ describe('BaseAddon.getDeclaredSettingsKeys', () => {
   })
 })
 
+class SilentAddon extends BaseAddon<Config> {
+  constructor() {
+    super({ host: '', retries: 3 })
+  }
+
+  protected async onInitialize() {
+    return []
+  }
+}
+
 describe('BaseAddon.internalSettingsKeys', () => {
+  it('only an addon that lists its internal keys says its answer is complete', async () => {
+    const told = new DeclaringAddon()
+    await told.initialize(withRemoval(newWorld()))
+    expect((await told.getDeclaredSettingsKeys()).complete).toBe(true)
+    const silent = new SilentAddon()
+    await silent.initialize(withRemoval(newWorld()))
+    expect((await silent.getDeclaredSettingsKeys()).complete).toBe(false)
+  })
+
+  it('an addon that lists none removes nothing: the key may be one it opens later', async () => {
+    const w = newWorld()
+    w.store['openedLater'] = 'x'
+    const addon = new SilentAddon()
+    await addon.initialize(withRemoval(w))
+    const outcome = await addon.unsetStoredSettingsKeys(['openedLater'])
+    expect(outcome).toMatchObject({
+      removed: [],
+      refused: [{ key: 'openedLater', reason: 'the addon has not listed its internal keys' }],
+    })
+    expect(w.store['openedLater']).toBe('x')
+  })
+
   it('a key the addon keeps for itself is declared, on every node, and never removed', async () => {
     const w = newWorld()
     w.store['_backfillVersion'] = 2
