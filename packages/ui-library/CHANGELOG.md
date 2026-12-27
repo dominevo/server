@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.124] - 2026-12-27
+
 ### Changed
 
 - Device history says when a person made a command through the assistant.

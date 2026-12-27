@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.112] - 2026-12-27
+
 ### Changed
 
 - The alarm locks every lock it secures when it arms, whatever the lock reports, and again after every opening; it tells you by name when a lock did not lock. What the lock reports because of that command does not set the siren off for up to two minutes; an open door, tamper or an unlock with a code still does

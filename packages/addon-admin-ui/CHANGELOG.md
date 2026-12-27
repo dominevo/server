@@ -7,15 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.194] - 2026-12-27
+
 ### Added
 
 - The alarm page says what happens to the locks while armed, sets how often each lock is locked again, and shows a lock that did not lock
-
-### Fixed
-
-- Notification rules can listen to a lock the alarm could not lock
-- The alarm page shows the state of each lock, door, window and cover in your language
-- Device history says when a person made a command through the assistant.
 
 ### Changed
 
@@ -25,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: the chart of a reading works for people who are not administrators, who can also choose which reading it shows
 - Dashboards: a large control keeps every button of the small one: the remote of a TV, the oscillation of a fan, and the power and modes of a thermostat
 - Dashboards: a large alarm lights the mode the alarm is really in, also for vacation and custom bypass
+
+### Fixed
+
+- Notification rules can listen to a lock the alarm could not lock
+- The alarm page shows the state of each lock, door, window and cover in your language
+- Device history says when a person made a command through the assistant.
 
 ## [0.1.193] - 2026-12-27
 

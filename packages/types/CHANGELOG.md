@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.166] - 2026-12-27
+
 ### Changed
 
 - Alarm settings: lock a lock again every N minutes while armed (relockEvery), the alarm-lock-failed notification kind, and each lock's last failure in the alarm status

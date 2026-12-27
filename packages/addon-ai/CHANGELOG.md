@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-27
+
 ### Added
 
 - The Chat app can propose a change of the home (switch a light or a switch, move a blind, set a thermostat, run a scene or an action): each one is a card the person confirms or declines, at most three in an answer, and nothing changes before the yes.

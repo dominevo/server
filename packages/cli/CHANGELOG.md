@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The API catalogue knows the alarm's lock intervals and the locks that did not lock
+## [0.1.103] - 2026-12-27
 
 ### Added
 
 - The API catalogue has homeChange: an assistant proposes a change of the home and a person confirms it.
+
+### Changed
+
+- The API catalogue knows the alarm's lock intervals and the locks that did not lock
 
 ## [0.1.102] - 2026-12-27
 

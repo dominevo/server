@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The assistant's weather function says it is for outdoors and points a question on a room to the devices.
+## [0.1.236] - 2026-12-27
 
 ### Added
 
 - The assistant can propose changes of the home: the hub checks each one with the person's own permissions, shows what would change, and carries it out only after that person confirms. Locks, alarms, sirens, valves, doors, gates and garages are never proposed by themselves; a script the hub cannot read is, with a notice on its card.
+
+### Changed
+
+- The assistant's weather function says it is for outdoors and points a question on a room to the devices.
 
 ## [0.1.235] - 2026-12-27
 
