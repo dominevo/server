@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New update.snapshot event, and imageVersion and packageDisplayName in the node answers.
+
 ## [0.1.166] - 2026-12-27
 
 ### Changed
@@ -38,7 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The question a device control asks before it runs is exported to clients
 - The app list can carry the SHA-256 and the size of every file an app is made of.
 - An app declaration can carry a second, beta build, the native modules it needs and a signature; nothing builds or checks them yet.
-- New update.snapshot event, and imageVersion and packageDisplayName in the node answers.
 
 ### Fixed
 

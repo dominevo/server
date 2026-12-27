@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The page of a node says when a newer container image or app is released, and which one the node uses.
+
 ## [0.1.194] - 2026-12-27
 
 ### Added
@@ -40,7 +44,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the hub cannot check a widget's condition, the editor says so and why
 - Dashboards: a press on a device, also in an automatic list, opens its card, unless something else was chosen for the widget.
 - The form of a notification rule shows the full explanation of its kind, when the addon gives one
-- The page of a node says when a newer container image or app is released, and which one the node uses.
 
 ### Fixed
 
