@@ -862,6 +862,12 @@
       "notes": "A scroll that starts on it changes nothing; the value goes out once, on release; `onCommit` resolves `false` to put the served value back"
     },
     {
+      "need": "The same bar in steps (a fan), or only shown (a garage)",
+      "admin": "`ValueBar` with `segments`, or `readOnly`",
+      "viewer": "—",
+      "notes": "`readOnly` is a `meter`: a press on it goes to what is under it"
+    },
+    {
       "need": "Points on a 24 h day the operator drags (a scheduler's timeline)",
       "admin": "`TimelineSlider`",
       "viewer": "—",
@@ -8876,6 +8882,12 @@
           "doc": "False when the device is off: no thumb, no drag."
         },
         {
+          "name": "readOnly",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Only drawn, thumb included: a page that scrolls under a finger must not move it."
+        },
+        {
           "name": "onInput",
           "type": "(value: number) => void",
           "optional": true,
@@ -8884,7 +8896,7 @@
         {
           "name": "onCommit",
           "type": "(value: number) => void",
-          "optional": false,
+          "optional": true,
           "doc": "The value to send: on release, and on each arrow key."
         },
         {
@@ -25956,6 +25968,18 @@
           "type": "string",
           "optional": true,
           "doc": "The fill, as a background token class of the tone."
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Only shown: there is nothing to drag, and a press on it belongs to what holds the bar."
+        },
+        {
+          "name": "handle",
+          "type": "boolean",
+          "optional": true,
+          "doc": "A mark at the moving edge of the fill, in the text colour of `fillClassName`."
         },
         {
           "name": "children",

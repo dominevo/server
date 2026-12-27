@@ -22,10 +22,12 @@ export interface DialProps {
   readonly ariaLabel: string
   /** False when the device is off: no thumb, no drag. */
   readonly enabled?: boolean
+  /** Only drawn, thumb included: a page that scrolls under a finger must not move it. */
+  readonly readOnly?: boolean
   /** Every value the thumb passes while dragged (the scene shows it live). */
   readonly onInput?: (value: number) => void
   /** The value to send: on release, and on each arrow key. */
-  readonly onCommit: (value: number) => void
+  readonly onCommit?: (value: number) => void
   /**
    * Gauge mode: a hollow marker at `marker` and, when `band` is set, an arc
    * between its two ends. The plain fill from the start of the arc is not
@@ -97,6 +99,9 @@ const RING_WIDTH = 3
 
 const TONE = DIAL_TONE_CLASS
 
+/** What the stylesheet of the card says of an arc: a dial is also drawn where no card is. */
+const BARE_ARC = { fill: 'none', strokeLinecap: 'round' } as const
+
 interface DialTrackArcsProps {
   readonly ring: boolean
   readonly testId: string | undefined
@@ -109,6 +114,7 @@ function DialTrackArcs({ ring, testId }: DialTrackArcsProps): ReactElement {
     cy: CENTER,
     r: RADIUS,
     stroke: 'currentColor',
+    ...BARE_ARC,
     strokeDasharray: `${ARC} 400`,
     transform: `rotate(${START_DEG} ${CENTER} ${CENTER})`,
   }
@@ -195,6 +201,7 @@ export function Dial({
   tone,
   ariaLabel,
   enabled = true,
+  readOnly = false,
   onInput,
   onCommit,
   gauge,
@@ -203,7 +210,7 @@ export function Dial({
   testId,
 }: DialProps): ReactElement {
   const gating = useCardGating()
-  const active = enabled && !gating.blocked
+  const active = enabled && !readOnly && !gating.blocked
   const [dragging, setDragging] = useState(false)
   const last = useRef(value)
   const fraction = dialValueFraction(value, min, max)
@@ -239,7 +246,7 @@ export function Dial({
   const onUp = (): void => {
     if (!dragging) return
     setDragging(false)
-    onCommit(last.current)
+    onCommit?.(last.current)
   }
   const onKey = (e: KeyboardEvent<SVGSVGElement>): void => {
     if (!active) return
@@ -251,7 +258,7 @@ export function Dial({
           : 0
     if (dir === 0) return
     e.preventDefault()
-    onCommit(dialSnap((value + dir * step - min) / (max - min), min, max, step))
+    onCommit?.(dialSnap((value + dir * step - min) / (max - min), min, max, step))
   }
 
   return (
@@ -261,14 +268,18 @@ export function Dial({
     >
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className={cn('dc-dial absolute inset-0 h-full w-full rounded-full', TONE[tone])}
-        role="slider"
-        tabIndex={active ? 0 : -1}
+        className={cn(
+          'absolute inset-0 h-full w-full rounded-full',
+          !readOnly && 'dc-dial',
+          TONE[tone],
+        )}
+        role={readOnly ? 'meter' : 'slider'}
+        tabIndex={readOnly ? undefined : active ? 0 : -1}
         aria-label={ariaLabel}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-disabled={!active}
+        aria-disabled={readOnly ? undefined : !active}
         data-testid={testId}
         onPointerDown={onDown}
         onPointerMove={dragging ? move : undefined}
@@ -285,6 +296,7 @@ export function Dial({
             strokeWidth={10}
             className="dc-arc"
             stroke="currentColor"
+            {...BARE_ARC}
             strokeDasharray={`${fraction * ARC} 400`}
             transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
             data-testid={testId === undefined ? undefined : `${testId}-fill`}
@@ -298,6 +310,7 @@ export function Dial({
             strokeWidth={10}
             className="dc-arc"
             stroke="currentColor"
+            {...BARE_ARC}
             strokeDasharray={`${bandSpan.length * ARC} 400`}
             strokeDashoffset={-bandSpan.start * ARC}
             transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
@@ -313,6 +326,7 @@ export function Dial({
             strokeWidth={DIAL_CORE_WIDTH}
             className={cn('dc-arc', DIAL_CORE_CLASS)}
             stroke="currentColor"
+            {...BARE_ARC}
             strokeDasharray={`${bandSpan.length * ARC} 400`}
             strokeDashoffset={-bandSpan.start * ARC}
             transform={`rotate(${START_DEG} ${CENTER} ${CENTER})`}
@@ -335,7 +349,7 @@ export function Dial({
             cy={CENTER + RADIUS * Math.sin(angle)}
             r={dragging ? 11 : 9}
             strokeWidth={3}
-            className="fill-surface text-foreground"
+            className={readOnly ? 'fill-foreground text-surface' : 'fill-surface text-foreground'}
             stroke="currentColor"
           />
         ) : null}

@@ -30,6 +30,8 @@ export interface BarGestureOptions {
   readonly step: number
   readonly orientation?: 'horizontal' | 'vertical'
   readonly disabled?: boolean
+  /** The bar is this many equal steps: a finger picks the one under it, and the near end is `min`. */
+  readonly segments?: number
   /** Sends the command, once per release. `false` = it did not run, and the served value is back. */
   readonly onCommit: (value: number) => Promise<boolean> | void
 }
@@ -152,12 +154,15 @@ export function useBarGesture(options: BarGestureOptions): BarGesture {
     (x: number, y: number): void => {
       const box = element.current?.getBoundingClientRect()
       if (!box) return
-      const { min, max, orientation } = latest.current
+      const { min, max, orientation, segments } = latest.current
       const along =
         orientation === 'vertical'
           ? (box.bottom - y) / (box.height || 1)
           : (x - box.left) / (box.width || 1)
-      move(min + Math.min(1, Math.max(0, along)) * (max - min))
+      const at = Math.min(1, Math.max(0, along))
+      // Rounding would make the lower half of the first step "off".
+      const fraction = segments === undefined ? at : Math.ceil(at * segments) / segments
+      move(min + fraction * (max - min))
     },
     [move],
   )
