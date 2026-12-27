@@ -13,7 +13,7 @@ const WEB_ADDRESS = /^https?:\/\//i
 
 export interface WeatherCreditLineProps {
   readonly credit: WeatherCredit
-  /** "upd. at 14:20", at the end of the line. */
+  /** "upd. at 14:20", or how old it is, at the end of the line. */
   readonly updated?: string
 }
 
@@ -54,7 +54,13 @@ export function WeatherCreditLine({ credit, updated }: WeatherCreditLineProps): 
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.lg },
+  // Two lines where the two do not fit beside each other.
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: SPACING.lg,
+  },
   text: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.regular },
   credit: { flexShrink: 1 },
   name: { textDecorationLine: 'underline' },

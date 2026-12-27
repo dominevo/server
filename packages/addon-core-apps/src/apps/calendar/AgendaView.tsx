@@ -25,7 +25,7 @@ import type { CalendarEvent } from './calendar-types.js'
 import type { AgendaMore } from './use-agenda-more.js'
 import { DayWeather } from './DayWeather.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
-import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { CalendarWeatherCredit } from './CalendarWeatherCredit.js'
 import { dateOfDay } from './weather-model.js'
 
 export interface AgendaViewProps {
@@ -128,9 +128,7 @@ export function AgendaView({
       onContentSizeChange={onContentSizeChange}
       testID="calendar-agenda-list"
     >
-      {weather.credit === null || nothingListed ? null : (
-        <WeatherCreditLine credit={weather.credit} />
-      )}
+      {nothingListed ? null : <CalendarWeatherCredit weather={weather} locale={locale} />}
       {groups.map((group) => {
         const today = isSameDay(group.dayMs, todayMs)
         return (

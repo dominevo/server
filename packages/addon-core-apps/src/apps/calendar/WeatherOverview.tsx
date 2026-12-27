@@ -17,33 +17,41 @@ import {
 } from './weather-format.js'
 import { chanceTone, conditionKey } from './weather-look.js'
 import { precipitationText, updatedText } from './weather-messages.js'
-import { dateInZone, daysAfter, nowOf, precipitationLine, staleOf } from './weather-model.js'
+import {
+  dateInZone,
+  daysAfter,
+  momentOf,
+  nowOf,
+  precipitationLine,
+  staleOf,
+  zoneOf,
+} from './weather-model.js'
 import type { WeatherDay, WeatherHour, WeatherReady } from './weather-types.js'
 
 export interface WeatherOverviewProps {
+  /** As it stands now (`answerAt`): nothing that passed is in it. */
   readonly answer: WeatherReady
-  readonly nowMs: number
   readonly locale: string
   readonly onOpenDay: (date: string) => void
 }
 
 export function WeatherOverview({
   answer,
-  nowMs,
   locale,
   onOpenDay,
 }: WeatherOverviewProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
-  const { forecast, place, source, fetchedAtMs } = answer
-  const timeZone = place.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const { forecast, source, fetchedAtMs } = answer
+  const nowMs = momentOf(answer)
+  const timeZone = zoneOf(answer)
   const today = dateInZone(nowMs, timeZone)
   const day = forecast.daily?.find((entry) => entry.date === today)
   const days = daysAfter(forecast.daily, today)
   const hours = forecast.hourly ?? []
   return (
     <>
-      <NowRow answer={answer} day={day} nowMs={nowMs} locale={locale} timeZone={timeZone} />
+      <NowRow answer={answer} day={day} locale={locale} timeZone={timeZone} />
       <WeatherCreditLine
         credit={source.credit}
         updated={staleOf(answer) === null ? updatedText(fetchedAtMs, nowMs, locale, t) : undefined}
@@ -84,11 +92,11 @@ interface NowRowProps extends Omit<WeatherOverviewProps, 'onOpenDay'> {
   readonly timeZone: string
 }
 
-function NowRow({ answer, day, nowMs, locale, timeZone }: NowRowProps): React.JSX.Element {
+function NowRow({ answer, day, locale, timeZone }: NowRowProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const now = nowOf(answer)
-  const rain = precipitationLine(answer.nextPrecipitation, nowMs, timeZone)
+  const rain = precipitationLine(answer.nextPrecipitation, momentOf(answer), timeZone)
   const detail =
     now === null
       ? null

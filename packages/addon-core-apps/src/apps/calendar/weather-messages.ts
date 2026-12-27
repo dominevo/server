@@ -31,14 +31,25 @@ export const REASON_KEYS: Readonly<Record<WeatherFailureReason, string>> = {
   'request-limit': 'v2.calendarApp.weather.reason.request-limit',
 }
 
-/** `failed`: the call itself did not work. */
-export const PLACE_REFUSAL_KEYS: Readonly<Record<WeatherPlaceRefusal | 'failed', string>> = {
+/** Why a change of the places was not made. */
+export type PlaceWriteFailure =
+  | WeatherPlaceRefusal
+  /** The hub does not let this person make it. */
+  | 'forbidden'
+  /** The hub does not take what was sent. */
+  | 'invalid'
+  /** The call itself did not work. */
+  | 'failed'
+
+export const PLACE_REFUSAL_KEYS: Readonly<Record<PlaceWriteFailure, string>> = {
   'not-found': 'v2.calendarApp.weather.refusal.not-found',
   duplicate: 'v2.calendarApp.weather.refusal.duplicate',
   'person-limit': 'v2.calendarApp.weather.refusal.person-limit',
   'hub-limit': 'v2.calendarApp.weather.refusal.hub-limit',
   'house-limit': 'v2.calendarApp.weather.refusal.house-limit',
   'invalid-time-zone': 'v2.calendarApp.weather.refusal.invalid-time-zone',
+  forbidden: 'v2.calendarApp.weather.refusal.forbidden',
+  invalid: 'v2.calendarApp.weather.refusal.invalid',
   failed: 'v2.calendarApp.weather.refusal.failed',
 }
 
@@ -93,10 +104,53 @@ export function precipitationText(
   )
 }
 
+/** When a forecast was read, and how old it is by now. */
+export type ForecastAge = Pick<WeatherReady, 'fetchedAtMs' | 'ageMs'>
+
+/** The words of an age, by the size of the number in them. */
+interface AgeKeys {
+  readonly minutes: string
+  readonly hours: string
+  readonly days: string
+}
+/** A sentence of its own, after the reason. */
+const STALE_AGE: AgeKeys = {
+  minutes: 'v2.calendarApp.weather.stale.minutes',
+  hours: 'v2.calendarApp.weather.stale.hours',
+  days: 'v2.calendarApp.weather.stale.days',
+}
+/** A few words at the end of a line. */
+const SHORT_AGE: AgeKeys = {
+  minutes: 'v2.calendarApp.weather.age.minutes',
+  hours: 'v2.calendarApp.weather.age.hours',
+  days: 'v2.calendarApp.weather.age.days',
+}
+
+function tellAge(
+  keys: AgeKeys,
+  { fetchedAtMs, ageMs }: ForecastAge,
+  locale: string,
+  t: CalendarText,
+): string {
+  const time = clockLabel(fetchedAtMs, locale)
+  if (ageMs < HOUR_MS)
+    return t(keys.minutes, { time, count: Math.max(1, Math.round(ageMs / MINUTE_MS)) })
+  if (ageMs < 2 * DAY_MS) return t(keys.hours, { time, count: Math.round(ageMs / HOUR_MS) })
+  return t(keys.days, {
+    day: shortDayTitle(fetchedAtMs, locale),
+    count: Math.round(ageMs / DAY_MS),
+  })
+}
+
+/** "forecast of 08:10, 10 hours ago". */
+export function ageText(age: ForecastAge, locale: string, t: CalendarText): string {
+  return tellAge(SHORT_AGE, age, locale, t)
+}
+
 /** Why the forecast is an old one, then of when it is and how long ago that was. */
 export function staleText(
   stale: WeatherStale,
-  { fetchedAtMs, ageMs }: Pick<WeatherReady, 'fetchedAtMs' | 'ageMs'>,
+  age: ForecastAge,
   locale: string,
   t: CalendarText,
 ): string {
@@ -104,20 +158,7 @@ export function staleText(
     STALE_KEYS[stale.why],
     stale.turnAtMs === null ? undefined : { time: clockLabel(stale.turnAtMs, locale) },
   )
-  const time = clockLabel(fetchedAtMs, locale)
-  const age =
-    ageMs < HOUR_MS
-      ? t('v2.calendarApp.weather.stale.minutes', {
-          time,
-          count: Math.max(1, Math.round(ageMs / MINUTE_MS)),
-        })
-      : ageMs < 2 * DAY_MS
-        ? t('v2.calendarApp.weather.stale.hours', { time, count: Math.round(ageMs / HOUR_MS) })
-        : t('v2.calendarApp.weather.stale.days', {
-            day: shortDayTitle(fetchedAtMs, locale),
-            count: Math.round(ageMs / DAY_MS),
-          })
-  return `${why} ${age}`
+  return `${why} ${tellAge(STALE_AGE, age, locale, t)}`
 }
 
 /** "upd. at 14:20", with the day when it was not today. */

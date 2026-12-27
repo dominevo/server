@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /** The places of the weather (planning#1660): the two groups, who may change what, and every answer of the search and of a write. */
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { WEATHER_PLACE_NAME_MAX_LENGTH } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetCalendarSections } from '../calendar-sections-context.js'
 import { PLACE_REFUSAL_KEYS } from '../weather-messages.js'
-import type { WeatherPlaceRefusal } from '../weather-types.js'
+import type { WeatherPlaceRefusal, WeatherPlaceSearchAnswer } from '../weather-types.js'
 import { HOME, HOUSE_PLACE, OWN_PLACE } from './weather-fixtures.js'
-import { ENGLISH, host, platform, resetHost, setHost } from './host-stubs/fake-host.js'
+import { ENGLISH, HubError, host, platform, resetHost, setHost } from './host-stubs/fake-host.js'
 import {
   hubHasWeather,
   inputsOf,
@@ -36,8 +37,8 @@ const HIT = {
   longitude: 2,
   timeZone: 'Europe/Rome',
 }
-const FOUND = {
-  state: 'ready',
+const FOUND: WeatherPlaceSearchAnswer = {
+  state: 'ok',
   places: [HIT],
   credit: { text: 'Example places', shortText: 'Example places', url: 'https://places.example/' },
 }
@@ -174,6 +175,45 @@ describe('adding a city', () => {
     )
     expect(view.getByTestId('weather-hit-0')).toBeTruthy()
   })
+  it('a refusal is about the search it answered: another search clears it', async () => {
+    host.hub['weatherForecast.addPlace'] = { ok: false, reason: 'duplicate' }
+    const view = await places(false)
+    await search(view)
+    fireEvent.click(await view.findByTestId('weather-hit-0'))
+    await view.findByTestId('weather-add-refused')
+    await search(view, 'West')
+    expect(view.queryByTestId('weather-add-refused')).toBeNull()
+  })
+  it('a hub that says no did answer: not allowed, or not accepted', async () => {
+    const view = await places(false)
+    await search(view)
+    await view.findByTestId('weather-hit-0')
+    for (const [code, key] of [
+      ['FORBIDDEN', 'refusal.forbidden'],
+      ['BAD_REQUEST', 'refusal.invalid'],
+    ] as const) {
+      host.hub['weatherForecast.addPlace'] = () => Promise.reject(new HubError(code, 'any words'))
+      fireEvent.click(view.getByTestId('weather-hit-0'))
+      await waitFor(() =>
+        expect(view.getByTestId('weather-add-refused').textContent).toBe(words(key)),
+      )
+    }
+  })
+  it('a name longer than the hub keeps is cut, as a new name is', async () => {
+    host.hub['weatherForecast.addPlace'] = ADDED
+    host.hub['weatherForecast.searchPlaces'] = {
+      ...FOUND,
+      places: [{ ...HIT, name: ` ${'n'.repeat(WEATHER_PLACE_NAME_MAX_LENGTH + 20)}` }],
+    }
+    const view = await places(false)
+    await search(view)
+    fireEvent.click(await view.findByTestId('weather-hit-0'))
+    await waitFor(() =>
+      expect(inputsOf('weatherForecast.addPlace')).toEqual([
+        { ...HIT, name: 'n'.repeat(WEATHER_PLACE_NAME_MAX_LENGTH) },
+      ]),
+    )
+  })
   it('over a home without a position the new place is the one the page shows', async () => {
     hubHasWeather({
       'weatherForecast.searchPlaces': FOUND,
@@ -207,7 +247,7 @@ describe('renaming and removing', () => {
       name: 'Lake house',
     })
   })
-  it('removing asks first, and a place of the house says who else loses it', async () => {
+  it('removing asks first, and says who stops seeing the place', async () => {
     host.hub['weatherForecastAdmin.removeHousePlace'] = { ok: true }
     setHost({ confirmAnswer: false })
     const view = await places(true)
@@ -230,6 +270,37 @@ describe('renaming and removing', () => {
         JSON.stringify({ placeId: 'home', offered: true }),
       ),
     )
+  })
+  it('while a removal runs another one cannot start', async () => {
+    let finish: (answer: unknown) => void = () => undefined
+    host.hub['weatherForecast.removePlace'] = () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    const view = await places(false)
+    await menu(view, 'm1', words('remove.action'))
+    await waitFor(() => expect(inputsOf('weatherForecast.removePlace')).toHaveLength(1))
+    await waitFor(() =>
+      expect(view.getByTestId('weather-place-menu-m1').getAttribute('aria-disabled')).toBe('true'),
+    )
+    fireEvent.click(view.getByTestId('weather-place-menu-m1'))
+    expect(view.queryByRole('menu')).toBeNull()
+    finish({ ok: true })
+    await waitFor(() =>
+      expect(view.getByTestId('weather-place-menu-m1').getAttribute('aria-disabled')).toBeNull(),
+    )
+    expect(host.asked).toHaveLength(1)
+  })
+  it('a place already gone counts as removed: no complaint, and the page goes back to the home', async () => {
+    host.personStored.set('hub-a/alice/weather', JSON.stringify({ placeId: 'm1', offered: true }))
+    host.hub['weatherForecast.removePlace'] = { ok: false, reason: 'not-found' }
+    const view = await places(false)
+    await menu(view, 'm1', words('remove.action'))
+    await waitFor(() =>
+      expect(host.personStored.get('hub-a/alice/weather')).toContain('"placeId":"home"'),
+    )
+    expect(host.notices).toEqual([])
+    expect(inputsOf('weatherForecast.listPlaces')).toHaveLength(2)
   })
   it('a removal that did not work says so', async () => {
     host.hub['weatherForecast.removePlace'] = () => Promise.reject(new Error('offline'))
