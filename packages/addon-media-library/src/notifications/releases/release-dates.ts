@@ -20,10 +20,24 @@ export interface CatalogRead {
   readonly parts: readonly DatedPart[]
 }
 
-const keyOf = ({ season, episode }: Pick<DatedPart, 'season' | 'episode'>): string =>
-  `${String(season)}x${String(episode)}`
+type PartRef = Pick<DatedPart, 'season' | 'episode' | 'isCinema'>
 
-/** The first episode of each season; a movie is its own opening. */
+const refOf = ({ season, episode, isCinema }: PartRef): PartRef => ({
+  season,
+  episode,
+  ...(isCinema === true ? { isCinema } : {}),
+})
+
+const keyOf = ({ season, episode, isCinema }: PartRef): string =>
+  `${String(season)}x${String(episode)}${isCinema === true ? ':cinema' : ''}`
+
+/** What was kept while a movie had one date, of either kind: nothing can be compared with it. */
+function hasOneDate(before: ReleaseDatesBody, parts: readonly DatedPart[]): boolean {
+  const isCinema = (part: PartRef): boolean => part.isCinema === true
+  return parts.some(isCinema) && !before.parts.some(isCinema)
+}
+
+/** The first episode of each season; both dates of a movie open it. */
 function openingsOf(parts: readonly DatedPart[]): ReadonlySet<string> {
   const first = new Map<number | null, DatedPart>()
   for (const part of parts) {
@@ -31,7 +45,7 @@ function openingsOf(parts: readonly DatedPart[]): ReadonlySet<string> {
     if (held === undefined || (part.episode ?? 0) < (held.episode ?? 0))
       first.set(part.season, part)
   }
-  return new Set([...first.values()].map(keyOf))
+  return new Set([...first.values(), ...parts.filter(({ season }) => season === null)].map(keyOf))
 }
 
 interface Judged {
@@ -70,8 +84,8 @@ function judgeNew(
   known: ReadonlySet<number | null>,
   today: string,
 ): Judged {
-  const { season, episode, date } = part
-  const keep = { season, episode, date, opens }
+  const { season, date } = part
+  const keep = { ...refOf(part), date, opens }
   const last = Math.max(0, ...[...known].map((number) => number ?? 0))
   const ahead = date === null ? (season ?? 0) > last : date >= today
   return opens && !known.has(season) && ahead
@@ -93,7 +107,8 @@ export function afterRead(
   today: string,
 ): ReleaseDatesBody | null {
   const { followedAt, checkedAt, parts } = read
-  const isBaseline = before === null || before.followedAt !== followedAt
+  const isBaseline =
+    before === null || before.followedAt !== followedAt || hasOneDate(before, parts)
   if (!isBaseline && before.checkedAt === checkedAt) return null
   const openings = openingsOf(parts)
   const now = new Map(parts.map((part) => [keyOf(part), part]))
@@ -123,8 +138,7 @@ export function afterRead(
     const isRecent = keep.date !== null ? keep.date >= oldest : isGone || change?.to === null
     if (keep.opens || isRecent) kept.push(keep)
     if (change !== undefined && !isBaseline) {
-      const { season, episode } = keep
-      changes.push({ season, episode, opens: keep.opens || prior?.opens === true, at, ...change })
+      changes.push({ ...refOf(keep), opens: keep.opens || prior?.opens === true, at, ...change })
     }
   }
   const all = [...(isBaseline ? [] : before.changes), ...changes]
@@ -138,6 +152,7 @@ export interface DateNews {
   readonly what: NewsKind
   readonly season: number | null
   readonly episode: number | null
+  readonly isCinema?: boolean
   readonly opens: boolean
   readonly from: string | null
   readonly to: string | null
@@ -147,8 +162,8 @@ function newsOfPart(changes: readonly DateChange[], today: string): DateNews | n
   const [first] = changes
   const last = changes.at(-1)
   if (first === undefined || last === undefined) return null
-  const { season, episode, opens } = last
-  const part = { season, episode, opens, from: first.from, to: last.to }
+  const { opens } = last
+  const part = { ...refOf(last), opens, from: first.from, to: last.to }
   const { from, to } = part
   if (to !== null && to < today) return null
   if (changes.some(({ announced }) => announced)) return { ...part, what: 'announced', from: null }

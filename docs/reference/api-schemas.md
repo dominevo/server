@@ -4147,6 +4147,7 @@ Enum: `"replace" \| "add"`
 - `title`: `string`
 - `year`: `number \| null`
 - `releaseDate`: `string`
+- `release?`: `"home" \| "cinema"`
 - `hasFile?`: `boolean`
 
 ### `FollowDestinationSchema`
@@ -4167,6 +4168,7 @@ Enum: `"replace" \| "add"`
 - `posterPath?`: `string \| null`
 - `onlinePosterUrl?`: `string \| null`
 - `releaseDate`: `string \| null`
+- `cinemaDate?`: `string \| null`
 - `hasFile`: `boolean`
 - `catalogRefreshedAt`: `number \| null`
 

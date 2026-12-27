@@ -4,6 +4,7 @@ import {
   StreamingSearch,
   WATCH_PROVIDERS_CACHE_MAX,
   WATCH_PROVIDERS_TTL_MS,
+  householdCountryOf,
   serviceSearchUrl,
   type StreamingConfig,
 } from '../streaming.js'
@@ -219,6 +220,12 @@ describe('where to watch: titles outside the library', () => {
     const show = (await r.search.search('dark')).find((title) => title.tmdbId === 100)
     expect(show?.providers?.map((provider) => provider.id)).toEqual([HULU])
     expect(watchCalls(r)).toHaveLength(before)
+  })
+
+  it('the country of the household is the configured region, else that of the language', () => {
+    expect(householdCountryOf(' de ', 'it')).toBe('DE')
+    expect(householdCountryOf('', 'it')).toBe('IT')
+    expect(householdCountryOf('Germany', 'it')).toBe('IT')
   })
 
   it('derives the region from the language when none is set', async () => {

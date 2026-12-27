@@ -4433,7 +4433,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:945`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:956`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`

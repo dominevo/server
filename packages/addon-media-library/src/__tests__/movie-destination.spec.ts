@@ -38,8 +38,8 @@ const followRow = (
   fromSeason: 1,
   createdAt: 1,
   kind: 'movie',
-  releaseDate: '2020-01-01',
-  releaseCheckedAt: 1,
+  homeDate: '2020-01-01',
+  datesCheckedAt: 1,
 })
 
 describe('movie destination and lookup', () => {

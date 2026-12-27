@@ -213,10 +213,12 @@ export const ReleasePosterBodySchema = z.object({
 })
 export type ReleasePosterBody = z.infer<typeof ReleasePosterBodySchema>
 
-/** A date that is followed: an episode, or a movie (`season` and `episode` are `null`). */
+/** A date that is followed: an episode, or one of a movie (`season` and `episode` are `null`). */
 const WatchedDateSchema = z.object({
   season: z.number().int().nullable(),
   episode: z.number().int().nullable(),
+  /** A movie: in cinemas, not out. */
+  isCinema: z.boolean().optional(),
   /** `YYYY-MM-DD`; `null`: it has none. */
   date: z.string().nullable(),
   /** The first episode of its season, or a movie. */
@@ -229,6 +231,7 @@ export type WatchedDate = z.infer<typeof WatchedDateSchema>
 const DateChangeSchema = z.object({
   season: z.number().int().nullable(),
   episode: z.number().int().nullable(),
+  isCinema: z.boolean().optional(),
   opens: z.boolean(),
   /** A season nobody knew of. */
   announced: z.boolean(),

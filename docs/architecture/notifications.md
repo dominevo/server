@@ -7293,6 +7293,16 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
   by the "never tell me about" list of their "Ready to watch" rule. A title left out is not counted.
   `FollowService.heldCalendar` is the one read, for the calendar and for the messages: once a pass, then
   cut per person. Its days are those of `calendar-day.ts`, in the hub's time zone.
+- **A followed movie is out from its home release** (`homeDate`: digital or disc), the first in the
+  household's country, else the first in any. The country is the "Where to watch" region, and without one
+  the region of the server's language (`householdCountryOf`); there is no setting of its own. The day in
+  cinemas (`cinemaDate`) is kept apart: the calendar and these two messages show it by its name, "Movie, in
+  cinemas", and it makes the movie neither out, nor wanted, nor missing. One day for both is told once, as
+  out. TMDB's own single date is the first of any kind, so it is read as the cinema's, and not at all when
+  TMDB lists the movie only for television or at home.
+- **A movie followed before the two dates were told apart has neither** until TMDB is read again, at the
+  first sweep after the start: which of the two its one date was is not known. Until then it is in no
+  list, and nothing is said of it.
 - **One message per window.** The day after the send, or the seven days after it. Episodes of one title
   on one day are one line. Nothing comes out: no message, and the log says so. A calendar that cannot
   be read is not an empty one: the window stays owed and is tried again.
@@ -7319,6 +7329,8 @@ kind says is `release-content.ts`.
   moved. `release-watch.ts` compares every followed title once after each daily refresh, whoever has a
   rule, and keeps the dates and 14 days of changes in one row per title (`release-dates`). A title seen
   for the first time, or followed again, is only written down.
+- **The two dates of a movie are two dates here too**, and a line about the cinema says so. A row of
+  `release-dates` that was kept while a movie had one date is replaced and compared with nothing.
 - **A refresh that failed changes nothing**, because the catalogue it would replace is kept. A date that
   is missing from one answer is told only when the next answer has none either.
 - **Not news**: a day that is already past, a season before the first one wanted, a special, and the
@@ -7364,7 +7376,7 @@ personal rule, every day at 19:00, to the phones the person chose; an administra
 - **When the accounts cannot be read** the lists still answer, without the two kinds nobody saved. A rule can
   be switched off, not on.
 - **Missing is a followed title that is out since N days and has no file in any copy**
-  (`HeldCalendar.missing`), cut by the owner's hidden titles and "never tell me about". Each release is
+  (`HeldCalendar.missing`), a movie at home and not in cinemas, cut by the owner's hidden titles and "never tell me about". Each release is
   told once per phone, by its day (`newsUntil`): what was already out for N days when the rule was
   switched on is not told. A phone with nothing to tell moves forward too, so an old title followed today
   is not announced; one that failed keeps its place and is made up for, up to 30 days back. A series the

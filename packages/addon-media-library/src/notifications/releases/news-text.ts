@@ -21,11 +21,12 @@ export interface TitleNews {
 
 /** A season that moved says it for its episodes; episodes that moved on their own are one line. */
 function saidOf(news: readonly DateNews[]): readonly (readonly DateNews[])[] {
-  const opening = new Set(news.filter(({ opens }) => opens).map(({ season }) => season))
+  const opened = new Set(news.filter(({ opens }) => opens).map(({ season }) => season))
   const groups = new Map<string, readonly DateNews[]>()
   for (const entry of news) {
-    if (!entry.opens && opening.has(entry.season)) continue
-    const key = entry.opens ? String(entry.season) : `${String(entry.season)}:${entry.what}`
+    if (!entry.opens && opened.has(entry.season)) continue
+    const opening = entry.isCinema === true ? 'cinema' : String(entry.season)
+    const key = entry.opens ? opening : `${String(entry.season)}:${entry.what}`
     groups.set(key, [...(groups.get(key) ?? []), entry])
   }
   return [...groups.values()]
@@ -43,7 +44,10 @@ function lineOf(locale: Locale, group: readonly DateNews[], today: string): stri
     to: to === null ? '' : shortDay(locale, to, today),
     day: to === null ? '' : longDay(locale, to, today),
   }
-  if (season === null) return notifyText(locale, `release.news.movie.${what}`, vars)
+  if (season === null) {
+    const where = first.isCinema === true ? 'cinema' : 'movie'
+    return notifyText(locale, `release.news.${where}.${what}`, vars)
+  }
   // An episode that opened its season when it was listed, and does not any more: the season is new, and
   // the day of this episode is not when it starts.
   if (what === 'announced' && !opens) {

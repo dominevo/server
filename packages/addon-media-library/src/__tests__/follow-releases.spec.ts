@@ -17,7 +17,7 @@ const movie = (tmdbId: number, releaseDate: string): Record<string, unknown> => 
   fromSeason: 1,
   createdAt: 1,
   kind: 'movie',
-  releaseDate,
+  homeDate: releaseDate,
 })
 
 beforeEach(async () => {

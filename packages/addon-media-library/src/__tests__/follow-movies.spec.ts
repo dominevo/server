@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FOLLOW_REFRESH_MS, FollowService, type SeesTitle } from '../follow-service.js'
 import type { MetadataProvider, ProviderMatch } from '../metadata.js'
-import { COLLECTIONS, ITEMS } from '../rows.js'
+import { COLLECTIONS, FOLLOWED, ITEMS } from '../rows.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
 const NOW = new Date(2026, 5, 15, 12, 0).getTime()
@@ -37,8 +37,12 @@ describe('followed movies', () => {
   let real: RealDb
   let service: FollowService
   let clock: number
-  /** The release date TMDB answers per TMDB id; an Error throws; absent is `null`. */
+  /** The home release TMDB answers per TMDB id; an Error throws; absent is `null`. */
   let releases: Map<number, string | null | Error>
+  /** The day in cinemas, the same way. */
+  let cinemas: Map<number, string>
+  /** Whether refreshes that can wait do. */
+  let isBusy: boolean
   let releaseCalls: number
   /** The TMDB ids a title search finds. */
   let found: readonly number[]
@@ -50,6 +54,8 @@ describe('followed movies', () => {
     for (const declaration of COLLECTIONS) await real.db.declare(declaration)
     clock = NOW
     releases = new Map()
+    cinemas = new Map()
+    isBusy = false
     releaseCalls = 0
     found = []
     const provider: MetadataProvider = {
@@ -72,11 +78,14 @@ describe('followed movies', () => {
               fanart: null,
             } satisfies ProviderMatch),
       episodes: async () => [],
-      movieReleaseDate: async (match: ProviderMatch) => {
+      movieDates: async (match: ProviderMatch) => {
         releaseCalls += 1
         const answer = releases.get(Number(match.remoteId))
         if (answer instanceof Error) throw answer
-        return answer ?? null
+        return {
+          homeDate: answer ?? null,
+          cinemaDate: cinemas.get(Number(match.remoteId)) ?? null,
+        }
       },
     }
     service = new FollowService({
@@ -95,6 +104,9 @@ describe('followed movies', () => {
       }),
       libraryRoots: async () => ['/library/tv'],
       rescan: () => true,
+      gate: {
+        backlogVerdict: () => (isBusy ? { open: false, reason: 'playing' } : { open: true }),
+      },
     })
   })
   afterEach(() => {
@@ -213,8 +225,66 @@ describe('followed movies', () => {
         title: 'movie 3',
         year: 2024,
         releaseDate: day(5),
+        release: 'home',
         hasFile: false,
       },
+    ])
+  })
+
+  it('a movie in cinemas is not out: neither wanted nor missing, whatever the date', async () => {
+    cinemas.set(1, day(-60)) // in cinemas long since, no home date known
+    cinemas.set(2, day(-60))
+    releases.set(2, day(20)) // the home date is still ahead
+    cinemas.set(3, day(-60))
+    releases.set(3, day(-1)) // out at home
+    for (const tmdbId of [1, 2, 3]) await service.followMovie({ tmdbId })
+    expect((await service.wanted({})).map((entry) => entry.tmdbId)).toEqual([3])
+    const held = await service.heldCalendar()
+    const missing = await held.missing({ from: day(-90), to: day(0) })
+    expect(missing.map(({ entry }) => entry.followId)).toEqual(['tmdb-movie:3'])
+    expect((await service.listFollowed())[0]).toMatchObject({
+      releaseDate: null,
+      cinemaDate: day(-60),
+    })
+  })
+
+  it('the calendar has both days of a movie, each by its name, and one day once', async () => {
+    cinemas.set(1, day(2))
+    releases.set(1, day(8))
+    cinemas.set(2, day(3))
+    cinemas.set(3, day(4))
+    releases.set(3, day(4))
+    for (const tmdbId of [1, 2, 3]) await service.followMovie({ tmdbId })
+    const entries = await service.calendar({ days: 10 })
+    expect(
+      entries.map((entry) =>
+        entry.kind === 'movie' ? [entry.followId, entry.release, entry.releaseDate] : [],
+      ),
+    ).toEqual([
+      ['tmdb-movie:1', 'cinema', day(2)],
+      ['tmdb-movie:2', 'cinema', day(3)],
+      ['tmdb-movie:3', 'home', day(4)],
+      ['tmdb-movie:1', 'home', day(8)],
+    ])
+  })
+
+  it('a movie held from before the two dates were told apart is not out until it is read again', async () => {
+    const before = { id: 'tmdb-movie:5', tmdbId: 5, title: 'Old', year: 2024, kind: 'movie' }
+    await real.db.upsertMany(FOLLOWED, ['id'], [{ ...before, fromSeason: 1, createdAt: 1 }])
+    expect(await service.wanted({})).toEqual([])
+    expect((await service.datedFollows())[0]).toMatchObject({ checkedAt: null })
+    // Also while somebody watches: until it is read the movie is in no list.
+    isBusy = true
+    cinemas.set(5, day(-10))
+    releases.set(5, day(-1))
+    await service.sweep()
+    await service.settled()
+    expect(await service.wanted({})).toMatchObject([{ followId: 'tmdb-movie:5' }])
+    const [dated] = await service.datedFollows()
+    expect(dated?.checkedAt).toBe(clock)
+    expect(await dated?.parts()).toMatchObject([
+      { date: day(-1) },
+      { date: day(-10), isCinema: true },
     ])
   })
 

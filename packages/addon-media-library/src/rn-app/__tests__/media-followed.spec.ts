@@ -199,6 +199,10 @@ describe('what is said of a title', () => {
   it('of a movie: out and not here, still to come, or nothing once it is in the library', () => {
     expect(keys(followedStatus(movie(), [], CLOCK))).toEqual(['outNotHere'])
     expect(keys(followedStatus(movie({ releaseDate: '2027-01-14' }), [], CLOCK))).toEqual(['outOn'])
+    const cinema = (cinemaDate: string) =>
+      keys(followedStatus(movie({ releaseDate: null, cinemaDate }), [], CLOCK))
+    expect(cinema('2027-01-14')).toEqual(['cinemaOn'])
+    expect(cinema('2020-01-14')).toEqual(['cinemaSince'])
     expect(keys(followedStatus(movie({ releaseDate: null }), [], CLOCK))).toEqual(['noDate'])
     expect(followedStatus(movie({ hasFile: true }), [], CLOCK)).toEqual([])
   })

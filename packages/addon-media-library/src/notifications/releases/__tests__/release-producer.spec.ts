@@ -120,6 +120,30 @@ describe('kept in front (planning#1636)', () => {
   })
 })
 
+describe('a movie that is in cinemas', () => {
+  it('is named as such, tomorrow and in the week, and on its home release as a movie', async () => {
+    await w.movie(1, 'The Paper Lantern', '2026-06-11', '2026-06-08')
+    await w.save('tomorrow', 'ann')
+    await w.save('week', 'ben')
+    await w.tickAt(W0 + MIN)
+    const [tomorrow, week] = ['ann', 'ben'].map((id) =>
+      w.raised.find(({ occurrenceKey }) => occurrenceKey.includes(`:${id}:`)),
+    )
+    expect(tomorrow).toMatchObject({
+      body: 'The Paper Lantern · Movie, in cinemas',
+      translations: { it: { body: 'The Paper Lantern · Film, al cinema' } },
+    })
+    expect(week?.body).toBe(
+      [
+        'Monday, June 8',
+        'The Paper Lantern · Movie, in cinemas',
+        'Thursday, June 11',
+        'The Paper Lantern · Movie',
+      ].join('\n'),
+    )
+  })
+})
+
 describe('the releases of the week', () => {
   it('lists seven days from the day after, by day, and may leave late', async () => {
     await w.episodes(1, 'North Harbour', { '2x4': '2026-06-08', '2x5': '2026-06-14' })

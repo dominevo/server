@@ -6,6 +6,7 @@ import type {
   IdentifyKind,
   LookupIds,
   MetadataProvider,
+  MovieDates,
   ProviderEpisode,
   ProviderMatch,
   TranslationMap,
@@ -178,6 +179,8 @@ export interface TmdbDeps {
    * this language: a season answer is not translated per episode.
    */
   readonly language?: string
+  /** The household's country (ISO 3166-1 alpha-2), for the dates of a movie; that of `language` when absent. */
+  readonly country?: string
   /** A caller shared with other users of the same token (one pacing); built from `fetch` and `token` when absent. */
   readonly client?: TmdbClient
   /** The persisted Latin forms of non-Latin names; without it a name stays as the credit gives it. */
@@ -489,6 +492,47 @@ function seasonPostersOf(
   return kind === 'movie' ? {} : { seasonPosters: posters }
 }
 
+type CountryReleases = z.infer<typeof ReleaseDatesSchema>['results'][number]
+
+const RELEASE = { limited: 2, theatrical: 3, digital: 4, physical: 5, tv: 6 } as const
+
+const dayIn = (date: string | null | undefined): string | null =>
+  /^\d{4}-\d{2}-\d{2}/.exec(date ?? '')?.[0] ?? null
+
+function earliest(
+  countries: readonly CountryReleases[],
+  ...types: readonly number[]
+): string | null {
+  const days = countries
+    .flatMap((country) => country.release_dates)
+    .flatMap(({ type, release_date: date }) => {
+      const day = dayIn(date)
+      return day !== null && types.some((wanted) => wanted === type) ? [day] : []
+    })
+  return days.toSorted()[0] ?? null
+}
+
+/**
+ * When a movie comes out, first in the household's country and else in any. At home: the earliest digital
+ * or physical release. In cinemas: the theatrical one, else a limited one; a premiere is for few. TMDB's own
+ * date is the first of ANY kind, so it stands for the cinema only when no release says it is another.
+ */
+function movieDatesOf(details: Details, country: string): MovieDates {
+  const all = details.release_dates?.results ?? []
+  const here = all.filter((entry) => entry.iso_3166_1 === country)
+  const atHome = [RELEASE.digital, RELEASE.physical]
+  const inCinemas =
+    earliest(here, RELEASE.theatrical) ??
+    earliest(here, RELEASE.limited) ??
+    earliest(all, RELEASE.theatrical) ??
+    earliest(all, RELEASE.limited)
+  const isElsewhere = earliest(all, ...atHome, RELEASE.tv) !== null
+  return {
+    homeDate: earliest(here, ...atHome) ?? earliest(all, ...atHome),
+    cinemaDate: inCinemas ?? (isElsewhere ? null : dayIn(details.release_date)),
+  }
+}
+
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
 export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   const { language, call } = (deps.client ?? createTmdbClient(deps)).withLanguage(
@@ -597,27 +641,13 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     }
   }
 
-  /**
-   * When a movie counts as released: the earliest digital (4) or physical (5) release in any country, else
-   * TMDB's own (theatrical) release date. `null` when TMDB holds none.
-   */
-  const movieReleaseDateOf = async (match: ProviderMatch): Promise<string | null> => {
+  const movieDates = async (match: ProviderMatch): Promise<MovieDates> => {
     const details = DetailsSchema.parse(
       await call(`/movie/${encodeURIComponent(match.remoteId)}`, {
         append_to_response: 'release_dates',
       }),
     )
-    const home = (details.release_dates?.results ?? [])
-      .flatMap((country) => country.release_dates)
-      .flatMap((entry) =>
-        (entry.type === 4 || entry.type === 5) && (entry.release_date ?? '').length >= 10
-          ? [(entry.release_date ?? '').slice(0, 10)]
-          : [],
-      )
-      .toSorted()[0]
-    if (home !== undefined) return home
-    const theatrical = (details.release_date ?? '').slice(0, 10)
-    return theatrical.length === 10 ? theatrical : null
+    return movieDatesOf(details, deps.country ?? region)
   }
 
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
@@ -698,7 +728,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       const id = (kind === 'movie' ? found.movie_results : found.tv_results)[0]?.id
       return id === undefined ? null : detailsOf(kind, id)
     },
-    movieReleaseDate: movieReleaseDateOf,
+    movieDates,
     async seriesOutlook(match) {
       const show = DetailsSchema.parse(await call(`/tv/${encodeURIComponent(match.remoteId)}`))
       const status = text(show.status)

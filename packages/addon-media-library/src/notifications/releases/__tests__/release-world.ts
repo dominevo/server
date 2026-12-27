@@ -105,18 +105,29 @@ export interface ReleaseWorld {
   readonly tickAt: (ms: number) => Promise<void>
   /** One look at what the administrators were given. */
   readonly look: () => Promise<void>
-  readonly movie: (tmdbId: number, title: string, day: string) => Promise<void>
+  /** `cinema`: also in cinemas, on that day; `day` is of its home release. */
+  readonly movie: (
+    tmdbId: number,
+    title: string,
+    day: string | null,
+    cinema?: string,
+  ) => Promise<void>
   readonly episodes: (
     tmdbId: number,
     title: string,
     days: Readonly<Record<string, string | null>>,
   ) => Promise<void>
-  /** The catalogue answers for a title: a series by `SxE`, a movie by its one date. */
+  /** The catalogue answers for a title: a series by `SxE`, a movie by its home release. */
   readonly answers: (
     tmdbId: number,
     title: string,
     dates: Readonly<Record<string, string | null>> | string | null,
-    follow?: { readonly createdAt?: number; readonly fromSeason?: number },
+    follow?: {
+      readonly createdAt?: number
+      readonly fromSeason?: number
+      /** A movie: the day in cinemas. */
+      readonly cinema?: string | null
+    },
   ) => Promise<void>
   /** The library has these files since `at`, and lists them since `listedAt`: a movie, or the episodes of a series. */
   readonly files: (
@@ -367,7 +378,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       await made.releases.tick()
     },
     look: () => made.seeder.look(),
-    movie: (tmdbId, title, day) =>
+    movie: (tmdbId, title, day, cinema) =>
       real.db.upsertMany(
         FOLLOWED,
         ['id'],
@@ -380,7 +391,8 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
             fromSeason: 1,
             createdAt: 1,
             kind: 'movie',
-            releaseDate: day,
+            homeDate: day,
+            cinemaDate: cinema ?? null,
           },
         ],
       ),
@@ -400,7 +412,12 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         }),
       )
     },
-    answers: async (tmdbId, title, dates, { createdAt = 1, fromSeason = 1 } = {}) => {
+    answers: async (
+      tmdbId,
+      title,
+      dates,
+      { createdAt = 1, fromSeason = 1, cinema = null } = {},
+    ) => {
       const isMovie = dates === null || typeof dates === 'string'
       const id = `${isMovie ? 'tmdb-movie' : 'tmdb'}:${String(tmdbId)}`
       if (!isMovie) {
@@ -408,7 +425,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         await world.episodes(tmdbId, title, dates)
       }
       const checked = isMovie
-        ? { kind: 'movie', releaseDate: dates, releaseCheckedAt: world.now }
+        ? { kind: 'movie', homeDate: dates, cinemaDate: cinema, datesCheckedAt: world.now }
         : { kind: 'series', catalogCheckedAt: world.now }
       const row = { id, tmdbId, title, year: 2026, fromSeason, createdAt, ...checked }
       await real.db.upsertMany(FOLLOWED, ['id'], [row])

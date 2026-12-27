@@ -92,6 +92,11 @@ function regionCode(raw: string): string | null {
   return /^[A-Z]{2}$/.test(code) ? code : null
 }
 
+/** The household's country: the one configured for "Where to watch", else that of the language. */
+export function householdCountryOf(configured: string, language: string): string {
+  return regionCode(configured) ?? tmdbRegionOf(language)
+}
+
 interface Hit {
   readonly kind: StreamingKind
   readonly hit: SearchHit
@@ -149,7 +154,7 @@ export class StreamingSearch {
     language: string | undefined,
   ): Promise<StreamingTitle[]> {
     const shown = language ?? this.deps.defaultLanguage()
-    const region = regionCode(config.region) ?? tmdbRegionOf(shown)
+    const region = householdCountryOf(config.region, shown)
     const client = this.deps.client(config.token, tmdbLanguageOf(shown))
     let candidates: Hit[]
     try {

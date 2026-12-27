@@ -7,6 +7,7 @@ import {
   followedLine,
   followedPill,
   lacksSomething,
+  movieLineKey,
   parseCalendarItem,
   parseFollowed,
   parseHit,
@@ -157,6 +158,19 @@ describe('what lacks something', () => {
     expect(lacks(series({ catalogRefreshedAt: null }))).toBe(false)
     expect(lacks(movie({ releaseDate: '2026-12-24' }))).toBe(false)
     expect(lacks(movie({ hasFile: true }))).toBe(false)
+  })
+})
+
+describe('a movie in the calendar', () => {
+  it('says that it is in cinemas, and is a movie that comes out otherwise', () => {
+    const line = (release?: string) => {
+      const day = { kind: 'movie', followId: 'm1', title: 'Low Tide', releaseDate: '2026-12-24' }
+      const item = parseCalendarItem({ ...day, release })
+      return item?.kind === 'movie' ? movieLineKey(item) : null
+    }
+    expect(line('cinema')).toBe('media.catalogue.movieInCinemas')
+    expect(line('home')).toBe('media.catalogue.movieComesOut')
+    expect(line()).toBe('media.catalogue.movieComesOut')
   })
 })
 

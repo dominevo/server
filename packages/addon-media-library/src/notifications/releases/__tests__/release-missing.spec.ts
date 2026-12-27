@@ -72,6 +72,14 @@ it('leaves out what any copy has, what a person stopped, and what the library nu
   expect(bodies()).toEqual(['Glass Orchard · Season 1 · episode 2 · out since June 5'])
 })
 
+it('a movie that is only in cinemas is not missing', async () => {
+  await w.answers(1, 'The Paper Lantern', null, { cinema: '2026-06-05' })
+  await w.answers(2, 'Glass Orchard', '2026-06-05', { cinema: '2026-03-01' })
+  await w.save('missing', 'ann')
+  await evening(1)
+  expect(bodies()).toEqual(['Glass Orchard · Movie · out since June 5'])
+})
+
 it('several episodes of a title are one line, over its days', async () => {
   await w.answers(1, 'North Harbour', { '2x1': '2026-06-05', '2x2': '2026-06-06' })
   await w.save('missing', 'ann')

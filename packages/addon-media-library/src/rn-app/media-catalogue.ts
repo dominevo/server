@@ -61,6 +61,7 @@ export function parseFollowed(raw: unknown): Followed | null {
       ...shared,
       kind: 'movie',
       releaseDate: text(raw.releaseDate),
+      cinemaDate: text(raw.cinemaDate),
       hasFile: raw.hasFile === true,
     }
   }
@@ -86,9 +87,9 @@ export function parseCalendarItem(raw: unknown): FollowCalendarItem | null {
   if (raw.kind === 'movie') {
     const title = text(raw.title)
     const releaseDate = text(raw.releaseDate)
-    return title === null || releaseDate === null
-      ? null
-      : { kind: 'movie', followId, title, year: whole(raw.year), releaseDate, hasFile }
+    if (title === null || releaseDate === null) return null
+    const release = raw.release === 'cinema' ? 'cinema' : 'home'
+    return { kind: 'movie', followId, title, year: whole(raw.year), releaseDate, release, hasFile }
   }
   const seriesTitle = text(raw.seriesTitle)
   const season = whole(raw.season)
@@ -309,6 +310,16 @@ function movieLine(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
 
 function movieNews(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
   if (entry.hasFile || entry.catalogRefreshedAt === null) return []
+  const { cinemaDate = null } = entry
+  if (entry.releaseDate === null && cinemaDate !== null)
+    return [
+      dated(
+        cinemaDate,
+        clock,
+        'media.catalogue.cinemaToday',
+        isPast(cinemaDate, clock.now) ? 'media.catalogue.cinemaSince' : 'media.catalogue.cinemaOn',
+      ),
+    ]
   if (entry.releaseDate === null) return [{ key: 'media.catalogue.noDate' }]
   return [
     dated(
@@ -411,6 +422,15 @@ export interface CalendarDay {
 
 const dateOf = (item: FollowCalendarItem): string =>
   item.kind === 'movie' ? item.releaseDate : item.airDate
+
+/** What a day of the calendar says of a movie: in cinemas it is not out. */
+export function movieLineKey(
+  item: Extract<FollowCalendarItem, { readonly kind: 'movie' }>,
+): string {
+  return item.release === 'cinema'
+    ? 'media.catalogue.movieInCinemas'
+    : 'media.catalogue.movieComesOut'
+}
 
 /** The calendar a day at a time, soonest first; days with nothing are not in it. */
 export function calendarDays(

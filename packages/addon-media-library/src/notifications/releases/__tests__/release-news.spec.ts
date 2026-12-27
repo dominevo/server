@@ -90,6 +90,20 @@ describe('one message', () => {
     expect(w.said('no date changed')).toBe(1)
   })
 
+  it('the two dates of a movie are told apart', async () => {
+    await noon(0, () => w.answers(2, 'The Paper Lantern', '2027-05-02', { cinema: '2027-01-10' }))
+    await evening(0)
+    await noon(1, () => w.answers(2, 'The Paper Lantern', '2027-05-09', { cinema: '2027-01-17' }))
+    await evening(1)
+    expect(bodies()).toEqual([
+      'The Paper Lantern · in cinemas on Sunday, January 10, 2027',
+      [
+        'The Paper Lantern · moved from May 2, 2027 to May 9, 2027',
+        'The Paper Lantern · in cinemas: moved from January 10, 2027 to January 17, 2027',
+      ].join('\n'),
+    ])
+  })
+
   it('a date that moved twice is told once, and one that came back is not news', async () => {
     await noon(0, () => w.answers(2, 'The Paper Lantern', '2027-05-09'))
     await w.tickAt(w.now + HOUR)

@@ -48,6 +48,26 @@ describe('afterRead', () => {
     expect(opening?.changes).toMatchObject([{ episode: 1, from: null, to: '2026-07-01' }])
   })
 
+  it('what was kept while a movie had one date is compared with neither of its two', () => {
+    const film = { season: null, episode: null }
+    const change = { ...film, announced: false, opens: true, at: 1 }
+    const old: ReleaseDatesBody = {
+      followedAt: 1,
+      checkedAt: 1,
+      parts: [{ ...film, date: '2026-07-01', opens: true }],
+      changes: [{ ...change, from: '2026-06-20', to: '2026-07-01' }],
+    }
+    const two = (home: string | null) => [
+      { ...film, date: home },
+      { ...film, date: '2026-07-01', isCinema: true },
+    ]
+    const first = reread(old, 2, ...two('2026-11-01'))
+    expect(first?.changes).toEqual([])
+    expect(reread(first, 3, ...two('2026-11-08'))?.changes).toMatchObject([
+      { from: '2026-11-01', to: '2026-11-08' },
+    ])
+  })
+
   it('a move that was not told yet is not told as it was once the day is over', () => {
     const first = reread(null, 1, part(3, 1, '2026-07-01'))
     const moved = reread(first, 2, part(3, 1, '2026-07-08'))

@@ -256,10 +256,15 @@ export const FollowedRowSchema = z.object({
   createdAt: z.number().int(),
   /** `movie` for a followed movie; absent or `series` (a row written before movies) is a series. */
   kind: z.enum(['series', 'movie']).nullish(),
-  /** Movies: `YYYY-MM-DD` the movie counts as released, `null` while TMDB holds none. */
-  releaseDate: z.string().nullish(),
-  /** Movies: when the release date was last fetched, ms since epoch. */
-  releaseCheckedAt: z.number().int().nullish(),
+  /** Movies: `YYYY-MM-DD` of the home release, from which the movie is out; `null` while TMDB holds none. */
+  homeDate: z.string().nullish(),
+  /** Movies: `YYYY-MM-DD` in cinemas. */
+  cinemaDate: z.string().nullish(),
+  /**
+   * Movies: when both dates were last fetched, ms since epoch. A row of before they were told apart has
+   * none: which of the two its one date was is not known, so it is read again.
+   */
+  datesCheckedAt: z.number().int().nullish(),
   /** Series: when TMDB last answered with the catalog, an empty one too (a series with no episode yet). */
   catalogCheckedAt: z.number().int().nullish(),
   /** Series: TMDB says no episode will follow. */
@@ -478,8 +483,9 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('fromSeason', true),
       int('createdAt', true),
       text('kind'),
-      text('releaseDate'),
-      int('releaseCheckedAt'),
+      text('homeDate'),
+      text('cinemaDate'),
+      int('datesCheckedAt'),
       int('catalogCheckedAt'),
       { name: 'ended', type: 'BOOLEAN' },
       text('posterUrl'),

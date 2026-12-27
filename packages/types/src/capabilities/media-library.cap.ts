@@ -492,8 +492,8 @@ export type FollowedSeries = z.infer<typeof FollowedSeriesSchema>
 
 /**
  * One movie the household follows. The id is `tmdb-movie:<tmdbId>`; `libraryItemId` is the library movie
- * with that TMDB id NOW. A movie counts as released from `releaseDate` (its home release, else the
- * theatrical date, `null` while TMDB holds none) and is wanted while the library holds no file for it.
+ * with that TMDB id NOW. A movie is out from `releaseDate`, its home release, and wanted from then on while
+ * the library holds no file for it. The day it is in cinemas never makes it out.
  */
 export const FollowedMovieSchema = z.object({
   kind: z.literal('movie'),
@@ -510,11 +510,16 @@ export const FollowedMovieSchema = z.object({
   posterPath: z.string().nullable().optional(),
   /** The full TMDB poster URL, for a movie the library has no poster of; `null` when none is known. */
   onlinePosterUrl: z.string().nullable().optional(),
-  /** `YYYY-MM-DD`, or `null` when TMDB has no date yet. */
+  /**
+   * `YYYY-MM-DD` of the digital or physical release in the household's country, else the first in any;
+   * `null` while TMDB has none.
+   */
   releaseDate: z.string().nullable(),
+  /** `YYYY-MM-DD` in cinemas, `null` when TMDB has none; absent: not told by this version of the addon. */
+  cinemaDate: z.string().nullable().optional(),
   /** The library holds a file for this movie. */
   hasFile: z.boolean(),
-  /** When the release date was last fetched, ms since epoch; `null` before the first fetch. */
+  /** When the dates were last fetched, ms since epoch; `null` before the first fetch. */
   catalogRefreshedAt: z.number().int().nullable(),
 })
 export type FollowedMovie = z.infer<typeof FollowedMovieSchema>
@@ -545,14 +550,14 @@ export const WantedEpisodeSchema = z.object({
 })
 export type WantedEpisode = z.infer<typeof WantedEpisodeSchema>
 
-/** One released, followed movie the library holds no file for. */
+/** One followed movie that is out at home and that the library holds no file for. */
 export const WantedMovieSchema = z.object({
   kind: z.literal('movie'),
   followId: z.string(),
   tmdbId: z.number().int().positive(),
   title: z.string(),
   year: z.number().int().nullable(),
-  /** `YYYY-MM-DD`: the day the movie counts as released. */
+  /** `YYYY-MM-DD` of its home release, never the day it is in cinemas. */
   releaseDate: z.string(),
 })
 export type WantedMovie = z.infer<typeof WantedMovieSchema>
@@ -589,13 +594,19 @@ export const FollowCalendarEntrySchema = z.object({
 })
 export type FollowCalendarEntry = z.infer<typeof FollowCalendarEntrySchema>
 
-/** One followed movie whose release date is after today (or today, with `includeToday`). */
+/**
+ * One followed movie that comes out after today (or today, with `includeToday`), or is in cinemas from
+ * then: a movie with two dates in the days asked is there twice.
+ */
 export const FollowCalendarMovieSchema = z.object({
   kind: z.literal('movie'),
   followId: z.string(),
   title: z.string(),
   year: z.number().int().nullable(),
+  /** `YYYY-MM-DD` of the release that `release` names. */
   releaseDate: z.string(),
+  /** `cinema`: that day it is in cinemas, and not out. Absent: not told by this version of the addon. */
+  release: z.enum(['home', 'cinema']).optional(),
   /** The library holds a file for it already. */
   hasFile: z.boolean().optional(),
 })
@@ -1314,7 +1325,7 @@ export const mediaLibraryCapability = {
     }),
     /**
      * Follow a series or a movie, household-wide. `kind` defaults to `series`. A movie is followed by `tmdbId`
-     * alone (nothing else is accepted with `kind: 'movie'`), and is wanted once its release date has come and
+     * alone (nothing else is accepted with `kind: 'movie'`), and is wanted once its home release has come and
      * the library holds no file for it. Series: give the library `seriesId`, or a `tmdbId` for one
      * not on disk, or a `tvdbId` (resolved to TMDB; `tvdb-not-found` when TMDB has none). `fromSeason` (default 1, every season) is the first season wanted. Idempotent: following
      * again updates `fromSeason`. Fetches the aired-episode catalog at once. Refused with a code-prefixed
@@ -1366,7 +1377,7 @@ export const mediaLibraryCapability = {
       auth: 'admin',
       role: 'admin',
     }),
-    /** The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its release date and whether a file exists. What the person asking may not see is left out, here, in `wanted`, in `calendar` and in the two searches: hidden from them, or above their age limit in any copy the library holds. A title the library does not hold has no known age, so a person with a limit is told of it only with `showUnrated`. An addon's own call reads them all. */
+    /** The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its home release, its day in cinemas and whether a file exists. What the person asking may not see is left out, here, in `wanted`, in `calendar` and in the two searches: hidden from them, or above their age limit in any copy the library holds. A title the library does not hold has no known age, so a person with a limit is told of it only with `showUnrated`. An addon's own call reads them all. */
     listFollowed: method(z.object({}), z.array(FollowedSchema).readonly(), {
       auth: 'admin',
       role: 'admin',
@@ -1378,7 +1389,7 @@ export const mediaLibraryCapability = {
      * series, from `fromSeason` on (never season 0), with no episode file in the library for that
      * series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by
      * TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons)
-     * shows as wanted. A followed movie is listed as `kind: 'movie'` once its release date is today or earlier
+     * shows as wanted. A followed movie is listed as `kind: 'movie'` once its home release is today or earlier
      * and the library holds no file for its TMDB id; `limit` applies to the merged list, oldest date first.
      */
     wanted: method(
@@ -1392,7 +1403,7 @@ export const mediaLibraryCapability = {
       z.array(FollowEpisodeSchema).readonly(),
       { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
-    /** Episodes of followed series airing, and followed movies releasing, after today and within `days` days, soonest first; `includeToday` adds today's, on disk or not. */
+    /** Episodes of followed series airing, and followed movies coming out or to cinemas, after today and within `days` days, soonest first; `includeToday` adds today's, on disk or not. */
     calendar: method(
       z.object({
         days: z.number().int().positive().max(366),

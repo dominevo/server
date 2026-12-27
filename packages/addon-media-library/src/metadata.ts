@@ -95,12 +95,20 @@ export interface MetadataProvider {
   lookup?(kind: IdentifyKind, ids: LookupIds): Promise<ProviderMatch | null>
   episodes(match: ProviderMatch): Promise<readonly ProviderEpisode[]>
   /**
-   * Movies: `YYYY-MM-DD` of when the match counts as released (the home release, else the theatrical date),
-   * `null` when the provider holds none. Absent for a provider that knows no release dates.
+   * Movies: when the match can be had at home, and when it is in cinemas. Absent for a provider that
+   * knows no release dates.
    */
-  movieReleaseDate?(match: ProviderMatch): Promise<string | null>
+  movieDates?(match: ProviderMatch): Promise<MovieDates>
   /** Series: whether more episodes may come, and the poster. Absent for a provider that does not know. */
   seriesOutlook?(match: ProviderMatch): Promise<SeriesOutlook>
+}
+
+/** The dates of a movie, `YYYY-MM-DD`; `null`: the provider holds none. */
+export interface MovieDates {
+  /** The digital or physical release: from this day on the movie is out. */
+  readonly homeDate: string | null
+  /** In cinemas. It never makes a movie out. */
+  readonly cinemaDate: string | null
 }
 
 export interface SeriesOutlook {

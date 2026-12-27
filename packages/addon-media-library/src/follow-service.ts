@@ -22,7 +22,7 @@ import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { addDays, dayOf } from './calendar-day.js'
 import { parseRows, queryAll, queryAllIn, type DbData, type LibraryDb } from './db.js'
-import type { MetadataProvider, ProviderMatch } from './metadata.js'
+import type { MetadataProvider, MovieDates, ProviderMatch } from './metadata.js'
 import type { AppearedFile } from './scanner.js'
 import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
 import { z } from 'zod'
@@ -197,11 +197,13 @@ export interface FollowRelease {
   readonly libraryItemId: string | null
 }
 
-/** One dated thing of a title: an episode, or a movie (`season` and `episode` are `null`). */
+/** One dated thing of a title: an episode, or a date of a movie (`season` and `episode` are `null`). */
 export interface DatedPart {
   readonly season: number | null
   readonly episode: number | null
   readonly date: string | null
+  /** A movie: the day it is in cinemas, not the day it is out. */
+  readonly isCinema?: boolean
 }
 
 /** A followed title and when its dates were last answered. */
@@ -230,8 +232,9 @@ export interface HeldCalendar {
   /** What airs or comes out on the days of `range` among what `sees` lets through, soonest first. */
   readonly releases: (range: DayRange, sees?: SeesTitle) => Promise<readonly FollowRelease[]>
   /**
-   * Those of {@link releases} that no copy in the library has a file for. A series the library numbers
-   * another way is left out: what it lacks is not known.
+   * Those of {@link releases} that no copy in the library has a file for, without the movies that are in
+   * cinemas: they are not out. A series the library numbers another way is left out: what it lacks is not
+   * known.
    */
   readonly missing: (range: DayRange, sees?: SeesTitle) => Promise<readonly FollowRelease[]>
 }
@@ -339,10 +342,11 @@ export class FollowService {
     for (const follow of follows) {
       // A series with no episode yet has no row to read a date from: the follow keeps when it was checked.
       const last = isMovie(follow)
-        ? (follow.releaseCheckedAt ?? null)
+        ? (follow.datesCheckedAt ?? null)
         : Math.max(follow.catalogCheckedAt ?? 0, latest.get(follow.id) ?? 0)
       if (last === null || now - last >= FOLLOW_REFRESH_MS) {
-        this.lanes.add(follow.id, 'backlog')
+        // One small call, and until it answers the movie is in no list: it does not wait for the night.
+        this.lanes.add(follow.id, last === null && isMovie(follow) ? 'urgent' : 'backlog')
         queued += 1
       }
     }
@@ -458,20 +462,20 @@ export class FollowService {
   }
 
   /**
-   * Fetch the release date of one followed movie. A fetch that fails, or a provider that cannot answer,
+   * Fetch the dates of one followed movie. A fetch that fails, or a provider that cannot answer,
    * changes nothing and is logged; a `null` answer is kept as "no date yet" and asked again tomorrow.
    */
   private async refreshMovieNow(follow: FollowedRow, tmdb: MetadataProvider): Promise<boolean> {
     const tags = { seriesId: follow.id }
-    if (tmdb.movieReleaseDate === undefined) {
+    if (tmdb.movieDates === undefined) {
       this.deps.logger.warn('movie refresh skipped: the provider knows no release dates', { tags })
       return false
     }
-    let releaseDate: string | null
+    let dates: MovieDates
     try {
-      releaseDate = await tmdb.movieReleaseDate(matchOf(follow))
+      dates = await tmdb.movieDates(matchOf(follow))
     } catch (error) {
-      this.deps.logger.warn('movie refresh failed: the held release date is kept', {
+      this.deps.logger.warn('movie refresh failed: the held dates are kept', {
         tags,
         meta: {
           error: error instanceof Error ? error.message : String(error),
@@ -482,7 +486,7 @@ export class FollowService {
     await this.deps.db.upsertMany(
       FOLLOWED,
       ['id'],
-      [{ ...follow, releaseDate, releaseCheckedAt: this.deps.now() }],
+      [{ ...follow, ...dates, datesCheckedAt: this.deps.now() }],
     )
     return true
   }
@@ -491,7 +495,7 @@ export class FollowService {
 
   /**
    * Follow one movie by TMDB id (idempotent: the same movie is followed once and keeps its first follow),
-   * and fetch its release date now.
+   * and fetch its dates now.
    */
   followMovie(input: { readonly tmdbId: number }): Promise<FollowedMovie> {
     return this.locked(async () => {
@@ -515,8 +519,9 @@ export class FollowService {
           fromSeason: 1,
           createdAt: this.deps.now(),
           kind: 'movie',
-          releaseDate: null,
-          releaseCheckedAt: null,
+          homeDate: null,
+          cinemaDate: null,
+          datesCheckedAt: null,
           posterUrl: match.poster,
         }
         await this.deps.db.upsertMany(FOLLOWED, ['id'], [row])
@@ -709,8 +714,8 @@ export class FollowService {
 
   /**
    * Aired, followed, from `fromSeason`, no file for that series, season and episode; and every followed
-   * movie whose release date is today or earlier and whose TMDB id has no file in the library. The oldest
-   * date first.
+   * movie whose home release is today or earlier (its cinema date does not count) and whose TMDB id has no
+   * file in the library. The oldest date first.
    */
   async wanted(input: { readonly limit?: number }, sees?: SeesTitle): Promise<Wanted[]> {
     const today = dayOf(this.deps.now())
@@ -894,19 +899,22 @@ export class FollowService {
       const out: FollowRelease[] = []
       const shown = shownRows(follows, titles, sees)
       for (const movie of movieEntries(shown.filter(isMovie), titles))
-        if (within(movie.releaseDate))
+        for (const { release, date } of releasesOf(movie)) {
+          if (!within(date)) continue
           out.push({
             entry: {
               kind: 'movie',
               followId: movie.id,
               title: movie.title,
               year: movie.year,
-              releaseDate: movie.releaseDate,
+              releaseDate: date,
+              release,
               hasFile: movie.hasFile,
             },
             title: { kind: 'movie', tmdbId: movie.tmdbId, followId: movie.id },
             libraryItemId: movie.libraryItemId,
           })
+        }
       for (const follow of shown.filter((row) => !isMovie(row))) {
         const due = (catalogs.get(follow.id) ?? []).filter(
           (row) => isWantedSeason(row, follow) && within(row.airDate),
@@ -965,7 +973,7 @@ export class FollowService {
         const out: FollowRelease[] = []
         for (const release of await releases(range, sees)) {
           const { entry } = release
-          if (entry.hasFile) continue
+          if (entry.hasFile || (entry.kind === 'movie' && entry.release === 'cinema')) continue
           if (entry.kind === 'series') {
             const follow = byId.get(entry.followId)
             if (follow === undefined) continue
@@ -986,10 +994,13 @@ export class FollowService {
     return (await this.followRows()).map((row) => ({
       title: titleRefOf(row),
       followedAt: row.createdAt,
-      checkedAt: (isMovie(row) ? row.releaseCheckedAt : row.catalogCheckedAt) ?? null,
+      checkedAt: (isMovie(row) ? row.datesCheckedAt : row.catalogCheckedAt) ?? null,
       parts: async () =>
         isMovie(row)
-          ? [{ season: null, episode: null, date: row.releaseDate ?? null }]
+          ? [
+              { season: null, episode: null, date: row.homeDate ?? null },
+              { season: null, episode: null, date: row.cinemaDate ?? null, isCinema: true },
+            ]
           : (await this.catalogRows(row.id)).flatMap(({ season, episode, airDate }) =>
               season < 1 ? [] : [{ season, episode, date: airDate }],
             ),
@@ -1456,6 +1467,15 @@ function shownRows(
   return sees === undefined ? rows : rows.filter((row) => sees(copiesOfTitle(titles, row)))
 }
 
+/** The days a movie is in the calendar: when it is out, and when it is in cinemas, once if they are one day. */
+function releasesOf({ releaseDate, cinemaDate = null }: FollowedMovie): readonly {
+  readonly release: 'home' | 'cinema'
+  readonly date: string | null
+}[] {
+  const home = { release: 'home', date: releaseDate } as const
+  return cinemaDate === releaseDate ? [home] : [{ release: 'cinema', date: cinemaDate }, home]
+}
+
 /** What a followed movie reads of the library: its file, by TMDB id (an arr row without one is no file). */
 function movieEntries(rows: readonly FollowedRow[], titles: LibraryTitles): FollowedMovie[] {
   const out: FollowedMovie[] = []
@@ -1473,9 +1493,10 @@ function movieEntries(rows: readonly FollowedRow[], titles: LibraryTitles): Foll
       libraryItemId: (filed ?? inLibrary[0])?.id ?? null,
       posterPath: linked === undefined ? null : posterPathOf(linked, linked.filePath !== null),
       onlinePosterUrl: follow.posterUrl ?? null,
-      releaseDate: follow.releaseDate ?? null,
+      releaseDate: follow.homeDate ?? null,
+      cinemaDate: follow.cinemaDate ?? null,
       hasFile: filed !== undefined,
-      catalogRefreshedAt: follow.releaseCheckedAt ?? null,
+      catalogRefreshedAt: follow.datesCheckedAt ?? null,
     })
   }
   return out

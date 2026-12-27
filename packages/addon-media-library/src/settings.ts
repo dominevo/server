@@ -680,7 +680,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label',
           description:
-            'Two-letter country code, for example DE. Empty uses the region of the server language. Needs the TMDB token.',
+            'Two-letter country code, for example DE. A followed movie is out from its home release in this country, else in any. Empty uses the region of the server language. Needs the TMDB token.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description',
         },

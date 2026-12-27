@@ -31,11 +31,20 @@ export interface ReleaseGroup {
   readonly libraryItemId: string | null
   /** None for a movie. */
   readonly episodes: readonly Episode[]
+  /** A movie that day is in cinemas, and not out. */
+  readonly isCinema?: boolean
 }
 
 function groupOf({ entry, title, libraryItemId }: FollowRelease): ReleaseGroup {
   return entry.kind === 'movie'
-    ? { day: entry.releaseDate, name: entry.title, title, libraryItemId, episodes: [] }
+    ? {
+        day: entry.releaseDate,
+        name: entry.title,
+        title,
+        libraryItemId,
+        episodes: [],
+        isCinema: entry.release === 'cinema',
+      }
     : {
         day: entry.airDate,
         name: entry.seriesTitle,
@@ -70,8 +79,12 @@ function episodesText(locale: Locale, episodes: readonly Episode[]): string {
   return `${notifyText(locale, 'season', { season })} · ${named}`
 }
 
-/** "Title · Season 2 · episode 4", "Title, 2 episodes · Season 2 · episodes 4–5", "Title · Movie". */
-export function releaseLine(locale: Locale, { name, episodes }: ReleaseGroup): string {
+/**
+ * "Title · Season 2 · episode 4", "Title, 2 episodes · Season 2 · episodes 4–5", "Title · Movie",
+ * "Title · Movie, in cinemas".
+ */
+export function releaseLine(locale: Locale, { name, episodes, isCinema }: ReleaseGroup): string {
+  if (isCinema === true) return `${cutTitle(name)} · ${notifyText(locale, 'release.cinema')}`
   const count = episodes.length
   const what =
     count > 1

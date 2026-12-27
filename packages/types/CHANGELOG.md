@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An alarm profile keeps the notification switches of each mode (during the entry delay, watched again, ignored) and the season or holiday of its schedule when you save or switch profile
 - New capability homeChange: an assistant proposes a change and only the person's own answer to the card makes it, once and for a short time.
+- Media: a followed movie carries the day it is in cinemas beside its home release, and each movie of the calendar says which of the two it is
 
 ## [0.1.165] - 2026-12-27
 

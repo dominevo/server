@@ -11,6 +11,7 @@ import {
   CALENDAR_DAYS,
   calendarDays,
   dayHeading,
+  movieLineKey,
   type CalendarDay,
   type FollowPill,
 } from '../media-catalogue.js'
@@ -110,9 +111,7 @@ export function MediaCatalogueCalendar({
                   }
                   first={index === 0}
                   title={titleOf(item)}
-                  line={
-                    item.kind === 'movie' ? t('media.catalogue.movieComesOut') : episodeName(item)
-                  }
+                  line={item.kind === 'movie' ? t(movieLineKey(item)) : episodeName(item)}
                   poster={{
                     uri: urls.resolve(entry?.posterPath ?? entry?.onlinePosterUrl ?? null),
                     headersFor: urls.headersFor,

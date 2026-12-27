@@ -111,7 +111,7 @@ import { createFfmpegProber } from './probe.js'
 import { audited, createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
 import { createPinActions } from './pin-actions.js'
 import { createAuditWriter, listMediaAudit, mediaLibraryRecordKinds } from './audit-ledger.js'
-import { StreamingSearch } from './streaming.js'
+import { householdCountryOf, StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import { createWatchedScans } from './watched-scans.js'
 import { FollowService } from './follow-service.js'
@@ -381,10 +381,12 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       audit,
       now: () => Date.now(),
       tmdb: async () => {
-        const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
+        const settings = await this.readSettings()
+        const token = resolveSources(settings).tmdbToken ?? ''
         if (token === '') return null
         await serverLanguage.refresh()
         return createTmdbProvider({
+          country: householdCountryOf(settings.streamingRegion, serverLanguage.current()),
           fetch: httpRemoteFetch,
           client: tmdbFor(token),
           token,
