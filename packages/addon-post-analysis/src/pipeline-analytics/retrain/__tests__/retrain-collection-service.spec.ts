@@ -476,6 +476,44 @@ describe('one frame, several answers (planning#1499)', () => {
     expect(last.frame.verdicts?.map((v) => v.verdict)).toEqual(['wrong', 'correct'])
   })
 
+  it('the report of a count sits on the frame beside the boxes and draws none; sent again it is one', async () => {
+    const h = await harness(evidence)
+    const id = await newCollection(h, 'Notification verdicts')
+    const still = {
+      collectionId: id,
+      deviceId: 615,
+      epochMs: AT,
+      bytes: jpegOf(1920, 1080),
+    }
+    const report = {
+      reportId: 'r-ann',
+      right: false,
+      counted: 2,
+      actual: '3' as const,
+      className: 'vehicle',
+      zoneId: 'z1',
+      zoneName: 'Driveway',
+      boxes: [{ className: 'vehicle', score: 0.8, bbox: NEAR }],
+      at: AT,
+    }
+    const alone = await h.collections.addFrameFromBytes({ ...still, countVerdict: report })
+    if (alone.kind !== 'added') throw new Error('expected added')
+    expect(alone.frame.countVerdicts).toEqual([report])
+    expect(alone.frame.verdicts ?? []).toEqual([])
+    expect(alone.frame.pipelineBoxes).toEqual([])
+    await h.collections.addFrameFromBytes({
+      ...still,
+      verdictSubject: subject('trk-a', NEAR, 'correct'),
+    })
+    await h.collections.addFrameFromBytes({ ...still, countVerdict: report })
+    const other = { ...report, reportId: 'r-bob', actual: '1' as const }
+    await h.collections.addFrameFromBytes({ ...still, countVerdict: other })
+    const [listed, ...more] = await h.collections.listFrames({ collectionId: id })
+    expect(more).toEqual([])
+    expect(listed?.countVerdicts).toEqual([report, other])
+    expect(listed?.verdicts?.map((v) => v.verdict)).toEqual(['correct'])
+  })
+
   it('a row an older hub stored with one subject still reads as that one answer', async () => {
     const h = await harness(evidence)
     const id = await newCollection(h, 'Notification verdicts')

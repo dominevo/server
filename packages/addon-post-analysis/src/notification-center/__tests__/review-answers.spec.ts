@@ -90,7 +90,7 @@ async function harness(
     addVerdictFrameFromBytes:
       over.land ??
       (async (input) => {
-        landed.push({ bytes: input.bytes, subject: input.subject })
+        if ('subject' in input) landed.push({ bytes: input.bytes, subject: input.subject })
         return { ok: true as const }
       }),
     verdicts: {
@@ -128,7 +128,8 @@ describe('answerBox', () => {
         return { ok: true as const }
       },
       land: async (input) => {
-        frames.set(`${input.deviceId}/${input.epochMs}/${input.subject.trackId}`, 'frame')
+        const about = 'subject' in input ? input.subject.trackId : 'count'
+        frames.set(`${input.deviceId}/${input.epochMs}/${about}`, 'frame')
         return { ok: true as const }
       },
     })

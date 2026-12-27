@@ -27,6 +27,7 @@ import {
   type IScopedLogger,
   type PreparedTransactOp,
   type RetrainFrame as WireFrame,
+  type RetrainCountVerdict,
   type RetrainVerdictSubject,
 } from '@dominevo/types'
 import type { RecoveredStill } from '../recorded-still.js'
@@ -162,14 +163,15 @@ export class RetrainCollectionService {
   /**
    * The same landing for a frame the caller already holds (a notification's frozen review frame):
    * nothing is decoded and no cap carries the bytes. A moment already in the dataset takes the
-   * subject as one more proposal on the SAME frame (planning#1499).
+   * subject as one more proposal on the SAME frame (planning#1499), and so the report of a count.
    */
   async addFrameFromBytes(input: {
     collectionId: string
     deviceId: number
     epochMs: number
     bytes: Buffer
-    verdictSubject: RetrainVerdictSubject
+    verdictSubject?: RetrainVerdictSubject
+    countVerdict?: RetrainCountVerdict
   }): Promise<AddFromRecordingResult> {
     return this.landStill(input, async (withRow) => {
       const existing = await this.deps.frames.get(recordingFrameId(input.deviceId, input.epochMs))
@@ -179,7 +181,10 @@ export class RetrainCollectionService {
           deviceId: input.deviceId,
           epochMs: input.epochMs,
           bytes: input.bytes,
-          verdictSubjects: [input.verdictSubject],
+          ...(input.verdictSubject === undefined
+            ? {}
+            : { verdictSubjects: [input.verdictSubject] }),
+          ...(input.countVerdict === undefined ? {} : { countVerdicts: [input.countVerdict] }),
         },
         withRow,
       )
@@ -195,6 +200,7 @@ export class RetrainCollectionService {
       deviceId: number
       epochMs: number
       verdictSubject?: RetrainVerdictSubject
+      countVerdict?: RetrainCountVerdict
     },
     obtain: (withRow: readonly PreparedTransactOp[]) => Promise<StoredStill>,
   ): Promise<AddFromRecordingResult> {
@@ -241,6 +247,11 @@ export class RetrainCollectionService {
             stored.frame.frameId,
             input.verdictSubject,
           )) ?? stored.frame
+      }
+      if (input.countVerdict !== undefined) {
+        storedFrame =
+          (await this.deps.frames.mergeCountVerdict(stored.frame.frameId, input.countVerdict)) ??
+          storedFrame
       }
     }
     this.deps.logger.info('retrain frame added to a collection from the recording', {

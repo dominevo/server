@@ -50,6 +50,14 @@ describe('addVerdictFrameFromBytes (planning#1499)', () => {
     expect(added.map((a) => a.collectionId)).toEqual(['new-1', 'new-1'])
   })
 
+  it('lands the report of a count in the same collection, with no subject', async () => {
+    const { api, added } = fakeApi([col('mine', VERDICT_COLLECTION_NAME)])
+    const { subject: _none, ...rest } = frame
+    const countVerdict = { reportId: 'r1', right: true, counted: 1, at: 10 }
+    await addVerdictFrameFromBytes(api, makeSilentLogger(), { ...rest, countVerdict })
+    expect(added).toEqual([{ collectionId: 'mine', ...rest, countVerdict }])
+  })
+
   it('adopts an existing collection by name, case-insensitively, without creating', async () => {
     const { api, added, create } = fakeApi([col('mine', VERDICT_COLLECTION_NAME.toUpperCase())])
     await addVerdictFrameFromBytes(api, makeSilentLogger(), frame)

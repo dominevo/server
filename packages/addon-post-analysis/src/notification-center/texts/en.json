@@ -499,6 +499,18 @@
   "review.refused.budget": "This camera already holds as many tracks for retraining as it may — nothing was changed",
   "review.refused.frame": "The frame could not be saved — nothing was changed, try again later",
   "review.refused.unavailable": "Reviews are not available right now — try again later",
+  "review.count.question": "Counted {{counted}}. Is it right?",
+  "review.count.confirmed": "Confirmed: {{counted}}",
+  "review.count.reported": {
+    "one": "Reported: there was {{actual}}",
+    "other": "Reported: there were {{actual}}"
+  },
+  "review.count.reportedMost": "Reported: there were 6 or more",
+  "review.count.note.saved": "Answer saved.",
+  "review.count.note.toLibrary": "The picture goes to the Library to improve the count. The state of the zone does not change.",
+  "review.count.note.zoneUnchanged": "The state of the zone does not change.",
+  "review.refused.noCount": "This notification has no count to answer about — nothing was changed",
+  "review.refused.countedNumber": "That is the number counted: choose another — nothing was changed",
   "review.already": "Already answered: {{answer}}",
   "action.server-update.title": "Server update",
   "action.server-update.started": "Updating server on {{nodeId}}…",

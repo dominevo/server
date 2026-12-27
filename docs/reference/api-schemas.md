@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1807 shared schemas.**
+**1809 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -10338,6 +10338,7 @@ Enum: `"source-missing" \| "unreadable-image" \| "write-failed"`
 - `collectionIds?`: `string[]`
 - `verdict?`: `RetrainVerdictSchema`
 - `verdicts?`: `RetrainVerdictSchema[]`
+- `countVerdicts?`: `RetrainCountVerdictSchema[]`
 - `revision?`: `number`
 - `dismissed?`: `RetrainDismissedSchema[]`
 - `review?`: `RetrainFrameReviewSchema`
@@ -10351,6 +10352,22 @@ Enum: `"source-missing" \| "unreadable-image" \| "write-failed"`
 - `total`: `number`
 - `page`: `number`
 - `pageSize`: `number`
+
+### `RetrainCountActualSchema`
+
+Enum: `"0" \| "1" \| "2" \| "3" \| "4" \| "5" \| "6+"`
+
+### `RetrainCountVerdictSchema`
+
+- `reportId`: `string`
+- `right`: `boolean`
+- `counted`: `number`
+- `actual?`: `RetrainCountActualSchema`
+- `className?`: `string`
+- `zoneId?`: `string`
+- `zoneName?`: `string`
+- `boxes?`: `({ className: string; label?: string; score?: number; bbox: { x: number; y: number; w: number; h: number } })[]`
+- `at`: `number`
 
 ### `RetrainDatasetStatsSchema`
 
@@ -10425,6 +10442,7 @@ Enum: `"track" \| "recording"`
 - `collectionIds?`: `string[]`
 - `verdict?`: `RetrainVerdictSchema`
 - `verdicts?`: `RetrainVerdictSchema[]`
+- `countVerdicts?`: `RetrainCountVerdictSchema[]`
 - `revision?`: `number`
 - `dismissed?`: `RetrainDismissedSchema[]`
 - `review?`: `RetrainFrameReviewSchema`

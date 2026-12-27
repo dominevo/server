@@ -199,6 +199,7 @@ function toWireFrame(f: RetrainFrame): WireFrame {
     complete: f.complete,
     revision: f.revision ?? 0,
     dismissed: f.dismissed ?? [],
+    ...(f.countVerdicts !== undefined ? { countVerdicts: f.countVerdicts } : {}),
   }
 }
 

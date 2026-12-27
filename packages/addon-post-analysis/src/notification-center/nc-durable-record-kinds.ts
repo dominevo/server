@@ -64,6 +64,11 @@ export const ncDurableRecordKinds = defineRecordKinds({
   'detection-verdicts': ledger(
     'operator taps Correct or Wrong on a detection notification; one row per track',
   ),
+  'count-verdicts': ledger(
+    'a person says on a notification whether the count of its zone was right; one row per person and notification',
+    'settings',
+    { none: 'bounded by the answers people give by hand; rows drop via the device-removal hook' },
+  ),
   // The four below are NOT DurableLedger mirrors: their owners query them (QUERIED).
   'snooze-suppressed': {
     ...QUERIED,

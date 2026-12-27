@@ -112,7 +112,7 @@ interface World {
 async function ship(row: NcOutboxEntry, world: World = {}) {
   const lines: LogLine[] = []
   const sends: NcSendInput[] = []
-  const sets: Array<{ readonly row: ReviewSetRow; readonly bytes: Buffer }> = []
+  const sets: Array<{ readonly row: ReviewSetRow; readonly bytes: Buffer | null }> = []
   const asked: number[] = []
   const frames = world.frames ?? [await file('keyFrame', GREEN, T0 + 400)]
   let clock = T0

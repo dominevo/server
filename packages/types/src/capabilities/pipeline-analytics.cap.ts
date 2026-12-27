@@ -1697,6 +1697,42 @@ export const RetrainVerdictSubjectSchema = z.object({
 })
 export type RetrainVerdictSubject = z.infer<typeof RetrainVerdictSubjectSchema>
 
+/** How many there really were, as a person says it: a number up to 5, or "6 or more". */
+export const RetrainCountActualSchema = z.enum(['0', '1', '2', '3', '4', '5', '6+'])
+export type RetrainCountActual = z.infer<typeof RetrainCountActualSchema>
+
+/**
+ * What a person said of the COUNT of a zone on this frame. A report and nothing else: no box is
+ * confirmed or corrected by it, and it changes no zone, rule or detector.
+ */
+export const RetrainCountVerdictSchema = z.object({
+  /** One per person and notification: the same report landed again replaces itself. */
+  reportId: z.string().min(1),
+  right: z.boolean(),
+  counted: z.number().int().min(0),
+  /** Only with a count called wrong, and never the number counted. */
+  actual: RetrainCountActualSchema.optional(),
+  /** What was counted. Absent = every object. */
+  className: z.string().optional(),
+  /** Absent = the whole frame, or a zone whose id is not known. */
+  zoneId: z.string().optional(),
+  zoneName: z.string().optional(),
+  /** The objects counted that had a box. Absent = which they were is not known. */
+  boxes: z
+    .array(
+      z.object({
+        className: z.string(),
+        label: z.string().optional(),
+        score: z.number().optional(),
+        bbox: RetrainBboxSchema,
+      }),
+    )
+    .readonly()
+    .optional(),
+  at: z.number(),
+})
+export type RetrainCountVerdict = z.infer<typeof RetrainCountVerdictSchema>
+
 /** A track sitting in `staging`, with everything the worklist needs to rank it. */
 export const RetrainTrackSchema = z.object({
   trackId: z.string(),
@@ -1797,6 +1833,8 @@ export const RetrainFrameSchema = z.object({
   /** Every verdict about this frame, one per subject: a frame landed by a review answer can carry
    *  several. `verdict` stays as the first one. */
   verdicts: z.array(RetrainVerdictSchema).readonly().optional(),
+  /** What people said of the count of a zone on this frame. Absent = nobody was asked or answered. */
+  countVerdicts: z.array(RetrainCountVerdictSchema).readonly().optional(),
   /** Bumped by every annotation save. A save that names a stale
    *  `expectedRevision` is refused, so two surfaces cannot overwrite each other. */
   revision: z.number().int().optional(),

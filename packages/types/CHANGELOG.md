@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The contract of a socket that serves many cameras, and the ws-live kind of viewer.
 
+### Changed
+
+- A training frame can carry what people said of the count of a zone on it
+
 ### Fixed
 
 - The stale data list offers a leftover setting for removal only when its addon has listed every setting it keeps.

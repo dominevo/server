@@ -38,9 +38,10 @@ import type {
   MediaFileKind,
   PreparedTransactOp,
   RetrainDismissed,
+  RetrainCountVerdict,
   RetrainVerdictSubject,
 } from '@dominevo/types'
-import { RetrainVerdictSubjectSchema } from '@dominevo/types'
+import { RetrainCountVerdictSchema, RetrainVerdictSubjectSchema } from '@dominevo/types'
 import { z } from 'zod'
 import type { EventLedgerCollection } from '../store/event-ledger-collection.js'
 import type { MediaBlobStorage } from '../location-aware-media-storage.js'
@@ -120,6 +121,22 @@ function narrowVerdictSubjects(data: Record<string, unknown>): {
   return single.success ? { verdictSubjects: [single.data] } : {}
 }
 
+/** The stored reports of a count, validated; anything unreadable reads as absent. */
+function narrowCountVerdicts(data: Record<string, unknown>): {
+  countVerdicts?: readonly RetrainCountVerdict[]
+} {
+  const list = z.array(RetrainCountVerdictSchema).min(1).safeParse(data['countVerdicts'])
+  return list.success ? { countVerdicts: list.data } : {}
+}
+
+/** A new report of a count joins the frame's; the same report landed again replaces itself. */
+export function mergeCountVerdict(
+  held: readonly RetrainCountVerdict[] | undefined,
+  next: RetrainCountVerdict,
+): readonly RetrainCountVerdict[] {
+  return [...(held ?? []).filter((v) => v.reportId !== next.reportId), next]
+}
+
 /** A new answer joins a frame's subjects; the same track answered again replaces its own. */
 export function mergeVerdictSubject(
   subjects: readonly RetrainVerdictSubject[] | undefined,
@@ -168,6 +185,8 @@ export interface RetrainFrame {
    * boxes are annotation rows. One frame can carry several subjects (one per answered box).
    */
   readonly verdictSubjects?: readonly RetrainVerdictSubject[]
+  /** What people said of a zone's count on this frame (planning#1650). Never a box of its own. */
+  readonly countVerdicts?: readonly RetrainCountVerdict[]
 }
 
 /** Why a selection could not be honoured — a named cause, never a silent skip. */
@@ -316,6 +335,7 @@ export class RetrainFrameStore {
       revision: finiteNumber(data['revision']) ?? 0,
       dismissed: narrowDismissed(data['dismissed']),
       ...narrowVerdictSubjects(data),
+      ...narrowCountVerdicts(data),
     }
   }
 
@@ -666,6 +686,7 @@ export class RetrainFrameStore {
       readonly epochMs: number
       readonly bytes: Buffer
       readonly verdictSubjects?: readonly RetrainVerdictSubject[]
+      readonly countVerdicts?: readonly RetrainCountVerdict[]
     },
     /** Ops that must land WITH the frame row (its collection membership). */
     withRow: readonly PreparedTransactOp[] = [],
@@ -699,6 +720,7 @@ export class RetrainFrameStore {
       complete: false,
       epochMs: input.epochMs,
       ...(input.verdictSubjects !== undefined ? { verdictSubjects: input.verdictSubjects } : {}),
+      ...(input.countVerdicts !== undefined ? { countVerdicts: input.countVerdicts } : {}),
     }
     const path = framePath(frame)
     const persist = async (): Promise<void> => {
@@ -725,6 +747,7 @@ export class RetrainFrameStore {
         origin: 'recording',
         epochMs: input.epochMs,
         ...(input.verdictSubjects !== undefined ? { verdictSubjects: input.verdictSubjects } : {}),
+        ...(input.countVerdicts !== undefined ? { countVerdicts: input.countVerdicts } : {}),
       })
       await this.ledger.transact([row, ...withRow])
     }
@@ -761,6 +784,21 @@ export class RetrainFrameStore {
     const verdictSubjects = mergeVerdictSubject(existing.verdictSubjects, verdictSubject)
     await this.ledger.update(frameId, { verdictSubjects })
     return { ...existing, verdictSubjects }
+  }
+
+  /**
+   * Record the report of a count on a still that already existed: an object of the same frame was
+   * corrected first, or another person answered. `null` when no such copy exists.
+   */
+  async mergeCountVerdict(
+    frameId: string,
+    countVerdict: RetrainCountVerdict,
+  ): Promise<RetrainFrame | null> {
+    const existing = await this.get(frameId)
+    if (existing === null) return null
+    const countVerdicts = mergeCountVerdict(existing.countVerdicts, countVerdict)
+    await this.ledger.update(frameId, { countVerdicts })
+    return { ...existing, countVerdicts }
   }
 
   /**

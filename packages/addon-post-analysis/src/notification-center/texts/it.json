@@ -499,6 +499,18 @@
   "review.refused.budget": "Questa camera ha già il massimo di tracce per il riaddestramento — nulla è stato modificato",
   "review.refused.frame": "Non è stato possibile salvare il fotogramma — nulla è stato modificato, riprova più tardi",
   "review.refused.unavailable": "Le revisioni non sono disponibili in questo momento — riprova più tardi",
+  "review.count.question": "Contati {{counted}}. È giusto?",
+  "review.count.confirmed": "Confermato: {{counted}}",
+  "review.count.reported": {
+    "one": "Segnalato: era {{actual}}",
+    "other": "Segnalato: erano {{actual}}"
+  },
+  "review.count.reportedMost": "Segnalato: erano 6 o più",
+  "review.count.note.saved": "Risposta salvata.",
+  "review.count.note.toLibrary": "La foto va nella Libreria per migliorare il conteggio. Lo stato della zona non cambia.",
+  "review.count.note.zoneUnchanged": "Lo stato della zona non cambia.",
+  "review.refused.noCount": "Questa notifica non ha un conteggio a cui rispondere: non è cambiato nulla",
+  "review.refused.countedNumber": "Questo è il numero contato: scegline un altro. Non è cambiato nulla",
   "review.already": "Già risposto: {{answer}}",
   "action.server-update.title": "Aggiornamento server",
   "action.server-update.started": "Aggiornamento server su {{nodeId}}…",

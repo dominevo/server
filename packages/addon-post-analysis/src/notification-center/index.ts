@@ -452,6 +452,8 @@ import {
 } from './boot-hydration.js'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
 import { answerBox, type NcReviewAnswerDeps } from './review-answers.js'
+import { answerCount, type NcCountAnswerDeps } from './review-count-answer.js'
+import { NcCountVerdictLedger } from './review-count-ledger.js'
 import type { NcReviewPlanePorts } from './review-plane.js'
 import { NcReviewSetStore } from './review-set-store.js'
 import { NcAnswerHandover } from './content-answer-handover.js'
@@ -682,6 +684,7 @@ export class NotificationCenter implements NcEventConsumer {
    */
   private readonly pruneLedger: NcPruneLedger
   private readonly verdicts: NcDetectionVerdictLedger
+  private readonly countVerdicts: NcCountVerdictLedger
   /** D905: which rules cannot work, announced once per distinct reason. */
   private readonly ruleHealth = new NcRuleHealthMonitor()
   /** The prune itself — see `device-prune-runner.ts`. */
@@ -941,6 +944,7 @@ export class NotificationCenter implements NcEventConsumer {
       readFrame: (row) => sets.readFrame(row),
       answer: (setId, boxId, answerId, by, facts) =>
         answerBox(answerDeps, setId, boxId, answerId, by, facts),
+      answerCount: (setId, reply, userId) => answerCount(answerDeps, setId, reply, userId),
       texts: this.texts,
     }
   }
@@ -993,7 +997,7 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /** What the review answers need, or `null` on a node that has no review sets or no retrain flow. */
-  private reviewAnswerDeps(): NcReviewAnswerDeps | null {
+  private reviewAnswerDeps(): (NcReviewAnswerDeps & NcCountAnswerDeps) | null {
     const mark = this.deps.markTrackForRetrain
     const land = this.deps.addVerdictFrameFromBytes
     if (this.reviewSets === null || mark === undefined || land === undefined) return null
@@ -1002,6 +1006,7 @@ export class NotificationCenter implements NcEventConsumer {
       markTrackForRetrain: mark,
       addVerdictFrameFromBytes: land,
       verdicts: this.verdicts,
+      countVerdicts: this.countVerdicts,
       ...(this.deps.resolveTrackAlias !== undefined
         ? { resolveTrackAlias: this.deps.resolveTrackAlias }
         : {}),
@@ -1851,6 +1856,7 @@ export class NotificationCenter implements NcEventConsumer {
       ...durableStore,
       logger: this.logger.child('detection-verdicts'),
     })
+    this.countVerdicts = new NcCountVerdictLedger(durableStore)
     this.pruneLedger = new NcPruneLedger({
       ...durableStore,
       logger: this.logger.child('device-prune'),

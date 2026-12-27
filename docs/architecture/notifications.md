@@ -6305,6 +6305,25 @@ ledger keeps both under `judged`, with the class, the score and the box answered
 the hub. An answer changes nothing on the parcel itself. A parcel with no track has none to mark for retraining;
 its frame lands all the same.
 
+A change of a zone's count (D1295, `review-count.ts`) also asks whether the number was right: `count` on the
+GET, with `counted`, `class`, `zone`, the words, the `choices` and `boxIds`, the boxes that were counted (`boxes`
+can also hold the one that left). The POST takes `count: { right: true }` or `{ right: false, actual }`, with
+`actual` one of `"0"`..`"5"`, `"6+"`, alone or beside `answers`; the reply has its own `count`.
+
+| The answer | Result |
+| --- | --- |
+| first of this person, or the same again | `saved`, one record |
+| a different one after it | `already`, with the one that stands |
+| the number counted, as the real one | `refused`, `counted-number` |
+| about a set that counts nothing | `refused`, `no-count` |
+| the frame could not be kept, or a write failed | `refused`, `frame` / `unavailable`; nothing claimed, a retry is saved |
+
+An answer is only reported: one row per person and notification in the `count-verdicts` ledger, and the frozen
+frame in the "Notification verdicts" collection with the report as `countVerdicts`. No track is marked, and the zone,
+the rule and the detector do not change. The question goes without a frame too: `frame` is then `null`,
+`noFrame` says why (`no-source-frame`, `source-not-clean`, `frame-unreadable`, `composite-picture`,
+`frame-not-stored`; log `count asked about without a frame`), and the ledger row keeps the reason.
+
 A flagged target that is NOT an app gets the debug still (`debug-still.ts`): that frame with every box,
 every zone of the camera and the path burnt in. Its place comes from the target kind's descriptor
 (`NcTargetRef.severalImages`: `attachments.mediaTypes` has `image` and `max` is 2 or more):

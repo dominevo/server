@@ -10,8 +10,16 @@
  * again.
  */
 
-import type { IScopedLogger, RetrainCollection, RetrainVerdictSubject } from '@dominevo/types'
-import type { NcVerdictFrameOutcome } from '../../notification-center/center-deps.js'
+import type {
+  IScopedLogger,
+  RetrainCollection,
+  RetrainCountVerdict,
+  RetrainVerdictSubject,
+} from '@dominevo/types'
+import type {
+  NcVerdictFrameInput,
+  NcVerdictFrameOutcome,
+} from '../../notification-center/center-deps.js'
 
 export const VERDICT_COLLECTION_NAME = 'Notification verdicts'
 
@@ -29,7 +37,8 @@ export interface VerdictBytesApi {
     readonly deviceId: number
     readonly epochMs: number
     readonly bytes: Buffer
-    readonly verdictSubject: RetrainVerdictSubject
+    readonly verdictSubject?: RetrainVerdictSubject
+    readonly countVerdict?: RetrainCountVerdict
   }): Promise<
     | { readonly kind: 'added' }
     | {
@@ -63,12 +72,7 @@ async function findOrCreate(
 export async function addVerdictFrameFromBytes(
   api: VerdictBytesApi,
   logger: IScopedLogger,
-  input: {
-    readonly deviceId: number
-    readonly epochMs: number
-    readonly bytes: Buffer
-    readonly subject: RetrainVerdictSubject
-  },
+  input: NcVerdictFrameInput,
 ): Promise<NcVerdictFrameOutcome> {
   const collectionId = await findOrCreate(api)
   if (collectionId === null) {
@@ -82,7 +86,9 @@ export async function addVerdictFrameFromBytes(
     deviceId: input.deviceId,
     epochMs: input.epochMs,
     bytes: input.bytes,
-    verdictSubject: input.subject,
+    ...('subject' in input
+      ? { verdictSubject: input.subject }
+      : { countVerdict: input.countVerdict }),
   })
   if (result.kind === 'added') return { ok: true }
   const reason =

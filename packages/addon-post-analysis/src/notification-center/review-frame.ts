@@ -46,8 +46,8 @@ export function reviewFrameWidthOf(url: string | undefined): ReviewFrameWidth {
 
 interface SizedFrame {
   readonly bytes: Buffer
-  readonly width: number
-  readonly sourceWidth: number
+  readonly width: number | null
+  readonly sourceWidth: number | null
 }
 
 /** The stored frame at `width`, or as it is when it is no wider. */

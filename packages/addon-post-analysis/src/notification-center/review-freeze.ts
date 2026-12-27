@@ -5,17 +5,23 @@
  *
  * Runs only AFTER the confirm gate, so a suppressed row writes nothing. Every way it can decline
  * is a named log line tagged with the camera (D391), and the push goes without a review reference.
+ *
+ * A zone count (planning#1650) is asked about even when there is no frame: the number is known
+ * without one, so the set is frozen with the question alone and the reason.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { readJpegSize } from '../pipeline-analytics/retrain/jpeg-dimensions.js'
 import { isLinkedStillId } from './linked-stills.js'
 import type { NcTrackAtInstant } from './notification-image.js'
 import { occupancyBoxesAt, occupancyDrawnBoxes } from './occupancy-debug.js'
-import type { NcOutboxEntry } from './outbox.js'
+import type { NcOutboxEntry, NcOutboxOccupancySubject } from './outbox.js'
 import { parcelReviewAt } from './review-parcel.js'
+import type { ReviewNoFrame } from './review-count.js'
 import {
+  buildFramelessSet,
   buildReviewSet,
   REVIEW_SET_BOX_TOLERANCE_MS,
+  type ReviewCountInput,
   type ReviewSetRow,
   type ReviewZoneInput,
 } from './review-set.js'
@@ -33,7 +39,7 @@ export interface NcReviewSource {
 
 /** What the freeze asks of the store. */
 export interface NcReviewSetPort {
-  ensure(row: ReviewSetRow, bytes: Buffer): Promise<EnsuredReviewSet>
+  ensure(row: ReviewSetRow, bytes: Buffer | null): Promise<EnsuredReviewSet>
 }
 
 export interface ReviewFreezeDeps {
@@ -60,13 +66,56 @@ export interface ReviewFreezeInput {
   readonly cameraDeviceId: number | null
 }
 
+/** What a set is keyed by when the change it counts has no track and no photograph. */
+const COUNT_ONLY_SUBJECT = 'occupancy-count'
+
+/** The frame to freeze, or why there is none. */
+type FrameToFreeze =
+  | {
+      readonly ok: true
+      readonly bytes: Buffer
+      readonly at: number
+      readonly width: number
+      readonly height: number
+      readonly cameraDeviceId: number
+    }
+  | { readonly ok: false; readonly reason: ReviewNoFrame }
+
+function frameToFreeze({ source, cameraDeviceId }: ReviewFreezeInput): FrameToFreeze {
+  if (cameraDeviceId === null) return { ok: false, reason: 'composite-picture' }
+  if (source === undefined) return { ok: false, reason: 'no-source-frame' }
+  if (source.annotated) return { ok: false, reason: 'source-not-clean' }
+  const bytes = Buffer.from(source.bytes)
+  const size = readJpegSize(bytes)
+  if (size === null) return { ok: false, reason: 'frame-unreadable' }
+  const { width, height } = size
+  return { ok: true, bytes, at: source.timestamp, width, height, cameraDeviceId }
+}
+
+/** The question about a count, as the notification says it. */
+function countAsked({
+  count,
+  className,
+  zone,
+  debug,
+}: NcOutboxOccupancySubject): Omit<ReviewCountInput, 'countedTrackIds'> {
+  return {
+    counted: count,
+    ...(className === undefined ? {} : { className }),
+    ...(debug?.zoneId === undefined ? {} : { zoneId: debug.zoneId }),
+    ...(zone === undefined ? {} : { zoneName: zone }),
+  }
+}
+
 /** The set id, or null when none was frozen (the reason is logged). */
 export async function freezeReviewSet(
   deps: ReviewFreezeDeps,
   input: ReviewFreezeInput,
 ): Promise<string | null> {
-  const { entry, source, cameraDeviceId } = input
-  const subjectTrackId = entry.payload.subject.trackId
+  const { entry } = input
+  const { occupancy } = entry.payload.subject
+  const subjectTrackId =
+    entry.payload.subject.trackId ?? (occupancy === undefined ? undefined : COUNT_ONLY_SUBJECT)
   const skip = (reason: string, extra: Record<string, unknown> = {}): null => {
     deps.logger.info('review set not frozen', {
       tags: { deviceId: entry.deviceId },
@@ -80,32 +129,53 @@ export async function freezeReviewSet(
     })
     return null
   }
-  if (deps.reviewSets === undefined) return skip('no-store')
+  const { reviewSets } = deps
+  if (reviewSets === undefined) return skip('no-store')
   const { packagePhase, packageDebug } = entry.payload.subject
   // A pick-up's picture is of who took the parcel, and its spot is empty whether the pick-up is
   // right or wrong: no answer about a box would say which (planning#1650).
   if (packagePhase === 'picked-up') return skip('parcel-picked-up')
   // An occupancy change knows the boxes it counted even when its picture belongs to no track: a
   // parked object has none, and an emptied zone is photographed (planning#1627).
-  const { occupancy } = entry.payload.subject
   const counted = occupancy?.debug
   if (
     subjectTrackId === undefined ||
-    isLinkedStillId(subjectTrackId) ||
-    (isStillShelfId(subjectTrackId) && counted === undefined)
+    (occupancy === undefined && (isLinkedStillId(subjectTrackId) || isStillShelfId(subjectTrackId)))
   ) {
     return skip('no-subject-track')
   }
-  if (cameraDeviceId === null) return skip('composite-picture')
-  if (source === undefined) return skip('no-source-frame')
-  if (source.annotated) return skip('source-not-clean')
-  const bytes = Buffer.from(source.bytes)
-  const size = readJpegSize(bytes)
-  if (size === null) return skip('frame-unreadable')
+  const freezeCountAlone = async (
+    asked: NcOutboxOccupancySubject,
+    noFrame: ReviewNoFrame,
+  ): Promise<string | null> => {
+    deps.logger.info('count asked about without a frame', {
+      tags: { deviceId: entry.deviceId },
+      meta: { reason: noFrame, ruleId: entry.ruleId, eventId: entry.recordId },
+    })
+    const row = buildFramelessSet({
+      recordId: entry.recordId,
+      deviceId: input.cameraDeviceId ?? entry.deviceId,
+      subjectTrackId,
+      at: entry.payload.subject.timestamp,
+      noFrame,
+      count: countAsked(asked),
+      now: deps.now(),
+    })
+    try {
+      return (await reviewSets.ensure(row, null)).row.id
+    } catch (err) {
+      return skip('write-failed', { error: String(err) })
+    }
+  }
+  const frame = frameToFreeze(input)
+  if (!frame.ok) {
+    return occupancy === undefined ? skip(frame.reason) : freezeCountAlone(occupancy, frame.reason)
+  }
+  const { cameraDeviceId } = frame
   let tracks: readonly NcTrackAtInstant[] | null = null
   if (deps.getTracksAt !== undefined) {
     try {
-      tracks = await deps.getTracksAt(cameraDeviceId, source.timestamp, REVIEW_SET_BOX_TOLERANCE_MS)
+      tracks = await deps.getTracksAt(cameraDeviceId, frame.at, REVIEW_SET_BOX_TOLERANCE_MS)
     } catch (err) {
       deps.logger.warn('review set tracks read failed', {
         tags: { deviceId: cameraDeviceId },
@@ -115,12 +185,7 @@ export async function freezeReviewSet(
   }
   const tracksUnreadable = tracks === null
   if (packagePhase === 'delivered') {
-    const parcel = parcelReviewAt(
-      entry.payload.subject,
-      subjectTrackId,
-      source.timestamp,
-      tracks ?? [],
-    )
+    const parcel = parcelReviewAt(entry.payload.subject, subjectTrackId, frame.at, tracks ?? [])
     if (!parcel.ok) {
       return skip(parcel.reason, parcel.offsetMs === undefined ? {} : { offsetMs: parcel.offsetMs })
     }
@@ -155,9 +220,9 @@ export async function freezeReviewSet(
     recordId: entry.recordId,
     deviceId: cameraDeviceId,
     subjectTrackId,
-    at: source.timestamp,
-    width: size.width,
-    height: size.height,
+    at: frame.at,
+    width: frame.width,
+    height: frame.height,
     tracks: boxes === undefined ? tracks : occupancyDrawnBoxes(boxes),
     ...(boxes === undefined ? {} : { subjectBoxOf: changedId ?? null }),
     ...(packagePhase === 'delivered'
@@ -169,6 +234,16 @@ export async function freezeReviewSet(
         : (zones?.filter(({ id }) => id === counted.zoneId) ?? null),
     trail,
     now: deps.now(),
+    ...(occupancy === undefined
+      ? {}
+      : {
+          count: {
+            ...countAsked(occupancy),
+            ...(boxes === undefined
+              ? {}
+              : { countedTrackIds: boxes.counted.map(({ trackId }) => trackId) }),
+          },
+        }),
   })
   if (built.notes.length > 0) {
     deps.logger.info('review set built with gaps', {
@@ -183,9 +258,14 @@ export async function freezeReviewSet(
     })
   }
   try {
-    const ensured = await deps.reviewSets.ensure(built.row, bytes)
+    const ensured = await reviewSets.ensure(built.row, frame.bytes)
     return ensured.row.id
   } catch (err) {
-    return skip('write-failed', { error: String(err) })
+    if (occupancy === undefined) return skip('write-failed', { error: String(err) })
+    deps.logger.warn('review frame not stored', {
+      tags: { deviceId: cameraDeviceId },
+      meta: { setId: built.row.id, eventId: entry.recordId, error: String(err) },
+    })
+    return freezeCountAlone(occupancy, 'frame-not-stored')
   }
 }

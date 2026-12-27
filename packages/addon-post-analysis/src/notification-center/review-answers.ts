@@ -8,13 +8,13 @@
  *   3. the frozen frame lands as a retrain still carrying this box as a proposal;
  *   4. the ledger row, then `answered` on the set.
  */
-import {
-  DETECTION_MACRO_CLASSES,
-  type IScopedLogger,
-  type RetrainVerdictSubject,
-} from '@dominevo/types'
+import { DETECTION_MACRO_CLASSES, type IScopedLogger } from '@dominevo/types'
 import { toRetrainClassTiers } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
-import type { NcMarkForRetrainOutcome, NcVerdictFrameOutcome } from './center-deps.js'
+import type {
+  NcMarkForRetrainOutcome,
+  NcVerdictFrameInput,
+  NcVerdictFrameOutcome,
+} from './center-deps.js'
 import type { NcDetectionVerdictRecord, NcVerdictValue } from './detection-verdict-ledger.js'
 import { classLabel, labelsOfBox, WRONG_AS } from './review-labels.js'
 import type { ReviewAnswered, ReviewSetBox, ReviewSetRow } from './review-set.js'
@@ -34,12 +34,7 @@ export interface NcReviewAnswerDeps {
     readonly deviceId: number
     readonly trackId: string
   }) => Promise<NcMarkForRetrainOutcome>
-  readonly addVerdictFrameFromBytes: (input: {
-    readonly deviceId: number
-    readonly epochMs: number
-    readonly bytes: Buffer
-    readonly subject: RetrainVerdictSubject
-  }) => Promise<NcVerdictFrameOutcome>
+  readonly addVerdictFrameFromBytes: (input: NcVerdictFrameInput) => Promise<NcVerdictFrameOutcome>
   readonly verdicts: { record(row: NcDetectionVerdictRecord): Promise<void> }
   readonly resolveTrackAlias?: (trackId: string) => Promise<string | null>
   readonly texts: NcTextCatalog

@@ -13,6 +13,12 @@ import { createHash } from 'node:crypto'
 import { PackageLlmVerdictSchema, PackageSeenSchema } from '@dominevo/types'
 import { z } from 'zod'
 import type { NcTrackAtInstant } from './notification-image.js'
+import {
+  type ReviewCount,
+  ReviewCountSchema,
+  type ReviewNoFrame,
+  ReviewNoFrameSchema,
+} from './review-count.js'
 import { type SubjectPathAt, subjectPathAt, subjectPathFrom } from './subject-path-at.js'
 import type { NcSubjectTrailPoint } from './trigger-zone-still.js'
 
@@ -81,10 +87,13 @@ export const ReviewSetRowSchema = z.object({
   recordId: z.string().min(1),
   deviceId: z.number().int().positive(),
   subjectTrackId: z.string().min(1),
-  /** The instant the frame shows, epoch ms. */
+  /** The instant the frame shows, epoch ms; without a frame, the instant of the event. */
   at: z.number(),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
+  /** `null` = no frame, and `noFrame` says why. */
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+  /** Only on a set that asks about a count: that question stands without a picture. */
+  noFrame: ReviewNoFrameSchema.optional(),
   zones: z.array(ReviewSetZoneSchema),
   boxes: z.array(ReviewSetBoxSchema),
   /** The box of the notified subject; `null` when it had no box at that instant. */
@@ -94,6 +103,8 @@ export const ReviewSetRowSchema = z.object({
   /** Where it went from `at` until the set was frozen: first the last point of `path`, or the centre
    *  of the subject's box when there is no `path`. Absent when it went nowhere. */
   pathAfter: z.array(z.tuple([z.number(), z.number()])).optional(),
+  /** The count this notification is about (planning#1650). Absent = it counts nothing. */
+  count: ReviewCountSchema.optional(),
   createdAt: z.number(),
   expiresAt: z.number(),
   /** False from the first write until the frame is stored: a reader treats a not-ready set as absent. */
@@ -144,6 +155,53 @@ export interface BuildReviewSetInput {
   readonly trail: readonly NcSubjectTrailPoint[] | null
   /** When the set is frozen, at the sending: `pathAfter` ends here. */
   readonly now: number
+  readonly count?: ReviewCountInput
+}
+
+/** The count a set asks about, with the tracks that were counted; those absent = not known. */
+export type ReviewCountInput = Omit<ReviewCount, 'boxIds' | 'answers'> & {
+  readonly countedTrackIds?: readonly string[]
+}
+
+function countOf(input: ReviewCountInput, boxes: readonly ReviewSetBox[]): ReviewCount {
+  const { countedTrackIds, ...asked } = input
+  return {
+    ...asked,
+    ...(countedTrackIds === undefined
+      ? {}
+      : {
+          boxIds: boxes
+            .filter((box) => countedTrackIds.includes(box.trackId))
+            .map((box) => box.localId),
+        }),
+    answers: [],
+  }
+}
+
+/** A set with no picture (planning#1650): it asks about the count, and says why there is none. */
+export function buildFramelessSet(input: {
+  readonly recordId: string
+  readonly deviceId: number
+  readonly subjectTrackId: string
+  readonly at: number
+  readonly noFrame: ReviewNoFrame
+  readonly count: ReviewCountInput
+  readonly now: number
+}): ReviewSetRow {
+  const { count, now, ...facts } = input
+  return {
+    id: reviewSetIdOf(reviewSetKey(input.recordId, input.deviceId, input.subjectTrackId)),
+    ...facts,
+    width: null,
+    height: null,
+    zones: [],
+    boxes: [],
+    subjectBoxId: null,
+    count: countOf({ ...count, countedTrackIds: [] }, []),
+    createdAt: now,
+    expiresAt: now + REVIEW_SET_TTL_MS,
+    ready: false,
+  }
 }
 
 /** Why a set has no `path`, with the numbers that tell the causes apart: a log line the caller owes. */
@@ -266,6 +324,7 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
       ...(pathAfter.some(([x, y]) => x !== pathAfter[0]?.[0] || y !== pathAfter[0]?.[1])
         ? { pathAfter }
         : {}),
+      ...(input.count === undefined ? {} : { count: countOf(input.count, boxes) }),
       createdAt: input.now,
       expiresAt: input.now + REVIEW_SET_TTL_MS,
       ready: false,

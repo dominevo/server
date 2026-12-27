@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Debug tools: a notification about how many are in a zone asks whether the count was right; a wrong one is reported with the real number and its picture goes to the Library, and the zone does not change
+
 ### Fixed
 
 - Settings the analytics addon keeps for itself are no longer listed as stale.

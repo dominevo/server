@@ -24,6 +24,7 @@ import {
   isPostContentId,
 } from './content-set.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
+import type { CountAnswer } from './review-count.js'
 import {
   REVIEW_SET_MAX,
   REVIEW_SET_TTL_MS,
@@ -106,11 +107,17 @@ export class NcReviewSetStore {
    * marks the row ready; a retry over a not-ready row finishes it; every later
    * one (another recipient, a group member, a retry) only extends the expiry and gets the same row.
    * Throws when the write failed: the caller sends without a review reference and says why.
+   *
+   * `bytes` is `null` for a set with no frame (`ReviewSetRow.noFrame`). When a later notification of
+   * the same event has one, the set takes it and its boxes; what was answered of the count stays.
    */
-  ensure(built: ReviewSetRow, bytes: Buffer): Promise<EnsuredReviewSet> {
+  ensure(built: ReviewSetRow, bytes: Buffer | null): Promise<EnsuredReviewSet> {
     return this.withSet(built.id, async () => {
       const existing = await this.read(built.id)
       if (existing !== null && existing.ready) {
+        if (existing.noFrame !== undefined && bytes !== null) {
+          return this.takeFrame(existing, built, bytes)
+        }
         const expiresAt = Math.max(existing.expiresAt, this.now() + REVIEW_SET_TTL_MS)
         if (expiresAt === existing.expiresAt) return { row: existing, created: false }
         const row = { ...existing, expiresAt }
@@ -125,7 +132,7 @@ export class NcReviewSetStore {
       }
       const ready: ReviewSetRow = { ...built, ready: true }
       try {
-        await this.blobs.write(built.deviceId, built.id, bytes)
+        if (bytes !== null) await this.blobs.write(built.deviceId, built.id, bytes)
         await this.write(ready)
       } catch (err) {
         await this.dropLocked(built.id, built.deviceId)
@@ -133,6 +140,32 @@ export class NcReviewSetStore {
       }
       return { row: ready, created: true }
     })
+  }
+
+  /** Give a set that had no frame the one that came. A failure leaves the set as it was. */
+  private async takeFrame(
+    existing: ReviewSetRow,
+    built: ReviewSetRow,
+    bytes: Buffer,
+  ): Promise<EnsuredReviewSet> {
+    const answers = existing.count?.answers ?? []
+    const row: ReviewSetRow = {
+      ...built,
+      ...(built.count === undefined ? {} : { count: { ...built.count, answers } }),
+      createdAt: existing.createdAt,
+      ready: true,
+    }
+    try {
+      await this.blobs.write(built.deviceId, built.id, bytes)
+      await this.write(row)
+      return { row, created: false }
+    } catch (err) {
+      this.logger.warn('review set stays without a frame: the one that came could not be stored', {
+        tags: { deviceId: existing.deviceId },
+        meta: { setId: existing.id, error: String(err) },
+      })
+      return { row: existing, created: false }
+    }
   }
 
   /**
@@ -221,6 +254,18 @@ export class NcReviewSetStore {
     const next: ReviewSetRow = {
       ...row,
       boxes: row.boxes.map((b) => (b.localId === boxId ? { ...b, answered } : b)),
+    }
+    await this.write(next)
+    return next
+  }
+
+  /** Record one person's answer about the count. Call under {@link withSet}; `null` when the set is gone. */
+  async setCountAnswer(setId: string, answer: CountAnswer): Promise<ReviewSetRow | null> {
+    const row = await this.read(setId)
+    if (row?.count === undefined) return null
+    const next: ReviewSetRow = {
+      ...row,
+      count: { ...row.count, answers: [...row.count.answers, answer] },
     }
     await this.write(next)
     return next

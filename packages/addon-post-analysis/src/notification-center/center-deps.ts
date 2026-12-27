@@ -6,6 +6,7 @@ import type {
   AcknowledgeFaultResult,
   CalendarPerson,
   ListedAddonEventKind,
+  RetrainCountVerdict,
   RetrainVerdictSubject,
   SiteModesReading,
   SiteReading,
@@ -78,6 +79,13 @@ import type {
 export type NcMarkForRetrainOutcome =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'trained' | 'budget' | 'unknown-track' }
+
+/** The clean frame of a notification and what was said on it: about one object, or about the count. */
+export type NcVerdictFrameInput = {
+  readonly deviceId: number
+  readonly epochMs: number
+  readonly bytes: Buffer
+} & ({ readonly subject: RetrainVerdictSubject } | { readonly countVerdict: RetrainCountVerdict })
 
 /**
  * What landing a verdict's frame came to: it is in the verdict collection, or a
@@ -526,12 +534,7 @@ export interface NotificationCenterDeps {
    * retrain collection: the bytes travel in-process, nothing is read back from the recording.
    * A named refusal comes back as a value. Optional: absent = no review answers.
    */
-  readonly addVerdictFrameFromBytes?: (input: {
-    readonly deviceId: number
-    readonly epochMs: number
-    readonly bytes: Buffer
-    readonly subject: RetrainVerdictSubject
-  }) => Promise<NcVerdictFrameOutcome>
+  readonly addVerdictFrameFromBytes?: (input: NcVerdictFrameInput) => Promise<NcVerdictFrameOutcome>
   /**
    * The scheduled-timelapse producer's outside world (export engine, footage
    * availability, track history, artifact publishing).

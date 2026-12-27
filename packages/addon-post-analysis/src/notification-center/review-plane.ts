@@ -13,6 +13,10 @@
  * (a read failed, or the review is not loaded on this node); `camera-gone` 409 (a removed camera has
  * no ownership to judge); `no-access` 403 (the person may no longer see the camera);
  * `camera-disabled` 409. Only then is the frame's `?w=` read: 400 `invalid-width` (`review-frame.ts`).
+ *
+ * A zone count is asked about beside the boxes (planning#1650, `review-count.ts`): `count` on the GET,
+ * on the POST and on its reply. The two are answered independently, and a set that asks about a count
+ * may have no frame: `frame` is then `null`, and its route 404 `no-frame`.
  */
 import type { IncomingMessage } from 'node:http'
 import { type DataPlaneHandler, type IScopedLogger, isDeliveryRef } from '@dominevo/types'
@@ -27,6 +31,8 @@ import {
   type NcReviewAnswerFacts,
   type NcReviewAnswerResult,
 } from './review-answers.js'
+import { countRefused, type NcCountAnswerResult } from './review-count-answer.js'
+import { type CountReply, CountReplySchema, countWire } from './review-count.js'
 import { reviewFrameWidthOf, sendReviewFrame } from './review-frame.js'
 import { labelsOfBox } from './review-labels.js'
 import type { ReviewSetRow } from './review-set.js'
@@ -55,6 +61,11 @@ export interface NcReviewPlanePorts {
     by: NcReviewAnswerBy,
     facts?: NcReviewAnswerFacts,
   ) => Promise<NcReviewAnswerResult>
+  readonly answerCount: (
+    setId: string,
+    reply: CountReply,
+    userId: string,
+  ) => Promise<NcCountAnswerResult>
   readonly texts: NcTextCatalog
 }
 
@@ -75,19 +86,22 @@ export interface NcReviewPlaneDeps {
   readonly frameStallMs?: number
 }
 
-const PostBodySchema = z.object({
-  answers: z
-    .array(
-      z.object({
-        boxId: z.string().min(1).max(REVIEW_ID_MAX),
-        answerId: z.string().min(1).max(REVIEW_ID_MAX),
-        boxOff: z.boolean().optional(),
-        untouched: z.boolean().optional(),
-      }),
-    )
-    .min(1)
-    .max(REVIEW_POST_MAX_ANSWERS),
-})
+const PostBodySchema = z
+  .object({
+    answers: z
+      .array(
+        z.object({
+          boxId: z.string().min(1).max(REVIEW_ID_MAX),
+          answerId: z.string().min(1).max(REVIEW_ID_MAX),
+          boxOff: z.boolean().optional(),
+          untouched: z.boolean().optional(),
+        }),
+      )
+      .max(REVIEW_POST_MAX_ANSWERS)
+      .default([]),
+    count: CountReplySchema.optional(),
+  })
+  .refine(({ answers, count }) => answers.length > 0 || count !== undefined)
 
 /** The review bar names an exhausted budget `budget-full`; every other reason is its own name. */
 function wireReason(reason: string): string {
@@ -118,12 +132,19 @@ function answeredWire(view: NcReviewAnsweredView): Record<string, unknown> {
   }
 }
 
-function viewOf(row: ReviewSetRow, ref: string, texts: NcTextCatalog): Record<string, unknown> {
+function viewOf(
+  row: ReviewSetRow,
+  ref: string,
+  userId: string,
+  texts: NcTextCatalog,
+): Record<string, unknown> {
   return {
     v: 1,
     deviceId: row.deviceId,
     at: row.at,
-    frame: { path: `${reviewPathOf(ref)}/frame`, width: row.width, height: row.height },
+    ...(row.noFrame === undefined
+      ? { frame: { path: `${reviewPathOf(ref)}/frame`, width: row.width, height: row.height } }
+      : { frame: null, noFrame: row.noFrame }),
     subjectBoxId: row.subjectBoxId,
     boxes: row.boxes.map((box) => ({
       id: box.localId,
@@ -138,6 +159,9 @@ function viewOf(row: ReviewSetRow, ref: string, texts: NcTextCatalog): Record<st
     zones: row.zones.map((z) => ({ id: z.id, name: z.name, points: z.points })),
     ...(row.path === undefined ? {} : { path: row.path }),
     ...(row.pathAfter === undefined ? {} : { pathAfter: row.pathAfter }),
+    ...(row.count === undefined
+      ? {}
+      : { count: countWire(row.count, userId, row.noFrame === undefined, texts) }),
   }
 }
 
@@ -212,6 +236,9 @@ export function createReviewHandler(deps: NcReviewPlaneDeps): DataPlaneHandler {
       }
       if (row === null) return refuse(404, 'expired', cameraId)
       if (wantsFrame) {
+        if (row.noFrame !== undefined) {
+          return refuse(404, 'no-frame', cameraId, { why: row.noFrame })
+        }
         const width = reviewFrameWidthOf(req.url)
         if (width.kind === 'invalid') return refuse(400, 'invalid-width', cameraId)
         const asked = width.kind === 'width' ? width.px : undefined
@@ -222,9 +249,13 @@ export function createReviewHandler(deps: NcReviewPlaneDeps): DataPlaneHandler {
       }
       deps.logger.info('review opened', {
         tags: { deviceId: cameraId },
-        meta: { userId: caller.userId, boxes: row.boxes.length },
+        meta: {
+          userId: caller.userId,
+          boxes: row.boxes.length,
+          ...(row.count === undefined ? {} : { counted: row.count.counted }),
+        },
       })
-      answerJson(res, 200, viewOf(row, ref, review.texts))
+      answerJson(res, 200, viewOf(row, ref, caller.userId, review.texts))
     } catch (err: unknown) {
       deps.logger.warn('review plane failed', {
         meta: { error: err instanceof Error ? err.message : String(err) },
@@ -338,11 +369,41 @@ async function answerAll(
       results.push({ boxId: entry.boxId, status: 'refused', reason: 'unavailable', text })
     }
   }
+  const count =
+    parsed.count === undefined
+      ? undefined
+      : await answerTheCount(deps, review, row, parsed.count, userId, cameraId)
   deps.logger.info('review answered', {
     tags,
-    meta: { userId, results: results.map((r) => r['status']) },
+    meta: {
+      userId,
+      results: results.map((r) => r['status']),
+      ...(count === undefined
+        ? {}
+        : { count: count.status === 'refused' ? count.reason : count.status }),
+    },
   })
-  answerJson(res, 200, { results })
+  answerJson(res, 200, { results, ...(count === undefined ? {} : { count }) })
+}
+
+/** The count's own answer: a failure here takes nothing from the boxes answered beside it. */
+async function answerTheCount(
+  deps: NcReviewPlaneDeps,
+  review: NcReviewPlanePorts,
+  row: ReviewSetRow,
+  reply: CountReply,
+  userId: string,
+  cameraId: number,
+): Promise<NcCountAnswerResult> {
+  try {
+    return await review.answerCount(row.id, reply, userId)
+  } catch (err: unknown) {
+    deps.logger.warn('count answer failed', {
+      tags: { deviceId: cameraId },
+      meta: { setId: row.id, error: err instanceof Error ? err.message : String(err) },
+    })
+    return countRefused(review.texts, 'unavailable')
+  }
 }
 
 /** The review bar has no rule of its own: the verdict ledger names this one. */

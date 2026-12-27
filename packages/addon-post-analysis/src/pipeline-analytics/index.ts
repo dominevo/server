@@ -87,6 +87,7 @@ import type {
   RetrainTrainingCorpusResolveResult,
   RetrainTrainingCorpusSelection,
   RetrainTransitionResult,
+  RetrainCountVerdict,
   RetrainVerdictSubject,
   RetrainCollection as RetrainWireCollection,
   RetrainCollectionCreateResult as RetrainWireCollectionCreateResult,
@@ -5137,7 +5138,8 @@ export default class PipelineAnalyticsAddon
     deviceId: number
     epochMs: number
     bytes: Buffer
-    verdictSubject: RetrainVerdictSubject
+    verdictSubject?: RetrainVerdictSubject
+    countVerdict?: RetrainCountVerdict
   }): Promise<AddRetrainFrameFromRecordingResult> {
     return this.requireRetrainCollections().addFrameFromBytes(input)
   }

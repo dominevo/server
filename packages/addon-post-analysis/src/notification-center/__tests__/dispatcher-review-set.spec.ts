@@ -209,7 +209,7 @@ async function harness(
     reviewSets: {
       ensure: async (row, bytes) => {
         if (opts.failEnsure === true) throw new Error('disk full')
-        ensured.push({ row, bytes: bytes.byteLength })
+        ensured.push({ row, bytes: bytes?.byteLength ?? 0 })
         return { row, created: true }
       },
     },

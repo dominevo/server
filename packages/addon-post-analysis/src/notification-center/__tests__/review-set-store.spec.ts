@@ -10,6 +10,7 @@ import {
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { removeNcDeviceRows } from '../device-removal.js'
 import {
+  buildFramelessSet,
   buildReviewSet,
   REVIEW_SET_MAX,
   REVIEW_SET_TTL_MS,
@@ -307,6 +308,52 @@ describe('NcReviewSetStore.ensure writes the row first (planning#1499)', () => {
     await pending
     expect((await slow.get(writing.id))?.ready).toBe(true)
   }, 60_000)
+})
+
+describe('a set that asks about a count and has no frame (planning#1650)', () => {
+  const count = { counted: 1, countedTrackIds: ['t1'] }
+  const frameless = () =>
+    buildFramelessSet({
+      recordId: 'rec-1',
+      deviceId: 12,
+      subjectTrackId: 't1',
+      at: clock,
+      noFrame: 'no-source-frame',
+      count,
+      now: clock,
+    })
+
+  it('takes the frame and the boxes a later notification of the same event has, and keeps the answers', async () => {
+    const store = makeStore()
+    const { row } = await store.ensure(frameless(), null)
+    expect(writes).toBe(0)
+    await store.setCountAnswer(row.id, { userId: 'ann', right: true, at: clock })
+    await store.ensure(buildReviewSet(input({ count })).row, Buffer.from('jpg'))
+    const got = await store.get(row.id)
+    expect(got?.noFrame).toBeUndefined()
+    expect(got?.boxes).toHaveLength(1)
+    expect(got?.count).toMatchObject({ boxIds: ['b1'], answers: [{ userId: 'ann' }] })
+    // And one without a frame never takes it away.
+    await store.ensure(frameless(), null)
+    expect((await store.get(row.id))?.noFrame).toBeUndefined()
+  })
+
+  it('stays as it was when that frame cannot be stored', async () => {
+    const store = new NcReviewSetStore({
+      records: world.records,
+      logger: makeSilentLogger(),
+      blobs: {
+        ...fakeBlobs,
+        write: async () => {
+          throw new Error('disk full')
+        },
+      },
+      now: () => clock,
+    })
+    const { row } = await store.ensure(frameless(), null)
+    await store.ensure(buildReviewSet(input({ count })).row, Buffer.from('jpg'))
+    expect((await store.get(row.id))?.noFrame).toBe('no-source-frame')
+  })
 })
 
 describe('NcReviewSetStore retention', () => {

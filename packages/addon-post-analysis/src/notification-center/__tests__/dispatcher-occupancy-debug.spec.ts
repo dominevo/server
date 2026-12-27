@@ -7,6 +7,10 @@ import { type NotificationContent, NcRuleSchema } from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
+import {
+  type LogLine,
+  makeRecordingLogger,
+} from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcConfirmGateInput } from '../confirm-gate.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
@@ -113,7 +117,19 @@ const zone = (id: string) => ({
   ],
 })
 
-async function sent(target: NcTargetRef, entry = row(), members: readonly NcTargetRef[] = []) {
+interface SentOptions {
+  readonly noMedia?: boolean
+  /** The store refuses a set with a frame. */
+  readonly framesFail?: boolean
+}
+
+async function sent(
+  target: NcTargetRef,
+  entry = row(),
+  members: readonly NcTargetRef[] = [],
+  options: SentOptions = {},
+) {
+  const lines: LogLine[] = []
   const base64 = (await frame).toString('base64')
   const sends: NcSendInput[] = []
   const sets: ReviewSetRow[] = []
@@ -122,14 +138,17 @@ async function sent(target: NcTargetRef, entry = row(), members: readonly NcTarg
   const shown: Uint8Array[] = []
   const box = { x: 0.6, y: 0.6, w: 0.2, h: 0.2 }
   const dispatcher = new NcDispatcher({
-    logger: makeSilentLogger(),
+    logger: makeRecordingLogger(lines),
     texts: shippedNcTextCatalog('it'),
     listTargets: async () => [target, ...members],
     send: async (input) => {
       sends.push(input)
       return { success: true }
     },
-    getMediaForOwner: async () => [makeTestMediaFile({ kind: 'keyFrame', base64, timestamp: T0 })],
+    getMediaForOwner: async () =>
+      options.noMedia === true
+        ? []
+        : [makeTestMediaFile({ kind: 'keyFrame', base64, timestamp: T0 })],
     getDeviceName: async () => 'Cortile',
     getZones: async () => [zone('z1'), zone('z2')],
     getZonePolygons: async (_id, ids) => {
@@ -142,7 +161,8 @@ async function sent(target: NcTargetRef, entry = row(), members: readonly NcTarg
     ],
     deliveryIndex: new NcDeliveryIndex(() => T0),
     reviewSets: {
-      ensure: async (set) => {
+      ensure: async (set, bytes) => {
+        if (options.framesFail === true && bytes !== null) throw new Error('disk full')
         sets.push(set)
         return { row: set, created: true }
       },
@@ -177,7 +197,7 @@ async function sent(target: NcTargetRef, entry = row(), members: readonly NcTarg
   await dispatcher.deliver(entry)
   const drawn: NotificationContent | undefined =
     contents[0] === undefined ? undefined : JSON.parse(contents[0])
-  return { body: sends[0]?.notification.body ?? '', sends, sets, drawn, zonesAsked, shown }
+  return { body: sends[0]?.notification.body ?? '', sends, sets, drawn, zonesAsked, shown, lines }
 }
 
 const withoutFlag = (): NcOutboxEntry => row({ targetSettings: undefined })
@@ -216,6 +236,83 @@ describe('an occupancy change to the app', () => {
     expect(drawn).toBeDefined()
     expect(JSON.stringify(drawn)).not.toContain('Attesa di conferma')
     expect(sets).toEqual([])
+  })
+})
+
+describe('the question about the count (planning#1650)', () => {
+  type Occupancy = NonNullable<NcOutboxPayload['subject']['occupancy']>
+  const changed = (occupancy: Partial<Occupancy>, subject: object = {}): NcOutboxEntry => {
+    const entry = row()
+    const { occupancy: own } = entry.payload.subject
+    if (own === undefined) throw new Error('no occupancy')
+    return row({
+      subject: { ...entry.payload.subject, ...subject, occupancy: { ...own, ...occupancy } },
+    })
+  }
+  const left = { trackId: 'gone', className: 'vehicle', bbox: { x: 0.3, y: 0.3, w: 0.1, h: 0.1 } }
+
+  it('goes with the number, the class, the zone and the boxes counted', async () => {
+    const { sets, sends } = await sent(app)
+    expect(sets.map((s) => s.count)).toEqual([
+      {
+        counted: 2,
+        className: 'vehicle',
+        zoneId: 'z1',
+        zoneName: 'Posto auto',
+        boxIds: ['b1', 'b2'],
+        answers: [],
+      },
+    ])
+    expect(sends[0]?.notification.review).toMatch(/^review\/dlv_/)
+  })
+
+  it('of a freed zone goes with 0 and no object, though the one that left has its box', async () => {
+    const { sets } = await sent(
+      app,
+      changed({
+        count: 0,
+        previousCount: 1,
+        occupied: false,
+        debug: { zoneId: 'z1', confirmSeconds: 15, members: [], changed: [left] },
+      }),
+    )
+    expect(sets[0]?.count).toMatchObject({ counted: 0, boxIds: [] })
+    expect(sets[0]?.boxes.map((b) => b.trackId)).toEqual(['gone'])
+  })
+
+  it('goes without a frame when there is none, with the reason on the set and in the log', async () => {
+    const { sets, sends, lines } = await sent(app, row(), [], { noMedia: true })
+    expect(sets).toEqual([
+      expect.objectContaining({
+        noFrame: 'no-source-frame',
+        width: null,
+        boxes: [],
+        count: expect.objectContaining({ counted: 2, zoneName: 'Posto auto' }),
+      }),
+    ])
+    expect(sends[0]?.notification.review).toBeDefined()
+    expect(
+      lines.find((l) => l.message === 'count asked about without a frame')?.extras,
+    ).toMatchObject({ tags: { deviceId: 7 }, meta: { reason: 'no-source-frame' } })
+  })
+
+  it('goes for a change that has neither a track nor a photograph', async () => {
+    const { sets } = await sent(app, changed({}, { trackId: undefined }), [], { noMedia: true })
+    expect(sets[0]?.count?.counted).toBe(2)
+  })
+
+  it('goes alone when the frame could not be stored', async () => {
+    const { sets } = await sent(app, row(), [], { framesFail: true })
+    expect(sets.map((s) => s.noFrame)).toEqual(['frame-not-stored'])
+  })
+
+  it('adds nothing without the flag, and the picture is the same with it', async () => {
+    const plain = await sent(app, withoutFlag(), [], { noMedia: true })
+    expect(plain.sets).toEqual([])
+    expect(plain.sends[0]?.notification).not.toHaveProperty('review')
+    const picture = async (entry: NcOutboxEntry) =>
+      (await sent(app, entry)).sends[0]?.notification.attachments
+    expect(await picture(row())).toEqual(await picture(withoutFlag()))
   })
 })
 
