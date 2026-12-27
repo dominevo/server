@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The processor load now shows as unknown until it has been measured, instead of 0%.
+
 ## [0.1.119] - 2026-12-27
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Fixed
-
-- The processor load now shows as unknown until it has been measured, instead of 0%.
 
 ## [0.1.118] - 2026-12-27
 

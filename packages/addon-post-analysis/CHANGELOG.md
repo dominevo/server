@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings the analytics addon keeps for itself are no longer listed as stale.
+
 ## [0.1.110] - 2026-12-27
 
 ### Changed
 
 - The search of events can leave out a source of tracks, such as sensors and sound
-### Fixed
-
-- Settings the analytics addon keeps for itself are no longer listed as stale.
 
 ## [0.1.109] - 2026-12-27
 

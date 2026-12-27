@@ -7,19 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The contract of a socket that serves many cameras, and the ws-live kind of viewer.
+
+### Fixed
+
+- The stale data list offers a leftover setting for removal only when its addon has listed every setting it keeps.
+- A node whose processor load is not known is shown as unknown instead of 0%.
+
 ## [0.1.163] - 2026-12-27
 
 ### Changed
 
 - The hub answers seven short questions about a home: devices, what is on or open, low batteries, events of today, weather, calendar and energy
 - An answer about the home says what could not be read and since when, and a device in it has its room
-### Added
-
-- The contract of a socket that serves many cameras, and the ws-live kind of viewer.
-### Fixed
-
-- The stale data list offers a leftover setting for removal only when its addon has listed every setting it keeps.
-- A node whose processor load is not known is shown as unknown instead of 0%.
 
 ## [0.1.162] - 2026-12-27
 

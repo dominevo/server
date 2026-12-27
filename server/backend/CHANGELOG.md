@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An addon can serve many cameras on one secure socket: the hub tells it what the person may watch, checks it again every 30 seconds, and ends the connection when a camera is taken away.
+- Addon sockets take a one-time ticket from a page without an origin of its own.
+
+### Fixed
+
+- Dashboard widgets now show the online nodes and each node's load, temperature and disk, and the hub's own records are no longer listed as leftovers.
+- A node's processor load on a dashboard widget is the average of the last 5 minutes.
+- A slow or silent node no longer delays the other dashboard values, and stays listed as online with its figures unknown.
+
 ## [0.1.233] - 2026-12-27
 
 ### Changed
@@ -14,15 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP and the Chat app can ask short questions about the home, each answered with what the person who asks may see
 - Questions about the home are answered in time also when a part of it does not answer, and leave out what sensors and sound reported when asked what the cameras saw
 - Questions about the home name the devices whose node is away as not known, and leave out devices that have no state to read
-### Added
-
-- An addon can serve many cameras on one secure socket: the hub tells it what the person may watch, checks it again every 30 seconds, and ends the connection when a camera is taken away.
-- Addon sockets take a one-time ticket from a page without an origin of its own.
-### Fixed
-
-- Dashboard widgets now show the online nodes and each node's load, temperature and disk, and the hub's own records are no longer listed as leftovers.
-- A node's processor load on a dashboard widget is the average of the last 5 minutes.
-- A slow or silent node no longer delays the other dashboard values, and stays listed as online with its figures unknown.
 
 ## [0.1.232] - 2026-12-27
 

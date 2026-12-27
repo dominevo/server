@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A node whose processor load is not known now shows that instead of 0%.
+
 ## [0.1.191] - 2026-12-27
 
 ### Changed
 
 - The API explorer groups the questions about the home
-### Fixed
-
-- A node whose processor load is not known now shows that instead of 0%.
 
 ## [0.1.190] - 2026-12-27
 
