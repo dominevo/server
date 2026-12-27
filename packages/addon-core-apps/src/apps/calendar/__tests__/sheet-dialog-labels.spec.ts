@@ -20,15 +20,34 @@ import { EventFormSheet } from '../EventFormSheet.js'
 import { resetHost } from './host-stubs/fake-host.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
-vi.mock('react-native-safe-area-context', async () => (await import('./host-stubs/fake-host.js')).safeArea)
+vi.mock(
+  'react-native-safe-area-context',
+  async () => (await import('./host-stubs/fake-host.js')).safeArea,
+)
 vi.mock('@dominevo/viewer-kit', async () => (await import('./host-stubs/fake-host.js')).kit)
 
 const DAY = new Date(2026, 5, 10).getTime()
-const EVENT: CalendarEvent = { id: 'e1', calendarId: 'family', title: 'Dentist', startMs: DAY + 9 * 3_600_000, endMs: DAY + 10 * 3_600_000 }
-const FAMILY: CalendarEntry = { id: 'family', name: 'Family', source: 'addon', enabled: true, writes: ['create', 'update', 'delete'], color: '#336699', defaultColor: '#336699', visible: true }
+const EVENT: CalendarEvent = {
+  id: 'e1',
+  calendarId: 'family',
+  title: 'Dentist',
+  startMs: DAY + 9 * 3_600_000,
+  endMs: DAY + 10 * 3_600_000,
+}
+const FAMILY: CalendarEntry = {
+  id: 'family',
+  name: 'Family',
+  source: 'addon',
+  enabled: true,
+  writes: ['create', 'update', 'delete'],
+  color: '#336699',
+  defaultColor: '#336699',
+  visible: true,
+}
 const noop = (): void => undefined
 
-const labelOf = (view: ReturnType<typeof render>): string | null => view.getByRole('dialog').getAttribute('aria-label')
+const labelOf = (view: ReturnType<typeof render>): string | null =>
+  view.getByRole('dialog').getAttribute('aria-label')
 const withPrefs = (child: ReactNode): ReactNode => createElement(CalendarPrefsProvider, null, child)
 
 beforeEach(resetHost)
@@ -36,25 +55,71 @@ afterEach(cleanup)
 
 describe('dialogLabel on every sheet', () => {
   it('the event detail is named by its event', () => {
-    const view = render(createElement(EventDetailSheet, { event: EVENT, calendar: FAMILY, color: '#336699', locale: 'en', canDelete: false, readOnlyReason: null, onDelete: noop, onClose: noop }))
+    const view = render(
+      createElement(EventDetailSheet, {
+        event: EVENT,
+        calendar: FAMILY,
+        color: '#336699',
+        locale: 'en',
+        canDelete: false,
+        readOnlyReason: null,
+        onDelete: noop,
+        onClose: noop,
+      }),
+    )
     expect(labelOf(view)).toBe('Dentist')
   })
 
   it('the event form is named by what it does', () => {
     const open = (editing: boolean): string | null =>
-      labelOf(render(createElement(EventFormSheet, { visible: true, initial: newEventState(DAY, DAY, 'family'), editing, calendars: [FAMILY], locale: 'en', saving: false, deleting: false, error: null, onSave: noop, onClose: noop })))
+      labelOf(
+        render(
+          createElement(EventFormSheet, {
+            visible: true,
+            initial: newEventState(DAY, DAY, 'family'),
+            editing,
+            calendars: [FAMILY],
+            locale: 'en',
+            saving: false,
+            deleting: false,
+            error: null,
+            onSave: noop,
+            onClose: noop,
+          }),
+        ),
+      )
     expect(open(false)).toBe('New event')
     cleanup()
     expect(open(true)).toBe('Edit event')
   })
 
   it('the day list is named by its day', () => {
-    const view = render(createElement(DayEventsSheet, { dayMs: DAY, events: [EVENT], blocked: false, locale: 'en', colorOf: () => '#336699', onOpenEvent: noop, onClose: noop }))
+    const view = render(
+      createElement(DayEventsSheet, {
+        dayMs: DAY,
+        events: [EVENT],
+        blocked: false,
+        locale: 'en',
+        colorOf: () => '#336699',
+        onOpenEvent: noop,
+        onClose: noop,
+      }),
+    )
     expect(labelOf(view)).toBe('Wednesday, June 10')
   })
 
   it('the date and time picker is named by the field it sets', () => {
-    const view = render(createElement(DateTimeSheet, { visible: true, title: 'Starts', valueMs: DAY, withTime: true, locale: 'en', onConfirm: noop, onClose: noop }))
+    const view = render(
+      createElement(DateTimeSheet, {
+        visible: true,
+        title: 'Starts',
+        valueMs: DAY,
+        withTime: true,
+        locale: 'en',
+        onConfirm: noop,
+        onClose: noop,
+      }),
+    )
     expect(labelOf(view)).toBe('Starts')
   })
 
@@ -66,7 +131,14 @@ describe('dialogLabel on every sheet', () => {
   })
 
   it('the all-day reminder time sheet is named by the setting it changes', () => {
-    const view = render(createElement(AllDayTimeSheet, { visible: true, value: { daysBefore: 1, minuteOfDay: 1140 }, onConfirm: noop, onClose: noop }))
+    const view = render(
+      createElement(AllDayTimeSheet, {
+        visible: true,
+        value: { daysBefore: 1, minuteOfDay: 1140 },
+        onConfirm: noop,
+        onClose: noop,
+      }),
+    )
     expect(labelOf(view)).toBe('All-day events')
   })
 
@@ -75,8 +147,14 @@ describe('dialogLabel on every sheet', () => {
     const dir = join(__dirname, '..')
     const sheets = readdirSync(dir)
       .filter((file) => file.endsWith('.tsx'))
-      .flatMap((file) => [...readFileSync(join(dir, file), 'utf8').matchAll(/<SheetModal\b[\s\S]*?>\n/g)].map((match) => ({ file, tag: match[0] })))
+      .flatMap((file) =>
+        [...readFileSync(join(dir, file), 'utf8').matchAll(/<SheetModal\b[\s\S]*?>\n/g)].map(
+          (match) => ({ file, tag: match[0] }),
+        ),
+      )
     expect(sheets.length).toBe(6)
-    expect(sheets.filter(({ tag }) => !tag.includes('dialogLabel=')).map(({ file }) => file)).toEqual([])
+    expect(
+      sheets.filter(({ tag }) => !tag.includes('dialogLabel=')).map(({ file }) => file),
+    ).toEqual([])
   })
 })

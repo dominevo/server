@@ -6,7 +6,15 @@
  * API 25), a confirm that answers what the spec says, and a modal that exists only while visible.
  */
 import { CALENDARS_READ_MAX_RANGE_DAYS, CALENDARS_READ_RANGE_ERROR_CODE } from '@dominevo/types'
-import { createElement, useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { ReactNode, Ref } from 'react'
 import en from '../../../../../i18n/en.json'
 
@@ -64,17 +72,59 @@ export const STRIP = 200
 const listeners = new Set<() => void>()
 let version = 0
 
-export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map(), scrollMetrics: AT_END, scope: 'hub-a/alice', personStored: new Map() }
+export const host: FakeHost = {
+  hub: {},
+  feature: 'granted',
+  launch: {},
+  wide: false,
+  confirmAnswer: true,
+  asked: [],
+  askedMessages: [],
+  notices: [],
+  navigated: [],
+  stored: new Map(),
+  warnings: [],
+  measured: false,
+  scrolled: [],
+  back: null,
+  bottomInset: 0,
+  sectionMemory: new Map(),
+  scrollMetrics: AT_END,
+  scope: 'hub-a/alice',
+  personStored: new Map(),
+}
 export const platform = { OS: 'ios' }
 
 export function resetHost(): void {
-  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map(), scrollMetrics: AT_END, scope: 'hub-a/alice', personStored: new Map() })
+  Object.assign(host, {
+    hub: {},
+    feature: 'granted',
+    launch: {},
+    wide: false,
+    confirmAnswer: true,
+    asked: [],
+    askedMessages: [],
+    notices: [],
+    navigated: [],
+    stored: new Map(),
+    warnings: [],
+    measured: false,
+    scrolled: [],
+    back: null,
+    bottomInset: 0,
+    sectionMemory: new Map(),
+    scrollMetrics: AT_END,
+    scope: 'hub-a/alice',
+    personStored: new Map(),
+  })
   platform.OS = 'ios'
   bump()
 }
 
 /** Change a field and re-render. A launch is always a new object, as the host hands one at every open. */
-export function setHost(patch: Partial<Omit<FakeHost, 'launch'>> & { launch?: Readonly<Record<string, string>> }): void {
+export function setHost(
+  patch: Partial<Omit<FakeHost, 'launch'>> & { launch?: Readonly<Record<string, string>> },
+): void {
   Object.assign(host, patch, patch.launch === undefined ? {} : { launch: { ...patch.launch } })
   bump()
 }
@@ -106,7 +156,16 @@ interface PressProps extends Children {
   readonly onPressOut?: () => void
 }
 
-function Pressable({ children, onPress, onPressIn, onPressOut, disabled, testID, accessibilityLabel, style }: PressProps): ReactNode {
+function Pressable({
+  children,
+  onPress,
+  onPressIn,
+  onPressOut,
+  disabled,
+  testID,
+  accessibilityLabel,
+  style,
+}: PressProps): ReactNode {
   return createElement(
     'div',
     {
@@ -126,7 +185,8 @@ function Pressable({ children, onPress, onPressIn, onPressOut, disabled, testID,
 
 /** The background colour a style (object or array of them) paints, so a spec can read which colour a view wears. */
 function backgroundOf(style: Style): string | undefined {
-  if (Array.isArray(style)) return style.map(backgroundOf).findLast((colour) => colour !== undefined)
+  if (Array.isArray(style))
+    return style.map(backgroundOf).findLast((colour) => colour !== undefined)
   if (typeof style !== 'object' || style === null || !('backgroundColor' in style)) return undefined
   return typeof style.backgroundColor === 'string' ? style.backgroundColor : undefined
 }
@@ -146,7 +206,14 @@ function widthOf(style: Style): number | undefined {
 }
 
 interface LayoutEvent {
-  readonly nativeEvent: { readonly layout: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } }
+  readonly nativeEvent: {
+    readonly layout: {
+      readonly x: number
+      readonly y: number
+      readonly width: number
+      readonly height: number
+    }
+  }
 }
 interface ViewLike extends Children {
   readonly testID?: string
@@ -156,7 +223,10 @@ interface ViewLike extends Children {
 }
 
 /** Tells `onLayout` once, after mount, as the host does; only on a `measured` host. */
-function useLayoutOnce(onLayout: ViewLike['onLayout'], layoutOf: (element: HTMLElement) => { readonly x: number; readonly width: number }): Ref<HTMLElement> {
+function useLayoutOnce(
+  onLayout: ViewLike['onLayout'],
+  layoutOf: (element: HTMLElement) => { readonly x: number; readonly width: number },
+): Ref<HTMLElement> {
   const element = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!host.measured || onLayout === undefined || element.current === null) return
@@ -168,23 +238,62 @@ function useLayoutOnce(onLayout: ViewLike['onLayout'], layoutOf: (element: HTMLE
 }
 
 function View({ children, testID, accessibilityLabel, style, onLayout }: ViewLike): ReactNode {
-  const ref = useLayoutOnce(onLayout, (element) => ({ x: [...(element.parentElement?.children ?? [])].indexOf(element) * CELL, width: CELL }))
-  return createElement('div', { ref, 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style), 'data-pad-bottom': padBottomOf(style) }, children)
+  const ref = useLayoutOnce(onLayout, (element) => ({
+    x: [...(element.parentElement?.children ?? [])].indexOf(element) * CELL,
+    width: CELL,
+  }))
+  return createElement(
+    'div',
+    {
+      ref,
+      'data-testid': testID,
+      'aria-label': accessibilityLabel,
+      'data-bg': backgroundOf(style),
+      'data-pad-bottom': padBottomOf(style),
+    },
+    children,
+  )
 }
 
 interface ScrollHandle {
   readonly scrollTo: (to: { readonly x?: number }) => void
 }
-function ScrollView({ children, testID, onLayout, ref, contentContainerStyle }: ViewLike & { readonly ref?: Ref<ScrollHandle>; readonly contentContainerStyle?: Style }): ReactNode {
+function ScrollView({
+  children,
+  testID,
+  onLayout,
+  ref,
+  contentContainerStyle,
+}: ViewLike & {
+  readonly ref?: Ref<ScrollHandle>
+  readonly contentContainerStyle?: Style
+}): ReactNode {
   const element = useLayoutOnce(onLayout, () => ({ x: 0, width: STRIP }))
   useImperativeHandle(ref, () => ({ scrollTo: ({ x }) => void host.scrolled.push(x ?? 0) }), [])
-  return createElement('div', { ref: element, 'data-testid': testID, 'data-pad-bottom': padBottomOf(contentContainerStyle) }, children)
+  return createElement(
+    'div',
+    { ref: element, 'data-testid': testID, 'data-pad-bottom': padBottomOf(contentContainerStyle) },
+    children,
+  )
 }
 
 const plain =
   (tag: string) =>
-  ({ children, testID, accessibilityLabel, style }: Children & { readonly testID?: string; readonly accessibilityLabel?: string; readonly style?: Style }): ReactNode =>
-    createElement(tag, { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) }, children)
+  ({
+    children,
+    testID,
+    accessibilityLabel,
+    style,
+  }: Children & {
+    readonly testID?: string
+    readonly accessibilityLabel?: string
+    readonly style?: Style
+  }): ReactNode =>
+    createElement(
+      tag,
+      { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) },
+      children,
+    )
 
 export const reactNative = {
   View,
@@ -197,15 +306,34 @@ export const reactNative = {
 }
 
 export const safeArea = { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }
-export const navigation = { useNavigation: () => ({ navigate: (route: string) => host.navigated.push(route), goBack: () => undefined }) }
+export const navigation = {
+  useNavigation: () => ({
+    navigate: (route: string) => host.navigated.push(route),
+    goBack: () => undefined,
+  }),
+}
 
 // the kit ------------------------------------------------------------------------------------------------------------
 
-const colorProxy: Record<string, string> = new Proxy({}, { get: (_target, token) => `token:${String(token)}` })
+const colorProxy: Record<string, string> = new Proxy(
+  {},
+  { get: (_target, token) => `token:${String(token)}` },
+)
 const THEME = { colors: colorProxy }
 /** The dark theme with a real hex per colour slot: the calendar's automatic colour picks the slot nearest to the hub stamp. */
-const SLOT_HEX: Record<string, string> = { primary: '#3366cc', info: '#33aacc', success: '#33cc66', warning: '#ccaa33', favourite: '#cc33aa', danger: '#cc3333', live: '#ff6600', stationary: '#888888' }
-const darkTheme: Record<string, string> = new Proxy(SLOT_HEX, { get: (slots, token) => slots[String(token)] ?? '#202020' })
+const SLOT_HEX: Record<string, string> = {
+  primary: '#3366cc',
+  info: '#33aacc',
+  success: '#33cc66',
+  warning: '#ccaa33',
+  favourite: '#cc33aa',
+  danger: '#cc3333',
+  live: '#ff6600',
+  stationary: '#888888',
+}
+const darkTheme: Record<string, string> = new Proxy(SLOT_HEX, {
+  get: (slots, token) => slots[String(token)] ?? '#202020',
+})
 
 interface CatalogEntries {
   readonly [key: string]: string
@@ -213,13 +341,17 @@ interface CatalogEntries {
 interface CatalogsArg {
   readonly en: CatalogEntries
 }
-const interpolate = (text: string, vars?: Record<string, string | number>): string => text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars?.[name] ?? ''))
+const interpolate = (text: string, vars?: Record<string, string | number>): string =>
+  text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars?.[name] ?? ''))
 
-function useKitCatalog(catalogs: CatalogsArg): (key: string, vars?: Record<string, string | number>) => string {
+function useKitCatalog(
+  catalogs: CatalogsArg,
+): (key: string, vars?: Record<string, string | number>) => string {
   return useCallback(
     (key, vars) => {
       const count = vars?.['count']
-      const plural = count === undefined ? undefined : catalogs.en[`${key}_${count === 1 ? 'one' : 'other'}`]
+      const plural =
+        count === undefined ? undefined : catalogs.en[`${key}_${count === 1 ? 'one' : 'other'}`]
       return interpolate(plural ?? catalogs.en[key] ?? key, vars)
     },
     [catalogs],
@@ -251,24 +383,37 @@ interface WindowLike {
   readonly endMs: number
 }
 function isWindow(input: unknown): input is WindowLike {
-  return typeof input === 'object' && input !== null && 'startMs' in input && 'endMs' in input && typeof input.startMs === 'number' && typeof input.endMs === 'number'
+  return (
+    typeof input === 'object' &&
+    input !== null &&
+    'startMs' in input &&
+    'endMs' in input &&
+    typeof input.startMs === 'number' &&
+    typeof input.endMs === 'number'
+  )
 }
 const DAY_MS = 86_400_000
 /** The hub refuses a `calendarsRead.listEvents` window wider than its limit, to the millisecond; so does this one. */
 function refusedWindow(cap: string, method: string, input: unknown): Error | null {
   if (cap !== 'calendarsRead' || method !== 'listEvents' || !isWindow(input)) return null
   const spanMs = input.endMs - input.startMs
-  if (input.startMs >= 0 && spanMs >= 0 && spanMs <= CALENDARS_READ_MAX_RANGE_DAYS * DAY_MS) return null
-  return new Error(`${CALENDARS_READ_RANGE_ERROR_CODE}: the window is ${Math.ceil(spanMs / DAY_MS)} days, the limit is ${CALENDARS_READ_MAX_RANGE_DAYS} days`)
+  if (input.startMs >= 0 && spanMs >= 0 && spanMs <= CALENDARS_READ_MAX_RANGE_DAYS * DAY_MS)
+    return null
+  return new Error(
+    `${CALENDARS_READ_RANGE_ERROR_CODE}: the window is ${Math.ceil(spanMs / DAY_MS)} days, the limit is ${CALENDARS_READ_MAX_RANGE_DAYS} days`,
+  )
 }
 
 function answer(cap: string, method: string, input: unknown): Promise<unknown> {
-  if (!MOUNTED_NAME.test(cap)) return Promise.reject(new Error(`No procedure on path "${cap}.${method}"`))
+  if (!MOUNTED_NAME.test(cap))
+    return Promise.reject(new Error(`No procedure on path "${cap}.${method}"`))
   const refused = refusedWindow(cap, method, input)
   if (refused !== null) return Promise.reject(refused)
   const handler = host.hub[`${cap}.${method}`]
   if (handler === undefined) return Promise.resolve(null)
-  return new Promise((resolve) => resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler))
+  return new Promise((resolve) =>
+    resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler),
+  )
 }
 
 /**
@@ -283,13 +428,24 @@ interface CapQueryOptions {
 interface KeyedQueryState extends QueryState {
   readonly key: string
 }
-const UNANSWERED: QueryState = { data: undefined, error: null, isError: false, isPending: true, isFetching: true }
+const UNANSWERED: QueryState = {
+  data: undefined,
+  error: null,
+  isError: false,
+  isPending: true,
+  isFetching: true,
+}
 
 /**
  * The host's query. As there, an input that changes starts unanswered at once, in the same render: only
  * `keepPrevious` leaves the previous input's data up while the next loads (and drops it if that read fails).
  */
-function useCapQuery(cap: string, method: string, input?: unknown, opts?: CapQueryOptions): QueryState & { readonly refetch: () => Promise<QueryState> } {
+function useCapQuery(
+  cap: string,
+  method: string,
+  input?: unknown,
+  opts?: CapQueryOptions,
+): QueryState & { readonly refetch: () => Promise<QueryState> } {
   const enabled = opts?.enabled !== false
   const keepPrevious = opts?.keepPrevious === true
   const key = JSON.stringify([cap, method, input ?? null])
@@ -300,10 +456,23 @@ function useCapQuery(cap: string, method: string, input?: unknown, opts?: CapQue
     let result: QueryState
     try {
       const fresh = await answer(cap, method, input)
-      if (latest.current === undefined || JSON.stringify(fresh) !== JSON.stringify(latest.current)) latest.current = fresh
-      result = { data: latest.current, error: null, isError: false, isPending: false, isFetching: false }
+      if (latest.current === undefined || JSON.stringify(fresh) !== JSON.stringify(latest.current))
+        latest.current = fresh
+      result = {
+        data: latest.current,
+        error: null,
+        isError: false,
+        isPending: false,
+        isFetching: false,
+      }
     } catch (error) {
-      result = { data: latest.current, error: error instanceof Error ? error : new Error(String(error)), isError: true, isPending: false, isFetching: false }
+      result = {
+        data: latest.current,
+        error: error instanceof Error ? error : new Error(String(error)),
+        isError: true,
+        isPending: false,
+        isFetching: false,
+      }
     }
     setState({ ...result, key })
     return result
@@ -315,11 +484,15 @@ function useCapQuery(cap: string, method: string, input?: unknown, opts?: CapQue
     latest.current = undefined
     if (enabled) void run()
   }, [run, enabled])
-  const shown: QueryState = state.key === key ? state : { ...UNANSWERED, data: keepPrevious ? state.data : undefined }
+  const shown: QueryState =
+    state.key === key ? state : { ...UNANSWERED, data: keepPrevious ? state.data : undefined }
   return { ...shown, refetch: run }
 }
 
-function useCapMutation(cap: string, method: string): { readonly mutateAsync: (input: unknown) => Promise<unknown>; readonly isPending: boolean } {
+function useCapMutation(
+  cap: string,
+  method: string,
+): { readonly mutateAsync: (input: unknown) => Promise<unknown>; readonly isPending: boolean } {
   const [isPending, setPending] = useState(false)
   const mutateAsync = useCallback(
     async (input: unknown): Promise<unknown> => {
@@ -395,7 +568,11 @@ interface ToggleRowLike {
 /** The multi-choice selector as the app uses it: controlled open, ticks handed back one by one, a Done that closes. */
 interface SelectorLike {
   readonly label: string
-  readonly options?: readonly { readonly value: string; readonly label: string; readonly detail?: string }[]
+  readonly options?: readonly {
+    readonly value: string
+    readonly label: string
+    readonly detail?: string
+  }[]
   readonly value: readonly string[]
   readonly onChange: (value: readonly string[]) => void
   readonly open?: boolean
@@ -404,12 +581,17 @@ interface SelectorLike {
 }
 
 const button = ({ label, onPress, disabled, testID }: ButtonLike): ReactNode =>
-  createElement(Pressable, { onPress, disabled: disabled === true, testID }, createElement('span', null, label))
+  createElement(
+    Pressable,
+    { onPress, disabled: disabled === true, testID },
+    createElement('span', null, label),
+  )
 
 /** `useKitStorage`: one store per hub and person, as the host keys it. */
 const personStorage = {
   ready: true,
-  getItem: (key: string): Promise<string | null> => Promise.resolve(host.personStored.get(`${host.scope}/${key}`) ?? null),
+  getItem: (key: string): Promise<string | null> =>
+    Promise.resolve(host.personStored.get(`${host.scope}/${key}`) ?? null),
   setItem: (key: string, value: string): Promise<void> => {
     host.personStored.set(`${host.scope}/${key}`, value)
     return Promise.resolve()
@@ -421,7 +603,11 @@ const personStorage = {
 }
 
 interface ScrollEventLike {
-  readonly nativeEvent: { readonly contentOffset: { readonly y: number }; readonly layoutMeasurement: { readonly height: number }; readonly contentSize: { readonly height: number } }
+  readonly nativeEvent: {
+    readonly contentOffset: { readonly y: number }
+    readonly layoutMeasurement: { readonly height: number }
+    readonly contentSize: { readonly height: number }
+  }
 }
 interface ScreenScrollLike extends Children {
   readonly testID?: string
@@ -430,7 +616,13 @@ interface ScreenScrollLike extends Children {
 /** The kit's screen scroller: a scroll tells `onScroll` where `host.scrollMetrics` says the list is. It measures nothing. */
 function ScreenScroll({ children, testID, onScroll }: ScreenScrollLike): ReactNode {
   const scrolled = (): void =>
-    onScroll?.({ nativeEvent: { contentOffset: { y: host.scrollMetrics.offsetY }, layoutMeasurement: { height: host.scrollMetrics.viewportHeight }, contentSize: { height: host.scrollMetrics.contentHeight } } })
+    onScroll?.({
+      nativeEvent: {
+        contentOffset: { y: host.scrollMetrics.offsetY },
+        layoutMeasurement: { height: host.scrollMetrics.viewportHeight },
+        contentSize: { height: host.scrollMetrics.contentHeight },
+      },
+    })
   return createElement('div', { 'data-testid': testID, onScroll: scrolled }, children)
 }
 
@@ -454,9 +646,19 @@ interface AppSectionsLike {
  * two sections that render the same component are the same React instance unless they carry a key); a press on a tab
  * reports through `onChange`; a section that is no longer listed falls back WITHOUT reporting.
  */
-function AppSections({ sections, initial, stateKey = 'app', onChange }: AppSectionsLike): ReactNode {
-  const [chosen, setChosen] = useState<string | undefined>(() => host.sectionMemory.get(stateKey) ?? initial)
-  const active = sections.find((section) => section.id === chosen) ?? sections.find((section) => section.id === initial) ?? sections[0]
+function AppSections({
+  sections,
+  initial,
+  stateKey = 'app',
+  onChange,
+}: AppSectionsLike): ReactNode {
+  const [chosen, setChosen] = useState<string | undefined>(
+    () => host.sectionMemory.get(stateKey) ?? initial,
+  )
+  const active =
+    sections.find((section) => section.id === chosen) ??
+    sections.find((section) => section.id === initial) ??
+    sections[0]
   const choose = (id: string): void => {
     host.sectionMemory.set(stateKey, id)
     setChosen(id)
@@ -466,7 +668,14 @@ function AppSections({ sections, initial, stateKey = 'app', onChange }: AppSecti
     'div',
     { 'data-testid': 'app-sections', 'data-active': active?.id },
     createElement('div', null, active?.render()),
-    sections.map((section) => createElement(Pressable, { key: section.id, onPress: () => choose(section.id), testID: `section-tab-${section.id}`, accessibilityLabel: section.label })),
+    sections.map((section) =>
+      createElement(Pressable, {
+        key: section.id,
+        onPress: () => choose(section.id),
+        testID: `section-tab-${section.id}`,
+        accessibilityLabel: section.label,
+      }),
+    ),
   )
 }
 
@@ -505,15 +714,20 @@ export const kit = {
     useHostVersion()
     return host.bottomInset
   },
-  useConfirm: () => async (options: { readonly title: string; readonly message?: string }): Promise<boolean> => {
-    host.asked.push(options.title)
-    host.askedMessages.push(options.message ?? '')
-    return host.confirmAnswer
-  },
-  useNotice: () => (options: { readonly title: string; readonly message?: string }): void => {
-    host.notices.push({ title: options.title, message: options.message ?? null })
-  },
-  remainingDismissMs: (closedAtMs: number | null, nowMs: number): number => (closedAtMs === null ? 0 : Math.max(0, DISMISS_MS - (nowMs - closedAtMs))),
+  useConfirm:
+    () =>
+    async (options: { readonly title: string; readonly message?: string }): Promise<boolean> => {
+      host.asked.push(options.title)
+      host.askedMessages.push(options.message ?? '')
+      return host.confirmAnswer
+    },
+  useNotice:
+    () =>
+    (options: { readonly title: string; readonly message?: string }): void => {
+      host.notices.push({ title: options.title, message: options.message ?? null })
+    },
+  remainingDismissMs: (closedAtMs: number | null, nowMs: number): number =>
+    closedAtMs === null ? 0 : Math.max(0, DISMISS_MS - (nowMs - closedAtMs)),
   waitMs: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
   SCREEN_GUTTER: 16,
   TIME_GRID_GUTTER: 48,
@@ -525,40 +739,130 @@ export const kit = {
   Icon: (): ReactNode => null,
   SkeletonBox: plain('div'),
   TimeGrid: (): ReactNode => null,
-  SwatchGrid: ({ swatches, selected, onSelect }: { readonly swatches: readonly { readonly id: string; readonly color: string }[]; readonly selected?: string; readonly onSelect: (id: string) => void }): ReactNode =>
+  SwatchGrid: ({
+    swatches,
+    selected,
+    onSelect,
+  }: {
+    readonly swatches: readonly { readonly id: string; readonly color: string }[]
+    readonly selected?: string
+    readonly onSelect: (id: string) => void
+  }): ReactNode =>
     createElement(
       'div',
       { 'data-testid': 'swatch-grid', 'data-selected': selected },
-      swatches.map((swatch) => createElement('div', { key: swatch.id, 'data-swatch': swatch.id, 'data-color': swatch.color, role: 'button', onClick: () => onSelect(swatch.id) })),
+      swatches.map((swatch) =>
+        createElement('div', {
+          key: swatch.id,
+          'data-swatch': swatch.id,
+          'data-color': swatch.color,
+          role: 'button',
+          onClick: () => onSelect(swatch.id),
+        }),
+      ),
     ),
   KitScreenScroll: ScreenScroll,
-  ScreenToolbar: ({ title, actions }: { readonly title: string; readonly actions?: readonly ActionLike[] }): ReactNode =>
+  ScreenToolbar: ({
+    title,
+    actions,
+  }: {
+    readonly title: string
+    readonly actions?: readonly ActionLike[]
+  }): ReactNode =>
     createElement(
       'div',
       null,
       createElement('span', null, title),
-      (actions ?? []).map((action) => createElement(Pressable, { key: action.id, onPress: action.onPress, accessibilityLabel: action.label, testID: `toolbar-${action.id}` })),
+      (actions ?? []).map((action) =>
+        createElement(Pressable, {
+          key: action.id,
+          onPress: action.onPress,
+          accessibilityLabel: action.label,
+          testID: `toolbar-${action.id}`,
+        }),
+      ),
     ),
-  SheetModal: ({ visible, children, dialogLabel }: Children & { readonly visible: boolean; readonly dialogLabel?: string }): ReactNode =>
+  SheetModal: ({
+    visible,
+    children,
+    dialogLabel,
+  }: Children & { readonly visible: boolean; readonly dialogLabel?: string }): ReactNode =>
     visible ? createElement('div', { role: 'dialog', 'aria-label': dialogLabel }, children) : null,
-  SheetHeader: ({ title, onClose, testID }: { readonly title: string; readonly onClose: () => void; readonly testID?: string }): ReactNode =>
-    createElement('div', { 'data-testid': testID }, createElement('span', null, title), createElement(Pressable, { onPress: onClose, accessibilityLabel: 'Close' })),
-  SheetIconButton: ({ label, onPress, disabled, testID }: { readonly label: string; readonly onPress: () => void; readonly disabled?: boolean; readonly testID?: string }): ReactNode =>
+  SheetHeader: ({
+    title,
+    onClose,
+    testID,
+  }: {
+    readonly title: string
+    readonly onClose: () => void
+    readonly testID?: string
+  }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-testid': testID },
+      createElement('span', null, title),
+      createElement(Pressable, { onPress: onClose, accessibilityLabel: 'Close' }),
+    ),
+  SheetIconButton: ({
+    label,
+    onPress,
+    disabled,
+    testID,
+  }: {
+    readonly label: string
+    readonly onPress: () => void
+    readonly disabled?: boolean
+    readonly testID?: string
+  }): ReactNode =>
     createElement(Pressable, { onPress, disabled, testID, accessibilityLabel: label }),
   Button: button,
-  Row: ({ label, description, value, onPress, testID, leading, right, disabled }: RowLike): ReactNode =>
+  Row: ({
+    label,
+    description,
+    value,
+    onPress,
+    testID,
+    leading,
+    right,
+    disabled,
+  }: RowLike): ReactNode =>
     createElement(
       'div',
       null,
-      createElement(Pressable, { onPress, testID, disabled: onPress === undefined || disabled === true }, leading, createElement('span', null, label), createElement('span', null, description), createElement('span', null, value)),
+      createElement(
+        Pressable,
+        { onPress, testID, disabled: onPress === undefined || disabled === true },
+        leading,
+        createElement('span', null, label),
+        createElement('span', null, description),
+        createElement('span', null, value),
+      ),
       // Beside the row, not inside it: a trailing control takes its own press, as on the host.
       right,
     ),
-  ToggleRow: ({ label, description, value, onValueChange, accessory, detail, descriptionTestID, switchTestID }: ToggleRowLike): ReactNode =>
+  ToggleRow: ({
+    label,
+    description,
+    value,
+    onValueChange,
+    accessory,
+    detail,
+    descriptionTestID,
+    switchTestID,
+  }: ToggleRowLike): ReactNode =>
     createElement(
       'div',
       null,
-      createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label), createElement('span', { 'data-testid': descriptionTestID ?? 'row-description' }, description)),
+      createElement(
+        Pressable,
+        { onPress: () => onValueChange(!value) },
+        createElement('span', null, label),
+        createElement(
+          'span',
+          { 'data-testid': descriptionTestID ?? 'row-description' },
+          description,
+        ),
+      ),
       // The switch itself: it takes its own press, so a row that is pressable around it does not also open.
       switchTestID === undefined
         ? null
@@ -574,9 +878,26 @@ export const kit = {
       accessory,
       detail,
     ),
-  Section: ({ title, children, testID }: Children & { readonly title?: string; readonly testID?: string }): ReactNode =>
-    createElement('div', { 'data-testid': testID }, title === undefined ? null : createElement('span', null, title), children),
-  Selector: ({ label, options = [], value, onChange, open, onOpenChange, testID }: SelectorLike): ReactNode =>
+  Section: ({
+    title,
+    children,
+    testID,
+  }: Children & { readonly title?: string; readonly testID?: string }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-testid': testID },
+      title === undefined ? null : createElement('span', null, title),
+      children,
+    ),
+  Selector: ({
+    label,
+    options = [],
+    value,
+    onChange,
+    open,
+    onOpenChange,
+    testID,
+  }: SelectorLike): ReactNode =>
     open === true
       ? createElement(
           'div',
@@ -584,28 +905,121 @@ export const kit = {
           options.map((option) =>
             createElement(
               Pressable,
-              { key: option.value, onPress: () => onChange(value.includes(option.value) ? value.filter((id) => id !== option.value) : [...value, option.value]), testID: `${testID ?? 'selector'}-${option.value}` },
+              {
+                key: option.value,
+                onPress: () =>
+                  onChange(
+                    value.includes(option.value)
+                      ? value.filter((id) => id !== option.value)
+                      : [...value, option.value],
+                  ),
+                testID: `${testID ?? 'selector'}-${option.value}`,
+              },
               createElement('span', null, option.label),
               createElement('span', null, option.detail),
             ),
           ),
-          createElement(Pressable, { onPress: () => onOpenChange?.(false), testID: `${testID ?? 'selector'}-done` }, createElement('span', null, 'Done')),
+          createElement(
+            Pressable,
+            { onPress: () => onOpenChange?.(false), testID: `${testID ?? 'selector'}-done` },
+            createElement('span', null, 'Done'),
+          ),
         )
       : null,
-  TextField: ({ value, onChangeText, testID, placeholder }: { readonly value: string; readonly onChangeText: (text: string) => void; readonly testID?: string; readonly placeholder?: string }): ReactNode =>
-    createElement('input', { value, placeholder, 'data-testid': testID, onChange: (event: { target: { value: string } }) => onChangeText(event.target.value) }),
-  ActionSheet: ({ visible, actions }: { readonly visible: boolean; readonly actions: readonly ActionLike[] }): ReactNode =>
-    visible ? createElement('div', { role: 'menu' }, actions.map((action) => createElement(Pressable, { key: action.id, onPress: action.onPress }, createElement('span', null, action.label)))) : null,
-  EmptyState: ({ title, body, testID }: { readonly title: string; readonly body?: string; readonly testID?: string }): ReactNode =>
-    createElement('div', { 'data-testid': testID }, createElement('span', null, title), createElement('span', null, body)),
-  ErrorState: ({ title, body, onRetry }: { readonly title: string; readonly body?: string; readonly onRetry?: () => void }): ReactNode =>
-    createElement('div', null, createElement('span', null, title), createElement('span', null, body), createElement(Pressable, { onPress: onRetry }, createElement('span', null, 'Retry'))),
-  FilterChip: ({ label, onPress }: { readonly label: string; readonly onPress: () => void }): ReactNode => createElement(Pressable, { onPress }, createElement('span', null, label)),
-  SegmentedControl: ({ options, value, onChange }: { readonly options: readonly { readonly value: string; readonly label: string }[]; readonly value: string; readonly onChange: (value: string) => void }): ReactNode =>
+  TextField: ({
+    value,
+    onChangeText,
+    testID,
+    placeholder,
+  }: {
+    readonly value: string
+    readonly onChangeText: (text: string) => void
+    readonly testID?: string
+    readonly placeholder?: string
+  }): ReactNode =>
+    createElement('input', {
+      value,
+      placeholder,
+      'data-testid': testID,
+      onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
+    }),
+  ActionSheet: ({
+    visible,
+    actions,
+  }: {
+    readonly visible: boolean
+    readonly actions: readonly ActionLike[]
+  }): ReactNode =>
+    visible
+      ? createElement(
+          'div',
+          { role: 'menu' },
+          actions.map((action) =>
+            createElement(
+              Pressable,
+              { key: action.id, onPress: action.onPress },
+              createElement('span', null, action.label),
+            ),
+          ),
+        )
+      : null,
+  EmptyState: ({
+    title,
+    body,
+    testID,
+  }: {
+    readonly title: string
+    readonly body?: string
+    readonly testID?: string
+  }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-testid': testID },
+      createElement('span', null, title),
+      createElement('span', null, body),
+    ),
+  ErrorState: ({
+    title,
+    body,
+    onRetry,
+  }: {
+    readonly title: string
+    readonly body?: string
+    readonly onRetry?: () => void
+  }): ReactNode =>
+    createElement(
+      'div',
+      null,
+      createElement('span', null, title),
+      createElement('span', null, body),
+      createElement(Pressable, { onPress: onRetry }, createElement('span', null, 'Retry')),
+    ),
+  FilterChip: ({
+    label,
+    onPress,
+  }: {
+    readonly label: string
+    readonly onPress: () => void
+  }): ReactNode => createElement(Pressable, { onPress }, createElement('span', null, label)),
+  SegmentedControl: ({
+    options,
+    value,
+    onChange,
+  }: {
+    readonly options: readonly { readonly value: string; readonly label: string }[]
+    readonly value: string
+    readonly onChange: (value: string) => void
+  }): ReactNode =>
     createElement(
       'div',
       { 'data-value': value },
-      options.map((option) => createElement(Pressable, { key: option.value, onPress: () => onChange(option.value) }, createElement('span', null, option.label))),
+      options.map((option) =>
+        createElement(
+          Pressable,
+          { key: option.value, onPress: () => onChange(option.value) },
+          createElement('span', null, option.label),
+        ),
+      ),
     ),
 }
 
