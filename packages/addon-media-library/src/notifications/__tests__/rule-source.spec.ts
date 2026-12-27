@@ -2,7 +2,7 @@ import type { ConfigOption } from '@dominevo/types'
 import { RuleKindSchema, SourceRuleListSchema } from '@dominevo/types/notification-source'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { recordingLogger } from '../../__tests__/helpers.js'
-import { readyRecordKinds } from '../record-kinds.js'
+import { readyRecordKinds, ReadyRuleBodySchema } from '../record-kinds.js'
 import { createReadyRuleSource } from '../rule-source.js'
 import { ReadyRuleStore } from '../rule-store.js'
 import { type TokenOf, titleTokens } from '../title-tokens.js'
@@ -181,6 +181,21 @@ describe('the rules', () => {
     await source.saveRule({ ...mine, config: { ...mine.config, later: 1 } })
     const { rules } = await source.listRules({ ownerUserId: 'anna' })
     expect(rules[0]?.config).toMatchObject({ later: 1 })
+  })
+
+  it('reads a stored delivery this version does not know as never chosen (planning#1636)', () => {
+    const stored = {
+      ownerUserId: 'anna',
+      name: 'r',
+      enabled: true,
+      config: {},
+      rev: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const read = ReadyRuleBodySchema.parse({ ...stored, delivery: { keepInFrontMin: 10 } })
+    expect(read).toMatchObject({ enabled: true, delivery: {} })
+    expect(ReadyRuleBodySchema.parse(stored)).not.toHaveProperty('delivery')
   })
 
   it('keeps how it is delivered beside the settings (planning#1636)', async () => {

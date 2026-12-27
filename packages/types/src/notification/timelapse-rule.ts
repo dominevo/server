@@ -29,7 +29,7 @@ import {
   NcTargetOverridesSchema,
 } from '../capabilities/notification-rules.cap.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
-import { KeepInFrontMinSchema } from './keep-in-front.js'
+import { KeepInFrontMinSchema, StoredKeepInFrontMinSchema } from './keep-in-front.js'
 
 /** `{{var}}` templating over camera/rule/time — same vocabulary as `NcRule`. */
 export const TimelapseTemplateSchema = z.object({
@@ -270,6 +270,7 @@ export type TimelapseRulePatch = z.infer<typeof TimelapseRulePatchSchema>
 
 /** A persisted timelapse rule. */
 export const TimelapseRuleSchema = TimelapseRuleInputSchema.extend({
+  keepInFrontMin: StoredKeepInFrontMinSchema,
   id: z.string(),
   /**
    * Ownership/visibility key. Absent = admin/global rule (visible to all).

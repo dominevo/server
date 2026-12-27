@@ -3,7 +3,7 @@
  */
 import {
   NcScheduleSchema,
-  RuleDeliverySchema,
+  StoredRuleDeliverySchema,
   type NcSchedule,
   type RuleDelivery,
 } from '@dominevo/types'
@@ -72,7 +72,7 @@ export const DigestRuleBodySchema: z.ZodType<DigestRuleBody> = z.object({
   ownerUserId: z.string().min(1),
   name: z.string(),
   enabled: z.boolean(),
-  delivery: RuleDeliverySchema.optional(),
+  delivery: StoredRuleDeliverySchema,
   config: z.record(z.string(), z.unknown()),
   rev: z.number().int().min(1),
   generatedAt: z.number().optional(),

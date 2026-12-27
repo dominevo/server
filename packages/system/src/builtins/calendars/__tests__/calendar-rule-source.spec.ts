@@ -9,7 +9,9 @@ import {
 import { appRulesContractFixture } from '@dominevo/types/testing'
 import { describe, expect, it } from 'vitest'
 import { createCalendarRuleSource, remindersRuleId } from '../calendar-rule-source.js'
-import { CONFIG, digestWorld, W0, type DigestWorld } from './support/digest-world.js'
+import { DigestRuleBodySchema } from '../digest/digest-rule.js'
+import { CalendarNotifyUserBodySchema } from '../record-kinds.js'
+import { CONFIG, digestBodyRow, digestWorld, W0, type DigestWorld } from './support/digest-world.js'
 
 async function sourceWorld() {
   const w = await digestWorld()
@@ -361,5 +363,16 @@ describe('how a rule is delivered', () => {
     const { rules } = await source.listRules({ kindId, ownerUserId: 'ann' })
     expect(rules[0]?.delivery).toEqual({ keepInFrontMin: 5 })
     expect(ruleOf(await source.saveRule({ ...again, delivery: {} })).delivery).toEqual({})
+  })
+  it('a stored choice this version does not know reads as never chosen', () => {
+    const delivery = { keepInFrontMin: 10 }
+    expect(DigestRuleBodySchema.parse({ ...digestBodyRow(), delivery }).delivery).toEqual({})
+    const reminders = {
+      ...defaultCalendarNotifications(),
+      ownerUserId: 'ann',
+      updatedAt: 1,
+      delivery,
+    }
+    expect(CalendarNotifyUserBodySchema.parse(reminders).delivery).toEqual({})
   })
 })

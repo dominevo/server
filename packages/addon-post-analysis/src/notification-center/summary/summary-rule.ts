@@ -45,6 +45,7 @@ import {
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  StoredKeepInFrontMinSchema,
   TagIdsFieldSchema,
   TagsFieldSchema,
 } from '@dominevo/types'
@@ -330,6 +331,7 @@ export type NcSummaryRulePatch = z.infer<typeof NcSummaryRulePatchSchema>
  * per-camera output a shared stamp could destroy.
  */
 export const NcSummaryRuleSchema = NcSummaryRuleInputSchema.extend({
+  keepInFrontMin: StoredKeepInFrontMinSchema,
   id: z.string(),
   ownerUserId: z.string().optional(),
   /** Epoch-ms of the END of the last window successfully delivered. */

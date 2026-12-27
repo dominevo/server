@@ -15,6 +15,8 @@ import {
   KeepInFrontMinSchema,
   keepInFrontMinOf,
   keepInFrontMinOfRule,
+  StoredKeepInFrontMinSchema,
+  StoredRuleDeliverySchema,
 } from '../keep-in-front.js'
 import { isSafetyEventKind } from '../safety-event.js'
 import { TimelapseRuleInputSchema, TimelapseRulePatchSchema } from '../timelapse-rule.js'
@@ -47,6 +49,17 @@ describe('keep in front', () => {
       expect(KeepInFrontMinSchema.parse(minutes)).toBe(minutes)
     for (const wrong of [3, -1, 10, '2', null])
       expect(KeepInFrontMinSchema.safeParse(wrong).success).toBe(false)
+  })
+
+  it('reads a stored value it does not know as never chosen', () => {
+    for (const minutes of KEEP_IN_FRONT_MINUTES)
+      expect(StoredKeepInFrontMinSchema.parse(minutes)).toBe(minutes)
+    for (const unknown of [10, '2', null, undefined])
+      expect(StoredKeepInFrontMinSchema.parse(unknown)).toBeUndefined()
+    expect(StoredRuleDeliverySchema.parse({ keepInFrontMin: 1 })).toEqual({ keepInFrontMin: 1 })
+    expect(StoredRuleDeliverySchema.parse({ keepInFrontMin: 10 })).toEqual({})
+    for (const unknown of [undefined, null, 'front'])
+      expect(StoredRuleDeliverySchema.parse(unknown)).toBeUndefined()
   })
 
   it('says nothing on a notification of a rule that keeps nothing in front', () => {

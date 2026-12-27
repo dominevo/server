@@ -5,15 +5,28 @@
 import {
   type InMemoryRecords,
   NcRuleInputSchema,
+  NcRulePatchSchema,
   NcRuleSchema,
   type SensorEvent,
+  TimelapseRuleInputSchema,
+  TimelapseRulePatchSchema,
+  TimelapseRuleSchema,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  NcDeviceReportRuleInputSchema,
+  NcDeviceReportRuleSchema,
+} from '../device-report/device-report-rule.js'
 import { type NcSendInput } from '../dispatcher.js'
 import { groupWindowSubject } from '../group-window-summary.js'
 import { NotificationCenter } from '../index.js'
 import type { NcOutboxEntry } from '../outbox.js'
 import { isSafetyRow } from '../safety-notification.js'
+import {
+  NcSummaryRuleInputSchema,
+  NcSummaryRulePatchSchema,
+  NcSummaryRuleSchema,
+} from '../summary/summary-rule.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import {
@@ -51,9 +64,8 @@ afterEach(async () => {
   await world.center.stop()
 })
 
-/** Sends one event through one rule and answers the notification and the stored row. */
-async function sentBy(rule: Record<string, unknown>, fact: SensorEvent) {
-  const records = makeNcRecords()
+/** A started centre over `records`, as it is after a boot. */
+async function openCentre(records: InMemoryRecords): Promise<World> {
   const sends: NcSendInput[] = []
   const center = new NotificationCenter({
     deviceSettings: makeFakeDeviceSettings(),
@@ -81,6 +93,12 @@ async function sentBy(rule: Record<string, unknown>, fact: SensorEvent) {
   })
   world = { center, records, sends }
   await center.start({ evaluation: true })
+  return world
+}
+
+/** Sends one event through one rule and answers the notification and the stored row. */
+async function sentBy(rule: Record<string, unknown>, fact: SensorEvent) {
+  const { center, records, sends } = await openCentre(makeNcRecords())
   await center.buildProvider().createRule({
     rule: NcRuleInputSchema.parse({
       name: 'R',
@@ -115,6 +133,39 @@ describe('a rule of the centre', () => {
     const off = await sentBy({ keepInFrontMin: 0 }, PRESS)
     expect(off.notification).not.toHaveProperty('keepInFront')
     expect(off.stored).toHaveProperty('keepInFrontMin', 0)
+  })
+
+  it('a stored value this version does not know reads as never chosen, and the rule still fires', async () => {
+    const records = makeNcRecords()
+    const { id, ...body } = NcRuleSchema.parse({
+      ...NcRuleInputSchema.parse({
+        name: 'R',
+        delivery: 'device-event',
+        targets: [{ targetId: 'phone' }],
+        conditions: { devices: [CAMERA], sensorKinds: ['doorbell'] },
+      }),
+      id: 'later',
+      createdBy: 'admin',
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    records.seed('rules', { id, data: { ...body, keepInFrontMin: 10 } })
+    const { center, sends } = await openCentre(records)
+    center.onSensorEventPersisted(PRESS)
+    await vi.waitFor(() => expect(sends).toHaveLength(1))
+    expect(sends[0]?.notification.keepInFront).toEqual({ minutes: 2 })
+  })
+
+  it('the other stored rules read it the same way, and what is asked stays strict', () => {
+    for (const { shape } of [NcRuleSchema, NcSummaryRuleSchema, TimelapseRuleSchema])
+      expect(shape.keepInFrontMin.parse(10)).toBeUndefined()
+    for (const { shape } of [NcRuleInputSchema, NcSummaryRuleInputSchema, TimelapseRuleInputSchema])
+      expect(shape.keepInFrontMin.safeParse(10).success).toBe(false)
+    for (const { shape } of [NcRulePatchSchema, NcSummaryRulePatchSchema, TimelapseRulePatchSchema])
+      expect(shape.keepInFrontMin.safeParse(10).success).toBe(false)
+    const delivery = { keepInFrontMin: 10 }
+    expect(NcDeviceReportRuleSchema.shape.delivery.parse(delivery)).toEqual({})
+    expect(NcDeviceReportRuleInputSchema.shape.delivery.safeParse(delivery).success).toBe(false)
   })
 
   it('a leak is a danger on any rule, and is not kept in front by itself', async () => {

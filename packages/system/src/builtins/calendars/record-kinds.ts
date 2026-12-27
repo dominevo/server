@@ -8,7 +8,7 @@ import {
   CALENDAR_REMINDERS_MAX,
   FollowedCalendarSchema,
   MyCalendarNotificationsSchema,
-  RuleDeliverySchema,
+  StoredRuleDeliverySchema,
   defineRecordKinds,
   type DefinedRecordKind,
   type MyCalendarNotifications,
@@ -59,7 +59,7 @@ export const CalendarNotifyUserBodySchema: z.ZodType<CalendarNotifyUserBody> =
   _keptCalendarNotifications.extend({
     ownerUserId: z.string().min(1),
     updatedAt: z.number(),
-    delivery: RuleDeliverySchema.optional(),
+    delivery: StoredRuleDeliverySchema,
   })
 
 /**

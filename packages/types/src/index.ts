@@ -2935,6 +2935,8 @@ export {
   KeepInFrontMinSchema,
   NotificationKeepInFrontSchema,
   RuleDeliverySchema,
+  StoredKeepInFrontMinSchema,
+  StoredRuleDeliverySchema,
 } from './notification/keep-in-front.js'
 export type {
   KeepInFrontField,

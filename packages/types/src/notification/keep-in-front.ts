@@ -18,6 +18,17 @@ export type KeepInFrontMin = z.infer<typeof KeepInFrontMinSchema>
 export const RuleDeliverySchema = z.object({ keepInFrontMin: KeepInFrontMinSchema.optional() })
 export type RuleDelivery = z.infer<typeof RuleDeliverySchema>
 
+/**
+ * The same two as a STORED rule is read: a value this version does not know (a later version wrote
+ * it) is as if never chosen, so the rule keeps its kind's default and keeps firing. Every stored
+ * body uses these; what a person sends is judged by the strict ones above.
+ */
+export const StoredKeepInFrontMinSchema = KeepInFrontMinSchema.optional().catch(undefined)
+export const StoredRuleDeliverySchema = z
+  .object({ keepInFrontMin: StoredKeepInFrontMinSchema })
+  .optional()
+  .catch(undefined)
+
 /** The same with every default filled in: what a rule that says nothing does. */
 export const ResolvedRuleDeliverySchema = z.object({ keepInFrontMin: KeepInFrontMinSchema })
 export type ResolvedRuleDelivery = z.infer<typeof ResolvedRuleDeliverySchema>

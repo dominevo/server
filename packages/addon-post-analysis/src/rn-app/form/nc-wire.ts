@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import {
   LocaleSchema,
+  StoredKeepInFrontMinSchema,
   TimelapseRuleSchema,
   NC_AUDIO_DBFS_FLOOR,
   NC_COMMAND_ACTOR_KINDS,
@@ -887,7 +888,7 @@ const NcSummaryAuthoredShape = {
   captionText: z.string().max(200).optional(),
   deliverEmpty: z.boolean().optional(),
   /** Minutes in front of the others (planning#1636). A value this app does not know reads as none. */
-  keepInFrontMin: z.literal([0, 1, 2, 5]).optional().catch(undefined),
+  keepInFrontMin: StoredKeepInFrontMinSchema,
   ai: NcSummaryAiSchema.optional(),
 }
 

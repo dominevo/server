@@ -15,6 +15,7 @@ import {
   NcScheduleSchema,
   NcTargetOverridesSchema,
   RuleDeliverySchema,
+  StoredRuleDeliverySchema,
   TagIdsFieldSchema,
   TagsFieldSchema,
 } from '@dominevo/types'
@@ -78,6 +79,7 @@ export const NcDeviceReportRuleInputSchema = z.looseObject({
 export type NcDeviceReportRuleInput = z.infer<typeof NcDeviceReportRuleInputSchema>
 
 export const NcDeviceReportRuleSchema = NcDeviceReportRuleInputSchema.extend({
+  delivery: StoredRuleDeliverySchema,
   id: z.string(),
   ownerUserId: z.string().optional(),
   /** Epoch-ms of the schedule window end that was last delivered. */

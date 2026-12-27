@@ -145,6 +145,7 @@ export {
   RETRAIN_REVIEW_MATCH_IOU,
   RETRAIN_REVIEW_STATUSES,
   RETRAIN_REVISION_CONFLICT,
+  StoredKeepInFrontMinSchema,
   SystemMirror,
   TargetKindSchema,
   TIMELAPSE_DENSE_FLOOR_SEC,

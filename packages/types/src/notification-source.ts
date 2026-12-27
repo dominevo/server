@@ -39,6 +39,7 @@ export {
   keepInFrontField,
   keepInFrontMinOf,
   RuleDeliverySchema,
+  StoredRuleDeliverySchema,
 } from './notification/keep-in-front.js'
 export type {
   KeepInFrontField,

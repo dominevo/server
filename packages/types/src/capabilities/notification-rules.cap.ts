@@ -3,7 +3,7 @@ import { BecomesOperatorSchema } from '../automation/hold.js'
 import { DevicePrincipalMethodSchema } from '../audit/device-principal.js'
 import { DeviceIsLeafSchema } from '../automation/when.js'
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
-import { KeepInFrontMinSchema } from '../notification/keep-in-front.js'
+import { KeepInFrontMinSchema, StoredKeepInFrontMinSchema } from '../notification/keep-in-front.js'
 import { LockUserMatchSchema } from '../notification/lock-principal-match.js'
 import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -2043,6 +2043,7 @@ export type NcRuleUpdateInput = z.infer<typeof NcRuleUpdateInputSchema>
 
 /** A persisted rule. */
 export const NcRuleSchema = NcRuleInputSchema.extend({
+  keepInFrontMin: StoredKeepInFrontMinSchema,
   id: z.string(),
   /** userId of the admin who created the rule (server-stamped caller). */
   createdBy: z.string(),
