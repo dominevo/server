@@ -2132,3 +2132,8 @@ the system back reaches the dashboard before it leaves the app. A browser that r
 to start a camera's video by itself gets a play button over the tile
 (`dashboards/widgets/PlayWhenBlocked.tsx`). In the admin UI the sidebar has the entry
 `/dashboards` below Home, for everyone the routes let in.
+A press on a widget opens the card of its device (`?device=<id>`, so back closes it)
+where `usualTap` is `card` in `dashboards/widgets/registry.ts`, and a press on a row of
+an automatic list opens the card of that row's device. The controls inside keep their own
+press, a drag is not a press (`dashboards/widgets/press.tsx`), and who is not an
+administrator has no card to open.

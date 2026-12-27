@@ -7,7 +7,9 @@ import { useTranslation } from 'react-i18next'
 import { usePageTilesContext, useTile } from '../data/page-tiles'
 import type { AutoRow } from '../data/pressed-rows'
 import { numberText } from './number-text'
+import { PressTarget, usePress } from './press'
 import { isNumeric, KIND_ICONS, type RuleKind } from './rule-texts'
+import { useCardOpening } from './Tap'
 import { ControlsHidden, NotReadLink } from './TileCard'
 import { TONE_FILL, toneClass, useIcon } from './TileFrame'
 import { mainAction } from './tile-controls'
@@ -25,6 +27,8 @@ interface RowProps {
   readonly row: AutoRow
   /** How the number the rule compares is written. */
   readonly number: ListedNumber
+  /** A press on it opens the card of its device: nothing else was chosen for the whole list. */
+  readonly opensCard: boolean
   /** Its command is on its way (`true`), or did not run after all (`false`). */
   readonly onPress: (sent: boolean) => void
 }
@@ -74,12 +78,16 @@ function DeviceRow({
   kind,
   row,
   number,
+  opensCard,
   onPress,
   tile,
 }: RowProps & { tile: DeviceTile }): ReactNode {
   const { t, i18n } = useTranslation()
   const commands = useTileCommands(row.deviceId, tile)
   const still = useContext(ControlsHidden)
+  const card = useCardOpening(row.deviceId, tile.name)
+  const opening = opensCard ? card : null
+  const press = usePress(() => opening?.open())
   // The state it had when its button was pressed: until the hub says another, nothing is claimed.
   const [stateBefore, setStateBefore] = useState<string | null>(null)
   const own = useIcon(tile.icon)
@@ -99,7 +107,15 @@ function DeviceRow({
         : state
       : `${numberText(row.value, number.decimals, i18n.language)} ${number.unit}`.trim()
   return (
-    <li className={cn(ROW, row.pressed && !lit && 'opacity-60')} data-pressed={row.pressed}>
+    <li
+      className={cn(
+        ROW,
+        row.pressed && !lit && 'opacity-60',
+        opening !== null && 'relative cursor-pointer',
+      )}
+      data-pressed={row.pressed}
+      {...(opening !== null && press)}
+    >
       <span className={cn('grid size-7 shrink-0 place-items-center rounded-md', paint)}>
         <Icon className="size-4" aria-hidden />
       </span>
@@ -129,6 +145,9 @@ function DeviceRow({
             onPress(sent)
           }}
         />
+      )}
+      {opening !== null && (
+        <PressTarget label={opening.label} onPress={opening.open} className="rounded-md" />
       )}
     </li>
   )
