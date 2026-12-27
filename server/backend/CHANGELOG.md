@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.237] - 2026-12-27
+
 ### Changed
 
 - A node compares its container image with the newest released image, no longer with the npm version of the server.

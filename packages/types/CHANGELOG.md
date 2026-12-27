@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.167] - 2026-12-27
+
 ### Changed
 
 - New update.snapshot event, and imageVersion and packageDisplayName in the node answers.

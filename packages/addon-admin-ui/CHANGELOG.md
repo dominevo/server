@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.195] - 2026-12-27
+
 ### Changed
 
 - The page of a node says when a newer container image or app is released, and which one the node uses.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.113] - 2026-12-27
+
 ### Changed
 
 - Update notifications tell available and installed updates apart, in the title and in every row, and no longer list an update a node already has.

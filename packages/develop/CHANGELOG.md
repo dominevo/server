@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-27
+
 ### Added
 
 - Design an app or addon icon in the Dominevo family: a skill, the shared pieces, a check of the SVG, a preview next to the existing icons, and the install into the addon

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.104] - 2026-12-27
+
 ### Added
 
 - dominevo develop icon-kit, check-icon, preview-icons and install-icon: design an app or addon icon from the terminal

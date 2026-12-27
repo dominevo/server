@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.61] - 2026-12-27
+
 ### Changed
 
 - The six Media notifications about releases, what was left to watch, what is missing and library problems are switched on once for every administrator, on their own phones with the app. What somebody already chose or switched off stays as it is, and one deleted from this version on does not come back; one deleted before cannot be told from one never set, and is switched on once

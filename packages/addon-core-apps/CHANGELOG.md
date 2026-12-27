@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-27
+
 ### Changed
 
 - Calendar shows the weather: the sky beside each day, the hours of a day, and a Weather section with the places of the house and your own (needs the weather permission, and version 0.1.239 of the phone app)
