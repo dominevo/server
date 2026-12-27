@@ -19,10 +19,15 @@
 import {
   OPEN_APP_CALENDAR,
   calendarAccessOf,
+  logLeftOut,
   raiseDrawn,
+  refusalReason,
+  sameMisses,
   SUPPORTED_LOCALES,
+  usableDestinations,
   type CalendarEvent,
   type CalendarPerson,
+  type DestinationMiss,
   type IScopedLogger,
   type MyCalendarNotifications,
   type NotificationBlocks,
@@ -33,16 +38,9 @@ import {
   type NotificationRaiseResult,
   type NotificationSendRecipient,
   type NotificationTargetsRead,
+  type UsableDestinations,
 } from '@dominevo/types'
 import { calendarDayBlocks, type CalendarColorOf, type DayDrawing } from './calendar-blocks.js'
-import {
-  logLeftOut,
-  refusalReason,
-  sameMisses,
-  usableDestinations,
-  type DestinationMiss,
-  type UsableDestinations,
-} from './calendar-destinations.js'
 import type { CalendarNotifyStore } from './calendar-notify-store.js'
 import {
   overlayReminderChoices,
@@ -775,7 +773,7 @@ export class CalendarReminderEngine {
     const { outcome, gone } = await this.raise(row, usable, now)
     const leftOut = [...usable.leftOut, ...gone]
     const knownOut = this.owed.get(row.key)?.leftOut ?? []
-    logLeftOut(deps.logger, 'calendar reminder', meta, leftOut, knownOut)
+    logLeftOut(deps.logger, 'calendar reminder', { meta }, leftOut, knownOut)
     if (outcome.kind === 'raised' || outcome.kind === 'partly') {
       // The row as it is AFTER the hand-over: a plan pass may have cancelled it while the send
       // door was answering. Writing `raised` over that would leave a notification for an event

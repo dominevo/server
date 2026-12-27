@@ -843,6 +843,8 @@ export * from './schemas/notification-blocks.js'
 export * from './schemas/notification-blocks-text.js'
 export * from './schemas/notification-text-lines.js'
 export * from './notification/raise-drawn.js'
+export * from './notification/chosen-destinations.js'
+export * from './notification/timed-summary/index.js'
 export * from './schemas/notification-ask.js'
 export {
   computedDevicesOf,

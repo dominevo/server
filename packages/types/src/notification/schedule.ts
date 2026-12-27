@@ -27,7 +27,7 @@ import {
 import { isWithinTimeWindow } from '../time/time-window.js'
 
 /** An absent or unknown IANA name reads the host zone. */
-function scheduleZone(timezone: string | undefined): string {
+export function scheduleZone(timezone: string | undefined): string {
   return timezone !== undefined && isKnownTimeZone(timezone) ? timezone : hostTimeZone()
 }
 

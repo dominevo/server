@@ -152,7 +152,7 @@ export function localMinuteOfDay(epochMs: number, timeZone: string): number {
 }
 
 /** The zone's offset from UTC at an instant, in ms (positive east of Greenwich). */
-function offsetMs(epochMs: number, timeZone: string): number {
+export function zoneOffsetMs(epochMs: number, timeZone: string): number {
   const w = wallClockOf(epochMs, timeZone)
   const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second)
   return asUtc - Math.floor(epochMs / 1000) * 1000
@@ -199,16 +199,16 @@ function addDays(localDate: string, days: number): string {
 function wallToEpoch(localDate: string, hh: number, mm: number, timeZone: string): number {
   const { y, m, d } = parseLocalDate(localDate)
   const wall = Date.UTC(y, m - 1, d, hh, mm)
-  const before = offsetMs(wall - DAY_MS, timeZone)
-  const after = offsetMs(wall + DAY_MS, timeZone)
-  const valid = [wall - before, wall - after].filter((c) => c + offsetMs(c, timeZone) === wall)
+  const before = zoneOffsetMs(wall - DAY_MS, timeZone)
+  const after = zoneOffsetMs(wall + DAY_MS, timeZone)
+  const valid = [wall - before, wall - after].filter((c) => c + zoneOffsetMs(c, timeZone) === wall)
   if (valid.length > 0) return Math.min(...valid)
   // A gap: find the minute the clock jumped, which is the first one that exists.
   let lo = wall - DAY_MS
   let hi = wall + DAY_MS
   while (hi - lo > MINUTE_MS) {
     const mid = Math.floor((lo + hi) / 2 / MINUTE_MS) * MINUTE_MS
-    if (offsetMs(mid, timeZone) === before) lo = mid
+    if (zoneOffsetMs(mid, timeZone) === before) lo = mid
     else hi = mid
   }
   return hi

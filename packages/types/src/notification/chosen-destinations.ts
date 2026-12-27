@@ -1,5 +1,6 @@
 /**
- * Which of the chosen destinations may be used for a person NOW, for reminders and digests alike.
+ * Which of the destinations chosen in a rule may be used for its owner NOW: the one check for the
+ * calendar reminders and for every timed summary.
  *
  * Only a destination that was looked at is `ready`. One that is switched off, was deleted, or
  * belongs to somebody else while the person is not an administrator is `leftOut`. One that could
@@ -7,12 +8,10 @@
  * checked, is `unchecked`: it stays owed and is never handed to the send door, which knows nothing
  * of who may use a target. It is never called gone either.
  */
-import type {
-  IScopedLogger,
-  NotificationRaiseRefusedReason,
-  NotificationTargetsRead,
-} from '@dominevo/types'
-import { messageOf } from './calendars-write-access.js'
+import type { NotificationTargetsRead } from '../addon/notification-targets.js'
+import type { NotificationRaiseRefusedReason } from '../capabilities/notification-send.cap.js'
+import type { IScopedLogger, LogExtras } from '../interfaces/logging.js'
+import { errMsg } from '../utils/err-msg.js'
 
 /** Why a chosen destination did not get what was sent. */
 export type DestinationMissReason =
@@ -38,7 +37,7 @@ export interface DestinationMiss {
   readonly detail?: string
 }
 
-export interface CalendarDestinationDeps {
+export interface ChosenDestinationDeps {
   /** Every notification target as it is NOW, with the holders that could not answer. */
   readonly targets: () => Promise<NotificationTargetsRead>
   /** Whether that person is an administrator NOW. A read that failed throws. */
@@ -58,7 +57,7 @@ export function refusalReason(reason: NotificationRaiseRefusedReason): Destinati
 }
 
 export async function usableDestinations(
-  deps: CalendarDestinationDeps,
+  deps: ChosenDestinationDeps,
   userId: string,
   chosen: readonly string[],
 ): Promise<UsableDestinations> {
@@ -67,7 +66,7 @@ export async function usableDestinations(
   try {
     read = await deps.targets()
   } catch (err: unknown) {
-    const detail = `the targets cannot be read: ${messageOf(err)}`
+    const detail = `the targets cannot be read: ${errMsg(err)}`
     return {
       ready: [],
       unchecked: chosen.map((targetId) => ({ targetId, reason: 'not-seen', detail })),
@@ -87,7 +86,7 @@ export async function usableDestinations(
     try {
       admin = await deps.isAdmin(userId)
     } catch (err: unknown) {
-      adminError = messageOf(err)
+      adminError = errMsg(err)
     }
   }
   const unread = read.unreadable
@@ -118,15 +117,16 @@ export async function usableDestinations(
 /** Says each destination that is not used, but not one that was already said for that reason. */
 export function logLeftOut(
   logger: IScopedLogger,
-  what: 'calendar reminder' | 'calendar digest',
-  meta: Readonly<Record<string, unknown>>,
+  what: string,
+  extras: LogExtras,
   leftOut: readonly DestinationMiss[],
   known: readonly DestinationMiss[],
 ): void {
   for (const { targetId, reason } of leftOut) {
     if (known.some((miss) => miss.targetId === targetId && miss.reason === reason)) continue
     logger.warn(`${what}: a chosen destination is not used`, {
-      meta: { ...meta, targetId, reason },
+      ...extras,
+      meta: { ...extras.meta, targetId, reason },
     })
   }
 }
