@@ -14,14 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - How the detection of a node does compared with its normal is judged in one place, for films and for live pictures
-### Changed
-
 - A training frame can carry what people said of the count of a zone on it, and a notification names a review that has only the count to ask by its own field
-### Changed
-
 - Every notification rule can keep its notification in front for 1, 2 or 5 minutes: the other notifications reach the same phone without a sound meanwhile. Doorbell rules start at 2 minutes.
-### Changed
-
 - The page of a climate device can be told its dial, what it does, its low and high target and the mode to start in; a fan, a preset or a louvre the device cannot take is no longer offered.
 - The hero model tells the app's own page of a dishwasher, a washer and a dryer: the phase, the programmes by name, the commands the machine takes now and why it would refuse a start.
 - The hero model tells the app's own page of a media player: what plays and where it is, the keys, the volume with mute and the sources, only what the player takes.
