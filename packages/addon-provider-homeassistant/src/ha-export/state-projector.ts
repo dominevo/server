@@ -19,6 +19,7 @@ import {
   capEntities,
   type CapEntityDescriptor,
   deriveCapValue,
+  isNotKnown,
   EXPORTED_MACROS,
   LABELLED_MACROS,
   readCapField,
@@ -246,7 +247,7 @@ export function projectCapSlice(
     const raw = read.value
     // "Never observed" is a reading HA renders as `unknown`, which is
     // honest — and it must not stop the SIBLING entities being published.
-    if (raw === null || raw === undefined) continue
+    if (raw === null || raw === undefined || isNotKnown(ref.descriptor.derive, raw)) continue
     const rendered = renderCapValue(ref.descriptor, deriveCapValue(ref.descriptor.derive, raw))
     if (rendered === null) {
       return {

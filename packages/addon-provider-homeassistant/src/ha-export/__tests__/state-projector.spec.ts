@@ -919,6 +919,20 @@ describe('the derived half — the topic the catalog built IS the topic we publi
     })
   })
 
+  /** Nobody knows where they are: neither at home nor away, so the binary is not published. */
+  it.each(['unknown', 'unavailable'])('does not call a presence that is %s present', (state) => {
+    const projected = projectCapSlice('dominevo-zig1', 'presence', {
+      state,
+      location: null,
+      gps: null,
+      lastChangedAt: 0,
+    })
+    expect(projected).toMatchObject({
+      kind: 'values',
+      values: [{ topic: 'dominevo/dominevo-zig1/presence_zone', value: state }],
+    })
+  })
+
   /** `not_home` is off; every other value is a zone the operator named. */
   it('derives presence from the zone string and publishes the zone too', () => {
     const away = projectCapSlice('dominevo-zig1', 'presence', {

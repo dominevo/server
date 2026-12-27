@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A person whose presence is not known is no longer sent to Home Assistant as present.
+
 ## [0.1.20] - 2026-12-27
 
 ### Fixed
