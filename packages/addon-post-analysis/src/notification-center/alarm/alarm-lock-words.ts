@@ -5,7 +5,7 @@ import type { NcAlarmLockFailReason } from '@dominevo/types'
 /** The kind of the events a lock sends beside its state (`event-emitter`). */
 export const LOCK_OWN_EVENT_KIND = 'device-event'
 
-/** `not-known`: it said `locked` before the command, and nothing since shows whether it is. */
+/** `not-known`: it was `locked`, and `locking` is all it said since: nothing shows whether it is. */
 export type NcAlarmLockVerdict = 'locked' | 'not-known' | NcAlarmLockFailReason
 
 /** One lock the alarm could not lock. */

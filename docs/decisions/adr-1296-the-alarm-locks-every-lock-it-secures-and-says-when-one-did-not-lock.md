@@ -26,9 +26,10 @@ not `locked`. Locking for safety could set off the siren at night.
 
 1. **A lock that reads `locked` gets no command, for any reason** (amended 2026-12-27, below). The
    state is read right before each command, not taken from an older copy. On every arm the alarm
-   sends `lock` to each lock the mode secures that reads anything else: `unlocked`, `locking`,
-   `unlocking`, `jammed`. An unknown state, a failed read included, sends nothing and is read
-   neither as open nor as secure (D49). Nor is anything sent with a door KNOWN to be open
+   sends `lock` to each lock the mode secures that reads anything else: `unlocked`, `unlocking`,
+   `jammed`, and `locking` when it still says so after 45 s. A read that failed, on arm or after
+   an opening, is tried once more 5 s later. An unknown state sends nothing and is read neither
+   as open nor as secure (D49). Nor is anything sent with a door KNOWN to be open
    (`door-open`, or an open contact on the same device); that command is owed until the door
    closes. Covers and switches are unchanged. The arm never waits for a lock and is never refused
    because of one.
@@ -40,7 +41,7 @@ not `locked`. Locking for safety could set off the siren at night.
    bolt running (`locking`, or a lock operation it reported) is judged at 55 s. That bound is an
    ASSUMPTION: one correction was seen about 50 s after a command, and no lock promises one. A
    reported lock operation is an arrival, also while the state still says `locking`. One that
-   said `locked` before the command and since then nothing, or only `locking`, is `not-known`:
+   was `locked` and since then said only `locking` is `not-known`:
    neither a success nor a failure, only a log line. A failure is one
    `alarm-lock-failed` for that lock, once per problem; a lock seen to become locked ends the
    problem. After a jam no automatic command goes to that lock until its state changes or the next

@@ -99,6 +99,22 @@ describe('a lock that reads locked is never commanded', () => {
     expect(w.sentTo(FRONT)).toBe(0)
   })
 
+  it('a fresh read that says locked counts, also with a stamp older than the last event', async () => {
+    const before = Date.now()
+    w.reads.set(FRONT, reading('locked', { changedAt: before }))
+    w.minutes.set(FRONT, 15)
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await w.keeper.reconcile()
+    await seconds(5)
+    w.moves(FRONT, 'unlocked')
+    // The unlock failed, and the provider put the old slice back.
+    w.reads.set(FRONT, reading('locked', { changedAt: before }))
+    await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(skips(FRONT)).toEqual(['locked'])
+  })
+
   it('the state is read right before the send: a dropped event does not cause a command', async () => {
     w.reads.set(FRONT, reading('unlocked'))
     w.minutes.set(FRONT, 15)
@@ -107,6 +123,73 @@ describe('a lock that reads locked is never commanded', () => {
     await w.keeper.reconcile()
     w.reads.set(FRONT, reading('locked', { changedAt: Date.now() }))
     await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+  })
+})
+
+describe('a read that failed is tried once more', () => {
+  const openedAndClosed = async (): Promise<void> => {
+    w.reads.set(FRONT, reading('locked'))
+    w.arm()
+    await seconds(5)
+    w.moves(FRONT, 'door-open')
+    await seconds(2)
+    w.moves(FRONT, 'unlocked')
+    w.reads.set(FRONT, null)
+    await seconds(11)
+  }
+  const arms = async (): Promise<void> => {
+    w.reads.set(FRONT, null)
+    w.arm()
+    await seconds(1)
+  }
+
+  it.each([
+    ['on arm', arms],
+    ['after an opening', openedAndClosed],
+  ])('%s: the second read answers, and the lock is locked', async (_name, begins) => {
+    await begins()
+    expect(w.sentTo(FRONT)).toBe(0)
+    w.reads.set(FRONT, reading('unlocked', { changedAt: Date.now() }))
+    await seconds(6)
+    expect(w.sentTo(FRONT)).toBe(1)
+  })
+
+  it.each([
+    ['on arm', arms],
+    ['after an opening', openedAndClosed],
+  ])('%s: the second read fails too, nothing is sent and nothing is read again', async (_name, begins) => {
+    await begins()
+    w.lines.length = 0
+    await seconds(6)
+    expect(skips(FRONT)).toEqual(['state-unknown'])
+    w.reads.set(FRONT, reading('unlocked', { changedAt: Date.now() }))
+    await seconds(120)
+    expect(w.sentTo(FRONT)).toBe(0)
+  })
+
+  it('a device not known to be a lock gets the second read too', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'unplaced' }]
+    await arms()
+    w.reads.set(FRONT, reading('unlocked'))
+    await seconds(6)
+    expect(w.sentTo(FRONT)).toBe(1)
+  })
+
+  it('a disarm in between cancels it', async () => {
+    await arms()
+    w.disarm()
+    w.reads.set(FRONT, reading('unlocked'))
+    await seconds(60)
+    expect(w.sentTo(FRONT)).toBe(0)
+  })
+
+  it('a change to a mode that does not secure it cancels it', async () => {
+    await arms()
+    w.optedOut = [FRONT]
+    w.arm('home')
+    w.reads.set(FRONT, reading('unlocked'))
+    await seconds(60)
     expect(w.sentTo(FRONT)).toBe(0)
   })
 })
@@ -121,15 +204,32 @@ describe('the other states', () => {
     await seconds(16 * MINUTE)
   }
 
-  it.each([
-    'unlocked',
-    'locking',
-    'unlocking',
-    'jammed',
-  ] as const)('%s: locked on arm', async (state) => {
+  it.each(['unlocked', 'unlocking', 'jammed'] as const)('%s: locked on arm', async (state) => {
     w.reads.set(FRONT, reading(state))
     w.arm()
     await seconds(0)
+    expect(w.sentTo(FRONT)).toBe(1)
+  })
+
+  it.each([
+    ['locked', 0],
+    ['unlocked', 1],
+  ] as const)('locking on arm is waited for: it ends %s, %i sent', async (ends, sent) => {
+    w.reads.set(FRONT, reading('locking'))
+    w.arm()
+    await seconds(5)
+    expect(w.sentTo(FRONT)).toBe(0)
+    w.moves(FRONT, ends)
+    await seconds(60)
+    expect(w.sentTo(FRONT)).toBe(sent)
+  })
+
+  it('locking that never ends is sent the command of the arm after 45 seconds', async () => {
+    w.reads.set(FRONT, reading('locking'))
+    w.arm()
+    await seconds(44)
+    expect(w.sentTo(FRONT)).toBe(0)
+    await seconds(2)
     expect(w.sentTo(FRONT)).toBe(1)
   })
 

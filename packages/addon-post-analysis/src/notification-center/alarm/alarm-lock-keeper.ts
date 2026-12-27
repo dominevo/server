@@ -4,7 +4,8 @@
  *  - NEVER a command to a lock that reads `locked`, for any reason: on a bolt that is already
  *    thrown it can end in a jam that leaves the door open. The state is read right before the send;
  *  - on every arm, one `lock` per lock the mode secures that reads anything else. Never when its
- *    door is KNOWN to be open, nor when its state is unknown (a failed read included);
+ *    door is KNOWN to be open, nor when its state is unknown (a read that failed twice included).
+ *    One that reads `locking` is waited for first: it may end locked by itself;
  *  - while armed, again after every opening, and at the lock's own interval when it has one: the
  *    interval only to a lock that reads `unlocked`;
  *  - each command is watched until it is locked, or judged at a bound and told, once per problem.
@@ -13,7 +14,11 @@
  * `alarm-lock-record.ts` decides; this file owns the clock, the reads, the sends and the log.
  */
 import type { AlarmArmMode, IScopedLogger } from '@dominevo/types'
-import type { NcAlarmLockChange, NcAlarmLockRead } from './alarm-lock-reading.js'
+import type {
+  NcAlarmLockChange,
+  NcAlarmLockRead,
+  NcAlarmLockReading,
+} from './alarm-lock-reading.js'
 import {
   afterClockSetBack,
   finishLock,
@@ -26,6 +31,7 @@ import {
   newLockRecord,
   nextLockStep,
   observeLock,
+  rereadLock,
   skipLock,
   startLock,
 } from './alarm-lock-record.js'
@@ -163,7 +169,7 @@ export class NcAlarmLockKeeper {
         told: false,
         jammedUntil: null,
         quietUntil: 0,
-        due: running ? null : { at: now, why: 'arm', since: now },
+        due: running ? null : { at: now, why: 'arm', since: now, reread: false },
       })
     }
     this.pump(now)
@@ -336,7 +342,10 @@ export class NcAlarmLockKeeper {
     this.timer.unref?.()
   }
 
-  /** Read the lock once more, then send, unless what was read says no. A failed read says no. */
+  /**
+   * Read the lock once more, then send, unless what was read says no. A read that failed is tried
+   * again once, for an arm or an opening; then it says no.
+   */
   private async dispatch(id: number, why: NcAlarmLockWhy): Promise<void> {
     this.dispatching.add(id)
     const read = await this.readInto(id)
@@ -344,14 +353,22 @@ export class NcAlarmLockKeeper {
     const now = Date.now()
     const record = this.records.get(id)
     const phase = this.ports.phase(now)
-    if (record !== undefined && !this.stopped) {
+    const running = phase.mode !== null && !phase.hold && record?.watch === null
+    const again = running && read === null ? rereadLock(record, now) : null
+    if (again !== null && !this.stopped) {
+      this.records.set(id, again)
+      this.ports.logger.info('alarm lock not read — tried once more before its command', {
+        tags: { deviceId: id },
+        meta: { panelDeviceId: this.ports.panelDeviceId, why },
+      })
+    } else if (record !== undefined && !this.stopped) {
       if (read !== null) this.unconfirmed.delete(id)
       if (read === 'not-a-lock') this.records.delete(id)
       else if (this.unconfirmed.delete(id)) {
         this.records.delete(id)
         this.logSkip(id, why, 'unreadable-and-not-known-to-be-a-lock')
-      } else if (record.watch === null && phase.mode !== null && !phase.hold) {
-        this.decide(record, why, read !== null, now)
+      } else if (running) {
+        this.decide(record, why, read, now)
       }
     }
     this.pump(now)
@@ -360,7 +377,7 @@ export class NcAlarmLockKeeper {
   private decide(
     record: NcAlarmLockRecord,
     why: NcAlarmLockWhy,
-    wasRead: boolean,
+    read: NcAlarmLockReading | null,
     now: number,
   ): void {
     const id = record.deviceId
@@ -370,8 +387,10 @@ export class NcAlarmLockKeeper {
       this.logSkip(id, why, 'door-open')
       return
     }
-    // Without this read, the state kept here is an older copy: unknown.
-    const step = nextLockStep(wasRead ? record : { ...record, state: null }, now)
+    // Without this read, the state kept here is an older copy: unknown. A read that says `locked`
+    // counts whatever its stamp: a provider may put an older slice back.
+    const state = read === null || read.state === 'locked' ? (read?.state ?? null) : record.state
+    const step = nextLockStep({ ...record, state }, now)
     if (step.kind === 'skip') {
       this.records.set(id, skipLock(record, step.reason, now))
       this.logSkip(id, step.why, step.reason)

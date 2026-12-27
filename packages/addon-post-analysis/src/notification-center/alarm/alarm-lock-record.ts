@@ -16,6 +16,8 @@ import { z } from 'zod'
 
 /** How long a door must have been closed before it is locked again. */
 export const NC_LOCK_SETTLE_MS = 10_000
+/** A read that failed right before a command is tried once more after this. */
+export const NC_LOCK_REREAD_MS = 5_000
 /** How long a command may take before its outcome is judged. */
 export const NC_LOCK_ANSWER_MS = 45_000
 /** How long a bolt that moved must stay `locked` before that counts. A jam arrives seconds later. */
@@ -36,7 +38,13 @@ const NC_LOCK_STAMP_AHEAD_MS = 60_000
 export const NC_LOCK_HOLD_MAX_MS = NC_LOCK_LATE_REPORT_MS + NC_LOCK_AFTERMATH_MS
 
 const DueSchema = z
-  .object({ at: z.number(), why: z.enum(['arm', 'opening']), since: z.number() })
+  .object({
+    at: z.number(),
+    why: z.enum(['arm', 'opening']),
+    since: z.number(),
+    /** The read before it failed once already: the next failure ends it. */
+    reread: z.boolean().default(false),
+  })
   .readonly()
 
 const WatchSchema = z
@@ -337,7 +345,7 @@ export function observeLock(
       ? {
           ...merged,
           owed: false,
-          due: { at: now + NC_LOCK_SETTLE_MS, why: 'opening', since: now },
+          due: { at: now + NC_LOCK_SETTLE_MS, why: 'opening', since: now, reread: false },
         }
       : merged
   // An unlock from before the door closed, read only now, is how the door was opened: it is not
@@ -484,8 +492,7 @@ export function nextLockStep(record: NcAlarmLockRecord, now: number): NcAlarmLoc
   // For every reason: a command to a bolt that is already thrown can jam it and leave it open.
   if (record.state === 'locked') return { kind: 'skip', why, reason: 'locked' }
   if (record.state === null) return { kind: 'skip', why, reason: 'state-unknown' }
-  if (why === 'arm') return { kind: 'send', why }
-  if (record.jammedUntil !== null || record.state === 'jammed') {
+  if (why !== 'arm' && (record.jammedUntil !== null || record.state === 'jammed')) {
     return { kind: 'skip', why, reason: 'jammed' }
   }
   if (why === 'interval' && record.state !== 'unlocked') {
@@ -495,6 +502,13 @@ export function nextLockStep(record: NcAlarmLockRecord, now: number): NcAlarmLoc
     return { kind: 'wait', until: when + NC_LOCK_POSTPONE_MAX_MS }
   }
   return { kind: 'send', why }
+}
+
+/** The same command after one more read, or `null` when there is none left to wait for. */
+export function rereadLock(record: NcAlarmLockRecord, now: number): NcAlarmLockRecord | null {
+  const { due } = record
+  if (due === null || due.reread || now < due.at || record.doorOpen) return null
+  return { ...record, due: { ...due, at: now + NC_LOCK_REREAD_MS, reread: true } }
 }
 
 /** A skipped command is not owed any more; a door that is open owes the next one. */

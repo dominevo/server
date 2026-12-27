@@ -1259,7 +1259,8 @@ describe('NotificationAlarm — locks kept locked while armed (planning#1671)', 
     expect(relockOf('50')).toBeNull()
     const hint = screen.getByTestId('alarm-locks-hint').textContent
     expect(hint).toContain('after every opening')
-    expect(hint).toContain('Never when the door is known to be open')
+    expect(hint).toContain('A lock that reads locked gets no command')
+    expect(hint).toContain('nor does one whose door is known to be open')
     expect(hint).toContain(
       'the alarm ignores what that lock reports, unless a door opens or a code is used',
     )

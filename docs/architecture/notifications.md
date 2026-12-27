@@ -5520,8 +5520,8 @@ leaves the door open. The state is read right before each command.
 
 | When | Sent | Not sent (one INFO line per lock, `reason`) |
 | --- | --- | --- |
-| every arm | to one that reads `unlocked`, `locking`, `unlocking` or `jammed` | `locked`, `state-unknown` (a failed read too), `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
-| 10 s after its door closed again | once, however many openings; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown`, `jammed` |
+| every arm | to one that reads `unlocked`, `unlocking` or `jammed`; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown` (a read that failed is tried once more after 5 s), `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
+| 10 s after its door closed again | once, however many openings; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown` (same second read), `jammed` |
 | every `relockEvery` minutes, when set | only to one that reads `unlocked`; counted from the last command, skip or unlock by a person | `locked`, `state-unknown`, `moving`, `door-open`, `jammed` |
 
 - Nothing is sent during an entry delay or a siren, nor once disarmed (`disarmed`).
