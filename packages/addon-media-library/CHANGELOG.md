@@ -11,7 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The notifications about new films and episodes, releases, release news and what was left to watch can be kept in front for 1, 2 or 5 minutes.
 - The notifications of Media have shorter names and a few words each in the lists; the full explanation is in the form
-- Media settings have a Notifications tab for everybody: each person switches on what Media tells them and picks the hour and the phones in one place (needs a recent version of the app)
 - Media settings have a Notifications tab for everybody: each person switches on what Media tells them and picks the hour and the phones in one place. In Italian the first tab is now called "Tu" (needs a recent version of the app)
 
 ### Added
