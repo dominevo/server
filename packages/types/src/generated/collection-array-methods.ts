@@ -8,7 +8,7 @@
  * barrel (`ALL_CAPABILITY_DEFINITIONS`), which would cost ~144MB RSS per
  * forked runner. See docs/decisions/adr-0028.md.
  *
- * Coverage: 38 collection caps, 59 array methods.
+ * Coverage: 39 collection caps, 60 array methods.
  */
 export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -42,6 +42,7 @@ export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]
   "recording": ["listSources"],
   "remote-layout-components": ["listComponents"],
   "retention-source": ["listRetentionKnobs"],
+  "service-source": ["describe"],
   "storage-occupancy": ["getOccupancy"],
   "storage-provider": ["list"],
   "template": ["list"],
@@ -66,7 +67,7 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
  * Every COLLECTION-mode capability, whether or not it has an array method. This, not the
  * keys of `COLLECTION_ARRAY_METHODS`, says whether `{ addonId }` names a provider.
  *
- * Coverage: 51 caps.
+ * Coverage: 52 caps.
  */
 export const COLLECTION_CAP_NAMES: readonly string[] = Object.freeze([
   "action-source",
@@ -110,6 +111,7 @@ export const COLLECTION_CAP_NAMES: readonly string[] = Object.freeze([
   "recording",
   "remote-layout-components",
   "retention-source",
+  "service-source",
   "smtp-provider",
   "storage-evictable",
   "storage-occupancy",
@@ -176,7 +178,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 25 caps, 200 methods.
+ * Coverage: 26 caps, 201 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -201,6 +203,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
   "personal-device-app": ["adopt", "cancelWatchPairing", "createWatchPairing", "getMovement", "listMine", "listMyGroups", "listStays", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],
   "personal-device-self": ["answerCall", "declineCall", "setWalkieDnd", "walkieRelease", "walkieStart", "walkieTargets"],
+  "services": ["run"],
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],
   "storage-admin": ["dropOrphanedKind", "unsetStaleSettingsKey"],
   "user-management": ["renameUser", "setUserDisabled", "transferBreakGlass"],

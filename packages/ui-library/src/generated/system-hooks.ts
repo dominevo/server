@@ -4520,24 +4520,6 @@ export const useServerManagementGetLaunchOverrides: typeof trpc.serverManagement
 /** Generated alias around `trpc.serverManagement.setLaunchOverrides.useMutation`. */
 export const useServerManagementSetLaunchOverrides: typeof trpc.serverManagement.setLaunchOverrides.useMutation = /*#__PURE__*/ alias(() => trpc.serverManagement.setLaunchOverrides.useMutation)
 
-/** Generated alias around `trpc.services.describe.useQuery`. */
-export const useServicesDescribe: typeof trpc.services.describe.useQuery = /*#__PURE__*/ alias(() => trpc.services.describe.useQuery)
-
-/** Generated alias around `trpc.services.listItems.useQuery`. */
-export const useServicesListItems: typeof trpc.services.listItems.useQuery = /*#__PURE__*/ alias(() => trpc.services.listItems.useQuery)
-
-/** Generated alias around `trpc.services.read.useQuery`. */
-export const useServicesRead: typeof trpc.services.read.useQuery = /*#__PURE__*/ alias(() => trpc.services.read.useQuery)
-
-/** Generated alias around `trpc.services.readList.useQuery`. */
-export const useServicesReadList: typeof trpc.services.readList.useQuery = /*#__PURE__*/ alias(() => trpc.services.readList.useQuery)
-
-/** Generated alias around `trpc.services.run.useMutation`. */
-export const useServicesRun: typeof trpc.services.run.useMutation = /*#__PURE__*/ alias(() => trpc.services.run.useMutation)
-
-/** Generated alias around `trpc.services.usage.useQuery`. */
-export const useServicesUsage: typeof trpc.services.usage.useQuery = /*#__PURE__*/ alias(() => trpc.services.usage.useQuery)
-
 /** Generated alias around `trpc.settingsStore.get.useQuery`. */
 export const useSettingsStoreGet: typeof trpc.settingsStore.get.useQuery = /*#__PURE__*/ alias(() => trpc.settingsStore.get.useQuery)
 

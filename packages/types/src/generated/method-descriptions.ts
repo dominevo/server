@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1997 of 2013 methods.
+ * Coverage: 2008 of 2024 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1661,6 +1661,17 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "serverManagement.restartServer": "Plain process restart of the node's root process — no version change. The supervisor (docker restart policy / launchd / Electron main) relaunches and the starter loads the SAME active version. Refused while a stage is in flight or a version is already staged awaiting restart (use apply/rollback instead, so the pending version is not skipped).",
   "serverManagement.rollbackServerUpdate": "Return this node to its previously installed server version.",
   "serverManagement.setLaunchOverrides": "Set or clear (null) the node's heap-ceiling (heapMb) and hub-main RSS budget (rssBudgetMb) overrides; the budget wins over its env. It is written on the node itself and applies at the NEXT launch — restart the node (restartServer) for it to take effect.",
+  "services.describe": "The services the caller may use, and what each one offers.",
+  "services.listItems": "The house's items of a service, and the caller's own.",
+  "services.read": "Several values at once: one answer per ref, in the same order.",
+  "services.readList": "The rows of one list, bounded in number and in bytes.",
+  "services.run": "Run one action of a service. A person or an administrator's token, never an addon on its own.",
+  "services.usage": "The automations and notification rules that name a house item, by name.",
+  "serviceSource.describe": "The services this addon offers, with their texts in the asked language.",
+  "serviceSource.listItems": "The house's items and those of forUserId. A failed read THROWS: empty means none.",
+  "serviceSource.read": "One answer per ref, in the same order.",
+  "serviceSource.readList": "The rows of one list, at most limit.",
+  "serviceSource.run": "Run one action, for the house or for one person.",
   "settingsStore.aggregate": "COUNT(*) and one SUM / MIN / MAX per requested field, in ONE statement, over the rows filter selects.",
   "settingsStore.count": "Count entries in a collection, optionally filtered.",
   "settingsStore.declareCollection": "Declare a typed (SQL-backed) collection with explicit columns + indexes. Idempotent: re-declaring an existing collection with the same shape is a no-op; shape changes (new columns, new indexes) are applied additively. Subsequent insert / update / delete / query calls on this collection use typed columns instead of JSON-blob storage — record.data fields are spread across columns, query.filter.where matches real columns (no json_extract overhead), orderBy uses column indexes.",

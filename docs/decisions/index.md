@@ -4,7 +4,7 @@
 
 # Decisions
 
-1241 architecture decision records. One file per decision, never
+1245 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1256,6 +1256,10 @@ that rots.
 | D1281 | [A consumer of pictures attaches from the GOP the broker holds, through its own depacketizer](adr-1281-a-consumer-of-pictures-attaches-from-the-gop-the-broker-holds-through-its-own-depacketizer.md) | ✅ accepted | 2026-12-26 |
 | D1282 | [Film conversions are limited per node and give way to the cameras' detection](adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md) | ✅ accepted | 2026-12-26 |
 | D1283 | [What waits on a media connection is measured by what arrived, not by the carrier's counter](adr-1283-what-waits-on-a-media-connection-is-measured-by-what-arrived-not-by-the-carriers-counter.md) | ✅ accepted | 2026-12-26 |
+| D1285 | [The forecast has one hub singleton that holds the chosen source, and the choice is a stored source id, not a provider](adr-1285-the-forecast-has-one-hub-singleton-that-holds-the-chosen-source-and-a-source-is-a-row-not-a-provider.md) | ✅ accepted | 2026-12-26 |
+| D1286 | [A service is declared as data by its addon, and everything it knows is read through one door that decides access and keeps nothing](adr-1286-a-service-is-declared-as-data-by-its-addon-and-read-only-through-one-door.md) | ✅ accepted | 2026-12-26 |
+| D1287 | [A condition is true, false or not known, and only true lets anything act](adr-1287-a-condition-is-true-false-or-not-known-and-only-true-lets-anything-act.md) | ✅ accepted | 2026-12-26 |
+| D1288 | [A delivered parcel is reviewed on its own box, and a pick-up has no correction bar](adr-1288-a-delivered-parcel-is-reviewed-on-its-own-box-and-a-pick-up-has-no-correction-bar.md) | ✅ accepted | 2026-12-27 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

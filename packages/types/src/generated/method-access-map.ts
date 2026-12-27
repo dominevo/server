@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2013 method paths across 268 capabilities.
+ * Coverage: 2024 method paths across 270 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1697,6 +1697,17 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'serverManagement.restartServer': { capName: "server-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'serverManagement.rollbackServerUpdate': { capName: "server-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'serverManagement.setLaunchOverrides': { capName: "server-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'services.describe': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'services.listItems': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'services.read': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'services.readList': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'services.run': { capName: "services", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'services.usage': { capName: "services", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'serviceSource.describe': { capName: "service-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'serviceSource.listItems': { capName: "service-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'serviceSource.read': { capName: "service-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'serviceSource.readList': { capName: "service-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'serviceSource.run': { capName: "service-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'settingsStore.aggregate': { capName: "settings-store", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'settingsStore.count': { capName: "settings-store", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'settingsStore.declareCollection': { capName: "settings-store", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -2264,6 +2275,8 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "schedulers",
   "script-runner",
   "server-management",
+  "service-source",
+  "services",
   "settings-store",
   "sharing",
   "siren",
@@ -2564,6 +2577,8 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "retention-source",
   "schedulers",
   "server-management",
+  "service-source",
+  "services",
   "settings-store",
   "sharing",
   "site-modes",

@@ -4,7 +4,7 @@
 
 # Addons
 
-114 addon manifests across 60 packages.
+115 addon manifests across 60 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -114,6 +114,7 @@ this column exists to stop.
 | `recorder` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | — | — | `device-removal-hook` `load-contribution` `recording` `recording-archive` `recording-export` `storage-evictable` `storage-occupancy` `videoclips` |
 | `remote-access-orchestrator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `remote-access` |
 | `s3-storage` | `@dominevo/addon-remote-storage` | system | own runner | `any-node` | `remote-storage` | unique | `storage-provider` |
+| `services` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `services` |
 | `sftp-storage` | `@dominevo/addon-remote-storage` | system | own runner | `any-node` | `remote-storage` | unique | `storage-provider` |
 | `smb-storage` | `@dominevo/addon-remote-storage` | system | own runner | `any-node` | `remote-storage` | unique | `storage-provider` |
 | `smtp-nodemailer` | `@dominevo/addon-smtp-nodemailer` | messaging | own runner | `hub-only` | — | — | `broker` `integration-instances` `smtp-provider` |
@@ -141,4 +142,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 31
-- `system` — 55
+- `system` — 56

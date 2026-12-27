@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1745 shared schemas.**
+**1785 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -10874,6 +10874,48 @@ Enum: `"staged" \| "restart-scheduled" \| "already-current" \| "refused" \| "fai
 
 Enum: `"idle" \| "checking" \| "staging" \| "pending-restart" \| "awaiting-confirmation"`
 
+### `ServiceCatalogSchema`
+
+- `services`: `({ id: string; name: string; icon: string; itemNoun: string \| null; allItems: boolean; attribution: { short: string; long: string; url: string(url) } \| null; values: ({ id: string; kind: "number" \| "boolean" \| "enum" \| "text"; quantity: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device" \| null; unit: string \| null; label: string; icon: string; nature: "measured" \| "forecast"; args: ({ key: string; label: string; offer: {…} \| {…} \| {…} \| {…} \| {…}; optional?: boolean })[]; whenTrue?: string; whenFalse?: string; enumValues?: ({ value: string; label: string })[] })[]; lists: ({ id: string; label: string; key: string; max: number; args: ({ key: string; label: string; offer: {…} \| {…} \| {…} \| {…} \| {…}; optional?: boolean })[]; columns: ({ id: string; kind: "number" \| "boolean" \| "enum" \| "text" \| "time"; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; label: string; enumValues?: {…}[] })[] })[]; events: ({ id: string; label: string; phrase: string; icon: <custom> })[]; actions: ({ id: string; label: string; phrase: string; icon: <custom>; args: nonoptional; houseAdminOnly: boolean })[] })[]`
+- `complete`: `boolean`
+- `unavailable`: `string[]`
+
+### `ServiceItemsAnswerSchema`
+
+- `items`: `ServiceItemSchema[] \| null`
+- `reason?`: `"not-visible" \| "read-failed"`
+
+### `ServiceItemSchema`
+
+- `id`: `string`
+- `name`: `string \| null`
+- `owner`: `"house" \| "mine"`
+- `timeZone?`: `string`
+
+### `ServiceRunAnswerSchema`
+
+- `{ status: "done" }`
+- `{ status: "refused"; message?: string }`
+
+### `ServiceRunRefusalSchema`
+
+Enum: `"not-visible" \| "not-allowed" \| "item-removed" \| "no-binding" \| "invalid-args" \| "refused" \| "failed"`
+
+### `ServiceRunResultSchema`
+
+- `{ status: "done" }`
+- `{ status: "refused"; reason: ServiceRunRefusalSchema; message?: string }`
+
+### `ServiceSourceItemsSchema`
+
+- `items`: `SourceServiceItemSchema[]`
+- `removed`: `({ id: string; ownerUserId: string \| null })[]`
+
+### `ServiceUsageSchema`
+
+- `kind`: `"automation" \| "notification-rule"`
+- `name`: `string`
+
 ### `SessionTriggerSchema`
 
 - `source`: `MotionSourceEnum`
@@ -11049,6 +11091,22 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `base64`: `string`
 - `contentType`: `string`
 
+### `SourceListAnswerSchema`
+
+- `asOfMs`: `number \| null`
+- `staleSinceMs?`: `number`
+- `freshUntilMs`: `number \| null`
+- `ref`: `SourceListRefSchema`
+- `rows`: `(Record<string, string \| number \| boolean \| null>)[] \| null`
+- `reason?`: `"not-visible" \| "no-binding" \| "no-value" \| "read-failed" \| "item-removed" \| "expired"`
+
+### `SourceListRefSchema`
+
+- `item`: `string \| null`
+- `list`: `string`
+- `args`: `Record<string, string \| number \| boolean>`
+- `limit`: `number`
+
 ### `SourceRuleListSchema`
 
 - `rules`: `SourceRuleSchema[]`
@@ -11069,6 +11127,28 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `lastSentAt?`: `number`
 - `createdAt`: `number`
 - `updatedAt`: `number`
+
+### `SourceServiceItemSchema`
+
+- `id`: `string`
+- `name`: `string \| null`
+- `ownerUserId`: `string \| null`
+- `timeZone?`: `string`
+
+### `SourceValueAnswerSchema`
+
+- `asOfMs`: `number \| null`
+- `staleSinceMs?`: `number`
+- `freshUntilMs`: `number \| null`
+- `ref`: `SourceValueRefSchema`
+- `value`: `string \| number \| boolean \| null`
+- `reason?`: `"not-visible" \| "no-binding" \| "no-value" \| "read-failed" \| "item-removed" \| "expired"`
+
+### `SourceValueRefSchema`
+
+- `item`: `string \| null`
+- `value`: `string`
+- `args`: `Record<string, string \| number \| boolean>`
 
 ### `SsoBridgeClaimsSchema`
 
@@ -12404,6 +12484,231 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 - `maxTemp`: `number \| null`
 - `lastActiveMode?`: `string`
 - `lastChangedAt`: `number`
+
+### `WeatherAddPlaceInputSchema`
+
+- `latitude`: `number`
+- `longitude`: `number`
+- `timeZone`: `string`
+- `name`: `string`
+- `region?`: `string \| null = null`
+- `country?`: `string \| null = null`
+
+### `WeatherAlertSchema`
+
+- `title`: `string`
+- `severity`: `catch`
+- `startMs`: `number \| null`
+- `endMs`: `number \| null`
+- `description`: `string \| null`
+- `url`: `string \| null`
+
+### `WeatherCreditSchema`
+
+- `text`: `string`
+- `shortText`: `string`
+- `url`: `string`
+
+### `WeatherCurrentSchema`
+
+- `atMs`: `number`
+- `condition`: `catch`
+- `isDay`: `boolean \| null`
+- `temperature`: `number \| null`
+- `apparentTemperature`: `number \| null`
+- `dewPoint`: `number \| null`
+- `humidity`: `number \| null`
+- `pressure`: `number \| null`
+- `windSpeed`: `number \| null`
+- `windGust`: `number \| null`
+- `windBearing`: `number \| null`
+- `cloudCover`: `number \| null`
+- `uvIndex`: `number \| null`
+- `visibility`: `number \| null`
+
+### `WeatherDaySchema`
+
+- `date`: `string`
+- `condition`: `catch`
+- `temperatureMax`: `number \| null`
+- `temperatureMin`: `number \| null`
+- `precipitation`: `number \| null`
+- `precipitationProbability`: `number \| null`
+- `snowfall`: `number \| null`
+- `windSpeedMax`: `number \| null`
+- `windGustMax`: `number \| null`
+- `windBearing`: `number \| null`
+- `uvIndexMax`: `number \| null`
+- `sunriseMs`: `number \| null`
+- `sunsetMs`: `number \| null`
+
+### `WeatherForecastAnswerSchema`
+
+- `{ state: "ready"; place: WeatherPlaceSchema; source: WeatherSourceRefSchema; fetchedAtMs: number; ageMs: number; refreshFailure: WeatherRefreshFailureSchema \| null; waitsForTurnUntilMs: number \| null; expired: boolean; forecast: WeatherForecastDataSchema; nextPrecipitation: WeatherNextPrecipitationSchema }`
+- `{ state: "home-not-set" }`
+- `{ state: "place-removed" }`
+- `{ state: "unavailable"; reason: "place-not-found" \| "home-position-unread" \| "no-forecast-yet"; refreshFailure: WeatherRefreshFailureSchema \| null }`
+
+### `WeatherForecastDataSchema`
+
+- `current`: `WeatherCurrentSchema \| null`
+- `hourly`: `WeatherHourSchema[] \| null`
+- `daily`: `WeatherDaySchema[] \| null`
+- `alerts`: `WeatherAlertSchema[] \| null`
+
+### `WeatherForecastInputSchema`
+
+- `placeId?`: `string = "home"`
+- `days?`: `number = 16`
+- `from?`: `string`
+- `to?`: `string`
+- `hours?`: `number = 48`
+
+### `WeatherHourSchema`
+
+- `startMs`: `number`
+- `condition`: `catch`
+- `isDay`: `boolean \| null`
+- `temperature`: `number \| null`
+- `apparentTemperature`: `number \| null`
+- `dewPoint`: `number \| null`
+- `humidity`: `number \| null`
+- `pressure`: `number \| null`
+- `windSpeed`: `number \| null`
+- `windGust`: `number \| null`
+- `windBearing`: `number \| null`
+- `cloudCover`: `number \| null`
+- `uvIndex`: `number \| null`
+- `visibility`: `number \| null`
+- `precipitation`: `number \| null`
+- `precipitationProbability`: `number \| null`
+
+### `WeatherNextPrecipitationSchema`
+
+- `{ state: "expected"; kind: "rain" \| "snow"; startMs: number; endMs: number \| null; probability: number \| null; amount: number \| null }`
+- `{ state: "none"; untilMs: number }`
+- `{ state: "unknown" }`
+
+### `WeatherPlaceHitSchema`
+
+- `name`: `string`
+- `region`: `string \| null`
+- `country`: `string \| null`
+- `latitude`: `number`
+- `longitude`: `number`
+- `timeZone`: `string`
+
+### `WeatherPlaceRefusalSchema`
+
+Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-limit" \| "invalid-time-zone"`
+
+### `WeatherPlaceResultSchema`
+
+- `{ ok: true; place: WeatherPlaceSchema }`
+- `{ ok: false; reason: WeatherPlaceRefusalSchema }`
+
+### `WeatherPlaceSchema`
+
+- `id`: `string`
+- `kind`: `"home" \| "saved"`
+- `owner`: `"house" \| "mine"`
+- `name`: `string \| null`
+- `region`: `string \| null`
+- `country`: `string \| null`
+- `timeZone`: `string \| null`
+- `hasPosition`: `boolean \| null`
+
+### `WeatherPlaceSearchAnswerSchema`
+
+- `{ state: "ok"; places: WeatherPlaceHitSchema[]; credit: WeatherCreditSchema }`
+- `{ state: "busy" }`
+- `{ state: "failed"; reason: catch }`
+
+### `WeatherPlaceSearchInputSchema`
+
+- `query`: `string`
+- `locale?`: `string = "en"`
+- `limit?`: `number = 10`
+
+### `WeatherPositionSchema`
+
+- `latitude`: `number`
+- `longitude`: `number`
+- `timeZone`: `string`
+
+### `WeatherRefreshFailureSchema`
+
+- `reason`: `catch`
+- `atMs`: `number`
+
+### `WeatherRemovePlaceResultSchema`
+
+- `{ ok: true }`
+- `{ ok: false; reason: WeatherPlaceRefusalSchema }`
+
+### `WeatherSetSourceResultSchema`
+
+- `{ ok: true; selectedSourceId: string }`
+- `{ ok: false; reason: "source-not-found" \| "source-not-usable" }`
+
+### `WeatherSourceEntrySchema`
+
+- `id`: `string`
+- `name`: `string`
+- `instanceId?`: `string`
+- `offers`: `{ current: boolean; hourly: boolean; daily: boolean; alerts: boolean }`
+- `findsPlaces`: `boolean`
+- `daysAhead`: `number`
+- `credit`: `WeatherCreditSchema`
+- `requestsPerDay`: `number`
+- `blocked`: `catch \| null`
+- `providerAddonId`: `string`
+- `selected`: `boolean`
+- `lastFetchedAtMs`: `number \| null`
+- `lastFailure`: `WeatherRefreshFailureSchema \| null`
+- `requestsLast24h`: `number`
+- `refreshIntervalMs`: `number`
+- `personalRefreshIntervalMs`: `number`
+
+### `WeatherSourceForecastInputSchema`
+
+- `sourceId`: `string`
+- `position`: `WeatherPositionSchema`
+
+### `WeatherSourceForecastResultSchema`
+
+- `{ ok: true; forecast: WeatherForecastDataSchema; expiresAtMs: number \| null }`
+- `{ ok: false; reason: catch; retryAfterMs?: number }`
+
+### `WeatherSourceInfoSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `instanceId?`: `string`
+- `offers`: `{ current: boolean; hourly: boolean; daily: boolean; alerts: boolean }`
+- `findsPlaces`: `boolean`
+- `daysAhead`: `number`
+- `credit`: `WeatherCreditSchema`
+- `requestsPerDay`: `number`
+- `blocked`: `catch \| null`
+
+### `WeatherSourceRefSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `credit`: `WeatherCreditSchema`
+
+### `WeatherSourcesAnswerSchema`
+
+- `selectedSourceId`: `string`
+- `defaultSourceId`: `string`
+- `sources`: `WeatherSourceEntrySchema[]`
+- `unanswered`: `string[]`
+
+### `WeatherSourceSearchResultSchema`
+
+- `{ ok: true; places: WeatherPlaceHitSchema[]; credit: WeatherCreditSchema }`
+- `{ ok: false; reason: catch; retryAfterMs?: number }`
 
 ### `WeatherStationStatusSchema`
 

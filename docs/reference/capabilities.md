@@ -4,7 +4,7 @@
 
 # Capabilities
 
-268 capability definitions in `packages/types/src/capabilities/`.
+270 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (152)
+## System-scoped (154)
 
 Singleton or collection providers, addressed without a device.
 
@@ -271,6 +271,8 @@ Singleton or collection providers, addressed without a device.
 | `retention-source` | 1 | — | — | — | ✓ | `device-history` `alert-center` |
 | `schedulers` | 10 | — | — | — | — | `core-blocks` |
 | `server-management` | 8 | — | — | — | — | — |
+| `service-source` | 5 | — | — | — | ✓ | — |
+| `services` | 6 | — | — | — | — | `services` |
 | `settings-store` | 17 | — | — | — | — | `storage-orchestrator` |
 | `sharing` | 6 | — | — | — | — | `local-auth` |
 | `site-modes` | 4 | — | — | — | — | `core-blocks` |
