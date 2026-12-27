@@ -49,17 +49,23 @@ const ORDER: readonly Mode[] = [OFF, 'home', 'night', 'away', 'vacation', 'custo
 const currentOf = ({ state, targetMode }: AlarmPanelStatus): Mode | null =>
   ORDER.find((mode) => MODES[mode].state === state) ?? targetMode ?? null
 
-/** The two modes no tile has an action for are commands of the detail. */
-function actionFor(mode: Mode, tile: DeviceTile, detail: DetailControls): TileRowAction | null {
-  const { actions } = MODES[mode]
+/** What the tile itself offers to bring the panel to a mode. */
+function ownAction(mode: Mode, tile: DeviceTile): TileRowAction | null {
   const own = pressesOf(tile).find(
     (part) =>
       part.type === 'action' &&
       part.command.via === 'run' &&
-      actions.some((one) => part.command.via === 'run' && one === part.command.action),
+      MODES[mode].actions.some((one) => part.command.via === 'run' && one === part.command.action),
   )
-  if (own?.type === 'action') return own
-  const found = actions.length === 0 ? detail.find('action', `alarm.arm.${mode}`) : undefined
+  return own?.type === 'action' ? own : null
+}
+
+/** The two modes no tile has an action for are commands of the detail. */
+function actionFor(mode: Mode, tile: DeviceTile, detail: DetailControls): TileRowAction | null {
+  const own = ownAction(mode, tile)
+  if (own) return own
+  const found =
+    MODES[mode].actions.length === 0 ? detail.find('action', `alarm.arm.${mode}`) : undefined
   if (!found) return null
   return {
     command: { via: 'control', control: found.id },
@@ -111,7 +117,10 @@ export function AlarmControl({ tile, deviceId, commands }: LargeProps): ReactNod
     schema: AlarmPanelStatusSchema,
   })
   const status = read.status === 'ok' ? read.data : null
-  const current = status ? currentOf(status) : null
+  const said = status ? currentOf(status) : null
+  // The tile never offers to go where the panel is: what was read is behind it, and the way out stays.
+  const behind = said !== null && ownAction(said, tile) !== null
+  const current = behind ? null : said
   // The tile names only the modes it can go to now: all of them are in what the panel reported.
   const has = (mode: Mode): boolean =>
     mode === OFF ||
@@ -126,7 +135,7 @@ export function AlarmControl({ tile, deviceId, commands }: LargeProps): ReactNod
             key={mode}
             mode={mode}
             tile={tile}
-            current={status ? mode === current : undefined}
+            current={status && !behind ? mode === current : undefined}
             action={actionFor(mode, tile, detail)}
             commands={commands}
           />

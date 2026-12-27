@@ -530,6 +530,17 @@ describe('an alarm', () => {
     expect(none.textContent).not.toContain('Not available')
   })
 
+  it('never takes away the way out when what it read is behind the tile', async () => {
+    // Read before somebody armed it, and not read again since.
+    hub.alarm.mockResolvedValue({ ...ALARM_STATUS, state: 'disarmed', targetMode: null })
+    const { container } = draw(alarmHome(101), WIDE)
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
+    expect(container.querySelector('[aria-pressed="true"]')).toBeNull()
+    expect(button('Disarmed').disabled).toBe(false)
+    fireEvent.click(button('Disarmed'))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
   it('one that wants a code is the tile it was: its card asks for the code', () => {
     draw(alarmWithCode(101), WIDE)
     expect(screen.queryByRole('button', { name: 'Home' })).toBeNull()

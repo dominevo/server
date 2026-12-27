@@ -28,16 +28,17 @@ interface CameraStillProps {
   /** Its live view is open, over the still. */
   readonly covered: boolean
   readonly offline: boolean
+  readonly connected: boolean
 }
 
 function CameraStill(props: CameraStillProps): ReactNode {
-  const { deviceId, contain, name, covered, offline } = props
+  const { deviceId, contain, name, covered, offline, connected } = props
   const { t } = useTranslation()
   const { ref: seenRef, onScreen } = useOnScreen<HTMLDivElement>()
   const { ref: sizeRef, size } = useElementSize<HTMLDivElement>()
   // A camera that is away has no new picture, at most the last one the hub kept.
   const wanted = covered || !onScreen ? 'no' : offline ? 'once' : 'often'
-  const { status, src } = useStill(deviceId, size, wanted)
+  const { status, src } = useStill(deviceId, size, wanted, connected)
   return (
     <div ref={seenRef} className="absolute inset-0">
       <div ref={sizeRef} className="absolute inset-0">
@@ -123,6 +124,7 @@ export function CameraPicture(props: CameraPictureProps): ReactNode {
         covered={live}
         // One that was away when the hub left is not asked again and again either.
         offline={last === 'offline'}
+        connected={connected}
       />
       <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
         <span
