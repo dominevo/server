@@ -5089,15 +5089,7 @@ export class NcDispatcher {
     const key = `${String(subject.deviceId)}:${entry.recordId}:${String(subject.timestamp)}`
     let held = this.parcelRingStills.get(key)
     if (held === undefined) {
-      // The ONE deadline of the delivery's picture: the poll's own, else the
-      // still wait from the first ask. Measured on elapsed time.
-      held = {
-        deadlineAt: deadlineAt ?? this.now() + NC_STILL_WAIT_MS,
-        round: entry.attempts,
-        frame: null,
-        inFlight: null,
-        attempts: 0,
-      }
+      held = { asks: new Map(), frame: null, inFlight: null, attempts: 0 }
       this.parcelRingStills.set(key, held)
       while (this.parcelRingStills.size > 64) {
         const oldest = this.parcelRingStills.keys().next()
@@ -5105,36 +5097,49 @@ export class NcDispatcher {
         this.parcelRingStills.delete(oldest.value)
       }
     }
-    if (held.frame !== null) return [held.frame, ...pool]
-    if (held.inFlight === null && entry.attempts > held.round) {
-      // The row came back from the outbox after its picture shipped without the
+    const state = held
+    if (state.frame !== null) return [state.frame, ...pool]
+    // The rules' pictures share ONE deadline: the poll's own, else the still wait from the first
+    // ask, measured on elapsed time. The review has its own, so neither spends the other's.
+    const purpose = reviewed ? 'review' : 'picture'
+    let ask = state.asks.get(purpose)
+    if (ask === undefined || (state.inFlight === null && entry.attempts > ask.round)) {
+      // First ask, or the row came back from the outbox after its picture shipped without the
       // ring frame: this attempt gets its own still wait.
-      held.round = entry.attempts
-      held.deadlineAt = deadlineAt ?? this.now() + NC_STILL_WAIT_MS
+      ask = { deadlineAt: deadlineAt ?? this.now() + NC_STILL_WAIT_MS, round: entry.attempts }
+      state.asks.set(purpose, ask)
     }
-    if (held.inFlight === null) {
-      // A miss is never remembered: the next poll asks again, until the
-      // delivery's deadline is spent. After it, no new cut is started.
-      if (this.now() >= held.deadlineAt) return pool
-      held.attempts += 1
-      const state = held
-      state.inFlight = this.captureDeliveryRingFrame(entry, pastStill, state).then((frame) => {
+    // A cut in flight is shared whoever started it; when it misses, this row's own time still counts.
+    const shared = state.inFlight === null ? null : await state.inFlight
+    if (shared !== null) return [shared, ...pool]
+    if (state.inFlight === null) {
+      // A miss is never remembered: the next poll asks again, until its deadline is spent. After
+      // it, no new cut is started.
+      if (this.now() >= ask.deadlineAt) return pool
+      state.attempts += 1
+      state.inFlight = this.captureDeliveryRingFrame(
+        entry,
+        pastStill,
+        ask.deadlineAt,
+        state.attempts,
+      ).then((frame) => {
         state.inFlight = null
         state.frame = frame
         return frame
       })
     }
-    const frame = await held.inFlight
+    const frame = await state.inFlight
     return frame === null ? pool : [frame, ...pool]
   }
 
   private async captureDeliveryRingFrame(
     entry: NcOutboxEntry,
     pastStill: NonNullable<NcDispatcherDeps['getPastStill']>,
-    state: ParcelRingState,
+    deadlineAt: number,
+    attempt: number,
   ): Promise<MediaFileBytes | null> {
     const subject = entry.payload.subject
-    const boundMs = Math.max(0, state.deadlineAt - this.now())
+    const boundMs = Math.max(0, deadlineAt - this.now())
     const miss = (reason: string, error?: string): null => {
       this.deps.logger.info(
         'parcel ring frame not available — shipping the scene without its box',
@@ -5144,7 +5149,7 @@ export class NcDispatcher {
             ruleId: entry.ruleId,
             recordId: entry.recordId,
             reason,
-            attempt: state.attempts,
+            attempt,
             atMs: subject.timestamp,
             ageMs: this.now() - subject.timestamp,
             boundMs,
@@ -5415,14 +5420,19 @@ function offersChoices(entry: NcOutboxEntry): boolean {
 /** How long the push of a notification that asks waits for the delivery index write. */
 export const ASK_INDEX_WRITE_WAIT_MS = 5_000
 
-/** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */
+/** One delivery's ring frame: asked again after a miss until a deadline, kept once it lands. */
 interface ParcelRingState {
-  deadlineAt: number
-  /** The outbox attempt this deadline belongs to: a retried row earns a fresh one. */
-  round: number
+  /** The time each purpose may spend. The frame and the cut in flight are everybody's. */
+  readonly asks: Map<'picture' | 'review', ParcelRingAsk>
   frame: MediaFileBytes | null
   inFlight: Promise<MediaFileBytes | null> | null
   attempts: number
+}
+
+interface ParcelRingAsk {
+  readonly deadlineAt: number
+  /** The outbox attempt this deadline belongs to: a retried row earns a fresh one. */
+  readonly round: number
 }
 
 // ── Template rendering ──────────────────────────────────────────────
@@ -6192,7 +6202,6 @@ function copyBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   return out
 }
 
-/** A delivered package row: its parcel is at rest, so its picture is chosen by nearness to the delivery. */
 /** Who may hold a row's stored frames, in the ladder's order. */
 function stillOwnersOf(
   subject: NcOutboxPayload['subject'],
@@ -6203,6 +6212,7 @@ function stillOwnersOf(
   ]
 }
 
+/** A delivered package row: its parcel is at rest, so its picture is chosen by nearness to the look. */
 function isDeliveredParcel(subject: NcOutboxPayload['subject']): boolean {
   return subject.packagePhase === 'delivered'
 }

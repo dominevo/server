@@ -102,6 +102,10 @@ interface World {
   readonly tracks?: readonly NcTrackAtInstant[]
   readonly ring?: Rgb | 'slow' | 'refused'
   readonly tracksFail?: boolean
+  /** The ring has nothing before this long after the start. */
+  readonly ringReadyAfterMs?: number
+  /** A second row of the same parcel, to a plain notifier, on the same dispatcher. */
+  readonly next?: { readonly row: NcOutboxEntry; readonly afterMs: number }
   readonly trail?: readonly NcSubjectTrailPoint[]
 }
 
@@ -114,7 +118,7 @@ async function ship(row: NcOutboxEntry, world: World = {}) {
   let clock = T0
   const dispatcher = new NcDispatcher({
     logger: makeRecordingLogger(lines),
-    listTargets: async () => [world.target ?? app],
+    listTargets: async () => [world.target ?? app, { ...other, id: 'tgt-2' }],
     send: async (input) => {
       sends.push(input)
       return { success: true }
@@ -131,7 +135,7 @@ async function ship(row: NcOutboxEntry, world: World = {}) {
       asked.push(atMs)
       if (world.ring === 'refused') throw new Error('ring closed')
       if (world.ring === 'slow') return new Promise(() => undefined)
-      return world.ring === undefined
+      return world.ring === undefined || clock - T0 < (world.ringReadyAfterMs ?? 0)
         ? null
         : { base64: await jpeg(world.ring), contentType: 'image/jpeg' }
     },
@@ -150,6 +154,10 @@ async function ship(row: NcOutboxEntry, world: World = {}) {
     },
   })
   await dispatcher.deliver(row)
+  if (world.next !== undefined) {
+    clock = T0 + world.next.afterMs
+    await dispatcher.deliver(world.next.row)
+  }
   const why = lines.filter((l) => l.message === 'review set not frozen')
   const notes = lines.filter((l) => l.message === 'review set built with gaps')
   const ringMiss = lines.filter((l) => l.message.startsWith('parcel ring frame not available'))
@@ -292,6 +300,23 @@ describe('a delivered parcel to the app', () => {
     })
     expect(notification?.attachments).toHaveLength(1)
     expect(notification).not.toHaveProperty('review')
+  })
+
+  it('does not spend the ring time of another rule on the same parcel', async () => {
+    const crop: NcOutboxEntry = {
+      ...entry({}, { targetSettings: undefined, mediaImage: 'crop' }),
+      id: 'row-2',
+      ruleId: 'rule-2',
+      targetId: 'tgt-2',
+    }
+    const { sends, asked } = await ship(entry(), {
+      frames: [await file('keyFrame', GREY, T0 - 300_000)],
+      ring: GREEN,
+      ringReadyAfterMs: 4_000,
+      next: { row: crop, afterMs: 5_000 },
+    })
+    expect(asked).toEqual([T0, T0])
+    expect(sends[1]?.notification.attachments?.map((a) => a.name)).toEqual(['crop.jpg'])
   })
 
   it('goes without a bar when the row has no box', async () => {

@@ -24,8 +24,9 @@ to 30 s later, so the still the parcel was judged on read as too old for its own
 
 ## Decision
 
-A delivered parcel is reviewed on the clean frame nearest the look that delivered it, which is the still that look
-stored when it is there. The box is the one its track had on that very frame, however far the frame is. Without it,
+A delivered parcel is reviewed on the clean frame nearest the look that delivered it. The still that look stored is
+found when the event names the parcel's own entry, which it does when no track carried the parcel; a parcel with a
+source track uses that track's frames, or the ring. The box is the one its track had on that very frame, however far the frame is. Without it,
 it is the box the event froze, when the frame is within the bound that box is true for: 5 s before the look to 60 s
 after. With neither, there is no bar and the log says why. A detector track on the same parcel is not a second box.
 
@@ -45,7 +46,8 @@ answer like any other, `wrong` with or without a class. The box can be called im
 
 A flagged app asks the clip ring for a frame when none is stored in the bound, whatever the rule's picture. A frame
 that came is kept for every target of the delivery. A miss is asked again, by the next target or a retry, until the
-3 s of the delivery's picture are spent, so a slow ring can hold the send that long.
+review's own 3 s are spent; the pictures of the rules have theirs. They come after the wait for the still, so a
+flagged rule with a clean picture and no stored frame can hold the send about 6 s.
 
 When only the ring has a near frame, the push can show an older picture than the one the bar is on.
 

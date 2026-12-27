@@ -4353,8 +4353,8 @@ row's own box is drawn only when that frame lies within
 look. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
 at the row's own instant, the moment the delivery was confirmed and the parcel at
 rest, and the row's box is drawn on that; it asks only for a
-`crop` rule, a debug still or the correction bar; a frame that came serves every target. The delivery has ONE deadline,
-`NC_STILL_WAIT_MS`, shared by the cut and the still poll and measured on elapsed
+`crop` rule, a debug still or the correction bar; a frame that came serves every target. The rules' pictures have ONE deadline,
+`NC_STILL_WAIT_MS` (the correction bar has its own, of the same length), shared by the cut and the still poll and measured on elapsed
 time: a miss is not remembered, so each poll asks again until the deadline is
 spent, a cut in flight is shared, and after the deadline no new cut starts. A
 rule that attaches nothing (`image: none`) asks no ring frame and holds no ring.
@@ -6291,7 +6291,7 @@ A parcel (D1288, `review-parcel.ts`) has the same set, on its own box:
 
 | The row | The frame | The parcel's box |
 | --- | --- | --- |
-| delivered | the clean frame nearest the look that delivered it, which is that look's own still when stored; one from the clip ring when none is within the bound | its track's on that frame, however far; else the one the event froze, when the frame is 5 s before to 60 s after the look |
+| delivered | the clean frame nearest the look that delivered it, which is that look's own still when the parcel had no track (a tracked one has its track's frames); one from the clip ring when none is within the bound | its track's on that frame, however far; else the one the event froze, when the frame is 5 s before to 60 s after the look |
 | picked up | none | no bar: the picture is of who took it, and the spot is empty whether the pick-up is right or wrong |
 
 `review set not frozen` names what stopped it: `parcel-picked-up`, `parcel-box-unknown`, or
