@@ -1,6 +1,10 @@
 import type { ArtifactOwner, PeerBytesOfferResult, PeerBytesTicket } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { NcArtifactIndex, type NcArtifactPublishMeta } from '../artifact-index.js'
+import {
+  NcArtifactIndex,
+  type NcArtifactIndexInput,
+  type NcArtifactPublishMeta,
+} from '../artifact-index.js'
 import {
   type HubArtifactsApi,
   NcHubArtifactPlane,
@@ -33,6 +37,8 @@ interface Harness {
   readonly calls: string[]
   readonly imports: Array<Parameters<HubArtifactsApi['importTicket']['mutate']>[0]>
   readonly owners: ArtifactOwner[]
+  /** What the index was asked to file. */
+  readonly filed: NcArtifactIndexInput[]
   readonly logger: ReturnType<typeof spyLogger>
 }
 
@@ -59,6 +65,7 @@ function harness(over: {
   const calls: string[] = []
   const imports: Harness['imports'] = []
   const owners: ArtifactOwner[] = []
+  const filed: NcArtifactIndexInput[] = []
   const logger = spyLogger()
   const api: HubArtifactsApi = {
     importTicket: {
@@ -82,10 +89,12 @@ function harness(over: {
     logger,
     release: async () => true,
     retentionMs: 1000,
+    ruleOf: () => null,
   })
   const index: Pick<NcArtifactIndex, 'record'> = {
     record: async (input) => {
       calls.push('record')
+      filed.push(input)
       return over.recorded === false ? null : real.record(input)
     },
   }
@@ -103,7 +112,7 @@ function harness(over: {
     listEndpoints: async () => [],
     ...(over.readersOfTargets !== undefined ? { readersOfTargets: over.readersOfTargets } : {}),
   })
-  return { plane, calls, imports, owners, logger }
+  return { plane, calls, imports, owners, filed, logger }
 }
 
 describe('a producer names its rule targets, not the readers', () => {
@@ -123,6 +132,7 @@ describe('a producer names its rule targets, not the readers', () => {
     await h.plane.publishIndexed(new Uint8Array([1, 2, 3]), 'image/jpeg', PRODUCER_META)
     const read = h.imports[0]!.read
     expect(read).toEqual({ kind: 'users', userIds: ['alice', 'carol', 'bob'] })
+    expect(h.filed[0]).toMatchObject({ readerUserIds: ['alice', 'carol'], ownerUserId: 'bob' })
   })
 
   it('without a target catalog the body is readable by the rule owner only, and says so', async () => {

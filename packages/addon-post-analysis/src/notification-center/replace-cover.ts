@@ -21,6 +21,7 @@ import { replacesSilenceSec, replacesWaitSec } from '@dominevo/types'
 import { deviceScopeExcludes, matchesDeviceScope } from './rule-engine.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { isSnoozeExempt } from './snooze-exempt.js'
+import { gateOwnerOf } from './service-value-privacy.js'
 
 /** A winner as frozen on the covered row: everything the drain needs, no rule read. */
 export interface NcCoverWinner {
@@ -28,6 +29,8 @@ export interface NcCoverWinner {
   readonly ruleName: string
   readonly waitMs: number
   readonly silenceMs: number
+  /** The one person who may be told that this rule fired (`NcOutboxPayload.gateOwner`). */
+  readonly gateOwner?: string
 }
 
 /** The critical tier of the canonical priority ordinal (1..5). */
@@ -47,6 +50,7 @@ export type NcCoverRule = Pick<
   | 'id'
   | 'name'
   | 'enabled'
+  | 'ownerUserId'
   | 'replaces'
   | 'conditions'
   | 'targets'
@@ -86,11 +90,13 @@ export function coverWinnersFor(input: {
     const addresses =
       w.targets.some((t) => t.targetId === targetId) || (w.targetUsers ?? []).length > 0
     if (!addresses) continue
+    const gateOwner = gateOwnerOf(w)
     winners.push({
       ruleId: w.id,
       ruleName: w.name,
       waitMs: replacesWaitSec(w.replaces) * 1000,
       silenceMs: replacesSilenceSec(w.replaces) * 1000,
+      ...(gateOwner === undefined ? {} : { gateOwner }),
     })
   }
   return winners

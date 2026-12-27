@@ -43,6 +43,7 @@ export async function bootPipelineAnalytics(): Promise<PipelineAnalyticsAddon> {
     logger: silentLogger(),
     records,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

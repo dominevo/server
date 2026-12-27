@@ -1,6 +1,7 @@
 /** A delivery records every file it attached by kind, a file the hub could not store included (planning#1289). */
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import { NcDispatcher, type NcDispatcherDeps } from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
 
@@ -27,7 +28,14 @@ function entry(): NcOutboxEntry {
       media: 'none',
       mediaGif: true,
       mediaClip: true,
-      subject: { deviceId: 104, trackId: 'trk-1', eventId: 'ev-1', className: 'dog', zones: [], timestamp: AT },
+      subject: {
+        deviceId: 104,
+        trackId: 'trk-1',
+        eventId: 'ev-1',
+        className: 'dog',
+        zones: [],
+        timestamp: AT,
+      },
     },
   }
 }
@@ -59,7 +67,10 @@ function dispatcher(overrides: Partial<NcDispatcherDeps>): NcDispatcher {
 describe('NcDispatcher — attachment records', () => {
   it('names each stored file by its kind, in the order shipped', async () => {
     const result = await dispatcher({
-      indexArtifact: async (_b, _m, meta) => ({ url: 'https://hub/a', artifactId: `id-${meta.kind}` }),
+      indexArtifact: async (_b, _m, meta) => ({
+        url: 'https://hub/a',
+        artifactId: `id-${meta.kind}`,
+      }),
     }).deliver(entry())
     expect(result).toMatchObject({
       ok: true,
@@ -81,5 +92,30 @@ describe('NcDispatcher — attachment records', () => {
       ok: true,
       attachments: [{ kind: 'gif', artifactId: 'id-event-gif' }, { kind: 'clip' }],
     })
+  })
+
+  it('files each one with whose it is and who received it', async () => {
+    const filed: NcArtifactPublishMeta[] = []
+    const sent = entry()
+    await dispatcher({
+      listTargets: async () => [
+        {
+          id: 'tgt-1',
+          addonId: 'notifiers',
+          name: 'My phone',
+          kind: 'zentik',
+          enabled: true,
+          ownerUserId: 'anna',
+        },
+      ],
+      indexArtifact: async (_b, _m, meta) => {
+        filed.push(meta)
+        return { artifactId: `id-${meta.kind}` }
+      },
+    }).deliver({ ...sent, payload: { ...sent.payload, gateOwner: 'anna' } })
+    expect(filed).toHaveLength(2)
+    for (const meta of filed) {
+      expect(meta).toMatchObject({ gateOwner: 'anna', readerUserIds: ['anna'] })
+    }
   })
 })

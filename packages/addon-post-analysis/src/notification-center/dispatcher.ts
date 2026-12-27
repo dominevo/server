@@ -3821,6 +3821,7 @@ export class NcDispatcher {
       capturedAt: entry.payload.subject.timestamp,
       ruleId: entry.ruleId,
       ruleName: entry.payload.ruleName,
+      ...(entry.payload.gateOwner === undefined ? {} : { gateOwner: entry.payload.gateOwner }),
       readerUserIds,
     }
     for (const att of attachments) {

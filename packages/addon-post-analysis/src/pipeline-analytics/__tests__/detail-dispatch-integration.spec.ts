@@ -285,6 +285,7 @@ async function boot(
     logger,
     records: recordsWorld.records,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: { localNodeId: NODE_ID, storage } as unknown as AddonContext['kernel'],
     api,

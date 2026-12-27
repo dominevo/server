@@ -64,6 +64,7 @@ async function boot(seed: Record<string, unknown> = {}): Promise<BootResult> {
     logger: makeNoopLogger(),
     records,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

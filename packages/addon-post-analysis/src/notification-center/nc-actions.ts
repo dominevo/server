@@ -62,6 +62,8 @@ import {
   type NcRule,
   NcRuleInputSchema,
   type NcRulePatch,
+  type NcServiceGateReading,
+  serviceGateOf,
   NcRulePatchSchema,
   NcRuleSchema,
   type NcRuleTarget,
@@ -160,6 +162,13 @@ import type { TimelapseRunNowResult } from './timelapse/timelapse-scheduler.js'
 import type { TimelapseStore } from './timelapse/timelapse-store.js'
 import { TimelapseRuleClearableKeySchema } from './timelapse/timelapse-rule-clear.js'
 import { SummaryRuleClearableKeySchema } from './summary/summary-rule-clear.js'
+import {
+  assertServiceGateOwner,
+  guardPatchServiceValue,
+  guardServiceValue,
+} from './service-value-guard.js'
+import { assertGateOwner, mayKnowGate, WITHHELD_STATUS } from './service-value-privacy.js'
+import type { NcServiceValueCache } from './service-value-cache.js'
 
 /** A rule as served to the viewer — carries the server's `readOnly` verdict. */
 const NcViewerRuleSchema = NcRuleSchema.extend({ readOnly: z.boolean() })
@@ -991,12 +1000,16 @@ export interface NcActionDeps {
    * never grouped anything, rather than a refusal a viewer would render as an
    * error on every camera page.
    */
-  readonly listTrackGroups?: (query: {
-    readonly deviceId?: number
-    readonly ruleId?: string
-    readonly since?: number
-    readonly limit?: number
-  }) => Promise<readonly NcTrackGroup[]>
+  readonly listTrackGroups?: (
+    query: {
+      readonly deviceId?: number
+      readonly ruleId?: string
+      readonly since?: number
+      readonly limit?: number
+    },
+    /** Who asks: the groups of a rule that is one other person's alone are left out. */
+    userId: string,
+  ) => Promise<readonly NcTrackGroup[]>
   /** The `targetId`s the given user owns (from the notifiers target catalog). */
   readonly listCallerTargetIds: (userId: string) => Promise<readonly string[]>
   /**
@@ -1032,7 +1045,10 @@ export interface NcActionDeps {
    * wiring): the action then refuses honestly instead of returning an empty
    * result an operator would read as "the rule did not match".
    */
-  readonly injectTestEvent?: (input: NcTestEventInput) => Promise<NcTestEventResult>
+  readonly injectTestEvent?: (
+    input: NcTestEventInput,
+    testedBy: string,
+  ) => Promise<NcTestEventResult>
   /** The cached site the rule test reads a schedule's sun times against (clock only when absent). */
   readonly scheduleSite?: () => TimeSite | undefined
   /**
@@ -1092,8 +1108,11 @@ export interface NcActionDeps {
    * as "nothing was ever pruned" (D315).
    */
   readonly listPrunes?: () => Promise<readonly NcPruneRecord[]>
-  /** Mark every pending delivery of a rule dead (`nc.discardPending`); resolves to the count. */
-  readonly discardPending?: (ruleId: string | undefined) => Promise<number>
+  /**
+   * Mark every pending delivery of a rule dead (`nc.discardPending`); resolves to how many of them
+   * `userId` may be told of.
+   */
+  readonly discardPending?: (ruleId: string | undefined, userId: string) => Promise<number>
   /** A deleted rule cancels its pending deliveries (planning#1169); resolves to the count. */
   readonly cancelRuleDeliveries?: (ruleId: string) => Promise<number>
   /**
@@ -1106,6 +1125,8 @@ export interface NcActionDeps {
    * unreachable capability read.
    */
   readonly listDeviceIdsByCaps?: ListDeviceIdsByCaps
+  /** The centre's service values (`serviceValue` gate). Absent = a save is not checked, and says so. */
+  readonly serviceValues?: NcServiceValueCache | undefined
 }
 
 /**
@@ -1283,6 +1304,21 @@ async function readGateOnce(
     })
     return null
   }
+}
+
+/**
+ * The tester's reading of a `serviceValue` gate. `null` = it is the owner's to know: somebody else
+ * who tests a personal rule is not told what that person's service says.
+ */
+async function readServiceGateOnce(
+  deps: NcActionDeps,
+  rule: NcRule,
+  by: string,
+): Promise<NcServiceGateReading | null | undefined> {
+  const gate = rule.conditions.serviceValue
+  if (gate === undefined) return undefined
+  if (!mayKnowGate(rule, by)) return null
+  return deps.serviceValues?.readFresh(gate, rule.ownerUserId) ?? serviceGateOf(gate, undefined)
 }
 
 export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
@@ -1621,10 +1657,10 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
     },
 
     'nc.listTrackGroups': async (input, caller) => {
-      requireCaller(caller)
+      const c = requireCaller(caller)
       const list = deps.listTrackGroups
       if (list === undefined) return { groups: [] }
-      return { groups: [...(await list(input))] }
+      return { groups: [...(await list(input, c.userId))] }
     },
 
     'nc.getConditionCatalog': async () => ({
@@ -1673,6 +1709,10 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         listDeviceIdsByCaps: deps.listDeviceIdsByCaps,
         sampler: deviceCompatWarnSampler,
       })
+      await guardServiceValue(
+        { condition: parsed.conditions.serviceValue, ownerUserId: c.userId },
+        { logger: deps.logger, by: c.userId, serviceValues: deps.serviceValues },
+      )
       guardRuleSystemEventDelivery(parsed, { logger: deps.logger, by: c.userId })
       await assertTargetsOwned(
         parsed.targets.map((t) => t.targetId),
@@ -1748,6 +1788,20 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         listDeviceIdsByCaps: deps.listDeviceIdsByCaps,
         sampler: deviceCompatWarnSampler,
       })
+      await guardPatchServiceValue(
+        // without what is dropped below: this route never gives a rule to somebody else
+        {
+          existing,
+          patch: { ...patch, ownerUserId: undefined, disabledTargetIds: undefined },
+          clear,
+        },
+        {
+          logger: deps.logger,
+          by: c.userId,
+          ruleId: input.ruleId,
+          serviceValues: deps.serviceValues,
+        },
+      )
       guardPatchSystemEventDelivery(existing, patch, clear, {
         logger: deps.logger,
         by: c.userId,
@@ -1764,7 +1818,9 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       // per-target opt-out set is owner-toggled via nc.setRuleTargetEnabled and
       // must never be clobbered by a rule edit).
       const { ownerUserId: _owner, disabledTargetIds: _optOut, ...safe } = patch
-      const rule = await deps.ruleStore.update(input.ruleId, safe, clear)
+      const rule = await deps.ruleStore.update(input.ruleId, safe, clear, (stored) =>
+        assertServiceGateOwner({ existing: stored, patch: safe, clear }, c.userId),
+      )
       deps.logger.info('nc rule updated', {
         meta: {
           ruleId: rule.id,
@@ -1808,7 +1864,14 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const discard = deps.discardPending
       if (discard === undefined)
         throw new Error('nc.discardPending: the outbox is not wired on this node')
-      const discarded = await discard(input.ruleId)
+      if (input.ruleId !== undefined) {
+        assertGateOwner(
+          deps.ruleStore.get(input.ruleId),
+          c.userId,
+          'discards its waiting deliveries',
+        )
+      }
+      const discarded = await discard(input.ruleId, c.userId)
       deps.logger.info('nc pending deliveries discarded', {
         meta: { ruleId: input.ruleId ?? 'all', discarded, by: c.userId },
       })
@@ -1838,7 +1901,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
 
     'nc.setRuleAi': async (input, caller) => {
       const c = requireCaller(caller)
-      assertRuleEditable(input.ruleId, c)
+      assertGateOwner(assertRuleEditable(input.ruleId, c), c.userId, 'changes its AI text')
       if (input.ai === null) {
         await deps.ruleAiStore.clear(input.ruleId)
         deps.logger.info('nc rule AI section cleared', {
@@ -1965,7 +2028,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           ...(parsed.onlyRuleId !== undefined ? { ruleId: parsed.onlyRuleId } : {}),
         },
       })
-      return inject(parsed)
+      return inject(parsed, c.userId)
     },
 
     'nc.testRule': async (input, caller) => {
@@ -1988,10 +2051,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const site = deps.scheduleSite?.()
       const gate = rule.conditions.deviceReading
       const readingVerdict = gate === undefined ? null : await readGateOnce(deps, gate, rule.id)
+      const serviceReading = await readServiceGateOnce(deps, rule, c.userId)
       const plan = planRuleTest({
         rule,
         now: Date.now(),
         readingVerdict,
+        ...(serviceReading === undefined ? {} : { serviceReading }),
         ...(site !== undefined ? { site } : {}),
         ...(input.deviceId !== undefined ? { fallbackDeviceId: input.deviceId } : {}),
       })
@@ -2010,7 +2075,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           planNotes: plan.notes.map((n) => n.conditionId),
         },
       })
-      const result = await inject(plan.input)
+      const result = await inject(plan.input, c.userId)
       return {
         ...result,
         trigger: plan.trigger,
@@ -2030,7 +2095,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const detection = deps.ruleStore.get(input.ruleId)
       if (detection !== null) {
         assertRuleVisible(input.ruleId, c)
-        return status.forRule(detection)
+        return mayKnowGate(detection, c.userId) ? status.forRule(detection) : WITHHELD_STATUS
       }
       const timelapse = deps.timelapse?.store.get(input.ruleId) ?? null
       if (timelapse !== null) {
@@ -2168,8 +2233,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const c = requireCaller(caller)
       // The rule must be visible to the caller (own personal OR global), and
       // the target must be owned by the caller (admins bypass ownership).
-      assertRuleVisible(input.ruleId, c)
+      const rule = assertRuleVisible(input.ruleId, c)
       await assertTargetsOwned([input.targetId], c)
+      // Everybody says what reaches their own phone; the phones of others are the owner's to choose.
+      if (!(await deps.listCallerTargetIds(c.userId)).includes(input.targetId)) {
+        assertGateOwner(rule, c.userId, 'chooses which phones it notifies')
+      }
       await deps.ruleStore.setRuleTargetEnabled(input.ruleId, input.targetId, input.enabled)
       return { success: true }
     },

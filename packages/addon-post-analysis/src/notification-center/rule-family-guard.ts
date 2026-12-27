@@ -28,6 +28,7 @@ import {
   systemEventFamilyProblems,
 } from '@dominevo/types'
 import { canonicalHash } from '@dominevo/types/node'
+import { mergedConditions } from './service-value-merge.js'
 
 export interface NcRuleFamilySubject {
   readonly delivery: NcDelivery
@@ -140,12 +141,15 @@ export function mergedFamilySubject(
   patch: NcRuleFamilyPatch,
 ): NcRuleFamilySubject | null {
   const deliveryChanged = patch.delivery !== undefined && patch.delivery !== existing.delivery
-  const conditionsChanged =
-    patch.conditions !== undefined && !sameConditions(patch.conditions, existing.conditions)
+  const conditions =
+    patch.conditions === undefined
+      ? existing.conditions
+      : mergedConditions(patch.conditions, existing.conditions)
+  const conditionsChanged = !sameConditions(conditions, existing.conditions)
   if (!deliveryChanged && !conditionsChanged) return null
   return {
     delivery: patch.delivery ?? existing.delivery,
-    conditions: patch.conditions ?? existing.conditions,
+    conditions,
   }
 }
 

@@ -8,10 +8,11 @@ import { RECONCILE_SCAN_LIMIT } from './drain-snooze.js'
 import { incomingFromTrack } from './event-intake.js'
 import { packagePhaseOf } from './live-intake.js'
 import { occupancyProbeLabel, probeOccupancyNow } from './occupancy-dry-run.js'
-import { readingGateOf, type TimeSite } from '@dominevo/types'
+import { readingGateOf, serviceGateOf, type TimeSite } from '@dominevo/types'
 import type {
   NcDeviceReadingLookup,
   NcDeviceStateLookup,
+  NcServiceGateLookup,
   NcRuleSubject,
   NcSceneStateLookup,
 } from './rule-engine.js'
@@ -22,6 +23,7 @@ import {
   subjectFromPackageEvent,
 } from './rule-engine.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import type { NcServiceValueCache } from './service-value-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { NcZoneOwnerLookup } from './zone-ownership.js'
@@ -59,9 +61,11 @@ export interface DryRunHost {
     zoneLookup: NcZoneOwnerLookup,
     sceneLookup: NcSceneStateLookup,
     readings: NcDeviceReadingLookup,
+    services: NcServiceGateLookup,
   ): Promise<readonly NcTestResult[]>
   readonly sceneStates: NcSceneStateCache
   readonly deviceReadings: NcDeviceReadingCache
+  readonly serviceValues: NcServiceValueCache
   readonly zoneOwners: NcZoneOwnershipCache
 }
 
@@ -173,13 +177,29 @@ export async function dryRun(
     }
   }
 
+  // …and the SERVICE gate. Read as the house, never as an owner the caller wrote in the draft: an
+  // administrator who tests a personal rule is not told what one person's place says.
+  const serviceGate = rule.conditions.serviceValue
+  const serviceReading =
+    serviceGate === undefined ? null : await host.serviceValues.readFresh(serviceGate, undefined)
+  const services: NcServiceGateLookup = (condition) =>
+    serviceReading ?? serviceGateOf(condition, undefined)
+
   // OCCUPANCY: the only trigger whose truth is available RIGHT NOW rather
   // than in a persisted row — the live snapshot IS the state the condition is
   // about. Answered from it, through the same matcher; see
   // `occupancy-dry-run.ts` for what that answer may and may not claim.
   const occupancy = rule.conditions.occupancy
   if (rule.delivery === 'device-event' && occupancy !== undefined) {
-    return host.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup, readings)
+    return host.occupancyDryRun(
+      rule,
+      occupancy,
+      lookup,
+      zoneLookup,
+      sceneLookup,
+      readings,
+      services,
+    )
   }
 
   // A `left` event has no box: it is judged where the track's earlier events were (D1263).
@@ -193,6 +213,7 @@ export async function dryRun(
       evaluateRule(rule, subject, lookup, zoneLookup, sceneLookup, {
         actionStepsOf: host.actionStepsOf,
         readings,
+        services,
         ...siteOption(host.scheduleSite()),
       }),
     )
@@ -218,6 +239,7 @@ export async function dryRun(
         : {}),
       className: subject.classNames[0] ?? 'object',
       ...(subject.label !== undefined ? { label: subject.label } : {}),
+      ...(serviceReading === null ? {} : { serviceValue: serviceReading }),
     })
   }
   return results
@@ -240,6 +262,7 @@ export async function occupancyDryRun(
   zoneLookup: NcZoneOwnerLookup,
   sceneLookup: NcSceneStateLookup,
   readings: NcDeviceReadingLookup,
+  services: NcServiceGateLookup,
 ): Promise<readonly NcTestResult[]> {
   const read = host.deps.readOccupancySnapshots
   if (read === undefined) return []
@@ -275,6 +298,9 @@ export async function occupancyDryRun(
       recordKind: 'device-event' as const,
       className: occupancy.className ?? 'occupancy',
       label,
+      ...(rule.conditions.serviceValue === undefined
+        ? {}
+        : { serviceValue: services(rule.conditions.serviceValue, undefined) }),
     }
     if (probe.kind === 'unavailable') {
       results.push({
@@ -291,6 +317,7 @@ export async function occupancyDryRun(
     const evaluation = evaluateRule(rule, probe.subject, lookup, zoneLookup, sceneLookup, {
       actionStepsOf: host.actionStepsOf,
       readings,
+      services,
       ...siteOption(host.scheduleSite()),
     })
     results.push({

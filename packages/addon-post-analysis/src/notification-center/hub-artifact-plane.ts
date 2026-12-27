@@ -174,7 +174,7 @@ export class NcHubArtifactPlane {
       }
       const imported = await this.deps.api.importTicket.mutate({
         owner,
-        read: mediaReadPolicy([...(readerUserIds ?? []), meta.ownerUserId]),
+        read: mediaReadPolicy([...readerUserIds, meta.ownerUserId]),
         createdBy: NC_MEDIA_CREATOR,
         ticket: offer.ticket,
         placement: 'media',
@@ -196,6 +196,7 @@ export class NcHubArtifactPlane {
       const id = imported.artifact.id
       const recorded = await this.deps.index.record({
         ...indexMeta,
+        readerUserIds,
         id,
         mime,
         sizeBytes: imported.artifact.sizeBytes,

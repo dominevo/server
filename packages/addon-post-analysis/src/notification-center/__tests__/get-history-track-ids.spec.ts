@@ -96,13 +96,17 @@ describe('getHistory with trackIds', () => {
   it('needs a deviceId', async () => {
     const provider = await providerOver(WEEK, seedThree)
     await expect(
-      provider.getHistory({ filter: { trackIds: ['piece-a'], limit: 10 } }),
+      provider.getHistory({
+        caller: { userId: 'admin', isAdmin: true },
+        filter: { trackIds: ['piece-a'], limit: 10 },
+      }),
     ).rejects.toThrow('trackIds needs a deviceId')
   })
 
   it('answers the rows of the asked tracks only, with the retention horizon', async () => {
     const provider = await providerOver(WEEK, seedThree)
     const out = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
       filter: { deviceId: 7, trackIds: ['piece-a'], limit: 10 },
     })
     expect(out.entries.map((e) => e.ruleId).sort()).toEqual(['r1', 'r2'])
@@ -112,6 +116,7 @@ describe('getHistory with trackIds', () => {
   it('a null retention window means nothing was pruned', async () => {
     const provider = await providerOver(null, seedThree)
     const out = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
       filter: { deviceId: 7, trackIds: ['piece-a'], limit: 10 },
     })
     expect(out.trackHistory).toEqual({ historyFrom: null, truncated: false })
@@ -120,19 +125,23 @@ describe('getHistory with trackIds', () => {
   it('applies ruleId, since and until, and the limit after filtering', async () => {
     const provider = await providerOver(WEEK, seedThree)
     const byRule = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
       filter: { deviceId: 7, trackIds: ['piece-a'], ruleId: 'r2', limit: 10 },
     })
     expect(byRule.entries.map((e) => e.ruleId)).toEqual(['r2'])
     const since = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
       filter: { deviceId: 7, trackIds: ['piece-a'], since: 1_500, limit: 10 },
     })
     expect(since.entries.map((e) => e.ruleId)).toEqual(['r2'])
     const until = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
       filter: { deviceId: 7, trackIds: ['piece-a'], until: 1_500, limit: 10 },
     })
     expect(until.entries.map((e) => e.ruleId)).toEqual(['r1'])
     // The newest row of the camera is `other`; a limit applied before the track filter would lose both.
     const limited = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
       filter: { deviceId: 7, trackIds: ['piece-a'], limit: 1 },
     })
     expect(limited.entries).toHaveLength(1)
@@ -140,7 +149,10 @@ describe('getHistory with trackIds', () => {
 
   it('a call without trackIds is the unchanged path and carries no horizon', async () => {
     const provider = await providerOver(WEEK, seedThree)
-    const out = await provider.getHistory({ filter: { deviceId: 7, limit: 10 } })
+    const out = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
+      filter: { deviceId: 7, limit: 10 },
+    })
     expect(out.entries).toHaveLength(3)
     expect(out.trackHistory).toBeUndefined()
   })

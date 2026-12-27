@@ -590,7 +590,10 @@ describe('NotificationCenter', () => {
       const payload = outboxPayload(h.world, outboxIds(h.world)[0]!)
       expect(payload.delivery).toBe('device-event')
       expect(payload.subject.className).toBe('occupancy')
-      const { entries } = await provider.getHistory({ filter: { limit: 10 } })
+      const { entries } = await provider.getHistory({
+        caller: { userId: 'admin', isAdmin: true },
+        filter: { limit: 10 },
+      })
       expect(entries).toHaveLength(1)
       expect(entries[0]!.recordKind).toBe('device-event')
     })
@@ -933,7 +936,10 @@ describe('NotificationCenter', () => {
       )
       await waitForOutbox(h.world, 2)
 
-      const { entries } = await provider.getHistory({ filter: { limit: 100 } })
+      const { entries } = await provider.getHistory({
+        caller: { userId: 'admin', isAdmin: true },
+        filter: { limit: 100 },
+      })
       expect(entries).toHaveLength(2)
       // Newest fire first.
       expect(entries.map((e) => e.recordId)).toEqual([String(TEST_EV.b), String(TEST_EV.a)])
@@ -961,11 +967,20 @@ describe('NotificationCenter', () => {
       h.center.onObjectEventPersisted(makeEvent({ id: TEST_EV.e2, trackId: 't2', deviceId: 102 }))
       await waitForOutbox(h.world, 2)
 
-      const byRule = await provider.getHistory({ filter: { ruleId: rule.id, limit: 100 } })
+      const byRule = await provider.getHistory({
+        caller: { userId: 'admin', isAdmin: true },
+        filter: { ruleId: rule.id, limit: 100 },
+      })
       expect(byRule.entries).toHaveLength(2)
-      const byDevice = await provider.getHistory({ filter: { deviceId: 102, limit: 100 } })
+      const byDevice = await provider.getHistory({
+        caller: { userId: 'admin', isAdmin: true },
+        filter: { deviceId: 102, limit: 100 },
+      })
       expect(byDevice.entries.map((e) => e.deviceId)).toEqual([102])
-      const bounded = await provider.getHistory({ filter: { limit: 1 } })
+      const bounded = await provider.getHistory({
+        caller: { userId: 'admin', isAdmin: true },
+        filter: { limit: 1 },
+      })
       expect(bounded.entries).toHaveLength(1)
     })
 
@@ -1028,7 +1043,10 @@ describe('NotificationCenter', () => {
         await center2.start({ evaluation: false })
         const provider2 = center2.buildProvider()
 
-        const { entries } = await provider2.getHistory({ filter: { limit: 100 } })
+        const { entries } = await provider2.getHistory({
+          caller: { userId: 'admin', isAdmin: true },
+          filter: { limit: 100 },
+        })
         expect(entries[0]?.artifactIds).toEqual(['art-still'])
 
         const found = await provider2.resolveArtifactUrl({ artifactId: 'art-still' })

@@ -138,6 +138,7 @@ async function boot(answers: readonly OwnerAnswer[], options: BootOptions = {}):
     logger: capturingLogger(),
     records,
     eventBus: makeFakeEventBus().bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

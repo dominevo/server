@@ -35,6 +35,7 @@ function makeIndex(): NcArtifactIndex {
       return true
     },
     retentionMs: RETENTION_MS,
+    ruleOf: () => null,
     now: () => clock,
   })
 }

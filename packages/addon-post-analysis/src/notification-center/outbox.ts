@@ -47,6 +47,7 @@ import {
   type NcSystemEventKind,
   RECORD_QUERY_MAX,
   type RecordKindHandle,
+  type RecordRow,
   type JudgedNotificationContent,
   type NotificationClosedLines,
   type NcOccupancyCondition,
@@ -54,7 +55,12 @@ import {
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
-import { collectRecordPages, RANGE_FLOOR, type RecordPageQuery } from '../durable/query-pages.js'
+import {
+  type CollectedRows,
+  collectRecordPages,
+  RANGE_FLOOR,
+  type RecordPageQuery,
+} from '../durable/query-pages.js'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcOutboxGroup } from './grouped/grouped-payload.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
@@ -70,6 +76,7 @@ import {
 import type { ReviewJudged } from './review-set.js'
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
+import { type MayReadRow, type OwnedRow, storedOwnedRow } from './readable-history.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
 import type {
   NcCoverCandidate,
@@ -662,7 +669,14 @@ export interface NcOutboxPayload {
     readonly ruleName: string
     readonly winnerRowId: string
     readonly at: number
+    /** The winner's {@link NcOutboxPayload.gateOwner}. */
+    readonly gateOwner?: string
   }
+  /**
+   * The owner of a personal rule with a service condition, frozen at the fire (planning#1662): the
+   * history tells nobody else of this row (`readable-history.ts`). Absent = the rule had none.
+   */
+  readonly gateOwner?: string
   /**
    * The cooldown window this fire CONSUMED, frozen only when a confirm gate
    * could later cancel the delivery.
@@ -1708,9 +1722,14 @@ export class NcOutbox {
    * them alike. Rows already `sent` / `dead` are not touched. Returns how many were discarded.
    *
    * Two sources: the rows in memory, and the rows the store still calls `pending` that this
-   * process never loaded (see {@link discardStoredPending}).
+   * process never loaded (see {@link discardStoredPending}). `mayCount`: the rows the answer may
+   * speak of; the others are discarded all the same.
    */
-  async discardPending(ruleId: string | undefined, reason: string): Promise<number> {
+  async discardPending(
+    ruleId: string | undefined,
+    reason: string,
+    mayCount: (row: OwnedRow) => boolean = () => true,
+  ): Promise<number> {
     const now = this.now()
     const dead: NcOutboxEntry[] = []
     const originals = new Map<string, NcOutboxEntry>()
@@ -1742,7 +1761,10 @@ export class NcOutbox {
       }
       throw err
     }
-    return dead.length + (await this.discardStoredPending(ruleId, reason, now))
+    return (
+      dead.filter(mayCount).length +
+      (await this.discardStoredPending(ruleId, reason, now, mayCount))
+    )
   }
 
   /**
@@ -1767,6 +1789,7 @@ export class NcOutbox {
     ruleId: string | undefined,
     reason: string,
     now: number,
+    mayCount: (row: OwnedRow) => boolean,
   ): Promise<number> {
     let discarded = 0
     // ONE keyset walk over the store's pending rows: a row this process cannot parse stays
@@ -1792,7 +1815,7 @@ export class NcOutbox {
       }
       if (dead.length > 0) {
         await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
-        discarded += dead.length
+        discarded += dead.filter(mayCount).length
       }
       if (result.nextCursor === null) break
       cursor = result.nextCursor
@@ -2463,36 +2486,50 @@ export class NcOutbox {
   }
 
   /**
-   * Walk a query newest-first until `limit` rows are taken. A tombstone takes no place in the
-   * page, so a window full of deleted rows still gives a full page. `truncated`: the limit stopped the
-   * walk before the store ran out.
+   * Walk a query newest-first until `limit` rows are taken. A tombstone takes no place, so a window
+   * full of deleted rows still gives a full page, and neither does a row `mayRead` refuses. The
+   * store's own cursor carries the walk, in pages of one size whatever `limit` is. `truncated`: the
+   * limit stopped the walk before the store ran out.
    */
-  private async collectEntries(
+  private async walkRows(
     q: RecordPageQuery,
     limit: number,
-  ): Promise<{ readonly entries: NcOutboxEntry[]; readonly truncated: boolean }> {
-    const entries: NcOutboxEntry[] = []
-    let taken = 0
+    mayRead?: MayReadRow,
+  ): Promise<CollectedRows<DurableLedgerBody>> {
+    const rows: RecordRow<DurableLedgerBody>[] = []
     let cursor: string | undefined
     for (;;) {
-      if (taken >= limit) return { entries, truncated: true }
+      if (rows.length >= limit) return { rows, truncated: true }
       const page = await this.rows.query({
         ...q,
         limit: RECORD_QUERY_MAX,
         ...(cursor !== undefined ? { cursor } : {}),
       })
       for (const row of page.records) {
-        // A tombstone takes no place; a row that parses as nothing else still counts toward the
-        // limit, as it always did (the read's reach is what the store returned).
+        // A row that parses as nothing else still counts toward the limit, as it always did (the
+        // read's reach is what the store returned).
         if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
-        taken += 1
-        const entry = rowToEntry(row.id, row.data)
-        if (entry !== null) entries.push(entry)
-        if (taken >= limit) return { entries, truncated: true }
+        const entryOf = (): NcOutboxEntry | null => rowToEntry(row.id, row.data)
+        if (mayRead?.(storedOwnedRow(row.data), entryOf) === false) continue
+        rows.push(row)
+        if (rows.length >= limit) return { rows, truncated: true }
       }
-      if (page.nextCursor === null) return { entries, truncated: false }
+      if (page.nextCursor === null) return { rows, truncated: false }
       cursor = page.nextCursor
     }
+  }
+
+  /** {@link walkRows}, as entries. */
+  private async collectEntries(
+    q: RecordPageQuery,
+    limit: number,
+    mayRead?: MayReadRow,
+  ): Promise<{ readonly entries: NcOutboxEntry[]; readonly truncated: boolean }> {
+    const { rows, truncated } = await this.walkRows(q, limit, mayRead)
+    const entries = rows
+      .map((row) => rowToEntry(row.id, row.data))
+      .filter((entry): entry is NcOutboxEntry => entry !== null)
+    return { entries, truncated }
   }
 
   /** Rows updated in the last `sinceMs` window — cooldown seeding at boot. */
@@ -2536,8 +2573,14 @@ export class NcOutbox {
    * to the store; the in-memory `pending` map is deliberately NOT consulted
    * (terminal sent / dead rows live only in the store). A store
    * error is logged and rethrown: an empty page would read as "no history".
+   *
+   * `mayRead`: the rows this reader may be told of. The others are walked past, so the page is what
+   * it would be without them.
    */
-  async queryHistory(query: NcHistoryQuery): Promise<readonly NcOutboxEntry[]> {
+  async queryHistory(
+    query: NcHistoryQuery,
+    mayRead?: MayReadRow,
+  ): Promise<readonly NcOutboxEntry[]> {
     // Every combination of the three filters has its own index ending in
     // `createdAt` (`nc-durable-record-kinds.ts`), so the fire time is always
     // the range AND the order: each answer is newest-first by construction. A
@@ -2564,6 +2607,7 @@ export class NcOutbox {
             desc: true,
           },
           query.limit,
+          mayRead,
         )
         merged.push(...entries)
       }
@@ -2588,18 +2632,20 @@ export class NcOutbox {
    * Every delivery row of ONE camera about one of `trackIds`, newest first, in every lifecycle
    * state. Served by the `deviceId` + fire-time index and filtered on the row's `trackId`. A store
    * error is logged and rethrown (an empty list would read as "never notified"); a scan that hits
-   * {@link NC_OUTBOX_RECENT_QUERY_LIMIT} says so.
+   * {@link NC_OUTBOX_RECENT_QUERY_LIMIT} says so. A row `mayRead` refuses counts for neither the
+   * ceiling nor the reach.
    */
   async queryTrackHistory(
     deviceId: number,
     trackIds: readonly string[],
+    mayRead?: MayReadRow,
   ): Promise<TrackHistoryRead> {
     const wanted = new Set(trackIds)
     try {
-      const { rows, truncated } = await collectRecordPages(
-        this.rows,
+      const { entries: scanned, truncated } = await this.collectEntries(
         { where: { deviceId, createdAt: { gte: RANGE_FLOOR } }, desc: true },
         NC_OUTBOX_RECENT_QUERY_LIMIT,
+        mayRead,
       )
       if (truncated) {
         this.logger.warn('track history scan hit its limit — older rows were not read', {
@@ -2609,10 +2655,7 @@ export class NcOutbox {
       }
       const entries: NcOutboxEntry[] = []
       let oldestScanned: number | null = null
-      for (const row of rows) {
-        if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
-        const entry = rowToEntry(row.id, row.data)
-        if (entry === null) continue
+      for (const entry of scanned) {
         if (oldestScanned === null || entry.createdAt < oldestScanned)
           oldestScanned = entry.createdAt
         if (entry.trackId !== undefined && wanted.has(entry.trackId)) entries.push(entry)
@@ -2682,29 +2725,31 @@ export class NcOutbox {
    * newest-first on the `created` index, read page by page (a records page
    * carries the whole row; there is no column projection), at most
    * `limit` rows. `sinceMs: null` = no lower bound (the operator keeps the
-   * outbox forever); `limit` still bounds the read.
+   * outbox forever); `limit` still bounds the read. A deleted delivery and a row `mayRead` refuses
+   * are walked past: they count for neither the bound nor the reach.
    *
    * Unlike {@link queryHistory} this THROWS on a store error: its caller
    * answers "which rules did not run", and an empty page from a failed read
    * would answer "none of them did" (D393).
    */
-  async queryLastRunRows(sinceMs: number | null, limit: number): Promise<NcLastRunRead> {
-    const { rows } = await collectRecordPages(
-      this.rows,
+  async queryLastRunRows(
+    sinceMs: number | null,
+    limit: number,
+    mayRead?: MayReadRow,
+  ): Promise<NcLastRunRead> {
+    const { rows, truncated } = await this.walkRows(
       { where: { createdAt: { gte: sinceMs ?? RANGE_FLOOR } }, desc: true },
       limit,
+      mayRead,
     )
     const out: NcLastRunRow[] = []
     let malformed = 0
-    // Over the RAW rows, malformed included: the read's reach is what the
-    // store returned, not what survived the guard.
+    // Malformed rows included: the read's reach is what the store returned, not what survived the
+    // guard.
     let oldestReadAt: number | null = null
     for (const row of rows) {
       const at = Number(row.data['createdAt'])
       if (Number.isFinite(at) && (oldestReadAt === null || at < oldestReadAt)) oldestReadAt = at
-      // A deleted delivery's tombstone is not malformed and not a run: it is skipped silently, so
-      // a rule's last run is its newest NON-deleted row (the person removed the others).
-      if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
       // A row another rule replaced ended `sent` but nothing reached the person (planning#1481):
       // it is no run, so a rule whose only rows were replaced is absent, never "sent".
       if (isReplacedPayload(row.data['payload'])) continue
@@ -2717,7 +2762,7 @@ export class NcOutbox {
         meta: { malformed, read: rows.length },
       })
     }
-    return { rows: out, truncated: rows.length >= limit, oldestReadAt }
+    return { rows: out, truncated, oldestReadAt }
   }
 
   /** The `onSent` hook: its failure never reaches the delivery. */
@@ -2917,6 +2962,7 @@ export class NcOutbox {
       ruleName: verdict.by.ruleName,
       winnerRowId: verdict.winnerRowId,
       at: now,
+      ...(verdict.by.gateOwner === undefined ? {} : { gateOwner: verdict.by.gateOwner }),
     }
     const replaced: NcOutboxEntry = {
       ...entry,

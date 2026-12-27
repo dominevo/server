@@ -24,6 +24,7 @@ import {
   ncMediaPolicyError,
 } from '@dominevo/types'
 import type { NcRuleFamilyGuardContext } from './rule-family-guard.js'
+import { mergedConditions } from './service-value-merge.js'
 
 export class NcMediaPolicyRefusal extends Error {
   readonly reason: string
@@ -69,7 +70,10 @@ export function guardPatchMedia(
   judge(
     {
       delivery: patch.delivery ?? existing.delivery,
-      conditions: patch.conditions ?? existing.conditions,
+      conditions:
+        patch.conditions === undefined
+          ? existing.conditions
+          : mergedConditions(patch.conditions, existing.conditions),
       media: patch.media,
     },
     ctx,

@@ -59,6 +59,7 @@ import type { NcRaiseCentreDeps } from './raise/centre-deps.js'
 import type { ContentSetBlobs, ReviewSetBlobs } from './review-set-store.js'
 import type { NcSummaryPorts } from './summary/summary-producer.js'
 import type { TimelapseRenderPorts } from './timelapse/timelapse-renderer.js'
+import type { NcServicesDoor } from './services-door.js'
 import type {
   AlarmArmMode,
   AlarmState,
@@ -714,6 +715,12 @@ export interface NotificationCenterDeps {
   readonly readSiteModes?: () => Promise<SiteModesReading>
   /** Rings when the season or holiday changed (`site-modes.changed`); returns its unsubscribe. */
   readonly subscribeSiteModesChanged?: (onChange: () => void) => () => void
+  /** The hub's `services`, read as the owner of a rule. Absent ⇒ every `serviceValue` gate is not known. */
+  readonly services?: NcServicesDoor
+  /** Rings with the payload of `service.changed`; returns its unsubscribe. */
+  readonly subscribeServiceChanged?: (onChange: (data: unknown) => void) => () => void
+  /** Rings when the services door, or an add-on that offers a service, comes up. */
+  readonly subscribeServicesReady?: (onReady: () => void) => () => void
   readonly alertReconcileIntervalMs?: number
   readonly drainIntervalMs?: number
   readonly ruleReloadIntervalMs?: number

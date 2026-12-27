@@ -27,6 +27,7 @@ import {
 import type { NcIncomingEvent } from './event-intake.js'
 import type { NcLinkedStills } from './linked-stills.js'
 import type { NcLinkedStillsRequest } from './live-intake.js'
+import { isPersonallyGated } from './service-value-privacy.js'
 import { type NcRuleSubject, subjectFromSensorEvent } from './rule-engine.js'
 import { dwellRuleIsGated } from './sensor-dwell-gate.js'
 import type { SensorDwellStore } from './sensor-dwell-store.js'
@@ -528,15 +529,17 @@ export class NcSensorDwellWatch {
     if (result === undefined) return
     await this.persist(result.episode)
     if (result.change !== 'reopened') return
-    this.deps.logger.info('sensor dwell gate closed long enough: the next pass notifies again', {
-      tags: { deviceId: episode.sensorId },
-      meta: {
-        ruleId: entry.rule.id,
-        since: result.episode.since,
-        gateEpoch: result.episode.gateEpoch,
-        dryMs: DWELL_GATE_DRY_MS,
-      },
-    })
+    if (!isPersonallyGated(entry.rule)) {
+      this.deps.logger.info('sensor dwell gate closed long enough: the next pass notifies again', {
+        tags: { deviceId: episode.sensorId },
+        meta: {
+          ruleId: entry.rule.id,
+          since: result.episode.since,
+          gateEpoch: result.episode.gateEpoch,
+          dryMs: DWELL_GATE_DRY_MS,
+        },
+      })
+    }
     this.arm(result.episode)
   }
 
@@ -594,14 +597,14 @@ export class NcSensorDwellWatch {
     const gateKey = dwellEpisodeKey(episode.ruleId, episode.sensorId)
     if (gate !== true) {
       // Said once per state change, not every tick (the tick retries silently).
-      if (this.gateSkipLogged.get(gateKey) !== gate) {
-        this.gateSkipLogged.set(gateKey, gate)
-        this.deps.logger.info(
-          gate === false
-            ? 'sensor dwell fire skipped: a gate reads false'
-            : 'sensor dwell fire skipped: a gate could not be read',
-          { tags, meta: { ruleId: entry.rule.id, retry: 'next tick' } },
-        )
+      const isSaid = this.gateSkipLogged.has(gateKey)
+      const isChanged = this.gateSkipLogged.get(gateKey) !== gate
+      this.gateSkipLogged.set(gateKey, gate)
+      if (isPersonallyGated(entry.rule) ? !isSaid : isChanged) {
+        this.deps.logger.info(`sensor dwell fire skipped: ${gateSkipWords(entry.rule, gate)}`, {
+          tags,
+          meta: { ruleId: entry.rule.id, retry: 'next tick' },
+        })
       }
       if (episode.firedCount > 0) await this.applyGate(entry, episode, gate)
       return
@@ -765,4 +768,9 @@ export class NcSensorDwellWatch {
       })
     }
   }
+}
+
+function gateSkipWords(rule: NcRule, gate: boolean | null): string {
+  if (isPersonallyGated(rule)) return 'the rule does not apply now'
+  return gate === false ? 'a gate reads false' : 'a gate could not be read'
 }

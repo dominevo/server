@@ -93,6 +93,7 @@ export async function bootSensorWiring(
     records: makeFakeRecords().records,
     logger,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

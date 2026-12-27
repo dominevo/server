@@ -40,6 +40,7 @@ import { NcRuleAiStore } from './rule-ai-store.js'
 import { NcRuleHealthMonitor } from './rule-health.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import type { NcServiceValueCache } from './service-value-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcStateSummaryService } from './state-summary/state-summary-service.js'
 import { NcSummaryStore } from './summary/summary-store.js'
@@ -134,6 +135,7 @@ export interface SystemEventsHost {
   readonly rules: NcRuleStore
   readonly sceneStates: NcSceneStateCache
   readonly deviceReadings: NcDeviceReadingCache
+  readonly serviceValues: NcServiceValueCache
   readonly stateSummary: NcStateSummaryService
   readonly summaryRules: NcSummaryStore
   readonly timelapseRules: TimelapseStore
@@ -722,6 +724,8 @@ async function reloadRulesPass(host: SystemEventsHost): Promise<void> {
   await host.deviceStates.refresh()
   // …and the numbers the `deviceReading` gates compare, for the same reason.
   await host.deviceReadings.refresh()
+  // …and the service values whose time is over, which is also what makes a dropped event only late.
+  await host.serviceValues.refresh()
   // …and the device directory, on the same tick and for the same reason: a
   // camera adopted after the last refresh must be able to report itself
   // offline, and one that was renamed must say its new name. Bounded

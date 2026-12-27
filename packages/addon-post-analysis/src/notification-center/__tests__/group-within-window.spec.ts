@@ -246,7 +246,9 @@ describe('a system rule groups deliveries that arrive within a few seconds', () 
     expect(box.sent).toHaveLength(4)
     expect(box.sent[3]?.title).toBe('2 devices back online')
 
-    const history = await box.center.buildProvider().getHistory({ filter: { ruleId, limit: 50 } })
+    const history = await box.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { ruleId, limit: 50 } })
     const folded = history.entries.filter((entry) => entry.groupedInto !== undefined)
     expect(folded).toHaveLength(8)
     expect(folded.every((entry) => entry.status === 'sent')).toBe(true)
@@ -284,7 +286,9 @@ describe('a system rule groups deliveries that arrive within a few seconds', () 
     await box.center.runDrainTickForTest()
     expect(box.sent).toHaveLength(1)
 
-    const history = await box.center.buildProvider().getHistory({ filter: { ruleId, limit: 50 } })
+    const history = await box.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { ruleId, limit: 50 } })
     const folded = history.entries.filter((entry) => entry.groupedInto !== undefined)
     expect(folded).toHaveLength(2)
     for (const entry of folded) {

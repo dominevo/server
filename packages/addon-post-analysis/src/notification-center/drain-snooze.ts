@@ -25,6 +25,7 @@ import { buildSnoozeDigest, digestTargets } from './snooze-digest.js'
 import { canSetGlobal } from './snooze-policy.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import type { NcSnoozeVerdict, NcSnoozeVerdictSuppressed } from './snooze-verdict.js'
+import { assertGateOwner } from './service-value-privacy.js'
 import { snoozeCoverage, snoozeVerdict } from './snooze-verdict.js'
 import { NcTextCatalog } from './text-catalog.js'
 import type { IScopedLogger, NcSnooze, NcSnoozeInput } from '@dominevo/types'
@@ -371,6 +372,10 @@ export async function createSnooze(
     // believes the household is silent and is not has the same problem as one
     // who cannot end a silence.
     if (!allowed) throw new Error('forbidden: this snooze may not be made global')
+    // Unless the owner lets everybody silence the rule for all.
+    if (input.scope === 'rule' && rule?.snoozeAllowGlobal !== true) {
+      assertGateOwner(rule, caller.userId, 'silences it for everybody')
+    }
   }
   const snooze = await host.snoozes.create({
     userId: caller.userId,

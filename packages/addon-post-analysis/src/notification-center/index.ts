@@ -171,6 +171,7 @@ import { NcDeviceMuteStore } from './device-mute-store.js'
 import { NcPruneLedger, type NcPruneRecord } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import { NcServiceValueCache } from './service-value-cache.js'
 import { NcDeviceReportProducer } from './device-report/device-report-producer.js'
 import { NcDeviceReportStore } from './device-report/device-report-store.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
@@ -363,6 +364,7 @@ import {
   NC_SYSTEM_DEVICE_ID,
   isCoolingDown,
   type NcDeviceReadingLookup,
+  type NcServiceGateLookup,
   type NcDeviceStateLookup,
   type NcEvaluation,
   type NcPackagePhase,
@@ -465,6 +467,14 @@ import { NcContentAnswersStore } from './content-answers-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
 import { NcAudienceGate } from './audience/audience-gate.js'
 import { mayReadRow } from './audience/concerns.js'
+import {
+  type MayReadRow,
+  mayReadDelivery,
+  readableRuleIds,
+  type RuleById,
+} from './readable-history.js'
+import { gateOwnerOf } from './service-value-privacy.js'
+import { deliverWithheld, withheldLogger } from './withheld-logger.js'
 import { closedMoreWords, drawnContent, moreRowsText } from './drawn-content.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
@@ -624,6 +634,8 @@ export class NotificationCenter implements NcEventConsumer {
   private readonly deviceStates: NcDeviceStateCache
   /** Slices the `deviceReading` rule gate reads. Refreshed on the reload tick. */
   private readonly deviceReadings: NcDeviceReadingCache
+  /** The values the `serviceValue` rule gate reads, each as the owner of its rule (D1301). */
+  readonly serviceValues: NcServiceValueCache
   /** Scene verdicts + latches the `scene` rule gate reads. Same contract as
    *  {@link deviceStates}: refreshed on the reload tick and on the provider's
    *  in-process edge tap, read with no I/O on the persist hook (D49). */
@@ -1153,6 +1165,8 @@ export class NotificationCenter implements NcEventConsumer {
   /** The site a rule schedule's sun times resolve against; refreshed off the event path. */
   private readonly scheduleSiteCache: ScheduleSiteCache
   private unsubscribeSiteModes: (() => void) | null = null
+  private unsubscribeServices: (() => void) | null = null
+  private unsubscribeServicesReady: (() => void) | null = null
 
   /** The cached site for schedule evaluation; undefined = every window reads its clock minutes. */
   scheduleSite(): TimeSite | undefined {
@@ -1166,7 +1180,7 @@ export class NotificationCenter implements NcEventConsumer {
 
   constructor(deps: NotificationCenterDeps) {
     this.deps = deps
-    this.logger = deps.logger
+    this.logger = withheldLogger(deps.logger, () => this.rulesInMemory())
     this.scheduleSiteCache = new ScheduleSiteCache(
       deps.readSiteReading,
       deps.logger,
@@ -1252,6 +1266,7 @@ export class NotificationCenter implements NcEventConsumer {
           stateLookup: (read) => this.deviceStateLookup(read),
           noteState: (id, state) => this.deviceStates.note(id, state),
           noteSlices: (id, slices) => this.deviceReadings.note(id, slices),
+          serviceGate: (condition, owner) => this.serviceValues.gateOf(condition, owner),
         }),
       ...(deps.linkedCamerasOf !== undefined ? { linkedCamerasOf: deps.linkedCamerasOf } : {}),
       unmutedCameras: (cameraIds) => this.unmutedCameras(cameraIds),
@@ -1295,7 +1310,8 @@ export class NotificationCenter implements NcEventConsumer {
       windowScope: (rule) => this.alarmWindowScope(rule),
       // Spec §5: the record is written at OPEN, best-effort and off the chain.
       record: (window) => {
-        void this.groupStore.recordOpen(window)
+        const rule = this.rules.get(window.ruleId)
+        void this.groupStore.recordOpen(window, rule === null ? undefined : gateOwnerOf(rule))
       },
     })
     this.liveness = new NcLivenessLedger({
@@ -1460,6 +1476,11 @@ export class NotificationCenter implements NcEventConsumer {
     this.deviceReadings = new NcDeviceReadingCache({
       logger: this.logger.child('device-reading'),
       ...(deps.readSensorSlices !== undefined ? { readSlices: deps.readSensorSlices } : {}),
+      ...(deps.now !== undefined ? { now: deps.now } : {}),
+    })
+    this.serviceValues = new NcServiceValueCache({
+      logger: this.logger.child('service-value'),
+      ...(deps.services !== undefined ? { services: deps.services } : {}),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
     this.sceneStates = new NcSceneStateCache({
@@ -1749,7 +1770,7 @@ export class NotificationCenter implements NcEventConsumer {
         return raiseAddonState.isGone(raise.addonId, raise.sourceListed)
       },
       logger: this.logger.child('outbox'),
-      deliver: (entry) => this.dispatcher.deliver(entry),
+      deliver: (entry) => deliverWithheld(entry, () => this.dispatcher.deliver(entry)),
       targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
@@ -2237,6 +2258,9 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceReadings() {
         return self.deviceReadings
       },
+      get serviceValues() {
+        return self.serviceValues
+      },
       seedCooldowns: (rows) => self.seedCooldowns(rows),
       get actionCatalog() {
         return self.actionCatalog
@@ -2283,6 +2307,12 @@ export class NotificationCenter implements NcEventConsumer {
     this.unsubscribeSiteModes?.()
     this.unsubscribeSiteModes =
       this.deps.subscribeSiteModesChanged?.(() => void this.scheduleSiteCache.refresh()) ?? null
+    this.unsubscribeServices?.()
+    this.unsubscribeServices =
+      this.deps.subscribeServiceChanged?.((data) => void this.serviceValues.changed(data)) ?? null
+    this.unsubscribeServicesReady?.()
+    this.unsubscribeServicesReady =
+      this.deps.subscribeServicesReady?.(() => void this.serviceValues.askUnknown()) ?? null
     this.startReviewSweep()
     return runStart(this.bootLifecycleHost(), opts)
   }
@@ -2361,6 +2391,10 @@ export class NotificationCenter implements NcEventConsumer {
   async stop(): Promise<void> {
     this.unsubscribeSiteModes?.()
     this.unsubscribeSiteModes = null
+    this.unsubscribeServices?.()
+    this.unsubscribeServices = null
+    this.unsubscribeServicesReady?.()
+    this.unsubscribeServicesReady = null
     if (this.reviewSweepTimer !== null) clearInterval(this.reviewSweepTimer)
     this.reviewSweepTimer = null
     return runStop(this.bootLifecycleHost())
@@ -2663,17 +2697,29 @@ export class NotificationCenter implements NcEventConsumer {
     ownTargetIds: () => Promise<readonly string[]>,
     query: OwnHistoryQuery,
   ): Promise<OwnHistoryPage> {
-    const hidden = new Set<string>()
+    const reader = query.viewerUserId
+    const ruleOf: RuleById = (id) => this.rules.get(id)
+    // Everybody's history says nothing of a rule this reader is not told of, so naming it asks nothing.
+    const ruleIds =
+      query.allTargets === true && query.ruleIds !== undefined
+        ? readableRuleIds(query.ruleIds, reader ?? null, ruleOf)
+        : query.ruleIds
+    if (ruleIds?.length === 0) return Promise.resolve({ entries: [], truncated: false })
     return listOwnHistory(
       {
         ownTargetIds,
-        isHidden: (rowId) => hidden.has(rowId),
-        readBatch: async (batch) => {
-          const rows = await this.outbox.queryHistory(toStoreQuery(batch))
+        readBatch: async (batch, own) => {
+          const mayRead: MayReadRow = (row, entryOf) => {
+            // what reached a target of theirs is told, whose ever the rule is
+            if (!own.has(row.targetId) && !mayReadDelivery(row, reader ?? null, ruleOf))
+              return false
+            const entry = entryOf()
+            return entry === null || mayReadRow(entry, reader)
+          }
+          const rows = await this.outbox.queryHistory(toStoreQuery(batch), mayRead)
           const mapped: NcHistoryEntry[] = []
           for (const row of rows) {
             try {
-              if (!mayReadRow(row, query.viewerUserId)) hidden.add(row.id)
               mapped.push(outboxEntryToHistory(this.texts, row))
             } catch {
               this.logger.debug('listOwnHistory: skipping malformed outbox row', {
@@ -2684,7 +2730,7 @@ export class NotificationCenter implements NcEventConsumer {
           return mapped
         },
       },
-      query,
+      ruleIds === undefined ? query : { ...query, ruleIds },
     )
   }
 
@@ -2836,6 +2882,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get deviceReadings() {
         return self.deviceReadings
+      },
+      get serviceValues() {
+        return self.serviceValues
       },
       get sceneWatchSignature() {
         return self.sceneWatchSignature
@@ -3111,6 +3160,9 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceReadings() {
         return self.deviceReadings
       },
+      get serviceValues() {
+        return self.serviceValues
+      },
       get stateSummary() {
         return self.stateSummary
       },
@@ -3145,6 +3197,9 @@ export class NotificationCenter implements NcEventConsumer {
   private rulesProviderHost(): RulesProviderHost {
     const self = this
     return {
+      get serviceValues() {
+        return self.serviceValues
+      },
       get actionRunner() {
         return self.actionRunner
       },
@@ -3165,8 +3220,9 @@ export class NotificationCenter implements NcEventConsumer {
         return self.deviceMutes
       },
       dryRun: (rule, lookbackMinutes) => self.dryRun(rule, lookbackMinutes),
+      // Who changed which rule is for the log, whatever the rule waits on.
       get logger() {
-        return self.logger
+        return self.deps.logger
       },
       mutateAlarmProfile: (run) => self.mutateAlarmProfile(run),
       get now() {
@@ -3794,6 +3850,9 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceReadings() {
         return self.deviceReadings
       },
+      get serviceValues() {
+        return self.serviceValues
+      },
       get zoneOwners() {
         return self.zoneOwners
       },
@@ -4074,6 +4133,9 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceReadings() {
         return self.deviceReadings
       },
+      get serviceValues() {
+        return self.serviceValues
+      },
       get actionCatalog() {
         return self.actionCatalog
       },
@@ -4111,8 +4173,23 @@ export class NotificationCenter implements NcEventConsumer {
    * is written at open and sealed at close (D692), so a window in progress is in
    * the answer too, with `sealed: false`.
    */
-  async listTrackGroups(query: NcGroupQuery = {}): Promise<readonly NcGroupRecord[]> {
-    return this.groupStore.list(query)
+  async listTrackGroups(
+    query: NcGroupQuery = {},
+    userId: string | null = null,
+  ): Promise<readonly NcGroupRecord[]> {
+    const kept = await this.groupStore.list(query, ({ ruleId, gateOwner }) =>
+      mayReadDelivery(
+        { ruleId, payload: gateOwner === undefined ? {} : { gateOwner } },
+        userId,
+        (id) => this.rules.get(id),
+      ),
+    )
+    return kept.map(({ gateOwner: _owner, ...record }) => record)
+  }
+
+  /** The rules as read so far; none while the centre is being built. */
+  private rulesInMemory(): readonly NcRule[] {
+    return this.rules?.list() ?? []
   }
 
   /**
@@ -4545,8 +4622,10 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /** `nc.discardPending` — every pending delivery of the rule (or of every rule) becomes dead. */
-  discardPending(ruleId: string | undefined): Promise<number> {
-    return this.outbox.discardPending(ruleId, 'discarded by operator')
+  discardPending(ruleId: string | undefined, userId: string): Promise<number> {
+    return this.outbox.discardPending(ruleId, 'discarded by operator', (row) =>
+      mayReadDelivery(row, userId, (id) => this.rules.get(id)),
+    )
   }
 
   private reloadTexts(): Promise<void> {
@@ -4691,13 +4770,16 @@ export class NotificationCenter implements NcEventConsumer {
       get now() {
         return self.now
       },
-      occupancyDryRun: (rule, occupancy, lookup, zoneLookup, sceneLookup, readings) =>
-        self.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup, readings),
+      occupancyDryRun: (rule, occupancy, lookup, zoneLookup, sceneLookup, readings, services) =>
+        self.occupancyDryRun(rule, occupancy, lookup, zoneLookup, sceneLookup, readings, services),
       get sceneStates() {
         return self.sceneStates
       },
       get deviceReadings() {
         return self.deviceReadings
+      },
+      get serviceValues() {
+        return self.serviceValues
       },
       get zoneOwners() {
         return self.zoneOwners
@@ -4720,6 +4802,7 @@ export class NotificationCenter implements NcEventConsumer {
     zoneLookup: NcZoneOwnerLookup,
     sceneLookup: NcSceneStateLookup,
     readings: NcDeviceReadingLookup,
+    services: NcServiceGateLookup,
   ): Promise<readonly NcTestResult[]> {
     return runOccupancyDryRun(
       this.dryRunHost(),
@@ -4729,6 +4812,7 @@ export class NotificationCenter implements NcEventConsumer {
       zoneLookup,
       sceneLookup,
       readings,
+      services,
     )
   }
 }

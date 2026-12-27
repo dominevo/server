@@ -2251,6 +2251,8 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-artifacts'),
         release: (ownerRecordId) => releaseNcMedia(releaseDeps, ownerRecordId),
         retentionMs: shelfWindows.artifactShelfMs,
+        // Read at call time: the centre is built after this index.
+        ruleOf: (ruleId) => this.notificationCenter?.ruleStore.get(ruleId) ?? null,
       })
       this.ncArtifactIndex = index
       const peerBytes = this.ctx.peerBytes
@@ -4062,15 +4064,17 @@ export default class PipelineAnalyticsAddon
         })
       },
       // The grouped-burst record — the data half of the timeline's group card.
-      listTrackGroups: (query) => center.listTrackGroups(query),
+      listTrackGroups: (query, userId) => center.listTrackGroups(query, userId),
       // The synthetic producer's ONE outside dependency: a photograph of the
       // camera, taken now. `force` is deliberately NOT set — a background
       // caller must never walk past a battery camera's sleep gate, and an
       // operator pressing Test is not a reason to wake a doorbell.
       scheduleSite: () => center.scheduleSite(),
       readDeviceReading: (condition) => center.readDeviceReading(condition),
-      injectTestEvent: (input) =>
+      serviceValues: center.serviceValues,
+      injectTestEvent: (input, testedBy) =>
         center.injectTestEvent(input, {
+          testedBy,
           getSnapshot: (deviceId) => api.snapshot.getSnapshot.query({ deviceId }),
         }),
       // A STATE-SUMMARY rule's test (D698): the summary built now, enqueued —
@@ -4117,7 +4121,7 @@ export default class PipelineAnalyticsAddon
       alarm: center.alarmActions(),
       // What the deleted-device / deleted-target prune did — the banner's source.
       listPrunes: () => center.listPrunes(),
-      discardPending: (ruleId) => center.discardPending(ruleId),
+      discardPending: (ruleId, userId) => center.discardPending(ruleId, userId),
       cancelRuleDeliveries: (ruleId) => center.cancelRuleDeliveries(ruleId),
       ruleStatus: {
         forRule: (rule) => center.ruleStatusFor(rule),

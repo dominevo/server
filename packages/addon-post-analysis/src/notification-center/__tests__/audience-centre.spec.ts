@@ -477,7 +477,9 @@ describe('a raise about what an addon limits', () => {
     const world = await open()
     await raise(world, 'phone-ann', ['film-r'])
     await drain(world)
-    const { entries } = await world.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    const { entries } = await world.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
     expect(entries).toMatchObject([{ targetId: 'phone-ann', status: 'sent', ruleName: 'Library' }])
     expect(JSON.stringify(entries)).not.toContain('Secret')
   })
@@ -532,7 +534,9 @@ describe('a rule on the event of an addon that limits', () => {
     await settle(world)
     expect(world.sent).toMatchObject([{ targetId: 'phone-ann', title: 'Secret Film' }])
     expect(await historyOf(world, 'kid')).toEqual([])
-    const { entries } = await world.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    const { entries } = await world.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
     expect(entries).toHaveLength(1)
     expect(JSON.stringify(entries)).not.toContain('Secret')
   })
@@ -569,7 +573,9 @@ describe('a rule on the event of an addon that limits', () => {
     await queued(world, 1)
     // Never drained: the row is read as it was queued.
     expect(await historyOf(world, 'ann')).toEqual([])
-    const { entries } = await world.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    const { entries } = await world.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
     expect(entries).toHaveLength(1)
     expect(JSON.stringify(entries)).not.toContain('Secret')
   })

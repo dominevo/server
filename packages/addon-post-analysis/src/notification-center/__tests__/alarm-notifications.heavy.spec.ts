@@ -758,7 +758,9 @@ describe('arm and disarm', () => {
     await vi.waitFor(() => {
       expect(h.rows()).toHaveLength(1)
     })
-    const { entries } = await h.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    const { entries } = await h.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
     expect(entries[0]?.subject.systemEvent?.kind).toBe('alarm-arming')
     // No rule is gated on `armed_away` in this harness, so the body is the
     // list line that says so. The countdown is in the TITLE.
@@ -1092,7 +1094,9 @@ describe('arm blocking on open contacts', () => {
     // …and it renders, in a language, naming the sensor. A key with no
     // sentence behind it delivers a title and an empty line — which is exactly
     // how the arm announcement shipped broken once already.
-    const { entries } = await h.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    const { entries } = await h.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
     expect(entries[0]?.subject.systemEvent?.kind).toBe('alarm-arm-refused')
     expect(entries[0]?.subject.systemEvent?.body).toBe(
       'Open:\n• Finestra porch\nTap “Arm anyway” to arm with them excluded.',
@@ -1118,7 +1122,9 @@ describe('arm blocking on open contacts', () => {
     expect(se?.titleKey).toBe('system.alarm-check-failed.title.away')
     // The state the arm LANDS in, not the disarmed it left.
     expect(se?.data).toMatchObject({ state: 'arming', previous: 'arming' })
-    const { entries } = await h.center.buildProvider().getHistory({ filter: { limit: 10 } })
+    const { entries } = await h.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
     expect(entries[0]?.subject.systemEvent?.title).toBe('Armed away without checking openings')
     expect(entries[0]?.subject.systemEvent?.body).toBe('The device states could not be read')
   })

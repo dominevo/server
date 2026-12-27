@@ -21,6 +21,8 @@ import type {
   MediaFileKind,
   NcAudioCondition,
   NcDeviceReadingCondition,
+  NcServiceGateReading,
+  NcServiceValueCondition,
   NcConditions,
   NcMediaPolicy,
   NcOccupancyCondition,
@@ -41,7 +43,8 @@ import type {
   TrackEnvelope,
   ZoneCrossing,
 } from '@dominevo/types'
-import { lockMethodMatches, lockUserMatches } from '@dominevo/types'
+import { mayKnowGate } from './service-value-privacy.js'
+import { lockMethodMatches, lockUserMatches, serviceGateOf } from '@dominevo/types'
 import { eventPrincipalOf, lockPrincipalOf } from './lock-principal.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
@@ -451,6 +454,8 @@ export interface NcRuleSubject {
   readonly closed?: NotificationClosedLines
   /** That content goes under a text that lists the same things: one of them says more. */
   readonly besideBody?: true
+  /** Set on a test event alone: who runs the test, `null` when nobody in particular does. */
+  readonly testedBy?: string | null
   /**
    * DEVICE-EVENT: the device whose state actually changed — the contact, the
    * button, the doorbell — when that is not `deviceId`.
@@ -1275,6 +1280,8 @@ export interface NcEvaluateOptions {
   readonly site?: TimeSite
   /** The `deviceReading` gate's reader. Absent = the gate cannot be read, so it fails. */
   readonly readings?: NcDeviceReadingLookup
+  /** The `serviceValue` gate's reader. Absent = the value is not known, and the rule's choice decides. */
+  readonly services?: NcServiceGateLookup
 }
 
 /** `{ site }` when a site is known, else nothing (exactOptionalPropertyTypes-safe spread). */
@@ -1335,6 +1342,7 @@ export function presentConditionIds(c: NcConditions): readonly string[] {
   if (c.lockMethods !== undefined) ids.push('lockMethods')
   if (c.sensorDwell !== undefined) ids.push('sensorDwell')
   if (c.deviceReading !== undefined) ids.push('deviceReading')
+  if (c.serviceValue !== undefined) ids.push('serviceValue')
   if (c.packagePhase !== undefined && c.packagePhase !== 'both') ids.push('packagePhase')
   if (c.customZones !== undefined && c.customZones.length > 0) ids.push('customZones')
   if (c.occupancy !== undefined) ids.push('occupancy')
@@ -1615,6 +1623,15 @@ export type NcDeviceStateLookup = (deviceId: number) => readonly string[] | unde
  * (D393): a number nobody could read is not "0 mm/h".
  */
 export type NcDeviceReadingLookup = (condition: NcDeviceReadingCondition) => boolean | null
+
+/**
+ * Judges a `serviceValue` gate on what the service last said to the rule's owner (D1301). The one
+ * gate for which "not known" may pass: the rule says so (`whenUnknown`), and the reading carries it.
+ */
+export type NcServiceGateLookup = (
+  condition: NcServiceValueCondition,
+  ownerUserId: string | undefined,
+) => NcServiceGateReading
 
 /**
  * Reads the CURRENT state of a scene, for the `scene` gate.
@@ -1944,6 +1961,16 @@ export function evaluateRule(
     return fail('deviceReading')
   }
 
+  // THE SERVICE GATE (planning#1662). The only one that does not always fail closed: what a value
+  // nobody could read does is written in the rule (`whenUnknown`).
+  // A test run by somebody else does not ask it: the answer is the owner's to know.
+  if (c.serviceValue !== undefined && !isGateLeftOut(rule, subject)) {
+    const gate =
+      options?.services?.(c.serviceValue, rule.ownerUserId) ??
+      serviceGateOf(c.serviceValue, undefined)
+    if (!gate.passes) return fail('serviceValue')
+  }
+
   // THE OPENING EDGE (D630). Only a rule that belongs to the alarm, and only an
   // edge the slice could name — a kind with no opening meaning (motion,
   // doorbell…) or an unreadable slice leaves `sensorEdge` absent and is not
@@ -2222,7 +2249,21 @@ export function evaluateRule(
   if (firstPending !== undefined) {
     return { matched: false, failedCondition: firstPending, pendingOn }
   }
-  return { matched: true, matchedOn: presentConditionIds(c) }
+  const present = presentConditionIds(c)
+  return {
+    matched: true,
+    matchedOn: isGateLeftOut(rule, subject)
+      ? present.filter((id) => id !== 'serviceValue')
+      : present,
+  }
+}
+
+/** A test run by somebody who may not be told what the service condition of the rule says. */
+export function isGateLeftOut(
+  rule: NcEvaluableRule,
+  { testedBy }: Pick<NcRuleSubject, 'testedBy'>,
+): boolean {
+  return testedBy !== undefined && !mayKnowGate(rule, testedBy)
 }
 
 // ── Schedule ────────────────────────────────────────────────────────

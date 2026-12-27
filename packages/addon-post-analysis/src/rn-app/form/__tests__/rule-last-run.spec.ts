@@ -11,7 +11,13 @@
  *  - a non-admin viewer is never asked, so the line does not exist at all.
  */
 import { describe, expect, it } from 'vitest'
-import { lastRunAbsence, lastRunBadge, ruleLastRunLine, type RuleLastRunsRead } from '../rule-last-run.js'
+import {
+  emptyHistoryNote,
+  lastRunAbsence,
+  lastRunBadge,
+  ruleLastRunLine,
+  type RuleLastRunsRead,
+} from '../rule-last-run.js'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -31,9 +37,35 @@ function answered(horizonMs: number | null): RuleLastRunsRead {
   }
 }
 
+describe('a history with no rows', () => {
+  it('says there are none only when the hub said it tells of the rule', () => {
+    const read = answered(DAY)
+    expect(emptyHistoryNote({ state: 'pending' }, 'r1')).toEqual({ state: 'pending' })
+    expect(emptyHistoryNote({ state: 'failed' }, 'r1')).toEqual({ state: 'failed' })
+    expect(emptyHistoryNote(read, 'r1')).toEqual({ state: 'said', key: 'v2.nc.rules.history.empty' })
+    if (read.state !== 'answered') throw new Error('unreachable')
+    const withheld: RuleLastRunsRead = { ...read, data: { ...read.data, withheld: ['r1'] } }
+    expect(emptyHistoryNote(withheld, 'r1')).toEqual({
+      state: 'said',
+      key: 'v2.nc.rules.lastRun.withheld',
+    })
+  })
+})
+
 describe('ruleLastRunLine', () => {
   it('a viewer who is not asked (non-admin) gets no line at all', () => {
     expect(ruleLastRunLine({ state: 'hidden' }, 'r1')).toBeUndefined()
+  })
+
+  it('a rule this viewer is not told of says who sees it, and not that it did not run', () => {
+    const read = answered(DAY)
+    if (read.state !== 'answered') throw new Error('unreachable')
+    const told: RuleLastRunsRead = { ...read, data: { ...read.data, withheld: ['r1'] } }
+    expect(ruleLastRunLine(told, 'r1')).toEqual({
+      kind: 'absent',
+      key: 'v2.nc.rules.lastRun.withheld',
+    })
+    expect(ruleLastRunLine(told, 'r2')?.kind).toBe('absent')
   })
 
   it('a read in flight claims nothing', () => {

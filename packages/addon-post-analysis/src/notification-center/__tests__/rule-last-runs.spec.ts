@@ -124,7 +124,9 @@ describe('getRuleLastRuns', () => {
       { id: 'a2', ruleId: 'r-a', createdAt: NOW - 1 * DAY_MS, status: 'dead', deviceId: 102 },
       { id: 'b1', ruleId: 'r-b', createdAt: NOW - 2 * DAY_MS, status: 'pending', deviceId: 101 },
     ])
-    const out = await center.buildProvider().getRuleLastRuns({})
+    const out = await center
+      .buildProvider()
+      .getRuleLastRuns({ caller: { userId: 'admin', isAdmin: true } })
     const byRule = new Map(out.runs.map((r) => [r.ruleId, r]))
     expect(byRule.get('r-a')).toEqual({
       ruleId: 'r-a',
@@ -149,7 +151,9 @@ describe('getRuleLastRuns', () => {
       { id: 'x-t2', ruleId: 'r-x', createdAt: at, status: 'dead' },
       { id: 'x-t3', ruleId: 'r-x', createdAt: at, status: 'sent' },
     ])
-    const out = await center.buildProvider().getRuleLastRuns({})
+    const out = await center
+      .buildProvider()
+      .getRuleLastRuns({ caller: { userId: 'admin', isAdmin: true } })
     expect(out.runs).toEqual([{ ruleId: 'r-x', lastAt: at, status: 'dead', deviceId: 104 }])
   })
 
@@ -161,7 +165,9 @@ describe('getRuleLastRuns', () => {
       { id: 'old', ruleId: 'r-old', createdAt: NOW - 8 * DAY_MS, status: 'sent' },
       { id: 'new', ruleId: 'r-new', createdAt: NOW - DAY_MS, status: 'sent' },
     ])
-    const out = await center.buildProvider().getRuleLastRuns({})
+    const out = await center
+      .buildProvider()
+      .getRuleLastRuns({ caller: { userId: 'admin', isAdmin: true } })
     expect(out.runs.map((r) => r.ruleId)).toEqual(['r-new'])
     expect(out.horizonMs).toBe(7 * DAY_MS)
   })
@@ -179,7 +185,9 @@ describe('getRuleLastRuns', () => {
     }
     seed(world, rows)
     const before = reads.length
-    const out = await center.buildProvider().getRuleLastRuns({})
+    const out = await center
+      .buildProvider()
+      .getRuleLastRuns({ caller: { userId: 'admin', isAdmin: true } })
     expect(out.runs).toHaveLength(8)
     expect(reads.length - before).toBe(1)
     const input = reads[before]
@@ -194,13 +202,17 @@ describe('getRuleLastRuns', () => {
     const { center, world, failReads } = await makeCenter()
     seed(world, [{ id: 'a', ruleId: 'r-a', createdAt: NOW - DAY_MS, status: 'sent' }])
     failReads('SQLITE_BUSY')
-    await expect(center.buildProvider().getRuleLastRuns({})).rejects.toThrow(/SQLITE_BUSY/)
+    await expect(
+      center.buildProvider().getRuleLastRuns({ caller: { userId: 'admin', isAdmin: true } }),
+    ).rejects.toThrow(/SQLITE_BUSY/)
   })
 
   it('"keep forever" (no prune window) answers a null horizon', async () => {
     const { center, world } = await makeCenter(null)
     seed(world, [{ id: 'a', ruleId: 'r-a', createdAt: NOW - 90 * DAY_MS, status: 'sent' }])
-    const out = await center.buildProvider().getRuleLastRuns({})
+    const out = await center
+      .buildProvider()
+      .getRuleLastRuns({ caller: { userId: 'admin', isAdmin: true } })
     expect(out.horizonMs).toBeNull()
     expect(out.runs.map((r) => r.ruleId)).toEqual(['r-a'])
   })

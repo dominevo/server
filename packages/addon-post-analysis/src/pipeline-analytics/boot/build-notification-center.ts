@@ -51,6 +51,7 @@ import {
 } from '../../notification-center/tracks-at-instant.js'
 import { namesCapability } from '../../notification-center/audience/names-capability.js'
 import { userGrantsOf } from '../../notification-center/user-grants.js'
+import { servicesDoorOver } from '../../notification-center/services-door.js'
 import {
   createDisplayPalettePainter,
   readDisplayPalette,
@@ -258,6 +259,22 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       readSiteModes: async () => (await api.siteModes.getModes.query({})).modes,
       subscribeSiteModesChanged: (onChange) =>
         this.ctx.eventBus.subscribe({ category: EventCategory.SiteModesChanged }, () => onChange()),
+      services: servicesDoorOver(api),
+      subscribeServiceChanged: (onChange) =>
+        this.ctx.eventBus.subscribe({ category: EventCategory.ServiceChanged }, ({ data }) =>
+          onChange(data),
+        ),
+      subscribeServicesReady: (onReady) => {
+        const hub = { type: 'node', nodeId: 'hub' } as const
+        const whenReady = (state: string): void => {
+          if (state === 'ready') onReady()
+        }
+        const offs = [
+          this.ctx.onCapabilityStateChange('services', hub, whenReady),
+          this.ctx.onCapabilityStateChange('service-source', hub, whenReady),
+        ]
+        return () => offs.forEach((off) => off())
+      },
       emitBusEvent: (event) => this.ctx.eventBus.emit(event),
       // The picture for a subject that is an ABSENCE. A confirmed audio match
       // owns no frame, and an occupancy edge that emptied its scope owns no

@@ -34,13 +34,13 @@ import { PushedFrame } from './PushedFrame.js'
 import { SPACING } from './nc-tokens.js'
 import { useNow } from './use-now.js'
 import { useNcT } from './use-nc-t.js'
-import { useRuleHistory } from './rule-history-api.js'
+import { useRuleHistory, useRuleLastRuns } from './rule-history-api.js'
 import {
   historyDeviceIds,
   isStateSummaryHistoryRow,
   relativeTimeOf,
 } from './form/rule-history-reads.js'
-import { deliveryStatusKey } from './form/rule-last-run.js'
+import { deliveryStatusKey, emptyHistoryNote } from './form/rule-last-run.js'
 
 const CLOCK_MS = 60_000
 
@@ -58,6 +58,7 @@ export function RuleHistoryPage(props: RuleHistoryPageProps): React.JSX.Element 
   const verdict = useAdminVerdict()
   const me = useNcMe()
   const history = useRuleHistory(props.ruleId, verdict === 'admin')
+  const lastRuns = useRuleLastRuns(verdict === 'admin')
   const ruleName = props.name ?? history.data?.entries[0]?.ruleName
   const title =
     ruleName !== undefined && ruleName.length > 0
@@ -74,8 +75,14 @@ export function RuleHistoryPage(props: RuleHistoryPageProps): React.JSX.Element 
       if (history.error === null) return <BlockSkeleton />
       return <RetryNote text={t('v2.nc.rules.history.error')} onRetry={history.reload} />
     }
-    if (history.data.entries.length === 0)
-      return <AlarmNote text={t('v2.nc.rules.history.empty')} />
+    if (history.data.entries.length === 0) {
+      const note = emptyHistoryNote(lastRuns, props.ruleId)
+      if (note.state === 'pending') return <BlockSkeleton />
+      if (note.state === 'failed') {
+        return <RetryNote text={t('v2.nc.rules.history.unread')} onRetry={lastRuns.reload} />
+      }
+      return <AlarmNote text={t(note.key)} />
+    }
     return <HistoryRows {...props} entries={history.data.entries} />
   })()
 

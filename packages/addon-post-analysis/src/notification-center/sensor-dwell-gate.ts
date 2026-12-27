@@ -17,8 +17,9 @@ import {
   type NcReadingSlices,
   type NcRule,
   readingGateOf,
+  serviceGateOf,
 } from '@dominevo/types'
-import type { NcDeviceStateLookup } from './rule-engine.js'
+import type { NcDeviceStateLookup, NcServiceGateLookup } from './rule-engine.js'
 
 export interface DwellGateDeps {
   readonly logger: IScopedLogger
@@ -29,11 +30,14 @@ export interface DwellGateDeps {
   readonly stateLookup: (read: (deviceId: number) => string | undefined) => NcDeviceStateLookup
   readonly noteState?: (deviceId: number, state: string) => void
   readonly noteSlices?: (deviceId: number, slices: NcReadingSlices) => void
+  /** The engine's own reading of a `serviceValue` gate: kept fresh by the service itself. */
+  readonly serviceGate?: NcServiceGateLookup
 }
 
 /** Does the rule carry a gate the dwell host must read before it fires? */
 export function dwellRuleIsGated(rule: NcRule): boolean {
-  return rule.conditions.deviceState !== undefined || rule.conditions.deviceReading !== undefined
+  const { deviceState, deviceReading, serviceValue } = rule.conditions
+  return deviceState !== undefined || deviceReading !== undefined || serviceValue !== undefined
 }
 
 /**
@@ -88,8 +92,21 @@ async function readingGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean |
   return readingGateOf(gate, slices, deps.now())
 }
 
+/** Not known and `notify` is a pass, as it is to the engine; not known and `skip` stays not known. */
+function serviceGate(rule: NcRule, deps: DwellGateDeps): boolean | null {
+  const gate = rule.conditions.serviceValue
+  if (gate === undefined) return true
+  const { verdict, passes } =
+    deps.serviceGate?.(gate, rule.ownerUserId) ?? serviceGateOf(gate, undefined)
+  return passes ? true : verdict
+}
+
 export async function readDwellGate(rule: NcRule, deps: DwellGateDeps): Promise<boolean | null> {
-  const answers = [await stateGate(rule, deps), await readingGate(rule, deps)]
+  const answers = [
+    await stateGate(rule, deps),
+    await readingGate(rule, deps),
+    serviceGate(rule, deps),
+  ]
   if (answers.includes(false)) return false
   return answers.includes(null) ? null : true
 }

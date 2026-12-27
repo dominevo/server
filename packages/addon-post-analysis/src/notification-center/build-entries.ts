@@ -36,6 +36,7 @@ import {
 } from './rule-engine.js'
 import { targetDelivery, targetsInSchedule } from './target-settings.js'
 import { NcRuleStore } from './rule-store.js'
+import { gateOwnerOf, isPersonallyGated } from './service-value-privacy.js'
 import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
 import {
   keepInFrontField,
@@ -451,8 +452,12 @@ export function buildEntries(
             ),
             ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
           })
-    const payload: NcOutboxPayload =
-      winners.length === 0 ? withAi : { ...withAi, replacers: winners }
+    const gateOwner = gateOwnerOf(rule)
+    const payload: NcOutboxPayload = {
+      ...withAi,
+      ...(winners.length === 0 ? {} : { replacers: winners }),
+      ...(gateOwner === undefined ? {} : { gateOwner }),
+    }
     return {
       ruleId: rule.id,
       targetId: target.targetId,
@@ -730,7 +735,9 @@ export function reportRuleNonMatch(
   // DEBUG line and this hub does not run at debug, so a scene gate would
   // otherwise suppress every notification on a camera with no line
   // anywhere saying so — indistinguishable from the pipeline being dead.
-  if (evaluation.failedCondition === 'scene') host.reportSceneSuppression(rule, subject)
+  // What refused a rule of one person that waits on a service value is that person's alone.
+  const said = isPersonallyGated(rule) ? undefined : evaluation.failedCondition
+  if (said === 'scene') host.reportSceneSuppression(rule, subject)
   // A system event the rule IS about, dropped by one of its narrowing
   // filters. Legitimate — and it must not be silent: nine of the eleven
   // kinds on the operator's live rule were dropped this way for four
@@ -750,8 +757,10 @@ export function reportRuleNonMatch(
       },
     })
   }
-  if (evaluation.failedCondition === 'schedule') reportUnreadModes(host, rule, subject)
-  rejections.push(`${rule.name}:${evaluation.failedCondition ?? 'unknown'}`)
+  if (said === 'schedule') reportUnreadModes(host, rule, subject)
+  if (!isPersonallyGated(rule)) {
+    rejections.push(`${rule.name}:${evaluation.failedCondition ?? 'unknown'}`)
+  }
   outcomes.push({
     ruleId: rule.id,
     ruleName: rule.name,
@@ -773,7 +782,7 @@ export function reportRuleNonMatch(
       ruleId: rule.id,
       rule: rule.name,
       kind,
-      failed: evaluation.failedCondition,
+      failed: evaluation.failedCondition ?? 'unknown',
       classes: subject.classNames,
       // Which way an opening moved — what a `sensorEdge` refusal refused.
       ...(subject.sensorEdge !== undefined ? { sensorEdge: subject.sensorEdge } : {}),

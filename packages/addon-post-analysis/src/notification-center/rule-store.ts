@@ -65,6 +65,7 @@ import { ncRecordKinds, type RuleBody } from './record-kinds.js'
 import { withCurrentCommandOutcomes } from './rule-command-outcomes.js'
 import { withoutLegacyActions } from './rule-legacy-actions.js'
 import { storedMediaPatch } from './rule-media-conversion.js'
+import { mergedConditions } from './service-value-merge.js'
 
 /**
  * @durable class=config owner=pipeline-analytics
@@ -253,6 +254,8 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
 export class NcRuleStore {
   private readonly byId = new Map<string, NcRule>()
+  /** The last update of each rule that is still being written. */
+  private readonly updates = new Map<string, Promise<NcRule>>()
   private readonly kind: RecordKindHandle<RuleBody>
   private readonly logger: IScopedLogger
   private readonly now: () => number
@@ -596,6 +599,7 @@ export class NcRuleStore {
     const now = this.now()
     const rule: NcRule = normalizeStoredRule({
       ...input,
+      conditions: mergedConditions(input.conditions, undefined),
       id: this.newId(),
       createdBy,
       createdAt: now,
@@ -618,14 +622,37 @@ export class NcRuleStore {
    * by writing the current mirror rule back (which serialises through
    * `RuleBodySchema`, omitting retired keys), and then the remaining typed patch
    * is applied. A clear naming only retired keys, with nothing to patch, stops there.
+   *
+   * `assertMayReplace` throws when the stored rule may not be replaced by this patch: asked here,
+   * about the row as it is now, because a caller judged an earlier one and then waited. The updates
+   * of one rule therefore run one after the other.
    */
-  async update(
+  update(
     ruleId: string,
     patch: NcRulePatch,
     clear: readonly NcRuleClearableKey[] = [],
+    assertMayReplace: (stored: NcRule) => void = () => undefined,
+  ): Promise<NcRule> {
+    const replace = (): Promise<NcRule> => this.replace(ruleId, patch, clear, assertMayReplace)
+    const before = this.updates.get(ruleId)
+    const update = before === undefined ? replace() : before.then(replace, replace)
+    this.updates.set(ruleId, update)
+    const done = (): void => {
+      if (this.updates.get(ruleId) === update) this.updates.delete(ruleId)
+    }
+    update.then(done, done)
+    return update
+  }
+
+  private async replace(
+    ruleId: string,
+    patch: NcRulePatch,
+    clear: readonly NcRuleClearableKey[],
+    assertMayReplace: (stored: NcRule) => void,
   ): Promise<NcRule> {
     const existing = this.byId.get(ruleId)
     if (!existing) throw new Error(`notification rule not found: ${ruleId}`)
+    assertMayReplace(existing)
     const retired: NcRetiredClearKey[] = []
     const stored: NcStoredClearKey[] = []
     for (const key of clear) {
@@ -645,6 +672,9 @@ export class NcRuleStore {
     const candidate = {
       ...kept,
       ...patch,
+      ...(patch.conditions === undefined
+        ? {}
+        : { conditions: mergedConditions(patch.conditions, base.conditions) }),
       ...staleIdsDropped(patch),
       id: existing.id,
       createdBy: existing.createdBy,

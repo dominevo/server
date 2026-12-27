@@ -66,7 +66,10 @@ async function providerWith(listGroupPosts?: GroupPostReader) {
 describe('getHistory and group posts', () => {
   it('lists an external post to a group as a row of the group, every member visible', async () => {
     const provider = await providerWith(async () => [POST])
-    const { entries } = await provider.getHistory({ filter: { limit: 10 } })
+    const { entries } = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
+      filter: { limit: 10 },
+    })
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({
       id: 'group-post:g1',
@@ -92,16 +95,33 @@ describe('getHistory and group posts', () => {
     const provider = await providerWith(async () => [
       { ...POST, members: [{ targetId: 'chat', status: 'failed', detail: 'down' }] },
     ])
-    const { entries } = await provider.getHistory({ filter: { limit: 10 } })
+    const { entries } = await provider.getHistory({
+      caller: { userId: 'admin', isAdmin: true },
+      filter: { limit: 10 },
+    })
     expect(entries[0]).toMatchObject({ status: 'dead', error: 'down' })
   })
 
   it('a rule filter leaves the post out, and a failing read serves the page without it', async () => {
     const provider = await providerWith(async () => [POST])
-    expect((await provider.getHistory({ filter: { ruleId: 'r1', limit: 10 } })).entries).toEqual([])
+    expect(
+      (
+        await provider.getHistory({
+          caller: { userId: 'admin', isAdmin: true },
+          filter: { ruleId: 'r1', limit: 10 },
+        })
+      ).entries,
+    ).toEqual([])
     const broken = await providerWith(async () => {
       throw new Error('cap down')
     })
-    expect((await broken.getHistory({ filter: { limit: 10 } })).entries).toEqual([])
+    expect(
+      (
+        await broken.getHistory({
+          caller: { userId: 'admin', isAdmin: true },
+          filter: { limit: 10 },
+        })
+      ).entries,
+    ).toEqual([])
   })
 })

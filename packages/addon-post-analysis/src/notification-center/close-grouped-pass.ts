@@ -34,6 +34,7 @@ import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import type { NcCooldownStamp, NcOutboxAlarmIntrusion, NcOutboxEnqueueInput } from './outbox.js'
 import { failedRows } from './enqueue-result.js'
 import { NcOutbox } from './outbox.js'
+import { gateOwnerOf, isPersonallyGated, loggedDrop } from './service-value-privacy.js'
 import type { NcEvaluation, NcRuleSubject, NcSubjectKind } from './rule-engine.js'
 import { cooldownKey } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
@@ -201,21 +202,25 @@ export async function closeGroupedPass(
   })
   const dropped = fates.filter((f) => !f.kept)
   for (const fate of dropped) {
-    host.logger.info(`grouped member dropped — ${fate.reason ?? 'unknown'}`, {
+    host.logger.info(`grouped member dropped — ${loggedDrop(rule, fate.reason) ?? 'unknown'}`, {
       // The MEMBER's camera: a rule-scope window (D706) holds several.
       tags: { deviceId: fate.member.subject.deviceId },
       meta: {
         ...base,
         trackId: fate.member.trackId,
         className: fate.member.className,
-        ...(fate.awaiting !== undefined ? { awaiting: fate.awaiting } : {}),
+        ...(fate.awaiting !== undefined && !isPersonallyGated(rule)
+          ? { awaiting: fate.awaiting }
+          : {}),
       },
     })
   }
   const droppedList = dropped.map((f) => ({
     trackId: f.member.trackId,
-    reason: f.reason ?? 'unknown',
+    reason: loggedDrop(rule, f.reason) ?? 'unknown',
   }))
+  /** The fates as the stored record of the window may name them. */
+  const recorded = fates.map((f) => ({ ...f, reason: loggedDrop(rule, f.reason) }))
   const kept = fates.filter((f) => f.kept)
   if (kept.length === 0) {
     host.logger.info('grouped window closed with NO notification', {
@@ -226,7 +231,7 @@ export async function closeGroupedPass(
     return {
       closedAt,
       outcome: 'dropped',
-      members: host.memberFates(fates, 'sent'),
+      members: host.memberFates(recorded, 'sent'),
       enqueued: 0,
     }
   }
@@ -253,7 +258,7 @@ export async function closeGroupedPass(
     return {
       closedAt,
       outcome: 'dropped',
-      members: host.memberFates(fates, 'close-failed'),
+      members: host.memberFates(recorded, 'close-failed'),
       enqueued: 0,
     }
   }
@@ -275,7 +280,7 @@ export async function closeGroupedPass(
     return {
       closedAt,
       outcome: 'dropped',
-      members: host.memberFates(fates, 'muted'),
+      members: host.memberFates(recorded, 'muted'),
       enqueued: 0,
     }
   }
@@ -331,7 +336,7 @@ export async function closeGroupedPass(
     return {
       closedAt,
       outcome: 'dropped',
-      members: host.memberFates(fates, 'no-target'),
+      members: host.memberFates(recorded, 'no-target'),
       enqueued: 0,
     }
   }
@@ -357,7 +362,7 @@ export async function closeGroupedPass(
     return {
       closedAt,
       outcome: 'dropped',
-      members: host.memberFates(fates, 'snoozed'),
+      members: host.memberFates(recorded, 'snoozed'),
       enqueued: 0,
     }
   }
@@ -429,7 +434,7 @@ export async function closeGroupedPass(
       return {
         closedAt,
         outcome: 'dropped',
-        members: host.memberFates(fates, 'close-failed'),
+        members: host.memberFates(recorded, 'close-failed'),
         enqueued: 0,
       }
     }
@@ -460,7 +465,7 @@ export async function closeGroupedPass(
   return {
     closedAt,
     outcome: 'sent',
-    members: host.memberFates(fates, inserted > 0 ? 'sent' : 'already-existed'),
+    members: host.memberFates(recorded, inserted > 0 ? 'sent' : 'already-existed'),
     enqueued: inserted,
     ...(refusedTargets.length > 0 ? { refusedTargets } : {}),
   }
@@ -561,12 +566,14 @@ export function sealGroupedWindow(
   reason: NcGroupedCloseReason,
   result: NcGroupedCloseResult,
 ): void {
-  void host.groupStore.recordSealed(window, {
+  const rule = host.rules.get(window.ruleId)
+  const seal = {
     closedAt: result.closedAt,
     outcome: result.outcome,
     closeReason: reason,
     members: result.members,
-  })
+  }
+  void host.groupStore.recordSealed(window, seal, rule === null ? undefined : gateOwnerOf(rule))
 }
 /**
  * D692 §3.5: the close pass of one grouped window, handed a window already taken out of

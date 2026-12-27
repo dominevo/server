@@ -25,6 +25,13 @@ import type { NcOutboxEntry, NcOutboxPayload, NcOutboxRecordKind } from './outbo
 import { NcOutbox } from './outbox.js'
 import { ADDON_RAISE_KIND } from './raise/raise-row.js'
 import { withoutSubjectWords } from './audience/concerns.js'
+import {
+  type MayReadRow,
+  mayReadDelivery,
+  readableRuleIds,
+  type RuleById,
+} from './readable-history.js'
+import { mayKnowGate } from './service-value-privacy.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import { guardPatchFamily, guardRuleFamily } from './rule-family-guard.js'
 import { NC_RULE_LAST_RUNS_SCAN_LIMIT, summariseRuleLastRuns } from './rule-last-runs.js'
@@ -68,9 +75,24 @@ import type {
   NcRuleTagsEntry,
   NcTaggedRuleKind,
 } from '@dominevo/types'
-import { NC_CONDITION_CATALOG, NC_TAXONOMY, servedTemplateVars } from '@dominevo/types'
+import {
+  forbiddenError,
+  isStampedAs,
+  NC_CONDITION_CATALOG,
+  NC_TAXONOMY,
+  SERVICE_MENTIONS_CALLER,
+  servedTemplateVars,
+  serviceMentionsOf,
+} from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
+import {
+  assertServiceGateOwner,
+  guardPatchServiceValue,
+  guardServiceValue,
+  primeServiceValue,
+} from './service-value-guard.js'
+import type { NcServiceValueCache } from './service-value-cache.js'
 
 /**
  * Project a durable outbox row onto a delivery-history entry (the cap
@@ -241,6 +263,7 @@ export interface RulesProviderHost {
   createSnooze(input: NcSnoozeInput, caller: NcSnoozeCaller): Promise<NcSnooze>
   readonly deps: NotificationCenterDeps
   readonly deviceCompatWarnSampler: NcDeviceCompatWarnSampler
+  readonly serviceValues: NcServiceValueCache
   deviceIdForRuleActions(rule: NcRule): number
   readonly deviceMutes: NcDeviceMuteStore
   dryRun(rule: NcRuleInput, lookbackMinutes: number): Promise<readonly NcTestResult[]>
@@ -327,8 +350,32 @@ async function setRuleTagsOf(
 }
 
 export function buildProvider(host: RulesProviderHost): INotificationRulesProvider {
+  const ruleOf: RuleById = (id) => host.rules.get(id)
+  /** The delivery rows this caller may be told of; one nobody named is told of no person's own. */
+  const readableTo =
+    (caller: { readonly userId: string } | undefined): MayReadRow =>
+    (row) =>
+      mayReadDelivery(row, caller?.userId ?? null, ruleOf)
   return {
     listRules: async () => ({ rules: [...host.rules.list()] }),
+    listServiceMentions: async (input) => {
+      if (!isStampedAs(input, SERVICE_MENTIONS_CALLER)) {
+        throw forbiddenError('only the services door asks what names a service')
+      }
+      return {
+        mentions: host.rules
+          .list()
+          .flatMap(({ id, name, conditions: { serviceValue } }) =>
+            serviceMentionsOf(
+              { kind: 'notification-rule', id, name },
+              serviceValue === undefined ? [] : [serviceValue.ref],
+              input.service,
+            ),
+          ),
+        // `null` = no load has read the rows yet
+        unread: host.rules.skippedRows()?.length === 0 ? [] : ['notification-rule'],
+      }
+    },
     // The proactive half of the clip ring (see `clip-retention-ask.ts`).
     // Cheap and pure — it reads the rule mirror this process already holds,
     // and every node's stream broker polls it on its own catalog reconcile
@@ -371,6 +418,10 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         listDeviceIdsByCaps: host.deps.listDeviceIdsByCaps,
         sampler: host.deviceCompatWarnSampler,
       })
+      await guardServiceValue(
+        { condition: rule.conditions.serviceValue, ownerUserId: rule.ownerUserId },
+        { logger: host.logger, by: caller.userId, serviceValues: host.serviceValues },
+      )
       // D647: a scheduled summary belongs to device-events / system rules only.
       guardRuleSystemEventDelivery(rule, { logger: host.logger, by: caller.userId })
       await host.validateTargetRefs(rule.targets.map((t) => t.targetId))
@@ -441,6 +492,11 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         listDeviceIdsByCaps: host.deps.listDeviceIdsByCaps,
         sampler: host.deviceCompatWarnSampler,
       })
+      await guardPatchServiceValue(
+        // without what is dropped below
+        { existing, patch: { ...patch, disabledTargetIds: undefined }, clear: clear ?? [] },
+        { logger: host.logger, by: caller.userId, ruleId, serviceValues: host.serviceValues },
+      )
       guardPatchSystemEventDelivery(existing, patch, clear ?? [], {
         logger: host.logger,
         by: caller.userId,
@@ -453,7 +509,12 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       // must never clobber it. Restores the structural persisted-only
       // guarantee (A3 MEDIUM-1).
       const { disabledTargetIds: _optOut, ...safePatch } = patch
-      const updated = await host.rules.update(ruleId, safePatch, clear ?? [])
+      const updated = await host.rules.update(ruleId, safePatch, clear ?? [], (stored) =>
+        assertServiceGateOwner(
+          { existing: stored, patch: safePatch, clear: clear ?? [] },
+          caller.userId,
+        ),
+      )
       host.logger.info('notification rule updated', {
         meta: {
           ruleId,
@@ -474,6 +535,8 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       return { success: true }
     },
     setRuleEnabled: async ({ ruleId, enabled }) => {
+      // a rule that is off is not watched: read what it waits on before the first event meets it
+      if (enabled) await primeServiceValue(host.rules.get(ruleId), host.serviceValues)
       const updated = await host.rules.setEnabled(ruleId, enabled)
       const actionIds = enabled ? updated.actions?.onActivation : updated.actions?.onDeactivation
       if (actionIds !== undefined && actionIds.length > 0 && host.actionRunner !== null) {
@@ -527,10 +590,13 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       }),
     applyPushAction: async (input) => host.applyPushAction(input),
     // No reader is named here, so a row about what an addon limits is shown without its words.
-    getHistory: async ({ filter }) => {
+    // A caller nobody named (the hub's own work, a token without a person) is not told of the rows
+    // that are one person's alone (`readable-history.ts`).
+    getHistory: async ({ filter, caller }) => {
+      const mayRead = readableTo(caller)
       if (filter.trackIds !== undefined) {
         if (filter.deviceId === undefined) throw new Error('getHistory: trackIds needs a deviceId')
-        const read = await host.outbox.queryTrackHistory(filter.deviceId, filter.trackIds)
+        const read = await host.outbox.queryTrackHistory(filter.deviceId, filter.trackIds, mayRead)
         const tracked: NcHistoryEntry[] = []
         for (const entry of read.entries) {
           try {
@@ -563,14 +629,24 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
           trackHistory: { historyFrom, truncated: read.truncated },
         }
       }
-      const entries = await host.outbox.queryHistory({
-        ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),
-        ...(filter.deviceId !== undefined ? { deviceId: filter.deviceId } : {}),
-        ...(filter.status !== undefined ? { status: filter.status } : {}),
-        ...(filter.since !== undefined ? { since: filter.since } : {}),
-        ...(filter.until !== undefined ? { until: filter.until } : {}),
-        limit: filter.limit,
-      })
+      // Naming a rule this caller is not told of asks nothing: none of its rows is theirs to read.
+      if (
+        filter.ruleId !== undefined &&
+        readableRuleIds([filter.ruleId], caller?.userId ?? null, ruleOf).length === 0
+      ) {
+        return { entries: [] }
+      }
+      const entries = await host.outbox.queryHistory(
+        {
+          ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),
+          ...(filter.deviceId !== undefined ? { deviceId: filter.deviceId } : {}),
+          ...(filter.status !== undefined ? { status: filter.status } : {}),
+          ...(filter.since !== undefined ? { since: filter.since } : {}),
+          ...(filter.until !== undefined ? { until: filter.until } : {}),
+          limit: filter.limit,
+        },
+        mayRead,
+      )
       // Per-row guard (review MEDIUM): rowToEntry validates only top-level
       // fields, so one corrupt/partial payload (missing subject/zones) would
       // otherwise throw and fail the WHOLE history page. Skip malformed rows
@@ -606,14 +682,23 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     // ONE bounded read of the outbox, never a `getHistory` per rule — see
     // `rule-last-runs.ts`. The window is the prune window read NOW, so the
     // horizon the answer names is the one the outbox is actually kept for.
-    getRuleLastRuns: async () => {
+    getRuleLastRuns: async ({ caller }) => {
+      const userId = caller?.userId ?? null
       const now = host.now()
       const windowMs = (await host.deps.pruneWindows()).outboxMs
       const read = await host.outbox.queryLastRunRows(
         windowMs !== null ? now - windowMs : null,
         NC_RULE_LAST_RUNS_SCAN_LIMIT,
+        readableTo(caller),
       )
-      return summariseRuleLastRuns(read, { now, windowMs })
+      const withheld = host.rules
+        .list()
+        .filter((rule) => !mayKnowGate(rule, userId))
+        .map(({ id }) => id)
+      return {
+        ...summariseRuleLastRuns(read, { now, windowMs }),
+        ...(withheld.length === 0 ? {} : { withheld }),
+      }
     },
     resolveArtifactUrl: async ({ artifactId }) => ({
       url: (await host.deps.resolveArtifactUrl?.(artifactId)) ?? null,

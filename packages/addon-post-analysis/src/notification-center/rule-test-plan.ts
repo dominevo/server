@@ -43,6 +43,8 @@ import type {
   NcOccupancyCondition,
   NcRule,
   NcSchedule,
+  NcServiceGateReading,
+  NcServiceValueCondition,
   NcSystemEventKind,
   TimeSite,
 } from '@dominevo/types'
@@ -51,6 +53,7 @@ import {
   isScheduleActive,
   NC_SENSOR_TRANSITION_KINDS,
   ruleGroupingApplies,
+  serviceGateOf,
 } from '@dominevo/types'
 import { audioSpecFromCondition } from './audio-rule-matcher.js'
 import type { NcTestEventInput } from './test-event.js'
@@ -119,6 +122,8 @@ export interface NcRuleTestPlanInput {
    * Absent is `null` — a read nobody took is not a `false` (D393).
    */
   readonly readingVerdict?: boolean | null
+  /** The `serviceValue` gate as its owner reads it now; `null` = the tester is not its owner. */
+  readonly serviceReading?: NcServiceGateReading | null
 }
 
 /** Reserved device id for an event with no camera (mirrors the engine's). */
@@ -431,6 +436,28 @@ function readingNote(gate: NcDeviceReadingCondition, verdict: boolean | null): s
   return `${head} It could not be read right now (missing or stale), so it is unknown and the test fails closed exactly as production would.`
 }
 
+/** The `serviceValue` note: what the value said, and what the rule's own choice made of silence. */
+function serviceNote(
+  gate: NcServiceValueCondition,
+  reading: NcServiceGateReading | null | undefined,
+): string {
+  const { service, value } = gate.ref
+  const bound = Array.isArray(gate.value) ? gate.value.join(', ') : String(gate.value)
+  const head = `This rule only fires while ${service} ${value} ${gate.operator} ${bound}. That gate reads the REAL service and cannot be simulated.`
+  if (reading === null) {
+    return `${head} The test leaves it out: only the owner of this rule is told what it says now.`
+  }
+  const now = reading ?? serviceGateOf(gate, undefined)
+  if (now.verdict === true) return `${head} It currently passes, so a real notice would fire now.`
+  if (now.verdict === false) {
+    return `${head} It currently fails: a real notice would not fire now, and the test does not either.`
+  }
+  const why = `${head} The value is not known now (${now.reason ?? 'read-failed'}).`
+  return now.passes
+    ? `${why} This rule is set to notify anyway, so it does.`
+    : `${why} This rule is set not to notify then, so it does not.`
+}
+
 /**
  * Plan the injection that fires this rule.
  *
@@ -504,6 +531,12 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
     notes.push({
       conditionId: 'deviceReading',
       note: readingNote(c.deviceReading, input.readingVerdict ?? null),
+    })
+  }
+  if (c.serviceValue !== undefined) {
+    notes.push({
+      conditionId: 'serviceValue',
+      note: serviceNote(c.serviceValue, input.serviceReading),
     })
   }
   if (c.scene !== undefined) {

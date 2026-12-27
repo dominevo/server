@@ -25,6 +25,7 @@ import {
 } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import type { NcServiceValueCache, NcWatchedServiceValue } from './service-value-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcStillShelf } from './still-shelf.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
@@ -94,6 +95,7 @@ export interface OccupancyWatchHost {
   readonly rules: NcRuleStore
   readonly sceneStates: NcSceneStateCache
   readonly deviceReadings: NcDeviceReadingCache
+  readonly serviceValues: NcServiceValueCache
   sceneWatchSignature: string | null
   readonly stills: NcStillShelf | null
   readonly zoneOwners: NcZoneOwnershipCache
@@ -237,12 +239,18 @@ export function refreshOccupancyWatch(host: OccupancyWatchHost): void {
   const sceneIds: string[] = []
   // …and the devices whose NUMBER a `deviceReading` gate compares.
   const readingIds: number[] = []
+  // …and the values a `serviceValue` gate compares, each read as the owner of its rule.
+  const serviceGates: NcWatchedServiceValue[] = []
   for (const rule of host.rules.list()) {
     if (!rule.enabled) continue
     const ds = rule.conditions.deviceState
     if (ds !== undefined) gated.push(ds.deviceId)
     const reading = rule.conditions.deviceReading
     if (reading !== undefined) readingIds.push(reading.deviceId)
+    const service = rule.conditions.serviceValue
+    if (service !== undefined) {
+      serviceGates.push({ ownerUserId: rule.ownerUserId, ref: service.ref })
+    }
     const scene = rule.conditions.scene
     if (scene !== undefined) sceneIds.push(scene.sceneId)
     const zones = rule.conditions.zones
@@ -257,6 +265,7 @@ export function refreshOccupancyWatch(host: OccupancyWatchHost): void {
   // not say whether a cover is secure anyway.
   host.deviceStates.setWatched(gated)
   host.deviceReadings.setWatched(readingIds)
+  host.serviceValues.setWatched(serviceGates)
   host.zoneOwners.setWatched(zoneScoped)
   host.sceneStates.setWatched(sceneIds)
   // A rule gated on a scene that no longer exists is a rule that is enabled,

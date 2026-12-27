@@ -797,4 +797,34 @@ describe('NcSensorDwellWatch — gates (deviceState word, deviceReading number)'
       h.log.entries.filter((e) => e.message.includes('a gate could not be read')),
     ).toHaveLength(1)
   })
+
+  it('a person’s rule that waits on a service value says once that it does not apply, not why', async () => {
+    const serviceValue = {
+      ref: { service: 'tides', item: 'cove', value: 'level' },
+      operator: 'gt',
+      value: 2,
+    }
+    h.rules = [
+      { ...makeRule({ state: 'raised', afterSec: 60 }, { serviceValue }), ownerUserId: 'anna' },
+    ]
+    h.gate = true
+    const watch = h.boot()
+    await watch.hydrate()
+    h.clock = T0 + 60 * SEC
+    await watch.tick()
+    expect(h.emitted).toHaveLength(1)
+    // closed, then not known, then closed long enough to start again
+    for (const gate of [false, null, false]) {
+      h.gate = gate
+      for (let past = 0; past <= DRY; past += DRY / 4) {
+        h.clock += DRY / 4
+        await watch.tick()
+      }
+    }
+    const said = h.log.entries.map(({ message }) => message)
+    expect(said.filter((line) => line.includes('fire skipped'))).toEqual([
+      'sensor dwell fire skipped: the rule does not apply now',
+    ])
+    expect(said.join()).not.toMatch(/gate/)
+  })
 })

@@ -31,6 +31,8 @@ export const SYNTHETIC_MEDIA_TTL_MS = 10 * 60_000
  * clearer at that path than in a constructor twelve hundred lines away.
  */
 export interface NcTestInjectionDeps {
+  /** Who runs the test: a personal rule tells its owner alone what its service condition does. */
+  readonly testedBy?: string
   readonly getSnapshot?: (
     deviceId: number,
   ) => Promise<{ readonly base64: string; readonly contentType: string } | null>
@@ -72,7 +74,7 @@ export async function injectTestEvent(
   const now = host.now()
   host.pruneSyntheticMedia(now)
   const recordId = `${SYNTHETIC_ID_PREFIX}${randomUUID()}`
-  const event = buildSyntheticEvent(input, recordId, now)
+  const event = buildSyntheticEvent(input, recordId, now, deps.testedBy ?? null)
   const notes: string[] = []
 
   // The still, BEFORE the event is consumed: the outbox drains 2 s later and

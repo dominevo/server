@@ -22,6 +22,7 @@ import { NC_SYSTEM_DEVICE_ID } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import type { NcServiceValueCache } from './service-value-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcSnoozeStore } from './snooze-store.js'
@@ -94,6 +95,7 @@ export interface BootLifecycleHost {
   readonly rules: NcRuleStore
   readonly sceneStates: NcSceneStateCache
   readonly deviceReadings: NcDeviceReadingCache
+  readonly serviceValues: NcServiceValueCache
   seedCooldowns(rows: readonly NcOutboxEntry[] | null): void
   readonly actionCatalog: NcActionCatalog
   readonly snoozes: NcSnoozeStore
@@ -200,6 +202,9 @@ export async function start(
   // refresh that costs NOTHING: `readSceneStates` is synchronous, served by a
   // provider in this very process (no RPC, no timer, nothing to drop).
   host.sceneStates.refresh()
+  // The service values are asked for at once and not awaited: until they answer, a rule does what
+  // it says for a value that is not known (D1301). The ready signal asks again.
+  void host.serviceValues.refresh()
   // THE INTAKE OPENS HERE. Everything below is armed, not awaited.
   host.intakeOpenedAt = host.now()
   host.evaluationActive = true
@@ -388,6 +393,7 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   if (!(await phase('zoneOwners', () => host.zoneOwners.refresh()))) return
   if (!(await phase('deviceStates', () => host.deviceStates.refresh()))) return
   if (!(await phase('deviceReadings', () => host.deviceReadings.refresh()))) return
+  if (!(await phase('serviceValues', () => host.serviceValues.refresh()))) return
   // Stored rules that still name a retired picture choice are written back once (D1249). The rules in
   // memory were read right already, so this gates nothing.
   if (!(await phase('ruleMedia', () => host.rules.convertStoredMedia()))) return

@@ -81,6 +81,7 @@ async function boot(deviceSettings: Record<string, unknown>): Promise<Booted> {
     logger,
     records,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

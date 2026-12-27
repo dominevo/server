@@ -150,6 +150,11 @@ export interface NcGroupRecord {
   readonly waitedMs?: number
 }
 
+/** A record as kept: with the one person who may be told of it (`NcOutboxPayload.gateOwner`). */
+export interface NcKeptGroupRecord extends NcGroupRecord {
+  readonly gateOwner?: string
+}
+
 export interface NcGroupStoreDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
 }
@@ -162,7 +167,8 @@ export interface NcGroupQuery {
 }
 
 /** Read cap, so a client cannot ask for the whole ring in one call. */
-const MAX_QUERY_LIMIT = 200
+export const MAX_QUERY_LIMIT = 200
+export const DEFAULT_QUERY_LIMIT = 50
 
 export class NcGroupStore {
   /** The `track-groups` records kind (events.db). */
@@ -174,6 +180,8 @@ export class NcGroupStore {
    * overwritten by the slower, older open write.
    */
   private readonly opens = new Map<string, Promise<void>>()
+  /** Whose the open windows are: the seal of one whose rule is gone by then says it too. */
+  private readonly owners = new Map<string, string>()
   /** Every SEAL write still in flight — what {@link flush} waits for (review T9b M-2). */
   private readonly seals = new Set<Promise<void>>()
   /** Writes since the last prune, per device — the ring is trimmed lazily. */
@@ -188,8 +196,10 @@ export class NcGroupStore {
    * D692: the row of a window that just OPENED — `sealed:false`, nothing decided. Not
    * awaited by the caller (the evaluation chain); best-effort like every write here.
    */
-  recordOpen(window: NcGroupedWindow): Promise<void> {
-    const write = this.write(window.key, window.deviceId, windowValue(window, undefined))
+  recordOpen(window: NcGroupedWindow, gateOwner?: string): Promise<void> {
+    if (gateOwner !== undefined) this.owners.set(window.key, gateOwner)
+    const value = windowValue(window, undefined, gateOwner)
+    const write = this.write(window.key, window.deviceId, value)
     const pending = write.finally(() => {
       if (this.opens.get(window.key) === pending) this.opens.delete(window.key)
     })
@@ -202,10 +212,12 @@ export class NcGroupStore {
    * window is in hand), so a window that never had an open row — the tester's — is
    * recorded all the same; it waits for the open write of its own key, if one is in flight.
    */
-  recordSealed(window: NcGroupedWindow, seal: NcGroupSeal): Promise<void> {
+  recordSealed(window: NcGroupedWindow, seal: NcGroupSeal, gateOwner?: string): Promise<void> {
+    const owner = gateOwner ?? this.owners.get(window.key)
+    this.owners.delete(window.key)
     const pending = (async (): Promise<void> => {
       await this.opens.get(window.key)
-      await this.write(window.key, window.deviceId, windowValue(window, seal))
+      await this.write(window.key, window.deviceId, windowValue(window, seal, owner))
     })().finally(() => {
       this.seals.delete(pending)
     })
@@ -304,21 +316,36 @@ export class NcGroupStore {
     }
   }
 
-  /** Newest first. The timeline card's read. */
-  async list(query: NcGroupQuery = {}): Promise<readonly NcGroupRecord[]> {
+  /**
+   * Newest first. The timeline card's read. A record `mayRead` refuses is walked past, so the answer
+   * is what it would be without it.
+   */
+  async list(
+    query: NcGroupQuery = {},
+    mayRead: (record: NcKeptGroupRecord) => boolean = () => true,
+  ): Promise<readonly NcKeptGroupRecord[]> {
+    const limit = Math.min(query.limit ?? DEFAULT_QUERY_LIMIT, MAX_QUERY_LIMIT)
+    const kept: NcKeptGroupRecord[] = []
+    let cursor: string | undefined
     try {
       // Each filter combination has an index ending in `openedAt`
       // (`nc-durable-record-kinds.ts`): the open time is the range and the order.
-      const { records } = await this.rows.query({
-        where: {
-          ...(query.deviceId !== undefined ? { deviceId: query.deviceId } : {}),
-          ...(query.ruleId !== undefined ? { ruleId: query.ruleId } : {}),
-          openedAt: { gte: query.since ?? RANGE_FLOOR },
-        },
-        desc: true,
-        limit: Math.min(query.limit ?? 50, MAX_QUERY_LIMIT),
-      })
-      return records.map((r) => rowToRecord(r.id, r.data))
+      const where = {
+        ...(query.deviceId !== undefined ? { deviceId: query.deviceId } : {}),
+        ...(query.ruleId !== undefined ? { ruleId: query.ruleId } : {}),
+        openedAt: { gte: query.since ?? RANGE_FLOOR },
+      }
+      for (;;) {
+        const { records, nextCursor } = await this.rows.query({
+          where,
+          desc: true,
+          limit: MAX_QUERY_LIMIT,
+          ...(cursor === undefined ? {} : { cursor }),
+        })
+        kept.push(...records.map((r) => rowToRecord(r.id, r.data)).filter(mayRead))
+        if (kept.length >= limit || nextCursor === null) return kept.slice(0, limit)
+        cursor = nextCursor
+      }
     } catch (err) {
       this.logger.warn('group record read failed', {
         meta: { error: err instanceof Error ? err.message : String(err) },
@@ -374,6 +401,7 @@ const ORPHAN_SWEEP_LIMIT = 10_000
 function windowValue(
   window: NcGroupedWindow,
   seal: NcGroupSeal | undefined,
+  gateOwner: string | undefined,
 ): Record<string, unknown> {
   return {
     ruleId: window.ruleId,
@@ -385,6 +413,7 @@ function windowValue(
     // Column kept (NOT NULL); a window has no revisions.
     revision: 1,
     sealed: seal !== undefined,
+    ...(gateOwner === undefined ? {} : { gateOwner }),
     ...(seal !== undefined
       ? {
           closedAt: seal.closedAt,
@@ -397,7 +426,7 @@ function windowValue(
   }
 }
 
-function rowToRecord(id: string, data: Record<string, unknown>): NcGroupRecord {
+function rowToRecord(id: string, data: Record<string, unknown>): NcKeptGroupRecord {
   const members = data['memberTrackIds']
   return {
     id,
@@ -416,6 +445,7 @@ function rowToRecord(id: string, data: Record<string, unknown>): NcGroupRecord {
     ...(isCloseReason(data['closeReason']) ? { closeReason: data['closeReason'] } : {}),
     ...(Array.isArray(data['members']) ? { members: data['members'].filter(isMemberRecord) } : {}),
     ...(typeof data['waitedMs'] === 'number' ? { waitedMs: data['waitedMs'] } : {}),
+    ...(typeof data['gateOwner'] === 'string' ? { gateOwner: data['gateOwner'] } : {}),
   }
 }
 

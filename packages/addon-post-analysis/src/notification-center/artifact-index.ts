@@ -30,6 +30,10 @@
  *   appear N times in one list, which is worse.
  * - **`ownerUserId` is stored as `''` for a global artefact**, not as NULL, so
  *   visibility is one comparison: `'' | userId`.
+ * - **The pictures of a personal rule under a service condition are told to the readers of its
+ *   deliveries** (planning#1662, D1301): its owner and whoever received them, administrators
+ *   included. The row carries both; one filed before the rule had its condition is judged by the
+ *   rule it names. To anybody else the row is not there: in no page, no total, by no id.
  * - **A list reads the capture window whole, newest first, then filters.** The
  *   index is a mirror of the retained shelf (2000 rows by default), and the
  *   records door serves one equality prefix plus one range per statement — kind,
@@ -49,6 +53,7 @@ import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import { collectRecordPages } from '../durable/query-pages.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
+import { mayReadDelivery, ownerNow, type RuleById } from './readable-history.js'
 
 /**
  * @durable class=ledger owner=notification-center database=events
@@ -165,6 +170,10 @@ export interface NcArtifactIndexInput {
   readonly posterArtifactId?: string
   /** Absent ⇒ a GLOBAL artefact, visible to every authenticated caller. */
   readonly ownerUserId?: string
+  /** `NcOutboxPayload.gateOwner` of the delivery. Absent: the rule, as it is now, is asked. */
+  readonly gateOwner?: string
+  /** Who received the delivery, and the rule's owner. */
+  readonly readerUserIds?: readonly string[]
   /** The hub-store owner record the body is committed under; releasing it deletes the body. */
   readonly ownerRecordId: string
 }
@@ -176,7 +185,7 @@ export interface NcArtifactIndexInput {
  */
 export type NcArtifactPublishMeta = Omit<
   NcArtifactIndexInput,
-  'id' | 'mime' | 'sizeBytes' | 'ownerRecordId'
+  'id' | 'mime' | 'sizeBytes' | 'ownerRecordId' | 'readerUserIds'
 > & {
   /**
    * The users who may read the body in the hub store: the delivery's recipients plus the rule's
@@ -250,7 +259,23 @@ export interface NcArtifactIndexDeps extends DurableKindDeps {
   readonly release: (ownerRecordId: string) => Promise<boolean>
   /** How long the retained shelf keeps bytes — the ONE retention authority. */
   readonly retentionMs: number | null
+  /** The stored rule: whose the pictures it filed are. */
+  readonly ruleOf: RuleById
   readonly now?: () => number
+}
+
+/** Whose a row is, as it is filed. */
+interface RowOwnership
+  extends Pick<NcArtifactIndexInput, 'ownerUserId' | 'ownerRecordId' | 'readerUserIds'> {
+  readonly gateOwner: string | undefined
+}
+
+/** A row by its id: the record, and what of it says whose it is. */
+interface StoredArtifact {
+  readonly data: Readonly<Record<string, unknown>>
+  readonly record: NcArtifactRecord
+  readonly ownerUserId: string
+  readonly ownerRecordId: string
 }
 
 export class NcArtifactIndex {
@@ -259,6 +284,7 @@ export class NcArtifactIndex {
   private readonly logger: IScopedLogger
   private readonly release: (ownerRecordId: string) => Promise<boolean>
   private readonly retentionMs: number | null
+  private readonly ruleOf: RuleById
   private readonly now: () => number
 
   constructor(deps: NcArtifactIndexDeps) {
@@ -266,6 +292,7 @@ export class NcArtifactIndex {
     this.logger = deps.logger
     this.release = deps.release
     this.retentionMs = deps.retentionMs
+    this.ruleOf = deps.ruleOf
     this.now = deps.now ?? ((): number => Date.now())
   }
 
@@ -298,7 +325,10 @@ export class NcArtifactIndex {
       await this.rows.put({
         id: record.id,
         ...(record.deviceId !== null ? { deviceId: record.deviceId } : {}),
-        data: artifactRowBody(record, input.ownerUserId ?? '', input.ownerRecordId),
+        data: artifactRowBody(record, {
+          ...input,
+          gateOwner: input.gateOwner ?? ownerNow(input.ruleId ?? '', this.ruleOf),
+        }),
       })
       return record
     } catch (err) {
@@ -360,8 +390,7 @@ export class NcArtifactIndex {
     const row = await this.readRow(artifactId)
     if (row === null) return null
     if (row.record.expiresAt <= this.now()) return null
-    if (!viewer.isAdmin && row.ownerUserId !== '' && row.ownerUserId !== viewer.userId) return null
-    return row.record
+    return this.mayRead(row.data, viewer) ? row.record : null
   }
 
   /**
@@ -371,7 +400,9 @@ export class NcArtifactIndex {
    *
    *  - **ownership, not visibility.** A GLOBAL artefact is visible to everyone
    *    and removable only by an admin. Seeing a digest the hub produced for the
-   *    household is not the same permission as deleting it.
+   *    household is not the same permission as deleting it. The picture of a
+   *    personal rule under a service condition is its owner's (`gateOwner`), not
+   *    of whoever else received it.
    *  - **a poster goes with its video.** A timelapse's still is indexed as its
    *    own row and listed only through `posterArtifactId`; leaving it behind
    *    makes a row nothing lists and bytes nothing names. This repo has spent
@@ -383,8 +414,9 @@ export class NcArtifactIndex {
    */
   async deleteOwned(artifactId: string, viewer: NcArtifactViewer): Promise<readonly string[]> {
     const row = await this.readRow(artifactId)
-    if (row === null) return []
-    if (!viewer.isAdmin && (row.ownerUserId === '' || row.ownerUserId !== viewer.userId)) return []
+    if (row === null || !this.mayRead(row.data, viewer)) return []
+    const owners = [row.ownerUserId, row.data['gateOwner']]
+    if (!viewer.isAdmin && (viewer.userId === '' || !owners.includes(viewer.userId))) return []
     const ids = [artifactId]
     const poster = row.record.posterArtifactId
     if (poster !== undefined && poster.length > 0 && poster !== artifactId) ids.push(poster)
@@ -425,9 +457,7 @@ export class NcArtifactIndex {
   }
 
   /** One row by primary key, parsed. Null when absent or no longer valid. */
-  private async readRow(
-    artifactId: string,
-  ): Promise<{ record: NcArtifactRecord; ownerUserId: string; ownerRecordId: string } | null> {
+  private async readRow(artifactId: string): Promise<StoredArtifact | null> {
     let row: Record<string, unknown>
     try {
       const found = await this.rows.get(artifactId)
@@ -444,6 +474,7 @@ export class NcArtifactIndex {
     const owner = row['ownerUserId']
     const ownerRecord = row['ownerRecordId']
     return {
+      data: row,
       record: parsed.data,
       ownerUserId: typeof owner === 'string' ? owner : '',
       ownerRecordId: typeof ownerRecord === 'string' ? ownerRecord : '',
@@ -497,8 +528,22 @@ export class NcArtifactIndex {
   }
 
   /**
-   * The list predicate over one row body: visibility (a caller sees global
-   * artefacts plus his own; an admin sees every one), kind, camera, rule and
+   * May this row be told to the viewer: a global artefact or his own (an admin: every one), and the
+   * same readers as of the deliveries of its rule.
+   */
+  private mayRead(
+    row: Readonly<Record<string, unknown>>,
+    { userId, isAdmin }: NcArtifactViewer,
+  ): boolean {
+    const { ownerUserId = '', ruleId, gateOwner, readerUserIds } = row
+    if (!isAdmin && ownerUserId !== '' && ownerUserId !== userId) return false
+    if (Array.isArray(readerUserIds) && readerUserIds.includes(userId)) return true
+    const payload = typeof gateOwner === 'string' ? { gateOwner } : {}
+    return mayReadDelivery({ ruleId: String(ruleId ?? ''), payload }, userId, this.ruleOf)
+  }
+
+  /**
+   * The list predicate over one row body: visibility ({@link mayRead}), kind, camera, rule and
    * expiry. Expiry is part of the predicate, never a post-page filter: a row the
    * shelf has already swept must not consume a slot of the page.
    */
@@ -518,9 +563,7 @@ export class NcArtifactIndex {
         : null
     const now = this.now()
     return (row) => {
-      if (!viewer.isAdmin && row['ownerUserId'] !== '' && row['ownerUserId'] !== viewer.userId) {
-        return false
-      }
+      if (!this.mayRead(row, viewer)) return false
       if (!kinds.has(row['kind'])) return false
       if (devices !== null && !devices.has(row['deviceId'])) return false
       if (query.ruleId !== undefined && row['ruleId'] !== query.ruleId) return false
@@ -557,8 +600,7 @@ export class NcArtifactIndex {
  */
 function artifactRowBody(
   record: NcArtifactRecord,
-  ownerUserId: string,
-  ownerRecordId: string,
+  { ownerUserId = '', ownerRecordId, gateOwner, readerUserIds }: RowOwnership,
 ): Record<string, unknown> {
   return {
     ownerRecordId,
@@ -568,6 +610,8 @@ function artifactRowBody(
     ownerUserId,
     capturedAt: record.capturedAt,
     expiresAt: record.expiresAt,
+    ...(gateOwner === undefined ? {} : { gateOwner }),
+    ...(readerUserIds === undefined ? {} : { readerUserIds: [...readerUserIds] }),
     record,
   }
 }

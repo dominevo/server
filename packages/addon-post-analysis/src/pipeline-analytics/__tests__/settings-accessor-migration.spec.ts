@@ -79,6 +79,7 @@ async function boot(seed: Record<string, unknown> = {}): Promise<BootResult> {
     logger: logs.logger,
     records,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

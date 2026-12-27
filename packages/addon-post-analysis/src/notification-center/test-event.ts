@@ -325,6 +325,7 @@ export function buildSyntheticEvent(
   input: NcTestEventInput,
   recordId: string,
   now: number,
+  testedBy: string | null = null,
 ): NcIncomingEvent {
   const kind: NcSubjectKind = input.trigger
   const timestamp = input.timestamp ?? now
@@ -352,6 +353,7 @@ export function buildSyntheticEvent(
   const subject: NcRuleSubject = {
     kind,
     recordId,
+    testedBy,
     // A system event is not about a camera: the live intake files it under the
     // reserved device id and carries the real device (when there is one) inside
     // `systemEvent.deviceId`, which is what a `deviceIds` condition reads. A

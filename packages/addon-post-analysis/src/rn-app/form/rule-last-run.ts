@@ -25,7 +25,7 @@ export type RuleLastRunsRead =
   | { readonly state: 'failed' }
   | { readonly state: 'answered'; readonly data: NcRuleLastRuns }
 
-/** An absence phrase: an i18n key, with the floored span when it has one. */
+/** An absence phrase, or who can see the rule's runs: an i18n key, with the floored span when it has one. */
 export interface LastRunAbsence {
   readonly key: string
   readonly count?: number
@@ -73,11 +73,32 @@ export function lastRunAbsence(horizonMs: number | null): LastRunAbsence {
   return { key: 'v2.nc.rules.lastRun.notInWindow' }
 }
 
+/** Who can see what the hub does not tell this reader about a rule. */
+export const RULE_WITHHELD_KEY = 'v2.nc.rules.lastRun.withheld'
+
+/** Did the hub ANSWER that it does not tell this reader about the rule? */
+export function isRuleWithheld(read: RuleLastRunsRead, ruleId: string): boolean {
+  return read.state === 'answered' && read.data.withheld?.includes(ruleId) === true
+}
+
+/** What a rule's empty history says: nothing yet, that it could not be read, or a sentence. */
+export type EmptyHistoryNote =
+  | { readonly state: 'pending' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'said'; readonly key: string }
+
+/** No rows: whether there are none, or they are told to its owner alone, waits for the hub to say so. */
+export function emptyHistoryNote(read: RuleLastRunsRead, ruleId: string): EmptyHistoryNote {
+  if (read.state === 'pending' || read.state === 'failed') return { state: read.state }
+  return { state: 'said', key: isRuleWithheld(read, ruleId) ? RULE_WITHHELD_KEY : 'v2.nc.rules.history.empty' }
+}
+
 /** The line for one rule, or `undefined` when this viewer has no line. */
 export function ruleLastRunLine(read: RuleLastRunsRead, ruleId: string): RuleLastRunLine | undefined {
   if (read.state === 'hidden') return undefined
   if (read.state === 'pending') return { kind: 'blank' }
   if (read.state === 'failed') return { kind: 'failed', hintKey: 'v2.nc.rules.lastRun.unavailable' }
+  if (isRuleWithheld(read, ruleId)) return { kind: 'absent', key: RULE_WITHHELD_KEY }
   const run = read.data.runs.find((r) => r.ruleId === ruleId)
   if (run === undefined) return { kind: 'absent', ...lastRunAbsence(read.data.horizonMs) }
   return { kind: 'ran', lastAt: run.lastAt, status: run.status, statusKey: deliveryStatusKey(run.status) }

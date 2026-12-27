@@ -4,7 +4,8 @@
  * The outbox has no per-target index, so the page is built by scanning the newest rows in bounded batches
  * and keeping the ones whose `targetId` is in the caller's own set. Fail-closed on ownership: an empty
  * own-target set returns nothing without touching the outbox, and a row whose target is not in the set is
- * never returned, whatever the filter says. The scan is bounded so a person with no deliveries cannot
+ * never returned, whatever the filter says. A row the reader may not be told of is left out by the store
+ * query itself, so the bound, `truncated` and `resumeUntil` are what they would be without it. The scan is bounded so a person with no deliveries cannot
  * make the hub page the whole outbox.
  */
 import type { NcHistoryEntry } from '@dominevo/types'
@@ -65,19 +66,16 @@ export function toStoreQuery(batch: OwnHistoryBatch): NcHistoryQuery {
 }
 
 export interface OwnHistoryDeps {
-  /** One newest-first batch of the history VIEW (already mapped), bounded (inclusively) by `until`. */
-  readonly readBatch: (query: {
-    readonly ruleIds?: readonly string[]
-    readonly deviceIds?: readonly number[]
-    readonly statuses?: readonly NcHistoryEntry['status'][]
-    readonly since?: number
-    readonly until?: number
-    readonly limit: number
-  }) => Promise<readonly NcHistoryEntry[]>
+  /**
+   * One newest-first batch of the history VIEW (already mapped), bounded (inclusively) by `until`, of
+   * the rows the reader may be told of. `own`: the caller's targets, empty for everybody's history.
+   */
+  readonly readBatch: (
+    query: OwnHistoryBatch,
+    own: ReadonlySet<string>,
+  ) => Promise<readonly NcHistoryEntry[]>
   /** The target ids the caller owns. */
   readonly ownTargetIds: () => Promise<readonly string[]>
-  /** Whether a row {@link readBatch} answered is hidden from the reader; asked after paging. */
-  readonly isHidden?: (rowId: string) => boolean
 }
 
 export interface OwnHistoryPage {
@@ -127,14 +125,17 @@ export async function listOwnHistory(
   let exhausted = false
   let lossy = false
   for (let batch = 0; batch < OWN_HISTORY_MAX_BATCHES && out.length < query.limit; batch++) {
-    const read = await deps.readBatch({
-      ...(query.ruleIds !== undefined ? { ruleIds: query.ruleIds } : {}),
-      ...(query.deviceIds !== undefined ? { deviceIds: query.deviceIds } : {}),
-      ...(query.statuses !== undefined ? { statuses: query.statuses } : {}),
-      ...(query.since !== undefined ? { since: query.since } : {}),
-      ...(until !== undefined ? { until } : {}),
-      limit: SCAN_BATCH,
-    })
+    const read = await deps.readBatch(
+      {
+        ...(query.ruleIds !== undefined ? { ruleIds: query.ruleIds } : {}),
+        ...(query.deviceIds !== undefined ? { deviceIds: query.deviceIds } : {}),
+        ...(query.statuses !== undefined ? { statuses: query.statuses } : {}),
+        ...(query.since !== undefined ? { since: query.since } : {}),
+        ...(until !== undefined ? { until } : {}),
+        limit: SCAN_BATCH,
+      },
+      own,
+    )
     const full = read.length >= SCAN_BATCH
     const sorted = [...read].sort(newestFirst)
     // A full batch is cut at an arbitrary row, so the rows at its oldest millisecond may be only some of
@@ -150,7 +151,6 @@ export async function listOwnHistory(
       if (!pastCursor(row, query.until, query.untilId)) continue
       if (query.kinds !== undefined && !query.kinds.includes(row.recordKind)) continue
       if (query.targetIds !== undefined && !query.targetIds.includes(row.targetId)) continue
-      if (deps.isHidden?.(row.id) === true) continue
       if (out.length >= query.limit) continue
       if (query.allTargets === true || own.has(row.targetId)) out.push(row)
     }

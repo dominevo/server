@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The alarm no longer sends a lock command to a lock that already reads locked, on arming, after an opening or at an interval: on some locks that command could jam the bolt and leave the door open. A lock that reads locked no longer shows an old failure
+- A notification rule can apply only while a service value says so, such as rain expected, and says itself whether to notify when the value is not known (notify by default)
+- The notification rules that wait on a value of a service are named when that item is about to be removed
+- Whether a personal notification rule with a service condition fired, and what its condition says, is told to its owner alone; only the owner changes more than its name, its tags and whether it is on
+- A notification rule knows its service value as soon as the rule is turned on or the hub starts
+- Notifications in the app: the last run and the history of a rule only its owner can see say so
+- Notifications in the app: saving a rule keeps its sound, its live view and its choice about the linked devices, and the history of a rule says when it could not be read
+- Notifications in the app: the pictures of a personal rule with a service condition are listed for its owner and for whoever received them
 
 ## [0.1.113] - 2026-12-27
 

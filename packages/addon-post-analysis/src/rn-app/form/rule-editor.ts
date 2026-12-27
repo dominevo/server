@@ -944,11 +944,22 @@ export function pruneMediaPolicy(media: NcMediaPolicy, kind: NcRuleKind): NcMedi
   // on it is a knob that does nothing.
   if (!ruleKindSpec(kind).carriesMedia) return { image: 'none' }
   const image = resolveNcMediaImage(media, kind)
-  const cutsFootage = media.gif === true || media.clip === true
+  const playsFootage = media.gif === true || media.clip === true
+  const cutsFootage = playsFootage || media.audio === true
   return {
     image,
     ...(media.gif === true ? { gif: true } : {}),
     ...(media.clip === true ? { clip: true } : {}),
+    // No control of this editor sets the sound, the live view and the linked devices: a rule keeps what it was given.
+    ...(media.audio === true ? { audio: true } : {}),
+    ...(media.live === true ? { live: true } : {}),
+    ...(media.live === true && media.liveTransport !== undefined
+      ? { liveTransport: media.liveTransport }
+      : {}),
+    ...(media.live === true && media.liveProfile !== undefined
+      ? { liveProfile: media.liveProfile }
+      : {}),
+    ...(media.devices === false ? { devices: false } : {}),
     ...(cutsFootage &&
     media.clipPreRollSec !== undefined &&
     media.clipPreRollSec !== NC_CLIP_PRE_ROLL_DEFAULT_SEC
@@ -959,8 +970,8 @@ export function pruneMediaPolicy(media: NcMediaPolicy, kind: NcRuleKind): NcMedi
     media.clipPostRollSec !== NC_CLIP_POST_ROLL_DEFAULT_SEC
       ? { clipPostRollSec: media.clipPostRollSec }
       : {}),
-    ...(cutsFootage && media.profile !== undefined ? { profile: media.profile } : {}),
-    ...(cutsFootage && media.clipSpeed !== undefined && media.clipSpeed !== NC_CLIP_SPEED_DEFAULT
+    ...(playsFootage && media.profile !== undefined ? { profile: media.profile } : {}),
+    ...(playsFootage && media.clipSpeed !== undefined && media.clipSpeed !== NC_CLIP_SPEED_DEFAULT
       ? { clipSpeed: media.clipSpeed }
       : {}),
     // How a SENSOR rule shows its linked cameras (ADR 0632). Only a sensor

@@ -62,6 +62,7 @@ async function boot(
     logger: silentLogger(),
     records,
     eventBus: bus.bus,
+    onCapabilityStateChange: () => () => undefined,
     addonConfig: {},
     kernel: {
       localNodeId: 'hub',

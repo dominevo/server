@@ -35,6 +35,7 @@ import {
   cooldownKey,
   evaluateRule,
   isCoolingDown,
+  isGateLeftOut,
   isLinkedSetSubject,
   matchedSystemEventKind,
   notifiesOnlyAsStandIn,
@@ -43,6 +44,8 @@ import {
 } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
+import type { NcServiceValueCache } from './service-value-cache.js'
+import { isPersonallyGated, WITHHELD_REASON } from './service-value-privacy.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcStillShelf } from './still-shelf.js'
@@ -174,6 +177,7 @@ export interface EvaluateAndEnqueueHost {
   readonly sceneGateReported: Map<string, string>
   readonly sceneStates: NcSceneStateCache
   readonly deviceReadings: NcDeviceReadingCache
+  readonly serviceValues: NcServiceValueCache
   readonly actionCatalog: NcActionCatalog
   readonly stills: NcStillShelf | null
   readonly zoneOwners: NcZoneOwnershipCache
@@ -267,12 +271,19 @@ export async function evaluateAndEnqueue(
   let noOwnerReported = false
   const rejections: string[] = []
   for (const rule of candidates) {
+    // Whether the rule is cooling down says that it fired: a tester who may not know that passes it.
+    const ruleControls: NcIntakeControls = isGateLeftOut(rule, subject)
+      ? { ...controls, bypassCooldown: true }
+      : controls
+    // Said the same whatever the rule does: only its owner is told whether it fired.
+    const isOutcomeWithheld = isPersonallyGated(rule)
+    if (isOutcomeWithheld) rejections.push(`a personal rule:${WITHHELD_REASON}`)
     // D692: a grouped rule's object event goes to its window (match OR candidate).
     if (kind === 'object-event' && rule.groupingSec !== undefined) {
       if (ruleGroupingApplies(rule)) {
         let grouped: NcGroupedAdmissionOutcome
         try {
-          grouped = await host.grouped.admit(rule, subject, controls, origin)
+          grouped = await host.grouped.admit(rule, subject, ruleControls, origin)
         } catch (err) {
           // Review T8 M-2: one grouped rule's failure never costs the other rules of this
           // event — and it is never silent.
@@ -300,7 +311,9 @@ export async function evaluateAndEnqueue(
             host.alarmZones.release(rule.id, subject)
           }
           outcomes.push(groupedRuleOutcome(rule, grouped))
-          if (grouped.kind !== 'refused' || grouped.why === 'already-notified') anyMatched = true
+          if (grouped.kind !== 'refused' || grouped.why === 'already-notified') {
+            anyMatched ||= !isOutcomeWithheld
+          }
           continue
         }
         // C17: no track — the plain immediate path below, for this rule and this event.
@@ -321,6 +334,7 @@ export async function evaluateAndEnqueue(
         {
           actionStepsOf: host.actionStepsOf,
           readings: (condition) => host.deviceReadings.gateOf(condition),
+          services: (condition, owner) => host.serviceValues.gateOf(condition, owner),
           ...siteOption(host.scheduleSite()),
         },
       ),
@@ -329,6 +343,16 @@ export async function evaluateAndEnqueue(
       host.alarmZones.noteRefusal(rule, event, evaluation)
       host.reportRuleNonMatch(rule, subject, kind, evaluation, outcomes, rejections)
       continue
+    }
+    const serviceGate = rule.conditions.serviceValue
+    if (serviceGate !== undefined && !isPersonallyGated(rule)) {
+      const { verdict, reason } = host.serviceValues.gateOf(serviceGate, rule.ownerUserId)
+      if (verdict === null) {
+        host.logger.info('the rule passes with its service value not known, as it says', {
+          tags: { deviceId: subject.deviceId },
+          meta: { ruleId: rule.id, service: serviceGate.ref.service, reason },
+        })
+      }
     }
     // A STATE-SUMMARY rule (D647) matched: it says nothing now — its summary
     // reports the state at the end of its window. The match still COUNTS
@@ -383,7 +407,7 @@ export async function evaluateAndEnqueue(
         targetIds: [],
         heldForSummary: true,
       })
-      anyMatched = true
+      anyMatched ||= !isOutcomeWithheld
       continue
     }
     host.alarmZones.release(rule.id, subject)
@@ -415,7 +439,7 @@ export async function evaluateAndEnqueue(
       rule,
       subject,
       kind,
-      standIn ? { ...controls, runActions: false } : controls,
+      standIn ? { ...ruleControls, runActions: false } : ruleControls,
     )
     // ── D706: an ALARM rule's own push follows where the alarm stood ──────
     //
@@ -448,7 +472,7 @@ export async function evaluateAndEnqueue(
         targetIds: [],
         alarmSuppressed: alarmPush.reason,
       })
-      anyMatched = true
+      anyMatched ||= !isOutcomeWithheld
       continue
     }
     const alarmIntrusion: NcOutboxAlarmIntrusion | undefined =
@@ -457,7 +481,7 @@ export async function evaluateAndEnqueue(
         : undefined
     const key = cooldownKey(rule, subject)
     const cooling = isCoolingDown(rule, host.lastFiredAt.get(key), now)
-    if (cooling && controls.bypassCooldown !== true) {
+    if (cooling && ruleControls.bypassCooldown !== true) {
       host.logger.debug('rule matched but is cooling down', {
         tags: { deviceId: subject.deviceId },
         meta: {
@@ -640,7 +664,7 @@ export async function evaluateAndEnqueue(
       meta: { ruleId: rule.id, rule: rule.name },
       onLanded: () => {
         // The cooldown tick is the LATEST of the stamps, never an older event's later write.
-        if (controls.bypassCooldown !== true) {
+        if (ruleControls.bypassCooldown !== true) {
           host.lastFiredAt.set(key, Math.max(host.lastFiredAt.get(key) ?? 0, now))
         }
       },
@@ -649,7 +673,7 @@ export async function evaluateAndEnqueue(
     // a full dedup hit (maxPerTrack already satisfied) is NOT a fire.
     // A bypassed window is NOT consumed either: a test must not silence the
     // real notification that would have come a second later.
-    if (inserted > 0 && controls.bypassCooldown !== true)
+    if (inserted > 0 && ruleControls.bypassCooldown !== true)
       host.lastFiredAt.set(key, Math.max(host.lastFiredAt.get(key) ?? 0, now))
     const refused = enqueued.rows.filter((row) => row.status === 'failed').length
     outcomes.push({
@@ -657,7 +681,7 @@ export async function evaluateAndEnqueue(
       ruleName: rule.name,
       matched: true,
       ...(evaluation.matchedOn !== undefined ? { matchedOn: [...evaluation.matchedOn] } : {}),
-      cooldown: cooling ? 'bypassed' : 'clear',
+      cooldown: cooling || isGateLeftOut(rule, subject) ? 'bypassed' : 'clear',
       enqueued: inserted,
       ...(refused > 0 ? { refused } : {}),
       // A refused target is the queue's to retry — the picker must not read it as reached.
@@ -665,7 +689,7 @@ export async function evaluateAndEnqueue(
         .filter((_, index) => enqueued.rows[index]?.status !== 'failed')
         .map((e) => e.targetId),
     })
-    anyMatched = true
+    anyMatched ||= !isOutcomeWithheld
   }
 
   // Nothing fired. The per-rule verdicts above are `debug`, and debug does not
@@ -673,7 +697,8 @@ export async function evaluateAndEnqueue(
   // ENTIRELY went unnoticed for fifteen hours on 2026-07-31, and was found
   // only by comparing against another system.
   //
-  // So one INFO line when an event interests NOBODY, naming each rule and the
+  // So one INFO line when an event interests NOBODY (a personal rule with a service condition is
+  // never counted: whether it fired is not for the log), naming each rule and the
   // condition that rejected it. Rate-limited per `noMatchReportKey` bucket —
   // device, subject kind and CLASS SET — because a busy camera would otherwise
   // print this for every event: the first is reported at once, further ones

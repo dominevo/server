@@ -52,6 +52,7 @@ async function makeCtx(withIndex = true): Promise<Ctx> {
       return true
     },
     retentionMs: RETENTION_MS,
+    ruleOf: () => null,
     now: () => clock,
   })
   const handlers = makeNcActionHandlers({
