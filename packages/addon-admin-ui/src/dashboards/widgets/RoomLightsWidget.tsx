@@ -10,6 +10,7 @@ import { lampsFill, PowerPad } from './room/PowerPad'
 import { useLampsText } from './room/room-words'
 import { RoomLine } from './room/RoomLine'
 import { useGroupCommands } from './room/use-group-commands'
+import { useHeldLevel } from './room/use-held-level'
 import { ControlsHidden } from './TileCard'
 import { IconTile, TileFrame, TONE_FILL, useIcon } from './TileFrame'
 import { withUnit } from './tenths'
@@ -31,9 +32,20 @@ function LightsTile({ room, devices, unread, title, look }: LightsTileProps): Re
   const lamps = lampsOf(devices)
   const summary = lampsSummary(lamps)
   const { brightness, on } = summary
+  const level = useHeldLevel(brightness?.value ?? null)
   const lit = on > 0
   const fill = lampsFill(lamps)
   const label = t('dashboards.room.brightness')
+  const askLevel = async (value: number): Promise<boolean> => {
+    const asks = brightnessAsks(lamps, value, label)
+    if (asks.length === 0) return false
+    const failed = commands.askEach(asks)
+    level.hold(
+      value,
+      failed.then((count) => (count === 0 ? 'all' : 'some')),
+    )
+    return (await failed) < asks.length
+  }
   const colour = look?.accent && lit ? TONE_FILL[look.accent] : fill
   return (
     <TileFrame
@@ -60,7 +72,7 @@ function LightsTile({ room, devices, unread, title, look }: LightsTileProps): Re
           {brightness ? (
             <ValueBar
               ariaLabel={label}
-              value={brightness.value}
+              value={level.value}
               min={0}
               max={100}
               step={1}
@@ -69,7 +81,7 @@ function LightsTile({ room, devices, unread, title, look }: LightsTileProps): Re
               fillClassName={fill ?? NEUTRAL}
               disabled={!commands.connected}
               readOnly={brightness.lamps.length === 0}
-              onCommit={(value) => commands.askAll(brightnessAsks(lamps, value, label))}
+              onCommit={askLevel}
               className="h-full"
             />
           ) : (

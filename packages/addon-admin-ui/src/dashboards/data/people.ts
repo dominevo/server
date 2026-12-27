@@ -8,11 +8,17 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { textSetting } from '../widgets/widget-props'
+import { homeWords, isNamed } from './home-words'
 import { NOT_READY_RETRY } from './read-errors'
 import { STRUCTURE_READ_MS, useStructureRead } from './rooms'
 
-export type PresenceDevice = Pick<DeviceInfo, 'id' | 'type' | 'role' | 'disabled' | 'ownerUserId'>
+export interface PresenceDevice
+  extends Pick<DeviceInfo, 'id' | 'type' | 'role' | 'disabled' | 'ownerUserId'> {
+  /** Hidden by the operator: in no list of the house. */
+  readonly hidden: boolean
+}
 
 export interface Person {
   readonly key: string
@@ -20,6 +26,16 @@ export interface Person {
   readonly deviceIds: readonly number[]
   /** The one that says since when; a phone does not. */
   readonly saysSince: number | null
+  /** By phone: it says only whether it is in one of the places somebody drew. */
+  readonly byPhone: boolean
+}
+
+/** Which place is the home. */
+export interface HomePlace {
+  /** What it is called; none when the place chosen is no longer there. */
+  readonly names: readonly string[]
+  /** It is one of the places of the hub: who is in none of them is not at home. */
+  readonly isKnown: boolean
 }
 
 const isPeopleWidget = ({ source, widgetId }: DashboardWidget): boolean =>
@@ -30,19 +46,23 @@ export const isPhone = ({ type, role }: Pick<PresenceDevice, 'type' | 'role'>): 
 export const saysPresence = (device: Pick<PresenceDevice, 'type' | 'role'>): boolean =>
   device.type === DeviceType.Presence || isPhone(device)
 
-/** The people a widget is of. Pure. */
+/**
+ * The people a widget is of. A hidden device is of nobody until it is chosen by name: then it is
+ * shown, as in every widget that names its device. Pure.
+ */
 export function peopleOf(
   devices: readonly PresenceDevice[],
   chosen: readonly number[],
 ): readonly Person[] {
   const usable = devices.filter((one) => saysPresence(one) && !one.disabled)
-  const phones = usable.filter(isPhone)
+  const listed = usable.filter(({ hidden }) => !hidden)
+  const phones = listed.filter(isPhone)
   const mine =
     chosen.length > 0
       ? usable.filter(({ id }) => chosen.includes(id))
       : phones.length > 0
         ? phones
-        : usable
+        : listed
   const keyOf = (one: PresenceDevice): string =>
     isPhone(one) && one.ownerUserId !== undefined ? `user ${one.ownerUserId}` : `device ${one.id}`
   return [...new Set(mine.map(keyOf))].map((key) => {
@@ -52,6 +72,7 @@ export function peopleOf(
       key,
       deviceIds: own.map(({ id }) => id),
       saysSince: only?.type === DeviceType.Presence ? only.id : null,
+      byPhone: only !== undefined && isPhone(only),
     }
   })
 }
@@ -62,8 +83,7 @@ export type PeopleRead =
   | {
       readonly status: 'ok'
       readonly people: readonly Person[]
-      /** The place chosen as the home, when one was chosen and it is still there. */
-      readonly homePlace: string | null
+      readonly home: HomePlace
     }
 
 export interface People {
@@ -102,9 +122,23 @@ export function usePlaces(callerId: string, enabled = true): PlacesRead {
 export const homePlaceIdOf = (widget: DashboardWidget): string | undefined =>
   textSetting(widget, 'homePlaceId')
 
+/** The place chosen, and no other in its stead when it is gone; without a choice the one so called. */
+export function homePlaceOf(
+  places: readonly Place[],
+  chosenId: string | undefined,
+  words: readonly string[],
+): HomePlace {
+  if (chosenId === undefined) {
+    return { names: words, isKnown: places.some(({ name }) => isNamed(name, words)) }
+  }
+  const chosen = places.find(({ id }) => id === chosenId)
+  return chosen ? { names: [chosen.name], isKnown: true } : { names: [], isKnown: false }
+}
+
 /** The people the widgets of a page are of; nothing is asked when there is no such widget. */
 export function usePeopleRead(callerId: string, widgets: readonly DashboardWidget[]): People {
   const client = useTrpcClient()
+  const { i18n } = useTranslation()
   const mine = widgets.filter(isPeopleWidget)
   const enabled = mine.length > 0
   const queryKey = useMemo(() => ['dashboards', callerId, 'household'], [callerId])
@@ -112,12 +146,13 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
     queryKey,
     queryFn: async (): Promise<readonly PresenceDevice[]> => {
       const all = await client.deviceManager.listAll.query({ projection: 'slim' })
-      return all.filter(saysPresence).map(({ id, type, role, disabled, ownerUserId }) => ({
+      return all.filter(saysPresence).map(({ id, type, role, disabled, ownerUserId, display }) => ({
         id,
         type,
         role,
         disabled,
         ownerUserId,
+        hidden: display?.hidden === true,
       }))
     },
     enabled,
@@ -126,10 +161,12 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
   })
-  const places = usePlaces(
-    callerId,
-    mine.some((one) => homePlaceIdOf(one) !== undefined),
-  )
+  // Each part on its own: the whole answer is a new object on every render.
+  const {
+    data: places,
+    isError: placesFailed,
+    refetch: refetchPlaces,
+  } = usePlaces(callerId, enabled)
   const { connected, reload: reloadDevices } = useStructureRead(queryKey, read, enabled)
   const { data, error } = read
   // One line for each widget: the devices it names, or none.
@@ -138,20 +175,22 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
     const chosen = chosenKey
       .split('\n')
       .map((ids) => (ids === '' ? [] : ids.split(',').map(Number)))
-    const { data: known, isError: placesFailed, refetch } = places
+    const words = homeWords(i18n)
     return {
       readOf: (widget) => {
         if (!data) return { status: error === null ? 'pending' : 'failed' }
         const people = peopleOf(data, widget.devices)
-        const homeId = homePlaceIdOf(widget)
-        if (homeId === undefined) return { status: 'ok', people, homePlace: null }
-        if (!known) return { status: placesFailed ? 'failed' : 'pending' }
-        const homePlace = known.find(({ id }) => id === homeId)?.name ?? null
-        return { status: 'ok', people, homePlace }
+        const chosenId = homePlaceIdOf(widget)
+        if (places) return { status: 'ok', people, home: homePlaceOf(places, chosenId, words) }
+        // Without the places a tracker still says who is at home; a phone does not.
+        const needsPlaces = chosenId !== undefined || people.some(({ byPhone }) => byPhone)
+        if (needsPlaces && !placesFailed) return { status: 'pending' }
+        if (chosenId !== undefined) return { status: 'failed' }
+        return { status: 'ok', people, home: { names: words, isKnown: false } }
       },
       reload: () => {
         reloadDevices()
-        if (placesFailed) void refetch()
+        if (placesFailed) void refetchPlaces()
       },
       stale: enabled && data !== undefined && (error !== null || !connected),
       deviceIds:
@@ -159,5 +198,16 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
           ? chosen.flatMap((ids) => peopleOf(data, ids).flatMap(({ deviceIds }) => deviceIds))
           : [],
     }
-  }, [chosenKey, data, error, places, enabled, connected, reloadDevices])
+  }, [
+    chosenKey,
+    data,
+    error,
+    places,
+    placesFailed,
+    refetchPlaces,
+    i18n,
+    enabled,
+    connected,
+    reloadDevices,
+  ])
 }

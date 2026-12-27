@@ -168,6 +168,57 @@ describe('the lights of a room', () => {
   })
 })
 
+describe('a brightness of several lights', () => {
+  const levelled = (id: number, value: number): DeviceTile => ({
+    ...dimmerOn(id),
+    secondary: [{ type: 'level', value, step: 1, unit: '%' }],
+  })
+  const shown = (): string | null =>
+    screen.getByRole('slider', { name: BAR }).getAttribute('aria-valuenow')
+
+  /** Three lights at 40, each of which answers when the spec says so. */
+  async function askOfThree(value: number): Promise<Map<number, (done: boolean) => Promise<void>>> {
+    tiles = [levelled(1, 40), levelled(2, 40), levelled(3, 40)]
+    const answers = new Map<number, (done: boolean) => Promise<void>>()
+    hub.run.mockImplementation(
+      ({ deviceId }: { deviceId: number }) =>
+        new Promise((resolve, reject) => {
+          answers.set(deviceId, async (done) => {
+            const tile = levelled(deviceId, value)
+            if (done) tiles = tiles.map((one) => (one.authority === deviceId ? tile : one))
+            if (done) resolve({ status: 'ok', pending: false, tile })
+            else reject(new Error('no answer'))
+            await settled()
+            await settled()
+          })
+        }),
+    )
+    await open()
+    await screen.findByRole('slider', { name: BAR })
+    expect(shown()).toBe('40')
+    slideTo(BAR, value)
+    return answers
+  }
+
+  it('shows what was asked until the last of them has answered', async () => {
+    const answers = await askOfThree(80)
+    expect(shown()).toBe('80')
+    for (const id of [1, 2, 3]) {
+      await answers.get(id)?.(true)
+      expect(shown()).toBe('80')
+    }
+  })
+
+  it('shows how they are once all have answered and one did not do it', async () => {
+    const answers = await askOfThree(80)
+    await answers.get(1)?.(true)
+    await answers.get(2)?.(true)
+    expect(shown()).toBe('80')
+    await answers.get(3)?.(false)
+    await waitFor(() => expect(shown()).toBe('67'))
+  })
+})
+
 describe('the room itself', () => {
   it('is followed: a light added later is counted', async () => {
     tiles = [dimmerOn(1)]
@@ -180,6 +231,81 @@ describe('the room itself', () => {
       told.forEach((tell) => tell({ data: { deviceId: 2 }, source: { type: 'device', id: 2 } })),
     )
     await waitFor(() => expect(screen.getByText('1 of 2 on')).toBeTruthy(), { timeout: 8000 })
+  }, 12_000)
+
+  it('is not shown nor commanded in part beside a tile of one of its lights', async () => {
+    tiles = [dimmerOn(1), dimmerOn(2)]
+    const read = tilesFrom(() => tiles)
+    let rest = (): void => undefined
+    const reading = new Promise<void>((done) => {
+      rest = done
+    })
+    const person = personClient({
+      'deviceTiles.listSections': hub.sections,
+      'deviceTiles.getTiles': async (input) => {
+        const asked: unknown = Reflect.get(Object(input), 'deviceIds')
+        if (Array.isArray(asked) && asked.includes(2)) await reading
+        return read(input)
+      },
+      'deviceTiles.run': hub.run,
+    })
+    hub.client.current = person.client
+    // The tile of the first light is on the page before anybody knows what is in the room.
+    let known = (): void => undefined
+    hub.sections.mockImplementation(
+      () =>
+        new Promise((done) => {
+          known = () => done(roomsWith([1, 2]))
+        }),
+    )
+    await openWidget(
+      widget('tile0001', 'device-tile', [1]),
+      widget('lights01', 'room-lights', [], { roomId: 'living' }),
+      widget('room0001', 'room', [], { roomId: 'living' }),
+    )
+    expect(await screen.findByText('Lamp')).toBeTruthy()
+    known()
+    await settled()
+    await settled()
+    expect(screen.getByText('Lamp')).toBeTruthy()
+    expect(screen.getAllByRole('status', { name: 'The room is loading' })).toHaveLength(2)
+    expect(screen.queryByText(/ of /)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Turn all/ })).toBeNull()
+    rest()
+    expect(await screen.findByText('2 of 2 on')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Turn all off' })[0] ?? document.body)
+    await settled()
+    expect(sent()).toEqual([
+      [1, 'turnOff', undefined],
+      [2, 'turnOff', undefined],
+    ])
+  })
+
+  it('is loading while a light that joins it is read, and says one that was not', async () => {
+    tiles = [dimmerOn(1)]
+    await open()
+    expect(await screen.findByText('1 of 1 on')).toBeTruthy()
+    let refuse = (): void => undefined
+    const person = personClient({
+      'deviceTiles.listSections': hub.sections,
+      'deviceTiles.getTiles': () =>
+        new Promise((_done, fail) => {
+          refuse = () => fail(new Error('no answer'))
+        }),
+    })
+    hub.client.current = person.client
+    tiles = [dimmerOn(1), dimmerOn(2)]
+    act(() =>
+      hub.listeners
+        .get('device.meta-changed')
+        ?.forEach((tell) =>
+          tell({ data: { deviceId: 2 }, source: { type: 'device', id: 2 } }),
+        ),
+    )
+    await screen.findByRole('status', { name: 'The room is loading' }, { timeout: 8000 })
+    expect(screen.queryByRole('button', { name: /Turn all/ })).toBeNull()
+    refuse()
+    expect(await screen.findByText('1 of 1 on, 1 device not read')).toBeTruthy()
   }, 12_000)
 
   it('without lights says so, and one not in the answer says nothing of why', async () => {

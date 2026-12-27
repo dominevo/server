@@ -110,6 +110,9 @@ const rooms = (roomId: string): DashboardWidget => widget(`all${roomId}`, 'room'
 const people = (id: string, devices: number[], config = {}): DashboardWidget =>
   widget(`ppl${id}`, 'people', devices, config)
 
+/** One light of the living room on its own, on the page before the room is known. */
+const lamp = widget('lamp0201', 'device-tile', [201])
+
 interface DemoSection {
   readonly id: string
   readonly title: string
@@ -120,7 +123,7 @@ const SECTIONS: readonly DemoSection[] = [
   {
     id: 'lightsof',
     title: 'Lights',
-    widgets: [lights('living'), lights('bedroom'), lights('studio'), lights('porch')],
+    widgets: [lights('living'), lights('bedroom'), lights('studio'), lights('porch'), lamp],
   },
   {
     id: 'theroom1',
@@ -146,11 +149,14 @@ const SECTIONS: readonly DemoSection[] = [
       lights('cellar'),
       lights('garage'),
       lights('attic'),
+      people('phone', [237, 238]),
+      people('gone1', [237, 238], { homePlaceId: 'pl-gone' }),
     ],
   },
 ]
 
-const heightOf = ({ widgetId }: DashboardWidget): number => (widgetId === 'people' ? 1 : 2)
+const LOW: ReadonlySet<string> = new Set(['people', 'device-tile'])
+const heightOf = ({ widgetId }: DashboardWidget): number => (LOW.has(widgetId) ? 1 : 2)
 const heightsOf = (widgets: readonly DashboardWidget[]): number =>
   widgets.reduce((sum, one) => sum + heightOf(one), 0)
 const itemsOf = ({ widgets }: DemoSection) =>

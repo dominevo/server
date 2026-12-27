@@ -134,18 +134,14 @@ export function PeopleWidget({ widget }: SizedWidgetProps): ReactNode {
   )
   if (read.status === 'pending') return <Waiting />
   if (read.status === 'failed') return notRead(people.reload)
-  const { homePlace } = read
-  const homeNames = homePlace === null ? ['home', t('dashboards.people.homeWord')] : [homePlace]
-  const found = seenOf(read.people, tileOf, homeNames)
+  const found = seenOf(read.people, tileOf, read.home)
   if (found.status === 'pending') return <Waiting />
   if (found.status === 'failed') return notRead(reload)
   const { seen } = found
   if (seen.length === 0) {
     return <MissingTile icon={Users} name={name} line={t('dashboards.people.nobody')} />
   }
-  const isHomeKnown =
-    homePlace !== null || seen.some(({ where }) => where.at === 'home' && where.named)
-  const count = homeCount(seen, isHomeKnown)
+  const count = homeCount(seen, read.home.isKnown)
   // Whoever is not known goes first: a long line may be cut.
   const elsewhere = seen
     .filter(({ where }) => where.at !== 'home')

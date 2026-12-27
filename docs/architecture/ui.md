@@ -2223,8 +2223,15 @@ presence devices where there is no phone.
 Several devices of a room take one command each (`widgets/room/use-group-commands.ts`): "1 of 2 did not do it" is
 said, and what does not answer is counted apart, never as off or closed. `lamps.ts` decides what the button and
 the brightness ask of each light: those that are on take the level, with none on all of them turn on, and one
-without a brightness is only switched. Doors, gates, garages and motorised windows are in no tile of a room
-(`room-parts.ts`), because moving one asks first.
+without a brightness is only switched. While the lights answer the bar keeps what was asked
+(`use-held-level.ts`): the mean of the room moves with each answer. A room with a device still to be read is
+loading and offers no command: a part of it would pass for the whole. A device that could not be read is counted
+apart instead. Doors, gates and garages are in no tile of a room (`room-parts.ts`), because moving one asks first.
+Motorised windows are not there either, for another reason: nothing asks before one moves
+(`TILE_GUARDED_COVER_ROLES` does not hold them), and a press meant for the shades of a room would open it.
 Where somebody is comes from the words of the tile, not from its state, which is `home` for every place that has a
-name (`widgets/people/whereabouts.ts`). "Nobody at home" is said only when everybody is known to be out, and since
-when only for a presence device: a phone does not keep it. `?dashboards=rooms` of `ui:shots` draws the three.
+name (`widgets/people/whereabouts.ts`). A phone in none of the places somebody drew is out only when the home is
+one of them: the place chosen in the settings, or one called home in a language of the interface
+(`data/home-words.ts`). Otherwise, and when the place chosen is gone, where it is stays not known; a presence device
+says by itself that somebody left. "Nobody at home" is said only when everybody is known to be out, and since
+when only for a presence device: a phone does not keep it. A hidden device is of nobody until the widget names it. `?dashboards=rooms` of `ui:shots` draws the three.

@@ -6,7 +6,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import { heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useMemo } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveRead, useOnceLater } from './live-read'
 
@@ -78,6 +78,11 @@ function shownDevices(batches: readonly TileBatch[]): ReadonlySet<number> {
   )
 }
 
+interface KeptTiles {
+  readonly callerId: string
+  readonly batches: readonly TileBatch[]
+}
+
 const withTile = (batch: TileBatch, deviceId: number, tile: DeviceTile): TileBatch =>
   batch.ids.includes(deviceId)
     ? {
@@ -128,7 +133,16 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
     },
   })
 
-  const { data, isError } = read
+  // The placeholder goes when the first read of a new set of devices fails: the tiles known until then
+  // stay, as they do when the same devices could not be read again.
+  const kept = useRef<KeptTiles | null>(null)
+  useEffect(() => {
+    if (read.data) kept.current = { callerId, batches: read.data }
+  }, [read.data, callerId])
+  const data =
+    read.data ?? (kept.current?.callerId === callerId ? kept.current.batches : undefined)
+  // Asked again after a failure the read is "pending" once more, though nothing new is known.
+  const isError = read.isError || (read.isPlaceholderData && read.errorUpdateCount > 0)
   const shown = useMemo(() => (data ? shownDevices(data) : new Set(ids)), [data, ids])
   const live = useLiveRead({ queryKey, read, devices: shown })
   const { connected, reload, reloadIfSeen, forgetNext } = live
@@ -138,12 +152,14 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
     (deviceId: number, tile: DeviceTile) => {
       // A read already on its way may have left before the command: it is asked again, for the others.
       const reading = queries.isFetching({ queryKey, exact: true }) > 0
+      // Only the tiles from before are here: there is no answer of this read to put it in.
+      const unread = queries.getQueryData(queryKey) === undefined
       forgetNext()
       void queries.cancelQueries({ queryKey, exact: true }).then(() => {
         queries.setQueryData<readonly TileBatch[]>(queryKey, (batches) =>
           batches?.map((batch) => withTile(batch, deviceId, tile)),
         )
-        if (reading) reload()
+        if (reading || unread) reload()
       })
     },
     [queries, queryKey, reload, forgetNext],

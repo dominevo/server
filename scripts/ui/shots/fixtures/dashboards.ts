@@ -11,9 +11,11 @@ import {
   READING_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-readings'
 import {
+  DEMO_PHONES,
   HOUSE_PLACE,
   PEOPLE_TILES,
   personStatus,
+  phoneOf,
   trackerOf,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-people'
 import {
@@ -241,7 +243,7 @@ const household = (): object | null =>
   isRooms()
     ? (failedAs() ??
       PEOPLE_TILES.map(({ authority, name }) => ({
-        ...trackerOf(authority),
+        ...(DEMO_PHONES.has(authority) ? phoneOf(authority) : trackerOf(authority)),
         name,
         stableId: `p${authority}`,
         addonId: 'demo',
@@ -253,6 +255,29 @@ const household = (): object | null =>
     : null
 
 const sectionsOf = (): object => (isRooms() ? ROOM_SECTIONS : ROOMS)
+
+/**
+ * `?rooms=late`: the rooms are not read the first time. Once somebody asks again they are, and the
+ * tiles of their devices stay on their way.
+ */
+const isLate = (): boolean =>
+  new URLSearchParams(window.location.search).get('rooms') === 'late'
+let askedRooms = false
+function listSections(): object {
+  const isFirst = !askedRooms
+  askedRooms = true
+  if (isLate() && isFirst) return { __error: 'no answer' }
+  return failedAs() ?? sectionsOf()
+}
+
+function getTiles({ deviceIds }: { readonly deviceIds: readonly number[] }): object {
+  if (isLate() && deviceIds.includes(202)) return { __hang: true }
+  return {
+    unchanged: false,
+    revision: 'r1',
+    tiles: deviceIds.map((id) => TILES.get(id) ?? null),
+  }
+}
 
 const AREAS = ROOMS.locations.map(({ id, name, icon }) => ({
   id,
@@ -398,11 +423,7 @@ export default defineFixtures({
   handlers: {
     'addonWidgets.listWidgets': listWidgets,
     'addons.list': addonNames,
-    'deviceTiles.getTiles': ({ deviceIds }: { readonly deviceIds: readonly number[] }) => ({
-      unchanged: false,
-      revision: 'r1',
-      tiles: deviceIds.map((id) => TILES.get(id) ?? null),
-    }),
+    'deviceTiles.getTiles': getTiles,
     // `?auto=old`: a hub that does not know the question; `?auto=failed`: no answer;
     // `?auto=stale`: one answer, and none after it.
     'deviceTiles.resolveWidgets': ({ items }: { readonly items: readonly ResolveWidgetItem[] }) => {
@@ -416,7 +437,7 @@ export default defineFixtures({
       return { unchanged: false, revision: 'r1', widgets: items.map(demoAnswerOf), watch: [] }
     },
     'deviceManager.listAreas': AREAS,
-    'deviceTiles.listSections': () => failedAs() ?? sectionsOf(),
+    'deviceTiles.listSections': listSections,
     'deviceManager.search': search,
     'deviceManager.listAll': household,
     'places.list': [HOUSE_PLACE],

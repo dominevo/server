@@ -17016,7 +17016,8 @@
       "lights": "Luci",
       "climate": "Clima",
       "covers": "Coperture",
-      "noControls": "Nessuna luce, clima o copertura da mostrare"
+      "noControls": "Nessuna luce, clima o copertura da mostrare",
+      "loading": "La stanza si sta caricando"
     }
   },
   "apps": {

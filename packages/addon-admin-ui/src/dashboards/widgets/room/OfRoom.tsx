@@ -34,7 +34,7 @@ export function OfRoom({ widget, children }: OfRoomProps): ReactNode {
   )
   switch (read.status) {
     case 'pending':
-      return <Waiting />
+      return <Waiting label={t('dashboards.room.loading')} />
     case 'failed':
       return notRead(ownName, rooms.reload)
     case 'needs-update':
@@ -51,7 +51,7 @@ export function OfRoom({ widget, children }: OfRoomProps): ReactNode {
     case 'ok': {
       const { room } = read
       const found = roomDevicesOf(room.deviceIds, tileOf)
-      if (found.status === 'pending') return <Waiting />
+      if (found.status === 'pending') return <Waiting label={t('dashboards.room.loading')} />
       if (found.status === 'failed') return notRead(title ?? room.name, reload)
       return children({ room, devices: found.devices, unread: found.unread })
     }

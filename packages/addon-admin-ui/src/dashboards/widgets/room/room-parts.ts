@@ -53,10 +53,13 @@ const targetOf = ({ thermal }: DeviceTile): readonly number[] => {
   return value === null ? [] : [value]
 }
 
+export interface TargetRange {
+  readonly low: number
+  readonly high: number
+}
+
 /** From the lowest target to the highest; `null` = none of them says. */
-export function targetsOf(
-  climates: readonly RoomDevice[],
-): { readonly low: number; readonly high: number } | null {
+export function targetsOf(climates: readonly RoomDevice[]): TargetRange | null {
   const targets = climates.flatMap(({ tile }) => (isSilent(tile) ? [] : targetOf(tile)))
   return targets.length === 0 ? null : { low: Math.min(...targets), high: Math.max(...targets) }
 }

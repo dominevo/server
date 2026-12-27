@@ -16994,7 +16994,8 @@
       "lights": "Lights",
       "climate": "Climate",
       "covers": "Covers",
-      "noControls": "No lights, climate or covers to show"
+      "noControls": "No lights, climate or covers to show",
+      "loading": "The room is loading"
     }
   },
   "apps": {
