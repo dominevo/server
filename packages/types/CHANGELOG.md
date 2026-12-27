@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.161] - 2026-12-27
+
 ### Added
 
 - Media connections: a connection that has used up its stream ids now says so (ids-used-up, close code 4007), so a page knows to connect again.

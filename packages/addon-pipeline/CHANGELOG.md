@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.40] - 2026-12-27
+
 ### Changed
 
 - Groundwork for the new player protocol: several live streams on one connection, where a slow stream drops only its own pictures. No view uses it yet.

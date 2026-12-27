@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-pirate-weather",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Weather forecasts from a Pirate Weather account, offered as a source of the hub's weather forecast.",
   "keywords": [
     "dominevo",

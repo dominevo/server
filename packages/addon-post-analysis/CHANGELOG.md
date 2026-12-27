@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.108] - 2026-12-27
+
 ### Changed
 
 - Debug tools: a delivered parcel now has the correction bar in the app, on its own box and on the frame nearest the delivery
