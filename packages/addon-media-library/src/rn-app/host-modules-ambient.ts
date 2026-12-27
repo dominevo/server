@@ -151,6 +151,8 @@ declare module 'react-native' {
     readonly disabled?: boolean
     readonly hitSlop?: number
     readonly onPress?: (e: GestureResponderEvent) => void
+    readonly onPressIn?: () => void
+    readonly onPressOut?: () => void
     readonly onLongPress?: () => void
     /** Web only: the secondary click and the keyboard's menu key. Ignored on a phone. */
     readonly onContextMenu?: (e: { readonly preventDefault: () => void }) => void

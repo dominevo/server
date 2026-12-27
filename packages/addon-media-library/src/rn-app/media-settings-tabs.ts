@@ -1,17 +1,19 @@
 /**
  * media-settings-tabs — the tabs of the Media settings and which sections of the addon's settings form
- * each one holds. Everybody has "You"; the other three are an administrator's.
+ * each one holds. Everybody has "You" and "Notifications"; the other three are an administrator's.
  */
-export type MediaSettingsTab = 'you' | 'library' | 'services' | 'people'
+export type MediaSettingsTab = 'you' | 'notify' | 'library' | 'services' | 'people'
 
 export const MEDIA_SETTINGS_TABS: readonly {
   readonly id: MediaSettingsTab
   readonly labelKey: string
+  readonly adminOnly?: true
 }[] = [
   { id: 'you', labelKey: 'media.settings.tabYou' },
-  { id: 'library', labelKey: 'media.settings.tabLibrary' },
-  { id: 'services', labelKey: 'media.settings.tabServices' },
-  { id: 'people', labelKey: 'media.settings.tabPeople' },
+  { id: 'notify', labelKey: 'media.settings.tabNotify' },
+  { id: 'library', labelKey: 'media.settings.tabLibrary', adminOnly: true },
+  { id: 'services', labelKey: 'media.settings.tabServices', adminOnly: true },
+  { id: 'people', labelKey: 'media.settings.tabPeople', adminOnly: true },
 ]
 
 /** Section ids of `MEDIA_LIBRARY_CLUSTER_SCHEMA`: one that is in neither list would be on no screen. */

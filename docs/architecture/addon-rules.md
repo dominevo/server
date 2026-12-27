@@ -140,5 +140,13 @@ shape: `appRulesContractFixture` from `@dominevo/types/testing`
 The web admin lists and edits these rules; the calendar digests and the device reports are among them:
 [notifications.md](notifications.md), "The rules of the apps".
 
+An app may draw the rules of one person as its own page, with the viewer kit's `useAppRules`
+(`scope: 'mine'`) and `RuleForm`: the Notifications tab of the Media settings is one
+(`packages/addon-media-library/src/rn-app/use-media-notify.ts`). It names no kind. It draws the
+personal, one-per-person kinds in the declared order, and asks the hour and the phones once for all
+of them, though each rule keeps its own: rules that differ are shown as different until the person
+picks. An administrator's `targetOptions` hold everybody's phones and do not say whose they are, so
+"all my phones" comes from `personalDeviceApp.listMine`.
+
 A rule that sends at a set time (a digest, a weekly list) does not need its own scheduler:
 [timed-summaries.md](timed-summaries.md).

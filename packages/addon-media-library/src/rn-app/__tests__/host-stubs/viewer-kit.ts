@@ -160,10 +160,15 @@ export const useConfirm = (): ((o: { readonly title: string }) => Promise<boolea
 
 export const useNotice = (): ((o: {
   readonly title: string
+  readonly message?: string
   readonly dismissLabel?: string
 }) => void) =>
   useCallback((o) => {
-    fakeHost.notices.push({ title: o.title, dismissLabel: o.dismissLabel ?? null })
+    fakeHost.notices.push({
+      title: o.title,
+      dismissLabel: o.dismissLabel ?? null,
+      ...(o.message === undefined ? {} : { message: o.message }),
+    })
   }, [])
 
 export const haptics = {
@@ -324,15 +329,17 @@ function KitRow(p: {
   readonly label: string
   readonly description?: string
   readonly value?: string
+  readonly right?: ReactNode
+  readonly disabled?: boolean
   readonly onPress?: () => void
   readonly testID?: string
 }): ReturnType<typeof createElement> {
   return createElement(
     'button',
-    { type: 'button', 'data-testid': p.testID, onClick: p.onPress },
+    { type: 'button', 'data-testid': p.testID, disabled: p.disabled, onClick: p.onPress },
     createElement('b', null, p.label),
     createElement('small', null, p.description),
-    createElement('span', null, p.value),
+    createElement('span', null, p.right ?? p.value),
   )
 }
 
@@ -363,6 +370,8 @@ export const ToggleRow = (p: {
   readonly label: string
   readonly description?: string
   readonly value: boolean
+  readonly disabled?: boolean
+  readonly detail?: ReactNode
   readonly onValueChange: (v: boolean) => void
 }): ReturnType<typeof createElement> =>
   createElement(
@@ -372,10 +381,12 @@ export const ToggleRow = (p: {
       role: 'switch',
       'aria-checked': p.value,
       'aria-label': p.label,
+      disabled: p.disabled,
       onClick: () => p.onValueChange(!p.value),
     },
     createElement('span', null, p.label),
     createElement('small', null, p.description),
+    p.detail,
   )
 export const SelectRow = (p: {
   readonly label: string
@@ -526,5 +537,140 @@ export function AppSections(p: {
       ),
     ),
     createElement(SettingsAction.Provider, { value: openSettings }, page),
+  )
+}
+
+/**
+ * The notification rules of the apps (host API 29) and what their pages are made of. Absent by default,
+ * like an older viewer; a spec sets them BEFORE it imports the screen, which reads the kit once.
+ */
+export let useAppRules: (() => unknown) | undefined
+export let useRuleTargetsText: (() => typeof targetsText) | undefined
+export let RuleForm: typeof KitRuleForm | undefined
+export let Selector: typeof KitSelector | undefined
+export let ErrorState: typeof KitErrorState | undefined
+export function setKitAppRules(hook: (() => unknown) | undefined): void {
+  const present = hook !== undefined
+  useAppRules = hook
+  useRuleTargetsText = present ? () => targetsText : undefined
+  RuleForm = present ? KitRuleForm : undefined
+  Selector = present ? KitSelector : undefined
+  ErrorState = present ? KitErrorState : undefined
+}
+
+interface StubTarget {
+  readonly id: string
+  readonly label: string
+  readonly enabled?: boolean
+}
+function targetsText(
+  targets: { readonly kind: string; readonly ids?: readonly string[] },
+  options: readonly StubTarget[] | null,
+  _isMine: boolean,
+  known?: readonly StubTarget[],
+): { readonly text: string; readonly goneIds: readonly string[]; readonly sendsNothing?: true } {
+  const ids = targets.ids ?? []
+  const nameOf = (id: string): string => options?.find((option) => option.id === id)?.label ?? id
+  const reaches =
+    known === undefined || known.some(({ id, enabled }) => ids.includes(id) && enabled !== false)
+  return {
+    text: ids.map(nameOf).join(', '),
+    goneIds: [],
+    ...(ids.length === 0 || !reaches ? { sendsNothing: true } : {}),
+  }
+}
+
+/** The sheet of one rule: it says which rule it was given, and saves the draft a spec hands to it. */
+function KitRuleForm(p: {
+  readonly rule: { readonly enabled: boolean; readonly config: unknown } | null
+  readonly words?: { readonly editTitle?: string }
+  readonly onSave: (draft: {
+    readonly name: string
+    readonly enabled: boolean
+    readonly config: Readonly<Record<string, unknown>>
+  }) => Promise<unknown>
+  readonly onClose: () => void
+}): ReturnType<typeof createElement> {
+  return createElement(
+    'form',
+    { 'data-testid': 'rule-form', 'data-config': JSON.stringify(p.rule?.config ?? null) },
+    createElement('h2', null, p.words?.editTitle),
+    createElement(
+      'button',
+      {
+        type: 'button',
+        onClick: () =>
+          void p
+            .onSave({ name: 'x', enabled: p.rule?.enabled ?? true, config: { extra: 14 } })
+            .then(p.onClose),
+      },
+      'Save sheet',
+    ),
+  )
+}
+
+interface StubChoice {
+  readonly value: string
+  readonly label: string
+}
+/** The list of choices, drawn while open; `Close list` stands for the tap outside. */
+function KitSelector(p: {
+  readonly kind: 'single' | 'multi'
+  readonly value: string | null | readonly string[]
+  readonly options?: readonly StubChoice[]
+  readonly groups?: readonly { readonly title: string; readonly options: readonly StubChoice[] }[]
+  readonly onChange: (value: string | readonly string[]) => void
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+  readonly testID?: string
+}): ReturnType<typeof createElement> | null {
+  if (p.open !== true) return null
+  const held = Array.isArray(p.value) ? p.value : [p.value]
+  const choices = p.options ?? p.groups?.flatMap(({ options }) => options) ?? []
+  const pick = (value: string): void => {
+    if (p.kind === 'single') {
+      p.onChange(value)
+      p.onOpenChange?.(false)
+      return
+    }
+    p.onChange(held.includes(value) ? held.filter((id) => id !== value) : [...held, value])
+  }
+  return createElement(
+    'div',
+    { 'data-testid': p.testID },
+    p.groups?.map(({ title }) => createElement('h3', { key: title }, title)),
+    choices.map(({ value, label }) =>
+      createElement(
+        'button',
+        {
+          key: value,
+          type: 'button',
+          role: 'option',
+          'aria-selected': held.includes(value),
+          onClick: () => pick(value),
+        },
+        label,
+      ),
+    ),
+    createElement(
+      'button',
+      { type: 'button', onClick: () => p.onOpenChange?.(false) },
+      'Close list',
+    ),
+  )
+}
+
+function KitErrorState(p: {
+  readonly title: string
+  readonly body?: string
+  readonly onRetry?: () => void
+  readonly testID?: string
+}): ReturnType<typeof createElement> {
+  return createElement(
+    'div',
+    { 'data-testid': p.testID },
+    p.title,
+    p.body,
+    createElement('button', { type: 'button', onClick: p.onRetry }, 'Retry'),
   )
 }

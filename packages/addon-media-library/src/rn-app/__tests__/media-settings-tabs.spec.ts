@@ -33,7 +33,8 @@ const formOf = (view: View, sections: readonly string[]): HTMLElement | undefine
     .queryAllByTestId('settings-schema-form')
     .find((form) => form.getAttribute('data-sections') === sections.join(','))
 
-describe('the tabs of the Media settings', () => {
+// The kit here is a viewer without the notification rules; `media-notifications-ui.spec` has one with them.
+describe('the tabs of the Media settings on a viewer that cannot draw the notifications', () => {
   it('every section of the settings form is in exactly one tab', () => {
     const served = MEDIA_LIBRARY_CLUSTER_SCHEMA.sections.map((section) => section.id)
     expect([...LIBRARY_SECTIONS, ...SERVICES_SECTIONS].sort()).toEqual([...served].sort())

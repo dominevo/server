@@ -46,7 +46,7 @@ export interface FakeHost {
   confirms: { title: string }[]
   /** What the person answers a question with (yes unless a spec says no). */
   confirmAnswer: boolean
-  notices: { title: string; dismissLabel: string | null }[]
+  notices: { title: string; dismissLabel: string | null; message?: string }[]
   mediaOrigin: { origin: string | null; ready: boolean; reportFailure: () => void }
   focused: boolean
   /** What the last `<AppSections>` was given (the stand-in renders only the active section). */

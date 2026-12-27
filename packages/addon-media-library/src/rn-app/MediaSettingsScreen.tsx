@@ -1,7 +1,8 @@
 /**
- * MediaSettingsScreen — the Media settings. An administrator has four tabs: You, Library, Services and
- * People; anybody else has only the first, so no tabs are drawn for them. A tab that was opened stays
- * mounted behind the others: a change that was not saved is still there, with its Save / Discard.
+ * MediaSettingsScreen — the Media settings. Everybody has two tabs, You and Notifications, and an
+ * administrator also Library, Services and People. A viewer that cannot draw the notifications has no
+ * such tab, and tabs are drawn only when there is more than one. A tab that was opened stays mounted
+ * behind the others: a change that was not saved is still there, with its Save / Discard.
  *
  * "You" is two groups that say where each one applies. The playback preferences are the signed-in PERSON's and the hub keeps them: they follow
  * the person to every device. The subtitle size stays on this device, because a large screen and
@@ -22,6 +23,7 @@ import {
   type IntroSkipMode,
 } from './media-next-episode.js'
 import { languageName, PREFERRED_LANGUAGES } from './media-tracks.js'
+import * as ViewerKit from '@dominevo/viewer-kit'
 import {
   SegmentedTabs,
   Section,
@@ -35,6 +37,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { HAS_ADMIN_KIT, MediaAdminForm, MediaPeopleSettings } from './MediaAdminSection.js'
 import { MediaMyAgeLimit } from './components/MediaMyAgeLimit.js'
+import { MediaNotifications } from './components/MediaNotifications.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import {
   LIBRARY_SECTIONS,
@@ -42,6 +45,7 @@ import {
   SERVICES_SECTIONS,
   type MediaSettingsTab,
 } from './media-settings-tabs.js'
+import { hasNotifyKit } from './media-notify-kit.js'
 import { useMediaDevice } from './use-media-device.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
@@ -60,6 +64,9 @@ const SUBTITLE_SIZE_LABEL: Record<SubtitleSize, string> = {
 
 const PAGE_MAX_WIDTH = 760
 const TABS_MAX_WIDTH = 520
+
+/** Read once: a viewer has the notifications or it does not. */
+const HAS_NOTIFY_KIT = hasNotifyKit(ViewerKit)
 
 export function MediaSettingsScreen(): React.JSX.Element {
   const t = useMediaT()
@@ -85,30 +92,32 @@ function GatedSettings(): React.JSX.Element {
   const isAdmin = useKitIsAdmin()
   const [tab, setTab] = useState<MediaSettingsTab>('you')
   const [opened, setOpened] = useState<readonly MediaSettingsTab[]>(['you'])
-  const active = isAdmin ? tab : 'you'
+  const offered = MEDIA_SETTINGS_TABS.filter(
+    ({ id, adminOnly }) => (isAdmin || !adminOnly) && (HAS_NOTIFY_KIT || id !== 'notify'),
+  )
+  const isOffered = (id: MediaSettingsTab): boolean => offered.some((held) => held.id === id)
+  const active = isOffered(tab) ? tab : 'you'
   const open = (next: MediaSettingsTab): void => {
     setTab(next)
     setOpened((current) => (current.includes(next) ? current : [...current, next]))
   }
   return (
     <View style={styles.tabbed}>
-      {isAdmin ? (
+      {offered.length > 1 ? (
         <View style={styles.tabs}>
           <SegmentedTabs<MediaSettingsTab>
-            options={MEDIA_SETTINGS_TABS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
+            options={offered.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
             value={active}
             onChange={open}
             testID="media-settings-tabs"
           />
         </View>
       ) : null}
-      {opened
-        .filter((id) => isAdmin || id === 'you')
-        .map((id) => (
-          <View key={id} style={id === active ? null : styles.behind}>
-            <TabBody id={id} />
-          </View>
-        ))}
+      {opened.filter(isOffered).map((id) => (
+        <View key={id} style={id === active ? null : styles.behind}>
+          <TabBody id={id} />
+        </View>
+      ))}
     </View>
   )
 }
@@ -118,6 +127,7 @@ interface TabBodyProps {
 }
 
 function TabBody({ id }: TabBodyProps): React.JSX.Element {
+  if (id === 'notify') return <MediaNotifications />
   if (id === 'library') return <MediaAdminForm sectionIds={LIBRARY_SECTIONS} />
   if (id === 'services') return <MediaAdminForm sectionIds={SERVICES_SECTIONS} />
   if (id === 'people') return <MediaPeopleSettings />
