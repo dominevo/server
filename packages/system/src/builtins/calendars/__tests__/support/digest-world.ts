@@ -98,13 +98,19 @@ export interface DigestWorld {
   /** The sources that run, and the ones that are installed. */
   running: boolean
   installed: readonly string[]
+  /** The list of installed sources never answers. */
+  installedNever: boolean
   users: readonly CalendarPerson[]
   failUsers: boolean
   /** Where the notification targets are read from, addon by addon. */
   readonly hub: TargetsHub
   failTargets: boolean
   answer: (input: NotificationRaiseInput) => NotificationRaiseResult
-  duringRead: () => Promise<void>
+  /** How long one calendar, or one list of them, may take. */
+  readTimeoutMs: number
+  /** The calendars the source lists; the events are in `work`. */
+  calendarIds: readonly string[]
+  duringRead: (calendarIds: readonly string[]) => Promise<void>
 }
 
 export async function digestWorld(): Promise<DigestWorld> {
@@ -120,11 +126,17 @@ export async function digestWorld(): Promise<DigestWorld> {
   const provider: ICalendarSourceProvider = {
     listCalendars: async () => {
       if (w.source === 'down') throw new Error('source is down')
-      return [{ id: 'work', name: 'Work', source: 'addon', enabled: true, writes: [] }]
+      return w.calendarIds.map((id) => ({
+        id,
+        name: id === 'work' ? 'Work' : id,
+        source: 'addon',
+        enabled: true,
+        writes: [],
+      }))
     },
     listEvents: async () => [],
     listEventsChecked: async (input): Promise<CalendarListEventsCheckedResult> => {
-      await w.duringRead()
+      await w.duringRead(input.calendarIds ?? [])
       if (w.source === 'unread') {
         return { events: [], unread: [{ calendarId: 'work', reason: 'unreachable' }] }
       }
@@ -155,6 +167,7 @@ export async function digestWorld(): Promise<DigestWorld> {
     source: 'up',
     running: true,
     installed: ['src'],
+    installedNever: false,
     users: [person('ann'), person('bob'), { ...person('root'), isAdmin: true }],
     failUsers: false,
     hub: targetsHub([
@@ -164,6 +177,8 @@ export async function digestWorld(): Promise<DigestWorld> {
     ]),
     failTargets: false,
     answer: () => ({ recipient: 0, status: 'queued', deliveryId: 'd' }),
+    readTimeoutMs: 1_000,
+    calendarIds: ['work'],
     duringRead: async () => {},
     producer: () =>
       new CalendarDigestProducer({
@@ -178,10 +193,11 @@ export async function digestWorld(): Promise<DigestWorld> {
         },
         read: {
           sources: () => (w.running ? [{ id: 'src', provider }] : []),
-          timeoutMs: 1_000,
+          timeoutMs: w.readTimeoutMs,
           logger,
         },
-        installedSources: async () => w.installed,
+        installedSources: () =>
+          w.installedNever ? new Promise(() => {}) : Promise.resolve(w.installed),
         raise: async (input) => {
           raised.push(input)
           return { results: [w.answer(input)] }

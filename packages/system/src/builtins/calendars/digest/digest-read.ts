@@ -5,13 +5,25 @@
  */
 import { calendarEventLocalSpan, type CalendarEvent } from '@dominevo/types'
 import {
+  CALENDAR_READ_CONCURRENCY,
   listCalendarsChecked,
   owningSourceOf,
   readCalendarsChecked,
   type CalendarsCheckedReadDeps,
 } from '../calendars-checked-read.js'
-import { messageOf } from '../calendars-write-access.js'
-import type { DigestConfig } from './digest-rule.js'
+import { messageOf, withTimeout } from '../calendars-write-access.js'
+import { DIGEST_MAX_CALENDARS, type DigestConfig } from './digest-rule.js'
+
+/** How many times a digest that names as many calendars as it may waits for four that hang. */
+const READ_ROUNDS = Math.ceil(DIGEST_MAX_CALENDARS / CALENDAR_READ_CONCURRENCY)
+
+/**
+ * The longest a digest's read takes when nothing answers: the installed sources, the lists of
+ * calendars, the rounds, and the calendars that started just before the last round was over.
+ */
+export function digestReadWorstMs(timeoutMs: number): number {
+  return (1 + 1 + READ_ROUNDS + 1) * timeoutMs
+}
 
 export interface DigestReadDeps {
   readonly read: CalendarsCheckedReadDeps
@@ -40,7 +52,9 @@ export async function readDigestCalendars(
   let notRunning: readonly string[] = []
   let rosterError: string | null = null
   try {
-    notRunning = (await deps.installedSources()).filter((id) => !running.has(id))
+    notRunning = (await withTimeout(deps.installedSources(), deps.read.timeoutMs)).filter(
+      (id) => !running.has(id),
+    )
   } catch (err: unknown) {
     rosterError = messageOf(err)
   }
@@ -78,7 +92,10 @@ export async function readDigestCalendars(
     calendarIds = listed.filter((id) => !excluded.has(id))
   }
   if (calendarIds.length === 0) return { events: [], missing: [...new Set(missing)] }
-  const read = await readCalendarsChecked(deps.read, { ...window, calendarIds })
+  // "Every calendar" has no most: the ones that do not get their turn are unread, and the digest
+  // leaves without them like without any other.
+  const startWithinMs = READ_ROUNDS * deps.read.timeoutMs
+  const read = await readCalendarsChecked(deps.read, { ...window, calendarIds, startWithinMs })
   for (const unread of read.unread) missing.push(`calendar ${unread.calendarId}: ${unread.reason}`)
   // The window is the source's to honour: one that answers with an event already over is not believed.
   const events = read.events.filter((e) => calendarEventLocalSpan(e).endMs > window.startMs)

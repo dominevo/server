@@ -30,7 +30,7 @@ import {
   type TimedSummaryStore,
 } from '@dominevo/types'
 import type { CalendarColorOf } from '../calendar-blocks.js'
-import { readDigestCalendars, type DigestReadDeps } from './digest-read.js'
+import { digestReadWorstMs, readDigestCalendars, type DigestReadDeps } from './digest-read.js'
 import { DigestConfigSchema, type DigestConfig, type DigestRule } from './digest-rule.js'
 import type { DigestStore } from './digest-store.js'
 import { digestBlocks, digestWords, type DigestWords } from './digest-text.js'
@@ -44,6 +44,8 @@ const DIGEST_TICK_MS = MINUTE_MS
 const DIGEST_LOOKBACK_MS = 36 * HOUR_MS
 /** How long a digest waits for a calendar that cannot be read before it leaves without it. */
 const DIGEST_UNREAD_GRACE_MS = 10 * MINUTE_MS
+/** What preparing a digest takes beside reading the calendars: the colours and the words. */
+const DIGEST_PREPARE_MS = MINUTE_MS
 /** The start of every occurrence key: with another one, a digest half sent would leave twice. */
 const DIGEST_KEY_PREFIX = 'dig:v1'
 
@@ -122,6 +124,9 @@ export class CalendarDigestProducer {
       name: 'calendar digest',
       keyPrefix: DIGEST_KEY_PREFIX,
       lookbackMs: DIGEST_LOOKBACK_MS,
+      // Above the slowest read: one cut off by the engine is never "some calendars are missing", so
+      // the digest would stay owed instead of leaving without them after the grace.
+      callLimitMs: digestReadWorstMs(deps.read.timeoutMs) + DIGEST_PREPARE_MS,
       store: summaryStoreOf(deps.store),
       plan: planOf,
       people,

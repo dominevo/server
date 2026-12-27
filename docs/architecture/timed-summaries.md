@@ -75,8 +75,10 @@ const engine = new TimedSummaryEngine({
 - **Never held up.** Each call of the store, `people`, `build`, `targets` and `send` has
   `callLimitMs` (60 s). One over it leaves its window owed, with the name of the call in the log, and
   the other rules go on. It is not started again while it still runs. Content that needs longer than
-  the limit never leaves: raise the limit. `people`, `targets` and `store.list` serve every rule, so
-  while one of them hangs nothing is sent.
+  the limit never leaves: give a limit above the worst case of `build`, as the digest does.
+  `people`, `targets` and `store.list` serve every rule, so while one of them hangs nothing is sent.
+  They change nothing, so after ten limits a hung one is forgotten and started again; the others,
+  `store.note` and `send` first, never are.
 - **Said.** Owed, changed, given up, nothing to say, a rule that cannot be looked at: each has its
   line, once. A window nobody tried is named too, when the engine starts and no newer one is due; the
   line does not say whether the hub or the rule was off, because that is not stored. A rule about a

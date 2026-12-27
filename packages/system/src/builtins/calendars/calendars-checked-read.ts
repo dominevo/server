@@ -43,6 +43,11 @@ export interface CalendarsCheckedReadInput {
   readonly startMs: number
   readonly endMs: number
   readonly calendarIds: readonly string[]
+  /**
+   * A calendar whose turn has not come after this long is not asked: it is unread. Absent: all are
+   * asked, however long that takes.
+   */
+  readonly startWithinMs?: number
 }
 
 /** One calendar as the sources list it right now, under its aggregated id. */
@@ -213,12 +218,17 @@ export async function readCalendarsChecked(
     bySource.set(source.id, group)
   }
   const events: CalendarEvent[] = []
+  const startedMs = performance.now()
+  const { startWithinMs = Number.POSITIVE_INFINITY } = input
   await Promise.all(
     [...bySource.values()].map(async ({ source, ids }) => {
       const reads = await mapBounded(
         ids,
         CALENDAR_READ_CONCURRENCY,
         async (localId): Promise<CalendarRead> => {
+          if (performance.now() - startedMs >= startWithinMs) {
+            return { ok: false, localId, error: 'not asked: the calendars before it took too long' }
+          }
           try {
             const answer = await withTimeout(
               Promise.resolve().then(() => readOneCalendar(source, localId, input)),

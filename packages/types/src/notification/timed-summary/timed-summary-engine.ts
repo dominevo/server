@@ -64,7 +64,11 @@ export class TimedSummaryEngine<
   private readonly calls: BoundedCalls
 
   constructor(private readonly source: TimedSummarySource<TRule, TConfig, TMessage, TPerson>) {
-    this.calls = new BoundedCalls(source.callLimitMs ?? CALL_LIMIT_MS)
+    this.calls = new BoundedCalls(source.callLimitMs ?? CALL_LIMIT_MS, (call) =>
+      source.logger.warn(`${source.name}: a read that never answered is started again`, {
+        meta: { call },
+      }),
+    )
   }
 
   /** One pass over every rule. Never overlaps itself, never throws. */
@@ -89,7 +93,7 @@ export class TimedSummaryEngine<
 
   private async pass(): Promise<void> {
     const { source, memory } = this
-    const { rules, unreadable } = await this.calls.call('store.list', [], () => source.store.list())
+    const { rules, unreadable } = await this.calls.read('store.list', () => source.store.list())
     for (const { id: ruleId } of unreadable) {
       if (!memory.first(`${ruleId}:row`)) continue
       source.logger.warn(`${source.name} not sent: its stored rule cannot be read`, {
@@ -149,7 +153,7 @@ export class TimedSummaryEngine<
   }
 
   private people(): Promise<readonly TPerson[]> {
-    return this.calls.call('people', [], () => this.source.people())
+    return this.calls.read('people', () => this.source.people())
   }
 
   private stored(ruleId: string): Promise<TRule | null> {
@@ -382,7 +386,7 @@ export class TimedSummaryEngine<
     const wait = this.memory.waitFor(rule.id, window.endMs)
     const usable = await usableDestinations(
       {
-        targets: () => this.calls.call('targets', [], () => source.targets()),
+        targets: () => this.calls.read('targets', () => source.targets()),
         // Read again: the people of this pass were read before the content was built.
         isAdmin: async (userId) =>
           (await this.people()).some((person) => person.id === userId && person.isAdmin),

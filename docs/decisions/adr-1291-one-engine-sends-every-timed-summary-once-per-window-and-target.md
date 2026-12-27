@@ -52,7 +52,8 @@ once to each target, tries again under one bound, and says why nothing was sent.
 - The bound of the retries is the lookback, or a newer window. Then who missed it is named. The
   lookback is about when a window closed, not about how long it was open.
 - Every call to the source has a limit. One over it leaves its window owed and does not hold up the
-  other rules; it is not started again while it still runs. A send over it may have gone out, so it is
+  other rules; it is not started again while it still runs, but for the reads that serve every rule,
+  which are after ten limits. A send over it may have gone out, so it is
   asked again under the same key, and the door must know that key.
 - Content answers `message`, `nothing` or `unread`. There is no way to say "empty" by failing.
 - A window in the hour the clock repeats is one window; one in the hour it skips closes at the jump.
