@@ -4,7 +4,9 @@
  * A walk wakes a battery lock, so there are exactly two reasons:
  *
  *  - the table was never read: nobody would ever see who the slots are;
- *  - the lock named a slot the table does not hold: it changed since it was read.
+ *  - the lock named a slot the table does not hold: it changed since it was read. One read answers
+ *    for every such slot, so a table read less than an hour ago is not read again for the next
+ *    new user (their name is asked for alone); the first of them to come back after that hour is.
  *
  * Never on a timer. And an attempt that did not help - the lock did not answer, refused, or
  * answered a table that still lacks the slot - is not repeated for a day: the time of it is
@@ -20,6 +22,9 @@ import type { MatterLockPortSet } from './matter-lock-ports.js'
 
 /** After an automatic read that did not help, no other one for this long. */
 export const AUTO_READ_RETRY_MS = 24 * 60 * 60_000
+
+/** A table read this recently is not read again because one more new user showed up. */
+export const AUTO_READ_QUIET_MS = 60 * 60_000
 
 /** The key in the addon's per-device store: when the last automatic read that did not help began. */
 export const AUTO_READ_FAILED_KEY = 'lockUserTableFailedAt'
@@ -42,6 +47,8 @@ export class LockTableAutoRead {
   private running: Promise<void> | null = null
   private failedAt: number | null | undefined
   private refusalSaid = false
+  /** The slots the lock named and the table does not hold: the next walk has to find them all. */
+  private wanted: readonly number[] = []
 
   constructor(private readonly deps: LockTableAutoReadDeps) {}
 
@@ -50,11 +57,12 @@ export class LockTableAutoRead {
    * none). Returns at once: `true` = a read is running or starting. Never throws.
    */
   consider(slot: number | null): boolean {
+    if (slot !== null && !this.holds(slot)) this.wanted = [...new Set([...this.wanted, slot])]
     if (this.running !== null) return true
     if (this.deps.supported() !== true) return false
     const reason = this.reasonFor(slot)
     if (reason === null || this.resting()) return false
-    this.running = this.run(reason, slot).finally(() => {
+    this.running = this.run(reason).finally(() => {
       this.running = null
     })
     return true
@@ -69,10 +77,16 @@ export class LockTableAutoRead {
     return (this.deps.now ?? Date.now)()
   }
 
+  private holds(slot: number): boolean {
+    return this.deps.table().users.some((u) => u.userIndex === slot)
+  }
+
   private reasonFor(slot: number | null): AutoReadReason | null {
     const table = this.deps.table()
     if (table.refreshedAt === null) return 'never-read'
-    return slot !== null && !table.users.some((u) => u.userIndex === slot) ? 'unknown-user' : null
+    if (slot === null || this.holds(slot)) return null
+    const age = this.now() - table.refreshedAt
+    return age >= 0 && age < AUTO_READ_QUIET_MS ? null : 'unknown-user'
   }
 
   /** A read that did not help is less than a day old. Said once, then silent until one runs. */
@@ -91,7 +105,7 @@ export class LockTableAutoRead {
     return true
   }
 
-  private async run(reason: AutoReadReason, slot: number | null): Promise<void> {
+  private async run(reason: AutoReadReason): Promise<void> {
     const tags = { deviceId: this.deps.deviceId }
     try {
       if (this.failedAt === undefined) this.failedAt = await this.loadFailedAt()
@@ -99,8 +113,9 @@ export class LockTableAutoRead {
       // Written BEFORE the walk: a process that dies in it must not walk again at every start.
       await this.remember(this.now())
       const result = await this.deps.walk()
-      const helped =
-        result.ok && (slot === null || result.status.users.some((u) => u.userIndex === slot))
+      const held = new Set(result.ok ? result.status.users.map((u) => u.userIndex) : [])
+      const helped = result.ok && this.wanted.every((slot) => held.has(slot))
+      this.wanted = []
       if (helped) await this.remember(null)
       this.refusalSaid = false
       this.deps.logger.info('Matter lock user table read automatically', {

@@ -8,6 +8,7 @@ import {
   type LockCredentialsStatus,
   type LockUser,
 } from '@dominevo/types'
+import { lockUserHolder, type LockUserHolder } from './matter-lock-user-holder.js'
 
 /**
  * The users of a Matter lock and the credentials each holds (planning#1234, D1182).
@@ -80,8 +81,13 @@ export interface LockCredentialsDeps {
   readonly write: (status: LockCredentialsStatus) => void
   /** A user changed: drop the cached name of the slot. */
   readonly invalidateName: (userIndex: number) => void
-  /** A complete walk: the users the lock holds now. */
-  readonly onWalked: (users: readonly LockUser[]) => void
+  /** A complete walk: the users the lock holds now, and who holds each slot. */
+  readonly onWalked: (
+    users: readonly LockUser[],
+    holders: ReadonlyMap<number, LockUserHolder>,
+  ) => void
+  /** Dominevo set or cleared a credential of this user: the same person, other credentials. */
+  readonly onCredentials: (userIndex: number, credentials: readonly LockCredential[]) => void
   /** The slot was emptied or filled anew: whatever was known of its holder is void. */
   readonly onHolderChanged: (userIndex: number) => void
   readonly now?: () => number
@@ -156,6 +162,17 @@ function userOfResponse(userIndex: number, raw: unknown): LockUser | null {
   }
 }
 
+/** Who the answer says holds the slot, in the lock's own identifiers. */
+function holderOfResponse(raw: unknown): LockUserHolder {
+  const row = asRecord(raw)
+  const uniqueId = row?.['userUniqueId']
+  const credentials = row?.['credentials']
+  return lockUserHolder(
+    typeof uniqueId === 'number' ? uniqueId : null,
+    Array.isArray(credentials) ? credentialsOf(credentials) : null,
+  )
+}
+
 function nextIndexOf(raw: unknown): number | null {
   const next = asRecord(raw)?.['nextUserIndex']
   return typeof next === 'number' ? next : null
@@ -191,12 +208,16 @@ export class LockCredentialsService {
       return refuse('unsupported')
     }
     const users: LockUser[] = []
+    const holders = new Map<number, LockUserHolder>()
     let index = 1
     try {
       for (let step = 0; step < MAX_WALK; step += 1) {
         const answer = await this.deps.invoke('getUser', { userIndex: index })
         const user = userOfResponse(index, answer)
-        if (user !== null) users.push(user)
+        if (user !== null) {
+          users.push(user)
+          holders.set(index, holderOfResponse(answer))
+        }
         const next = nextIndexOf(answer)
         if (next === null || next <= index) break
         index = next
@@ -211,7 +232,7 @@ export class LockCredentialsService {
       refreshedAt: (this.deps.now ?? Date.now)(),
     }
     this.deps.write(status)
-    this.deps.onWalked(users)
+    this.deps.onWalked(users, holders)
     return { ok: true, status }
   }
 
@@ -311,17 +332,17 @@ export class LockCredentialsService {
         )
       }
       if (held === undefined) {
+        const credentials: readonly LockCredential[] = [
+          ...user.credentials,
+          { kind: 'pin', index: credentialIndex },
+        ]
         this.store(
           status,
           status.users.map((u) =>
-            u.userIndex === userIndex
-              ? {
-                  ...u,
-                  credentials: [...u.credentials, { kind: 'pin', index: credentialIndex }],
-                }
-              : u,
+            u.userIndex === userIndex ? { ...u, credentials: [...credentials] } : u,
           ),
         )
+        this.deps.onCredentials(userIndex, credentials)
       }
       return { ok: true, userIndex }
     })
@@ -366,6 +387,10 @@ export class LockCredentialsService {
                   }
                 : u,
             ),
+          )
+          this.deps.onCredentials(
+            userIndex,
+            this.deps.read().users.find((u) => u.userIndex === userIndex)?.credentials ?? [],
           )
         }
       }

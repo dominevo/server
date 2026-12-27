@@ -3,6 +3,7 @@ import {
   eventEmitterCapability,
   EventCategory,
   createEvent,
+  errMsg,
   conventionalEventVocabulary,
   type EventEmitterStatus,
   type DevicePrincipal,
@@ -26,6 +27,7 @@ import {
   decodeMatterEvent,
   LOCK_EVENT_TYPES,
   SWITCH_EVENT_TYPES,
+  type DecodedLockUserChange,
   type LockPrincipalDraft,
 } from '../matter-event-decode.js'
 import { LockUserNameCache, userNameOfResponse } from '../matter-lock-user-names.js'
@@ -144,6 +146,8 @@ export class MatterEndpointBehavior {
           deviceId: host.id,
           ports: () => matterLockPorts.current(),
           logger: ctx.logger,
+          lastEvent: () => matterNodes.lastEventNumberOf(this.brokerId, this.nodeId),
+          holderOf: (slot) => this.lockRegistrar.holderOf(slot),
         })
       : null
     this.lockRegistrar = new MatterLockRegistrar({
@@ -498,6 +502,17 @@ export class MatterEndpointBehavior {
       endpointId: this.endpointId,
       eventId: event.eventId,
     }
+    const decoded = decodeMatterEvent({
+      clusterId: event.clusterId,
+      eventId: event.eventId,
+      value: event.value,
+    })
+    // Before the age gate: who holds a slot is a fact of the lock, not news. A change heard an
+    // hour late is still why the name of that slot is wrong.
+    if (decoded.kind === 'user-change') {
+      this.applyUserChange(decoded, event, meta)
+      return
+    }
     if (event.timestampMs !== null && Date.now() - event.timestampMs > EVENT_MAX_AGE_MS) {
       this.ctx.logger.info('Matter event dropped: older than the replay window', {
         tags,
@@ -505,11 +520,6 @@ export class MatterEndpointBehavior {
       })
       return
     }
-    const decoded = decodeMatterEvent({
-      clusterId: event.clusterId,
-      eventId: event.eventId,
-      value: event.value,
-    })
     if (decoded.kind === 'event' && decoded.eventType === 'alarm-jammed') this.latchJamFromAlarm()
     if (!this.registeredCaps.has('event-emitter')) {
       this.ctx.logger.debug('Matter event dropped: endpoint has no event-emitter', { tags, meta })
@@ -522,22 +532,29 @@ export class MatterEndpointBehavior {
       })
       return
     }
-    if (decoded.kind === 'user-change') {
-      // Not an access event: the cached name of that slot may be stale, ask again on the next use.
-      this.lockUsers?.invalidate(decoded.userIndex)
-      if (decoded.removed === true) this.people?.forget(decoded.userIndex)
-      this.ctx.logger.debug('Matter lock user table changed: cached name dropped', {
-        tags,
-        meta: { ...meta, userIndex: decoded.userIndex },
-      })
-      return
-    }
     this.fireNamed(
       decoded.eventType,
       decoded.data,
       event.timestampMs ?? Date.now(),
       decoded.principal,
     )
+  }
+
+  /** Not an access event: the lock's user table changed. */
+  private applyUserChange(
+    change: DecodedLockUserChange,
+    event: MatterEventReport,
+    meta: Readonly<Record<string, unknown>>,
+  ): void {
+    // The cached name of that slot may be stale: ask again on the next use.
+    this.lockUsers?.invalidate(change.userIndex)
+    if (change.holderChanged === true) {
+      this.people?.forget(change.userIndex, { at: event.timestampMs, event: event.eventNumber })
+    }
+    this.ctx.logger.debug('Matter lock user table changed: cached name dropped', {
+      tags: { deviceId: this.host.id },
+      meta: { ...meta, userIndex: change.userIndex, holderChanged: change.holderChanged === true },
+    })
   }
 
   /**
@@ -554,18 +571,26 @@ export class MatterEndpointBehavior {
     const slot = slotOf(draft)
     const people = this.people
     const now =
-      slot === null || people === null
-        ? { ready: true as const, name: null }
-        : people.nameNow(slot)
+      slot === null || people === null ? { ready: true as const, name: null } : people.nameNow(slot)
     if (now.ready && this.pendingFires === 0) {
       this.emitFire(eventType, data, at, this.principalOf(draft, slot, now.name))
       return
     }
     this.pendingFires += 1
+    // Whatever fails here, the fires behind it still go out: a rejected tail would hold every
+    // later operation of this lock until a restart.
     this.fireTail = this.fireTail.then(async () => {
-      const name = slot === null || people === null ? null : await people.nameOf(slot)
-      this.pendingFires -= 1
-      this.emitFire(eventType, data, at, this.principalOf(draft, slot, name))
+      try {
+        const name = slot === null || people === null ? null : await people.nameOf(slot)
+        this.emitFire(eventType, data, at, this.principalOf(draft, slot, name))
+      } catch (err: unknown) {
+        this.ctx.logger.warn('Matter lock event could not be recorded', {
+          tags: { deviceId: this.host.id },
+          meta: { nodeId: this.nodeId, endpointId: this.endpointId, eventType, error: errMsg(err) },
+        })
+      } finally {
+        this.pendingFires -= 1
+      }
     })
   }
 

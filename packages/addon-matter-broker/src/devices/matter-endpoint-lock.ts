@@ -15,6 +15,7 @@ import { planDoorLockCommand } from '../matter-lock-command.js'
 import { LockTableAutoRead } from '../matter-lock-auto-read.js'
 import type { LockPersonNames } from '../matter-lock-person-names.js'
 import { matterLockPorts } from '../matter-lock-ports.js'
+import { lockUserHolder, type LockUserHolder } from '../matter-lock-user-holder.js'
 import type { LockUserNameCache } from '../matter-lock-user-names.js'
 
 /** What the lock registrations need from the behaviour that mounts them. */
@@ -50,6 +51,9 @@ export class MatterLockRegistrar {
   private readonly nodeId: string
   private readonly endpointId: number
 
+  /** Who holds each slot, from the last complete read of this process. */
+  private holders: ReadonlyMap<number, LockUserHolder> = new Map()
+
   /** `null` until the lock registers its user table. */
   private autoRead: LockTableAutoRead | null = null
 
@@ -72,6 +76,15 @@ export class MatterLockRegistrar {
    */
   considerUserTable(slot: number | null): boolean {
     return this.autoRead?.consider(slot) ?? false
+  }
+
+  /** Who holds a slot as far as it is known: the last read, else the table a restart restored. */
+  holderOf(slot: number): LockUserHolder | null {
+    const user = this.runtimeState
+      .getCapState<LockCredentialsStatus>('lock-credentials')
+      ?.users.find((u) => u.userIndex === slot)
+    if (user === undefined) return null
+    return lockUserHolder(this.holders.get(slot)?.uniqueId ?? null, user.credentials)
   }
 
   registerLock(): void {
@@ -134,11 +147,15 @@ export class MatterLockRegistrar {
         COLD_LOCK_CREDENTIALS,
       write: (status) => this.runtimeState.setCapState('lock-credentials', status),
       invalidateName: (userIndex) => this.env.lockUsers?.invalidate(userIndex),
-      onWalked: (users) => {
+      onWalked: (users, holders) => {
         this.env.lockUsers?.seed(users)
         // An empty answer is not proof that everybody left: names are kept.
-        if (users.length > 0) this.env.people?.keepOnly(users.map((u) => u.userIndex))
+        if (users.length === 0) return
+        this.holders = holders
+        this.env.people?.reconcile(holders)
       },
+      onCredentials: (userIndex, credentials) =>
+        this.env.people?.rebase(userIndex, lockUserHolder(null, credentials)),
       onHolderChanged: (userIndex) => this.env.people?.forget(userIndex),
       onFault: (what, errorClass) => {
         this.ctx.logger.warn('Matter lock user change failed', {

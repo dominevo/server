@@ -116,6 +116,11 @@ export class MatterNodeResolver {
     return true
   }
 
+  /** The number of the last event a node delivered in this process; `null` = none yet. */
+  lastEventNumberOf(brokerId: string, nodeId: string): number | null {
+    return this.#lastEventNumber.get(`${brokerId}:${nodeId}`) ?? null
+  }
+
   onAttributeReport(listener: AttributeReportListener): () => void {
     this.#listeners.add(listener)
     return () => {

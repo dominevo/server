@@ -5,6 +5,7 @@ status: accepted
 date: 2026-12-27
 applies-to:
   - packages/addon-matter-broker/src/matter-lock-person-names.ts
+  - packages/addon-matter-broker/src/matter-lock-user-holder.ts
   - packages/addon-matter-broker/src/matter-lock-auto-read.ts
   - packages/types/src/capabilities/lock-credentials.cap.ts
   - packages/addon-admin-ui/src/components/device/lock-access/**
@@ -35,18 +36,27 @@ to the lock.
 ## Consequences
 
 - An operation keeps the name it was recorded with. Naming a user does not rewrite the past.
-- A slot that is emptied, or that a complete table read no longer holds, forgets its name: the next
-  person in that slot is somebody else.
+- A slot that is emptied or given to somebody forgets its name: the next person in it is somebody
+  else. The lock's event is applied whatever its age, unless it is from before the name was given (by
+  the event number, else by the time): a replay after a restart takes nothing away.
+- A change nobody heard of is found by a complete table read: the slot is gone, its unique id is
+  another one, or it has none of the credential slots it had. In doubt the name goes.
+- What remains: when the change was never heard, the old name is shown until a table read, and a read
+  cannot tell if the lock gives no unique id and the new person has a credential slot the old one
+  had, or if nothing was known of the holder when the name was given. Reading the table on a timer
+  would shorten that and was refused: it wakes a battery lock. The operator can read it, or change
+  the name.
 - An account id stays in the store and in the admin's own read (`listUserNames`). It is in no
   event, slice, text or log. A deleted account falls back like a missing name.
 - The store is per device, so it goes away with the device (D865) and needs no hook of its own.
 - Another provider that implements `lock-credentials` keeps its own names behind the same methods.
 - The user table is read by the provider itself on two occasions: it was never read, or the lock
-  named a slot the table does not hold. A read that failed, or did not find the slot, is not
-  repeated for 24 hours. There is no timer.
+  named a slot the table does not hold. One read answers for every new slot: a table read less than
+  an hour ago is not read again for the next one, whose name is asked for alone. A read that failed,
+  or did not find the slots, is not repeated for 24 hours. There is no timer.
 
 ## Enforcement
 
-`matter-lock-people.spec.ts` (precedence, live account name, forgotten slots, the bounded automatic
-read) and `lock-naming-model.spec.ts` (what the Access tab may call unnamed or never seen).
+`matter-lock-people.spec.ts` (precedence, live account name, forgotten slots, late and
+replayed changes, the order of the fires, the bounded automatic read) and `lock-naming-model.spec.ts` (what the Access tab may call unnamed or never seen).
 `check-device-settings-standard` keeps per-device config in the per-device store.
