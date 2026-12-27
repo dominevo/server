@@ -232,6 +232,8 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'notifier',
     'schedulers',
     'scriptRunner',
+    'serviceSource',
+    'services',
     'smtpProvider',
     'toast',
     'weatherForecast',

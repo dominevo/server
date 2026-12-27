@@ -140,6 +140,9 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'weather-forecast-source',
   'weather-forecast',
   'weather-forecast-admin',
+  // planning#1662 (D1286): a service declared by an addon, and the door that reads it.
+  'service-source',
+  'services',
   // planning#1393: create, edit and delete calendar events (feature calendars.edit).
   'calendars-edit',
   // planning#1282 (D1189): device tiles, the hero projected as small cards.
