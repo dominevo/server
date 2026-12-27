@@ -25,12 +25,13 @@ import { hubPath } from '../lib/mount'
 import { SEED_ADMIN_PASSWORD } from '../lib/seed-admin'
 import { decodeToken, isTokenExpired } from '../services/auth.service'
 
-// Narrow shape of the legacy `system.info` core router — kept inline
-// since the SDK's `System` class doesn't expose a typed `getSystemInfo`
-// helper anymore (the boot probe is the only remaining caller).
-interface SystemInfoQuery {
-  readonly system: {
-    readonly info: { readonly query: () => Promise<unknown> }
+/**
+ * The probe of a restored session. `auth.me` answers any signed-in person: `system.info` is for
+ * administrators, and its FORBIDDEN read as a dead session signed everybody else out on a reload.
+ */
+interface SessionProbe {
+  readonly auth: {
+    readonly me: { readonly query: () => Promise<unknown> }
   }
 }
 
@@ -274,7 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // that did not involve logging out. Non-fatal (it swallows its own errors),
     // and idempotent.
     //
-    // Started now, in parallel with the `system.info` probe, but AWAITED before
+    // Started now, in parallel with the `auth.me` probe, but AWAITED before
     // `setUser`: the protected layout posts the bridge `ready` once the user is
     // set, and the native viewer may load a cookie-only page right after that
     // first `ready` — the cookie must already be in place.
@@ -285,8 +286,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ])
 
     const sys = getSystem()
-    const client = sys.trpcClient as SystemInfoQuery
-    client.system.info
+    const client = sys.trpcClient as SessionProbe
+    client.auth.me
       .query()
       .then(async () => {
         await cookieReady
@@ -302,7 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (await recoverSession()) {
             sys.reconnect()
             try {
-              await (getSystem().trpcClient as SystemInfoQuery).system.info.query()
+              await (getSystem().trpcClient as SessionProbe).auth.me.query()
               const refreshed = readStoredSession()
               await cookieReady
               setUser((refreshed && decodeToken(refreshed.token)) || decoded)

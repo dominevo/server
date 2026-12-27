@@ -25,10 +25,16 @@ const hub = vi.hoisted(() => ({
   handshakes: [] as Array<string | undefined>,
   refreshUrls: [] as string[],
   wsRefresh: false,
+  /** Methods the hub refuses to this person although their session is good. */
+  forbidden: [] as string[],
   expiredToken: '',
 }))
 
 class FakeSocket {
+  /** The client compares `readyState` with these: without them no request is ever sent. */
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSED = 3
   readyState = 0
   private listeners = new Map<string, Array<(ev: unknown) => void>>()
   constructor(readonly url: string) {
@@ -61,11 +67,14 @@ class FakeSocket {
     const path: unknown =
       params !== null && typeof params === 'object' ? Reflect.get(params, 'path') : undefined
     if (path === 'auth.refreshSession') hub.wsRefresh = true
-    setTimeout(() => {
-      this.emit('message', {
-        data: JSON.stringify({ id, result: { type: 'data', data: { json: {} } } }),
-      })
-    }, 0)
+    const refused = typeof path === 'string' && hub.forbidden.includes(path)
+    const forbidden = {
+      json: { message: 'no', code: -32003, data: { code: 'FORBIDDEN', httpStatus: 403, path } },
+    }
+    const answer = refused
+      ? { id, error: forbidden }
+      : { id, result: { type: 'data', data: { json: {} } } }
+    setTimeout(() => this.emit('message', { data: JSON.stringify(answer) }), 0)
   }
   close(): void {
     this.readyState = 3
@@ -93,6 +102,7 @@ beforeEach(() => {
   hub.handshakes = []
   hub.refreshUrls = []
   hub.wsRefresh = false
+  hub.forbidden = []
   hub.expiredToken = EXPIRED
   localStorage.clear()
   vi.stubGlobal('WebSocket', FakeSocket)
@@ -172,5 +182,20 @@ describe('cold restore with an expired access token', () => {
     await waitFor(() => expect(screen.getByTestId('who').textContent).toBe('anonymous'))
     expect(localStorage.getItem('dominevo_admin_token')).toBeNull()
     expect(hub.handshakes).not.toContain(EXPIRED)
+  })
+})
+
+describe('cold restore of a person who is not an administrator', () => {
+  it('stays signed in, although the hub keeps `system.info` for administrators', async () => {
+    hub.forbidden = ['system.info']
+    localStorage.setItem('dominevo_admin_token', FRESH)
+    render(
+      <AuthProvider>
+        <WhoAmI />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('who').textContent).not.toBe('loading'))
+    expect(screen.getByTestId('who').textContent).toBe('admin')
+    expect(localStorage.getItem('dominevo_admin_token')).toBe(FRESH)
   })
 })
