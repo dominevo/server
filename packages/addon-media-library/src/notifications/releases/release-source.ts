@@ -72,7 +72,7 @@ function refOfSave({ kindId, id, ownerUserId }: SaveSourceRuleInput): ReleaseRul
 }
 
 export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationSourceProvider {
-  const { store, forget, logger } = deps
+  const { store: kept, forget, logger } = deps
 
   /** Every rule of a person; a stored one that cannot be read is named, the others are answered. */
   async function rulesOf(ownerUserId: string): Promise<ReleaseRules> {
@@ -81,7 +81,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
     for (const kind of RELEASE_KINDS) {
       const ref = { kind, ownerUserId }
       try {
-        rules.push(await store.of(ref))
+        rules.push(await kept.of(ref))
       } catch (error: unknown) {
         if (!(error instanceof ReleaseRuleUnreadableError)) throw error
         unreadable.push({ ...ref, id: releaseRuleId(ref) })
@@ -95,7 +95,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
 
     listRules: async ({ kindId, ownerUserId, locale = 'en' }) => {
       if (ownerUserId === null) return { rules: [] }
-      const read = ownerUserId === undefined ? await store.list() : await rulesOf(ownerUserId)
+      const read = ownerUserId === undefined ? await kept.list() : await rulesOf(ownerUserId)
       const wanted = ({ kind }: ReleaseRuleRef): boolean =>
         kindId === undefined || kindIdOf(kind) === kindId
       const unreadable = read.unreadable.filter(wanted).map((row) => ({
@@ -127,18 +127,18 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
         return { status: 'invalid', issues: [{ path: 'schedule', message }] }
       }
       const edit = { enabled, config: parsed.data }
-      return answered(await store.change(ref, ifRev, () => edit), locale)
+      return answered(await kept.change(ref, ifRev, () => edit), locale)
     },
 
     setRuleEnabled: async ({ id, enabled, locale = 'en' }) => {
       const ref = releaseRuleRef(id)
       if (ref === null) return NOT_FOUND
-      const edited = await store.change(ref, undefined, ({ config }) => ({ config, enabled }))
+      const edited = await kept.change(ref, undefined, ({ config }) => ({ config, enabled }))
       return answered(edited, locale)
     },
 
     deleteRule: async ({ id }) =>
-      releaseRuleRef(id) !== null && (await store.remove(id)) ? { status: 'done' } : NOT_FOUND,
+      releaseRuleRef(id) !== null && (await kept.remove(id)) ? { status: 'done' } : NOT_FOUND,
 
     testRule: async ({ locale = 'en' }) => ({
       status: 'refused',
@@ -149,7 +149,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
     removeUser: async ({ userId }) => {
       let had = 0
       for (const kind of RELEASE_KINDS) {
-        if (await store.remove(releaseRuleId({ kind, ownerUserId: userId }))) had += 1
+        if (await kept.remove(releaseRuleId({ kind, ownerUserId: userId }))) had += 1
       }
       await forget(userId)
       logger.info('release notifications: the rules of a removed person are gone', {
