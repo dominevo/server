@@ -15,11 +15,13 @@ import {
   Music,
   Play,
   ScanEye,
+  SlidersVertical,
   StickyNote,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
 import { cardSizeOf } from '../widgets/card-sizes'
+import { LARGE_TYPES, largeSizeOf } from '../widgets/large/large-sizes'
 import { CORE_WIDGETS } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 import { type Config, START_LIST } from './auto-draft'
@@ -28,7 +30,9 @@ import { START_VALUE } from './value-draft'
 
 export interface CoreOffer {
   readonly source: 'core'
-  readonly id: CoreWidgetId
+  /** The widget it adds, or a second way to add one, which names it in `widgetId`. */
+  readonly id: CoreWidgetId | 'large-control'
+  readonly widgetId?: CoreWidgetId
   readonly icon: LucideIcon
   /** The picker shows these only; without it, every device. */
   readonly deviceTypes?: readonly string[]
@@ -52,6 +56,14 @@ export type WidgetOffer = CoreOffer | AddonOffer
 /** In the order of the catalogue. */
 export const CORE_OFFERS: readonly CoreOffer[] = [
   { source: 'core', id: 'device-tile', icon: Lightbulb },
+  // The same widget at the size where its controls are large: a tile can be made large and back.
+  {
+    source: 'core',
+    id: 'large-control',
+    widgetId: 'device-tile',
+    icon: SlidersVertical,
+    deviceTypes: LARGE_TYPES,
+  },
   { source: 'core', id: 'camera', icon: Cctv, deviceTypes: [DeviceType.Camera] },
   {
     source: 'core',
@@ -111,6 +123,7 @@ export function offerOf(id: string, registry: WidgetRegistry | null): WidgetOffe
 /** `deviceType` once it is known: some cards are larger than others. */
 export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
   if (offer.source === 'addon') return offer.size
+  if (offer.id === 'large-control') return largeSizeOf(deviceType)
   const card = offer.id === 'device-card' ? cardSizeOf(deviceType) : undefined
   return card ?? CORE_WIDGETS[offer.id].defaultSize
 }
@@ -123,4 +136,10 @@ export function startConfigOf({ id }: WidgetOffer): Config | undefined {
 
 /** Which device it is for is asked before it is added. */
 export const needsDevice = (offer: WidgetOffer): boolean =>
-  offer.source === 'core' ? CORE_WIDGETS[offer.id].devices !== 'none' : offer.needsDevice
+  offer.source === 'addon'
+    ? offer.needsDevice
+    : offer.id === 'large-control' || CORE_WIDGETS[offer.id].devices !== 'none'
+
+/** The id the page stores for what was added. */
+export const widgetIdOf = (offer: WidgetOffer): string =>
+  (offer.source === 'core' ? offer.widgetId : undefined) ?? offer.id

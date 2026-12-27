@@ -1,0 +1,461 @@
+/** The large controls and the tiles of one cell: what is drawn, what is sent and what opens. */
+import type { DeviceTile } from '@dominevo/types'
+import type { DashboardWidget } from '@dominevo/types/client'
+import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '../../../i18n'
+import {
+  ALARM_STATUS,
+  alarmHome,
+  alarmOff,
+  blind,
+  colourDetail,
+  dimmerOff,
+  dimmerOn,
+  fanDetail,
+  fanOn,
+  garage,
+  PLAYER_STATUS,
+  siren,
+  thermostat,
+  vacuum,
+} from '../../__fixtures__/controls'
+import { widget } from '../../__fixtures__/documents'
+import {
+  lockLocked,
+  lockUnknown,
+  offline,
+  playerOff,
+  playerPlaying,
+} from '../../__fixtures__/tiles'
+import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
+import type { GridSize } from '../../model/layout'
+import { WidgetTapsContext } from '../Tap'
+import { WidgetCell } from '../WidgetCell'
+
+const hub = vi.hoisted(() => ({
+  run: vi.fn(),
+  runControl: vi.fn(),
+  detail: vi.fn(),
+  tiles: vi.fn(),
+  slice: vi.fn(),
+}))
+vi.mock('@dominevo/ui-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useTrpcClient: () => ({
+    deviceTiles: {
+      run: { mutate: hub.run },
+      runControl: { mutate: hub.runControl },
+      getTiles: { query: hub.tiles },
+      getDetail: { query: hub.detail },
+    },
+  }),
+  useLiveEvent: () => undefined,
+  useDeviceCapSlice: (_client: unknown, deviceId: number, cap: string) => hub.slice(deviceId, cap),
+}))
+vi.mock('../../../hooks/useConnectionHealth', () => ({
+  useConnectionHealth: () => ({ kind: 'connected' }),
+}))
+vi.mock('../../../contexts/auth-context', () => ({
+  useAuth: () => ({ user: { id: 'bob', username: 'bob', isAdmin: false } }),
+}))
+
+const openDevice = vi.fn()
+const page = { reload: vi.fn(), replace: vi.fn(), settle: vi.fn() }
+
+function ui(one: DashboardWidget, size: GridSize, read: TileRead) {
+  const tiles: PageTiles = { tileOf: () => read, stale: false, connected: true, ...page }
+  return (
+    <ConfirmDialogProvider>
+      <MemoryRouter>
+        <PageTilesContext.Provider value={tiles}>
+          <WidgetTapsContext.Provider
+            value={{ pageTitle: () => undefined, openPage: () => undefined, openDevice }}
+          >
+            <WidgetCell widget={one} size={size} />
+          </WidgetTapsContext.Provider>
+        </PageTilesContext.Provider>
+      </MemoryRouter>
+    </ConfirmDialogProvider>
+  )
+}
+
+const ONE = { w: 1, h: 1 }
+const TALL = { w: 2, h: 3 }
+const SQUARE = { w: 2, h: 2 }
+const WIDE = { w: 4, h: 2 }
+const PLAYER = { w: 4, h: 3 }
+
+function draw(shown: DeviceTile, size: GridSize, config: DashboardWidget['config'] = {}) {
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const one = widget('tile0001', 'device-tile', [101], config)
+  const at = (now: DeviceTile) => (
+    <QueryClientProvider client={queries}>
+      {ui(one, size, { status: 'ok', tile: now })}
+    </QueryClientProvider>
+  )
+  hub.tiles.mockResolvedValue({ unchanged: false, revision: 't', tiles: [shown] })
+  const view = render(at(shown))
+  return { ...view, now: (next: DeviceTile) => view.rerender(at(next)) }
+}
+
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name })
+/** Tapped in the middle of a bar 100 wide and 200 tall. */
+function tapBar(name: string, clientX = 50, clientY = 100): void {
+  const bar = screen.getByRole('slider', { name })
+  const at = { pointerId: 1, pointerType: 'mouse', button: 0, clientX, clientY }
+  fireEvent.pointerDown(bar, at)
+  fireEvent.pointerUp(bar, at)
+  fireEvent.click(bar, at)
+}
+const runs = () => hub.run.mock.calls.map(([{ action, value }]) => [action, value])
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 100, 200),
+  )
+  hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
+  hub.runControl.mockReset().mockResolvedValue({ status: 'ok', pending: false })
+  hub.detail
+    .mockReset()
+    .mockRejectedValue(Object.assign(new Error('not shared'), { data: { code: 'FORBIDDEN' } }))
+  hub.tiles.mockReset()
+  hub.slice.mockReset().mockReturnValue(undefined)
+  openDevice.mockReset()
+  for (const mock of Object.values(page)) mock.mockReset()
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('one cell', () => {
+  it('says the value, and the name to who listens; or the other way round', () => {
+    draw(dimmerOn(101), ONE)
+    expect(screen.getByText('60%').className).not.toContain('sr-only')
+    expect(screen.getByText('Lamp').className).toContain('sr-only')
+    cleanup()
+    draw(dimmerOn(101), ONE, { line: 'name' })
+    expect(screen.getByText('Lamp').className).not.toContain('sr-only')
+    expect(screen.getByText('60%').className).toContain('sr-only')
+    cleanup()
+    draw(lockLocked(101), ONE)
+    expect(screen.getByText('Locked')).toBeTruthy()
+  })
+
+  it('tells what cannot be reached and what is not known from what is off', () => {
+    const { container } = draw(offline(101), ONE)
+    expect(container.querySelector('[data-look="offline"]')?.textContent).toContain('Not reachable')
+    cleanup()
+    const unknown = draw(lockUnknown(101), ONE).container
+    expect(unknown.querySelector('[data-look="unknown"]')?.textContent).toContain('State unknown')
+    cleanup()
+    render(ui(widget('tile0001', 'device-tile', [101]), ONE, { status: 'gone' }))
+    expect(document.querySelector('[data-look="missing"]')?.textContent).toContain('Not available')
+  })
+
+  it('has no control, and a press opens the device', () => {
+    draw(dimmerOn(101), ONE)
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn off' })).toBeNull()
+    fireEvent.click(screen.getByText('60%'))
+    expect(openDevice).toHaveBeenCalledWith(101)
+  })
+})
+
+describe('a light', () => {
+  it('sets its level with the bar, which never opens the card; a press beside it does', async () => {
+    draw(dimmerOn(101), TALL)
+    tapBar('Level')
+    await waitFor(() => expect(runs()).toEqual([['setLevel', 50]]))
+    expect(openDevice).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Lamp'))
+    expect(openDevice).toHaveBeenCalledWith(101)
+  })
+
+  it('goes back when the command fails, and says so', async () => {
+    hub.run.mockRejectedValue(new Error('no'))
+    draw(dimmerOn(101), TALL)
+    tapBar('Level')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('50%')
+    await screen.findByRole('status')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('60%')
+  })
+
+  it('has a colour button only when the device has colours', async () => {
+    draw(dimmerOn(101), TALL)
+    await waitFor(() => expect(hub.detail).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Colour' })).toBeNull()
+    cleanup()
+    hub.detail.mockResolvedValue({ unchanged: false, revision: 'r', detail: colourDetail(101) })
+    draw(dimmerOn(101), TALL)
+    fireEvent.click(await screen.findByRole('button', { name: 'Colour' }))
+    fireEvent.click(await screen.findByText('Red'))
+    await waitFor(() =>
+      expect(hub.runControl).toHaveBeenCalledWith(
+        expect.objectContaining({ controlId: 'color.red' }),
+        expect.anything(),
+      ),
+    )
+  })
+
+  it('is lit in its tone only while it is on', () => {
+    const { container, now } = draw(dimmerOn(101), TALL)
+    const fill = () => container.querySelector('[data-fill]')?.className
+    expect(fill()).toContain('bg-primary-fill')
+    expect(button('Turn off').className).toContain('bg-primary-fill')
+    now(dimmerOff(101))
+    expect(fill()).not.toContain('bg-primary-fill')
+    expect(button('Turn on').className).not.toContain('bg-primary-fill')
+  })
+})
+
+describe('a cover', () => {
+  it('fills from the top with what is shut, and moves', async () => {
+    const { container } = draw(blind(101, 60), TALL)
+    expect(container.querySelector<HTMLElement>('[data-fill]')?.style.height).toBe('40%')
+    fireEvent.click(button('Stop'))
+    await waitFor(() => expect(runs()).toEqual([['stop', undefined]]))
+  })
+
+  it('a garage door only shows how far it is, and asks before it moves', async () => {
+    draw(garage(101), TALL)
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.getByRole('meter', { name: 'How far open' })).toBeTruthy()
+    fireEvent.click(button('Open'))
+    const dialog = await screen.findByRole('dialog')
+    expect(hub.run).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(runs()).toEqual([['open', undefined]]))
+  })
+})
+
+describe('a thermostat', () => {
+  it('colours only the stretch to go, and is changed by its buttons, not by the dial', async () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = draw(thermostat(101, 'heating'), TALL)
+      const dial = screen.getByRole('meter', { name: 'Target temperature' })
+      expect(within(dial.parentElement ?? dial).getByText('21°')).toBeTruthy()
+      expect(screen.getByText('now 19.5°')).toBeTruthy()
+      expect(container.querySelectorAll('[data-band="filled"]')).toHaveLength(1)
+      fireEvent.pointerDown(dial, { pointerId: 1, clientX: 10, clientY: 10 })
+      fireEvent.pointerUp(dial, { pointerId: 1 })
+      fireEvent.click(button('More'))
+      fireEvent.click(button('More'))
+      expect(screen.getByText('22°')).toBeTruthy()
+      await act(async () => void (await vi.advanceTimersByTimeAsync(500)))
+      expect(runs()).toEqual([['setSetpoint', 22]])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is a full icon while it works, an outline while it waits, and can be turned on when off', () => {
+    const { container, now } = draw(thermostat(101, 'heating'), TALL)
+    const look = () => container.querySelector('[data-look]')?.getAttribute('data-look')
+    expect(look()).toBe('lit')
+    now(thermostat(101, 'waiting'))
+    expect(look()).toBe('plain')
+    expect(container.querySelector('[data-band="filled"]')).toBeNull()
+    now(thermostat(101, 'off'))
+    expect(container.querySelector('[data-band]')).toBeNull()
+    expect(button('Turn on')).toBeTruthy()
+  })
+
+  it('has its modes only where it is wide: the current one cannot be pressed', async () => {
+    draw(thermostat(101, 'heating'), TALL)
+    expect(screen.queryByRole('button', { name: 'Cool' })).toBeNull()
+    cleanup()
+    draw(thermostat(101, 'heating'), WIDE)
+    expect(button('Heat').disabled).toBe(true)
+    expect(button('Heat').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button('Cool'))
+    await waitFor(() => expect(runs()).toEqual([['setMode', 'cool']]))
+  })
+})
+
+describe('a fan', () => {
+  it('has a step for each of its speeds, once they are known', async () => {
+    hub.detail.mockResolvedValue({ unchanged: false, revision: 'r', detail: fanDetail(101) })
+    const { container } = draw(fanOn(101), TALL)
+    await waitFor(() => expect(container.querySelectorAll('[data-segment]')).toHaveLength(3))
+    expect(container.querySelectorAll('[data-segment="lit"]')).toHaveLength(2)
+    // The lowest of the three.
+    tapBar('Speed', 50, 190)
+    await waitFor(() => expect(hub.run).toHaveBeenCalled())
+    expect(hub.run.mock.calls[0]?.[0]).toMatchObject({ action: 'setSpeed' })
+    expect(hub.run.mock.calls[0]?.[0].value).toBeCloseTo(33.33, 1)
+    fireEvent.click(button('Direction'))
+    await waitFor(() =>
+      expect(hub.runControl.mock.calls[0]?.[0]).toMatchObject({
+        controlId: 'fan.direction',
+        value: 'reverse',
+      }),
+    )
+  })
+
+  it('has no direction when the device has none', async () => {
+    draw(fanOn(101), TALL)
+    await waitFor(() => expect(hub.detail).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Direction' })).toBeNull()
+  })
+})
+
+describe('a player', () => {
+  it('shows what it plays, and the state again when the picture cannot be read', () => {
+    hub.slice.mockReturnValue(PLAYER_STATUS)
+    const { container } = draw(playerPlaying(101, 'Kitchen'), PLAYER)
+    expect(screen.getByText('Evening song')).toBeTruthy()
+    expect(screen.getByText('The Artist · Kitchen')).toBeTruthy()
+    const cover = container.querySelector('img')
+    if (!cover) throw new Error('no cover')
+    fireEvent.error(cover)
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('sends its keys and its volume', async () => {
+    draw(playerPlaying(101, 'Kitchen'), PLAYER)
+    fireEvent.click(button('Pause'))
+    await waitFor(() => expect(runs()).toEqual([['pause', undefined]]))
+    await waitFor(() => expect(button('Next').disabled).toBe(false))
+    fireEvent.click(button('Next'))
+    await waitFor(() =>
+      expect(hub.runControl.mock.calls[0]?.[0]).toMatchObject({ controlId: 'playback.next' }),
+    )
+    tapBar('Volume')
+    await waitFor(() => expect(runs()[1]).toEqual(['setLevel', 50]))
+  })
+
+  it('can be turned on when it is off, without a volume', () => {
+    draw(playerOff(101), PLAYER)
+    expect(button('Turn on')).toBeTruthy()
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.getByText('Off')).toBeTruthy()
+  })
+})
+
+describe('a lock and a vacuum', () => {
+  it('a lock spells out what it does, and asks', async () => {
+    draw(lockLocked(101), SQUARE)
+    expect(button('Unlock').textContent).toBe('Unlock')
+    fireEvent.click(button('Unlock'))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(hub.run).not.toHaveBeenCalled()
+  })
+
+  it('a vacuum pauses and goes home at once', async () => {
+    draw(vacuum(101), SQUARE)
+    expect(button('Pause').className).toContain('bg-info-fill')
+    fireEvent.click(button('Dock'))
+    await waitFor(() => expect(runs()).toEqual([['dock', undefined]]))
+  })
+})
+
+describe('an alarm', () => {
+  it('shows every mode it has: the current one lit, the ones it refuses now not to press', async () => {
+    hub.slice.mockReturnValue(ALARM_STATUS)
+    draw(alarmHome(101), WIDE)
+    expect(button('Home').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Home').disabled).toBe(true)
+    expect(button('Home').className).toContain('bg-success-fill')
+    expect(button('Night').disabled).toBe(true)
+    expect(button('Away').disabled).toBe(true)
+    fireEvent.click(button('Disarmed'))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(hub.run).not.toHaveBeenCalled()
+  })
+
+  it('arms from disarmed', async () => {
+    draw(alarmOff(101), WIDE)
+    expect(button('Disarmed').disabled).toBe(true)
+    fireEvent.click(button('Night'))
+    await waitFor(() => expect(runs()).toEqual([['armNight', undefined]]))
+  })
+})
+
+/** The hub may name the question on the main action alone: the row of the same action asks it too. */
+const askedByPrimary = (shown: DeviceTile): DeviceTile => ({
+  ...shown,
+  rowActions: shown.rowActions?.map((unit) => ({
+    ...unit,
+    parts: unit.parts.map((part) => (part.type === 'action' ? { ...part, confirm: null } : part)),
+  })),
+})
+
+describe.each([
+  { what: 'a lock', shown: lockLocked(101), size: SQUARE, press: 'Unlock', action: 'unlock' },
+  { what: 'a garage', shown: garage(101), size: TALL, press: 'Open', action: 'open' },
+  { what: 'a siren', shown: siren(101), size: SQUARE, press: 'Sound', action: 'sound' },
+  { what: 'an alarm', shown: alarmHome(101), size: WIDE, press: 'Disarmed', action: 'disarm' },
+])('$what', ({ shown, size, press, action }) => {
+  it.each([
+    ['as the hub sends it', shown],
+    ['when only its main action names the question', askedByPrimary(shown)],
+  ])('asks before it runs, %s', async (_, one) => {
+    draw(one, size)
+    fireEvent.click(button(press))
+    const dialog = await screen.findByRole('dialog')
+    expect(hub.run).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getAllByRole('button').at(-1) ?? dialog)
+    await waitFor(() => expect(runs()).toEqual([[action, undefined]]))
+  })
+})
+
+describe('a container, drawn as its main child', () => {
+  const inside = (child: DeviceTile): DeviceTile => ({
+    ...child,
+    choiceFrom: 101,
+    ref: { kind: 'device', deviceId: 205 },
+  })
+
+  it('has the colours of the child, and sends them to it', async () => {
+    hub.detail.mockImplementation(async ({ deviceId }: { readonly deviceId: number }) => ({
+      unchanged: false,
+      revision: 'r',
+      detail: deviceId === 205 ? colourDetail(205) : { ...colourDetail(101), rows: [] },
+    }))
+    draw(inside(dimmerOn(205)), TALL)
+    tapBar('Level')
+    await waitFor(() =>
+      expect(hub.run.mock.calls[0]?.[0]).toMatchObject({
+        deviceId: 205,
+        ref: { deviceId: 205 },
+        choiceFrom: 101,
+        value: 50,
+      }),
+    )
+    const colour = await screen.findByRole<HTMLButtonElement>('button', { name: 'Colour' })
+    await waitFor(() => expect(colour.disabled).toBe(false))
+    fireEvent.click(colour)
+    fireEvent.click(await screen.findByText('Red'))
+    await waitFor(() =>
+      expect(hub.runControl.mock.calls[0]?.[0]).toMatchObject({
+        deviceId: 205,
+        choiceFrom: 101,
+        controlId: 'color.red',
+      }),
+    )
+  })
+
+  it('has the modes the panel inside reported, and what the player inside plays', () => {
+    hub.slice.mockImplementation((deviceId: number, cap: string) => {
+      if (deviceId !== 205) return undefined
+      return cap === 'alarm-panel' ? ALARM_STATUS : PLAYER_STATUS
+    })
+    draw(inside(alarmHome(205)), WIDE)
+    expect(button('Away')).toBeTruthy()
+    cleanup()
+    draw(inside(playerPlaying(205, 'Kitchen')), PLAYER)
+    expect(screen.getByText('Evening song')).toBeTruthy()
+  })
+})
+
+it('without room for its large control, a device is the tile it was', () => {
+  draw(dimmerOn(101), { w: 2, h: 1 })
+  expect(screen.queryByRole('slider')).toBeNull()
+  expect(button('Turn off')).toBeTruthy()
+})

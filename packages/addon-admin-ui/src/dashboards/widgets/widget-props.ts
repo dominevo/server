@@ -1,7 +1,14 @@
 import type { DashboardWidget } from '@dominevo/types/client'
+import type { GridSize } from '../model/layout'
 
 export interface CoreWidgetProps {
   readonly widget: DashboardWidget
+}
+
+/** For a widget that changes its form with its size. */
+export interface SizedWidgetProps extends CoreWidgetProps {
+  /** In cells. */
+  readonly size: GridSize
 }
 
 /** The text of a setting; anything else stored there reads as not set. */

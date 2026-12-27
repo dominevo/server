@@ -1,11 +1,13 @@
 import { DeviceType } from '@dominevo/types'
 import { CoreWidgetIdSchema } from '@dominevo/types/client'
 import { expect, it } from 'vitest'
-import { CORE_OFFERS, coreOfferOf, offersFor, sizeOf } from '../offers'
+import { CORE_OFFERS, coreOfferOf, offersFor, sizeOf, widgetIdOf } from '../offers'
 
 it('offers every core widget, and to who is not an admin only what the hub gives them', () => {
   const ids = CORE_OFFERS.map(({ id }) => id)
-  expect([...ids].sort()).toEqual([...CoreWidgetIdSchema.options].sort())
+  expect([...new Set(CORE_OFFERS.map(widgetIdOf))].sort()).toEqual(
+    [...CoreWidgetIdSchema.options].sort(),
+  )
   const forAll = offersFor(false).map(({ id }) => id)
   expect(ids.filter((id) => !forAll.includes(id))).toEqual([
     'sensor-chart',
@@ -22,4 +24,16 @@ it('gives the card of a device the room its content needs', () => {
   expect(sizeOf(card, DeviceType.Light)).toEqual({ w: 4, h: 5 })
   expect(sizeOf(card, DeviceType.Weather)).toEqual({ w: 4, h: 4 })
   expect(sizeOf(card)).toEqual({ w: 4, h: 4 })
+})
+
+it('offers a large control only of the devices that have one, as a tile that starts large', () => {
+  const large = coreOfferOf('large-control')
+  if (!large) throw new Error('no large control')
+  expect(widgetIdOf(large)).toBe('device-tile')
+  expect(large.deviceTypes).toContain(DeviceType.Light)
+  expect(large.deviceTypes).not.toContain(DeviceType.Sensor)
+  expect(large.deviceTypes).not.toContain(DeviceType.Camera)
+  expect(sizeOf(large, DeviceType.Light)).toEqual({ w: 2, h: 3 })
+  expect(sizeOf(large, DeviceType.AlarmPanel)).toEqual({ w: 4, h: 2 })
+  expect(sizeOf(large, DeviceType.Lock)).toEqual({ w: 2, h: 2 })
 })
