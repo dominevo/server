@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An addon can serve many cameras on one secure socket: the hub tells it what the person may watch, checks it again every 30 seconds, and ends the connection when a camera is taken away.
 - Addon sockets take a one-time ticket from a page without an origin of its own.
+### Fixed
+
+- Dashboard widgets now show the online nodes and each node's load, temperature and disk, and the hub's own records are no longer listed as leftovers.
 
 ## [0.1.232] - 2026-12-27
 

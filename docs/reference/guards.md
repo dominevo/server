@@ -4,12 +4,12 @@
 
 # Guards
 
-299 repository guards: 294 in `scripts/`,
+300 repository guards: 295 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (284)
+## Enforced by CI checks (285)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -192,6 +192,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-raw-duration-input.ts` | A duration is typed through ONE component, `DurationInput` (#661). |
 | `scripts/check-no-raw-secret-read.ts` | Addon code never reads its settings through a MARKER-bearing view (D798). |
 | `scripts/check-no-raw-secrets-in-collections.ts` | A credential never sits in plain text in a persisted row (D879). |
+| `scripts/check-no-registry-read-of-hub-served-caps.ts` | A capability the hub serves itself is never read from the capability registry (planning#1669). |
 | `scripts/check-no-retired-fanout-heap-env.ts` | No runtime code reads the retired heap-snapshot or event-fanout mode envs. |
 | `scripts/check-no-secret-offered.ts` | No status field that looks like a credential is OFFERED (planning#765). |
 | `scripts/check-no-service-account-keys.ts` | Credential guard — no Google service-account key, and no private key of any kind, may be committed to this repository. |

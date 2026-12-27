@@ -53,16 +53,10 @@ import {
 import {
   type IActionsProvider,
   type IHeroLayoutProvider,
-  type IMetricsProvider,
   type IPersonalDeviceAppProvider,
-  type INodesProvider,
-  type IPipelineOrchestratorProvider,
   type IDeviceHistoryProvider,
   type IDeviceManagerProvider,
   type deviceStateCapability,
-  type INotificationRulesProvider,
-  type recordingArchiveCapability,
-  type storageCapability,
   type InferProvider,
   type ILocalNetworkProvider,
   type INotificationGroupsProvider,
@@ -131,7 +125,7 @@ import {
   type DeviceStatePort,
 } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
-import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
+import { clusterPorts } from './device-tiles/cluster-ports.js'
 import { watchNodeResources } from './device-tiles/health/node-resources.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
 import { hubTimeZone } from './api/core/site-location.js'
@@ -953,6 +947,15 @@ async function bootstrap() {
   // What each node last told of its processor and memory, for the system widgets (planning#1667).
   const nodeResources = watchNodeResources(app.get(EventBusService), Date.now)
   fastify.addHook('onClose', async () => nodeResources.dispose())
+  const cluster = clusterPorts({
+    registry: capabilityRegistry,
+    agentRegistry: app.get(AgentRegistryService),
+    moleculer: app.get(MoleculerService),
+    addonRegistry,
+    serverUpdate: app.get(ServerUpdateService),
+    figuresOf: nodeResources.of,
+    logger: loggingService.createLogger('device-tiles'),
+  })
   // Hub-internal `device-tiles` provider (planning#1282): the tile of a device or a linked action,
   // read through `hero-layout`, run as the caller. Providers are resolved per call.
   capabilityRegistry.registerProvider(
@@ -971,33 +974,7 @@ async function bootstrap() {
       actions: () => capabilityRegistry.getSingleton<IActionsProvider>('actions') ?? null,
       heroLayout: () => capabilityRegistry.getSingleton<IHeroLayoutProvider>('hero-layout') ?? null,
       catalogLookup: frameworkCatalogLookup,
-      clusterMetrics: createClusterMetrics({
-        nodes: () => capabilityRegistry.getSingleton<INodesProvider>('nodes') ?? null,
-        metricsOf: (nodeId) =>
-          capabilityRegistry.getSingletonForNode<IMetricsProvider>('metrics-provider', nodeId),
-        orchestrator: () =>
-          capabilityRegistry.getSingleton<IPipelineOrchestratorProvider>('pipeline-orchestrator') ??
-          null,
-        logger: loggingService.createLogger('device-tiles'),
-      }),
-      health: {
-        standing: () =>
-          capabilityRegistry.getSingleton<INotificationRulesProvider>('notification-rules') ?? null,
-        nodes: () => capabilityRegistry.getSingleton<INodesProvider>('nodes') ?? null,
-        storage: () =>
-          capabilityRegistry.getSingleton<InferProvider<typeof storageCapability>>('storage') ??
-          null,
-        recordings: () =>
-          capabilityRegistry.getSingleton<InferProvider<typeof recordingArchiveCapability>>(
-            'recording-archive',
-          ) ?? null,
-        runners: () => [...capabilityRegistry.getProvidersByNode('pipeline-runner').keys()],
-        loadOf: (nodeId) =>
-          app
-            .get(MoleculerService)
-            .callCapabilityOnNode(nodeId, 'pipeline-runner', 'getLocalLoad', undefined),
-        figuresOf: nodeResources.of,
-      },
+      ...cluster,
       todayExtremes: createTodayExtremes({
         history: () =>
           capabilityRegistry.getSingleton<IDeviceHistoryProvider>('device-history') ?? null,

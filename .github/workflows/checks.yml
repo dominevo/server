@@ -310,6 +310,7 @@ jobs:
             scripts/check-instances-kinds-declared.ts \
             scripts/check-one-row-switch.ts \
             scripts/check-no-provider-call-in-registry-read.ts \
+            scripts/check-no-registry-read-of-hub-served-caps.ts \
             scripts/check-one-test-method.ts \
             scripts/check-instance-refs-use-link-primitive.ts \
             scripts/check-broker-cap-is-bus-only.ts \
