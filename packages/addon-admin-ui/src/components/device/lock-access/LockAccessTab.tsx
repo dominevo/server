@@ -3,31 +3,36 @@
  * the `lock-credentials` cap (planning#1234). Admin-only; the device page shows the tab
  * only when the cap is bound to this lock (`lockAccessTabVisible`).
  *
- * The table is read from the lock ONLY on the operator's request (a battery lock wakes
- * on every read); everything else answers from the slice. Every action is a one-shot
+ * Reading the table wakes a battery lock, so this page asks for it only on the button; the
+ * provider's own bounded read arrives by push. A person's name is Dominevo's (planning#1683):
+ * naming writes nothing to the lock. Every action is a one-shot
  * button, a refusal is an answer drawn in one `ErrorBox`, and a PIN never leaves
  * `SetPinDialog` except into the call.
  */
-import type { LockCredentialKind, LockUser } from '@dominevo/types'
+import type { LockCredentialKind, LockUser, LockUserAssignment } from '@dominevo/types'
 import {
   Badge,
   Button,
+  type DataColumn,
   DataTable,
   ErrorBox,
   KebabMenu,
+  type KebabMenuItem,
   SectionCard,
+  Skeleton,
   TABLE_SCROLL_MAX_H,
+  useDeviceTransitionsListLockPrincipals,
   useLockCredentialsClearCredential,
   useLockCredentialsCreateUser,
   useLockCredentialsDeleteUser,
   useLockCredentialsGetStatus,
+  useLockCredentialsListUserNames,
   useLockCredentialsRefreshUsers,
   useLockCredentialsRenameUser,
   useLockCredentialsSetCredential,
   useLockCredentialsSetUserEnabled,
+  useLockCredentialsSetUserName,
   usePrompt,
-  type DataColumn,
-  type KebabMenuItem,
 } from '@dominevo/ui-library'
 import {
   KeyRound,
@@ -37,22 +42,39 @@ import {
   PowerOff,
   RefreshCw,
   Trash2,
+  UserPen,
   UserPlus,
+  UserX,
   X,
 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useMethodLabel } from '../../lock/LockPrincipalPickers'
 import { formatRelativeTime } from '../hero/format'
-import { SetPinDialog } from './SetPinDialog'
 import {
-  changeOutcome,
-  CREDENTIAL_KIND_KEY,
-  refreshedState,
-  userLabel,
-  userNameProblem,
   type ChangeOutcome,
+  CREDENTIAL_KIND_KEY,
+  changeOutcome,
   type NameProblem,
+  refreshedState,
+  userNameProblem,
 } from './lock-access-model'
+import {
+  type ActivityRead,
+  activityTime,
+  latestUserIndex,
+  type NamesRead,
+  namingOf,
+  personLabel,
+  unnamedCount,
+  userActivity,
+} from './lock-naming-model'
+import { NameUserDialog } from './NameUserDialog'
+import { SetPinDialog } from './SetPinDialog'
+import { useLockLive } from './use-lock-user-activity'
+
+/** The history stores an operation just after the lock reports it: read again once it has. */
+const HISTORY_SETTLE_MS = 2_500
 
 interface LockAccessTabProps {
   readonly deviceId: number
@@ -71,9 +93,14 @@ const NAME_PROBLEM_KEY: Readonly<Record<NameProblem, string>> = {
 }
 
 export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const methodLabel = useMethodLabel()
   const prompt = usePrompt()
   const status = useLockCredentialsGetStatus({ deviceId })
+  const userNames = useLockCredentialsListUserNames({ deviceId }, { retry: false })
+  const history = useDeviceTransitionsListLockPrincipals({ deviceId }, { retry: false })
+  const live = useLockLive(deviceId)
+  const setUserName = useLockCredentialsSetUserName()
   const refreshUsers = useLockCredentialsRefreshUsers()
   const createUser = useLockCredentialsCreateUser()
   const renameUser = useLockCredentialsRenameUser()
@@ -88,23 +115,64 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [pinFor, setPinFor] = useState<LockUser | null>(null)
 
+  const [naming, setNaming] = useState<LockUser | null>(null)
+
+  const names: NamesRead =
+    userNames.data !== undefined
+      ? { status: 'ready', names: userNames.data.names }
+      : { status: userNames.isError ? 'error' : 'pending' }
+  const activity: ActivityRead =
+    history.data !== undefined
+      ? { status: 'ready', ...history.data }
+      : { status: history.isError ? 'error' : 'pending' }
+
+  // An opening arrives on the slice: the history and the names follow without a reload.
+  const latestAt = live.latest?.at ?? null
+  const refetchHistory = history.refetch
+  useEffect(() => {
+    if (latestAt === null) return
+    const timer = setTimeout(() => void refetchHistory(), HISTORY_SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [latestAt, refetchHistory])
+  // So does a table the provider read by itself.
+  const refetchStatus = status.refetch
+  const refetchNames = userNames.refetch
+  useEffect(() => {
+    if (live.tableReadAt === null) return
+    void refetchStatus()
+    void refetchNames()
+  }, [live.tableReadAt, refetchStatus, refetchNames])
+
   const nameOf = (user: LockUser): string => {
-    const label = userLabel(user)
+    const label = personLabel(user, names)
     return label.kind === 'named' ? label.name : t('lockAccess.userN', { n: label.userIndex })
   }
 
+  const activityText = (user: LockUser): string => {
+    const seen = userActivity(user.userIndex, activity, live.latest)
+    if (seen.kind === 'pending') return ''
+    if (seen.kind === 'never') return t('lockAccess.seen.never')
+    if (seen.kind === 'unknown') return t('lockAccess.seen.unknown')
+    const when = activityTime(seen.at, Date.now(), i18n.language)
+    return seen.method === 'unknown'
+      ? when
+      : t('lockAccess.seen.at', { when, method: methodLabel(seen.method) })
+  }
+
   /** One door for every call: a refusal becomes the notice, a throw a generic one (never its text). */
-  async function run(call: () => Promise<ChangeResult>): Promise<boolean> {
+  async function run(call: () => Promise<ChangeResult>, notFoundKey?: string): Promise<boolean> {
     setBusy(true)
     setNotice(null)
     try {
-      const outcome: ChangeOutcome = changeOutcome(await call())
+      const result = await call()
+      const outcome: ChangeOutcome = changeOutcome(result)
       if (outcome.ok) {
-        await status.refetch()
+        await Promise.all([status.refetch(), userNames.refetch()])
         return true
       }
+      const gone = !result.ok && result.reason === 'not-found' ? notFoundKey : undefined
       setNotice({
-        text: t(outcome.message.key, outcome.message.values),
+        text: t(gone ?? outcome.message.key, outcome.message.values),
         offerRefresh: outcome.offerRefresh,
       })
       return false
@@ -160,6 +228,12 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
     await run(() => renameUser.mutateAsync({ deviceId, userIndex: user.userIndex, name }))
   }
 
+  const giveName = (user: LockUser, assignment: LockUserAssignment | null) =>
+    run(
+      () => setUserName.mutateAsync({ deviceId, userIndex: user.userIndex, assignment }),
+      'lockAccess.who.accountGone',
+    )
+
   async function submitPin(user: LockUser, pin: string): Promise<void> {
     try {
       await run(() =>
@@ -172,6 +246,8 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
 
   const data = status.data
   const rows = data?.users ?? []
+  const unnamed = unnamedCount(rows, names)
+  const latestUser = latestUserIndex(rows, activity, live.latest)
 
   const columns = useMemo<readonly DataColumn<LockUser>[]>(() => {
     const actionsOf = (
@@ -181,10 +257,31 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
       const name = nameOf(user)
       const kindLabel = (k: LockCredentialKind) => t(CREDENTIAL_KIND_KEY[k])
       return [
+        ...(names.status === 'ready'
+          ? [
+              {
+                id: 'who',
+                label: t('lockAccess.action.who'),
+                icon: UserPen,
+                onClick: () => setNaming(user),
+              },
+            ]
+          : []),
+        ...(namingOf(names, user.userIndex) === null
+          ? []
+          : [
+              {
+                id: 'forget-name',
+                label: t('lockAccess.action.forgetName'),
+                icon: UserX,
+                onClick: () => void giveName(user, null),
+              },
+            ]),
         {
           id: 'rename',
           label: t('lockAccess.action.rename'),
           icon: Pencil,
+          separatorBefore: true,
           onClick: () => void onRename(user),
         },
         {
@@ -254,13 +351,53 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
         header: t('lockAccess.col.user'),
         sortValue: (u) => nameOf(u).toLowerCase(),
         render: (u) => (
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-medium text-foreground" title={nameOf(u)}>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="max-w-full truncate font-medium text-foreground" title={nameOf(u)}>
               {nameOf(u)}
             </span>
-            {u.readOnly === true && <Badge variant="default">{t('lockAccess.readOnly')}</Badge>}
+            {u.readOnly === true && (
+              <Badge variant="default" className="whitespace-nowrap">
+                {t('lockAccess.readOnly')}
+              </Badge>
+            )}
+            {names.status === 'ready' && personLabel(u, names).kind === 'slot' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="whitespace-nowrap"
+                type="button"
+                disabled={busy}
+                onClick={() => setNaming(u)}
+                data-testid={`lock-who-${u.userIndex}`}
+              >
+                {t('lockAccess.action.whoIsThis')}
+              </Button>
+            )}
           </div>
         ),
+      },
+      {
+        key: 'seen',
+        mobile: 'detail',
+        header: t('lockAccess.col.seen'),
+        sortValue: (u) => {
+          const seen = userActivity(u.userIndex, activity, live.latest)
+          return seen.kind === 'seen' ? seen.at : 0
+        },
+        render: (u) =>
+          userActivity(u.userIndex, activity, live.latest).kind === 'pending' ? (
+            <Skeleton className="h-4 w-24" />
+          ) : (
+            <span
+              className="flex flex-wrap items-center gap-1.5 text-foreground-muted"
+              data-testid={`lock-seen-${u.userIndex}`}
+            >
+              {activityText(u)}
+              {latestUser === u.userIndex && (
+                <Badge variant="info">{t('lockAccess.seen.latest')}</Badge>
+              )}
+            </span>
+          ),
       },
       {
         key: 'credentials',
@@ -310,7 +447,17 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
     ]
     // The handlers close over stable mutation objects; the table is rebuilt with the rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, deviceId, busy, data])
+  }, [
+    t,
+    deviceId,
+    busy,
+    data,
+    userNames.data,
+    userNames.isError,
+    history.data,
+    history.isError,
+    live.latest,
+  ])
 
   const refreshed = refreshedState(data?.refreshedAt ?? null)
   const refreshButton = (
@@ -370,6 +517,21 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
             {...(notice.offerRefresh ? { action: refreshButton } : {})}
           />
         )}
+        {data?.supported === true && names.status === 'error' && (
+          <ErrorBox
+            message={t('lockAccess.namesFailed')}
+            onRetry={() => void userNames.refetch()}
+          />
+        )}
+        {data?.supported === true && unnamed > 0 && (
+          <p
+            className="rounded-md border border-info/40 bg-info/10 px-3 py-2 text-xs text-foreground"
+            role="status"
+            data-testid="lock-unnamed-notice"
+          >
+            {t('lockAccess.unnamedNotice', { count: unnamed })}
+          </p>
+        )}
         {data === undefined ? (
           <div className="flex items-center gap-2 py-2 text-xs text-foreground-subtle">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -406,6 +568,17 @@ export function LockAccessTab({ deviceId }: LockAccessTabProps): ReactNode {
           </>
         )}
       </div>
+      {naming !== null && (
+        <NameUserDialog
+          userName={nameOf(naming)}
+          activity={t('lockAccess.who.lastSeen', { seen: activityText(naming) })}
+          assignment={namingOf(names, naming.userIndex)?.assignment ?? null}
+          onSubmit={async (assignment) => {
+            await giveName(naming, assignment)
+          }}
+          onClose={() => setNaming(null)}
+        />
+      )}
       {pinFor !== null && (
         <SetPinDialog
           userName={nameOf(pinFor)}

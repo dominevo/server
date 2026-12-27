@@ -5,6 +5,7 @@
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { LockLive } from '../use-lock-user-activity'
 
 const NOW = Date.now()
 const refetch = vi.fn(() => Promise.resolve())
@@ -12,7 +13,15 @@ const refreshUsers = vi.fn()
 const setCredential = vi.fn()
 const createUser = vi.fn()
 
+const setUserName = vi.fn()
+const refetchHistory = vi.fn(() => Promise.resolve())
+
 let statusData: unknown
+let namesRead: { readonly data?: unknown; readonly isError: boolean }
+let historyRead: { readonly data?: unknown; readonly isError: boolean }
+let liveNow: LockLive
+
+vi.mock('../use-lock-user-activity', () => ({ useLockLive: () => liveNow }))
 
 vi.mock('@dominevo/ui-library', async () => {
   const actual =
@@ -30,6 +39,13 @@ vi.mock('@dominevo/ui-library', async () => {
     useLockCredentialsSetUserEnabled: noop,
     useLockCredentialsDeleteUser: noop,
     useLockCredentialsClearCredential: noop,
+    useLockCredentialsListUserNames: () => ({ ...namesRead, refetch }),
+    useLockCredentialsSetUserName: () => ({ mutateAsync: setUserName }),
+    useDeviceTransitionsListLockPrincipals: () => ({ ...historyRead, refetch: refetchHistory }),
+    useUserManagementListUsers: () => ({
+      data: [{ id: 'acc-1', username: 'anna', displayName: 'Anna B' }],
+      isError: false,
+    }),
     usePrompt: () => vi.fn(() => Promise.resolve('Anna')),
   }
 })
@@ -75,6 +91,11 @@ function renderTab(): void {
 
 beforeEach(() => {
   statusData = STATUS
+  namesRead = { data: { names: [] }, isError: false }
+  historyRead = { data: { principals: [], complete: true }, isError: false }
+  liveNow = { latest: null, tableReadAt: null }
+  setUserName.mockReset()
+  refetchHistory.mockClear()
   refetch.mockClear()
   refreshUsers.mockReset()
   setCredential.mockReset()
@@ -178,5 +199,114 @@ describe('LockAccessTab', () => {
         .map((m) => JSON.stringify(m.state.variables))
       expect(kept.join('')).not.toContain('482910')
     })
+  })
+})
+
+describe('naming the users of a lock (planning#1683)', () => {
+  it('says how many users have no name, and stops when they all have one', () => {
+    renderTab()
+    expect(screen.getByTestId('lock-unnamed-notice').textContent).toMatch(/1 user has no name yet/)
+    cleanup()
+    namesRead = {
+      data: {
+        names: [
+          { userIndex: 3, assignment: { kind: 'account', accountId: 'acc-1' }, name: 'Anna B' },
+        ],
+      },
+      isError: false,
+    }
+    renderTab()
+    expect(screen.queryByTestId('lock-unnamed-notice')).toBeNull()
+    expect(screen.getByText('Anna B')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('acc-1')
+  })
+
+  it('names that could not be read are an error, never "no name yet"', () => {
+    namesRead = { isError: true }
+    renderTab()
+    expect(screen.queryByTestId('lock-unnamed-notice')).toBeNull()
+    expect(screen.queryByTestId('lock-who-3')).toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/could not be read/)
+  })
+
+  it('an account is chosen from the household and saved by id, on Save only', async () => {
+    setUserName.mockResolvedValue({ ok: true, userIndex: 3 })
+    renderTab()
+    fireEvent.click(screen.getByTestId('lock-who-3'))
+    fireEvent.click(await screen.findByTestId('lock-name-person'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Anna B' }))
+    expect(setUserName).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('lock-name-confirm'))
+    await waitFor(() =>
+      expect(setUserName).toHaveBeenCalledWith({
+        deviceId: 961,
+        userIndex: 3,
+        assignment: { kind: 'account', accountId: 'acc-1' },
+      }),
+    )
+  })
+
+  it('someone without an account gets a typed name; a vanished account says so', async () => {
+    setUserName.mockResolvedValue({ ok: false, reason: 'not-found', code: null })
+    renderTab()
+    fireEvent.click(screen.getByTestId('lock-who-3'))
+    fireEvent.click(await screen.findByTestId('lock-name-person'))
+    fireEvent.click(await screen.findByRole('option', { name: /Someone else/ }))
+    fireEvent.change(screen.getByTestId('lock-name-text'), { target: { value: ' Guest ' } })
+    fireEvent.click(screen.getByTestId('lock-name-confirm'))
+    await waitFor(() =>
+      expect(setUserName).toHaveBeenCalledWith({
+        deviceId: 961,
+        userIndex: 3,
+        assignment: { kind: 'name', name: 'Guest' },
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(/account no longer exists/),
+    )
+  })
+
+  it('each row says when and how; never seen and not known are two different things', () => {
+    historyRead = {
+      data: {
+        principals: [{ name: null, userRef: '1', method: 'rfid', lastAt: NOW }],
+        complete: true,
+      },
+      isError: false,
+    }
+    renderTab()
+    expect(screen.getByTestId('lock-seen-1').textContent).toMatch(/\d.*·.*Latest/)
+    expect(screen.getByTestId('lock-seen-3').textContent).toBe('Never seen')
+    cleanup()
+    historyRead = { isError: true }
+    renderTab()
+    expect(screen.getByTestId('lock-seen-3').textContent).toBe('Not known')
+  })
+
+  it('an opening shows by itself, and the history is read again after it', async () => {
+    vi.useFakeTimers()
+    try {
+      liveNow = {
+        latest: {
+          operation: 'unlock',
+          at: NOW,
+          principal: {
+            kind: 'lock-user',
+            userRef: '3',
+            name: null,
+            method: 'rfid',
+            source: 'lock',
+          },
+        },
+        tableReadAt: null,
+      }
+      renderTab()
+      expect(screen.getByTestId('lock-seen-3').textContent).toContain('Latest')
+      expect(refetchHistory).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(refetchHistory).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

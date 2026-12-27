@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock notification rule can fire only when the lock opens, or only when it locks; one opening gives one notification
+- The Access tab of a lock shows when and how each user last operated it, and asks who an unnamed user is.
 
 ## [0.1.195] - 2026-12-27
 

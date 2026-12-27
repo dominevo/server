@@ -16136,7 +16136,7 @@
     "subtitle": "The users and credentials stored on the lock. A PIN is written to the lock and never shown again.",
     "refresh": "Read users from lock",
     "refreshing": "Reading users…",
-    "refreshHint": "Reading the user table wakes a battery-powered lock, so it only happens when you press this button.",
+    "refreshHint": "Reading wakes a battery-powered lock. Dominevo reads by itself only the first time and when the lock names a user it does not know, at most once a day if a read fails.",
     "lastRead": "Last read {{when}}",
     "neverRead": "Never read",
     "capacity": "{{count}} of {{max}} users",
@@ -16152,7 +16152,8 @@
       "user": "User",
       "credentials": "Credentials",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "seen": "Last operated"
     },
     "userN": "User {{n}}",
     "enabled": "Enabled",
@@ -16167,12 +16168,15 @@
       "face": "Face"
     },
     "action": {
-      "rename": "Rename",
+      "rename": "Rename on the lock",
       "enable": "Enable",
       "disable": "Disable",
       "delete": "Delete",
       "setPin": "Set PIN",
-      "clear": "Clear {{kind}}"
+      "clear": "Clear {{kind}}",
+      "whoIsThis": "Who is this?",
+      "who": "Change who this is",
+      "forgetName": "Remove the name"
     },
     "name": {
       "label": "Name",
@@ -16186,7 +16190,7 @@
       "confirm": "Add"
     },
     "rename": {
-      "title": "Rename {{name}}",
+      "title": "Rename {{name}} on the lock",
       "confirm": "Rename"
     },
     "delete": {
@@ -16217,7 +16221,26 @@
       "rejected": "The lock rejected the change.",
       "rejectedCode": "The lock rejected the change (code {{code}})."
     },
-    "rowActions": "Actions for {{name}}"
+    "rowActions": "Actions for {{name}}",
+    "seen": {
+      "at": "{{when}} · {{method}}",
+      "never": "Never seen",
+      "unknown": "Not known",
+      "latest": "Latest"
+    },
+    "who": {
+      "title": "Who is {{name}}?",
+      "person": "Person",
+      "personHint": "The name is kept in Dominevo. Nothing is written to the lock.",
+      "pick": "Choose a person",
+      "other": "Someone else…",
+      "accountsFailed": "The accounts could not be read. You can still type a name.",
+      "lastSeen": "Last operated the lock: {{seen}}",
+      "accountGone": "That account no longer exists. Choose another person."
+    },
+    "namesFailed": "The names given in Dominevo could not be read. The names on the lock are shown.",
+    "unnamedNotice_one": "{{count}} user has no name yet. Open the lock with a badge, then come back: the last opening shows who it is.",
+    "unnamedNotice_other": "{{count}} users have no name yet. Open the lock with a badge, then come back: the last opening shows who it is."
   },
   "dashboards": {
     "grid": {

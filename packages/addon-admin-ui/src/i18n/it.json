@@ -16158,7 +16158,7 @@
     "subtitle": "Gli utenti e le credenziali memorizzati sulla serratura. Un PIN viene scritto sulla serratura e non viene mai mostrato di nuovo.",
     "refresh": "Leggi gli utenti dalla serratura",
     "refreshing": "Lettura degli utenti…",
-    "refreshHint": "Leggere la tabella utenti risveglia una serratura a batteria, quindi avviene solo quando premi questo pulsante.",
+    "refreshHint": "La lettura sveglia una serratura a batteria. Dominevo legge da solo solo la prima volta e quando la serratura nomina un utente che non conosce, al massimo una volta al giorno se una lettura fallisce.",
     "lastRead": "Ultima lettura {{when}}",
     "neverRead": "Mai letta",
     "capacity": "{{count}} utenti su {{max}}",
@@ -16174,7 +16174,8 @@
       "user": "Utente",
       "credentials": "Credenziali",
       "status": "Stato",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "seen": "Ultimo uso"
     },
     "userN": "Utente {{n}}",
     "enabled": "Abilitato",
@@ -16189,12 +16190,15 @@
       "face": "Volto"
     },
     "action": {
-      "rename": "Rinomina",
+      "rename": "Rinomina sulla serratura",
       "enable": "Abilita",
       "disable": "Disabilita",
       "delete": "Elimina",
       "setPin": "Imposta PIN",
-      "clear": "Rimuovi {{kind}}"
+      "clear": "Rimuovi {{kind}}",
+      "whoIsThis": "Chi è?",
+      "who": "Cambia persona",
+      "forgetName": "Togli il nome"
     },
     "name": {
       "label": "Nome",
@@ -16208,7 +16212,7 @@
       "confirm": "Aggiungi"
     },
     "rename": {
-      "title": "Rinomina {{name}}",
+      "title": "Rinomina {{name}} sulla serratura",
       "confirm": "Rinomina"
     },
     "delete": {
@@ -16239,7 +16243,26 @@
       "rejected": "La serratura ha rifiutato la modifica.",
       "rejectedCode": "La serratura ha rifiutato la modifica (codice {{code}})."
     },
-    "rowActions": "Azioni per {{name}}"
+    "rowActions": "Azioni per {{name}}",
+    "seen": {
+      "at": "{{when}} · {{method}}",
+      "never": "Mai visto",
+      "unknown": "Non noto",
+      "latest": "Il più recente"
+    },
+    "who": {
+      "title": "Chi è {{name}}?",
+      "person": "Persona",
+      "personHint": "Il nome resta in Dominevo. Non viene scritto nulla sulla serratura.",
+      "pick": "Scegli una persona",
+      "other": "Qualcun altro…",
+      "accountsFailed": "Non è stato possibile leggere gli account. Puoi comunque scrivere un nome.",
+      "lastSeen": "Ultimo uso della serratura: {{seen}}",
+      "accountGone": "Quell'account non esiste più. Scegli un'altra persona."
+    },
+    "namesFailed": "Non è stato possibile leggere i nomi dati in Dominevo. Sono mostrati quelli della serratura.",
+    "unnamedNotice_one": "{{count}} utente non ha ancora un nome. Apri la serratura con un badge, poi torna qui: l'ultima apertura mostra chi è.",
+    "unnamedNotice_other": "{{count}} utenti non hanno ancora un nome. Apri la serratura con un badge, poi torna qui: l'ultima apertura mostra chi è."
   },
   "dashboards": {
     "grid": {
