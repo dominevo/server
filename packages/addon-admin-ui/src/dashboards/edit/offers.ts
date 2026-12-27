@@ -20,6 +20,7 @@ import {
   SlidersVertical,
   StickyNote,
   Thermometer,
+  Zap,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
@@ -87,6 +88,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     adminOnly: true,
   },
   { source: 'core', id: 'battery', icon: BatteryMedium, requires: { caps: ['battery'] } },
+  { source: 'core', id: 'energy', icon: Zap, deviceTypes: [DeviceType.EnergySystem] },
   {
     source: 'core',
     id: 'scene-button',

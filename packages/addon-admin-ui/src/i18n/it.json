@@ -16321,7 +16321,8 @@
       "auto-list": "Elenco automatico",
       "computed-value": "Valore calcolato",
       "battery": "Batteria",
-      "weather": "Meteo"
+      "weather": "Meteo",
+      "energy": "Energia"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16507,6 +16508,11 @@
         "weather": {
           "title": "Meteo",
           "description": "Il tempo adesso, la prossima pioggia e le prossime ore"
+        },
+        "energy": {
+          "title": "Energia",
+          "description": "Quanto dà il sole e cosa fanno ora rete, casa e batteria",
+          "pick": "Quale impianto?"
         }
       },
       "settings": {
@@ -16936,6 +16942,11 @@
       "placesUnread": "Non è stato possibile leggere i luoghi.",
       "notSeen": "Un luogo che non puoi vedere",
       "kept": "Il luogo già scelto"
+    },
+    "energy": {
+      "produced": "{{kwh}} kWh prodotti oggi",
+      "imported": "{{kwh}} kWh dalla rete oggi",
+      "nothing": "Questo impianto non segnala ancora nulla"
     }
   },
   "apps": {

@@ -85,6 +85,7 @@ describe('devicesOfDashboard', () => {
       'computed-value': 'view',
       battery: 'view',
       weather: 'view',
+      energy: 'view',
     })
   })
 })

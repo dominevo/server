@@ -12,6 +12,7 @@ import { ClockWidget } from './ClockWidget'
 import { ComputedValueWidget } from './ComputedValueWidget'
 import { DeviceCardWidget } from './DeviceCardWidget'
 import { DeviceTileWidget } from './DeviceTileWidget'
+import { EnergyWidget } from './EnergyWidget'
 import { isLargeReading } from './large/ReadingTile'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
@@ -85,6 +86,16 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     icon: 'widget',
     sizes: [size(2, 1), size(2, 2), size(4, 2)],
     defaultSize: size(2, 2),
+    configSchema: z.object(TITLE),
+  },
+  energy: {
+    component: EnergyWidget,
+    devices: 'one',
+    usualTap: 'card',
+    named: true,
+    icon: 'device',
+    sizes: [size(4, 2), size(6, 2)],
+    defaultSize: size(4, 2),
     configSchema: z.object(TITLE),
   },
   'scene-button': {
