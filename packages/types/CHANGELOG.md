@@ -27,16 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The question a device control asks before it runs is exported to clients
 - The app list can carry the SHA-256 and the size of every file an app is made of.
 - An app declaration can carry a second, beta build, the native modules it needs and a signature; nothing builds or checks them yet.
-
-### Fixed
-
-- Disarming an alarm panel from its own control asks first, as it does from the tile
-### Changed
-
 - Alarm settings: lock a lock again every N minutes while armed (relockEvery), the alarm-lock-failed notification kind, and each lock's last failure in the alarm status
 
 ### Fixed
 
+- Disarming an alarm panel from its own control asks first, as it does from the tile
 - An alarm profile keeps the notification switches of each mode (during the entry delay, watched again, ignored) and the season or holiday of its schedule when you save or switch profile
 - New capability homeChange: an assistant proposes a change and only the person's own answer to the card makes it, once and for a short time.
 

@@ -13,13 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A notification kept in front makes the others reach the same phone without a sound for a few minutes; alarms, dangers and urgent ones still sound. Calendar rules have the choice too.
 - An app file can be asked for by its SHA-256: the hub answers exactly those bytes, which a device may keep for ever, or says that the file is another build.
+- The assistant's weather function says it is for outdoors and points a question on a room to the devices.
+
 ### Added
 
 - The assistant can propose changes of the home: the hub checks each one with the person's own permissions, shows what would change, and carries it out only after that person confirms. Locks, alarms, sirens, valves, doors, gates and garages are never proposed by themselves; a script the hub cannot read is, with a notice on its card.
-
-### Changed
-
-- The assistant's weather function says it is for outdoors and points a question on a room to the devices.
 
 ## [0.1.234] - 2026-12-27
 
