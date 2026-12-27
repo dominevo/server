@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.233",
+  "version": "0.1.234",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,11 +68,10 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.191",
-        "@dominevo/addon-agent-ui": ">=0.1.119",
-        "@dominevo/addon-ai": ">=0.1.11",
-        "@dominevo/addon-media-library": ">=0.1.59",
-        "@dominevo/addon-post-analysis": ">=0.1.110"
+        "@dominevo/addon-admin-ui": ">=0.1.192",
+        "@dominevo/addon-agent-ui": ">=0.1.120",
+        "@dominevo/addon-pipeline": ">=0.1.42",
+        "@dominevo/addon-provider-homeassistant": ">=0.1.20"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.234] - 2026-12-27
+
 ### Added
 
 - An addon can serve many cameras on one secure socket: the hub tells it what the person may watch, checks it again every 30 seconds, and ends the connection when a camera is taken away.

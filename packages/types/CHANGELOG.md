@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.164] - 2026-12-27
+
 ### Added
 
 - The contract of a socket that serves many cameras, and the ws-live kind of viewer.

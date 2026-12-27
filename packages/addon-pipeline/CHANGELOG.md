@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-27
+
 ### Added
 
 - New, off by default: live video over a secure WebSocket, one connection per person with many cameras on it. The switch and its limits are in the Stream Broker settings. Update the server first.
