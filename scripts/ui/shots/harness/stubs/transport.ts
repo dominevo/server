@@ -26,7 +26,8 @@ export function fakeClient(): SystemTrpcClient {
     const r = resolveFixture(call.path, call.input, call.mutation)
     if (!r.found && !call.mutation) window.__uiShotsMissing.add(call.path)
     if (r.hang === true) return { kind: 'hang' }
-    if (r.error !== undefined) return { kind: 'error', message: r.error }
+    if (r.error !== undefined)
+      return { kind: 'error', message: r.error, ...(r.code && { code: r.code }) }
     return { kind: 'data', value: r.value }
   }, 5)
   return client

@@ -3,16 +3,30 @@ import type { SystemTrpcClient } from '@dominevo/ui-library'
 import { createTRPCClient, TRPCClientError, type TRPCLink } from '@trpc/client'
 import { observable } from '@trpc/server/observable'
 
+export type FakeErrorCode = 'FORBIDDEN'
+const STATUS: Readonly<Record<FakeErrorCode, { readonly rpc: number; readonly http: number }>> = {
+  FORBIDDEN: { rpc: -32003, http: 403 },
+}
+
 /** What a stand-in hub says to one call: a value, an error, or nothing ever. */
 export type FakeAnswer =
   | { readonly kind: 'data'; readonly value: unknown }
-  | { readonly kind: 'error'; readonly message: string }
+  /** With a `code`, the hub answered it (FORBIDDEN…); without one, the call never got an answer. */
+  | { readonly kind: 'error'; readonly message: string; readonly code?: FakeErrorCode }
   | { readonly kind: 'hang' }
 
 export interface FakeCall {
   readonly path: string
   readonly input: unknown
   readonly mutation: boolean
+}
+
+function errorOf(message: string, code?: FakeErrorCode): TRPCClientError<AppRouter> {
+  if (code === undefined) return TRPCClientError.from<AppRouter>(new Error(message))
+  const { rpc, http } = STATUS[code]
+  return TRPCClientError.from<AppRouter>({
+    error: { message, code: rpc, data: { code, httpStatus: http } },
+  })
 }
 
 /**
@@ -33,7 +47,7 @@ export function fakeSystemClient(
         if (result.kind === 'hang') return () => undefined
         const timer = setTimeout(() => {
           if (result.kind === 'error') {
-            observer.error(TRPCClientError.from<AppRouter>(new Error(result.message)))
+            observer.error(errorOf(result.message, result.code))
             return
           }
           observer.next({ result: { type: 'data', data: result.value } })
