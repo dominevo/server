@@ -1253,6 +1253,7 @@ that rots.
 | D1275 | [The colour of a climate device is its mode, and lit says whether it works or waits](adr-1275-the-colour-of-a-climate-device-is-its-mode-and-lit-says-whether-it-works-or-waits.md) | ✅ accepted | 2026-12-26 |
 | D1276 | [A relayed request from an unknown proxy is never the home network](adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md) | ✅ accepted | 2026-12-26 |
 | D1277 | [A picture that stands in for the content goes only where nothing is drawn](adr-1277-a-picture-that-stands-in-for-the-content-goes-only-where-nothing-is-drawn.md) | ✅ accepted | 2026-12-26 |
+| D1278 | [A notification kept in front makes the others quiet on that phone, and only the push judges it](adr-1278-a-notification-kept-in-front-makes-the-others-quiet-on-that-phone-and-is-judged-at-the-push.md) | ✅ accepted | 2026-12-27 |
 | D1281 | [A consumer of pictures attaches from the GOP the broker holds, through its own depacketizer](adr-1281-a-consumer-of-pictures-attaches-from-the-gop-the-broker-holds-through-its-own-depacketizer.md) | ✅ accepted | 2026-12-26 |
 | D1282 | [Film conversions are limited per node and give way to the cameras' detection](adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md) | ✅ accepted | 2026-12-26 |
 | D1283 | [What waits on a media connection is measured by what arrived, not by the carrier's counter](adr-1283-what-waits-on-a-media-connection-is-measured-by-what-arrived-not-by-the-carriers-counter.md) | ✅ accepted | 2026-12-26 |

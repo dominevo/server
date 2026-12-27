@@ -1477,7 +1477,7 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 ### `CalendarsReadCheckedResultSchema`
 
 - `events`: `CalendarEventSchema[]`
-- `unread`: `({ name: string \| null; reason: catch })[]`
+- `unread`: `({ name: string \| null; reason: "sign-in-required" \| "unreachable" })[]`
 
 ### `CalendarUnreadSchema`
 
@@ -12657,7 +12657,7 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 ### `WeatherAlertSchema`
 
 - `title`: `string`
-- `severity`: `catch`
+- `severity`: `"extreme" \| "severe" \| "moderate" \| "minor" \| "unknown"`
 - `startMs`: `number \| null`
 - `endMs`: `number \| null`
 - `description`: `string \| null`
@@ -12672,7 +12672,7 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 ### `WeatherCurrentSchema`
 
 - `atMs`: `number`
-- `condition`: `catch`
+- `condition`: `"clear" \| "mostly-clear" \| "partly-cloudy" \| "cloudy" \| "fog" \| "haze" \| "drizzle" \| "light-rain" \| "rain" \| "heavy-rain" \| "rain-showers" \| "freezing-rain" \| "sleet" \| "light-snow" \| "snow" \| "heavy-snow" \| "snow-showers" \| "hail" \| "thunderstorm" \| "windy" \| "unknown"`
 - `isDay`: `boolean \| null`
 - `temperature`: `number \| null`
 - `apparentTemperature`: `number \| null`
@@ -12689,7 +12689,7 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 ### `WeatherDaySchema`
 
 - `date`: `string`
-- `condition`: `catch`
+- `condition`: `"clear" \| "mostly-clear" \| "partly-cloudy" \| "cloudy" \| "fog" \| "haze" \| "drizzle" \| "light-rain" \| "rain" \| "heavy-rain" \| "rain-showers" \| "freezing-rain" \| "sleet" \| "light-snow" \| "snow" \| "heavy-snow" \| "snow-showers" \| "hail" \| "thunderstorm" \| "windy" \| "unknown"`
 - `temperatureMax`: `number \| null`
 - `temperatureMin`: `number \| null`
 - `precipitation`: `number \| null`
@@ -12727,7 +12727,7 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 ### `WeatherHourSchema`
 
 - `startMs`: `number`
-- `condition`: `catch`
+- `condition`: `"clear" \| "mostly-clear" \| "partly-cloudy" \| "cloudy" \| "fog" \| "haze" \| "drizzle" \| "light-rain" \| "rain" \| "heavy-rain" \| "rain-showers" \| "freezing-rain" \| "sleet" \| "light-snow" \| "snow" \| "heavy-snow" \| "snow-showers" \| "hail" \| "thunderstorm" \| "windy" \| "unknown"`
 - `isDay`: `boolean \| null`
 - `temperature`: `number \| null`
 - `apparentTemperature`: `number \| null`
@@ -12782,7 +12782,7 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 
 - `{ state: "ok"; places: WeatherPlaceHitSchema[]; credit: WeatherCreditSchema }`
 - `{ state: "busy" }`
-- `{ state: "failed"; reason: catch }`
+- `{ state: "failed"; reason: "timeout" \| "unreachable" \| "rate-limited" \| "key-refused" \| "not-usable" \| "bad-answer" \| "source-missing" \| "request-limit" }`
 
 ### `WeatherPlaceSearchInputSchema`
 
@@ -12798,7 +12798,7 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 
 ### `WeatherRefreshFailureSchema`
 
-- `reason`: `catch`
+- `reason`: `"timeout" \| "unreachable" \| "rate-limited" \| "key-refused" \| "not-usable" \| "bad-answer" \| "source-missing" \| "request-limit"`
 - `atMs`: `number`
 
 ### `WeatherRemovePlaceResultSchema`
@@ -12821,7 +12821,7 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 - `daysAhead`: `number`
 - `credit`: `WeatherCreditSchema`
 - `requestsPerDay`: `number`
-- `blocked`: `catch \| null`
+- `blocked`: `"disabled" \| "key-missing" \| "key-unavailable" \| "other" \| null`
 - `providerAddonId`: `string`
 - `selected`: `boolean`
 - `lastFetchedAtMs`: `number \| null`
@@ -12838,7 +12838,7 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 ### `WeatherSourceForecastResultSchema`
 
 - `{ ok: true; forecast: WeatherForecastDataSchema; expiresAtMs: number \| null }`
-- `{ ok: false; reason: catch; retryAfterMs?: number }`
+- `{ ok: false; reason: "timeout" \| "unreachable" \| "rate-limited" \| "key-refused" \| "not-usable" \| "bad-answer" \| "source-missing" \| "request-limit"; retryAfterMs?: number }`
 
 ### `WeatherSourceInfoSchema`
 
@@ -12850,7 +12850,7 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 - `daysAhead`: `number`
 - `credit`: `WeatherCreditSchema`
 - `requestsPerDay`: `number`
-- `blocked`: `catch \| null`
+- `blocked`: `"disabled" \| "key-missing" \| "key-unavailable" \| "other" \| null`
 
 ### `WeatherSourceRefSchema`
 
@@ -12868,7 +12868,7 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 ### `WeatherSourceSearchResultSchema`
 
 - `{ ok: true; places: WeatherPlaceHitSchema[]; credit: WeatherCreditSchema }`
-- `{ ok: false; reason: catch; retryAfterMs?: number }`
+- `{ ok: false; reason: "timeout" \| "unreachable" \| "rate-limited" \| "key-refused" \| "not-usable" \| "bad-answer" \| "source-missing" \| "request-limit"; retryAfterMs?: number }`
 
 ### `WeatherStationStatusSchema`
 
