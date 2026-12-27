@@ -22,6 +22,17 @@ const titles = () => w.raised.map((r) => r.title)
 describe('the reminder', () => {
   beforeEach(() => w.files('North Harbour', 1, ['1x1', '1x2', '1x3', '2x1'], ago(90)))
 
+  it('is kept in front only as long as its rule says (planning#1636)', async () => {
+    await w.watch('ann', 'North Harbour:1x1', ago(20))
+    await friday()
+    expect(w.raised.map((r) => r.keepInFront)).toEqual([undefined])
+    await w.files('The Paper Lantern', 2, null, ago(60))
+    await w.watch('ann', 'The Paper Lantern', ago(30), false)
+    await w.save('unwatched', 'ann', { delivery: { keepInFrontMin: 1 } })
+    await friday(1)
+    expect(w.raised.map((r) => r.keepInFront)).toEqual([undefined, { minutes: 1 }])
+  })
+
   it('says where the person stopped and how much is ready', async () => {
     await w.files('The Paper Lantern', 2, null, ago(60))
     await w.watch('ann', 'North Harbour:1x1', ago(20))

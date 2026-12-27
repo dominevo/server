@@ -6,6 +6,8 @@
  */
 import {
   type IScopedLogger,
+  keepInFrontField,
+  keepInFrontMinOf,
   NOTIFICATION_RAISE_MAX_SUBJECT_IDS,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
@@ -34,6 +36,7 @@ import {
   type ReleaseMessageContent,
   type ReleaseTold,
 } from './release-content.js'
+import { kindIdOf } from './release-kinds.js'
 import type { ReleasePosters } from './release-posters.js'
 import type { ReleaseRule, ReleaseRuleStore } from './release-store.js'
 import type { ReleaseWatch } from './release-watch.js'
@@ -199,6 +202,7 @@ export class ReleaseProducer {
         ...wordsIn(this.deps.language()),
         translations: Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l, wordsIn(l)])),
         category: 'media',
+        ...keepInFrontField(keepInFrontMinOf(kindIdOf(rule.kind), rule.delivery?.keepInFrontMin)),
         open: OPEN_MEDIA,
         ...(posterId === null ? {} : { media: [{ artifactId: posterId, mediaType: 'image' }] }),
       },

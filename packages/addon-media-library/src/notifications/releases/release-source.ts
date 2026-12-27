@@ -47,6 +47,7 @@ function viewOf(rule: ReleaseRule, locale: Locale): SourceRule {
     kindId: kindIdOf(rule.kind),
     name: notifyText(locale, `release.${rule.kind}.label`),
     enabled: rule.enabled,
+    ...(rule.delivery !== undefined ? { delivery: rule.delivery } : {}),
     ownerUserId: rule.ownerUserId,
     config: { ...rule.config },
     rev: rule.rev,
@@ -110,7 +111,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
     },
 
     saveRule: async (input) => {
-      const { ifRev, enabled, locale = 'en' } = input
+      const { ifRev, enabled, delivery, locale = 'en' } = input
       const ref = refOfSave(input)
       if (ref === null) return NOT_FOUND
       const parsed = ReleaseConfigSchema.safeParse(input.config, { error: ISSUE_TEXTS[locale] })
@@ -126,7 +127,11 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
         const message = notifyText(locale, `form.${sent}`)
         return { status: 'invalid', issues: [{ path: 'schedule', message }] }
       }
-      const edit = { enabled, config: parsed.data }
+      const edit = {
+        enabled,
+        ...(delivery !== undefined ? { delivery } : {}),
+        config: parsed.data,
+      }
       return answered(await kept.change(ref, ifRev, () => edit), locale)
     },
 

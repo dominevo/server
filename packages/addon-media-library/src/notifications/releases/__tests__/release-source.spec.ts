@@ -3,10 +3,11 @@ import { scheduleForSendTimes } from '@dominevo/types'
 import { RuleKindSchema, SourceRuleListSchema } from '@dominevo/types/notification-source'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FollowRelease } from '../../../follow-service.js'
-import { releaseSummary } from '../release-kinds.js'
+import { RELEASE_KINDS, releaseRecordKinds, ReleaseRuleBodySchema } from '../record-kinds.js'
+import { kindIdOf, releaseSummary } from '../release-kinds.js'
 import { RELEASE_LINES_MAX } from '../release-lines.js'
 import { groupReleases, releaseWords } from '../release-text.js'
-import { type ReleaseWorld, releaseWorld } from './release-world.js'
+import { MIN, type ReleaseWorld, releaseWorld, SUNDAY_EVENING } from './release-world.js'
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 const at = (days: readonly number[], hour: number) =>
@@ -115,6 +116,35 @@ describe('a save', () => {
     expect(await reminder('30', [5])).toMatchObject({ status: 'saved' })
     expect(await reminder('9', [5])).toMatchObject({ status: 'invalid' })
     expect(await reminder('30', [4, 5])).toMatchObject({ status: 'invalid' })
+  })
+
+  it.each(RELEASE_KINDS)('%s keeps how it is delivered beside the settings', async (kind) => {
+    const id = `release-${kind}:ann`
+    const { source } = w.made()
+    const stored = async () =>
+      (await source.listRules({ ownerUserId: 'ann', kindId: kindIdOf(kind) })).rules[0]
+    await w.save(kind, 'ann')
+    expect(await stored()).not.toHaveProperty('delivery')
+    await w.save(kind, 'ann', { delivery: { keepInFrontMin: 5 } })
+    // An app that does not know it, a switch and a send all leave it as it was.
+    await w.save(kind, 'ann', { hour: 8 })
+    await source.setRuleEnabled({ id, enabled: false })
+    await source.setRuleEnabled({ id, enabled: true })
+    await w.tickAt(SUNDAY_EVENING + 7 * 24 * 60 * MIN)
+    const kept = await stored()
+    expect(kept).toMatchObject({ rev: 5, enabled: true, delivery: { keepInFrontMin: 5 } })
+    expect(kept?.config).not.toHaveProperty('delivery')
+    await w.save(kind, 'ann', { hour: 8, delivery: {} })
+    expect((await stored())?.delivery).toEqual({})
+  })
+
+  it('reads a stored delivery this version does not know as never chosen', async () => {
+    await save({ delivery: { keepInFrontMin: 5 } })
+    const row = await w.records.kind(releaseRecordKinds['release-rules']).get('release-week:ann')
+    const body = ReleaseRuleBodySchema.parse(row?.data)
+    const read = ReleaseRuleBodySchema.parse({ ...body, delivery: { keepInFrontMin: 10 } })
+    expect(read).toMatchObject({ enabled: true, delivery: {} })
+    expect(ReleaseRuleBodySchema.parse({ ...body, delivery: 'later' }).delivery).toBeUndefined()
   })
 
   it('is the owner’s own: no rule for everyone, no rule of somebody else', async () => {

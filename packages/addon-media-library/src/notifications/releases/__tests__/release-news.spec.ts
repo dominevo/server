@@ -47,6 +47,15 @@ const series = (dates: Readonly<Record<string, string | null>>) =>
   })
 
 describe('one message', () => {
+  it('is kept in front only as long as its rule says (planning#1636)', async () => {
+    await noon(0, () => series({ '3x1': '2027-03-14' }))
+    await evening(0)
+    await w.save('news', 'ann', { delivery: { keepInFrontMin: 2 } })
+    await noon(1, () => series({ '3x1': '2027-03-21' }))
+    await evening(1)
+    expect(w.raised.map((r) => r.keepInFront)).toEqual([undefined, { minutes: 2 }])
+  })
+
   it('groups the changes of a day, names them, and leaves once at the hour', async () => {
     await noon(0, async () => {
       await series({ '3x1': '2027-03-14', '3x2': '2027-03-21' })

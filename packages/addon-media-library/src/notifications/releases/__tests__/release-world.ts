@@ -7,6 +7,7 @@ import {
   makeInMemoryRecords,
   type NotificationRaiseInput,
   type NotificationRaiseResult,
+  type RuleDelivery,
   scheduleForSendTimes,
 } from '@dominevo/types'
 import { openRealDb, recordingLogger, type RealDb } from '../../../__tests__/helpers.js'
@@ -115,6 +116,7 @@ export interface ReleaseWorld {
       readonly hour?: number
       readonly days?: readonly number[]
       readonly idleDays?: string
+      readonly delivery?: RuleDelivery
     },
   ) => Promise<string>
   readonly close: () => void
@@ -417,6 +419,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         ownerUserId: userId,
         name: '',
         enabled: true,
+        ...(patch.delivery === undefined ? {} : { delivery: patch.delivery }),
         config: {
           schedule: scheduleForSendTimes([{ days: [...days], minute: (patch.hour ?? 19) * 60 }]),
           targetIds: [...(patch.targetIds ?? [`${userId}-phone`])],

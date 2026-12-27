@@ -106,6 +106,19 @@ describe("tomorrow's releases", () => {
   })
 })
 
+describe('kept in front (planning#1636)', () => {
+  it.each(['tomorrow', 'week'] as const)('%s: as long as its rule says, else not', async (kind) => {
+    await w.movie(1, 'A Film', '2026-06-08')
+    await w.save(kind, 'ann', { delivery: { keepInFrontMin: 5 } })
+    await w.save(kind, 'ben')
+    await w.tickAt(W0 + MIN)
+    const kept = w.raised.map((r) => [r.recipients[0], r.keepInFront])
+    expect(kept).toHaveLength(2)
+    expect(kept).toContainEqual([{ kind: 'target', targetId: 'ann-phone' }, { minutes: 5 }])
+    expect(kept).toContainEqual([{ kind: 'target', targetId: 'ben-phone' }, undefined])
+  })
+})
+
 describe('the releases of the week', () => {
   it('lists seven days from the day after, by day, and may leave late', async () => {
     await w.episodes(1, 'North Harbour', { '2x4': '2026-06-08', '2x5': '2026-06-14' })

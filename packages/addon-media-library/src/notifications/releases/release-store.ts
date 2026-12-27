@@ -3,7 +3,7 @@
  * under one lock, so an edit and what the send pass notes never overwrite each other. A failed read
  * throws: it is never "there is no rule".
  */
-import type { RecordKindHandle, TimedSummaryLedger } from '@dominevo/types'
+import type { RecordKindHandle, RuleDelivery, TimedSummaryLedger } from '@dominevo/types'
 import {
   defaultConfigOf,
   RELEASE_KINDS,
@@ -39,6 +39,8 @@ export interface ReleaseRules {
 
 export interface ReleaseRuleEdit {
   readonly enabled: boolean
+  /** Absent: the stored one stays. */
+  readonly delivery?: RuleDelivery
   readonly config: ReleaseConfig
 }
 
@@ -155,15 +157,16 @@ export class ReleaseRuleStore {
     return this.locked(async () => {
       const current = await this.of(ref)
       if (ifRev !== undefined && ifRev !== current.rev) return { status: 'conflict', rule: current }
-      const { enabled, config } = next(current)
-      const same = JSON.stringify([current.enabled, current.config])
-      if (current.rev > 0 && same === JSON.stringify([enabled, config])) {
+      const { enabled, config, delivery = current.delivery } = next(current)
+      const same = JSON.stringify([current.enabled, current.config, current.delivery])
+      if (current.rev > 0 && same === JSON.stringify([enabled, config, delivery])) {
         return { status: 'saved', rule: current }
       }
       const at = this.now()
       const rule: ReleaseRule = {
         ...current,
         enabled,
+        ...(delivery !== undefined ? { delivery } : {}),
         config,
         rev: current.rev + 1,
         readySince: startsAnew(current, { enabled, config }) ? at : current.readySince,

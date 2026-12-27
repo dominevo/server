@@ -18,7 +18,12 @@
  *   write="a phone took a reminder: the titles it named are added to the row of that person"
  *   retention="a title 30 days; the row goes with its person, or 45 days after the last reminder"
  */
-import { NcScheduleSchema, scheduleForSendTimes, sendTimesOfSchedule } from '@dominevo/types'
+import {
+  NcScheduleSchema,
+  scheduleForSendTimes,
+  sendTimesOfSchedule,
+  StoredRuleDeliverySchema,
+} from '@dominevo/types'
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
 import { StoredPosterSchema, TARGETS_MAX } from '../record-kinds.js'
@@ -103,6 +108,7 @@ export function sendTimeOf(
 export const ReleaseRuleBodySchema = z.object({
   ownerUserId: z.string().min(1),
   enabled: z.boolean(),
+  delivery: StoredRuleDeliverySchema,
   config: ReleaseConfigSchema,
   /** Grows with every change a person makes; what the send pass notes does not move it. */
   rev: z.number().int().min(1),

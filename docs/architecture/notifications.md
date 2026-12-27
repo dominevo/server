@@ -2582,7 +2582,7 @@ Every rule may keep its notification in front for 1, 2 or 5 minutes: until then 
 
 | Where | Field |
 | --- | --- |
-| rules behind `app-rules` (calendars, media, device reports) | `delivery: { keepInFrontMin }`, beside `name`; `{}` on a save = back to the default; `RuleKind.defaultDelivery` is filled in by the door |
+| rules behind `app-rules` (calendars, media with its release kinds, device reports) | `delivery: { keepInFrontMin }`, beside `name`; `{}` on a save = back to the default; `RuleKind.defaultDelivery` is filled in by the door |
 | rules with their own editor (event rules, summaries, timelapses) | `keepInFrontMin` on the rule (`delivery` is already the trigger there) |
 | on the way: outbox row, `notification-send`, `notification-output` | `keepInFront: { minutes }`, absent = nothing; and `safety: true` on a row that tells of a danger |
 
