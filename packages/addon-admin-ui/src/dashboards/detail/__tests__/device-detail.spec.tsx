@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import {
   alarmDetail,
+  detailOf,
   garageDetail,
   lampDetail,
   lampViewOnly,
@@ -19,7 +20,7 @@ import {
   sirenDetail,
   updateDetail,
 } from '../../__fixtures__/details'
-import { tile } from '../../__fixtures__/tiles'
+import { camera, tile } from '../../__fixtures__/tiles'
 import { DeviceDetailView, type DeviceDetailViewProps } from '../DeviceDetailView'
 
 const hub = vi.hoisted(() => {
@@ -53,6 +54,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
 vi.mock('../../../hooks/useConnectionHealth', () => ({
   useConnectionHealth: () => ({ kind: 'connected' }),
 }))
+vi.mock('../../widgets/CameraLive', () => ({ CameraLive: () => <p>live view</p> }))
 vi.mock('../../data/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
 }))
@@ -199,6 +201,29 @@ it('a siren asks before it sounds, also when nobody knows whether it does, never
   draw()
   fireEvent.click(await screen.findByRole('switch'))
   await waitFor(() => expect(sent()).toMatchObject([{ value: 'off' }]))
+})
+
+it('shows the picture of a camera before its history, and opens its live view', async () => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    },
+  )
+  getDetail.mockResolvedValue(answer(detailOf(camera(101))))
+  draw({ title: 'Way in' })
+  const picture = await button(/Way in/)
+  const history = await button('Last 24 hours')
+  expect(picture.compareDocumentPosition(history)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  fireEvent.click(picture)
+  expect(await screen.findByText('live view')).toBeTruthy()
+})
+
+it('shows no picture for what is not a camera', async () => {
+  draw()
+  expect(await button('Turn off')).toBeTruthy()
+  expect(document.querySelector('[data-camera-state]')).toBeNull()
 })
 
 it('says why the hub refused', async () => {

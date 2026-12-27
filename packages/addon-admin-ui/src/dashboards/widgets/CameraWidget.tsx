@@ -93,9 +93,62 @@ function dotLook(state: string | undefined): string {
   return state === 'offline' ? 'bg-danger' : 'bg-success'
 }
 
-export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
+export interface CameraPictureProps {
+  readonly deviceId: number
+  readonly name: string
+  readonly nameHidden?: boolean
+  /** As the hub knows it now; undefined = nobody can tell. */
+  readonly state: string | undefined
+  readonly contain?: boolean
+  /** Something else answers a press on it: it does not open the live view. */
+  readonly still?: boolean
+}
+
+/** Fills what holds it: the still with its state, and the live view behind a press. */
+export function CameraPicture(props: CameraPictureProps): ReactNode {
+  const { deviceId, name, nameHidden = false, state, contain = false, still = false } = props
   const { t } = useTranslation()
   const [live, setLive] = useState(false)
+  const picture = (
+    <>
+      <CameraStill
+        deviceId={deviceId}
+        contain={contain}
+        name={name}
+        covered={live}
+        offline={state === 'offline'}
+      />
+      <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
+        <span
+          data-camera-state={state ?? 'unknown'}
+          className={cn('size-2 shrink-0 rounded-full ring-1 ring-neutral-on/40', dotLook(state))}
+        />
+        {!nameHidden && <span className="truncate text-sm font-semibold">{name}</span>}
+        {state === 'offline' && (
+          <span className="shrink-0 text-xs">{t('dashboards.tile.offline')}</span>
+        )}
+      </span>
+    </>
+  )
+  if (still) return <div className="relative h-full bg-surface">{picture}</div>
+  return (
+    <div className="relative h-full bg-surface">
+      <Button
+        type="button"
+        variant="unstyled"
+        aria-label={t('dashboards.camera.openLive', { name })}
+        onClick={() => setLive(true)}
+        className="absolute inset-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      >
+        {picture}
+      </Button>
+      {live && <LiveDialog deviceId={deviceId} name={name} onClose={() => setLive(false)} />}
+    </div>
+  )
+}
+
+export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
+  const { t } = useTranslation()
   const deviceId = widget.devices[0]
   const read = useTile(deviceId)
   const { connected } = usePageTilesContext()
@@ -110,46 +163,16 @@ export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
     )
   }
   const tile = read.status === 'ok' ? read.tile : undefined
-  const name = title ?? tile?.name ?? t('dashboards.widget.camera')
-  // Without the hub nobody knows how the camera is now.
-  const state = connected ? tile?.state : undefined
-  const picture = (
-    <>
-      <CameraStill
-        deviceId={deviceId}
-        contain={widget.config['fit'] === 'contain'}
-        name={name}
-        covered={live}
-        offline={tile?.state === 'offline'}
-      />
-      <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
-        <span
-          data-camera-state={state ?? 'unknown'}
-          className={cn('size-2 shrink-0 rounded-full ring-1 ring-neutral-on/40', dotLook(state))}
-        />
-        {widget.look?.title !== 'hidden' && (
-          <span className="truncate text-sm font-semibold">{name}</span>
-        )}
-        {state === 'offline' && (
-          <span className="shrink-0 text-xs">{t('dashboards.tile.offline')}</span>
-        )}
-      </span>
-    </>
-  )
-  // Another tap was chosen for it: the cell answers that one.
-  if (widget.tap) return <div className="relative h-full bg-surface">{picture}</div>
   return (
-    <div className="relative h-full bg-surface">
-      <Button
-        type="button"
-        variant="unstyled"
-        aria-label={t('dashboards.camera.openLive', { name })}
-        onClick={() => setLive(true)}
-        className="absolute inset-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-      >
-        {picture}
-      </Button>
-      {live && <LiveDialog deviceId={deviceId} name={name} onClose={() => setLive(false)} />}
-    </div>
+    <CameraPicture
+      deviceId={deviceId}
+      name={title ?? tile?.name ?? t('dashboards.widget.camera')}
+      nameHidden={widget.look?.title === 'hidden'}
+      // Without the hub nobody knows how the camera is now.
+      state={connected ? tile?.state : undefined}
+      contain={widget.config['fit'] === 'contain'}
+      // Another tap was chosen for it: the cell answers that one.
+      still={widget.tap !== undefined}
+    />
   )
 }

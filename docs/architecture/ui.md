@@ -2156,3 +2156,5 @@ two more rules: a siren that starts asks, and the position of a gate, a garage o
 only shown.
 Its sliders are the library's `ValueBar`: on a page that scrolls the first movement of
 the finger decides, and a scroll that starts on a bar never changes the device.
+The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
+`camera` widget is made of, so both ask for a still, and open the live view, by the same rules.

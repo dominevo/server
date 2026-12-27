@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the hub cannot check a widget's condition, the editor says so and why
 - Dashboards: a press on a device, also in an automatic list, opens its card, unless something else was chosen for the widget.
 - The form of a notification rule shows the full explanation of its kind, when the addon gives one
+- Dashboards: the detail of a camera shows its picture, for everyone the camera is shared with, and a press on it opens the live view
 
 ### Fixed
 
