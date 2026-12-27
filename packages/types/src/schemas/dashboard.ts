@@ -160,6 +160,7 @@ export const CoreWidgetIdSchema = z.enum([
   'battery',
   'weather',
   'energy',
+  'room',
   'room-lights',
 ])
 export type CoreWidgetId = z.infer<typeof CoreWidgetIdSchema>
@@ -454,6 +455,7 @@ export const CORE_WIDGET_ACCESS: Readonly<Record<CoreWidgetId, DashboardAccessLe
   battery: 'view',
   weather: 'view',
   energy: 'view',
+  room: 'view',
   'room-lights': 'view',
 }
 

@@ -105,6 +105,8 @@ export const ROOM_SECTIONS: TileSections = {
 const lights = (roomId: string): DashboardWidget =>
   widget(`lit${roomId}`, 'room-lights', [], { roomId })
 
+const rooms = (roomId: string): DashboardWidget => widget(`all${roomId}`, 'room', [], { roomId })
+
 interface DemoSection {
   readonly id: string
   readonly title: string
@@ -118,9 +120,21 @@ const SECTIONS: readonly DemoSection[] = [
     widgets: [lights('living'), lights('bedroom'), lights('studio'), lights('porch')],
   },
   {
-    id: 'nolights',
+    id: 'theroom1',
+    title: 'Rooms',
+    widgets: [rooms('living'), rooms('bedroom'), rooms('studio'), rooms('porch')],
+  },
+  {
+    id: 'nothing1',
     title: 'Nothing to show',
-    widgets: [lights('cellar'), lights('garage'), lights('attic')],
+    widgets: [
+      rooms('cellar'),
+      rooms('garage'),
+      rooms('attic'),
+      lights('cellar'),
+      lights('garage'),
+      lights('attic'),
+    ],
   },
 ]
 

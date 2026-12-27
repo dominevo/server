@@ -1,0 +1,80 @@
+/** One of the large tiles of a room: pressed whole, or with the control of its only device in it. */
+import { Button, cn } from '@dominevo/ui-library'
+import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+
+const BOX = 'flex min-w-0 flex-col items-center justify-center rounded-xl'
+const PLAIN = 'bg-surface-hover text-foreground'
+/** Nobody knows how it is: neither lit nor off. */
+const UNKNOWN = 'border border-dashed border-foreground-subtle text-foreground-muted'
+
+interface Said {
+  readonly icon: LucideIcon
+  readonly words: string
+}
+
+function Words({ icon: Icon, words, small = false }: Said & { small?: boolean }): ReactNode {
+  return (
+    <span
+      className={cn(
+        'flex max-w-full items-center justify-center font-semibold tabular-nums',
+        small ? 'h-6 shrink-0 gap-1.5 text-xs' : 'flex-col gap-1.5 text-sm',
+      )}
+    >
+      <Icon className={cn('shrink-0', small ? 'size-4' : 'size-5')} aria-hidden />
+      <span className="max-w-full truncate">{words}</span>
+    </span>
+  )
+}
+
+export interface ChipProps extends Said {
+  /** What a press does, for a screen reader. */
+  readonly label: string
+  readonly fill?: string | undefined
+  readonly unknown?: boolean
+  readonly disabled?: boolean
+  readonly onPress: () => void
+}
+
+export function Chip(props: ChipProps): ReactNode {
+  const { icon, words, label, fill, unknown = false, disabled, onPress } = props
+  return (
+    <Button
+      type="button"
+      variant="unstyled"
+      aria-label={`${label}, ${words}`}
+      disabled={disabled}
+      onClick={onPress}
+      className={cn(
+        BOX,
+        'cursor-pointer px-1 transition-colors disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        unknown ? UNKNOWN : (fill ?? cn(PLAIN, 'hover:bg-border')),
+      )}
+    >
+      <Words icon={icon} words={words} />
+    </Button>
+  )
+}
+
+/** Filled whole, with buttons at its foot. */
+export function ButtonsChip(
+  props: Said & { readonly fill?: string | undefined; readonly children: ReactNode },
+): ReactNode {
+  const { icon, words, fill, children } = props
+  return (
+    <div className={cn(BOX, 'justify-between pt-3', fill ?? PLAIN)}>
+      <Words icon={icon} words={words} />
+      <div className="flex w-full">{children}</div>
+    </div>
+  )
+}
+
+/** The words over a bar: on it they would lie half on its fill and half beside it. */
+export function BarChip({ icon, words, children }: Said & { children: ReactNode }): ReactNode {
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-1">
+      <Words icon={icon} words={words} small />
+      <div className="min-h-0 w-full flex-1">{children}</div>
+    </div>
+  )
+}

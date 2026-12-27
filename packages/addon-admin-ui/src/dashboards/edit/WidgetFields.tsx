@@ -166,6 +166,7 @@ export function WidgetFields(props: WidgetFieldsProps): ReactNode {
       return <CalendarsField {...props} />
     case 'weather':
       return <PlaceField {...props} />
+    case 'room':
     case 'room-lights':
       return <RoomField {...props} />
     case 'clock':
