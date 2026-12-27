@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.163] - 2026-12-27
+
 ### Changed
 
 - The hub answers seven short questions about a home: devices, what is on or open, low batteries, events of today, weather, calendar and energy

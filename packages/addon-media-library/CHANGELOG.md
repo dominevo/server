@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.59] - 2026-12-27
+
 ### Added
 
 - Two new notifications each person can switch on for themselves: "Tomorrow's releases", the evening before, and "Releases of the week". Each is one message, at the time and on the phones the person chooses

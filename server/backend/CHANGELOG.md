@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.233] - 2026-12-27
+
 ### Changed
 
 - The MCP and the Chat app can ask short questions about the home, each answered with what the person who asks may see

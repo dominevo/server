@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-27
+
 ### Changed
 
 - Chat: the model can read the home to answer, with the permissions of the person who asks. A model online gets nothing of the home before the person agrees
