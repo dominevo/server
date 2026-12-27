@@ -92,6 +92,11 @@ function relayTo(url: string, logger: IScopedLogger): RemoteEncodedSourceBroker 
   return relay
 }
 
+/** A session is listed from its first request, but a picture reaches it only once it is PLAYING. */
+function playingSessions(restreamer: RtspRestreamer): number {
+  return restreamer.listSessionInfos().filter((session) => session.playing).length
+}
+
 it('starts a viewer here from the GOP the other node already holds', async () => {
   const pictures = cameraPictures(UNSTATED, { ticksPerPicture: TICKS_PER_PICTURE })
   const camera = new RtspRestreamer('camera')
@@ -109,7 +114,7 @@ it('starts a viewer here from the GOP the other node already holds', async () =>
   await owner.start({ type: 'rtsp', url: await serve(camera, 'camera'), videoCodec: 'h264' })
   // Hangs up before the camera's server stops, which waits for its clients.
   cleanups.push(() => owner.stop())
-  await vi.waitFor(() => expect(camera.getSessionCount()).toBe(1))
+  await vi.waitFor(() => expect(playingSessions(camera)).toBe(1))
   sendFromCamera(pictures.slice(0, ATTACH_AT))
   const held = pictures
     .slice(UNSTATED_GOP, ATTACH_AT)
@@ -119,9 +124,7 @@ it('starts a viewer here from the GOP the other node already holds', async () =>
   const relay = relayTo(`${await serve(owner.getRtspRestreamer(), 'owner')}/muted`, specLogger())
   const consumer = new RecordingConsumer()
   ;(await relay.getBroker()).attachFromCurrentGop(consumer, VIEWER)
-  await vi.waitFor(() =>
-    expect(owner.getRtspRestreamer().getLiveIntentSessionCount()).toBeGreaterThan(0),
-  )
+  await vi.waitFor(() => expect(playingSessions(owner.getRtspRestreamer())).toBeGreaterThan(0))
 
   // Four more pictures of the SAME GOP: without the burst there is nothing to decode them from.
   sendFromCamera(pictures.slice(ATTACH_AT, 2 * UNSTATED_GOP))
@@ -159,7 +162,7 @@ it('says why the owner refuses the dial, and recovers by itself once the owner a
   const owner = new RtspRestreamer('owner')
   owner.setCameraSdp(CAMERA_SDP, 'h264', null)
   server.registerRestreamer('owner', owner, undefined, 'owner')
-  await vi.waitFor(() => expect(owner.getSessionCount()).toBe(1), { timeout: 8_000 })
+  await vi.waitFor(() => expect(playingSessions(owner)).toBe(1), { timeout: 8_000 })
   for (const picture of pictures.slice(0, UNSTATED_GOP + 3)) {
     for (const packet of picture.packets) owner.pushRtpPassthrough(packet, picture.keyframe, false)
   }
