@@ -8,6 +8,7 @@ import { OfRoom, type ReadRoom } from './room/OfRoom'
 import { brightnessAsks, lampsOf, lampsSummary } from './room/lamps'
 import { lampsFill, PowerPad } from './room/PowerPad'
 import { useLampsText } from './room/room-words'
+import { RoomLine } from './room/RoomLine'
 import { useGroupCommands } from './room/use-group-commands'
 import { ControlsHidden } from './TileCard'
 import { IconTile, TileFrame, TONE_FILL, useIcon } from './TileFrame'
@@ -40,15 +41,7 @@ function LightsTile({ room, devices, unread, title, look }: LightsTileProps): Re
       icon={<IconTile icon={icon} className={colour ?? TONE_FILL.muted} />}
       name={title ?? t('dashboards.room.lightsOf', { room: room.name })}
       nameHidden={look?.title === 'hidden'}
-      line={
-        commands.problem === null ? (
-          lampsText(summary, unread)
-        ) : (
-          <span role="status" className="text-danger">
-            {commands.problem}
-          </span>
-        )
-      }
+      line={<RoomLine problem={commands.problem} text={lampsText(summary, unread)} />}
       trailing={
         !hidden &&
         brightness && (

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: the weather widget is part of the widget list.
 - Dashboards: the energy widget is part of the widget list.
 - Dashboards: a widget for the lights of a room
+- Dashboards: a widget for a room
 
 ## [0.1.166] - 2026-12-27
 

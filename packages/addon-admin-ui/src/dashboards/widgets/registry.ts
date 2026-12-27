@@ -17,6 +17,7 @@ import { isLargeReading } from './large/ReadingTile'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
 import { RoomLightsWidget } from './RoomLightsWidget'
+import { RoomWidget } from './RoomWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
 import { SensorChartWidget } from './SensorChartWidget'
 import { WeatherWidget } from './WeatherWidget'
@@ -187,6 +188,16 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     defaultSize: size(4, 2),
     // The id of the place, never its name: one of somebody's own is theirs only.
     configSchema: z.object({ ...TITLE, placeId: z.string().optional() }),
+  },
+  room: {
+    component: RoomWidget,
+    devices: 'none',
+    usualTap: 'own',
+    named: true,
+    icon: 'widget',
+    sizes: [size(4, 2), size(6, 2)],
+    defaultSize: size(4, 2),
+    configSchema: z.object({ ...TITLE, roomId: z.string().optional() }),
   },
   'room-lights': {
     component: RoomLightsWidget,

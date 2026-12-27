@@ -16321,7 +16321,8 @@
       "battery": "Batteria",
       "weather": "Meteo",
       "energy": "Energia",
-      "room-lights": "Luci di una stanza"
+      "room-lights": "Luci di una stanza",
+      "room": "Stanza"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16517,6 +16518,11 @@
           "title": "Luci di una stanza",
           "description": "Quante sono accese, un pulsante e una luminosità per tutte",
           "pick": "Le luci di quale stanza?"
+        },
+        "room": {
+          "title": "Stanza",
+          "description": "La temperatura e cosa è aperto, le luci, il clima e le coperture",
+          "pick": "Quale stanza?"
         }
       },
       "settings": {
@@ -16972,7 +16978,18 @@
       "allOn": "Accendi tutte",
       "allOff": "Spegni tutte",
       "someFailed_one": "{{count}} di {{total}} non ha eseguito",
-      "someFailed_other": "{{count}} di {{total}} non hanno eseguito"
+      "someFailed_other": "{{count}} di {{total}} non hanno eseguito",
+      "open_one": "{{count}} porta o finestra aperta",
+      "open_other": "{{count}} porte o finestre aperte",
+      "on_one": "{{count}} accesa",
+      "on_other": "{{count}} accese",
+      "openOf_one": "{{count}} di {{total}} aperta",
+      "openOf_other": "{{count}} di {{total}} aperte",
+      "noAnswer": "Non risponde",
+      "lights": "Luci",
+      "climate": "Clima",
+      "covers": "Coperture",
+      "noControls": "Nessuna luce, clima o copertura da mostrare"
     }
   },
   "apps": {

@@ -16299,7 +16299,8 @@
       "battery": "Battery",
       "weather": "Weather",
       "energy": "Energy",
-      "room-lights": "Lights of a room"
+      "room-lights": "Lights of a room",
+      "room": "Room"
     },
     "tile": {
       "device": "Device",
@@ -16495,6 +16496,11 @@
           "title": "Lights of a room",
           "description": "How many are on, one button and one brightness for all",
           "pick": "The lights of which room?"
+        },
+        "room": {
+          "title": "Room",
+          "description": "Its temperature and what is open, its lights, climate and covers",
+          "pick": "Which room?"
         }
       },
       "settings": {
@@ -16950,7 +16956,18 @@
       "allOn": "Turn all on",
       "allOff": "Turn all off",
       "someFailed_one": "{{count}} of {{total}} did not do it",
-      "someFailed_other": "{{count}} of {{total}} did not do it"
+      "someFailed_other": "{{count}} of {{total}} did not do it",
+      "open_one": "{{count}} door or window open",
+      "open_other": "{{count}} doors or windows open",
+      "on_one": "{{count}} on",
+      "on_other": "{{count}} on",
+      "openOf_one": "{{count}} of {{total}} open",
+      "openOf_other": "{{count}} of {{total}} open",
+      "noAnswer": "No answer",
+      "lights": "Lights",
+      "climate": "Climate",
+      "covers": "Covers",
+      "noControls": "No lights, climate or covers to show"
     }
   },
   "apps": {
