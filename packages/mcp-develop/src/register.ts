@@ -27,6 +27,7 @@ import {
   validateAddon,
   whoProvides,
 } from '@dominevo/develop'
+import { registerIconTools } from './icons.js'
 import { createReviewHubProvider } from './track-review/config.js'
 import { registerTrackReviewTools } from './track-review/register.js'
 
@@ -242,13 +243,15 @@ export function registerDevelopTools(
       ),
   )
 
+  registerIconTools(reg)
+
   reg('list_skills', 'List portable skill-pack markdown procedures', {}, async () =>
     text(listSkills()),
   )
 
   reg(
     'get_skill',
-    'Read one skill markdown file (dominevo-addon | dominevo-capability | dominevo-secrets | dominevo-docs | dominevo-app | architecture | track-review; the old ids add-addon / add-capability / sync-docs still resolve)',
+    'Read one skill markdown file (dominevo-addon | dominevo-capability | dominevo-secrets | dominevo-docs | dominevo-app | dominevo-icon | architecture | track-review; the old ids add-addon / add-capability / sync-docs still resolve)',
     { id: z.string() },
     async ({ id }) => {
       const skill = readSkill(id)

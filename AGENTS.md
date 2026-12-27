@@ -277,6 +277,7 @@ Wiring points are silent when missed: follow the skill, do not improvise.
 | Track media complaints (no photo, wrong thumbnail, ended too soon) | `audit-debug-tracks` |
 | Publishing to npm or cutting a release, through CI | `dominevo-publish-ci` |
 | Putting a server closure on a node: `applyServerUpdate`, images | `dominevo-hub-image-deploy` |
+| An icon for an app or an addon | `dominevo-icon` |
 | Finishing any work: what to document, ADRs, generated files | `dominevo-docs` |
 | Filling DETECTOR_PERF / detector-latency for a node×device | `dominevo-benchmark-detection` |
 <!-- dominevo-skills-table:end -->

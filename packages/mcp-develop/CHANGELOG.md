@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Four icon tools for an AI client: icon_kit, check_icon, preview_icons and install_icon
+
 ## [0.1.6] - 2026-12-22
 
 ### Changed

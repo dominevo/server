@@ -25,6 +25,11 @@ const SKILL_FILES: readonly { id: string; file: string; title: string }[] = [
     file: 'dominevo-app.md',
     title: 'Offer an app: web page, native app, or both',
   },
+  {
+    id: 'dominevo-icon',
+    file: 'dominevo-icon.md',
+    title: 'Design an app or addon icon in the Dominevo family',
+  },
   { id: 'dominevo-secrets', file: 'dominevo-secrets.md', title: 'Secrets in an addon' },
   { id: 'dominevo-docs', file: 'dominevo-docs.md', title: 'Keep documentation true' },
   {

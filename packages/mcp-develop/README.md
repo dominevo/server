@@ -19,6 +19,21 @@ Operate on the local Dominevo workspace only (no hub): `list_addons`,
 with `hub` also reads that hub's server version through the saved login session
 (read-only on both).
 
+## Icon tools
+
+Local files only, no hub and no image provider: the calling AI draws the SVG. The
+procedure is in the `dominevo-icon` skill (`get_skill dominevo-icon`).
+
+| Tool | Writes | What it does |
+| --- | --- | --- |
+| `icon_kit` | nothing | Rules, palette, reusable pieces, a skeleton, and the existing app icons as examples |
+| `check_icon` | nothing | Content allow-list, bounds, contrast, line width, and the family rules (`look: brand` leaves those out) |
+| `preview_icons` | a temporary directory | The proposals next to the existing icons, light and dark, 112 and 40 px; returned as an image |
+| `install_icon` | **the addon directory you name** | Saves the icon under `assets/` and points the app or the manifest entry at it; never replaces one without `overwrite: true` |
+
+The image needs `sharp`, an optional peer of `@dominevo/develop`. Without it
+`preview_icons` says what to install and still writes an HTML sheet.
+
 ## Analysis tools
 
 `track_funnel`, `occupancy_audit` and `track_review_triage` are not registered here: the hub serves them from its tool catalog (`mcp.listTools`, `pipelineAnalytics.getTrackFunnel` / `getOccupancyAudit` / `getTrackReviewTriage`), so every MCP client gets one answer.

@@ -63,6 +63,9 @@ export { extendAddon } from './scaffold/extend.js'
 
 export { listSkills, readSkill, resolveSkillsDir } from './skills.js'
 
+// App and addon icons: the family's pieces, the check, the preview, the install.
+export * from './icons/index.js'
+
 // Hub access — the one credential chain, session cache, address and TLS trust
 // shared by the CLI, scripts/hub/hub.mjs and the operator MCP (D1101).
 export {

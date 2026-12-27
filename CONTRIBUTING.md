@@ -86,6 +86,7 @@ dominevo develop scaffold addon <name> --kind empty|provider|notifier|osd|post-a
 dominevo develop scaffold cap <name> --scope system|device --mode singleton|collection
 dominevo develop extend <addon> --entry <id>
 dominevo develop validate [addon]
+dominevo develop icon-kit | check-icon | preview-icons | install-icon
 dominevo develop skills
 dominevo develop skill <id>
 ```
@@ -112,6 +113,7 @@ Tools on `@dominevo/mcp-develop` (workspace only, no hub):
 | `scaffold_addon` | New `packages/addon-<name>/` |
 | `scaffold_cap_stub` | A `*.cap.ts` stub. It does not edit the barrel or run codegen |
 | `extend_addon` | Another manifest entry in a package that already exists |
+| `icon_kit` / `check_icon` / `preview_icons` / `install_icon` | An app or addon icon: rules and pieces, check, sheet next to the existing icons, install |
 | `list_skills` / `get_skill` | The portable skill pack |
 
 `track_review_*` on the same server talk to a hub (triage and curate tracks
@@ -119,7 +121,8 @@ for training). They are separate from scaffolding. The `track-review` skill
 describes the environment variables and the confirm-before-write rule.
 
 The skill pack ships in `@dominevo/develop` (`skills/`). The ids are
-`dominevo-addon`, `dominevo-capability`, `dominevo-secrets`, `dominevo-docs`,
+`dominevo-addon`, `dominevo-app`, `dominevo-icon`, `dominevo-capability`,
+`dominevo-secrets`, `dominevo-docs`,
 `architecture`, and `track-review`. The page the pack links is
 [Develop → MCP and skills](https://docs.dominevo.com/docs/develop/mcp-and-skills).
 

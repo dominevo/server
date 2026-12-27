@@ -26,6 +26,7 @@ import {
   validateAddon,
   whoProvides,
 } from '@dominevo/develop'
+import { cmdCheckIcon, cmdIconKit, cmdInstallIcon, cmdPreviewIcons } from './develop-icons.js'
 
 const HELP = `Usage: dominevo develop <subcommand> [options]
 
@@ -59,6 +60,18 @@ Build:
 
 Validate:
   validate [addon|--all] [--json]   Manifest + vite entries (+ known caps)
+
+Icons (skill dominevo-icon):
+  icon-kit [example-id...]          Rules, palette, pieces and skeleton of the app icon family (JSON)
+    --several-parts                 One gradient across a body made of several parts
+  check-icon <file.svg> [--json]    Content, contrast and family rules
+    --look family|brand             Default: family; brand = an outside brand's own look
+  preview-icons <file.svg>...       Sheet next to the existing icons, light and dark, 112 and 40 px
+    --out <dir>  --no-family  --look family|brand  --json
+  install-icon <file.svg>           Write the icon into an addon and point the addon at it
+    --addon <dir> --target app|addon
+    --asset assets/<name>.svg  --addon-id <id>  --look family|brand
+    --overwrite  --dry-run  --json
 
 Skills:
   skills [--json]                   Paths to the portable skill pack
@@ -114,6 +127,14 @@ export async function runDevelop(args: readonly string[]): Promise<void> {
       if (code !== 0) process.exitCode = code
       return
     }
+    case 'icon-kit':
+      return cmdIconKit(rest)
+    case 'check-icon':
+      return cmdCheckIcon(rest)
+    case 'preview-icons':
+      return cmdPreviewIcons(rest)
+    case 'install-icon':
+      return cmdInstallIcon(rest)
     case 'skills':
       return cmdSkills(rest)
     case 'skill':

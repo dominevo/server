@@ -8,6 +8,7 @@ third-party use (no private hostnames, no hub-specific ops).
 | --- | --- | --- |
 | `dominevo-addon` | [dominevo-addon.md](./dominevo-addon.md) | New or extended addon |
 | `dominevo-app` | [dominevo-app.md](./dominevo-app.md) | An app in the shell: web page, native app, or both |
+| `dominevo-icon` | [dominevo-icon.md](./dominevo-icon.md) | An app or addon icon: draw, check, preview, install |
 | `dominevo-capability` | [dominevo-capability.md](./dominevo-capability.md) | New or changed `*.cap.ts` |
 | `dominevo-secrets` | [dominevo-secrets.md](./dominevo-secrets.md) | Password / token / key fields |
 | `hub-access` | [hub-access.md](./hub-access.md) | Reach a hub: `dominevo login`, the one credential |
@@ -35,6 +36,7 @@ dominevo develop skill dominevo-addon
 dominevo develop scaffold addon my-feature --kind provider
 dominevo develop find-example notifier
 dominevo develop validate my-feature
+dominevo develop preview-icons idea-1.svg idea-2.svg
 ```
 
 ### MCP
@@ -45,7 +47,7 @@ npx @dominevo/mcp-develop
 ```
 
 Tools wrap the same `@dominevo/develop` operations (`list_addons`,
-`scaffold_addon`, `validate_addon`, `find_example`, `get_skill`, …). The
+`scaffold_addon`, `validate_addon`, `find_example`, `get_skill`, `icon_kit`, …). The
 `track_review_*` tools additionally talk to a hub — see the `track-review` skill
 for the environment variables and the confirm-before-write rule.
 

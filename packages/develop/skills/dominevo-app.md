@@ -100,6 +100,8 @@ evaluation). Above the viewer's: the "update the app" screen.
   (the scaffold's `rn-app/i18n.ts`) and resolve it with `useKitLanguage()`.
   English plus at least Italian, no hard-coded text.
 
+The scaffold's icon is a plain glyph. Draw a real one with the `dominevo-icon` skill.
+
 ## 5. Versioning and the cache key (native)
 
 The viewer caches the bundle by `<hubId>|<addonId>|<asset>@<version>` and never

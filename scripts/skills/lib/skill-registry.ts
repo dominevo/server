@@ -215,6 +215,19 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/update-and-release.md', 'docs/architecture/deploying.md'],
   },
   {
+    id: 'dominevo-icon',
+    when: 'An icon for an app or an addon',
+    agents: [],
+    cursor: {
+      description:
+        'Dominevo app and addon icons — the family rules and pieces, check, preview next to the existing icons, install',
+      globs: ['packages/develop/src/icons/**', 'packages/develop/icons/**'],
+    },
+    docs: [
+      'docs/decisions/adr-1299-an-icon-is-drawn-by-the-calling-ai-and-an-svg-is-read-against-an-allow-list-and-printed-again.md',
+    ],
+  },
+  {
     id: 'dominevo-docs',
     when: 'Finishing any work: what to document, ADRs, generated files',
     agents: [],

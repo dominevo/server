@@ -19,6 +19,7 @@ describe('mcp-develop wiring (library surface)', () => {
         'dominevo-secrets',
         'dominevo-docs',
         'dominevo-app',
+        'dominevo-icon',
         'architecture',
         'track-review',
       ]),
