@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every notification rule can keep its notification in front for 1, 2 or 5 minutes: the other notifications reach the same phone without a sound meanwhile. Doorbell rules start at 2 minutes.
+### Changed
+
+- The page of a climate device can be told its dial, what it does, its low and high target and the mode to start in; a fan, a preset or a louvre the device cannot take is no longer offered.
+- The hero model tells the app's own page of a dishwasher, a washer and a dryer: the phase, the programmes by name, the commands the machine takes now and why it would refuse a start.
+- The hero model tells the app's own page of a media player: what plays and where it is, the keys, the volume with mute and the sources, only what the player takes.
+- The hero model tells the app's own page of an alarm panel: its modes with the current one, and whether it wants a code. No code is ever part of it.
+- A climate device shows its swing switches whenever it reports them, and a media player that only says it is on has a Play button on its page.
 
 ## [0.1.164] - 2026-12-27
 
@@ -83,11 +90,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every action that makes a siren sound carries its question, from its own controls, its switch and its timer; stopping it never asks.
 - A siren has its own icon and is red while it sounds, a lock that is opening shows an open padlock, and a fan's mode has a capital letter.
 - Decimal numbers in device readings have a comma in Italian.
-- The page of a climate device can be told its dial, what it does, its low and high target and the mode to start in; a fan, a preset or a louvre the device cannot take is no longer offered.
-- The hero model tells the app's own page of a dishwasher, a washer and a dryer: the phase, the programmes by name, the commands the machine takes now and why it would refuse a start.
-- The hero model tells the app's own page of a media player: what plays and where it is, the keys, the volume with mute and the sources, only what the player takes.
-- The hero model tells the app's own page of an alarm panel: its modes with the current one, and whether it wants a code. No code is ever part of it.
-- A climate device shows its swing switches whenever it reports them, and a media player that only says it is on has a Play button on its page.
 
 ## [0.1.159] - 2026-12-26
 

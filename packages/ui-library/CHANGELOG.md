@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The climate card and the app's page follow one rule for a thermostat that works or waits.
+
 ## [0.1.122] - 2026-12-27
 
 ### Changed
@@ -35,7 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The colours and the white range a light card offers now come from one shared list; nothing changes on screen.
 - Every control that makes a siren sound asks first: its card, its row, its switch and its timer; stopping it never asks.
 - The quick switch of a siren in the expanded rows of a device item asks before it sounds; no page shows those rows today.
-- The climate card and the app's page follow one rule for a thermostat that works or waits.
 
 ### Fixed
 
