@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2046 methods.**
+**272 capabilities · 2053 methods.**
 
 ## Method index
 
@@ -959,6 +959,13 @@
 | `mediaLibrary.movieDestination` | query | admin | media-library |
 | `mediaLibrary.lookupMovies` | query | admin | media-library |
 | `mediaLibrary.searchSeries` | query | admin | media-library |
+| `mediaLibrary.getMovieCollection` | query | protected | media-library |
+| `mediaLibrary.getCollection` | query | protected | media-library |
+| `mediaLibrary.listCollections` | query | admin | media-library |
+| `mediaLibrary.searchCollections` | query | admin | media-library |
+| `mediaLibrary.followCollection` | mutation | admin | media-library |
+| `mediaLibrary.unfollowCollection` | mutation | admin | media-library |
+| `mediaLibrary.refreshCollection` | mutation | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
@@ -4433,7 +4440,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:956`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1070`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4488,6 +4495,13 @@
 | movieDestination | `mediaLibrary.movieDestination` | query | admin | `{ tmdbId: number }` | `MovieDestinationSchema` |
 | lookupMovies | `mediaLibrary.lookupMovies` | query | admin | `{ term: string }` | `MovieLookupHitSchema[]` |
 | searchSeries | `mediaLibrary.searchSeries` | query | admin | `{ term: string }` | `SeriesSearchHitSchema[]` |
+| getMovieCollection | `mediaLibrary.getMovieCollection` | query | protected | `{ itemId: string }` | `MediaMovieCollectionSchema` |
+| getCollection | `mediaLibrary.getCollection` | query | protected | `{ collectionId: number }` | `MediaCollectionSchema` |
+| listCollections | `mediaLibrary.listCollections` | query | admin | `{}` | `MediaCollectionSchema[]` |
+| searchCollections | `mediaLibrary.searchCollections` | query | admin | `{ term: string }` | `MediaCollectionHitSchema[]` |
+| followCollection | `mediaLibrary.followCollection` | mutation | admin | `{ collectionId: number }` | `MediaCollectionFollowedSchema` |
+| unfollowCollection | `mediaLibrary.unfollowCollection` | mutation | admin | `{ collectionId: number }` | `{ removed: boolean }` |
+| refreshCollection | `mediaLibrary.refreshCollection` | mutation | admin | `{ collectionId: number }` | `MediaCollectionSchema` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

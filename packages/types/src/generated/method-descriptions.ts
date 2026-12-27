@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2030 of 2046 methods.
+ * Coverage: 2037 of 2053 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -901,10 +901,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.dismissContinue": "Take one title out of the caller's continue watching: a movie or a video by its id, a series by the id of any of its episodes or its own. Nothing of the watched history is deleted, and the title is listed again as soon as a position of the caller reaches the hub after the removal (the hub's own clock decides, never a device's). dismissed is false when the caller has nothing started there.",
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
   "mediaLibrary.follow": "Follow a series or a movie, household-wide. kind defaults to series. A movie is followed by tmdbId alone (nothing else is accepted with kind: 'movie'), and is wanted once its home release has come and the library holds no file for it. Series: give the library seriesId, or a tmdbId for one not on disk, or a tvdbId (resolved to TMDB; tvdb-not-found when TMDB has none). fromSeason (default 1, every season) is the first season wanted. Idempotent: following again updates fromSeason. Fetches the aired-episode catalog at once. Refused with a code-prefixed message: not-a-series, no-tmdb-id, tmdb-not-configured, tmdb-not-found, tvdb-not-found.",
+  "mediaLibrary.followCollection": "Follow a collection, household-wide: every movie of it without a file is followed now, and so is each one TMDB adds later. A movie that is in the library is not followed. Following it again changes nothing. Refused like getCollection.",
   "mediaLibrary.followEpisodes": "The whole catalog of one follow (aired or not, specials excluded). Refused with unknown-follow, also for a title hidden from the caller.",
   "mediaLibrary.getAgeLimit": "The highest age the caller may see, null without a limit, and whether titles whose age is not known are shown under it. Only an administrator changes either.",
+  "mediaLibrary.getCollection": "One collection. A followed one is answered as it was last read, another is read from TMDB. Refused with tmdb-not-configured, tmdb-unavailable or collection-not-found, the last also when the person who asks may see none of its movies.",
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
+  "mediaLibrary.getMovieCollection": "The collection a movie of the library belongs to, by TMDB. Reads TMDB when it is not known yet, or was read long ago; what cannot be read is said so, never as \"none\".",
   "mediaLibrary.getPlaybackLinks": "Signed, expiring links to the bytes of one item, for a <video> that cannot send a credential (a web page on another origin than the hub). video and every subtitles value are hub-relative URLs that carry their own proof and name exactly this item: they need no Authorization, and expiresAt (epoch ms) is when they stop working. null when the id is unknown, blocked for the caller, or has no file.",
   "mediaLibrary.getPlaybackPrefs": "The caller's playback preferences. Never null: a person who chose nothing has every field null.",
   "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",
@@ -913,6 +916,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listAbsentEpisodes": "The episodes of one season the metadata source lists and the library holds no file for, and how many each season lacks. Known only for a followed series: null when nobody follows it, its catalog is not read yet, the library numbers it another way, or the caller cannot see it. A caller never reads null as \"nothing is missing\".",
   "mediaLibrary.listAgeLimits": "The age limit of every person, with how many titles each can see.",
   "mediaLibrary.listAlbumVideos": "The videos of one album, newest published first, each with the caller's progress.",
+  "mediaLibrary.listCollections": "The collections the household follows, by name.",
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
   "mediaLibrary.listFollowed": "The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its home release, its day in cinemas and whether a file exists. What the person asking may not see is left out, here, in wanted, in calendar and in the two searches: hidden from them, or above their age limit in any copy the library holds. A title the library does not hold has no known age, so a person with a limit is told of it only with showUnrated. An addon's own call reads them all.",
@@ -927,10 +931,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
   "mediaLibrary.movieDestination": "Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its file, else <first movie library root>/<Title (Year)> (no year when unknown). Refused with not-followed (the TMDB id is not a followed movie) or no-movie-root (no movie folder is configured to build a new path in).",
   "mediaLibrary.openStream": "How this device should play a film. The hub picks the first way that works: the file as it is, else the same picture in a segmented stream with the sound converted only if it must be. When the player then gives up, ask again with failed naming what was tried. A stream replaces the one this device had. null when the id is unknown, hidden from the caller, or has no file.",
+  "mediaLibrary.refreshCollection": "Read a followed collection from TMDB now. When TMDB does not answer, unanswered says so.",
   "mediaLibrary.renewStream": "Keep a stream of the caller converting; call it every renewEveryMs while the player is open.",
   "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",
   "mediaLibrary.rescanPath": "Pick up new files under a path: it must lie inside a configured library folder (path-outside-library otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like rescan).",
   "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
+  "mediaLibrary.searchCollections": "Read-only: TMDB collections matching a name, each with whether it is followed already. A person with an age limit is answered none.",
   "mediaLibrary.searchElsewhere": "Titles that are NOT in the library, found online, with the subscribed streaming services that offer them. Empty when no TMDB token or no service is configured, and for a caller with an age limit: the hub does not know the rating of a title it does not hold.",
   "mediaLibrary.searchLibrary": "Titles, people (cast, directors, creators) and episodes whose name contains the query, case and accents ignored; a match at the start of a word comes before one inside. limit bounds each group.",
   "mediaLibrary.searchSeries": "Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is followed with follow({ kind: 'series', tmdbId }), on disk or not. Refused with tmdb-not-configured while no TMDB token is set, tmdb-unavailable when TMDB answers unreadably.",
@@ -942,6 +948,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",
   "mediaLibrary.subtitleQuota": "The online subtitle allowance left, from the last download answer; unknown fields are null.",
   "mediaLibrary.unfollow": "Stop following a series and drop its catalog. Idempotent: removed is false when it was not followed.",
+  "mediaLibrary.unfollowCollection": "Stop following a collection and the movies it had followed; one somebody followed by itself stays. Idempotent: removed is false when it was not followed. To stop one movie of it use unfollow: it is not followed again by the collection.",
   "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons) shows as wanted. A followed movie is listed as kind: 'movie' once its home release is today or earlier and the library holds no file for its TMDB id; limit applies to the merged list, oldest date first.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",

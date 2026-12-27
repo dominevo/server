@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1831 shared schemas.**
+**1838 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6162,6 +6162,60 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `endSec`: `number`
 - `title`: `string \| null`
 
+### `MediaCollectionCountsSchema`
+
+- `total`: `number`
+- `inLibrary`: `number`
+- `missing`: `number`
+- `upcoming`: `number`
+- `undated`: `number`
+- `notFollowed`: `number`
+- `unread`: `number`
+
+### `MediaCollectionFollowedSchema`
+
+- `collection`: `MediaCollectionSchema`
+- `added`: `{ total: number; missing: number; upcoming: number; undated: number; unread: number }`
+
+### `MediaCollectionHitSchema`
+
+- `collectionId`: `number`
+- `name`: `string`
+- `onlinePosterUrl`: `string \| null`
+- `counts`: `{ total: number; inLibrary: number } \| null`
+- `followed`: `boolean`
+
+### `MediaCollectionPartSchema`
+
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `state`: `MediaCollectionPartStateSchema`
+- `releaseDate`: `string \| null`
+- `cinemaDate`: `string \| null`
+- `libraryItemId`: `string \| null`
+- `posterPath`: `string \| null`
+- `onlinePosterUrl`: `string \| null`
+- `followId`: `string \| null`
+
+### `MediaCollectionPartStateSchema`
+
+Enum: `"watched" \| "in-library" \| "missing" \| "upcoming" \| "undated" \| "not-followed" \| "unread"`
+
+### `MediaCollectionSchema`
+
+- `collectionId`: `number`
+- `name`: `string`
+- `onlinePosterUrl`: `string \| null`
+- `followed`: `boolean`
+- `followedByIt`: `number`
+- `parts`: `MediaCollectionPartSchema[]`
+- `counts`: `MediaCollectionCountsSchema`
+- `checkedAt`: `number`
+- `unanswered`: `boolean`
+- `gone`: `boolean`
+- `departed`: `({ tmdbId: number; title: string })[]`
+
 ### `MediaCommandsSetResultSchema`
 
 - `{ status: "saved" }`
@@ -6321,6 +6375,13 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 
 - `intro`: `{ startSec: number; endSec: number } \| null`
 - `credits`: `{ startSec: number } \| null`
+
+### `MediaMovieCollectionSchema`
+
+- `{ kind: "none" }`
+- `{ kind: "unknown" }`
+- `{ kind: "unread"; collectionId: number; name: string }`
+- `{ kind: "read"; collection: MediaCollectionSchema }`
 
 ### `MediaPersonAgeLimitSchema`
 
