@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.169] - 2026-12-27
+
 ### Changed
 
 - The alarm configuration describes a lock's interval and last failure as they work now: only a lock that reads unlocked is locked again, and a failure ends when the lock reads locked
