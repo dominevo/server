@@ -1156,7 +1156,9 @@
       "lockFailJammed": "jammed",
       "lockFailNotLocked": "still unlocked",
       "lockFailNoAnswer": "no answer",
-      "lockFailCommand": "command failed"
+      "lockFailCommand": "command failed",
+      "wordOn": "On",
+      "wordOff": "Off"
     },
     "notificationClassScopeField": {
       "addValue": "Add value…"

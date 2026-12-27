@@ -544,7 +544,7 @@ describe('NotificationAlarm — live panel', () => {
       ],
       readAt: 2,
     })
-    await waitFor(() => expect(cell('away', '42', 'state')).toBe('locked'))
+    await waitFor(() => expect(cell('away', '42', 'state')).toBe('Locked'))
     expect(badge('away', '50', 'state')).toBe('Unknown')
     expect(note('away', '50', 'state')).toBe('Not answered')
   })
@@ -1053,9 +1053,9 @@ describe('NotificationAlarm — the sensors read (review T8 MEDIUM-1/2)', () => 
     mockGetAlarmSensors.mockImplementation(() => Promise.resolve(SENSORS_ANSWER))
     const before = sensorCalls()
     fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
-    await waitFor(() => expect(cell('away', '42', 'state')).toBe('locked'))
+    await waitFor(() => expect(cell('away', '42', 'state')).toBe('Locked'))
     expect(sensorCalls()).toBeGreaterThan(before)
-    expect(cell('away', '50', 'state')).toBe('open')
+    expect(cell('away', '50', 'state')).toBe('Open')
     expect(screen.queryByText('Could not read the sensor states.')).toBeNull()
   })
 
@@ -1121,7 +1121,7 @@ describe('NotificationAlarm — the sensors read (review T8 MEDIUM-1/2)', () => 
       expect(first.length).toBe(NC_ALARM_SENSORS_MAX)
       expect(second.length).toBe(100)
       // The table pages its rows: row 1 is on the first page.
-      await waitFor(() => expect(cell('away', '1', 'state')).toBe('closed'))
+      await waitFor(() => expect(cell('away', '1', 'state')).toBe('Closed'))
     })
 
     it('one failing chunk fails the WHOLE read: no row reads "closed"', async () => {
@@ -1302,7 +1302,7 @@ describe('NotificationAlarm — locks kept locked while armed (planning#1671)', 
     first.unmount()
     mockGetAlarmConfig.mockImplementation(() => Promise.resolve(ALARM_CONFIG))
     renderPage()
-    await waitFor(() => expect(cell('away', '42', 'state')).toContain('locked'))
+    await waitFor(() => expect(cell('away', '42', 'state')).toContain('Locked'))
     expect(relockOf('42')).toBeNull()
     expect(screen.queryByTestId('alarm-locks-hint')).toBeNull()
   })
@@ -1318,7 +1318,7 @@ describe('NotificationAlarm — locks kept locked while armed (planning#1671)', 
   it('locked again since: the state is what it reads now, the failure only a note', async () => {
     mockGetAlarmConfig.mockImplementation(() => Promise.resolve(lockConfig({}, FAILED)))
     renderPage()
-    await waitFor(() => expect(badge('away', '42', 'state')).toBe('locked'))
+    await waitFor(() => expect(badge('away', '42', 'state')).toBe('Locked'))
     expect(note('away', '42', 'state')).toBe(`Did not lock: jammed, ${clock}`)
   })
 
@@ -1327,7 +1327,7 @@ describe('NotificationAlarm — locks kept locked while armed (planning#1671)', 
       Promise.resolve(lockConfig({}, { locks: [{ deviceId: 42, lastFailure: null }] })),
     )
     renderPage()
-    await waitFor(() => expect(badge('away', '42', 'state')).toBe('locked'))
+    await waitFor(() => expect(badge('away', '42', 'state')).toBe('Locked'))
     expect(note('away', '42', 'state')).toBeNull()
   })
 })

@@ -49,6 +49,7 @@ import {
   type AlarmSensorCell,
   type AlarmSensorRow,
 } from './alarm-sensor-table-model'
+import { alarmStateWord } from './alarm-state-word'
 import { typeLabel } from './device-filter-bar'
 import type { PickerAreasRead } from './device-picker-model'
 import { useTranslation } from 'react-i18next'
@@ -112,7 +113,7 @@ function sensorWords(cell: AlarmSensorCell): CellWords {
     case 'open':
     case 'closed':
       return {
-        word: cell.word,
+        word: alarmStateWord(cell.word, i18n.language, adminUiText),
         note: cell.offline ? i18n.t('system.alarmSensorTable.cellOfflineLastKnown') : null,
       }
     case 'unknown':

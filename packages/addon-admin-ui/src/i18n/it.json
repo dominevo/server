@@ -1156,7 +1156,9 @@
       "lockFailJammed": "bloccata",
       "lockFailNotLocked": "ancora aperta",
       "lockFailNoAnswer": "nessuna risposta",
-      "lockFailCommand": "comando non riuscito"
+      "lockFailCommand": "comando non riuscito",
+      "wordOn": "Acceso",
+      "wordOff": "Spento"
     },
     "notificationClassScopeField": {
       "addValue": "Aggiungi valore…"

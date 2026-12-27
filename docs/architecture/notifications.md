@@ -3335,7 +3335,8 @@ call: one WARN when no asked id answers at all, one INFO when answers return
 
 **Only an answer says "closed" (D315).** Each state cell is one of: checking
 (not yet answered), read failed (said once above the table, with Retry),
-**the hub is too old**, open, closed (each with the word and an offline marker),
+**the hub is too old**, open, closed (each with an offline marker and the hub's word,
+shown in the operator's language by `alarm-state-word.ts`; an unknown word stays raw),
 unknown (`read-failed` / `unknown-word` / not in the answer), not an opening, or
 "Removed" (a listed id the device list no longer holds stays a row until the
 operator switches it off the list, D49). "The hub is too old" is claimed from the
