@@ -10,13 +10,18 @@
  * correct state on the old code too, the others do not.
  *
  * Disarm: publish the snapshots read at the start of the pass and "a change during the pass",
- * "whose event was lost", "a change during the state read" and "a failed state read" fail; drop the `supersededSince` filter and
- * "a change during the state read" and "an occupancy change" fail.
+ * "whose event was lost", "a change during the state read" and "a failed state read" fail; drop the
+ * `supersededSince` filter and "a change during the state read" and "an occupancy change" fail; use
+ * the state read's mark for the occupancy and "an occupancy read that is newer" fails; drop
+ * `scheduleReadRetry` from `pushFullState` and every "failed read" test fails.
  */
 import { type IScopedLogger, makeInMemoryRecords } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CameraFunctionReads } from '../camera-functions.js'
 import { HaExportAddon } from '../ha-export.addon.js'
+import { PublishOrder } from '../publish-order.js'
 import { PushClient } from '../push-client.js'
+import type { SyntheticInput } from '../synthetic-devices.js'
 import { ExportTargets, haExportTargetsKind, newTargetBody } from '../target-records.js'
 
 const silent: IScopedLogger = {
@@ -29,6 +34,8 @@ const silent: IScopedLogger = {
 }
 
 const TARGET = 'hae_001'
+/** The addon's own delay before a pass that could not read something runs again. */
+const READ_RETRY_MS = 30_000
 const DEVICE = 10
 const TOPIC = `dominevo/dominevo-${DEVICE}`
 
@@ -48,9 +55,40 @@ interface Hooks {
   onLateOccupancyRead?: () => void
 }
 
+const FUNCTION_READS: CameraFunctionReads = {
+  deviceDisabled: false,
+  bindableCapNames: [],
+  wrappedCapNames: [],
+  wrapperAddonIdByCap: new Map(),
+  recordingEnabled: true,
+  notificationsMuted: false,
+  privacy: null,
+  brokerAudioMuted: null,
+}
+
+const SYNTHETIC: SyntheticInput = {
+  rules: [],
+  lastTrigger: null,
+  lastTriggerByRule: new Map(),
+  nodes: [],
+  addonsRunning: 7,
+  addonsFailed: 0,
+  serverVersion: '9.9.9',
+  updateAvailable: false,
+  alertsActive: false,
+  alertsActiveCount: 0,
+  alertsLastTitle: null,
+  oldestFootageMs: null,
+  imageContractState: null,
+}
+
 const cleanups: (() => Promise<void>)[] = []
+beforeEach(() => {
+  vi.useFakeTimers()
+})
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
+  vi.useRealTimers()
 })
 
 async function harness(type: string, capName: string, initial: Slice) {
@@ -126,10 +164,9 @@ async function harness(type: string, capName: string, initial: Slice) {
   Reflect.set(addon, 'refreshBrokers', async () => undefined)
   Reflect.set(addon, 'refreshComponentSupport', async () => undefined)
   Reflect.set(addon, 'readCameraStatuses', async () => new Map())
-  Reflect.set(addon, 'readCameraFunctions', async () => null)
-  Reflect.set(addon, 'buildSynthetic', async () => null)
+  Reflect.set(addon, 'readCameraFunctions', async () => FUNCTION_READS)
+  Reflect.set(addon, 'buildSynthetic', async () => SYNTHETIC)
   Reflect.set(addon, 'exposedNamesFor', async () => new Map())
-  Reflect.set(addon, 'scheduleReadRetry', () => undefined)
   cleanups.push(() => client.dispose())
 
   const call = (name: string, ...args: unknown[]): unknown => {
@@ -152,10 +189,12 @@ async function harness(type: string, capName: string, initial: Slice) {
       slice = next
       if (event === 'delivered') call('onSliceChanged', { deviceId: DEVICE, capName, slice: next })
     },
-    changeOccupancy: (totalObjects: number): void => {
+    changeOccupancy: (totalObjects: number, event: 'delivered' | 'lost'): void => {
       occupancy = { zones: [], frame: { totalObjects, byClass: {} } }
-      call('onZoneOccupancy', { deviceId: DEVICE, ...occupancy })
+      if (event === 'delivered') call('onZoneOccupancy', { deviceId: DEVICE, ...occupancy })
     },
+    /** The 30 s retry of a pass that could not read something is armed. */
+    retryScheduled: (): boolean => Reflect.get(addon, 'readTimer') !== null,
     valuesOf: (entity: string): readonly string[] =>
       published.filter((p) => p.topic === `${TOPIC}/${entity}`).map((p) => p.value),
     lastError: (): unknown => Reflect.get(addon, 'lastError'),
@@ -227,7 +266,7 @@ describe.each(KINDS)('re-exporting a device that carries $cap', (kind) => {
     expect(h.valuesOf(kind.entity)).toEqual([kind.before, kind.after])
   })
 
-  it('publishes no state after a failed state read, and the next pass is a full one', async () => {
+  it('publishes no state after a failed state read, and retries it soon with a full pass', async () => {
     const h = await start()
     h.hooks.onLateStateRead = () => {
       throw new Error('state unavailable')
@@ -236,22 +275,77 @@ describe.each(KINDS)('re-exporting a device that carries $cap', (kind) => {
     expect(h.valuesOf(kind.entity)).toEqual([])
     expect(h.lastError()).toBe('state unavailable')
     expect(h.nextPassIsFull()).toBe(true)
+    expect(h.retryScheduled()).toBe(true)
 
     h.hooks.onLateStateRead = undefined
-    await h.pass()
+    await vi.advanceTimersByTimeAsync(READ_RETRY_MS)
     expect(h.valuesOf(kind.entity)).toEqual([kind.before])
+    expect(h.retryScheduled()).toBe(false)
   })
 })
 
 describe('re-exporting a camera', () => {
+  const start = () => harness('camera', 'day-night', { mode: 'day' })
+
   it('keeps an occupancy change that overtook the occupancy read', async () => {
-    const h = await harness('camera', 'zone-analytics', {})
+    const h = await start()
     await h.pass()
-    const before = h.published.length
-    h.hooks.onLateOccupancyRead = () => h.changeOccupancy(3)
+    h.hooks.onLateOccupancyRead = () => h.changeOccupancy(3, 'delivered')
     await h.pass()
-    const last = new Map(h.published.slice(before).map((p) => [p.topic, p.value]))
-    expect([...last.values()]).toContain('3')
-    expect([...last.values()]).not.toContain('0')
+    expect(h.valuesOf('objects')).toEqual(['0', '3'])
+  })
+
+  it('publishes an occupancy read that is newer than an event during the state read', async () => {
+    const h = await start()
+    await h.pass()
+    h.hooks.onLateStateRead = () => {
+      h.changeOccupancy(3, 'delivered')
+      h.changeOccupancy(5, 'lost')
+    }
+    await h.pass()
+    expect(h.valuesOf('objects').at(-1)).toBe('5')
+  })
+
+  it('publishes everything else when the state read fails', async () => {
+    const h = await start()
+    h.hooks.onLateStateRead = () => {
+      throw new Error('state unavailable')
+    }
+    await h.pass()
+    expect(h.valuesOf('recording')).toEqual(['true'])
+    expect(h.valuesOf('objects')).toEqual(['0'])
+    expect(h.published.some((p) => p.value === '9.9.9')).toBe(true)
+    expect(h.retryScheduled()).toBe(true)
+  })
+
+  it('publishes everything else when the occupancy read fails, and retries it soon', async () => {
+    const h = await start()
+    h.hooks.onLateOccupancyRead = () => {
+      throw new Error('occupancy unavailable')
+    }
+    await h.pass()
+    expect(h.valuesOf('recording')).toEqual(['true'])
+    expect(h.valuesOf('objects')).toEqual([])
+    expect(h.retryScheduled()).toBe(true)
+  })
+
+  it('arms no retry when everything answered', async () => {
+    const h = await start()
+    await h.pass()
+    expect(h.retryScheduled()).toBe(false)
+  })
+})
+
+describe('PublishOrder', () => {
+  const value = (topic: string) => ({ topic, value: '1' })
+
+  it('forgets a device that is no longer exported, and keeps the others', () => {
+    const order = new PublishOrder()
+    const mark = order.mark()
+    order.noteLive('a', [value('a/x')])
+    order.noteLive('b', [value('b/x')])
+    order.retain(new Set(['b']))
+    expect(order.supersededSince('a', mark, [value('a/x')]).size).toBe(0)
+    expect(order.supersededSince('b', mark, [value('b/x')]).size).toBe(1)
   })
 })

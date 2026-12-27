@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A person whose presence is not known is no longer sent to Home Assistant as present.
 - Home Assistant export: re-exporting a device no longer puts an exported entity back to an older state when the device changed while the export was running.
+- Home Assistant export: on a slow connection an older value can no longer arrive after a newer one and stay, and a state that could not be read during an export is retried after 30 seconds instead of at the next full export.
 
 ## [0.1.21] - 2026-12-27
 

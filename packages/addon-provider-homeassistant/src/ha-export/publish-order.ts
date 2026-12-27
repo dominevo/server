@@ -6,29 +6,43 @@
  * published after that moment is newer and the read must not overwrite it — nothing would correct
  * it until the state changes again or the next full pass.
  *
- * Order is a counter, not a clock: a mark is taken BEFORE the read, every live publish is numbered,
- * and a topic numbered after the mark is newer than the answer.
+ * Order is a counter, not a clock: a mark is taken BEFORE each read, every live publish is
+ * numbered, and a topic numbered after the mark is newer than the answer.
  */
 import type { StateValue } from './types.js'
 
 export class PublishOrder {
   private sequence = 0
-  /** topic → the number of its last live publish. Bounded by the exported topics. */
-  private readonly livePublishes = new Map<string, number>()
+  /** deviceKey → topic → the number of its last live publish. Pruned by {@link retain}. */
+  private readonly livePublishes = new Map<string, Map<string, number>>()
 
   /** Take this BEFORE starting a read whose answer will be published. */
   mark(): number {
     return this.sequence
   }
 
-  /** An event published these values. */
-  noteLive(values: readonly StateValue[]): void {
+  /** An event published these values of the device. */
+  noteLive(deviceKey: string, values: readonly StateValue[]): void {
     this.sequence += 1
-    for (const value of values) this.livePublishes.set(value.topic, this.sequence)
+    const topics = this.livePublishes.get(deviceKey) ?? new Map<string, number>()
+    for (const value of values) topics.set(value.topic, this.sequence)
+    this.livePublishes.set(deviceKey, topics)
   }
 
   /** The values of a read begun at `mark` that an event has since overtaken. */
-  supersededSince(mark: number, values: readonly StateValue[]): ReadonlySet<StateValue> {
-    return new Set(values.filter((value) => (this.livePublishes.get(value.topic) ?? 0) > mark))
+  supersededSince(
+    deviceKey: string,
+    mark: number,
+    values: readonly StateValue[],
+  ): ReadonlySet<StateValue> {
+    const topics = this.livePublishes.get(deviceKey)
+    return new Set(values.filter((value) => (topics?.get(value.topic) ?? 0) > mark))
+  }
+
+  /** Forget the devices that are no longer exported. */
+  retain(deviceKeys: ReadonlySet<string>): void {
+    for (const deviceKey of [...this.livePublishes.keys()]) {
+      if (!deviceKeys.has(deviceKey)) this.livePublishes.delete(deviceKey)
+    }
   }
 }

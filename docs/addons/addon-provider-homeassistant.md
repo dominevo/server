@@ -147,13 +147,21 @@ Named here rather than shipped looking implemented:
   reconcile to), coalesced across brokers because the reconcile is fleet-wide. A
   request inside the window waits for its edge: the dedup cache is already gone
   by then, so dropping it recreates the defect the class exists to fix.
-- **A pass publishes states it read AFTER the announce, and an event beats a
-  reading.** The snapshots a pass starts with only build the plans: they are as
-  old as the pass, which awaits several reads per device, and publishing them
-  overwrote changes that events had already delivered. `pushFullState` reads the
-  states again, and `PublishOrder` drops every value whose topic an event
-  published after that read began. A failed state read fails the pass: no state
-  is published from it and the next pass is a full one.
+- **A pass publishes state slices and zone occupancy it read AFTER the announce,
+  and an event beats a reading.** The snapshots a pass starts with only build the
+  plans: they are as old as the pass, which awaits several reads per device, and
+  publishing them overwrote changes that events had already delivered.
+  `pushFullState` reads both again, and `PublishOrder` drops every value whose
+  topic an event published after THAT read began (one mark per read). The camera
+  functions, the camera status and the synthetic values are still the ones the
+  plans were built from: no event publishes them, so they overwrite nothing
+  newer, but they can be as old as the pass. A failed read publishes nothing of
+  its own, holds back nothing else, and arms the 30 s read retry.
+- **`PushClient` has ONE POST in flight.** Two can land in either order, and an
+  older value landing last stayed for ever: the dedup cache already held the
+  newer one. What is published meanwhile waits coalesced per topic, newest value
+  only. A value whose POST failed leaves the dedup cache. The 10 s timeout in
+  `postToHomeAssistant` is what frees the queue: do not remove it.
 - **`enabled_by_default` is a decision, never inferred.** It is a required field
   on every `EntitySpec`. It used to be derived from the entity's name and
   platform — a rule written for the camera fan-out (~73 entities per camera,

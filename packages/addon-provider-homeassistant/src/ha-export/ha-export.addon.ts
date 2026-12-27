@@ -261,7 +261,7 @@ interface ExportedDevice {
   /**
    * The camera function reads for THIS pass, computed ONCE
    * (`readCameraFunctions`) and reused by both the announce (the switch
-   * catalog) and the state push (`currentStateFor`) — the two used to call
+   * catalog) and the state push (`cameraPassValues`) — the two used to call
    * the deprecated `getCameraSwitches` separately for the same answer.
    * `null` for a non-camera or a camera whose reads failed entirely.
    */
@@ -1195,16 +1195,17 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
     if (deviceKey === undefined) return
     const exported = this.exported.get(deviceKey)
     if (exported === undefined) return
-    this.publishOrder.noteLive(values)
+    this.publishOrder.noteLive(deviceKey, values)
     this.publishTo(exported, values)
   }
 
   /**
-   * Publish what a READ answered: every value except those an event has published since the read
-   * began (`mark`), which are newer than the answer.
+   * Publish what ONE read answered: every value except those an event has published since THAT read
+   * began (`mark`, taken right before it), which are newer than the answer. An event older than the
+   * read never holds its answer back.
    */
   private pushReading(entry: ExportedDevice, mark: number, values: readonly StateValue[]): void {
-    const superseded = this.publishOrder.supersededSince(mark, values)
+    const superseded = this.publishOrder.supersededSince(entry.plan.deviceKey, mark, values)
     if (superseded.size > 0) {
       this.ctx.logger.debug('ha-export: a reading was overtaken by an event, keeping the event', {
         tags: { deviceId: entry.deviceId },
@@ -1374,7 +1375,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
          * ONE collection of the eight function authorities per camera per
          * pass (Task A1/A3) — reused below by the announce (the switch
          * catalog, via `buildCatalogDevice`) AND by the state push
-         * (`currentStateFor`, off `ExportedDevice.cameraFunctions`). The two
+         * (`cameraPassValues`, off `ExportedDevice.cameraFunctions`). The two
          * used to call the deprecated `getCameraSwitches` separately for the
          * same answer.
          */
@@ -1516,6 +1517,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
 
       this.exported = exported
       this.keyByDeviceId = keyByDeviceId
+      this.publishOrder.retain(new Set(exported.keys()))
       this.entityCount = entityCount
       this.unclassified = unclassifiedCaps([...allCaps])
 
@@ -1543,7 +1545,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       }
 
       const delivered = await this.announce(exported, fullResync)
-      await this.pushFullState(exported)
+      const readFailure = await this.pushFullState(exported)
       if (synthetic !== null) {
         await this.pushSynthetic(projectSynthetic(synthetic, Date.now()), [...enabled])
       }
@@ -1595,7 +1597,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
           meta: { caps: this.unclassified },
         })
       }
-      this.lastError = undefined
+      this.lastError = readFailure ?? undefined
     } catch (err) {
       this.lastError = errMsg(err)
       this.resync.markGap('reconcile-failed')
@@ -1914,34 +1916,58 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
   }
 
   /**
-   * Publish the current state of every exported device.
+   * Publish the current state of every exported device. Answers why a read failed, or `null`.
    *
-   * The states are read HERE, after the announce, never taken from the snapshots the pass built its
-   * plans from: those are as old as the pass, which awaits several reads per device. A failed read
-   * fails the pass — nothing is published from it and the next pass is a full one.
+   * The state SLICES and the zone occupancy are read HERE, after the announce: the snapshots the
+   * pass built its plans from are as old as the pass, which awaits several reads per device, and
+   * events publish both in the meantime. The camera functions, the camera status and the synthetic
+   * values are the ones the plans were built from: several calls per camera, and no event publishes
+   * them, so they cannot overwrite anything newer — only be as old as the pass.
+   *
+   * A failed read publishes nothing of its own, holds back nothing else, and is retried soon by a
+   * full pass: an entity just announced would otherwise have no value until the periodic one.
    */
-  private async pushFullState(exported: ReadonlyMap<string, ExportedDevice>): Promise<void> {
+  private async pushFullState(
+    exported: ReadonlyMap<string, ExportedDevice>,
+  ): Promise<string | null> {
+    let failure: string | null = null
     const mark = this.publishOrder.mark()
-    const snapshots = await this.ctx.api.deviceState.getAllSnapshots.query({ confirmed: true })
+    const snapshots = await this.ctx.api.deviceState.getAllSnapshots
+      .query({ confirmed: true })
+      .catch((err: unknown): null => {
+        failure = errMsg(err)
+        this.ctx.logger.warn(
+          'ha-export: could not read the device states, none is published by this pass',
+          { meta: { error: failure, devices: exported.size } },
+        )
+        return null
+      })
     for (const entry of exported.values()) {
       try {
-        const values = await this.currentStateFor(entry, snapshots[String(entry.deviceId)])
-        this.pushReading(entry, mark, values)
+        if (snapshots !== null) {
+          this.pushReading(entry, mark, this.sliceValues(entry, snapshots[String(entry.deviceId)]))
+        }
+        if (entry.target.type !== 'camera') continue
+        this.publishTo(entry, this.cameraPassValues(entry))
+        await this.pushOccupancy(entry)
       } catch (err) {
+        failure = errMsg(err)
         this.ctx.logger.warn('ha-export: could not read current state for a device', {
           tags: { deviceId: entry.deviceId },
-          meta: { error: errMsg(err) },
+          meta: { error: failure },
         })
       }
     }
+    if (failure !== null) {
+      this.resync.markGap('state-read-failed')
+      this.scheduleReadRetry()
+    }
     for (const link of this.links.values()) await link.client.flush()
+    return failure
   }
 
-  /** Everything readable without waiting for an event. */
-  private async currentStateFor(
-    entry: ExportedDevice,
-    snapshotRaw: unknown,
-  ): Promise<readonly StateValue[]> {
+  /** What the device's state slices say, for every entity its plan announced. */
+  private sliceValues(entry: ExportedDevice, snapshotRaw: unknown): readonly StateValue[] {
     const key = entry.plan.deviceKey
     const values: StateValue[] = []
     const snapshot = toSnapshot(snapshotRaw)
@@ -2030,49 +2056,54 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
-    if (entry.target.type === 'camera') {
-      /**
-       * The live picture publishes NOTHING here, deliberately. A `camera`
-       * entity's whole content is its `stream_target`, which travelled with
-       * the announce; the component fetches the still and negotiates the
-       * video itself. The url this block used to publish was read by
-       * nobody — see `camera-entities.ts`.
-       */
-      values.push(...projectCameraFunctions(key, entry.cameraFunctions ?? []))
-
-      /**
-       * `status` / `recording_active` (Traccia C) — off the SAME
-       * `CameraStatus` `runReconcile` already read once for the whole pass
-       * (Task C3). A camera the batch read did not cover (the call failed
-       * entirely, or a camera added mid-pass) publishes NEITHER: an invented
-       * `ok` is the D62 failure this entity exists to prevent.
-       */
-      const cameraStatus = this.cameraStatusByDeviceId.get(entry.deviceId)
-      if (cameraStatus !== undefined) {
-        values.push(...projectCameraStatus(key, toCameraStatusInput(cameraStatus)))
-      }
-
-      const occupancy = await this.ctx.api.zoneAnalytics.getCurrentSnapshot.query({
-        deviceId: entry.deviceId,
-      })
-      if (occupancy !== null) {
-        values.push(
-          ...projectZoneOccupancy(key, {
-            zones: occupancy.zones.map((zone) => ({
-              zoneId: zone.zoneId,
-              totalObjects: zone.totalObjects,
-              byClass: toCountRecord(zone.byClass),
-            })),
-            scene: {
-              totalObjects: occupancy.frame.totalObjects,
-              byClass: toCountRecord(occupancy.frame.byClass),
-            },
-          }),
-        )
-      }
-    }
-
     return values
+  }
+
+  /**
+   * The camera values read ONCE for the whole pass, before its plans were built.
+   *
+   * The live picture publishes NOTHING here, deliberately. A `camera` entity's whole content is its
+   * `stream_target`, which travelled with the announce; the component fetches the still and
+   * negotiates the video itself — see `camera-entities.ts`.
+   *
+   * `status` / `recording_active` (Traccia C) come off the SAME `CameraStatus` `runReconcile`
+   * already read (Task C3). A camera the batch read did not cover (the call failed entirely, or a
+   * camera added mid-pass) publishes NEITHER: an invented `ok` is the D62 failure this entity
+   * exists to prevent.
+   */
+  private cameraPassValues(entry: ExportedDevice): readonly StateValue[] {
+    const key = entry.plan.deviceKey
+    const cameraStatus = this.cameraStatusByDeviceId.get(entry.deviceId)
+    return [
+      ...projectCameraFunctions(key, entry.cameraFunctions ?? []),
+      ...(cameraStatus !== undefined
+        ? projectCameraStatus(key, toCameraStatusInput(cameraStatus))
+        : []),
+    ]
+  }
+
+  /** Read one camera's zone occupancy and publish it, under a mark of its own. */
+  private async pushOccupancy(entry: ExportedDevice): Promise<void> {
+    const mark = this.publishOrder.mark()
+    const occupancy = await this.ctx.api.zoneAnalytics.getCurrentSnapshot.query({
+      deviceId: entry.deviceId,
+    })
+    if (occupancy === null) return
+    this.pushReading(
+      entry,
+      mark,
+      projectZoneOccupancy(entry.plan.deviceKey, {
+        zones: occupancy.zones.map((zone) => ({
+          zoneId: zone.zoneId,
+          totalObjects: zone.totalObjects,
+          byClass: toCountRecord(zone.byClass),
+        })),
+        scene: {
+          totalObjects: occupancy.frame.totalObjects,
+          byClass: toCountRecord(occupancy.frame.byClass),
+        },
+      }),
+    )
   }
 
   /**

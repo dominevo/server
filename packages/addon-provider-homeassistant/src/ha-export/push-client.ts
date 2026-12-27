@@ -96,9 +96,23 @@ export class PushClient {
   private readonly brokerId: string
   private readonly onLinkRestored: ((brokerId: string) => void) | undefined
 
-  /** topic → last value SENT. Dropped whenever the link is lost. */
+  /**
+   * topic → the newest value handed over for sending. Dropped whenever the link is lost, and per
+   * topic when that value did not land: what the receiver never got is not published.
+   */
   private readonly stateCache = new Map<string, string>()
-  private buffer: StateUpdateMessage[] = []
+  /** topic → the newest value not yet in a POST. Bounded by the topics, however long a POST takes. */
+  private buffer = new Map<string, string>()
+  /**
+   * Settles when everything queued so far has been sent. ONE POST is in flight at a time: two can
+   * land in either order, and an older value landing last would stay there, because the dedup cache
+   * already holds the newer one. A POST that never answers ends at the transport's own timeout
+   * (`postToHomeAssistant`), which is what lets the queue move on.
+   */
+  private tail: Promise<unknown> = Promise.resolve()
+  /** The batch that is queued and has not started: it takes whatever is buffered when it does. */
+  private queuedBatch: Promise<void> | null = null
+  private heartbeatQueued = false
   private flushTimer: NodeJS.Timeout | null = null
   private heartbeatTimer: NodeJS.Timeout | null = null
   private available = true
@@ -163,7 +177,7 @@ export class PushClient {
     if (this.heartbeatTimer !== null) return
     this.heartbeatTimer = setInterval(() => {
       // not-a-state-poll: heartbeat of the export push channel
-      void this.send({ type: 'heartbeat', ts: Date.now() })
+      this.queueHeartbeat()
     }, HEARTBEAT_INTERVAL_MS)
   }
 
@@ -173,7 +187,24 @@ export class PushClient {
     this.heartbeatTimer = null
     if (this.flushTimer !== null) clearTimeout(this.flushTimer)
     this.flushTimer = null
-    this.buffer = []
+    this.buffer.clear()
+  }
+
+  /** Run `task` after everything queued before it. `task` never rejects (`send` reports). */
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(task)
+    this.tail = run
+    return run
+  }
+
+  /** At most one waits: behind a slow POST, several would say the same thing at once. */
+  private queueHeartbeat(): void {
+    if (this.heartbeatQueued) return
+    this.heartbeatQueued = true
+    void this.enqueue(async () => {
+      this.heartbeatQueued = false
+      if (!this.disposed) await this.send({ type: 'heartbeat', ts: Date.now() })
+    })
   }
 
   /**
@@ -187,7 +218,7 @@ export class PushClient {
     const payload = value.length > MAX_VALUE_CHARS ? `${IMAGE_SIGNAL_PREFIX}${Date.now()}` : value
     if (this.stateCache.get(topic) === payload) return
     this.stateCache.set(topic, payload)
-    this.buffer.push({ type: 'state_update', topic, value: payload })
+    this.buffer.set(topic, payload)
     if (this.flushTimer === null) {
       this.flushTimer = setTimeout(() => void this.flush(), BATCH_FLUSH_MS)
       // not-a-state-poll: batch flush of outgoing pushes
@@ -211,31 +242,57 @@ export class PushClient {
   ): Promise<boolean> {
     if (this.disposed) return false
     await this.flush()
-    return this.send({
-      type: 'entity_change',
-      device_id: deviceKey,
-      cmps,
-      dev,
-      ...(full ? { full: true as const } : {}),
+    return this.enqueue(async () => {
+      if (this.disposed) return false
+      return this.send({
+        type: 'entity_change',
+        device_id: deviceKey,
+        cmps,
+        dev,
+        ...(full ? { full: true as const } : {}),
+      })
     })
   }
 
-  /** Send everything buffered now. Called before any structure change. */
+  /**
+   * Send everything buffered now, and wait for what is already on its way: a caller that reads
+   * `healthy` next must see how it ended. Called before any structure change.
+   */
   async flush(): Promise<void> {
     if (this.flushTimer !== null) {
       clearTimeout(this.flushTimer)
       this.flushTimer = null
     }
-    if (this.buffer.length === 0) return
-    const items = this.buffer
-    this.buffer = []
-    await this.send({ type: 'batch', items })
+    if (this.buffer.size === 0) {
+      await this.tail
+      return
+    }
+    this.queuedBatch ??= this.enqueue(async () => {
+      this.queuedBatch = null
+      const items = [...this.buffer].map(
+        ([topic, value]): StateUpdateMessage => ({ type: 'state_update', topic, value }),
+      )
+      this.buffer.clear()
+      if (items.length > 0) await this.send({ type: 'batch', items })
+    })
+    await this.queuedBatch
+  }
+
+  /** The message did not land: its values are not published, so publishing them again sends them. */
+  private forget(message: PushMessage): void {
+    if (message.type !== 'batch') return
+    for (const item of message.items) {
+      if (item.type !== 'state_update') continue
+      // A newer value is waiting behind this one: that one is still on its way.
+      if (this.stateCache.get(item.topic) === item.value) this.stateCache.delete(item.topic)
+    }
   }
 
   /** `true` when Home Assistant took the message. */
   private async send(message: PushMessage): Promise<boolean> {
     if (this.suspended) {
       this.dropped += message.type === 'batch' ? message.items.length : 1
+      this.forget(message)
       return false
     }
     if (this.suspendedUntil !== 0 && !this.suspended) {
@@ -265,6 +322,7 @@ export class PushClient {
           return first && second
         }
       }
+      this.forget(message)
       this.onUnreachable(message, err)
       return false
     }
