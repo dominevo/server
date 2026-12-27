@@ -135,6 +135,7 @@ import {
 } from './membership.js'
 import { footageForNode, shouldReadPackageStatus } from './node-reads.js'
 import { HOME_ASSISTANT_OAUTH_INTEGRATION } from './oauth-integration.js'
+import { PublishOrder } from './publish-order.js'
 import { PushClient } from './push-client.js'
 import { PUSH_PATH, postToHomeAssistant } from './push-failure.js'
 import { ReachabilityReconciler } from './reachability-reconcile.js'
@@ -313,6 +314,8 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
    * undelivered push, a failed pass. See `resync-gate.ts`.
    */
   private readonly resync = new ResyncGate()
+  /** Tells a pass which of its readings an event has overtaken. See `publish-order.ts`. */
+  private readonly publishOrder = new PublishOrder()
   /**
    * The last EXPORTED set of each part of a device's component set. A read
    * that failed (or a provider not registered yet) holds it; a shrink needs
@@ -1192,6 +1195,29 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
     if (deviceKey === undefined) return
     const exported = this.exported.get(deviceKey)
     if (exported === undefined) return
+    this.publishOrder.noteLive(values)
+    this.publishTo(exported, values)
+  }
+
+  /**
+   * Publish what a READ answered: every value except those an event has published since the read
+   * began (`mark`), which are newer than the answer.
+   */
+  private pushReading(entry: ExportedDevice, mark: number, values: readonly StateValue[]): void {
+    const superseded = this.publishOrder.supersededSince(mark, values)
+    if (superseded.size > 0) {
+      this.ctx.logger.debug('ha-export: a reading was overtaken by an event, keeping the event', {
+        tags: { deviceId: entry.deviceId },
+        meta: { topics: [...superseded].map((value) => value.topic) },
+      })
+    }
+    this.publishTo(
+      entry,
+      values.filter((value) => !superseded.has(value)),
+    )
+  }
+
+  private publishTo(exported: ExportedDevice, values: readonly StateValue[]): void {
     for (const brokerId of exported.brokerIds) {
       const link = this.links.get(brokerId)
       if (link === undefined) continue
@@ -1517,7 +1543,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       }
 
       const delivered = await this.announce(exported, fullResync)
-      await this.pushFullState(exported, snapshots)
+      await this.pushFullState(exported)
       if (synthetic !== null) {
         await this.pushSynthetic(projectSynthetic(synthetic, Date.now()), [...enabled])
       }
@@ -1887,14 +1913,20 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
     )
   }
 
-  private async pushFullState(
-    exported: ReadonlyMap<string, ExportedDevice>,
-    snapshots: Readonly<Record<string, unknown>>,
-  ): Promise<void> {
+  /**
+   * Publish the current state of every exported device.
+   *
+   * The states are read HERE, after the announce, never taken from the snapshots the pass built its
+   * plans from: those are as old as the pass, which awaits several reads per device. A failed read
+   * fails the pass — nothing is published from it and the next pass is a full one.
+   */
+  private async pushFullState(exported: ReadonlyMap<string, ExportedDevice>): Promise<void> {
+    const mark = this.publishOrder.mark()
+    const snapshots = await this.ctx.api.deviceState.getAllSnapshots.query({ confirmed: true })
     for (const entry of exported.values()) {
       try {
         const values = await this.currentStateFor(entry, snapshots[String(entry.deviceId)])
-        this.push(entry.deviceId, values)
+        this.pushReading(entry, mark, values)
       } catch (err) {
         this.ctx.logger.warn('ha-export: could not read current state for a device', {
           tags: { deviceId: entry.deviceId },
@@ -1950,7 +1982,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
     }
 
     /**
-     * The derived half, from the snapshot the reconcile already read.
+     * The derived half, from the snapshot `pushFullState` just read.
      *
      * The reconcile is the CONTRACT — events are an optimisation over it
      * (D8) — so every entity it announces must also get a value from it.

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A person whose presence is not known is no longer sent to Home Assistant as present.
+- Home Assistant export: re-exporting a device no longer puts an exported entity back to an older state when the device changed while the export was running.
 
 ## [0.1.21] - 2026-12-27
 

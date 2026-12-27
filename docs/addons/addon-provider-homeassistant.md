@@ -147,6 +147,13 @@ Named here rather than shipped looking implemented:
   reconcile to), coalesced across brokers because the reconcile is fleet-wide. A
   request inside the window waits for its edge: the dedup cache is already gone
   by then, so dropping it recreates the defect the class exists to fix.
+- **A pass publishes states it read AFTER the announce, and an event beats a
+  reading.** The snapshots a pass starts with only build the plans: they are as
+  old as the pass, which awaits several reads per device, and publishing them
+  overwrote changes that events had already delivered. `pushFullState` reads the
+  states again, and `PublishOrder` drops every value whose topic an event
+  published after that read began. A failed state read fails the pass: no state
+  is published from it and the next pass is a full one.
 - **`enabled_by_default` is a decision, never inferred.** It is a required field
   on every `EntitySpec`. It used to be derived from the entity's name and
   platform — a rule written for the camera fan-out (~73 entities per camera,
