@@ -103,4 +103,17 @@ describe('a pick-up row keeps its instant over the real SQLite store (D684)', ()
     expect(legacy !== undefined && 'observedAt' in legacy).toBe(false)
     expect(fresh?.observedAt).toBe(PICKUP_AT)
   })
+
+  it('keeps how a delivered parcel was seen, on a table that predates it too (planning#1650)', async () => {
+    await store.declareCollection.mutate({
+      collection: OBJECT_EVENTS_COLLECTION,
+      columns: OBJECT_COLUMNS.filter((c) => c.name !== 'packageSeen'),
+    })
+    await EventStore.declareObjectCollection(store)
+    const events = new EventStore({ store, logger: makeSilentLogger(), ...ledgers })
+    const packageSeen = { by: 'detector', score: 0.7, nodeId: 'node-b' } as const
+    await events.insertObject(pickUpDraft({ state: 'idle', packageSeen }))
+    const rows = await events.queryObjectSince({ since: 0, until: CONCLUDED_AT + 1 })
+    expect(rows[0]?.packageSeen).toEqual(packageSeen)
+  })
 })

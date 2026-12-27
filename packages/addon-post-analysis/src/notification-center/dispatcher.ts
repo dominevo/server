@@ -5054,7 +5054,8 @@ export class NcDispatcher {
   }
 
   /**
-   * A delivery whose rule draws or crops the parcel, and whose stored frames
+   * A delivery whose rule draws or crops the parcel (or whose target has
+   * `debugTools`, planning#1650), and whose stored frames
    * are all outside the bound of the row's box, gets ONE frame from the clip
    * ring at the row's own instant (the row is dated when the delivery was
    * confirmed, the parcel at rest, so the row's box is true then). The capture
@@ -5069,11 +5070,18 @@ export class NcDispatcher {
   ): Promise<MediaFileBytes[]> {
     const subject = entry.payload.subject
     const mode = payloadImageMode(entry.payload)
-    if (mode !== 'crop' && mode !== 'scene-boxes') return pool
+    // A flagged row's frame also carries its review boxes, whatever the picture (planning#1650).
+    const reviewed = entry.payload.targetSettings?.debugTools === true && mode !== 'none'
+    if (mode !== 'crop' && mode !== 'scene-boxes' && !reviewed) return pool
     if (subject.bbox === undefined) return pool
     const pastStill = this.deps.getPastStill
     if (pastStill === undefined) return pool
-    if (pool.some((file) => parcelFrameInBound(file.timestamp - subject.timestamp))) return pool
+    const near = pool.filter((file) => parcelFrameInBound(file.timestamp - subject.timestamp))
+    if (reviewed) {
+      // A frame with a burnt-in box cannot be reviewed: a clean one near the delivery goes first.
+      const clean = near.filter((file) => !isAnnotatedSceneKind(file.kind))
+      if (clean.length > 0) return [...clean, ...pool.filter((file) => !clean.includes(file))]
+    } else if (near.length > 0) return pool
     const key = `${String(subject.deviceId)}:${entry.recordId}:${String(subject.timestamp)}`
     let held = this.parcelRingStills.get(key)
     if (held === undefined) {

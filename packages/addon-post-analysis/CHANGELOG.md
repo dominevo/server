@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The energy summary carries its chart again: it was left out after every restart of the hub
 - The energy summary counts 0 kWh, not n/d, for a counter that stood still for days while its power was steady
+- Debug tools: a delivered parcel now has the correction bar in the app, on its own box and on the frame nearest the delivery
 
 ## [0.1.106] - 2026-12-26
 

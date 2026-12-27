@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1744 shared schemas.**
+**1745 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8478,6 +8478,7 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 - `observedAt?`: `number`
 - `packagePossible?`: `boolean`
 - `packageLlmVerdict?`: `PackageLlmVerdictSchema`
+- `packageSeen?`: `PackageSeenSchema`
 - `importance?`: `number`
 
 ### `OccupancyBurstRefusalSchema`
@@ -8752,6 +8753,12 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `package`: `boolean`
 - `confidence`: `number`
 - `reason`: `string`
+
+### `PackageSeenSchema`
+
+- `by`: `"detector" \| "scene-difference"`
+- `score?`: `number`
+- `nodeId?`: `string`
 
 ### `PackageUpdateSchema`
 
@@ -10730,6 +10737,7 @@ Enum: `"matched" \| "diverged" \| "unknown"`
 - `observedAt?`: `number`
 - `packagePossible?`: `boolean`
 - `packageLlmVerdict?`: `PackageLlmVerdictSchema`
+- `packageSeen?`: `PackageSeenSchema`
 - `importance?`: `number`
 - `score`: `number`
 

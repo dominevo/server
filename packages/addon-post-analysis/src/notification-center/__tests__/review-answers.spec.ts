@@ -221,6 +221,55 @@ describe('answerBox', () => {
     expect(h.landed).toHaveLength(0)
   })
 
+  it('keeps what a parcel was judged with beside the answer, and an ordinary box has none (planning#1650)', async () => {
+    const bbox = { x: 0.2, y: 0.6, w: 0.1, h: 0.1 }
+    const judged = {
+      seen: { by: 'detector' as const, score: 0.7, nodeId: 'node-b' },
+      check: { package: true, confidence: 0.9, reason: 'a carton' },
+    }
+    const h = await harness()
+    const set = buildReviewSet({
+      recordId: 'rec-2',
+      deviceId: 12,
+      subjectTrackId: 'entry-uuid',
+      at: NOW,
+      width: 100,
+      height: 50,
+      tracks: [
+        { trackId: 'entry-uuid', className: 'package', confidence: 0.7, bbox },
+        { trackId: 't2', className: 'dog', bbox: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 } },
+      ],
+      subjectJudged: judged,
+      zones: [],
+      trail: [],
+      now: NOW,
+    }).row
+    await h.sets.ensure(set, Buffer.from('frame'))
+    // A parcel no detector tracked has no track to mark: the frame still lands.
+    const deps: NcReviewAnswerDeps = {
+      ...h.deps,
+      markTrackForRetrain: async () => ({ ok: false as const, reason: 'unknown-track' as const }),
+    }
+    expect((await answerBox(deps, set.id, 'b1', 'wrong', BY)).status).toBe('saved')
+    await answerBox(deps, set.id, 'b2', 'correct', BY)
+    expect(h.landed[0]?.subject).toMatchObject({
+      trackId: 'entry-uuid',
+      className: 'package',
+      bbox,
+      verdict: 'wrong',
+    })
+    const [parcel, dog] = h.rows.map((r) => NcDetectionVerdictRecordSchema.parse(r))
+    expect(parcel?.verdict).toBe('wrong')
+    expect(parcel?.judged).toEqual({
+      className: 'package',
+      label: null,
+      score: 0.7,
+      bbox,
+      ...judged,
+    })
+    expect(dog).not.toHaveProperty('judged')
+  })
+
   it('box-off lands the frame with the box-off verdict', async () => {
     const h = await harness()
     await answerBox(h.deps, h.setId, 'b1', 'box-off', BY)

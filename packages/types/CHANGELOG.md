@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every action that makes a siren sound carries its question, from its own controls, its switch and its timer; stopping it never asks.
 - A siren has its own icon and is red while it sounds, a lock that is opening shows an open padlock, and a fan's mode has a capital letter.
 - Decimal numbers in device readings have a comma in Italian.
+- A parcel delivery event says how the parcel was seen: by the detector or by comparing the scene, its score and the node
 
 ## [0.1.159] - 2026-12-26
 

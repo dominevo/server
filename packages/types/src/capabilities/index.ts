@@ -4758,6 +4758,7 @@ export {
   type PackageLlmVerdict,
   PackageLlmVerdictSchema,
 } from './schemas/package-llm-verdict.js'
+export { type PackageSeen, PackageSeenSchema } from './schemas/package-seen.js'
 export { type AudioHeard, type AudioHeardOrigin, AudioHeardSchema } from './schemas/audio-heard.js'
 export {
   type AddFoundTvRefusal,

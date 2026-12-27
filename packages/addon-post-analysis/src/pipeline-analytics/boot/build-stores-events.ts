@@ -322,6 +322,7 @@ export class BuildStores extends BuildStoresBase {
       resolveZoneMembershipMinOverlap: async (deviceId) =>
         (await this.resolveDeviceTrackingSettings(deviceId)).zoneMembershipMinOverlap,
       confirmPackage: (input) => this.deps.confirmPackage(input),
+      frameNodeOf: (deviceId) => this.deps.packageFrameNodeOf(deviceId),
       persistDeliveryFrame: (request) => this.deps.persistPackageDeliveryFrame(request),
       onLlmSilence: (edge) => {
         const deviceId = edge.phase === 'silent' ? edge.note.deviceId : edge.deviceId

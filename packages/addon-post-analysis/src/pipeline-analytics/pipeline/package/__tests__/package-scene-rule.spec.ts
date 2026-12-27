@@ -353,6 +353,7 @@ describe('package llm confirm', () => {
     const events = makeEvents()
     const { logger, lines } = recordingLogger()
     const detector = new PackageDropDetector({
+      frameNodeOf: () => undefined,
       events,
       emit: { delivered: () => {}, pickedUp: () => {} },
       logger,
@@ -377,6 +378,7 @@ describe('package llm confirm', () => {
       return outcome
     })
     expect(events.rows).toHaveLength(1)
+    expect(events.rows[0]?.packageSeen).toEqual({ by: 'scene-difference' })
     expect(events.rows[0]?.packagePossible).toBeUndefined()
     expect(events.rows[0]?.packageLlmVerdict).toEqual({
       package: true,
@@ -412,6 +414,7 @@ describe('package llm confirm', () => {
     const events = makeEvents()
     const { logger, lines } = recordingLogger()
     const detector = new PackageDropDetector({
+      frameNodeOf: () => undefined,
       events,
       emit: { delivered: () => {}, pickedUp: () => {} },
       logger,
@@ -439,6 +442,7 @@ describe('package llm confirm', () => {
       reason: 'carton',
     }
     const detector = new PackageDropDetector({
+      frameNodeOf: () => undefined,
       events,
       emit: { delivered: () => {}, pickedUp: () => {} },
       logger,

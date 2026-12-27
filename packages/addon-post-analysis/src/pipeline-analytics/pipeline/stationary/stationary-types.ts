@@ -62,6 +62,12 @@ export interface StationaryEntry {
    * a `package`, and the operator needs a lever that is not a code change).
    */
   readonly confidence?: number
+  /**
+   * The box comes from the comparison of the scene before and after (D931), not
+   * from the detector: `confidence` is then a fixed value, not a score. Set only
+   * by the package path, like `confidence`.
+   */
+  readonly bySceneDifference?: true
   /** Native-resolution key-frame media key inherited from the source track,
    *  so the UI can show the parked object's best image without a live crop. */
   readonly keyFrameMediaId?: number

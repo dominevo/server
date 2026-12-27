@@ -44,6 +44,7 @@ function sighting(over: Partial<PackageSighting> = {}): PackageSighting {
     ...(over.trackId !== undefined ? { trackId: over.trackId } : {}),
     ...(over.label !== undefined ? { label: over.label } : {}),
     ...(over.confidence !== undefined ? { confidence: over.confidence } : {}),
+    ...(over.bySceneDifference === true ? { bySceneDifference: true } : {}),
     ...(over.keyFrameMediaId !== undefined ? { keyFrameMediaId: over.keyFrameMediaId } : {}),
   }
 }
@@ -164,6 +165,18 @@ describe('promotion criterion', () => {
     observe(t, 400, [sighting({ confidence: 0.55 })])
     const out = observe(t, 800, [sighting({ confidence: 0.6039 })])
     expect(out.promoted[0]?.confidence).toBe(0.6039)
+  })
+
+  it('names who drew the box the entry holds: the latest sighting (planning#1650)', () => {
+    const last = (...marks: readonly boolean[]) => {
+      const t = makeTracker()
+      return marks.map(
+        (mark, i) =>
+          observe(t, i * 400, [sighting(mark ? { bySceneDifference: true } : {})]).promoted[0],
+      )[2]
+    }
+    expect(last(false, false, true)?.bySceneDifference).toBe(true)
+    expect(last(true, true, false)).not.toHaveProperty('bySceneDifference')
   })
 
   it('carries the key-frame media id and label from the latest sighting', () => {

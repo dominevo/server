@@ -33,6 +33,8 @@ import type {
   NcThrottleGranularity,
   AlertEpisodeAction,
   ObjectEvent,
+  PackageLlmVerdict,
+  PackageSeen,
   SensorEvent,
   TimeSite,
   Track,
@@ -597,6 +599,10 @@ export interface NcRuleSubject {
    * normal delivery.
    */
   readonly packagePossible?: boolean
+  /** PACKAGE-EVENT: how the parcel was seen and what the model check answered,
+   *  as stored on the row (planning#1650). Never a condition. */
+  readonly packageSeen?: PackageSeen
+  readonly packageLlmVerdict?: PackageLlmVerdict
   /**
    * Normalized 0..1 detection bbox (top-left origin) for geometric
    * `customZones` eval — the SAME coordinate space as the viewer-drawn
@@ -1082,6 +1088,8 @@ export function subjectFromPackageEvent(ev: ObjectEvent, phase: NcPackagePhase):
     ...bboxPatch(normalizeBbox(ev.bbox, ev.frameWidth, ev.frameHeight)),
     packagePhase: phase,
     ...(ev.packagePossible === true ? { packagePossible: true } : {}),
+    ...(ev.packageSeen !== undefined ? { packageSeen: ev.packageSeen } : {}),
+    ...(ev.packageLlmVerdict !== undefined ? { packageLlmVerdict: ev.packageLlmVerdict } : {}),
   }
 }
 

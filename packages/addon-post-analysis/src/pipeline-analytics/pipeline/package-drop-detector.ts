@@ -30,6 +30,7 @@ import type {
   ObjectEvent,
   ObjectEventDraft,
   PackageLlmVerdict,
+  PackageSeen,
   PipelineAnalyticsPackageDeliveredPayload,
   PipelineAnalyticsPackagePickedUpPayload,
   Zone,
@@ -163,6 +164,10 @@ export interface PackageDropDetectorDeps {
    */
   readonly onPersisted?: (ev: ObjectEvent, phase: 'delivered' | 'picked-up') => void
   readonly onError?: (scope: string, err: unknown) => void
+  /** The node that held the frame the package path last looked at (planning#1650);
+   *  `undefined` when there was none, and the row then names no node. Required: a
+   *  missing wire would only show as rows without a node. */
+  readonly frameNodeOf: (deviceId: number) => string | undefined
   /**
    * Vision confirm for a packages rule with `confirmWithLlm` (D931).
    * Absent is an uncertain confirm: the candidate is dropped.
@@ -177,6 +182,17 @@ export interface PackageDropDetectorDeps {
    * One open edge per camera. A missing reporter is logged, not swallowed.
    */
   readonly onLlmSilence?: (edge: PackageLlmSilenceEdge) => void
+}
+
+/** How the parcel was seen, with only what the producer knew: a scene comparison has no score. */
+function packageSeenOf(entry: StationaryEntry, nodeId: string | undefined): PackageSeen {
+  const node = nodeId === undefined ? {} : { nodeId }
+  if (entry.bySceneDifference === true) return { by: 'scene-difference', ...node }
+  return {
+    by: 'detector',
+    ...(entry.confidence === undefined ? {} : { score: entry.confidence }),
+    ...node,
+  }
 }
 
 export class PackageDropDetector {
@@ -371,6 +387,8 @@ export class PackageDropDetector {
 
   // ── appeared → package-delivered ─────────────────────────────────────
   private async onAppeared(entry: StationaryEntry, timestamp: number): Promise<void> {
+    // Read before the first await: later looks replace the camera's frame.
+    const nodeId = this.deps.frameNodeOf(entry.deviceId)
     const settings = await this.deps.resolveSettings(entry.deviceId)
     if (!settings.packageDropEnabled) {
       // Transition-logged: this fires on every promotion of every class on a
@@ -562,6 +580,7 @@ export class PackageDropDetector {
       // The parcel crop resolves via the standard event-media plane.
       ...(entry.keyFrameMediaId !== undefined ? { mediaId: entry.keyFrameMediaId } : {}),
       importance: PACKAGE_IMPORTANCE,
+      packageSeen: packageSeenOf(entry, nodeId),
       ...llmRowFields,
     }
     // The id is the ROWID the insert assigned and there is nowhere else to

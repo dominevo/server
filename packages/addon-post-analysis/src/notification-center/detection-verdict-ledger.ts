@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { DurableLedger, type DurableLedgerSpec } from '../durable/durable-ledger.js'
 import { type DurableKindDeps } from '../durable/durable-wiring.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
+import { NormBoxSchema, ReviewJudgedSchema } from './review-set.js'
 
 /**
  * @durable class=ledger owner=notification-center
@@ -52,6 +53,14 @@ export const NcDetectionVerdictRecordSchema = z.object({
   ruleId: z.string().min(1),
   ruleName: z.string(),
   at: z.number(),
+  /** A parcel only (planning#1650): what was judged, with its box, its score and the node. An
+   *  answer never touches the parcel itself, so this is where the two are read together. */
+  judged: ReviewJudgedSchema.extend({
+    className: z.string().min(1),
+    label: z.string().nullable(),
+    score: z.number().nullable(),
+    bbox: NormBoxSchema,
+  }).optional(),
 })
 export type NcDetectionVerdictRecord = z.infer<typeof NcDetectionVerdictRecordSchema>
 /** What was said about a detection. */

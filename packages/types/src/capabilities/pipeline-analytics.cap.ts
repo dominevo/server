@@ -55,6 +55,7 @@ import {
 } from '../interfaces/track-relations.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { PackageLlmVerdictSchema } from './schemas/package-llm-verdict.js'
+import { PackageSeenSchema } from './schemas/package-seen.js'
 import { MaskPolygonShapeSchema, MaskRectShapeSchema } from './mask-shape.js'
 import { RETRAIN_REVIEW_STATUSES } from '../retrain-review.js'
 import { CLUSTER_MODEL_CHOICE_UNREADABLE_REASONS } from '../pipeline/cluster-model-scope.js'
@@ -1186,6 +1187,13 @@ const ObjectEventSchema = z.object({
    * detector drops it and logs the reason. Present on a yes.
    */
   packageLlmVerdict: PackageLlmVerdictSchema.optional(),
+  /**
+   * What drew a delivered parcel's box, its score when something scored it,
+   * and the node whose frame it was seen in (planning#1650). Stored on the row
+   * so an operator's verdict on the parcel can be kept beside what was judged.
+   * Absent on every other row and on a delivery written before it existed.
+   */
+  packageSeen: PackageSeenSchema.optional(),
   /** The parent track's key-event importance [0,1], propagated to every object
    *  event of the track (so an event row can be sorted by importance without a
    *  track join). Absent on legacy rows / before the track was scored. */

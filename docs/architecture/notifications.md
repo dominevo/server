@@ -6286,6 +6286,21 @@ One set per `recordId | deviceId | subjectTrackId`; the row is written first (no
 the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A grouped row's
 set uses the primary subject's frame.
 
+A parcel (D1288, `review-parcel.ts`) has the same set, on its own box:
+
+| The row | The frame | The parcel's box |
+| --- | --- | --- |
+| delivered | the clean frame nearest the delivery; one from the clip ring when none is within the bound | its track's on that frame, else the one the event froze, when the frame is 5 s before to 60 s after the delivery |
+| picked up | none | no bar: the picture is of who took it, and the spot is empty whether the pick-up is right or wrong |
+
+`review set not frozen` names what stopped it: `parcel-picked-up`, `parcel-box-unknown`, or
+`parcel-frame-too-far` with `offsetMs`. The push goes as it would without the flag. The box's score is null when
+nothing scored the parcel (the scene comparison has none). The event stores `packageSeen` (`by`, `score`,
+`nodeId`), the outbox row of a flagged target freezes it with the model check as `packageDebug`, and the verdict
+ledger keeps both under `judged`, with the class, the score and the box answered about. `judged` never leaves
+the hub. An answer changes nothing on the parcel itself. A parcel with no track has none to mark for retraining;
+its frame lands all the same.
+
 A flagged target that is NOT an app gets the debug still (`debug-still.ts`): that frame with every box,
 every zone of the camera and the path burnt in. Its place comes from the target kind's descriptor
 (`NcTargetRef.severalImages`: `attachments.mediaTypes` has `image` and `max` is 2 or more):

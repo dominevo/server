@@ -190,6 +190,7 @@ function makeDetector(opts: {
   events?: ReturnType<typeof makeEvents>
   recordLogs?: boolean
   persistDeliveryFrame?: (request: PackageDeliveryFrameRequest) => Promise<number | null>
+  frameNodeOf?: (deviceId: number) => string | undefined
 }): Harness {
   const events = opts.events ?? makeEvents()
   const emitter = makeEmitter()
@@ -210,6 +211,7 @@ function makeDetector(opts: {
     ...(opts.persistDeliveryFrame !== undefined
       ? { persistDeliveryFrame: opts.persistDeliveryFrame }
       : {}),
+    frameNodeOf: opts.frameNodeOf ?? (() => undefined),
   })
   return {
     detector,
@@ -268,6 +270,30 @@ describe('PackageDropDetector — delivered gates', () => {
     expect(row?.state).toBe('idle')
     expect(row?.mediaId).toBe(mediaIdFor('media/k1'))
     expect(row?.zones).toEqual(['porch'])
+  })
+
+  it('stores how the parcel was seen, its score and the node of its frame (planning#1650)', async () => {
+    const seenOf = async (
+      entry: Partial<StationaryEntry>,
+      frameNodeOf?: (deviceId: number) => string | undefined,
+    ) => {
+      const h = makeDetector(frameNodeOf === undefined ? {} : { frameNodeOf })
+      await h.detector.onStationaryChange(appeared({ ...makeEntry(), ...entry }))
+      return h.events.byKey(deliveredIdempotencyKey('entry-1'))?.packageSeen
+    }
+    const nodes = (deviceId: number) => (deviceId === 102 ? 'node-b' : undefined)
+    expect(await seenOf({ confidence: 0.6 }, nodes)).toEqual({
+      by: 'detector',
+      score: 0.6,
+      nodeId: 'node-b',
+    })
+    // The scene difference has a fixed confidence: it is not a score.
+    expect(await seenOf({ confidence: 0.5, bySceneDifference: true }, nodes)).toEqual({
+      by: 'scene-difference',
+      nodeId: 'node-b',
+    })
+    // Nothing is made up for what the producer did not know.
+    expect(await seenOf({})).toEqual({ by: 'detector' })
   })
 
   it('class gate — a non-package stationary object never delivers', async () => {
@@ -702,6 +728,7 @@ describe('PackageDropDetector — onPersisted (NC package-event hook)', () => {
     const emitter = makeEmitter()
     const persisted: Array<{ id: number; phase: 'delivered' | 'picked-up' }> = []
     const detector = new PackageDropDetector({
+      frameNodeOf: () => undefined,
       events,
       emit: emitter.emit,
       logger: createNoopLogger(),
@@ -747,6 +774,7 @@ describe('PackageDropDetector — a pick-up STORES the moment it happened on its
     const persisted: Persisted[] = []
     const events = makeEvents()
     const detector = new PackageDropDetector({
+      frameNodeOf: () => undefined,
       events,
       emit: makeEmitter().emit,
       logger: createNoopLogger(),

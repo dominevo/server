@@ -10,6 +10,7 @@
  * Pure: this file builds the row, the store (`review-set-store.ts`) keeps it.
  */
 import { createHash } from 'node:crypto'
+import { PackageLlmVerdictSchema, PackageSeenSchema } from '@dominevo/types'
 import { z } from 'zod'
 import type { NcTrackAtInstant } from './notification-image.js'
 import { type SubjectPathAt, subjectPathAt, subjectPathFrom } from './subject-path-at.js'
@@ -29,7 +30,12 @@ export const REVIEW_SET_BOX_TOLERANCE_MS = 750
 /** The most points the subject's path keeps; a longer one is thinned, its two ends kept. */
 export const REVIEW_SET_MAX_PATH_POINTS = 64
 
-const NormBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
+export const NormBoxSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  h: z.number(),
+})
 
 export const ReviewAnsweredSchema = z.object({
   answerId: z.string().min(1),
@@ -41,6 +47,13 @@ export const ReviewAnsweredSchema = z.object({
 })
 export type ReviewAnswered = z.infer<typeof ReviewAnsweredSchema>
 
+/** What the hub judged a parcel with (planning#1650): how it was seen, and the model check. */
+export const ReviewJudgedSchema = z.object({
+  seen: PackageSeenSchema.optional(),
+  check: PackageLlmVerdictSchema.optional(),
+})
+export type ReviewJudged = z.infer<typeof ReviewJudgedSchema>
+
 export const ReviewSetBoxSchema = z.object({
   /** Opaque and local to the set: the only id that leaves the hub. */
   localId: z.string().min(1),
@@ -50,6 +63,8 @@ export const ReviewSetBoxSchema = z.object({
   label: z.string().nullable(),
   score: z.number().nullable(),
   bbox: NormBoxSchema,
+  /** A parcel's box only. Hub-only, like `trackId`: kept beside the answer. */
+  judged: ReviewJudgedSchema.optional(),
   answered: ReviewAnsweredSchema.nullable(),
 })
 export type ReviewSetBox = z.infer<typeof ReviewSetBoxSchema>
@@ -114,6 +129,8 @@ export interface BuildReviewSetInput {
   readonly subjectTrackId: string
   /** The track whose box is the subject's, when it is not `subjectTrackId`; `null` = no box is. */
   readonly subjectBoxOf?: string | null
+  /** What the subject was judged with, kept on its box. */
+  readonly subjectJudged?: ReviewJudged
   readonly at: number
   readonly width: number
   readonly height: number
@@ -206,6 +223,7 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
     label: t.label ?? null,
     score: t.confidence ?? null,
     bbox: { x: t.bbox.x, y: t.bbox.y, w: t.bbox.w, h: t.bbox.h },
+    ...(t === subject && input.subjectJudged !== undefined ? { judged: input.subjectJudged } : {}),
     answered: null,
   }))
   if (input.trail === null) notes.push('trail-unreadable')

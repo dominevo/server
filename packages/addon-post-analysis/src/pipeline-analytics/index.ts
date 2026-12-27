@@ -4344,6 +4344,8 @@ export default class PipelineAnalyticsAddon
         this.packageDropDetector = value
       },
       confirmPackage: (input) => this.confirmPackageDelivery(input),
+      packageFrameNodeOf: (deviceId) =>
+        this.frameState.packageLookFrames.get(deviceId)?.handle.nodeId,
       persistPackageDeliveryFrame: (request) => this.persistPackageDeliveryFrame(request),
       stationaryEvidence: () => this.stationaryEvidence,
       setStationaryEvidence: (value) => {

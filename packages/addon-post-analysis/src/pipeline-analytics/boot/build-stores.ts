@@ -109,6 +109,8 @@ export interface BuildStoresDeps {
     readonly entryId: string
     readonly zoneIds: readonly string[]
   }) => Promise<PackageLlmConfirmOutcome>
+  /** The node that held the frame the package path last looked at (planning#1650). */
+  readonly packageFrameNodeOf: (deviceId: number) => string | undefined
   /** Write a package delivery's still under `object:<rowId>` (#383). */
   readonly persistPackageDeliveryFrame: (
     request: PackageDeliveryFrameRequest,

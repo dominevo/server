@@ -137,6 +137,19 @@ export function frozenOccupancy(
       : {}),
   }
 }
+/** What a delivered parcel was judged with, for its review box (planning#1650). A pick-up has none. */
+function frozenPackageDebug(
+  subject: NcRuleSubject,
+): Pick<NcOutboxPayload['subject'], 'packageDebug'> {
+  const { packagePhase, packageSeen, packageLlmVerdict } = subject
+  if (packagePhase !== 'delivered') return {}
+  return {
+    packageDebug: {
+      ...(packageSeen === undefined ? {} : { seen: packageSeen }),
+      ...(packageLlmVerdict === undefined ? {} : { check: packageLlmVerdict }),
+    },
+  }
+}
 export function notificationZones(rule: NcRule, subject: NcRuleSubject): readonly string[] {
   const configured = rule.conditions.zones?.ids
   if (configured === undefined || configured.length === 0) return subject.zones
@@ -370,6 +383,7 @@ export function buildEntries(
         // the sentence at delivery time, and the row may drain days later.
         ...(subject.packagePhase !== undefined ? { packagePhase: subject.packagePhase } : {}),
         ...(subject.packagePossible === true ? { packagePossible: true } : {}),
+        ...(own.settings?.debugTools === true ? frozenPackageDebug(subject) : {}),
         // SOUND — what was heard, frozen for `{{sounds}}` / `{{hitPercent}}`
         // / `{{db}}`. `hitPercent` is LEVEL mode only.
         ...(subject.audioWindow !== undefined

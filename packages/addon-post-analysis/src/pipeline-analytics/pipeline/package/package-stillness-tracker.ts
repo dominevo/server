@@ -169,6 +169,8 @@ export interface PackageSighting {
   /** Detector score. Carried onto the entry so a notification rule can filter
    *  on it — the delivered event's `importance` is fixed, its confidence is not. */
   readonly confidence?: number
+  /** The box was drawn by the scene comparison (D931), not by the detector. */
+  readonly bySceneDifference?: true
   readonly keyFrameMediaId?: number
 }
 
@@ -346,6 +348,7 @@ interface PackageCandidate {
   readonly sourceTrackId?: string
   readonly label?: string
   readonly confidence?: number
+  readonly bySceneDifference?: true
   readonly keyFrameMediaId?: number
 }
 
@@ -675,6 +678,7 @@ export class PackageStillnessTracker {
       ...(s.trackId !== undefined ? { sourceTrackId: s.trackId } : {}),
       ...(s.label !== undefined ? { label: s.label } : {}),
       ...(s.confidence !== undefined ? { confidence: s.confidence } : {}),
+      ...(s.bySceneDifference === true ? { bySceneDifference: true } : {}),
       ...(s.keyFrameMediaId !== undefined ? { keyFrameMediaId: s.keyFrameMediaId } : {}),
     }
   }
@@ -687,8 +691,11 @@ function confirm(
   input: PackageStillnessInput,
   s: PackageSighting,
 ): PackageCandidate {
+  // Who drew the box goes with the box: the latest sighting says it, both ways.
+  const { bySceneDifference: _replaced, ...kept } = prev
   return {
-    ...prev,
+    ...kept,
+    ...(s.bySceneDifference === true ? { bySceneDifference: true } : {}),
     bbox: { ...s.bbox },
     frameWidth: input.frameWidth,
     frameHeight: input.frameHeight,
@@ -814,6 +821,7 @@ function toEntry(c: PackageCandidate): StationaryEntry {
     ...(c.sourceTrackId !== undefined ? { sourceTrackId: c.sourceTrackId } : {}),
     ...(c.label !== undefined ? { label: c.label } : {}),
     ...(c.confidence !== undefined ? { confidence: c.confidence } : {}),
+    ...(c.bySceneDifference === true ? { bySceneDifference: true } : {}),
     ...(c.keyFrameMediaId !== undefined ? { keyFrameMediaId: c.keyFrameMediaId } : {}),
   }
 }

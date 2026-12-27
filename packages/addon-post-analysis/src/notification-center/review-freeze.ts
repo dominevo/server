@@ -12,6 +12,7 @@ import { isLinkedStillId } from './linked-stills.js'
 import type { NcTrackAtInstant } from './notification-image.js'
 import { occupancyBoxesAt, occupancyDrawnBoxes } from './occupancy-debug.js'
 import type { NcOutboxEntry } from './outbox.js'
+import { parcelReviewAt } from './review-parcel.js'
 import {
   buildReviewSet,
   REVIEW_SET_BOX_TOLERANCE_MS,
@@ -80,7 +81,10 @@ export async function freezeReviewSet(
     return null
   }
   if (deps.reviewSets === undefined) return skip('no-store')
-  if (entry.payload.subject.packagePhase !== undefined) return skip('package-row')
+  const { packagePhase, packageDebug } = entry.payload.subject
+  // A pick-up's picture is of who took the parcel, and its spot is empty whether the pick-up is
+  // right or wrong: no answer about a box would say which (planning#1650).
+  if (packagePhase === 'picked-up') return skip('parcel-picked-up')
   // An occupancy change knows the boxes it counted even when its picture belongs to no track: a
   // parked object has none, and an emptied zone is photographed (planning#1627).
   const { occupancy } = entry.payload.subject
@@ -108,6 +112,18 @@ export async function freezeReviewSet(
         meta: { error: String(err) },
       })
     }
+  }
+  if (packagePhase === 'delivered') {
+    const parcel = parcelReviewAt(
+      entry.payload.subject,
+      subjectTrackId,
+      source.timestamp,
+      tracks ?? [],
+    )
+    if (!parcel.ok) {
+      return skip(parcel.reason, parcel.offsetMs === undefined ? {} : { offsetMs: parcel.offsetMs })
+    }
+    tracks = parcel.tracks
   }
   let zones: readonly ReviewZoneInput[] | null = null
   if (deps.getZones !== undefined) {
@@ -143,6 +159,7 @@ export async function freezeReviewSet(
     height: size.height,
     tracks: boxes === undefined ? tracks : occupancyDrawnBoxes(boxes),
     ...(boxes === undefined ? {} : { subjectBoxOf: changedId ?? null }),
+    ...(packagePhase === 'delivered' ? { subjectJudged: packageDebug ?? {} } : {}),
     zones:
       counted?.zoneId === undefined
         ? zones

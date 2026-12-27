@@ -142,6 +142,7 @@ describe('governor-paced promotion from raw boxes', () => {
     }
     const captured: { delivered: unknown[] } = { delivered: [] }
     const detector = new PackageDropDetector({
+      frameNodeOf: () => undefined,
       events,
       emit: {
         delivered: (p) => captured.delivered.push(p),

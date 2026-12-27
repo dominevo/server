@@ -63,6 +63,7 @@ function makeRun(): Run {
     },
   }
   const detector = new PackageDropDetector({
+    frameNodeOf: () => undefined,
     events: {
       insertObject: async (ev) => {
         rows.push({ ...ev, id: rows.length + 1 })

@@ -242,6 +242,11 @@ export const OBJECT_COLUMNS = [
    * `packagePossible`.
    */
   { name: 'packageLlmVerdict', type: 'JSON' as const },
+  /**
+   * What drew a delivered parcel's box, its score and the node (planning#1650).
+   * JSON. DECLARED for the same reason as `packagePossible`.
+   */
+  { name: 'packageSeen', type: 'JSON' as const },
 ] as const
 
 export const AUDIO_COLUMNS = [

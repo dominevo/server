@@ -36,6 +36,7 @@ async function deliver(confirmWithLlm: boolean): Promise<{
   const rows: ObjectEvent[] = []
   let emittedAt: number | undefined
   const detector = new PackageDropDetector({
+    frameNodeOf: () => undefined,
     events: {
       insertObject: async (ev) => {
         rows.push({ ...ev, id: 1 })

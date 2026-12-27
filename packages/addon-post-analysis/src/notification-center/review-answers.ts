@@ -243,6 +243,17 @@ async function answerLocked(
     ruleId: by.ruleId,
     ruleName: by.ruleName,
     at: deps.now(),
+    ...(box.judged === undefined
+      ? {}
+      : {
+          judged: {
+            ...box.judged,
+            className: box.className,
+            label: box.label,
+            score: box.score,
+            bbox: box.bbox,
+          },
+        }),
   })
   const answered: ReviewAnswered = {
     answerId,

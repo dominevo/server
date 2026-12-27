@@ -307,7 +307,7 @@ function toSighting(input: PackageSceneStepInput, cropBox: StationaryBbox): Pack
     if (iou(bbox, model.bbox) < 0.3) continue
     if (model.score > confidence) confidence = model.score
   }
-  return { className: 'package', bbox, confidence }
+  return { className: 'package', bbox, confidence, bySceneDifference: true }
 }
 
 function copyBytes(bytes: Uint8Array): Uint8Array {

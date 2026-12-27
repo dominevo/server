@@ -65,6 +65,7 @@ import {
   outboxRecordIdentity,
   translatedLegacyEntryId,
 } from './outbox-key.js'
+import type { ReviewJudged } from './review-set.js'
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
@@ -758,6 +759,9 @@ export interface NcOutboxPayload {
      * field, which keeps the ordinary delivery words.
      */
     readonly packagePossible?: boolean
+    /** A DELIVERED parcel to a target with `debugTools` only (planning#1650): what it was
+     *  judged with, kept on its review box and beside the answer. */
+    readonly packageDebug?: ReviewJudged
     /** SOUND rows only: what was heard, frozen at intake for `{{sounds}}`,
      *  `{{hitPercent}}` and `{{db}}`. */
     readonly audio?: NcOutboxAudioSubject
