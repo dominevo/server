@@ -55,10 +55,11 @@ Two MCP servers exist. They are not the same package.
 
 `@dominevo/develop` is the catalogue, scaffold, and validator. The CLI is
 `dominevo develop` (from `@dominevo/cli` in this repository). The same
-operations are the MCP server `@dominevo/mcp-develop`:
+operations are an MCP toolset of the CLI (`@dominevo/mcp-develop` is the library
+behind it):
 
 ```bash
-npx @dominevo/mcp-develop
+npx -y dominevo mcp --toolsets develop
 ```
 
 ```json
@@ -66,7 +67,7 @@ npx @dominevo/mcp-develop
   "mcpServers": {
     "dominevo-develop": {
       "command": "npx",
-      "args": ["@dominevo/mcp-develop"]
+      "args": ["-y", "dominevo", "mcp", "--toolsets", "develop"]
     }
   }
 }

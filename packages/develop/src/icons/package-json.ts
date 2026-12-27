@@ -5,9 +5,26 @@ import { resolveInside } from './addon-files.js'
 
 const BOM = '\uFEFF'
 
+/** `"key": [` … `]` as JSON.stringify prints a list of plain values, one per line. */
+const PRINTED_LIST =
+  /^([ \t]*"((?:[^"\\]|\\.)*)": \[)\n((?:[ \t]*(?:"(?:[^"\\]|\\.)*"|[\w.+-]+),?\n)+)[ \t]*\]/gm
+
+/** Puts a list back on one line when `original` has a list of that name on one line. */
+function keepShortLists(printed: string, original: string): string {
+  return printed.replace(PRINTED_LIST, (list: string, head: string, key: string, body: string) => {
+    const oneLine = original.split('\n').some((line) => {
+      const at = line.indexOf(`"${key}": [`)
+      return at !== -1 && /\],?\s*$/.test(line.slice(at))
+    })
+    if (!oneLine) return list
+    const values = body.trimEnd().split('\n')
+    return `${head}${values.map((value) => value.trim()).join(' ')}]`
+  })
+}
+
 export interface PackageJson {
   readonly manifest: Readonly<Record<string, unknown>>
-  /** Another manifest, with this file's BOM, indentation, line endings and final newline. */
+  /** Another manifest, with this file's BOM, indentation, line endings, one-line lists and final newline. */
   readonly print: (manifest: Readonly<Record<string, unknown>>) => string
 }
 
@@ -33,6 +50,7 @@ export function readPackageJson(root: string): PackageJson | null {
   const end = /\s*$/.exec(text)?.[0] ?? ''
   return {
     manifest,
-    print: (next) => bom + JSON.stringify(next, null, indent).replaceAll('\n', eol) + end,
+    print: (next) =>
+      bom + keepShortLists(JSON.stringify(next, null, indent), text).replaceAll('\n', eol) + end,
   }
 }

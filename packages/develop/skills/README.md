@@ -42,8 +42,8 @@ dominevo develop preview-icons idea-1.svg idea-2.svg
 ### MCP
 
 ```bash
-npx @dominevo/mcp-develop
-# or: node packages/mcp-develop/dist/server.js
+claude mcp add dominevo -- npx -y dominevo mcp --toolsets develop
+# or, from a checkout: node packages/cli/dist/cli.js mcp --toolsets develop
 ```
 
 Tools wrap the same `@dominevo/develop` operations (`list_addons`,

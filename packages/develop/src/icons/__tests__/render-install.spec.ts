@@ -5,6 +5,7 @@ import * as path from 'node:path'
 import { build } from 'esbuild'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { rendererInstallHint } from '../render-install.js'
 
 /**
  * Node looks for `sharp` from where this package lies, not from the author's
@@ -82,6 +83,9 @@ describe('what to install when the renderer is missing', () => {
     ['a project', 'project', 'node_modules/@dominevo/develop', /^npm install --prefix /],
   ])('%s: the hint makes it load, sharp in the author’s folder does not', (_name, root, place, command) => {
     const module = layOut(path.join(base, root, place))
+    // What npm leaves where it installed into a folder; a global tree has none.
+    if (root === 'staged') fs.writeFileSync(path.join(base, 'staged/cli/1.2.3/package.json'), '{}')
+    if (root === 'project') fs.writeFileSync(path.join(base, 'project/package.json'), '{}')
     const author = path.join(base, root, 'author')
     fs.mkdirSync(author, { recursive: true })
     stubSharp(path.join(author, 'node_modules'))
@@ -97,6 +101,29 @@ describe('what to install when the renderer is missing', () => {
   it('a checkout: names the checkout, whose lockfile has it', () => {
     const module = layOut(path.join(base, 'checkout/packages/develop'))
     expect(ask(module, base).install).toBe(`run npm install in ${path.join(base, 'checkout')}`)
+  })
+
+  it('a tree with no package.json, not known as global: does not hand out an npm command', () => {
+    const module = layOut(
+      path.join(base, 'nodejs/node_modules/dominevo/node_modules/@dominevo/develop'),
+    )
+    const { install } = ask(module, base)
+    expect(install).not.toMatch(/npm install/)
+    expect(install).toContain(path.join(base, 'nodejs/node_modules'))
+  })
+
+  it('Windows: a global tree is beside node, whatever its folder is called', () => {
+    const module = 'C:\\nvm\\v24.1.0\\node_modules\\dominevo\\dist\\cli.js'
+    expect(rendererInstallHint(module, 'win32')).toBe(
+      'npm install -g --prefix "C:\\nvm\\v24.1.0" sharp@^0.35.2',
+    )
+  })
+
+  it('npx: names the command of the MCP server too', () => {
+    const module = layOut(path.join(base, 'mcp/_npx/1c2d/node_modules/@dominevo/develop'))
+    expect(ask(module, base).install).toContain(
+      'claude mcp add dominevo -- npx -y -p dominevo -p sharp@^0.35.2 dominevo mcp --toolsets develop',
+    )
   })
 
   it('another package manager: does not hand out an npm command', () => {

@@ -120,6 +120,32 @@ describe('install_icon into the manifest', () => {
     expect(read(dir, 'package.json')).toBe(print(EDITED))
   })
 
+  it('keeps a list on one line, and one list per line', () => {
+    const before = `{
+  "name": "addon-a",
+  "keywords": [
+    "a"
+  ],
+  "files": ["dist", "a [b]"],
+  "dominevo": {
+    "addons": [
+      {
+        "id": "a"
+      }
+    ]
+  }
+}
+`
+    const dir = makeAddon()
+    fs.writeFileSync(path.join(dir, 'package.json'), before)
+    install(dir)
+    expect(read(dir, 'package.json')).toBe(
+      before
+        .replace('"a [b]"]', '"a [b]", "assets"]')
+        .replace('"id": "a"', '"id": "a",\n        "icon": "assets/icon.svg"'),
+    )
+  })
+
   it('says that package.json cannot be read, not that this is no addon', () => {
     const dir = makeAddon()
     fs.writeFileSync(path.join(dir, 'package.json'), '{ "name": ')

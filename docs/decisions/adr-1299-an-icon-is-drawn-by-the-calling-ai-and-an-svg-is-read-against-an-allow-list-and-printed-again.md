@@ -66,6 +66,8 @@ bound), `install.spec.ts` (paths, symbolic links, no silent replacement),
 `icon-family.spec.ts` (every existing icon passes the rules).
 
 `scripts/check-family-icon-copies.ts` keeps the shipped copies equal to the apps'
-own files. It is in `scripts/ci/run-barrel-guards.sh`, which CI and `verify:push`
-run on every code change: a spec would not do, because an app icon does not make
-`develop` an affected project.
+own files. It is in `scripts/ci/run-barrel-guards.sh`, which the `guards` job of
+`ci.yml`, `verify:stage` and `verify:push` call: a spec would not do, because an app
+icon does not make `develop` an affected project. The viewer pin workflow pushes to
+main without these guards, so a Cameras icon that changes with a pin is caught at
+the next ship, not at the pin.

@@ -1,6 +1,6 @@
 /**
  * The `develop` toolset: workspace tools plus `track_review_*`. Registered
- * both by the `dominevo-mcp-develop` bin and by `dominevo mcp --toolsets develop`.
+ * by `dominevo mcp --toolsets develop`.
  */
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
