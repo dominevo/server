@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.232] - 2026-12-27
 
-- Calendar digests: a digest set for an hour that a clock change repeats is sent once, one set for the hour it skips is sent that day too, and one with a time window longer than a day and a half, which was never sent, is now sent when the window ends. One that is more than a day and a half late is not sent; the log names it when no newer one is due. A calendar that does not answer no longer stops the other digests.
 ### Added
 
 - Phone widgets can ask for low batteries, consumables, offline devices and, for administrators only, the state of the system, the cluster and the recordings (planning#1667)
+
+### Fixed
+
+- Calendar digests: a digest set for an hour that a clock change repeats is sent once, one set for the hour it skips is sent that day too, and one with a time window longer than a day and a half, which was never sent, is now sent when the window ends. One that is more than a day and a half late is not sent; the log names it when no newer one is due. A calendar that does not answer no longer stops the other digests.
 
 ## [0.1.231] - 2026-12-27
 

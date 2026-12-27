@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.109] - 2026-12-27
 
-- Notifications: checking when scheduled reports, timelapses and summaries are due no longer keeps the hub busy; the times they are sent at do not change.
 ### Added
 
 - The notification center tells which batteries, consumables, nodes and updates have an open alert, for the phone widgets (planning#1667)
+
+### Changed
+
+- Notifications: checking when scheduled reports, timelapses and summaries are due no longer keeps the hub busy; the times they are sent at do not change.
 
 ## [0.1.108] - 2026-12-27
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.121] - 2026-12-27
+
 ### Added
 
 - Generated hooks for the new widget reads (planning#1667)

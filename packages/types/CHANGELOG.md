@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.162] - 2026-12-27
+
 ### Added
 
 - An addon can send a message at a set time (a digest, a weekly list) with the shared timed-summary engine: once for each destination, tried again when it fails or does not answer, with the reason in the log when nothing was sent.
