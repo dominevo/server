@@ -3,7 +3,8 @@ export type LoginResult = { kind: 'ok' }
 const user = {
   id: 'u-admin',
   username: 'admin',
-  isAdmin: true,
+  // `?as=person`: who is not an administrator.
+  isAdmin: new URLSearchParams(window.location.search).get('as') !== 'person',
   exp: 4102444800,
   scopes: [] as const,
 }

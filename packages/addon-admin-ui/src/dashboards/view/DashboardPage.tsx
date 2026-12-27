@@ -1,5 +1,6 @@
 /** The dashboards app in view mode: the dashboard of the address, else the first of the list. */
 import type { DashboardBreakpoint } from '@dominevo/types/client'
+import { useDeviceQuickDetailOpen } from '@dominevo/ui-library'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
@@ -7,6 +8,7 @@ import { isEmbeddedByViewer } from '../../lib/viewer-embed'
 import type { Dashboard } from '../data/port'
 import { useDashboardChanges } from '../data/use-dashboard-changes'
 import { useDashboard, useDashboardList } from '../data/use-dashboards'
+import { DeviceDetailSheet, useDeviceDetailSheet } from '../detail/DeviceDetailSheet'
 import { EditorPage } from '../edit/EditorPage'
 import { breakpointOf } from '../model/breakpoints'
 import { type WidgetTaps, WidgetTapsContext } from '../widgets/Tap'
@@ -52,13 +54,17 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
   const close = useCallback(() => setListed(false), [])
   const narrow = breakpoint === 'phone'
   const isAdmin = useAuth().user?.isAdmin === true
+  const sheet = useDeviceDetailSheet()
+  const openCard = useDeviceQuickDetailOpen()
+  // The card reads what the hub gives to administrators only.
+  const openDevice = isAdmin && openCard !== null ? openCard : sheet.open
   const taps = useMemo<WidgetTaps>(
     () => ({
       pageTitle: (target) => content.pages.find((one) => one.id === target)?.title,
       openPage: (target) => void navigate(dashboardPath(base, id, target)),
-      mayOpenDevice: isAdmin,
+      openDevice,
     }),
-    [content, navigate, base, id, isAdmin],
+    [content, navigate, base, id, openDevice],
   )
   const page = content.pages.find((one) => one.id === pageId) ?? content.pages[0]
   const openEditor = (): void =>
@@ -97,6 +103,9 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
           </WidgetTapsContext.Provider>
         )}
       </div>
+      {sheet.deviceId !== null && (
+        <DeviceDetailSheet callerId={callerId} deviceId={sheet.deviceId} onClose={sheet.close} />
+      )}
       {listed && (
         <DashboardListSheet
           anchor={title}

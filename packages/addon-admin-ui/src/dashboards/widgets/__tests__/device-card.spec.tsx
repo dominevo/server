@@ -1,4 +1,4 @@
-/** The large card of a device: for admins, and only where there is one. */
+/** The large card of a device: the card for administrators, the detail for everyone else. */
 import type { ConnectedCardRead } from '@dominevo/ui-library'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import { lampOn } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
+import type { DeviceDetailViewProps } from '../../detail/DeviceDetailView'
 import { DeviceCardWidget } from '../DeviceCardWidget'
 
 interface SensorCardProps {
@@ -27,6 +28,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ),
   ConnectedSensorCard: ({ fallback, failed }: SensorCardProps) =>
     hub.sensorRead ? fallback : failed(hub.retry),
+}))
+vi.mock('../../detail/DeviceDetailView', () => ({
+  DeviceDetailView: ({ callerId, deviceId, title }: DeviceDetailViewProps) => (
+    <p>{`detail ${deviceId} for ${callerId}, ${title ?? 'its own name'}`}</p>
+  ),
 }))
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'one', isAdmin: hub.isAdmin } }),
@@ -68,14 +74,20 @@ it('draws the card of the device under its name, or under the one it was given',
   expect(screen.getByRole('region', { name: 'Moss' })).toBeTruthy()
 })
 
-it('is not available to others, and reads nothing for them', () => {
+it('shows the detail to others, and reads nothing of the card for them', () => {
   draw(LAMP, false)
-  expect(screen.getByText('Not available')).toBeTruthy()
+  expect(screen.getByText('detail 111 for one, its own name')).toBeTruthy()
+  cleanup()
+  draw(LAMP, false, { config: { title: 'Moss' } })
+  expect(screen.getByText('detail 111 for one, Moss')).toBeTruthy()
   expect(hub.card).not.toHaveBeenCalled()
 })
 
-it('is not available for a device that is gone', () => {
-  draw({ status: 'gone' })
+it.each([
+  true,
+  false,
+])('is not available for a device that is gone (administrator: %s)', (isAdmin) => {
+  draw({ status: 'gone' }, isAdmin)
   expect(screen.getByText('Not available')).toBeTruthy()
 })
 

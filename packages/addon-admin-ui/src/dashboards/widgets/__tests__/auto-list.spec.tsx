@@ -1,7 +1,7 @@
 /** An automatic list as it is drawn: what it found, what it could not read, and its commands. */
 import type { DeviceTile, ResolvedWidget } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import { ConfirmDialogProvider, DeviceQuickDetailProvider } from '@dominevo/ui-library'
+import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -72,11 +72,9 @@ function draw(drawn: Drawn) {
       <MemoryRouter>
         <AutoWidgetsContext.Provider value={auto}>
           <PageTilesContext.Provider value={tiles}>
-            <DeviceQuickDetailProvider open={openDevice}>
-              <WidgetTapsContext.Provider value={taps ?? null}>
-                <WidgetCell widget={one} size={{ w: 4, h: 4 }} />
-              </WidgetTapsContext.Provider>
-            </DeviceQuickDetailProvider>
+            <WidgetTapsContext.Provider value={taps ?? null}>
+              <WidgetCell widget={one} size={{ w: 4, h: 4 }} />
+            </WidgetTapsContext.Provider>
           </PageTilesContext.Provider>
         </AutoWidgetsContext.Provider>
       </MemoryRouter>
@@ -217,7 +215,7 @@ describe('a command', () => {
 })
 
 describe('a press on a row', () => {
-  const taps: WidgetTaps = { pageTitle: () => undefined, openPage: vi.fn(), mayOpenDevice: true }
+  const taps: WidgetTaps = { pageTitle: () => undefined, openPage: vi.fn(), openDevice }
   const named = (id: number): DeviceTile => lampOn(id, `Lamp ${id}`)
   const cards = () => screen.queryAllByRole('button', { name: /^Open the card/ })
 
@@ -236,12 +234,8 @@ describe('a press on a row', () => {
     expect(openDevice).not.toHaveBeenCalled()
   })
 
-  it('opens nothing in the editor, for who may not see the card, or when nothing was chosen to open', () => {
+  it('opens nothing in the editor or when nothing was chosen to open', () => {
     draw({ read: ok(found([101])), tileOf: named })
-    fireEvent.click(screen.getByText('Lamp 101'))
-    expect(cards()).toHaveLength(0)
-    cleanup()
-    draw({ read: ok(found([101])), tileOf: named, taps: { ...taps, mayOpenDevice: false } })
     fireEvent.click(screen.getByText('Lamp 101'))
     expect(cards()).toHaveLength(0)
     cleanup()

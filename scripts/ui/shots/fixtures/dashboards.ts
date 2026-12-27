@@ -1,14 +1,21 @@
 /** The tiles and the history of the demo dashboards; the dashboards are in `stubs/dashboards-port.ts`. */
 import { demoAnswerOf } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-auto'
 import { DEMO_TILES } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-home'
+import {
+  garageDetail,
+  lampDetail,
+  lampViewOnly,
+  lockDetail,
+  offlineDetail,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/details'
 import brokerEn from '../../../../packages/addon-pipeline/i18n/en.json'
 import brokerIt from '../../../../packages/addon-pipeline/i18n/it.json'
 import { streamBrokerWidgets } from '../../../../packages/addon-pipeline/src/stream-broker/widget-catalog'
 import analyticsEn from '../../../../packages/addon-post-analysis/i18n/en.json'
 import analyticsIt from '../../../../packages/addon-post-analysis/i18n/it.json'
 import { createAnalyticsWidgetsProvider } from '../../../../packages/addon-post-analysis/src/pipeline-analytics/runtime/widget-manifest'
-import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
 import type { WidgetMetadata } from '../../../../packages/types/src/capabilities/addon-widgets-source.cap'
+import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
 import { defineFixtures } from './_define'
 
 const DAY_MS = 86_400_000
@@ -228,6 +235,15 @@ const addonNames = () =>
     process: { mode: 'forked', state: (id === 'demo' && widgetsAsked()) || 'running' },
   }))
 
+/** What a press on a device opens for who is not an administrator (`?as=person&detail=<id>`). */
+const DETAILS = new Map([
+  [111, lampDetail(111, 'Sofa lamp')],
+  [112, garageDetail(112)],
+  [116, lockDetail(116)],
+  [117, lampViewOnly(117)],
+  [122, offlineDetail(122)],
+])
+
 /** The automatic widgets were answered once (`?auto=stale`). */
 let answered = false
 
@@ -259,6 +275,12 @@ export default defineFixtures({
     'deviceManager.search': search,
     'mut:deviceTiles.run': { status: 'ok', pending: false },
     'deviceHistory.listSeries': [series],
+    'deviceTiles.getDetail': ({ deviceId }: { readonly deviceId: number }) => {
+      if (deviceId === 120) return { __hang: true }
+      if (deviceId === 121) return { __error: 'no answer' }
+      return { unchanged: false, revision: 'r1', detail: DETAILS.get(deviceId) ?? null }
+    },
+    'deviceHistory.query': dayOf,
     'deviceHistory.queryMany': (input: ReadManyInput) => ({
       results: [{ ok: true, result: dayOf(input) }],
     }),

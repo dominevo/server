@@ -1,6 +1,6 @@
 /** What pressing a widget does: the card of its device, or what was chosen for it. */
 import type { DashboardWidget } from '@dominevo/types/client'
-import { ConfirmDialogProvider, DeviceQuickDetailProvider } from '@dominevo/ui-library'
+import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +22,6 @@ const openDevice = vi.fn()
 const TITLES: Readonly<Record<string, string>> = { pagebeds: 'Bedrooms' }
 
 interface Drawn {
-  readonly mayOpenDevice?: boolean
   readonly editing?: boolean
   readonly widgetId?: string
   readonly read?: TileRead
@@ -31,19 +30,17 @@ interface Drawn {
 const LAMP: TileRead = { status: 'ok', tile: lampOn(101) }
 
 function draw(tap: DashboardWidget['tap'], how: Drawn = {}): void {
-  const { mayOpenDevice = true, editing, widgetId = 'device-tile', read = LAMP } = how
-  const taps: WidgetTaps = { pageTitle: (id) => TITLES[id], openPage, mayOpenDevice }
+  const { editing, widgetId = 'device-tile', read = LAMP } = how
+  const taps: WidgetTaps = { pageTitle: (id) => TITLES[id], openPage, openDevice }
   const lamp = { ...widget('tilelamp', widgetId, [101]), ...(tap && { tap }) }
   render(
     <MemoryRouter>
       <ConfirmDialogProvider>
-        <DeviceQuickDetailProvider open={openDevice}>
-          <PageTilesContext.Provider value={tilesOf(read)}>
-            <WidgetTapsContext.Provider value={editing ? null : taps}>
-              <WidgetCell widget={lamp} size={{ w: 2, h: 1 }} />
-            </WidgetTapsContext.Provider>
-          </PageTilesContext.Provider>
-        </DeviceQuickDetailProvider>
+        <PageTilesContext.Provider value={tilesOf(read)}>
+          <WidgetTapsContext.Provider value={editing ? null : taps}>
+            <WidgetCell widget={lamp} size={{ w: 2, h: 1 }} />
+          </WidgetTapsContext.Provider>
+        </PageTilesContext.Provider>
       </ConfirmDialogProvider>
     </MemoryRouter>,
   )
@@ -76,20 +73,18 @@ it('leaves the controls of the widget alone', () => {
   expect(openPage).not.toHaveBeenCalled()
 })
 
-it('opens the card of the device for who may see it, and says so to who may not', () => {
+it('opens the card of the device when it was chosen', () => {
   draw({ kind: 'device' })
   fireEvent.click(screen.getByText('Lamp'))
   expect(openDevice).toHaveBeenCalledWith(101)
-  cleanup()
-  openDevice.mockReset()
-  draw({ kind: 'device' }, { mayOpenDevice: false })
-  fireEvent.click(screen.getByText('Lamp'))
-  expect(openDevice).not.toHaveBeenCalled()
-  expect(screen.getByRole('dialog').textContent).toContain('Not available')
 })
 
 it.each([
-  ['nothing was chosen and the card is not for this person', undefined, { mayOpenDevice: false }],
+  [
+    'the card was chosen and the device is not for this person',
+    { kind: 'device' },
+    { read: { status: 'gone' } },
+  ],
   ['nothing was chosen and the device is gone', undefined, { read: { status: 'gone' } }],
   ['the choice is nothing', { kind: 'none' }, {}],
   ['the page is gone', { kind: 'page', pageId: 'pagegone' }, {}],
