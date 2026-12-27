@@ -29,7 +29,7 @@ function confirm(row: CollectionRow, pending: string, at: number): Pending & { i
     : { pending, pendingAt: row.pendingAt, isSure: false }
 }
 
-/** Somebody's own from now on: nothing removes it but them. */
+/** Somebody's own from now on, in every collection that has it: nothing removes it but them. */
 const kept = (part: CollectionPartRow): CollectionPartRow =>
   part.state === 'auto' ? { ...part, state: 'own' } : part
 

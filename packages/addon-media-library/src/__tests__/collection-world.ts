@@ -1,5 +1,6 @@
 import { type CollectionDeps, CollectionService } from '../collection-service.js'
 import type { BacklogGate } from '../analysis-lanes.js'
+import type { LibraryDb } from '../db.js'
 import { FollowService } from '../follow-service.js'
 import { createHouseholdTmdb } from '../household-tmdb.js'
 import { LibraryStore } from '../library-store.js'
@@ -46,6 +47,8 @@ export async function collectionWorld() {
     isDown: false,
     hasToken: true,
     isBusy: false,
+    /** The library collection whose writes the store refuses; what the same transaction wrote before is undone. */
+    refuses: null as string | null,
     collections: new Map<number, readonly FakePart[]>(),
     movies: new Map<number, FakeMovie>(),
     found: [] as readonly number[],
@@ -117,8 +120,27 @@ export async function collectionWorld() {
     backlogVerdict: () => (state.isBusy ? { open: false, reason: 'playing' } : { open: true }),
   }
   const now = (): number => state.now
+  const db: LibraryDb = {
+    ...real.db,
+    upsertMany: async (collection, ...rest) => {
+      if (collection === state.refuses) throw new Error('the store is full')
+      await real.db.upsertMany(collection, ...rest)
+    },
+    deleteWhere: async (collection, filter) => {
+      if (collection === state.refuses) throw new Error('the store is full')
+      return real.db.deleteWhere(collection, filter)
+    },
+    transact: (writes) =>
+      real.db.transact(
+        writes.map((write) =>
+          write.collection === state.refuses
+            ? { op: 'deleteWhere', collection: write.collection, filter: { where: { no: 1 } } }
+            : write,
+        ),
+      ),
+  }
   const follows = new FollowService({
-    db: real.db,
+    db,
     logger,
     now,
     tmdb,

@@ -15,6 +15,7 @@ import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { dayOf } from './calendar-day.js'
 import { changeOf } from './collection-changes.js'
+import { headWrite, partsWrite, removalWrites } from './collection-store.js'
 import {
   type CollectionHead,
   type CollectionReads,
@@ -31,6 +32,7 @@ import {
   type FollowService,
   type HeldTitle,
   matchOf,
+  type MovieFollows,
   movieFollowId,
   type NewMovieFollow,
   type SeesTitle,
@@ -47,6 +49,9 @@ const PREVIEWS_MAX = 200
 /** The most collections a search answers: each one is one more question. */
 export const COLLECTION_SEARCH_LIMIT = 10
 const FACTS_AT_ONCE = 4
+/** A movie TMDB does not have is asked for again after this long. */
+const ABSENT_MS = 24 * 60 * 60 * 1000
+const ABSENT_MAX = 1_000
 
 export interface CollectionDeps {
   readonly follows: FollowService
@@ -78,6 +83,11 @@ export interface JoinedMovies {
   readonly collectionId: number
   readonly name: string
   readonly movies: readonly JoinedMovie[]
+}
+
+interface NewParts {
+  readonly rows: readonly CollectionPartRow[]
+  readonly toFollow: readonly ListedPart[]
 }
 
 interface Preview {
@@ -114,6 +124,8 @@ export class CollectionService {
   private readonly lanes: LaneQueue<number>
   private readonly previews = new Map<number, Preview>()
   private readonly asking = new Map<number, Promise<ProviderCollection | null>>()
+  /** The movies TMDB said it does not have, and when. */
+  private readonly absent = new Map<number, number>()
   /** The collections whose failure was said. */
   private readonly notRead = new Set<number>()
 
@@ -211,10 +223,20 @@ export class CollectionService {
       const at = this.deps.now()
       const change = changeOf(row, parts, answer, at)
       const added = answer === null ? [] : listedOf({ ...answer, parts: change.added })
-      const rows = await this.newParts(collectionId, added, await movies.followed(), at)
-      await movies.add(added.filter((part) => isAuto(rows, part.tmdbId)).map(newFollowOf))
-      await this.store.putParts([...change.parts, ...rows])
-      await this.store.put(change.row)
+      const { rows, toFollow } = await this.newParts(collectionId, added, movies, at)
+      const owned = new Set(
+        change.parts.flatMap(({ tmdbId, state }, index) =>
+          state === 'own' && parts[index]?.state === 'auto' ? [tmdbId] : [],
+        ),
+      )
+      const elsewhere = (await this.store.parts()).filter(
+        (part) => part.collectionId !== collectionId && owned.has(part.tmdbId),
+      )
+      await movies.add(toFollow.map(newFollowOf), [
+        partsWrite(elsewhere.map((part) => ({ ...part, state: 'own' }))),
+        partsWrite([...change.parts, ...rows]),
+        headWrite(change.row),
+      ])
       this.sayChange(row, parts, change, rows.length)
     })
   }
@@ -251,19 +273,39 @@ export class CollectionService {
     })
   }
 
-  /** How the movies that are new to a followed collection are followed. */
+  /**
+   * How the movies that are new to a followed collection are followed, and which are to be followed now. One
+   * that is followed already because of another collection is followed because of this one too.
+   */
   private async newParts(
     collectionId: number,
     parts: readonly ListedPart[],
-    followed: ReadonlySet<number>,
+    movies: MovieFollows,
     addedAt: number | null,
-  ): Promise<readonly CollectionPartRow[]> {
-    const held = await this.deps.follows.copiesOf(parts.map(({ tmdbId }) => refOf(tmdbId)))
-    return parts.map((part, index) => {
-      const hasFile = held[index]?.[0].some(({ filePath }) => filePath !== null) === true
-      const state = followed.has(part.tmdbId) ? 'own' : hasFile ? 'held' : 'auto'
-      return { ...part, collectionId, state, addedAt, leftAt: null }
-    })
+  ): Promise<NewParts> {
+    const [held, followed, stopped, known] = await Promise.all([
+      this.deps.follows.copiesOf(parts.map(({ tmdbId }) => refOf(tmdbId))),
+      movies.followed(),
+      this.store.stopped(),
+      this.store.parts(),
+    ])
+    const byCollection = new Set(
+      known.flatMap(({ tmdbId, state }) => (state === 'auto' ? [tmdbId] : [])),
+    )
+    const stateOf = ({ tmdbId }: ListedPart, index: number): CollectionPartRow['state'] => {
+      if (followed.has(tmdbId)) return byCollection.has(tmdbId) ? 'auto' : 'own'
+      if (held[index]?.[0].some(({ filePath }) => filePath !== null) === true) return 'held'
+      return stopped.has(tmdbId) ? 'stopped' : 'auto'
+    }
+    const rows = parts.map((part, index) => ({
+      ...part,
+      collectionId,
+      state: stateOf(part, index),
+      addedAt,
+      leftAt: null,
+    }))
+    const toFollow = rows.filter(({ tmdbId, state }) => state === 'auto' && !followed.has(tmdbId))
+    return { rows, toFollow }
   }
 
   // ── TMDB ─────────────────────────────────────────────────────────────
@@ -299,12 +341,15 @@ export class CollectionService {
 
   /**
    * The facts of these movies, those that are missing or old asked for again. It stops at the first
-   * question without an answer: what was not read stays as it is held, or not known.
+   * question without an answer: what was not read stays as it is held, or not known. A movie TMDB does not
+   * have stays so too, and is asked for again only after {@link ABSENT_MS}.
    */
   private async readFacts(tmdbIds: readonly number[], areOldRead = true): Promise<void> {
     const now = this.deps.now()
     const facts = await this.deps.follows.facts.of(tmdbIds)
     const waiting = tmdbIds.filter((id) => {
+      const absentAt = this.absent.get(id)
+      if (absentAt !== undefined && now - absentAt < ABSENT_MS) return false
       const known = facts.get(id)
       return known === undefined || (areOldRead && areFactsStale(known, now))
     })
@@ -315,10 +360,14 @@ export class CollectionService {
       for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
         try {
           const dates = await tmdb.movieDates?.(matchOf({ tmdbId: id, title: '', year: null }))
+          this.absent.delete(id)
           if (dates !== undefined) await this.deps.follows.facts.keep(id, dates, now)
         } catch (error) {
           // A movie TMDB does not have says nothing about the others.
-          if (/\b404\b/.test(messageOf(error))) continue
+          if (/\b404\b/.test(messageOf(error))) {
+            this.noteAbsent(id, now)
+            continue
+          }
           const left = waiting.splice(0).length + 1
           this.deps.logger.warn('the dates and ratings of some movies were not read', {
             meta: { count: left, error: messageOf(error) },
@@ -327,6 +376,14 @@ export class CollectionService {
       }
     }
     await Promise.all(Array.from({ length: FACTS_AT_ONCE }, read))
+  }
+
+  private noteAbsent(tmdbId: number, at: number): void {
+    // The last one noted goes to the end, so the one dropped is the oldest.
+    this.absent.delete(tmdbId)
+    this.absent.set(tmdbId, at)
+    const [oldest] = this.absent.keys()
+    if (this.absent.size > ABSENT_MAX && oldest !== undefined) this.absent.delete(oldest)
   }
 
   // ── reads ────────────────────────────────────────────────────────────
@@ -558,7 +615,7 @@ export class CollectionService {
 
   // ── follow / unfollow ────────────────────────────────────────────────
 
-  /** Follows a collection and every movie of it that has neither a file nor a follow. */
+  /** Follows a collection and every movie of it that has no file, no follow and was not stopped. */
   async follow(collectionId: number, caller: CapCaller): Promise<MediaCollectionFollowed> {
     // Also who asks for one they may not see is refused here, before anything is written.
     const before = await this.get(collectionId, caller)
@@ -577,22 +634,21 @@ export class CollectionService {
     return this.deps.follows.exclusive(async (movies) => {
       // Somebody else may have followed it meanwhile.
       if ((await this.store.get(collectionId)) !== undefined) return []
-      const rows = await this.newParts(collectionId, head.parts, await movies.followed(), null)
-      const auto = head.parts.filter(({ tmdbId }) => isAuto(rows, tmdbId))
-      await movies.add(auto.map(newFollowOf))
-      await this.store.putParts(rows)
-      await this.store.put({
+      const { rows, toFollow } = await this.newParts(collectionId, head.parts, movies, null)
+      const followedAt = this.deps.now()
+      const row: CollectionRow = {
         collectionId,
         name,
         posterUrl,
-        followedAt: this.deps.now(),
+        followedAt,
         checkedAt,
-        failedAt: head.isUnanswered ? this.deps.now() : null,
+        failedAt: head.isUnanswered ? followedAt : null,
         pending: null,
         pendingAt: null,
         goneAt: null,
-      })
-      return auto.map(({ tmdbId }) => tmdbId)
+      }
+      await movies.add(toFollow.map(newFollowOf), [partsWrite(rows), headWrite(row)])
+      return toFollow.map(({ tmdbId }) => tmdbId)
     })
   }
 
@@ -600,8 +656,8 @@ export class CollectionService {
   unfollow(collectionId: number): Promise<{ readonly removed: boolean }> {
     return this.deps.follows.exclusive(async (movies) => {
       if ((await this.store.get(collectionId)) === undefined) return { removed: false }
-      await movies.remove([...goneWith(await this.store.parts())(collectionId)])
-      await this.store.remove(collectionId)
+      const goes = goneWith(await this.store.parts())(collectionId)
+      await movies.remove([...goes], removalWrites(collectionId))
       return { removed: true }
     })
   }
@@ -614,12 +670,14 @@ export class CollectionService {
   }
 }
 
-/** The movies whose follow goes when a collection is stopped: it made them, and no other one has them. */
+/** The movies whose follow goes when a collection is stopped: no other one, and nobody, follows them. */
 const goneWith =
   (parts: readonly CollectionPartRow[]) =>
   (collectionId: number): ReadonlySet<number> => {
     const elsewhere = new Set(
-      parts.flatMap((part) => (part.collectionId === collectionId ? [] : [part.tmdbId])),
+      parts.flatMap((part) =>
+        part.collectionId !== collectionId && part.state === 'auto' ? [part.tmdbId] : [],
+      ),
     )
     return new Set(
       parts.flatMap((part) =>
@@ -629,9 +687,6 @@ const goneWith =
       ),
     )
   }
-
-const isAuto = (rows: readonly CollectionPartRow[], tmdbId: number): boolean =>
-  rows.some((row) => row.tmdbId === tmdbId && row.state === 'auto')
 
 const notFound = (collectionId: number): FollowError =>
   new FollowError('collection-not-found', `there is no collection ${String(collectionId)}`)

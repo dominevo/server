@@ -14,7 +14,7 @@ import type { LibraryStore } from '../../library-store.js'
 import { isAdministrator, type MediaPerson } from '../people.js'
 import { type PosterDeps, ReadyPosters } from '../posters.js'
 import { releaseRecordKinds } from './record-kinds.js'
-import { releaseSubjectRef, whoMaySeeReleases } from './release-audience.js'
+import { releaseSubjectRef, tellingRule, whoMaySeeReleases } from './release-audience.js'
 import { ReleasePosters } from './release-posters.js'
 import { ReleaseProducer } from './release-producer.js'
 import { createReleaseRuleSource } from './release-source.js'
@@ -80,7 +80,7 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
   const producer = new ReleaseProducer({
     store: rules,
     follows,
-    seesOf: (userId) => store.titleRuleFor(userId),
+    seesOf: async (userId) => tellingRule(await store.titleRuleFor(userId)),
     stoppedBy: deps.stoppedBy,
     watch: new ReleaseWatch({
       rows: records.kind(releaseRecordKinds['release-dates']),

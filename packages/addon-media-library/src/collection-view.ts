@@ -55,7 +55,7 @@ export function isLimitedBy(sees: SeesTitle): boolean {
   return !sees([], FOR_ADULTS)
 }
 
-/** Whether a person may be told that a movie of a collection exists. */
+/** Whether a person may be told that a title exists: with an age limit, no movie whose rating was not read. */
 export function mayBeTold(
   [copies, rating]: HeldTitle,
   { sees, isLimited }: Pick<CollectionViewer, 'sees' | 'isLimited'>,

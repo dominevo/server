@@ -5,7 +5,7 @@ import { SqliteSettingsBackend } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { doorOver } from '../../../system/src/builtins/sqlite-storage/__tests__/support/door-over-backend.js'
 import type { AuditEvent, AuditWriter } from '../audit-ledger.js'
-import { createLibraryDb, withOptionalId } from '../db-adapter.js'
+import { createLibraryDb, transactOp, withOptionalId } from '../db-adapter.js'
 import type { LibraryDb } from '../db.js'
 
 export interface LoggedLine {
@@ -80,6 +80,9 @@ export async function openRealDb(): Promise<RealDb> {
     },
     deleteWhere: async (collection, filter) =>
       (await door.deleteWhere({ collection, filter })).deleted,
+    transact: async (writes) => {
+      await door.transact({ ops: writes.map(transactOp) })
+    },
   })
   return {
     db,

@@ -1,5 +1,6 @@
 /** A movie that joined a followed collection: said once to each phone, and only to who may know of it. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createAudienceProvider } from '../../../audience-provider.js'
 import type { JoinedMovie, JoinedMovies } from '../../../collection-service.js'
 import {
   MIN,
@@ -166,6 +167,49 @@ describe('is kept back', () => {
     await evening()
     expect(w.raised).toEqual([])
     expect(JSON.stringify(w.log.lines)).not.toContain('Harbour')
+  })
+
+  describe('from the phone of another person, whom the rule of its owner names', () => {
+    const G = { certification: 'G', certificationCountry: 'US', collection: null }
+    /** Whether the centre, which asks before it sends, may tell each of them. */
+    const toldTo = async (...userIds: string[]): Promise<readonly string[]> => {
+      const { store, follows, log: logger } = w
+      const ids = w.raised.at(-1)?.subject?.ids ?? []
+      expect(ids).not.toEqual([])
+      const ask = { ids: [...ids], userIds, callerAddonId: 'pipeline-analytics' }
+      return (await createAudienceProvider({ store, follows, logger }).whoMaySee(ask)).userIds
+    }
+    beforeEach(async () => {
+      await w.save('news', 'ann', { targetIds: ['ben-phone'] })
+      await w.store.ageLimits.set('ben', { maxAge: 12, showUnrated: true })
+    })
+
+    it('a movie whose rating was not read yet, until it is', async () => {
+      joins(movie(7, { held: [[], undefined] }))
+      await evening()
+      expect(w.raised).toHaveLength(1)
+      expect(await toldTo('ann', 'ben')).toEqual(['ann'])
+      await w.follows.facts.keep(7, { homeDate: null, cinemaDate: null, facts: G }, w.now)
+      expect(await toldTo('ann', 'ben')).toEqual(['ann', 'ben'])
+    })
+
+    it('but not a series, which has no rating to read', async () => {
+      await w.episodes(5, 'Night Ferry', { '1x1': '2026-06-08' })
+      await w.save('tomorrow', 'ann', { targetIds: ['ben-phone'] })
+      await evening()
+      expect(await toldTo('ben')).toEqual(['ben'])
+    })
+  })
+
+  it('and any other message of theirs is sent without that movie, not held back whole', async () => {
+    const facts = { certification: 'T', certificationCountry: 'IT', collection: null }
+    await w.movie(7, 'Harbour 7', '2026-06-08')
+    await w.movie(8, 'Harbour 8', '2026-06-08')
+    await w.follows.facts.keep(8, { homeDate: null, cinemaDate: null, facts }, NOON)
+    await w.save('tomorrow', 'ann')
+    w.limited = ['ann']
+    await evening()
+    expect(w.raised.map(({ title }) => title)).toEqual(['Tomorrow: Harbour 8'])
   })
 
   it('collections that cannot be read are not "nothing new": the message stays owed', async () => {

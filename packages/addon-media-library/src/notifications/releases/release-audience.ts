@@ -3,6 +3,7 @@
  * so it has no library id: it is named by its follow, and judged by the rule the calendar is cut by.
  */
 import type { IScopedLogger } from '@dominevo/types'
+import { isLimitedBy, mayBeTold } from '../../collection-view.js'
 import type { FollowService, SeesTitle, TitleRef } from '../../follow-service.js'
 import type { LibraryStore } from '../../library-store.js'
 
@@ -27,7 +28,16 @@ export function releaseSubjectRef(id: string): TitleRef | null {
 }
 
 /**
- * Those of `userIds` who may see EVERY one of these titles. A person whose own rule cannot be read is
+ * What a person may be told of a title, from what they may see: with an age limit, no movie whose rating
+ * was not read, also when they are shown the titles that have none.
+ */
+export function tellingRule(sees: SeesTitle): SeesTitle {
+  const viewer = { sees, isLimited: isLimitedBy(sees) }
+  return (...held) => mayBeTold(held, viewer)
+}
+
+/**
+ * Those of `userIds` who may be told of EVERY one of these titles. A person whose own rule cannot be read is
  * left out and the others are answered; when nobody's can be read this throws, so a store that is
  * down is never told as "may not".
  */
@@ -43,7 +53,7 @@ export async function whoMaySeeReleases(
   for (const userId of userIds) {
     let sees: SeesTitle
     try {
-      sees = await deps.store.titleRuleFor(userId)
+      sees = tellingRule(await deps.store.titleRuleFor(userId))
     } catch (error: unknown) {
       unread += 1
       failure ??= error

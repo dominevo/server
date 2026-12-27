@@ -4,6 +4,7 @@ import type {
   DbData,
   DbFilter,
   DbMutationFilter,
+  DbWrite,
   LibraryDb,
 } from './db.js'
 
@@ -13,7 +14,14 @@ export interface StoreRecord {
   readonly data: Readonly<Record<string, unknown>>
 }
 
-/** The five raw calls the library needs of the settings store, as plain data. */
+/** A {@link DbWrite} whose rows are records. */
+export type RawWrite =
+  | Extract<DbWrite, { op: 'deleteWhere' }>
+  | (Omit<Extract<DbWrite, { op: 'upsertMany' }>, 'rows'> & {
+      readonly records: readonly StoreRecord[]
+    })
+
+/** The six raw calls the library needs of the settings store, as plain data. */
 export interface RawStoreOps {
   declareCollection(declaration: DbCollectionDeclaration): Promise<void>
   query(
@@ -28,6 +36,7 @@ export interface RawStoreOps {
     records: readonly StoreRecord[],
   ): Promise<void>
   deleteWhere(collection: string, filter: DbMutationFilter): Promise<number>
+  transact(writes: readonly RawWrite[]): Promise<void>
 }
 
 /**
@@ -40,11 +49,23 @@ export function createLibraryDb(ops: RawStoreOps): LibraryDb {
     const key = keyColumns.get(collection)
     return key === undefined ? record.data : { ...record.data, [key]: record.id }
   }
+  const recordsOf = (collection: string, rows: readonly DbData[]): readonly StoreRecord[] => {
+    const key = keyColumns.get(collection)
+    return rows.map((row) => {
+      if (key === undefined) return { id: '', data: row }
+      const { [key]: keyValue, ...data } = row
+      return { id: String(keyValue), data }
+    })
+  }
   const written = new Map<string, number>()
   /** Counted before the write too: a read that starts while it runs is already out of date. */
-  const writing = async <T>(collection: string, write: () => Promise<T>): Promise<T> => {
+  const writing = async <T>(
+    collections: readonly string[],
+    write: () => Promise<T>,
+  ): Promise<T> => {
     const bump = (): void => {
-      written.set(collection, (written.get(collection) ?? 0) + 1)
+      for (const collection of collections)
+        written.set(collection, (written.get(collection) ?? 0) + 1)
     }
     bump()
     try {
@@ -65,20 +86,24 @@ export function createLibraryDb(ops: RawStoreOps): LibraryDb {
       (await ops.query(collection, filter, columns)).map((record) => flatten(collection, record)),
     count: (collection, filter) => ops.count(collection, filter),
     upsertMany: (collection, conflict, rows) =>
-      writing(collection, async () => {
-        const key = keyColumns.get(collection)
-        await ops.upsertMany(
-          collection,
-          conflict,
-          rows.map((row) => {
-            if (key === undefined) return { id: '', data: row }
-            const { [key]: keyValue, ...data } = row
-            return { id: String(keyValue), data }
-          }),
-        )
-      }),
+      writing([collection], () =>
+        ops.upsertMany(collection, conflict, recordsOf(collection, rows)),
+      ),
     deleteWhere: (collection, filter) =>
-      writing(collection, () => ops.deleteWhere(collection, filter)),
+      writing([collection], () => ops.deleteWhere(collection, filter)),
+    transact: async (writes) => {
+      const wanted = writes.filter((write) => write.op !== 'upsertMany' || write.rows.length > 0)
+      if (wanted.length === 0) return
+      await writing([...new Set(wanted.map(({ collection }) => collection))], () =>
+        ops.transact(
+          wanted.map((write): RawWrite => {
+            if (write.op === 'deleteWhere') return write
+            const { rows, ...rest } = write
+            return { ...rest, records: recordsOf(write.collection, rows) }
+          }),
+        ),
+      )
+    },
   }
 }
 
@@ -105,7 +130,19 @@ export function settingsStoreDb(client: SettingsStoreClient): LibraryDb {
     },
     deleteWhere: async (collection, filter) =>
       (await client.deleteWhere.mutate({ collection, filter })).deleted,
+    transact: async (writes) => {
+      await client.transact.mutate({ ops: writes.map(transactOp) })
+    },
   })
+}
+
+type TransactOps = Parameters<SettingsStoreClient['transact']['mutate']>[0]['ops']
+
+/** A write as the settings store takes it in a transaction. */
+export function transactOp(write: RawWrite): TransactOps[number] {
+  return write.op === 'deleteWhere'
+    ? write
+    : { ...write, records: write.records.map(withOptionalId) }
 }
 
 /** A composite-keyed row has no record id. */

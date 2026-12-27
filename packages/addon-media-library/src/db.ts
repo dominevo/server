@@ -59,6 +59,16 @@ export interface CollectionVersions {
   of(collection: string): number
 }
 
+/** One write of several that go together. */
+export type DbWrite =
+  | {
+      readonly op: 'upsertMany'
+      readonly collection: string
+      readonly conflict: readonly string[]
+      readonly rows: readonly DbData[]
+    }
+  | { readonly op: 'deleteWhere'; readonly collection: string; readonly filter: DbMutationFilter }
+
 export interface LibraryDb {
   readonly versions: CollectionVersions
   declare(declaration: DbCollectionDeclaration): Promise<void>
@@ -78,6 +88,8 @@ export interface LibraryDb {
     rows: readonly DbData[],
   ): Promise<void>
   deleteWhere(collection: string, filter: DbMutationFilter): Promise<number>
+  /** These writes in this order, in one transaction: all of them or, when it throws, none. */
+  transact(writes: readonly DbWrite[]): Promise<void>
 }
 
 /** Rows per page of a whole-collection read; under the store's 2 000-row default cap. */

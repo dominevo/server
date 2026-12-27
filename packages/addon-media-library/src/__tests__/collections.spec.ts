@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CONFIRM_AFTER_MS } from '../collection-changes.js'
+import { COLLECTION_PARTS, FOLLOWED, FOLLOWED_COLLECTIONS, STOPPED_MOVIES } from '../rows.js'
 import {
   ADMIN,
   type CollectionWorld,
@@ -212,6 +213,14 @@ describe('film collections', () => {
       expect(await world.service.list(ADMIN)).toEqual([])
     })
 
+    it('a movie it had followed and somebody then followed by itself stays', async () => {
+      await world.service.follow(SET, ADMIN)
+      await world.follows.followMovie({ tmdbId: 3 })
+      expect((await world.service.get(SET, ADMIN)).followedByIt).toBe(4)
+      await world.service.unfollow(SET)
+      expect(await world.followed()).toEqual([3])
+    })
+
     it('a movie that another followed collection has too stays', async () => {
       world.state.collections.set(SET + 1, [{ id: 3 }, { id: 5 }])
       await world.service.follow(SET, ADMIN)
@@ -227,6 +236,186 @@ describe('film collections', () => {
       await world.sweep()
       expect(await world.followed()).not.toContain(2)
       expect(await statesOf()).toContain('2:not-followed')
+    })
+  })
+
+  describe('a movie that two followed collections have', () => {
+    const OTHER = SET + 1
+    beforeEach(() => {
+      world.state.collections.set(OTHER, [{ id: 3 }, { id: 5 }])
+    })
+    const bothOf = async (): Promise<void> => {
+      await world.service.follow(SET, ADMIN)
+      expect((await world.service.follow(OTHER, ADMIN)).added.total).toBe(0)
+    }
+
+    it.each([
+      ['the first one first', [SET, OTHER]],
+      ['the second one first', [OTHER, SET]],
+    ])('goes with the last of them, %s', async (_, [first = 0, last = 0]) => {
+      await bothOf()
+      await world.service.unfollow(first)
+      expect(await world.followed()).toEqual(expect.arrayContaining([3, 5]))
+      expect((await world.service.get(last, ADMIN)).followedByIt).toBe(last === SET ? 5 : 2)
+      await world.service.unfollow(last)
+      expect(await world.followed()).toEqual([])
+    })
+
+    it.each([
+      ['the first one first', [SET, OTHER]],
+      ['the second one first', [OTHER, SET]],
+    ])('stays when it left one of them, %s', async (_, order) => {
+      await bothOf()
+      const listed = world.state.collections.get(SET) ?? []
+      world.state.collections.set(
+        SET,
+        listed.filter(({ id }) => id !== 5),
+      )
+      for (const wait of [DAY_MS, HOUR_MS]) {
+        world.state.now += wait
+        await world.sweep()
+      }
+      for (const collectionId of order) await world.service.unfollow(collectionId)
+      expect(await world.followed()).toEqual([5])
+    })
+
+    it.each([
+      ['the first one first', [SET, OTHER]],
+      ['the second one first', [OTHER, SET]],
+    ])('goes too when one saw it with a file, which is gone, %s', async (_, order) => {
+      await world.file(3)
+      await world.service.follow(SET, ADMIN)
+      await world.file(3, null, null)
+      await world.service.follow(OTHER, ADMIN)
+      expect(await world.followed()).toContain(3)
+      for (const collectionId of order) await world.service.unfollow(collectionId)
+      expect(await world.followed()).toEqual([])
+    })
+  })
+
+  describe('a movie the household stopped', () => {
+    const OTHER = SET + 1
+    beforeEach(() => {
+      world.state.collections.set(OTHER, [{ id: 4 }, { id: 5 }])
+    })
+    const otherOf = async () => {
+      const { parts, counts } = await world.service.get(OTHER, ADMIN)
+      return { state: parts.find(({ tmdbId }) => tmdbId === 4)?.state, counts }
+    }
+
+    it.each([
+      ['while the first one is followed', false],
+      ['after the first one was stopped too', true],
+    ])('stays stopped in another collection that is followed later, %s', async (_, isStopped) => {
+      await world.service.follow(SET, ADMIN)
+      await world.follows.unfollow('tmdb-movie:4')
+      if (isStopped) await world.service.unfollow(SET)
+      await world.service.follow(OTHER, ADMIN)
+      expect(await world.followed()).not.toContain(4)
+      expect(await otherOf()).toMatchObject({
+        state: 'not-followed',
+        counts: { notFollowed: 1, missing: 0 },
+      })
+      world.state.now += DAY_MS
+      await world.sweep()
+      expect(await world.followed()).not.toContain(4)
+    })
+
+    it('stays stopped when it joins another collection', async () => {
+      world.state.collections.set(OTHER, [{ id: 5 }])
+      await world.service.follow(OTHER, ADMIN)
+      await world.follows.followMovie({ tmdbId: 4 })
+      await world.follows.unfollow('tmdb-movie:4')
+      world.state.collections.set(OTHER, [{ id: 4 }, { id: 5 }])
+      world.state.now += DAY_MS
+      await world.sweep()
+      expect(await world.followed()).toEqual([5])
+      expect((await otherOf()).state).toBe('not-followed')
+    })
+
+    it('is back when somebody follows it, as their own, and is stopped no more', async () => {
+      await world.service.follow(SET, ADMIN)
+      await world.follows.unfollow('tmdb-movie:4')
+      await world.service.follow(OTHER, ADMIN)
+      await world.follows.followMovie({ tmdbId: 4 })
+      expect((await otherOf()).state).toBe('missing')
+      for (const collectionId of [SET, OTHER]) await world.service.unfollow(collectionId)
+      expect(await world.followed()).toEqual([4])
+      expect(await world.db.count(STOPPED_MOVIES)).toBe(0)
+    })
+
+    it('is not what stopping a collection does to its movies: followed again it follows them', async () => {
+      await world.service.follow(SET, ADMIN)
+      await world.service.unfollow(SET)
+      expect((await world.service.follow(SET, ADMIN)).added.total).toBe(5)
+    })
+  })
+
+  describe('a write the store refuses leaves nothing of the whole', () => {
+    const WRITTEN = [FOLLOWED, COLLECTION_PARTS, FOLLOWED_COLLECTIONS]
+
+    it.each(WRITTEN)('of a follow: %s', async (collection) => {
+      world.state.refuses = collection
+      await expect(world.service.follow(SET, ADMIN)).rejects.toThrow()
+      expect(await world.followed()).toEqual([])
+      world.state.refuses = null
+      expect((await world.service.follow(SET, ADMIN)).added.total).toBe(5)
+      await world.service.unfollow(SET)
+      expect(await world.followed()).toEqual([])
+    })
+
+    it.each(WRITTEN)('of a movie that joins: %s', async (collection) => {
+      await world.service.follow(SET, ADMIN)
+      const listed = world.state.collections.get(SET) ?? []
+      world.state.collections.set(SET, [...listed, { id: 8 }])
+      world.state.movies.set(8, {})
+      world.state.refuses = collection
+      await expect(world.service.refresh(SET, ADMIN)).rejects.toThrow()
+      expect(await world.followed()).toEqual([3, 4, 5, 6, 7])
+      world.state.refuses = null
+      await world.service.refresh(SET, ADMIN)
+      expect(await world.followed()).toContain(8)
+      await world.service.unfollow(SET)
+      expect(await world.followed()).toEqual([])
+    })
+
+    it.each(WRITTEN)('of a stop: %s', async (collection) => {
+      await world.service.follow(SET, ADMIN)
+      world.state.refuses = collection
+      await expect(world.service.unfollow(SET)).rejects.toThrow()
+      expect(await world.followed()).toEqual([3, 4, 5, 6, 7])
+      expect(await world.service.get(SET, ADMIN)).toMatchObject({ followed: true, followedByIt: 5 })
+    })
+
+    it('of one movie: what cannot be remembered as stopped is not stopped', async () => {
+      await world.service.follow(SET, ADMIN)
+      world.state.refuses = STOPPED_MOVIES
+      await expect(world.follows.unfollow('tmdb-movie:4')).rejects.toThrow()
+      expect(await world.followed()).toContain(4)
+    })
+  })
+
+  describe('a movie TMDB does not have', () => {
+    const asked = (): number => world.calls.filter(({ url }) => url.includes('/movie/3')).length
+
+    it('is asked for once a day, not at every look, and is "not known" all along', async () => {
+      world.state.movies.delete(3)
+      for (let look = 0; look < 3; look += 1) {
+        expect(await statesOf()).toContain('3:unread')
+        expect(await world.service.ofMovie(3, ADMIN)).toEqual({ kind: 'unknown' })
+      }
+      expect(asked()).toBe(1)
+      world.state.now += DAY_MS
+      world.state.movies.set(3, { home: '2020-05-01' })
+      expect(await statesOf()).toContain('3:missing')
+      expect(asked()).toBe(2)
+    })
+
+    it('no answer is not "does not have": it is asked again at the next look', async () => {
+      world.state.isDown = true
+      await world.service.ofMovie(3, ADMIN)
+      world.state.isDown = false
+      expect(await world.service.ofMovie(3, ADMIN)).toMatchObject({ kind: 'read' })
     })
   })
 

@@ -28,6 +28,7 @@ export const FOLLOWED = 'media-library:followed'
 export const FOLLOWED_EPISODES = 'media-library:followed-episodes'
 export const FOLLOWED_COLLECTIONS = 'media-library:collections'
 export const COLLECTION_PARTS = 'media-library:collection-parts'
+export const STOPPED_MOVIES = 'media-library:stopped-movies'
 export const MOVIE_FACTS = 'media-library:movie-facts'
 
 /** Item row: one series, movie, episode, album or video of the catalogue. */
@@ -316,8 +317,9 @@ export type CollectionRow = z.infer<typeof CollectionRowSchema>
 
 /**
  * How a movie of a followed collection is followed. `auto`: by the collection, and it goes with it.
- * `own`: by somebody, and it stays. `held`: it had a file, so it was not. Whether it is followed now is
- * the follow's to say: one somebody stopped has none, and no read of the collection makes it again.
+ * `own`: by somebody, and it stays; then it is in every collection that has it. `held`: it had a file, so
+ * it was not. `stopped`: the household had stopped it, so it was not. Whether it is followed now is the
+ * follow's to say: one somebody stopped has none, and no read of the collection makes it again.
  */
 export const CollectionPartRowSchema = z.object({
   collectionId: z.number().int(),
@@ -325,13 +327,19 @@ export const CollectionPartRowSchema = z.object({
   title: z.string(),
   releaseDate: z.string().nullable(),
   posterUrl: z.string().nullable(),
-  state: z.enum(['auto', 'own', 'held']),
+  state: z.enum(['auto', 'own', 'held', 'stopped']),
   /** When it joined the collection; `null` for one that was there when it was followed. */
   addedAt: z.number().int().nullable(),
   /** When it left the collection; the row stays only to say so. */
   leftAt: z.number().int().nullable(),
 })
 export type CollectionPartRow = z.infer<typeof CollectionPartRowSchema>
+
+/** A movie the household stopped following: no collection follows it again, somebody who does removes this. */
+export const StoppedMovieRowSchema = z.object({
+  tmdbId: z.number().int(),
+  stoppedAt: z.number().int(),
+})
 
 /** What TMDB says of a movie, in the library or not: its rating, its dates and its collection. */
 export const MovieFactsRowSchema = z.object({
@@ -607,6 +615,12 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       // A follow or a stop of one movie marks it in its collection: tmdbId = ?.
       { name: 'idx_media_collection_parts_tmdb', columns: ['tmdbId'] },
     ],
+  },
+  {
+    // Read whole: a row per movie somebody stopped. `id` is `tmdbId` as text, as the store keeps a key.
+    collection: STOPPED_MOVIES,
+    primaryKey: ['id'],
+    columns: [text('id', true), int('tmdbId', true), int('stoppedAt', true)],
   },
   {
     // Read by its key only: `id` is `tmdbId` as text, as the store keeps a key.

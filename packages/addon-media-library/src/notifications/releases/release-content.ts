@@ -2,7 +2,6 @@
 import type { IScopedLogger, Locale } from '@dominevo/types'
 import { addDays, dayOf } from '../../calendar-day.js'
 import type { CollectionService, JoinedMovies } from '../../collection-service.js'
-import { isLimitedBy, mayBeTold } from '../../collection-view.js'
 import type { FollowedTitle, HeldCalendar, SeesTitle } from '../../follow-service.js'
 import type { LibraryHealth } from '../../library-health.js'
 import { titleKeyOf } from '../title-key.js'
@@ -56,7 +55,7 @@ export type ReleaseContent =
   | { readonly kind: 'unread'; readonly why: string; readonly retryMs: number }
 
 export interface ReleaseContentDeps {
-  /** What that person may see. A throw: could not be read. */
+  /** What that person may be told of (`tellingRule`). A throw: could not be read. */
   readonly seesOf: (userId: string) => Promise<SeesTitle>
   /** The titles that person is never told about, by `titleKeyOf`. A throw: could not be read. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
@@ -231,12 +230,10 @@ async function newsContent(
     if (stopped.has(titleKeyOf(title.kind, title.tmdbId))) continue
     titles.push({ followed, changes: await deps.watch.changesOf(title) })
   }
-  const viewer = { sees, isLimited: isLimitedBy(sees) }
   const joined = (await deps.collections.joined()).map((collection) => ({
     ...collection,
     movies: collection.movies.filter(
-      ({ title, held }) =>
-        !stopped.has(titleKeyOf(title.kind, title.tmdbId)) && mayBeTold(held, viewer),
+      ({ title, held }) => !stopped.has(titleKeyOf(title.kind, title.tmdbId)) && sees(...held),
     ),
   }))
   const byStart = targetsByStart(rule)

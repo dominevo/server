@@ -7333,12 +7333,17 @@ follow. Its movies are ordinary follows (D1302), so the calendar, the lists and 
 them as on any other.
 
 - **Following it follows every movie of it that has no file and is not followed yet**, and later each one
-  that joins. One a person stops stays stopped: it reads "Not followed" and is not counted as missing.
+  that joins. The follows, their marks and the collection are one transaction.
+- **A movie the household stops stays stopped** in every collection that has it, also in one that is
+  followed later (`media-library:stopped-movies`): it reads "Not followed" and is not counted as missing.
+  Following the movie itself brings it back.
 - **The list is read once a day**, on the backlog lane. An error, no token or an empty list changes nothing:
   it is logged once, asked again every hour, and the page says of which day the list is. A movie that left,
   or a collection TMDB does not know any more, is believed after a second answer at least 50 minutes later;
   its follows stay, and the page says so.
-- **Unfollowing it removes only the follows it made**, and not one that another followed collection has.
+- **Unfollowing it removes only the follows that are there because of it**: not one that another followed
+  collection follows too, whichever is stopped first, and not one a person followed, before or after.
+- **A movie TMDB does not have is asked for once a day**, not at every look. It reads "not known".
 - **An age limit is judged for each movie**, and the counts are made after it. A movie without a file whose
   rating was not read yet is not shown to a person with a limit, and the search answers them no collection.
 
@@ -7371,7 +7376,8 @@ kind says is `release-content.ts`.
   in cinemas; when TMDB was not read for it yet the line says no date, not "without a date". The movies
   that were there when the collection was followed did not join it, and neither did one that has a file or
   that somebody stopped. A person with an age limit is told only of a movie whose rating was read and
-  passes: a collection with none left is not named. When the collections cannot be read the message stays
+  passes: a collection with none left is not named. This holds for every message here and for every
+  recipient (`tellingRule`), also when that person is shown the titles without a rating. When the collections cannot be read the message stays
   owed.
 - **Several changes of one date are one**: the first `from` against the last `to`. A date that came back as
   it was is no news, also after two answers without it; the changes of one date leave the store together,
