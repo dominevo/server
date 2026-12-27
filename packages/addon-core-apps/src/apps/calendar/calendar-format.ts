@@ -8,7 +8,11 @@ import type { CalendarEvent, CalendarView } from './calendar-types.js'
 
 const cache = new Map<string, Intl.DateTimeFormat>()
 
-function format(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+/** A formatter per locale and options, made once. */
+export function dateFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
   const key = `${locale}|${JSON.stringify(options)}`
   let fmt = cache.get(key)
   if (fmt === undefined) {
@@ -20,37 +24,39 @@ function format(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateT
 
 /** "December 2026". */
 export function monthTitle(ms: number, locale: string): string {
-  return format(locale, { month: 'long', year: 'numeric' }).format(ms)
+  return dateFormat(locale, { month: 'long', year: 'numeric' }).format(ms)
 }
 
 /** "Sunday, Dec 20". */
 export function dayTitle(ms: number, locale: string): string {
-  return format(locale, { weekday: 'long', month: 'short', day: 'numeric' }).format(ms)
+  return dateFormat(locale, { weekday: 'long', month: 'short', day: 'numeric' }).format(ms)
 }
 
 /** "Tue, Dec 22". */
 export function shortDayTitle(ms: number, locale: string): string {
-  return format(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(ms)
+  return dateFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(ms)
 }
 
 /** "Tuesday, December 22". */
 export function longDayTitle(ms: number, locale: string): string {
-  return format(locale, { weekday: 'long', month: 'long', day: 'numeric' }).format(ms)
+  return dateFormat(locale, { weekday: 'long', month: 'long', day: 'numeric' }).format(ms)
 }
 
 /** "09:00" in the locale's clock. */
 export function clockLabel(ms: number, locale: string): string {
-  return format(locale, { hour: '2-digit', minute: '2-digit' }).format(ms)
+  return dateFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(ms)
 }
 
 /** The label of an hour of the day on the time grid ("09:00", "9 AM"). */
 export function hourLabel(hour: number, locale: string): string {
-  return format(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(2000, 0, 1, hour))
+  return dateFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+    new Date(2000, 0, 1, hour),
+  )
 }
 
 /** The weekday letter of a day ("M"). */
 export function weekdayLetter(ms: number, locale: string): string {
-  return format(locale, { weekday: 'narrow' }).format(ms)
+  return dateFormat(locale, { weekday: 'narrow' }).format(ms)
 }
 
 /** "Dec 14 – 20", "Dec 28 – Jan 3", "Dec 28, 2026 – Jan 3, 2027" for the week containing `ms`. */
@@ -60,13 +66,13 @@ export function weekTitle(ms: number, locale: string): string {
   const last = new Date(days[6] ?? ms)
   const dash = ' – '
   if (first.getFullYear() !== last.getFullYear()) {
-    const withYear = format(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+    const withYear = dateFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' })
     return `${withYear.format(first)}${dash}${withYear.format(last)}`
   }
-  const monthDay = format(locale, { month: 'short', day: 'numeric' })
+  const monthDay = dateFormat(locale, { month: 'short', day: 'numeric' })
   if (first.getMonth() !== last.getMonth())
     return `${monthDay.format(first)}${dash}${monthDay.format(last)}`
-  return `${monthDay.format(first)}${dash}${format(locale, { day: 'numeric' }).format(last)}`
+  return `${monthDay.format(first)}${dash}${dateFormat(locale, { day: 'numeric' }).format(last)}`
 }
 
 /** The title of the page for a view and its anchor day. */
