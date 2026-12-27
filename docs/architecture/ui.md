@@ -2185,3 +2185,21 @@ A large button asks what the main action of the tile asks (`askAction` in `Pad.t
 gate or a door shows its position without a bar to move. The dial is a drawing: only its two buttons
 change the target.
 `npm run ui:shots:bars` puts a finger on every bar in Chromium (real touches) and WebKit.
+
+**The large readings** (planning#1675) follow the same rule where a widget already existed.
+`sensor-chart` from two columns and two rows is a large reading (`widgets/large/ReadingTile.tsx`): the value
+of the tile, and the lowest and the highest of its last 24 hours. `dayOf` in `use-day-series.ts` takes that
+range from what was recorded, gives none for a day with nothing in it, and breaks the line where nobody
+measured. A chosen series shows its own last value, never the one of the tile. One row stays the plain chart.
+The catalogue offers it a second time as `large-reading`, to administrators only like the chart: placing
+one opens the history of the device, which the hub asks an administrator for (`person-device-reach.ts`).
+`battery`, `energy` and `weather` are widgets of their own. The first two read `getStatus` of `battery` and of
+`energy-system`, which the hub answers to whoever may see the device. The tone of a level is `batteryTone`
+(`@dominevo/types`), the one the hub puts on the badge of the card; the parts of a system come from
+`energyFlowsOf`, and a part whose power is not known keeps its place with a dash.
+**A dashboard never holds the name of a weather place.** `weather` stores `placeId` alone and takes the name
+from the answer of `weatherForecast.getForecast`, which knows the caller: of somebody else's own place it says
+`place-not-found`, so whoever else opens the dashboard reads that the place is not visible to them. The
+forecast is read again every ten minutes while the page is looked at, its age goes on counting while the
+hub is away, and from six hours (`WEATHER_BELIEVED_MS`) the widget says the age in place of the sky. The credit
+of the source, with its link, is always drawn. `?dashboards=readings` of `ui:shots` draws them with their states.
