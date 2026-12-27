@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2040 of 2056 methods.
+ * Coverage: 2043 of 2058 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -871,9 +871,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "lockCredentials.createUser": "Add a user in the first free slot. Enabled unless enabled: false. Needs a refreshed table.",
   "lockCredentials.deleteUser": "Remove the user and every credential it holds.",
   "lockCredentials.getStatus": "The users as last read from the lock. Never touches the lock.",
-  "lockCredentials.refreshUsers": "Walk the lock's user table and replace the slice with what it holds. Only when the operator asks: a battery lock is woken by every read, so nothing calls this on a timer.",
+  "lockCredentials.listUserNames": "The names Dominevo gives this lock's users. Never touches the lock.",
+  "lockCredentials.refreshUsers": "Walk the lock's user table and replace the slice with what it holds. The operator's \"read now\": it wakes a battery lock, so no client calls it on a timer. The provider's own bounded read (see the header) takes the same path.",
+  "lockCredentials.renameUser": "Change the name stored on the LOCK (short; some locks refuse it). See setUserName.",
   "lockCredentials.setCredential": "Set the user's PIN (adds it, or replaces the one it holds). The PIN is written to the lock and nowhere else. Fingerprints and faces are enrolled on the lock.",
   "lockCredentials.setUserEnabled": "Enable or disable a user without touching its credentials.",
+  "lockCredentials.setUserName": "Name a user in Dominevo, or take the name away (null). Nothing is written to the lock, so it also works on a user the lock will not let us change. not-found = no such account.",
   "lockGuestAccess.createGuestAccess": "Write a PIN to a disabled user of the lock, valid between startsAt and endsAt. The PIN is not kept. A failed write leaves nothing on the lock.",
   "lockGuestAccess.listGuestAccess": "The grants of one lock, or of every lock.",
   "lockGuestAccess.revokeGuestAccess": "End a grant now: disable, clear and delete the user. Idempotent.",

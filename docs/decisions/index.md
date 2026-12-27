@@ -4,7 +4,7 @@
 
 # Decisions
 
-1260 architecture decision records. One file per decision, never
+1261 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1275,6 +1275,7 @@ that rots.
 | D1300 | [A notification that is on by default is given once, as a saved choice](adr-1300-a-notification-that-is-on-by-default-is-given-once-as-a-saved-choice.md) | ✅ accepted | 2026-12-27 |
 | D1301 | [A notification rule says what it does when its service value is not known, and reads it as its owner](adr-1301-a-rule-says-what-it-does-when-its-service-value-is-not-known.md) | ✅ accepted | 2026-12-27 |
 | D1302 | [A movie of a followed collection is an ordinary follow, with a mark that says why](adr-1302-a-movie-of-a-followed-collection-is-an-ordinary-follow-with-a-mark.md) | ✅ accepted | 2026-12-27 |
+| D1303 | [A lock user's name is kept by the addon that owns the lock, and resolved once when the operation is recorded](adr-1303-a-lock-users-name-is-kept-by-the-addon-that-owns-the-lock.md) | ✅ accepted | 2026-12-27 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

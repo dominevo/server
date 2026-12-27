@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2056 methods.**
+**272 capabilities · 2058 methods.**
 
 ## Method index
 
@@ -887,6 +887,8 @@
 | `lockCredentials.getStatus` | query | admin | lock-credentials |
 | `lockCredentials.refreshUsers` | mutation | admin | lock-credentials |
 | `lockCredentials.createUser` | mutation | admin | lock-credentials |
+| `lockCredentials.listUserNames` | query | admin | lock-credentials |
+| `lockCredentials.setUserName` | mutation | admin | lock-credentials |
 | `lockCredentials.renameUser` | mutation | admin | lock-credentials |
 | `lockCredentials.setUserEnabled` | mutation | admin | lock-credentials |
 | `lockCredentials.deleteUser` | mutation | admin | lock-credentials |
@@ -4334,7 +4336,7 @@
 
 ### `lock-credentials` → `lockCredentials.*`
 
-- **Source:** `packages/types/src/capabilities/lock-credentials.cap.ts:106`
+- **Source:** `packages/types/src/capabilities/lock-credentials.cap.ts:135`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `lock`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `ILockCredentialsProvider`
@@ -4345,6 +4347,8 @@
 | getStatus | `lockCredentials.getStatus` | query | admin | `{ deviceId: number }` | `LockCredentialsStatusSchema` |
 | refreshUsers | `lockCredentials.refreshUsers` | mutation | admin | `{ deviceId: number }` | `LockCredentialsRefreshResultSchema` |
 | createUser | `lockCredentials.createUser` | mutation | admin | `{ deviceId: number; name: string; enabled?: boolean = true }` | `LockCredentialsChangeResultSchema` |
+| listUserNames | `lockCredentials.listUserNames` | query | admin | `{ deviceId: number }` | `LockUserNamesSchema` |
+| setUserName | `lockCredentials.setUserName` | mutation | admin | `{ deviceId: number; userIndex: number; assignment: LockUserAssignmentSchema \| null }` | `LockCredentialsChangeResultSchema` |
 | renameUser | `lockCredentials.renameUser` | mutation | admin | `{ deviceId: number; userIndex: number; name: string }` | `LockCredentialsChangeResultSchema` |
 | setUserEnabled | `lockCredentials.setUserEnabled` | mutation | admin | `{ deviceId: number; userIndex: number; enabled: boolean }` | `LockCredentialsChangeResultSchema` |
 | deleteUser | `lockCredentials.deleteUser` | mutation | admin | `{ deviceId: number; userIndex: number }` | `LockCredentialsChangeResultSchema` |
@@ -5056,7 +5060,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4249`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4252`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`

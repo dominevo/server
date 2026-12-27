@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2056 method paths across 272 capabilities.
+ * Coverage: 2058 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -905,10 +905,12 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'lockCredentials.createUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'lockCredentials.deleteUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'lockCredentials.getStatus': { capName: "lock-credentials", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'lockCredentials.listUserNames': { capName: "lock-credentials", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'lockCredentials.refreshUsers': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'lockCredentials.renameUser': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'lockCredentials.setCredential': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'lockCredentials.setUserEnabled': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'lockCredentials.setUserName': { capName: "lock-credentials", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'lockGuestAccess.createGuestAccess': { capName: "lock-guest-access", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'lockGuestAccess.listGuestAccess': { capName: "lock-guest-access", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'lockGuestAccess.revokeGuestAccess': { capName: "lock-guest-access", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
