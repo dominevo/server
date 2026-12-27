@@ -234,3 +234,14 @@ it('tells a history that is not kept from one that was not read', async () => {
   fireEvent.click(again)
   expect(await screen.findByText('No history is kept for this device')).toBeTruthy()
 })
+
+it('says not available when the hub refuses the device to this person', async () => {
+  getDetail.mockRejectedValue(
+    Object.assign(new Error('Device 101 is not shared with this user'), {
+      data: { code: 'FORBIDDEN' },
+    }),
+  )
+  draw({ title: 'Safe room' })
+  expect(await screen.findByText('Not available')).toBeTruthy()
+  expect(screen.queryByText('Safe room')).toBeNull()
+})
