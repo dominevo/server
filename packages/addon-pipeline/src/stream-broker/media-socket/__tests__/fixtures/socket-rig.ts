@@ -26,9 +26,11 @@ import {
   LOW,
   SyntheticCamera,
 } from '../../../media-session/__tests__/fixtures/synthetic-camera.js'
+import { WEBRTC_FALLBACK_PROFILE } from '../../../webrtc/webrtc-fallback-profile.js'
 import { MEDIA_SOCKET_DEFAULTS, type MediaSocketSettings } from '../../limits.js'
-import type { MediaLiveSources } from '../../live-opener.js'
+import type { MediaLiveSources } from '../../live-sources.js'
 import { type MediaSocketServed, serveMediaSocket } from '../../serve-media-socket.js'
+import { FakeConversions } from './fake-sources.js'
 
 export const reachOf = (...ids: readonly number[]): MediaReach => ({
   live: new Set(ids),
@@ -112,14 +114,20 @@ export class SocketRig {
       ]),
       admit: vi.fn<MediaLiveSources['admit']>(async () => ({ admit: true })),
       broker: vi.fn<MediaLiveSources['broker']>(async () => ({
+        getStats: () => ({ codec: 'h264' }),
+        onSdpParameterSets: () => () => {},
         attachFromCurrentGop: (handlers, attribution) => {
-          this.attributions.push(attribution)
           const camera = new SyntheticCamera(this.cameraClock, this.shape, 5)
+          // Its codec is read first, by an attach nobody watches.
+          if (attribution.kind === 'warmup') return camera.attach(handlers)
+          this.attributions.push(attribution)
           this.cameras.push(camera)
           return camera.attach(handlers)
         },
       })),
       releaseUnused: vi.fn<MediaLiveSources['releaseUnused']>(async () => {}),
+      viewProfile: () => WEBRTC_FALLBACK_PROFILE,
+      conversions: new FakeConversions(),
     }
   }
 

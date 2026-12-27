@@ -40,6 +40,16 @@ export const VIEWER_CONSUMER_KINDS: ReadonlySet<BrokerConsumerKind> = new Set<Br
   'homekit',
 ])
 
+/** The ones on a speaker with a screen or a home platform: an export of its own, not a view of ours. */
+const EXPORT_CONSUMER_KINDS: ReadonlySet<BrokerConsumerKind> = new Set<BrokerConsumerKind>([
+  'alexa',
+  'homekit',
+])
+
+/** A view of a hub or an app, as opposed to an export to another platform. */
+export const isOwnViewKind = (kind: BrokerConsumerKind): boolean =>
+  isViewerConsumerKind(kind) && !EXPORT_CONSUMER_KINDS.has(kind)
+
 export function isViewerConsumerKind(kind: BrokerConsumerKind): boolean {
   return VIEWER_CONSUMER_KINDS.has(kind)
 }

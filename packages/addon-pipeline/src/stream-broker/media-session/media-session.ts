@@ -17,18 +17,21 @@ import {
   CONTROL_WAITING_MAX,
   HELLO_MAX_MS,
   OPENING_MAX_MS,
-  OPENING_WAKING_MAX_MS,
+  OPENING_WAIT_MAX_MS,
   OPENS_PER_CONNECTION_MAX,
   PEER_STALLED_MS,
 } from './limits.js'
 import { LineBudget } from './line-budget.js'
 import { LinkMeter } from './link-meter.js'
 import type {
+  FullPictureLater,
   LiveOpener,
   LiveOpening,
   LiveOpenRequest,
+  OpeningWait,
   OpenRefusal,
   OpenRequest,
+  ServedPicture,
 } from './live-source.js'
 import { type LivePicture, LiveStream } from './live-stream.js'
 import type { MediaStream, StreamCommand, StreamEnd } from './media-stream.js'
@@ -63,7 +66,7 @@ interface OpenStream {
   readonly opening: boolean
   /** Ends the wait for the opener. */
   readonly cancelDeadline: () => void
-  /** Tells the opener that nobody waits any more. */
+  /** Tells the opener, and what comes after it, that the stream is over. */
   readonly abort: AbortController
   /** Gives the place of this stream back. */
   readonly leave: () => void
@@ -264,10 +267,9 @@ export class MediaSession {
     if (open === undefined) return undefined
     this.streams.delete(stream)
     open.cancelDeadline()
-    if (open.opening) {
-      open.abort.abort()
-      this.abandoned += 1
-    } else open.leave()
+    open.abort.abort()
+    if (open.opening) this.abandoned += 1
+    else open.leave()
     return open
   }
 
@@ -277,17 +279,17 @@ export class MediaSession {
     leave: () => void,
   ): Promise<void> {
     const { stream } = request
-    let woken = false
-    const waking = (): void => {
+    const told = new Set<OpeningWait>()
+    const onWait = (wait: OpeningWait): void => {
       // Said once, and only while the opener works: it does not hold its place by saying it again.
-      if (woken || this.streams.get(stream)?.media !== null) return
-      woken = true
-      this.waitForOpener(request, OPENING_WAKING_MAX_MS)
-      this.say({ t: 'state', stream, state: 'waking' })
+      if (told.has(wait) || this.streams.get(stream)?.opening !== true) return
+      told.add(wait)
+      this.waitForOpener(request, OPENING_WAIT_MAX_MS)
+      this.say({ t: 'state', stream, state: wait })
     }
     let opening: LiveOpening
     try {
-      opening = await this.deps.live.open(request, waking, signal)
+      opening = await this.deps.live.open(request, onWait, signal)
     } catch (err) {
       const refusal = { reason: 'source-unavailable', fallback: true } as const
       opening = { ok: false, refusal }
@@ -319,6 +321,36 @@ export class MediaSession {
       live.attach((handlers) => opening.attach(handlers))
     } catch (err) {
       this.streamFailed(stream, { reason: 'failed', fallback: true, detail: errMsg(err) })
+    }
+    if (opening.later !== undefined) void this.followUp(request, live, opening.later, signal)
+  }
+
+  /** Goes over to the picture that was asked for, when there is one after all. */
+  private async followUp(
+    { stream, camera }: LiveOpenRequest,
+    live: LiveStream,
+    later: FullPictureLater,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const says = (served: ServedPicture): void => this.say({ t: 'profile', stream, ...served })
+    const staysAsItIs = (detail: string): void => {
+      if (signal.aborted) return
+      this.log.warn('media stream: the full picture does not come', {
+        tags: { deviceId: camera },
+        meta: { stream, detail },
+      })
+      says(later.otherwise)
+    }
+    try {
+      const full = await later.full(signal)
+      if (signal.aborted) return full?.pictures.release()
+      if (full === null) return staysAsItIs('there is none')
+      live.changeTo((handlers) => full.pictures.attach(handlers), {
+        changed: () => says(full.served),
+        failed: staysAsItIs,
+      })
+    } catch (err) {
+      staysAsItIs(errMsg(err))
     }
   }
 

@@ -71,7 +71,7 @@ import {
   resolveEgressDecodeHwAccel,
   type VideoEncode,
 } from '@dominevo/types'
-import type { ChildCostRegistry } from '@dominevo/types/node'
+import { type CameraLoad, type ChildCostRegistry, cameraLoadsOf } from '@dominevo/types/node'
 import { z } from 'zod'
 import { mergeViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { createJpegRelayClient, type JpegRelayClient } from '../jpeg-live/jpeg-relay-client.js'
@@ -96,7 +96,10 @@ import {
   type DeviceOutage,
 } from './device-stream-outages.js'
 import { decideJpegAdmission } from '../jpeg-live/jpeg-live-admission.js'
-import type { MediaLiveSources } from '../media-socket/live-opener.js'
+import type { MediaLiveSources } from '../media-socket/live-sources.js'
+import { viewEncodeProfile } from '../encode-profile-resolver.js'
+import { DetectionBrake } from './detection-brake.js'
+import { createViewConversions, type ViewConversions } from './view-conversions.js'
 import { sentryEligible } from './sentry-eligibility.js'
 import { nextEnabledSignals } from './sentry-signal-selection.js'
 import { DEFAULT_WAKE_HOLD_MS } from './wake-hold.js'
@@ -1297,6 +1300,7 @@ export class StreamBrokerManager {
    * that reclaims a refcount whose holder died without releasing.
    */
   private egressTranscodeManager: EgressTranscodeManager | null = null
+  private readonly detectionBrake: DetectionBrake
   /** See {@link StreamBrokerManager.setCostRegistry}. */
   private costRegistry: ChildCostRegistry | null = null
   /**
@@ -1344,6 +1348,12 @@ export class StreamBrokerManager {
     this.logger = logger
     this.rtspServer.setLogger(logger.child('rtsp-listen'))
     this.rtspProvider = new RtspRestreamProviderImpl(this.rtspServer, logger.child('rtsp-restream'))
+    this.detectionBrake = new DetectionBrake({
+      read: () => this.detectionLoad(),
+      running: () => this.egressTranscodeManager?.encodingCount() ?? 0,
+      logger: logger.child('live-conversion'),
+      now: () => Date.now(),
+    })
   }
 
   /**
@@ -1592,6 +1602,7 @@ export class StreamBrokerManager {
             }
             if (b !== currentBroker) {
               currentBroker = b
+              b.holdCurrentGop()
               dropsAnnounced = false
               attachAnnounced = false
               if (lastAudioInfo !== null) {
@@ -2009,7 +2020,31 @@ export class StreamBrokerManager {
         this.remoteSourceUse.giveUp(brokerId)
         await this.releaseRemoteBrokerIfUnused(brokerId)
       },
+      viewProfile: (deviceId, camStreamId) =>
+        viewEncodeProfile(this.getCameraStreamProbedParams(deviceId, camStreamId)),
+      conversions: this.viewConversions(),
     }
+  }
+
+  /** Conversions for people who watch, over either transport (D1293). */
+  private viewConversions(): ViewConversions {
+    return createViewConversions({
+      egress: () => this.getEgressTranscodeManager(),
+      brake: this.detectionBrake,
+      brokerOf: (brokerId) => this.brokers.get(brokerId),
+      logger: this.logger.child('live-conversion'),
+    })
+  }
+
+  /** Watches the detection of this node from now on: a conversion that starts gives way to it. */
+  startDetectionBrake(): void {
+    this.detectionBrake.start()
+  }
+
+  private async detectionLoad(): Promise<readonly CameraLoad[]> {
+    if (this.api === null) throw new Error('the pipeline of this node cannot be asked yet')
+    const pin = nodePin(this.localNodeId ?? 'hub')
+    return cameraLoadsOf(await this.api.pipelineRunner.getAllCameraMetrics.query(undefined, pin))
   }
 
   /** The qualities of a camera, from the node that holds its source. */
@@ -2689,10 +2724,7 @@ export class StreamBrokerManager {
     // additionally depend on the INSTALLED `@dominevo/server/system` carrying the D67
     // method. Placement of a transcode remains a caller-side `nodePin` on the
     // cap — nothing here forecloses it.
-    server.setEgressTranscodeProvider({
-      acquire: (request) => this.acquireEgressTranscode(request),
-      release: (input) => this.releaseEgressTranscode(input),
-    })
+    server.setViewConversions(this.viewConversions())
     // Ensure the wanted tier's remote adaptive broker is registered before
     // the server resolves an ADAPTIVE stream (Slice 3b Task 4 wiring).
     // `ensureRemoteAdaptiveTierBroker` no-ops for a locally-owned device, so
@@ -5479,6 +5511,7 @@ export class StreamBrokerManager {
   }
 
   async destroyAll(): Promise<void> {
+    this.detectionBrake.stop()
     if (this.streamHealthTimer) {
       clearInterval(this.streamHealthTimer)
       this.streamHealthTimer = undefined

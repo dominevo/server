@@ -1,45 +1,31 @@
-import type {
-  BrokerConsumerAttribution,
-  CamProfile,
-  IScopedLogger,
-  ProfileSlot,
+import {
+  type BrokerConsumerAttribution,
+  CAM_PROFILE_ORDER,
+  type CamProfile,
+  type EgressTranscodeRequest,
+  errMsg,
+  type IScopedLogger,
+  type MediaAccept,
+  type ProfileSlot,
 } from '@dominevo/types'
 import type {
+  FullPictureLater,
   LiveOpener,
   LiveOpening,
   LiveOpenRequest,
+  LivePictures,
+  OpeningWait,
   OpenRefusal,
+  ServedPicture,
 } from '../media-session/index.js'
-import type {
-  GopAttachHandle,
-  GopAttachHandlers,
-} from '../stream-broker/gop-attach/gop-attachment.js'
-import type {
-  JpegAdmission,
-  JpegAdmissionInput,
-} from '../stream-broker/egress-transcode-manager.js'
-import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
-import { UNUSED_SOURCE_RELEASE_MS } from './limits.js'
-
-/** A broker a live picture can be attached to. */
-export interface AttachableBroker {
-  attachFromCurrentGop(
-    handlers: GopAttachHandlers,
-    attribution: BrokerConsumerAttribution,
-  ): GopAttachHandle
-}
-
-/** What the opener needs of the broker manager. */
-export interface MediaLiveSources {
-  /** The qualities of a camera, read where its source is held. */
-  slots(deviceId: number): Promise<readonly ProfileSlot[]>
-  /** May its source be opened now: a camera switched off, or asleep and not asked for by a person. */
-  admit(input: JpegAdmissionInput): Promise<JpegAdmission>
-  /** The broker of this stream, made if there is none; `null` when there cannot be one. */
-  broker(deviceId: number, camStreamId: string): Promise<AttachableBroker | null>
-  /** Lets go of a source on another node that was prepared and has no consumer. */
-  releaseUnused(deviceId: number, camStreamId: string): Promise<void>
-}
+import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
+import type { RunningConversion } from '../stream-broker/view-conversions.js'
+import { type ResolvedTierSlot, resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
+import { chooseCodec, refusedByDevice } from './codec-table.js'
+import { convertedPictures, type ViewRequests, viewRequestsOf } from './converted-pictures.js'
+import { createSourceHolder, type HeldSource } from './held-source.js'
+import type { MediaLiveSources } from './live-sources.js'
+import { readSourceCodec } from './source-codec.js'
 
 export interface LiveOpenerDeps {
   readonly sources: MediaLiveSources
@@ -48,8 +34,31 @@ export interface LiveOpenerDeps {
   readonly attribution: BrokerConsumerAttribution
 }
 
+/** One `open` while its picture is looked for. */
+interface Asked {
+  readonly deviceId: number
+  readonly accept: MediaAccept
+  readonly slots: readonly ProfileSlot[]
+  /** The stream of the quality asked, or the nearest there is. */
+  readonly slot: ResolvedTierSlot
+  readonly onWait: (wait: OpeningWait) => void
+  readonly signal: AbortSignal
+}
+
+/** A conversion that gives pictures this device takes, or why there is none. */
+type Converted =
+  | { readonly ok: true; readonly pictures: LivePictures }
+  | { readonly ok: false; readonly refusal: OpenRefusal }
+
+type LowerStream =
+  | { readonly kind: 'fits'; readonly source: HeldSource }
+  | { readonly kind: 'ask'; readonly codec: string }
+  | { readonly kind: 'none' }
+
 const refused = (refusal: OpenRefusal): LiveOpening => ({ ok: false, refusal })
 const NO_SOURCE = refused({ reason: 'source-unavailable', fallback: true })
+const unasked = (codec: string): LiveOpening =>
+  refused({ reason: 'codec-unasked', fallback: false, codec })
 
 function refusalOf(admission: Extract<JpegAdmission, { admit: false }>): LiveOpening {
   const reason = admission.reason === 'no-source' ? 'source-unavailable' : admission.reason
@@ -61,69 +70,220 @@ function refusalOf(admission: Extract<JpegAdmission, { admit: false }>): LiveOpe
 const profilesOf = (slots: readonly ProfileSlot[]): readonly CamProfile[] =>
   slots.filter((slot) => slot.sourceCamStreamId !== null).map((slot) => slot.profile)
 
-/** Opens the live picture of a camera as it is, in the quality asked or the nearest there is. */
+/** The streams of a camera under this one, the best first. */
+function lowerSlots({ slots, slot }: Asked): readonly ResolvedTierSlot[] {
+  return CAM_PROFILE_ORDER.slice(CAM_PROFILE_ORDER.indexOf(slot.profile) + 1).flatMap((profile) => {
+    const camStreamId = slots.find((lower) => lower.profile === profile)?.sourceCamStreamId ?? null
+    return camStreamId === null || camStreamId === slot.camStreamId
+      ? []
+      : [{ profile, camStreamId }]
+  })
+}
+
+/**
+ * Finds the live picture of a camera for a device: as it is, a lower stream, or converted, by the
+ * table of the WebRTC view (D1293). While a conversion starts, or cannot start in full because the
+ * detection of this node is slow, the best lower stream the device takes is served.
+ */
 export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
   const { sources, logger, attribution } = deps
+  const { conversions } = sources
+  const holder = createSourceHolder(sources, logger)
+  const viewer = attribution.sessionId ?? attribution.kind
 
-  const releaseLater = (deviceId: number, camStreamId: string): void => {
-    // Another viewer may be on its way to the same source: what is in use by then stays.
-    setTimeout(() => {
-      sources.releaseUnused(deviceId, camStreamId).catch((err: unknown) => {
-        logger.warn('media stream: an unused source was not released', {
-          tags: { deviceId },
-          meta: { camStreamId, error: err instanceof Error ? err.message : String(err) },
-        })
-      })
-    }, UNUSED_SOURCE_RELEASE_MS).unref()
+  const openingOf = (
+    { slots }: Asked,
+    served: ServedPicture,
+    { attach, release }: LivePictures,
+    later?: FullPictureLater,
+  ): LiveOpening => ({
+    ok: true,
+    opened: {
+      profiles: [...profilesOf(slots)],
+      ...served,
+      audio: false,
+      talk: false,
+      recorded: false,
+    },
+    attach,
+    release: () => {
+      release()
+      // Lets go of what was started for it.
+      void later?.full(AbortSignal.abort())
+    },
+    ...(later === undefined ? {} : { later }),
+  })
+
+  /** The best lower H.264 stream the device takes as it is. */
+  const lowerStream = async (asked: Asked, mayAsk: boolean): Promise<LowerStream> => {
+    for (const slot of lowerSlots(asked)) {
+      const source = await holder.hold(asked.deviceId, slot, asked.signal)
+      if (source === null) continue
+      const choice = chooseCodec(source.codec, asked.accept)
+      const known = source.codec?.codec === 'h264' && source.codec.string !== null
+      if (known && choice.kind === 'as-is') return { kind: 'fits', source }
+      source.release()
+      if (known && choice.kind === 'ask' && mayAsk) return choice
+    }
+    return { kind: 'none' }
   }
 
-  const open = async (
-    request: LiveOpenRequest,
-    onWaking: () => void,
-    signal: AbortSignal,
+  const convert = async (
+    { deviceId, accept, signal }: Asked,
+    request: EgressTranscodeRequest,
+  ): Promise<Converted> => {
+    let conversion: RunningConversion | null = null
+    try {
+      conversion = await conversions.open(request)
+      const reading = await readSourceCodec(conversion.broker, signal)
+      reading.release()
+      const codec = reading.codec?.string ?? null
+      if (codec === null || !refusedByDevice(codec, accept)) {
+        return { ok: true, pictures: convertedPictures(conversion, attribution) }
+      }
+      conversion.release()
+      return { ok: false, refusal: { reason: 'codec-unsupported', fallback: false, codec } }
+    } catch (err) {
+      conversion?.release()
+      logger.warn('media stream: the camera could not be converted', {
+        tags: { deviceId },
+        meta: { tag: request.tag, error: errMsg(err) },
+      })
+      return { ok: false, refusal: { reason: 'source-unavailable', fallback: true } }
+    }
+  }
+
+  /** The full conversion, for a stream that shows something else until it is there. */
+  const fullLater = (
+    asked: Asked,
+    otherwise: ServedPicture,
+    start: (signal: AbortSignal) => Promise<Converted | null>,
+  ): FullPictureLater => ({
+    otherwise: { ...otherwise, reduced: null },
+    full: async (signal) => {
+      const converted = await start(signal)
+      if (converted === null || !converted.ok) return null
+      if (signal.aborted) {
+        converted.pictures.release()
+        return null
+      }
+      const served = { served: asked.slot.profile, codecPath: 'converted', reduced: null } as const
+      return { served, pictures: converted.pictures }
+    },
+  })
+
+  const openReduced = async (
+    asked: Asked,
+    source: HeldSource,
+    searched: boolean,
   ): Promise<LiveOpening> => {
-    const { camera: deviceId, profile } = request
-    // Which quality fits is chosen with the codec table, and that is not here yet.
+    const { full, small } = requestsFor(asked)
+    const lower: LowerStream = searched ? { kind: 'none' } : await lowerStream(asked, false)
+    source.release()
+    const whenFull = async (signal: AbortSignal): Promise<Converted | null> =>
+      (await conversions.untilFull(signal)) ? convert({ ...asked, signal }, full) : null
+    if (lower.kind === 'fits') {
+      conversions.startedReduced(full, 'lower-stream')
+      const served = {
+        served: lower.source.slot.profile,
+        codecPath: 'lower-stream',
+        reduced: 'detection-busy',
+      } as const
+      const later = fullLater(asked, served, whenFull)
+      return openingOf(asked, served, lower.source.pictures(attribution), later)
+    }
+    conversions.startedReduced(full, 'small-conversion')
+    asked.onWait('converting')
+    const converted = await convert(asked, small)
+    if (!converted.ok) return refused(converted.refusal)
+    const served = {
+      served: asked.slot.profile,
+      codecPath: 'converted',
+      reduced: 'detection-busy',
+    } as const
+    return openingOf(asked, served, converted.pictures, fullLater(asked, served, whenFull))
+  }
+
+  const requestsFor = ({ deviceId, slot }: Asked): ViewRequests =>
+    viewRequestsOf(sources, { deviceId, camStreamId: slot.camStreamId, viewer })
+
+  /** @param searched the lower streams were looked at already, and none fits. */
+  const openConverted = async (
+    asked: Asked,
+    source: HeldSource,
+    searched: boolean,
+  ): Promise<LiveOpening> => {
+    const { full } = requestsFor(asked)
+    if (conversions.startsReduced(full)) return openReduced(asked, source, searched)
+    const ready = conversions.isRunning(full)
+    const converting = convert(asked, full).finally(() => source.release())
+    const served = { served: asked.slot.profile, codecPath: 'converted', reduced: null } as const
+    if (!ready && !searched) {
+      const search = lowerStream(asked, false)
+      // What is there first is shown. A conversion that failed leaves the lower stream, if any.
+      const lower = await Promise.race([
+        converting.then((converted) => (converted.ok ? null : search)),
+        search,
+      ])
+      if (lower?.kind === 'fits') {
+        const meanwhile = {
+          served: lower.source.slot.profile,
+          codecPath: 'lower-stream',
+          reduced: 'conversion-starting',
+        } as const
+        const later = fullLater(asked, meanwhile, () => converting)
+        return openingOf(asked, meanwhile, lower.source.pictures(attribution), later)
+      }
+      if (lower === null) {
+        void search.then((late) => (late.kind === 'fits' ? late.source.release() : undefined))
+      }
+    }
+    if (!ready) asked.onWait('converting')
+    const converted = await converting
+    return converted.ok ? openingOf(asked, served, converted.pictures) : refused(converted.refusal)
+  }
+
+  const choose = async (asked: Asked, source: HeldSource): Promise<LiveOpening> => {
+    const { slot } = asked
+    const choice = chooseCodec(source.codec, asked.accept)
+    if (choice.kind === 'as-is') {
+      const served = { served: slot.profile, codecPath: 'as-is', reduced: null } as const
+      return openingOf(asked, served, source.pictures(attribution))
+    }
+    if (choice.kind === 'ask') {
+      source.release()
+      return unasked(choice.codec)
+    }
+    if (choice.kind === 'convert') return openConverted(asked, source, false)
+    const lower = await lowerStream(asked, true)
+    if (lower.kind === 'none') return openConverted(asked, source, true)
+    source.release()
+    if (lower.kind === 'ask') return unasked(lower.codec)
+    const served = {
+      served: lower.source.slot.profile,
+      codecPath: 'lower-stream',
+      reduced: null,
+    } as const
+    return openingOf(asked, served, lower.source.pictures(attribution))
+  }
+
+  const open: LiveOpener['open'] = async (request: LiveOpenRequest, onWait, signal) => {
+    const { camera: deviceId, profile, accept } = request
+    // Climbing with the link is not here yet.
     if (profile === 'auto') return refused({ reason: 'command-unsupported', fallback: true })
     const slots = await sources.slots(deviceId)
     if (signal.aborted) return NO_SOURCE
-    const hit = resolveTierSlot(slots, deviceId, profile)
-    if (hit === null) return NO_SOURCE
-    const { camStreamId } = hit
+    const slot = resolveTierSlot(slots, deviceId, profile)
+    if (slot === null) return NO_SOURCE
+    const { camStreamId } = slot
     const liveIntent = request.start.intent === 'play'
+    const onWaking = (): void => onWait('waking')
     const admission = await sources.admit({ deviceId, camStreamId, liveIntent, onWaking })
     if (signal.aborted) return NO_SOURCE
     if (!admission.admit) return refusalOf(admission)
-    const release = (): void => releaseLater(deviceId, camStreamId)
-    const broker = await sources.broker(deviceId, camStreamId).catch((err: unknown) => {
-      release()
-      throw err
-    })
-    if (broker === null || signal.aborted) {
-      release()
-      return NO_SOURCE
-    }
-    return {
-      ok: true,
-      opened: {
-        profiles: [...profilesOf(slots)],
-        served: hit.profile,
-        codecPath: 'as-is',
-        reduced: null,
-        audio: false,
-        talk: false,
-        recorded: false,
-      },
-      attach: (handlers) => {
-        try {
-          return broker.attachFromCurrentGop(handlers, attribution)
-        } catch (err) {
-          release()
-          throw err
-        }
-      },
-      release,
-    }
+    const source = await holder.hold(deviceId, slot, signal)
+    if (source === null) return NO_SOURCE
+    return choose({ deviceId, accept, slots, slot, onWait, signal }, source)
   }
   return { open }
 }

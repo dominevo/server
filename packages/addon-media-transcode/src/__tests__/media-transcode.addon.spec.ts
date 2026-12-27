@@ -14,9 +14,12 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type AddonContext, type IMediaTranscodeProvider, nodePin } from '@dominevo/types'
+import {
+  DETECTION_IN_A_ROW as IN_A_ROW,
+  DETECTION_READ_EVERY_MS as READ_EVERY_MS,
+} from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaTranscodeAddon } from '../media-transcode.addon.js'
-import { IN_A_ROW, READ_EVERY_MS } from '../detection-guard.js'
 import { SETTINGS_CAP } from '../settings.js'
 import { type AddonWorld, addonContext, type RecordingLogger, until } from './fixtures.js'
 

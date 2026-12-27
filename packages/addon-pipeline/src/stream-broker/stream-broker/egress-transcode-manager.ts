@@ -608,6 +608,19 @@ export class EgressTranscodeManager {
     return this.entries.size
   }
 
+  /** Children that encode a picture, for whoever they do it. */
+  encodingCount(): number {
+    return [...this.entries.values()].filter((entry) => entry.handle.transcoded).length
+  }
+
+  /** What an {@link acquire} of `raw` would find. */
+  stateOf(raw: EgressTranscodeRequest): 'running' | 'starting' | 'none' {
+    const request = this.withConcreteCodec(raw)
+    const key = egressTranscodeSharingKey(request, egressTransportFromRequest(request))
+    if (this.entries.has(key)) return 'running'
+    return this.pending.has(key) ? 'starting' : 'none'
+  }
+
   constructor(private readonly opts: EgressTranscodeManagerOptions) {
     this.releaseGraceMs = opts.releaseGraceMs ?? DEFAULT_RELEASE_GRACE_MS
   }

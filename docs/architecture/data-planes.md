@@ -11,6 +11,7 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/webrtc/pli-resend-policy.ts
   - packages/addon-pipeline/src/stream-broker/live-viewers.ts
   - packages/addon-pipeline/src/stream-broker/media-socket/serve-media-socket.ts
+  - packages/addon-pipeline/src/stream-broker/stream-broker/detection-brake.ts
   - packages/addon-pipeline/src/stream-broker/rtsp/join-burst-bound.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/dead-decode-backends.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/lazy-dial-sources.ts
@@ -511,7 +512,7 @@ is a `LiveOpener`. The media sockets below use it. What it enforces:
   over what was handed out is ignored. A carrier bounds its own buffer.
 - **The page says `hello` first,** within 10 s, or the connection ends. An `open` before it is
   refused. The opener of a camera has 10 s to answer, 30 s from the moment it says that the
-  camera is waking; then it is told to stop and the page is told
+  camera is waking or being converted; then it is told to stop and the page is told
   `source-unavailable`. The stream keeps its place until the opener has answered. A stream id is
   used once, and after 4096 of them the connection ends with `ids-used-up` (close code 4007): the
   page connects again.
@@ -553,14 +554,31 @@ cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds 
   changed limit holds for the next connection. Fixed: 8 streams of one camera for one person, 64 KB per message, 2000 messages at once and
   then 500 a second, 1 MB waiting for one client whatever it confirmed, and a client that does not
   even answer a ping for a whole period of 30 s is cut.
-- **The picture is the camera's own.** No conversion, no sound, no talk, no recordings yet: those
-  are refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
+- **What it serves.** The camera's stream, or a conversion of it (below). No sound, no talk, no
+  recordings yet: those are refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
   `play`; a `glance` of one that is awake is a consumer like any other, as on the JPEG and LL-HLS
   planes. A camera that is switched off or removed, on this node or another, ends its streams with
   `ended source-lost`. Each stream counts as a person watching (`ws-live`).
 - **A source on another node is shared with WebRTC** and is let go when nobody uses it
   (`stream-broker/remote-source-use.ts`): no consumer, no WebRTC session on it, and none being
   opened. Demand alone does not tell: a WebRTC session that plays a clip has none.
+
+**A live picture the device cannot take is converted, the same way on both transports**
+([D1293](../decisions/adr-1293-a-live-picture-a-device-cannot-take-is-converted-the-same-way-on-every-transport-and-starts-reduced-while-detection-is-slow.md)).
+The table is there. `media-socket/codec-table.ts` reads it from the page's answers for exact codec
+strings (`accept`), WebRTC from the offer; a string the page was never asked about is answered with
+`codec-unasked`. Equal views share one ffmpeg child through `stream-broker/view-conversions.ts`.
+
+- While a conversion starts, the socket shows the best lower H.264 stream the page takes
+  (`reduced: conversion-starting`) and goes over at a keyframe: `profile`, then a new `run`. When
+  it does not come, `profile` says that this is the picture.
+- While the detection of the node is slow (`detection-brake.ts`), a conversion that would start now
+  starts reduced (`reduced: detection-busy`): that lower stream, or 360 lines. The full one follows by itself.
+  Log: `live conversions start reduced: detection is slower than normal`, one
+  `live conversion starts reduced` per start, `live conversions start in full again`.
+- The broker of a conversion keeps its current GOP (`gop-attach/current-gop.ts`), so a second
+  viewer starts at once.
+- `scripts/hub/live-conversion-times.ts` measures openings and detection on a dev hub.
 
 **A relay to another node is dialled `/muted-relay`.** The broker that relays a
 camera from the node that owns it re-encodes nothing and re-times nothing, so the

@@ -65,6 +65,14 @@ interface LiveStreamCounts {
   readonly pageBufferMs: number | null
 }
 
+/** Who asked for other pictures is told once. */
+export interface PictureChange {
+  /** They are served from here on; said before the first of them. */
+  changed(): void
+  /** The pictures served go on. */
+  failed(detail: string): void
+}
+
 const NOTHING_YET: LiveStreamCounts = {
   sent: 0,
   dropped: 0,
@@ -87,6 +95,8 @@ export class LiveStream implements MediaStream {
   private readonly ledger = new PictureLedger()
   private readonly openedAt: number
   private handle: GopAttachHandle | null = null
+  /** Attached for {@link changeTo}, and not shown yet. */
+  private next: GopAttachHandle | null = null
   private units: VideoUnits | null = null
   private run = 0
   /** The page was told what an attach cost. */
@@ -121,6 +131,62 @@ export class LiveStream implements MediaStream {
     if (this.run === 0) say({ t: 'state', stream, state: 'loading' })
   }
 
+  /**
+   * Goes over to other pictures of the same camera once their first keyframe is there; until then
+   * the ones served go on. The page sees a new run, as when the source is dialled again.
+   */
+  changeTo(attach: (handlers: GopAttachHandlers) => GopAttachHandle, told: PictureChange): void {
+    if (this.closed) return
+    let phase: 'before' | 'served' | 'given up' = 'before'
+    const phaseNow = (): typeof phase => phase
+    let start: GopAttachStart | null = null
+    const held: GopAttachUnit[] = []
+    const giveUp = (detail: string): void => {
+      if (phase !== 'before') return
+      phase = 'given up'
+      this.next?.close()
+      this.next = null
+      told.failed(detail)
+    }
+    const handle = attach({
+      onStart: (begins) => {
+        if (phase === 'served') return this.beginRun(begins)
+        if (begins.reordering === 'reordered') return giveUp('the stream reorders its pictures')
+        start = begins
+        held.length = 0
+      },
+      onUnit: (unit) => {
+        if (phase === 'served') this.receive(unit)
+        else if (phase === 'before') held.push(unit)
+      },
+      onAttached: (report) => {
+        if (phase === 'served') return this.startRun(report)
+        if (phase !== 'before' || start === null || this.closed) return
+        phase = 'served'
+        this.handle?.close()
+        this.handle = this.next
+        this.next = null
+        told.changed()
+        this.beginRun(start)
+        this.held = [...held]
+        this.startRun(report)
+      },
+      onReordering: () => {
+        if (phase === 'served') this.fail('the stream reorders its pictures')
+        else giveUp('the stream reorders its pictures')
+      },
+      onClosed: (reason) => {
+        if (phase === 'served') this.lost(reason)
+        else giveUp(reason)
+      },
+    })
+    if (handle.phase === 'closed') giveUp('the broker is stopping')
+    // The handlers may have been called before the broker returned the handle.
+    if (this.closed || phaseNow() === 'given up') return handle.close()
+    if (phaseNow() === 'served') this.handle = handle
+    else this.next = handle
+  }
+
   ack(message: AckMessage): void {
     this.ledger.confirmed(message.seq)
     this.counts = { ...this.counts, pageBufferMs: message.bufferMs }
@@ -136,6 +202,7 @@ export class LiveStream implements MediaStream {
     this.catchUp?.cancelDeadline()
     this.catchUp = null
     this.handle?.close()
+    this.next?.close()
     this.context.lane.close()
     const now = this.context.clock.now()
     const openMs = Math.round(now - this.openedAt)

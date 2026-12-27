@@ -1,4 +1,5 @@
 import type { EncodeProfile } from '@dominevo/types'
+import { WEBRTC_FALLBACK_PROFILE } from './webrtc/webrtc-fallback-profile.js'
 
 /**
  * Resolve an EncodeProfile from an optional persisted override and a
@@ -53,3 +54,10 @@ export function withSourceResolution(
     video: { ...consumerDefault.video, width: probedWidth, height: probedHeight },
   }
 }
+
+/**
+ * What a stream is converted to for a person who chose it: the WebRTC fallback in the size of the
+ * source. Both transports ask for this, so equal views share one child.
+ */
+export const viewEncodeProfile = (probedSource: EncodeProfile | undefined): EncodeProfile =>
+  withSourceResolution(WEBRTC_FALLBACK_PROFILE, probedSource)

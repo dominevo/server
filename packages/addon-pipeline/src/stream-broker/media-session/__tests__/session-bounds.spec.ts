@@ -1,13 +1,13 @@
 /** What a page that misbehaves, or a carrier that breaks, can make the hub hold: nothing for long. */
 import { encodeMediaPieces, type HubMessage } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import type { LiveOpener } from '../live-source.js'
 import {
   LINES_AT_ONCE,
-  OPENS_PER_CONNECTION_MAX,
   OPENING_MAX_MS,
-  OPENING_WAKING_MAX_MS,
+  OPENING_WAIT_MAX_MS,
+  OPENS_PER_CONNECTION_MAX,
 } from '../limits.js'
+import type { LiveOpener } from '../live-source.js'
 import { HOME, OPENED, openLive, SessionRig } from './fixtures/session-rig.js'
 import { LOW, SyntheticCamera } from './fixtures/synthetic-camera.js'
 
@@ -113,17 +113,17 @@ describe('an opener that does not answer', () => {
   it('has longer for a camera that is being woken, once', async () => {
     const wakes: (() => void)[] = []
     const opener: LiveOpener = {
-      open: (_request, onWaking) => {
-        wakes.push(onWaking)
+      open: (_request, onWait) => {
+        wakes.push(() => onWait('waking'))
         return new Promise(() => {})
       },
     }
     const rig = new SessionRig('web-socket', HOME, { opener })
     rig.page.say(openLive(1, 101))
     await rig.run(OPENING_MAX_MS / 2, 10)
-    for (let elapsed = 0; elapsed < OPENING_WAKING_MAX_MS - 200; elapsed += 1_000) {
+    for (let elapsed = 0; elapsed < OPENING_WAIT_MAX_MS - 200; elapsed += 1_000) {
       wakes[0]?.()
-      await rig.run(Math.min(1_000, OPENING_WAKING_MAX_MS - 200 - elapsed), 10)
+      await rig.run(Math.min(1_000, OPENING_WAIT_MAX_MS - 200 - elapsed), 10)
     }
     expect(rig.said('refused')).toEqual([])
     await rig.run(300, 10)

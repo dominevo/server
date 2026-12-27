@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - New, off by default: live video over a secure WebSocket, one connection per person with many cameras on it. The switch and its limits are in the Stream Broker settings. Update the server first.
+- Live video over a secure WebSocket (off by default) also shows cameras whose format the device cannot play: converted, with a lighter stream of the camera until the conversion is there
+
+### Changed
+
+- While detection is slower than normal, a live conversion that starts now begins with a smaller picture and changes to the full one by itself; nobody is refused
 
 ### Fixed
 

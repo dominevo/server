@@ -18,9 +18,10 @@ import {
   mediaConnectionStampOf,
 } from '@dominevo/types'
 import { WebSocketServer } from 'ws'
-import { type ViewerCounts, sessionViewerCounts } from '../live-viewers.js'
+import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { type MediaSocketSettings, SOCKET_MESSAGE_MAX_BYTES } from './limits.js'
-import { createLiveOpener, type MediaLiveSources } from './live-opener.js'
+import { createLiveOpener } from './live-opener.js'
+import type { MediaLiveSources } from './live-sources.js'
 import { type MediaConnectionCaller, MediaConnections } from './media-connections.js'
 
 export interface MediaSocketManagerPort {

@@ -17,9 +17,10 @@
  * The fix: `setWebrtcServer` back-registers every already-created broker into
  * the freshly-wired server, so late wiring (or a server swap) is self-healing.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+import type { AddonApi, CamStreamDescriptor, IScopedLogger } from '@dominevo/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
-import type { AddonApi, IScopedLogger, CamStreamDescriptor } from '@dominevo/types'
 
 function makeLogger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -90,7 +91,7 @@ function makeMockWebrtcServer(): { server: unknown; registerBroker: ReturnType<t
     unregisterBroker: vi.fn(),
     setProfileTierResolver: vi.fn(),
     setStreamOriginResolver: vi.fn(),
-    setEgressTranscodeProvider: vi.fn(),
+    setViewConversions: vi.fn(),
     setEnsureAdaptiveTierBrokerHook: vi.fn(),
     setLastSessionLeftHook: vi.fn(),
     hasSessionOn: vi.fn(() => false),

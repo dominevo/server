@@ -57,6 +57,8 @@ conversions start again. A sleeping stream that is asked for meanwhile stays asl
 `renewStream` says `waitingFor`. A reading that failed, had no new frames or other cameras than the one
 before changes nothing; five minutes of them end a hold. Nothing is read while conversion is switched
 off and no film is open. Without detection on the node, or with a pipeline too old to count, there is no guard.
+The judging is `DetectionLoadWatch` (`packages/types/src/pipeline/detection-load.ts`), shared with the brake of the
+[live conversions](data-planes.md) (D1293), which starts them reduced and refuses nobody.
 
 ## Reading the logs
 

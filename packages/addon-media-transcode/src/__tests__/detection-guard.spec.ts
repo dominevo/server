@@ -1,12 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  BLIND_MS,
+  DETECTION_BLIND_MS as BLIND_MS,
   type CameraLoad,
-  DetectionGuard,
-  QUIET_MS,
-  READ_EVERY_MS,
-  ROW_GAP_MS,
-} from '../detection-guard.js'
+  DETECTION_QUIET_MS as QUIET_MS,
+  DETECTION_READ_EVERY_MS as READ_EVERY_MS,
+  DETECTION_ROW_GAP_MS as ROW_GAP_MS,
+} from '@dominevo/types/node'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { DetectionGuard } from '../detection-guard.js'
 import { type RecordingLogger, recordingLogger } from './fixtures.js'
 
 /** What one camera does between two readings; at rest unless it is named. */

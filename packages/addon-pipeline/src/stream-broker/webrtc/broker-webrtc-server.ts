@@ -15,7 +15,7 @@ import type {
   BrokerConsumerAttribution,
   BrokerConsumerKind,
   CamProfile,
-  EgressTranscode,
+  CapCaller,
   EgressTranscodeRequest,
   EncodedPacket,
   EncodeProfile,
@@ -29,17 +29,17 @@ import type {
   WebrtcLadderDecision,
   WebrtcSessionDebug,
   WebrtcStreamTarget,
-  CapCaller,
 } from '@dominevo/types'
 import {
   CAM_PROFILE_ORDER,
+  callerMayView,
   errMsg,
   makeSourceBrokerId,
   TRANSCODE_DOWN_MAX_BITRATE_KBPS,
   TRANSCODE_DOWN_MAX_HEIGHT,
-  callerMayView,
 } from '@dominevo/types'
-import { isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
+import { egressTranscodeSharingKey } from '@dominevo/types/node'
+import { isOwnViewKind, isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
 import type { ClipDialArgs, ClipReadArgs } from '../recorded/clip-cap-input.js'
 import { createClipFileSource } from '../recorded/clip-file-source.js'
 import { chooseClipPath, createRefusedClipFeeder } from '../recorded/clip-path-choice.js'
@@ -79,6 +79,7 @@ import {
   type SessionMemReading,
   sessionMemMeta,
 } from '../stream-broker/session-mem.js'
+import type { ViewConversions } from '../stream-broker/view-conversions.js'
 import type { TalkLeasePort } from '../talk/talk-lease.js'
 import { ADAPTIVE_CONFIG, ADAPTIVE_DELIVERY_CONFIG, ADAPTIVE_TICK_MS } from './adaptive-config.js'
 import {
@@ -115,6 +116,7 @@ import {
   judgeInPlaceSwitch,
   sessionCodecOf,
 } from './in-place-tier-switch.js'
+import { LegUntilFull, lowerStreamLeg } from './leg-until-full.js'
 import { preferLiveAdaptiveCandidates } from './prefer-live-adaptive-candidates.js'
 import {
   DeviceProbeMemory,
@@ -129,7 +131,11 @@ import { AdaptiveSession, type IceCandidatePayload, type IceServerEntry } from '
 import { projectSessionDebug, type SessionDebugLadder } from './session-debug.js'
 import { buildStallSample } from './stall-tracker.js'
 import { TalkbackBridge, type TalkbackIntercomPort } from './talkback-bridge.js'
-import { buildTranscodeEgressRequest, type TranscodeEgressLeg } from './transcode-egress-leg.js'
+import {
+  buildTranscodeEgressRequest,
+  type TranscodeEgressLeg,
+  type TranscodeEgressRequestInput,
+} from './transcode-egress-leg.js'
 import { DeviceTryMemory, type TryClimbCarry } from './try-climb.js'
 import type { FrameSource, MediaFrame } from './types.js'
 import { WEBRTC_FALLBACK_PROFILE } from './webrtc-fallback-profile.js'
@@ -497,6 +503,14 @@ interface LevelFittingPick {
   readonly profileLevelId: string
   /** The warm-up demand held on a broker that was cold; null when it was warm. */
   readonly release: Unsubscribe | null
+}
+
+/** What the transcode leg of a session is asked for with. */
+interface SessionEgressInput extends TranscodeEgressRequestInput {
+  /** The broker of the stream that is converted. */
+  readonly brokerId: string
+  readonly offeredProfileLevelIds: readonly string[]
+  readonly attribution: BrokerConsumerAttribution
 }
 
 /** The setup-time facts an in-place tier switch rebinds a session with (D733). */
@@ -928,17 +942,6 @@ type ClientHints = WebrtcClientHints
  * (e.g. `warmUpMs` on an already-warm broker); wall-clock the named phases
  * do not cover shows up as the gap to `setupTotalMs`.
  */
-/**
- * THE ffmpeg primitive, as this server consumes it — `acquire` /
- * `release` and nothing else. Typed structurally rather than against the
- * `StreamBrokerManager` class so the server keeps no reference to its owner,
- * and so a test can supply the pair without a broker.
- */
-export interface EgressTranscodeProvider {
-  acquire(request: EgressTranscodeRequest): Promise<EgressTranscode>
-  release(input: { pipelineKey: string }): Promise<{ released: boolean; refcount: number }>
-}
-
 interface SetupPhaseTimings {
   readonly setupTotalMs: number
   readonly ensureTierMs: number
@@ -983,7 +986,7 @@ export class BrokerWebrtcServer {
    * it — a session that then needs a transcode fails loudly rather than
    * spawning a second kind of ffmpeg.
    */
-  private egressTranscodeProvider: EgressTranscodeProvider | null = null
+  private viewConversions: ViewConversions | null = null
 
   /** brokerId → IStreamBroker reference. Set by the broker manager on registration. */
   private readonly brokers = new Map<string, IStreamBroker>()
@@ -1173,18 +1176,66 @@ export class BrokerWebrtcServer {
   }
 
   /**
-   * Provide the broker's `acquireEgressTranscode` / `releaseEgressTranscode`
-   * pair — THE ffmpeg primitive (D67) — for the transcode leg.
+   * Provide the conversions for people who watch: THE ffmpeg primitive (D67) with the brake of D1293,
+   * shared with the media socket.
    *
-   * The manager injects one calling its own methods directly. The call is
-   * IN-PROCESS on purpose: `classifyCapRoute` would serve an unpinned cap call
-   * hub-in-process anyway, and going out through tRPC would additionally depend
-   * on the installed `@dominevo/server/system` carrying the D67 method. Without this
-   * wiring a session that needs a transcode says so and closes — it never falls
-   * back to spawning an ffmpeg of its own.
+   * The call is IN-PROCESS on purpose: `classifyCapRoute` would serve an unpinned cap call
+   * hub-in-process anyway, and going out through tRPC would additionally depend on the installed
+   * `@dominevo/server/system` carrying the D67 method. Without this wiring a session that needs a
+   * transcode says so and closes — it never falls back to spawning an ffmpeg of its own.
    */
-  setEgressTranscodeProvider(provider: EgressTranscodeProvider): void {
-    this.egressTranscodeProvider = provider
+  setViewConversions(conversions: ViewConversions): void {
+    this.viewConversions = conversions
+  }
+
+  /**
+   * One session's transcode leg. While detection is slow, a view that would start a conversion
+   * begins with the camera's best lower stream the client takes, or a small conversion, and goes over to the
+   * full one by itself (D1293). A conversion that runs is joined, and an export is never reduced.
+   */
+  private async acquireSessionEgress(input: SessionEgressInput): Promise<TranscodeEgressLeg> {
+    const conversions = this.viewConversions
+    if (conversions === null) {
+      throw new Error(
+        'egress transcode: no provider wired into BrokerWebrtcServer — the transcode leg cannot start',
+      )
+    }
+    const { deviceId, sessionId, attribution } = input
+    const full = buildTranscodeEgressRequest(input)
+    const small = buildTranscodeEgressRequest({
+      ...input,
+      profile: reduceProfileForTranscodeDown(input.profile),
+    })
+    const isSmall = egressTranscodeSharingKey(full) === egressTranscodeSharingKey(small)
+    if (isSmall || !isOwnViewKind(attribution.kind) || !conversions.startsReduced(full)) {
+      return this.acquireLeg(conversions, full, sessionId)
+    }
+    const pick = await this.pickLevelFittingBroker({
+      deviceId,
+      currentBrokerId: input.brokerId,
+      offered: input.offeredProfileLevelIds,
+    })
+    const broker = pick === null ? undefined : conversions.brokerOf(pick.brokerId)
+    if (broker === undefined) pick?.release?.()
+    conversions.startedReduced(full, broker === undefined ? 'small-conversion' : 'lower-stream')
+    const first =
+      pick === null || broker === undefined
+        ? await this.acquireLeg(conversions, small, sessionId)
+        : lowerStreamLeg({
+            camStreamId: pick.brokerId.slice(pick.brokerId.indexOf('/') + 1),
+            broker,
+            attribution,
+            release: () => pick.release?.(),
+          })
+    return new LegUntilFull({
+      deviceId,
+      logger: this.logger,
+      first,
+      full: async (signal) =>
+        (await conversions.untilFull(signal))
+          ? this.acquireLeg(conversions, full, sessionId)
+          : null,
+    })
   }
 
   /**
@@ -1205,19 +1256,11 @@ export class BrokerWebrtcServer {
    * refcount held by a session that receives nothing — and there is no lease
    * TTL to reclaim it.
    */
-  private async acquireSessionEgress(input: {
-    deviceId: number
-    camStreamId: string
-    profile: EncodeProfile
-    sessionId: string
-  }): Promise<TranscodeEgressLeg> {
-    const provider = this.egressTranscodeProvider
-    if (provider === null) {
-      throw new Error(
-        'egress transcode: no provider wired into BrokerWebrtcServer — the transcode leg cannot start',
-      )
-    }
-    const request = buildTranscodeEgressRequest(input)
+  private async acquireLeg(
+    provider: ViewConversions,
+    request: EgressTranscodeRequest,
+    sessionId: string,
+  ): Promise<TranscodeEgressLeg> {
     const handle = await provider.acquire(request)
     const release = async (): Promise<void> => {
       await provider.release({ pipelineKey: handle.pipelineKey })
@@ -1232,7 +1275,7 @@ export class BrokerWebrtcServer {
     }
     // The same derivation the manager registered it under — a second spelling
     // of a broker id is a lookup that misses for no visible reason.
-    const egressBrokerId = makeSourceBrokerId(input.deviceId, camStreamId)
+    const egressBrokerId = makeSourceBrokerId(request.deviceId, camStreamId)
     const broker = this.brokers.get(egressBrokerId)
     if (broker === undefined) {
       await release().catch(() => undefined)
@@ -1255,7 +1298,7 @@ export class BrokerWebrtcServer {
             media: 'video',
             targetCodec: handle.videoCodec,
             transport: 'transcode',
-            sessionId: input.sessionId,
+            sessionId,
           },
         )
         // Replayed SYNCHRONOUSLY, after the subscription and before any live
@@ -2233,8 +2276,11 @@ export class BrokerWebrtcServer {
         this.acquireSessionEgress({
           deviceId,
           camStreamId: deviceTags.camStreamId,
+          brokerId,
           profile: input.profile,
           sessionId: input.sessionId,
+          offeredProfileLevelIds: offeredProfileLevelIds ?? [],
+          attribution: baseAttribution,
         }),
       iceConfig: {
         iceServers,

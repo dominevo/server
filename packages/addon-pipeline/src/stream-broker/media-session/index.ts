@@ -4,15 +4,19 @@
  * receives.
  */
 export type { MediaCarrier, MediaCarrierKind } from './carrier.js'
+export { PIECE_BYTES } from './limits.js'
 export type {
+  FullPictureLater,
   LiveOpener,
   LiveOpening,
   LiveOpenRequest,
+  LivePictures,
   OpenedFacts,
+  OpeningWait,
   OpenRefusal,
   OpenRequest,
+  ServedPicture,
 } from './live-source.js'
-export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'
-export { PIECE_BYTES } from './limits.js'
 export { MediaSession, type MediaSessionDeps } from './media-session.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'
+export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'

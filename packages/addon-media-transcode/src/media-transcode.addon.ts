@@ -14,8 +14,9 @@ import {
   nodePin,
   type ScopedSettingsScope,
 } from '@dominevo/types'
+import { type CameraLoad, cameraLoadsOf } from '@dominevo/types/node'
 import { emptyChosenFolder, emptyDataFolder } from './clean-up.js'
-import { type CameraLoad, DetectionGuard } from './detection-guard.js'
+import { DetectionGuard } from './detection-guard.js'
 import { readDiskSpace } from './disk-budget.js'
 import { placesOfThisHub } from './hub-id.js'
 import { readFilm } from './runner.js'
@@ -29,8 +30,8 @@ import {
   dataSessionsFolder,
   type Places,
   PlacesSchema,
-  sessionsFolderOf,
   SETTINGS_CAP,
+  sessionsFolderOf,
 } from './settings.js'
 import { createStreamPlaneHandler, HUB_PLANE_BASE, STREAM_PLANE_PREFIX } from './stream-plane.js'
 
@@ -165,11 +166,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       undefined,
       nodePin(this.ctx.kernel.localNodeId ?? 'hub'),
     )
-    return cameras.map(({ deviceId, phase, inference }) => {
-      if (inference === undefined)
-        throw new Error('the pipeline on this node is too old to report its inferences')
-      return { deviceId, active: phase === 'active', ...inference }
-    })
+    return cameraLoadsOf(cameras)
   }
 
   private folder(): string {

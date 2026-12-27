@@ -85,6 +85,7 @@ import {
   type HeldGop,
   NOTHING_HELD,
 } from './gop-attach/gop-attachment.js'
+import { CurrentGop } from './gop-attach/current-gop.js'
 import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
 import { PacketSlabPool, holdPacket, releasePackets } from './slab-pool'
 import { type BrokerMemSample, reportConsumerEvent } from './broker-mem-probe'
@@ -565,6 +566,8 @@ export class StreamBroker implements IStreamBroker {
    * keyframe they are nobody's current GOP. The other readers of the rings are not affected.
    */
   private heldGopEnded = false
+  /** See {@link holdCurrentGop}. Without it the pre-buffer is what is held. */
+  private currentGop: CurrentGop | null = null
   /** When the source last delivered video, on the monotonic clock. */
   private lastHeldVideoAt: number | null = null
   private subscriberIdCounter = 0
@@ -2486,6 +2489,7 @@ export class StreamBroker implements IStreamBroker {
     }
     if (packet.type === 'video' && !this.isRtpSource()) {
       this.preBuffer.push(packet)
+      this.currentGop?.push(packet)
     }
     if (picturesOnly) this.feedAttachments((attachment) => attachment.pushAccessUnit(packet))
 
@@ -2817,12 +2821,17 @@ export class StreamBroker implements IStreamBroker {
     this.feedAttachments((attachment) => attachment.sourceRestarted(reason))
   }
 
+  /** Keeps the current GOP of a source that delivers pictures, for those who attach (D1293). */
+  holdCurrentGop(): void {
+    this.currentGop ??= new CurrentGop()
+  }
+
   /** The current GOP in whichever form this source is held. */
   private heldGop(): HeldGop {
     const silentMs = performance.now() - (this.lastHeldVideoAt ?? Number.NEGATIVE_INFINITY)
     if (this.heldGopEnded || silentMs > HELD_GOP_MAX_SILENCE_MS) return NOTHING_HELD
     if (this.isRtpSource()) return { rtp: this.getRtpPreBuffer(), accessUnits: [] }
-    const held = this.preBuffer.getPackets()
+    const held = this.currentGop?.packets() ?? this.preBuffer.getPackets()
     // A placeholder means the camera went away: what lies before it is not the current GOP.
     const live = held.slice(held.findLastIndex((packet) => packet.isPlaceholder === true) + 1)
     const keyframe = live.findLastIndex((packet) => packet.keyframe)

@@ -22,16 +22,43 @@ export interface OpenRefusal extends Pick<Refused, 'codec' | 'wakeable' | 'retry
   readonly fallback: boolean
 }
 
+/** What is on the wire: the part of `opened` that may change later. */
+export type ServedPicture = Pick<OpenedFacts, 'served' | 'codecPath' | 'reduced'>
+
+/** Pictures that are ready to be attached. Exactly one of the two is called. */
+export interface LivePictures {
+  /** `StreamBroker.attachFromCurrentGop`, with who is asking. */
+  attach(handlers: GopAttachHandlers): GopAttachHandle
+  /** Nobody will attach: what was prepared for it can go. */
+  release(): void
+}
+
+export interface FullPicture {
+  readonly served: ServedPicture
+  readonly pictures: LivePictures
+}
+
+/** The picture served is not the one asked for, which may still come. */
+export interface FullPictureLater {
+  /** What is true of the picture served when the full one does not come. */
+  readonly otherwise: ServedPicture
+  /**
+   * Called once after the attach, also when that failed: then `signal` is aborted, and what was
+   * started for it is let go. `null`: it does not come.
+   */
+  full(signal: AbortSignal): Promise<FullPicture | null>
+}
+
 export type LiveOpening =
-  | {
+  | ({
       readonly ok: true
       readonly opened: OpenedFacts
-      /** `StreamBroker.attachFromCurrentGop` of the picture served, with who is asking. */
-      attach(handlers: GopAttachHandlers): GopAttachHandle
-      /** Nobody will attach: what was prepared for it can go. */
-      release(): void
-    }
+      readonly later?: FullPictureLater
+    } & LivePictures)
   | { readonly ok: false; readonly refusal: OpenRefusal }
+
+/** Why the first picture takes longer than usual. */
+export type OpeningWait = 'waking' | 'converting'
 
 /**
  * Who finds the picture of an `open` that was admitted ({@link StreamGate}): the quality, the camera
@@ -39,9 +66,14 @@ export type LiveOpening =
  */
 export interface LiveOpener {
   /**
-   * Exactly one of `attach` and `release` is called on what it answers. `onWaking` tells the page that
-   * the camera is being woken. `signal` aborts when nobody waits any more: the page closed the
-   * stream, the connection ended, or the time for it is over. The opener then stops where it is.
+   * Exactly one of `attach` and `release` is called on what it answers; `release` lets go of what
+   * comes `later` too. `onWait` tells the page why it takes long. `signal` aborts when nobody waits
+   * any more: the page closed the stream, the connection ended, or the time for it is over. The
+   * opener then stops where it is.
    */
-  open(request: LiveOpenRequest, onWaking: () => void, signal: AbortSignal): Promise<LiveOpening>
+  open(
+    request: LiveOpenRequest,
+    onWait: (wait: OpeningWait) => void,
+    signal: AbortSignal,
+  ): Promise<LiveOpening>
 }

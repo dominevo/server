@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hub answers seven short questions about a home: devices, what is on or open, low batteries, events of today, weather, calendar and energy
 - An answer about the home says what could not be read and since when, and a device in it has its room
+### Changed
+
+- How the detection of a node does compared with its normal is judged in one place, for films and for live pictures
 
 ## [0.1.162] - 2026-12-27
 

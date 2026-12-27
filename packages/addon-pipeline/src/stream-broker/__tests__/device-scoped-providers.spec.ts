@@ -10,13 +10,14 @@
  *     tracks `sessionId → provider` so `handleAnswer` / `closeSession`
  *     dispatch back to the right provider.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { CameraStreamsProvider, WebrtcSessionProvider } from '../device-scoped-providers.js'
-import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
+
 import type { AddonApi, IScopedLogger, WebrtcClientHints } from '@dominevo/types'
 import { nodePin } from '@dominevo/types'
-import { WEBRTC_FALLBACK_PROFILE } from '../webrtc/webrtc-fallback-profile.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CameraStreamsProvider, WebrtcSessionProvider } from '../device-scoped-providers.js'
+import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
 import type { IStreamBrokerWithSourceProvider } from '../webrtc/remote-encoded-source-broker.js'
+import { WEBRTC_FALLBACK_PROFILE } from '../webrtc/webrtc-fallback-profile.js'
 
 function makeLogger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -802,7 +803,7 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
       unregisterBroker,
       setProfileTierResolver: vi.fn(),
       setStreamOriginResolver: vi.fn(),
-      setEgressTranscodeProvider: vi.fn(),
+      setViewConversions: vi.fn(),
       setEnsureAdaptiveTierBrokerHook: vi.fn(),
       setLastSessionLeftHook: vi.fn(),
       hasSessionOn,

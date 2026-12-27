@@ -1,11 +1,12 @@
 import type { HubMessage, PageMessage } from '@dominevo/types'
 import { vi } from 'vitest'
-import type { GopAttachHandlers } from '../../../stream-broker/gop-attach/gop-attachment.js'
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
+import type { GopAttachHandlers } from '../../../stream-broker/gop-attach/gop-attachment.js'
+import { codecStringOf } from '../../codec-string.js'
 import type { LiveOpener, LiveOpening } from '../../live-source.js'
 import { MediaSession } from '../../media-session.js'
-import type { StreamGate } from '../../stream-gate.js'
 import { NotRewrittenLog } from '../../not-rewritten-log.js'
+import type { StreamGate } from '../../stream-gate.js'
 import {
   DataChannelModel,
   type ModelCarrier,
@@ -14,7 +15,7 @@ import {
 } from './carrier-models.js'
 import { FakeClock } from './fake-clock.js'
 import { PageModel } from './page-model.js'
-import type { SyntheticCamera } from './synthetic-camera.js'
+import { PARAMETER_SETS, type SyntheticCamera } from './synthetic-camera.js'
 
 export const CARRIERS = { 'web-socket': WebSocketModel, 'data-channel': DataChannelModel } as const
 /** A judge that lets this connection watch everything. */
@@ -44,7 +45,7 @@ export const openLive = (stream: number, camera: number): Extract<PageMessage, {
   camera,
   start: { kind: 'live', intent: 'play' },
   profile: 'low',
-  accept: { yes: [], no: [] },
+  accept: { yes: [codecStringOf('h264', PARAMETER_SETS[0] ?? Buffer.alloc(0)) ?? ''], no: [] },
   audio: false,
   talk: false,
 })

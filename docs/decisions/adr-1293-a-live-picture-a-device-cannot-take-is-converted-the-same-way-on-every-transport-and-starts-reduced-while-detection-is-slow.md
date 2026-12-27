@@ -1,0 +1,87 @@
+---
+id: D1293
+title: A live picture a device cannot take is converted the same way on every transport, and starts reduced while detection is slow
+status: accepted
+date: 2026-12-27
+supersedes:
+applies-to:
+  - packages/addon-pipeline/src/stream-broker/media-socket/codec-table.ts
+  - packages/addon-pipeline/src/stream-broker/media-socket/live-opener.ts
+  - packages/addon-pipeline/src/stream-broker/stream-broker/detection-brake.ts
+  - packages/addon-pipeline/src/stream-broker/stream-broker/view-conversions.ts
+  - packages/addon-pipeline/src/stream-broker/stream-broker/gop-attach/current-gop.ts
+  - packages/addon-pipeline/src/stream-broker/webrtc/leg-until-full.ts
+  - packages/types/src/pipeline/detection-load.ts
+---
+
+## Context
+
+The WebRTC view converts a stream that the device cannot decode. The media sockets (D1292) served
+only what the camera sends, so an H.265 camera had no picture there on a device without H.265.
+
+A conversion takes a moment to start: a process, then the first keyframe that decodes. It also takes
+processor time on the node where detection runs. D1282 gives film conversions a guard that refuses new
+ones and stops running ones. A person who looks at a camera now must not be refused.
+
+## Decision
+
+**One table for both transports.** The socket decides from the device's answers for exact codec
+strings, WebRTC from the offer:
+
+| The stream | The device | Served |
+| --- | --- | --- |
+| H.265 | takes it | as it is |
+| H.265 | does not | converted |
+| H.264 | takes it, or its profile is not known yet | as it is |
+| H.264 | takes the profile at a lower level only | the next lower H.264 stream that fits, else converted |
+| H.264 | takes only Baseline | converted |
+
+**One conversion for equal views.** Both ask for the same shape (`viewEncodeProfile`) through
+`ViewConversions`, so they share one child, and it ends with its last viewer.
+
+**While it starts, the socket shows the camera's best lower H.264 stream the device takes**, and goes
+over at a keyframe of the conversion. The page is told both times.
+
+**While detection is slower than normal, a conversion that would start now starts reduced:** the
+lower stream that fits, else 360 lines at 400 kbit/s. The full one follows by itself. Nobody is
+refused. What runs, who joins it, and the exports to voice assistants and to HomeKit are not touched.
+The signal and the thresholds are those of D1282, judged by the same code
+(`DetectionLoadWatch`): on after three readings over 1.5 times the normal, off after three at 1.2 or
+less. Five minutes without a judgement also end it. A node without detection has no brake.
+
+**A conversion's broker keeps its current GOP,** although it has no pre-buffer: who joins starts at
+its keyframe (D1281) and does not wait for the next one.
+
+Rejected:
+
+- *A lower stream for good instead of a conversion.* It costs nothing, but the person chose a quality
+  and would get a small picture without a way to the one they chose.
+- *Waiting for the conversion with an empty picture.* The lower stream is there at once.
+- *A limit on the number of viewers or conversions.* The same number is nothing on one machine and too
+  much on another, and it holds back people while detection has time to spare.
+- *The length of the detection queue as the signal.* The runner keeps only the newest frame of a camera,
+  so the queue stays short on an overloaded node (D1282). The lost frames say it.
+- *One guard that decides for films and for live pictures.* They run in different processes and give way
+  in different ways: a film is refused or stopped, a live view is reduced. What they share is
+  the judging, and that is one class.
+
+## Consequences
+
+- Detection can be slow for half a minute before a new conversion starts reduced.
+- Films and live conversions react to the same readings. No order between them is enforced: three
+  readings hold back both, three more stop the newest film.
+- The normal is learned when no live conversion ran for a minute. Films that run then are part of it.
+- WebRTC shows the reduced picture without a word on the screen; only the log says it.
+- A conversion runs on the node that holds the camera's source. For a camera of another node both
+  transports show the lower stream that fits, or none.
+- The GOP of a conversion is kept in memory while it runs, 8 MB at most.
+- The thresholds were measured with conversions on a graphics chip.
+  `scripts/hub/live-conversion-times.ts` measures opening times and detection with the live ones.
+
+## Enforcement
+
+`codec-table-both-transports.spec.ts` runs the same table against both transports, and the brake
+on WebRTC. `live-conversions-on-the-broker.spec.ts` uses the real broker: one child for both transports,
+its release, the current GOP, the brake. `live-opener.spec.ts` and `full-picture-later.spec.ts` hold what
+the page is told, `leg-until-full.spec.ts` the change on WebRTC, `detection-brake.spec.ts` the
+readings. No spec proves how long an opening takes: that needs a node and a camera.

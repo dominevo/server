@@ -51,8 +51,11 @@ export const SOUND_WAITING_MAX_BYTES = 64 * 1024
 /** An opener that did not answer by then is not waited for. */
 export const OPENING_MAX_MS = 10_000
 
-/** From the moment the camera is said to be waking: a wake-up alone may take 8 s. */
-export const OPENING_WAKING_MAX_MS = 30_000
+/**
+ * From the moment the page is told why it takes long: a wake-up alone may take 8 s, and so may the
+ * first picture of a conversion, twice when it starts again without video hardware.
+ */
+export const OPENING_WAIT_MAX_MS = 30_000
 
 /**
  * Stream ids are never reused on a connection, so each is remembered. A page that watched this many

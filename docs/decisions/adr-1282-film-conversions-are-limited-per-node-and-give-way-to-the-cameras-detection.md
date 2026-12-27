@@ -9,6 +9,7 @@ applies-to:
   - packages/addon-media-transcode/src/detection-guard.ts
   - packages/addon-media-transcode/src/sessions.ts
   - packages/addon-media-transcode/src/settings.ts
+  - packages/types/src/pipeline/detection-load.ts
   - packages/types/src/capabilities/schemas/orchestrator-metrics.ts
 ---
 

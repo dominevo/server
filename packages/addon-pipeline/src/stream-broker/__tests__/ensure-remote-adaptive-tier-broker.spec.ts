@@ -10,10 +10,11 @@
  * exercises the manager method directly rather than through the WebRTC
  * session facade.
  */
-import { describe, it, expect, vi } from 'vitest'
-import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
+
 import type { AddonApi, CamProfile, IScopedLogger } from '@dominevo/types'
 import { nodePin } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
 import type { IStreamBrokerWithSourceProvider } from '../webrtc/remote-encoded-source-broker.js'
 
 function makeLogger(): IScopedLogger {
@@ -97,7 +98,7 @@ function makeFakeWebrtcServer(): {
     unregisterBroker,
     setProfileTierResolver: vi.fn(),
     setStreamOriginResolver: vi.fn(),
-    setEgressTranscodeProvider: vi.fn(),
+    setViewConversions: vi.fn(),
     setEnsureAdaptiveTierBrokerHook: vi.fn(),
     setLastSessionLeftHook: vi.fn(),
     hasSessionOn: vi.fn(() => false),

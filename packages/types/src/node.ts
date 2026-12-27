@@ -243,3 +243,20 @@ export {
   unitsOfSlots,
 } from './inference/available-devices.js'
 export type { HardwareSlots } from './inference/available-devices.js'
+
+// What gives way to the cameras: the load of a node's detection against its own normal (D1282, D1293).
+export type {
+  CameraLoad,
+  DetectionLoadWatchDeps,
+  LoadJudgement,
+  LoadReading,
+} from './pipeline/detection-load.js'
+export {
+  cameraLoadsOf,
+  DETECTION_BLIND_MS,
+  DETECTION_IN_A_ROW,
+  DETECTION_QUIET_MS,
+  DETECTION_READ_EVERY_MS,
+  DETECTION_ROW_GAP_MS,
+  DetectionLoadWatch,
+} from './pipeline/detection-load.js'

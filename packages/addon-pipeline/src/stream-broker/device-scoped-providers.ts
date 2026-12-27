@@ -1,25 +1,25 @@
-import { type CapCaller, makeSourceBrokerId, rankStreams } from '@dominevo/types'
 import type {
+  BrokerConsumerAttribution,
   CameraStream,
-  ProfileSlot,
   CamProfile,
-  RtspRestreamEntry,
-  ProfileRtspEntry,
-  WebrtcClientHints,
-  WebrtcClientNetwork,
-  WebrtcConnectFailure,
-  WebrtcStreamChoice,
-  WebrtcStreamTarget,
-  WebrtcSessionDebug,
   EncodeProfile,
   PickedCamStream,
   PickStreamPreferences,
   PickStreamRequirements,
+  ProfileRtspEntry,
+  ProfileSlot,
+  RtspRestreamEntry,
   StreamCodec,
-  BrokerConsumerAttribution,
+  WebrtcClientHints,
+  WebrtcClientNetwork,
+  WebrtcConnectFailure,
+  WebrtcSessionDebug,
+  WebrtcStreamChoice,
+  WebrtcStreamTarget,
 } from '@dominevo/types'
+import { type CapCaller, makeSourceBrokerId, rankStreams } from '@dominevo/types'
+import { viewEncodeProfile } from './encode-profile-resolver.js'
 import type { StreamBrokerManager } from './stream-broker/stream-broker-manager.js'
-import { withSourceResolution } from './encode-profile-resolver.js'
 import { WEBRTC_FALLBACK_PROFILE } from './webrtc/webrtc-fallback-profile.js'
 
 // ── pickStream helpers ───────────────────────────────────────────────
@@ -336,6 +336,7 @@ export class CameraStreamsProvider {
  * so frames flow Camera → Broker → RTP → WebRTC with zero re-encoding.
  */
 export { BrokerWebrtcServer } from './webrtc/broker-webrtc-server.js'
+
 import type { BrokerWebrtcServer, DownlinkProbeOutcome } from './webrtc/broker-webrtc-server.js'
 
 export class WebrtcSessionProvider {
@@ -431,7 +432,7 @@ export class WebrtcSessionProvider {
   ): EncodeProfile {
     if (camStreamId === undefined) return WEBRTC_FALLBACK_PROFILE
     const probedSource = this.manager.getCameraStreamProbedParams(deviceId, camStreamId)
-    return withSourceResolution(WEBRTC_FALLBACK_PROFILE, probedSource)
+    return viewEncodeProfile(probedSource)
   }
 
   /**

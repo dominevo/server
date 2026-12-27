@@ -47,3 +47,6 @@ export const SOCKET_CLOSE_GRACE_MS = 3_000
 
 /** A camera of another node that nobody attached to in the end is let go after this. */
 export const UNUSED_SOURCE_RELEASE_MS = 10_000
+
+/** How long an `open` waits for a source to say its codec. Unknown by then, it is served as it is. */
+export const SOURCE_CODEC_MAX_MS = 2_500
