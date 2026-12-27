@@ -7,6 +7,7 @@
 import { EventCategory, type SensorEvent } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeDeviceStateChangedEvent } from '../../__tests__/support/events.js'
+import { LockOpenerIntake } from '../services/lock-opener-intake.js'
 import { NotificationCenter } from '../../notification-center/index.js'
 import type { NcSensorEdgeFacts } from '../../notification-center/sensor-edge-facts.js'
 import {
@@ -130,7 +131,7 @@ describe('a lock operation that lands after its state edge', () => {
       bus.bus.emit(makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', { state, lastChangedAt }))
     word('locked', now - 5000)
     word('unlocked', now)
-    // The command returns AFTER the bolt has moved.
+    // The command was asked for before the bolt moved, and returns AFTER it.
     setTimeout(() => {
       bus.bus.emit({
         id: 'cmd-1',
@@ -142,11 +143,91 @@ describe('a lock operation that lands after its state edge', () => {
           action: 'lock.unlock',
           outcome: 'ok',
           actor: { kind: 'user', userId: 'u-1', username: 'anna', credential: 'session' },
-          at: Date.now(),
+          at: now - 300,
         },
       })
     }, 200)
     await vi.waitFor(() => expect(handed.length).toBeGreaterThan(0), { timeout: 4000 })
-    expect(handed.at(-1)).toEqual({ lockCommandBy: { kind: 'named', name: 'anna' } })
+    expect(await handed.at(-1)?.lockCommandBy).toEqual({ kind: 'named', name: 'anna' })
+  })
+})
+
+/** The alarm's only way to hear a lock is this hand-off (planning#1683). */
+describe('the hand-off of a lock edge, which is the alarm’s', () => {
+  let booted: SensorWiringBooted | undefined
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    if (booted) await booted.addon.shutdown()
+    booted = undefined
+  })
+
+  /** Every edge of the lock as it is handed over: its state word, and how long after `t0`. */
+  async function listen(): Promise<{
+    readonly handed: (readonly [string, number])[]
+    readonly word: (state: string, extra?: Record<string, unknown>) => void
+    readonly booted: SensorWiringBooted
+  }> {
+    const handed: (readonly [string, number])[] = []
+    const t0 = Date.now()
+    vi.spyOn(NotificationCenter.prototype, 'onSensorEventPersisted').mockImplementation((ev) => {
+      const state = Object.entries(ev.value ?? {}).find(([key]) => key === 'state')?.[1]
+      handed.push([String(state), Date.now() - t0])
+    })
+    const wired = await bootSensorWiring({})
+    booted = wired
+    return {
+      handed,
+      booted: wired,
+      word: (state, extra = {}) =>
+        wired.bus.bus.emit(
+          makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', {
+            state,
+            lastChangedAt: Date.now(),
+            ...extra,
+          }),
+        ),
+    }
+  }
+  const states = (handed: readonly (readonly [string, number])[]) => handed.map(([s]) => s)
+
+  it('an opening nobody explains is handed over at once, not after the search for who', async () => {
+    const { handed, word } = await listen()
+    word('locked') // The first reading is what the lock was found in, not an edge.
+    const openedAt = Date.now()
+    word('unlocked')
+    await vi.waitFor(() => expect(handed).toHaveLength(1), { timeout: 4000, interval: 5 })
+    expect(Date.now() - openedAt).toBeLessThan(500)
+  })
+
+  it('an opening and a locking 400 ms later arrive in that order', async () => {
+    const { handed, word, booted: wired } = await listen()
+    word('locked') // The first reading is what the lock was found in, not an edge.
+    // The opening's operation never lands (the settle runs its whole bound); the locking's is there.
+    const now = Date.now()
+    const old = op(alice, now - 60_000)
+    wired.deviceManager.setRuntimeState(LOCK_ID, { 'lock-control': { lastOperation: old } })
+    word('unlocked', { lastOperation: old })
+    await new Promise<void>((resolve) => setTimeout(resolve, 400))
+    word('locked', { lastOperation: { operation: 'lock', at: Date.now(), principal: bob } })
+    await vi.waitFor(() => expect(handed).toHaveLength(2), { timeout: 6000 })
+    expect(states(handed)).toEqual(['unlocked', 'locked'])
+  }, 10_000)
+
+  it.each([
+    ['rejects', () => Promise.reject(new Error('store down'))],
+    [
+      'throws',
+      () => {
+        throw new Error('store down')
+      },
+    ],
+  ])('a search that %s costs the name, never the edge', async (_how, fails) => {
+    vi.spyOn(LockOpenerIntake.prototype, 'commandBy').mockImplementation(fails)
+    const { handed, word } = await listen()
+    word('locked')
+    word('unlocked')
+    await vi.waitFor(() => expect(handed).toHaveLength(1), { timeout: 2000 })
+    expect(states(handed)).toEqual(['unlocked'])
   })
 })

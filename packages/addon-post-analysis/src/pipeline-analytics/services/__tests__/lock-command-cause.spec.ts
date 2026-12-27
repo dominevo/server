@@ -6,8 +6,8 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { type LogLine, makeRecordingLogger } from '../../__tests__/boot-analytics.js'
-import { LOCK_CAUSE_WAIT_MS, lockCommandCause } from '../lock-command-cause.js'
-import { LockCommandMemory } from '../lock-command-memory.js'
+import { LOCK_CAUSE_NAME_MS, LOCK_CAUSE_WAIT_MS, lockCommandCause } from '../lock-command-cause.js'
+import { LOCK_COMMAND_CLOCK_SKEW_MS, LockCommandMemory } from '../lock-command-memory.js'
 import { lockCommandBy, type LockCommandNamePorts } from '../lock-command-names.js'
 
 const LOCK = 5001
@@ -37,10 +37,18 @@ const verdict = (...events: DeviceCommandSettledEvent[]) =>
   memoryOf(...events).causeOf(LOCK, AT).verdict
 
 describe('LockCommandMemory', () => {
-  it('one opening command near the edge is the cause, before or just after it', () => {
+  it('one opening command asked for before the edge is the cause', () => {
     expect(verdict(command())).toBe('one')
-    expect(verdict(command({ action: 'lock.open', at: AT + 300 }))).toBe('one')
+    expect(verdict(command({ action: 'lock.open' }))).toBe('one')
     expect(verdict(command(), command({ at: AT - 200 }))).toBe('one')
+  })
+
+  it('a command asked for after the edge did not cause it, beyond two clocks that disagree', () => {
+    expect(verdict(command({ at: AT + LOCK_COMMAND_CLOCK_SKEW_MS }))).toBe('one')
+    expect(verdict(command({ at: AT + LOCK_COMMAND_CLOCK_SKEW_MS + 1 }))).toBe('none')
+    // Nor does it put the one before it in doubt.
+    expect(verdict(command(), command({ actor: block, at: AT + 300 }))).toBe('one')
+    expect(verdict(command(), command({ action: 'lock.lock', at: AT + 300 }))).toBe('one')
   })
 
   it('an old command, a failed one, one that locks, or another lock is no cause', () => {
@@ -63,6 +71,15 @@ describe('LockCommandMemory', () => {
     const memory = memoryOf(command({ at: AT - 6000 }))
     memory.locked(LOCK, AT - 3000)
     expect(memory.causeOf(LOCK, AT).verdict).toBe('none')
+    // A call that ended only after the locking still belongs to the opening before it.
+    memory.record(command({ at: AT - 6000, actor: block }))
+    expect(memory.causeOf(LOCK, AT).verdict).toBe('none')
+  })
+
+  it('locking again does not take the cause from the opening before it', () => {
+    const memory = memoryOf(command())
+    memory.locked(LOCK, AT + 400)
+    expect(memory.causeOf(LOCK, AT).verdict).toBe('one')
   })
 })
 
@@ -101,6 +118,17 @@ describe('lockCommandBy', () => {
   it('an id is never a name', async () => {
     const failing = names({ accountNames: down, addonNames: down, blockNames: down })
     expect(await lockCommandBy(anna, failing)).toEqual({ kind: 'named', name: 'anna' })
+    expect(await lockCommandBy({ ...anna, username: anna.userId }, failing)).toBeNull()
+    expect(
+      await lockCommandBy(
+        {
+          kind: 'addon',
+          addonId: 'bridge',
+          onBehalf: { source: 'homeassistant', principalId: 'p-9', principalName: 'p-9' },
+        },
+        names(),
+      ),
+    ).toEqual({ kind: 'named', name: 'Voice bridge' })
     expect(await lockCommandBy(block, failing)).toEqual({ kind: 'automation' })
     expect(await lockCommandBy({ kind: 'addon', addonId: 'other' }, names())).toBeNull()
     expect(await lockCommandBy({ kind: 'node', nodeId: 'n-1' }, names())).toBeNull()
@@ -147,7 +175,7 @@ describe('lockCommandCause', () => {
 
   it('a command that settles just after the edge is waited for', async () => {
     const memory = new LockCommandMemory()
-    const { by } = await run(opened(), memory, () => memory.record(command({ at: AT + 150 })))
+    const { by } = await run(opened(), memory, () => memory.record(command({ at: AT - 150 })))
     expect(by).toEqual({ kind: 'named', name: 'Anna B' })
   })
 
@@ -167,6 +195,24 @@ describe('lockCommandCause', () => {
     const known = await run(opened(), memoryOf(command()))
     expect(JSON.stringify(known.logs)).not.toMatch(/anna/i)
   })
+
+  it('a name that never comes costs the name, after its own second', async () => {
+    let clock = AT
+    const answer = await lockCommandCause(
+      {
+        causeOf: () => memoryOf(command()).causeOf(LOCK, AT),
+        nameOf: () => new Promise(() => undefined),
+        sleep: async (ms) => {
+          clock += ms
+        },
+        now: () => clock,
+        logger: makeRecordingLogger([]),
+      },
+      { deviceId: LOCK, value: opened(), eventTs: AT, startedAt: AT },
+    )
+    expect(answer).toBeNull()
+    expect(clock - AT).toBe(LOCK_CAUSE_NAME_MS)
+  }, 1_000)
 
   it('locking, or a word on the way, asks nothing', async () => {
     for (const state of ['locked', 'unlocking', 'jammed']) {

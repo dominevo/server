@@ -2,7 +2,8 @@
  * WHO OPENED THE LOCK, in one answer (planning#1683): `{{openedBy}}` and the default title of a
  * lock's opening. The lock's own user first; else the one command sent through the hub that
  * explains the opening; else how it was opened; else that it is not known. Frozen on the outbox
- * row without a language and worded from the catalog at render. No account id, credential index
+ * row without a language and worded from the catalog at render; a command found after the
+ * row was queued replaces "how" and "not known" before it is sent. No account id, credential index
  * or token is ever part of it.
  */
 import type { DevicePrincipal, DevicePrincipalMethod } from '@dominevo/types'
@@ -40,16 +41,18 @@ export interface NcLockOpeningFacts {
   /** A notice about a lock still open is not an opening. */
   readonly sensorDwell?: unknown
   readonly lockPrincipal?: DevicePrincipal | null
-  readonly lockCommandBy?: NcLockCommandBy
 }
 
 /** The outbox field an opening freezes; nothing on any other row. */
-export function frozenLockOpener(subject: NcLockOpeningFacts): {
+export function frozenLockOpener(
+  subject: NcLockOpeningFacts,
+  commandBy?: NcLockCommandBy,
+): {
   readonly lockOpener?: NcLockOpener
 } {
   if (subject.sensorKind !== 'lock' || subject.sensorRaised !== true) return {}
   if (subject.sensorDwell !== undefined) return {}
-  return { lockOpener: lockOpenerOf(subject.lockPrincipal, subject.lockCommandBy) }
+  return { lockOpener: lockOpenerOf(subject.lockPrincipal, commandBy) }
 }
 
 /** `{{openedBy}}`; empty on a row that is not a lock's opening. */

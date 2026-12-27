@@ -954,7 +954,14 @@ and both editors say "opens" / "locks" when the rule is about locks only.
   as `'neither'`. The latch pulled more than 30 s after an unlock is somebody opening again. Rows,
   and rules that name no edge, still get every word.
 - **Actions.** The locking edge runs `onTrigger`, never `onTriggerOff`: that is what lock rules did
-  before they had an edge. The alarm reads its own `sensorEdge`, untouched.
+  before they had an edge.
+- **The alarm.** It hears a lock through the same hand-off as the rules, by its own readings
+  (`observeOpeningEvent`, `observeLockEvent`: neither the edge above nor `repeated` changes them), and
+  an alarm rule is one of the rules. So the hand-off waits for no name: the search for who opened the
+  lock travels beside the edge and only the text of a notification waits for it (below). What the
+  hand-off does wait for, as before, is the operation of the lock itself (2 s at most, "The race") and
+  the camera's picture. The edges of ONE lock are handed over in the order they were seen
+  (`lock-edge-order.ts`): an edge waits for the one before it, 10 s at most.
 
 ## Who operated a lock — `lockUsers`, `lockMethods` (planning#1234)
 
@@ -990,11 +997,16 @@ read one answer, frozen as `lockOpener` (`lock-opener.ts`): the lock's own user 
 else the command sent through the hub that explains the opening, else the method (each has its own
 sentence, `lock.opened.<method>.title`), else that it is not known. The command comes from
 `DeviceCommandSettled`, kept in memory (`lock-command-memory.ts`), and is asked for only when the lock
-names no user and no way used at the door. It counts only inside the same 10 s window, when it opened
-and succeeded, and when it is the only candidate: two people, or a failed or a locking command after
-it, is a doubt and reads as not known; a lock that locked has used up what came before. An opening
-nobody explains waits at most 1 s from its edge, while the pictures are taken. An actor is shown by
-display name, never by id. There is no condition on the service: `lockUsers` and `lockMethods` judge
+names no user and no way used at the door. It counts only when it was asked for BEFORE the edge (100 ms
+of clock difference allowed), inside the same 10 s window, when its call returned without a failure, and
+when it is the only candidate: two people, or a failed or a locking command after it, is a doubt and
+reads as not known; a lock that locked has used up what came before. The outcome is the call's own
+for every caller, an addon in its own process included; that the lock obeyed is what the edge says.
+The search takes 1 s from the edge, and 1 s more for the name. Meanwhile the row is already in the
+outbox, held back from the drain (`lock-opener-wait.ts`, 3 s at most) with the later rows of the same
+lock behind it, so "locked" is never told before "opened"; the push of an alarm intrusion is never
+held. A search that fails or is late costs the name only. An actor is shown by display name, never
+by id. There is no condition on the service: `lockUsers` and `lockMethods` judge
 what the lock said.
 
 **Names.** The addon that owns the lock keeps Dominevo's name per user slot and puts it on the

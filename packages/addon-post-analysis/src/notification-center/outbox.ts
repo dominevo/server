@@ -1092,6 +1092,8 @@ export interface NcOutboxDeps extends DurableKindDeps {
    * never delivered or retried. A rule list that is not loaded must answer `false` (D49).
    */
   readonly ruleGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
+  /** Rows whose text is not complete yet (`lock-opener-wait.ts`): skipped by the drain meanwhile. */
+  readonly textHold?: NcOutboxTextHold
   /**
    * `true` when the addon that raised this row was DEFINITELY removed from the hub
    * (planning#1504). Asked at every attempt of a raised row only: such a row ends `dead`,
@@ -1119,6 +1121,13 @@ export interface NcOutboxDeps extends DurableKindDeps {
   readonly onSent?: (entry: NcOutboxEntry) => Promise<void>
   /** The row `id` is in the store, by this call or an earlier one. Synchronous; never throws. */
   readonly onStored?: (id: string, input: NcOutboxEnqueueInput) => void
+}
+
+/** What keeps a queued row back until its text is known. Its owner bounds every hold. */
+export interface NcOutboxTextHold {
+  readonly holds: (entry: NcOutboxEntry) => boolean
+  /** The row with what is known by now; the same row when nothing is. */
+  readonly worded: (entry: NcOutboxEntry) => NcOutboxEntry
 }
 
 /** One raised key of one addon, as the cancels in progress are held by. */
@@ -1286,6 +1295,7 @@ export class NcOutbox {
   /** A summary that just went terminal, for the members resolved in the same breath. */
   private readonly justSettled = new Map<string, SummaryState>()
   private readonly onSent: NcOutboxDeps['onSent']
+  private readonly textHold: NcOutboxTextHold | null
   private readonly onStored: NcOutboxDeps['onStored']
   /**
    * Has {@link load} landed?
@@ -1315,6 +1325,7 @@ export class NcOutbox {
     this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
     this.targetSentOnce = deps.targetSentOnce ?? ((): boolean => false)
     this.ruleGone = deps.ruleGone ?? ((): boolean => false)
+    this.textHold = deps.textHold ?? null
     this.raiseSourceGone = deps.raiseSourceGone ?? ((): boolean => false)
     this.prepareDrain = deps.prepareDrain ?? null
     this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
@@ -1945,7 +1956,8 @@ export class NcOutbox {
       await this.persist(entry)
       this.failedEnqueueIds.delete(id)
       this.knownIds.add(id)
-      this.pending.set(id, entry)
+      // The answer it waits for may have come during the write.
+      this.pending.set(id, this.textHold?.worded(entry) ?? entry)
       return { id, status: 'queued' }
     } catch (err) {
       // The id stays UNKNOWN: remembering it made the producer's next attempt a "duplicate"
@@ -2297,6 +2309,19 @@ export class NcOutbox {
     return bytes
   }
 
+  /**
+   * A text hold ended: the waiting rows take what is known now, in memory (the row is written
+   * with it when it is sent). A row already in flight keeps the text it left with.
+   */
+  rewordPending(): void {
+    if (this.textHold === null) return
+    for (const entry of [...this.pending.values()]) {
+      if (this.inFlight.has(entry.id)) continue
+      const worded = this.textHold.worded(entry)
+      if (worded !== entry) this.pending.set(entry.id, worded)
+    }
+  }
+
   /** Resolves when every attempt started so far has finished (tests, shutdown). */
   async idle(): Promise<void> {
     while (this.running.size > 0) await Promise.all([...this.running])
@@ -2453,6 +2478,7 @@ export class NcOutbox {
     const lanes = new Map<string, NcOutboxEntry[]>()
     for (const entry of this.pending.values()) {
       if (entry.nextAttemptAt > now || !isLaneRow(entry) || this.inFlight.has(entry.id)) continue
+      if (this.textHold?.holds(entry) === true) continue
       const key = laneKey(entry)
       const lane = lanes.get(key)
       if (lane === undefined) lanes.set(key, [entry])

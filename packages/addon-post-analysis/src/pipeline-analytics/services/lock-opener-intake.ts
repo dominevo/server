@@ -1,11 +1,13 @@
 /**
  * The door between the bus and "who opened the lock" (planning#1683): it hears the settled
- * commands and the lock's own edges, and answers for one opening. The judgement is
+ * commands and the lock's own edges, and answers for one opening. The answer is a promise beside
+ * the edge: the edge itself is handed over without it. The judgement is
  * `lock-command-memory.ts`, the wait `lock-command-cause.ts`, the names `lock-command-names.ts`.
  */
 import {
   type AddonApi,
   DeviceCommandSettledEventSchema,
+  errMsg,
   EventCategory,
   type IScopedLogger,
   sensorRaisedOf,
@@ -49,6 +51,26 @@ export class LockOpenerIntake {
     if (sensorRaisedOf('lock', sensorSliceRecord(data.slice)) === false) {
       this.commands.locked(data.deviceId, eventTs)
     }
+  }
+
+  /**
+   * The search for who opened the lock, started now: `undefined` when this change is not an
+   * opening. It is bounded, and a failure of any kind is a missing name, said once.
+   */
+  whoOpened(change: LockChange): Promise<NcLockCommandBy | null> | undefined {
+    const { deviceId, capName, slice } = change.data
+    if (capName !== LOCK_CAP) return undefined
+    if (sensorRaisedOf('lock', sensorSliceRecord(slice)) !== true) return undefined
+    const { logger } = this.ports()
+    return Promise.resolve()
+      .then(() => this.commandBy(change))
+      .catch((err: unknown) => {
+        logger.warn('who opened the lock could not be looked up - told without a name', {
+          tags: { deviceId },
+          meta: { error: errMsg(err) },
+        })
+        return null
+      })
   }
 
   /** The command behind this change, or `null`: not a lock's opening, or nothing certain. */

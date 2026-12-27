@@ -4,6 +4,7 @@
  */
 
 import { observeLockEvent } from './alarm-locks.js'
+import type { NcLockOpenerWait } from './lock-opener-wait.js'
 import { alarmOpeningFromSensorEvent } from './alarm/alarm-openings.js'
 import type { NcObserveOpeningResult } from './alarm/alarm-panel-device.js'
 import { NO_MATCH_REPORT_INTERVAL_MS } from './build-entries.js'
@@ -117,6 +118,7 @@ export interface LiveIntakeHost {
   readonly lastLinkedMutedReportAt: Map<number, number>
   readonly linkedMutedSuppressed: Map<number, number>
   readonly linkedStills: NcLinkedStillShelf | null
+  readonly lockOpenerWait: Pick<NcLockOpenerWait, 'note'>
   readonly logger: IScopedLogger
   readonly now: () => number
   observeOpeningEvent(event: SensorEvent): NcObserveOpeningResult
@@ -208,6 +210,7 @@ export function onSensorEventPersisted(
   // fires on that same open reaches the panel through the evaluation below.
   // Lifting after it would leave the first real intrusion refused.
   const lifted = host.observeOpeningEvent(event)
+  host.lockOpenerWait.note(event, edge?.lockCommandBy)
   host.consumeEvent(incomingFromSensorEvent(event, markerTrackId, undefined, [], edge))
   host.announceLiftAfterEvaluation(lifted, event)
 }
@@ -232,6 +235,7 @@ export function onSensorEventPersisted(
 export function onSensorEvent(host: LiveIntakeHost, input: NcSensorEventInput): void {
   // BEFORE the evaluation, for the reason `onSensorEventPersisted` gives.
   const lifted = host.observeOpeningEvent(input.event)
+  host.lockOpenerWait.note(input.event, input.edge?.lockCommandBy)
   const shown = host.unmutedCameras(input.linkedCameraIds)
   const muted = input.linkedCameraIds.filter((id) => !shown.includes(id))
   const primary = shown[0] ?? input.event.sourceDeviceId
@@ -490,6 +494,7 @@ export function onUnownedSensorEvent(
   edge?: NcSensorEdgeFacts,
 ): void {
   const lifted = host.observeOpeningEvent(event)
+  host.lockOpenerWait.note(event, edge?.lockCommandBy)
   host.consumeEvent(incomingFromUnownedSensorEvent(event, linkedCameraIds, edge))
   host.announceLiftAfterEvaluation(lifted, event)
 }

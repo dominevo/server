@@ -2,7 +2,12 @@
 import type { DevicePrincipal, SensorEvent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { buildTemplateVars, renderRowTitle } from '../dispatcher.js'
-import { frozenLockOpener, lockOpenerOf, type NcLockOpener } from '../lock-opener.js'
+import {
+  frozenLockOpener,
+  lockOpenerOf,
+  type NcLockCommandBy,
+  type NcLockOpener,
+} from '../lock-opener.js'
 import type { NcOutboxEntry } from '../outbox.js'
 import { subjectFromSensorEvent } from '../rule-engine.js'
 import type { NcSensorEdgeFacts } from '../sensor-edge-facts.js'
@@ -29,10 +34,14 @@ const change = (state: string, who: DevicePrincipal | null = null): SensorEvent 
   },
   timestamp: AT,
 })
-const openerOf = (ev: SensorEvent, edge?: NcSensorEdgeFacts): NcLockOpener | undefined =>
-  frozenLockOpener(subjectFromSensorEvent(ev, undefined, undefined, edge)).lockOpener
+const openerOf = (
+  ev: SensorEvent,
+  commandBy?: NcLockCommandBy,
+  edge?: NcSensorEdgeFacts,
+): NcLockOpener | undefined =>
+  frozenLockOpener(subjectFromSensorEvent(ev, undefined, undefined, edge), commandBy).lockOpener
 
-const service: NcSensorEdgeFacts = { lockCommandBy: { kind: 'named', name: 'Voice bridge' } }
+const service: NcLockCommandBy = { kind: 'named', name: 'Voice bridge' }
 
 describe('who opened it', () => {
   it('the lock user first, then the command, then the method, then unknown', () => {
@@ -44,7 +53,7 @@ describe('who opened it', () => {
       kind: 'slot',
       slot: 3,
     })
-    expect(openerOf(change('unlocked', principal({})), service)).toEqual(service.lockCommandBy)
+    expect(openerOf(change('unlocked', principal({})), service)).toEqual(service)
     expect(openerOf(change('unlocked', principal({ method: 'manual' })))).toEqual({
       kind: 'method',
       method: 'manual',
@@ -57,7 +66,7 @@ describe('who opened it', () => {
 
   it('only on an opening: not when it locks, not on a second edge, not on "still open"', () => {
     expect(openerOf(change('locked', principal({ name: 'Anna' })))).toBeUndefined()
-    expect(openerOf(change('unlocked'), { repeated: true })).toBeUndefined()
+    expect(openerOf(change('unlocked'), undefined, { repeated: true })).toBeUndefined()
     const subject = subjectFromSensorEvent(change('unlocked'))
     expect(frozenLockOpener({ ...subject, sensorDwell: { phase: 'start' } })).toEqual({})
   })

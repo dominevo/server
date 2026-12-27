@@ -173,6 +173,7 @@ import {
 } from '../shared/display-palette-painter.js'
 import { MotionEpisodeTracker } from './motion-episode-tracker.js'
 import { cutFormerOwnerRows } from './sensor-events-owner-cut.js'
+import { LockEdgeOrder, type LockEdgePlace } from './services/lock-edge-order.js'
 import { LockOpenerIntake, lockCommandNamePorts } from './services/lock-opener-intake.js'
 import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-operation-settle.js'
 
@@ -1290,6 +1291,17 @@ interface OccupancyHoldFrameArgs {
   readonly frameHeight: number
   readonly zones: readonly Zone[]
   readonly minOverlap: number
+}
+
+/** One change of a sensor past the transition gate, with the stores it is written to. */
+interface SensorEdgeIngest {
+  readonly received: SensorStateChangedData
+  readonly timestamp: number
+  readonly store: SensorEventStore
+  readonly cache: LinkedCamerasCache
+  readonly seen: NcSensorEdgeFacts
+  /** A lock's edge: resolves when the lock's earlier edges were handed over. */
+  readonly turn: LockEdgePlace['turn'] | undefined
 }
 
 interface LinkedSensorHandOff {
@@ -12007,6 +12019,8 @@ export default class PipelineAnalyticsAddon
     }
   }
 
+  private readonly lockEdges = new LockEdgeOrder()
+
   /** Who opened a lock through the hub (planning#1683). */
   private readonly lockOpeners = new LockOpenerIntake(() => ({
     names: lockCommandNamePorts(this.ctx.api),
@@ -12087,9 +12101,22 @@ export default class PipelineAnalyticsAddon
     if (store === null || cache === null) return
     const transition = await this.sensorSliceTransition(received)
     if (!transition.changed) return
-    const startedAt = Date.now()
     this.lockOpeners.onEdge(received, timestamp)
     const seen: NcSensorEdgeFacts = transition.repeated === true ? { repeated: true } : {}
+    // The edges of one lock are handed over in the order they were seen (planning#1683).
+    const place =
+      received.capName === 'lock-control' ? this.lockEdges.enter(received.deviceId) : undefined
+    try {
+      await this.ingestSensorEdge({ received, timestamp, store, cache, seen, turn: place?.turn })
+    } finally {
+      place?.leave()
+    }
+  }
+
+  /** One change that passed the gate: its pictures, its rows, its markers, and the hand-off. */
+  private async ingestSensorEdge(input: SensorEdgeIngest): Promise<void> {
+    const { received, timestamp, store, cache, seen } = input
+    const startedAt = Date.now()
     // A lock's operation can land a moment AFTER its state edge: the settle runs ALONGSIDE
     // the camera capture below (capture never reads the operation) and only the rows and the
     // rule evaluation wait for it, so the rules judge the user who acted (planning#1234).
@@ -12255,13 +12282,15 @@ export default class PipelineAnalyticsAddon
         )
       }
     }
-    // A lock that names nobody may have been opened through the hub (planning#1683). Asked here,
-    // after the rows and the pictures, so the short wait for a late command rarely adds any.
+    await input.turn?.()
+    // A lock that names nobody may have been opened through the hub (planning#1683). The search is
+    // started here and NOT awaited: this hand-off is the alarm's only way to hear the lock, and
+    // only the text of a notification waits for the name (`lock-opener-wait.ts`).
     const lockCommandBy =
       seen.repeated === true
-        ? null
-        : await this.lockOpeners.commandBy({ data, eventTs: timestamp, startedAt })
-    const edge: NcSensorEdgeFacts = lockCommandBy === null ? seen : { ...seen, lockCommandBy }
+        ? undefined
+        : this.lockOpeners.whoOpened({ data, eventTs: timestamp, startedAt })
+    const edge: NcSensorEdgeFacts = lockCommandBy === undefined ? seen : { ...seen, lockCommandBy }
     // NC device-event trigger (D-2), now carrying the marker the press just
     // produced as its media owner. The id is passed whether or not the marker
     // got its picture: it is the provenance of this notification either way,

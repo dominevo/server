@@ -258,6 +258,7 @@ import {
   NcGroupStore,
 } from './grouped/nc-group-store.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
+import { NcLockOpenerWait } from './lock-opener-wait.js'
 import { isLinkedStillId, NcLinkedStillShelf, type NcLinkedStills } from './linked-stills.js'
 import { NcNames, NcNodeNames } from './node-names.js'
 import { updateBlocks, withPackageNames } from './update-list.js'
@@ -553,6 +554,8 @@ export class NotificationCenter implements NcEventConsumer {
   private readonly raiseProvider: NcRaiseProvider | null
   private readonly rules: NcRuleStore
   private readonly outbox: NcOutbox
+  /** The text of a lock's opening waits for who opened it; nothing else does (planning#1683). */
+  private readonly lockOpenerWait = new NcLockOpenerWait(() => this.outbox.rewordPending())
   private readonly dispatcher: NcDispatcher
   private readonly deps: NotificationCenterDeps
   private readonly now: () => number
@@ -1776,6 +1779,7 @@ export class NotificationCenter implements NcEventConsumer {
       targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
+      textHold: this.lockOpenerWait,
       ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry, this.logger.child('outbox')),
       onSent: (entry) => this.inboxCenter?.onSent(entry) ?? Promise.resolve(),
       onStored: (id, input) => this.noteSaidImages(id, input),
@@ -2455,6 +2459,7 @@ export class NotificationCenter implements NcEventConsumer {
       get linkedStills() {
         return self.linkedStills
       },
+      lockOpenerWait: self.lockOpenerWait,
       get logger() {
         return self.logger
       },

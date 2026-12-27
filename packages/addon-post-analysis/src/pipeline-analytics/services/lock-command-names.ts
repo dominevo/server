@@ -20,6 +20,11 @@ function named(name: string | undefined): NcLockCommandBy | null {
   return text === '' ? null : { kind: 'named', name: text }
 }
 
+/** The name an actor came with, unless it is the id standing in for a missing one. */
+function notTheId(name: string | undefined, id: string): string | undefined {
+  return name?.trim() === id ? undefined : name
+}
+
 const AN_AUTOMATION: NcLockCommandBy = { kind: 'automation' }
 
 /** A failed read is a missing name, never a missing notification. */
@@ -36,7 +41,9 @@ export async function lockCommandBy(
 ): Promise<NcLockCommandBy | null> {
   switch (actor.kind) {
     case 'user':
-      return named((await lookUp(ports.accountNames, actor.userId)) ?? actor.username)
+      return named(
+        (await lookUp(ports.accountNames, actor.userId)) ?? notTheId(actor.username, actor.userId),
+      )
     case 'action': {
       const byAction = named(await lookUp(ports.actionNames, actor.actionId))
       if (byAction !== null) return byAction
@@ -49,7 +56,8 @@ export async function lockCommandBy(
         return named(await lookUp(ports.blockNames, blockId)) ?? AN_AUTOMATION
       }
       return (
-        named(actor.onBehalf?.principalName) ?? named(await lookUp(ports.addonNames, actor.addonId))
+        named(notTheId(actor.onBehalf?.principalName, actor.onBehalf?.principalId ?? '')) ??
+        named(await lookUp(ports.addonNames, actor.addonId))
       )
     }
     case 'scheduler':

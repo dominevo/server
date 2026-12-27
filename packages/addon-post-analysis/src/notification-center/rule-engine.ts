@@ -877,7 +877,6 @@ export function subjectFromSensorEvent(
     ...(sensorRaised !== undefined ? { sensorRaised } : {}),
     ...(sensorState !== undefined ? { sensorState } : {}),
     ...(lockPrincipal !== undefined ? { lockPrincipal } : {}),
-    ...(edge?.lockCommandBy !== undefined ? { lockCommandBy: edge.lockCommandBy } : {}),
     ...(eventPrincipal !== null ? { eventPrincipal } : {}),
     // ONE evaluation for the whole linked set (ADR 0632): every camera it
     // shows, primary first — the same shape the unowned subject uses.
