@@ -19,13 +19,14 @@
 import * as path from 'node:path'
 import { setTimeout as rest } from 'node:timers/promises'
 import { createHubClient, type HubClient, resolveHubTls } from '@dominevo/develop'
-import { ProfileSlotSchema } from '@dominevo/types'
+import { type EgressTranscodeRequest, ProfileSlotSchema } from '@dominevo/types'
 import { MEDIA_SOCKET_ROUTE, MEDIA_SUBPROTOCOL } from '@dominevo/types/media-protocol'
 import WebSocket from 'ws'
 import { z } from 'zod'
 import { viewEncodeProfile } from '../../packages/addon-pipeline/src/stream-broker/encode-profile-resolver.js'
 import { buildTranscodeEgressRequest } from '../../packages/addon-pipeline/src/stream-broker/webrtc/transcode-egress-leg.js'
 import { resolveHubAuth } from './credentials.mjs'
+import { Holding, letGoOnSignal } from './holding.js'
 import {
   type Detection,
   DetectionSchema,
@@ -36,7 +37,9 @@ import { type Opening, type OpeningSocket, openWithoutH265 } from './live-openin
 
 const OPENING_MAX_MS = 30_000
 const ProfileSchema = z.enum(['high', 'mid', 'low'])
-const EgressSchema = z.object({ pipelineKey: z.string(), transcoded: z.boolean() })
+/** Read first and alone: whatever else the hub answers, this one can be released. */
+const HeldSchema = z.looseObject({ pipelineKey: z.string() })
+const EgressSchema = z.object({ transcoded: z.boolean() })
 type Profile = z.infer<typeof ProfileSchema>
 
 interface Args {
@@ -128,8 +131,32 @@ const closeIt = (opening: Opening): void => {
   if (opening.kind === 'open') opening.close()
 }
 
+/** Acquires, measures and releases. It is released too when the script is stopped meanwhile. */
+export function acquireAsToday(
+  client: Pick<HubClient, 'call'>,
+  request: EgressTranscodeRequest,
+  holding: Holding,
+): Promise<{ readonly ms: number; readonly transcoded: boolean }> {
+  const askedAt = performance.now()
+  return holding.using(
+    async () =>
+      HeldSchema.parse(await client.call('POST', 'streamBroker.acquireEgressTranscode', request)),
+    ({ pipelineKey }) =>
+      client.call('POST', 'streamBroker.releaseEgressTranscode', { pipelineKey }),
+    (answer) => {
+      const ms = performance.now() - askedAt
+      return { ms, transcoded: EgressSchema.parse(answer).transcoded }
+    },
+  )
+}
+
 /** What the WebRTC view asks for, up to the first packet of the conversion. */
-async function today(client: HubClient, camera: number, profile: Profile): Promise<Round> {
+async function today(
+  client: HubClient,
+  camera: number,
+  profile: Profile,
+  holding: Holding,
+): Promise<Round> {
   const slots = z
     .array(ProfileSlotSchema)
     .parse(await client.call('GET', 'streamBroker.listAllProfileSlots'))
@@ -144,11 +171,7 @@ async function today(client: HubClient, camera: number, profile: Profile): Promi
     ...{ deviceId: camera, camStreamId, sessionId: 'live-conversion-times' },
     profile: viewEncodeProfile(video && { video, audio: 'passthrough' }),
   })
-  const askedAt = performance.now()
-  const answer = await client.call('POST', 'streamBroker.acquireEgressTranscode', request)
-  const ms = performance.now() - askedAt
-  const { pipelineKey, transcoded } = EgressSchema.parse(answer)
-  await client.call('POST', 'streamBroker.releaseEgressTranscode', { pipelineKey })
+  const { ms, transcoded } = await acquireAsToday(client, request, holding)
   const note = transcoded ? 'first packet' : 'copied, not converted'
   return { camera, what: 'today', firstMs: null, fullMs: ms, note }
 }
@@ -161,6 +184,12 @@ async function main(): Promise<void> {
   const detection = async (): Promise<Detection> =>
     DetectionSchema.parse(await client.call('GET', 'pipelineRunner.getAllCameraMetrics'))
   const { profile, cameras, restMs, holdMs } = args
+  const holding = new Holding()
+  letGoOnSignal(holding, {
+    signals: process,
+    exit: (code) => process.exit(code),
+    failed: (why) => void process.stderr.write(`${why}\n`),
+  })
   const asked = (camera: number) => ({ camera, profile, maxMs: OPENING_MAX_MS })
   const progress = (line: string): void => void process.stderr.write(`${line}\n`)
 
@@ -188,7 +217,7 @@ async function main(): Promise<void> {
       closeIt(warm.opening)
       closeIt(cold.opening)
       await rest(restMs)
-      add(await today(client, camera, profile))
+      add(await today(client, camera, profile, holding))
       await rest(restMs)
     }
   }

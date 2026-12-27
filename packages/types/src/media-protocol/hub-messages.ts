@@ -44,8 +44,15 @@ const servedPicture = {
   /** `null` for a file that has no quality of its own. */
   served: openWordSchema(CamProfileSchema.options).nullable(),
   codecPath: openWordSchema(['as-is', 'lower-stream', 'converted']),
-  /** Smaller than asked for a while: the full quality comes back by itself. */
-  reduced: openWordSchema(['detection-busy', 'conversion-starting']).nullable(),
+  /**
+   * Smaller than asked. `detection-busy`, `conversion-starting`: for a while, the full quality comes by
+   * itself. `conversion-failed`: for as long as this stream is open.
+   */
+  reduced: openWordSchema([
+    'detection-busy',
+    'conversion-starting',
+    'conversion-failed',
+  ]).nullable(),
 }
 
 const SilenceReasonSchema = openWordSchema([

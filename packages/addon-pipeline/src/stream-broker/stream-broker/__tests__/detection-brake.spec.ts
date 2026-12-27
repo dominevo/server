@@ -1,12 +1,20 @@
 /** A conversion that starts now gives way when detection is slow, and nobody waits for ever (D1293). */
-import { type CameraLoad, DETECTION_BLIND_MS, DETECTION_READ_EVERY_MS } from '@dominevo/types/node'
+import {
+  type CameraLoad,
+  DETECTION_BLIND_MS,
+  DETECTION_IN_A_ROW,
+  DETECTION_READ_EVERY_MS,
+  DETECTION_ROW_GAP_MS,
+} from '@dominevo/types/node'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
 import { linesOf } from '../../media-session/__tests__/fixtures/session-rig.js'
-import { DetectionBrake } from '../detection-brake.js'
+import { DetectionBrake, NOT_SLOW_IN_A_ROW } from '../detection-brake.js'
 
 const ON = 'live conversions start reduced: detection is slower than normal'
 const OFF = 'live conversions start in full again'
+const NO_NORMAL =
+  'live conversions have no brake yet: one has run since before the normal was known'
 
 describe('the brake of live conversions', () => {
   let clock: number
@@ -101,6 +109,68 @@ describe('the brake of live conversions', () => {
     // It is still the node's normal: slow again is on again.
     await readings(3, 90)
     expect(brake.on).toBe(true)
+  })
+
+  it('goes off when detection is not slow for two minutes, though a conversion runs all the time', async () => {
+    await readings(3, 50)
+    running = 1
+    await readings(3, 90)
+    // 1.3 times the normal: neither slow nor calm, and nothing is learned while one runs.
+    await readings(NOT_SLOW_IN_A_ROW - 1, 65)
+    expect(brake.on).toBe(true)
+    await readings(1, 65)
+    expect(brake.on).toBe(false)
+    expect(linesOf(logger, OFF)).toHaveLength(1)
+  })
+
+  it('a slow reading begins those two minutes again', async () => {
+    await readings(3, 50)
+    running = 1
+    await readings(3, 90)
+    await readings(NOT_SLOW_IN_A_ROW - 1, 65)
+    await readings(1, 90)
+    await readings(NOT_SLOW_IN_A_ROW - 1, 65)
+    expect(brake.on).toBe(true)
+  })
+
+  it('an engine that answers nothing at all is slow, with no normal to compare with', async () => {
+    running = 1
+    await readings(1, 50)
+    for (let i = 0; i < DETECTION_IN_A_ROW; i += 1) {
+      expect(brake.on).toBe(false)
+      clock += DETECTION_READ_EVERY_MS
+      cameras = cameras.map((camera) => ({ ...camera, unanswered: camera.unanswered + 10 }))
+      await brake.look()
+    }
+    expect(brake.on).toBe(true)
+  })
+
+  it('readings far apart are not in a row', async () => {
+    await readings(3, 50)
+    running = 1
+    await readings(2, 90)
+    clock += DETECTION_ROW_GAP_MS
+    await readings(1, 90)
+    expect(brake.on).toBe(false)
+    await readings(2, 90)
+    expect(brake.on).toBe(true)
+  })
+
+  it('says once that it cannot judge, when a conversion ran from the start', async () => {
+    running = 1
+    await readings(1 + DETECTION_BLIND_MS / DETECTION_READ_EVERY_MS, 500)
+    expect(linesOf(logger, NO_NORMAL)).toHaveLength(0)
+    await readings(20, 500)
+    expect(linesOf(logger, NO_NORMAL)).toHaveLength(1)
+    expect(brake.on).toBe(false)
+  })
+
+  it('a stopped one is not started again', async () => {
+    const read = vi.fn(async () => cameras)
+    const stopped = new DetectionBrake({ read, running: () => 0, logger, now: () => clock })
+    stopped.stop()
+    stopped.start()
+    expect(read).not.toHaveBeenCalled()
   })
 
   it('a wait that is given up, and one that the end of the addon finds, end', async () => {

@@ -43,14 +43,19 @@ strings, WebRTC from the offer:
 over at a keyframe of the conversion. The page is told both times.
 
 **While detection is slower than normal, a conversion that would start now starts reduced:** the
-lower stream that fits, else 360 lines at 400 kbit/s. The full one follows by itself. Nobody is
-refused. What runs, who joins it, and the exports to voice assistants and to HomeKit are not touched.
+lower stream that fits, else 360 lines at 400 kbit/s. The full one follows by itself; when it fails, the
+socket says `conversion-failed` with the 360 lines, which stay until the stream is closed. Nobody is
+refused. A camera whose conversion is that small anyway is not reduced. What runs, who joins it, and
+the exports to voice assistants and to HomeKit are not touched.
 The signal and the thresholds are those of D1282, judged by the same code
 (`DetectionLoadWatch`): on after three readings over 1.5 times the normal, off after three at 1.2 or
-less. Five minutes without a judgement also end it. A node without detection has no brake.
+less. Two minutes of readings that are not slow also end it: between 1.2 and 1.5 times the normal the
+conversions that run are what one expects to see, and the normal is not learned while they do. So do
+five minutes without a judgement. A node without detection has no brake.
 
-**A conversion's broker keeps its current GOP,** although it has no pre-buffer: who joins starts at
-its keyframe (D1281) and does not wait for the next one.
+**A conversion's broker keeps its current GOP,** although it has no pre-buffer: who joins over the
+socket starts at its keyframe (D1281) and does not wait for the next one. A WebRTC view that joins
+takes the packets from there on, and shows a picture at the next keyframe.
 
 Rejected:
 
@@ -70,10 +75,17 @@ Rejected:
 - Detection can be slow for half a minute before a new conversion starts reduced.
 - Films and live conversions react to the same readings. No order between them is enforced: three
   readings hold back both, three more stop the newest film.
-- The normal is learned when no live conversion ran for a minute. Films that run then are part of it.
+- The normal is learned when no live conversion ran for a minute. A live conversion is one whose
+  pictures are published on the node, as every view asks for. Films, JPEG pictures and
+  recordings for other platforms are not: they may run for ever, and are part of the normal.
+- When a live conversion has run since before the normal was known, there is no brake. One line says it
+  after five minutes.
+- Detection that stays over 1.5 times the normal keeps the brake on, also when the reduced views
+  themselves are the reason: a full conversion would cost it more.
 - WebRTC shows the reduced picture without a word on the screen; only the log says it.
-- A conversion runs on the node that holds the camera's source. For a camera of another node both
-  transports show the lower stream that fits, or none.
+- A conversion runs on the node that holds the camera's source. For a camera of another node the
+  socket shows the lower stream that fits, else it refuses with `source-unavailable`. A WebRTC view
+  that needs a conversion there ends: it shows a lower stream only where the table says so.
 - The GOP of a conversion is kept in memory while it runs, 8 MB at most.
 - The thresholds were measured with conversions on a graphics chip.
   `scripts/hub/live-conversion-times.ts` measures opening times and detection with the live ones.
@@ -84,4 +96,5 @@ Rejected:
 on WebRTC. `live-conversions-on-the-broker.spec.ts` uses the real broker: one child for both transports,
 its release, the current GOP, the brake. `live-opener.spec.ts` and `full-picture-later.spec.ts` hold what
 the page is told, `leg-until-full.spec.ts` the change on WebRTC, `detection-brake.spec.ts` the
-readings. No spec proves how long an opening takes: that needs a node and a camera.
+readings. `egress-transcode-manager.spec.ts` and `egress-jpeg-transport.spec.ts` hold what counts as a
+live conversion. No spec proves how long an opening takes: that needs a node and a camera.

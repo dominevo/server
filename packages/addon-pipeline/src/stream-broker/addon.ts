@@ -925,7 +925,6 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // Wire the server into the broker manager so it registers/unregisters
     // brokers as camera profiles come and go.
     this.brokerManager.setWebrtcServer(webrtcServer)
-    this.brokerManager.startDetectionBrake()
     // Retain for onShutdown teardown (closes PeerConnections → frees ICE sockets).
     this.webrtcServer = webrtcServer
 

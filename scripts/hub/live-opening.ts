@@ -110,8 +110,12 @@ export function timeOpening(
       if (served === null || done) return
       const ms = now() - askedAt
       first ??= { firstMs: ms, first: wordsOf(served) }
-      // A lower stream with nothing to come after it is the answer, not the full picture.
-      if (served.reduced === null) finish(opened(served.codecPath === 'lower-stream' ? null : ms))
+      // A smaller picture with nothing to come after it is the answer, not the full picture.
+      const staysSmall =
+        served.reduced === 'conversion-failed' ||
+        (served.reduced === null && served.codecPath === 'lower-stream')
+      if (staysSmall) finish(opened(null))
+      else if (served.reduced === null) finish(opened(ms))
     }
 
     socket.onEnd((why) => giveUp(`the connection ended: ${why}`))

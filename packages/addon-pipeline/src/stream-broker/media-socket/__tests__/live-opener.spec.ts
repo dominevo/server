@@ -3,6 +3,7 @@ import type { MediaAccept } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
 import type { LiveOpening, LiveOpenRequest, OpeningWait } from '../../media-session/index.js'
+import { convertedPictures } from '../converted-pictures.js'
 import { SOURCE_CODEC_MAX_MS, UNUSED_SOURCE_RELEASE_MS } from '../limits.js'
 import { createLiveOpener } from '../live-opener.js'
 import type { MediaLiveSources } from '../live-sources.js'
@@ -317,8 +318,142 @@ describe('while a conversion starts', () => {
   })
 })
 
+describe('what is held while the picture is looked for', () => {
+  const converts = { yes: yes(SUB), no: yes(H265) }
+  /** The profile at a lower level only: the lower stream is the answer of the table. */
+  const lowerOnly = { yes: ['avc1.64001f', ...yes(SUB)], no: yes(MAIN_4K) }
+
+  /** A camera whose lower stream cannot be asked for. */
+  function withoutLower(high: FakeBroker) {
+    const made = rig({ high, low: new FakeBroker(SUB) })
+    vi.mocked(made.sources.broker).mockImplementation(async (_deviceId, id) => {
+      if (id === 'cam-low') throw new Error('no node')
+      return high
+    })
+    return made
+  }
+
+  it('a lower stream that cannot be asked for does not keep the conversion out', async () => {
+    const high = new FakeBroker(H265)
+    const { open, conversions } = withoutLower(high)
+    const opening = open(request(converts))
+    await settle()
+    conversions.arrive()
+    const { says, opening: opened } = served(await opening)
+    expect(says).toEqual(['high', 'converted', null])
+    expect(high.attached).toEqual([])
+    if (opened.ok) opened.release()
+    expect(conversions.held).toBe(0)
+  })
+
+  it('nor the small one while detection is slow', async () => {
+    const high = new FakeBroker(H265)
+    const { open, conversions } = withoutLower(high)
+    conversions.brakeOn = true
+    const opening = open(request(converts))
+    await settle()
+    expect(high.attached).toEqual([])
+    conversions.arrive()
+    expect(served(await opening).says).toEqual(['high', 'converted', 'detection-busy'])
+  })
+
+  it('nor the conversion where the lower stream would have been the answer', async () => {
+    const high = new FakeBroker(MAIN_4K)
+    const { open, conversions } = withoutLower(high)
+    const opening = open(request(lowerOnly))
+    await settle()
+    conversions.arrive()
+    expect(served(await opening).says).toEqual(['high', 'converted', null])
+    expect(high.attached).toEqual([])
+  })
+
+  it('an error lets the source go', async () => {
+    const high = new FakeBroker(H265)
+    const { open } = rig(
+      { high },
+      {
+        viewProfile: () => {
+          throw new Error('unknown camera')
+        },
+      },
+    )
+    await expect(open(request(converts))).rejects.toThrow('unknown camera')
+    expect(high.attached).toEqual([])
+  })
+
+  it('the source, when a lower stream is shown instead of it', async () => {
+    const answer = { high: new FakeBroker(MAIN_4K), low: new FakeBroker(SUB) }
+    expect(served(await rig(answer).open(request(lowerOnly))).says[1]).toBe('lower-stream')
+    expect(answer.high.attached).toEqual([])
+
+    const slow = { high: new FakeBroker(H265), low: new FakeBroker(SUB) }
+    const { open, conversions } = rig(slow)
+    conversions.brakeOn = true
+    expect(served(await open(request(converts))).says[1]).toBe('lower-stream')
+    expect(slow.high.attached).toEqual([])
+  })
+
+  it('a lower stream that does not fit', async () => {
+    const mid = new FakeBroker(H265)
+    const streams = { high: new FakeBroker(H265), mid, low: new FakeBroker(SUB) }
+    expect(served(await rig(streams).open(request(converts))).says[0]).toBe('low')
+    expect(mid.attached).toEqual([])
+  })
+
+  it('a conversion whose broker ends by itself', async () => {
+    const { conversions } = rig({ high: new FakeBroker(H265) })
+    const opening = conversions.open({
+      deviceId: DEVICE,
+      source: { kind: 'cam-stream', camStreamId: 'cam-high' },
+      encode: { video: { codec: 'h264' }, audio: 'passthrough' },
+    })
+    const child = conversions.arrive()
+    const onClosed = vi.fn()
+    convertedPictures(await opening, { kind: 'ws-live' }).attach({ ...NOTHING, onClosed })
+    expect(conversions.held).toBe(1)
+    child.stops()
+    expect(onClosed).toHaveBeenCalledOnce()
+    expect(conversions.held).toBe(0)
+  })
+})
+
 describe('while detection is slow', () => {
   const accept = { yes: yes(SUB), no: yes(H265) }
+
+  it('the page is not promised a full picture that failed', async () => {
+    const { open, conversions } = rig({ high: new FakeBroker(H265) })
+    conversions.brakeOn = true
+    const opening = open(request(accept))
+    await settle()
+    conversions.arrive()
+    const { later } = served(await opening)
+    const full = later?.full(new AbortController().signal)
+    conversions.brakeGoesOff()
+    await settle()
+    conversions.fail()
+    expect(await full).toBeNull()
+    expect(later?.otherwise).toEqual({
+      served: 'high',
+      codecPath: 'converted',
+      reduced: 'conversion-failed',
+    })
+  })
+
+  it('a camera that is small already is not called reduced', async () => {
+    const { open, conversions } = rig(
+      { high: new FakeBroker(H265), low: new FakeBroker(SUB) },
+      {
+        viewProfile: () => ({
+          video: { codec: 'h264', width: 640, height: 360, bitrateKbps: 400 },
+          audio: 'passthrough',
+        }),
+      },
+    )
+    conversions.brakeOn = true
+    const { says } = served(await open(request(accept)))
+    expect(says).toEqual(['low', 'lower-stream', 'conversion-starting'])
+    expect(conversions.reduced).toEqual([])
+  })
 
   it('the lower stream it takes is shown instead, and the full quality comes by itself', async () => {
     const streams = { high: new FakeBroker(H265), low: new FakeBroker(SUB) }

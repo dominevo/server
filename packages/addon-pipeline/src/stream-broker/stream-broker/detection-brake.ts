@@ -9,10 +9,16 @@ import {
   type LoadJudgement,
 } from '@dominevo/types/node'
 
+/**
+ * Not slow for this many readings in a row, two minutes: it is over, though not back to normal. The
+ * normal is not learned while a conversion runs, so a node that has changed since would never be calm.
+ */
+export const NOT_SLOW_IN_A_ROW = 12
+
 export interface DetectionBrakeDeps {
   /** The cameras whose detection runs on this node; it throws when that cannot be read. */
   readonly read: () => Promise<readonly CameraLoad[]>
-  /** How many conversions run: with none for a while, what the cameras report is their normal. */
+  /** How many live conversions run: with none for a while, what the cameras report is their normal. */
   readonly running: () => number
   readonly logger: IScopedLogger
   readonly now: () => number
@@ -31,7 +37,12 @@ export class DetectionBrake {
   private held = false
   private slow = 0
   private calm = 0
+  private notSlow = 0
   private lastJudgedAt: number | null = null
+  /** Since when there is nothing to compare with, and whether that was said. */
+  private noNormalSince: number | null = null
+  private saidNoNormal = false
+  private stopped = false
 
   constructor(private readonly deps: DetectionBrakeDeps) {
     this.watch = new DetectionLoadWatch({
@@ -45,13 +56,15 @@ export class DetectionBrake {
   }
 
   start(): void {
-    if (this.timer !== null) return
+    if (this.stopped || this.timer !== null) return
     this.timer = setInterval(() => void this.look(), DETECTION_READ_EVERY_MS)
     this.timer.unref()
     void this.look()
   }
 
+  /** For good. */
   stop(): void {
+    this.stopped = true
     if (this.timer !== null) clearInterval(this.timer)
     this.timer = null
     this.tell(false)
@@ -78,10 +91,11 @@ export class DetectionBrake {
     if (this.reading) return
     this.reading = true
     try {
-      const { judgement, running, at } = await this.watch.look()
+      const { judgement, noNormal, running, at } = await this.watch.look()
       if (judgement !== null) this.follow(judgement, running, at)
       else if (this.held && at - (this.lastJudgedAt ?? at) >= DETECTION_BLIND_MS)
         this.release({ why: 'nothing about the detection could be judged for minutes' })
+      if (noNormal) this.sayNoNormal(running, at)
     } finally {
       this.reading = false
     }
@@ -91,16 +105,37 @@ export class DetectionBrake {
     if (this.lastJudgedAt !== null && at - this.lastJudgedAt > DETECTION_ROW_GAP_MS) {
       this.slow = 0
       this.calm = 0
+      this.notSlow = 0
     }
     this.lastJudgedAt = at
+    this.noNormalSince = null
+    this.saidNoNormal = false
     this.calm = verdict === 'calm' ? this.calm + 1 : 0
-    this.slow = verdict === 'slow' || verdict === 'silent' ? this.slow + 1 : 0
+    const slow = verdict === 'slow' || verdict === 'silent'
+    this.slow = slow ? this.slow + 1 : 0
+    this.notSlow = slow ? 0 : this.notSlow + 1
     if (!this.held && this.slow >= DETECTION_IN_A_ROW) {
       this.held = true
       this.deps.logger.warn('live conversions start reduced: detection is slower than normal', {
         meta: { ...detail, running },
       })
-    } else if (this.held && this.calm >= DETECTION_IN_A_ROW) this.release({ ...detail, running })
+    } else if (
+      this.held &&
+      (this.calm >= DETECTION_IN_A_ROW || this.notSlow >= NOT_SLOW_IN_A_ROW)
+    ) {
+      this.release({ ...detail, running })
+    }
+  }
+
+  /** A brake that cannot work must not look like one that has nothing to do. */
+  private sayNoNormal(running: number, at: number): void {
+    this.noNormalSince ??= at
+    if (this.saidNoNormal || at - this.noNormalSince < DETECTION_BLIND_MS) return
+    this.saidNoNormal = true
+    this.deps.logger.warn(
+      'live conversions have no brake yet: one has run since before the normal was known',
+      { meta: { running } },
+    )
   }
 
   private release(detail: Readonly<Record<string, unknown>>): void {

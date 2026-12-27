@@ -608,9 +608,14 @@ export class EgressTranscodeManager {
     return this.entries.size
   }
 
-  /** Children that encode a picture, for whoever they do it. */
-  encodingCount(): number {
-    return [...this.entries.values()].filter((entry) => entry.handle.transcoded).length
+  /**
+   * Children that encode a picture published on this node, as every live view asks for. Not the others:
+   * a JPEG picture, a recording for another platform and a dialled export may run for ever.
+   */
+  liveConversionCount(): number {
+    return [...this.entries.values()].filter(
+      ({ handle }) => handle.transcoded && handle.camStreamId !== null,
+    ).length
   }
 
   /** What an {@link acquire} of `raw` would find. */

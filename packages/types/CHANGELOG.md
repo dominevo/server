@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The contract of a socket that serves many cameras, and the ws-live kind of viewer.
+- A live picture that stays smaller than asked because its conversion failed is told apart from one that will get better.
 
 ### Fixed
 

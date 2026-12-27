@@ -39,6 +39,7 @@ export class FakeBroker implements AttachableBroker {
   /** Everyone who ever attached to be shown a picture. */
   viewers = 0
   private readonly waiting = new Set<GopAttachHandlers>()
+  private readonly ends = new Set<() => void>()
 
   constructor(
     readonly stream: Stream,
@@ -50,6 +51,11 @@ export class FakeBroker implements AttachableBroker {
     this.warm = true
     for (const handlers of [...this.waiting]) this.deliver(handlers)
     this.waiting.clear()
+  }
+
+  /** The broker ends: whoever is attached is told. */
+  stops(): void {
+    for (const told of [...this.ends]) told()
   }
 
   getStats(): { readonly codec?: string } {
@@ -72,9 +78,15 @@ export class FakeBroker implements AttachableBroker {
         if (phase === 'closed') return
         phase = 'closed'
         this.waiting.delete(handlers)
+        this.ends.delete(ends)
         this.attached.splice(this.attached.indexOf(kind), 1)
       },
     }
+    const ends = (): void => {
+      handle.close()
+      handlers.onClosed?.('the broker stopped')
+    }
+    this.ends.add(ends)
     if (this.warm) this.deliver(handlers)
     else this.waiting.add(handlers)
     return handle

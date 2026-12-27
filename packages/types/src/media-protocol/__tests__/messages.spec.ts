@@ -104,6 +104,7 @@ const HUB: readonly HubMessage[] = [
     ptsBase: 4000,
   },
   { t: 'profile', stream: 1, served: 'mid', codecPath: 'converted', reduced: 'detection-busy' },
+  { t: 'profile', stream: 1, served: 'high', codecPath: 'converted', reduced: 'conversion-failed' },
   { t: 'drop', stream: 1, pictures: 12, durationMs: 480 },
   { t: 'gap', stream: 1, atMs: 5, nextAtMs: null },
   { t: 'ended', stream: 1, reason: 'source-lost', fallback: true },

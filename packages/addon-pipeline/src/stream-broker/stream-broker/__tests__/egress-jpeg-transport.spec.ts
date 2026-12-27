@@ -101,6 +101,8 @@ describe('acquireJpegFrames', () => {
     expect(argv).toContain('-c:v mjpeg')
     expect(h.argvs[0]!.slice(-3)).toEqual(['-f', 'image2pipe', 'pipe:1'])
     expect(handle.plane.latest()?.data).toEqual(JPEG)
+    // Pictures for a dashboard may run for ever: the brake of live conversions does not wait for them.
+    expect(h.manager.liveConversionCount()).toBe(0)
   })
 
   it('SHARES the child between two consumers of the same (device, slot, width, fps)', async () => {

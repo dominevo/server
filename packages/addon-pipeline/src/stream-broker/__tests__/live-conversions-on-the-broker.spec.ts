@@ -11,7 +11,9 @@ import { convertedPictures, viewRequestsOf } from '../media-socket/converted-pic
 import { createLiveOpener } from '../media-socket/live-opener.js'
 import type { EgressChild, EgressChildSpec } from '../stream-broker/egress-transcode-manager.js'
 import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
+import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
 import { buildTranscodeEgressRequest } from '../webrtc/transcode-egress-leg.js'
+import { linesOf } from '../media-session/__tests__/fixtures/session-rig.js'
 import { cameraPictures, RecordingConsumer, specLogger, UNSTATED } from './fixtures/gop-stream.js'
 
 const DEVICE = 7
@@ -39,10 +41,12 @@ interface Child {
 /** Detection of one camera, whose counters the clock moves on. */
 class Detection {
   ms = 50
+  reads = 0
   private answered = 0
   private answeredMs = 0
 
   read() {
+    this.reads += 1
     this.answered += 40
     this.answeredMs += 40 * this.ms
     const inference = {
@@ -57,12 +61,17 @@ describe('live conversions on the broker', () => {
   let manager: StreamBrokerManager
   let children: Child[]
   let detection: Detection
+  let logger: ReturnType<typeof specLogger>
+  /** Resolves when ffmpeg gives its first picture. */
+  let begun: Promise<void>
 
   beforeEach(async () => {
     vi.useFakeTimers()
     children = []
     detection = new Detection()
-    manager = new StreamBrokerManager(specLogger())
+    logger = specLogger()
+    begun = Promise.resolve()
+    manager = new StreamBrokerManager(logger)
     const entry = (brokerId: string) => ({ brokerId, url: `rtsp://hub/${brokerId}`, enabled: true })
     Object.assign(manager, {
       rtspProvider: {
@@ -92,7 +101,10 @@ describe('live conversions on the broker', () => {
       const child: Child = { spec, stopped: false }
       children.push(child)
       return {
-        start: async () => spec.consumerUrl,
+        start: async () => {
+          await begun
+          return spec.consumerUrl
+        },
         stop: async () => {
           child.stopped = true
         },
@@ -172,7 +184,8 @@ describe('live conversions on the broker', () => {
     const readings = (count: number) => vi.advanceTimersByTimeAsync(count * DETECTION_READ_EVERY_MS)
 
     it('holds what would start, not what runs, and lets the full one come afterwards', async () => {
-      manager.startDetectionBrake()
+      // Whoever gets the conversions gets them with a brake that watches.
+      conversions()
       await readings(3)
       await conversions().open(socketRequests().small)
       expect(conversions().startsReduced(socketRequests().full)).toBe(false)
@@ -192,6 +205,53 @@ describe('live conversions on the broker', () => {
       await readings(DETECTION_IN_A_ROW + 1)
       expect(full).toBe(true)
       expect(conversions().startsReduced(socketRequests().full)).toBe(false)
+    })
+
+    it('the WebRTC server gets its conversions, and from then on detection is read', async () => {
+      const server = new BrokerWebrtcServer({ logger })
+      const given = vi.spyOn(server, 'setViewConversions')
+      manager.setWebrtcServer(server)
+      expect(given).toHaveBeenCalledOnce()
+      await readings(2)
+      expect(detection.reads).toBe(3)
+      await server.stop()
+    })
+
+    it('one that is starting is joined; one line for each start that is reduced', async () => {
+      conversions()
+      await readings(3)
+      await conversions().open(socketRequests().small)
+      detection.ms = 90
+      await readings(DETECTION_IN_A_ROW + 1)
+      expect(conversions().startsReduced(socketRequests().full)).toBe(true)
+      let begins = (): void => {}
+      begun = new Promise((resolve) => (begins = resolve))
+      const starting = conversions().open(socketRequests().full)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(conversions().isRunning(socketRequests().full)).toBe(false)
+      expect(conversions().startsReduced(socketRequests().full)).toBe(false)
+      conversions().startedReduced(socketRequests().full, 'lower-stream')
+      expect(
+        linesOf(logger, 'live conversion starts reduced: detection is slower than normal'),
+      ).toMatchObject([{ deviceId: DEVICE }])
+      begins()
+      await starting
+    })
+
+    it('the end of the broker ends the wait, and detection is not read any more', async () => {
+      conversions()
+      await readings(3)
+      await conversions().open(socketRequests().small)
+      detection.ms = 90
+      await readings(DETECTION_IN_A_ROW + 1)
+      const waits = conversions().untilFull(new AbortController().signal)
+      const ended = manager.destroyAll()
+      await vi.advanceTimersByTimeAsync(RELEASED_MS)
+      await ended
+      expect(await waits).toBe(false)
+      const { reads } = detection
+      await readings(3)
+      expect(detection.reads).toBe(reads)
     })
   })
 

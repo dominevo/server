@@ -918,6 +918,22 @@ describe('EgressTranscodeManager — the push child', () => {
     // numbers would be a resolution nothing produced.
     expect(got.transcoded).toBe(false)
     expect(got.resolution).toEqual({ width: 1280, height: 720 })
+    // Nothing is encoded: it is no load that detection must be protected from.
+    expect(h.manager.liveConversionCount()).toBe(0)
+  })
+
+  it('counts a picture that is encoded and published here as a live conversion, until it is gone', async () => {
+    const h = pushHarness()
+    expect(h.manager.stateOf(request({ publishLocally: true }))).toBe('none')
+    const acquire = h.manager.acquire(request({ publishLocally: true }))
+    await vi.waitFor(() => expect(h.readers).toHaveLength(1))
+    expect(h.manager.stateOf(request({ publishLocally: true }))).toBe('starting')
+    h.readers[0]!.callbacks.onEncodedPacket(PACKET)
+    const { pipelineKey } = await acquire
+    expect(h.manager.stateOf(request({ publishLocally: true }))).toBe('running')
+    expect(h.manager.liveConversionCount()).toBe(1)
+    await h.manager.release({ pipelineKey })
+    await vi.waitFor(() => expect(h.manager.liveConversionCount()).toBe(0))
   })
 
   it('keeps the bitstream filter on the COPY branch', async () => {

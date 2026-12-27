@@ -1,7 +1,10 @@
 /** The timing of a converted live picture, against a hub that says what the spec wants (D1293). */
 import { encodeMediaMessage, type HubMessage } from '@dominevo/types/media-protocol'
-import { describe, expect, it } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
+import { Holding, letGoOnSignal } from '../hub/holding.js'
 import { detectionBetween, spread } from '../hub/live-conversion-figures.js'
+import { acquireAsToday } from '../hub/live-conversion-times.js'
 import { type OpeningSocket, openWithoutH265, timeOpening } from '../hub/live-opening.js'
 
 const H265 = 'hvc1.1.6.L150.90'
@@ -45,7 +48,7 @@ class FakeHub {
 
 const serves = (
   codecPath: 'as-is' | 'lower-stream' | 'converted',
-  reduced: 'conversion-starting' | null = null,
+  reduced: 'conversion-starting' | 'detection-busy' | 'conversion-failed' | null = null,
 ) => ({ served: 'high', codecPath, reduced }) as const
 const opened = (served: ReturnType<typeof serves>): HubMessage => ({
   ...{ t: 'opened', stream: 1, profiles: ['high'], audio: false, talk: false, recorded: false },
@@ -79,6 +82,17 @@ describe('an opening', () => {
     expect(opening).toMatchObject({ kind: 'open', times: { firstMs: 300, fullMs: null } })
   })
 
+  it('one that stays small has no time either', async () => {
+    const hub = new FakeHub(() => [
+      opened(serves('converted', 'detection-busy')),
+      300,
+      { t: 'profile', stream: 1, ...serves('converted', 'conversion-failed') },
+      340,
+    ])
+    const opening = await timeOpening(await hub.dial(), { ...ASKED, accept: NOTHING }, hub.now)
+    expect(opening).toMatchObject({ kind: 'open', times: { firstMs: 300, fullMs: null } })
+  })
+
   it('says no to H.265 when the hub asks, and opens again', async () => {
     const unasked: HubMessage = {
       ...{ t: 'refused', stream: 1, command: 'open', reason: 'codec-unasked' },
@@ -92,6 +106,78 @@ describe('an opening', () => {
     expect(opening.kind).toBe('open')
     expect(hub.opens).toHaveLength(2)
     expect(hub.closed).toBe(1)
+  })
+})
+
+describe('a conversion asked for as the WebRTC view does', () => {
+  const REQUEST = {
+    deviceId: 7,
+    source: { kind: 'cam-stream', camStreamId: 'main' },
+    encode: { video: { codec: 'h264' }, audio: 'passthrough' },
+  } as const
+  const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+  /** A hub whose answer to the acquire the spec gives. */
+  function hub() {
+    let answers = (_answer: unknown): void => {}
+    const released: unknown[] = []
+    const call = async (_verb: 'GET' | 'POST', path: string, input?: unknown): Promise<unknown> => {
+      if (path !== 'streamBroker.releaseEgressTranscode') {
+        return new Promise((resolve) => (answers = resolve))
+      }
+      released.push(input)
+      return {}
+    }
+    return { call, released, answers: (answer: unknown) => answers(answer) }
+  }
+
+  it.each([
+    ['is measured', { pipelineKey: 'k', transcoded: true }, true],
+    ['answers what nobody can read', { pipelineKey: 'k' }, false],
+  ] as const)('is let go when it %s', async (_how, answer, reads) => {
+    const { call, released, answers } = hub()
+    const asked = acquireAsToday({ call }, REQUEST, new Holding())
+    answers(answer)
+    if (reads) expect(await asked).toMatchObject({ transcoded: true })
+    else await expect(asked).rejects.toThrow()
+    expect(released).toEqual([{ pipelineKey: 'k' }])
+  })
+
+  it('is let go when the script is stopped while it starts, before the script ends', async () => {
+    const { call, released, answers } = hub()
+    const holding = new Holding()
+    const signals = new EventEmitter()
+    const exit = vi.fn()
+    letGoOnSignal(holding, { signals, exit, failed: () => {} })
+    const asked = acquireAsToday({ call }, REQUEST, holding)
+    signals.emit('SIGINT')
+    await settle()
+    expect(exit).not.toHaveBeenCalled()
+    answers({ pipelineKey: 'k', transcoded: true })
+    await asked
+    await settle()
+    expect(released).toEqual([{ pipelineKey: 'k' }])
+    expect(exit).toHaveBeenCalledWith(130)
+    await expect(acquireAsToday({ call }, REQUEST, holding)).rejects.toThrow('ending')
+  })
+
+  it('says so when it could not be let go', async () => {
+    const holding = new Holding()
+    const signals = new EventEmitter()
+    const failed = vi.fn()
+    letGoOnSignal(holding, { signals, exit: () => {}, failed })
+    const using = holding.using(
+      async () => 'k',
+      async () => {
+        throw new Error('no hub')
+      },
+      () => new Promise<void>((resolve) => setImmediate(resolve)),
+    )
+    const ended = expect(using).rejects.toThrow('no hub')
+    signals.emit('SIGTERM')
+    await ended
+    await settle()
+    expect(failed).toHaveBeenCalledWith(expect.stringContaining('no hub'))
   })
 })
 

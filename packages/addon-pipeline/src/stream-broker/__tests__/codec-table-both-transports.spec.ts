@@ -8,6 +8,7 @@ import type {
   CamProfile,
   EgressTranscodeRequest,
   EncodedPacket,
+  EncodeProfile,
   IStreamBroker,
 } from '@dominevo/types'
 import { egressTranscodeSharingKey } from '@dominevo/types/node'
@@ -24,7 +25,10 @@ import {
   stringOf,
 } from '../media-socket/__tests__/fixtures/fake-sources.js'
 import { createLiveOpener } from '../media-socket/live-opener.js'
-import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
+import {
+  BrokerWebrtcServer,
+  reduceProfileForTranscodeDown,
+} from '../webrtc/broker-webrtc-server.js'
 import type { AdaptiveSessionOptions } from '../webrtc/session.js'
 import type { TranscodeEgressLeg } from '../webrtc/transcode-egress-leg.js'
 import { specLogger } from './fixtures/gop-stream.js'
@@ -60,6 +64,10 @@ const PROBED = viewEncodeProfile({
 /** The part of a broker that the WebRTC server reads, over the same pictures the socket attaches to. */
 class WebrtcBroker extends FakeBroker {
   viewed = 0
+  /** Held to find out what the stream is. */
+  warmups = 0
+  /** Says what it is only once it is dialled. */
+  cold = false
   constructor(
     stream: Stream,
     private readonly known: boolean,
@@ -69,14 +77,29 @@ class WebrtcBroker extends FakeBroker {
   asStreamBroker(): IStreamBroker {
     const none = () => () => {}
     const part = {
-      getStats: () => ({ codec: this.stream.codec, status: 'streaming' }),
+      getStats: () => ({
+        codec: this.cold ? undefined : this.stream.codec,
+        status: 'streaming',
+      }),
       getPreBuffer: () => [],
       getRtpPreBuffer: () => [],
       getSdpParameterSets: () => (this.known ? [this.stream.set] : null),
-      onSdpParameterSets: none,
-      onEncodedData: (_: (packet: EncodedPacket) => void, by?: BrokerConsumerAttribution) => {
-        if (by?.kind !== 'warmup') this.viewed += 1
+      onSdpParameterSets: (told: (sets: readonly Buffer[]) => void) => {
+        if (this.cold) {
+          queueMicrotask(() => {
+            this.cold = false
+            told([this.stream.set])
+          })
+        }
         return () => {}
+      },
+      onEncodedData: (_: (packet: EncodedPacket) => void, by?: BrokerConsumerAttribution) => {
+        if (by?.kind !== 'warmup') {
+          this.viewed += 1
+          return () => {}
+        }
+        this.warmups += 1
+        return () => (this.warmups -= 1)
       },
       onVideoRtp: none,
       onSourceRestart: none,
@@ -107,6 +130,8 @@ interface Camera {
   readonly low?: Stream
   /** `false`: nothing was heard of the stream asked for yet. */
   readonly known?: boolean
+  /** The lower stream is not dialled yet, and its pictures are not on this node. */
+  readonly lowAway?: boolean
 }
 
 interface Outcome {
@@ -150,7 +175,8 @@ function register(camera: Camera): Readonly<Partial<Record<CamProfile, WebrtcBro
   const all = { high, ...(low === undefined ? {} : { low }) }
   for (const [profile, broker] of Object.entries(all)) {
     server.registerBroker(`${DEVICE}/cam-${profile}`, broker.asStreamBroker())
-    conversions.brokers.set(`${DEVICE}/cam-${profile}`, broker)
+    if (profile === 'low' && camera.lowAway === true) broker.cold = true
+    else conversions.brokers.set(`${DEVICE}/cam-${profile}`, broker)
   }
   return all
 }
@@ -160,13 +186,14 @@ async function overWebrtc(
   camera: Camera,
   yes: readonly string[],
   kind: BrokerConsumerAttribution['kind'] = 'webrtc-browser',
-): Promise<Outcome & { readonly leg: TranscodeEgressLeg | null }> {
+  wanted: EncodeProfile = PROBED,
+): Promise<Outcome & { readonly leg: TranscodeEgressLeg | null; readonly low?: WebrtcBroker }> {
   const brokers = register(camera)
   await server.handleOffer(
     `${DEVICE}/cam-high`,
     offerOf(yes),
     {},
-    { transcodeProfile: PROBED, consumerAttribution: { kind } },
+    { transcodeProfile: wanted, consumerAttribution: { kind } },
   )
   const session = captured.at(-1)
   if (session === undefined) throw new Error('no session')
@@ -183,7 +210,7 @@ async function overWebrtc(
   })
   const asked = conversions.acquired[0]
   const conversion = asked === undefined ? null : egressTranscodeSharingKey(asked)
-  return { stream, conversion, leg: leg ?? null }
+  return { stream, conversion, leg: leg ?? null, low: brokers.low }
 }
 
 /** What the socket gives for the same: in the end, when a conversion has started. */
@@ -359,6 +386,24 @@ describe('the WebRTC view while detection is slow', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(videoOf(1)).toMatchObject(FULL)
     await leg?.release()
+  })
+
+  it('lets go of a lower stream whose pictures are not on this node', async () => {
+    conversions.brakeOn = true
+    const { leg, low } = await overWebrtc({ high: H265, low: SUB, lowAway: true }, [HIGH_AT_3_1])
+    expect(low?.cold).toBe(false)
+    expect(low?.warmups).toBe(0)
+    expect(conversions.reduced).toEqual(['small-conversion'])
+    expect(videoOf(0)).toMatchObject(SMALL)
+    await leg?.release()
+  })
+
+  it('one that asks for the smallest picture gets it, and is not called reduced', async () => {
+    conversions.brakeOn = true
+    const smallest = reduceProfileForTranscodeDown(PROBED)
+    await overWebrtc({ high: H265, low: SUB }, [HIGH_AT_3_1], 'webrtc-browser', smallest)
+    expect(videoOf(0)).toMatchObject(SMALL)
+    expect(conversions.reduced).toEqual([])
   })
 
   it.each(['alexa', 'homekit'] as const)('an export to %s is not touched', async (kind) => {

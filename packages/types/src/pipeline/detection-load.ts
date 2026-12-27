@@ -104,6 +104,8 @@ export interface LoadJudgement {
 export interface LoadReading {
   /** `null`: nothing to compare with, or nobody could say. It counts for neither side. */
   readonly judgement: LoadJudgement | null
+  /** Cameras had their inferences timed, and nothing says what is normal for them. */
+  readonly noNormal: boolean
   readonly running: number
   /** One ran at both ends of the stretch: what it did to the cameras is in there. */
   readonly ranThroughout: boolean
@@ -175,7 +177,8 @@ export class DetectionLoadWatch {
     const stretch = cameras === null || this.last === null ? null : stretchOf(this.last, cameras)
     if (cameras !== null) this.last = cameras
     const judgement = stretch === null ? null : this.judge(stretch, running, at)
-    return { judgement, running, ranThroughout, at }
+    const noNormal = stretch !== null && judgement === null && stretch.ms.size > 0
+    return { judgement, noNormal, running, ranThroughout, at }
   }
 
   /** `null`: nobody could say. It is not "no load", and it counts for neither side. */

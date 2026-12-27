@@ -8,6 +8,7 @@ import {
   type MediaAccept,
   type ProfileSlot,
 } from '@dominevo/types'
+import { egressTranscodeSharingKey } from '@dominevo/types/node'
 import type {
   FullPictureLater,
   LiveOpener,
@@ -114,10 +115,26 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     ...(later === undefined ? {} : { later }),
   })
 
+  /** `null` as well when it cannot be asked for: then it is no answer, and the others still are. */
+  const holdLower = async (
+    { deviceId, signal }: Asked,
+    slot: ResolvedTierSlot,
+  ): Promise<HeldSource | null> => {
+    try {
+      return await holder.hold(deviceId, slot, signal)
+    } catch (err) {
+      logger.warn('media stream: a lower stream could not be looked at', {
+        tags: { deviceId },
+        meta: { camStreamId: slot.camStreamId, error: errMsg(err) },
+      })
+      return null
+    }
+  }
+
   /** The best lower H.264 stream the device takes as it is. */
   const lowerStream = async (asked: Asked, mayAsk: boolean): Promise<LowerStream> => {
     for (const slot of lowerSlots(asked)) {
-      const source = await holder.hold(asked.deviceId, slot, asked.signal)
+      const source = await holdLower(asked, slot)
       if (source === null) continue
       const choice = chooseCodec(source.codec, asked.accept)
       const known = source.codec?.codec === 'h264' && source.codec.string !== null
@@ -153,13 +170,16 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     }
   }
 
-  /** The full conversion, for a stream that shows something else until it is there. */
+  /**
+   * The full conversion, for a stream that shows something else until it is there.
+   * @param otherwise what the page is told when it does not come.
+   */
   const fullLater = (
     asked: Asked,
     otherwise: ServedPicture,
     start: (signal: AbortSignal) => Promise<Converted | null>,
   ): FullPictureLater => ({
-    otherwise: { ...otherwise, reduced: null },
+    otherwise,
     full: async (signal) => {
       const converted = await start(signal)
       if (converted === null || !converted.ok) return null
@@ -189,7 +209,7 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
         codecPath: 'lower-stream',
         reduced: 'detection-busy',
       } as const
-      const later = fullLater(asked, served, whenFull)
+      const later = fullLater(asked, { ...served, reduced: null }, whenFull)
       return openingOf(asked, served, lower.source.pictures(attribution), later)
     }
     conversions.startedReduced(full, 'small-conversion')
@@ -201,7 +221,8 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
       codecPath: 'converted',
       reduced: 'detection-busy',
     } as const
-    return openingOf(asked, served, converted.pictures, fullLater(asked, served, whenFull))
+    const stays = { ...served, reduced: 'conversion-failed' } as const
+    return openingOf(asked, served, converted.pictures, fullLater(asked, stays, whenFull))
   }
 
   const requestsFor = ({ deviceId, slot }: Asked): ViewRequests =>
@@ -213,8 +234,9 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     source: HeldSource,
     searched: boolean,
   ): Promise<LiveOpening> => {
-    const { full } = requestsFor(asked)
-    if (conversions.startsReduced(full)) return openReduced(asked, source, searched)
+    const { full, small } = requestsFor(asked)
+    const isSmall = egressTranscodeSharingKey(full) === egressTranscodeSharingKey(small)
+    if (!isSmall && conversions.startsReduced(full)) return openReduced(asked, source, searched)
     const ready = conversions.isRunning(full)
     const converting = convert(asked, full).finally(() => source.release())
     const served = { served: asked.slot.profile, codecPath: 'converted', reduced: null } as const
@@ -231,7 +253,7 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
           codecPath: 'lower-stream',
           reduced: 'conversion-starting',
         } as const
-        const later = fullLater(asked, meanwhile, () => converting)
+        const later = fullLater(asked, { ...meanwhile, reduced: null }, () => converting)
         return openingOf(asked, meanwhile, lower.source.pictures(attribution), later)
       }
       if (lower === null) {
@@ -283,7 +305,12 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     if (!admission.admit) return refusalOf(admission)
     const source = await holder.hold(deviceId, slot, signal)
     if (source === null) return NO_SOURCE
-    return choose({ deviceId, accept, slots, slot, onWait, signal }, source)
+    try {
+      return await choose({ deviceId, accept, slots, slot, onWait, signal }, source)
+    } catch (err) {
+      source.release()
+      throw err
+    }
   }
   return { open }
 }

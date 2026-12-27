@@ -1350,7 +1350,7 @@ export class StreamBrokerManager {
     this.rtspProvider = new RtspRestreamProviderImpl(this.rtspServer, logger.child('rtsp-restream'))
     this.detectionBrake = new DetectionBrake({
       read: () => this.detectionLoad(),
-      running: () => this.egressTranscodeManager?.encodingCount() ?? 0,
+      running: () => this.egressTranscodeManager?.liveConversionCount() ?? 0,
       logger: logger.child('live-conversion'),
       now: () => Date.now(),
     })
@@ -2026,19 +2026,15 @@ export class StreamBrokerManager {
     }
   }
 
-  /** Conversions for people who watch, over either transport (D1293). */
+  /** Conversions for people who watch, over either transport (D1293). The brake watches from now on. */
   private viewConversions(): ViewConversions {
+    this.detectionBrake.start()
     return createViewConversions({
       egress: () => this.getEgressTranscodeManager(),
       brake: this.detectionBrake,
       brokerOf: (brokerId) => this.brokers.get(brokerId),
       logger: this.logger.child('live-conversion'),
     })
-  }
-
-  /** Watches the detection of this node from now on: a conversion that starts gives way to it. */
-  startDetectionBrake(): void {
-    this.detectionBrake.start()
   }
 
   private async detectionLoad(): Promise<readonly CameraLoad[]> {

@@ -571,11 +571,14 @@ strings (`accept`), WebRTC from the offer; a string the page was never asked abo
 
 - While a conversion starts, the socket shows the best lower H.264 stream the page takes
   (`reduced: conversion-starting`) and goes over at a keyframe: `profile`, then a new `run`. When
-  it does not come, `profile` says that this is the picture.
+  it does not come, `profile` says that this is the picture: the lower stream with `reduced: null`, 360
+  lines (next point) with `reduced: conversion-failed`.
 - While the detection of the node is slow (`detection-brake.ts`), a conversion that would start now
   starts reduced (`reduced: detection-busy`): that lower stream, or 360 lines. The full one follows by itself.
   Log: `live conversions start reduced: detection is slower than normal`, one
-  `live conversion starts reduced` per start, `live conversions start in full again`.
+  `live conversion starts reduced` per start, `live conversions start in full again`. The brake runs from
+  the first use of the conversions; `live conversions have no brake yet` means that one has run since
+  before the normal was known.
 - The broker of a conversion keeps its current GOP (`gop-attach/current-gop.ts`), so a second
   viewer starts at once.
 - `scripts/hub/live-conversion-times.ts` measures openings and detection on a dev hub.
