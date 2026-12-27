@@ -10,7 +10,10 @@
  */
 import type { NcSensorRaised } from '@dominevo/types'
 
-/** The longest a locking waits for the openings before it: past it, late order beats no edge. */
+/**
+ * The longest an opening holds back the lockings after it, from when it was seen: past it, late
+ * order beats no edge, and a hung opening is waited for once, not by every locking after it.
+ */
 export const LOCK_EDGE_TURN_MS = 10_000
 
 /** `overtaken`: a later opening of this lock was handed over before this locking. */
@@ -38,7 +41,7 @@ export class LockEdgeOrder {
     const before = raised === false ? this.openings.get(deviceId) : undefined
     return {
       turn: async () => {
-        if (before !== undefined) await withinTurn(before)
+        await before
         const overtaken = raised === false && (this.opened.get(deviceId) ?? 0) > order
         return overtaken ? 'overtaken' : 'in-order'
       },
@@ -49,7 +52,12 @@ export class LockEdgeOrder {
   private enterOpening(deviceId: number, order: number): LockEdgePlace {
     let left: () => void = () => undefined
     const own = new Promise<void>((resolve) => {
-      left = resolve
+      const bound = setTimeout(resolve, LOCK_EDGE_TURN_MS)
+      bound.unref?.()
+      left = () => {
+        clearTimeout(bound)
+        resolve()
+      }
     })
     const pending = Promise.all([this.openings.get(deviceId), own]).then(() => {
       if (this.openings.get(deviceId) === pending) this.openings.delete(deviceId)
@@ -63,15 +71,4 @@ export class LockEdgeOrder {
       leave: left,
     }
   }
-}
-
-async function withinTurn(before: Promise<void>): Promise<void> {
-  let bound: ReturnType<typeof setTimeout> | undefined
-  await Promise.race([
-    before,
-    new Promise<void>((resolve) => {
-      bound = setTimeout(resolve, LOCK_EDGE_TURN_MS)
-    }),
-  ])
-  clearTimeout(bound)
 }

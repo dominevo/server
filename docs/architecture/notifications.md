@@ -963,7 +963,8 @@ and both editors say "opens" / "locks" when the rule is about locks only.
   cameras' pictures.
 - **Two edges of one lock** (`lock-edge-order.ts`). An OPENING never waits for an earlier edge, so a
   locking still looking for its operation, or hung, cannot hold back the alarm. A locking waits for the
-  openings before it, 10 s at most. A locking that a later opening went past is handed over as
+  openings before it. The 10 s bound is the opening's own, counted from when it was seen: a hung opening
+  leaves the queue once, and the lockings after it do not each wait for it again. A locking that a later opening went past is handed over as
   `overtaken`: the lock is open, so its row stays on the timeline, no rule is judged on it (one line
   says so) and the alarm's lock keeper is not told. For a lock excluded when the alarm was armed it
   still counts as having been shut once. Words that are neither (`jammed`, `locking`) wait for nobody.

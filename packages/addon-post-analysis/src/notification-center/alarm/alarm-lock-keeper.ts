@@ -353,7 +353,9 @@ export class NcAlarmLockKeeper {
     const now = Date.now()
     const record = this.records.get(id)
     const phase = this.ports.phase(now)
-    const running = phase.mode !== null && !phase.hold && record?.watch === null
+    // Read again after the wait: what the mode secures may have changed (the pump then says so).
+    const governed = phase.mode !== null && this.isGoverned(id, phase.mode)
+    const running = governed && !phase.hold && record?.watch === null
     const again = running && read === null ? rereadLock(record, now) : null
     if (again !== null && !this.stopped) {
       this.records.set(id, again)
@@ -387,9 +389,10 @@ export class NcAlarmLockKeeper {
       this.logSkip(id, why, 'door-open')
       return
     }
-    // Without this read, the state kept here is an older copy: unknown. A read that says `locked`
-    // counts whatever its stamp: a provider may put an older slice back.
-    const state = read === null || read.state === 'locked' ? (read?.state ?? null) : record.state
+    // Without this read, or when it cannot tell, the state kept here is an older copy: unknown. A
+    // read that says `locked` counts whatever its stamp: a provider may put an older slice back.
+    const said = read?.state ?? null
+    const state = said === null || said === 'locked' ? said : record.state
     const step = nextLockStep({ ...record, state }, now)
     if (step.kind === 'skip') {
       this.records.set(id, skipLock(record, step.reason, now))

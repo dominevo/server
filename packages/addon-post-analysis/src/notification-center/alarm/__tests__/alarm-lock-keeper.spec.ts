@@ -115,6 +115,27 @@ describe('a lock that reads locked is never commanded', () => {
     expect(skips(FRONT)).toEqual(['locked'])
   })
 
+  it('a fresh read that cannot tell counts as unknown, also with a stamp older than the last event', async () => {
+    const before = Date.now()
+    w.minutes.set(FRONT, 15)
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await seconds(5)
+    w.moves(FRONT, 'unlocked')
+    w.reads.set(FRONT, reading(null, { changedAt: before }))
+    await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(skips(FRONT)).toEqual(['state-unknown'])
+  })
+
+  it('a lock no longer secured while it was being read gets no command', async () => {
+    w.arm()
+    w.covered = []
+    await seconds(5)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(skips(FRONT)).toEqual(['not-secured-by-this-mode'])
+  })
+
   it('the state is read right before the send: a dropped event does not cause a command', async () => {
     w.reads.set(FRONT, reading('unlocked'))
     w.minutes.set(FRONT, 15)
