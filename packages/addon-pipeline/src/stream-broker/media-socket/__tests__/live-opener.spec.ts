@@ -2,6 +2,7 @@
 import type { MediaAccept } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
+import { viewEncodeProfile } from '../../encode-profile-resolver.js'
 import type { LiveOpening, LiveOpenRequest, OpeningWait } from '../../media-session/index.js'
 import { convertedPictures } from '../converted-pictures.js'
 import { SOURCE_CODEC_MAX_MS, UNUSED_SOURCE_RELEASE_MS } from '../limits.js'
@@ -443,10 +444,11 @@ describe('while detection is slow', () => {
     const { open, conversions } = rig(
       { high: new FakeBroker(H265), low: new FakeBroker(SUB) },
       {
-        viewProfile: () => ({
-          video: { codec: 'h264', width: 640, height: 360, bitrateKbps: 400 },
-          audio: 'passthrough',
-        }),
+        viewProfile: () =>
+          viewEncodeProfile({
+            video: { codec: 'h265', width: 640, height: 360 },
+            audio: 'passthrough',
+          }),
       },
     )
     conversions.brakeOn = true

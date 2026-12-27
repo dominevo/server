@@ -398,11 +398,19 @@ describe('the WebRTC view while detection is slow', () => {
     await leg?.release()
   })
 
-  it('one that asks for the smallest picture gets it, and is not called reduced', async () => {
+  it.each([
+    [
+      'a camera that is that small',
+      viewEncodeProfile({
+        video: { codec: 'h265', width: 640, height: 360 },
+        audio: 'passthrough',
+      }),
+    ],
+    ['a view that asks for the smallest picture', reduceProfileForTranscodeDown(PROBED)],
+  ])('%s is not reduced', async (_what, wanted) => {
     conversions.brakeOn = true
-    const smallest = reduceProfileForTranscodeDown(PROBED)
-    await overWebrtc({ high: H265, low: SUB }, [HIGH_AT_3_1], 'webrtc-browser', smallest)
-    expect(videoOf(0)).toMatchObject(SMALL)
+    await overWebrtc({ high: H265, low: SUB }, [HIGH_AT_3_1], 'webrtc-browser', wanted)
+    expect(videoOf(0)).toMatchObject(wanted.video)
     expect(conversions.reduced).toEqual([])
   })
 

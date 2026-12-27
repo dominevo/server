@@ -10,8 +10,10 @@ import {
 } from '@dominevo/types/node'
 
 /**
- * Not slow for this many readings in a row, two minutes: it is over, though not back to normal. The
- * normal is not learned while a conversion runs, so a node that has changed since would never be calm.
+ * Not slow for this many readings in a row, two minutes: it is over, though not back to normal. This is
+ * the release while conversions run, when the normal is not learned, and it needs readings under 1.5
+ * times the normal. Detection that stays slower than that ends the brake only once no conversion has
+ * run for a minute: what it does then is learned as its normal.
  */
 export const NOT_SLOW_IN_A_ROW = 12
 

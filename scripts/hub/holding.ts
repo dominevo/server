@@ -15,6 +15,7 @@ export class Holding {
     const acquiring = acquire()
     let released: Promise<void> | null = null
     // One that is still being acquired is waited for: the hub has started it.
+    // Warning: an acquire that times out HERE can still finish on the hub, and leaves a child there.
     const letGo = (): Promise<void> => {
       released ??= acquiring.then(
         async (held) => {

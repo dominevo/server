@@ -79,6 +79,12 @@ export function buildTranscodeEgressRequest(
   }
 }
 
+/** Both ask for a picture of the same size: one is not a smaller view of the other. */
+export function sameEgressSize(a: EgressTranscodeRequest, b: EgressTranscodeRequest): boolean {
+  const [one, other] = [a.encode.video, b.encode.video]
+  return one.width === other.width && one.height === other.height
+}
+
 /**
  * One acquired egress, as the session sees it.
  *

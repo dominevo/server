@@ -38,7 +38,6 @@ import {
   TRANSCODE_DOWN_MAX_BITRATE_KBPS,
   TRANSCODE_DOWN_MAX_HEIGHT,
 } from '@dominevo/types'
-import { egressTranscodeSharingKey } from '@dominevo/types/node'
 import { isOwnViewKind, isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
 import type { ClipDialArgs, ClipReadArgs } from '../recorded/clip-cap-input.js'
 import { createClipFileSource } from '../recorded/clip-file-source.js'
@@ -133,6 +132,7 @@ import { buildStallSample } from './stall-tracker.js'
 import { TalkbackBridge, type TalkbackIntercomPort } from './talkback-bridge.js'
 import {
   buildTranscodeEgressRequest,
+  sameEgressSize,
   type TranscodeEgressLeg,
   type TranscodeEgressRequestInput,
 } from './transcode-egress-leg.js'
@@ -1206,7 +1206,7 @@ export class BrokerWebrtcServer {
       ...input,
       profile: reduceProfileForTranscodeDown(input.profile),
     })
-    const isSmall = egressTranscodeSharingKey(full) === egressTranscodeSharingKey(small)
+    const isSmall = sameEgressSize(full, small)
     if (isSmall || !isOwnViewKind(attribution.kind) || !conversions.startsReduced(full)) {
       return this.acquireLeg(conversions, full, sessionId)
     }

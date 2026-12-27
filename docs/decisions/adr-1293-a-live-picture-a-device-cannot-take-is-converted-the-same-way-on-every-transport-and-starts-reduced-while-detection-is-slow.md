@@ -45,8 +45,8 @@ over at a keyframe of the conversion. The page is told both times.
 **While detection is slower than normal, a conversion that would start now starts reduced:** the
 lower stream that fits, else 360 lines at 400 kbit/s. The full one follows by itself; when it fails, the
 socket says `conversion-failed` with the 360 lines, which stay until the stream is closed. Nobody is
-refused. A camera whose conversion is that small anyway is not reduced. What runs, who joins it, and
-the exports to voice assistants and to HomeKit are not touched.
+refused. A camera of 360 lines or fewer is not reduced: there is no smaller picture. What runs, who
+joins it, and the exports to voice assistants and to HomeKit are not touched.
 The signal and the thresholds are those of D1282, judged by the same code
 (`DetectionLoadWatch`): on after three readings over 1.5 times the normal, off after three at 1.2 or
 less. Two minutes of readings that are not slow also end it: between 1.2 and 1.5 times the normal the
@@ -80,7 +80,8 @@ Rejected:
   recordings for other platforms are not: they may run for ever, and are part of the normal.
 - When a live conversion has run since before the normal was known, there is no brake. One line says it
   after five minutes.
-- Detection that stays over 1.5 times the normal keeps the brake on, also when the reduced views
+- Detection that stays over 1.5 times the normal keeps the brake on until no live conversion ran for a
+  minute and its time is learned as normal, also when the reduced views
   themselves are the reason: a full conversion would cost it more.
 - WebRTC shows the reduced picture without a word on the screen; only the log says it.
 - A conversion runs on the node that holds the camera's source. For a camera of another node the

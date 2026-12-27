@@ -8,7 +8,6 @@ import {
   type MediaAccept,
   type ProfileSlot,
 } from '@dominevo/types'
-import { egressTranscodeSharingKey } from '@dominevo/types/node'
 import type {
   FullPictureLater,
   LiveOpener,
@@ -22,6 +21,7 @@ import type {
 import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
 import type { RunningConversion } from '../stream-broker/view-conversions.js'
 import { type ResolvedTierSlot, resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
+import { sameEgressSize } from '../webrtc/transcode-egress-leg.js'
 import { chooseCodec, refusedByDevice } from './codec-table.js'
 import { convertedPictures, type ViewRequests, viewRequestsOf } from './converted-pictures.js'
 import { createSourceHolder, type HeldSource } from './held-source.js'
@@ -235,7 +235,7 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     searched: boolean,
   ): Promise<LiveOpening> => {
     const { full, small } = requestsFor(asked)
-    const isSmall = egressTranscodeSharingKey(full) === egressTranscodeSharingKey(small)
+    const isSmall = sameEgressSize(full, small)
     if (!isSmall && conversions.startsReduced(full)) return openReduced(asked, source, searched)
     const ready = conversions.isRunning(full)
     const converting = convert(asked, full).finally(() => source.release())
