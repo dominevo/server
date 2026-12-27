@@ -91,6 +91,7 @@ async function setUp(): Promise<void> {
       datedFollows: async () => [],
       copiesOf: async () => [],
     },
+    collections: { joined: async () => [] },
     health: {
       read: async () => ({
         problems: [],

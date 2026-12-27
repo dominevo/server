@@ -7,6 +7,7 @@ import type {
   RecordsAccess,
 } from '@dominevo/types'
 import type { AllTargetsRead } from '../all-targets.js'
+import type { CollectionService } from '../../collection-service.js'
 import type { FollowService } from '../../follow-service.js'
 import type { LibraryHealthReader } from '../../library-health.js'
 import type { LibraryStore } from '../../library-store.js'
@@ -29,6 +30,7 @@ export interface ReleaseNotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
   readonly store: Pick<LibraryStore, 'titleRuleFor' | 'accessVersion' | 'audienceOf'> & WaitingReads
   readonly follows: Pick<FollowService, 'heldCalendar' | 'copiesOf' | 'datedFollows'>
+  readonly collections: Pick<CollectionService, 'joined'>
   readonly health: Pick<LibraryHealthReader, 'read'>
   /** The titles that person is never told about. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
@@ -86,6 +88,7 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
       logger,
       now,
     }),
+    collections: deps.collections,
     library: store,
     health: deps.health,
     reminded,

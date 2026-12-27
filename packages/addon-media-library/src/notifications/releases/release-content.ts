@@ -1,16 +1,18 @@
 /** What each kind of release notification has to say to one person, read at the moment of the send. */
 import type { IScopedLogger, Locale } from '@dominevo/types'
 import { addDays, dayOf } from '../../calendar-day.js'
+import type { CollectionService, JoinedMovies } from '../../collection-service.js'
+import { isLimitedBy, mayBeTold } from '../../collection-view.js'
 import type { FollowedTitle, HeldCalendar, SeesTitle } from '../../follow-service.js'
 import type { LibraryHealth } from '../../library-health.js'
 import { titleKeyOf } from '../title-key.js'
 import { missingContent } from './missing-content.js'
-import { newsWords, type TitleNews, writableNews } from './news-text.js'
+import { type CollectionNews, newsWords, type TitleNews, writableNews } from './news-text.js'
 import { problemsContent } from './problems-content.js'
 import type { ReleasePosterWish } from './release-posters.js'
 import { type DateChange, idleDaysOf } from './record-kinds.js'
 import { releaseSubjectId } from './release-audience.js'
-import { newsBetween } from './release-dates.js'
+import { CHANGES_KEPT_MS, newsBetween } from './release-dates.js'
 import type { ReleaseWords } from './release-lines.js'
 import type { ProblemsNote, ReleaseRule, ReleaseRuleStore } from './release-store.js'
 import { groupReleases, releaseWords } from './release-text.js'
@@ -60,6 +62,8 @@ export interface ReleaseContentDeps {
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
   readonly store: Pick<ReleaseRuleStore, 'moveOn' | 'noteLook' | 'noteMissingLook'>
   readonly watch: Pick<ReleaseWatch, 'changesOf'>
+  /** The movies that joined the followed collections. A throw: could not be read. */
+  readonly collections: Pick<CollectionService, 'joined'>
   readonly library: WaitingReads
   readonly reminded: Pick<RemindedTitles, 'before'>
   readonly language: () => Locale
@@ -151,10 +155,29 @@ interface FollowedChanges {
   readonly changes: readonly DateChange[]
 }
 
+/** What a person may be told of: the dates of the titles, and the movies that joined a collection. */
+interface NewsSources {
+  readonly titles: readonly FollowedChanges[]
+  readonly joined: readonly JoinedMovies[]
+}
+
+/** The collections a movie joined in that time, each once. */
+function joinedBetween(
+  joined: readonly JoinedMovies[],
+  { after, until }: Pick<NewsRange, 'after' | 'until'>,
+): readonly CollectionNews[] {
+  return joined.flatMap(({ name, movies }) => {
+    const fresh = movies.filter(
+      ({ addedAt }) => addedAt > after && addedAt <= until && until - addedAt < CHANGES_KEPT_MS,
+    )
+    return fresh.length === 0 ? [] : [{ name, movies: fresh }]
+  })
+}
+
 /** What phones that know the news up to `after` are told now; `null`: nothing. */
 function newsMessage(
   logger: IScopedLogger,
-  titles: readonly FollowedChanges[],
+  { titles, joined }: NewsSources,
   { after, until, today }: NewsRange,
   targetIds: readonly string[],
 ): ReleaseMessageContent | null {
@@ -169,15 +192,21 @@ function newsMessage(
     )
     return news.length > 0 ? [{ followed, news }] : []
   })
+  const collections = joinedBetween(joined, { after, until })
   const [only, ...others] = told
-  if (only === undefined) return null
+  if (only === undefined && collections.length === 0) return null
+  const subjects = [
+    ...told.map(({ followed }) => followed.title),
+    ...collections.flatMap(({ movies }) => movies.map(({ title }) => title)),
+  ]
   return {
     targetIds,
     after,
-    wordsIn: (locale) => newsWords(locale, told, today),
-    subjectIds: told.map(({ followed }) => releaseSubjectId(followed.title)),
+    wordsIn: (locale) => newsWords(locale, [...collections, ...told], today),
+    subjectIds: [...new Set(subjects.map(releaseSubjectId))],
+    // A movie that joined has no file, so it has no poster in the library.
     pictured:
-      others.length > 0
+      only === undefined || others.length > 0 || collections.length > 0
         ? null
         : picturedOf(releaseSubjectId(only.followed.title), only.followed.libraryItemId),
     told: { kind: 'until', until },
@@ -202,13 +231,21 @@ async function newsContent(
     if (stopped.has(titleKeyOf(title.kind, title.tmdbId))) continue
     titles.push({ followed, changes: await deps.watch.changesOf(title) })
   }
+  const viewer = { sees, isLimited: isLimitedBy(sees) }
+  const joined = (await deps.collections.joined()).map((collection) => ({
+    ...collection,
+    movies: collection.movies.filter(
+      ({ title, held }) =>
+        !stopped.has(titleKeyOf(title.kind, title.tmdbId)) && mayBeTold(held, viewer),
+    ),
+  }))
   const byStart = targetsByStart(rule)
   const range = { until: firstTriedMs, today: dayOf(nowMs) }
   const messages = [...byStart].flatMap(
-    ([after, ids]) => newsMessage(deps.logger, titles, { after, ...range }, ids) ?? [],
+    ([after, ids]) => newsMessage(deps.logger, { titles, joined }, { after, ...range }, ids) ?? [],
   )
   return messages.length === 0
-    ? nothing('no date changed')
+    ? nothing('no date changed and no movie joined a collection')
     : { kind: 'messages', messages, facts: { messages: messages.length } }
 }
 

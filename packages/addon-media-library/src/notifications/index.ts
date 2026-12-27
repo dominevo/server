@@ -11,6 +11,7 @@ import {
   raiseAboutSubject,
   type RecordsAccess,
 } from '@dominevo/types'
+import type { CollectionService } from '../collection-service.js'
 import type { FollowService } from '../follow-service.js'
 import type { LibraryHealthReader } from '../library-health.js'
 import type { LibraryStore } from '../library-store.js'
@@ -49,6 +50,7 @@ export interface NotificationsDeps {
     FollowService,
     'followedSubject' | 'listFollowed' | 'heldCalendar' | 'copiesOf' | 'datedFollows'
   >
+  readonly collections: Pick<CollectionService, 'joined'>
   readonly health: Pick<LibraryHealthReader, 'read'>
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
@@ -106,6 +108,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     records: deps.records,
     store: deps.store,
     follows: deps.follows,
+    collections: deps.collections,
     health: deps.health,
     // "Never tell me about" is said once, on the ready rule, and counts here too.
     stoppedBy: async (userId) =>

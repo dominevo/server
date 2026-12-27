@@ -463,6 +463,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       records,
       store,
       follows,
+      collections,
       health,
       loadPoster: async (itemId) => {
         const image = await loadImage(itemId, 'poster', await store.posterSources(itemId))

@@ -95,6 +95,7 @@ describe('the titles a form offers and a save takes', () => {
         datedFollows: async () => [],
         copiesOf: async () => [],
       },
+      collections: { joined: async () => [] },
       health: {
         read: async () => ({
           problems: [],

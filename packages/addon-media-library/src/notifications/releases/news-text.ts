@@ -1,7 +1,8 @@
 /** What the "release news" message says, with no I/O. */
 import { type Locale, SUPPORTED_LOCALES } from '@dominevo/types'
+import type { JoinedMovie } from '../../collection-service.js'
 import type { FollowedTitle } from '../../follow-service.js'
-import { notifyText, type TextVars } from '../texts.js'
+import { notifyCountText, notifyText, type TextVars } from '../texts.js'
 import type { DateNews } from './release-dates.js'
 import {
   cutTitle,
@@ -18,6 +19,14 @@ export interface TitleNews {
   readonly followed: FollowedTitle
   readonly news: readonly DateNews[]
 }
+
+/** One followed collection and the movies that joined it, at least one: a single line, however many. */
+export interface CollectionNews {
+  readonly name: string
+  readonly movies: readonly JoinedMovie[]
+}
+
+export type News = TitleNews | CollectionNews
 
 /** A season that moved says it for its episodes; episodes that moved on their own are one line. */
 function saidOf(news: readonly DateNews[]): readonly (readonly DateNews[])[] {
@@ -78,16 +87,43 @@ export function writableNews(
   })
 }
 
-export function newsWords(
+/** What the one movie that joined says of its date; nothing when TMDB was not read for it yet. */
+function joinedLine(
   locale: Locale,
-  titles: readonly TitleNews[],
+  { name, isRead, homeDate, cinemaDate }: JoinedMovie,
   today: string,
-): ReleaseWords {
-  const lines = titles.flatMap(({ followed, news }) =>
-    saidOf(news).map((group) => `${cutTitle(followed.name)} · ${lineOf(locale, group, today)}`),
-  )
-  const names = titles.map(({ followed }) => followed.name)
-  const what = namesOrCount(locale, names, 'release.titles')
+): string {
+  const line = (what: string, day?: string): string =>
+    notifyText(locale, `release.news.collection.${what}`, {
+      name: cutTitle(name),
+      day: day === undefined ? '' : longDay(locale, day, today),
+    })
+  if (homeDate !== null) return homeDate > today ? line('home', homeDate) : line('out')
+  if (cinemaDate !== null) return line('cinema', cinemaDate)
+  return line(isRead ? 'undated' : 'one')
+}
+
+function collectionLine(locale: Locale, { movies }: CollectionNews, today: string): string {
+  const [only, ...others] = movies
+  return only === undefined || others.length > 0
+    ? notifyCountText(locale, 'release.news.collection.many', movies.length)
+    : joinedLine(locale, only, today)
+}
+
+/** The name a line begins with, and what it says. */
+function linesOf(locale: Locale, news: News, today: string): readonly string[] {
+  const said =
+    'movies' in news
+      ? [collectionLine(locale, news, today)]
+      : saidOf(news.news).map((group) => lineOf(locale, group, today))
+  return said.map((line) => `${cutTitle(nameOf(news))} · ${line}`)
+}
+
+const nameOf = (news: News): string => ('movies' in news ? news.name : news.followed.name)
+
+export function newsWords(locale: Locale, told: readonly News[], today: string): ReleaseWords {
+  const lines = told.flatMap((news) => linesOf(locale, news, today))
+  const what = namesOrCount(locale, told.map(nameOf), 'release.titles')
   const shown = lines.slice(0, RELEASE_LINES_MAX)
   return {
     title: notifyText(locale, 'release.news.title', { what }),

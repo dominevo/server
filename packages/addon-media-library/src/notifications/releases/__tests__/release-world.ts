@@ -18,6 +18,7 @@ import {
 import { openRealDb, recordingLogger, type RealDb } from '../../../__tests__/helpers.js'
 import type { LibraryHealth } from '../../../library-health.js'
 import { LibraryStore } from '../../../library-store.js'
+import type { JoinedMovies } from '../../../collection-service.js'
 import { FollowService, type SeesTitle } from '../../../follow-service.js'
 import { homeLearned } from '../../../home-learned.js'
 import {
@@ -85,6 +86,10 @@ export interface ReleaseWorld {
   phones: readonly PhoneSpec[]
   /** The names of the library items and follows a person may not see. */
   hidden: Readonly<Record<string, readonly string[]>>
+  /** The people an age limit applies to: a title without a file is theirs to see only by its rating. */
+  limited: readonly string[]
+  /** The movies that joined the followed collections; a throw: they cannot be read. */
+  joined: () => readonly JoinedMovies[]
   /** A throw: what people may see cannot be read. */
   beforeRule: () => void
   /** A throw: the calendar cannot be read. */
@@ -243,7 +248,10 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
   const seesOf = async (userId: string): Promise<SeesTitle> => {
     world.beforeRule()
     const names = world.hidden[userId] ?? []
-    return (copies) => copies.every((row) => !names.includes(row.id))
+    const isLimited = world.limited.includes(userId)
+    return (copies, rating) =>
+      copies.every((row) => !names.includes(row.id)) &&
+      !(isLimited && copies.length === 0 && rating?.certification === '18')
   }
   const store = new LibraryStore(
     real.db,
@@ -286,6 +294,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         },
         copiesOf: (refs) => follows.copiesOf(refs),
       },
+      collections: { joined: async () => world.joined() },
       health: {
         read: async () => ({
           problems: [],
@@ -375,6 +384,8 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       { id: 'ben-phone', owner: 'ben' },
     ],
     hidden: {},
+    limited: [],
+    joined: () => [],
     beforeRule: () => undefined,
     beforeCalendar: () => undefined,
     beforeDates: () => undefined,

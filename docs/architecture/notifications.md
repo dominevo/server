@@ -7326,6 +7326,22 @@ The default is every day at 19:00, and Sunday at 19:00. No phone chosen means no
   7 days, or when they may not see the title any more.
 - **A tap opens Media at its home.** The app has no route to a day of its calendar.
 
+### Media: a followed movie collection (planning#1679)
+
+`packages/addon-media-library/src/collection-*.ts`. A collection is TMDB's, and the household's like every
+follow. Its movies are ordinary follows (D1302), so the calendar, the lists and all the kinds here work on
+them as on any other.
+
+- **Following it follows every movie of it that has no file and is not followed yet**, and later each one
+  that joins. One a person stops stays stopped: it reads "Not followed" and is not counted as missing.
+- **The list is read once a day**, on the backlog lane. An error, no token or an empty list changes nothing:
+  it is logged once, asked again every hour, and the page says of which day the list is. A movie that left,
+  or a collection TMDB does not know any more, is believed after a second answer at least 50 minutes later;
+  its follows stay, and the page says so.
+- **Unfollowing it removes only the follows it made**, and not one that another followed collection has.
+- **An age limit is judged for each movie**, and the counts are made after it. A movie without a file whose
+  rating was not read yet is not shown to a person with a limit, and the search answers them no collection.
+
 ### Media: "New season or new date" and "Not watched yet" (planning#1661)
 
 Two more kinds of the same folder, stored, sent and judged like the two above: `release-news`, every day
@@ -7350,6 +7366,13 @@ kind says is `release-content.ts`.
   Every try of one window tells what was known at its first try: that one may have arrived without an
   answer, so what is newer waits for the next window.
 - **A line that cannot be written is left out**, with a log line, and blocks no other.
+- **A movie that joined a followed collection is news too** (`CollectionService.joined`): one line per
+  collection, however many joined, before the lines about dates. One movie is named with its day at home, or
+  in cinemas; when TMDB was not read for it yet the line says no date, not "without a date". The movies
+  that were there when the collection was followed did not join it, and neither did one that has a file or
+  that somebody stopped. A person with an age limit is told only of a movie whose rating was read and
+  passes: a collection with none left is not named. When the collections cannot be read the message stays
+  owed.
 - **Several changes of one date are one**: the first `from` against the last `to`. A date that came back as
   it was is no news, also after two answers without it; the changes of one date leave the store together,
   14 days after the last. When the comparison fails, the message stays owed.
