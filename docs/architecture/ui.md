@@ -2209,3 +2209,22 @@ from the answer of `weatherForecast.getForecast`, which knows the caller: of som
 forecast is read again every ten minutes while the page is looked at, its age goes on counting while the
 hub is away, and from six hours (`WEATHER_BELIEVED_MS`) the widget says the age in place of the sky; so it does from one hour when every hour it holds is over. The credit
 of the source, with its link, is always drawn. `?dashboards=readings` of `ui:shots` draws them with their states.
+
+**A room, its lights and the people at home** (planning#1675) name no device. `room` and `room-lights` store
+`roomId` alone, `people` nothing at all or the place that is the home (`homePlaceId`). `useFollowedRead`
+(`data/followed.ts`) asks who they are about once for the page: `deviceTiles.listSections` for the rooms,
+`deviceManager.listAll` for the people. Both answer with what the caller may see, so sharing such a dashboard
+gives nobody a device, and a room that is removed, empty or not for this person reads the same: "Nothing to show
+from this room". The devices found join the tiles the page reads anyway. Which devices there are is read again
+when one is added, moved, enabled or removed, and every five minutes: a room that is renamed reaches only an
+administrator as an event. In `people` the chosen people are the devices of the widget, under the usual rule for
+sharing; with none chosen it is of every phone the caller may see, those of one owner as one person, or of the
+presence devices where there is no phone.
+Several devices of a room take one command each (`widgets/room/use-group-commands.ts`): "1 of 2 did not do it" is
+said, and what does not answer is counted apart, never as off or closed. `lamps.ts` decides what the button and
+the brightness ask of each light: those that are on take the level, with none on all of them turn on, and one
+without a brightness is only switched. Doors, gates, garages and motorised windows are in no tile of a room
+(`room-parts.ts`), because moving one asks first.
+Where somebody is comes from the words of the tile, not from its state, which is `home` for every place that has a
+name (`widgets/people/whereabouts.ts`). "Nobody at home" is said only when everybody is known to be out, and since
+when only for a presence device: a phone does not keep it. `?dashboards=rooms` of `ui:shots` draws the three.
