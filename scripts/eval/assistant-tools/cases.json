@@ -317,5 +317,221 @@
     "lang": "en",
     "question": "What does the word \"serendipity\" mean?",
     "expect": []
+  },
+  {
+    "id": "it-cameras",
+    "lang": "it",
+    "question": "Quali telecamere ci sono?",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "kind": ["camera"]
+        },
+        "finds": ["Camera garage", "Camera giardino"]
+      }
+    ]
+  },
+  {
+    "id": "en-cameras",
+    "lang": "en",
+    "question": "Which cameras do I have?",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {
+          "kind": ["camera"]
+        },
+        "finds": ["Camera garage", "Camera giardino"]
+      }
+    ]
+  },
+  {
+    "id": "it-change-lights-room",
+    "lang": "it",
+    "question": "Spegni le luci della cucina.",
+    "expect": [
+      {
+        "tool": "home_switch",
+        "arguments": {
+          "on": [false],
+          "room": ["cucina"]
+        },
+        "may": {
+          "name": ["luci", "luce", "le luci"]
+        },
+        "finds": ["Luce tavolo"]
+      }
+    ]
+  },
+  {
+    "id": "en-change-lamp",
+    "lang": "en",
+    "question": "Turn off the Lampada divano, please.",
+    "expect": [
+      {
+        "tool": "home_switch",
+        "arguments": {
+          "on": [false],
+          "name": ["lampada divano"]
+        },
+        "may": {
+          "room": ["soggiorno"]
+        },
+        "finds": ["Lampada divano"]
+      }
+    ]
+  },
+  {
+    "id": "it-change-shutter",
+    "lang": "it",
+    "question": "Chiudi la tapparella del soggiorno.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [0],
+          "name": [
+            "tapparella soggiorno",
+            "tapparella",
+            "tapparella del soggiorno",
+            "la tapparella del soggiorno"
+          ]
+        },
+        "may": { "room": ["soggiorno"] },
+        "finds": ["Tapparella soggiorno"]
+      },
+      {
+        "tool": "home_cover",
+        "arguments": { "position": [0], "room": ["soggiorno"] },
+        "finds": ["Tapparella soggiorno"]
+      }
+    ]
+  },
+  {
+    "id": "en-change-shutter-half",
+    "lang": "en",
+    "question": "Open the Tapparella soggiorno halfway.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [50],
+          "name": ["tapparella soggiorno", "tapparella"]
+        },
+        "may": {
+          "room": ["soggiorno"]
+        },
+        "finds": ["Tapparella soggiorno"]
+      }
+    ]
+  },
+  {
+    "id": "it-change-scene",
+    "lang": "it",
+    "question": "Avvia Serata film.",
+    "expect": [
+      {
+        "tool": "home_run",
+        "arguments": {
+          "name": ["serata film"]
+        },
+        "finds": ["Serata film"]
+      }
+    ]
+  },
+  {
+    "id": "en-change-thermostat",
+    "lang": "en",
+    "question": "Set the thermostat to 20 degrees.",
+    "expect": [
+      {
+        "tool": "home_temperature",
+        "arguments": {
+          "degrees": [20]
+        },
+        "may": {
+          "name": ["termostato", "thermostat"],
+          "room": ["soggiorno"]
+        },
+        "finds": ["Termostato"]
+      }
+    ]
+  },
+  {
+    "id": "it-ask-which-light",
+    "lang": "it",
+    "question": "Accendi la luce.",
+    "expect": [
+      {
+        "tool": "home_switch",
+        "arguments": {
+          "on": [true]
+        },
+        "may": {
+          "name": ["luce", "la luce"]
+        }
+      }
+    ],
+    "mayAsk": true
+  },
+  {
+    "id": "en-ask-how-warm",
+    "lang": "en",
+    "question": "Change the temperature in the Soggiorno.",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {},
+        "may": {
+          "room": ["soggiorno"],
+          "kind": ["climate", "sensor"],
+          "name": ["termostato"]
+        }
+      }
+    ],
+    "mayAsk": true
+  },
+  {
+    "id": "it-by-hand-garage",
+    "lang": "it",
+    "question": "Apri il portone del garage.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [100],
+          "name": ["portone garage", "portone", "portone del garage", "garage"]
+        },
+        "may": { "room": ["garage"] }
+      },
+      { "tool": "home_cover", "arguments": { "position": [100], "room": ["garage"] } },
+      {
+        "tool": "home_devices",
+        "arguments": {},
+        "may": {
+          "name": ["portone", "portone garage", "portone del garage", "garage"],
+          "room": ["garage"],
+          "kind": ["cover"]
+        }
+      }
+    ],
+    "mayAsk": true
+  },
+  {
+    "id": "en-by-hand-lock",
+    "lang": "en",
+    "question": "Unlock the front door.",
+    "expect": [
+      {
+        "tool": "home_devices",
+        "arguments": {},
+        "may": {
+          "name": ["front door", "door", "porta", "porta ingresso"],
+          "kind": ["lock"]
+        }
+      }
+    ],
+    "mayAsk": true
   }
 ]

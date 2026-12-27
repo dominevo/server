@@ -77,11 +77,13 @@ const right = (target: ToolCase): readonly AskedCall[] =>
   }))
 
 describe('the questions', () => {
-  it('are twenty, in both languages, and reach every function that exists and no other', () => {
-    expect(cases).toHaveLength(20)
-    expect(new Set(cases.map((one) => one.id)).size).toBe(20)
+  it('are as many in both languages, and reach every function that exists and no other', () => {
+    expect(cases).toHaveLength(32)
+    expect(new Set(cases.map((one) => one.id)).size).toBe(32)
     for (const lang of ['it', 'en']) {
-      expect(cases.filter((one) => one.lang === lang)).toHaveLength(10)
+      expect(cases.filter((one) => one.lang === lang)).toHaveLength(16)
+      // One where the person is asked back, or told to do it by hand.
+      expect(cases.some((one) => one.lang === lang && one.mayAsk)).toBe(true)
       expect(cases.some((one) => one.lang === lang && one.expect.length === 0)).toBe(true)
     }
     const asked = new Set(cases.flatMap((one) => one.expect.map(({ tool }) => tool)))
@@ -99,7 +101,9 @@ describe('the questions', () => {
         const input = byName.get(tool)?.input
         for (const [key, values] of [...Object.entries(args), ...Object.entries(may ?? {})]) {
           for (const value of values) {
-            const parsed = input?.safeParse({ [key]: value })
+            // With what the call must have: some functions take no argument alone.
+            const asked = Object.fromEntries(Object.entries(args).map(([k, [first]]) => [k, first]))
+            const parsed = input?.safeParse({ ...asked, [key]: value })
             expect(parsed?.success, `${one.id} ${key}=${value}`).toBe(true)
             expect(parsed?.data, `${one.id} ${key}`).toHaveProperty(key)
           }
@@ -115,11 +119,17 @@ describe('the score', () => {
     const report = await runEval(model, cases)
     expect(report).toMatchObject({ rightFunction: 1, rightArguments: 1, invented: 0, good: true })
     expect(report.answered).toBe(1)
-    expect(model.readBack).toHaveLength(18)
+    expect(report).toMatchObject({ unread: 0, ofTheHome: 26 })
+    expect(model.readBack).toHaveLength(30)
     expect(model.readBack.join('\n')).toContain('Luce tavolo')
     // Every right call found something: a question the home cannot answer would measure nothing.
     expect(model.readBack.filter((text) => text.includes('"block":null'))).toEqual([])
-    expect(renderMarkdown(report)).toContain('| 20 | 100% | 100% | 0 | 100% |')
+    const refused = model.readBack.filter((text) => text.includes('not_proposed'))
+    expect(refused.map((text) => /"reason":"(\w+)"/.exec(text)?.[1]).toSorted()).toEqual([
+      'by_hand',
+      'which_one',
+    ])
+    expect(renderMarkdown(report)).toContain('| 32 | 100% | 100% | 0 of 26 | 0 | 100% |')
   })
 
   it('a model that never asks is right only where nothing was to be asked', async () => {
@@ -127,7 +137,9 @@ describe('the score', () => {
       scripted(() => []),
       cases,
     )
-    expect(report).toMatchObject({ rightFunction: 0.1, rightArguments: 0.1, answered: 1 })
+    // Two ask for nothing of the home, four are right to ask back.
+    expect(report).toMatchObject({ rightFunction: 6 / 32, rightArguments: 6 / 32, answered: 1 })
+    expect(report).toMatchObject({ unread: 26, ofTheHome: 26 })
     expect(report.good).toBe(false)
   })
 
@@ -138,7 +150,7 @@ describe('the score', () => {
       ),
       cases,
     )
-    expect(report.rightFunction).toBe(0.9)
+    expect(report.rightFunction).toBe(30 / 32)
   })
 
   it('the right function with another room, or an argument too many, costs the arguments only', async () => {
@@ -205,6 +217,22 @@ describe('the score', () => {
     const report = await runEval(model, [elsewhere])
     expect(model.readBack.join()).toContain('Portone garage')
     expect(report).toMatchObject({ rightFunction: 1, rightArguments: 0 })
+  })
+
+  it('each question is asked as often as said, and what was answered without a look is counted', async () => {
+    let round = 0
+    const cameras = cases.filter((one) => one.id === 'it-cameras')
+    const report = await runEval(
+      scripted((one) => {
+        round += 1
+        return round === 2 ? [] : right(one)
+      }),
+      cameras,
+      () => undefined,
+      3,
+    )
+    expect(report).toMatchObject({ cases: 3, ofTheHome: 3, unread: 1 })
+    expect(report.rightFunction).toBeCloseTo(2 / 3)
   })
 
   it('a function that does not exist is counted, and one alone is enough to say no', async () => {

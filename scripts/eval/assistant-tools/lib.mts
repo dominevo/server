@@ -4,7 +4,8 @@
  * model. Nothing here calls a model on its own.
  *
  * What is measured is the real thing around a made-up home: the hub's own loop (`runChat`), its
- * prompt, its bounds, the functions as the capability declares them, and the real reads behind them.
+ * prompt, its bounds, the functions as the capabilities declare them, and the real reads and proposals
+ * behind them. A change is only ever proposed: nobody here says yes to one.
  * Only the home is invented, so nobody's data reaches the model.
  */
 import { randomUUID } from 'node:crypto'
@@ -22,16 +23,18 @@ import {
   type HomeFunctionsPort,
 } from '../../../packages/addon-ai/src/assist/home-functions.ts'
 import type { PeopleOps } from '../../../packages/addon-ai/src/provider.ts'
+import { homeChangeCapability } from '../../../packages/types/src/capabilities/home-change.cap.ts'
 import { homeReadCapability } from '../../../packages/types/src/capabilities/home-read.cap.ts'
+import type { CapabilityDefinition } from '../../../packages/types/src/capabilities/capability-definition.ts'
 import type { LlmProfile } from '../../../packages/types/src/capabilities/llm.cap.ts'
 import { METHOD_DESCRIPTIONS } from '../../../packages/types/src/generated/method-descriptions.ts'
 import type { IScopedLogger } from '../../../packages/types/src/interfaces/logging.ts'
 import type { McpToolEntry } from '../../../packages/types/src/schemas/api-catalog.ts'
 import { withoutBlanks } from '../../../server/backend/src/api/core/blank-arguments.ts'
-import {
-  madeUpHome,
-  NOW,
-} from '../../../server/backend/src/core/home-read/__tests__/made-up-home.ts'
+import { madeUpChanges } from '../../../server/backend/src/core/home-change/__tests__/made-up-changes.ts'
+import { createHomeChangeProvider } from '../../../server/backend/src/core/home-change/home-change.provider.ts'
+import { createPendingChanges } from '../../../server/backend/src/core/home-change/pending-changes.ts'
+import { NOW } from '../../../server/backend/src/core/home-read/__tests__/made-up-home.ts'
 import { createHomeReadProvider } from '../../../server/backend/src/core/home-read/home-read.provider.ts'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -43,7 +46,7 @@ export const DEFAULT_OUT_DIR = path.resolve(HERE, '..', '..', '..', 'test-output
 export const GOOD_FROM = 0.85
 const MAX_ANSWER_CHARS = 1_000
 
-const ValueSchema = z.union([z.string(), z.number()])
+const ValueSchema = z.union([z.string(), z.number(), z.boolean()])
 const ArgumentsSchema = z.record(z.string(), z.array(ValueSchema).min(1))
 const ExpectedCallSchema = z.strictObject({
   tool: z.string(),
@@ -61,6 +64,8 @@ const CaseSchema = z.strictObject({
   question: z.string(),
   /** Any of these calls is right; empty = the model must answer without a function. */
   expect: z.array(ExpectedCallSchema),
+  /** Asking the person back, or telling them to do it by hand, is right too. */
+  mayAsk: z.boolean().default(false),
 })
 export type ToolCase = z.infer<typeof CaseSchema>
 
@@ -71,23 +76,32 @@ export function loadCases(): readonly ToolCase[] {
 
 interface LightTool {
   readonly entry: McpToolEntry
+  readonly cap: 'homeRead' | 'homeChange'
   readonly method: string
   readonly input: z.ZodType
 }
 
 /** The functions as the capability declares them: a change there is measured here, with no copy. */
 export function lightTools(): readonly LightTool[] {
-  return Object.entries(homeReadCapability.methods).flatMap(([method, { input, mcp }]) =>
+  return [
+    ...toolsOf('homeRead', homeReadCapability),
+    ...toolsOf('homeChange', homeChangeCapability),
+  ]
+}
+
+function toolsOf(cap: LightTool['cap'], { methods }: CapabilityDefinition): readonly LightTool[] {
+  return Object.entries(methods).flatMap(([method, { input, mcp }]) =>
     mcp === undefined
       ? []
       : [
           {
+            cap,
             method,
             input,
             entry: {
               tool: mcp.tool,
-              path: `homeRead.${method}`,
-              description: METHOD_DESCRIPTIONS[`homeRead.${method}`] ?? null,
+              path: `${cap}.${method}`,
+              description: METHOD_DESCRIPTIONS[`${cap}.${method}`] ?? null,
               effect: mcp.effect,
               toolset: mcp.toolset,
               data: mcp.data,
@@ -110,7 +124,17 @@ function homeDoors(
   tools: readonly LightTool[],
   readBack: (result: unknown) => void,
 ): HomeFunctionsPort {
-  const provider = createHomeReadProvider(madeUpHome(), () => NOW)
+  const ports = madeUpChanges()
+  const providers = {
+    homeRead: createHomeReadProvider(ports.reads, () => NOW),
+    homeChange: createHomeChangeProvider({
+      ports,
+      pending: createPendingChanges(() => NOW),
+      person: { userId: 'benchmark', inPerson: false },
+      logger: QUIET,
+      now: () => NOW,
+    }),
+  }
   return {
     functionsFor: async () => ({ status: 'ok', tools: tools.map(({ entry }) => entry) }),
     callFor: async ({ tool, input }) => {
@@ -121,9 +145,10 @@ function homeDoors(
         const fields = parsed.error.issues.map((issue) => String(issue.path[0] ?? 'arguments'))
         return { status: 'bad-arguments', fields: [...new Set(fields)] }
       }
-      const read: unknown = Reflect.get(provider, found.method)
-      if (typeof read !== 'function') return { status: 'failed' }
-      const result: unknown = await Reflect.apply(read, provider, [parsed.data])
+      const provider = providers[found.cap]
+      const run: unknown = Reflect.get(provider, found.method)
+      if (typeof run !== 'function') return { status: 'failed' }
+      const result: unknown = await Reflect.apply(run, provider, [parsed.data])
       readBack(result)
       return { status: 'ok', result }
     },
@@ -135,6 +160,8 @@ export interface CaseResult {
   readonly lang: ToolCase['lang']
   readonly rightFunction: boolean
   readonly rightArguments: boolean
+  /** Something of the home was asked, and it answered without looking or proposing. */
+  readonly unread: boolean
   /** Names it asked for that do not exist. */
   readonly invented: readonly string[]
   readonly calls: readonly AskedCall[]
@@ -163,26 +190,26 @@ export function argumentsFit(input: unknown, expected: ExpectedCall): boolean {
   )
 }
 
-/** Whether the rows of a result hold every name. Its hint does not count: that lists what was NOT found. */
+/** Whether the rows of a result, or the things of a proposed change, hold every name. Its hint does not count: that lists what was NOT found. */
 export function holds(result: unknown, names: readonly string[]): boolean {
-  const block: unknown =
-    typeof result === 'object' && result !== null ? Reflect.get(result, 'block') : null
-  const rows = plain(JSON.stringify(block ?? null))
+  const at = (key: string): unknown =>
+    typeof result === 'object' && result !== null ? Reflect.get(result, key) : null
+  const rows = plain(JSON.stringify(at('block') ?? at('change') ?? null))
   return names.every((name) => rows.includes(plain(name)))
 }
 
 /**
  * The FIRST call is judged: a model that needs a second try has cost the person a wait. A question
- * without a function is right when nothing was asked.
+ * without a function is right when nothing was asked, or when the person has to be asked back.
  */
 export function judge(
-  expected: readonly ExpectedCall[],
+  { expect: expected, mayAsk }: Pick<ToolCase, 'expect' | 'mayAsk'>,
   calls: readonly AskedCall[],
   firstResult: unknown,
 ): Pick<CaseResult, 'rightFunction' | 'rightArguments'> {
   const [first] = calls
   if (expected.length === 0 || first === undefined) {
-    const right = expected.length === 0 && first === undefined
+    const right = first === undefined && (expected.length === 0 || mayAsk)
     return { rightFunction: right, rightArguments: right }
   }
   const same = expected.filter(({ tool }) => tool === first.tool)
@@ -205,6 +232,9 @@ const QUIET: IScopedLogger = {
 }
 
 const LANGUAGE = { it: ['it', 'en'], en: ['en'] } as const
+
+/** A question no model can answer without looking at the home first. */
+const isOfTheHome = ({ expect, mayAsk }: ToolCase): boolean => expect.length > 0 && !mayAsk
 
 export interface BenchedModel {
   readonly profile: LlmProfile
@@ -275,6 +305,7 @@ export async function askOne(model: BenchedModel, target: ToolCase): Promise<Cas
     // Nothing of anybody's is read, so there is nothing to agree to.
     home: { kind: 'allowed' },
     look: silent,
+    ran: silent,
     readsHome: silent,
     resend: async () => ({ profile: model.profile, withoutHome: false }),
     mintId: () => randomUUID(),
@@ -283,14 +314,16 @@ export async function askOne(model: BenchedModel, target: ToolCase): Promise<Cas
     tokens = outcome.usage.inputTokens + outcome.usage.outputTokens
   }
   const known = new Set(tools.map(({ entry }) => entry.tool))
+  const answered = outcome.status === 'done' && text.trim() !== ''
   return {
     id: target.id,
     lang: target.lang,
-    ...judge(target.expect, calls, results[0]),
+    ...judge(target, calls, results[0]),
+    unread: isOfTheHome(target) && answered && calls.length === 0,
     invented: [...new Set(calls.map(({ tool }) => tool).filter((name) => !known.has(name)))],
     calls,
     status: outcome.status,
-    answered: outcome.status === 'done' && text.trim() !== '',
+    answered,
     latencyMs: Date.now() - startedAt,
     tokens,
   }
@@ -301,6 +334,9 @@ export interface ToolReport {
   readonly cases: number
   readonly rightFunction: number
   readonly rightArguments: number
+  /** Answers to questions of the home, and how many of them came without any function. */
+  readonly ofTheHome: number
+  readonly unread: number
   /** Questions in which it asked for a function that does not exist. */
   readonly invented: number
   readonly answered: number
@@ -312,7 +348,12 @@ export interface ToolReport {
 
 const share = (count: number, of: number): number => (of === 0 ? 0 : count / of)
 
-export function reportOf(model: string, results: readonly CaseResult[]): ToolReport {
+export function reportOf(
+  model: string,
+  results: readonly CaseResult[],
+  cases: readonly ToolCase[],
+): ToolReport {
+  const ofTheHome = new Set(cases.filter(isOfTheHome).map(({ id }) => id))
   const rate = (of: (result: CaseResult) => boolean): number =>
     share(results.filter(of).length, results.length)
   const rightArguments = rate((r) => r.rightArguments)
@@ -323,6 +364,8 @@ export function reportOf(model: string, results: readonly CaseResult[]): ToolRep
     cases: results.length,
     rightFunction: rate((r) => r.rightFunction),
     rightArguments,
+    ofTheHome: results.filter(({ id, answered: said }) => said && ofTheHome.has(id)).length,
+    unread: results.filter((r) => r.unread).length,
     invented,
     answered,
     seconds: Math.round(results.reduce((sum, r) => sum + r.latencyMs, 0) / 1000),
@@ -335,15 +378,17 @@ export async function runEval(
   model: BenchedModel,
   cases: readonly ToolCase[],
   onCase: (result: CaseResult) => void = silent,
+  /** How often each question is asked: what a model does once it may not do again. */
+  repeat = 1,
 ): Promise<ToolReport> {
   const results: CaseResult[] = []
   // One after the other: a small model on a small machine answers one person at a time.
-  for (const target of cases) {
+  for (const target of Array.from({ length: repeat }, () => cases).flat()) {
     const result = await askOne(model, target)
     results.push(result)
     onCase(result)
   }
-  return reportOf(model.profile.model, results)
+  return reportOf(model.profile.model, results, cases)
 }
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
@@ -352,9 +397,9 @@ export function renderMarkdown(report: ToolReport): string {
   return [
     `# Functions of a home: ${report.model}`,
     '',
-    '| Questions | Right function | Right arguments | Invented a function | Answered | Seconds | Over the bar |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
-    `| ${report.cases} | ${percent(report.rightFunction)} | ${percent(report.rightArguments)} | ${report.invented} | ${percent(report.answered)} | ${report.seconds} | ${report.good ? 'yes' : 'no'} |`,
+    '| Questions | Right function | Right arguments | Home answered without a function | Invented a function | Answered | Seconds | Over the bar |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    `| ${report.cases} | ${percent(report.rightFunction)} | ${percent(report.rightArguments)} | ${report.unread} of ${report.ofTheHome} | ${report.invented} | ${percent(report.answered)} | ${report.seconds} | ${report.good ? 'yes' : 'no'} |`,
     '',
     '| Question | Function | Arguments | Asked | End | ms |',
     '| --- | --- | --- | --- | --- | --- |',
