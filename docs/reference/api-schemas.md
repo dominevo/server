@@ -11633,7 +11633,7 @@ Enum: `"jwt-signing-key"`
 - `memoryPercent`: `number \| null`
 - `memoryUsedMB`: `number \| null`
 - `memoryTotalMB`: `number`
-- `diskPercent?`: `number`
+- `diskPercent?`: `number \| null`
 - `temperature?`: `number`
 - `gpuPercent?`: `number`
 - `gpuMemoryPercent?`: `number`
@@ -11917,7 +11917,7 @@ Enum: `"s" \| "min"`
 - `engines`: `string[]`
 - `isHub`: `boolean`
 - `isOnline`: `boolean`
-- `cpuPercent`: `number`
+- `cpuPercent`: `number \| null`
 - `memoryPercent`: `number \| null`
 - `uptime`: `number`
 - `lastSeen`: `string`

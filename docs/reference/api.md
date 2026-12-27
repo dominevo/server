@@ -2155,7 +2155,7 @@
 | updateScopedSettings | `addonSettings.updateScopedSettings` | mutation | admin | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string; patch: SettingsPatchSchema }` | `SettingsUpdateResultSchema` |
 | readScopedValues | `addonSettings.readScopedValues` | query | protected | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string }` | `Record<string, unknown> \| null` |
 | listSettingsIndex | `addonSettings.listSettingsIndex` | query | protected | `{}` | `SettingsIndexSchema` |
-| getDeclaredSettingsKeys | `addonSettings.getDeclaredSettingsKeys` | query | admin | `{ addonId: string; nodeId?: string }` | `{ keys: string[] } \| null` |
+| getDeclaredSettingsKeys | `addonSettings.getDeclaredSettingsKeys` | query | admin | `{ addonId: string; nodeId?: string }` | `{ keys: string[]; complete?: boolean } \| null` |
 | unsetStoredSettingsKeys | `addonSettings.unsetStoredSettingsKeys` | mutation | admin | `{ addonId: string; nodeId?: string; keys: string[] }` | `{ removed: string[]; refused: ({ key: string; reason: string })[]; secretsCleared: number }` |
 | getDeviceSettings | `addonSettings.getDeviceSettings` | query | protected | `{ addonId: string; deviceId: number; nodeId?: string }` | `SettingsSchemaWithValuesSchema \| null` |
 | updateDeviceSettings | `addonSettings.updateDeviceSettings` | mutation | admin | `{ addonId: string; deviceId: number; nodeId?: string; patch: SettingsPatchSchema }` | `SettingsUpdateResultSchema` |
@@ -4560,7 +4560,7 @@
 
 ### `metrics-provider` → `metricsProvider.*`
 
-- **Source:** `packages/types/src/capabilities/metrics-provider.cap.ts:391`
+- **Source:** `packages/types/src/capabilities/metrics-provider.cap.ts:392`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMetricsProvider`
@@ -4910,7 +4910,7 @@
 
 ### `nodes` → `nodes.*`
 
-- **Source:** `packages/types/src/capabilities/nodes.cap.ts:229`
+- **Source:** `packages/types/src/capabilities/nodes.cap.ts:230`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `INodesProvider`
