@@ -11,6 +11,7 @@ import {
   DEMO_TABLET,
   DEMO_USAGE,
 } from '@admin/dashboards/__fixtures__/demo-home'
+import { DEMO_LARGE } from '@admin/dashboards/__fixtures__/demo-large'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
 import type {
   DashboardsPort,
@@ -37,9 +38,15 @@ const port = createFakePort({
   people: people.map((person) => (person.admin ? person : { ...person, reach })),
 })
 
+/** `?dashboards=large`: every large control and the tiles of one cell. */
+const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
+  ['admin', DEMO_ADMIN_HOME],
+  ['large', DEMO_LARGE],
+])
+
 async function seed(): Promise<void> {
   if (wanted === 'empty') return
-  const home = await port.create(wanted === 'admin' ? DEMO_ADMIN_HOME : DEMO_HOME)
+  const home = await port.create(HOMES.get(wanted) ?? DEMO_HOME)
   if (home.status !== 'saved') throw new Error(home.code)
   const guest = port.as('u-guest')
   for (const [content, level] of [

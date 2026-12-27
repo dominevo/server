@@ -30,6 +30,7 @@ export interface Resolved {
   readonly found: boolean
   readonly value?: unknown
   readonly error?: string
+  readonly code?: 'FORBIDDEN'
   /** The call never answers — a request still in flight (`{ __hang: true }`). */
   readonly hang?: boolean
 }

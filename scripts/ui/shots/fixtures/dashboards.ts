@@ -2,12 +2,19 @@
 import { demoAnswerOf } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-auto'
 import { DEMO_TILES } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-home'
 import {
+  LARGE_DETAILS,
+  LARGE_SLICES,
+  LARGE_TILES,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-large'
+import {
+  detailOf,
   garageDetail,
   lampDetail,
   lampViewOnly,
   lockDetail,
   offlineDetail,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/details'
+import { camera } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/tiles'
 import brokerEn from '../../../../packages/addon-pipeline/i18n/en.json'
 import brokerIt from '../../../../packages/addon-pipeline/i18n/it.json'
 import { streamBrokerWidgets } from '../../../../packages/addon-pipeline/src/stream-broker/widget-catalog'
@@ -235,13 +242,27 @@ const addonNames = () =>
     process: { mode: 'forked', state: (id === 'demo' && widgetsAsked()) || 'running' },
   }))
 
+/** `value-bar-check.ts` reads here what the page asked devices for. */
+const ran = (input: unknown): object => {
+  const asked: unknown = Reflect.get(window, '__commands')
+  Reflect.set(window, '__commands', [...(Array.isArray(asked) ? asked : []), input])
+  return { status: 'ok', pending: false }
+}
+
 /** What a press on a device opens for who is not an administrator (`?as=person&detail=<id>`). */
 const DETAILS = new Map([
+  [101, detailOf(camera(101))],
   [111, lampDetail(111, 'Sofa lamp')],
   [112, garageDetail(112)],
   [116, lockDetail(116)],
   [117, lampViewOnly(117)],
   [122, offlineDetail(122)],
+  ...LARGE_DETAILS.map((detail) => [detail.tile.authority, detail] as const),
+])
+
+const TILES = new Map([
+  ...DEMO_TILES,
+  ...LARGE_TILES.map((tile) => [tile.authority, tile] as const),
 ])
 
 /** The automatic widgets were answered once (`?auto=stale`). */
@@ -256,7 +277,7 @@ export default defineFixtures({
     'deviceTiles.getTiles': ({ deviceIds }: { readonly deviceIds: readonly number[] }) => ({
       unchanged: false,
       revision: 'r1',
-      tiles: deviceIds.map((id) => DEMO_TILES.get(id) ?? null),
+      tiles: deviceIds.map((id) => TILES.get(id) ?? null),
     }),
     // `?auto=old`: a hub that does not know the question; `?auto=failed`: no answer;
     // `?auto=stale`: one answer, and none after it.
@@ -273,13 +294,22 @@ export default defineFixtures({
     'deviceManager.listAreas': AREAS,
     'deviceTiles.listSections': ROOMS,
     'deviceManager.search': search,
-    'mut:deviceTiles.run': { status: 'ok', pending: false },
+    // A camera with no stream: the live view opens, and stays without a picture.
+    'webrtcSession.listStreams': [],
+    'turnProvider.getTurnServers': [],
+    'mut:deviceTiles.run': ran,
+    'mut:deviceTiles.runControl': ran,
     'deviceHistory.listSeries': [series],
     'deviceTiles.getDetail': ({ deviceId }: { readonly deviceId: number }) => {
       if (deviceId === 120) return { __hang: true }
       if (deviceId === 121) return { __error: 'no answer' }
-      return { unchanged: false, revision: 'r1', detail: DETAILS.get(deviceId) ?? null }
+      const detail = DETAILS.get(deviceId)
+      // What the hub answers of a device that is not shared with the person.
+      if (!detail) return { __error: 'not shared with this user', __code: 'FORBIDDEN' }
+      return { unchanged: false, revision: 'r1', detail }
     },
+    'deviceState.getCapSlice': ({ deviceId }: { readonly deviceId: number }) =>
+      LARGE_SLICES.get(deviceId) ?? null,
     'deviceHistory.query': dayOf,
     'deviceHistory.queryMany': (input: ReadManyInput) => ({
       results: [{ ok: true, result: dayOf(input) }],
