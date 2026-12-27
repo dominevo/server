@@ -16,6 +16,7 @@ import {
 } from '../catalogs/event-taxonomy.js'
 import { COCO_TO_MACRO } from '../catalogs/coco-classmap.js'
 import { EVENT_KIND_BY_CAP } from '../capabilities/sensor-event-kinds.js'
+import { isSafetyEventKind } from '../notification/safety-event.js'
 
 describe('EVENT_TAXONOMY', () => {
   it('every kind carries color + iconId + labelKey + label', () => {
@@ -61,6 +62,35 @@ describe('EVENT_TAXONOMY', () => {
     // detection 'dog' (animal) and audio dog exist as distinct kinds.
     expect(EVENT_TAXONOMY.dog?.parentKind).toBe('animal')
     expect(EVENT_TAXONOMY['audio-dog']?.parentKind).toBe('audio')
+  })
+
+  it('says which kinds tell of a danger: a new or renamed one is decided here', () => {
+    const dangers = Object.values(EVENT_TAXONOMY).filter((entry) => entry.danger)
+    expect(dangers.map((entry) => entry.kind).toSorted()).toEqual([
+      'audio-alarm',
+      'audio-fire',
+      'audio-glass_breaking',
+      'audio-gunshot',
+      'audio-scream',
+      'audio-siren',
+      'carbon-monoxide',
+      'flood',
+      'gas',
+      'siren',
+      'smoke',
+      'tamper',
+    ])
+  })
+
+  it('isSafetyEventKind answers what the taxonomy says, a sound in either spelling', () => {
+    for (const { kind, danger } of Object.values(EVENT_TAXONOMY)) {
+      if (danger) expect(isSafetyEventKind(kind), kind).toBe(true)
+      if (kind.startsWith('audio-'))
+        expect(isSafetyEventKind(kind.slice('audio-'.length)), kind).toBe(danger)
+    }
+    for (const kind of ['person', 'doorbell', 'contact', 'lock', 'audio', 'constructor', ''])
+      expect(isSafetyEventKind(kind), kind).toBe(false)
+    expect(isSafetyEventKind(' Smoke ')).toBe(true)
   })
 
   it('colorForKind falls back to the default for unknown kinds', () => {

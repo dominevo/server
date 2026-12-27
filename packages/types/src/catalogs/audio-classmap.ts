@@ -11,37 +11,42 @@ import type { LabelDefinition, ClassMapDefinition } from '../types/labels.js'
 // Macro class definitions
 // ---------------------------------------------------------------------------
 
+/** A sound class. `danger`: it tells of one (`EventTaxonomyEntry.danger`), decided for every class. */
+export interface AudioMacroLabel extends LabelDefinition {
+  readonly danger: boolean
+}
+
 // No `icon` here. The glyph for a class is an `iconId` (`audio-<id>`, see
 // `audioKindId`) that each UI resolves with its own lucide set — `lucide-react`
 // in the web admin, `lucide-react-native` in the viewer. These entries used to
 // carry an emoji, and it was the only icon vocabulary the settings spoke while
 // every other surface drew the shared set.
-export const AUDIO_MACRO_LABELS: readonly LabelDefinition[] = [
-  { id: 'speech', name: 'Speech' },
-  { id: 'scream', name: 'Scream / Shout' },
-  { id: 'crying', name: 'Crying / Baby' },
-  { id: 'laughter', name: 'Laughter' },
-  { id: 'music', name: 'Music' },
-  { id: 'dog', name: 'Dog' },
-  { id: 'cat', name: 'Cat' },
-  { id: 'bird', name: 'Bird' },
-  { id: 'animal', name: 'Animal (other)' },
-  { id: 'alarm', name: 'Alarm / Siren' },
-  { id: 'doorbell', name: 'Doorbell / Knock' },
-  { id: 'glass_breaking', name: 'Glass Breaking' },
-  { id: 'gunshot', name: 'Gunshot / Explosion' },
-  { id: 'vehicle', name: 'Vehicle' },
-  { id: 'siren', name: 'Emergency Siren' },
-  { id: 'fire', name: 'Fire / Smoke' },
-  { id: 'water', name: 'Water' },
-  { id: 'wind', name: 'Wind / Weather' },
-  { id: 'door', name: 'Door' },
-  { id: 'footsteps', name: 'Footsteps' },
-  { id: 'crowd', name: 'Crowd / Chatter' },
-  { id: 'telephone', name: 'Telephone' },
-  { id: 'engine', name: 'Engine / Motor' },
-  { id: 'tools', name: 'Tools / Construction' },
-  { id: 'silence', name: 'Silence' },
+export const AUDIO_MACRO_LABELS: readonly AudioMacroLabel[] = [
+  { id: 'speech', name: 'Speech', danger: false },
+  { id: 'scream', name: 'Scream / Shout', danger: true },
+  { id: 'crying', name: 'Crying / Baby', danger: false },
+  { id: 'laughter', name: 'Laughter', danger: false },
+  { id: 'music', name: 'Music', danger: false },
+  { id: 'dog', name: 'Dog', danger: false },
+  { id: 'cat', name: 'Cat', danger: false },
+  { id: 'bird', name: 'Bird', danger: false },
+  { id: 'animal', name: 'Animal (other)', danger: false },
+  { id: 'alarm', name: 'Alarm / Siren', danger: true },
+  { id: 'doorbell', name: 'Doorbell / Knock', danger: false },
+  { id: 'glass_breaking', name: 'Glass Breaking', danger: true },
+  { id: 'gunshot', name: 'Gunshot / Explosion', danger: true },
+  { id: 'vehicle', name: 'Vehicle', danger: false },
+  { id: 'siren', name: 'Emergency Siren', danger: true },
+  { id: 'fire', name: 'Fire / Smoke', danger: true },
+  { id: 'water', name: 'Water', danger: false },
+  { id: 'wind', name: 'Wind / Weather', danger: false },
+  { id: 'door', name: 'Door', danger: false },
+  { id: 'footsteps', name: 'Footsteps', danger: false },
+  { id: 'crowd', name: 'Crowd / Chatter', danger: false },
+  { id: 'telephone', name: 'Telephone', danger: false },
+  { id: 'engine', name: 'Engine / Motor', danger: false },
+  { id: 'tools', name: 'Tools / Construction', danger: false },
+  { id: 'silence', name: 'Silence', danger: false },
 ] as const
 
 // ---------------------------------------------------------------------------

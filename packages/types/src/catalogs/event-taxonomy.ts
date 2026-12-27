@@ -1,7 +1,7 @@
 /**
  * Unified event-kind taxonomy — THE single source of truth for
  * `kind → { parentKind, category, level, color, iconId, labelKey, label,
- * icon }`.
+ * danger }`.
  *
  * This dictionary folds together what used to be scattered across four
  * copies:
@@ -57,6 +57,11 @@ export interface EventTaxonomyEntry {
   readonly labelKey: string
   /** English fallback label (UI translates `labelKey` when it can). */
   readonly label: string
+  /**
+   * It tells of a danger: a notification about it is never made quiet for another one (D1278).
+   * Decided for every kind where it is declared. In doubt `true`: a sound too many costs little.
+   */
+  readonly danger: boolean
 }
 
 // ── Bundled palette colour (the default preset, not a second table) ──
@@ -90,6 +95,7 @@ function titleCase(id: string): string {
 
 const entries = new Map<string, EventTaxonomyEntry>()
 
+/** A macro is a group, never a danger itself: its subs say it each. */
 function macro(kind: string, category: EventTaxonomyCategory, iconId: string, label: string): void {
   entries.set(kind, {
     kind,
@@ -100,15 +106,18 @@ function macro(kind: string, category: EventTaxonomyCategory, iconId: string, la
     iconId,
     labelKey: `eventKind.${kind}`,
     label,
+    danger: false,
   })
 }
 
+/** The last argument has no default: whoever adds a kind decides whether it is a danger. */
 function sub(
   kind: string,
   parentKind: string,
   category: EventTaxonomyCategory,
   iconId: string,
   label: string,
+  { danger }: Pick<EventTaxonomyEntry, 'danger'>,
 ): void {
   entries.set(kind, {
     kind,
@@ -119,8 +128,12 @@ function sub(
     iconId,
     labelKey: `eventKind.${kind}`,
     label,
+    danger,
   })
 }
+
+const DANGER = { danger: true } as const
+const NO_DANGER = { danger: false } as const
 
 // Macros (timeline lanes).
 macro('motion', 'motion', 'motion', 'Motion')
@@ -138,39 +151,39 @@ macro('control', 'control', 'control', 'Control')
 for (const [cocoClass, macroClass] of Object.entries(COCO_TO_MACRO.mapping)) {
   if (macroClass !== 'vehicle' && macroClass !== 'animal') continue
   if (entries.has(cocoClass)) continue
-  sub(cocoClass, macroClass, 'detection', cocoClass, titleCase(cocoClass))
+  sub(cocoClass, macroClass, 'detection', cocoClass, titleCase(cocoClass), NO_DANGER)
 }
 
 // Package event types (modelled as subs so the tree groups them under the
 // package macro). Delivered / picked-up are gated by the package zone rule.
-sub('package-delivered', 'package', 'package', 'package', 'Package delivered')
-sub('package-picked-up', 'package', 'package', 'package', 'Package picked up')
+sub('package-delivered', 'package', 'package', 'package', 'Package delivered', NO_DANGER)
+sub('package-picked-up', 'package', 'package', 'package', 'Package picked up', NO_DANGER)
 
 // Sensor subs (passive) — linked-device kinds.
-sub('contact', 'sensor', 'sensor', 'door', 'Contact')
-sub('motion-sensor', 'sensor', 'sensor', 'pir', 'Motion sensor')
-sub('smoke', 'sensor', 'sensor', 'smoke', 'Smoke')
-sub('flood', 'sensor', 'sensor', 'water', 'Water leak')
-sub('gas', 'sensor', 'sensor', 'gas', 'Gas')
-sub('carbon-monoxide', 'sensor', 'sensor', 'smoke', 'Carbon monoxide')
-sub('vibration', 'sensor', 'sensor', 'vibration', 'Vibration')
-sub('tamper', 'sensor', 'sensor', 'tamper', 'Tamper')
-sub('presence', 'sensor', 'sensor', 'presence', 'Presence')
-sub('enum-sensor', 'sensor', 'sensor', 'generic', 'Sensor state')
-sub('device-event', 'sensor', 'sensor', 'button', 'Device event')
+sub('contact', 'sensor', 'sensor', 'door', 'Contact', NO_DANGER)
+sub('motion-sensor', 'sensor', 'sensor', 'pir', 'Motion sensor', NO_DANGER)
+sub('smoke', 'sensor', 'sensor', 'smoke', 'Smoke', DANGER)
+sub('flood', 'sensor', 'sensor', 'water', 'Water leak', DANGER)
+sub('gas', 'sensor', 'sensor', 'gas', 'Gas', DANGER)
+sub('carbon-monoxide', 'sensor', 'sensor', 'smoke', 'Carbon monoxide', DANGER)
+sub('vibration', 'sensor', 'sensor', 'vibration', 'Vibration', NO_DANGER)
+sub('tamper', 'sensor', 'sensor', 'tamper', 'Tamper', DANGER)
+sub('presence', 'sensor', 'sensor', 'presence', 'Presence', NO_DANGER)
+sub('enum-sensor', 'sensor', 'sensor', 'generic', 'Sensor state', NO_DANGER)
+sub('device-event', 'sensor', 'sensor', 'button', 'Device event', NO_DANGER)
 
 // Control subs (actuators).
-sub('lock', 'control', 'control', 'lock', 'Lock')
+sub('lock', 'control', 'control', 'lock', 'Lock', NO_DANGER)
 // A cover (shutter, garage door, gate) is eventful so an opening reaches the
 // alarm (D630). `door` is the existing glyph closest to it; a cover linked to a
 // camera writes one sensor-event row per state change on that timeline.
-sub('cover', 'control', 'control', 'door', 'Cover')
-sub('switch', 'control', 'control', 'switch', 'Switch')
-sub('siren', 'control', 'control', 'siren', 'Siren')
-sub('button', 'control', 'control', 'button', 'Button')
-sub('doorbell', 'control', 'control', 'doorbell', 'Doorbell')
+sub('cover', 'control', 'control', 'door', 'Cover', NO_DANGER)
+sub('switch', 'control', 'control', 'switch', 'Switch', NO_DANGER)
+sub('siren', 'control', 'control', 'siren', 'Siren', DANGER)
+sub('button', 'control', 'control', 'button', 'Button', NO_DANGER)
+sub('doorbell', 'control', 'control', 'doorbell', 'Doorbell', NO_DANGER)
 // An appliance cycle (`running-state`): raised = it started, cleared = it finished.
-sub('appliance-cycle', 'control', 'control', 'switch', 'Appliance cycle')
+sub('appliance-cycle', 'control', 'control', 'switch', 'Appliance cycle', NO_DANGER)
 
 // Audio subs — derived from the audio classifier macro vocabulary. Namespaced
 // (`audio-<id>`) so ids never collide with detection subs (dog/cat/bird/…).
@@ -178,7 +191,7 @@ sub('appliance-cycle', 'control', 'control', 'switch', 'Appliance cycle')
 for (const l of AUDIO_MACRO_LABELS) {
   const kind = `audio-${l.id}`
   if (entries.has(kind)) continue
-  sub(kind, 'audio', 'audio', kind, l.name)
+  sub(kind, 'audio', 'audio', kind, l.name, l)
 }
 
 /** The complete taxonomy dictionary, keyed by kind. */
