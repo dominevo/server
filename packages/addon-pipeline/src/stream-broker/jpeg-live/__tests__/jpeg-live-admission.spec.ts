@@ -53,6 +53,23 @@ describe('jpeg live admission — a battery camera is not woken without live int
     expect(p.wake).toHaveBeenCalledWith(640, 'native:low')
   })
 
+  it('says that it wakes the camera before it does, and says nothing of one it does not wake', async () => {
+    const steps: string[] = []
+    const asleep = { isSleeper: async () => true, readSleeping: async () => true }
+    const onWaking = (): void => void steps.push('said')
+    const p = ports(asleep)
+    p.wake.mockImplementation(async () => {
+      steps.push('woken')
+      return null
+    })
+    await decideJpegAdmission(p, { ...input(false), onWaking })
+    await decideJpegAdmission(ports(), { ...input(true), onWaking })
+    await decideJpegAdmission(ports({ isSleeper: async () => true }), { ...input(true), onWaking })
+    expect(steps).toEqual([])
+    await decideJpegAdmission(p, { ...input(true), onWaking })
+    expect(steps).toEqual(['said', 'woken'])
+  })
+
   it('names a wake that delivered nothing', async () => {
     const p = ports({ isSleeper: async () => true, readSleeping: async () => true })
     p.wake.mockResolvedValue('still waking')

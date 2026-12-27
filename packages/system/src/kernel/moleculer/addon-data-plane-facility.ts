@@ -16,13 +16,21 @@ import { createServer, type Server, type IncomingMessage, type ServerResponse } 
 import type { Duplex } from 'node:stream'
 import { randomBytes } from 'node:crypto'
 import { createUpstreamProxyHandler } from '../../http/upstream-proxy.js'
-import { DATAPLANE_SECRET_HEADER, isAnswerJudgedGate } from '@dominevo/types/addon'
+import {
+  CONNECTION_END_HEADER,
+  CONNECTION_ID_HEADER,
+  DATAPLANE_SECRET_HEADER,
+  isAnswerJudgedGate,
+  isHubConnectionEnd,
+  mediaReachConflict,
+} from '@dominevo/types/addon'
 import type {
   AddonDataPlane,
   AddonDataPlaneHandle,
   AddonDataPlaneEndpoint,
   DataPlaneDeviceGate,
   DataPlaneHandler,
+  DataPlaneMediaReachOptions,
   DataPlaneUpgradeHandler,
   RouteAccess,
   IScopedLogger,
@@ -51,6 +59,7 @@ interface ServedPrefix {
   readonly deviceExtension?: boolean
   readonly actsForPerson?: boolean
   readonly deviceGate?: DataPlaneDeviceGate
+  readonly mediaReach?: DataPlaneMediaReachOptions
 }
 
 function trimSlashes(s: string): string {
@@ -130,6 +139,18 @@ export function createAddonDataPlaneFacility(args: {
     })
   }
 
+  /** The hub ends one open connection of a media plane: only it can write these headers. */
+  const endConnection = (entry: ServedPrefix, req: IncomingMessage, res: ServerResponse): void => {
+    const reason = req.headers[CONNECTION_END_HEADER]
+    const connectionId = req.headers[CONNECTION_ID_HEADER]
+    const ended =
+      entry.mediaReach !== undefined &&
+      isHubConnectionEnd(reason) &&
+      typeof connectionId === 'string' &&
+      entry.mediaReach.end(connectionId, reason)
+    res.writeHead(ended ? 204 : 404, NO_STORE).end()
+  }
+
   const route = (req: IncomingMessage, res: ServerResponse): void => {
     if (req.headers[DATAPLANE_SECRET_HEADER] !== secret) {
       res.writeHead(403, NO_STORE).end()
@@ -138,6 +159,10 @@ export function createAddonDataPlaneFacility(args: {
     const best = matchPrefix(req)
     if (best === null) {
       res.writeHead(404, NO_STORE).end()
+      return
+    }
+    if (req.headers[CONNECTION_END_HEADER] !== undefined) {
+      endConnection(best.entry, req, res)
       return
     }
     Promise.resolve(best.entry.handler(req, res)).catch((err: unknown) => {
@@ -180,6 +205,7 @@ export function createAddonDataPlaneFacility(args: {
       ...(entry.deviceExtension === true ? { deviceExtension: true } : {}),
       ...(entry.actsForPerson === true ? { actsForPerson: true } : {}),
       ...(entry.deviceGate !== undefined ? { deviceGate: entry.deviceGate } : {}),
+      ...(entry.mediaReach !== undefined ? { mediaReach: true } : {}),
     }))
     args.sink?.set(args.addonId, endpoints)
   }
@@ -223,6 +249,12 @@ export function createAddonDataPlaneFacility(args: {
           `dataPlane.serve: '${prefix}' declares deviceGate '${options.deviceGate}' and websocket: this gate is judged on an HTTP answer`,
         )
       }
+      const conflict = options.mediaReach === undefined ? null : mediaReachConflict(options)
+      if (conflict !== null) {
+        throw new Error(
+          `dataPlane.serve: '${prefix}' declares mediaReach together with ${conflict}`,
+        )
+      }
       await ensureServer()
       served.set(prefix, {
         access: options.access,
@@ -234,6 +266,7 @@ export function createAddonDataPlaneFacility(args: {
         ...(options.deviceExtension === true ? { deviceExtension: true } : {}),
         ...(options.actsForPerson === true ? { actsForPerson: true } : {}),
         ...(options.deviceGate !== undefined ? { deviceGate: options.deviceGate } : {}),
+        ...(options.mediaReach !== undefined ? { mediaReach: options.mediaReach } : {}),
       })
       publish()
       args.logger.info('data-plane endpoint served', {

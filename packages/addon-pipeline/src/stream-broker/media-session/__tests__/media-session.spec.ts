@@ -93,6 +93,7 @@ describe('the opener', () => {
 
   it('answers after the page closed the stream: nothing is attached', async () => {
     const attach = vi.fn()
+    const release = vi.fn()
     let answer: (opening: LiveOpening) => void = () => {}
     const pending = new Promise<LiveOpening>((resolve) => {
       answer = resolve
@@ -102,15 +103,17 @@ describe('the opener', () => {
     await rig.run(20)
     rig.page.say({ t: 'close', stream: 1 })
     await rig.run(20)
-    answer({ ok: true, opened: OPENED, attach })
+    answer({ ok: true, opened: OPENED, attach, release })
     await rig.run(20)
     expect(attach).not.toHaveBeenCalled()
+    expect(release).toHaveBeenCalledOnce()
     expect(rig.said('opened')).toEqual([])
     expect(rig.lines('media stream ended')).toHaveLength(1)
   })
 
   it('refuses, fails or cannot attach: said to the page, and the place is free again', async () => {
     const refusal = { reason: 'battery-asleep', fallback: false, wakeable: true } as const
+    const release = vi.fn()
     const answers: (() => Promise<LiveOpening>)[] = [
       () => Promise.resolve({ ok: false, refusal }),
       () => Promise.reject(new Error('gone')),
@@ -121,6 +124,7 @@ describe('the opener', () => {
           attach: () => {
             throw new Error('no broker')
           },
+          release,
         }),
     ]
     const opener: LiveOpener = { open: () => answers.shift()?.() ?? Promise.reject(new Error()) }
@@ -134,12 +138,14 @@ describe('the opener', () => {
       { stream: 2, reason: 'source-unavailable', fallback: true },
     ])
     expect(rig.said('ended')).toMatchObject([{ stream: 3, reason: 'failed', fallback: true }])
+    // One of the two is called, and that was the attach.
+    expect(release).not.toHaveBeenCalled()
   })
 
   it('comes back closed from a broker that is stopping', async () => {
     const attach = () => ({ phase: 'closed' as const, close: () => {} })
     const rig = rigWith({
-      opener: answering(Promise.resolve({ ok: true, opened: OPENED, attach })),
+      opener: answering(Promise.resolve({ ok: true, opened: OPENED, attach, release: () => {} })),
     })
     rig.page.say(openLive(1, 101))
     await rig.run(20)

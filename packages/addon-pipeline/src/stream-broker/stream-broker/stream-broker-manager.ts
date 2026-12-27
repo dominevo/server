@@ -96,6 +96,7 @@ import {
   type DeviceOutage,
 } from './device-stream-outages.js'
 import { decideJpegAdmission } from '../jpeg-live/jpeg-live-admission.js'
+import type { MediaLiveSources } from '../media-socket/live-opener.js'
 import { sentryEligible } from './sentry-eligibility.js'
 import { nextEnabledSignals } from './sentry-signal-selection.js'
 import { DEFAULT_WAKE_HOLD_MS } from './wake-hold.js'
@@ -143,6 +144,7 @@ import {
   type IStreamBrokerWithSourceProvider,
   RemoteEncodedSourceBroker,
 } from '../webrtc/remote-encoded-source-broker.js'
+import { RemoteSourceUse } from './remote-source-use.js'
 import type { WatchAudioSourcePort } from '../watch-audio/watch-audio-encoder.js'
 import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
 import type { LiveHlsEgressPort } from '../live-hls/egress-live-hls-source.js'
@@ -1208,6 +1210,11 @@ export class StreamBrokerManager {
    * tear down a derived feeder.
    */
   private readonly remoteBrokerAdapters = new Map<string, RemoteEncodedSourceBroker>()
+  /** Who uses those of {@link remoteBrokerAdapters}: none is let go while somebody does. */
+  private readonly remoteSourceUse = new RemoteSourceUse({
+    beingMade: (brokerId) => this.remoteAdapterEnsures.has(brokerId),
+    hasSession: (brokerId) => this.webrtcServer?.hasSessionOn(brokerId) ?? false,
+  })
   /**
    * brokerId → in-flight `ensureBrokerForWebrtcSession` get-or-create for
    * that broker's remote adapter. Manager-level single-flight guard: two
@@ -1256,7 +1263,7 @@ export class StreamBrokerManager {
   private jpegRelayOfferer: JpegRelayOfferer | null = null
   private hlsRelayOfferer: HlsRelayOfferer | null = null
   /** Per-camera count of open watch live-image sessions, read live (never a stored counter). */
-  private watchViewerCounts: (() => ViewerCounts) | null = null
+  private readonly sessionViewerCounts = new Map<string, () => ViewerCounts>()
   private readonly sessionConsumerSources = new Map<string, SessionConsumerSource>()
   /**
    * brokerId → the profile tier a remote-ensured adapter was created for
@@ -1787,9 +1794,10 @@ export class StreamBrokerManager {
 
   // ── JPEG live: the grant (cap method) and the in-process producer ────
 
-  /** Wire the watch-session tally. Called by the addon once the `live` plane is served. */
-  setWatchViewerCounts(counts: (() => ViewerCounts) | null): void {
-    this.watchViewerCounts = counts
+  /** Count the people a session plane shows a camera to. `null` when the plane goes. */
+  setSessionViewerCounts(plane: string, counts: (() => ViewerCounts) | null): void {
+    if (counts === null) this.sessionViewerCounts.delete(plane)
+    else this.sessionViewerCounts.set(plane, counts)
   }
 
   /** `ctx.nodeStreams` of the addon process; absent when loaded in isolation. */
@@ -1982,6 +1990,34 @@ export class StreamBrokerManager {
   /** In-process: the `jpeg` data plane's lease takes a reference here. */
   async acquireJpegFrames(request: JpegFrameRequest): Promise<JpegFrameHandle> {
     return this.getEgressTranscodeManager().acquireJpegFrames(request)
+  }
+
+  /** What the media socket plane opens a live picture with (planning#1368). */
+  mediaLiveSources(): MediaLiveSources {
+    return {
+      slots: (deviceId) => this.slotsWhereHeld(deviceId),
+      admit: (input) => this.admitJpegLive(input),
+      broker: async (deviceId, camStreamId) => {
+        const brokerId = makeSourceBrokerId(deviceId, camStreamId)
+        await this.ensureBrokerForWebrtcSession(deviceId, brokerId, camStreamId)
+        const remote = this.remoteBrokerAdapters.get(brokerId)
+        if (remote !== undefined) this.remoteSourceUse.prepare(brokerId)
+        return this.brokers.get(brokerId) ?? (await remote?.getBroker()) ?? null
+      },
+      releaseUnused: async (deviceId, camStreamId) => {
+        const brokerId = makeSourceBrokerId(deviceId, camStreamId)
+        this.remoteSourceUse.giveUp(brokerId)
+        await this.releaseRemoteBrokerIfUnused(brokerId)
+      },
+    }
+  }
+
+  /** The qualities of a camera, from the node that holds its source. */
+  private async slotsWhereHeld(deviceId: number): Promise<readonly ProfileSlot[]> {
+    const owner = this.assignments.has(deviceId) ? null : await this.remoteJpegOwner()
+    if (owner === null || this.api === null) return this.getProfileSlotsForDevice(deviceId)
+    const all = await this.api.streamBroker.listAllProfileSlots.query(undefined, nodePin(owner))
+    return all.filter((slot) => slot.deviceId === deviceId)
   }
 
   /** The admission policy lives in `decideJpegAdmission`; this binds its ports. */
@@ -2609,6 +2645,7 @@ export class StreamBrokerManager {
 
   setWebrtcServer(server: import('../webrtc/broker-webrtc-server.js').BrokerWebrtcServer): void {
     this.webrtcServer = server
+    server.setLastSessionLeftHook((brokerId) => void this.releaseRemoteBrokerIfUnused(brokerId))
     // Inject the assignments-aware tier resolver so the WebRTC adaptive
     // bitrate logic can map cam-stream-keyed brokers back to their
     // current profile tier ('high'/'mid'/'low'). Without this, all
@@ -2747,6 +2784,9 @@ export class StreamBrokerManager {
   ): Promise<void> {
     // Disabled devices stream nothing — see `disabledDevices` (reconcile mirror).
     if (this.disabledDevices.has(deviceId)) return
+    // One that is being made is in the map before it can be used: whoever asks now waits for it.
+    const beingMade = this.remoteAdapterEnsures.get(brokerId)
+    if (beingMade !== undefined) return beingMade
     if (this.remoteBrokerAdapters.has(brokerId)) return
 
     // A stream that is STILL PUBLISHED here is reattachable, full stop. The
@@ -2926,6 +2966,8 @@ export class StreamBrokerManager {
         `webrtc-session: device ${deviceId} is owned by node "${mode.ownerNodeId}" but no reachable host is configured for it — cannot source its WebRTC stream remotely${configIssueSuffix}`,
       )
     }
+    // Switched off while its owner was looked up: nothing is dialled for it.
+    if (this.disabledDevices.has(deviceId)) return
 
     const adapter = new RemoteEncodedSourceBroker({
       api,
@@ -2948,65 +2990,87 @@ export class StreamBrokerManager {
     try {
       broker = await adapter.getBroker()
     } catch (err) {
-      this.remoteBrokerAdapters.delete(brokerId)
-      this.remoteBrokerTiers.delete(brokerId)
+      if (this.remoteBrokerAdapters.get(brokerId) === adapter) {
+        this.remoteBrokerAdapters.delete(brokerId)
+        this.remoteBrokerTiers.delete(brokerId)
+        this.remoteSourceUse.forget(brokerId)
+      }
       throw err
+    }
+
+    // Let go while it was being made (camera switched off or removed): it is stopped already.
+    if (this.remoteBrokerAdapters.get(brokerId) !== adapter) {
+      this.logger.info('a source on another node was let go before it was ready', {
+        tags: { deviceId },
+        meta: { brokerId },
+      })
+      return
     }
 
     this.webrtcServer?.registerBroker(brokerId, broker)
 
-    let unsubscribeDemand: () => void = () => {}
-    unsubscribeDemand = broker.onDemandChange((active) => {
-      if (active) return
-      unsubscribeDemand()
-      this.remoteBrokerAdapters.delete(brokerId)
-      this.remoteBrokerTiers.delete(brokerId)
-      this.webrtcServer?.unregisterBroker(brokerId)
-      void adapter.dispose().catch((disposeErr: unknown) => {
-        this.logger.warn('webrtc-session: remote-encoded adapter dispose failed', {
-          tags: { deviceId },
-          meta: { brokerId, error: errMsg(disposeErr) },
-        })
-      })
+    broker.onDemandChange((active) => {
+      if (this.remoteBrokerAdapters.get(brokerId) !== adapter) return
+      this.remoteSourceUse.setDemand(brokerId, active)
+      if (!active) void this.releaseRemoteBrokerIfUnused(brokerId)
     })
   }
 
   /**
-   * Idempotent cleanup for a remote adapter registered by
-   * `ensureBrokerForWebrtcSession`. `WebrtcSessionProvider.createSession`/
-   * `handleOffer` call this when the downstream `BrokerWebrtcServer`
-   * delegate throws AFTER the adapter was already registered.
-   *
-   * Without this, teardown is driven ONLY by the inner broker's
-   * `onDemandChange(true→false)` edge (last-WebRTC-subscriber-leaves). If
-   * the delegate never succeeds, demand never reaches `true`, that edge
-   * never fires, and the adapter + its WebRTC registration + the owner
-   * restream refcount (`releaseStreamWithCodec`) leak permanently.
-   *
-   * A cheap no-op when no remote adapter exists for `brokerId` — the
-   * owner==self / local-broker path never registers one, so this call adds
-   * zero behavior there. Also safe if the adapter was already torn down
-   * (e.g. a racing `onDemandChange(false)` edge) — `RemoteEncodedSourceBroker
-   * .dispose()` is itself idempotent. Dispose failures are logged and
-   * swallowed; this method never throws, so callers can always re-throw the
-   * original delegate error afterward.
+   * Marks a WebRTC session of this camera as being opened: no source of the camera on another node
+   * goes meanwhile. The answer ends that, and lets go of what nobody uses then: a session that never
+   * opened leaves no demand behind that would do it.
    */
-  async disposeRemoteBrokerAdapterIfPresent(brokerId: string): Promise<void> {
+  holdRemoteSources(deviceId: number): () => Promise<void> {
+    const opened = this.remoteSourceUse.open(deviceId)
+    return async () => {
+      opened()
+      await Promise.all(
+        this.remoteBrokersOf(deviceId).map((id) => this.releaseRemoteBrokerIfUnused(id)),
+      )
+    }
+  }
+
+  /** Lets go of a source on another node, unless a viewer, a WebRTC session or an opening uses it. */
+  private async releaseRemoteBrokerIfUnused(brokerId: string): Promise<void> {
+    const deviceId = parseBrokerId(brokerId)?.deviceId
+    if (deviceId === undefined || this.remoteSourceUse.inUse(brokerId, deviceId)) return
+    await this.disposeRemoteBrokerAdapter(brokerId)
+  }
+
+  /** Ends a source on another node, and every session on it. It never throws: a failure is logged. */
+  private async disposeRemoteBrokerAdapter(brokerId: string): Promise<void> {
     const adapter = this.remoteBrokerAdapters.get(brokerId)
     if (!adapter) return
     this.remoteBrokerAdapters.delete(brokerId)
+    this.remoteSourceUse.forget(brokerId)
     this.remoteBrokerTiers.delete(brokerId)
     this.webrtcServer?.unregisterBroker(brokerId)
     try {
       await adapter.dispose()
     } catch (disposeErr: unknown) {
-      this.logger.warn(
-        'webrtc-session: remote-encoded adapter dispose failed (delegate-failure cleanup)',
-        {
-          meta: { brokerId, error: errMsg(disposeErr) },
-        },
-      )
+      this.logger.warn('webrtc-session: remote-encoded adapter dispose failed', {
+        tags: { deviceId: parseBrokerId(brokerId)?.deviceId },
+        meta: { brokerId, error: errMsg(disposeErr) },
+      })
     }
+  }
+
+  private remoteBrokersOf(deviceId: number): readonly string[] {
+    return [...this.remoteBrokerAdapters.keys()].filter(
+      (brokerId) => parseBrokerId(brokerId)?.deviceId === deviceId,
+    )
+  }
+
+  /** Lets go of every source of this camera on another node: whoever watches it is told that it ended. */
+  private async releaseRemoteBrokers(deviceId: number, reason: string): Promise<void> {
+    const brokerIds = this.remoteBrokersOf(deviceId)
+    if (brokerIds.length === 0) return
+    this.logger.info('sources of the camera on another node released', {
+      tags: { deviceId },
+      meta: { brokerIds, reason },
+    })
+    await Promise.all(brokerIds.map((brokerId) => this.disposeRemoteBrokerAdapter(brokerId)))
   }
 
   /**
@@ -4059,12 +4123,13 @@ export class StreamBrokerManager {
       return
     }
     const listed = new Set(devices.map((d) => d.id))
+    const held = this.devicesWithSources()
     for (const deviceId of [...this.departureMarks.keys()]) {
       // Its streams went by another path (the DeviceUnregistered retract, a
       // catalog retract): the mark describes nothing any more, and left in
       // place it would turn the NEXT registration under that id into an
       // instant retract.
-      if (!this.cameraStreams.has(deviceId)) {
+      if (!held.has(deviceId)) {
         this.departureMarks.delete(deviceId)
         this.logger.debug('departure mark dropped — the device has no streams any more', {
           tags: { deviceId },
@@ -4079,7 +4144,7 @@ export class StreamBrokerManager {
       }
     }
     const nowMs = Date.now()
-    for (const deviceId of [...this.cameraStreams.keys()]) {
+    for (const deviceId of held) {
       if (listed.has(deviceId)) continue
       const markedAt = this.departureMarks.get(deviceId)
       if (markedAt === undefined) {
@@ -4101,6 +4166,7 @@ export class StreamBrokerManager {
         tags: { deviceId },
         meta: {
           camStreamIds: [...(this.cameraStreams.get(deviceId)?.keys() ?? [])],
+          remoteBrokerIds: this.remoteBrokersOf(deviceId),
           absentForMs: nowMs - markedAt,
         },
       })
@@ -4114,6 +4180,15 @@ export class StreamBrokerManager {
         })
       })
     }
+  }
+
+  /** Every device with a stream here, or with a source on another node that is dialled from here. */
+  private devicesWithSources(): ReadonlySet<number> {
+    const remote = [...this.remoteBrokerAdapters.keys()].flatMap((brokerId) => {
+      const parsed = parseBrokerId(brokerId)
+      return parsed ? [parsed.deviceId] : []
+    })
+    return new Set([...this.cameraStreams.keys(), ...remote])
   }
 
   /**
@@ -4214,6 +4289,7 @@ export class StreamBrokerManager {
     deviceId: number,
     logTransition: boolean,
   ): Promise<void> {
+    await this.releaseRemoteBrokers(deviceId, 'device disabled')
     const streams = this.cameraStreams.get(deviceId)
     if (!streams) return
     const live = Array.from(streams.keys()).filter((camStreamId) =>
@@ -4291,6 +4367,7 @@ export class StreamBrokerManager {
     // re-registration starts from a clean ladder rather than inheriting a
     // 90-minute wait from its previous life.
     this.catalogPullFailures.delete(deviceId)
+    await this.releaseRemoteBrokers(deviceId, 'device removed')
     const existing = this.cameraStreams.get(deviceId)
     // NOT an early return when the device has no streams: the stream teardown
     // and the meta removal are separate events, so by the time
@@ -5260,7 +5337,7 @@ export class StreamBrokerManager {
 
   /**
    * People watching each camera live right now (cap `getLiveViewerCounts`).
-   * Three planes (WebRTC, RTSP restream, the watch live-image sessions), one definition (`live-viewers.ts`): the WebRTC server's live
+   * Every plane (WebRTC, RTSP restream, the watch images, the media sockets), one definition (`live-viewers.ts`): the WebRTC server's live
    * viewer sessions plus every broker's external RTSP restream clients, summed
    * per camera over all of its profile brokers. Both are read off live session
    * maps — no stored counter — so an ended session cannot be left counted.
@@ -5273,8 +5350,8 @@ export class StreamBrokerManager {
       if (n > 0 && deviceId !== undefined) rtsp.set(deviceId, (rtsp.get(deviceId) ?? 0) + n)
     }
     const webrtc: ViewerCounts = this.webrtcServer?.countLiveViewers() ?? new Map<number, number>()
-    const watch: ViewerCounts = this.watchViewerCounts?.() ?? new Map<number, number>()
-    return [...mergeViewerCounts([webrtc, rtsp, watch])]
+    const sessions = [...this.sessionViewerCounts.values()].map((counts) => counts())
+    return [...mergeViewerCounts([webrtc, rtsp, ...sessions])]
       .map(([deviceId, viewers]) => ({ deviceId, viewers }))
       .sort((a, b) => a.deviceId - b.deviceId)
   }

@@ -473,24 +473,23 @@ export class WebrtcSessionProvider {
   }
 
   /**
-   * Best-effort cleanup for the remote-encoded adapter `ensureBrokerAvailable`
-   * may have just registered, run when the `BrokerWebrtcServer` delegate that
-   * follows it throws. Without this, a delegate failure AFTER a successful
-   * remote-adapter registration (session-construction/offer error, server
-   * stopping mid-request, …) leaks the adapter forever — its only other
-   * teardown path is the inner broker's `onDemandChange(false)` edge, which
-   * never fires because no session ever reached the `true` (demand-active)
-   * edge. Guarded the same way `ensureBrokerAvailable` guards the manager
-   * hook itself — older/test manager doubles without the method are a no-op,
-   * so the owner==self / local-broker happy path is byte-identical.
+   * Opens a session while the camera's sources on another node are held: none goes between the moment
+   * it is prepared and the moment the session uses it. If the open fails, what nobody else uses is let
+   * go before the error is passed on. Manager doubles without the method just open.
    */
-  private async disposeRemoteBrokerAdapterOnDelegateFailure(brokerId: string): Promise<void> {
-    if (typeof this.manager.disposeRemoteBrokerAdapterIfPresent !== 'function') return
-    await this.manager.disposeRemoteBrokerAdapterIfPresent(brokerId).catch(() => {
-      // Best-effort — `disposeRemoteBrokerAdapterIfPresent` already logs
-      // dispose failures internally; never let cleanup mask the original
-      // delegate error the caller is about to re-throw.
-    })
+  private async whileOpening<T>(deviceId: number, open: () => Promise<T>): Promise<T> {
+    const settle =
+      typeof this.manager.holdRemoteSources === 'function'
+        ? this.manager.holdRemoteSources(deviceId)
+        : async (): Promise<void> => {}
+    try {
+      const opened = await open()
+      void settle()
+      return opened
+    } catch (err) {
+      await settle()
+      throw err
+    }
   }
 
   async listStreams(input: { deviceId: number }): Promise<readonly WebrtcStreamChoice[]> {
@@ -595,11 +594,11 @@ export class WebrtcSessionProvider {
   }): Promise<{ sessionId: string; sdpOffer: string }> {
     const streamId = this.resolveTargetToStreamId(input.deviceId, input.target)
     const camStreamId = this.resolveCamStreamId(input.deviceId, input.target)
-    await this.ensureBrokerAvailable(input.deviceId, streamId, camStreamId, input.hints)
-    const streamingDebug = this.resolveSessionDebug(input.deviceId)
-    const transcodeProfile = this.resolveTranscodeProfile(input.deviceId, camStreamId)
-    try {
-      return await this.webrtcServer.createSession(streamId, input.hints, {
+    return this.whileOpening(input.deviceId, async () => {
+      await this.ensureBrokerAvailable(input.deviceId, streamId, camStreamId, input.hints)
+      const streamingDebug = this.resolveSessionDebug(input.deviceId)
+      const transcodeProfile = this.resolveTranscodeProfile(input.deviceId, camStreamId)
+      return this.webrtcServer.createSession(streamId, input.hints, {
         streamingDebug,
         relayOnly: input.relayOnly === true,
         transcodeProfile,
@@ -608,10 +607,7 @@ export class WebrtcSessionProvider {
           : {}),
         ...(input.caller !== undefined ? { caller: input.caller } : {}),
       })
-    } catch (err) {
-      await this.disposeRemoteBrokerAdapterOnDelegateFailure(streamId)
-      throw err
-    }
+    })
   }
 
   async handleOffer(input: {
@@ -670,16 +666,16 @@ export class WebrtcSessionProvider {
     const target: WebrtcStreamTarget = input.target ?? { kind: 'adaptive' }
     const streamId = this.resolveTargetToStreamId(input.deviceId, target)
     const camStreamId = this.resolveCamStreamId(input.deviceId, target)
-    await this.ensureBrokerAvailable(
-      input.deviceId,
-      streamId,
-      camStreamId,
-      input.hints,
-      input.sessionId,
-    )
-    const streamingDebug = this.resolveSessionDebug(input.deviceId)
-    const transcodeProfile = this.resolveTranscodeProfile(input.deviceId, camStreamId)
-    try {
+    return this.whileOpening(input.deviceId, async () => {
+      await this.ensureBrokerAvailable(
+        input.deviceId,
+        streamId,
+        camStreamId,
+        input.hints,
+        input.sessionId,
+      )
+      const streamingDebug = this.resolveSessionDebug(input.deviceId)
+      const transcodeProfile = this.resolveTranscodeProfile(input.deviceId, camStreamId)
       return await this.webrtcServer.handleOffer(streamId, input.sdpOffer, input.hints, {
         streamingDebug,
         sessionId: input.sessionId,
@@ -695,10 +691,7 @@ export class WebrtcSessionProvider {
           : {}),
         ...(input.caller !== undefined ? { caller: input.caller } : {}),
       })
-    } catch (err) {
-      await this.disposeRemoteBrokerAdapterOnDelegateFailure(streamId)
-      throw err
-    }
+    })
   }
 
   async handleAnswer(input: {

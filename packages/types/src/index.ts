@@ -203,11 +203,27 @@ export {
   isHubOwnedRequestHeader,
   MEDIA_DEVICE_HEADER,
   MEDIA_WITHOUT_CAMERA,
+  mediaReachConflict,
   SHARE_DEVICES_HEADER,
   SHARE_KIND_HEADER,
   SHARE_VIEW_KINDS,
 } from './interfaces/addon-data-plane.js'
 export { type DataPlaneCaller, dataPlaneCallerOf } from './interfaces/data-plane-caller.js'
+export {
+  CONNECTION_END_HEADER,
+  CONNECTION_ID_HEADER,
+  encodeMediaReach,
+  HUB_CONNECTION_ENDS,
+  type HubConnectionEnd,
+  isHubConnectionEnd,
+  MEDIA_REACH_HEADER,
+  MEDIA_REACH_KINDS,
+  type MediaConnectionStamp,
+  type MediaReach,
+  type MediaReachKind,
+  mediaConnectionStampOf,
+  parseMediaReach,
+} from './interfaces/media-reach.js'
 export type * from './interfaces/addon-node-streams.js'
 export {
   NodeStreamDialInstructionSchema,

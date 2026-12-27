@@ -235,6 +235,8 @@ export interface JpegAdmissionInput {
   readonly deviceId: number
   readonly camStreamId: string
   readonly liveIntent: boolean
+  /** Told when the camera is about to be woken, which takes seconds. */
+  readonly onWaking?: () => void
 }
 
 export type JpegAdmission =

@@ -6,6 +6,9 @@
  */
 export const MEDIA_SUBPROTOCOL = 'dominevo.media.v1'
 
+/** Where the hub serves it: `/addon/<addon>/<prefix>`, also what a ticket is minted for. */
+export const MEDIA_SOCKET_ROUTE = { addonId: 'stream-broker', prefix: 'live-ws' } as const
+
 /** Kind name -> the byte on the wire. A code is never given a second meaning. */
 export const MEDIA_KIND_CODES = {
   'video-config': 1,

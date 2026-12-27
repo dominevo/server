@@ -78,6 +78,13 @@ import { TalkLeases } from './talk/talk-lease.js'
 import { serveTalk } from './talk/serve-talk.js'
 import type { TalkSessions } from './talk/talk-sessions.js'
 import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
+import { type MediaSocketServed, serveMediaSocket } from './media-socket/serve-media-socket.js'
+import {
+  MEDIA_SOCKET_CONFIG_DEFAULTS,
+  type MediaSocketConfig,
+  mediaSocketFields,
+  mediaSocketSettingsOf,
+} from './media-socket/settings.js'
 import { type LiveHlsServed, serveLiveHls } from './live-hls/serve-live-hls.js'
 import type { WatchLiveSessions } from './jpeg-live/watch-live-sessions.js'
 import { ChildCostRegistry } from '@dominevo/types/node'
@@ -118,7 +125,7 @@ export async function hydratePersistedRtspState(deps: PersistedRtspStateDeps): P
   }
 }
 
-interface StreamBrokerConfig {
+interface StreamBrokerConfig extends MediaSocketConfig {
   /**
    * Cluster-wide default PREBUFFER, in seconds — the ONE history duration in
    * this subsystem (D381). It sizes every ring a broker retains and is the
@@ -252,6 +259,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
   private webrtcServer: BrokerWebrtcServer | null = null
   private watchLive: WatchLiveSessions | null = null
   private liveHls: LiveHlsServed | null = null
+  private mediaSocket: MediaSocketServed | null = null
   /** One talker per camera speaker: the watch talk plane and the WebRTC talk-back share it. */
   private readonly talkLeases = new TalkLeases()
   private watchTalk: TalkSessions | null = null
@@ -300,6 +308,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       joinBurstMaxSpanMs: DEFAULT_PRIME_BURST_BOUND.maxSpanMs,
       binaryPath: '',
       hwaccel: 'copy',
+      ...MEDIA_SOCKET_CONFIG_DEFAULTS,
     })
   }
 
@@ -1036,6 +1045,15 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       manager: this.brokerManager,
     })
 
+    // The live and playback protocol over a secure web socket (planning#1368). Off by default: the
+    // plane then refuses every connection at the door.
+    this.mediaSocket = await serveMediaSocket({
+      logger: this.ctx.logger,
+      dataPlane: this.ctx.dataPlane,
+      manager: this.brokerManager,
+      settings: () => mediaSocketSettingsOf(this.config),
+    })
+
     // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the
     // intercom cap. The hub asks `intercom` create for the camera on every request.
     this.watchTalk = await serveTalk({
@@ -1233,6 +1251,14 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       })
     }
     this.liveHls = null
+    try {
+      await this.mediaSocket?.dispose()
+    } catch (err) {
+      this.ctx?.logger?.warn?.('media socket: ending connections failed during shutdown', {
+        meta: { error: errMsg(err) },
+      })
+    }
+    this.mediaSocket = null
     this.brokerManager?.setSessionConsumerSource('talk', null)
     try {
       await this.watchTalk?.dispose()
@@ -1445,6 +1471,10 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       : null
   }
 
+  protected override async onConfigChanged(): Promise<void> {
+    this.mediaSocket?.settingsChanged()
+  }
+
   protected override scopedSettingsCapabilities(): readonly string[] {
     return ['stream-broker']
   }
@@ -1509,6 +1539,13 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
               unit: 's',
             },
           ],
+        },
+        {
+          id: 'live-ws',
+          title: 'Live over WebSocket',
+          titleKey: 'pipeline:clusterSettings.s_live-ws.title',
+          columns: 3,
+          fields: mediaSocketFields(),
         },
       ],
     })

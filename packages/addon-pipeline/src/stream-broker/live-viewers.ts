@@ -16,6 +16,8 @@
  *    session is held by a person's watch / widget and idle-expires in seconds,
  *    so the open sessions per camera are the viewers of that plane.
  *
+ *  - a stream of the media socket plane that shows a camera (`ws-live`): a person's page asked for it.
+ *
  * Pure module — no I/O, no imports of the broker. Both counters
  * (`RtspRestreamer.countExternalViewers`, `BrokerWebrtcServer.countLiveViewers`)
  * and the manager's per-camera roll-up read these rules, so the definition
@@ -110,8 +112,8 @@ export function mergeViewerCounts(parts: readonly ViewerCounts[]): ViewerCounts 
 /** The consumer kind a watch live-image session counts under. */
 export const JPEG_WATCH_VIEWER_KIND = 'jpeg-watch'
 
-/** Open watch sessions as a per-camera tally; one entry of `deviceIds` is one session. */
-export function watchSessionViewerCounts(deviceIds: readonly number[]): ViewerCounts {
+/** Open sessions of a plane as a per-camera tally; one entry of `deviceIds` is one of them. */
+export function sessionViewerCounts(deviceIds: readonly number[]): ViewerCounts {
   const out = new Map<number, number>()
   for (const deviceId of deviceIds) out.set(deviceId, (out.get(deviceId) ?? 0) + 1)
   return out

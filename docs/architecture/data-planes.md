@@ -10,6 +10,7 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/webrtc/nack-resend-governor.ts
   - packages/addon-pipeline/src/stream-broker/webrtc/pli-resend-policy.ts
   - packages/addon-pipeline/src/stream-broker/live-viewers.ts
+  - packages/addon-pipeline/src/stream-broker/media-socket/serve-media-socket.ts
   - packages/addon-pipeline/src/stream-broker/rtsp/join-burst-bound.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/dead-decode-backends.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/lazy-dial-sources.ts
@@ -495,8 +496,12 @@ stays unarmed. What a consumer can rely on:
 **The session of the live and playback protocol builds on it**
 (`stream-broker/media-session/`, [D1283](../decisions/adr-1283-what-waits-on-a-media-connection-is-measured-by-what-arrived-not-by-the-carriers-counter.md)).
 One `MediaSession` per connection of a page, with no network in it: the connection is
-a `MediaCarrier`, and the right to a camera and the choice of its picture are a
-`LiveOpener`. No plane uses it yet. What it enforces:
+a `MediaCarrier`, the right to a camera is a `StreamGate`, and the choice of its picture
+is a `LiveOpener`. The media sockets below use it. What it enforces:
+
+- **The right to a camera first.** Every `open` is judged before anything else is done with
+  the camera, whatever it starts in, and so is every command that takes a stream to another
+  source. Foreign and unknown cameras get the same `not-found`.
 
 - **Order.** Text; sound; the first picture of a stream that shows nothing yet;
   stills; then the other pictures, one piece per stream in turn. At most 128 KB, and
@@ -504,10 +509,12 @@ a `MediaCarrier`, and the right to a camera and the choice of its picture are a
 - **Confirmations are part of the carrier.** `MediaSession.confirmed(total)` says how
   many bytes arrived, the last one included. Without it a connection stops. A total
   over what was handed out is ignored. A carrier bounds its own buffer.
-- **The page says `hello` first.** An `open` before it is refused. The opener of a camera
-  has 10 s to answer, 30 s from the moment it says that the camera is waking; then the
-  page is told `source-unavailable`. A stream id is used once, and after 4096 of them the
-  connection ends with `ids-used-up` (close code 4007): the page connects again.
+- **The page says `hello` first,** within 10 s, or the connection ends. An `open` before it is
+  refused. The opener of a camera has 10 s to answer, 30 s from the moment it says that the
+  camera is waking; then it is told to stop and the page is told
+  `source-unavailable`. The stream keeps its place until the opener has answered. A stream id is
+  used once, and after 4096 of them the connection ends with `ids-used-up` (close code 4007): the
+  page connects again.
   `normal` is only the answer to its own `bye`.
 - **Drops.** A live stream has at most 1.5 s of pictures accepted and not confirmed by
   the page. Over that it gives up what waits, a half-sent picture included, and goes on
@@ -527,6 +534,33 @@ a `MediaCarrier`, and the right to a camera and the choice of its picture are a
   `media stream stood still` says why and how long, the first time and for one that
   lasted twice as long. A connection writes 60 lines at once, then one every 2 s; its
   last line counts the ones left out.
+
+**The media sockets** (`stream-broker/media-socket/`,
+[D1292](../decisions/adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md))
+are the first plane on it: `/addon/stream-broker/live-ws`, one connection per person and hub, many
+cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds nothing.
+
+- **The way in.** Only on the TLS listener; the plain one answers 426 `insecure-address` before the
+  ticket is read. The hub picks the credential by origin and stamps three lists on the request:
+  whose live picture, recordings and clips this person may watch. `mediaReach` on the plane asks
+  for all of this, and `server/backend/src/auth/open-media-connections.ts` does it.
+- **While it is open** the hub judges it again every 30 s. A lost camera ends the connection with
+  `bye access-changed` and close code 4001; a sign-out ends it at once, and ten reviews
+  in a row without a complete read end it too. The hub tells the addon on the addon's own listener,
+  and cuts the socket itself 5 s later.
+- **Limits.** Settings: 4 streams per connection, 8 connections per person, 64 per hub, 32 streams
+  per camera. Over a connection limit the answer is 429, over a stream limit `refused busy`. A
+  changed limit holds for the next connection. Fixed: 8 streams of one camera for one person, 64 KB per message, 2000 messages at once and
+  then 500 a second, 1 MB waiting for one client whatever it confirmed, and a client that does not
+  even answer a ping for a whole period of 30 s is cut.
+- **The picture is the camera's own.** No conversion, no sound, no talk, no recordings yet: those
+  are refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
+  `play`; a `glance` of one that is awake is a consumer like any other, as on the JPEG and LL-HLS
+  planes. A camera that is switched off or removed, on this node or another, ends its streams with
+  `ended source-lost`. Each stream counts as a person watching (`ws-live`).
+- **A source on another node is shared with WebRTC** and is let go when nobody uses it
+  (`stream-broker/remote-source-use.ts`): no consumer, no WebRTC session on it, and none being
+  opened. Demand alone does not tell: a WebRTC session that plays a clip has none.
 
 **A relay to another node is dialled `/muted-relay`.** The broker that relays a
 camera from the node that owns it re-encodes nothing and re-times nothing, so the
@@ -1052,6 +1086,12 @@ another origin) opens the socket with a ticket
 feature check and returns a one-shot, 30-second ticket bound to the caller and
 that route (`auth/socket-ticket-store.ts`); the upgrade redeems `?ticket=` in
 place of the bearer and strips it before the addon sees the URL.
+
+From origin `null` (a local file) only a ticket counts, on every addon socket. An endpoint that
+serves many cameras on one socket declares `mediaReach: { end }`
+([D1292](../decisions/adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md)):
+TLS only, a ticket only from another origin, the cameras of the caller stamped on the request
+(`mediaConnectionStampOf`), and `end(connectionId, reason)` called when the hub ends it.
 
 An endpoint that serves HTML for the hub's own pages to frame sets
 `frameable: true`: a data-plane reply bypasses the D425 frame policy, so the

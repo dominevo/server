@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New, off by default: live video over a secure WebSocket, one connection per person with many cameras on it. The switch and its limits are in the Stream Broker settings. Update the server first.
+
+### Fixed
+
+- A clip played over WebRTC on a camera of another node goes on when the last live viewer of that camera leaves, and a view that fails to open no longer ends the others.
+- A camera of another node that is switched off or removed ends its open live views and is not dialled again.
+
 ## [0.1.41] - 2026-12-27
 
 ### Added

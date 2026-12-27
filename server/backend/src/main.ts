@@ -195,6 +195,8 @@ import {
   SESSION_ENDED_CLOSE_REASON,
 } from './auth/session-connections.js'
 import { createPersonReach } from './auth/open-media-reach.js'
+import { OpenMediaConnections } from './auth/open-media-connections.js'
+import { createPrincipalNow } from './auth/principal-now.js'
 import { getOpenMediaReview, OPEN_MEDIA_REVIEW_MS } from './auth/open-media-review.js'
 import { buildAppRouter } from './api/trpc/trpc.router'
 import { trpcErrorDeviceTags } from './api/trpc/trpc-error-device-tags'
@@ -1915,10 +1917,30 @@ async function bootstrap() {
       fleet: () => addonRegistry.getPersistedDeviceList(),
       lookup: makeDeviceScopeLookup(addonRegistry, null),
     })
+    const mediaConnections = new OpenMediaConnections({
+      principalsNow: createPrincipalNow({
+        users: () => addonRegistry.getCapabilityRegistry().getSingleton('user-management'),
+        tokenRows: () => credentialTokenService,
+        sessionRefusal: (principal, sid) =>
+          authService.checkSession({
+            sid,
+            userId: principal.subjectId,
+            isAdmin: principal.isAdmin,
+            allowedProviders: '*',
+            allowedDevices: {},
+          }),
+        lookup: makeDeviceScopeLookup(addonRegistry, null),
+      }),
+      fleet: () => addonRegistry.getPersistedDeviceList(),
+      lookup: makeDeviceScopeLookup(addonRegistry, null),
+      sessions: sessionConnections,
+      logger: mediaReviewLogger,
+    })
     const openMedia = getOpenMediaReview()
     openMedia.setLogger(mediaReviewLogger)
     const mediaReviewTimer = setInterval(() => {
       void openMedia.review(personReach, mediaReviewLogger).then(() => openMedia.prune())
+      void mediaConnections.review()
     }, OPEN_MEDIA_REVIEW_MS)
     mediaReviewTimer.unref()
 
@@ -2012,6 +2034,7 @@ async function bootstrap() {
         lookup: makeDeviceScopeLookup(addonRegistry, null),
         limiter: liveMediaLimiter,
       },
+      mediaConnections,
     })
     // Remove any existing upgrade listeners that might conflict
     const existingUpgradeListeners = httpServer.listeners('upgrade')

@@ -4,6 +4,7 @@ import {
   accessTable,
   hubWiring,
   judge,
+  manyCameraFindings,
   planesIn,
   planesOfTree,
   RECORDED,
@@ -154,6 +155,35 @@ describe('check-viewer-planes-device-gated', () => {
     expect(hubWiring(main, 'judgeAnswer = answerGateFor({})')).toHaveLength(1)
     expect(hubWiring('', server)).toHaveLength(1)
     expect(hubWiring(`${main}\nproxyToUpstream({})`, server)).toHaveLength(1)
+  })
+
+  it.each([
+    ['serve-media-socket.ts', 'mediaReach: {', 'other: {'],
+    ['media-connections.ts', 'createReachGate(caller.reach', 'createReachGate(everything'],
+    ['media-session.ts', 'this.deps.gate.enter(request)', 'admitted(request)'],
+    ['media-session.ts', '!this.deps.gate.mayPlay(open.deviceId, asks)', 'false'],
+    ['addon-ws-upgrade.ts', 'await mediaConnections.admit(', 'admitAll('],
+    ['main.ts', 'mediaConnections.review()', 'Promise.resolve()'],
+    ['main.ts', '      mediaConnections,\n', ''],
+    ['main.ts', 'void mediaConnections.review()', '// void mediaConnections.review()'],
+    ['media-session.ts', "return refuse('not-found')", 'void 0'],
+    ['media-session.ts', '...open, showing: shows', '...open'],
+    ['addon-ws-upgrade.ts', 'if (drop === null) {', 'if (false) {'],
+    ['addon-ws-upgrade.ts', 'connections.follow({', 'ignore({'],
+    ['addon-ws-upgrade.ts', 'if (!admission.ok) {', 'if (false) {'],
+    ['main.ts', '}, OPEN_MEDIA_REVIEW_MS)', '}, NEVER)'],
+  ])('a socket of many cameras keeps its judgement: %s without "%s"', (name, line, instead) => {
+    expect(
+      manyCameraFindings((file, source) => {
+        if (!file.endsWith(`/${name}`)) return source
+        expect(source).toContain(line)
+        return source.replace(line, instead)
+      }),
+    ).toHaveLength(1)
+  })
+
+  it('the sockets of many cameras are judged in the tree', () => {
+    expect(manyCameraFindings()).toEqual([])
   })
 
   it('the tree is clean, and every recorded-media plane is gated', () => {

@@ -151,7 +151,8 @@ export function hostsOfOrigins(origins: readonly string[]): ReadonlySet<string> 
  * Judge one request's `Origin`. `listed` is the full allowlist (built-ins and
  * the operator's extras), already normalised. `ownHubHosts` is the
  * `host[:port]` of every address the hub's palette names (see
- * {@link hostsOfOrigins}); the request's own Host needs no entry there.
+ * {@link hostsOfOrigins}); the request's own Host needs no entry there. The hub's
+ * own address is `own-host` also when the operator listed it.
  */
 export function judgeCorsOrigin(
   facts: CorsRequestFacts,
@@ -162,7 +163,6 @@ export function judgeCorsOrigin(
   if (raw === undefined || raw.length === 0) return { kind: 'no-origin' }
   const normalized = normalizeOrigin(raw)
   if (normalized === null) return { kind: 'denied', origin: raw }
-  if (listed.has(normalized)) return { kind: 'allowed', origin: raw, reason: 'listed' }
   const originHost = hostOfOrigin(normalized)
   if (originHost !== null) {
     const ownHosts = [firstHost(facts.host), firstHost(facts.forwardedHost)]
@@ -170,6 +170,7 @@ export function judgeCorsOrigin(
       return { kind: 'allowed', origin: raw, reason: 'own-host' }
     }
   }
+  if (listed.has(normalized)) return { kind: 'allowed', origin: raw, reason: 'listed' }
   return { kind: 'denied', origin: raw }
 }
 

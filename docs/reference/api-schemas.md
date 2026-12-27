@@ -1203,7 +1203,7 @@ Enum: `"unknown-source" \| "not-admin" \| "no-builder" \| "no-ingress-url" \| "u
 
 ### `BrokerConsumerKindSchema`
 
-Enum: `"alexa" \| "homekit" \| "homekit-hksv" \| "onvif" \| "webrtc-nce" \| "webrtc-app" \| "webrtc-browser" \| "webrtc-whep" \| "jpeg-watch" \| "talk" \| "rtsp-listen" \| "egress" \| "derived-broker" \| "grid" \| "recording" \| "pipeline" \| "snapshot" \| "warmup" \| "unknown"`
+Enum: `"alexa" \| "homekit" \| "homekit-hksv" \| "onvif" \| "webrtc-nce" \| "webrtc-app" \| "webrtc-browser" \| "webrtc-whep" \| "ws-live" \| "jpeg-watch" \| "talk" \| "rtsp-listen" \| "egress" \| "derived-broker" \| "grid" \| "recording" \| "pipeline" \| "snapshot" \| "warmup" \| "unknown"`
 
 ### `BrokerEncodedClientSchema`
 

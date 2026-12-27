@@ -1,0 +1,157 @@
+/**
+ * The web socket plane of the live and playback protocol (planning#1368, D1292): one connection per
+ * person and hub, many cameras on it.
+ *
+ * The hub admits the upgrade (TLS only, origin, ticket or credential) and writes who it is and which
+ * cameras they may watch. This plane takes a place for the connection, does the handshake and gives
+ * the socket to a {@link MediaSession}, whose every `open` is judged against that stamp. Switched off
+ * it refuses at the door and holds nothing.
+ */
+import type { IncomingMessage } from 'node:http'
+import type { Duplex } from 'node:stream'
+import {
+  type AddonDataPlane,
+  dataPlaneCallerOf,
+  type IScopedLogger,
+  MEDIA_SOCKET_ROUTE,
+  MEDIA_SUBPROTOCOL,
+  mediaConnectionStampOf,
+} from '@dominevo/types'
+import { WebSocketServer } from 'ws'
+import { type ViewerCounts, sessionViewerCounts } from '../live-viewers.js'
+import { type MediaSocketSettings, SOCKET_MESSAGE_MAX_BYTES } from './limits.js'
+import { createLiveOpener, type MediaLiveSources } from './live-opener.js'
+import { type MediaConnectionCaller, MediaConnections } from './media-connections.js'
+
+export interface MediaSocketManagerPort {
+  mediaLiveSources(): MediaLiveSources
+  setSessionViewerCounts(plane: string, counts: (() => ViewerCounts) | null): void
+}
+
+export interface ServeMediaSocketInput {
+  readonly logger: IScopedLogger
+  readonly dataPlane: Pick<AddonDataPlane, 'serve'> | undefined
+  readonly manager: MediaSocketManagerPort
+  /** Read for every connection: a changed setting holds for the next one. */
+  readonly settings: () => MediaSocketSettings
+}
+
+export interface MediaSocketServed {
+  /** The settings changed: switched off, every open connection ends. */
+  settingsChanged(): void
+  dispose(): Promise<void>
+}
+
+const VIEWER_PLANE = 'ws-live'
+
+type Refusal = readonly [status: string, reason: string]
+
+const offersProtocol = (req: IncomingMessage): boolean =>
+  (req.headers['sec-websocket-protocol'] ?? '')
+    .split(',')
+    .some((name) => name.trim() === MEDIA_SUBPROTOCOL)
+
+function callerOf(req: IncomingMessage): MediaConnectionCaller | null {
+  const caller = dataPlaneCallerOf(req)
+  const stamp = mediaConnectionStampOf(req)
+  if (caller.kind !== 'person' || stamp === null) return null
+  return { ...stamp, userId: caller.userId, username: caller.username }
+}
+
+function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal): void {
+  logger.info('media socket refused', { meta: { status, reason } })
+  const body = JSON.stringify({ reason })
+  socket.end(
+    `HTTP/1.1 ${status}\r\nConnection: close\r\nCache-Control: no-store\r\n` +
+      `Content-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
+  )
+}
+
+export async function serveMediaSocket(
+  input: ServeMediaSocketInput,
+): Promise<MediaSocketServed | null> {
+  const { dataPlane, manager, settings } = input
+  const logger = input.logger.child('media-socket')
+  if (dataPlane === undefined) {
+    logger.warn('media socket: this host has no data plane, the plane is not served')
+    return null
+  }
+  const connections = new MediaConnections({
+    settings,
+    logger,
+    openerFor: ({ username, connectionId }) =>
+      createLiveOpener({
+        sources: manager.mediaLiveSources(),
+        logger,
+        attribution: {
+          kind: 'ws-live',
+          sessionId: connectionId,
+          media: 'video',
+          transport: 'passthrough',
+          ...(username !== null ? { label: username } : {}),
+        },
+      }),
+  })
+  const server = new WebSocketServer({
+    noServer: true,
+    clientTracking: false,
+    maxPayload: SOCKET_MESSAGE_MAX_BYTES,
+    perMessageDeflate: false,
+    // Answered by the carrier, which knows how much waits.
+    autoPong: false,
+    handleProtocols: () => MEDIA_SUBPROTOCOL,
+  })
+
+  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    // Hears a connection that breaks, from the upgrade on.
+    socket.on('error', (err: Error) => {
+      logger.debug('media socket: the connection broke', { meta: { error: err.message } })
+    })
+    if (!settings().enabled) return refuse(logger, socket, ['404 Not Found', 'switched-off'])
+    if (!offersProtocol(req)) return refuse(logger, socket, ['400 Bad Request', 'protocol'])
+    const caller = callerOf(req)
+    if (caller === null) return refuse(logger, socket, ['403 Forbidden', 'no-caller'])
+    const full = connections.reserve(caller)
+    if (full !== null) {
+      logger.warn('media socket: no place for another connection', {
+        meta: { full, userId: caller.userId, connections: connections.size },
+      })
+      return refuse(logger, socket, ['429 Too Many Requests', 'busy'])
+    }
+    socket.once('close', () => connections.free(caller.connectionId))
+    if (socket.destroyed) return connections.free(caller.connectionId)
+    server.handleUpgrade(req, socket, head, (ws) => connections.start(caller, ws))
+  }
+
+  try {
+    await dataPlane.serve({
+      prefix: MEDIA_SOCKET_ROUTE.prefix,
+      access: 'viewer',
+      // The plane is a socket: a plain request finds nothing here.
+      handler: (_req, res) => {
+        res.writeHead(404, { 'cache-control': 'no-store' }).end()
+      },
+      websocket: true,
+      upgrade,
+      mediaReach: { end: (connectionId, reason) => connections.end(connectionId, reason) },
+    })
+  } catch (err: unknown) {
+    logger.warn('media socket: the plane was not served', {
+      meta: { error: err instanceof Error ? err.message : String(err) },
+    })
+    return null
+  }
+  manager.setSessionViewerCounts(VIEWER_PLANE, () =>
+    sessionViewerCounts(connections.watchedCameras()),
+  )
+  return {
+    settingsChanged: () => {
+      if (!settings().enabled) connections.endAll('hub-stopping', 'switched off')
+    },
+    // Waits for no client: the time to stop is shared by the whole process, and it ends the sockets.
+    dispose: async () => {
+      manager.setSessionViewerCounts(VIEWER_PLANE, null)
+      connections.stop()
+    },
+  }
+}

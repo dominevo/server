@@ -135,5 +135,16 @@
   "widget.stream-broker-panel.label": "Flusso della telecamera",
   "widget.stream-broker-panel.description": "Qualità e chi la sta guardando",
   "widget.ffmpeg-params.label": "Parametri FFmpeg",
-  "widget.ffmpeg-params.description": "Modifica i parametri di codifica FFmpeg di una telecamera."
+  "widget.ffmpeg-params.description": "Modifica i parametri di codifica FFmpeg di una telecamera.",
+  "clusterSettings.s_live-ws.title": "Live via WebSocket",
+  "clusterSettings.s_live-ws.liveWsEnabled.label": "Video live su WebSocket sicuro",
+  "clusterSettings.s_live-ws.liveWsEnabled.description": "Offre il video live su una connessione cifrata per persona, accanto a WebRTC. Solo su un indirizzo https. Spento di default; spegnendolo le connessioni aperte finiscono.",
+  "clusterSettings.s_live-ws.liveWsStreamsPerConnection.label": "Flussi per connessione",
+  "clusterSettings.s_live-ws.liveWsStreamsPerConnection.description": "Quante telecamere può mostrare insieme una connessione.",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerPerson.label": "Connessioni per persona",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerPerson.description": "Oltre questo numero una nuova connessione viene rifiutata; quelle aperte restano.",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerHub.label": "Connessioni in totale",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerHub.description": "Tutte le connessioni di tutti insieme.",
+  "clusterSettings.s_live-ws.liveWsStreamsPerCamera.label": "Flussi per telecamera",
+  "clusterSettings.s_live-ws.liveWsStreamsPerCamera.description": "Quante volte la stessa telecamera può essere mostrata insieme, su tutte le connessioni."
 }

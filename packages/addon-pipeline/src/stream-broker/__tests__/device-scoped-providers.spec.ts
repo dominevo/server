@@ -784,8 +784,16 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
     createSession: ReturnType<typeof vi.fn>
     registerBroker: ReturnType<typeof vi.fn>
     unregisterBroker: ReturnType<typeof vi.fn>
+    /** Every session here is over: the real server says so when its last one closes. */
+    endSessions: () => void
   } {
     const createSession = vi.fn().mockResolvedValue({ sessionId: 's1', sdpOffer: 'offer' })
+    const ended = { calls: 0 }
+    const hasSessionOn = (): boolean =>
+      createSession.mock.settledResults.slice(ended.calls).some(({ type }) => type === 'fulfilled')
+    const endSessions = (): void => {
+      ended.calls = createSession.mock.settledResults.length
+    }
     const registerBroker = vi.fn()
     const unregisterBroker = vi.fn()
     const server = {
@@ -796,11 +804,13 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
       setStreamOriginResolver: vi.fn(),
       setEgressTranscodeProvider: vi.fn(),
       setEnsureAdaptiveTierBrokerHook: vi.fn(),
+      setLastSessionLeftHook: vi.fn(),
+      hasSessionOn,
       isClipIntentOffer: vi.fn().mockReturnValue(false),
       handleAnswer: vi.fn(),
       closeSession: vi.fn(),
     } as unknown as import('../webrtc/broker-webrtc-server.js').BrokerWebrtcServer
-    return { server, createSession, registerBroker, unregisterBroker }
+    return { server, createSession, registerBroker, unregisterBroker, endSessions }
   }
 
   /** Fake inner broker with a controllable `onDemandChange` observer. */
@@ -894,7 +904,8 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
     const { broker: fakeInnerBroker, fireDemand } = makeFakeInnerBroker()
     manager.setRemoteEncodedBrokerFactory(() => fakeInnerBroker)
 
-    const { server, createSession, registerBroker, unregisterBroker } = makeFakeWebrtcServer()
+    const { server, createSession, registerBroker, unregisterBroker, endSessions } =
+      makeFakeWebrtcServer()
     manager.setWebrtcServer(server)
     const facade = new WebrtcSessionProvider(server, manager)
 
@@ -925,6 +936,7 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
     // Last-session-idle teardown: the inner broker's own onDemandChange(false)
     // edge tears down the adapter — unregister + release the owner restream —
     // mirroring `attachDerivedFeeder`'s local-broker teardown hook.
+    endSessions()
     fireDemand(false)
     await vi.waitFor(() => {
       expect(releaseStreamWithCodec).toHaveBeenCalled()
@@ -1070,7 +1082,7 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
       return fake.broker
     })
 
-    const { server, registerBroker, unregisterBroker } = makeFakeWebrtcServer()
+    const { server, registerBroker, unregisterBroker, endSessions } = makeFakeWebrtcServer()
     manager.setWebrtcServer(server)
     const facade = new WebrtcSessionProvider(server, manager)
     const createArgs = {
@@ -1097,6 +1109,7 @@ describe('WebrtcSessionProvider — cross-node ingest wiring (Slice 3 Task 3)', 
 
     // Last-session-close: the inner broker's own onDemandChange(false) edge
     // tears the adapter down fully — unregister + release the owner restream.
+    endSessions()
     innerBrokers[0]?.fireDemand(false)
     await vi.waitFor(() => {
       expect(releaseStreamWithCodec).toHaveBeenCalledTimes(1)

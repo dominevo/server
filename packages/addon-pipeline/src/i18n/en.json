@@ -266,7 +266,8 @@
       "pipeline": "Detection and audio analysis",
       "snapshot": "Snapshot",
       "warmup": "Warm-up hold",
-      "unknown": "Unidentified"
+      "unknown": "Unidentified",
+      "ws-live": "Live over WebSocket"
     }
   }
 }

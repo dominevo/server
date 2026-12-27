@@ -66,7 +66,7 @@ describe('a page that did not say hello', () => {
 describe('an opener that does not answer', () => {
   const refused = { stream: 1, command: 'open', reason: 'source-unavailable', fallback: true }
 
-  it('is waited for so long, then the page is told and the place is free', async () => {
+  it('is waited for so long, then the page is told; the place is taken until it answers', async () => {
     const rig = new SessionRig('web-socket', HOME, { opener: silent, streams: 1 })
     rig.page.say(openLive(1, 101))
     await rig.run(OPENING_MAX_MS - 100, 10)
@@ -76,10 +76,7 @@ describe('an opener that does not answer', () => {
     expect(rig.lines('media stream refused')).toMatchObject([{ deviceId: 101 }])
     rig.page.say(openLive(2, 101))
     await rig.run(OPENING_MAX_MS + 100, 10)
-    expect(rig.said('refused').map(({ reason }) => reason)).toEqual([
-      'source-unavailable',
-      'source-unavailable',
-    ])
+    expect(rig.said('refused').map(({ reason }) => reason)).toEqual(['source-unavailable', 'busy'])
   })
 
   it('is forgotten when the page closes the stream: no refusal follows', async () => {
@@ -95,11 +92,12 @@ describe('an opener that does not answer', () => {
 
   it('and answers too late: nothing is attached', async () => {
     const attach = vi.fn()
+    const release = vi.fn()
     let answer = (): void => {}
     const opener: LiveOpener = {
       open: () =>
         new Promise((resolve) => {
-          answer = () => resolve({ ok: true, opened: OPENED, attach })
+          answer = () => resolve({ ok: true, opened: OPENED, attach, release })
         }),
     }
     const rig = new SessionRig('web-socket', HOME, { opener })
@@ -108,6 +106,7 @@ describe('an opener that does not answer', () => {
     answer()
     await rig.run(100)
     expect(attach).not.toHaveBeenCalled()
+    expect(release).toHaveBeenCalledOnce()
     expect(rig.said('opened')).toEqual([])
   })
 
@@ -137,11 +136,24 @@ describe('an opener that does not answer', () => {
 })
 
 describe('a page that opens and closes without end', () => {
+  /** Stops where it is when nobody waits any more, as the contract asks. */
+  const stopping: LiveOpener = {
+    open: (_request, _waking, signal) =>
+      new Promise((resolve) => {
+        const refusal = { reason: 'source-unavailable', fallback: true } as const
+        signal.addEventListener('abort', () => resolve({ ok: false, refusal }))
+      }),
+  }
+  const settled = async (): Promise<void> => {
+    for (let turn = 0; turn < 4; turn += 1) await Promise.resolve()
+  }
+
   it('gets a new connection after so many streams, and few lines in the log', async () => {
-    const rig = new SessionRig('web-socket', HOME, { opener: silent })
+    const rig = new SessionRig('web-socket', HOME, { opener: stopping })
     for (let id = 1; id <= OPENS_PER_CONNECTION_MAX; id += 1) {
       rig.session.receiveText(JSON.stringify(openLive(id, 101)))
       rig.session.receiveText(`{"t":"close","stream":${id}}`)
+      await settled()
       // As fast as it can, but it reads what it is told.
       if (id % 32 === 0) rig.clock.advance(20)
     }
@@ -168,7 +180,7 @@ describe('a page that opens and closes without end', () => {
   })
 
   it('leaves nothing behind of messages it never finished', async () => {
-    const rig = new SessionRig('web-socket', HOME, { opener: silent })
+    const rig = new SessionRig('web-socket', HOME, { opener: stopping })
     for (let stream = 1; stream <= 400; stream += 1) {
       rig.session.receiveText(JSON.stringify(openLive(stream, 101)))
       const header = { kind: 'voice', stream, seq: 1, timeMs: 0, epoch: 0, run: 0 } as const
@@ -177,6 +189,7 @@ describe('a page that opens and closes without end', () => {
       const unfinished = whole!.map((byte, at) => (at === 1 ? byte | MORE_FOLLOWS : byte))
       rig.session.receiveBinary(unfinished)
       rig.session.receiveText(`{"t":"close","stream":${stream}}`)
+      await settled()
       if (stream % 32 === 0) rig.clock.advance(20)
     }
     expect(rig.carrier.closedWith).toBeNull()

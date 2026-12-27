@@ -92,6 +92,8 @@ function makeMockWebrtcServer(): { server: unknown; registerBroker: ReturnType<t
     setStreamOriginResolver: vi.fn(),
     setEgressTranscodeProvider: vi.fn(),
     setEnsureAdaptiveTierBrokerHook: vi.fn(),
+    setLastSessionLeftHook: vi.fn(),
+    hasSessionOn: vi.fn(() => false),
   }
   return { server, registerBroker }
 }

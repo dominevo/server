@@ -20,7 +20,7 @@ import {
   WATCH_LIVE_PLANE_PREFIX,
 } from '@dominevo/types'
 import type { ViewerCounts } from '../live-viewers.js'
-import { watchSessionViewerCounts } from '../live-viewers.js'
+import { sessionViewerCounts } from '../live-viewers.js'
 import type {
   JpegFrameHandle,
   JpegFrameRequest,
@@ -45,7 +45,7 @@ export interface WatchLiveManagerPort {
   /** The picture, produced here or relayed from the node that holds the camera's source. */
   acquireWatchFrames(request: JpegFrameRequest): Promise<JpegFrameHandle>
   releaseWatchFrames(pipelineKey: string): Promise<unknown>
-  setWatchViewerCounts(counts: (() => ViewerCounts) | null): void
+  setSessionViewerCounts(plane: string, counts: (() => ViewerCounts) | null): void
   setSessionConsumerSource(plane: string, source: SessionConsumerSource | null): void
   /** Whether the camera's audio can be served from THIS node. */
   watchAudioAvailability(deviceId: number): Promise<WatchAudioAvailability>
@@ -124,7 +124,7 @@ export async function serveWatchLive(
       access: 'public',
       handler: plane.handler,
     })
-    manager.setWatchViewerCounts(() => watchSessionViewerCounts(sessions.deviceIds()))
+    manager.setSessionViewerCounts('watch', () => sessionViewerCounts(sessions.deviceIds()))
     manager.setSessionConsumerSource('watch', (deviceId) =>
       watchSessionConsumers(sessions.ofDevice(deviceId)),
     )
@@ -142,7 +142,7 @@ export async function serveWatchLive(
     }
   } catch (err) {
     logger.warn('watch live: plane failed to serve', { meta: { error: errMsg(err) } })
-    manager.setWatchViewerCounts(null)
+    manager.setSessionViewerCounts('watch', null)
     manager.setSessionConsumerSource('watch', null)
     await sessions.dispose()
     plane.dispose()

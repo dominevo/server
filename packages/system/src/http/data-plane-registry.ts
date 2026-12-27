@@ -8,7 +8,7 @@
  * Single authority, hub-resident, in-memory — rebuilt from the addons on every
  * mount (no persistence, no shadow copies).
  */
-import type { AddonDataPlaneEndpoint } from '@dominevo/types'
+import { type AddonDataPlaneEndpoint, mediaReachConflict } from '@dominevo/types'
 
 export interface DataPlaneMatch {
   readonly addonId: string
@@ -47,6 +47,12 @@ export class DataPlaneRegistry {
       if (endpoint.deviceGate !== undefined && endpoint.access === 'public') {
         throw new Error(
           `data-plane '${endpoint.prefix}' of ${addonId} declares deviceGate '${endpoint.deviceGate}' and access 'public'`,
+        )
+      }
+      const conflict = endpoint.mediaReach === true ? mediaReachConflict(endpoint) : null
+      if (conflict !== null) {
+        throw new Error(
+          `data-plane '${endpoint.prefix}' of ${addonId} declares mediaReach together with ${conflict}`,
         )
       }
     }

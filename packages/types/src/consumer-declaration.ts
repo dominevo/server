@@ -26,6 +26,7 @@ export const BROKER_CONSUMER_KINDS = [
   'webrtc-app',
   'webrtc-browser',
   'webrtc-whep',
+  'ws-live',
   'jpeg-watch',
   'talk',
   'rtsp-listen',

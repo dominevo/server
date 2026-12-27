@@ -1263,6 +1263,7 @@ that rots.
 | D1289 | [The widget reads about the system are protected methods whose provider asks for an administrator](adr-1289-the-widget-reads-decide-on-the-person-in-the-provider.md) | ✅ accepted | 2026-12-27 |
 | D1290 | [A model's functions are light MCP reads, run on the hub as the person who asked](adr-1290-a-models-functions-are-light-mcp-reads-run-by-the-hub-as-the-person.md) | ✅ accepted | 2026-12-27 |
 | D1291 | [One engine sends every timed summary, once per window and target](adr-1291-one-engine-sends-every-timed-summary-once-per-window-and-target.md) | ✅ accepted | 2026-12-27 |
+| D1292 | [A socket for many cameras is admitted once, and every open on it is judged](adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md) | ✅ accepted | 2026-12-27 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

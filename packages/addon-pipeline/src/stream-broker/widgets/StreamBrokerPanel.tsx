@@ -96,6 +96,7 @@ const ENCODED_KIND_CLASS: Readonly<Record<string, string>> = {
   'webrtc-app': 'bg-success/15 text-success',
   'webrtc-nce': 'bg-success/15 text-success',
   'webrtc-whep': 'bg-emerald-500/15 text-emerald-400',
+  'ws-live': 'bg-success/15 text-success',
   'jpeg-watch': 'bg-success/15 text-success',
   talk: 'bg-danger/15 text-danger',
   egress: 'bg-warning/15 text-warning',
@@ -119,6 +120,7 @@ const ENCODED_KIND_BADGE: Readonly<Record<string, string>> = {
   'webrtc-app': 'APP',
   'webrtc-nce': 'NCE',
   'webrtc-whep': 'WHEP',
+  'ws-live': 'SOCKET',
   'jpeg-watch': 'WATCH',
   talk: 'TALK',
   egress: 'EGRESS',
@@ -1005,7 +1007,8 @@ function ConsumersSection({ deviceId, nodeId }: ConsumersSectionProps) {
                       key={c.id}
                       kind={kindBadge(a.kind)}
                       kindClass={
-                        ENCODED_KIND_CLASS[a.kind] ?? 'bg-foreground-subtle/10 text-foreground-subtle'
+                        ENCODED_KIND_CLASS[a.kind] ??
+                        'bg-foreground-subtle/10 text-foreground-subtle'
                       }
                       tag={tagParts.length > 0 ? tagParts.join(' · ') : kindLabel(a.kind)}
                       metrics={metrics}

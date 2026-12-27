@@ -113,6 +113,17 @@ describe('judgeCorsOrigin', () => {
     expect(judge('https://hub.lan:9999')).toMatchObject({ kind: 'denied' })
   })
 
+  it('the hub’s own origin is its own, also when the operator listed it', () => {
+    const own = 'https://hub.lan:4443'
+    expect(
+      judgeCorsOrigin(
+        { origin: own, host: HUB_HOST, forwardedHost: undefined },
+        new Set([...listed, own]),
+      ),
+    ).toMatchObject({ reason: 'own-host' })
+    expect(judge(OPAQUE_ORIGIN)).toMatchObject({ reason: 'listed' })
+  })
+
   it('allows the PWA and the opaque origin, denies the rest', () => {
     expect(judge(VIEWER_PWA_ORIGIN)).toMatchObject({ kind: 'allowed', reason: 'listed' })
     expect(judge('null')).toMatchObject({ kind: 'allowed', reason: 'listed' })

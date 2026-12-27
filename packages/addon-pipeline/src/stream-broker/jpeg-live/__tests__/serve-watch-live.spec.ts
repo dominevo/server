@@ -36,7 +36,7 @@ function manager(): WatchLiveManagerPort & {
       if (source === null) m.sources.delete(plane)
       else m.sources.set(plane, source)
     },
-    setWatchViewerCounts(counts: (() => ReadonlyMap<number, number>) | null) {
+    setSessionViewerCounts(_plane: string, counts: (() => ReadonlyMap<number, number>) | null) {
       m.tally = counts
     },
   }

@@ -99,6 +99,8 @@ function makeFakeWebrtcServer(): {
     setStreamOriginResolver: vi.fn(),
     setEgressTranscodeProvider: vi.fn(),
     setEnsureAdaptiveTierBrokerHook: vi.fn(),
+    setLastSessionLeftHook: vi.fn(),
+    hasSessionOn: vi.fn(() => false),
     handleAnswer: vi.fn(),
     closeSession: vi.fn(),
   } as unknown as import('../webrtc/broker-webrtc-server.js').BrokerWebrtcServer

@@ -1,0 +1,227 @@
+/**
+ * The open sockets that serve many cameras (planning#1368).
+ *
+ * Such a socket is admitted for a person, not for a camera: the hub writes the cameras they may watch
+ * on the upgrade, and the plane judges every request against them. This registry computes that stamp,
+ * and judges every open connection again at the interval of the open media sessions
+ * (`open-media-review.ts`). One whose person lost a camera, signed out, or whose credential expired is
+ * ended with that reason; the client connects again and gets the reach of now. A review acts only on a
+ * complete read, and {@link UNJUDGED_REVIEWS_MAX} in a row without one end the connection.
+ */
+import { randomUUID } from 'node:crypto'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import {
+  encodeMediaReach,
+  type HubConnectionEnd,
+  MEDIA_REACH_KINDS,
+  type MediaReach,
+  type MediaReachKind,
+} from '@dominevo/types'
+import { LIVE_MEDIA_PROBE, mediaAccessOf } from '../api/trpc/device-access.js'
+import type { Principal } from './credential-verifier.js'
+import { isAccountLink, type PrincipalJudge } from './principal-now.js'
+import type { SessionConnections } from './session-connections.js'
+
+/** A client that does not close by itself after it was told why loses its socket after this. */
+export const CONNECTION_END_GRACE_MS = 5_000
+
+/** So many reviews in a row without a complete read end the connection. */
+export const UNJUDGED_REVIEWS_MAX = 10
+
+/** Connections held here at once: the highest a hub can be set to serve. */
+export const FOLLOWED_MAX = { perPerson: 64, total: 512 } as const
+
+const REACH_PROBE = {
+  live: LIVE_MEDIA_PROBE,
+  recordings: 'recording.getPlayback',
+  clips: 'videoclips.getClipPlayback',
+} as const satisfies Record<MediaReachKind, string>
+
+export interface ConnectionLogger {
+  info(message: string, options?: { meta?: Record<string, unknown> }): void
+  warn(message: string, options?: { meta?: Record<string, unknown> }): void
+}
+
+export interface OpenMediaConnectionsDeps {
+  readonly principalsNow: () => Promise<PrincipalJudge | null>
+  /** Every device the hub knows. */
+  readonly fleet: () => readonly { readonly id: number }[]
+  readonly lookup: DeviceScopeLookup
+  readonly sessions: Pick<SessionConnections, 'trackSocket'>
+  readonly logger: ConnectionLogger
+}
+
+export type Admission =
+  | {
+      readonly ok: true
+      readonly connectionId: string
+      readonly principal: Principal
+      readonly reach: MediaReach
+      /** The reach as the header carries it. */
+      readonly stamp: string
+    }
+  | { readonly ok: false; readonly status: 401 | 403 | 429 | 503; readonly reason: string }
+
+const FULL: Admission = { ok: false, status: 429, reason: 'too many media connections' }
+
+export interface FollowedConnection {
+  readonly admission: Extract<Admission, { ok: true }>
+  readonly addonId: string
+  readonly socket: { destroy(): unknown; once(event: 'close', listener: () => void): unknown }
+  /** Asks the plane to end it, so the client reads why; `false` when the plane does not know it. */
+  readonly end: (reason: HubConnectionEnd) => Promise<boolean>
+}
+
+interface Followed extends FollowedConnection {
+  ending: boolean
+  /** Reviews since the last complete answer about it. */
+  unjudged: number
+}
+
+export class OpenMediaConnections {
+  private readonly open = new Set<Followed>()
+
+  constructor(private readonly deps: OpenMediaConnectionsDeps) {}
+
+  get size(): number {
+    return this.open.size
+  }
+
+  private reachOf(principal: Principal): MediaReach {
+    const { fleet, lookup } = this.deps
+    const cameras = fleet()
+      .map((device) => device.id)
+      .filter((id) => lookup.getType(id) === 'camera')
+    const list = (kind: MediaReachKind): ReadonlySet<number> =>
+      new Set(
+        cameras.filter((deviceId) =>
+          mediaAccessOf(principal, { deviceId }, lookup, REACH_PROBE[kind]),
+        ),
+      )
+    return { live: list('live'), recordings: list('recordings'), clips: list('clips') }
+  }
+
+  /** What a verified principal may watch as things are now, under the id of the connection to come. */
+  async admit(verified: Principal): Promise<Admission> {
+    // No review judges it, so it is not admitted.
+    if (isAccountLink(verified)) return { ok: false, status: 403, reason: 'an account link' }
+    if (this.isFull(verified.subjectId)) return FULL
+    const judge = await this.deps.principalsNow()
+    const now = judge === null ? null : await judge(verified)
+    if (now === null || now.kind === 'unreadable' || this.deps.fleet().length === 0) {
+      return { ok: false, status: 503, reason: 'the directory or the device list is not readable' }
+    }
+    if (now.kind === 'gone') return { ok: false, status: 401, reason: now.reason }
+    const reach = this.reachOf(now.principal)
+    const stamp = encodeMediaReach(reach)
+    if (stamp === null) return { ok: false, status: 403, reason: 'the reach is too long to stamp' }
+    return { ok: true, connectionId: randomUUID(), principal: now.principal, reach, stamp }
+  }
+
+  private isFull(subjectId: string): boolean {
+    if (this.open.size >= FOLLOWED_MAX.total) return true
+    const own = [...this.open].filter((other) => other.admission.principal.subjectId === subjectId)
+    return own.length >= FOLLOWED_MAX.perPerson
+  }
+
+  /**
+   * From now on this connection is judged again, and ended with its login session. Answers how to drop
+   * one that the plane did not take, or `null` when there is no place: others were admitted meanwhile.
+   */
+  follow(connection: FollowedConnection): (() => void) | null {
+    const { principal } = connection.admission
+    if (this.isFull(principal.subjectId)) return null
+    const followed: Followed = { ...connection, ending: false, unjudged: 0 }
+    this.open.add(followed)
+    const untrack = this.deps.sessions.trackSocket(
+      { close: () => void this.end(followed, 'signed-out') },
+      { userId: principal.subjectId, sessionId: principal.sessionId },
+    )
+    const drop = (): void => {
+      this.open.delete(followed)
+      untrack()
+    }
+    connection.socket.once('close', drop)
+    return drop
+  }
+
+  /** Judge every open connection once; answers how many were ended. */
+  async review(): Promise<number> {
+    if (this.open.size === 0) return 0
+    // Counted before the read, so one that never answers counts too: the next review finds it here.
+    for (const connection of this.open) connection.unjudged += 1
+    const late = await this.endUnjudged([...this.open], UNJUDGED_REVIEWS_MAX + 1)
+    return late + (await this.judgeOpen())
+  }
+
+  private async judgeOpen(): Promise<number> {
+    const judge = await this.deps.principalsNow()
+    const devices = this.deps.fleet()
+    if (judge === null || devices.length === 0) {
+      this.deps.logger.warn('Open media connections could not be judged again', {
+        meta: { connections: this.open.size },
+      })
+      return this.endUnjudged([...this.open])
+    }
+    const fleet = new Set(devices.map((device) => device.id))
+    const ended = await Promise.all(
+      [...this.open].map(async (connection) => {
+        const verdict = await this.verdict(connection, judge, fleet)
+        if (verdict === 'unreadable') return this.endUnjudged([connection])
+        connection.unjudged = 0
+        if (verdict === null) return 0
+        await this.end(connection, verdict)
+        return 1
+      }),
+    )
+    return ended.reduce((sum, count) => sum + count, 0)
+  }
+
+  /** Ends the ones that had no complete answer for so many reviews; answers how many. */
+  private async endUnjudged(
+    connections: readonly Followed[],
+    reviews = UNJUDGED_REVIEWS_MAX,
+  ): Promise<number> {
+    const late = connections.filter((other) => !other.ending && other.unjudged >= reviews)
+    await Promise.all(late.map((connection) => this.end(connection, 'access-changed')))
+    return late.length
+  }
+
+  private async verdict(
+    connection: Followed,
+    judge: PrincipalJudge,
+    fleet: ReadonlySet<number>,
+  ): Promise<HubConnectionEnd | 'unreadable' | null> {
+    const { principal, reach } = connection.admission
+    const now = await judge(principal)
+    if (now.kind === 'unreadable') return 'unreadable'
+    if (now.kind === 'gone') return now.reason
+    const reachNow = this.reachOf(now.principal)
+    // A device the hub no longer has is no loss of a grant.
+    const lost = MEDIA_REACH_KINDS.some((kind) =>
+      [...reach[kind]].some((id) => fleet.has(id) && !reachNow[kind].has(id)),
+    )
+    return lost ? 'access-changed' : null
+  }
+
+  private async end(connection: Followed, reason: HubConnectionEnd): Promise<void> {
+    if (connection.ending) return
+    connection.ending = true
+    const { connectionId, principal } = connection.admission
+    const told = await connection.end(reason).catch(() => false)
+    this.deps.logger.info('Media connection ended by the hub', {
+      meta: {
+        reason,
+        told,
+        connectionId,
+        userId: principal.subjectId,
+        addonId: connection.addonId,
+      },
+    })
+    if (!told) {
+      connection.socket.destroy()
+      return
+    }
+    setTimeout(() => connection.socket.destroy(), CONNECTION_END_GRACE_MS).unref()
+  }
+}

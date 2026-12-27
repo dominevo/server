@@ -105,6 +105,7 @@ describe('a stream that ends from inside', () => {
             )
             return handle
           },
+          release: () => {},
         }),
     }
     const rig = new SessionRig('web-socket', HOME, { opener })

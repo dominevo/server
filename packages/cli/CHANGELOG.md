@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The command line and the MCP know the questions about the home and the Chat app's permission to send home data online
+### Added
+
+- The API catalogue lists the ws-live kind of viewer.
 
 ## [0.1.99] - 2026-12-27
 

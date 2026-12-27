@@ -1,6 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import type { RouteAccess } from './addon-routes.js'
+import {
+  CONNECTION_END_HEADER,
+  CONNECTION_ID_HEADER,
+  type HubConnectionEnd,
+  MEDIA_REACH_HEADER,
+} from './media-reach.js'
 
 /**
  * Per-listener shared-secret header the hub injects on every reverse-proxied
@@ -91,6 +97,9 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   SHARE_KIND_HEADER,
   SHARE_DEVICES_HEADER,
   CLIENT_KEY_HEADER,
+  MEDIA_REACH_HEADER,
+  CONNECTION_ID_HEADER,
+  CONNECTION_END_HEADER,
 ])
 
 /**
@@ -195,17 +204,38 @@ export type DataPlaneUpgradeHandler = (
   head: Buffer,
 ) => void | Promise<void>
 
+/**
+ * A socket that serves many cameras and names none in its address (planning#1368). The hub then:
+ *
+ * - admits it on its TLS listener only (426 `insecure-address` elsewhere, before a ticket is read);
+ * - takes a page of another origin with a ticket only, and a client without an origin with an
+ *   `Authorization` header or a ticket;
+ * - writes who the caller is, the cameras they may watch and the connection's id on the request
+ *   (`mediaConnectionStampOf`); the plane MUST judge every request for a camera against them;
+ * - judges the open connection again at a bounded interval and calls `end` when the person lost a
+ *   camera, signed out, or the credential expired.
+ *
+ * Refused together with what {@link mediaReachConflict} names.
+ */
+export interface DataPlaneMediaReachOptions {
+  /** End the open connection of this id. `false` when there is none. */
+  readonly end: (connectionId: string, reason: HubConnectionEnd) => boolean
+}
+
 /** The WebSocket half of a serve call: declared together or not at all. */
 export type AddonDataPlaneWebSocketOptions =
   | {
       readonly websocket?: undefined
       readonly upgrade?: undefined
+      readonly mediaReach?: undefined
     }
   | {
       /** Carry WebSocket upgrades for this prefix (hub-local addons only, D1133). */
       readonly websocket: true
       /** Receives every upgrade the hub admitted under the same access rules as the HTTP. */
       readonly upgrade: DataPlaneUpgradeHandler
+      /** See {@link DataPlaneMediaReachOptions}. */
+      readonly mediaReach?: DataPlaneMediaReachOptions
     }
 
 /**
@@ -332,4 +362,23 @@ export interface AddonDataPlaneEndpoint {
   readonly actsForPerson?: boolean
   /** See {@link AddonDataPlaneServeOptions.deviceGate}. */
   readonly deviceGate?: DataPlaneDeviceGate
+  /** The endpoint is one of {@link DataPlaneMediaReachOptions}. */
+  readonly mediaReach?: boolean
+}
+
+/**
+ * What a plane may not declare beside `mediaReach`, or `null`. The stamp is one person's cameras: a
+ * public plane has no person, a share link and a device credential are not one, and a device gate
+ * wants a camera in the address.
+ */
+export function mediaReachConflict(plane: {
+  readonly access: RouteAccess
+  readonly share?: readonly ShareViewKind[]
+  readonly deviceExtension?: boolean
+  readonly deviceGate?: DataPlaneDeviceGate
+}): string | null {
+  if (plane.access === 'public') return "access 'public'"
+  if (plane.share !== undefined) return 'share'
+  if (plane.deviceExtension === true) return 'deviceExtension'
+  return plane.deviceGate !== undefined ? 'deviceGate' : null
 }

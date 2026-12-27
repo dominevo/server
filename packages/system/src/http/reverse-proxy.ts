@@ -399,7 +399,12 @@ export interface UpgradeProxyOptions {
   readonly logger: IScopedLogger
   /** The addon the upgrade is for, tagged on every log line. */
   readonly addonId: string
+  /** The addon answered, and it is no `101`: this never becomes a socket. */
+  readonly onRefused?: () => void
 }
+
+/** A client reads the answer to a refused upgrade within this; then its socket is destroyed. */
+export const REFUSED_UPGRADE_GRACE_MS = 2_000
 
 const RELAY_DROPPED_HEADERS = new Set(['transfer-encoding', 'connection', 'content-length'])
 
@@ -423,7 +428,8 @@ function refuseSocket(socket: Duplex, status: string): void {
  * header is dropped (the hub's own words are the only ones the addon may
  * trust), then the listener secret and the principal headers are written.
  * On `101` the raw sockets are piped both ways, each side's error or close
- * tearing down the other; any other answer is relayed as HTTP and closed.
+ * tearing down the other; any other answer is relayed as HTTP, and the socket
+ * is destroyed after {@link REFUSED_UPGRADE_GRACE_MS} whatever the client does.
  */
 export function proxyUpgradeToUpstream(opts: UpgradeProxyOptions): void {
   const { baseUrl, secret, upstreamPath, clientReq, socket, head, principalHeaders } = opts
@@ -478,7 +484,11 @@ export function proxyUpgradeToUpstream(opts: UpgradeProxyOptions): void {
       tags,
       meta: { status: upRes.statusCode },
     })
+    opts.onRefused?.()
     if (socket.writable) {
+      // The client has this long to read the reply, and is not waited for after it.
+      const cut = setTimeout(() => socket.destroy(), REFUSED_UPGRADE_GRACE_MS)
+      socket.once('close', () => clearTimeout(cut))
       // The body arrives decoded, so the upstream's framing headers no longer
       // describe it: the reply is close-delimited instead.
       const kept: string[] = []

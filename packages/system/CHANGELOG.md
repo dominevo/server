@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A question about who may be told of a subject carries the verified id of the addon that asks.
 - Hub: administrators can search for TVs on the network that are not added yet, and add one. A TV that answers to both the Chromecast and the DLNA add-on is listed once for each
 - A storage location tells whether it is nearly full by the same rule as its notification, and which disk it is on (planning#1667)
+- An addon data plane can declare that it serves many cameras on one socket.
 
 ### Changed
 

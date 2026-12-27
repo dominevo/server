@@ -4,6 +4,7 @@ import type { GopAttachHandlers } from '../../../stream-broker/gop-attach/gop-at
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
 import type { LiveOpener, LiveOpening } from '../../live-source.js'
 import { MediaSession } from '../../media-session.js'
+import type { StreamGate } from '../../stream-gate.js'
 import { NotRewrittenLog } from '../../not-rewritten-log.js'
 import {
   DataChannelModel,
@@ -16,6 +17,12 @@ import { PageModel } from './page-model.js'
 import type { SyntheticCamera } from './synthetic-camera.js'
 
 export const CARRIERS = { 'web-socket': WebSocketModel, 'data-channel': DataChannelModel } as const
+/** A judge that lets this connection watch everything. */
+export const OPEN_GATE: StreamGate = {
+  enter: () => ({ ok: true, leave: () => {} }),
+  mayPlay: () => true,
+}
+
 export type CarrierName = keyof typeof CARRIERS
 
 export const HOME: PathShape = { bitsPerSecond: 100_000_000, roundTripMs: 6 }
@@ -63,6 +70,7 @@ export class SessionRig {
     options: {
       readonly streams?: number
       readonly opener?: LiveOpener
+      readonly gate?: StreamGate
       readonly runs?: boolean
       /** `false`: the page did not introduce itself. */
       readonly hello?: boolean
@@ -84,6 +92,7 @@ export class SessionRig {
     this.session = new MediaSession({
       carrier: this.carrier,
       limits: { streams: options.streams ?? 4 },
+      gate: options.gate ?? OPEN_GATE,
       live: opener,
       logger: this.logger,
       notRewritten: new NotRewrittenLog(this.logger),
@@ -98,7 +107,7 @@ export class SessionRig {
     if (source === undefined)
       return { ok: false, refusal: { reason: 'not-found', fallback: false } }
     const attach = (handlers: GopAttachHandlers) => source.attach(handlers, runs)
-    return { ok: true, opened: OPENED, attach }
+    return { ok: true, opened: OPENED, attach, release: () => {} }
   }
 
   /** Moves the clock in steps, and lets promises settle in between. */

@@ -10,6 +10,9 @@ export type {
   LiveOpenRequest,
   OpenedFacts,
   OpenRefusal,
+  OpenRequest,
 } from './live-source.js'
+export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'
+export { PIECE_BYTES } from './limits.js'
 export { MediaSession, type MediaSessionDeps } from './media-session.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'

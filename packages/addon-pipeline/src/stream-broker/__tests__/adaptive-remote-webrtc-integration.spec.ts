@@ -37,6 +37,7 @@ import type {
   Unsubscribe,
 } from '@dominevo/types'
 import { nodePin } from '@dominevo/types'
+import { StreamBroker } from '../stream-broker/stream-broker.js'
 import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
 import { WebrtcSessionProvider } from '../device-scoped-providers.js'
 import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
@@ -526,5 +527,296 @@ describe('Adaptive WebRTC — remote-owned integration + leak regression (Slice 
       { pipelineKey: 'pk-923-low' },
       nodePin('agent-a'),
     )
+  })
+})
+
+/** planning#1368: the media socket plane attaches to the same remote sources as WebRTC. */
+describe('the live sources of the media sockets', () => {
+  const listed = (over: Readonly<Record<string, unknown>> = {}) => ({
+    id: 923,
+    type: 'camera',
+    isCamera: true,
+    disabled: false,
+    ...over,
+  })
+
+  function remoteCamera() {
+    const world = { devices: [listed(), listed({ id: 1 })] }
+    const manager = new StreamBrokerManager(makeLogger())
+    stubRtsp(manager)
+    const release = vi.fn().mockResolvedValue({ released: true, refcount: 0 })
+    const owner = vi.fn(async () => ({ ownerNodeId: 'agent-a', reachableHost: '10.0.0.9' }))
+    const acquire = vi.fn(async () => ({
+      url: 'rtsp://10.0.0.9:8554/tok',
+      videoCodec: 'H264',
+      audioCodec: 'none',
+      resolution: { width: 640, height: 360 },
+      transcoded: false,
+      encoder: 'copy',
+      pipelineKey: 'pk-923-low',
+    }))
+    const slot = { deviceId: 923, profile: 'low', brokerId: '923/low', status: 'streaming' }
+    const api = {
+      pipelineOrchestrator: {
+        getIngestOwner: {
+          query: owner,
+        },
+      },
+      deviceManager: { listAll: { query: async () => world.devices } },
+      streamBroker: {
+        listAllProfileSlots: {
+          query: async () => [
+            { ...slot, sourceCamStreamId: 'sub' },
+            { ...slot, deviceId: 924, sourceCamStreamId: 'sub' },
+          ],
+        },
+        getStreamWithCodec: { mutate: acquire },
+        releaseStreamWithCodec: { mutate: release },
+      },
+    } as unknown as AddonApi
+    manager.setApiAccess(api, 'hub')
+    const inner = makeFakeInnerBroker()
+    manager.setRemoteEncodedBrokerFactory(() => inner.broker)
+    return {
+      manager,
+      world,
+      sources: manager.mediaLiveSources(),
+      owner,
+      acquire,
+      release,
+      ...inner,
+    }
+  }
+
+  /** The same with a WebRTC server; the sessions of this double take no demand, as one playing a clip. */
+  function withWebrtc() {
+    const camera = remoteCamera()
+    const server = new BrokerWebrtcServer({ logger: makeLogger() })
+    camera.manager.setWebrtcServer(server)
+    const facade = new WebrtcSessionProvider(server, camera.manager)
+    const watch = (): Promise<{ readonly sessionId: string }> =>
+      facade.createSession({ deviceId: 923, target: { kind: 'cam-stream', camStreamId: 'sub' } })
+    return { ...camera, server, watch }
+  }
+
+  it('a WebRTC session without demand outlives the last viewer, and the source goes with it', async () => {
+    const { sources, server, watch, release, broker, fireDemand } = withWebrtc()
+    const first = await watch()
+    const second = await watch()
+    await sources.broker(923, 'sub')
+    fireDemand(true)
+    fireDemand(false)
+    expect(server.getSessionCount()).toBe(2)
+    expect(broker.stop).not.toHaveBeenCalled()
+    await server.closeSession(first.sessionId)
+    expect(broker.stop).not.toHaveBeenCalled()
+    await server.closeSession(second.sessionId)
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+    expect(broker.stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('a source somebody watches stays when the last WebRTC session ends', async () => {
+    const { sources, server, watch, release, fireDemand } = withWebrtc()
+    const { sessionId } = await watch()
+    await sources.broker(923, 'sub')
+    fireDemand(true)
+    await server.closeSession(sessionId)
+    expect(release).not.toHaveBeenCalled()
+    fireDemand(false)
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+  })
+
+  it('a session offered again keeps its source while the old one is replaced', async () => {
+    const { manager, server, watch, release } = withWebrtc()
+    const { sessionId } = await watch()
+    const facade = new WebrtcSessionProvider(server, manager)
+    const target = { kind: 'cam-stream', camStreamId: 'sub' } as const
+    await facade.handleOffer({ deviceId: 923, target, sessionId, sdpOffer: 'v=0\r\n' })
+    expect(server.getSessionCount()).toBe(1)
+    expect(release).not.toHaveBeenCalled()
+    await server.closeSession(sessionId)
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+  })
+
+  it('a WebRTC session that fails to open ends nobody else', async () => {
+    const { sources, server, watch, release, fireDemand } = withWebrtc()
+    const { sessionId } = await watch()
+    vi.spyOn(server, 'createSession').mockRejectedValue(new Error('no'))
+    await expect(watch()).rejects.toThrow('no')
+    expect(server.getSessionCount()).toBe(1)
+    expect(release).not.toHaveBeenCalled()
+
+    await sources.broker(923, 'sub')
+    fireDemand(true)
+    await server.closeSession(sessionId)
+    await expect(watch()).rejects.toThrow('no')
+    expect(release).not.toHaveBeenCalled()
+  })
+
+  it('nor a stream that is about to attach; alone, it takes its source with it', async () => {
+    const { sources, server, watch, release } = withWebrtc()
+    vi.spyOn(server, 'createSession').mockRejectedValue(new Error('no'))
+    await sources.broker(923, 'sub')
+    await expect(watch()).rejects.toThrow('no')
+    expect(release).not.toHaveBeenCalled()
+    await sources.releaseUnused(923, 'sub')
+    expect(release).toHaveBeenCalledTimes(1)
+    await expect(watch()).rejects.toThrow('no')
+    expect(release).toHaveBeenCalledTimes(2)
+  })
+
+  it('a camera switched off while its source is being made gets none', async () => {
+    const { manager, world, sources, server, acquire, release, broker } = withWebrtc()
+    const registered = vi.spyOn(server, 'registerBroker')
+    const answer = await acquire()
+    let arrive = (): void => {}
+    acquire.mockImplementationOnce(() => new Promise((resolve) => (arrive = () => resolve(answer))))
+    const opening = sources.broker(923, 'sub')
+    await vi.waitFor(() => expect(acquire).toHaveBeenCalledTimes(2))
+    world.devices = [listed({ disabled: true }), listed({ id: 1 })]
+    const reconciled = manager.reconcileAllCatalogs()
+    await vi.waitFor(() => expect(manager.hasRegisteredBroker('923/sub')).toBe(false))
+    arrive()
+    await reconciled
+    expect(await opening).toBeNull()
+    expect(registered).not.toHaveBeenCalled()
+    expect(broker.stop).toHaveBeenCalledTimes(1)
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('switched off while its node is looked up: nothing is dialled', async () => {
+    const { manager, world, sources, owner, acquire } = remoteCamera()
+    const answer = await owner()
+    let arrive = (): void => {}
+    owner.mockImplementationOnce(() => new Promise((resolve) => (arrive = () => resolve(answer))))
+    const opening = sources.broker(923, 'sub')
+    world.devices = [listed({ disabled: true }), listed({ id: 1 })]
+    await manager.reconcileAllCatalogs()
+    arrive()
+    expect(await opening).toBeNull()
+    expect(acquire).not.toHaveBeenCalled()
+  })
+
+  it('two ask for a source that cannot be made: both are told, and nothing keeps the next one', async () => {
+    const { manager, sources, acquire, release } = remoteCamera()
+    let fail = (): void => {}
+    acquire.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => (fail = () => reject(new Error('owner is away')))),
+    )
+    const ask = (): Promise<void> => manager.ensureBrokerForWebrtcSession(923, '923/sub', 'sub')
+    const first = ask()
+    const failed = expect(first).rejects.toThrow('owner is away')
+    await vi.waitFor(() => expect(manager.hasRegisteredBroker('923/sub')).toBe(true))
+    const second = expect(ask()).rejects.toThrow('owner is away')
+    await vi.waitFor(() => expect(acquire).toHaveBeenCalledTimes(1))
+    fail()
+    await Promise.all([failed, second])
+    await sources.broker(923, 'sub')
+    await sources.releaseUnused(923, 'sub')
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('a camera of another node: its qualities come from there, and only its own', async () => {
+    const { sources } = remoteCamera()
+    expect(await sources.slots(923)).toMatchObject([{ deviceId: 923, sourceCamStreamId: 'sub' }])
+  })
+
+  it('a prepared source goes when nobody attached, and stays while it has a consumer', async () => {
+    const { sources, release, broker, fireDemand } = remoteCamera()
+    expect(await sources.broker(923, 'sub')).toBe(broker)
+    fireDemand(true)
+    await sources.releaseUnused(923, 'sub')
+    expect(release).not.toHaveBeenCalled()
+    fireDemand(false)
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+    await sources.broker(923, 'sub')
+    await sources.releaseUnused(923, 'sub')
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(2))
+  })
+
+  it.each([
+    'before',
+    'after',
+  ])('a WebRTC session without demand keeps its source, opened %s the media open', async (when) => {
+    const { manager, sources, release, broker } = remoteCamera()
+    const server = new BrokerWebrtcServer({ logger: makeLogger() })
+    manager.setWebrtcServer(server)
+    const webrtc = (): Promise<unknown> =>
+      new WebrtcSessionProvider(server, manager).createSession({
+        deviceId: 923,
+        target: { kind: 'cam-stream', camStreamId: 'sub' },
+      })
+    if (when === 'before') await webrtc()
+    expect(await sources.broker(923, 'sub')).toBe(broker)
+    if (when === 'after') await webrtc()
+    await sources.releaseUnused(923, 'sub')
+    expect(release).not.toHaveBeenCalled()
+    expect(broker.stop).not.toHaveBeenCalled()
+    expect(server.getSessionCount()).toBe(1)
+    await server.stop()
+  })
+
+  it('a camera of another node that is switched off lets go of its source, and is not dialled again', async () => {
+    const { manager, world, sources, release, broker, fireDemand } = remoteCamera()
+    await sources.broker(923, 'sub')
+    fireDemand(true)
+    await manager.reconcileAllCatalogs()
+    expect(broker.stop).not.toHaveBeenCalled()
+    world.devices = [listed({ disabled: true }), listed({ id: 1 })]
+    await manager.reconcileAllCatalogs()
+    expect(broker.stop).toHaveBeenCalledTimes(1)
+    expect(release).toHaveBeenCalledTimes(1)
+    expect(manager.hasRegisteredBroker('923/sub')).toBe(false)
+    expect(await sources.broker(923, 'sub')).toBeNull()
+  })
+
+  it('and who watches it is told: the broker behind it is stopped for good', async () => {
+    const { manager, world, sources, release } = remoteCamera()
+    const real = new StreamBroker('923/low', makeLogger(), null)
+    vi.spyOn(real, 'start').mockResolvedValue(undefined)
+    manager.setRemoteEncodedBrokerFactory(() => real)
+    const broker = await sources.broker(923, 'sub')
+    const onClosed = vi.fn()
+    const handlers = { onStart: vi.fn(), onUnit: vi.fn(), onClosed }
+    const handle = broker?.attachFromCurrentGop(handlers, { kind: 'ws-live' })
+    world.devices = [listed({ disabled: true })]
+    await manager.reconcileAllCatalogs()
+    expect(onClosed).toHaveBeenCalledTimes(1)
+    expect(handle?.phase).toBe('closed')
+    expect(real.hasLiveDemand()).toBe(false)
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('one that left the hub: at once when it is said, and by the sweep when two readings agree', async () => {
+    const told = remoteCamera()
+    await told.sources.broker(923, 'sub')
+    await told.manager.retractDevice(923)
+    expect(told.broker.stop).toHaveBeenCalledTimes(1)
+
+    vi.useFakeTimers()
+    try {
+      const { manager, world, sources, broker, fireDemand } = remoteCamera()
+      await sources.broker(923, 'sub')
+      fireDemand(true)
+      world.devices = [listed({ id: 1 })]
+      await manager.reconcileAllCatalogs()
+      expect(broker.stop).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(30_000)
+      await manager.reconcileAllCatalogs()
+      expect(broker.stop).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('the people watching over sessions', () => {
+  it('are counted for every plane together, until a plane goes', async () => {
+    const manager = new StreamBrokerManager(makeLogger())
+    manager.setSessionViewerCounts('watch', () => new Map([[5, 1]]))
+    manager.setSessionViewerCounts('ws-live', () => new Map([[5, 2]]))
+    expect(await manager.getLiveViewerCounts()).toEqual([{ deviceId: 5, viewers: 3 }])
+    manager.setSessionViewerCounts('watch', null)
+    expect(await manager.getLiveViewerCounts()).toEqual([{ deviceId: 5, viewers: 2 }])
   })
 })

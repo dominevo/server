@@ -12,18 +12,30 @@
  */
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { type DataPlaneRegistry, proxyUpgradeToUpstream } from '@dominevo/server/system'
-import { type IScopedLogger, isAnswerJudgedGate } from '@dominevo/types'
+import { TLSSocket } from 'node:tls'
+import {
+  type DataPlaneRegistry,
+  endUpstreamConnection,
+  proxyUpgradeToUpstream,
+} from '@dominevo/server/system'
+import {
+  type AddonDataPlaneEndpoint,
+  CONNECTION_ID_HEADER,
+  type IScopedLogger,
+  isAnswerJudgedGate,
+  MEDIA_REACH_HEADER,
+} from '@dominevo/types'
 import { authorizeAddonBearer, gateLiveMediaPlane } from '../../auth/addon-route-auth.js'
 import type { RateLimiter } from '../../auth/auth-rate-limit.js'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import type { CredentialVerifier } from '../../auth/credential-verifier.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
-import { SESSION_COOKIE } from '../../auth/session-cookie.js'
+import type { Admission, OpenMediaConnections } from '../../auth/open-media-connections.js'
 import { requestFacts } from '../trpc/trpc.context.js'
 import { refuseForeignWsUpgrade, type CorsPolicy } from '../cors/register-cors-policy.js'
 import { callerHeadersOf, NO_CALLER_HEADERS } from './caller-headers.js'
 import { canonicalizeDataPlanePath, rawAddonSubPath } from './canonical-path.js'
+import { upgradeBearerOf } from './upgrade-credential.js'
 
 export interface AddonWsUpgradeDeps {
   readonly registry: Pick<DataPlaneRegistry, 'match'>
@@ -40,6 +52,11 @@ export interface AddonWsUpgradeDeps {
     readonly lookup: DeviceScopeLookup
     readonly limiter: RateLimiter
   }
+  /**
+   * Who a `mediaReach` plane is opened for, and how long (planning#1368). Absent, such a plane is
+   * refused rather than served without a stamp.
+   */
+  readonly mediaConnections?: Pick<OpenMediaConnections, 'admit' | 'follow'>
 }
 
 /** `true` when the upgrade is an addon one and this branch took it over. */
@@ -51,44 +68,44 @@ export type AddonWsUpgradeHandler = (
 
 const ADDON_PREFIX = '/addon/'
 
+interface RefusalReply {
+  /** Whole lines, each ended by CRLF. */
+  readonly headers: string
+  readonly body: string
+}
+const EMPTY_REPLY: RefusalReply = { headers: '', body: '' }
+
+/** A plane that carries one person's cameras is served encrypted or not at all. */
+const INSECURE_ADDRESS_REPLY: RefusalReply = {
+  headers: 'Upgrade: TLS/1.2\r\nCache-Control: no-store\r\nContent-Type: application/json\r\n',
+  body: JSON.stringify({ reason: 'insecure-address' }),
+}
+
+const ADMISSION_STATUS: Readonly<Record<Extract<Admission, { ok: false }>['status'], string>> = {
+  401: '401 Unauthorized',
+  403: '403 Forbidden',
+  429: '429 Too Many Requests',
+  503: '503 Service Unavailable',
+}
+
 function refuse(
   logger: IScopedLogger,
   socket: Duplex,
   status: string,
   reason: string,
   addonId: string | null,
+  reply: RefusalReply = EMPTY_REPLY,
 ): void {
   logger.warn('addon websocket upgrade refused', {
     ...(addonId !== null ? { tags: { addonId } } : {}),
     meta: { status, reason },
   })
   if (socket.writable) {
-    socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    socket.write(
+      `HTTP/1.1 ${status}\r\n${reply.headers}Connection: close\r\nContent-Length: ${Buffer.byteLength(reply.body)}\r\n\r\n${reply.body}`,
+    )
   }
   socket.destroy()
-}
-
-function cookieValue(header: string | undefined, name: string): string | null {
-  if (header === undefined) return null
-  for (const part of header.split(';')) {
-    const eq = part.indexOf('=')
-    if (eq < 0 || part.slice(0, eq).trim() !== name) continue
-    const raw = part.slice(eq + 1).trim()
-    try {
-      return decodeURIComponent(raw)
-    } catch {
-      return raw
-    }
-  }
-  return null
-}
-
-function bearerOf(request: IncomingMessage): string | null {
-  const authorization = request.headers.authorization
-  if (authorization !== undefined && authorization.length > 0) {
-    return authorization.replace('Bearer ', '')
-  }
-  return cookieValue(request.headers.cookie, SESSION_COOKIE)
 }
 
 const TICKET_PARAM = 'ticket'
@@ -132,6 +149,24 @@ function addonIdOf(rawPath: string): string | null {
 export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUpgradeHandler {
   const { registry, verifier, corsPolicy, tickets, logger } = deps
 
+  /**
+   * Follows the connection from before the addon knows it, so a sign-out in between ends it too. Answers
+   * how to drop it when the addon does not take it, or `null` when there is no place for it.
+   */
+  const followMediaConnection = (
+    connections: Pick<OpenMediaConnections, 'follow'>,
+    endpoint: AddonDataPlaneEndpoint,
+    admission: Extract<Admission, { ok: true }>,
+    addonId: string,
+    socket: Duplex,
+  ): (() => void) | null =>
+    connections.follow({
+      admission,
+      addonId,
+      socket,
+      end: (reason) => endUpstreamConnection(endpoint, admission.connectionId, reason),
+    })
+
   const serve = async (request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> => {
     const url = request.url ?? ''
     const qIdx = url.indexOf('?')
@@ -154,9 +189,26 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
       return
     }
     const { endpoint } = match
+    // Before the credential and the ticket are read, so the ticket is still good on the right address.
+    if (endpoint.mediaReach === true && !(request.socket instanceof TLSSocket)) {
+      refuse(
+        logger,
+        socket,
+        '426 Upgrade Required',
+        'insecure-address',
+        addonId,
+        INSECURE_ADDRESS_REPLY,
+      )
+      return
+    }
     let principalHeaders = NO_CALLER_HEADERS
+    let onRefused = (): void => {}
     if (endpoint.access !== 'public') {
-      let bearer = bearerOf(request)
+      let bearer = upgradeBearerOf(
+        request,
+        corsPolicy.judge(request.headers),
+        endpoint.mediaReach === true,
+      )
       let effectiveVerifier = verifier
       if (split.ticket !== null) {
         const redeemed = tickets.redeem(split.ticket, {
@@ -231,6 +283,31 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
         }
       }
       principalHeaders = callerHeadersOf(auth.shareHeaders, auth.principal, endpoint.feature)
+      if (endpoint.mediaReach === true) {
+        const { mediaConnections } = deps
+        if (mediaConnections === undefined) {
+          refuse(logger, socket, ADMISSION_STATUS[503], 'no reach is computed here', addonId)
+          return
+        }
+        const admission = await mediaConnections.admit(auth.principal)
+        if (!admission.ok) {
+          refuse(logger, socket, ADMISSION_STATUS[admission.status], admission.reason, addonId)
+          return
+        }
+        // The client left while it was judged: nothing to open, and no close event left to wait for.
+        if (socket.destroyed) return
+        const drop = followMediaConnection(mediaConnections, endpoint, admission, addonId, socket)
+        if (drop === null) {
+          refuse(logger, socket, ADMISSION_STATUS[429], 'too many media connections', addonId)
+          return
+        }
+        onRefused = drop
+        principalHeaders = {
+          ...callerHeadersOf(null, admission.principal, endpoint.feature),
+          [CONNECTION_ID_HEADER]: admission.connectionId,
+          [MEDIA_REACH_HEADER]: admission.stamp,
+        }
+      }
     }
     proxyUpgradeToUpstream({
       baseUrl: endpoint.baseUrl,
@@ -242,6 +319,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
       principalHeaders,
       logger,
       addonId,
+      onRefused,
     })
   }
 

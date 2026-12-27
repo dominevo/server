@@ -50,6 +50,7 @@ export async function decideJpegAdmission(
       detail: sleeping === null ? 'sleep state unknown' : 'the camera is asleep',
     }
   }
+  input.onWaking?.()
   const failure = await ports.wake(deviceId, camStreamId)
   if (failure !== null) return { admit: false, reason: 'battery-unavailable', detail: failure }
   return { admit: true }

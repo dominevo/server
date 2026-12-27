@@ -28,17 +28,20 @@ export type LiveOpening =
       readonly opened: OpenedFacts
       /** `StreamBroker.attachFromCurrentGop` of the picture served, with who is asking. */
       attach(handlers: GopAttachHandlers): GopAttachHandle
+      /** Nobody will attach: what was prepared for it can go. */
+      release(): void
     }
   | { readonly ok: false; readonly refusal: OpenRefusal }
 
 /**
- * Who judges an `open` and finds its picture: the right to the camera, the quality, what the device
- * can play. The session asks once per `open` and knows none of it.
+ * Who finds the picture of an `open` that was admitted ({@link StreamGate}): the quality, the camera
+ * that sleeps, what the device can play. The session asks once per `open` and knows none of it.
  */
 export interface LiveOpener {
   /**
-   * Holds nothing until `attach` is called: the page may have closed the stream meanwhile, and then
-   * nobody calls it. `onWaking` tells the page that the camera is being woken.
+   * Exactly one of `attach` and `release` is called on what it answers. `onWaking` tells the page that
+   * the camera is being woken. `signal` aborts when nobody waits any more: the page closed the
+   * stream, the connection ended, or the time for it is over. The opener then stops where it is.
    */
-  open(request: LiveOpenRequest, onWaking: () => void): Promise<LiveOpening>
+  open(request: LiveOpenRequest, onWaking: () => void, signal: AbortSignal): Promise<LiveOpening>
 }

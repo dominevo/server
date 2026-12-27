@@ -1084,6 +1084,7 @@ export class BrokerWebrtcServer {
    * the overlay says so rather than naming the local node.
    */
   private streamOriginResolver: ((brokerId: string) => WebrtcStreamOrigin | null) | null = null
+  private lastSessionLeft: ((brokerId: string) => void) | null = null
   private stopped = false
 
   constructor(options: BrokerWebrtcServerOptions) {
@@ -3136,6 +3137,16 @@ export class BrokerWebrtcServer {
     this.logger.info('WebRTC server stopped')
   }
 
+  /** Told each time the last session of a broker is gone. */
+  setLastSessionLeftHook(hook: (brokerId: string) => void): void {
+    this.lastSessionLeft = hook
+  }
+
+  /** Does a session use this broker, with or without demand: one that plays a clip has none. */
+  hasSessionOn(brokerId: string): boolean {
+    return [...this.sessions.values()].some((entry) => entry.brokerId === brokerId)
+  }
+
   getSessionCount(): number {
     return this.sessions.size
   }
@@ -4224,6 +4235,7 @@ export class BrokerWebrtcServer {
     entry.releaseOpusEgress = undefined
     entry.closeTalkback?.()
     entry.closeSource()
+    if (!brokerStillServed) this.lastSessionLeft?.(entry.brokerId)
   }
 
   /**

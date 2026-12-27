@@ -233,7 +233,13 @@ export {
   CALLER_USERNAME_HEADER,
   DATAPLANE_SECRET_HEADER,
   isAnswerJudgedGate,
+  mediaReachConflict,
 } from './interfaces/addon-data-plane.js'
+export {
+  CONNECTION_END_HEADER,
+  CONNECTION_ID_HEADER,
+  isHubConnectionEnd,
+} from './interfaces/media-reach.js'
 export { createEvent, emitReadiness } from './interfaces/event-bus.js'
 export {
   ReadinessRegistry,

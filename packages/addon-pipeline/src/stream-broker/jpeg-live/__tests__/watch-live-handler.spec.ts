@@ -15,7 +15,7 @@ import { JpegFramePlane } from '../jpeg-frame-plane.js'
 import { JpegLiveRefusedError } from '../jpeg-live-errors.js'
 import { createWatchLiveHandler } from '../watch-live-handler.js'
 import { createWatchLiveSessions, type WatchLiveSessions } from '../watch-live-sessions.js'
-import { watchSessionViewerCounts } from '../../live-viewers.js'
+import { sessionViewerCounts } from '../../live-viewers.js'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0x01, 0xff, 0xd9])
 
@@ -329,7 +329,7 @@ describe('watch live: frame', () => {
 describe('watch live: close and tally', () => {
   it('DELETE releases the reference once and is idempotent', async () => {
     const { sid } = (await (await open({})).json()) as { sid: string }
-    expect(watchSessionViewerCounts(rig.sessions.deviceIds()).get(7)).toBe(1)
+    expect(sessionViewerCounts(rig.sessions.deviceIds()).get(7)).toBe(1)
     const del = await fetch(`${rig.base}/7/session?sid=${sid}`, {
       method: 'DELETE',
       headers: as('u1'),

@@ -1,0 +1,84 @@
+/**
+ * The judgement of a socket that serves many cameras (planning#1368, D1292). It names no camera in its
+ * address, so no `deviceGate` can stand in front of it: the hub stamps what the person may watch, the
+ * plane judges every request for a camera against that stamp, and the hub reviews what is open. Each
+ * link of that chain is one line of code, and each is wanted here.
+ *
+ * This reads text: it says that a line is there and that its answer is used, not that it is reached or
+ * right. That is what the specs named in D1292 prove.
+ */
+
+/** One line of the chain: the file it is in, how it is written, and what is lost without it. */
+interface ChainLink {
+  readonly file: string
+  readonly wants: RegExp
+  readonly lost: string
+}
+
+const SESSION = 'packages/addon-pipeline/src/stream-broker/media-session/media-session.ts'
+const SOCKET = 'packages/addon-pipeline/src/stream-broker/media-socket'
+const UPGRADE = 'server/backend/src/api/data-plane/addon-ws-upgrade.ts'
+const MAIN = 'server/backend/src/main.ts'
+
+export const MANY_CAMERA_CHAIN: readonly ChainLink[] = [
+  {
+    file: `${SOCKET}/serve-media-socket.ts`,
+    wants: /\bmediaReach: \{\s*end:/,
+    lost: 'the plane does not declare mediaReach, so the hub neither stamps nor reviews it',
+  },
+  {
+    file: `${SOCKET}/media-connections.ts`,
+    wants: /\bgate: createReachGate\(caller\.reach,/,
+    lost: 'a connection is not judged by the reach the hub wrote on it',
+  },
+  {
+    file: SESSION,
+    wants:
+      /this\.deps\.gate\.enter\(request\)\s+if \(!entry\.ok\) return[\s\S]*?!isLive\(request\)/,
+    lost: 'an open is not judged before what it starts in',
+  },
+  {
+    file: SESSION,
+    wants:
+      /!this\.deps\.gate\.mayPlay\(open\.deviceId, asks\)\) \{(?:(?!\n {4}\}\n)[\s\S])*?return refuse\('not-found'\)/,
+    lost: 'a command that takes a stream elsewhere is not judged, or not refused',
+  },
+  {
+    file: SESSION,
+    wants: /reachOfCommand\(command, open\.showing\)[\s\S]*?showing: shows/,
+    lost: 'a command is not judged by what the stream shows now',
+  },
+  {
+    file: UPGRADE,
+    wants:
+      /endpoint\.mediaReach === true[\s\S]*?mediaConnections\.admit\(auth\.principal\)\s+if \(!admission\.ok\) \{\s+refuse\([^\n]*\n\s+return\n/,
+    lost: 'the upgrade does not compute the reach, or lets in who is not admitted',
+  },
+  {
+    file: UPGRADE,
+    wants:
+      /\bconnections\.follow\(\{[\s\S]*?= followMediaConnection\([^)]*\)\s+if \(drop === null\) \{\s+refuse\([^\n]*\n\s+return\n/,
+    lost: 'a connection is let in that is not followed, so nothing reviews it',
+  },
+  {
+    file: MAIN,
+    wants: /createAddonWsUpgradeHandler\(\{[\s\S]*?\bmediaConnections,/,
+    lost: 'the upgrade handler is not given the open connections',
+  },
+  {
+    file: MAIN,
+    wants:
+      /setInterval\(\(\) => \{(?:(?!\n {4}\}, )[\s\S])*?\bmediaConnections\.review\(\)(?:(?!\n {4}\}, )[\s\S])*?\n {4}\}, OPEN_MEDIA_REVIEW_MS\)/,
+    lost: 'open connections are not reviewed at the interval',
+  },
+]
+
+/** The links that are missing, over the sources with their comments blanked. */
+export function manyCameraWiring(
+  read: (file: string) => string,
+  chain: readonly ChainLink[] = MANY_CAMERA_CHAIN,
+): string[] {
+  return chain.flatMap(({ file, wants, lost }) =>
+    wants.test(read(file)) ? [] : [`${file}: ${lost}`],
+  )
+}

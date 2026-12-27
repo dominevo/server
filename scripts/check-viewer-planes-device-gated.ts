@@ -14,7 +14,9 @@
  *    (`scripts/lib/camera-row-methods.ts`).
  * 4. The hub serves the planes through `createDataPlaneServer`, which hands the judge of an
  *    answer-judged gate to the proxy.
- * 5. What this guard cannot read is a failure: a level or options that are not written where it can
+ * 5. A socket that serves many cameras keeps every link of its own judgement
+ *    (`scripts/lib/many-camera-planes.ts`).
+ * 6. What this guard cannot read is a failure: a level or options that are not written where it can
  *    find them, a `serve` taken off its object. So is a listed entry that matches nothing.
  *
  * Usage: npx tsx scripts/check-viewer-planes-device-gated.ts
@@ -22,6 +24,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { judgeMethods, methodsOfTree } from './lib/camera-row-methods.js'
+import { manyCameraWiring } from './lib/many-camera-planes.js'
 
 const ROOT = resolve(import.meta.dirname ?? __dirname, '..')
 
@@ -47,6 +50,8 @@ export const REVIEWED: Readonly<Record<string, string>> = {
     'a shell the person holds a feature for, no device',
   'addon-pipeline/src/stream-broker/addon.ts#clientlog':
     'write only: a client sends its own log lines and reads nothing',
+  'addon-pipeline/src/stream-broker/media-socket/serve-media-socket.ts#MEDIA_SOCKET_ROUTE.prefix':
+    'many cameras on one socket: the hub stamps what the person may watch, and each open is judged by it',
   'addon-post-analysis/src/pipeline-analytics/index.ts#live':
     'one delivered notification: the delivery decides whose it is',
   'addon-post-analysis/src/pipeline-analytics/index.ts#controls':
@@ -357,6 +362,15 @@ export function hubWiring(mainSource: string, serverSource: string): string[] {
   ]
 }
 
+/** The judgement of the sockets that serve many cameras, over the tree or over a changed copy of it. */
+export function manyCameraFindings(
+  changed: (file: string, source: string) => string = (_file, source) => source,
+): string[] {
+  return manyCameraWiring((file) =>
+    withoutComments(changed(file, readFileSync(join(ROOT, file), 'utf8'))),
+  )
+}
+
 const PLANE_SERVER = 'server/backend/src/api/data-plane/serve-data-plane.ts'
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -410,6 +424,7 @@ if (process.argv[1]?.endsWith('check-viewer-planes-device-gated.ts')) {
       readFileSync(join(ROOT, 'server/backend/src/main.ts'), 'utf8'),
       readFileSync(join(ROOT, PLANE_SERVER), 'utf8'),
     ),
+    ...manyCameraFindings(),
     ...judgeMethods(methods),
   ]
   if (findings.length > 0) {

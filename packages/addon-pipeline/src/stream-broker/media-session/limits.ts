@@ -63,3 +63,6 @@ export const OPENS_PER_CONNECTION_MAX = 4_096
 /** Lines a connection writes at once, and then how often one more. What is left out is counted. */
 export const LINES_AT_ONCE = 60
 export const LINE_EVERY_MS = 2_000
+
+/** A page introduces itself at once. A connection that did not by then is ended. */
+export const HELLO_MAX_MS = 10_000

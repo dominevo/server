@@ -446,6 +446,7 @@ export function parseDataPlaneEndpoints(
       ...(Reflect.get(entry, 'deviceExtension') === true ? { deviceExtension: true } : {}),
       ...(Reflect.get(entry, 'actsForPerson') === true ? { actsForPerson: true } : {}),
       ...(deviceGate !== undefined ? { deviceGate } : {}),
+      ...(Reflect.get(entry, 'mediaReach') === true ? { mediaReach: true } : {}),
     }
   })
 }

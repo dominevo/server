@@ -135,5 +135,16 @@
   "widget.stream-broker-panel.label": "Camera stream",
   "widget.stream-broker-panel.description": "Quality and who is watching",
   "widget.ffmpeg-params.label": "FFmpeg Parameters",
-  "widget.ffmpeg-params.description": "Per-camera FFmpeg encoding parameter editor."
+  "widget.ffmpeg-params.description": "Per-camera FFmpeg encoding parameter editor.",
+  "clusterSettings.s_live-ws.title": "Live over WebSocket",
+  "clusterSettings.s_live-ws.liveWsEnabled.label": "Live video over a secure WebSocket",
+  "clusterSettings.s_live-ws.liveWsEnabled.description": "Offers live video on one encrypted connection per person, beside WebRTC. Only on an https address. Off by default; switching it off ends the open connections.",
+  "clusterSettings.s_live-ws.liveWsStreamsPerConnection.label": "Streams per connection",
+  "clusterSettings.s_live-ws.liveWsStreamsPerConnection.description": "How many cameras one connection may show at the same time.",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerPerson.label": "Connections per person",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerPerson.description": "Over this a new connection is refused; the open ones stay.",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerHub.label": "Connections in total",
+  "clusterSettings.s_live-ws.liveWsConnectionsPerHub.description": "All the connections of everybody together.",
+  "clusterSettings.s_live-ws.liveWsStreamsPerCamera.label": "Streams per camera",
+  "clusterSettings.s_live-ws.liveWsStreamsPerCamera.description": "How often one camera may be shown at the same time, over all connections."
 }
