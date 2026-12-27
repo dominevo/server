@@ -171,15 +171,44 @@ describe('climate hero', () => {
     expect(m.ownPower).toBeNull()
   })
 
-  it('swing toggles follow the feature', () => {
-    const m = build(
-      AC,
-      ['climate-control'],
-      { 'climate-control': { ...AC_STATUS, swingVertical: false } },
-      [DeviceFeature.ClimateSwingVertical],
-    )
-    const fan = m.rows.find((r) => r.id === 'climate-fan')
-    expect(fan?.controls.some((c) => c.kind === 'toggle' && c.on === false)).toBe(true)
+  it('a louvre needs a reading and its command, not a declared feature', () => {
+    const louvres = (
+      status: { swingVertical: boolean | null; swingHorizontal: boolean | null },
+      methods?: readonly string[],
+      features: readonly DeviceFeature[] = [],
+    ) => {
+      const m = buildWire({
+        device: {
+          id: 3,
+          type: DeviceType.Climate,
+          role: DeviceRole.ClimateAc,
+          name: 'A',
+          online: true,
+        },
+        caps: ['climate-control'],
+        features,
+        slices: { 'climate-control': { ...AC_STATUS, ...status } },
+        now: 1_700_000_000_000,
+        remoteCommands: null,
+        access: { canActuate: true },
+        ...(methods === undefined ? {} : { implementedMethods: { 'climate-control': methods } }),
+      })
+      const controls = m.rows.flatMap((r) => r.controls)
+      return controls.flatMap((c) => (c.kind === 'toggle' ? [[c.id, c.on]] : []))
+    }
+    const both = ['setMode', 'setTarget', 'setFanMode', 'setSwingVertical', 'setSwingHorizontal']
+    expect(louvres({ swingVertical: false, swingHorizontal: true }, both)).toEqual([
+      ['climate.swing-vertical', false],
+      ['climate.swing-horizontal', true],
+    ])
+    // Declared and never read, or read and not commanded: no louvre, as on the web card.
+    expect(
+      louvres(
+        { swingVertical: null, swingHorizontal: true },
+        ['setMode', 'setSwingVertical'],
+        [DeviceFeature.ClimateSwingVertical, DeviceFeature.ClimateSwingHorizontal],
+      ),
+    ).toEqual([])
   })
 
   it('a heating valve sets the thermostat level', () => {

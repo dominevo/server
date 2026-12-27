@@ -2008,6 +2008,10 @@ carry it.
 | `lock` | the linked door, whether it is open, the latch |
 | `fan` | the presets saved for that fan |
 | `siren` | whether it sounds, until when, how to start and stop it, the seconds or plays it takes |
+| `climate` | the dial, what the device does, the humidity now and the one it aims for, the target or the two ends, the modes to start in |
+| `appliance` | the phase, the programmes by key, the commands it takes now and why it would refuse a start |
+| `media` | what plays and where it is, the keys, the volume, the sources; a player that is off keeps them, and the page holds them |
+| `alarm` | the modes with the current one, whether it wants a code; never a code |
 
 Rules that hold when you touch it:
 

@@ -127,6 +127,8 @@ export interface HeroPageClimate {
   readonly doing: HeroText | null
   readonly current: number | null
   readonly humidity: number | null
+  /** The humidity it aims for, 0..100; `null` = it has no such target. */
+  readonly targetHumidity: number | null
   /** `ring` = a mode that moves towards no temperature: a thin line, never a stretch. */
   readonly dial: 'stretch' | 'ring'
   /** It moves towards its target (or does not say): the stretch is filled, else an outline. */
@@ -189,7 +191,7 @@ export interface HeroPageAppliance {
   } | null
 }
 
-/** A media player: what plays and where it is, and every command it takes now. */
+/** A media player: what plays and where it is, and every command it has. */
 export interface HeroPageMedia {
   readonly phase: 'unknown' | 'off' | 'on'
   readonly title: HeroText
@@ -206,7 +208,7 @@ export interface HeroPageMedia {
     readonly call: HeroCall
     readonly valueArg: string
   } | null
-  /** In the order they are drawn. */
+  /** In the order they are drawn. A player that is off takes none of them, nor its volume or sources: they are drawn. */
   readonly transport: readonly HeroAction[]
   readonly volume: {
     /** 0..100; `null` = not reported. */
@@ -280,6 +282,7 @@ const HeroPageClimateSchema: z.ZodType<HeroPageClimate> = z.object({
   doing: HeroTextSchema.nullable(),
   current: z.number().nullable(),
   humidity: z.number().nullable(),
+  targetHumidity: z.number().nullable(),
   dial: z.enum(['stretch', 'ring']),
   works: z.boolean(),
   target: z

@@ -1650,92 +1650,6 @@
                   "args": {}
                 },
                 "valueArg": "fanMode"
-              },
-              {
-                "kind": "toggle",
-                "id": "climate.swing-vertical",
-                "label": {
-                  "en": "Swing vertical",
-                  "it": "Oscillazione verticale"
-                },
-                "on": null,
-                "turnOn": {
-                  "id": "climate.swing-vertical.on",
-                  "label": {
-                    "en": "Swing vertical",
-                    "it": "Oscillazione verticale"
-                  },
-                  "icon": "wind",
-                  "call": {
-                    "cap": "climate-control",
-                    "method": "setSwingVertical",
-                    "args": {
-                      "on": true
-                    }
-                  },
-                  "emphasis": "normal",
-                  "confirm": null
-                },
-                "turnOff": {
-                  "id": "climate.swing-vertical.off",
-                  "label": {
-                    "en": "Swing vertical",
-                    "it": "Oscillazione verticale"
-                  },
-                  "icon": "wind",
-                  "call": {
-                    "cap": "climate-control",
-                    "method": "setSwingVertical",
-                    "args": {
-                      "on": false
-                    }
-                  },
-                  "emphasis": "normal",
-                  "confirm": null
-                }
-              },
-              {
-                "kind": "toggle",
-                "id": "climate.swing-horizontal",
-                "label": {
-                  "en": "Swing horizontal",
-                  "it": "Oscillazione orizzontale"
-                },
-                "on": null,
-                "turnOn": {
-                  "id": "climate.swing-horizontal.on",
-                  "label": {
-                    "en": "Swing horizontal",
-                    "it": "Oscillazione orizzontale"
-                  },
-                  "icon": "wind",
-                  "call": {
-                    "cap": "climate-control",
-                    "method": "setSwingHorizontal",
-                    "args": {
-                      "on": true
-                    }
-                  },
-                  "emphasis": "normal",
-                  "confirm": null
-                },
-                "turnOff": {
-                  "id": "climate.swing-horizontal.off",
-                  "label": {
-                    "en": "Swing horizontal",
-                    "it": "Oscillazione orizzontale"
-                  },
-                  "icon": "wind",
-                  "call": {
-                    "cap": "climate-control",
-                    "method": "setSwingHorizontal",
-                    "args": {
-                      "on": false
-                    }
-                  },
-                  "emphasis": "normal",
-                  "confirm": null
-                }
               }
             ]
           }
@@ -2289,6 +2203,49 @@
                   "call": {
                     "cap": "climate-control",
                     "method": "setSwingVertical",
+                    "args": {
+                      "on": false
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                }
+              },
+              {
+                "kind": "toggle",
+                "id": "climate.swing-horizontal",
+                "label": {
+                  "en": "Swing horizontal",
+                  "it": "Oscillazione orizzontale"
+                },
+                "on": false,
+                "turnOn": {
+                  "id": "climate.swing-horizontal.on",
+                  "label": {
+                    "en": "Swing horizontal",
+                    "it": "Oscillazione orizzontale"
+                  },
+                  "icon": "wind",
+                  "call": {
+                    "cap": "climate-control",
+                    "method": "setSwingHorizontal",
+                    "args": {
+                      "on": true
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                },
+                "turnOff": {
+                  "id": "climate.swing-horizontal.off",
+                  "label": {
+                    "en": "Swing horizontal",
+                    "it": "Oscillazione orizzontale"
+                  },
+                  "icon": "wind",
+                  "call": {
+                    "cap": "climate-control",
+                    "method": "setSwingHorizontal",
                     "args": {
                       "on": false
                     }
@@ -18098,49 +18055,6 @@
                   "args": {}
                 },
                 "valueArg": "fanMode"
-              },
-              {
-                "kind": "toggle",
-                "id": "climate.swing-vertical",
-                "label": {
-                  "en": "Swing vertical",
-                  "it": "Oscillazione verticale"
-                },
-                "on": null,
-                "turnOn": {
-                  "id": "climate.swing-vertical.on",
-                  "label": {
-                    "en": "Swing vertical",
-                    "it": "Oscillazione verticale"
-                  },
-                  "icon": "wind",
-                  "call": {
-                    "cap": "climate-control",
-                    "method": "setSwingVertical",
-                    "args": {
-                      "on": true
-                    }
-                  },
-                  "emphasis": "normal",
-                  "confirm": null
-                },
-                "turnOff": {
-                  "id": "climate.swing-vertical.off",
-                  "label": {
-                    "en": "Swing vertical",
-                    "it": "Oscillazione verticale"
-                  },
-                  "icon": "wind",
-                  "call": {
-                    "cap": "climate-control",
-                    "method": "setSwingVertical",
-                    "args": {
-                      "on": false
-                    }
-                  },
-                  "emphasis": "normal",
-                  "confirm": null
-                }
               }
             ]
           }
@@ -20221,6 +20135,49 @@
                   "args": {}
                 },
                 "valueArg": "fanMode"
+              },
+              {
+                "kind": "toggle",
+                "id": "climate.swing-vertical",
+                "label": {
+                  "en": "Swing vertical",
+                  "it": "Oscillazione verticale"
+                },
+                "on": true,
+                "turnOn": {
+                  "id": "climate.swing-vertical.on",
+                  "label": {
+                    "en": "Swing vertical",
+                    "it": "Oscillazione verticale"
+                  },
+                  "icon": "wind",
+                  "call": {
+                    "cap": "climate-control",
+                    "method": "setSwingVertical",
+                    "args": {
+                      "on": true
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                },
+                "turnOff": {
+                  "id": "climate.swing-vertical.off",
+                  "label": {
+                    "en": "Swing vertical",
+                    "it": "Oscillazione verticale"
+                  },
+                  "icon": "wind",
+                  "call": {
+                    "cap": "climate-control",
+                    "method": "setSwingVertical",
+                    "args": {
+                      "on": false
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                }
               },
               {
                 "kind": "toggle",
@@ -35330,6 +35287,49 @@
                   "args": {}
                 },
                 "valueArg": "fanMode"
+              },
+              {
+                "kind": "toggle",
+                "id": "climate.swing-vertical",
+                "label": {
+                  "en": "Swing vertical",
+                  "it": "Oscillazione verticale"
+                },
+                "on": true,
+                "turnOn": {
+                  "id": "climate.swing-vertical.on",
+                  "label": {
+                    "en": "Swing vertical",
+                    "it": "Oscillazione verticale"
+                  },
+                  "icon": "wind",
+                  "call": {
+                    "cap": "climate-control",
+                    "method": "setSwingVertical",
+                    "args": {
+                      "on": true
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                },
+                "turnOff": {
+                  "id": "climate.swing-vertical.off",
+                  "label": {
+                    "en": "Swing vertical",
+                    "it": "Oscillazione verticale"
+                  },
+                  "icon": "wind",
+                  "call": {
+                    "cap": "climate-control",
+                    "method": "setSwingVertical",
+                    "args": {
+                      "on": false
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                }
               },
               {
                 "kind": "toggle",

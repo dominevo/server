@@ -83,6 +83,7 @@ export function climatePart(input: HeroPageInput): Draft<HeroPageParts> {
       doing: null,
       current: null,
       humidity: null,
+      targetHumidity: null,
       dial: 'stretch',
       works: false,
       target: null,
@@ -115,8 +116,7 @@ export function climatePart(input: HeroPageInput): Draft<HeroPageParts> {
     step: status.tempStep ?? CLIMATE_DEFAULT_SCALE.step,
   }
   const band = bandOf(status)
-  const setsBand =
-    input.implementedMethods?.['climate-control']?.includes('setTargetRange') ?? true
+  const setsBand = input.implementedMethods?.['climate-control']?.includes('setTargetRange') ?? true
   const off = status.mode === 'off'
   const doing = status.action ?? null
   const dial = climateDialKindOf(status.mode)
@@ -124,8 +124,13 @@ export function climatePart(input: HeroPageInput): Draft<HeroPageParts> {
     doing: off || doing === null ? null : DOING[doing],
     current: status.currentTemp,
     humidity: status.currentHumidity,
+    targetHumidity: status.targetHumidity,
     dial,
-    works: climateMovesToTarget({ action: doing, dial, lit: climateShadeOf(status, input.role).lit }),
+    works: climateMovesToTarget({
+      action: doing,
+      dial,
+      lit: climateShadeOf(status, input.role).lit,
+    }),
     target:
       band !== null || status.target === null
         ? null
@@ -141,9 +146,7 @@ export function climatePart(input: HeroPageInput): Draft<HeroPageParts> {
         : {
             ...scale,
             ...band,
-            call: setsBand
-              ? { cap: 'climate-control', method: 'setTargetRange', args: {} }
-              : null,
+            call: setsBand ? { cap: 'climate-control', method: 'setTargetRange', args: {} } : null,
             lowArg: 'targetLow',
             highArg: 'targetHigh',
           },

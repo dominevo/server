@@ -42,6 +42,9 @@
  *
  * And once for planning#1639: the model and the row carry `lit`, the tile's own verdict. The refresh
  * added that one member to every case after proving everything else equal.
+ *
+ * And once more for planning#1422: a louvre follows its reading, not a declared feature, as on the web card. 5 cases
+ * gained or lost a louvre, everything else proved equal.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

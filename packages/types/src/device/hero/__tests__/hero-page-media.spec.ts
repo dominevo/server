@@ -74,7 +74,31 @@ describe('the page part of a media player', () => {
       'playback.play',
       'playback.next',
     ])
-    expect(keys({ state: 'off' })).toEqual([])
+  })
+
+  it('a player that is only reported on has Play, whatever it declares', () => {
+    const plain = part({ state: 'on' }, { features: [] })
+    expect(plain?.transport.map((a) => [a.id, a.emphasis])).toEqual([
+      ['playback.play', 'primary'],
+      ['playback.pause', 'normal'],
+    ])
+  })
+
+  it('off, it names the keys, the volume and the sources the web card draws, none the main one', () => {
+    for (const state of ['off', 'standby'] as const) {
+      const off = part({ state })
+      expect(off?.transport.map((a) => [a.id, a.emphasis])).toEqual([
+        ['playback.previous', 'normal'],
+        ['playback.play', 'normal'],
+        ['playback.next', 'normal'],
+      ])
+      expect(off).toMatchObject({
+        phase: 'off',
+        seek: null,
+        volume: { level: 30, mute: { reads: true } },
+        source: { current: 'Radio', options: ['Radio', 'Line in'] },
+      })
+    }
   })
 
   it('a state that is only guessed, or not known, gets separate keys and no main one', () => {

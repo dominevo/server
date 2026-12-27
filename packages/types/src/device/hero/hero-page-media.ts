@@ -1,7 +1,7 @@
 /**
  * The page part of a media player (planning#1422): the state in the web card's words, what plays, where the track is,
  * the transport, the volume and the sources. Each command is there only when the player declares it and its provider
- * implements it.
+ * implements it; play and pause need no declaration, and a player that is off keeps its keys, which the page holds.
  */
 import {
   MEDIA_PLAYER_NOT_READ_AT,
@@ -33,13 +33,12 @@ function titleOf(view: MediaPlayerView): HeroPhrase {
 const isBlind = (view: MediaPlayerView): boolean => view.power === 'unknown' || view.stateAssumed
 
 function transportOf(view: MediaPlayerView, can: Can, has: (method: string) => boolean): Command[] {
-  if (view.power !== 'on' && view.power !== 'unknown') return []
   const blind = isBlind(view)
   const plays = view.running === 'playing' || view.running === 'buffering'
   // On, and saying nothing of what it does: both, as on its row.
-  const both = blind || view.running === 'none'
-  const offered = blind || view.transport.playPause
-  const main = both ? 'normal' : 'primary'
+  const on = view.power === 'on'
+  const both = blind || (on && view.running === 'none')
+  const main = on && !blind ? 'primary' : 'normal'
   const command = (
     id: string,
     label: HeroPhrase,
@@ -50,11 +49,18 @@ function transportOf(view: MediaPlayerView, can: Can, has: (method: string) => b
     ...(can(DeviceFeature.MediaPlayerPrevious, 'previous')
       ? [command('previous', heroPhrase('core.playback.previous', 'Previous'), 'skip-back')]
       : []),
-    ...(offered && (both || !plays) && has('play')
+    ...((both || !plays) && has('play')
       ? [command('play', heroPhrase('core.playback.play', 'Play'), 'play', main)]
       : []),
-    ...(offered && (both || plays) && has('pause')
-      ? [command('pause', heroPhrase('core.playback.pause', 'Pause'), 'pause', main)]
+    ...((both || plays) && has('pause')
+      ? [
+          command(
+            'pause',
+            heroPhrase('core.playback.pause', 'Pause'),
+            'pause',
+            both ? 'normal' : main,
+          ),
+        ]
       : []),
     ...(can(DeviceFeature.MediaPlayerStop, 'stop')
       ? [command('stop', heroPhrase('core.playback.stop', 'Stop'), 'square')]
@@ -89,13 +95,11 @@ function muteOf(
 }
 
 function volumeOf(
-  view: MediaPlayerView,
   status: MediaPlayerStatus | null,
   leveled: boolean,
   can: Can,
   has: (method: string) => boolean,
 ): Draft<HeroPageMedia>['volume'] {
-  if (view.power !== 'on' && view.power !== 'unknown') return null
   const level = can(DeviceFeature.MediaPlayerVolume, 'setVolume')
   const keys =
     (can(DeviceFeature.MediaPlayerVolume, 'volumeUp') ||
@@ -141,6 +145,24 @@ function volumeOf(
   }
 }
 
+/** The view names no source of a player that is off; its card still lists them. */
+function sourceOf(
+  view: MediaPlayerView,
+  status: MediaPlayerStatus | null,
+  can: Can,
+): Draft<HeroPageMedia>['source'] {
+  const current = view.source?.current ?? status?.source.trim() ?? ''
+  const options = view.source?.options ?? status?.availableSources ?? []
+  if (current === '' && options.length === 0) return null
+  const picks = options.length > 0 && can(DeviceFeature.MediaPlayerSelectSource, 'selectSource')
+  return {
+    current: current === '' ? null : current,
+    options: picks ? [...options] : [],
+    call: picks ? { cap: CAP, method: 'selectSource', args: {} } : null,
+    valueArg: 'source',
+  }
+}
+
 function seekOf(
   view: MediaPlayerView,
   status: MediaPlayerStatus | null,
@@ -170,8 +192,6 @@ export function mediaPart(input: HeroPageInput): Draft<HeroPageParts> {
   })
   const has = (method: string): boolean => input.implementedMethods?.[CAP]?.includes(method) ?? true
   const can: Can = (feature, method) => input.features.includes(feature) && has(method)
-  const sources = view.source?.options ?? []
-  const picks = sources.length > 0 && can(DeviceFeature.MediaPlayerSelectSource, 'selectSource')
   const off = view.power === 'off' || view.power === 'standby'
   return {
     media: {
@@ -182,22 +202,8 @@ export function mediaPart(input: HeroPageInput): Draft<HeroPageParts> {
       artist: view.nowPlaying?.subtitle ?? null,
       seek: seekOf(view, status, can),
       transport: transportOf(view, can, has),
-      volume: volumeOf(
-        view,
-        status,
-        input.features.includes(DeviceFeature.MediaPlayerVolume),
-        can,
-        has,
-      ),
-      source:
-        view.source === null
-          ? null
-          : {
-              current: view.source.current === '' ? null : view.source.current,
-              options: picks ? [...sources] : [],
-              call: picks ? { cap: CAP, method: 'selectSource', args: {} } : null,
-              valueArg: 'source',
-            },
+      volume: volumeOf(status, input.features.includes(DeviceFeature.MediaPlayerVolume), can, has),
+      source: sourceOf(view, status, can),
     },
   }
 }

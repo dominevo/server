@@ -54,6 +54,11 @@ describe('the climate page part', () => {
     })
   })
 
+  it('says the humidity it aims for', () => {
+    expect(part({ targetHumidity: 55 })?.targetHumidity).toBe(55)
+    expect(part({})?.targetHumidity).toBeNull()
+  })
+
   it('a device that declares no scale takes the web card’s', () => {
     expect(part({ minTemp: null, maxTemp: undefined, tempStep: null })?.target).toMatchObject({
       min: 16,

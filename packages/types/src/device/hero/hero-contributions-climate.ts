@@ -22,7 +22,6 @@ import { PressureSensorStatusSchema } from '../../capabilities/pressure-sensor.c
 import { TemperatureSensorStatusSchema } from '../../capabilities/temperature-sensor.cap.js'
 import { WaterHeaterStatusSchema } from '../../capabilities/water-heater.cap.js'
 import { baseUnitOf } from '../../units/quantity.js'
-import { DeviceFeature } from '../device-type.js'
 import {
   action,
   contribution,
@@ -179,9 +178,9 @@ const climateContribution = contribution(
       label: HeroPhrase,
       method: string,
       on: boolean | null,
-      feature: DeviceFeature,
     ): Draft<HeroControl>[] =>
-      ctx.features.includes(feature)
+      // As on the web card: a louvre that is read is there, whatever features the provider declares.
+      on !== null
         ? [
             {
               kind: 'toggle',
@@ -203,20 +202,19 @@ const climateContribution = contribution(
         heroPhrase('climate.climate.swingVertical', 'Swing vertical'),
         'setSwingVertical',
         slice.swingVertical,
-        DeviceFeature.ClimateSwingVertical,
       ),
       ...swing(
         'climate.swing-horizontal',
         heroPhrase('climate.climate.swingHorizontal', 'Swing horizontal'),
         'setSwingHorizontal',
         slice.swingHorizontal,
-        DeviceFeature.ClimateSwingHorizontal,
       ),
     )
 
     // A fan, a preset and a louvre are optional commands: no control for one the provider does not implement.
     const offered = (c: Draft<HeroControl>): boolean => {
-      const call = c.kind === 'action' ? c.action.call : c.kind === 'toggle' ? c.turnOn.call : c.call
+      const call =
+        c.kind === 'action' ? c.action.call : c.kind === 'toggle' ? c.turnOn.call : c.call
       return ctx.implementedMethods?.[call.cap]?.includes(call.method) ?? true
     }
     const offeredFan = fanControls.filter(offered)
