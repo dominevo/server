@@ -84,7 +84,8 @@ outlive the person's account and show their places to every administrator in a r
 - An addon that hangs on `describe` costs the readers of that moment 2 seconds, and the same again
   every 30 seconds until it answers. One that is slow on a value costs each reader of that value up
   to the 5 seconds, and nobody else.
-- `usage` answers an empty list until an automation or a rule can name a service.
+- `usage` asks the addons that store automations and rules, and says which of them it could not read
+  whole: a short list is never shown as "not used".
 - `service.changed` names an item that may be one person's, so it is owner-only: no public event
   route carries it.
 

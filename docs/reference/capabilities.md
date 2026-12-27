@@ -181,7 +181,7 @@ Singleton or collection providers, addressed without a device.
 | `climate-window` | 4 | — | — | — | — | — |
 | `cluster-update` | 5 | — | — | — | — | — |
 | `composer` | 2 | — | — | — | ✓ | `composer` |
-| `core-blocks` | 28 | — | — | — | — | `core-blocks` |
+| `core-blocks` | 29 | — | — | — | — | `core-blocks` |
 | `custom-model-registry` | 2 | — | — | — | ✓ | `model-studio` |
 | `dashboards` | 9 | — | — | — | — | `local-auth` |
 | `data-store-provider` | 18 | — | — | — | ✓ | `sqlite-settings` |
@@ -249,7 +249,7 @@ Singleton or collection providers, addressed without a device.
 | `notification-groups` | 20 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
-| `notification-rules` | 33 | — | — | — | — | `pipeline-analytics` |
+| `notification-rules` | 34 | — | — | — | — | `pipeline-analytics` |
 | `notification-send` | 4 | — | — | — | — | `pipeline-analytics` |
 | `notification-source` | 7 | — | — | — | ✓ | `media-library` `pipeline-analytics` `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
@@ -273,8 +273,8 @@ Singleton or collection providers, addressed without a device.
 | `retention-source` | 1 | — | — | — | ✓ | `device-history` `alert-center` |
 | `schedulers` | 10 | — | — | — | — | `core-blocks` |
 | `server-management` | 8 | — | — | — | — | — |
-| `service-source` | 5 | — | — | — | ✓ | — |
-| `services` | 6 | — | — | — | — | `services` |
+| `service-source` | 5 | — | — | — | ✓ | `calendars` `weather-forecast` |
+| `services` | 7 | — | — | — | — | `services` |
 | `settings-store` | 17 | — | — | — | — | `storage-orchestrator` |
 | `sharing` | 6 | — | — | — | — | `local-auth` |
 | `site-modes` | 4 | — | — | — | — | `core-blocks` |

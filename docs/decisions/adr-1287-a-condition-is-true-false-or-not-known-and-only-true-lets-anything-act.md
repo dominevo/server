@@ -110,6 +110,8 @@ Every place that judges a `when` tree, and what not known does there:
 - **An empty reading ends "different from" too.** "Volume is not 0" would run again each time a
   player loses its volume for a moment, and a widget with that condition would go away.
 
+**One exception:** the service gate of a notification rule stores what not known does (D1301).
+
 ## Enforcement
 
 - `packages/types/src/automation/__tests__/three-valued.spec.ts`: the truth tables, what

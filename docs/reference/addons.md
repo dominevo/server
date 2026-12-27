@@ -36,7 +36,7 @@ this column exists to stop.
 | `bosch-home-connect` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `dishwasher` `integration-instances` `running-state` |
 | `bosch-homecom` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `climate-control` `device-adoption` `device-provider` `heat-pump-control` `heat-pump-status` `integration-instances` `water-heater` |
 | `bosch-shc` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
-| `calendars` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `app-source` `calendar-digest-adoption` `calendar-source` `calendars` `calendars-read` `integration-instances` `notification-source` |
+| `calendars` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `app-source` `calendar-digest-adoption` `calendar-source` `calendars` `calendars-read` `integration-instances` `notification-source` `service-source` |
 | `camera-grid` | `@dominevo/server-framework` | system | own runner | `any-node` | — | unique | `camera-grid-layout` `motion` |
 | `climate-window-watch` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` |
 | `cloudflare-tunnel` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `network-access` |
@@ -130,7 +130,7 @@ this column exists to stop.
 | `training` | `@dominevo/addon-training` | system | own runner | `hub-only` | — | — | `addon-pages-source` `training` |
 | `training-modal` | `@dominevo/addon-training` | system | own runner | `hub-only` | — | — | `integration-instances` `training-provider` |
 | `waste-collections` | `@dominevo/addon-waste-collections` | messaging | own runner | `hub-only` | `integrations` | — | `calendar-source` `integration-instances` |
-| `weather-forecast` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `weather-forecast` `weather-forecast-admin` `weather-forecast-source` |
+| `weather-forecast` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `service-source` `weather-forecast` `weather-forecast-admin` `weather-forecast-source` |
 | `webdav-storage` | `@dominevo/addon-remote-storage` | system | own runner | `any-node` | `remote-storage` | unique | `storage-provider` |
 | `winston-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `log-destination` |
 

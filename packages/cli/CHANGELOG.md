@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue knows the methods of services and the condition on a service value
+
 ## [0.1.105] - 2026-12-27
 
 ### Changed

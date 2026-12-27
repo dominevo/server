@@ -47,6 +47,38 @@ act:
   ("is different from", or a NOT over "greater than"). Stored automations read this field, so its meaning
   is a contract with sources that are not written again.
 
+## A condition on a service value
+
+The leaf `service-is` compares one value of a [service](services.md): `{ kind: 'service-is', ref,
+operator, value, unit?, for? }`, where `ref` is what `services.read` takes. The tree names nothing
+of a person: a value is read as the house, so an item of a person is refused at save.
+
+- **Read.** `ServiceValueDirectory` keeps each answer until the `freshUntilMs` the service gave,
+  at least 60 s and at most 10 minutes. `service.changed` asks again at once; the 15 s reconcile
+  asks for what is due, so a dropped event only delays. Changes that come while a read is out share
+  the one that follows it, and nobody waits for more than those two.
+- **No event waits for a service (D49).** An automation holds every value its recipe names, those of
+  its steps' conditions, `wait-until` and `repeat` included, and judges them from memory. A value
+  that was not read yet is not known: its step is skipped, and the rest runs.
+- **Schedulers** ask beside their queue (`scheduler-services.ts`), never on it, so a slow service
+  holds back no scheduler that does not name it. After a start or an edit, a point or a hold that
+  names a value nobody asked for yet waits for that first answer or its failure, for 10 seconds at
+  most: then the value is not known, and the point leaves its usual trace. The later points of the
+  same scheduler wait behind it, a hold does not. So the processed-until stamp never passes a point
+  that waits and never goes back: a restart skips nothing and runs nothing twice, with one exception:
+  a scheduler edited while a point of it waits, and a restart inside those 10 seconds, lose that
+  point. Later a point is judged on what is held, its steps' conditions too.
+- **An action** has no long-lived memory: a step of an action that names a value asks for it when it
+  is reached.
+- **Not known.** Every answer without a value is not known, whatever its reason, and the trace
+  says which value and why. When the hub cannot be asked, the last answer stands for at most 10
+  minutes past its time.
+- **Saving.** Automations, actions and schedulers check their service conditions against
+  `services.describe` and `listItems` (`service-checks.ts`). What is known to be wrong is refused
+  by name. A service that cannot be asked now is saved with a log line, never read as absent.
+- **On behalf of a person.** A run for somebody who is not an administrator does not read the
+  house's services: its service conditions are not known.
+
 ## When stored automations take a change of the library
 
 A compiled block **inlines** `@dominevo/types`. The build on disk carries a stamp: the

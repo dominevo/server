@@ -65,9 +65,19 @@ age, and whoever decides something on a value (an automation) takes it as unknow
 is old: `refreshFailure`, or `waitsForTurnUntilMs` when nothing failed and the place waits for its turn in
 the requests of the day.
 
+One forecast is kept per position, whoever reads it. Through a place, its age and the time of a failure
+are never older than the place itself (`forecast-for-place.ts`); a forecast that was already `expired`
+when the place was added counts as none. The places of one position share the forecast.
+
 After another source is chosen the forecasts of the one before leave memory at once and are never served.
 
 Nothing runs on a timer: a place nobody reads costs nothing.
+
+The same rows answer the `weather` [service](services.md) (`weather-service-source.ts`), which is how a
+widget, an automation or a notification rule reads a value. It has no cache of its own. It waits
+2 seconds for a refresh that is due, then serves the row it holds; when the new forecast lands,
+`service.changed` names the home and the places of the house at that position, or every item (`item: null`)
+when a person has a place there. Past 6 hours the answer is `null` with `expired`.
 
 ## Who may spend the requests
 

@@ -4045,7 +4045,9 @@ reason and the body's size, and the notification ships without that picture or c
 
 Both `protected` with `caller: 'required'`. Visibility is per row — global
 artefacts plus the caller's own, everything for an admin — inherited from the
-producing rule's `ownerUserId`. **No bytes ride tRPC**: a row carries
+producing rule's `ownerUserId`. The pictures of a personal rule under a service
+condition are told to its owner and to whoever received them, an admin included
+(D1301). **No bytes ride tRPC**: a row carries
 `downloadPath`, the relative path `/addon/artifacts/a/<id>` of the hub artefact route.
 
 **`deviceId` is the camera an artefact is FILED under**, not every camera it
@@ -6304,6 +6306,53 @@ not a positive number (0, null, NaN) or older than 15 minutes. A slice with no
 
 Example: a weather-station `rainRate > 0 mm/h` gates "window open while it rains".
 Decision and rejected alternatives: [D1169](../decisions/adr-1169-a-notification-rule-can-be-gated-on-a-device-reading.md).
+
+### Gating on a service value (planning#1662, D1301)
+
+Any rule may carry `conditions.serviceValue`:
+`{ ref: { service, item?, value, args? }, operator, value, unit?, whenUnknown? }`, a value of a
+[service](services.md) such as the chance of rain. It is read as the rule's owner; a rule with no
+owner reads the house.
+
+- **Not known does what the rule says.** `whenUnknown: 'notify'` (the default, written by the hub on
+  save) lets the rule pass, `'skip'` stops it. False always stops it. `serviceGateOf` is the one
+  reader, for the engine, the dwell notice and the testers.
+- **Read.** `NcServiceValueCache` holds the answers per owner. The 30 s reload tick asks for what is
+  due, `service.changed` asks at once, and a gate is read before the save that adds it or the switch
+  that turns its rule on ends. At a start the values are asked for before the intake opens, which
+  does not wait for them, and again when the door or an addon with a service comes up. A failed read
+  keeps the last answer for at most 10 minutes past its time.
+- **Save.** `guardServiceValue` refuses what is known to be wrong. A service that cannot be asked is
+  saved with a log line.
+- **A personal rule** (`service-value-privacy.ts`, `assertServiceGateOwner`). Only its owner sets the
+  gate, judged on the owner the save leaves. While it has one, the others change its name, its
+  tags and whether it is on, and delete it; everything else is the owner's, a field added later
+  included. A save is judged by what the rule does after it (`service-value-meaning.ts`, each field
+  through the resolver its reader uses), so an editor that sends the whole rule back with the defaults
+  written out changes nothing. The AI text, the phones of other people, the waiting deliveries and a
+  silence for everybody follow the same line (`assertGateOwner`); `rule-writers.spec.ts` names every
+  route that writes on a rule.
+  `NcRuleStore.update` asks again about the row it replaces, and the updates of one rule run one after
+  the other. Anybody who may edit the rule may remove the gate.
+- **Whether it fired is told to its owner alone.** A delivery row and a window record carry
+  `gateOwner`, written when the rule fires, so this holds after the gate or the rule is gone.
+  `getHistory`, `nc.listHistory` with `allUsers`, `nc.listTrackGroups` and `getRuleLastRuns` leave them
+  out for everybody else and for a call that names no person (`readable-history.ts`); the last runs
+  list such rules in `withheld`. Who reads the history of their own notifiers sees what reached them.
+  The pictures have the same readers (`NcArtifactIndex`): `nc.listArtifacts`, its total,
+  `nc.getArtifact` and `nc.deleteArtifact`. A picture carries `gateOwner` and who received it; one
+  filed without an owner is judged by the rule it names. Its owner may remove it.
+  Delivery, summaries and pruning read the outbox itself.
+- **What is said about it.** A log line that tells what such a rule did is not written, and a problem
+  is logged without naming it, its deliveries included (`withheld-logger.ts`); each evaluation says
+  `a personal rule:withheld`, whatever came out. Its tester, run by somebody else, leaves the gate and the cooldown out and says
+  so, and `nc.getRuleStatus` tells its state to the owner alone.
+- **Patch.** `conditions` is replaced whole but for this field: absent keeps the stored gate and its
+  choice, `null` removes it.
+- **Test.** `notificationRules.testRule` adds `serviceValue: { verdict, reason?, whenUnknown, passes }`
+  to every row, and `nc.testRule` has a note in words. `verdict: null` is not known.
+
+It is not in `getConditionCatalog` yet: it gets its descriptor with its editor.
 
 ## Live and linked-devices references of an app push
 

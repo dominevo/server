@@ -828,8 +828,8 @@ Now the sender packs `args` once and sends them as the frame's LAST msgpack
 key, `pl`, a `bin` tail after the envelope (`encodeFrameHead` in
 `frame-codec.ts`). The parent's ordinary decode yields the tail as a zero-copy
 view; it reads the envelope, decides the route, and writes the view through
-behind a fresh `cap-call` head under `cork()` — no decode, no encode, no copy
-of the payload. The answer returns the same way (`PayloadReply`). The routing
+behind a fresh `cap-call` head under `cork()` — no encode and no copy of the
+payload, and one decode of the args for the check below. The answer returns the same way (`PayloadReply`). The routing
 facts the parent used to read out of `args` travel as `hints` lifted by the
 sender (`cap-routing-hints.ts`): an inline `nodeId` pin, an `{ addonId }`
 selector on a global collection, and — since
@@ -853,14 +853,15 @@ behaviour of every parent of this release, and the way out of a bad release
 is `serverManagement.rollbackServerUpdate`, not an environment variable
 ([D449](../decisions/adr-0449-the-timeline-taxonomy-is-the-configured-one-raw-forward-has-no-switch-and-a-one-row-write-waits-on-the-disk.md)).
 
-The parent stops seeing exactly one thing: the CONTENT of a sibling call's
-args and result. It still counts every byte per peer (head and tail), still
+The parent encodes neither the args nor the result of a sibling call, and
+never reads the result. The args it decodes once per call, for one check: a
+child does not state who is asking (`childCallRefusal`). It still counts every byte per peer (head and tail), still
 reads every queue, still gates every event, still records every call on the
 cap-usage graph, still bounds every method — and it now counts what it did
 not read: `socketFwd=<raw>/<decoded>` on the `[mem]` line, appended last. A
 `raw=0` under load is a failed negotiation. Measured in a parent process of
-its own (`scripts/bench-uds-relay.mts`): −37 % to −70 % of the parent's CPU
-per relayed call and −59 % to −89 % of its GC time, by shape
+its own (`scripts/bench-uds-relay.mts`): −38 % to −59 % of the parent's CPU
+per relayed call and −58 % to −89 % of its GC time, by shape
 ([D448](../decisions/adr-0448-a-sibling-call-crosses-the-parent-as-an-envelope-and-an-opaque-tail.md)).
 
 ## What the parent knows about a peer that stops reading
