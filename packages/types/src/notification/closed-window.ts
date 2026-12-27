@@ -5,13 +5,10 @@
  * (a timelapse, a digest) asks a different question: "which window just closed, and when
  * did it open?".
  *
- * Derived by SCANNING `isScheduleActive`, deliberately, rather than by
- * re-deriving boundaries from `windows[]`. `isScheduleActive` is the authority
- * on what a window means (midnight crossing, `invert`, IANA timezone), and a
- * second implementation of that vocabulary is exactly the drift this repo has
- * already paid for once. The scan runs at MINUTE resolution because that is
- * the resolution the schedule is authored in, and it is bounded by an explicit
- * lookback — never an open-ended walk back through time.
+ * The last close is computed (`schedule-transitions.ts`): a few instants a day are checked against
+ * `isScheduleActive`, which stays the authority on what a window means. The next opening is still
+ * scanned at minute resolution, the one the schedule is authored in, under an explicit lookahead:
+ * only a status page asks for it.
  *
  * Pure: `nowMs` is always supplied by the caller.
  */
@@ -19,10 +16,12 @@ import type { NcSchedule } from '../capabilities/notification-rules.cap.js'
 import { modesOnlySite } from '../time/site-modes.js'
 import type { TimeSite } from '../time/time-spec.js'
 import { isScheduleActive } from './schedule.js'
+import { scheduleTransitions, type ScheduleTransitionsInput } from './schedule-transitions.js'
 
-/** The scan grid. The schedule's own resolution — a finer step would find the
- *  same boundaries at a higher cost. */
-const WINDOW_SCAN_STEP_MS = 60_000
+const MINUTE_MS = 60_000
+
+/** The grid of the forward scan: the schedule's own resolution. */
+const WINDOW_SCAN_STEP_MS = MINUTE_MS
 
 /** A window that has already closed, in absolute epoch ms. */
 export interface ClosedWindow {
@@ -33,10 +32,8 @@ export interface ClosedWindow {
 export interface FindClosedWindowInput {
   readonly schedule: NcSchedule
   readonly nowMs: number
-  /** How far back the scan may look. A close older than this is not reported. */
+  /** How far back the search may look. A close older than this is not reported. */
   readonly lookbackMs: number
-  /** Grid resolution. Defaults to {@link WINDOW_SCAN_STEP_MS}. */
-  readonly stepMs?: number
   /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
   readonly site?: TimeSite | undefined
 }
@@ -51,35 +48,27 @@ export interface FindClosedWindowInput {
  * @returns `null` when no close falls inside `lookbackMs`, when the schedule
  *   never closes (always active), OR when the close was found but its OPEN
  *   predates the lookback floor. The last case is null and not a clamped
- *   window on purpose: reporting the scan floor as the start ships a video
+ *   window on purpose: reporting the floor as the start ships a video
  *   that silently begins hours late.
  */
 export function findLastClosedWindow(input: FindClosedWindowInput): ClosedWindow | null {
-  const step = Math.max(1000, input.stepMs ?? WINDOW_SCAN_STEP_MS)
-  // Snap to the grid so a boundary lands ON a scanned point rather than
-  // between two of them.
-  const from = Math.floor(input.nowMs / step) * step
-  const floor = input.nowMs - input.lookbackMs
-
-  const active = (t: number): boolean =>
-    isScheduleActive(input.schedule, t, modesOnlySite(input.site))
-
-  // Walk back to the first active→inactive transition: the close.
-  let endMs: number | null = null
-  for (let t = from; t - step >= floor; t -= step) {
-    if (!active(t) && active(t - step)) {
-      endMs = t
-      break
-    }
-  }
-  if (endMs === null) return null
-
-  // Keep walking while the window is open; the first inactive point before it
-  // is the minute BEFORE the open.
-  for (let t = endMs - step; t - step >= floor; t -= step) {
-    if (!active(t - step)) return { startMs: t, endMs }
-  }
-  return null
+  const { schedule, nowMs, lookbackMs } = input
+  const site = modesOnlySite(input.site)
+  // The minute before a change must be in the lookback too, or the change was not seen.
+  const fromMs = nowMs - lookbackMs + MINUTE_MS - 1
+  const last = (kind: ScheduleTransitionsInput['kind'], toMs: number): number | undefined =>
+    scheduleTransitions({
+      schedule,
+      fromMs,
+      toMs,
+      kind,
+      passes: 'every',
+      probe: (asked, atMs) => isScheduleActive(asked, atMs, site),
+    }).at(-1)
+  const endMs = last('close', nowMs)
+  if (endMs === undefined) return null
+  const startMs = last('open', endMs - MINUTE_MS)
+  return startMs === undefined ? null : { startMs, endMs }
 }
 
 export interface FindNextWindowInput {
@@ -102,8 +91,7 @@ export interface FindNextWindowInput {
  * from the last close, and reporting "next: now" would read as a render that is
  * owed.
  *
- * Derived by scanning `isScheduleActive` for the same reason the backwards scan
- * is: that function is the authority on what a window means (midnight crossing,
+ * Derived by scanning `isScheduleActive`: that function is the authority on what a window means (midnight crossing,
  * `invert`, IANA timezone), and a second implementation of it is drift this
  * repo has already paid for.
  *

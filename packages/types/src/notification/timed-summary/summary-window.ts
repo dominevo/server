@@ -12,6 +12,7 @@ import {
   type ClosedWindow,
   type FindClosedWindowInput,
 } from '../closed-window.js'
+import { zoneOffsetsIn } from '../schedule-transitions.js'
 import { scheduleZone } from '../schedule.js'
 
 const MINUTE_MS = 60_000
@@ -25,18 +26,11 @@ interface ClockChange {
   readonly byMs: number
 }
 
+/** The last clock change of the range. */
 function clockChangeIn(zone: string, fromMs: number, toMs: number): ClockChange | null {
-  const before = zoneOffsetMs(fromMs, zone)
-  const after = zoneOffsetMs(toMs, zone)
-  if (before === after) return null
-  let low = Math.floor(fromMs / MINUTE_MS)
-  let high = Math.ceil(toMs / MINUTE_MS)
-  while (high - low > 1) {
-    const middle = Math.floor((low + high) / 2)
-    if (zoneOffsetMs(middle * MINUTE_MS, zone) === before) low = middle
-    else high = middle
-  }
-  return { atMs: high * MINUTE_MS, byMs: after - before }
+  const atMs = zoneOffsetsIn(zone, fromMs, toMs).changes.at(-1)
+  if (atMs === undefined) return null
+  return { atMs, byMs: zoneOffsetMs(atMs, zone) - zoneOffsetMs(atMs - MINUTE_MS, zone) }
 }
 
 /** The window that lies wholly in the skipped time, as one that closes at the jump. */

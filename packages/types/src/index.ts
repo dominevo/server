@@ -2870,6 +2870,11 @@ export {
 } from './notification/media-image.js'
 export { isScheduleActive, scheduleNamesUnreadModes } from './notification/schedule.js'
 export {
+  scheduleTransitions,
+  type ScheduleProbe,
+  type ScheduleTransitionsInput,
+} from './notification/schedule-transitions.js'
+export {
   findLastClosedWindow,
   findNextWindowOpen,
   type ClosedWindow,

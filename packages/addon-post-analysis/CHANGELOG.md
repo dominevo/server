@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications: checking when scheduled reports, timelapses and summaries are due no longer keeps the hub busy; the times they are sent at do not change.
+
 ## [0.1.108] - 2026-12-27
 
 ### Changed

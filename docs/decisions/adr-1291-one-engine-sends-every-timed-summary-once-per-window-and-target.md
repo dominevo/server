@@ -7,6 +7,8 @@ supersedes:
 applies-to:
   - packages/types/src/notification/timed-summary/**
   - packages/types/src/notification/chosen-destinations.ts
+  - packages/types/src/notification/closed-window.ts
+  - packages/types/src/notification/schedule-transitions.ts
   - packages/system/src/builtins/calendars/digest/digest-producer.ts
 ---
 
@@ -19,7 +21,7 @@ never send it twice" was written four times, each time with other holes. A fifth
 | --- | --- | --- | --- | --- |
 | Schedule | last closed window, scanned by minute | same | same | last close, computed from the ends of the windows |
 | Zone | of the schedule | same | same | same |
-| Clock change | repeated hour: sent twice; skipped hour: not sent that day | same | same | an instant for each day, checked; a skipped one is not sent |
+| Clock change | repeated hour: sent twice; skipped hour: not sent that day | same | same | one instant for each day: the second pass of a repeated hour; a skipped one is not sent |
 | Looks back | 36 h | 36 h | 36 h | 8 days, sends within 3 h |
 | Window key | rule and end | rule and end | rule and end | rule and end, and section when split |
 | Ledger | on the rule: done through, and which targets are done | on the rule: done through | on the rule: done through | own rows: last end, armed since |
@@ -69,8 +71,12 @@ try, and an addon that is not running would look like an empty window. It is not
 - A new digest still sends the window that closed in the 36 hours before it was made, as before. A
   source that must not do that gives `floorMs`.
 - A window that is only partly inside the repeated hour closes when it first ends.
-- Every pass reads the schedule of each enabled rule back to its last window, minute by minute: up
-  to about 25 ms for a rule that is not due within 36 hours. Many rules need the computed form first.
+- When a window closed is computed, not scanned: `scheduleTransitions`, taken from the state summary,
+  which now imports it. `findLastClosedWindow` uses it, so the device reports, the timelapses and the
+  camera summaries gain it too, with the same answers. A rule with nothing due cost 24 ms of blocked
+  event loop per pass when weekly and 13 ms when daily; it costs under 0.1 ms.
+- `scheduleTransitions` is asked what a clock change does to a time of the day. The state summary asks
+  for one instant a day (`once`), as before; the window search for every one (`every`).
 
 The other three fit, and move later:
 
@@ -82,14 +88,16 @@ The other three fit, and move later:
 - **Calendar events.** The same as the digest, with the outbox as its `send`. It is deleted with the
   old rows if that comes first.
 - **State summary.** `lookbackMs` is its 3 hours and `floorMs` its `armedAt`; `site` gives the season
-  and holiday; an unavailable section stays part of the message. Its stamps move onto a ledger. A
+  and holiday; an unavailable section stays part of the message. Its stamps move onto a ledger. Over a clock change it then
+  follows the engine: the first pass instead of the second, and the jump instead of nothing. A
   split summary is one message for the engine and several rows for its `send`, which answers
-  `settled` only when all are stored. Its computed search for a close is the one to put in the
-  engine then.
+  `settled` only when all are stored.
 
 ## Enforcement
 
 `packages/types/src/notification/timed-summary/__tests__/` drives the engine over restarts, both
-clock changes, failures, the bound and edits. `calendar-digest-stored-rows.spec.ts` in the calendars
+clock changes, failures, the bound and edits. `closed-window-computed.spec.ts` compares the computed
+search with a walk through every minute, over fixed and drawn schedules in zones with clock changes
+both ways and at month and year ends. `calendar-digest-stored-rows.spec.ts` in the calendars
 builtin spells out the rows stored before the engine. That a new addon does not write its own is
 review only.

@@ -3132,7 +3132,8 @@ does not call it online. An unanswered directory makes its sections
 (the D633 prune port).
 
 **When.** The send time is the END of a window, as for the fixed-time
-digest — but COMPUTED, not scanned (`state-summary-window.ts`): each window's
+digest — COMPUTED, not scanned (`scheduleTransitions` in `@dominevo/types`, shared with every
+other scheduled producer, D1291): each window's
 start and end minute on each day of the range is a candidate, converted in the
 schedule's timezone (`zoned-clock.ts`) and VERIFIED with `isScheduleActive`, so
 the decision is O(windows × days), not O(minutes) (a minute scan of a weekly
