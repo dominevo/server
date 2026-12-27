@@ -1588,6 +1588,13 @@ export default class PipelineAnalyticsAddon
   extends BaseAddon
   implements IPipelineAnalyticsProvider
 {
+  /** State opened only when it is first needed: named here so it counts as in use before that. */
+  protected override readonly internalSettingsKeys: readonly string[] = [
+    'ownHistoryIdKey',
+    'ncActionSecret',
+    'ncLegacyMediaRemoved',
+  ]
+
   /** The per-frame / per-camera state the frame path shares — `frame/frame-state.ts`. */
   private readonly frameState = new FrameState()
   private trackStore: TrackStore | null = null

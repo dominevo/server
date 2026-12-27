@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A clip played over WebRTC on a camera of another node goes on when the last live viewer of that camera leaves, and a view that fails to open no longer ends the others.
 - A camera of another node that is switched off or removed ends its open live views and is not dialled again.
+### Fixed
+
+- Settings the detection pipeline keeps for itself are no longer listed as stale.
 
 ## [0.1.41] - 2026-12-27
 

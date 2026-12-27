@@ -275,6 +275,15 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   protected readonly secretStatePaths: readonly string[] = []
 
   /**
+   * Global-settings keys the addon keeps for itself and that nothing else names: a counter, the
+   * marker of a pass that runs once, a map written straight through `ctx.settings`, or a
+   * {@link state} key opened only when it is first needed. No form field and no default declares
+   * them, so without this list the stale-data audit offers them for removal (planning#1668). Name
+   * the bare key: a per-node copy `<key>@<nodeId>` is covered by it.
+   */
+  protected readonly internalSettingsKeys: readonly string[] = []
+
+  /**
    * The event kinds this addon emits, declared with `defineAddonEvents` (planning#855).
    * The kernel reads them with `getDeclaredEventKinds()`, guards `ctx.eventBus` with
    * them and carries them on the addon's registration; emit one with `emitAddonEvent`.
@@ -1806,7 +1815,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   /**
    * Stale-data audit: every global-settings key this addon still declares —
    * constructor defaults, settings-schema fields (layout containers included),
-   * durable-state keys and the root of each `secretStatePaths` entry. Answered
+   * durable-state keys, `internalSettingsKeys` and the root of each `secretStatePaths` entry. Answered
    * here, in the addon's own process, so the hub keeps no copy of it.
    */
   async getDeclaredSettingsKeys(): Promise<DeclaredSettingsKeys> {
@@ -1822,6 +1831,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
       }
     }
     for (const key of this._declaredStateKeys) keys.add(key)
+    for (const key of this.internalSettingsKeys) keys.add(key)
     for (const path of this.secretStatePaths) {
       const root = path.split(/[.[]/, 1)[0]
       if (root) keys.add(root)

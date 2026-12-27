@@ -1,5 +1,6 @@
 export * from './constants.js'
 export * from './errors.js'
+export * from './hub-record-owners.js'
 export * from './record-kind.js'
 export * from './secret-paths.js'
 export * from './transact-rules.js'

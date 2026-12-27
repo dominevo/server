@@ -83,7 +83,12 @@ import type {
   RecordsTransport,
   SecretsAccess,
 } from '@dominevo/types'
-import { createDebugEmitter, DeviceType, type NodeStreamDialInstruction } from '@dominevo/types'
+import {
+  createDebugEmitter,
+  DeviceType,
+  type HubRecordOwner,
+  type NodeStreamDialInstruction,
+} from '@dominevo/types'
 import {
   ALL_CAPABILITY_DEFINITIONS,
   createDeviceProxy,
@@ -125,11 +130,7 @@ import { createFilteredIntegrationRegistry } from './integration-visibility.js'
 import type { ClusterNodeHistoryStore } from '../agent/cluster-node-history-store.js'
 import type { NodeTombstoneStore } from '../agent/node-removal-hooks.js'
 import { coreAuthRecordKinds } from '../auth/record-kinds.js'
-import {
-  WIDGET_LIBRARY_OWNER,
-  deviceTilesRecordKinds,
-  type GridPresetRecord,
-} from '../../device-tiles/record-kinds.js'
+import { deviceTilesRecordKinds, type GridPresetRecord } from '../../device-tiles/record-kinds.js'
 import { startDailyReap, type CredentialTokenService } from '../auth/credential-token.service.js'
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
@@ -1702,6 +1703,11 @@ export class AddonRegistryService {
     })
   }
 
+  /** The records of the hub itself. An owner missing from `HUB_RECORD_OWNERS` does not compile. */
+  private hubRecords(owner: HubRecordOwner): RecordsAccess {
+    return this.recordsForOwner(owner, this.secretsForOwner(owner))
+  }
+
   private inProcessRecordsTransport(owner: string): RecordsTransport {
     const provider = (): IRecordsProvider => {
       const p = this.capabilityRegistry.getSingleton<IRecordsProvider>('records')
@@ -2032,10 +2038,7 @@ export class AddonRegistryService {
       return
     }
 
-    const integrationRecords = this.recordsForOwner(
-      'integration-registry',
-      this.secretsForOwner('integration-registry'),
-    )
+    const integrationRecords = this.hubRecords('integration-registry')
     await integrationRecords.declare(integrationRegistryRecordKinds)
     this.integrationRegistry = new IntegrationRegistry(
       IntegrationRegistry.recordStoresOf(integrationRecords),
@@ -2046,30 +2049,23 @@ export class AddonRegistryService {
     // holds its instances off (D1066): every one reads its switches now, in this process, directly.
     await this.rehydrateInProcessSwitches()
 
-    const clusterRecords = this.recordsForOwner(
-      'cluster-agent',
-      this.secretsForOwner('cluster-agent'),
-    )
+    const clusterRecords = this.hubRecords('cluster-agent')
     await clusterRecords.declare(clusterAgentRecordKinds)
     this.clusterAgentRecords = clusterRecords
     this.bindClusterNodeHistoryRecordsKind()
     this.bindNodeTombstoneRecordsKind()
 
     // The hub-wide widget library (planning#1388), owned by `device-tiles`.
-    const tilesRecords = this.recordsForOwner(
-      WIDGET_LIBRARY_OWNER,
-      this.secretsForOwner(WIDGET_LIBRARY_OWNER),
-    )
+    const tilesRecords = this.hubRecords('device-tiles')
     await tilesRecords.declare(deviceTilesRecordKinds)
     this.widgetLibraryHandle = tilesRecords.kind(deviceTilesRecordKinds['widget-library'])
     this.gridPresetsHandle = tilesRecords.kind(deviceTilesRecordKinds['grid-presets'])
 
     const credentialTokens = this.credentialTokenService
     if (credentialTokens !== null) {
-      const coreRecords = this.recordsForOwner('core-auth', this.secretsForOwner('core-auth'))
-      // Every core-auth kind is declared, `share-view-tokens` included: its
-      // pre-D895 rows stay on disk for the operator to drop, and nothing reads
-      // them.
+      // Not `share-view-tokens`: nothing reads its rows (D895), and a kind the hub declares cannot be
+      // dropped. It is named in `HUB_RETIRED_RECORD_KINDS`, so an operator can.
+      const coreRecords = this.hubRecords('core-auth')
       await coreRecords.declare(coreAuthRecordKinds)
       const tokenKind = coreRecords.kind(coreAuthRecordKinds['credential-tokens'])
       credentialTokens.bindKind(() => tokenKind)

@@ -17,6 +17,7 @@ import {
   type DeclareKindResult,
   FilterRequiredError,
   InvalidRecordError,
+  isHubProtectedKind,
   type IScopedLogger,
   jsonOverBytes,
   BatchTooLargeError,
@@ -918,6 +919,7 @@ export class RecordsEngine implements RecordsEngineOps {
       const row = this.kinds.get(keyOf(target.owner, target.kind))
       if (row === undefined || row.state !== 'declared') continue
       if (this.declaredNow.has(keyOf(target.owner, target.kind))) continue
+      if (isHubProtectedKind(target)) continue
       stamp.run(this.now(), row.kindId)
       this.kinds.set(keyOf(target.owner, target.kind), { ...row, state: 'orphaned' })
       marked += 1
@@ -928,9 +930,12 @@ export class RecordsEngine implements RecordsEngineOps {
   /**
    * Operator drop of an ORPHANED kind: its rows, its indexes and its sequence go,
    * the catalog row stays as `dropped` (a later declaration revives it). Refuses
-   * a kind that is not orphaned or that an owner declared this boot.
+   * a kind of the hub itself, one that is not orphaned, or one an owner declared this boot.
    */
   async dropKind(input: KindRef): Promise<DropKindResult> {
+    if (isHubProtectedKind(input)) {
+      throw new UnknownRecordKindError(`"${input.owner}" kind "${input.kind}" belongs to the hub`)
+    }
     const k = this.kinds.get(keyOf(input.owner, input.kind))
     if (k === undefined || k.state !== 'orphaned') {
       throw new UnknownRecordKindError(`"${input.owner}" kind "${input.kind}" is not orphaned`)

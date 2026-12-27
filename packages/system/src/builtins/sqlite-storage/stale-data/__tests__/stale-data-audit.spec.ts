@@ -3,7 +3,12 @@
  * operator's deletion re-checking its verdict. Ports are faked; the engine and
  * BaseAddon halves have their own specs.
  */
-import { makeSecretMarker, type StorageKind } from '@dominevo/types'
+import {
+  HUB_RECORD_OWNERS,
+  HUB_RETIRED_RECORD_KINDS,
+  makeSecretMarker,
+  type StorageKind,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { declaration } from '../../__tests__/support/records-harness.js'
 import {
@@ -314,5 +319,56 @@ describe('stale-data audit: operator deletion re-checks the verdict', () => {
       auditOf(w).unsetStaleSettingsKey('auth-oidc', 'providers', 'u'),
     ).rejects.toBeInstanceOf(StaleDataRefusedError)
     expect(w.unset).toEqual([])
+  })
+})
+
+describe('stale-data audit: what the hub itself owns (planning#1668)', () => {
+  it.each(HUB_RECORD_OWNERS)('%s is no addon and still never orphaned or marked', async (owner) => {
+    const w = world({
+      addons: RUNNING,
+      kinds: [kind({ owner, kind: 'in-use', declaredThisBoot: true })],
+    })
+    const report = await auditOf(w).scan('boot')
+    expect(report.kinds).toEqual([])
+    expect(w.marked).toEqual([])
+  })
+
+  it('a hub kind not declared yet is not judged, and is protected', async () => {
+    const w = world({ addons: RUNNING, kinds: [kind({ owner: 'core-auth', kind: 'later' })] })
+    const report = await auditOf(w).scan('boot')
+    expect(report.kinds).toEqual([
+      expect.objectContaining({ kind: 'later', verdict: 'unknown', protected: true }),
+    ])
+    expect(w.marked).toEqual([])
+  })
+
+  it.each(HUB_RECORD_OWNERS)('dropping a kind of %s is refused, flagged or not', async (owner) => {
+    const w = world({
+      addons: RUNNING,
+      kinds: [
+        kind({ owner, kind: 'flagged', state: 'orphaned' }),
+        kind({ owner, kind: 'in-use', declaredThisBoot: true }),
+      ],
+    })
+    for (const name of ['flagged', 'in-use']) {
+      await expect(auditOf(w).dropOrphanedKind({ owner, kind: name }, 'admin')).rejects.toThrow(
+        /belongs to the hub/,
+      )
+    }
+    expect(w.marked).toEqual([])
+    expect(w.dropped).toEqual([])
+  })
+
+  it.each(
+    HUB_RETIRED_RECORD_KINDS,
+  )('the retired $owner/$kind is offered, and an operator can drop it', async (retired) => {
+    const w = world({ addons: RUNNING, kinds: [kind(retired)] })
+    const audit = auditOf(w)
+    const report = await audit.scan('boot')
+    expect(report.kinds).toEqual([
+      expect.objectContaining({ ...retired, verdict: 'orphaned', protected: false }),
+    ])
+    await audit.dropOrphanedKind(retired, 'admin')
+    expect(w.dropped).toEqual([`${retired.owner}/${retired.kind}`])
   })
 })

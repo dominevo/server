@@ -18,6 +18,7 @@ interface Config {
 
 class DeclaringAddon extends BaseAddon<Config> {
   protected override readonly secretStatePaths = ['signing.key', 'tokens[userId].accessToken']
+  protected override readonly internalSettingsKeys = ['_backfillVersion']
 
   constructor() {
     super({ host: '', retries: 3 })
@@ -82,13 +83,22 @@ const KEPT_REF = 'secret://declaring/global/apiToken'
 afterEach(() => clearKnownSecrets())
 
 describe('BaseAddon.getDeclaredSettingsKeys', () => {
-  it('is defaults + schema fields (group children) + state keys + secretStatePaths roots', async () => {
+  it('is defaults + schema fields (group children) + state keys + internal keys + secretStatePaths roots', async () => {
     const addon = new DeclaringAddon()
     await addon.initialize(worldContext(newWorld(), 'declaring'))
     addon.openState()
     const { keys } = await addon.getDeclaredSettingsKeys()
     expect(keys).toEqual(
-      ['apiToken', 'cursor', 'host', 'nested', 'retries', 'signing', 'tokens'].toSorted(),
+      [
+        '_backfillVersion',
+        'apiToken',
+        'cursor',
+        'host',
+        'nested',
+        'retries',
+        'signing',
+        'tokens',
+      ].toSorted(),
     )
   })
 
@@ -97,6 +107,27 @@ describe('BaseAddon.getDeclaredSettingsKeys', () => {
     await addon.initialize(worldContext(newWorld(), 'declaring'))
     const { keys } = await addon.getDeclaredSettingsKeys()
     expect(keys).not.toContain('providers')
+  })
+})
+
+describe('BaseAddon.internalSettingsKeys', () => {
+  it('a key the addon keeps for itself is declared, on every node, and never removed', async () => {
+    const w = newWorld()
+    w.store['_backfillVersion'] = 2
+    w.store['_backfillVersion@node-a'] = 2
+    const addon = new DeclaringAddon()
+    await addon.initialize(withRemoval(w))
+    expect((await addon.getDeclaredSettingsKeys()).keys).toContain('_backfillVersion')
+    const outcome = await addon.unsetStoredSettingsKeys([
+      '_backfillVersion',
+      '_backfillVersion@node-a',
+    ])
+    expect(outcome.removed).toEqual([])
+    expect(outcome.refused.map(({ reason }) => reason)).toEqual([
+      'still declared by the addon',
+      'still declared by the addon',
+    ])
+    expect(w.store['_backfillVersion']).toBe(2)
   })
 })
 

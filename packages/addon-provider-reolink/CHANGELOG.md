@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A setting the Reolink addon keeps for itself is no longer listed as stale.
+
 ## [0.1.15] - 2026-12-26
 
 ### Changed

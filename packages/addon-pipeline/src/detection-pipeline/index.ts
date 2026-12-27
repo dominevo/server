@@ -30,6 +30,7 @@ import {
   type PoolProvisioningOverride,
   readOperatorOverride,
 } from './engine/pool-provisioning.js'
+import { INFERENCE_TIMEOUT_LEDGER_KEY } from './engine/inference-timeout-guard.js'
 import { normalizeEngineNodeId } from './engine-store-keys.js'
 import { DetectionPipelineProvider } from './provider.js'
 import { ensurePythonReady } from './python-readiness.js'
@@ -259,6 +260,12 @@ function toNodePlatform(value: string | undefined): NodeJS.Platform | undefined 
 }
 
 export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineConfig> {
+  /** The provider writes both straight through `ctx.settings`; no form field names them. */
+  protected override readonly internalSettingsKeys: readonly string[] = [
+    INFERENCE_TIMEOUT_LEDGER_KEY,
+    'videoPipelineSteps',
+  ]
+
   private provider: DetectionPipelineProvider | null = null
 
   /** Last non-null probed hardware PER NODE — reused when the probe transiently

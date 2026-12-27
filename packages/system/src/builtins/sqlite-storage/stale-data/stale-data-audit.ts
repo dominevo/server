@@ -17,6 +17,8 @@
  */
 import {
   collectSecretMarkerRefs,
+  isHubProtectedKind,
+  isHubRecordOwner,
   type IScopedLogger,
   type StaleDataReport,
   type StaleKindFinding,
@@ -27,6 +29,17 @@ import type { DropKindResult, KindRef } from '../records/records-engine-types.js
 
 /** Owners whose kinds the audit never drops (local-auth's legacy tables go by hand, D902). */
 export const PROTECTED_KIND_OWNERS: readonly string[] = ['local-auth']
+
+/** `null` when the audit may drop the kind, else why it never does. */
+function neverDropped(ref: KindRef): string | null {
+  if (PROTECTED_KIND_OWNERS.includes(ref.owner)) {
+    return `"${ref.owner}" kinds are never dropped by the audit`
+  }
+  if (isHubProtectedKind(ref)) {
+    return `"${ref.owner}" kind "${ref.kind}" belongs to the hub and is never dropped`
+  }
+  return null
+}
 
 export type ScanTrigger = 'boot' | 'interval' | 'manual'
 
@@ -151,7 +164,7 @@ export class StaleDataAudit {
     for (const k of kinds) {
       const verdict = this.kindVerdict(k, addons === null ? null : byOwner, ownersDeclaring)
       if (verdict === null) continue
-      const isProtected = PROTECTED_KIND_OWNERS.includes(k.owner)
+      const isProtected = neverDropped(k) !== null
       findings.push({
         owner: k.owner,
         kind: k.kind,
@@ -173,6 +186,13 @@ export class StaleDataAudit {
     owners: ReadonlyMap<string, boolean> | null,
     ownersDeclaring: ReadonlySet<string>,
   ): { verdict: 'orphaned' | 'unknown'; reason: string } | null {
+    // The hub is in no addon list: its owners are judged by what it declared, before that list.
+    if (isHubRecordOwner(k.owner)) {
+      if (k.declaredThisBoot) return null
+      return isHubProtectedKind(k)
+        ? { verdict: 'unknown', reason: 'the hub owns this kind and has not declared it yet' }
+        : { verdict: 'orphaned', reason: 'the hub no longer uses this kind' }
+    }
     if (owners === null) {
       return { verdict: 'unknown', reason: 'the addon list could not be read' }
     }
@@ -285,9 +305,8 @@ export class StaleDataAudit {
     target: KindRef,
     userId: string,
   ): Promise<{ deleted: number; secretsReleased: number }> {
-    if (PROTECTED_KIND_OWNERS.includes(target.owner)) {
-      throw new StaleDataRefusedError(`"${target.owner}" kinds are never dropped by the audit`)
-    }
+    const refusal = neverDropped(target)
+    if (refusal !== null) throw new StaleDataRefusedError(refusal)
     // The verdict is recomputed NOW: a scan from hours ago proves nothing.
     const addons = await this.ports.listAddons()
     const fresh = await this.judgeKinds(addons)

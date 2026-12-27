@@ -108,3 +108,44 @@ describe('records engine: stale-data support', () => {
     expect((await h.engine.listKinds({})).find((k) => k.kind === 'old')?.state).toBe('declared')
   })
 })
+
+describe('records engine: what the hub itself owns (planning#1668)', () => {
+  const HUB = 'integration-registry'
+
+  async function hubSeeded() {
+    const h = makeHarness()
+    await h.engine.declareKinds({ owner: HUB, kinds: { integrations: declaration() } })
+    return h
+  }
+  const stateOf = async (engine: RecordsEngine): Promise<string | undefined> =>
+    (await engine.listKinds({})).find((k) => k.kind === 'integrations')?.state
+
+  it('is never flagged and never dropped, even before the hub declared it', async () => {
+    const h = await hubSeeded()
+    const restarted = restartOf(h)
+    const ref = { owner: HUB, kind: 'integrations' }
+    expect((await restarted.markKindsOrphaned({ kinds: [ref] })).marked).toBe(0)
+    expect(await stateOf(restarted)).toBe('declared')
+    h.db.exec("UPDATE _record_kinds SET state = 'orphaned', orphaned_at = 1")
+    await expect(restartOf(h).dropKind(ref)).rejects.toThrow(/belongs to the hub/)
+  })
+
+  it('a flag an earlier boot left is gone once the hub starts and declares it', async () => {
+    const h = await hubSeeded()
+    h.db.exec("UPDATE _record_kinds SET state = 'orphaned', orphaned_at = 1")
+    const restarted = restartOf(h)
+    expect(await stateOf(restarted)).toBe('orphaned')
+    await restarted.declareKinds({ owner: HUB, kinds: { integrations: declaration() } })
+    expect(await stateOf(restarted)).toBe('declared')
+    expect(await stateOf(restartOf(h))).toBe('declared')
+  })
+
+  it('a kind the hub retired by name can be flagged and dropped', async () => {
+    const h = makeHarness()
+    const ref = { owner: 'core-auth', kind: 'share-view-tokens' }
+    await h.engine.declareKinds({ owner: ref.owner, kinds: { [ref.kind]: declaration() } })
+    const restarted = restartOf(h)
+    expect((await restarted.markKindsOrphaned({ kinds: [ref] })).marked).toBe(1)
+    await expect(restarted.dropKind(ref)).resolves.toMatchObject({ deleted: 0 })
+  })
+})

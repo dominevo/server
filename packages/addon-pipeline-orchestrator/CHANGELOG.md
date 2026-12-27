@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings the addon keeps for itself are no longer listed as stale.
+
 ## [0.1.258] - 2026-12-27
 
 ### Changed

@@ -9,8 +9,6 @@ import { z } from 'zod'
 export const GridPresetRecordSchema = GridPresetSchema.extend({ userId: z.string().min(1) })
 export type GridPresetRecord = z.infer<typeof GridPresetRecordSchema>
 
-export const WIDGET_LIBRARY_OWNER = 'device-tiles'
-
 export const deviceTilesRecordKinds = defineRecordKinds({
   'grid-presets': {
     schema: GridPresetRecordSchema,

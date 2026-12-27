@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The contract of a socket that serves many cameras, and the ws-live kind of viewer.
+### Fixed
+
+- An addon can name the settings it keeps for itself, so the stale data list no longer offers them for removal.
 
 ## [0.1.162] - 2026-12-27
 

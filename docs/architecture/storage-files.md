@@ -246,6 +246,17 @@ a settings key is judged against `BaseAddon.getDeclaredSettingsKeys`, answered b
 the running addon. Verdicts: `orphaned` / `stale` (proof), `unknown` (never
 touched). Deletion re-checks the verdict and names the operator.
 
+- **The hub is a record owner too.** `HUB_RECORD_OWNERS` (`@dominevo/types`) names the owners that
+  are the hub itself. `AddonRegistryService.hubRecords` opens records for no other name, and the
+  audit and the engine read the same list: their kinds are never flagged and `dropKind` refuses them.
+  The exception is written out, kind by kind, in `HUB_RETIRED_RECORD_KINDS`: a kind the hub no longer
+  declares, which an operator may drop.
+- **`orphaned` changes no read and no write.** It only allows the operator's drop. A kind declared
+  again is `declared` again, at that same call.
+- **A settings key no form names is listed by its addon** in `internalSettingsKeys` (`BaseAddon`): a
+  counter, the marker of a pass that runs once, a `this.state()` key opened only when first needed.
+  Without it the audit offers the key for removal.
+
 ## Traps
 
 - **A worker needs its built entry.** `dist/file-host-worker.js` is a top-level

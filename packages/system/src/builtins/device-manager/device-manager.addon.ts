@@ -155,6 +155,7 @@ import { IdentityLinkReconciler } from './identity-link-reconciler.js'
 import { IdentityLinksStore } from './identity-links-store.js'
 import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
 import { runLocationBackfillAtBoot } from './location-alignment.js'
+import { DEVICE_MANAGER_STORE_KEYS } from './store-keys.js'
 import { applyChildNativeCapsChange, ownerCapListing } from './child-native-caps.js'
 import { createMigrationGuard } from './migrate-guard.js'
 import { OwnershipAlerts } from './ownership-alerts.js'
@@ -187,6 +188,8 @@ type IDeviceProviderCap = InferProvider<typeof deviceProviderCapability>
 export { mergeAggregates }
 
 export class DeviceManagerAddon extends BaseAddon {
+  protected override readonly internalSettingsKeys: readonly string[] = DEVICE_MANAGER_STORE_KEYS
+
   constructor() {
     super({})
   }
