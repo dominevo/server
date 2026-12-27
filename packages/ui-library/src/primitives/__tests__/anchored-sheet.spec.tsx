@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DESKTOP, PHONE, setWindowSize } from '../../selector/web/__tests__/selector-test-utils'
 import { MultiSelectDropdown } from '../../composites/multi-select'
-import { UiTextProvider, type UiTextFn } from '../../contexts/ui-text'
+import { type UiTextFn, UiTextProvider } from '../../contexts/ui-text'
+import { DESKTOP, PHONE, setWindowSize } from '../../selector/web/__tests__/selector-test-utils'
 import { Dialog, DialogContent, DialogTitle } from '../dialog'
 import { Select } from '../select'
 
@@ -84,6 +84,26 @@ describe('Escape inside a modal Dialog', () => {
     expect(document.activeElement).toBe(trigger)
     // With no sheet open the same Escape is left alone (the Dialog may cancel).
     expect(fireEvent.keyDown(trigger, { key: 'Escape' })).toBe(true)
+  })
+})
+
+describe('AnchoredSheet inside a sheet-shaped dialog', () => {
+  // jsdom has no layout: this pins the class. What it prevents was measured in WebKit at 390x844,
+  // where the sheet of a select ended one dialog height below the top of the screen.
+  it('its surface is the containing block of the fixed scrim and sheet, not the dialog', () => {
+    render(
+      <Dialog open>
+        <DialogContent placement="sheet-on-mobile">
+          <DialogTitle>Edit</DialogTitle>
+          <Select aria-label="Mode" value="a" onChange={() => {}} options={OPTIONS} />
+        </DialogContent>
+      </Dialog>,
+    )
+    fireEvent.click(screen.getByRole('combobox'))
+    const surface = document.querySelector('dialog [aria-modal="true"]')?.parentElement
+    expect(surface?.className.split(' ')).toEqual(
+      expect.arrayContaining(['fixed', 'inset-0', 'h-dvh', 'contain-layout']),
+    )
   })
 })
 

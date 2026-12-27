@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The climate card and the app's page follow one rule for a thermostat that works or waits.
+- On an iPhone, the options of a select inside a settings sheet open from the bottom of the screen; the ring of the picked colour is not cut off.
 
 ## [0.1.122] - 2026-12-27
 

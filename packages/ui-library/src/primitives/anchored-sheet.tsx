@@ -72,7 +72,11 @@ export function AnchoredSheet({
     <TopLayerPortal
       anchor={anchor}
       surfaceRef={surfaceRef}
-      className="pointer-events-none fixed inset-0 h-dvh w-dvw max-w-none overflow-visible border-0 bg-transparent p-0 [&>*]:pointer-events-auto"
+      // `contain-layout`: the scrim and the sheet are `fixed`, and in WebKit a translated <dialog>
+      // around the surface becomes their containing block, although the surface is in the top layer:
+      // the sheet stops one dialog height below the top of the screen. The surface has to be that
+      // block itself.
+      className="pointer-events-none fixed inset-0 h-dvh w-dvw max-w-none contain-layout overflow-visible border-0 bg-transparent p-0 [&>*]:pointer-events-auto"
       // React bubbles through a portal: a click in the sheet must not reach the row it sits in.
       onClick={(e) => e.stopPropagation()}
     >
