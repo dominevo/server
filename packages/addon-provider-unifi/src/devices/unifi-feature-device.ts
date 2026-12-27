@@ -31,6 +31,7 @@ import type { UnifiInfraPort } from '../unifi-client-contract.js'
 import { capForMetric, portLabel, portNameWrite, quantityForMetric } from '../unifi-mapping.js'
 import { portNetworkLinkStatus, portPowerStatus, portSwitchStatus } from '../unifi-port-state.js'
 import { UnifiUnsupportedError } from '../unifi-errors.js'
+import { clientPresenceStatus } from '../unifi-client-presence.js'
 import { unifiControllers } from '../unifi-node-resolver.js'
 import { registerUnifiStateRefresh } from './unifi-state-refresh.js'
 import {
@@ -41,8 +42,9 @@ import {
 
 const COLD_SWITCH: SwitchStatus = { on: false, lastChangedAt: 0 }
 const COLD_POWER: PowerMeterStatus = { lastFetchedAt: 0 }
+/** Before the controller answered nobody knows where the client is: that is not "away". */
 const COLD_PRESENCE: PresenceStatus = {
-  state: 'not_home',
+  state: 'unknown',
   location: null,
   gps: null,
   lastChangedAt: 0,
@@ -420,17 +422,18 @@ export class UnifiFeatureDevice extends BaseDevice<typeof unifiFeatureSchema> {
     }
   }
 
+  private presence(): PresenceStatus {
+    return this.runtimeState.getCapState<PresenceStatus>('presence') ?? COLD_PRESENCE
+  }
+
   private recomputePresence(): void {
     const client = this.mac ? unifiControllers.getClient(this.integrationId, this.mac) : null
     if (client === null) return
     if (this.online !== client.online) this.markOnline(client.online)
-    const status: PresenceStatus = {
-      state: client.connected ? 'home' : 'not_home',
-      location: client.ip,
-      gps: null,
-      lastChangedAt: Date.now(),
-    }
-    this.runtimeState.setCapState('presence', status)
+    this.runtimeState.setCapState(
+      'presence',
+      clientPresenceStatus(client, this.presence(), Date.now()),
+    )
   }
 
   // ── Cap registration ────────────────────────────────────────────────────────
@@ -581,10 +584,12 @@ export class UnifiFeatureDevice extends BaseDevice<typeof unifiFeatureSchema> {
 
   private registerPresenceCap(): void {
     const provider: InferNativeProvider<typeof presenceCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<PresenceStatus>('presence') ?? COLD_PRESENCE,
+      getStatus: async () => this.presence(),
     }
     this.ctx.registerNativeCap(presenceCapability, provider)
-    this.runtimeState.setCapState('presence', COLD_PRESENCE)
+    // A restored slice is kept: a restart is no arrival, and since when somebody is out stays true.
+    if (this.runtimeState.getCapState('presence') === undefined) {
+      this.runtimeState.setCapState('presence', COLD_PRESENCE)
+    }
   }
 }

@@ -2,60 +2,17 @@
  * A UniFi numeric sensor child declares its quantity on `SourceInfo` (D944), and does so on every
  * construction, so a device adopted before the quantity existed picks it up on restore.
  */
-import {
-  type DeviceContext,
-  DeviceType,
-  type IDeviceRuntimeState,
-  type IScopedLogger,
-} from '@dominevo/types'
+import { DeviceType } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { UnifiFeatureDevice } from '../devices/unifi-feature-device.js'
+import { featureContext } from './unifi-feature-context.js'
 
-const quiet: IScopedLogger = {
-  debug: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  error: () => undefined,
-  child: () => quiet,
-  withTags: () => quiet,
-}
-
-function rig(metric: string, storedSourceInfo: Record<string, unknown>) {
-  const setMetadata = vi.fn(async () => undefined)
-  let runtime: IDeviceRuntimeState | null = null
-  // A DeviceContext is the kernel's own object; the spec supplies only what the device reads.
-  const ctx = {
-    id: 5884,
-    stableId: 'unifi:u1:sensor:d1:uptime',
-    parentDeviceId: 5876,
-    deviceMeta: {
-      type: DeviceType.Sensor,
-      name: 'Uptime',
-      location: null,
-      disabled: false,
-      addonId: 'provider-unifi',
-      metadata: { sourceInfo: storedSourceInfo },
-    },
+const rig = (metric: string, sourceInfo: Record<string, unknown>) =>
+  featureContext({
+    type: DeviceType.Sensor,
     persistedConfig: { kind: 'sensor', integrationId: 'u1', infraNativeId: 'd1', metric },
-    initialRuntimeState: {},
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
-    persistConfig: vi.fn(async () => {}),
-    bindRuntimeState: (rs: IDeviceRuntimeState) => {
-      runtime = rs
-    },
-    registerNativeCap: vi.fn((cap: { name: string; runtimeState?: unknown }) => {
-      if (cap.runtimeState && runtime) {
-        runtime.installCapSchema(
-          cap.name,
-          cap.runtimeState as Parameters<IDeviceRuntimeState['installCapSchema']>[1],
-        )
-      }
-    }),
-    api: { deviceManager: { setMetadata: { mutate: setMetadata } } },
-    logger: quiet,
-  } as unknown as DeviceContext
-  return { ctx, setMetadata }
-}
+    metadata: { sourceInfo },
+  })
 
 const STALE = { id: 'u1:d1:sensor:uptime', system: 'unifi', raw: { marker: 'kept' } }
 
