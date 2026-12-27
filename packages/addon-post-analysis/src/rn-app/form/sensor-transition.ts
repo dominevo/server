@@ -20,6 +20,7 @@ import {
   NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,
   sensorTransitionNeverFires,
   sensorTransitionOffered,
+  sensorTransitionReadsAsLock,
 } from '@dominevo/types/client'
 import type { NcDroppedCondition, NcRuleKind } from '@dominevo/types'
 import { stepPullsAlarmTrigger } from '@dominevo/types/client'
@@ -67,6 +68,13 @@ const LOCAL_CHOICES: readonly SensorTransitionSourceChoice[] = [
   { value: 'cleared', label: 'Only when it clears' }, // i18n-ok: default of …sensorTransition.cleared
 ]
 
+/** The same three in a lock's words, for a rule about locks only. */
+const LOCK_CHOICES: readonly SensorTransitionSourceChoice[] = [
+  { value: '', label: 'It opens and when it locks' }, // i18n-ok: default of v2.nc.rules.editor.sensorTransition.lock.both
+  { value: 'raised', label: 'Only when it opens' }, // i18n-ok: default of …sensorTransition.lock.raised
+  { value: 'cleared', label: 'Only when it locks' }, // i18n-ok: default of …sensorTransition.lock.cleared
+]
+
 /** A select's raw value back to the condition; `''`, `'both'` and unknown → absent. */
 export function parseSensorTransition(value: string): NcConditions['sensorTransition'] {
   return value === 'raised' || value === 'cleared' ? value : undefined
@@ -81,11 +89,14 @@ function parseChoiceValue(value: string): NcSensorTransitionChoiceValue | undefi
 /**
  * The control's choices: the hub's SET when it serves one (it knows which
  * choices exist, with a hint each), this build's words where it has them; the
- * local three otherwise — never an empty control.
+ * local three otherwise — never an empty control. A rule about locks only reads
+ * "opens" / "locks", which are this build's words: the hub serves the generic ones.
  */
 export function sensorTransitionChoices(
   served: NcConditionDescriptor['options'],
+  sensorKinds?: readonly string[],
 ): readonly NcSensorTransitionChoice[] {
+  if (sensorTransitionReadsAsLock(sensorKinds)) return keyedChoices(LOCK_CHOICES, `${PREFIX}.lock`)
   const source: readonly SensorTransitionSourceChoice[] =
     served !== undefined && served.length > 0
       ? served.flatMap((option): SensorTransitionSourceChoice[] => {
@@ -101,11 +112,18 @@ export function sensorTransitionChoices(
               ]
         })
       : LOCAL_CHOICES
+  return keyedChoices(source, PREFIX)
+}
+
+function keyedChoices(
+  source: readonly SensorTransitionSourceChoice[],
+  prefix: string,
+): readonly NcSensorTransitionChoice[] {
   return source.map((choice) => ({
     value: choice.value,
-    labelKey: `${PREFIX}.${choiceKey(choice.value)}`,
+    labelKey: `${prefix}.${choiceKey(choice.value)}`,
     fallbackLabel: choice.label,
-    hintKey: `${PREFIX}.hint.${choiceKey(choice.value)}`,
+    hintKey: `${prefix}.hint.${choiceKey(choice.value)}`,
     ...(choice.hint !== undefined ? { hint: choice.hint } : {}),
   }))
 }

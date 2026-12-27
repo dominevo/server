@@ -61,6 +61,7 @@ import {
   type NcServerUpdateGrant,
   type NcSnoozeGrant,
 } from './action-token.js'
+import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { type NcAddonUpdateReport } from './addon-update-apply.js'
 import { type NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
@@ -360,6 +361,7 @@ import { NcActionCatalog, type NcActionsPort, NcRuleActionRunner } from './rule-
 import { NcRuleAiAnalyst } from './rule-ai-analyst.js'
 import { NcRuleAiStore } from './rule-ai-store.js'
 import {
+  isTriggerOffSubject,
   cooldownKey,
   NC_SYSTEM_DEVICE_ID,
   isCoolingDown,
@@ -2757,12 +2759,20 @@ export class NotificationCenter implements NcEventConsumer {
     )
   }
 
-  onSensorEventPersisted(event: SensorEvent, markerTrackId?: string): void {
-    return runOnSensorEventPersisted(this.liveIntakeHost(), event, markerTrackId)
+  onSensorEventPersisted(
+    event: SensorEvent,
+    markerTrackId?: string,
+    edge?: NcSensorEdgeFacts,
+  ): void {
+    return runOnSensorEventPersisted(this.liveIntakeHost(), event, markerTrackId, edge)
   }
 
-  onUnownedSensorEvent(event: SensorEvent, linkedCameraIds: readonly number[]): void {
-    return runOnUnownedSensorEvent(this.liveIntakeHost(), event, linkedCameraIds)
+  onUnownedSensorEvent(
+    event: SensorEvent,
+    linkedCameraIds: readonly number[],
+    edge?: NcSensorEdgeFacts,
+  ): void {
+    return runOnUnownedSensorEvent(this.liveIntakeHost(), event, linkedCameraIds, edge)
   }
 
   beginLinkedStills(request: NcLinkedStillsRequest): NcLinkedStills | undefined {
@@ -3828,7 +3838,7 @@ export class NotificationCenter implements NcEventConsumer {
       get groupedAlarmPhases() {
         return self.groupedAlarmPhases
       },
-      isTriggerOffSubject: (subject) => self.isTriggerOffSubject(subject),
+      isTriggerOffSubject,
       get judgedTracks() {
         return self.judgedTracks
       },
@@ -4190,16 +4200,6 @@ export class NotificationCenter implements NcEventConsumer {
   /** The rules as read so far; none while the centre is being built. */
   private rulesInMemory(): readonly NcRule[] {
     return this.rules?.list() ?? []
-  }
-
-  /**
-   * True when this match is a clear / leave edge — the subject for
-   * `onTriggerOff`. Raise / enter / ordinary matches use `onTrigger`.
-   */
-  private isTriggerOffSubject(subject: NcRuleSubject): boolean {
-    if (subject.sensorRaised === false) return true
-    if (subject.occupancy !== undefined && subject.occupancy.occupied === false) return true
-    return false
   }
 
   private deviceIdForRuleActions(rule: NcRule): number {

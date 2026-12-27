@@ -28,6 +28,7 @@
  */
 
 import type { NcNodeNameLookup } from './node-names.js'
+import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
 import {
@@ -311,9 +312,10 @@ export function incomingFromSensorEvent(
   markerTrackId?: string,
   linked?: NcSensorLinkedSubject,
   mutedCameraIds: readonly number[] = [],
+  edge?: NcSensorEdgeFacts,
 ): NcIncomingEvent {
   return {
-    subject: subjectFromSensorEvent(event, markerTrackId, linked),
+    subject: subjectFromSensorEvent(event, markerTrackId, linked, edge),
     kind: 'device-event',
     origin: 'sensor',
     log: () => ({
@@ -347,9 +349,10 @@ export function incomingFromSensorEvent(
 export function incomingFromUnownedSensorEvent(
   event: SensorEvent,
   linkedCameraIds: readonly number[],
+  edge?: NcSensorEdgeFacts,
 ): NcIncomingEvent {
   return {
-    subject: subjectFromUnownedSensorEvent(event, linkedCameraIds),
+    subject: subjectFromUnownedSensorEvent(event, linkedCameraIds, edge),
     kind: 'device-event',
     origin: 'sensor',
     log: () => ({

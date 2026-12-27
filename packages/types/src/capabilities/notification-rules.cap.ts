@@ -1296,11 +1296,14 @@ export const NcConditionsSchema = z.object({
    */
   sensorKinds: z.array(z.string().min(1)).optional(),
   /**
-   * DEVICE-EVENT only (D640). Fire on one edge of a boolean sensor —
+   * DEVICE-EVENT only (D640). Fire on one edge of a boolean sensor, or only when a lock
+   * opens / only when it locks (planning#1683) —
    * {@link NcSensorTransitionSchema}. Which field of the slice means "raised"
    * is `@dominevo/types` → `notification/sensor-raised.ts`. A reading the
    * engine cannot place (a kind with no raise, an unreadable slice) PASSES:
-   * the condition fails open towards notifying, never towards silence. Editors
+   * the condition fails open towards notifying, never towards silence. A LOCK is the
+   * exception: a word that is neither (moving, jammed, unreadable) and the second edge of
+   * one opening are refused, so "opened" is never said of a door that did not open. Editors
    * offer it only when every chosen {@link sensorKinds} member has a raise
    * (`sensorTransitionOffered`), and the hub refuses it on any other delivery.
    */
@@ -3020,19 +3023,19 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
       {
         value: 'raised',
         label: 'Only when it starts',
-        hint: 'Water detected, smoke, a contact opening — never the return to normal.',
+        hint: 'Water detected, smoke, a contact or a lock opening — never the return to normal.',
       },
       {
         value: 'cleared',
         label: 'Only when it finishes',
-        hint: 'Back to dry, smoke gone, a contact closing — never the alert itself.',
+        hint: 'Back to dry, smoke gone, a contact closing, a lock locking — never the alert itself.',
       },
     ],
     operator: 'in',
     appliesTo: ['device-event'],
     phase: 'P2',
     description:
-      'Fire on one edge of a boolean sensor. Offered only when every chosen sensor kind raises and clears; a reading that cannot be placed still notifies.',
+      'Fire on one edge of a sensor, or only when a lock opens or locks. Offered only when every chosen sensor kind raises and clears; a sensor reading that cannot be placed still notifies, a lock that did not open or lock does not.',
   },
   {
     id: 'applianceCycle',

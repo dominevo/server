@@ -4,6 +4,7 @@ import { CarbonMonoxideStatusSchema } from '../../capabilities/carbon-monoxide.c
 import { ContactStatusSchema } from '../../capabilities/contact.cap.js'
 import { FloodStatusSchema } from '../../capabilities/flood.cap.js'
 import { GasStatusSchema } from '../../capabilities/gas.cap.js'
+import { LockStateSchema } from '../../capabilities/lock-control.cap.js'
 import { MotionStatusSchema } from '../../capabilities/motion.cap.js'
 import {
   NC_CONDITION_CATALOG,
@@ -15,9 +16,11 @@ import { TamperStatusSchema } from '../../capabilities/tamper.cap.js'
 import { VibrationStatusSchema } from '../../capabilities/vibration.cap.js'
 import {
   NC_SENSOR_RAISED_FIELD_BY_KIND,
+  NC_SENSOR_RAISED_WORDS_BY_KIND,
   NC_SENSOR_TRANSITION_KINDS,
   sensorRaisedOf,
   sensorTransitionOffered,
+  sensorTransitionReadsAsLock,
 } from '../sensor-raised.js'
 
 describe('the raised-field table (D640)', () => {
@@ -34,7 +37,10 @@ describe('the raised-field table (D640)', () => {
       'appliance-cycle': 'running',
     })
     expect([...NC_SENSOR_TRANSITION_KINDS].sort()).toEqual(
-      Object.keys(NC_SENSOR_RAISED_FIELD_BY_KIND).sort(),
+      [
+        ...Object.keys(NC_SENSOR_RAISED_FIELD_BY_KIND),
+        ...Object.keys(NC_SENSOR_RAISED_WORDS_BY_KIND),
+      ].sort(),
     )
   })
 
@@ -70,7 +76,6 @@ describe('the raised-field table (D640)', () => {
       'button',
       'device-event',
       'cover',
-      'lock',
     ]) {
       expect(NC_SENSOR_TRANSITION_KINDS.includes(kind), kind).toBe(false)
     }
@@ -130,5 +135,45 @@ describe('appliance cycle (running-state)', () => {
     expect(sensorRaisedOf('appliance-cycle', { running: false })).toBe(false)
     expect(sensorRaisedOf('appliance-cycle', { running: null })).toBeUndefined()
     expect(sensorTransitionOffered(['appliance-cycle'])).toBe(true)
+  })
+})
+
+describe('a lock: the raise is a WORD (planning#1683)', () => {
+  const lock = (state: unknown) => sensorRaisedOf('lock', { state, lastChangedAt: 5 })
+
+  it('opens on unlocked and on the latch, locks on locked', () => {
+    expect(lock('unlocked')).toBe(true)
+    expect(lock('door-open')).toBe(true)
+    expect(lock('locked')).toBe(false)
+  })
+
+  it('a transitional, faulty or unreadable word is NEITHER - never an opening, never "cannot say"', () => {
+    for (const word of ['locking', 'unlocking', 'jammed', 'unknown', '', null, 7]) {
+      expect(lock(word), String(word)).toBe('neither')
+    }
+    expect(sensorRaisedOf('lock', null)).toBe('neither')
+    expect(sensorRaisedOf('lock', {})).toBe('neither')
+  })
+
+  it('names only words the cap has, and every word of the cap is placed', () => {
+    const words = NC_SENSOR_RAISED_WORDS_BY_KIND['lock']
+    expect(words).toBeDefined()
+    for (const word of [...(words?.raised ?? []), ...(words?.cleared ?? [])]) {
+      expect(LockStateSchema.safeParse(word).success, word).toBe(true)
+    }
+    for (const word of LockStateSchema.options) expect(lock(word), word).toBeDefined()
+  })
+
+  it('is offered for a lock, alone or with a contact, and not beside a doorbell', () => {
+    expect(sensorTransitionOffered(['lock'])).toBe(true)
+    expect(sensorTransitionOffered([' Lock ', 'contact'])).toBe(true)
+    expect(sensorTransitionOffered(['lock', 'doorbell'])).toBe(false)
+  })
+
+  it('reads as a lock only when every chosen kind is one', () => {
+    expect(sensorTransitionReadsAsLock([' Lock '])).toBe(true)
+    expect(sensorTransitionReadsAsLock(['lock', 'contact'])).toBe(false)
+    expect(sensorTransitionReadsAsLock([])).toBe(false)
+    expect(sensorTransitionReadsAsLock(undefined)).toBe(false)
   })
 })

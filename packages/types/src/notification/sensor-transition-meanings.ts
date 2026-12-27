@@ -65,6 +65,10 @@ export const NC_SENSOR_TRANSITION_MEANINGS: Readonly<Record<string, NcSensorTran
       starts: { key: 'vocab:sensorTransition.tamper.starts', en: 'tampered with' },
       finishes: { key: 'vocab:sensorTransition.tamper.finishes', en: 'tamper cleared' },
     },
+    lock: {
+      starts: { key: 'vocab:sensorTransition.lock.starts', en: 'opened' },
+      finishes: { key: 'vocab:sensorTransition.lock.finishes', en: 'locked' },
+    },
     'appliance-cycle': {
       starts: { key: 'vocab:sensorTransition.appliance-cycle.starts', en: 'the cycle started' },
       finishes: {

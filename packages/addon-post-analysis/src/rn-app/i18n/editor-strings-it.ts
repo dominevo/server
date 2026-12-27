@@ -397,7 +397,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.dropReason.occupancy.source':
     'Un cambio di occupazione è sempre prodotto dalla pipeline, quindi qualsiasi altra origine non potrà mai corrispondere e «pipeline» non restringe nulla.',
   'v2.nc.rules.editor.dropReason.sensor.sensorTransition':
-    'Solo un sensore che scatta e rientra (acqua, fumo, gas, CO, vibrazione, manomissione, movimento, contatto) o un ciclo di elettrodomestico (avviato / terminato) può notificare su un solo fronte. Scegli solo tipi di sensore di questo genere, o la regola notificherà a ogni cambiamento.',
+    'Solo un sensore che scatta e rientra (acqua, fumo, gas, CO, vibrazione, manomissione, movimento, contatto), una serratura (aperta / chiusa a chiave) o un ciclo di elettrodomestico (avviato / terminato) può notificare su un solo fronte. Scegli solo tipi di sensore di questo genere, o la regola notificherà a ogni cambiamento.',
   'v2.nc.rules.editor.dropReason.sound.classes':
     'Una regola audio scatta su ciò che la telecamera ha SENTITO. Il suo soggetto non contiene alcun rilevamento, quindi questa condizione non potrà mai corrispondere — indica invece i suoni nella condizione Suono.',
   'v2.nc.rules.editor.dropReason.sound.classesExclude':
@@ -618,6 +618,15 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'Di nuovo asciutto, fumo sparito, un contatto che si chiude — mai l’allarme stesso.',
   'v2.nc.rules.editor.sensorTransition.hint.raised':
     'Acqua rilevata, fumo, un contatto che si apre — mai il ritorno alla normalità.',
+  'v2.nc.rules.editor.sensorTransition.lock.both': 'Quando si apre e quando viene chiusa a chiave',
+  'v2.nc.rules.editor.sensorTransition.lock.cleared': 'Solo quando viene chiusa a chiave',
+  'v2.nc.rules.editor.sensorTransition.lock.hint.both':
+    'Ogni cambiamento: aperta, e di nuovo chiusa a chiave.',
+  'v2.nc.rules.editor.sensorTransition.lock.hint.cleared':
+    'La serratura viene chiusa a chiave — mai quando si apre.',
+  'v2.nc.rules.editor.sensorTransition.lock.hint.raised':
+    'Sbloccata, o con lo scrocco aperto — una notifica per apertura, mai quando viene chiusa a chiave.',
+  'v2.nc.rules.editor.sensorTransition.lock.raised': 'Solo quando si apre',
   'v2.nc.rules.editor.sensorTransition.neverFires':
     'Questa regola appartiene all’allarme, e una regola d’allarme scatta solo quando un’apertura si APRE. Impostata su “solo quando rientra”, non potrà mai scattare.',
   'v2.nc.rules.editor.sensorTransition.raised': 'Solo quando scatta',

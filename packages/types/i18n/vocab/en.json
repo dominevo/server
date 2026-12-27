@@ -1343,6 +1343,8 @@
   "sensorTransition.flood.starts": "water detected",
   "sensorTransition.gas.finishes": "gas gone",
   "sensorTransition.gas.starts": "gas detected",
+  "sensorTransition.lock.finishes": "locked",
+  "sensorTransition.lock.starts": "opened",
   "sensorTransition.motion-sensor.finishes": "motion stopped",
   "sensorTransition.motion-sensor.starts": "motion detected",
   "sensorTransition.smoke.finishes": "smoke gone",

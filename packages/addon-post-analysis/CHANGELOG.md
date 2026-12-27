@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications in the app: the last run and the history of a rule only its owner can see say so
 - Notifications in the app: saving a rule keeps its sound, its live view and its choice about the linked devices, and the history of a rule says when it could not be read
 - Notifications in the app: the pictures of a personal rule with a service condition are listed for its owner and for whoever received them
+### Changed
+
+- A lock notification rule can fire only when the lock opens, or only when it locks; one opening gives one notification
 
 ## [0.1.113] - 2026-12-27
 

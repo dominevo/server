@@ -3100,11 +3100,15 @@ export {
   lockPrincipalVarsOf,
 } from './automation/lock-principal.js'
 export {
+  type NcSensorRaised,
+  type NcSensorRaisedWords,
   NC_SENSOR_RAISED_FIELD_BY_KIND,
+  NC_SENSOR_RAISED_WORDS_BY_KIND,
   NC_SENSOR_TRANSITION_KINDS,
   NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,
   sensorRaisedOf,
   sensorTransitionOffered,
+  sensorTransitionReadsAsLock,
 } from './notification/sensor-raised.js'
 export {
   NC_SENSOR_LEVEL_KINDS,

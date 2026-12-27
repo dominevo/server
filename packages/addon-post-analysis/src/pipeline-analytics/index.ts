@@ -179,6 +179,7 @@ import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-opera
  *  interface — never an inline object type on a signature. */
 type StorageOccupancyInput = Parameters<IStorageOccupancyProvider['getOccupancy']>[0]
 
+import type { NcSensorEdgeFacts } from '../notification-center/sensor-edge-facts.js'
 import { NcActionPlane } from '../notification-center/action-plane.js'
 import { buildActionUrl } from '../notification-center/action-token.js'
 import { NcAlarmPanelDevice } from '../notification-center/alarm/alarm-panel-device.js'
@@ -1299,6 +1300,13 @@ interface LinkedSensorHandOff {
   readonly persisted: readonly SensorEvent[]
   readonly markerByCamera: ReadonlyMap<number, SensorMarkerRef>
   readonly linkedStills?: NcLinkedStills
+  readonly edge: NcSensorEdgeFacts
+}
+
+/** The gate's answer about one slice, without the drop reasons it logs itself. */
+interface SensorSliceTransition {
+  readonly changed: boolean
+  readonly repeated?: true
 }
 
 /** The marker one camera's projection landed for a state change. */
@@ -11917,6 +11925,7 @@ export default class PipelineAnalyticsAddon
     data: SensorStateChangedData,
     timestamp: number,
     cameras: SensorNotificationCameras,
+    edge: NcSensorEdgeFacts,
   ): NcLinkedStills | undefined {
     // Mapped by construction (`resolveSensorNotificationCameras` answers no
     // cameras for an unmapped cap) — an absent kind is no capture, not a guess.
@@ -11924,7 +11933,10 @@ export default class PipelineAnalyticsAddon
     if (sensorKind === undefined) return undefined
     // The edge the evaluation will read off the same slice (D640) — absent
     // when it cannot say, which the gate reads as "capture".
-    const sensorRaised = sensorRaisedOf(sensorKind, sensorSliceRecord(data.slice))
+    const sensorRaised =
+      edge.repeated === true
+        ? 'neither'
+        : sensorRaisedOf(sensorKind, sensorSliceRecord(data.slice))
     try {
       return this.notificationCenter?.beginLinkedStills({
         sensorId: data.deviceId,
@@ -11977,6 +11989,7 @@ export default class PipelineAnalyticsAddon
         event: { ...event, deviceId: primary },
         linkedCameraIds: input.mediaCameraIds,
         rowCameraIds: persisted.map((ev) => ev.deviceId),
+        edge: input.edge,
         ...(markerTrackId !== undefined ? { markerTrackId } : {}),
         ...(input.linkedStills !== undefined ? { linkedStills: input.linkedStills } : {}),
       })
@@ -12064,7 +12077,9 @@ export default class PipelineAnalyticsAddon
     const store = this.sensorEventStore
     const cache = this.linkedCamerasCache
     if (store === null || cache === null) return
-    if (!(await this.sensorSliceCarriedATransition(received))) return
+    const transition = await this.sensorSliceTransition(received)
+    if (!transition.changed) return
+    const edge: NcSensorEdgeFacts = transition.repeated === true ? { repeated: true } : {}
     // A lock's operation can land a moment AFTER its state edge: the settle runs ALONGSIDE
     // the camera capture below (capture never reads the operation) and only the rows and the
     // rule evaluation wait for it, so the rules judge the user who acted (planning#1234).
@@ -12091,7 +12106,7 @@ export default class PipelineAnalyticsAddon
       cameras.mediaCameraIds.length > 1 ||
       (cameras.mediaCameraIds.length === 1 && cameras.rowCameraIds.length === 0)
     const linkedStills = linkedSet
-      ? this.startLinkedStills(received, timestamp, cameras)
+      ? this.startLinkedStills(received, timestamp, cameras, edge)
       : undefined
     const data = await settling
     // The rows this state change inserted, HELD rather than handed straight to
@@ -12249,6 +12264,7 @@ export default class PipelineAnalyticsAddon
         mediaCameraIds: cameras.mediaCameraIds,
         persisted,
         markerByCamera,
+        edge,
         ...(linkedStills !== undefined ? { linkedStills } : {}),
       })
       return
@@ -12258,6 +12274,7 @@ export default class PipelineAnalyticsAddon
         this.notificationCenter?.onSensorEventPersisted(
           ev,
           markerByCamera.get(ev.deviceId)?.trackId,
+          edge,
         )
       } catch (err) {
         this.ctx.logger.warn('sensor event hand-off to the notification centre failed', {
@@ -12280,7 +12297,7 @@ export default class PipelineAnalyticsAddon
         },
       )
       try {
-        this.notificationCenter?.onUnownedSensorEvent(ev, linkedCameraIds)
+        this.notificationCenter?.onUnownedSensorEvent(ev, linkedCameraIds, edge)
       } catch (err) {
         this.ctx.logger.warn('sensor event hand-off to the notification centre failed', {
           tags: { deviceId: ev.sourceDeviceId },
@@ -12291,7 +12308,8 @@ export default class PipelineAnalyticsAddon
   }
 
   /**
-   * True when this slice carried a real transition of its sensor.
+   * Whether this slice carried a real transition of its sensor, and - for a lock - whether
+   * it tells an opening already told.
    *
    * A cap with no boolean level (`doorbell`, `button`, `lock-control`,
    * `presence`, `enum-sensor`, `event-emitter`) always passes — its ARRIVAL is
@@ -12309,18 +12327,18 @@ export default class PipelineAnalyticsAddon
    * The drops are SUMMARISED, never logged one by one: this path carries every
    * camera's native `motion` slice at motion rate.
    */
-  private async sensorSliceCarriedATransition(data: {
+  private async sensorSliceTransition(data: {
     deviceId: number
     capName: string
     slice?: unknown
-  }): Promise<boolean> {
+  }): Promise<SensorSliceTransition> {
     const slice = data.slice
     if (typeof slice !== 'object' || slice === null || Array.isArray(slice)) {
       this.ctx.logger.debug('sensor state change carried no slice — dropped', {
         tags: { deviceId: data.deviceId },
         meta: { capName: data.capName },
       })
-      return false
+      return { changed: false }
     }
     const verdict = await this.sensorTransitions.observeSettled(data.deviceId, data.capName, {
       ...slice,
@@ -12338,10 +12356,11 @@ export default class PipelineAnalyticsAddon
           state: field('state') ?? field('value') ?? field('entryOpen') ?? field('active') ?? null,
           lastChangedAt: field('lastChangedAt') ?? null,
           verdict: 'changed',
+          ...(verdict.repeated === true ? { repeated: true } : {}),
         },
       })
     }
-    return verdict.changed
+    return verdict
   }
 
   /**

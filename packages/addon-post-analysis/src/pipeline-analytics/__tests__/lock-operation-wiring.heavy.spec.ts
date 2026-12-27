@@ -90,4 +90,30 @@ describe('a lock operation that lands after its state edge', () => {
     await vi.waitFor(() => expect(begun.length).toBe(1), { timeout: 1000 })
     expect((begun[0] ?? Infinity) - emittedAt).toBeLessThan(1000)
   })
+
+  it('hands the rules the second edge of one opening as repeated (planning#1683)', async () => {
+    const handed: (readonly [string, boolean])[] = []
+    vi.spyOn(NotificationCenter.prototype, 'onSensorEventPersisted').mockImplementation(
+      (ev, _marker, edge) => {
+        const state = Object.entries(ev.value ?? {}).find(([key]) => key === 'state')?.[1]
+        handed.push([String(state), edge?.repeated === true])
+      },
+    )
+    booted = await bootSensorWiring({})
+    const { bus } = booted
+    const now = Date.now()
+    const word = (state: string, lastChangedAt: number) =>
+      bus.bus.emit(
+        makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', { state, lastChangedAt }),
+      )
+    word('locked', now - 5000)
+    word('door-open', now)
+    await vi.waitFor(() => expect(handed.length).toBe(1), { timeout: 2000 })
+    word('unlocked', now + 1)
+    await vi.waitFor(() => expect(handed.length).toBe(2), { timeout: 2000 })
+    expect(handed).toEqual([
+      ['door-open', false],
+      ['unlocked', true],
+    ])
+  })
 })

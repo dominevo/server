@@ -1,6 +1,12 @@
 import { NcRuleInputSchema, type SensorEvent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { evaluateRule, presentConditionIds, subjectFromSensorEvent } from '../rule-engine.js'
+import {
+  deviceEventRuleMayFireOnKind,
+  evaluateRule,
+  isTriggerOffSubject,
+  presentConditionIds,
+  subjectFromSensorEvent,
+} from '../rule-engine.js'
 
 // The live "Allagamento" rule (D640): flood sensors, water detected vs back to dry.
 const FLOOD_SENSOR = 3223
@@ -115,5 +121,65 @@ describe('appliance cycle — "the dishwasher has finished"', () => {
     })
     expect(judge(started, cycle(true)).matched).toBe(true)
     expect(judge(started, cycle(false)).failedCondition).toBe('sensorTransition')
+  })
+})
+
+describe('a lock - "tell me when it is opened" (planning#1683)', () => {
+  const LOCK = 961
+  const lock = (value: Record<string, unknown> | null): SensorEvent => ({
+    id: '11',
+    deviceId: LOCK,
+    sourceDeviceId: LOCK,
+    kind: 'lock',
+    value,
+    timestamp: 1000,
+  })
+  const word = (state: string) => lock({ state, lastChangedAt: 1000 })
+  const opened = rule({ sensorKinds: ['lock'], sensorTransition: 'raised' })
+  const locked = rule({ sensorKinds: ['lock'], sensorTransition: 'cleared' })
+  const every = rule({ sensorKinds: ['lock'] })
+
+  it('opens on unlocked and on the latch, and refuses the lock by name', () => {
+    expect(judge(opened, word('unlocked')).matched).toBe(true)
+    expect(judge(opened, word('door-open')).matched).toBe(true)
+    expect(judge(opened, word('locked')).failedCondition).toBe('sensorTransition')
+  })
+
+  it('locks on locked only', () => {
+    expect(judge(locked, word('locked')).matched).toBe(true)
+    expect(judge(locked, word('unlocked')).failedCondition).toBe('sensorTransition')
+  })
+
+  it('a word in motion, a fault or an unreadable slice is no edge for either choice', () => {
+    for (const ev of [word('unlocking'), word('locking'), word('jammed'), word('odd'), lock(null)]) {
+      expect(judge(opened, ev).failedCondition).toBe('sensorTransition')
+      expect(judge(locked, ev).failedCondition).toBe('sensorTransition')
+    }
+  })
+
+  it('a rule that names no edge hears every word, as before', () => {
+    for (const state of ['unlocked', 'locked', 'unlocking', 'locking', 'jammed']) {
+      expect(judge(every, word(state)).matched, state).toBe(true)
+    }
+  })
+
+  it('the second edge of one opening is refused, and a rule that names no edge still hears it', () => {
+    const second = subjectFromSensorEvent(word('unlocked'), undefined, undefined, {
+      repeated: true,
+    })
+    expect(second.sensorState).toBe('unlocked')
+    expect(evaluateRule(opened, second).failedCondition).toBe('sensorTransition')
+    expect(evaluateRule(every, second).matched).toBe(true)
+  })
+
+  it('the capture gate asks the same question', () => {
+    expect(deviceEventRuleMayFireOnKind(opened, 'lock', true)).toBe(true)
+    expect(deviceEventRuleMayFireOnKind(opened, 'lock', 'neither')).toBe(false)
+    expect(deviceEventRuleMayFireOnKind(every, 'lock', 'neither')).toBe(true)
+  })
+
+  it('locking is an ordinary match for the rule actions, a sensor clearing is not', () => {
+    expect(isTriggerOffSubject(subjectFromSensorEvent(word('locked')))).toBe(false)
+    expect(isTriggerOffSubject(subjectFromSensorEvent(DRY))).toBe(true)
   })
 })

@@ -21,6 +21,7 @@ import type { NcRecognitionOutlook, NcRecognitionOutlookQuery } from './grouped/
 import type { NcLinkedStills } from './linked-stills.js'
 import { NcLinkedStillShelf } from './linked-stills.js'
 import type { LivenessTiming } from './liveness-holdoff.js'
+import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import { withNodeLivenessFacts } from './node-liveness-text.js'
 import type { NcPackagePhase, NcTrackClosedInfo } from './rule-engine.js'
 import {
@@ -37,6 +38,7 @@ import type {
   AudioEvent,
   IScopedLogger,
   MediaFileBytes,
+  NcSensorRaised,
   ObjectEvent,
   SensorEvent,
   Track,
@@ -75,7 +77,7 @@ export interface NcLinkedStillsRequest {
    * slice could not say — then every rule counts, exactly as the evaluation
    * lets an unknown edge through, so the gate stays coarse the safe way.
    */
-  readonly sensorRaised?: boolean
+  readonly sensorRaised?: NcSensorRaised
   /**
    * A sensor DWELL notice (planning#1145): only this rule wants the picture, and the
    * edge gate is skipped — a dwell rule never fires on a live edge, so the ordinary
@@ -100,6 +102,8 @@ export interface NcSensorEventInput {
   readonly markerTrackId?: string
   /** The shelf owners {@link NotificationCenter.beginLinkedStills} returned. */
   readonly linkedStills?: NcLinkedStills
+  /** What the caller knows about the edge that the slice cannot say. */
+  readonly edge?: NcSensorEdgeFacts
 }
 
 export interface LiveIntakeHost {
@@ -197,13 +201,14 @@ export function onSensorEventPersisted(
   host: LiveIntakeHost,
   event: SensorEvent,
   markerTrackId?: string,
+  edge?: NcSensorEdgeFacts,
 ): void {
   // BEFORE the evaluation, and the order is the whole point: an excluded
   // sensor is re-armed by the OPEN that follows a close, and the rule that
   // fires on that same open reaches the panel through the evaluation below.
   // Lifting after it would leave the first real intrusion refused.
   const lifted = host.observeOpeningEvent(event)
-  host.consumeEvent(incomingFromSensorEvent(event, markerTrackId))
+  host.consumeEvent(incomingFromSensorEvent(event, markerTrackId, undefined, [], edge))
   host.announceLiftAfterEvaluation(lifted, event)
 }
 /**
@@ -246,6 +251,7 @@ export function onSensorEvent(host: LiveIntakeHost, input: NcSensorEventInput): 
         ...(input.linkedStills !== undefined ? { linkedStills: input.linkedStills } : {}),
       },
       muted,
+      input.edge,
     ),
   )
   host.announceLiftAfterEvaluation(lifted, input.event)
@@ -481,9 +487,10 @@ export function onUnownedSensorEvent(
   host: LiveIntakeHost,
   event: SensorEvent,
   linkedCameraIds: readonly number[],
+  edge?: NcSensorEdgeFacts,
 ): void {
   const lifted = host.observeOpeningEvent(event)
-  host.consumeEvent(incomingFromUnownedSensorEvent(event, linkedCameraIds))
+  host.consumeEvent(incomingFromUnownedSensorEvent(event, linkedCameraIds, edge))
   host.announceLiftAfterEvaluation(lifted, event)
 }
 /**

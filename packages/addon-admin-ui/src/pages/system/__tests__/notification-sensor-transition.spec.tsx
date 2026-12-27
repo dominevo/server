@@ -137,6 +137,21 @@ describe('RuleConditionsEditor — Notify when', () => {
     expect((select as HTMLButtonElement).value).toBe('')
   })
 
+  it('says "opens" and "locks" on a rule about locks only (planning#1683)', () => {
+    renderEditor({ sensorKinds: ['lock'] })
+    expect(selectOptionLabels(screen.getByRole('combobox'))).toEqual([
+      'When it opens and when it locks',
+      'Only when it opens',
+      'Only when it locks',
+    ])
+    expect(screen.getByRole('tooltip').textContent).toContain('starts = opened · finishes = locked')
+  })
+
+  it('keeps the generic words on a rule about locks and contacts', () => {
+    renderEditor({ sensorKinds: ['lock', 'contact'] })
+    expect(selectOptionLabels(screen.getByRole('combobox'))[1]).toBe('Only when it starts')
+  })
+
   it('authors the raise, and returns to ABSENT for both', () => {
     const { changes } = renderEditor({ sensorKinds: ['flood'] })
     selectOption(screen.getByRole('combobox'), 'raised')

@@ -22,6 +22,16 @@
  * engine then does NOT filter — a flood alert must not go silent because one
  * read came back unreadable (the same stance as the alarm's `sensorEdgeOf`).
  *
+ * A LOCK RAISES ON A WORD (planning#1683). Its level is `state`, not a boolean,
+ * so {@link NC_SENSOR_RAISED_WORDS_BY_KIND} names the words that are an opening
+ * (`unlocked`, the released latch `door-open`) and the one that is a lock
+ * (`locked`). Everything else a lock can say - `locking`, `unlocking`, `jammed`,
+ * a word this build does not know, a slice nobody could read - is `'neither'`,
+ * and `'neither'` is REFUSED by a rule that names an edge. That is the opposite
+ * of the stance above, on purpose: a missed flood is a flood, while "the door
+ * was opened" sent for a bolt that jammed is a false statement about who came
+ * in. A rule that names no edge still hears every word, as before.
+ *
  * Pure, RN-safe: the viewer imports the support rule from here.
  */
 
@@ -51,27 +61,64 @@ export const NC_SENSOR_RAISED_FIELD_BY_KIND: Readonly<Record<string, string>> = 
   ),
 )
 
+/** The words of a state control's slice field that are a raise, and those that are a clear. */
+export interface NcSensorRaisedWords {
+  readonly field: string
+  readonly raised: readonly string[]
+  readonly cleared: readonly string[]
+}
+
+/** Event kind → the words that mean "raised" / "cleared", for a kind whose level is a word. */
+export const NC_SENSOR_RAISED_WORDS_BY_KIND: Readonly<Record<string, NcSensorRaisedWords>> =
+  Object.freeze({
+    lock: { field: 'state', raised: ['unlocked', 'door-open'], cleared: ['locked'] },
+  })
+
 /** The sensor kinds `sensorTransition` means something for. */
-export const NC_SENSOR_TRANSITION_KINDS: readonly string[] = Object.freeze(
-  Object.keys(NC_SENSOR_RAISED_FIELD_BY_KIND),
-)
+export const NC_SENSOR_TRANSITION_KINDS: readonly string[] = Object.freeze([
+  ...Object.keys(NC_SENSOR_RAISED_FIELD_BY_KIND),
+  ...Object.keys(NC_SENSOR_RAISED_WORDS_BY_KIND),
+])
+
+/**
+ * Which way one sensor event moved: `true` raised, `false` cleared, `'neither'` = the kind
+ * has a raise and this event is not one (a lock in motion or jammed, or a second edge of an
+ * opening already told). A rule that names an edge refuses `'neither'`.
+ */
+export type NcSensorRaised = boolean | 'neither'
 
 function normaliseKind(kind: string): string {
   return kind.trim().toLowerCase()
 }
 
+function fieldOf(value: Readonly<Record<string, unknown>>, field: string): unknown {
+  return Object.entries(value).find(([key]) => key === field)?.[1]
+}
+
+function raisedByWord(words: NcSensorRaisedWords, word: unknown): NcSensorRaised {
+  if (typeof word !== 'string') return 'neither'
+  if (words.raised.includes(word)) return true
+  return words.cleared.includes(word) ? false : 'neither'
+}
+
 /**
- * true = the sensor is raised (water, smoke, open, tampered…), false = it
- * cleared, undefined = this kind has no raise or the slice cannot say.
+ * true = the sensor is raised (water, smoke, open, tampered, unlocked…), false = it
+ * cleared, `'neither'` = a lock word that is no edge (see the header), undefined = this
+ * kind has no raise or a boolean slice cannot say.
  */
 export function sensorRaisedOf(
   kind: string,
   value: Readonly<Record<string, unknown>> | null,
-): boolean | undefined {
+): NcSensorRaised | undefined {
+  const key = normaliseKind(kind)
+  const words = NC_SENSOR_RAISED_WORDS_BY_KIND[key]
+  if (words !== undefined) {
+    return raisedByWord(words, value === null ? undefined : fieldOf(value, words.field))
+  }
   if (value === null) return undefined
-  const field = NC_SENSOR_RAISED_FIELD_BY_KIND[normaliseKind(kind)]
+  const field = NC_SENSOR_RAISED_FIELD_BY_KIND[key]
   if (field === undefined) return undefined
-  const raw = Object.entries(value).find(([key]) => key === field)?.[1]
+  const raw = fieldOf(value, field)
   return typeof raw === 'boolean' ? raw : undefined
 }
 
@@ -87,6 +134,16 @@ export function sensorTransitionOffered(sensorKinds: readonly string[] | undefin
   return sensorKinds.every((kind) => NC_SENSOR_TRANSITION_KINDS.includes(normaliseKind(kind)))
 }
 
+/**
+ * Do the chosen kinds read as a lock? Both editors then name the choices "opens" / "locks"
+ * instead of "starts" / "finishes": nobody says a lock starts. A mixed rule (lock + contact)
+ * keeps the generic words, and the per-kind meanings say what they are for each.
+ */
+export function sensorTransitionReadsAsLock(sensorKinds: readonly string[] | undefined): boolean {
+  if (sensorKinds === undefined || sensorKinds.length === 0) return false
+  return sensorKinds.every((kind) => normaliseKind(kind) === 'lock')
+}
+
 /** What an editor tells the operator when it is about to prune the choice. */
 export const NC_SENSOR_TRANSITION_UNSUPPORTED_REASON =
-  'Only a sensor that raises and clears (water, smoke, gas, CO, vibration, tamper, motion, contact) or an appliance cycle (started / finished) can fire on one edge. Pick only such sensor kinds, or the rule fires on every change.'
+  'Only a sensor that raises and clears (water, smoke, gas, CO, vibration, tamper, motion, contact), a lock (opened / locked) or an appliance cycle (started / finished) can fire on one edge. Pick only such sensor kinds, or the rule fires on every change.'

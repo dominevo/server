@@ -390,7 +390,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.dropReason.occupancy.source':
     'An occupancy edge is always produced by the pipeline, so any other source can never match and “pipeline” narrows nothing.',
   'v2.nc.rules.editor.dropReason.sensor.sensorTransition':
-    'Only a sensor that raises and clears (water, smoke, gas, CO, vibration, tamper, motion, contact) or an appliance cycle (started / finished) can fire on one edge. Pick only such sensor kinds, or the rule fires on every change.',
+    'Only a sensor that raises and clears (water, smoke, gas, CO, vibration, tamper, motion, contact), a lock (opened / locked) or an appliance cycle (started / finished) can fire on one edge. Pick only such sensor kinds, or the rule fires on every change.',
   'v2.nc.rules.editor.dropReason.sound.classes':
     'A sound rule fires on what the camera HEARD. Its subject carries no detection, so this condition can never match one — name the sounds in the Sound condition instead.',
   'v2.nc.rules.editor.dropReason.sound.classesExclude':
@@ -607,6 +607,14 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     'Back to dry, smoke gone, a contact closing — never the alert itself.',
   'v2.nc.rules.editor.sensorTransition.hint.raised':
     'Water detected, smoke, a contact opening — never the return to normal.',
+  'v2.nc.rules.editor.sensorTransition.lock.both': 'It opens and when it locks',
+  'v2.nc.rules.editor.sensorTransition.lock.cleared': 'Only when it locks',
+  'v2.nc.rules.editor.sensorTransition.lock.hint.both': 'Every change: opened, and locked again.',
+  'v2.nc.rules.editor.sensorTransition.lock.hint.cleared':
+    'The lock is locked — never when it is opened.',
+  'v2.nc.rules.editor.sensorTransition.lock.hint.raised':
+    'Unlocked, or the latch released — one notification per opening, never when it locks.',
+  'v2.nc.rules.editor.sensorTransition.lock.raised': 'Only when it opens',
   'v2.nc.rules.editor.sensorTransition.neverFires':
     'This rule belongs to the alarm, and an alarm rule fires only when an opening OPENS. Set to “only when it clears”, it can never fire.',
   'v2.nc.rules.editor.sensorTransition.raised': 'Only when it triggers',

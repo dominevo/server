@@ -1266,6 +1266,8 @@
   "sensorTransition.flood.starts": "acqua rilevata",
   "sensorTransition.gas.finishes": "gas scomparso",
   "sensorTransition.gas.starts": "gas rilevato",
+  "sensorTransition.lock.finishes": "viene chiusa a chiave",
+  "sensorTransition.lock.starts": "viene aperta",
   "sensorTransition.motion-sensor.finishes": "movimento terminato",
   "sensorTransition.motion-sensor.starts": "movimento rilevato",
   "sensorTransition.smoke.finishes": "fumo scomparso",

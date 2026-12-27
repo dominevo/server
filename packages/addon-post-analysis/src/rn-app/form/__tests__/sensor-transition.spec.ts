@@ -124,6 +124,30 @@ describe('the choices', () => {
   })
 })
 
+describe('a rule about locks only reads "opens" / "locks" (planning#1683)', () => {
+  it('is offered, in the words of a lock even when the hub serves the generic ones', () => {
+    expect(conditionSupportedByRule('sensorTransition', { sensorKinds: ['lock'] })).toBe(true)
+    const choices = sensorTransitionChoices(DESCRIPTOR.options, ['lock'])
+    expect(choices.map((c) => c.value)).toEqual(['', 'raised', 'cleared'])
+    expect(choices.map((c) => c.fallbackLabel)).toEqual([
+      'It opens and when it locks',
+      'Only when it opens',
+      'Only when it locks',
+    ])
+    for (const { labelKey, hintKey } of choices) {
+      for (const key of [labelKey, hintKey]) {
+        expect(lookupLocale(enLocale, key), `en ${key}`).toBeTruthy()
+        expect(lookupLocale(itLocale, key), `it ${key}`).toBeTruthy()
+      }
+    }
+  })
+
+  it('keeps the generic words beside another kind', () => {
+    const mixed = sensorTransitionChoices(DESCRIPTOR.options, ['lock', 'contact'])
+    expect(mixed[1]?.fallbackLabel).toBe('Only when it triggers')
+  })
+})
+
 describe('pruned on save, with the reason', () => {
   it('kept on a sensor rule whose kinds all raise', () => {
     const input = formToInput(sensorForm({ sensorKinds: ['flood'], sensorTransition: 'raised' }), {

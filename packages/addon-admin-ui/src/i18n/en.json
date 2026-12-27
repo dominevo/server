@@ -12957,7 +12957,10 @@
       "imageClean": "Clean scene",
       "imageCleanDesc": "The whole scene at the moment of the event, with nothing drawn on it.",
       "imageNone": "No image",
-      "imageNoneDesc": "Send the notification with no image."
+      "imageNoneDesc": "Send the notification with no image.",
+      "stLockBoth": "When it opens and when it locks",
+      "stLockRaised": "Only when it opens",
+      "stLockCleared": "Only when it locks"
     },
     "notificationRuleActions": {
       "onActivationTitle": "On activation",

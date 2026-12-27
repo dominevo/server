@@ -761,6 +761,28 @@ export const NC_SENSOR_TRANSITION_OPTIONS: readonly {
   },
 ]
 
+/** The same choices in a lock's words ("opens" / "locks"), for a rule about locks only. */
+export const NC_LOCK_TRANSITION_OPTIONS: typeof NC_SENSOR_TRANSITION_OPTIONS = [
+  {
+    value: '',
+    get label() {
+      return i18n.t('helpers.ruleFormParsers.stLockBoth')
+    },
+  },
+  {
+    value: 'raised',
+    get label() {
+      return i18n.t('helpers.ruleFormParsers.stLockRaised')
+    },
+  },
+  {
+    value: 'cleared',
+    get label() {
+      return i18n.t('helpers.ruleFormParsers.stLockCleared')
+    },
+  },
+]
+
 /** A select's raw string back to the condition value; `''` and unknown → absent. */
 export function parseSensorTransition(value: string): NcSensorTransition | undefined {
   return value === 'raised' || value === 'cleared' ? value : undefined

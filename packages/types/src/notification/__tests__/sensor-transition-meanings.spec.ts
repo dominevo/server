@@ -30,6 +30,10 @@ describe('NC_SENSOR_TRANSITION_MEANINGS', () => {
     expect(co && italian.text(co.starts)).toBe('monossido rilevato')
     const cycle = sensorTransitionMeaning('appliance-cycle')
     expect(cycle && italian.text(cycle.finishes)).toBe('il ciclo è terminato')
+    const lock = sensorTransitionMeaning('lock')
+    expect(lock?.starts.en).toBe('opened')
+    expect(lock?.finishes.en).toBe('locked')
+    expect(lock && italian.text(lock.finishes)).toBe('viene chiusa a chiave')
   })
 
   it('has no entry for a kind that has no raise', () => {

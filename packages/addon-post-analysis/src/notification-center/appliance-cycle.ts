@@ -15,7 +15,7 @@
  * to the energy fragment).
  */
 
-import type { NcApplianceCycleFloor } from '@dominevo/types'
+import type { NcApplianceCycleFloor, NcSensorRaised } from '@dominevo/types'
 import type { NcTextCatalog } from './text-catalog.js'
 
 export interface NcApplianceCycleFacts {
@@ -122,7 +122,7 @@ export interface NcApplianceCycleSubject {
   readonly sourceDeviceId?: number
   readonly linkedSensorId?: number
   readonly sensorKind?: string
-  readonly sensorRaised?: boolean
+  readonly sensorRaised?: NcSensorRaised
 }
 
 /** The finished-cycle marker a row carries: the appliance, and the rule's own floor when it states one. */
@@ -161,7 +161,7 @@ export function sensorOf(
     readonly linkedSensorId?: number
     readonly source?: string
     readonly sensorKind?: string
-    readonly sensorRaised?: boolean
+    readonly sensorRaised?: NcSensorRaised
   },
   nameOf: (deviceId: number) => string | undefined,
 ): { readonly sensor?: { readonly deviceId: number; readonly name: string } } {

@@ -67,6 +67,7 @@ import {
   ruleBelongsToAlarm,
   ruleKindOf,
   sensorTransitionMeaning,
+  sensorTransitionReadsAsLock,
   sensorTransitionNeverFires,
   systemFamilyOfKind,
   vocabTextFor,
@@ -130,6 +131,7 @@ import {
   conditionSupportedByRule,
   descriptorOptions,
   NC_PACKAGE_PHASE_OPTIONS,
+  NC_LOCK_TRANSITION_OPTIONS,
   NC_SENSOR_TRANSITION_OPTIONS,
   NC_SOURCE_OPTIONS,
   parseSensorTransition,
@@ -706,10 +708,10 @@ function ConditionWidget({
           <div className="flex items-center gap-2">
             <Select
               value={conditions[key] ?? ''}
-              options={descriptorOptions(descriptor, NC_SENSOR_TRANSITION_OPTIONS).map((o) => ({
-                value: o.value,
-                label: o.label,
-              }))}
+              options={(sensorTransitionReadsAsLock(conditions.sensorKinds)
+                ? NC_LOCK_TRANSITION_OPTIONS
+                : descriptorOptions(descriptor, NC_SENSOR_TRANSITION_OPTIONS)
+              ).map((o) => ({ value: o.value, label: o.label }))}
               onChange={(e) => onFieldChange(key, parseSensorTransition(e.target.value))}
             />
             <SensorTransitionInfo kinds={conditions.sensorKinds ?? []} />

@@ -29,6 +29,7 @@ import type {
   NcRule,
   NcRuleInput,
   NcRuleKind,
+  NcSensorRaised,
   NcSystemEventCondition,
   NcSystemEventFilterKey,
   NcSystemEventKind,
@@ -46,6 +47,7 @@ import type {
 import { mayKnowGate } from './service-value-privacy.js'
 import { lockMethodMatches, lockUserMatches, serviceGateOf } from '@dominevo/types'
 import { eventPrincipalOf, lockPrincipalOf } from './lock-principal.js'
+import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import type { NcAudienceConcern } from './audience/concerns.js'
@@ -600,8 +602,11 @@ export interface NcRuleSubject {
   /** DEVICE-EVENT: true = a boolean sensor went HIGH (water, smoke, open…),
    *  false = it cleared (D640, `@dominevo/types` → `sensorRaisedOf`). Absent
    *  for a kind with no raise and for an unreadable slice — a
-   *  `sensorTransition` condition then PASSES (never silence on a bad read). */
-  readonly sensorRaised?: boolean
+   *  `sensorTransition` condition then PASSES (never silence on a bad read).
+   *  `'neither'` is a LOCK that did not open and did not lock (in motion, jammed,
+   *  unreadable), or the second edge of an opening already told: a
+   *  `sensorTransition` condition REFUSES it (planning#1683). */
+  readonly sensorRaised?: NcSensorRaised
   /** DEVICE-EVENT: the word the sensor moved to (`unlocked`, `open`, `raised`…) —
    *  what an alarm sentence tells beside the device's name. Absent when unreadable. */
   readonly sensorState?: string
@@ -825,13 +830,19 @@ export function subjectFromSensorEvent(
   ev: SensorEvent,
   markerTrackId?: string,
   linked?: NcSensorLinkedSubject,
+  edge?: NcSensorEdgeFacts,
 ): NcRuleSubject {
   const eventType = readSensorEventType(ev.value)
   // Read off THIS row's slice, so every camera row of one change (and the
   // unowned-sensor subject built from this one) answers the same edge.
   const sensorEdge = sensorEdgeOf(ev.kind, ev.value)
-  const sensorRaised = sensorRaisedOf(ev.kind, ev.value)
-  const sensorState = sensorStateWordOf(ev.kind, ev.value, sensorRaised)
+  const moved = sensorRaisedOf(ev.kind, ev.value)
+  const sensorState = sensorStateWordOf(
+    ev.kind,
+    ev.value,
+    typeof moved === 'boolean' ? moved : undefined,
+  )
+  const sensorRaised: NcSensorRaised | undefined = edge?.repeated === true ? 'neither' : moved
   const lockPrincipal = lockPrincipalOf(ev.kind, ev.value, ev.timestamp)
   const eventPrincipal = eventPrincipalOf(ev.value)
   return {
@@ -879,6 +890,21 @@ export function subjectFromSensorEvent(
 }
 
 /**
+ * True when this match is a clear / leave edge — the subject for `onTriggerOff`.
+ * Raise / enter / ordinary matches use `onTrigger`.
+ *
+ * A lock that locks stays an ORDINARY match: its rules ran `onTrigger` on every word before a
+ * lock had an edge (planning#1683), and a rule that asks for the locking edge means it as its
+ * trigger.
+ */
+export function isTriggerOffSubject(
+  subject: Pick<NcRuleSubject, 'sensorRaised' | 'sensorKind' | 'occupancy'>,
+): boolean {
+  if (subject.sensorRaised === false && subject.sensorKind !== 'lock') return true
+  return subject.occupancy !== undefined && subject.occupancy.occupied === false
+}
+
+/**
  * Build the subject for a sensor no camera takes a row for (D630 §6): the
  * sensor is its own device (`deviceId === sourceDeviceId`, so no
  * `sourceDeviceId` field) and there is no marker track — nothing owns a frame
@@ -887,8 +913,12 @@ export function subjectFromSensorEvent(
 export function subjectFromUnownedSensorEvent(
   ev: SensorEvent,
   linkedCameraIds: readonly number[],
+  edge?: NcSensorEdgeFacts,
 ): NcRuleSubject {
-  return { ...subjectFromSensorEvent(ev), linkedCameraIds: [...linkedCameraIds] }
+  return {
+    ...subjectFromSensorEvent(ev, undefined, undefined, edge),
+    linkedCameraIds: [...linkedCameraIds],
+  }
 }
 
 /**
@@ -1452,7 +1482,7 @@ function zonesVisitedBy(subject: NcRuleSubject): ReadonlySet<string> {
 export function deviceEventRuleMayFireOnKind(
   rule: NcEvaluableRule,
   sensorKind: string,
-  sensorRaised?: boolean,
+  sensorRaised?: NcSensorRaised,
 ): boolean {
   const c = rule.conditions
   if (c.occupancy !== undefined) return false
@@ -1469,11 +1499,12 @@ export function deviceEventRuleMayFireOnKind(
  * Does a rule's `sensorTransition` refuse this edge? Only a KNOWN edge can be
  * refused: `sensorRaised === undefined` (a kind with no raise, an unreadable
  * slice) always passes — a flood rule never goes silent on a bad read (D640).
+ * `'neither'` equals neither choice, so it is always refused (a lock, planning#1683).
  * The ONE predicate {@link evaluateRule} and the capture gate both ask.
  */
 function sensorTransitionRefuses(
   transition: NcConditions['sensorTransition'],
-  sensorRaised: boolean | undefined,
+  sensorRaised: NcSensorRaised | undefined,
 ): boolean {
   if (transition === undefined || sensorRaised === undefined) return false
   return sensorRaised !== (transition === 'raised')

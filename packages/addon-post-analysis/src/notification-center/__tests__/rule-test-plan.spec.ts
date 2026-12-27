@@ -103,13 +103,15 @@ describe('planRuleTest — the planned event fires its own rule', () => {
   })
 
   it.each([
-    [undefined, true],
-    ['raised', true],
-    ['cleared', false],
-  ] as const)('fires a sensor rule with sensorTransition %s on a subject that SAYS which edge (D640)', (sensorTransition, raised) => {
+    ['flood', undefined, true],
+    ['flood', 'raised', true],
+    ['flood', 'cleared', false],
+    ['lock', 'raised', true],
+    ['lock', 'cleared', false],
+  ] as const)('fires a %s rule with sensorTransition %s on a subject that SAYS which edge (D640)', (kind, sensorTransition, raised) => {
     const r = rule('device-event', {
       devices: [CAM],
-      sensorKinds: ['flood'],
+      sensorKinds: [kind],
       ...(sensorTransition !== undefined ? { sensorTransition } : {}),
     })
     const plan = planRuleTest({ rule: r, now: NOW, fallbackDeviceId: CAM })

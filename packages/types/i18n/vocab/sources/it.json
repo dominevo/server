@@ -1322,6 +1322,8 @@
   "sensorTransition.flood.starts": "dd6f8bfe",
   "sensorTransition.gas.finishes": "0ffe2a91",
   "sensorTransition.gas.starts": "9ce42d98",
+  "sensorTransition.lock.finishes": "ce164093",
+  "sensorTransition.lock.starts": "c8f069e0",
   "sensorTransition.motion-sensor.finishes": "4e779c8e",
   "sensorTransition.motion-sensor.starts": "0250b3e3",
   "sensorTransition.smoke.finishes": "6f28eadd",

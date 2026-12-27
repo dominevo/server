@@ -937,6 +937,25 @@ it as permanent is how the NC dead-lettered 36 of 36 notifications and delivered
 nothing for weeks — the catalog was empty because a collection cap did not fan
 out from a forked addon, and every row was destroyed on the first attempt.
 
+## "Tell me when a lock is opened" — a lock has an edge too (planning#1683)
+
+`sensorTransition` covers the `lock` kind: `'raised'` fires when it OPENS (`unlocked`, or the
+released latch `door-open`), `'cleared'` when it LOCKS (`locked`), absent on every word, as before.
+The words live in `NC_SENSOR_RAISED_WORDS_BY_KIND` beside the boolean table of `sensor-raised.ts`,
+and both editors say "opens" / "locks" when the rule is about locks only.
+
+- **A lock fails CLOSED.** `locking`, `unlocking`, `jammed`, an unknown word and an unreadable
+  slice are `'neither'`, refused by a rule that names an edge. The safety sensors keep the opposite
+  stance (an unreadable flood still notifies): a missed flood is a flood, while "opened" sent for a
+  bolt that jammed is a false statement about who came in.
+- **One opening, one notification.** A lock can report one opening as several words (`door-open`,
+  then `unlocked`). The transition gate remembers the side each lock last settled on
+  (`lock-opening-memory.ts`) and hands the later edges over as `repeated`, which the subject reads
+  as `'neither'`. The latch pulled more than 30 s after an unlock is somebody opening again. Rows,
+  and rules that name no edge, still get every word.
+- **Actions.** The locking edge runs `onTrigger`, never `onTriggerOff`: that is what lock rules did
+  before they had an edge. The alarm reads its own `sensorEdge`, untouched.
+
 ## Who operated a lock — `lockUsers`, `lockMethods` (planning#1234)
 
 A lock names who acted on it in the slice's `lastOperation` (a `DevicePrincipal`). Two conditions

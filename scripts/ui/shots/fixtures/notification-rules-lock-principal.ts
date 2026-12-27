@@ -37,6 +37,7 @@ export default defineFixtures({
           media: { image: 'clean' },
           conditions: {
             sensorKinds: ['lock'],
+            sensorTransition: 'raised',
             devices: [941],
             lockUsers: [{ name: 'Alice' }, { name: 'Guest keypad' }],
             lockMethods: ['pin', 'fingerprint'],
@@ -59,6 +60,21 @@ export default defineFixtures({
           operator: 'in',
           appliesTo: ['device-event'],
           phase: 'P1',
+        },
+        {
+          id: 'sensorTransition',
+          group: 'device',
+          label: 'Notify when',
+          valueType: 'sensorTransition',
+          options: [
+            { value: '', label: 'When it starts and when it finishes' },
+            { value: 'raised', label: 'Only when it starts' },
+            { value: 'cleared', label: 'Only when it finishes' },
+          ],
+          operator: 'in',
+          appliesTo: ['device-event'],
+          phase: 'P2',
+          description: 'Fire on one edge of a sensor.',
         },
         {
           id: 'lockUsers',

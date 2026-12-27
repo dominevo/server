@@ -593,3 +593,89 @@ describe('SensorTransitionGate — enum-sensor (planning#396)', () => {
     expect(g.observe(ENUM, 'enum-sensor', enumSlice('heating'))).toEqual({ changed: true })
   })
 })
+
+/**
+ * One opening of a lock can arrive as several edges (planning#1683): a badge pulls the latch
+ * (`door-open`) and the latch falls back (`unlocked`). Every edge is still a change - a row, a
+ * rule that names no edge - but only the first one is THE opening.
+ */
+describe('SensorTransitionGate - one opening of a lock is told once', () => {
+  const LOCK = 902
+  const at = (seconds: number) => STARTED_AT + seconds * 1000
+  const walk = (g: SensorTransitionGate, steps: readonly (readonly [string, number])[]) =>
+    steps.map(([state, seconds]) =>
+      g.observe(LOCK, 'lock-control', { state, lastChangedAt: at(seconds) }),
+    )
+  /** A gate that has seen the lock locked, for hours. */
+  const lockedGate = () => {
+    const g = gate()
+    walk(g, [['locked', -3600]])
+    return g
+  }
+  const NEW = { changed: true }
+  const REPEATED = { changed: true, repeated: true }
+
+  it('the latch and its fall back are one opening', () => {
+    expect(
+      walk(lockedGate(), [
+        ['door-open', 10],
+        ['unlocked', 13],
+      ]),
+    ).toEqual([NEW, REPEATED])
+  })
+
+  it('unlocked, then the latch at once, is one opening', () => {
+    expect(
+      walk(lockedGate(), [
+        ['unlocked', 10],
+        ['door-open', 11],
+        ['unlocked', 14],
+      ]),
+    ).toEqual([NEW, REPEATED, REPEATED])
+  })
+
+  it('a motion or a fault in between does not make it a second opening', () => {
+    expect(
+      walk(lockedGate(), [
+        ['unlocked', 10],
+        ['unlocking', 11],
+        ['unlocked', 12],
+        ['jammed', 13],
+        ['unlocked', 14],
+      ]),
+    ).toEqual([NEW, NEW, REPEATED, NEW, REPEATED])
+  })
+
+  it('locking in between makes it a new opening, and a new lock', () => {
+    expect(
+      walk(lockedGate(), [
+        ['unlocked', 10],
+        ['locking', 20],
+        ['locked', 21],
+        ['unlocked', 30],
+      ]),
+    ).toEqual([NEW, NEW, NEW, NEW])
+  })
+
+  it('the latch pulled long after an unlock is somebody opening the door again', () => {
+    expect(
+      walk(lockedGate(), [
+        ['unlocked', 10],
+        ['door-open', 300],
+        ['unlocked', 303],
+      ]),
+    ).toEqual([NEW, NEW, REPEATED])
+  })
+
+  it('an opening from before this process counts: its fall back is not a new one', () => {
+    const g = gate()
+    walk(g, [['door-open', -5]])
+    expect(walk(g, [['unlocked', 2]])).toEqual([REPEATED])
+  })
+
+  it('a placeholder slice is not remembered as a side', () => {
+    const g = gate(STARTED_AT + 11_000)
+    g.observe(LOCK, 'lock-control', { state: 'unlocked', lastChangedAt: 0 })
+    expect(walk(g, [['unlocked', 10]])).toEqual([NEW])
+  })
+})

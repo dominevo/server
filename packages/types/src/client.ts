@@ -202,6 +202,7 @@ export {
   searchIcons,
   sensorTransitionNeverFires,
   sensorTransitionOffered,
+  sensorTransitionReadsAsLock,
   sensorDwellOffered,
   sensorLevelOf,
   stepActuatesAlarmPanel,

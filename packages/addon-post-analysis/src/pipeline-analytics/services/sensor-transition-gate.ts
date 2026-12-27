@@ -168,6 +168,9 @@ import {
   type SensorEdgeIgnoreReason,
 } from '@dominevo/types'
 import { CAP_ADVANCE_FIELDS } from '@dominevo/types/addon'
+import { LockOpeningMemory } from './lock-opening-memory.js'
+
+const LOCK_CAP = 'lock-control'
 
 /**
  * Caps whose level is a string word rather than a boolean: cap → slice field.
@@ -175,7 +178,7 @@ import { CAP_ADVANCE_FIELDS } from '@dominevo/types/addon'
  */
 const WORD_LEVEL_FIELD: Readonly<Record<string, string>> = {
   cover: 'state',
-  'lock-control': 'state',
+  [LOCK_CAP]: 'state',
 }
 
 /**
@@ -216,7 +219,7 @@ const UNSTAMPED_WORD_FIELD: Readonly<Record<string, string>> = {
 /** The word a word-level cap rests in — its `false`, for the first-sighting rule. */
 const WORD_LEVEL_INACTIVE: Readonly<Record<string, string>> = {
   cover: 'closed',
-  'lock-control': 'locked',
+  [LOCK_CAP]: 'locked',
 }
 
 /**
@@ -264,12 +267,14 @@ export interface SensorLevelSeed {
 /**
  * Whether one slice carried a real transition.
  *
- * `changed: true` carries nothing else on purpose: the caller already holds the
+ * `changed: true` carries no value on purpose: the caller already holds the
  * slice, and a second copy of the value here would be a field somebody
- * eventually branches on instead of reading the cap's own contract.
+ * eventually branches on instead of reading the cap's own contract. The one
+ * fact it does carry is the one no slice can tell: `repeated`, a lock edge of
+ * an opening already told (`lock-opening-memory.ts`).
  */
 export type SensorTransitionVerdict =
-  | { readonly changed: true }
+  | { readonly changed: true; readonly repeated?: true }
   | { readonly changed: false; readonly reason: SensorTransitionIgnoreReason }
 
 /** One `(device, cap, reason)` bucket of the window's drops. */
@@ -315,6 +320,8 @@ export class SensorTransitionGate {
   private readonly lastValues = new Map<string, boolean>()
   /** Last observed word of a word-level cap, keyed by `${deviceId}:${capName}`. */
   private readonly lastWords = new Map<string, string>()
+  /** The side each lock last told: one opening can be several words. */
+  private readonly lockOpenings = new LockOpeningMemory()
   /** Highest stamp seen of an advance-derived cap, keyed by `${deviceId}:${capName}`. */
   private readonly lastStamps = new Map<string, number>()
   /** Drops since the window opened, keyed by `${deviceId}:${capName}:${reason}`. */
@@ -530,14 +537,16 @@ export class SensorTransitionGate {
     const key = `${deviceId}:${capName}`
     const prior = this.lastWords.get(key)
     this.lastWords.set(key, raw)
-    if (prior === undefined) return this.firstWordSighting(deviceId, capName, slice, raw)
     if (prior === raw) return this.drop(deviceId, capName, 'no-change')
+    // Noted for a seeded word too: an opening from before this process is an opening told.
+    const repeated = capName === LOCK_CAP && this.lockOpenings.note(deviceId, raw, stamp)
+    if (prior === undefined) return this.firstWordSighting(deviceId, capName, slice, raw)
     // A change whose own stamp predates this gate is the real word arriving after a
     // guessed or stale one (unknown → real), never an event. A genuine edge is
     // stamped after the gate began watching (planning#396).
     if (stamp < this.startedAtMs)
       return this.drop(deviceId, capName, 'baseline-seeded-stale-active')
-    return { changed: true }
+    return repeated ? { changed: true, repeated: true } : { changed: true }
   }
 
   /** A word-level cap with no change stamp: only a DIFFERENT word is a transition. */

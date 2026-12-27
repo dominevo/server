@@ -12979,7 +12979,10 @@
       "imageClean": "Scena pulita",
       "imageCleanDesc": "L'intera scena al momento dell'evento, senza nulla disegnato sopra.",
       "imageNone": "Nessuna immagine",
-      "imageNoneDesc": "Invia la notifica senza immagine."
+      "imageNoneDesc": "Invia la notifica senza immagine.",
+      "stLockBoth": "Quando si apre e quando viene chiusa a chiave",
+      "stLockRaised": "Solo quando si apre",
+      "stLockCleared": "Solo quando viene chiusa a chiave"
     },
     "notificationRuleActions": {
       "onActivationTitle": "Attivazione",
