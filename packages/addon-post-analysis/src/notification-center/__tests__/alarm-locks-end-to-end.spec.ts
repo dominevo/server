@@ -1,9 +1,8 @@
 /**
  * The alarm's own lock commands (D1296), through the REAL centre and the REAL panel.
  *
- * The case this guards: a lock that says `locked` and is not. The command moves it, the bolt meets
- * something, and within six seconds it reports `locking`, `unlocked`, `jammed`. A rule that watches
- * the same lock while armed matches every one of them. None may press the panel, run a siren
+ * The case this guards: the command moves the bolt, it meets something, and within six seconds the
+ * lock reports `locking`, `unlocked`, `jammed`. A rule that watches the same lock while armed matches every one of them. None may press the panel, run a siren
  * action or push; a door that really opens in those same seconds must.
  */
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -135,7 +134,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const state = new Map<number, NcAlarmLockReading>(
     [FRONT, BACK].map((id) => [
       id,
-      { state: 'locked', contactOpen: null, changedAt: T0 - 172_800_000, operation: null },
+      { state: 'unlocked', contactOpen: null, changedAt: T0 - 172_800_000, operation: null },
     ]),
   )
   const { ctx } = makePanelContext(config, panelLines)
@@ -363,6 +362,19 @@ describe('the siren question', () => {
     await w.run(1)
     w.lock(FRONT, 'locked')
     await w.run(15)
+    w.lock(FRONT, 'unlocked')
+    await w.run(1)
+    expect(w.panel.currentState()).toBe('triggered')
+  })
+})
+
+describe('a lock that reads locked when the alarm is armed', () => {
+  it('is sent nothing, and an unlock seconds later sets the alarm off', async () => {
+    const w = await world()
+    w.lock(FRONT, 'locked')
+    await w.panel.armWith('night')
+    await w.run(2)
+    expect(locksSent(w)).toEqual([BACK])
     w.lock(FRONT, 'unlocked')
     await w.run(1)
     expect(w.panel.currentState()).toBe('triggered')
@@ -647,17 +659,30 @@ describe('what a screen reads', () => {
     expect((await locksOf(again))?.[0]).toEqual({ deviceId: FRONT, lastFailure: null })
   })
 
-  it('a command whose outcome is not known leaves the last failure as it is', async () => {
+  it('a lock that reads locked has no failure any more: locked by hand, or found so at an arm', async () => {
     const w = await world()
     await w.panel.armWith('night')
     await w.run(1)
     await jams(w, FRONT)
+    await jams(w, BACK)
     await w.panel.disarm()
-    w.lock(FRONT, 'locked')
-    await w.run(120)
-    await w.panel.armWith('night')
     await w.run(60)
-    expect((await locksOf(w))?.[0]?.lastFailure?.reason).toBe('jammed')
+    expect((await locksOf(w))?.map((l) => l.lastFailure?.reason)).toEqual(['jammed', 'jammed'])
+    w.lock(FRONT, 'locked')
+    await w.run(1)
+    expect((await locksOf(w))?.map((l) => l.lastFailure?.reason)).toEqual([undefined, 'jammed'])
+    // This one was locked without an event: only the read of the arm sees it.
+    w.state.set(BACK, {
+      state: 'locked',
+      contactOpen: null,
+      changedAt: Date.now(),
+      operation: null,
+    })
+    w.commands.splice(0)
+    await w.panel.armWith('night')
+    await w.run(1)
+    expect(locksSent(w)).toEqual([])
+    expect((await locksOf(w))?.map((l) => l.lastFailure)).toEqual([null, null])
   })
 
   it('a panel that does not keep locks yet says nothing, not "none"', async () => {
@@ -725,7 +750,17 @@ describe('the panel around the keeper', () => {
     for (const id of [FRONT, BACK]) w.lock(id, 'locking')
     await w.run(1)
     for (const id of [FRONT, BACK]) w.lock(id, 'locked')
-    await w.run(15 * 60)
+    await w.run(16 * 60)
+    // It reads locked: the interval leaves it alone.
+    expect(locksSent(w)).toEqual([FRONT, BACK])
+    // It reads unlocked, by a change nobody was told about: one full interval later.
+    w.state.set(FRONT, {
+      state: 'unlocked',
+      contactOpen: null,
+      changedAt: Date.now(),
+      operation: null,
+    })
+    await w.run(31 * 60)
     expect(locksSent(w)).toEqual([FRONT, BACK, FRONT])
     await w.panel.disarm()
     await w.run(30 * 60)

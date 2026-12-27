@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The alarm no longer sends a lock command to a lock that already reads locked, on arming, after an opening or at an interval: on some locks that command could jam the bolt and leave the door open. A lock that reads locked no longer shows an old failure
+
 ## [0.1.113] - 2026-12-27
 
 ### Changed

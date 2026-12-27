@@ -5514,18 +5514,20 @@ switch was off now receives everything. No target ⇒ one
 
 **The locks are locked, and kept locked** ([D1296](../decisions/adr-1296-the-alarm-locks-every-lock-it-secures-and-says-when-one-did-not-lock.md)).
 `NcAlarmLockKeeper` (`alarm/alarm-lock-keeper.ts`; the decisions are pure, in
-`alarm-lock-record.ts`) sends `lock` to every lock the mode secures:
+`alarm-lock-record.ts`) sends `lock` to the locks the mode secures, and
+**never to one that reads `locked`**: on a bolt already thrown the command can end in a jam that
+leaves the door open. The state is read right before each command.
 
 | When | Sent | Not sent (one INFO line per lock, `reason`) |
 | --- | --- | --- |
-| every arm | whatever the lock reports, unknown included | `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
-| 10 s after its door closed again | once, however many openings | `locked-itself`, `jammed` |
-| every `relockEvery` minutes, when set | counted from the last command | `door-open`, `jammed` |
+| every arm | to one that reads `unlocked`, `locking`, `unlocking` or `jammed` | `locked`, `state-unknown` (a failed read too), `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
+| 10 s after its door closed again | once, however many openings; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown`, `jammed` |
+| every `relockEvery` minutes, when set | only to one that reads `unlocked`; counted from the last command, skip or unlock by a person | `locked`, `state-unknown`, `moving`, `door-open`, `jammed` |
 
 - Nothing is sent during an entry delay or a siren, nor once disarmed (`disarmed`).
 - The outcome is judged within 45 s, or at 55 s for a lock that says `locked` and never showed its
-  bolt running. One that said `locked` all along and reported nothing is `not-known`: logged, not
-  told, and the last failure stays; so is one that was `locked` and says only `locking` since. A
+  bolt running. One that was `locked` and says only `locking` since is `not-known`: logged, not
+  told, and the last failure stays. A
   lock operation the lock reports counts as its arrival. The 55 s are an assumption, not a bound a
   lock promises. A failure is one `alarm-lock-failed`, once per problem: a lock
   that becomes locked, a door that opens or a new arm starts a new one. A jammed lock gets no
@@ -5547,7 +5549,7 @@ switch was off now receives everything. No target ⇒ one
 - Persisted with the panel (`lockKeeper`): after a restart nothing is sent for 60 s, then one lock
   every 5 s. A clock set back puts nothing off: what is owed counts from the new time.
 - `live.locks` of `getAlarmConfig` gives each covered lock's `lastFailure` (reason and time; `null` =
-  none since the last command that worked; absent = not known). It survives a restart.
+  none since it was last seen `locked`; absent = not known). It survives a restart.
 - The alarm page's sensor table draws both (`alarm-lock-row.ts`, `alarm-lock-cell.tsx`): under the
   name of a lock the mode secures, a select from never to 4 hours (another stored value stays a
   choice) that writes ONE `relockEveryEdit` through the same one-write-at-a-time gate as the
@@ -5759,7 +5761,7 @@ state-word transition.
 - **Alarm named profiles + secure-on-arm.** Profiles snapshot a mode's
   membership / delays for seasonal swaps (`createAlarmProfile` family).
   Controllable openings default to **secure on arm** (close/lock when that
-  mode arms; a lock whatever it reports, D1296); opt-out is per-device `secureOnArmOff`. Exporters prefer
+  mode arms; a lock never when it already reads `locked`, D1296); opt-out is per-device `secureOnArmOff`. Exporters prefer
   `targetMode` when writing arm/disarm actions so a profile-selected mode is
   what the button arms.
 

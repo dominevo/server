@@ -22,6 +22,7 @@ export interface LockWorld {
   covered: NcAlarmCoveredDevice[]
   optedOut: number[]
   readonly minutes: Map<number, number>
+  /** What each lock reads as: `unlocked` at the start, or the alarm would leave it alone. */
   readonly reads: Map<number, NcAlarmLockRead | null>
   /** What the call answers: `ok`, an error text, or `hang`. */
   readonly answers: Map<number, string>
@@ -29,6 +30,8 @@ export interface LockWorld {
   readonly told: NcAlarmLockFailure[]
   /** Every outcome, told to anybody or not. */
   readonly verdicts: { readonly deviceId: number; readonly verdict: NcAlarmLockVerdict }[]
+  /** Each time a lock was seen locked, with no command of ours running. */
+  readonly seenLocked: number[]
   readonly lines: LockWorldLine[]
   saved: readonly unknown[]
   sentTo(deviceId: number): number
@@ -85,6 +88,7 @@ export function lockWorld(ids: readonly number[]): LockWorld {
       },
       announce: (failure) => void world.told.push(failure),
       judged: (deviceId, verdict) => void world.verdicts.push({ deviceId, verdict }),
+      readsLocked: (deviceId) => void world.seenLocked.push(deviceId),
       persist: (records) => {
         world.saved = JSON.parse(JSON.stringify(records))
       },
@@ -94,11 +98,12 @@ export function lockWorld(ids: readonly number[]): LockWorld {
     covered: ids.map((deviceId) => ({ deviceId, kind: 'lock' })),
     optedOut: [],
     minutes: new Map(),
-    reads: new Map(ids.map((id) => [id, reading('locked')])),
+    reads: new Map(ids.map((id) => [id, reading('unlocked')])),
     answers: new Map(),
     sent: [],
     told: [],
     verdicts: [],
+    seenLocked: [],
     lines,
     saved: [],
     keeper: new NcAlarmLockKeeper({
@@ -112,6 +117,7 @@ export function lockWorld(ids: readonly number[]): LockWorld {
       lock: async () => {},
       announce: () => {},
       judged: () => {},
+      readsLocked: () => {},
       persist: () => {},
     }),
     isOwn: (id, state, at = Date.now()) => world.keeper.isOwnMove(id, { kind: 'lock', state, at }),

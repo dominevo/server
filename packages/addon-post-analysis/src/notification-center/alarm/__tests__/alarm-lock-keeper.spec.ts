@@ -1,4 +1,4 @@
-import type { LockOperation } from '@dominevo/types'
+import type { LockOperation, LockState } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type LockWorld, lockWorld, reading, seconds } from './alarm-lock-world.js'
 
@@ -48,15 +48,155 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('a lock that reads locked is never commanded', () => {
+  const both = (state: 'locked' | 'unlocked'): void => {
+    for (const id of [FRONT, BACK]) w.reads.set(id, reading(state))
+  }
+
+  it('on arm: nothing sent, no window of our own, nothing told, one line with the reason', async () => {
+    both('locked')
+    w.arm()
+    await seconds(0)
+    expect(w.isOwn(FRONT, 'unlocked')).toBe(false)
+    await seconds(120)
+    expect(w.sent).toEqual([])
+    expect(w.told).toEqual([])
+    expect(w.verdicts).toEqual([])
+    expect([skips(FRONT), skips(BACK)]).toEqual([['locked'], ['locked']])
+  })
+
+  it('on arm: a lock that reads unlocked beside it is sent the command', async () => {
+    w.reads.set(FRONT, reading('locked'))
+    w.reads.set(BACK, reading('unlocked'))
+    w.arm()
+    await seconds(0)
+    expect(w.sent.map((s) => s.deviceId)).toEqual([BACK])
+  })
+
+  it('at an interval: nothing sent and no window, one line each time', async () => {
+    w.reads.set(FRONT, reading('locked'))
+    w.minutes.set(FRONT, 15)
+    w.keeper.sync(Date.now())
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await seconds(31 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(w.isOwn(FRONT, 'unlocked')).toBe(false)
+    expect(skips(FRONT)).toEqual(['locked', 'locked'])
+  })
+
+  it('after an opening: one that locked itself before the settle time is left alone', async () => {
+    both('locked')
+    w.arm()
+    await seconds(60)
+    w.sent.length = 0
+    w.moves(FRONT, 'door-open')
+    await seconds(5)
+    w.moves(FRONT, 'unlocked')
+    await seconds(4)
+    w.moves(FRONT, 'locked')
+    await seconds(60)
+    expect(w.sentTo(FRONT)).toBe(0)
+  })
+
+  it('the state is read right before the send: a dropped event does not cause a command', async () => {
+    w.reads.set(FRONT, reading('unlocked'))
+    w.minutes.set(FRONT, 15)
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await w.keeper.reconcile()
+    w.reads.set(FRONT, reading('locked', { changedAt: Date.now() }))
+    await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+  })
+})
+
+describe('the other states', () => {
+  const armedWithInterval = async (state: LockState | null): Promise<void> => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
+    w.reads.set(FRONT, reading(state))
+    w.minutes.set(FRONT, 15)
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await seconds(16 * MINUTE)
+  }
+
+  it.each([
+    'unlocked',
+    'locking',
+    'unlocking',
+    'jammed',
+  ] as const)('%s: locked on arm', async (state) => {
+    w.reads.set(FRONT, reading(state))
+    w.arm()
+    await seconds(0)
+    expect(w.sentTo(FRONT)).toBe(1)
+  })
+
+  it('unknown, or a read that failed: not sent on arm, and said', async () => {
+    w.reads.set(FRONT, reading(null))
+    w.reads.set(BACK, null)
+    w.arm()
+    await seconds(120)
+    expect(w.sent).toEqual([])
+    expect([skips(FRONT), skips(BACK)]).toEqual([['state-unknown'], ['state-unknown']])
+  })
+
+  it('a failed read right before the send is unknown, whatever was read earlier', async () => {
+    w.reads.set(FRONT, reading('unlocked'))
+    w.minutes.set(FRONT, 15)
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await w.keeper.reconcile()
+    w.reads.set(FRONT, null)
+    await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(skips(FRONT)).toEqual(['state-unknown'])
+  })
+
+  it('the interval sends to a lock that reads unlocked', async () => {
+    await armedWithInterval('unlocked')
+    expect(w.sentTo(FRONT)).toBe(1)
+  })
+
+  it.each([
+    ['locking', 'moving'],
+    ['unlocking', 'moving'],
+    ['jammed', 'jammed'],
+    [null, 'state-unknown'],
+    ['door-open', 'door-open'],
+  ] as const)('the interval does not send to one that reads %s', async (state, reason) => {
+    await armedWithInterval(state)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(skips(FRONT)).toEqual([reason])
+  })
+})
+
+describe('a lock that reads locked has no current failure', () => {
+  it('says so when it is seen locked, also with nothing kept about it; not inside a jam', async () => {
+    w.moves(FRONT, 'locked')
+    expect(w.seenLocked).toEqual([FRONT])
+    w.arm()
+    await seconds(0)
+    w.seenLocked.length = 0
+    await jams(BACK)
+    w.moves(BACK, 'locked')
+    expect(w.seenLocked).not.toContain(BACK)
+    await seconds(60)
+    await w.keeper.reconcile()
+    expect(w.seenLocked).toContain(BACK)
+  })
+})
+
 describe('on arm', () => {
-  it('sends the command to a lock that reports locked, and says so once per lock', async () => {
+  it('sends the command to every lock that is not locked, and says so once per lock', async () => {
     w.arm()
     await seconds(0)
     expect(w.sent.map((s) => s.deviceId)).toEqual([FRONT, BACK])
     const sent = w.lines.filter((l) => l.message === 'alarm lock command sent')
     expect(sent.map((l) => [l.deviceId, l.meta['why'], l.meta['state']])).toEqual([
-      [FRONT, 'arm', 'locked'],
-      [BACK, 'arm', 'locked'],
+      [FRONT, 'arm', 'unlocked'],
+      [BACK, 'arm', 'unlocked'],
     ])
   })
 
@@ -79,14 +219,6 @@ describe('on arm', () => {
     expect(w.sentTo(FRONT)).toBe(0)
     await seconds(2)
     expect(w.sentTo(FRONT)).toBe(1)
-  })
-
-  it('an unknown state and a failed read still send: unknown is neither open nor locked', async () => {
-    w.reads.set(FRONT, reading(null))
-    w.reads.set(BACK, null)
-    w.arm()
-    await seconds(0)
-    expect(w.sent.map((s) => s.deviceId)).toEqual([FRONT, BACK])
   })
 
   it('leaves out a lock the mode opted out, and says so', async () => {
@@ -141,8 +273,9 @@ describe('after an opening', () => {
     expect(w.sent.map((s) => s.deviceId)).toEqual([FRONT])
   })
 
-  it('a contact on the same device counts, even when the lock says locked throughout', async () => {
+  it('a contact on the same device counts, for a lock that reads unlocked once it is closed', async () => {
     w.contact(FRONT, true)
+    w.moves(FRONT, 'unlocked')
     await seconds(5)
     w.contact(FRONT, false)
     await seconds(11)
@@ -151,6 +284,7 @@ describe('after an opening', () => {
 
   it('two openings in quick succession give one command, after the last close', async () => {
     w.contact(FRONT, true)
+    w.moves(FRONT, 'unlocked')
     await seconds(2)
     w.contact(FRONT, false)
     await seconds(6)
@@ -162,22 +296,6 @@ describe('after an opening', () => {
     expect(w.sent).toEqual([])
     await seconds(30)
     expect(w.sentTo(FRONT)).toBe(1)
-  })
-
-  it('leaves alone a lock that locked itself, but not one that only says locked', async () => {
-    w.moves(FRONT, 'door-open')
-    w.moves(BACK, 'door-open')
-    await seconds(2)
-    w.moves(FRONT, 'unlocked')
-    w.moves(BACK, 'locked')
-    await seconds(2)
-    w.moves(FRONT, 'locking')
-    await seconds(2)
-    w.moves(FRONT, 'locked')
-    await seconds(10)
-    expect(w.sentTo(FRONT)).toBe(0)
-    expect(skips(FRONT)).toEqual(['locked-itself'])
-    expect(w.sentTo(BACK)).toBe(1)
   })
 
   it('an event that was dropped is caught by the periodic read', async () => {
@@ -264,14 +382,15 @@ describe('at an interval', () => {
   it('the door rule holds, and a purposeful unlock restarts it', async () => {
     w.minutes.set(FRONT, 15)
     w.minutes.set(BACK, 15)
+    w.reads.set(BACK, reading('locked'))
     w.arm()
     await seconds(10 * MINUTE)
     w.moves(BACK, 'unlocked')
     w.contact(FRONT, true)
     await seconds(14 * MINUTE)
-    expect([w.sentTo(FRONT), w.sentTo(BACK)]).toEqual([1, 1])
+    expect([w.sentTo(FRONT), w.sentTo(BACK)]).toEqual([1, 0])
     await seconds(2 * MINUTE)
-    expect([w.sentTo(FRONT), w.sentTo(BACK)]).toEqual([1, 2])
+    expect([w.sentTo(FRONT), w.sentTo(BACK)]).toEqual([1, 1])
   })
 
   it('a profile switch that changes the interval sends nothing now and counts from now', async () => {
@@ -299,6 +418,7 @@ describe('at an interval', () => {
 
 describe('the outcome', () => {
   it('a jam is told at once, by lock, and only once', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.minutes.set(FRONT, 15)
     w.arm()
     await seconds(0)
@@ -309,6 +429,7 @@ describe('the outcome', () => {
   })
 
   it('no automatic command reaches a jammed lock until its state changes', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.minutes.set(FRONT, 15)
     w.arm()
     await seconds(0)
@@ -319,6 +440,8 @@ describe('the outcome', () => {
     await seconds(60 * MINUTE)
     expect(w.sentTo(FRONT)).toBe(1)
     w.moves(FRONT, 'locked')
+    await seconds(MINUTE)
+    w.moves(FRONT, 'unlocked')
     await seconds(16 * MINUTE)
     expect(w.sentTo(FRONT)).toBe(2)
   })
@@ -336,6 +459,7 @@ describe('the outcome', () => {
 
   it('names each way it can fail', async () => {
     w = lockWorld([1, 2, 3, 4])
+    w.reads.set(4, reading('locked'))
     w.answers.set(1, 'refused')
     w.answers.set(2, 'hang')
     w.reads.set(1, reading('unlocked'))
@@ -352,6 +476,7 @@ describe('the outcome', () => {
   })
 
   it('repeats at the interval but tells the same problem once, until it is locked', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.reads.set(FRONT, reading('unlocked'))
     w.minutes.set(FRONT, 15)
     w.arm()
@@ -366,6 +491,7 @@ describe('the outcome', () => {
   })
 
   it('a jam after somebody locked it again is a new problem, and is told', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.minutes.set(FRONT, 15)
     w.arm()
     await seconds(0)
@@ -375,13 +501,15 @@ describe('the outcome', () => {
     w.moves(FRONT, 'locked')
     await seconds(60)
     await w.keeper.reconcile()
+    w.moves(FRONT, 'unlocked')
     const sent = w.sentTo(FRONT)
     while (w.sentTo(FRONT) === sent) await seconds(1)
     await jams(FRONT)
     expect(w.told).toHaveLength(2)
   })
 
-  it('a command that keeps failing on a lock that says locked is told once', async () => {
+  it('a command that keeps failing is told once', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.minutes.set(FRONT, 15)
     w.answers.set(FRONT, 'refused')
     w.arm()
@@ -391,19 +519,6 @@ describe('the outcome', () => {
     }
     expect(w.sentTo(FRONT)).toBe(4)
     expect(w.told).toEqual([{ deviceId: FRONT, reason: 'command-failed' }])
-  })
-
-  it('locked before and nothing reported since is "not known": no success and no failure', async () => {
-    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
-    w.arm()
-    await seconds(60)
-    expect(w.verdicts).toEqual([{ deviceId: FRONT, verdict: 'not-known' }])
-    expect(w.told).toEqual([])
-    const said = w.lines.filter((l) => l.deviceId === FRONT).map((l) => l.message)
-    expect(said).not.toContain('alarm lock command: locked')
-    expect(said).toContain(
-      'alarm lock command: not known — it was locked before, and nothing shows that it moved',
-    )
   })
 
   it('a lock that says locked at once and unlocked later did not lock', async () => {
@@ -454,9 +569,16 @@ describe('the outcome', () => {
 
   it('locked before, and only locking since: not known, and nobody is told', async () => {
     w.covered = [{ deviceId: FRONT, kind: 'lock' }]
+    w.reads.set(FRONT, reading('locked'))
     w.arm()
-    await seconds(1)
+    await seconds(5)
+    w.contact(FRONT, true)
+    await seconds(5)
+    w.contact(FRONT, false)
+    await seconds(5)
+    // It starts to lock by itself and never says more: the command leaves after the wait.
     w.moves(FRONT, 'locking')
+    while (w.sentTo(FRONT) === 0) await seconds(1)
     await seconds(50)
     expect(w.verdicts).toEqual([])
     await seconds(8)
@@ -475,6 +597,7 @@ describe('the outcome', () => {
   })
 
   it('a door opened during the wait is not a failure: it is locked again once closed', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.arm()
     await seconds(5)
     w.moves(FRONT, 'door-open')
@@ -565,6 +688,7 @@ describe('whose move it was', () => {
   })
 
   it('an unlock with a code inside the window is a person', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.arm()
     await seconds(3)
     w.moves(FRONT, 'unlocked', {
@@ -624,10 +748,8 @@ describe('whose move it was', () => {
     w.moves(FRONT, 'locked')
     await seconds(50)
     expect(w.isOwn(FRONT, 'unlocked')).toBe(true)
-    expect(w.isOwn(BACK, 'unlocked')).toBe(true)
     await seconds(6)
     expect(w.isOwn(FRONT, 'unlocked')).toBe(false)
-    expect(w.isOwn(BACK, 'unlocked')).toBe(false)
   })
 
   it('a clock set back ends the window instead of keeping it open', async () => {
@@ -712,6 +834,8 @@ describe('whose move it was', () => {
     vi.setSystemTime(Date.now() - 6 * 3_600_000)
     await seconds(60)
     w.moves(FRONT, 'locked')
+    await seconds(MINUTE)
+    w.moves(FRONT, 'unlocked')
     await seconds(16 * MINUTE)
     expect(w.sentTo(FRONT)).toBe(2)
   })
@@ -829,6 +953,7 @@ describe('mode change and restart', () => {
   })
 
   it('a command cut by a restart is judged by reading, not sent again', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.answers.set(FRONT, 'hang')
     w.arm()
     await seconds(5)
@@ -840,6 +965,7 @@ describe('mode change and restart', () => {
   })
 
   it('a jam survives the restart: no command, and not told twice', async () => {
+    w.covered = [{ deviceId: FRONT, kind: 'lock' }]
     w.minutes.set(FRONT, 15)
     w.arm()
     await seconds(0)

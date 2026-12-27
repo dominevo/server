@@ -1,11 +1,12 @@
 /**
  * Keeps the locks of an armed mode locked (D1296).
  *
- *  - on every arm, one `lock` per lock the mode secures, whatever it reports: a lock that wrongly
- *    says `locked` is exactly the one that needs it. Never when its door is KNOWN to be open.
- *    An unknown state sends too: the state is not used to decide, so unknown is read neither as
- *    open nor as secure (D49), and a closed-door refusal of the lock's own still holds;
- *  - while armed, again after every opening, and at the lock's own interval when it has one;
+ *  - NEVER a command to a lock that reads `locked`, for any reason: on a bolt that is already
+ *    thrown it can end in a jam that leaves the door open. The state is read right before the send;
+ *  - on every arm, one `lock` per lock the mode secures that reads anything else. Never when its
+ *    door is KNOWN to be open, nor when its state is unknown (a failed read included);
+ *  - while armed, again after every opening, and at the lock's own interval when it has one: the
+ *    interval only to a lock that reads `unlocked`;
  *  - each command is watched until it is locked, or judged at a bound and told, once per problem.
  *
  * It never delays or refuses the arm: every method returns at once and the work runs behind it.
@@ -71,8 +72,14 @@ export interface NcAlarmLockKeeperPorts {
   announce(failure: NcAlarmLockFailure, now: number): void
   /** Every command's outcome, told to anybody or not. */
   judged(deviceId: number, verdict: NcAlarmLockVerdict, now: number): void
+  /** It reads `locked`, with no command of ours running and no jam's own time to wait out. */
+  readsLocked(deviceId: number): void
   persist(records: readonly NcAlarmLockRecord[]): void
 }
+
+/** Is what it says now possibly still the effect of our own command? */
+const isSettling = (record: NcAlarmLockRecord): boolean =>
+  record.watch !== null || record.jammedUntil !== null
 
 export class NcAlarmLockKeeper {
   private readonly records = new Map<number, NcAlarmLockRecord>()
@@ -189,7 +196,10 @@ export class NcAlarmLockKeeper {
 
   /** One sensor event of a device, as the lock half or the contact half it carries. */
   observe(deviceId: number, change: NcAlarmLockChange, at: number): void {
-    if (!this.records.has(deviceId)) return
+    if (!this.records.has(deviceId)) {
+      if (change.state === 'locked') this.ports.readsLocked(deviceId)
+      return
+    }
     this.apply(deviceId, change, at)
     this.pump(Date.now())
   }
@@ -326,7 +336,7 @@ export class NcAlarmLockKeeper {
     this.timer.unref?.()
   }
 
-  /** Read the lock once more, then send, unless what was read says no. */
+  /** Read the lock once more, then send, unless what was read says no. A failed read says no. */
   private async dispatch(id: number, why: NcAlarmLockWhy): Promise<void> {
     this.dispatching.add(id)
     const read = await this.readInto(id)
@@ -341,13 +351,18 @@ export class NcAlarmLockKeeper {
         this.records.delete(id)
         this.logSkip(id, why, 'unreadable-and-not-known-to-be-a-lock')
       } else if (record.watch === null && phase.mode !== null && !phase.hold) {
-        this.decide(record, why, now)
+        this.decide(record, why, read !== null, now)
       }
     }
     this.pump(now)
   }
 
-  private decide(record: NcAlarmLockRecord, why: NcAlarmLockWhy, now: number): void {
+  private decide(
+    record: NcAlarmLockRecord,
+    why: NcAlarmLockWhy,
+    wasRead: boolean,
+    now: number,
+  ): void {
     const id = record.deviceId
     // The read found the door open: the command is owed until it closes.
     if (record.doorOpen) {
@@ -355,7 +370,8 @@ export class NcAlarmLockKeeper {
       this.logSkip(id, why, 'door-open')
       return
     }
-    const step = nextLockStep(record, now)
+    // Without this read, the state kept here is an older copy: unknown.
+    const step = nextLockStep(wasRead ? record : { ...record, state: null }, now)
     if (step.kind === 'skip') {
       this.records.set(id, skipLock(record, step.reason, now))
       this.logSkip(id, step.why, step.reason)
@@ -472,6 +488,9 @@ export class NcAlarmLockKeeper {
     if (before === undefined) return
     const { record, note } = observeLock(before, change, at)
     this.records.set(id, record)
+    if (change.state === 'locked' && record.state === 'locked' && !isSettling(record)) {
+      this.ports.readsLocked(id)
+    }
     if (note === null) return
     this.ports.logger.info(
       note === 'door-opened-during-command'

@@ -3815,9 +3815,10 @@ export const NcAlarmSettingsSchema = z.object({
    */
   secureOnArmOff: NcAlarmSecureOnArmOffListSchema.default([]),
   /**
-   * Per arm mode, the locks that are locked again at an interval while the mode is armed
-   * (D1296). Applies only to a lock the mode secures on arm; every such lock is locked again
-   * after each opening whether or not it is here. Absent = no lock has an interval.
+   * Per arm mode, the locks that are locked again at an interval while the mode is armed, if
+   * they read unlocked then (D1296). Applies only to a lock the mode secures on arm; every such
+   * lock is locked again after each opening whether or not it is here. Absent = no lock has an
+   * interval.
    */
   relockEvery: NcAlarmRelockEveryListSchema.optional(),
   /**
@@ -4030,8 +4031,8 @@ export type NcAlarmLockFailReason = z.infer<typeof NcAlarmLockFailReasonSchema>
 export const NcAlarmLockViewSchema = z.object({
   deviceId: z.number().int(),
   /**
-   * The last time it did not lock; null = none since the alarm last locked it. It stands until a
-   * later command of the alarm succeeds, a restart included; what the lock reads NOW is its state.
+   * The last time it did not lock; null = none since it was last seen locked. It stands until the
+   * lock reads locked again, a restart included; what the lock reads NOW is its state.
    */
   lastFailure: z
     .object({

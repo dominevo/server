@@ -1,6 +1,6 @@
 ---
 id: D1296
-title: The alarm locks every lock it secures, whatever it reports, and says when one did not lock
+title: The alarm locks what it secures unless it already reads locked, and says when one did not lock
 status: accepted
 date: 2026-12-27
 supersedes:
@@ -24,14 +24,17 @@ not `locked`. Locking for safety could set off the siren at night.
 
 ## Decision
 
-1. **On every arm the alarm sends `lock` to every lock the mode secures, whatever it reports.** The
-   state is not used to decide, so an unknown or unreadable one sends too and is read neither as
-   open nor as secure (D49). The one refusal is a door KNOWN to be open (`door-open`, or an open
-   contact on the same device); that command is owed until the door closes. Covers and switches
-   are unchanged. The arm never waits for a lock and is never refused because of one.
+1. **A lock that reads `locked` gets no command, for any reason** (amended 2026-12-27, below). The
+   state is read right before each command, not taken from an older copy. On every arm the alarm
+   sends `lock` to each lock the mode secures that reads anything else: `unlocked`, `locking`,
+   `unlocking`, `jammed`. An unknown state, a failed read included, sends nothing and is read
+   neither as open nor as secure (D49). Nor is anything sent with a door KNOWN to be open
+   (`door-open`, or an open contact on the same device); that command is owed until the door
+   closes. Covers and switches are unchanged. The arm never waits for a lock and is never refused
+   because of one.
 2. **While armed it locks again after every opening**, 10 s after the door last closed, and at an
    interval only where the operator set one (`relockEvery`, per mode and lock, 15 minutes at
-   least, off by default).
+   least, off by default). The interval sends only to a lock that reads `unlocked`.
 3. **Each command is watched until the lock is locked, or judged within 45 s**: `jammed`,
    `not-locked`, `no-answer`, `command-failed`. A lock that says `locked` without having shown its
    bolt running (`locking`, or a lock operation it reported) is judged at 55 s. That bound is an
@@ -51,7 +54,8 @@ not `locked`. Locking for safety could set off the siren at night.
    device and any word not in a list always count, whatever their timestamp. The window ends at once with a door that opens on that device or an unlock made with
    a person's credential, and 115 s after the command at the latest, whatever the clock does.
 5. **A lock is not fought.** One unlocked on purpose while armed stays unlocked until its door opens
-   and closes, or a full interval passes. One seen to lock itself after an opening is left alone.
+   and closes, or a full interval passes. One that locked itself after an opening is left alone, as any
+   lock that reads `locked`.
 6. **A provider does not announce a move that is not one.** A Matter lock reports its state only
    when it changes, so its provider writes `locking` / `unlocking` only when the lock is not
    already where the command takes it.
@@ -63,6 +67,18 @@ is in the middle of is persisted with the panel. After a restart nothing is sent
 lock every 5 s, and a command the restart cut is judged by reading, never sent again. When the
 clock is set back, what is owed and the interval count from the new time, the window of a command
 sent before it closes, and one line per lock says so.
+
+## Amendment (2026-12-27): no command to a lock that reads locked
+
+The first version sent the command on every arm, and at the interval, whatever the lock reported,
+to correct a lock that wrongly says `locked`. On real locks a command to a bolt that was already
+thrown made it jam, and the door ended UNLOCKED: the correction caused the very state it was meant
+to find. A lock whose own state is wrong is rarer than a lock that jams on a needless command, so
+the alarm now trusts `locked`.
+
+What this gives up: a lock that says `locked` and is not stays as it is, and the alarm does not
+know. The skip is one log line per lock (`reason: locked`). It opens no window of our own commands,
+so a move of that lock counts for the alarm at once, and it is never told as a failure.
 
 ## Consequences
 
@@ -86,9 +102,10 @@ sent before it closes, and one line per lock says so.
 - `alarm-lock-failed` is new, so no stored rule lists it. A rule that lists another status kind of
   the alarm hears it as a stand-in: it notifies, with the event's own words, and runs no action.
   A rule only on `alarm-pending` / `alarm-triggered` does not. When nobody is told, a WARN says so.
-- An interval costs a battery lock one motor run each time; hence off by default and the floor.
-- The last failure of each lock is kept for the screens (`live.locks` of `getAlarmConfig`) until a
-  later command succeeds. A lock that is absent there is not known, never "no failure" (D315).
+- An interval undoes, one full interval later, an unlock somebody made on purpose; hence off by
+  default and the floor.
+- The last failure of each lock is kept for the screens (`live.locks` of `getAlarmConfig`) until
+  the lock is seen `locked`, by a command or not; after a jam, only once that jam's 45 s are over. A lock that is absent there is not known, never "no failure" (D315).
 
 ## Enforcement
 

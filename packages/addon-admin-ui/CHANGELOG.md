@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Alarm page: the texts about locks say that only a lock that does not already read locked is locked
+
 ## [0.1.196] - 2026-12-27
 
 ### Changed

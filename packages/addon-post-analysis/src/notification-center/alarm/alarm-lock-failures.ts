@@ -1,6 +1,6 @@
 /**
  * The last time each lock did not lock (D1296), persisted in the panel's config for the screens.
- * Pure. A failure stands until a later command of the alarm ends with the lock locked.
+ * Pure. A failure stands until the lock is seen locked again, by a command of the alarm or not.
  */
 import { NcAlarmLockFailReasonSchema, type NcAlarmLockView } from '@dominevo/types'
 import { z } from 'zod'

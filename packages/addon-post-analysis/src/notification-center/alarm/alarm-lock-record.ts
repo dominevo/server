@@ -87,8 +87,6 @@ export const NcAlarmLockRecordSchema = z
     jammedUntil: z.number().nullable(),
     /** The people were told about this problem. */
     told: z.boolean(),
-    /** The lock's own auto-relock since the door closed. */
-    selfLock: z.enum(['none', 'moving', 'done']),
     /** No automatic command before this (the quiet time after a restart). */
     quietUntil: z.number(),
   })
@@ -116,7 +114,6 @@ export function newLockRecord(
     hold: null,
     jammedUntil: null,
     told: false,
-    selfLock: 'none',
     quietUntil: 0,
   }
 }
@@ -263,19 +260,6 @@ function merge(
   return { ...record, state, contactOpen: contact, changedAt, wasLocked, doorOpen }
 }
 
-function selfLockOf(
-  record: NcAlarmLockRecord,
-  change: NcAlarmLockChange,
-): NcAlarmLockRecord['selfLock'] {
-  const due = record.due
-  if (due === null || due.why !== 'opening') return record.selfLock
-  const operation = change.operation ?? null
-  if (operation?.operation === 'lock' && operation.at >= due.since) return 'done'
-  if (record.state === 'locking') return 'moving'
-  if (record.state === 'locked' && record.selfLock === 'moving') return 'done'
-  return record.selfLock
-}
-
 function watchAfter(
   before: NcAlarmLockRecord,
   after: NcAlarmLockRecord,
@@ -323,7 +307,6 @@ export function observeLock(
         hold: breakHold(before, now, now),
         jammedUntil: null,
         told: false,
-        selfLock: 'none',
       },
     }
   }
@@ -355,7 +338,6 @@ export function observeLock(
           ...merged,
           owed: false,
           due: { at: now + NC_LOCK_SETTLE_MS, why: 'opening', since: now },
-          selfLock: 'none',
         }
       : merged
   // An unlock from before the door closed, read only now, is how the door was opened: it is not
@@ -396,7 +378,6 @@ export function observeLock(
   const next: NcAlarmLockRecord = {
     ...settled,
     told: settled.told && !becameLocked,
-    selfLock: selfLockOf(settled, change),
     watch: watchAfter(before, settled, change, now),
     jammedUntil: jamOver ? null : settled.jammedUntil,
   }
@@ -459,7 +440,6 @@ export function startLock(
     ...record,
     due: null,
     clockAt: now,
-    selfLock: 'none',
     // A command inside the aftermath of the last one keeps that window whole.
     hold: {
       from: record.hold !== null && holdCovers(record.hold, now) ? record.hold.from : now,
@@ -480,7 +460,7 @@ export function startLock(
   }
 }
 
-export type NcAlarmLockSkip = 'door-open' | 'jammed' | 'locked-itself'
+export type NcAlarmLockSkip = 'door-open' | 'locked' | 'state-unknown' | 'jammed' | 'moving'
 
 export type NcAlarmLockStep =
   | { readonly kind: 'wait'; readonly until: number | null }
@@ -501,12 +481,15 @@ export function nextLockStep(record: NcAlarmLockRecord, now: number): NcAlarmLoc
   if (now < when) return { kind: 'wait', until: when }
   const why: NcAlarmLockWhy = due?.why ?? 'interval'
   if (record.doorOpen) return { kind: 'skip', why, reason: 'door-open' }
+  // For every reason: a command to a bolt that is already thrown can jam it and leave it open.
+  if (record.state === 'locked') return { kind: 'skip', why, reason: 'locked' }
+  if (record.state === null) return { kind: 'skip', why, reason: 'state-unknown' }
   if (why === 'arm') return { kind: 'send', why }
   if (record.jammedUntil !== null || record.state === 'jammed') {
     return { kind: 'skip', why, reason: 'jammed' }
   }
-  if (why === 'opening' && record.selfLock === 'done' && record.state === 'locked') {
-    return { kind: 'skip', why, reason: 'locked-itself' }
+  if (why === 'interval' && record.state !== 'unlocked') {
+    return { kind: 'skip', why, reason: 'moving' }
   }
   if (record.state === 'locking' && now - when < NC_LOCK_POSTPONE_MAX_MS) {
     return { kind: 'wait', until: when + NC_LOCK_POSTPONE_MAX_MS }

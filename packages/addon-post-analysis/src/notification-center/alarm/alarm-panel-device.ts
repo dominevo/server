@@ -1451,11 +1451,18 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         if (before.length === 0 && after.length === 0) return
         void this.config.set('lockFailures', [...after])
       },
+      readsLocked: (deviceId) => this.dropLockFailure(deviceId),
       persist: (records) => void this.config.set('lockKeeper', [...records]),
     })
     keeper.restore(this.config.get('lockKeeper'), now)
     this.lockKeeper = keeper
     keeper.sync(now)
+  }
+
+  private dropLockFailure(deviceId: number): void {
+    const failures = lockFailuresFromPersisted(this.config.get('lockFailures'))
+    if (!failures.some((f) => f.deviceId === deviceId)) return
+    void this.config.set('lockFailures', [...lockFailuresWithout(failures, deviceId)])
   }
 
   /** One sensor event of a covered lock, or of the contact on it. */
@@ -1849,10 +1856,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    */
   forgetDevice(deviceId: number): void {
     this.lockKeeper?.forget(deviceId)
-    const failures = lockFailuresFromPersisted(this.config.get('lockFailures'))
-    if (failures.some((f) => f.deviceId === deviceId)) {
-      void this.config.set('lockFailures', [...lockFailuresWithout(failures, deviceId)])
-    }
+    this.dropLockFailure(deviceId)
     if (!this.exclusions.forget(deviceId)) return
     this.persist()
     this.ctx.logger.info('alarm exclusion dropped — the device was deleted', {
@@ -1924,8 +1928,8 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
    * Controllable openings with secure-on-arm: fire-and-forget close/lock/off,
    * only when the arm proceeds. A refused or an overtaken arm must not slam
    * shutters. They are tolerated (default) and excluded; the exit delay gives
-   * the hardware time to move. Locks are not here: the lock keeper locks EVERY covered
-   * lock, whatever it reports (D1296).
+   * the hardware time to move. Locks are not here: the lock keeper reads each covered
+   * lock itself and locks the ones that are not locked (D1296).
    */
   private secureOpenings(mode: AlarmArmMode, openings: NcAlarmOpenings): void {
     const secureOnArmOff = this.secureOnArmOffFor(mode)
