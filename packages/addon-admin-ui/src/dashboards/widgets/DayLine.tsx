@@ -25,7 +25,7 @@ export function DayLine({ series, label, height, token, area }: DayLineProps): R
     )
   }
   if (series.status === 'denied') {
-    return <p className="text-xs text-foreground-muted">{t('dashboards.tile.unavailable')}</p>
+    return <p className="text-xs text-foreground-muted">{t('dashboards.chart.denied')}</p>
   }
   if (series.status !== 'ok' || series.points.length === 0) {
     return <p className="text-xs text-foreground-muted">{t('dashboards.chart.none')}</p>

@@ -16289,7 +16289,8 @@
     "chart": {
       "title": "{{name}}, 24 ore",
       "failed": "Non è stato possibile leggere lo storico.",
-      "none": "Per questa lettura non si conserva uno storico."
+      "none": "Per questa lettura non si conserva uno storico.",
+      "denied": "Lo storico non è disponibile per te."
     },
     "fact": {
       "temperature": "Temperatura",

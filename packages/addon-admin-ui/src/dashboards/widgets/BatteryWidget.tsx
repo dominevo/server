@@ -106,7 +106,11 @@ function BatteryTile({ status, name, look, size }: BatteryTileProps): ReactNode 
       line={oneRow && !beside && !isPending && !isUnknown ? `${value} · ${known}` : known}
       trailing={beside && !isPending && <BigValue>{value}</BigValue>}
     >
-      {isPending && <Skeleton className="absolute inset-x-3 bottom-3 h-2" />}
+      {isPending && (
+        <div className="absolute inset-x-3 bottom-3">
+          <Skeleton className="h-2 w-full" />
+        </div>
+      )}
       {!isPending && !beside && !oneRow && (
         <BigValue className="absolute inset-x-3 top-14">{value}</BigValue>
       )}
