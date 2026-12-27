@@ -10,6 +10,7 @@ import {
   ChartLine,
   Clock,
   CloudSun,
+  Lamp,
   LayoutPanelTop,
   Lightbulb,
   ListFilter,
@@ -44,6 +45,8 @@ export interface CoreOffer {
   readonly excludeTypes?: readonly string[]
   /** The picker shows the devices that have this only. */
   readonly requires?: DeviceSearchRequires
+  /** It is of a room, which is asked before it is added. */
+  readonly needsRoom?: boolean
   /** The hub gives what it draws to admins only. */
   readonly adminOnly?: boolean
 }
@@ -110,6 +113,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
   { source: 'core', id: 'computed-value', icon: Calculator, adminOnly: true },
   { source: 'core', id: 'agenda', icon: CalendarDays },
   { source: 'core', id: 'weather', icon: CloudSun },
+  { source: 'core', id: 'room-lights', icon: Lamp, needsRoom: true },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
 ]
@@ -162,6 +166,9 @@ export const needsDevice = (offer: WidgetOffer): boolean =>
     : offer.id === 'large-control' ||
       offer.id === 'large-reading' ||
       CORE_WIDGETS[offer.id].devices !== 'none'
+
+export const needsRoom = (offer: WidgetOffer): boolean =>
+  offer.source === 'core' && offer.needsRoom === true
 
 /** The id the page stores for what was added. */
 export const widgetIdOf = (offer: WidgetOffer): string =>

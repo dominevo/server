@@ -61,6 +61,8 @@ export interface LiveReadOptions {
   readonly devices: ReadonlySet<number>
   /** Two reads a change asks for are at least this far apart. */
   readonly apartMs?: number
+  /** `false` = nothing is asked, whatever happens. */
+  readonly enabled?: boolean
 }
 
 export interface LiveRead {
@@ -74,7 +76,8 @@ export interface LiveRead {
   readonly forgetNext: () => void
 }
 
-export function useLiveRead({ queryKey, read, devices, apartMs = 0 }: LiveReadOptions): LiveRead {
+export function useLiveRead(options: LiveReadOptions): LiveRead {
+  const { queryKey, read, devices, apartMs = 0, enabled = true } = options
   const queries = useQueryClient()
   const { refetch, isFetching, dataUpdatedAt } = read
   // Asked while a read is on its way: that one may have left too early, so one more follows it. It
@@ -83,10 +86,11 @@ export function useLiveRead({ queryKey, read, devices, apartMs = 0 }: LiveReadOp
   // The answer of the last read may still be on its way: how far apart counts from the question.
   const lastAsked = useRef(0)
   const reload = useCallback(() => {
+    if (!enabled) return
     lastAsked.current = Date.now()
     oneMore.current = queries.isFetching({ queryKey, exact: true }) > 0
     if (!oneMore.current) void refetch({ cancelRefetch: false })
-  }, [queries, queryKey, refetch])
+  }, [enabled, queries, queryKey, refetch])
   useEffect(() => {
     if (isFetching || !oneMore.current) return
     oneMore.current = false

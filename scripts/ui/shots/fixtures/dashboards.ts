@@ -11,6 +11,10 @@ import {
   READING_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-readings'
 import {
+  ROOM_SECTIONS,
+  ROOM_TILES,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-rooms'
+import {
   detailOf,
   garageDetail,
   lampDetail,
@@ -223,6 +227,9 @@ const ROOMS = {
   containers: [],
 }
 
+const sectionsOf = (): object =>
+  new URLSearchParams(window.location.search).get('dashboards') === 'rooms' ? ROOM_SECTIONS : ROOMS
+
 const AREAS = ROOMS.locations.map(({ id, name, icon }) => ({
   id,
   name,
@@ -353,7 +360,9 @@ const DETAILS = new Map([
 
 const TILES = new Map([
   ...DEMO_TILES,
-  ...[...LARGE_TILES, ...READING_TILES].map((tile) => [tile.authority, tile] as const),
+  ...[...LARGE_TILES, ...READING_TILES, ...ROOM_TILES].map(
+    (tile) => [tile.authority, tile] as const,
+  ),
 ])
 
 /** The automatic widgets were answered once (`?auto=stale`). */
@@ -383,7 +392,7 @@ export default defineFixtures({
       return { unchanged: false, revision: 'r1', widgets: items.map(demoAnswerOf), watch: [] }
     },
     'deviceManager.listAreas': AREAS,
-    'deviceTiles.listSections': ROOMS,
+    'deviceTiles.listSections': () => failedAs() ?? sectionsOf(),
     'deviceManager.search': search,
     // A camera with no stream: the live view opens, and stays without a picture.
     'webrtcSession.listStreams': [],

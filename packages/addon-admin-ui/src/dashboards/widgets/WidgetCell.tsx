@@ -5,7 +5,9 @@ import { ArrowUpCircle, Puzzle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutoWidgets } from '../data/auto-widgets'
+import { useFollowed } from '../data/followed'
 import { usePageTilesContext } from '../data/page-tiles'
+import { roomIdOf } from '../data/rooms'
 import type { GridSize } from '../model/layout'
 import { AddonWidget } from './AddonWidget'
 import { CellBoundary } from './CellBoundary'
@@ -47,12 +49,20 @@ function CrashedWidget({ widget, retry }: CrashedWidgetProps): ReactNode {
 /** What the hub last said of its devices: a new answer may draw what the last one could not. */
 function useAnswers(widget: DashboardWidget): readonly unknown[] {
   const { tileOf } = usePageTilesContext()
+  const { rooms } = useFollowed()
   const worked = useAutoWidgets().readOf(widget.id)
-  const tiles = widget.devices.map((id) => {
+  const roomId = roomIdOf(widget)
+  const room = roomId === undefined ? undefined : rooms.readOf(roomId)
+  const followed = room?.status === 'ok' ? room.room.deviceIds : []
+  const tiles = [...widget.devices, ...followed].map((id) => {
     const read = tileOf(id)
     return read.status === 'ok' ? read.tile : read.status
   })
-  return [...tiles, worked.status === 'ok' ? worked.answer : worked.status]
+  return [
+    ...tiles,
+    room?.status === 'ok' ? room.room : room?.status,
+    worked.status === 'ok' ? worked.answer : worked.status,
+  ]
 }
 
 export interface WidgetCellProps {

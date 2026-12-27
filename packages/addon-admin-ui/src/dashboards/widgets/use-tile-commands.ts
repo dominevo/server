@@ -61,11 +61,12 @@ const CONFIRMS: Readonly<Record<TileConfirm | 'action', string>> = {
   siren: 'dashboards.tile.confirm.siren',
 }
 
-function useSend(tile: DeviceTile): (ask: TileAsk) => Promise<TileRunResult> {
+/** Sends one command to one tile. */
+export function useSendTo(): (tile: DeviceTile, ask: TileAsk) => Promise<TileRunResult> {
   const client = useTrpcClient()
   const locale = heroLang(useTranslation().i18n.language)
   return useCallback(
-    ({ command, value }) => {
+    (tile, { command, value }) => {
       const { choiceFrom, ref, authority } = tile
       const common = { locale, ...(choiceFrom !== undefined && { choiceFrom }) }
       if (command.via === 'run') {
@@ -87,7 +88,7 @@ function useSend(tile: DeviceTile): (ask: TileAsk) => Promise<TileRunResult> {
       }
       return sendNow((signal) => client.deviceTiles.runControl.mutate(input, { signal }))
     },
-    [client, locale, tile],
+    [client, locale],
   )
 }
 
@@ -96,7 +97,8 @@ interface Problem {
   readonly tell: (text: string | null) => void
 }
 
-function useProblem(): Problem {
+/** Why something did not run, for as long as it is shown. */
+export function useProblem(): Problem {
   const [text, tell] = useState<string | null>(null)
   useEffect(() => {
     if (text === null) return undefined
@@ -107,8 +109,18 @@ function useProblem(): Problem {
 }
 
 /** `null` when it ran, else what to tell the person. */
-function refusalText(result: TileRunResult, t: TFunction): string | null {
+export function refusalText(result: TileRunResult, t: TFunction): string | null {
   return result.status === 'ok' ? null : t(REFUSALS[result.reason])
+}
+
+/** What to tell the person of a command nobody answered as asked. */
+export function failureText(error: unknown, t: TFunction): string {
+  if (isHubNotConnectedError(error)) return t('dashboards.tile.notConnected')
+  return t(
+    isCommandOutcomeUnknownError(error)
+      ? 'dashboards.tile.outcomeUnknown'
+      : 'dashboards.tile.commandFailed',
+  )
 }
 
 /** What a surface does with the answer of a command. */
@@ -135,7 +147,7 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
   const { t } = useTranslation()
   const confirm = useConfirm()
   const navigate = useNavigate()
-  const send = useSend(tile)
+  const send = useSendTo()
   const { replace, settle, reload, connected } = effects
   const { text: problem, tell } = useProblem()
   const [running, setRunning] = useState(0)
@@ -145,7 +157,7 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
     async (ask: TileAsk): Promise<string | null> => {
       setRunning((n) => n + 1)
       try {
-        const result = await send(ask)
+        const result = await send(tile, ask)
         const refused = refusalText(result, t)
         if (result.status === 'refused') reload()
         else {
@@ -154,19 +166,14 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
         }
         return refused
       } catch (error) {
-        if (isHubNotConnectedError(error)) return t('dashboards.tile.notConnected')
         // The command may have run: what is shown is read again, not guessed.
-        settle()
-        return t(
-          isCommandOutcomeUnknownError(error)
-            ? 'dashboards.tile.outcomeUnknown'
-            : 'dashboards.tile.commandFailed',
-        )
+        if (!isHubNotConnectedError(error)) settle()
+        return failureText(error, t)
       } finally {
         setRunning((n) => n - 1)
       }
     },
-    [send, t, reload, replace, settle],
+    [send, tile, t, reload, replace, settle],
   )
 
   const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])

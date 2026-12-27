@@ -13,7 +13,15 @@ import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
 import { CORE_WIDGETS } from '../widgets/registry'
-import { needsDevice, offerOf, sizeOf, startConfigOf, type WidgetOffer, widgetIdOf } from './offers'
+import {
+  needsDevice,
+  needsRoom,
+  offerOf,
+  sizeOf,
+  startConfigOf,
+  type WidgetOffer,
+  widgetIdOf,
+} from './offers'
 import type { Editor } from './use-editor'
 
 /** `sectionId` is null when the person did not say which section. */
@@ -27,6 +35,9 @@ export type AddStep =
   | { readonly kind: 'catalogue'; readonly sectionId: string | null }
   | { readonly kind: 'device'; readonly offer: WidgetOffer; readonly place: AddPlace }
   | { readonly kind: 'content'; readonly widget: DashboardWidget; readonly place: AddPlace }
+  /** Which room a widget is of. */
+  | { readonly kind: 'widget-room'; readonly offer: WidgetOffer; readonly place: AddPlace }
+  /** Which room a section is made from. */
   | { readonly kind: 'room' }
   | { readonly kind: 'section' }
 
@@ -44,6 +55,7 @@ export interface Additions {
   readonly pickDevice: (deviceId: number, type?: string) => void
   /** The widget of the `content` step as it was set. */
   readonly addFilled: (widget: DashboardWidget, size: GridSize) => void
+  readonly pickWidgetRoom: (room: TileLocation) => void
   readonly askRoom: () => void
   readonly pickRoom: (room: TileLocation, sections: TileSections) => void
   readonly askSection: () => void
@@ -126,6 +138,7 @@ export function useAdditions(
       const config = startConfigOf(offer)
       if (config) setStep({ kind: 'content', widget: widgetOf(offer, [], config), place })
       else if (needsDevice(offer)) setStep({ kind: 'device', offer, place })
+      else if (needsRoom(offer)) setStep({ kind: 'widget-room', offer, place })
       else add(offer, place, [])
     },
     [add],
@@ -142,6 +155,12 @@ export function useAdditions(
   )
   const pickDevice = (deviceId: number, type?: string): void => {
     if (step?.kind === 'device') add(step.offer, step.place, [deviceId], type)
+  }
+
+  const pickWidgetRoom = ({ id }: TileLocation): void => {
+    if (step?.kind !== 'widget-room') return
+    const { offer, place } = step
+    addWidget(widgetOf(offer, [], { roomId: id }), place, sizeOf(offer))
   }
 
   const addFilled = (widget: DashboardWidget, size: GridSize): void => {
@@ -180,6 +199,7 @@ export function useAdditions(
     drop,
     pickDevice,
     addFilled,
+    pickWidgetRoom,
     askRoom,
     pickRoom,
     askSection,

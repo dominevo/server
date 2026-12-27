@@ -81,7 +81,23 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
     case 'content':
       return <NewWidgetDialog key={step.widget.id} {...props} widget={step.widget} />
     case 'room':
-      return <RoomPickDialog callerId={callerId} onPick={additions.pickRoom} onClose={cancel} />
+      return (
+        <RoomPickDialog
+          title={t('dashboards.edit.room.title')}
+          callerId={callerId}
+          onPick={additions.pickRoom}
+          onClose={cancel}
+        />
+      )
+    case 'widget-room':
+      return (
+        <RoomPickDialog
+          title={t(`dashboards.edit.offer.${step.offer.id}.pick`)}
+          callerId={callerId}
+          onPick={additions.pickWidgetRoom}
+          onClose={cancel}
+        />
+      )
     case 'section':
       return (
         <NameDialog

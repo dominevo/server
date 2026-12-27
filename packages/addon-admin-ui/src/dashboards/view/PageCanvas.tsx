@@ -14,6 +14,7 @@ import {
   autoItemsOf,
   useAutoWidgetsRead,
 } from '../data/auto-widgets'
+import { type Followed, FollowedContext, useFollowedRead } from '../data/followed'
 import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-tiles'
 import { useVerdicts } from '../data/use-verdicts'
 import { GridCanvas } from '../grid/GridCanvas'
@@ -29,15 +30,17 @@ const nothing = (): void => undefined
 export interface StaleNoticeProps {
   readonly tiles: PageTiles
   readonly auto: AutoWidgets
+  readonly followed: Followed
 }
 
 /** Something on the page could not be read again; nothing when all of it was. */
-export function StaleNotice({ tiles, auto }: StaleNoticeProps): ReactNode {
+export function StaleNotice({ tiles, auto, followed }: StaleNoticeProps): ReactNode {
   const { t } = useTranslation()
-  if (!tiles.stale && !auto.stale) return null
+  if (!tiles.stale && !auto.stale && !followed.stale) return null
   const readAgain = (): void => {
     if (tiles.stale) tiles.reload()
     if (auto.stale) auto.reload()
+    if (followed.stale) followed.reload()
   }
   return (
     <p role="status" className="mb-3 flex items-center gap-2 text-xs text-warning">
@@ -63,9 +66,14 @@ export interface PageCanvasProps {
 
 export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasProps): ReactNode {
   const { t } = useTranslation()
-  const autoItems = useMemo(() => autoItemsOf(widgetsOf(page)), [page])
+  const onPage = useMemo(() => widgetsOf(page), [page])
+  const autoItems = useMemo(() => autoItemsOf(onPage), [onPage])
   const auto = useAutoWidgetsRead(callerId, autoItems)
-  const deviceIds = useMemo(() => [...devicesOf(page), ...auto.deviceIds], [page, auto.deviceIds])
+  const followed = useFollowedRead(callerId, onPage)
+  const deviceIds = useMemo(
+    () => [...devicesOf(page), ...auto.deviceIds, ...followed.deviceIds],
+    [page, auto.deviceIds, followed.deviceIds],
+  )
   const tiles = usePageTiles(callerId, deviceIds)
   useAddonWidgetsReread(page)
   const conditions = useMemo(() => conditionsOf(page), [page])
@@ -134,24 +142,26 @@ export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasPro
   }
   return (
     <AutoWidgetsContext.Provider value={auto}>
-      <PageTilesContext.Provider value={tiles}>
-        <StaleNotice tiles={tiles} auto={auto} />
-        <GridCanvas
-          sections={layout.sections}
-          breakpoint={breakpoint}
-          editing={false}
-          selectedId={null}
-          onSelect={nothing}
-          onMoveWidget={nothing}
-          onResizeWidget={nothing}
-          onMoveSection={nothing}
-          onResizeSection={nothing}
-          widgetName={widgetName}
-          sectionTitle={(id) => sections.get(id)?.title ?? ''}
-          renderWidget={renderWidget}
-          renderSectionHeader={renderSectionHeader}
-        />
-      </PageTilesContext.Provider>
+      <FollowedContext.Provider value={followed}>
+        <PageTilesContext.Provider value={tiles}>
+          <StaleNotice tiles={tiles} auto={auto} followed={followed} />
+          <GridCanvas
+            sections={layout.sections}
+            breakpoint={breakpoint}
+            editing={false}
+            selectedId={null}
+            onSelect={nothing}
+            onMoveWidget={nothing}
+            onResizeWidget={nothing}
+            onMoveSection={nothing}
+            onResizeSection={nothing}
+            widgetName={widgetName}
+            sectionTitle={(id) => sections.get(id)?.title ?? ''}
+            renderWidget={renderWidget}
+            renderSectionHeader={renderSectionHeader}
+          />
+        </PageTilesContext.Provider>
+      </FollowedContext.Provider>
     </AutoWidgetsContext.Provider>
   )
 }

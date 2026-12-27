@@ -10,13 +10,11 @@ import {
   DialogTitle,
   Skeleton,
   useDeviceManagerListAll,
-  useTrpcClient,
 } from '@dominevo/ui-library'
-import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NOT_READY_RETRY } from '../data/read-errors'
+import { useRooms } from '../data/rooms'
 import { ReadFailed } from '../view/states'
 import { IconTile, useIcon } from '../widgets/TileFrame'
 import type { CoreOffer, WidgetOffer } from './offers'
@@ -74,16 +72,6 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
   )
 }
 
-function useRooms(callerId: string): UseQueryResult<TileSections> {
-  const client = useTrpcClient()
-  return useQuery({
-    queryKey: ['dashboards', callerId, 'rooms'],
-    queryFn: () => client.deviceTiles.listSections.query({}),
-    networkMode: 'always',
-    ...NOT_READY_RETRY,
-  })
-}
-
 interface RoomRowProps {
   readonly room: TileLocation
   readonly onPick: () => void
@@ -114,17 +102,23 @@ function RoomRow({ room, onPick }: RoomRowProps): ReactNode {
 }
 
 export interface RoomPickDialogProps {
+  readonly title: string
   readonly callerId: string
   readonly onPick: (room: TileLocation, sections: TileSections) => void
   readonly onClose: () => void
 }
 
-export function RoomPickDialog({ callerId, onPick, onClose }: RoomPickDialogProps): ReactNode {
+export function RoomPickDialog({
+  title,
+  callerId,
+  onPick,
+  onClose,
+}: RoomPickDialogProps): ReactNode {
   const { t } = useTranslation()
   const { data, isError, error, refetch } = useRooms(callerId)
   const rooms = data?.locations.filter(({ deviceIds }) => deviceIds.length > 0)
   return (
-    <PickDialog title={t('dashboards.edit.room.title')} onClose={onClose}>
+    <PickDialog title={title} onClose={onClose}>
       {data && rooms?.length === 0 && (
         <p className="py-3 text-sm text-foreground-muted">{t('dashboards.edit.room.none')}</p>
       )}

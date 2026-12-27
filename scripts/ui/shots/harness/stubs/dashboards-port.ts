@@ -13,6 +13,7 @@ import {
 } from '@admin/dashboards/__fixtures__/demo-home'
 import { DEMO_LARGE } from '@admin/dashboards/__fixtures__/demo-large'
 import { DEMO_READINGS } from '@admin/dashboards/__fixtures__/demo-readings'
+import { DEMO_ROOMS } from '@admin/dashboards/__fixtures__/demo-rooms'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
 import type {
   DashboardsPort,
@@ -39,11 +40,12 @@ const port = createFakePort({
   people: people.map((person) => (person.admin ? person : { ...person, reach })),
 })
 
-/** `large`: every large control and the tiles of one cell. `readings`: the large readings. */
+/** `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. */
 const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
   ['readings', DEMO_READINGS],
+  ['rooms', DEMO_ROOMS],
 ])
 
 async function seed(): Promise<void> {
