@@ -7,19 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.111] - 2026-12-27
 ### Changed
 
+- The alarm locks every lock it secures when it arms, whatever the lock reports, and again after every opening; it tells you by name when a lock did not lock. What the lock reports because of that command does not set the siren off for up to two minutes; an open door, tamper or an unlock with a code still does
 - The alarm locks every lock it secures when it arms, whatever the lock reports, and again after every opening; it tells you by name when a lock did not lock. What the lock reports because of that command does not set the siren off for up to two minutes; an open door, tamper or an unlock with a code still does
 
 ### Fixed
 
-- Settings the analytics addon keeps for itself are no longer listed as stale.
 - An alarm profile keeps the notification switches of each mode (during the entry delay, watched again, ignored) and the season or holiday of its schedule when you save or switch profile
+
+## [0.1.111] - 2026-12-27
 
 ### Changed
 
-- The alarm locks every lock it secures when it arms, whatever the lock reports, and again after every opening; it tells you by name when a lock did not lock. What the lock reports because of that command does not set the siren off for up to two minutes; an open door, tamper or an unlock with a code still does
 - Debug tools: a notification about how many are in a zone asks whether the count was right; a wrong one is reported with the real number and the zone does not change. When something arrived, the picture goes to the Library with the answer; when something left, only the number is asked and no picture is kept
 - Event rules, summaries, timelapses and device reports can keep their notification in front for 1, 2 or 5 minutes; doorbell rules start at 2 minutes.
 

@@ -7,10 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.193] - 2026-12-27
 ### Added
 
 - The alarm page says what happens to the locks while armed, sets how often each lock is locked again, and shows a lock that did not lock
+
+### Fixed
+
+- Notification rules can listen to a lock the alarm could not lock
+- The alarm page shows the state of each lock, door, window and cover in your language
+- Device history says when a person made a command through the assistant.
+
+## [0.1.193] - 2026-12-27
 
 ### Changed
 
@@ -26,9 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A person who is not an administrator stays signed in when the page is loaded again; before, they were sent back to the sign-in page
-- Notification rules can listen to a lock the alarm could not lock
-- The alarm page shows the state of each lock, door, window and cover in your language
-- Device history says when a person made a command through the assistant.
 
 ## [0.1.192] - 2026-12-27
 
