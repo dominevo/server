@@ -6,7 +6,7 @@ import { standingStateOf } from '../standing-state.js'
 import type { NcStateItem, NcStateSectionId } from '../state-model.js'
 
 const subject = (over: Partial<NcSystemEventSubject>): NcSystemEventSubject => ({
-  kind: 'battery-low',
+  kind: 'device-battery-low',
   subject: '',
   data: {},
   ...over,
@@ -22,7 +22,7 @@ const alerts: readonly NcOpenAlert[] = [
     family: 'consumable',
     since: 2,
     measured: true,
-    subject: subject({ kind: 'consumable-low', subject: 'consumable@30:8:filter', deviceId: 8 }),
+    subject: subject({ kind: 'device-consumable-low', subject: 'consumable@30:8:filter', deviceId: 8 }),
   },
 ]
 const items: Partial<Record<NcStateSectionId, readonly NcStateItem[]>> = {

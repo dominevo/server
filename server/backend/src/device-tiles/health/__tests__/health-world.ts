@@ -60,7 +60,6 @@ export const location = (
   displayName: id,
   providerId: 'filesystem-storage',
   config: {},
-  isDefault: false,
   isSystem: false,
   createdAt: 0,
   updatedAt: 0,
