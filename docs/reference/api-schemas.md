@@ -9260,6 +9260,7 @@ Enum: `"group" \| "category"`
 - `background`: `boolean`
 - `permission`: `PersonalDevicePositionPermissionSchema`
 - `precise?`: `boolean`
+- `sent?`: `boolean`
 
 ### `PersonalDevicePositionPermissionSchema`
 

@@ -1,15 +1,15 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
-import { DOORBELL_CALL_RING_MS } from './doorbell-call.cap.js'
-import { NotificationFaceSchema, NotificationSchema } from './notification-output.cap.js'
 import { MuteInputSchema } from '../notification/mute.js'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
+import { DOORBELL_CALL_RING_MS } from './doorbell-call.cap.js'
 import { GeoAddressSchema } from './geocoder.cap.js'
+import { NotificationFaceSchema, NotificationSchema } from './notification-output.cap.js'
 import {
   NC_TEST_MEDIA_KINDS_MAX,
   NcTestMediaKindSchema,
   NcTestMediaRefusalSchema,
 } from './notification-rules.cap.js'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
  * `personal-device-app` — what the Dominevo app calls about its OWN device (a phone, a tablet,
@@ -132,6 +132,8 @@ export const PersonalDevicePositionAccessSchema = z.object({
   permission: PersonalDevicePositionPermissionSchema,
   /** False when the phone gives the app only an approximate position; absent when it cannot tell. */
   precise: z.boolean().optional(),
+  /** False when the person chose not to send the position, whatever the phone allows; absent = not said. */
+  sent: z.boolean().optional(),
 })
 export type PersonalDevicePositionAccess = z.infer<typeof PersonalDevicePositionAccessSchema>
 

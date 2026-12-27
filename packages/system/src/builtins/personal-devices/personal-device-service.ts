@@ -9,13 +9,13 @@ import {
   type PersonalDeviceReportResult,
   type PersonalDeviceSummary,
 } from '@dominevo/types'
+import { personalDeviceError } from './personal-device-errors.js'
 import {
   chooseSurvivor,
   isFoldable,
   type MergeCandidate,
   mergeDuplicate,
 } from './personal-device-merge.js'
-import { personalDeviceError } from './personal-device-errors.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 
 /** How long an unowned device must stay unowned before the sweep removes it. */
@@ -34,7 +34,8 @@ function samePositionAccess(
     a !== null &&
     a.background === b.background &&
     a.permission === b.permission &&
-    a.precise === b.precise
+    a.precise === b.precise &&
+    a.sent === b.sent
   )
 }
 

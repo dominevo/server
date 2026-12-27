@@ -731,6 +731,7 @@
   "personalDevicesAddon.positionAccess.whenInUse": "Off. The phone shares its position only while the app is open. In the phone settings, set Location to \"Always\" for the app.",
   "personalDevicesAddon.positionAccess.denied": "Off. The phone does not let the app use its position. Allow it in the phone settings.",
   "personalDevicesAddon.positionAccess.notDetermined": "Off. The app has not asked for the position yet: open it on the phone and allow it.",
+  "personalDevicesAddon.positionAccess.notSent": "Off. The person chose not to send the position from this phone.",
   "personalDevicesAddon.positionAccess.approximate": "Off. The phone gives the app only an approximate position, which can be kilometres away.",
   "manifest.services.name": "Services",
   "manifest.services.description": "The one place to read what every add-on knows beyond the devices (`service-source`), with one set of access checks.",

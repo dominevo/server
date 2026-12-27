@@ -56,6 +56,13 @@ const NOT_IN_BACKGROUND: Readonly<Record<PersonalDevicePositionAccess['permissio
   },
 }
 
+/** The phone allows it, the person does not send it: no phone setting would change that. */
+const NOT_SENT: Text = {
+  content: 'Off. The person chose not to send the position from this phone.',
+  contentKey: `${KEY_PREFIX}.notSent`,
+  variant: 'info',
+}
+
 const APPROXIMATE: ConfigInfoField = {
   type: 'info',
   key: 'positionPrecise',
@@ -69,6 +76,8 @@ const APPROXIMATE: ConfigInfoField = {
 
 function backgroundText(access: PersonalDevicePositionAccess | null): Text {
   if (access === null) return UNKNOWN
+  const allowed = access.permission === 'always' || access.permission === 'when-in-use'
+  if (allowed && access.sent === false) return NOT_SENT
   return access.background ? IN_BACKGROUND : NOT_IN_BACKGROUND[access.permission]
 }
 

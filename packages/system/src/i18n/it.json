@@ -731,6 +731,7 @@
   "personalDevicesAddon.positionAccess.whenInUse": "Non attiva. Il telefono condivide la posizione solo mentre l'app è aperta. Nelle impostazioni del telefono, imposta Posizione su \"Sempre\" per l'app.",
   "personalDevicesAddon.positionAccess.denied": "Non attiva. Il telefono non permette all'app di usare la posizione. Consentilo nelle impostazioni del telefono.",
   "personalDevicesAddon.positionAccess.notDetermined": "Non attiva. L'app non ha ancora chiesto la posizione: aprila sul telefono e consentila.",
+  "personalDevicesAddon.positionAccess.notSent": "Non attiva. La persona ha scelto di non inviare la posizione da questo telefono.",
   "personalDevicesAddon.positionAccess.approximate": "Non attiva. Il telefono dà all'app solo una posizione approssimativa, che può essere lontana chilometri.",
   "manifest.services.name": "Servizi",
   "manifest.services.description": "L'unico punto da cui leggere ciò che ogni add-on sa oltre ai dispositivi (`service-source`), con un solo controllo degli accessi.",
