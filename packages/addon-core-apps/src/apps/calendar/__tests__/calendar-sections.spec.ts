@@ -9,11 +9,16 @@ import {
   sectionIds,
   sectionsStateKey,
   shownSection,
+  type CalendarSectionId,
+  type SectionListInput,
 } from '../calendar-sections.js'
+
+const ids = (patch: Partial<SectionListInput>): readonly CalendarSectionId[] =>
+  sectionIds({ wide: false, notifyAbsent: false, weatherOffered: false, max: 6, ...patch })
 
 describe('sectionIds', () => {
   it('a phone has four sections, in the bar order', () => {
-    expect(sectionIds({ wide: false, notifyAbsent: false })).toEqual([
+    expect(ids({ wide: false, notifyAbsent: false })).toEqual([
       'calendar',
       'agenda',
       'calendars',
@@ -21,35 +26,64 @@ describe('sectionIds', () => {
     ])
   })
   it('a wide window has three: the calendars stay in the panel beside the grid', () => {
-    expect(sectionIds({ wide: true, notifyAbsent: false })).toEqual([
-      'calendar',
-      'agenda',
-      'notify',
-    ])
+    expect(ids({ wide: true, notifyAbsent: false })).toEqual(['calendar', 'agenda', 'notify'])
   })
   it('a hub without notification rules has no Notifications section', () => {
-    expect(sectionIds({ wide: false, notifyAbsent: true })).toEqual([
+    expect(ids({ wide: false, notifyAbsent: true })).toEqual(['calendar', 'agenda', 'calendars'])
+    expect(ids({ wide: true, notifyAbsent: true })).toEqual(['calendar', 'agenda'])
+  })
+})
+
+describe('the weather in the bar (planning#1660)', () => {
+  it('is the fifth entry on a phone and the last one on a wide window', () => {
+    expect(ids({ weatherOffered: true })).toEqual([
       'calendar',
       'agenda',
       'calendars',
+      'notify',
+      'weather',
     ])
-    expect(sectionIds({ wide: true, notifyAbsent: true })).toEqual(['calendar', 'agenda'])
+    expect(ids({ weatherOffered: true, wide: true })).toEqual([
+      'calendar',
+      'agenda',
+      'notify',
+      'weather',
+    ])
+  })
+  it('is the one left out where the bar takes four, and is back when there is room', () => {
+    expect(ids({ weatherOffered: true, max: 4 })).toEqual([
+      'calendar',
+      'agenda',
+      'calendars',
+      'notify',
+    ])
+    expect(ids({ weatherOffered: true, max: 4, wide: true })).toEqual([
+      'calendar',
+      'agenda',
+      'notify',
+      'weather',
+    ])
+    expect(ids({ weatherOffered: true, max: 4, notifyAbsent: true })).toEqual([
+      'calendar',
+      'agenda',
+      'calendars',
+      'weather',
+    ])
+  })
+  it('falls back to the first section when the weather is taken away', () => {
+    expect(shownSection('weather', ids({}))).toBe(FIRST_SECTION)
   })
 })
 
 describe('shownSection', () => {
   it('keeps the wanted section while it exists', () => {
-    expect(shownSection('notify', sectionIds({ wide: true, notifyAbsent: false }))).toBe('notify')
+    expect(shownSection('notify', ids({ wide: true, notifyAbsent: false }))).toBe('notify')
   })
   it('lands on the first section when the window became wide on Calendars', () => {
-    expect(shownSection('calendars', sectionIds({ wide: true, notifyAbsent: false }))).toBe(
-      FIRST_SECTION,
-    )
+    expect(shownSection('calendars', ids({ wide: true, notifyAbsent: false }))).toBe(FIRST_SECTION)
   })
   it('lands on the first section when Notifications stopped existing', () => {
-    expect(shownSection('notify', sectionIds({ wide: false, notifyAbsent: true }))).toBe(
-      FIRST_SECTION,
-    )
+    expect(shownSection('notify', ids({ wide: false, notifyAbsent: true }))).toBe(FIRST_SECTION)
   })
 })
 

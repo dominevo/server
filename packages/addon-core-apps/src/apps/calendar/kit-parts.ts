@@ -42,3 +42,9 @@ export const useKitHubStorage = part(kit.useKitHubStorage, 'useKitHubStorage')
 export const useKitCatalog = part(kit.useKitCatalog, 'useKitCatalog')
 export const useKitFeatureRetry = part(kit.useKitFeatureRetry, 'useKitFeatureRetry')
 export const KIT_THEME = part(kit.KIT_THEME, 'KIT_THEME')
+
+/**
+ * How many sections the bar of this viewer takes. Not asserted: it came with host API 26, after the one this app declares,
+ * and a viewer without it takes four.
+ */
+export const MAX_SECTIONS: number = kit.KIT_MAX_APP_SECTIONS ?? 4

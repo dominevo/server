@@ -63,6 +63,13 @@ export interface FakeHost {
   scope: string
   /** The device store per hub and person (`useKitStorage`). */
   personStored: Map<string, string>
+  /** What the hub says of one feature, where it is not what `feature` says of all of them. */
+  features: Readonly<Record<string, FeatureState>>
+  admin: boolean
+  /** Every address opened outside the app, in order. */
+  opened: string[]
+  /** Every call that reached the hub, in order: `cap.method` and its input. */
+  calls: { readonly name: string; readonly input: unknown }[]
 }
 
 /** The made-up sizes of a measured host: one child of a row, and the width a scroller shows. */
@@ -92,6 +99,10 @@ export const host: FakeHost = {
   scrollMetrics: AT_END,
   scope: 'hub-a/alice',
   personStored: new Map(),
+  features: {},
+  admin: false,
+  opened: [],
+  calls: [],
 }
 export const platform = { OS: 'ios' }
 
@@ -116,6 +127,10 @@ export function resetHost(): void {
     scrollMetrics: AT_END,
     scope: 'hub-a/alice',
     personStored: new Map(),
+    features: {},
+    admin: false,
+    opened: [],
+    calls: [],
   })
   platform.OS = 'ios'
   bump()
@@ -284,14 +299,21 @@ const plain =
     testID,
     accessibilityLabel,
     style,
+    onPress,
   }: Children & {
     readonly testID?: string
     readonly accessibilityLabel?: string
     readonly style?: Style
+    readonly onPress?: () => void
   }): ReactNode =>
     createElement(
       tag,
-      { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) },
+      {
+        'data-testid': testID,
+        'aria-label': accessibilityLabel,
+        'data-bg': backgroundOf(style),
+        onClick: onPress,
+      },
       children,
     )
 
@@ -303,6 +325,7 @@ export const reactNative = {
   StyleSheet: { create: <T>(styles: T): T => styles, flatten: (style: Style): Style => style },
   PixelRatio: { getFontScale: (): number => 1, get: (): number => 1 },
   Platform: platform,
+  Linking: { openURL: (url: string): Promise<void> => Promise.resolve(void host.opened.push(url)) },
 }
 
 export const safeArea = { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }
@@ -409,6 +432,7 @@ function answer(cap: string, method: string, input: unknown): Promise<unknown> {
     return Promise.reject(new Error(`No procedure on path "${cap}.${method}"`))
   const refused = refusedWindow(cap, method, input)
   if (refused !== null) return Promise.reject(refused)
+  host.calls.push({ name: `${cap}.${method}`, input })
   const handler = host.hub[`${cap}.${method}`]
   if (handler === undefined) return Promise.resolve(null)
   return new Promise((resolve) =>
@@ -554,6 +578,7 @@ interface RowLike {
   readonly leading?: ReactNode
   readonly right?: ReactNode
   readonly disabled?: boolean
+  readonly checked?: boolean
 }
 interface ToggleRowLike {
   readonly label: string
@@ -577,6 +602,17 @@ interface SelectorLike {
   readonly onChange: (value: readonly string[]) => void
   readonly open?: boolean
   readonly onOpenChange?: (open: boolean) => void
+  readonly testID?: string
+}
+
+interface FormSheetLike {
+  readonly visible: boolean
+  readonly title: string
+  readonly fields: readonly { readonly id: string; readonly label: string }[]
+  readonly values: Readonly<Record<string, string>>
+  readonly onChange: (id: string, value: string) => void
+  readonly serverErrors?: Readonly<Record<string, string>>
+  readonly onSubmit: () => void
   readonly testID?: string
 }
 
@@ -686,10 +722,20 @@ export const kit = {
   useKitCatalog,
   useCapQuery,
   useCapMutation,
-  useKitFeature: (): FeatureState => {
+  KIT_MAX_APP_SECTIONS: 6,
+  useKitFeature: (feature: string): FeatureState => {
     useHostVersion()
-    return host.feature
+    return host.features[feature] ?? host.feature
   },
+  useKitIsAdmin: (): boolean => {
+    useHostVersion()
+    return host.admin
+  },
+  useHubUrl:
+    () =>
+    (path: string): string =>
+      `https://hub.example${path}`,
+  useKitLanguage: () => ({ resolved: 'en' }),
   useKitFeatureRetry: () => noop,
   useKitLaunchParams: (): Readonly<Record<string, string>> => {
     useHostVersion()
@@ -736,7 +782,8 @@ export const kit = {
   ICON: { sm: 14, md: 18, lg: 20 },
   TABULAR: {},
   withAlpha: (color: string): string => color,
-  Icon: (): ReactNode => null,
+  Icon: ({ name }: { readonly name: string }): ReactNode =>
+    createElement('i', { 'data-icon': name }),
   SkeletonBox: plain('div'),
   TimeGrid: (): ReactNode => null,
   SwatchGrid: ({
@@ -765,13 +812,18 @@ export const kit = {
   ScreenToolbar: ({
     title,
     actions,
+    onBack,
   }: {
     readonly title: string
     readonly actions?: readonly ActionLike[]
+    readonly onBack?: () => void
   }): ReactNode =>
     createElement(
       'div',
       null,
+      onBack === undefined
+        ? null
+        : createElement(Pressable, { onPress: onBack, testID: 'toolbar-back' }),
       createElement('span', null, title),
       (actions ?? []).map((action) =>
         createElement(Pressable, {
@@ -825,6 +877,7 @@ export const kit = {
     leading,
     right,
     disabled,
+    checked,
   }: RowLike): ReactNode =>
     createElement(
       'div',
@@ -836,6 +889,7 @@ export const kit = {
         createElement('span', null, label),
         createElement('span', null, description),
         createElement('span', null, value),
+        checked === true ? createElement('i', { 'data-checked': 'true' }) : null,
       ),
       // Beside the row, not inside it: a trailing control takes its own press, as on the host.
       right,
@@ -967,9 +1021,29 @@ export const kit = {
     title,
     body,
     testID,
+    action,
   }: {
     readonly title: string
     readonly body?: string
+    readonly testID?: string
+    readonly action?: ButtonLike
+  }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-testid': testID },
+      createElement('span', null, title),
+      createElement('span', null, body),
+      action === undefined ? null : button(action),
+    ),
+  ErrorState: ({
+    title,
+    body,
+    onRetry,
+    testID,
+  }: {
+    readonly title: string
+    readonly body?: string
+    readonly onRetry?: () => void
     readonly testID?: string
   }): ReactNode =>
     createElement(
@@ -977,23 +1051,68 @@ export const kit = {
       { 'data-testid': testID },
       createElement('span', null, title),
       createElement('span', null, body),
-    ),
-  ErrorState: ({
-    title,
-    body,
-    onRetry,
-  }: {
-    readonly title: string
-    readonly body?: string
-    readonly onRetry?: () => void
-  }): ReactNode =>
-    createElement(
-      'div',
-      null,
-      createElement('span', null, title),
-      createElement('span', null, body),
       createElement(Pressable, { onPress: onRetry }, createElement('span', null, 'Retry')),
     ),
+  StatTile: ({
+    label,
+    value,
+    children,
+  }: Children & { readonly label: string; readonly value: string }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-tile': label },
+      createElement('span', null, label),
+      createElement('span', null, value),
+      children,
+    ),
+  SearchField: ({
+    value,
+    onChange,
+    testID,
+    placeholder,
+  }: {
+    readonly value: string
+    readonly onChange: (text: string) => void
+    readonly testID?: string
+    readonly placeholder?: string
+  }): ReactNode =>
+    createElement('input', {
+      value,
+      placeholder,
+      'data-testid': testID,
+      onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+    }),
+  FormSheet: ({
+    visible,
+    title,
+    fields,
+    values,
+    onChange,
+    serverErrors,
+    onSubmit,
+    testID,
+  }: FormSheetLike): ReactNode =>
+    visible
+      ? createElement(
+          'div',
+          { role: 'dialog', 'aria-label': title, 'data-testid': testID },
+          fields.map((field) =>
+            createElement('input', {
+              key: field.id,
+              value: values[field.id] ?? '',
+              'data-testid': `${testID ?? 'form'}-${field.id}`,
+              onChange: (event: { target: { value: string } }) =>
+                onChange(field.id, event.target.value),
+            }),
+          ),
+          fields.map((field) => createElement('span', { key: field.id }, serverErrors?.[field.id])),
+          createElement(
+            Pressable,
+            { onPress: onSubmit, testID: `${testID ?? 'form'}-save` },
+            createElement('span', null, 'Save'),
+          ),
+        )
+      : null,
   FilterChip: ({
     label,
     onPress,

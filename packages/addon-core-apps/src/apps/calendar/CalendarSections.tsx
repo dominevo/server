@@ -1,14 +1,15 @@
 /**
  * CalendarSections — the root of the app's stack: the bottom bar and its sections (planning#1575). On a phone:
- * Calendar, Agenda, Calendars, Notifications. A wide window keeps the calendars in the panel beside the grid, so it has
- * three; a hub that answered it has no notification rules for the calendars has no Notifications section.
+ * Calendar, Agenda, Calendars, Notifications and, for a person who may read it, Weather. A wide window keeps the
+ * calendars in the panel beside the grid, so it has one less; a hub that answered it has no notification rules for the
+ * calendars has no Notifications section.
  *
  * The bar is the kit's `AppSections`, unchanged. It is mounted again under a new key whenever the app asks for a
  * section (`calendar-sections-context`): the host's Back, a day link, a window that became wide on "Calendars".
  */
 import React, { useEffect, useLayoutEffect, useMemo } from 'react'
 import { AppSections, useKitLaunchParams, type KitAppSection } from '@dominevo/viewer-kit'
-import { useKitWideDetailLayout } from './kit-parts.js'
+import { MAX_SECTIONS, useKitWideDetailLayout } from './kit-parts.js'
 import { CalendarScreen } from './CalendarScreen.js'
 import { CalendarsScreen } from './CalendarsScreen.js'
 import { NotificationsScreen } from './NotificationsScreen.js'
@@ -17,6 +18,8 @@ import { useCalendarNotify } from './calendar-notify-context.js'
 import { useCalendarSections } from './calendar-sections-context.js'
 import { sectionIds, shownSection, type CalendarSectionId } from './calendar-sections.js'
 import { useCalendarText } from './use-calendar-text.js'
+import { useWeather } from './weather-context.js'
+import { WeatherScreen } from './WeatherScreen.js'
 
 type SectionParts = Omit<KitAppSection, 'id' | 'render'> & { readonly page: React.JSX.Element }
 
@@ -43,9 +46,16 @@ export function CalendarSections(): React.JSX.Element | null {
   const wide = useKitWideDetailLayout()
   const notify = useCalendarNotify()
   const { active, initial, stateKey, open } = useCalendarSections()
+  const { offered: weatherOffered } = useWeather()
   const ids = useMemo(
-    () => sectionIds({ wide, notifyAbsent: notify.read === 'absent' }),
-    [wide, notify.read],
+    () =>
+      sectionIds({
+        wide,
+        notifyAbsent: notify.read === 'absent',
+        weatherOffered,
+        max: MAX_SECTIONS,
+      }),
+    [wide, notify.read, weatherOffered],
   )
   const shown = shownSection(active, ids)
   // The section the person was on is gone (the window became wide on "Calendars"): show the first one.
@@ -57,7 +67,7 @@ export function CalendarSections(): React.JSX.Element | null {
   const { landingApplied } = useCalendarDay()
   useEffect(() => {
     if (params['target'] === undefined || landingApplied.current === params) return
-    if (active === 'calendars' || active === 'notify') open('calendar')
+    if (active === 'calendars' || active === 'notify' || active === 'weather') open('calendar')
   }, [params, active, open, landingApplied])
 
   const parts: Readonly<Record<CalendarSectionId, SectionParts>> = {
@@ -76,6 +86,11 @@ export function CalendarSections(): React.JSX.Element | null {
       label: t('v2.calendarApp.notify.title'),
       icon: 'bell',
       page: <NotificationsScreen />,
+    },
+    weather: {
+      label: t('v2.calendarApp.weather.title'),
+      icon: 'cloud-sun',
+      page: <WeatherScreen />,
     },
   }
   // Whose bar this is has not been read yet (one turn of the device store).

@@ -102,6 +102,8 @@ describe('dialogLabel on every sheet', () => {
         locale: 'en',
         colorOf: () => '#336699',
         onOpenEvent: noop,
+        weather: { days: new Map(), credit: null },
+        onOpenWeather: noop,
         onClose: noop,
       }),
     )
@@ -152,7 +154,7 @@ describe('dialogLabel on every sheet', () => {
           (match) => ({ file, tag: match[0] }),
         ),
       )
-    expect(sheets.length).toBe(6)
+    expect(sheets.length).toBe(9)
     expect(
       sheets.filter(({ tag }) => !tag.includes('dialogLabel=')).map(({ file }) => file),
     ).toEqual([])
