@@ -20,7 +20,7 @@ export function buildDashboardsApp(): AppDeclaration {
   return {
     id: DASHBOARDS_APP_ID,
     label: { key: 'apps.dashboards', fallback: 'Dashboard' },
-    icon: { kind: 'glyph', name: 'layout-dashboard' },
+    icon: { kind: 'image', asset: 'assets/dashboards-app-icon.svg' },
     /** Drawer order: Viewer (10), Dashboard, Media (15), Intercom (18), Calendar (19), Admin (20). */
     order: 12,
     entry: { kind: 'web', path: DASHBOARDS_APP_PATH, auth: 'session-cookie' },
