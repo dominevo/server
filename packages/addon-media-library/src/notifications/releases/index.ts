@@ -17,6 +17,7 @@ import { releaseSubjectRef, whoMaySeeReleases } from './release-audience.js'
 import { ReleasePosters } from './release-posters.js'
 import { ReleaseProducer } from './release-producer.js'
 import { createReleaseRuleSource } from './release-source.js'
+import { ReleaseSeeder } from './release-seed.js'
 import { ReleaseRuleStore } from './release-store.js'
 import { ReleaseWatch } from './release-watch.js'
 import { RemindedTitles } from './reminded-titles.js'
@@ -43,6 +44,7 @@ export interface ReleaseNotificationsDeps {
 export interface ReleaseNotifications {
   readonly source: INotificationSourceProvider
   readonly producer: ReleaseProducer
+  readonly seeder: ReleaseSeeder
 }
 
 function waitFor(ms: number): Promise<void> {
@@ -95,12 +97,24 @@ export function createReleaseNotifications(deps: ReleaseNotificationsDeps): Rele
     logger,
     now,
   })
+  const seeder = new ReleaseSeeder({
+    marks: records.kind(releaseRecordKinds['release-seeded']),
+    store: rules,
+    people,
+    targets: deps.targets,
+    logger,
+    now,
+  })
   const source = createReleaseRuleSource({
     store: rules,
     administrators: async () =>
       new Set((await people()).filter(isAdministrator).map(({ id }) => id)),
-    forget: (userId) => reminded.forget(userId),
+    chosen: (ref) => seeder.chosen(ref),
+    forget: async (userId) => {
+      await seeder.forget(userId)
+      await reminded.forget(userId)
+    },
     logger,
   })
-  return { source, producer }
+  return { source, producer, seeder }
 }

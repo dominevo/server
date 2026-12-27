@@ -45,6 +45,8 @@ export interface ReleaseRuleEdit {
   /** Absent: the stored one stays. */
   readonly delivery?: RuleDelivery
   readonly config: ReleaseConfig
+  /** Nobody asked for it: its first reminder does not name what waits for months. */
+  readonly isGiven?: boolean
 }
 
 export interface ReleaseRuleEditResult {
@@ -184,7 +186,7 @@ export class ReleaseRuleStore {
     return this.locked(async () => {
       const current = await this.of(ref)
       if (ifRev !== undefined && ifRev !== current.rev) return { status: 'conflict', rule: current }
-      const { enabled, config, delivery = current.delivery } = next(current)
+      const { enabled, config, delivery = current.delivery, isGiven = false } = next(current)
       const same = JSON.stringify([current.enabled, current.config, current.delivery])
       if (current.rev > 0 && same === JSON.stringify([enabled, config, delivery])) {
         return { status: 'saved', rule: current }
@@ -202,7 +204,12 @@ export class ReleaseRuleStore {
           ? {}
           : { newsUntil: newsUntilOf(current, { enabled, config }, baseline) }),
         ...(goesOn(current, { enabled, config })
-          ? { problemsTold: undefined, problemsLook: undefined, missingLook: undefined }
+          ? {
+              problemsTold: undefined,
+              problemsLook: undefined,
+              missingLook: undefined,
+              remindFrom: isGiven && ref.kind === 'unwatched' ? at : undefined,
+            }
           : {}),
         createdAt: current.rev === 0 ? at : current.createdAt,
         updatedAt: at,
@@ -210,6 +217,13 @@ export class ReleaseRuleStore {
       await this.write(rule)
       return { status: 'saved', rule }
     })
+  }
+
+  /** Switches the kind on for a person who never saved it; `false` when they did, and nothing changed. */
+  async seed(ref: ReleaseRuleRef, targetIds: readonly string[]): Promise<boolean> {
+    const config = { ...defaultConfigOf(ref.kind), targetIds: [...targetIds] }
+    const { status } = await this.change(ref, 0, () => ({ enabled: true, config, isGiven: true }))
+    return status === 'saved'
   }
 
   /** What the send pass keeps with the rule; `false` when there is no such rule any more. */

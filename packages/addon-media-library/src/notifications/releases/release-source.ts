@@ -46,6 +46,8 @@ export interface ReleaseSourceDeps {
   readonly store: ReleaseRuleStore
   /** The administrators NOW. A throw: could not be read. */
   readonly administrators: () => Promise<ReadonlySet<string>>
+  /** Keeps that this person chose on this kind, also once the rule is gone. */
+  readonly chosen: (ref: ReleaseRuleRef) => Promise<void>
   /** Drops what else is kept about a person. */
   readonly forget: (userId: string) => Promise<void>
   readonly logger: IScopedLogger
@@ -95,7 +97,7 @@ function refOfSave({ kindId, id, ownerUserId }: SaveSourceRuleInput): ReleaseRul
 }
 
 export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationSourceProvider {
-  const { store: kept, administrators, forget, logger } = deps
+  const { store: kept, administrators, chosen, forget, logger } = deps
 
   /** A list that cannot be read never hides the rules of anybody. */
   async function admins(): Promise<Admins> {
@@ -220,8 +222,12 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
       return { status: edited.status, rule: viewOf(edited.rule, locale, known) }
     },
 
-    deleteRule: async ({ id }) =>
-      releaseRuleRef(id) !== null && (await kept.remove(id)) ? { status: 'done' } : NOT_FOUND,
+    deleteRule: async ({ id }) => {
+      const ref = releaseRuleRef(id)
+      if (ref === null) return NOT_FOUND
+      await chosen(ref)
+      return (await kept.remove(id)) ? { status: 'done' } : NOT_FOUND
+    },
 
     testRule: async ({ locale = 'en' }) => ({
       status: 'refused',
@@ -230,11 +236,12 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
     }),
 
     removeUser: async ({ userId }) => {
+      // First, so that nothing is given to them any more.
+      await forget(userId)
       let had = 0
       for (const kind of RELEASE_KINDS) {
         if (await kept.remove(releaseRuleId({ kind, ownerUserId: userId }))) had += 1
       }
-      await forget(userId)
       logger.info('release notifications: the rules of a removed person are gone', {
         meta: { userId, had },
       })

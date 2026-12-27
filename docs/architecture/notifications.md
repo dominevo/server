@@ -7285,7 +7285,7 @@ chosen ones; no recipient means nothing is sent.
 
 `packages/addon-media-library/src/notifications/releases/`. Two kinds, `releases-tomorrow` and
 `releases-week`: one rule per person, administrators included, no rule for the house, off until the
-person switches it on. The form is the shared one, a `schedule` field in `times` mode and the phones.
+person switches it on; an administrator is given it once (below). The form is the shared one, a `schedule` field in `times` mode and the phones.
 The default is every day at 19:00, and Sunday at 19:00. No phone chosen means nothing is sent.
 
 - **What is in it is what the Media calendar shows that person.** The follow list is the household's, so
@@ -7352,7 +7352,8 @@ kind says is `release-content.ts`.
 
 Two kinds of the same folder that only an administrator may have: `releases-missing`, with `missingDays`
 (1, 3 or 7, default 3), and `library-problems`, with `freePercent` (5, 10 or 20, default 10). Both are a
-personal rule, off, every day at 19:00, to the phones the person chose.
+personal rule, every day at 19:00, to the phones the person chose; an administrator is given it once
+(below).
 
 - **"Administrator" is asked every time, never stored** (`isAdminKind`, `isAdministrator`). When the kinds
   are listed: nobody else is offered them. At a save and when a rule is switched on: refused,
@@ -7413,3 +7414,26 @@ personal rule, off, every day at 19:00, to the phones the person chose.
 - **The same problem is told to a phone again after 7 days** (`problemsTold`), a new one the same evening. One
   that a look found over, and that comes back, is a new one. A disk is over only 2 points above the limit.
   The message names no title, so it carries no `subject`.
+
+### Media: what an administrator starts with (planning#1680)
+
+The six release kinds above are given to every administrator, on, at their usual time, to their own
+phones with the app ([D1300](../decisions/adr-1300-a-notification-that-is-on-by-default-is-given-once-as-a-saved-choice.md)).
+`release-seed.ts` looks at the start and every 5 minutes. "Ready to watch" is not one of them.
+
+- **It is a saved rule, written once per person and kind**, never a default at the send: a rule without a
+  phone still sends nothing. `release-seeded` keeps one mark per person and kind, which stays when the
+  rule is deleted and goes only with the person.
+- **A choice that was made stays**: a kind with a stored rule, off included, or whose rule was deleted, is
+  marked `chosen` and left as it is. It is judged per kind: the kinds the same person never saved are given.
+- **"Own phone"** is a `dominevo-app` target that belongs to the person and is on, the rule the centre
+  resolves a person by. Without one nothing is written and no mark is left: the kinds are given when the
+  first phone appears. A second phone, or a new one, is added by hand.
+- **Who becomes an administrator later** is given them then, once, whatever happens to the role after. Who
+  loses the role keeps the four kinds anybody may have; the other two send nothing and say why.
+- **What cannot be read is neither "no phone" nor "no choice"**: people, targets or marks that do not
+  answer end the look, and a stored rule that cannot be read is not written over. The app's targets leave
+  out, without a word, a phone they could not read, so the phones must be the same in two looks.
+- **The first message tells nothing old.** `newsUntil` and `readySince` start at the moment it is given, as
+  for a rule switched on by hand. A given reminder also has `remindFrom`: a title that had already waited
+  long enough by then is not named. Switched off and on by hand, it names them.

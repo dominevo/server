@@ -227,7 +227,10 @@ async function reminderContent(
     )
   const waiting = await readWaitingTitles(deps.library, { userId, followed, stopped, nowMs })
   const longEnough = idleDaysOf(rule.config) * DAY_MS
-  const idle = waiting.filter(({ since }) => nowMs - since >= longEnough)
+  const from = rule.remindFrom ?? 0
+  const idle = waiting.filter(
+    ({ since }) => nowMs - since >= longEnough && since + longEnough > from,
+  )
   if (idle.length === 0) return nothing('no title waits that long')
   const before = await deps.reminded.before(userId, windowEndMs)
   const titles = idle.filter(({ key }) => !before.has(key)).slice(0, REMINDER_TITLES_MAX)

@@ -26,6 +26,7 @@ import { ReadySender } from './ready-sender.js'
 import { readyRecordKinds } from './record-kinds.js'
 import { createReleaseNotifications } from './releases/index.js'
 import type { ReleaseProducer } from './releases/release-producer.js'
+import type { ReleaseSeeder } from './releases/release-seed.js'
 import type { WaitingReads } from './releases/waiting-titles.js'
 import { createReadyRuleSource } from './rule-source.js'
 import { mediaRuleSource } from './rule-sources.js'
@@ -68,6 +69,7 @@ export interface MediaNotifications {
   readonly answers: INotificationAnswersProvider
   readonly sender: ReadySender
   readonly releases: ReleaseProducer
+  readonly seeder: ReleaseSeeder
   /** Before the scan stores the items of these files. */
   expect(files: readonly AppearedFile[]): Promise<void>
   note(files: readonly AppearedFile[]): Promise<void>
@@ -148,6 +150,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     answers: createReadyAnswers({ store: rules, occurrences, logger }),
     sender,
     releases: releases.producer,
+    seeder: releases.seeder,
     expect: (files) => sender.expect(files),
     note: (files) => sender.note(files),
   }

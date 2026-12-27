@@ -4,9 +4,12 @@
  */
 import {
   appRootId,
+  DOMINEVO_APP_TARGET_KIND,
   type FeatureCatalog,
+  type InstanceApi,
   instanceApiOverTargets,
   makeInMemoryRecords,
+  notificationTargetKindOf,
   type NotificationRaiseInput,
   type NotificationRaiseResult,
   type RuleDelivery,
@@ -60,6 +63,9 @@ const CATALOG: FeatureCatalog = [
 export interface PhoneSpec {
   readonly id: string
   readonly owner?: string
+  /** Absent: the app. */
+  readonly kind?: string
+  readonly enabled?: boolean
 }
 
 export interface ReleaseWorld {
@@ -97,6 +103,8 @@ export interface ReleaseWorld {
   readonly reads: Map<string, number>
   readonly made: () => MediaNotifications
   readonly tickAt: (ms: number) => Promise<void>
+  /** One look at what the administrators were given. */
+  readonly look: () => Promise<void>
   readonly movie: (tmdbId: number, title: string, day: string) => Promise<void>
   readonly episodes: (
     tmdbId: number,
@@ -142,6 +150,30 @@ export interface ReleaseWorld {
     },
   ) => Promise<string>
   readonly close: () => void
+}
+
+/** A real holder describes its kinds by their own id; the fake names them as records. */
+function asProvidersDescribe(api: InstanceApi): InstanceApi {
+  const { describe, listInstances } = api.integrationInstances
+  return {
+    ...api,
+    integrationInstances: {
+      describe: {
+        query: async (input) => {
+          const described = await describe.query(input)
+          const kinds = described.kinds.map((k) => ({ ...k, id: notificationTargetKindOf(k.id) }))
+          return { ...described, kinds }
+        },
+      },
+      listInstances: {
+        query: async (input) =>
+          (await listInstances.query(input)).map((i) => ({
+            ...i,
+            ...(i.kind === undefined ? {} : { kind: notificationTargetKindOf(i.kind) }),
+          })),
+      },
+    },
+  }
 }
 
 export function account(id: string, patch: Partial<MediaAccount> = {}): MediaAccount {
@@ -257,17 +289,19 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         },
       },
       targetsApi: {
-        ...instanceApiOverTargets(() => {
-          world.beforePhones()
-          return world.phones.map(({ id, owner }) => ({
-            id,
-            name: id,
-            kind: 'app',
-            addonId: 'notifier',
-            enabled: true,
-            config: owner === undefined ? {} : { ownerUserId: owner },
-          }))
-        }),
+        ...asProvidersDescribe(
+          instanceApiOverTargets(() => {
+            world.beforePhones()
+            return world.phones.map(({ id, owner, kind, enabled }) => ({
+              id,
+              name: id,
+              kind: kind ?? DOMINEVO_APP_TARGET_KIND,
+              addonId: 'notifier',
+              enabled: enabled ?? true,
+              config: owner === undefined ? {} : { ownerUserId: owner },
+            }))
+          }),
+        ),
         addons: { list: { query: async () => [] } },
       },
       people: {
@@ -332,6 +366,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       world.now = ms
       await made.releases.tick()
     },
+    look: () => made.seeder.look(),
     movie: (tmdbId, title, day) =>
       real.db.upsertMany(
         FOLLOWED,

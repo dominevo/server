@@ -1,6 +1,7 @@
 /**
  * What the release notifications keep: a rule per person and kind, the posters they sent, the dates of
- * the followed titles as last compared, and which titles a person was reminded of.
+ * the followed titles as last compared, which titles a person was reminded of, and which kinds were given
+ * to an administrator.
  *
  * @durable class=config owner=media-library
  *   write="a save, a switch or a delete of a release rule through `app-rules`; the send pass notes what
@@ -17,6 +18,10 @@
  * @durable class=ledger owner=media-library
  *   write="a phone took a reminder: the titles it named are added to the row of that person"
  *   retention="a title 30 days; the row goes with its person, or 45 days after the last reminder"
+ * @durable class=config owner=media-library
+ *   write="an administrator is given a kind of release notification, or is found to have chosen; a
+ *     release rule is deleted"
+ *   retention="a row goes when its person is removed: without it a rule they deleted would come back"
  */
 import {
   NcScheduleSchema,
@@ -158,6 +163,8 @@ export const ReleaseRuleBodySchema = z.object({
    * target took a message; for `missing` also when there was nothing to tell it.
    */
   newsUntil: z.record(z.string(), z.number().int()).optional(),
+  /** `unwatched` that was given, not switched on by hand: a title that waited long enough by then is not named. */
+  remindFrom: z.number().int().optional(),
   /** `problems`, by target: when each problem was last told to it. `missing`: when, that it cannot be checked. */
   problemsTold: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
   /** `missing` only: the last look at the folders of the titles. */
@@ -245,6 +252,14 @@ export const ReminderLedgerBodySchema = z.object({
 })
 export type ReminderLedgerBody = z.infer<typeof ReminderLedgerBodySchema>
 
+/** The id is that of the rule: one person and one kind. */
+export const SeedMarkBodySchema = z.object({
+  /** `given`: the rule was written for them. `chosen`: they had made their own choice. */
+  how: z.enum(['given', 'chosen']),
+  at: z.number().int(),
+})
+export type SeedMarkBody = z.infer<typeof SeedMarkBodySchema>
+
 export const releaseRecordKinds = defineRecordKinds({
   'release-rules': {
     schema: ReleaseRuleBodySchema,
@@ -282,5 +297,14 @@ export const releaseRecordKinds = defineRecordKinds({
     device: 'none',
     at: 'required',
     retention: { ttlMs: REMINDED_TTL_MS, from: 'at' },
+  },
+  'release-seeded': {
+    schema: SeedMarkBodySchema,
+    class: 'config',
+    writeTrigger:
+      'an administrator is given a kind, or is found to have chosen; a release rule is deleted',
+    device: 'none',
+    at: 'none',
+    retention: { none: 'a row goes when its person is removed' },
   },
 })

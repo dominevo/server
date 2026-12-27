@@ -41,6 +41,7 @@ import {
 import type { PeopleReads } from './notifications/people.js'
 import type { ReadySender } from './notifications/ready-sender.js'
 import type { ReleaseProducer } from './notifications/releases/release-producer.js'
+import type { ReleaseSeeder } from './notifications/releases/release-seed.js'
 import { localeOf } from './notifications/texts.js'
 import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
@@ -152,6 +153,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
   private releaseProducer: ReleaseProducer | null = null
+  private releaseSeeder: ReleaseSeeder | null = null
   /** The quiet window of the "ready to watch" grouping, held in memory: read each time a batch is armed. */
   private readyWindowMin = 10
 
@@ -461,6 +463,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     notifications.sender.start()
     this.releaseProducer = notifications.releases
     notifications.releases.start()
+    this.releaseSeeder = notifications.seeder
+    notifications.seeder.start()
 
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
@@ -766,6 +770,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.readySender = null
     this.releaseProducer?.stop()
     this.releaseProducer = null
+    this.releaseSeeder?.stop()
+    this.releaseSeeder = null
     this.trickplayService = null
     this.markerService = null
   }
