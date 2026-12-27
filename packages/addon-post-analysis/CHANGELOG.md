@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Settings the analytics addon keeps for itself are no longer listed as stale.
+- An alarm profile keeps the notification switches of each mode (during the entry delay, watched again, ignored) and the season or holiday of its schedule when you save or switch profile
 
 ### Changed
 

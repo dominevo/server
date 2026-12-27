@@ -19,7 +19,14 @@ import {
   syncActiveAlarmProfileSettings,
   type NcAlarmProfilesState,
 } from '../alarm-profiles.js'
-import type { NcAlarmSettings } from '../../capabilities/notification-rules.cap.js'
+import {
+  type NcAlarmModeDelays,
+  NcAlarmModeDelaysSchema,
+  type NcAlarmSettings,
+  NcAlarmSettingsSchema,
+  type NcSchedule,
+  NcScheduleSchema,
+} from '../../capabilities/notification-rules.cap.js'
 
 const SETTINGS_A: NcAlarmSettings = {
   ...ncAlarmSystemDefaultSettings(),
@@ -175,7 +182,63 @@ describe('syncActiveAlarmProfileSettings', () => {
   })
 })
 
+/**
+ * Every field of the settings, set. `Required` makes a new field an error here until it is in the
+ * sample, and the key checks below make it one at run time too.
+ */
+const FULL_SCHEDULE: Required<NcSchedule> = {
+  windows: [{ days: [1, 2], startMinute: 60, endMinute: 120 }],
+  timezone: 'Europe/London',
+  invert: false,
+  modes: { season: 'winter', holiday: false },
+}
+const FULL_DELAYS: Required<NcAlarmModeDelays> = {
+  mode: 'night',
+  exitDelaySec: 11,
+  entryDelaySec: 12,
+  triggeredDurationSec: 13,
+  postTriggeredAction: 'doNothing',
+  schedule: FULL_SCHEDULE,
+  notifyDuringEntryDelay: true,
+  notifySensorRewatched: true,
+  notifySensorIgnored: true,
+}
+const FULL_SETTINGS: Required<NcAlarmSettings> = {
+  exitDelaySec: 1,
+  entryDelaySec: 2,
+  triggeredDurationSec: 3,
+  postTriggeredAction: 'disableAfter',
+  announceArm: true,
+  announceTargets: ['phone'],
+  nonBlocking: [{ mode: 'home', deviceIds: [1] }],
+  blocking: [{ mode: 'home', deviceIds: [2] }],
+  secureOnArmOff: [{ mode: 'home', deviceIds: [3] }],
+  relockEvery: [{ mode: 'night', locks: [{ deviceId: 4, minutes: 30 }] }],
+  modeDelays: [FULL_DELAYS],
+}
+
 describe('cloneAlarmSettings', () => {
+  it('keeps every field there is', () => {
+    expect(Object.keys(FULL_SETTINGS).toSorted()).toEqual(
+      Object.keys(NcAlarmSettingsSchema.shape).toSorted(),
+    )
+    expect(Object.keys(FULL_DELAYS).toSorted()).toEqual(
+      Object.keys(NcAlarmModeDelaysSchema.shape).toSorted(),
+    )
+    expect(Object.keys(FULL_SCHEDULE).toSorted()).toEqual(
+      Object.keys(NcScheduleSchema.shape).toSorted(),
+    )
+    expect(NcAlarmSettingsSchema.parse(FULL_SETTINGS)).toEqual(FULL_SETTINGS)
+    expect(cloneAlarmSettings(FULL_SETTINGS)).toEqual(FULL_SETTINGS)
+  })
+
+  it('shares no list with its source', () => {
+    const copy = cloneAlarmSettings(FULL_SETTINGS)
+    expect(copy.modeDelays[0]).not.toBe(FULL_DELAYS)
+    expect(copy.modeDelays[0]?.schedule?.windows[0]?.days).not.toBe(FULL_SCHEDULE.windows[0]?.days)
+    expect(copy.relockEvery?.[0]?.locks).not.toBe(FULL_SETTINGS.relockEvery[0]?.locks)
+  })
+
   it('copies nested arrays', () => {
     const copy = cloneAlarmSettings(SETTINGS_A)
     expect(copy).toEqual(SETTINGS_A)

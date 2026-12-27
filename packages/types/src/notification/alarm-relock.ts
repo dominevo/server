@@ -20,7 +20,7 @@ export type NcAlarmRelockEditResult =
 
 /** Deep copy: the lists and the entries are new objects. */
 export function cloneRelockEvery(lists: readonly NcAlarmModeRelocks[]): NcAlarmModeRelocks[] {
-  return lists.map((l) => ({ mode: l.mode, locks: l.locks.map((e) => ({ ...e })) }))
+  return lists.map((l) => ({ ...l, locks: l.locks.map((e) => ({ ...e })) }))
 }
 
 /** The interval of one lock in one mode, or `null` when it has none. */

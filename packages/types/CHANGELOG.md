@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Alarm settings: lock a lock again every N minutes while armed (relockEvery), the alarm-lock-failed notification kind, and each lock's last failure in the alarm status
 
+### Fixed
+
+- An alarm profile keeps the notification switches of each mode (during the entry delay, watched again, ignored) and the season or holiday of its schedule when you save or switch profile
+
 ## [0.1.164] - 2026-12-27
 
 ### Added

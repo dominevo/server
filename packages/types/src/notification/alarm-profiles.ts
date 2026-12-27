@@ -10,7 +10,11 @@
  * The Default profile always exists after {@link ensureAlarmProfiles}; it cannot
  * be deleted. Switching active applies that profile's blob for arm decisions.
  */
-import type { NcAlarmSettings } from '../capabilities/notification-rules.cap.js'
+import type {
+  NcAlarmModeDeviceList,
+  NcAlarmSettings,
+  NcSchedule,
+} from '../capabilities/notification-rules.cap.js'
 import { cloneRelockEvery } from './alarm-relock.js'
 
 /** Stable id of the always-present Default profile (migrated from flat settings). */
@@ -73,49 +77,33 @@ export function isDefaultAlarmProfileId(id: string): boolean {
   return id === NC_ALARM_DEFAULT_PROFILE_ID
 }
 
-/** Deep-enough copy of a settings blob (arrays replaced, never mutated). */
-export function cloneAlarmSettings(settings: NcAlarmSettings): NcAlarmSettings {
+function cloneSchedule(schedule: NcSchedule): NcSchedule {
   return {
-    exitDelaySec: settings.exitDelaySec,
-    entryDelaySec: settings.entryDelaySec,
-    triggeredDurationSec: settings.triggeredDurationSec,
-    ...(settings.postTriggeredAction !== undefined
-      ? { postTriggeredAction: settings.postTriggeredAction }
-      : {}),
-    ...(settings.announceArm !== undefined ? { announceArm: settings.announceArm } : {}),
+    ...schedule,
+    windows: schedule.windows.map((w) => ({ ...w, days: [...w.days] })),
+    ...(schedule.modes !== undefined ? { modes: { ...schedule.modes } } : {}),
+  }
+}
+
+/**
+ * Deep-enough copy of a settings blob (arrays replaced, never mutated). Each level starts from a
+ * spread, so a field this file does not know yet is kept.
+ */
+export function cloneAlarmSettings(settings: NcAlarmSettings): NcAlarmSettings {
+  const lists = (rows: readonly NcAlarmModeDeviceList[]): NcAlarmModeDeviceList[] =>
+    rows.map((row) => ({ ...row, deviceIds: [...row.deviceIds] }))
+  return {
+    ...settings,
     announceTargets: [...settings.announceTargets],
-    nonBlocking: settings.nonBlocking.map((l) => ({ mode: l.mode, deviceIds: [...l.deviceIds] })),
-    blocking: settings.blocking.map((l) => ({ mode: l.mode, deviceIds: [...l.deviceIds] })),
-    secureOnArmOff: settings.secureOnArmOff.map((l) => ({
-      mode: l.mode,
-      deviceIds: [...l.deviceIds],
-    })),
+    nonBlocking: lists(settings.nonBlocking),
+    blocking: lists(settings.blocking),
+    secureOnArmOff: lists(settings.secureOnArmOff),
     ...(settings.relockEvery !== undefined
       ? { relockEvery: cloneRelockEvery(settings.relockEvery) }
       : {}),
-    modeDelays: settings.modeDelays.map((e) => ({
-      mode: e.mode,
-      ...(e.exitDelaySec !== undefined ? { exitDelaySec: e.exitDelaySec } : {}),
-      ...(e.entryDelaySec !== undefined ? { entryDelaySec: e.entryDelaySec } : {}),
-      ...(e.triggeredDurationSec !== undefined
-        ? { triggeredDurationSec: e.triggeredDurationSec }
-        : {}),
-      ...(e.postTriggeredAction !== undefined
-        ? { postTriggeredAction: e.postTriggeredAction }
-        : {}),
-      ...(e.schedule !== undefined
-        ? {
-            schedule: {
-              windows: e.schedule.windows.map((w) => ({
-                days: [...w.days],
-                startMinute: w.startMinute,
-                endMinute: w.endMinute,
-              })),
-              ...(e.schedule.timezone !== undefined ? { timezone: e.schedule.timezone } : {}),
-              ...(e.schedule.invert === true ? { invert: true as const } : {}),
-            },
-          }
-        : {}),
+    modeDelays: settings.modeDelays.map((entry) => ({
+      ...entry,
+      ...(entry.schedule !== undefined ? { schedule: cloneSchedule(entry.schedule) } : {}),
     })),
   }
 }
