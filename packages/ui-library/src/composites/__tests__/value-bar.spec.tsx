@@ -145,3 +145,26 @@ it('a blind fills from the top: the more open, the less is drawn', () => {
   expect(fill?.style.height).toMatch(/^30(\.0+\d)?%$/)
   expect(fill?.className).toContain('top-0')
 })
+
+it('in steps, a finger picks the one under it, and only the near end is none', () => {
+  const { container } = render(bar({ segments: 4, step: 25, value: 50 }))
+  expect(container.querySelectorAll('[data-segment="lit"]')).toHaveLength(2)
+  expect(container.querySelectorAll('[data-segment]')).toHaveLength(4)
+  touch('pointerDown', 5, 50)
+  touch('pointerUp', 5, 50)
+  touch('pointerDown', 110, 50)
+  touch('pointerMove', 0, 50)
+  touch('pointerUp', 0, 50)
+  expect(send.mock.calls).toEqual([[25], [0]])
+})
+
+it('only shows a value nobody may drag, at full strength', () => {
+  render(bar({ readOnly: true }))
+  const meter = screen.getByRole('meter', { name: 'Brightness' })
+  expect(meter.getAttribute('aria-valuetext')).toBe('40%')
+  expect(meter.className).not.toContain('opacity-50')
+  expect(meter.getAttribute('tabindex')).toBeNull()
+  fireEvent.pointerDown(meter, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100 })
+  fireEvent.pointerUp(meter, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100 })
+  expect(send).not.toHaveBeenCalled()
+})
