@@ -6,23 +6,41 @@
  * wins over `initial`. So the app moves the bar by mounting it again under a key that remembers nothing yet, with the
  * wanted section as `initial`.
  */
-export type CalendarSectionId = 'calendar' | 'agenda' | 'calendars' | 'notify'
+export type CalendarSectionId = 'calendar' | 'agenda' | 'calendars' | 'notify' | 'weather'
 
 export const FIRST_SECTION: CalendarSectionId = 'calendar'
 
-const ALL_SECTIONS: readonly CalendarSectionId[] = ['calendar', 'agenda', 'calendars', 'notify']
+const ALL_SECTIONS: readonly CalendarSectionId[] = [
+  'calendar',
+  'agenda',
+  'calendars',
+  'notify',
+  'weather',
+]
 
 export interface SectionListInput {
   /** A wide window keeps the calendars in the panel beside the grid, so it has no "Calendars" section. */
   readonly wide: boolean
   /** The hub answered that it has no notification rules for the calendars: a section over nothing is not offered. */
   readonly notifyAbsent: boolean
+  /** This person may read the weather and the hub has it (`weather-context`). */
+  readonly weatherOffered: boolean
+  /** How many sections the bar of this viewer takes. Weather is the last one, so on an older viewer it is the one left out. */
+  readonly max: number
 }
 
-export function sectionIds({ wide, notifyAbsent }: SectionListInput): readonly CalendarSectionId[] {
+export function sectionIds({
+  wide,
+  notifyAbsent,
+  weatherOffered,
+  max,
+}: SectionListInput): readonly CalendarSectionId[] {
   return ALL_SECTIONS.filter(
-    (id) => !(id === 'calendars' && wide) && !(id === 'notify' && notifyAbsent),
-  )
+    (id) =>
+      !(id === 'calendars' && wide) &&
+      !(id === 'notify' && notifyAbsent) &&
+      !(id === 'weather' && !weatherOffered),
+  ).slice(0, max)
 }
 
 /** The section to show: the wanted one while it exists, the first one otherwise (the window became wide on "Calendars"). */

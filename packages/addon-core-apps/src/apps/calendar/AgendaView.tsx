@@ -23,6 +23,10 @@ import { longDayTitle } from './calendar-format.js'
 import { agendaGroups } from './calendar-layout.js'
 import type { CalendarEvent } from './calendar-types.js'
 import type { AgendaMore } from './use-agenda-more.js'
+import { DayWeather } from './DayWeather.js'
+import type { CalendarWeather } from './use-weather-forecast.js'
+import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { dateOfDay } from './weather-model.js'
 
 export interface AgendaViewProps {
   readonly fromDayMs: number
@@ -36,6 +40,8 @@ export interface AgendaViewProps {
   readonly locale: string
   readonly colorOf: (calendarId: string) => string
   readonly onOpenEvent: (event: CalendarEvent) => void
+  readonly weather: CalendarWeather
+  readonly onOpenWeather: (date: string) => void
 }
 
 const SCROLL_EVENT_MS = 100
@@ -51,6 +57,8 @@ export function AgendaView({
   locale,
   colorOf,
   onOpenEvent,
+  weather,
+  onOpenWeather,
 }: AgendaViewProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
@@ -120,17 +128,27 @@ export function AgendaView({
       onContentSizeChange={onContentSizeChange}
       testID="calendar-agenda-list"
     >
+      {weather.credit === null || nothingListed ? null : (
+        <WeatherCreditLine credit={weather.credit} />
+      )}
       {groups.map((group) => {
         const today = isSameDay(group.dayMs, todayMs)
         return (
           <View key={group.dayMs} style={styles.group}>
-            <Text
-              style={[styles.heading, { color: today ? colors.primary : colors.foregroundMuted }]}
-            >
-              {today
-                ? `${t('v2.calendarApp.today')} · ${longDayTitle(group.dayMs, locale)}`
-                : longDayTitle(group.dayMs, locale)}
-            </Text>
+            <View style={styles.headingRow}>
+              <Text
+                style={[styles.heading, { color: today ? colors.primary : colors.foregroundMuted }]}
+              >
+                {today
+                  ? `${t('v2.calendarApp.today')} · ${longDayTitle(group.dayMs, locale)}`
+                  : longDayTitle(group.dayMs, locale)}
+              </Text>
+              <DayWeather
+                day={weather.days.get(dateOfDay(group.dayMs))}
+                locale={locale}
+                onOpen={onOpenWeather}
+              />
+            </View>
             {group.events.map((event) => (
               <CalendarEventRow
                 key={`${event.calendarId}:${event.id}`}
@@ -162,7 +180,14 @@ export function AgendaView({
 const styles = StyleSheet.create({
   content: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING['3xl'], gap: SPACING.xl },
   group: { gap: SPACING.md },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
   heading: {
+    flexShrink: 1,
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.bold,
     textTransform: 'uppercase',

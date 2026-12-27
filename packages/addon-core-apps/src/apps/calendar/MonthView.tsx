@@ -1,6 +1,6 @@
 /**
  * MonthView — the month as a grid of days (Monday first, the ISO week of each row in the margin), a dot per calendar
- * with something on that day, and the events of the chosen day under it. A tap on a day chooses it; the title row of the
+ * with something on that day, the sky of the days that have a forecast, and the events of the chosen day under it. A tap on a day chooses it; the title row of the
  * screen steps the month.
  */
 import React, { useMemo } from 'react'
@@ -8,12 +8,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { EmptyState, KitScreenScroll, useKitTheme } from '@dominevo/viewer-kit'
 import { weekdayInitials } from './kit-parts.js'
 import { useCalendarText } from './use-calendar-text.js'
-import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './tokens.js'
+import { ICON, RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './tokens.js'
 import { CalendarEventRow } from './CalendarEventRow.js'
 import { isSameDay, monthGrid } from './calendar-dates.js'
 import { dayTitle } from './calendar-format.js'
 import { daySummary, eventsOnDay } from './calendar-layout.js'
 import type { CalendarEvent } from './calendar-types.js'
+import { DayWeather } from './DayWeather.js'
+import type { CalendarWeather } from './use-weather-forecast.js'
+import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { WeatherIcon } from './WeatherIcon.js'
+import { CONDITION_KEYS } from './weather-look.js'
+import { dateOfDay } from './weather-model.js'
 
 export interface MonthViewProps {
   /** Any day of the month shown. */
@@ -27,9 +33,12 @@ export interface MonthViewProps {
   readonly colorOf: (calendarId: string) => string
   readonly onSelectDay: (dayMs: number) => void
   readonly onOpenEvent: (event: CalendarEvent) => void
+  readonly weather: CalendarWeather
+  readonly onOpenWeather: (date: string) => void
 }
 
 const CELL_HEIGHT = 48
+const CELL_WITH_WEATHER = 58
 const DOT = 6
 const WEEK_COLUMN = 28
 
@@ -43,6 +52,8 @@ export function MonthView({
   colorOf,
   onSelectDay,
   onOpenEvent,
+  weather,
+  onOpenWeather,
 }: MonthViewProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
@@ -59,66 +70,94 @@ export function MonthView({
           </Text>
         ))}
       </View>
-      {weeks.map((week) => (
-        <View key={week.days[0]?.dayMs} style={styles.week}>
-          <Text style={[styles.weekNumber, TABULAR, { color: colors.foregroundSubtle }]}>
-            {week.isoWeek.week}
-          </Text>
-          {week.days.map((cell) => {
-            const selected = isSameDay(cell.dayMs, selectedMs)
-            const today = isSameDay(cell.dayMs, todayMs)
-            const summary = daySummary(events, cell.dayMs)
-            return (
-              <Pressable
-                key={cell.dayMs}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={dayTitle(cell.dayMs, locale)}
-                onPress={() => onSelectDay(cell.dayMs)}
-                testID={`calendar-day-${cell.dayMs}`}
-                style={styles.cell}
-              >
-                <View
-                  style={[
-                    styles.number,
-                    selected
-                      ? { backgroundColor: colors.primary }
-                      : today
-                        ? { backgroundColor: withAlpha(colors.primary, 0.16) }
-                        : null,
-                  ]}
+      {weeks.map((week) => {
+        // Only the weeks that have weather grow, all their days together.
+        const withWeather = week.days.some((cell) => weather.days.has(dateOfDay(cell.dayMs)))
+        return (
+          <View key={week.days[0]?.dayMs} style={styles.week}>
+            <Text style={[styles.weekNumber, TABULAR, { color: colors.foregroundSubtle }]}>
+              {week.isoWeek.week}
+            </Text>
+            {week.days.map((cell) => {
+              const selected = isSameDay(cell.dayMs, selectedMs)
+              const today = isSameDay(cell.dayMs, todayMs)
+              const summary = daySummary(events, cell.dayMs)
+              const sky = weather.days.get(dateOfDay(cell.dayMs))
+              const title = dayTitle(cell.dayMs, locale)
+              return (
+                <Pressable
+                  key={cell.dayMs}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={
+                    sky === undefined
+                      ? title
+                      : t('v2.calendarApp.weather.dayLabel', {
+                          day: title,
+                          condition: t(CONDITION_KEYS[sky.condition]),
+                        })
+                  }
+                  onPress={() => onSelectDay(cell.dayMs)}
+                  testID={`calendar-day-${cell.dayMs}`}
+                  style={[styles.cell, withWeather ? styles.cellWithWeather : null]}
                 >
-                  <Text
+                  <View
                     style={[
-                      styles.numberText,
-                      TABULAR,
-                      {
-                        color: selected
-                          ? colors.primaryForeground
-                          : today
-                            ? colors.primary
-                            : cell.inMonth
-                              ? colors.foreground
-                              : colors.foregroundDisabled,
-                      },
+                      styles.number,
+                      selected
+                        ? { backgroundColor: colors.primary }
+                        : today
+                          ? { backgroundColor: withAlpha(colors.primary, 0.16) }
+                          : null,
                     ]}
                   >
-                    {new Date(cell.dayMs).getDate()}
-                  </Text>
-                </View>
-                <View style={styles.dots}>
-                  {summary.calendarIds.map((id) => (
-                    <View key={id} style={[styles.dot, { backgroundColor: colorOf(id) }]} />
-                  ))}
-                </View>
-              </Pressable>
-            )
-          })}
-        </View>
-      ))}
-      <Text style={[styles.dayHeading, { color: colors.foregroundMuted }]}>
-        {dayTitle(selectedMs, locale)}
-      </Text>
+                    <Text
+                      style={[
+                        styles.numberText,
+                        TABULAR,
+                        {
+                          color: selected
+                            ? colors.primaryForeground
+                            : today
+                              ? colors.primary
+                              : cell.inMonth
+                                ? colors.foreground
+                                : colors.foregroundDisabled,
+                        },
+                      ]}
+                    >
+                      {new Date(cell.dayMs).getDate()}
+                    </Text>
+                  </View>
+                  {withWeather ? (
+                    <View style={styles.sky}>
+                      {sky === undefined ? null : (
+                        <WeatherIcon condition={sky.condition} size={ICON.sm} />
+                      )}
+                    </View>
+                  ) : null}
+                  <View style={styles.dots}>
+                    {summary.calendarIds.map((id) => (
+                      <View key={id} style={[styles.dot, { backgroundColor: colorOf(id) }]} />
+                    ))}
+                  </View>
+                </Pressable>
+              )
+            })}
+          </View>
+        )
+      })}
+      {weather.credit === null ? null : <WeatherCreditLine credit={weather.credit} />}
+      <View style={styles.dayHeading}>
+        <Text style={[styles.dayTitle, { color: colors.foregroundMuted }]}>
+          {dayTitle(selectedMs, locale)}
+        </Text>
+        <DayWeather
+          day={weather.days.get(dateOfDay(selectedMs))}
+          locale={locale}
+          onOpen={onOpenWeather}
+        />
+      </View>
       {dayEvents.length === 0 ? (
         <EmptyState
           fill={false}
@@ -167,6 +206,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.xs,
   },
+  cellWithWeather: { height: CELL_WITH_WEATHER, justifyContent: 'flex-start' },
+  sky: { height: ICON.sm, justifyContent: 'center' },
   number: {
     width: 30,
     height: 30,
@@ -178,9 +219,16 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: SPACING.xs, height: DOT },
   dot: { width: DOT, height: DOT, borderRadius: RADIUS.pill },
   dayHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+    marginTop: SPACING.lg,
+  },
+  dayTitle: {
+    flexShrink: 1,
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.bold,
-    marginTop: SPACING.lg,
     textTransform: 'uppercase',
   },
   list: { gap: SPACING.md },

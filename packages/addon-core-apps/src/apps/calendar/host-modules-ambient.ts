@@ -19,6 +19,7 @@ declare module 'react-native' {
     readonly height?: Size
     readonly minWidth?: Size
     readonly maxWidth?: Size
+    readonly maxHeight?: Size
     readonly padding?: number
     readonly paddingTop?: number
     readonly paddingBottom?: number
@@ -59,6 +60,7 @@ declare module 'react-native' {
     readonly textAlign?: 'left' | 'center' | 'right'
     readonly textTransform?: 'uppercase' | 'lowercase' | 'none'
     readonly fontVariant?: readonly 'tabular-nums'[]
+    readonly textDecorationLine?: 'none' | 'underline'
   }
 
   export interface LayoutRectangle {
@@ -72,7 +74,7 @@ declare module 'react-native' {
   }
 
   export interface AccessibilityProps {
-    readonly accessibilityRole?: 'button' | 'header'
+    readonly accessibilityRole?: 'button' | 'header' | 'link'
     readonly accessibilityLabel?: string
     readonly accessibilityState?: { readonly selected?: boolean; readonly disabled?: boolean }
     readonly testID?: string
@@ -85,6 +87,7 @@ declare module 'react-native' {
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>
     readonly numberOfLines?: number
+    readonly onPress?: (() => void) | undefined
     readonly children?: ReactNode
   }
   export interface PressableProps extends AccessibilityProps {
@@ -95,6 +98,7 @@ declare module 'react-native' {
     readonly onPress?: () => void
     readonly onPressIn?: () => void
     readonly onPressOut?: () => void
+    readonly hitSlop?: number
   }
   export interface NativeSyntheticEvent<T> {
     readonly nativeEvent: T
@@ -138,6 +142,7 @@ declare module 'react-native' {
     readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T
   }
   export const Platform: { readonly OS: string }
+  export const Linking: { readonly openURL: (url: string) => Promise<unknown> }
   export const PixelRatio: { readonly getFontScale: () => number }
 }
 

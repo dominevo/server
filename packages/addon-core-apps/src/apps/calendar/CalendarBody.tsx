@@ -19,6 +19,7 @@ import type { CalendarEntry, CalendarEvent, CalendarView } from './calendar-type
 import type { AgendaMore } from './use-agenda-more.js'
 import type { HubRead } from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
+import type { CalendarWeather } from './use-weather-forecast.js'
 
 /** What the body draws: one of the Calendar section's views, or the Agenda section's list. */
 export type CalendarBodyView = CalendarView | 'agenda'
@@ -45,6 +46,9 @@ export interface CalendarBodyProps {
   readonly onSelectDay: (dayMs: number) => void
   readonly onOpenDay: (dayMs: number) => void
   readonly onOpenEvent: (event: CalendarEvent) => void
+  /** What the month and the Agenda draw beside their days. */
+  readonly weather: CalendarWeather
+  readonly onOpenWeather: (date: string) => void
 }
 
 export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
@@ -68,6 +72,8 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
     onSelectDay,
     onOpenDay,
     onOpenEvent,
+    weather,
+    onOpenWeather,
   } = props
   if (calendarsRead.isError || (eventsRead.isError && eventsRead.data === undefined)) {
     return (
@@ -109,6 +115,8 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
         locale={locale}
         colorOf={colorOf}
         onOpenEvent={onOpenEvent}
+        weather={weather}
+        onOpenWeather={onOpenWeather}
       />
     )
   }
@@ -124,6 +132,8 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
           colorOf={colorOf}
           onSelectDay={onSelectDay}
           onOpenEvent={onOpenEvent}
+          weather={weather}
+          onOpenWeather={onOpenWeather}
         />
       </View>
     )
@@ -138,6 +148,7 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
         locale={locale}
         colorOf={colorOf}
         onOpenDay={onOpenDay}
+        weather={weather}
       />
     )
   }
@@ -153,6 +164,8 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
         colorOf={colorOf}
         onSelectDay={onSelectDay}
         onOpenEvent={onOpenEvent}
+        weather={weather}
+        onOpenWeather={onOpenWeather}
       />
     )
   }

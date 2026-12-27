@@ -4,7 +4,7 @@
  * entry in `src/core-apps.ts`) and mounts the default export with `{ appId, initialPath }`.
  *
  * The app owns a small native stack: its root is the bottom bar with the app's sections (`CalendarSections`), and the
- * page of one calendar's reminders is pushed over it. The host owns the top bar and the system Back, which closes the
+ * page of one calendar's reminders and the weather's places are pushed over it. The host owns the top bar and the system Back, which closes the
  * pushed page, then returns to the first section, then yields (`use-calendar-back`). A landing target (`day:` / `event:`)
  * arrives as the `target` launch param. The Calendar and the Agenda read it where they are: an event opens in either,
  * a day moves the person to the Calendar; from the other two sections the Calendar is shown first. The bar reads it
@@ -21,6 +21,8 @@ import { CalendarNotifyProvider } from './calendar-notify-context.js'
 import { CalendarPrefsProvider } from './calendar-prefs-context.js'
 import { CalendarSectionsProvider } from './calendar-sections-context.js'
 import { CalendarDayProvider } from './calendar-day-context.js'
+import { WeatherProvider } from './weather-context.js'
+import { WeatherPlacesScreen } from './WeatherPlacesScreen.js'
 import { useCalendarBack } from './use-calendar-back.js'
 
 /** The host API this bundle is built against: equal to the `hostApi` of the calendar entry in `src/core-apps.ts`. */
@@ -41,7 +43,9 @@ export default function CalendarApp(_props: PluginRootProps): React.JSX.Element 
         <CalendarNotifyProvider>
           <CalendarSectionsProvider>
             <CalendarDayProvider>
-              <CalendarStack />
+              <WeatherProvider>
+                <CalendarStack />
+              </WeatherProvider>
             </CalendarDayProvider>
           </CalendarSectionsProvider>
         </CalendarNotifyProvider>
@@ -66,6 +70,7 @@ function CalendarStack(): React.JSX.Element {
       >
         <Stack.Screen name="Calendar" component={CalendarSections} />
         <Stack.Screen name="NotifyCalendar" component={NotifyCalendarScreen} />
+        <Stack.Screen name="WeatherPlaces" component={WeatherPlacesScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   )

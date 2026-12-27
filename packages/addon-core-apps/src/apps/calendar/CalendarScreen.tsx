@@ -20,11 +20,13 @@ import { CalendarBody } from './CalendarBody.js'
 import { CalendarNavBar } from './CalendarNavBar.js'
 import { CalendarsList } from './CalendarsList.js'
 import { DayEventsSheet } from './DayEventsSheet.js'
-import { EventDetailSheet, type ReadOnlyReason } from './EventDetailSheet.js'
+import { DayWeatherSheet } from './DayWeatherSheet.js'
+import { EventDetailSheet } from './EventDetailSheet.js'
 import { isSeries, moveTargets as moveTargetsOf } from './calendar-move-model.js'
 import { EventFormSheet } from './EventFormSheet.js'
 import { blockedNotice } from './calendar-blocked.js'
-import { answerOf, combineAnswers, type AnswerState } from './calendar-answers.js'
+import { readOnlyReasonOf } from './calendar-read-only.js'
+import { answerOf, combineAnswers } from './calendar-answers.js'
 import { startOfDay } from './calendar-dates.js'
 import { canWrite, newEventState, writableCalendars } from './calendar-form-model.js'
 import { useCalendarDay } from './calendar-day-context.js'
@@ -33,9 +35,9 @@ import { useCalendarNotify } from './calendar-notify-context.js'
 import { reminderPauseOf } from './calendar-notify-model.js'
 import { useCalendarPrefs } from './calendar-prefs-context.js'
 import { useCalendarSections } from './calendar-sections-context.js'
-import { sheetForDay, sheetForEvent, sheetForNew } from './calendar-sheet-state.js'
+import { sheetForDay, sheetForEvent, sheetForNew, sheetForWeather } from './calendar-sheet-state.js'
 import { eventLocalSpan } from './calendar-layout.js'
-import type { CalendarEntry, CalendarEvent, CalendarView } from './calendar-types.js'
+import type { CalendarEvent, CalendarView } from './calendar-types.js'
 import { useCalendarColors } from './use-calendar-colors.js'
 import { useAgendaMore } from './use-agenda-more.js'
 import {
@@ -49,13 +51,15 @@ import { useCalendarText } from './use-calendar-text.js'
 import { useCalendarWrites } from './use-calendar-writes.js'
 import { useLandingTarget } from './use-landing-target.js'
 import { useSheetRequests } from './use-sheet-requests.js'
+import { useCalendarWeather } from './use-weather-forecast.js'
+import { HOME_PLACE_ID } from './weather-access.js'
 
 const NOW_TICK_MS = 60_000
 const PANEL_WIDTH = 272
 
 /** The routes of the app's own stack a section leads to. */
 export interface CalendarNavigation {
-  readonly navigate: (route: 'NotifyCalendar') => void
+  readonly navigate: (route: 'NotifyCalendar' | 'WeatherPlaces') => void
   readonly goBack: () => void
 }
 
@@ -97,6 +101,8 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
   const reading = useAgendaMore(agenda, todayMs, firstRead)
   const range = agenda ? reading.range : firstRange
   const eventsRead = agenda ? reading.eventsRead : firstRead
+  // Beside the calendar's own reads and never before them: the days are drawn, then the weather arrives.
+  const weather = useCalendarWeather(agenda || view === 'month' ? range : null, todayMs)
   const writers = useEventWriters(eventsRead.refetch)
   const calendars = useMemo(() => calendarsRead.data ?? [], [calendarsRead.data])
   const events = useShownEvents(eventsRead.data, prefs)
@@ -184,6 +190,10 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
     onMissing: onTargetMissing,
     applied: landingApplied,
   })
+  const openWeather = useCallback(
+    (date: string): void => requestSheet(sheetForWeather(date)),
+    [requestSheet],
+  )
   const changeView = (next: CalendarView): void => {
     supersede()
     setView(next)
@@ -301,6 +311,8 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
                 requestSheet(sheetForDay(dayMs))
               }}
               onOpenEvent={requestEvent}
+              weather={weather}
+              onOpenWeather={openWeather}
             />
           </View>
         </View>
@@ -312,6 +324,15 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
         locale={locale}
         colorOf={colorOf}
         onOpenEvent={requestEvent}
+        weather={weather}
+        onOpenWeather={openWeather}
+        onClose={sheets.dismiss}
+      />
+      <DayWeatherSheet
+        date={sheet.kind === 'weather' ? sheet.date : null}
+        placeId={HOME_PLACE_ID}
+        nowMs={nowMs}
+        locale={locale}
         onClose={sheets.dismiss}
       />
       <EventDetailSheet
@@ -356,21 +377,6 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
       />
     </View>
   )
-}
-
-function readOnlyReasonOf(
-  answers: AnswerState,
-  canEditFeature: boolean,
-  calendar: CalendarEntry | undefined,
-  mayUpdate: boolean,
-): ReadOnlyReason | null {
-  if (mayUpdate) return null
-  if (answers !== 'answered') return 'cannot-check'
-  if (!canEditFeature) return 'permission'
-  if (calendar === undefined) return 'not-listed'
-  return calendar.writesBlocked?.reason === 'reconnect-required'
-    ? 'reconnect-required'
-    : 'source-read-only'
 }
 
 const styles = StyleSheet.create({

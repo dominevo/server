@@ -21,6 +21,14 @@ import {
 } from './calendar-month-chips.js'
 import type { CalendarEvent } from './calendar-types.js'
 import { EventChip } from './EventChip.js'
+import type { CalendarWeather } from './use-weather-forecast.js'
+import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { WeatherIcon } from './WeatherIcon.js'
+import { CONDITION_KEYS } from './weather-look.js'
+import { dateOfDay } from './weather-model.js'
+
+/** The size of the sky beside a day's number. */
+const SKY = 12
 
 export interface MonthExpandedProps {
   readonly anchorMs: number
@@ -30,6 +38,7 @@ export interface MonthExpandedProps {
   readonly locale: string
   readonly colorOf: (calendarId: string) => string
   readonly onOpenDay: (dayMs: number) => void
+  readonly weather: CalendarWeather
 }
 
 export function MonthExpanded({
@@ -40,6 +49,7 @@ export function MonthExpanded({
   locale,
   colorOf,
   onOpenDay,
+  weather,
 }: MonthExpandedProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
@@ -66,6 +76,14 @@ export function MonthExpanded({
             {week.days.map((cell) => {
               const selected = isSameDay(cell.dayMs, selectedMs)
               const today = isSameDay(cell.dayMs, todayMs)
+              const sky = weather.days.get(dateOfDay(cell.dayMs))
+              const title =
+                sky === undefined
+                  ? dayTitle(cell.dayMs, locale)
+                  : t('v2.calendarApp.weather.dayLabel', {
+                      day: dayTitle(cell.dayMs, locale),
+                      condition: t(CONDITION_KEYS[sky.condition]),
+                    })
               const dayEvents = eventsOnDay(events, cell.dayMs)
               // Until the grid has been measured nothing is drawn but the numbers: a first frame never shows a cut chip.
               const layout =
@@ -77,7 +95,7 @@ export function MonthExpanded({
                   key={cell.dayMs}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={dayLabel(dayTitle(cell.dayMs, locale), dayEvents, t)}
+                  accessibilityLabel={dayLabel(title, dayEvents, t)}
                   onPress={() => onOpenDay(cell.dayMs)}
                   testID={`calendar-day-${cell.dayMs}`}
                   style={styles.cell}
@@ -110,6 +128,11 @@ export function MonthExpanded({
                       {new Date(cell.dayMs).getDate()}
                     </Text>
                   </View>
+                  {sky === undefined ? null : (
+                    <View style={styles.sky}>
+                      <WeatherIcon condition={sky.condition} size={SKY} />
+                    </View>
+                  )}
                   {dayEvents.slice(0, layout.shown).map((event) => (
                     <EventChip
                       key={`${event.calendarId}:${event.id}`}
@@ -137,6 +160,11 @@ export function MonthExpanded({
           </View>
         ))}
       </View>
+      {weather.credit === null ? null : (
+        <View style={styles.credit}>
+          <WeatherCreditLine credit={weather.credit} />
+        </View>
+      )}
     </View>
   )
 }
@@ -184,6 +212,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Beside the number and over its row, so no event line is lost to it.
+  sky: {
+    position: 'absolute',
+    top: CELL_PAD,
+    right: 0,
+    height: DAY_NUMBER_SIZE,
+    justifyContent: 'center',
+  },
+  credit: { paddingHorizontal: SPACING.md, paddingTop: SPACING.sm },
   numberText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   more: {
     fontSize: TYPOGRAPHY.size.xs,

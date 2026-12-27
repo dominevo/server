@@ -12,6 +12,9 @@ import { CalendarEventRow } from './CalendarEventRow.js'
 import { longDayTitle } from './calendar-format.js'
 import { eventsOnDay } from './calendar-layout.js'
 import type { CalendarEvent } from './calendar-types.js'
+import { DayWeather } from './DayWeather.js'
+import type { CalendarWeather } from './use-weather-forecast.js'
+import { dateOfDay } from './weather-model.js'
 
 export interface DayEventsSheetProps {
   /** The day shown (local midnight), or `null` when the sheet is closed. */
@@ -22,6 +25,8 @@ export interface DayEventsSheetProps {
   readonly locale: string
   readonly colorOf: (calendarId: string) => string
   readonly onOpenEvent: (event: CalendarEvent) => void
+  readonly weather: CalendarWeather
+  readonly onOpenWeather: (date: string) => void
   readonly onClose: () => void
 }
 
@@ -32,6 +37,8 @@ export function DayEventsSheet({
   locale,
   colorOf,
   onOpenEvent,
+  weather,
+  onOpenWeather,
   onClose,
 }: DayEventsSheetProps): React.JSX.Element {
   const t = useCalendarText()
@@ -52,6 +59,11 @@ export function DayEventsSheet({
       {dayMs === null ? null : (
         <>
           <SheetHeader title={title} onClose={onClose} testID="calendar-day-sheet-header" />
+          <DayWeather
+            day={weather.days.get(dateOfDay(dayMs))}
+            locale={locale}
+            onOpen={onOpenWeather}
+          />
           {dayEvents.length === 0 ? (
             <EmptyState
               fill={false}
