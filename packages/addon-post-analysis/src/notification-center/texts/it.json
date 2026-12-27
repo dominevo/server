@@ -507,6 +507,7 @@
   },
   "review.count.reportedMost": "Segnalato: erano 6 o più",
   "review.count.note.saved": "Risposta salvata.",
+  "review.count.note.photoKept": "La foto va nella Libreria per migliorare il conteggio.",
   "review.count.note.toLibrary": "La foto va nella Libreria per migliorare il conteggio. Lo stato della zona non cambia.",
   "review.count.note.zoneUnchanged": "Lo stato della zona non cambia.",
   "review.refused.noCount": "Questa notifica non ha un conteggio a cui rispondere: non è cambiato nulla",

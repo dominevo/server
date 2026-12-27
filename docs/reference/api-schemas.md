@@ -8498,6 +8498,7 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `eventId?`: `string`
 - `deliveryRef?`: `string`
 - `review?`: `string`
+- `reviewCount?`: `string`
 - `content?`: `string`
 - `closed?`: `{ title?: string; body: string }`
 - `undrawnBody?`: `string`

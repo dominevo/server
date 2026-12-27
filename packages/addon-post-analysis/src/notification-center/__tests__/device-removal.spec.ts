@@ -22,6 +22,8 @@ function seed(): InMemoryRecords {
   put('device-alerts', 'device:102:battery', 102)
   put('system-state', 'k1', 102)
   put('system-state', 'k-node', undefined)
+  put('count-verdicts', 'report-a', 102)
+  put('count-verdicts', 'report-b', 108)
   put('inbox', 'alice|own_a', 102)
   put('inbox', 'alice|own_b', 108)
   put('inbox', 'alice|own_c', undefined)
@@ -49,6 +51,8 @@ describe('removeNcDeviceRows (D871)', () => {
     // A person's inbox rows about the camera go with it; the rest of the inbox stays (planning#1426).
     expect(keys(world, 'inbox')).toEqual(['alice|own_b', 'alice|own_c'])
     expect(counts['nc-inbox']).toBe(1)
+    // What people said of a count goes with the camera it was about (planning#1650).
+    expect(keys(world, 'count-verdicts')).toEqual(['report-b'])
     expect(Object.keys(counts)).toHaveLength(NC_DEVICE_ROW_KINDS.length)
     expect(evict).toHaveBeenCalledWith(102)
   })

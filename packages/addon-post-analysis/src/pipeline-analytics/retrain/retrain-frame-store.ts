@@ -496,6 +496,30 @@ export class RetrainFrameStore {
     }
   }
 
+  /**
+   * How many of a camera's copies are there for a count alone and are not complete, `most` at the
+   * highest. One that also carries a box answer is not among them: its track holds the place.
+   */
+  async countOpenCountFrames(deviceId: number, most: number): Promise<number> {
+    try {
+      const rows = await this.ledger.query({ where: { deviceId, complete: false } })
+      const open = rows.filter(({ data }) => {
+        const { countVerdicts } = narrowCountVerdicts(data)
+        return (
+          countVerdicts !== undefined && narrowVerdictSubjects(data).verdictSubjects === undefined
+        )
+      })
+      return Math.min(open.length, most)
+    } catch (err) {
+      // Read as room, like a failed count of the staging tracks: an answer is never lost to it.
+      this.logger.warn('RetrainFrameStore.countOpenCountFrames failed', {
+        tags: { deviceId },
+        meta: { error: String(err) },
+      })
+      return 0
+    }
+  }
+
   /** How many copies each of these tracks already owns — one query, so the
    *  staging list can badge "worked / not worked" without N round trips. */
   async countsByTrack(trackIds: readonly string[]): Promise<ReadonlyMap<string, number>> {

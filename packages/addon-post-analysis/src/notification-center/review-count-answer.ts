@@ -4,7 +4,8 @@
  * Under the SET's lock, in the order a box is answered, so a refusal claims nothing: the frame
  * lands for the Library, then the ledger row, then the answer on the set. A retry after a crash in
  * between lands the same report again, never a second one. No track is marked for retraining: which
- * object was missed or counted twice is what the boxes are for.
+ * object was missed or counted twice is what the boxes are for. A camera that may hold no more
+ * training frames costs the report its picture, never the report.
  */
 import { createHash } from 'node:crypto'
 import type { IScopedLogger, RetrainCountVerdict } from '@dominevo/types'
@@ -18,7 +19,7 @@ import {
   type ReviewCount,
   sameReply,
 } from './review-count.js'
-import type { NcCountVerdictLedger } from './review-count-ledger.js'
+import type { NcCountNoPhoto, NcCountVerdictLedger } from './review-count-ledger.js'
 import type { ReviewSetRow } from './review-set.js'
 import type { NcReviewSetStore } from './review-set-store.js'
 import type { NcTextCatalog } from './text-catalog.js'
@@ -75,21 +76,21 @@ async function answerLocked(
   const { count } = row
   if (count === undefined) return countRefused(deps.texts, 'no-count')
   const given = count.answers.find((a) => a.userId === userId)
-  if (given !== undefined) return answeredAgain(deps, row, count, given, reply)
+  if (given !== undefined) return answeredAgain(deps, count, given, reply)
   if (!reply.right && reply.actual === choiceOfCount(count.counted)) {
     return countRefused(deps.texts, 'counted-number')
   }
-  const answer: CountAnswer = { userId, ...reply, at: deps.now() }
-  const verdict = verdictOf(row, count, answer)
-  if (row.noFrame === undefined && !(await landFrame(deps, row, verdict))) {
-    return countRefused(deps.texts, 'frame')
-  }
+  const at = deps.now()
+  const verdict = verdictOf(row, count, { userId, ...reply, at })
+  const noPhoto = row.noFrame ?? (await landFrame(deps, row, verdict))
+  if (noPhoto === 'failed') return countRefused(deps.texts, 'frame')
+  const answer: CountAnswer = { userId, ...reply, at, photoKept: noPhoto === null }
   await deps.countVerdicts.record({
-    ...verdict,
+    ...(noPhoto === null ? verdict : withoutBoxes(verdict)),
     deviceId: row.deviceId,
     recordId: row.recordId,
     userId,
-    frame: row.noFrame === undefined ? { at: row.at } : { missing: row.noFrame },
+    frame: noPhoto === null ? { at: row.at } : { missing: noPhoto },
   })
   if ((await deps.sets.setCountAnswer(setId, answer)) === null) {
     deps.logger.warn('count answer recorded but its set vanished before it was marked', {
@@ -105,21 +106,20 @@ async function answerLocked(
       right: answer.right,
       counted: count.counted,
       ...(answer.actual === undefined ? {} : { actual: answer.actual }),
-      ...(row.noFrame === undefined ? {} : { noFrame: row.noFrame }),
+      ...(noPhoto === null ? {} : { noFrame: noPhoto }),
     },
   })
-  const view = countAnsweredView(count, answer, row.noFrame === undefined, deps.texts)
+  const view = countAnsweredView(count, answer, deps.texts)
   return { status: 'saved', text: view.text, answered: view }
 }
 
 function answeredAgain(
   deps: NcCountAnswerDeps,
-  row: ReviewSetRow,
   count: ReviewCount,
   given: CountAnswer,
   reply: CountReply,
 ): NcCountAnswerResult {
-  const view = countAnsweredView(count, given, row.noFrame === undefined, deps.texts)
+  const view = countAnsweredView(count, given, deps.texts)
   if (sameReply(given, reply)) return { status: 'saved', text: view.text, answered: view }
   return {
     status: 'already',
@@ -131,7 +131,7 @@ function answeredAgain(
 function verdictOf(
   row: ReviewSetRow,
   count: ReviewCount,
-  answer: CountAnswer,
+  answer: Omit<CountAnswer, 'photoKept'>,
 ): RetrainCountVerdict {
   const { boxIds } = count
   return {
@@ -142,8 +142,7 @@ function verdictOf(
     ...(count.className === undefined ? {} : { className: count.className }),
     ...(count.zoneId === undefined ? {} : { zoneId: count.zoneId }),
     ...(count.zoneName === undefined ? {} : { zoneName: count.zoneName }),
-    // Without a frame there is nothing the boxes could be read on.
-    ...(boxIds === undefined || row.noFrame !== undefined
+    ...(boxIds === undefined
       ? {}
       : {
           boxes: row.boxes
@@ -159,17 +158,23 @@ function verdictOf(
   }
 }
 
+/** Without a frame there is nothing the boxes could be read on. */
+function withoutBoxes({ boxes: _boxes, ...verdict }: RetrainCountVerdict): RetrainCountVerdict {
+  return verdict
+}
+
+/** `null` = the frame is kept. */
 async function landFrame(
   deps: NcCountAnswerDeps,
   row: ReviewSetRow,
   countVerdict: RetrainCountVerdict,
-): Promise<boolean> {
-  const dropped = (reason: string, detail?: string): false => {
+): Promise<'failed' | Extract<NcCountNoPhoto, 'budget-full'> | null> {
+  const dropped = (reason: string, detail?: string): 'failed' => {
     deps.logger.warn('count answer not taken: its frame could not be kept', {
       tags: { deviceId: row.deviceId },
       meta: { setId: row.id, reason, ...(detail === undefined ? {} : { detail }) },
     })
-    return false
+    return 'failed'
   }
   let bytes: Buffer
   try {
@@ -183,5 +188,6 @@ async function landFrame(
     bytes,
     countVerdict,
   })
-  return outcome.ok ? true : dropped(outcome.reason, outcome.detail)
+  if (outcome.ok) return null
+  return outcome.reason === 'budget' ? 'budget-full' : dropped(outcome.reason, outcome.detail)
 }

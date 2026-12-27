@@ -184,13 +184,16 @@ describe('group face and member live view', () => {
     for (const s of sent) expect(s.notification.memberAttachments).toBeUndefined()
   })
 
-  it('the review path reaches only a member the hub registered a delivery for, the one with its own list (planning#1499)', async () => {
+  it.each([
+    'review',
+    'reviewCount',
+  ] as const)('the %s path reaches only a member the hub registered a delivery for, the one with its own list (planning#1499, planning#1650)', async (field) => {
     const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
     const sent = await run(famiglia.config, {
-      notification: { ...NOTIFICATION, review: 'review/dlv_x', memberAttachments: onlyA },
+      notification: { ...NOTIFICATION, [field]: 'review/dlv_x', memberAttachments: onlyA },
     })
     const review = (id: string): string | undefined =>
-      sent.find((s) => s.targetId === id)?.notification.review
+      sent.find((s) => s.targetId === id)?.notification[field]
     expect(review('phone-a')).toBe('review/dlv_x')
     expect(review('phone-b')).toBeUndefined()
     expect(review('chat')).toBeUndefined()
@@ -204,6 +207,7 @@ describe('group face and member live view', () => {
         notification: {
           ...NOTIFICATION,
           review: 'review/dlv_x',
+          reviewCount: 'review/dlv_x',
           content: 'content/dlv_x',
           memberAttachments: { ...NOTIFICATION.memberAttachments, chat: still },
         },
@@ -211,6 +215,7 @@ describe('group face and member live view', () => {
       const chat = sent.find((s) => s.targetId === 'chat')?.notification
       expect(chat?.attachments).toEqual(still)
       expect(chat).not.toHaveProperty('review')
+      expect(chat).not.toHaveProperty('reviewCount')
       expect(chat).not.toHaveProperty('content')
       expect(sent.find((s) => s.targetId === 'phone-a')?.notification.review).toBe('review/dlv_x')
     }

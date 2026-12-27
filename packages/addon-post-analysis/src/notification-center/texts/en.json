@@ -507,6 +507,7 @@
   },
   "review.count.reportedMost": "Reported: there were 6 or more",
   "review.count.note.saved": "Answer saved.",
+  "review.count.note.photoKept": "The picture goes to the Library to improve the count.",
   "review.count.note.toLibrary": "The picture goes to the Library to improve the count. The state of the zone does not change.",
   "review.count.note.zoneUnchanged": "The state of the zone does not change.",
   "review.refused.noCount": "This notification has no count to answer about — nothing was changed",

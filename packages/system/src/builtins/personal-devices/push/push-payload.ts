@@ -154,6 +154,8 @@ interface PlainPayload {
   readonly more?: string
   /** The hub path of the review exchange (`review/<delivery>`); kept until the last shrink step. */
   readonly review?: string
+  /** That path INSTEAD of `review`, for a review with no frame or no box; kept as long. */
+  readonly reviewCount?: string
   /** The hub path of the content exchange (`content/<delivery>`); kept until the last shrink step. */
   readonly content?: string
   /**
@@ -444,6 +446,9 @@ export function shrinkingSteps(
     ...(parts.review === false || notification.review === undefined
       ? {}
       : { review: notification.review }),
+    ...(parts.review === false || notification.reviewCount === undefined
+      ? {}
+      : { reviewCount: notification.reviewCount }),
     ...(parts.content === false || notification.content === undefined
       ? {}
       : {

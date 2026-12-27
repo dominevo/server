@@ -3,6 +3,7 @@
  * debug still hold the watched zone and the boxes counted, the facts are told in words, and a model
  * is shown the clean frame whatever the recipient gets.
  */
+import { createHash } from 'node:crypto'
 import { type NotificationContent, NcRuleSchema } from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
@@ -121,6 +122,11 @@ interface SentOptions {
   readonly noMedia?: boolean
   /** The store refuses a set with a frame. */
   readonly framesFail?: boolean
+  /** The instant of the stored frame; the change is at T0. */
+  readonly frameAt?: number
+  readonly tracksFail?: boolean
+  /** What the store already holds for this change. */
+  readonly held?: Partial<ReviewSetRow>
 }
 
 async function sent(
@@ -148,23 +154,30 @@ async function sent(
     getMediaForOwner: async () =>
       options.noMedia === true
         ? []
-        : [makeTestMediaFile({ kind: 'keyFrame', base64, timestamp: T0 })],
+        : [makeTestMediaFile({ kind: 'keyFrame', base64, timestamp: options.frameAt ?? T0 })],
     getDeviceName: async () => 'Cortile',
+    // Named by its bytes: the same id is the same picture.
+    indexArtifact: async (bytes) => ({
+      artifactId: createHash('sha256').update(bytes).digest('hex'),
+    }),
     getZones: async () => [zone('z1'), zone('z2')],
     getZonePolygons: async (_id, ids) => {
       zonesAsked.push(ids)
       return []
     },
-    getTracksAt: async () => [
-      { trackId: 't1', className: 'vehicle', confidence: 0.64, modelId: 'detector-m', bbox: box },
-      { trackId: 'far', className: 'vehicle', confidence: 0.9, bbox: box },
-    ],
+    getTracksAt: async () => {
+      if (options.tracksFail === true) throw new Error('store down')
+      return [
+        { trackId: 't1', className: 'vehicle', confidence: 0.64, modelId: 'detector-m', bbox: box },
+        { trackId: 'far', className: 'vehicle', confidence: 0.9, bbox: box },
+      ]
+    },
     deliveryIndex: new NcDeliveryIndex(() => T0),
     reviewSets: {
       ensure: async (set, bytes) => {
         if (options.framesFail === true && bytes !== null) throw new Error('disk full')
         sets.push(set)
-        return { row: set, created: true }
+        return { row: { ...set, ...options.held }, created: options.held === undefined }
       },
     },
     contents: {
@@ -264,20 +277,86 @@ describe('the question about the count (planning#1650)', () => {
       },
     ])
     expect(sends[0]?.notification.review).toMatch(/^review\/dlv_/)
+    expect(sends[0]?.notification).not.toHaveProperty('reviewCount')
   })
 
-  it('of a freed zone goes with 0 and no object, though the one that left has its box', async () => {
-    const { sets } = await sent(
-      app,
-      changed({
-        count: 0,
-        previousCount: 1,
+  const departed = (count: number): NcOutboxEntry =>
+    changed(
+      {
+        count,
+        previousCount: count + 1,
         occupied: false,
-        debug: { zoneId: 'z1', confirmSeconds: 15, members: [], changed: [left] },
-      }),
+        debug: {
+          zoneId: 'z1',
+          confirmSeconds: 15,
+          members: count === 0 ? [] : [{ trackId: 't1' }],
+          changed: [left],
+        },
+      },
+      { observedAt: T0 - 15_000 },
     )
+
+  it.each([
+    [0, []],
+    [1, undefined],
+  ])('of a departure that leaves %i goes without the frame of before it, and the notification keeps its picture', async (count, boxIds) => {
+    const frameAt = T0 - 16_000
+    const { sets, sends, lines } = await sent(app, departed(count), [], { frameAt })
+    expect(sets).toEqual([
+      expect.objectContaining({ noFrame: 'before-the-count', boxes: [], width: null }),
+    ])
+    expect(sets[0]?.count?.counted).toBe(count)
+    expect(sets[0]?.count?.boxIds).toEqual(boxIds)
+    expect(sends[0]?.notification.reviewCount).toMatch(/^review\/dlv_/)
+    expect(sends[0]?.notification).not.toHaveProperty('review')
+    expect(
+      lines.find((l) => l.message === 'count asked about without a frame')?.extras,
+    ).toMatchObject({ tags: { deviceId: 7 }, meta: { reason: 'before-the-count' } })
+    const { subject } = departed(count).payload
+    const plain = await sent(app, row({ subject, targetSettings: undefined }), [], { frameAt })
+    expect(sends[0]?.notification.attachments).toEqual(plain.sends[0]?.notification.attachments)
+    expect(sends[0]?.notification.attachments?.length).toBeGreaterThan(0)
+  })
+
+  it('of a departure keeps a frame taken once it was over, with the box of the one that left', async () => {
+    const { sets } = await sent(app, departed(0))
     expect(sets[0]?.count).toMatchObject({ counted: 0, boxIds: [] })
     expect(sets[0]?.boxes.map((b) => b.trackId)).toEqual(['gone'])
+  })
+
+  it('of an arrival goes with a frame from when it was seen, and without one from before', async () => {
+    const arrived = changed({}, { observedAt: T0 - 15_000 })
+    const at = async (frameAt: number) =>
+      (await sent(app, arrived, [], { frameAt })).sets[0]?.noFrame
+    expect(await at(T0 - 15_000)).toBeUndefined()
+    expect(await at(T0 - 20_000)).toBe('before-the-count')
+  })
+
+  it('does not say which boxes were counted when the objects could not be read', async () => {
+    const { sets } = await sent(app, row(), [], { tracksFail: true })
+    expect(sets[0]?.count?.counted).toBe(2)
+    expect(sets[0]?.count).not.toHaveProperty('boxIds')
+  })
+
+  it('names the bar by the set that is kept: a frame another notification brought, or no box', async () => {
+    const box = {
+      localId: 'b1',
+      trackId: 't1',
+      className: 'vehicle',
+      label: null,
+      score: null,
+      bbox: { x: 0, y: 0, w: 1, h: 1 },
+      answered: null,
+    }
+    const fields = async (options: SentOptions) => {
+      const n = (await sent(app, row(), [], options)).sends[0]?.notification
+      return [n?.review !== undefined, n?.reviewCount !== undefined]
+    }
+    expect(await fields({ noMedia: true, held: { noFrame: undefined, boxes: [box] } })).toEqual([
+      true,
+      false,
+    ])
+    expect(await fields({ held: { boxes: [] } })).toEqual([false, true])
   })
 
   it('goes without a frame when there is none, with the reason on the set and in the log', async () => {
@@ -290,7 +369,8 @@ describe('the question about the count (planning#1650)', () => {
         count: expect.objectContaining({ counted: 2, zoneName: 'Posto auto' }),
       }),
     ])
-    expect(sends[0]?.notification.review).toBeDefined()
+    expect(sends[0]?.notification.reviewCount).toBeDefined()
+    expect(sends[0]?.notification).not.toHaveProperty('review')
     expect(
       lines.find((l) => l.message === 'count asked about without a frame')?.extras,
     ).toMatchObject({ tags: { deviceId: 7 }, meta: { reason: 'no-source-frame' } })
@@ -310,9 +390,11 @@ describe('the question about the count (planning#1650)', () => {
     const plain = await sent(app, withoutFlag(), [], { noMedia: true })
     expect(plain.sets).toEqual([])
     expect(plain.sends[0]?.notification).not.toHaveProperty('review')
+    expect(plain.sends[0]?.notification).not.toHaveProperty('reviewCount')
     const picture = async (entry: NcOutboxEntry) =>
       (await sent(app, entry)).sends[0]?.notification.attachments
     expect(await picture(row())).toEqual(await picture(withoutFlag()))
+    expect(await picture(row())).toEqual([expect.objectContaining({ mediaType: 'image' })])
   })
 })
 

@@ -32,18 +32,26 @@ counted. When 6 or more were counted, "6 or more" is that number, and cannot be 
   from an answer was rejected: the answer comes minutes later, about a scene that has moved on.
 - **The question does not need the picture.** Without a clean frame the set is frozen with the question alone, and
   says why. When another notification of the same change has the frame, the set takes it and keeps the answers.
+- **A frame of another moment is no evidence.** A departure is pictured on who left (D691), a moment before the
+  number that is asked about: "counted 0" over a photo with the car in it, kept as a confirmed 0, would teach the
+  opposite. Such a set has no frame and no boxes. The same holds for an arrival pictured before it was seen.
+- **The frame is bounded like a box answer's.** Nothing in the training store expires, so the frame of a count takes
+  a place in the per-camera budget of marked tracks. With no room the report is kept and its picture is not.
+- **The push names it apart.** A set with no frame or no box travels as `reviewCount`, never beside `review`: an app
+  that knows only `review` could not draw it.
 
 ## Consequences
 
-An installed app sees no difference on a set with a frame. It cannot draw one without, and shows the notification
-as it does when there is no bar. The box of an object that left stays in `boxes`, as before; `count.boxIds` says
-which were counted, so a freed zone has none.
+An installed app sees no difference on a set with a frame, and is not told of one without: the notification has no
+bar. A departure had a bar to correct the box of the object that left; it no longer has one, in any app. A set with
+a frame can still hold the box of an object that left; `count.boxIds` says which were counted.
 
-A right answer keeps its frame too, as a right box does. The report is on the training frame as `countVerdicts`,
+A right answer keeps its frame too, as a right box does, and says so. The report is on the training frame as `countVerdicts`,
 and is never a box proposal.
 
 ## Enforcement
 
 `review-plane.spec.ts` (the question, every answer, the frame that is missing or cannot be kept),
 `dispatcher-occupancy-debug.spec.ts` (what a notification carries, with and without the flag),
-`review-set-store.spec.ts`, `retrain-collection-service.spec.ts`.
+`review-set-store.spec.ts`, `retrain-collection-service.spec.ts`, `count-frame-budget.spec.ts`,
+`group-face-and-live.spec.ts` and `push-payload.spec.ts` (who gets `reviewCount`, and until which shrink step).

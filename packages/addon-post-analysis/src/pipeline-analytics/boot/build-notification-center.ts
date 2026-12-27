@@ -639,6 +639,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             {
               listRetrainCollections: () => pa.listRetrainCollections.query({}),
               createRetrainCollection: (name) => pa.createRetrainCollection.mutate({ name }),
+              hasRoomForCountFrame: (frame) => this.deps.hasRoomForCountFrame(frame),
               addRetrainFrameFromBytes: (frame) => this.deps.addRetrainFrameFromBytes(frame),
             },
             this.ctx.logger,

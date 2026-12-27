@@ -32,6 +32,11 @@ export interface VerdictBytesApi {
     | { readonly kind: 'created'; readonly collection: RetrainCollection }
     | { readonly kind: 'refused'; readonly reason: 'empty-name' | 'duplicate-name' }
   >
+  /** Whether the camera may hold the frame of one more count (see `retrain/count-frame-budget.ts`). */
+  hasRoomForCountFrame(input: {
+    readonly deviceId: number
+    readonly epochMs: number
+  }): Promise<boolean>
   addRetrainFrameFromBytes(input: {
     readonly collectionId: string
     readonly deviceId: number
@@ -74,6 +79,14 @@ export async function addVerdictFrameFromBytes(
   logger: IScopedLogger,
   input: NcVerdictFrameInput,
 ): Promise<NcVerdictFrameOutcome> {
+  // The frame of a box was let in by the mark on its track; a count marks none.
+  if ('countVerdict' in input && !(await api.hasRoomForCountFrame(input))) {
+    logger.warn('count frame not kept — the camera holds all the training frames it may', {
+      tags: { deviceId: input.deviceId },
+      meta: { epochMs: input.epochMs },
+    })
+    return { ok: false, reason: 'budget' }
+  }
   const collectionId = await findOrCreate(api)
   if (collectionId === null) {
     logger.warn('verdict frame dropped — the "Notification verdicts" collection is unavailable', {

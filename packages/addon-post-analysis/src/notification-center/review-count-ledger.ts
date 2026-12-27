@@ -16,6 +16,10 @@ import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 import { ReviewNoFrameSchema } from './review-count.js'
 
+/** Why a report has no picture: the set had none, or its camera may hold no more training frames. */
+const NcCountNoPhotoSchema = z.enum([...ReviewNoFrameSchema.options, 'budget-full'])
+export type NcCountNoPhoto = z.infer<typeof NcCountNoPhotoSchema>
+
 export const NcCountVerdictRecordSchema = RetrainCountVerdictSchema.extend({
   deviceId: z.number().int().positive(),
   /** The occupancy change that was notified. */
@@ -23,7 +27,7 @@ export const NcCountVerdictRecordSchema = RetrainCountVerdictSchema.extend({
   /** Whose notification it was. */
   userId: z.string().min(1),
   /** The instant of the frame kept for it, or why none was. */
-  frame: z.union([z.object({ at: z.number() }), z.object({ missing: ReviewNoFrameSchema })]),
+  frame: z.union([z.object({ at: z.number() }), z.object({ missing: NcCountNoPhotoSchema })]),
 })
 export type NcCountVerdictRecord = z.infer<typeof NcCountVerdictRecordSchema>
 

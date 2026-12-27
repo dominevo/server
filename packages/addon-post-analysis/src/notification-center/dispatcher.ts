@@ -64,9 +64,13 @@ import { deliverableNotification } from './deliverable-fields.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
 import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
-import { REVIEW_SET_BOX_TOLERANCE_MS, type ReviewZoneInput } from './review-set.js'
+import {
+  REVIEW_SET_BOX_TOLERANCE_MS,
+  type ReviewSetRow,
+  type ReviewZoneInput,
+} from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
-import { reviewPathOf } from './review-plane.js'
+import { reviewFieldOf } from './review-plane.js'
 import { bodyOverContent, systemBodyKey } from './body-over-content.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
 import { WithinMsTimeout, withinMs } from './within-ms.js'
@@ -448,6 +452,8 @@ export interface NcNotificationInput {
   readonly deliveryRef?: string
   /** The review exchange of this delivery, `review/<dlv>`: set only when a review set was frozen for it. */
   readonly review?: string
+  /** The same path INSTEAD of `review`, when the set has no frame or no box (planning#1650). */
+  readonly reviewCount?: string
   /** The content exchange of this delivery, `content/<dlv>`: set only when content was frozen for it. */
   readonly content?: string
   /** What a phone that draws the content shows while the notification is closed (planning#1607). */
@@ -1608,19 +1614,19 @@ export class NcDispatcher {
       // The app delivery registers first: its opaque reference is what the push names the
       // delivery by, so it is read after the registration and never invented here.
       // Frozen at most once per send, by the first app recipient that registers.
-      let frozen: Promise<string | undefined> | undefined
+      let frozen: Promise<ReviewSetRow | undefined> | undefined
       // The content is judged and frozen at most once per send, by the first app recipient too.
       let frozenContent: Promise<string | undefined> | undefined
       const named = await this.byDeliveryId(
         drawnRow,
         target,
         notification,
-        () => (frozen ??= this.reviewSetOf(entry, built)),
+        async () => (await (frozen ??= this.reviewSetOf(entry, built)))?.id,
         () => (frozenContent ??= this.contentOf(drawnRow)),
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // Only a delivery that froze a set names the bar; a frozen set is awaited, never re-built.
-      const reviewed = frozen !== undefined && (await frozen) !== undefined
+      const reviewed = frozen === undefined ? undefined : await frozen
       const withContent = frozenContent !== undefined && (await frozenContent) !== undefined
       // A retry of a group send names the members to send again; the others were handled before.
       const earlier = entry.payload.memberRetry
@@ -1633,7 +1639,9 @@ export class NcDispatcher {
         notification: {
           ...named,
           ...(deliveryRef === undefined ? {} : { deliveryRef }),
-          ...(reviewed && deliveryRef !== undefined ? { review: reviewPathOf(deliveryRef) } : {}),
+          ...(reviewed === undefined || deliveryRef === undefined
+            ? {}
+            : reviewFieldOf(reviewed, deliveryRef)),
           ...(withContent && deliveryRef !== undefined
             ? { content: contentPathOf(deliveryRef) }
             : {}),
@@ -2970,11 +2978,11 @@ export class NcDispatcher {
   private async reviewSetOf(
     entry: NcOutboxEntry,
     built: NcBuiltNotification,
-  ): Promise<string | undefined> {
+  ): Promise<ReviewSetRow | undefined> {
     if (entry.payload.targetSettings?.debugTools !== true) return undefined
     const source = await this.reviewSourceOf(entry, built)
     const camera = primaryImageCamera(entry.payload)
-    const id = await freezeReviewSet(
+    const kept = await freezeReviewSet(
       {
         logger: this.deps.logger,
         ...(this.deps.reviewSets !== undefined ? { reviewSets: this.deps.reviewSets } : {}),
@@ -2991,7 +2999,7 @@ export class NcDispatcher {
         cameraDeviceId: camera === 'composite' ? null : camera,
       },
     )
-    return id ?? undefined
+    return kept ?? undefined
   }
 
   /** The content of a row, frozen (never judged here) when an app delivery is about to register (planning#1502). */

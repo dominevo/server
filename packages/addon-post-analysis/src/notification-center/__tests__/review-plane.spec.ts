@@ -27,6 +27,7 @@ import { answerBox, type NcReviewAnswerDeps } from '../review-answers.js'
 import {
   createReviewHandler,
   type NcReviewHubPorts,
+  type NcReviewPlanePorts,
   REVIEW_POST_MAX_BYTES,
   reviewPathOf,
 } from '../review-plane.js'
@@ -121,9 +122,11 @@ async function setup(
     frameStallMs?: number
     count?: ReviewCountInput
     /** The set asks about the count and has no frame. */
-    noFrame?: true
+    noFrame?: true | 'before-the-count'
     landFails?: boolean
     ledgerFails?: boolean
+    /** The camera holds all the training frames it may. */
+    budgetFull?: boolean
   } = {},
 ) {
   const log = makeLogRecorder()
@@ -135,6 +138,7 @@ async function setup(
     blobs: fakeBlobs,
     now: () => T0,
   })
+  const { countedTrackIds: _counted, ...asked } = over.count ?? { counted: 0 }
   const framed = buildReviewSet({
     ...(over.count === undefined ? {} : { count: over.count }),
     recordId: 'rec-1',
@@ -172,20 +176,24 @@ async function setup(
     subjectJudged: { seen: { by: 'detector', at: T0, score: 0.87, nodeId: 'secret-node' } },
   }).row
   const built =
-    over.noFrame === true
+    over.noFrame !== undefined
       ? buildFramelessSet({
           recordId: 'rec-1',
           deviceId: 12,
           subjectTrackId: 'secret-track-1',
           at: T0 - 5_000,
-          noFrame: 'no-source-frame',
-          count: over.count ?? { counted: 0 },
+          noFrame: over.noFrame === true ? 'no-source-frame' : over.noFrame,
+          count: asked,
           now: T0,
         })
       : framed
-  await sets.ensure(built, over.noFrame === true ? null : (over.frame?.jpeg ?? FRAME))
+  await sets.ensure(built, over.noFrame !== undefined ? null : (over.frame?.jpeg ?? FRAME))
   const landed: NcVerdictFrameInput[] = []
-  const failing = { land: over.landFails === true, ledger: over.ledgerFails === true }
+  const failing = {
+    land: over.landFails === true,
+    ledger: over.ledgerFails === true,
+    budget: over.budgetFull === true,
+  }
   const countLedger = new NcCountVerdictLedger({ records: world.records })
   const countVerdicts = {
     record: async (row: NcCountVerdictRecord): Promise<void> => {
@@ -205,6 +213,7 @@ async function setup(
     },
     addVerdictFrameFromBytes: async (input) => {
       if (failing.land) return { ok: false as const, reason: 'failed' as const }
+      if (failing.budget) return { ok: false as const, reason: 'budget' as const }
       landed.push(input)
       return { ok: true as const }
     },
@@ -221,6 +230,8 @@ async function setup(
     media: [],
     ...(over.withSet === false ? {} : { reviewSetId: built.id }),
   })
+  const countAnswer: NcReviewPlanePorts['answerCount'] = (setId, reply, userId) =>
+    answerCount({ ...answerDeps, sets, countVerdicts, logger: log.logger }, setId, reply, userId)
   const accessed: string[] = []
   const handler = createReviewHandler({
     index,
@@ -232,13 +243,7 @@ async function setup(
             readFrame: (row) => sets.readFrame(row),
             answer: (setId, boxId, answerId, by, facts) =>
               answerBox(answerDeps, setId, boxId, answerId, by, facts),
-            answerCount: (setId, reply, userId) =>
-              answerCount(
-                { ...answerDeps, sets, countVerdicts, logger: log.logger },
-                setId,
-                reply,
-                userId,
-              ),
+            answerCount: countAnswer,
             texts,
           },
     hub: {
@@ -264,6 +269,7 @@ async function setup(
     marked,
     landed,
     failing,
+    countAnswer,
     path: reviewPathOf(ref),
   }
 }
@@ -792,12 +798,15 @@ describe('the count of a zone (planning#1650)', () => {
     })
   })
 
-  it('right: recorded, and its frame kept as the frame of a right box is', async () => {
+  it('right: recorded, and its frame kept as the frame of a right box is, which the words say', async () => {
     const s = await setup({ count: COUNT })
     expect((await post(s, { count: { right: true } })).body['count']).toMatchObject({
       status: 'saved',
       text: 'Confirmed: 2 vehicles',
-      answered: { right: true, note: 'Answer saved.' },
+      answered: { right: true, note: 'The picture goes to the Library to improve the count.' },
+    })
+    expect(await countOf(s)).toMatchObject({
+      answered: { note: 'The picture goes to the Library to improve the count.' },
     })
     expect(s.landed).toHaveLength(1)
     expect(rows()).toHaveLength(1)
@@ -815,6 +824,41 @@ describe('the count of a zone (planning#1650)', () => {
     })
     expect(s.landed).toHaveLength(1)
     expect(rows()).toHaveLength(1)
+  })
+
+  it('two different answers of one person at once: one is saved, the other is told so', async () => {
+    const s = await setup({ count: COUNT })
+    // Not over HTTP, where the first is over before the second is read.
+    const both = await Promise.all([
+      s.countAnswer(s.setId, { right: false, actual: '3' }, 'ann'),
+      s.countAnswer(s.setId, { right: true }, 'ann'),
+    ])
+    expect(both.map(({ status }) => status)).toEqual(['saved', 'already'])
+    expect(s.landed).toHaveLength(1)
+    expect((await s.sets.get(s.setId))?.count?.answers).toHaveLength(1)
+  })
+
+  it('a camera with no room left for training frames keeps the report without its picture', async () => {
+    for (const [reply, note] of [
+      [WRONG_3, 'The state of the zone does not change.'],
+      [{ count: { right: true } }, 'Answer saved.'],
+    ] as const) {
+      const s = await setup({ count: COUNT, budgetFull: true })
+      expect((await post(s, reply)).body['count']).toMatchObject({
+        status: 'saved',
+        answered: { note },
+      })
+      expect(await countOf(s)).toMatchObject({ answered: { note } })
+      expect(rows()).toEqual([
+        expect.objectContaining({
+          row: expect.objectContaining({ frame: { missing: 'budget-full' } }),
+        }),
+      ])
+      expect(rows()[0]).not.toHaveProperty('row.boxes')
+      expect(
+        s.log.entries.find((l) => l.message === 'count answer recorded')?.extras,
+      ).toMatchObject({ tags: { deviceId: 12 }, meta: { noFrame: 'budget-full' } })
+    }
   })
 
   it('two people answer each for themselves, and neither is told what the other said', async () => {
@@ -882,8 +926,10 @@ describe('the count of a zone (planning#1650)', () => {
       frame: null,
       noFrame: 'no-source-frame',
       boxes: [],
-      count: { counted: 2, boxIds: [] },
+      count: { counted: 2 },
     })
+    // Two were counted and which they were is not known: absent, never "none" (D315).
+    expect(body['count']).not.toHaveProperty('boxIds')
     const frame = await call(s.handler, `/${s.ref}/frame`, 'ann')
     expect([frame.status, frame.body['reason']]).toEqual([404, 'no-frame'])
     expect((await post(s, WRONG_3)).body['count']).toMatchObject({
@@ -898,6 +944,25 @@ describe('the count of a zone (planning#1650)', () => {
     ])
   })
 
+  it('with no frame and nothing counted, no object is the known answer', async () => {
+    const s = await setup({ count: { counted: 0 }, noFrame: true })
+    expect(await countOf(s)).toMatchObject({ counted: 0, boxIds: [] })
+  })
+
+  it('a picture of the moment before the change is no frame of the count, under a reason apps know', async () => {
+    const s = await setup({ count: COUNT, noFrame: 'before-the-count' })
+    expect((await call(s.handler, `/${s.ref}`, 'ann')).body).toMatchObject({
+      frame: null,
+      noFrame: 'no-source-frame',
+    })
+    await post(s, WRONG_3)
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        row: expect.objectContaining({ frame: { missing: 'before-the-count' } }),
+      }),
+    ])
+  })
+
   it('a set that counts nothing refuses it, and a body with neither part or a bad number is malformed', async () => {
     const s = await setup()
     expect((await call(s.handler, `/${s.ref}`, 'ann')).body).not.toHaveProperty('count')
@@ -907,6 +972,7 @@ describe('the count of a zone (planning#1650)', () => {
       { answers: [] },
       { count: { right: false } },
       { count: { right: false, actual: '7' } },
+      { count: { right: true, actual: '3' } },
     ]) {
       expect((await post(s, bad)).status).toBe(400)
     }

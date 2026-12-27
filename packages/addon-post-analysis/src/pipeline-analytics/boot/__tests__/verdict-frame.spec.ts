@@ -1,5 +1,6 @@
 import type { RetrainCollection } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
+import { type LogLine, makeRecordingLogger } from '../../__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import {
   VERDICT_COLLECTION_NAME,
@@ -14,7 +15,7 @@ const col = (id: string, name: string): RetrainCollection => ({
   frameCount: 0,
 })
 
-function fakeApi(collections: RetrainCollection[]) {
+function fakeApi(collections: RetrainCollection[], room = true) {
   const added: Parameters<VerdictBytesApi['addRetrainFrameFromBytes']>[0][] = []
   const create = vi.fn(async (name: string) => {
     const collection = col('new-1', name)
@@ -24,6 +25,7 @@ function fakeApi(collections: RetrainCollection[]) {
   const api: VerdictBytesApi = {
     listRetrainCollections: async () => collections,
     createRetrainCollection: create,
+    hasRoomForCountFrame: async () => room,
     addRetrainFrameFromBytes: async (input) => {
       added.push(input)
       return { kind: 'added' as const }
@@ -58,6 +60,21 @@ describe('addVerdictFrameFromBytes (planning#1499)', () => {
     expect(added).toEqual([{ collectionId: 'mine', ...rest, countVerdict }])
   })
 
+  it('takes no frame of a count from a camera with no room left, and says so', async () => {
+    const { api, added, create } = fakeApi([], false)
+    const { subject: _none, ...rest } = frame
+    const lines: LogLine[] = []
+    const countVerdict = { reportId: 'r1', right: true, counted: 1, at: 10 }
+    expect(
+      await addVerdictFrameFromBytes(api, makeRecordingLogger(lines), { ...rest, countVerdict }),
+    ).toEqual({ ok: false, reason: 'budget' })
+    expect(added).toEqual([])
+    expect(create).not.toHaveBeenCalled()
+    expect(lines[0]?.extras).toMatchObject({ tags: { deviceId: 5 } })
+    // The frame of a box was judged by the mark on its track.
+    expect(await addVerdictFrameFromBytes(api, makeSilentLogger(), frame)).toEqual({ ok: true })
+  })
+
   it('adopts an existing collection by name, case-insensitively, without creating', async () => {
     const { api, added, create } = fakeApi([col('mine', VERDICT_COLLECTION_NAME.toUpperCase())])
     await addVerdictFrameFromBytes(api, makeSilentLogger(), frame)
@@ -73,6 +90,7 @@ describe('addVerdictFrameFromBytes (planning#1499)', () => {
       {
         listRetrainCollections: async () => collections,
         createRetrainCollection: vi.fn(),
+        hasRoomForCountFrame: async () => true,
         addRetrainFrameFromBytes: async (input) => {
           added.push(input)
           return { kind: 'added' as const }
@@ -92,6 +110,7 @@ describe('addVerdictFrameFromBytes (planning#1499)', () => {
       {
         listRetrainCollections: async () => [col('mine', VERDICT_COLLECTION_NAME)],
         createRetrainCollection: vi.fn(),
+        hasRoomForCountFrame: async () => true,
         addRetrainFrameFromBytes: async () => ({
           kind: 'refused' as const,
           reason: 'write-failed' as const,

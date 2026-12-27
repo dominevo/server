@@ -392,6 +392,12 @@ export const NotificationSchema = z.object({
    */
   review: z.string().optional(),
   /**
+   * The same path INSTEAD of `review`, never beside it (planning#1650), when the review has no frame
+   * or no box: only the question about a zone's count is left to ask. An app that does not know it
+   * draws no bar.
+   */
+  reviewCount: z.string().optional(),
+  /**
    * The content exchange of THIS delivery (planning#1502), `content/<dlv>`: the app that reads it
    * draws the area the notification's addon described, from data frozen when the notification was
    * made. Set only on an app notification whose content the hub accepted and stored.

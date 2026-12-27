@@ -59,6 +59,7 @@ export interface BuildNotificationCenterDeps {
   readonly ncDeliveryIndex: () => NcDeliveryIndex
   readonly mediaLocationStorage: () => LocationAwareMediaBlobStorage | null
   readonly addRetrainFrameFromBytes: VerdictBytesApi['addRetrainFrameFromBytes']
+  readonly hasRoomForCountFrame: VerdictBytesApi['hasRoomForCountFrame']
   readonly ncActionMintUrl: () =>
     | ((input: { id: string; expMs: number }) => Promise<string | null>)
     | null

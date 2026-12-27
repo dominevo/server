@@ -7,11 +7,13 @@
  * is a named log line tagged with the camera (D391), and the push goes without a review reference.
  *
  * A zone count (planning#1650) is asked about even when there is no frame: the number is known
- * without one, so the set is frozen with the question alone and the reason.
+ * without one, so the set is frozen with the question alone and the reason. A frame of the moment
+ * before the change is no frame of the count: a departure is pictured on who left (D691).
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { readJpegSize } from '../pipeline-analytics/retrain/jpeg-dimensions.js'
 import { isLinkedStillId } from './linked-stills.js'
+import { mediaAnchor } from './media-anchor.js'
 import type { NcTrackAtInstant } from './notification-image.js'
 import { occupancyBoxesAt, occupancyDrawnBoxes } from './occupancy-debug.js'
 import type { NcOutboxEntry, NcOutboxOccupancySubject } from './outbox.js'
@@ -92,6 +94,22 @@ function frameToFreeze({ source, cameraDeviceId }: ReviewFreezeInput): FrameToFr
   return { ok: true, bytes, at: source.timestamp, width, height, cameraDeviceId }
 }
 
+/**
+ * Whether a frame shows the scene that was counted. A departure is dated by the last sight of who
+ * left, so only a frame from the moment it was concluded surely shows them gone; an arrival is in
+ * the picture from the moment it was seen.
+ */
+function showsTheCount(
+  subject: NcOutboxEntry['payload']['subject'],
+  { occupied, count, previousCount }: NcOutboxOccupancySubject,
+  frameAt: number,
+): boolean {
+  if (!occupied || (previousCount !== undefined && count < previousCount)) {
+    return frameAt >= subject.timestamp
+  }
+  return frameAt >= mediaAnchor(subject).atMs - REVIEW_SET_BOX_TOLERANCE_MS
+}
+
 /** The question about a count, as the notification says it. */
 function countAsked({
   count,
@@ -107,11 +125,14 @@ function countAsked({
   }
 }
 
-/** The set id, or null when none was frozen (the reason is logged). */
+/**
+ * The set as it is KEPT, which may be the one an earlier notification of the same change froze, or
+ * null when there is none (the reason is logged).
+ */
 export async function freezeReviewSet(
   deps: ReviewFreezeDeps,
   input: ReviewFreezeInput,
-): Promise<string | null> {
+): Promise<ReviewSetRow | null> {
   const { entry } = input
   const { occupancy } = entry.payload.subject
   const subjectTrackId =
@@ -147,7 +168,7 @@ export async function freezeReviewSet(
   const freezeCountAlone = async (
     asked: NcOutboxOccupancySubject,
     noFrame: ReviewNoFrame,
-  ): Promise<string | null> => {
+  ): Promise<ReviewSetRow | null> => {
     deps.logger.info('count asked about without a frame', {
       tags: { deviceId: entry.deviceId },
       meta: { reason: noFrame, ruleId: entry.ruleId, eventId: entry.recordId },
@@ -162,7 +183,7 @@ export async function freezeReviewSet(
       now: deps.now(),
     })
     try {
-      return (await reviewSets.ensure(row, null)).row.id
+      return (await reviewSets.ensure(row, null)).row
     } catch (err) {
       return skip('write-failed', { error: String(err) })
     }
@@ -170,6 +191,9 @@ export async function freezeReviewSet(
   const frame = frameToFreeze(input)
   if (!frame.ok) {
     return occupancy === undefined ? skip(frame.reason) : freezeCountAlone(occupancy, frame.reason)
+  }
+  if (occupancy !== undefined && !showsTheCount(entry.payload.subject, occupancy, frame.at)) {
+    return freezeCountAlone(occupancy, 'before-the-count')
   }
   const { cameraDeviceId } = frame
   let tracks: readonly NcTrackAtInstant[] | null = null
@@ -239,7 +263,7 @@ export async function freezeReviewSet(
       : {
           count: {
             ...countAsked(occupancy),
-            ...(boxes === undefined
+            ...(boxes === undefined || (tracksUnreadable && occupancy.count > 0)
               ? {}
               : { countedTrackIds: boxes.counted.map(({ trackId }) => trackId) }),
           },
@@ -258,8 +282,7 @@ export async function freezeReviewSet(
     })
   }
   try {
-    const ensured = await reviewSets.ensure(built.row, frame.bytes)
-    return ensured.row.id
+    return (await reviewSets.ensure(built.row, frame.bytes)).row
   } catch (err) {
     if (occupancy === undefined) return skip('write-failed', { error: String(err) })
     deps.logger.warn('review frame not stored', {

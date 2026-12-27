@@ -830,6 +830,7 @@ import {
   retrainExportQuery,
 } from './retrain/retrain-export-handler.js'
 import { createRetrainFrameHandler, RETRAIN_FRAME_PREFIX } from './retrain/retrain-frame-handler.js'
+import { hasRoomForCountFrame } from './retrain/count-frame-budget.js'
 import {
   RETRAIN_MEDIA_LOCATION,
   type RetrainFrame as RetrainFrameRow,
@@ -4631,6 +4632,13 @@ export default class PipelineAnalyticsAddon
       ncDeliveryIndex: () => this.ncDeliveryIndex,
       mediaLocationStorage: () => this.mediaLocationStorage,
       addRetrainFrameFromBytes: (input) => this.addRetrainFrameFromBytes(input),
+      hasRoomForCountFrame: async (input) => {
+        const { trackStore: tracks, retrainFrames: frames } = this
+        if (tracks === null || frames === null) {
+          throw new Error('retrain frames: analytics stores unavailable')
+        }
+        return hasRoomForCountFrame({ tracks, frames }, input)
+      },
       sceneProvider: () => this.sceneProvider,
       zoneAnalytics: () => this.zoneAnalytics,
       renderEventMedia: (req) => this.renderEventMedia(req),

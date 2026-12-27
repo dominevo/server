@@ -178,14 +178,17 @@ function countOf(input: ReviewCountInput, boxes: readonly ReviewSetBox[]): Revie
   }
 }
 
-/** A set with no picture (planning#1650): it asks about the count, and says why there is none. */
+/**
+ * A set with no picture (planning#1650): it asks about the count, and says why there is none. Which
+ * objects were counted is known only when none was.
+ */
 export function buildFramelessSet(input: {
   readonly recordId: string
   readonly deviceId: number
   readonly subjectTrackId: string
   readonly at: number
   readonly noFrame: ReviewNoFrame
-  readonly count: ReviewCountInput
+  readonly count: Omit<ReviewCountInput, 'countedTrackIds'>
   readonly now: number
 }): ReviewSetRow {
   const { count, now, ...facts } = input
@@ -197,7 +200,7 @@ export function buildFramelessSet(input: {
     zones: [],
     boxes: [],
     subjectBoxId: null,
-    count: countOf({ ...count, countedTrackIds: [] }, []),
+    count: { ...count, ...(count.counted === 0 ? { boxIds: [] } : {}), answers: [] },
     createdAt: now,
     expiresAt: now + REVIEW_SET_TTL_MS,
     ready: false,

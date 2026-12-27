@@ -26,13 +26,20 @@ export const ReviewNoFrameSchema = z.enum([
   'composite-picture',
   /** There was one and it could not be stored. */
   'frame-not-stored',
+  /** The picture is of the moment before the change: it shows another number than the one counted. */
+  'before-the-count',
 ])
 export type ReviewNoFrame = z.infer<typeof ReviewNoFrameSchema>
 
+/** The reason as an app reads it: a picture of another moment is, to it, no picture of this one. */
+export function noFrameWire(reason: ReviewNoFrame): Exclude<ReviewNoFrame, 'before-the-count'> {
+  return reason === 'before-the-count' ? 'no-source-frame' : reason
+}
+
 /** What a person says of a count. */
 export const CountReplySchema = z.discriminatedUnion('right', [
-  z.object({ right: z.literal(true) }),
-  z.object({ right: z.literal(false), actual: RetrainCountActualSchema }),
+  z.strictObject({ right: z.literal(true) }),
+  z.strictObject({ right: z.literal(false), actual: RetrainCountActualSchema }),
 ])
 export type CountReply = z.infer<typeof CountReplySchema>
 
@@ -42,6 +49,8 @@ export const CountAnswerSchema = z.object({
   right: z.boolean(),
   actual: RetrainCountActualSchema.optional(),
   at: z.number(),
+  /** The picture went to the Library with it. */
+  photoKept: z.boolean(),
 })
 export type CountAnswer = z.infer<typeof CountAnswerSchema>
 
@@ -98,14 +107,19 @@ function answerText(count: ReviewCount, answer: CountAnswer, texts: NcTextCatalo
   })
 }
 
-/** An answer in words. `hasFrame` false = no picture was kept, and the words promise none. */
+/** An answer in words. They say the picture was kept exactly when it was. */
 export function countAnsweredView(
   count: ReviewCount,
   answer: CountAnswer,
-  hasFrame: boolean,
   texts: NcTextCatalog,
 ): CountAnsweredView {
-  const note = answer.right ? 'saved' : hasFrame ? 'toLibrary' : 'zoneUnchanged'
+  const note = answer.right
+    ? answer.photoKept
+      ? 'photoKept'
+      : 'saved'
+    : answer.photoKept
+      ? 'toLibrary'
+      : 'zoneUnchanged'
   return {
     right: answer.right,
     ...(answer.actual === undefined ? {} : { actual: answer.actual }),
@@ -119,7 +133,6 @@ export function countAnsweredView(
 export function countWire(
   count: ReviewCount,
   userId: string,
-  hasFrame: boolean,
   texts: NcTextCatalog,
 ): Record<string, unknown> {
   const noun = nounOfCount(count, texts)
@@ -141,6 +154,6 @@ export function countWire(
       text: id,
       ...(id === own ? { counted: true } : {}),
     })),
-    answered: answer === undefined ? null : countAnsweredView(count, answer, hasFrame, texts),
+    answered: answer === undefined ? null : countAnsweredView(count, answer, texts),
   }
 }

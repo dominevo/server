@@ -453,7 +453,10 @@ describe('buildRelayPush', () => {
     expect(openEnvelope(built.payload.e, key.privateKey).bdy).toBe('Movimento 🚪')
   })
 
-  it('an oversized push keeps the review exchange until the very last step (planning#1499)', async () => {
+  it.each([
+    'review',
+    'reviewCount',
+  ] as const)('an oversized push keeps %s until the very last step (planning#1499, planning#1650)', async (field) => {
     const attachments = Array.from({ length: 40 }, (_, i) => ({
       mediaType: 'image' as const,
       url: `https://hub.test/media/${i}/${'x'.repeat(60)}.jpg`,
@@ -462,14 +465,17 @@ describe('buildRelayPush', () => {
       title: 'Cancello',
       body: 'b'.repeat(20_000),
       attachments,
-      review: 'review/dlv_abc',
+      [field]: 'review/dlv_abc',
       actions: [{ id: 'v', label: 'Open gate', url: 'https://hub.test/a/code1' }],
     })
     const steps = shrinkingSteps(full)
     expect(steps.length).toBeGreaterThan(3)
     const last = steps[steps.length - 1]
-    for (const entry of steps.slice(0, -1)) expect(entry.plain.review).toBe('review/dlv_abc')
-    expect(last?.plain.review).toBeUndefined()
+    for (const entry of steps.slice(0, -1)) expect(entry.plain[field]).toBe('review/dlv_abc')
+    expect(last?.plain[field]).toBeUndefined()
+    expect(last?.dropped).toContain('review exchange')
+    const other = field === 'review' ? 'reviewCount' : 'review'
+    for (const entry of steps) expect(entry.plain).not.toHaveProperty(other)
     expect(steps[0]?.plain.act).toEqual([expect.objectContaining({ c: 'code1' })])
     const built = await buildRelayPush({
       notification: full,
@@ -480,7 +486,7 @@ describe('buildRelayPush', () => {
     expect(Buffer.byteLength(JSON.stringify(built.payload), 'utf8')).toBeLessThanOrEqual(
       RELAY_PAYLOAD_BUDGET_BYTES,
     )
-    expect(openEnvelope(built.payload.e, key.privateKey).review).toBe('review/dlv_abc')
+    expect(openEnvelope(built.payload.e, key.privateKey)[field]).toBe('review/dlv_abc')
   })
 
   it('the content exchange is sealed in the push and kept until the very last shrink step (planning#1502)', async () => {

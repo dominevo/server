@@ -95,7 +95,8 @@ export type NcVerdictFrameOutcome =
   | { readonly ok: true }
   | {
       readonly ok: false
-      readonly reason: 'still-unavailable' | 'still-busy' | 'failed'
+      /** `budget`: the camera may hold no more training frames. Of the frame of a count only. */
+      readonly reason: 'still-unavailable' | 'still-busy' | 'failed' | 'budget'
       readonly detail?: string
     }
 

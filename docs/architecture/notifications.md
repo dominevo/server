@@ -6324,6 +6324,15 @@ the rule and the detector do not change. The question goes without a frame too: 
 `noFrame` says why (`no-source-frame`, `source-not-clean`, `frame-unreadable`, `composite-picture`,
 `frame-not-stored`; log `count asked about without a frame`), and the ledger row keeps the reason.
 
+- A picture of the moment before the change is no frame of the count (`showsTheCount`, `review-freeze.ts`). A
+  departure is pictured on who left (D691), so its question goes without a frame and without boxes; the
+  notification keeps its own picture. The row and the log say `before-the-count`, the wire `no-source-frame`.
+- `boxIds` is absent when which boxes were counted is not known: no frame, or the objects could not be read. It is
+  `[]` when nothing was counted.
+- The frame takes a place in the camera's budget of training frames, the one a marked track takes
+  (`retrain/count-frame-budget.ts`, 500 per camera), until it is complete or deleted. With no room the answer is
+  saved without its picture, the row says `budget-full` and the words promise no picture.
+
 A flagged target that is NOT an app gets the debug still (`debug-still.ts`): that frame with every box,
 every zone of the camera and the path burnt in. Its place comes from the target kind's descriptor
 (`NcTargetRef.severalImages`: `attachments.mediaTypes` has `image` and `max` is 2 or more):
@@ -6378,8 +6387,10 @@ Each box also offers `labels` (`review-labels.ts`), the words an app draws in pl
 On the training page each subject opens in the state its answer set. A flagged draft, never pre-confirmed:
 `box-off`; a named class with `boxOff` (the new class is applied); `correct` on a box with `macroUnknown`.
 `correct` with `untouched` is a weaker yes and opens as a plain draft whose note says so. A push keeps `review` through every shrink step but the last.
+A set with no frame or no box is named by `reviewCount` instead, the same path and never both
+(`reviewFieldOf`, judged on the row the store keeps): an app that knows only `review` could not draw it.
 In a group send the app members get the rule's own media, the group's; `review` reaches only an app
-member the hub registered a delivery for.
+member the hub registered a delivery for, and so does `reviewCount`.
 
 ## A notification's own content (planning#1502, [D1231](../decisions/adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md))
 

@@ -327,12 +327,20 @@ describe('a set that asks about a count and has no frame (planning#1650)', () =>
     const store = makeStore()
     const { row } = await store.ensure(frameless(), null)
     expect(writes).toBe(0)
-    await store.setCountAnswer(row.id, { userId: 'ann', right: true, at: clock })
+    await store.setCountAnswer(row.id, {
+      userId: 'ann',
+      right: true,
+      at: clock,
+      photoKept: false,
+    })
     await store.ensure(buildReviewSet(input({ count })).row, Buffer.from('jpg'))
     const got = await store.get(row.id)
     expect(got?.noFrame).toBeUndefined()
     expect(got?.boxes).toHaveLength(1)
-    expect(got?.count).toMatchObject({ boxIds: ['b1'], answers: [{ userId: 'ann' }] })
+    expect(got?.count).toMatchObject({
+      boxIds: ['b1'],
+      answers: [{ userId: 'ann', photoKept: false }],
+    })
     // And one without a frame never takes it away.
     await store.ensure(frameless(), null)
     expect((await store.get(row.id))?.noFrame).toBeUndefined()

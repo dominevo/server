@@ -14,16 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - How the detection of a node does compared with its normal is judged in one place, for films and for live pictures
+### Changed
+
+- A training frame can carry what people said of the count of a zone on it, and a notification names a review that has only the count to ask by its own field
 
 ## [0.1.164] - 2026-12-27
 
 ### Added
 
 - The contract of a socket that serves many cameras, and the ws-live kind of viewer.
-
-### Changed
-
-- A training frame can carry what people said of the count of a zone on it
 
 ### Fixed
 

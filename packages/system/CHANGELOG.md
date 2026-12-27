@@ -347,6 +347,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon route can act for the person who called it, with that person's own permissions, while the request lasts
 - The calendars can be read with the list of the accounts that did not answer
 - Reading many calendars for a question about the home ends in time, and the calendars that were not read are named
+- A push to the app carries the question about a zone count when there is no picture to correct
 
 ### Removed
 

@@ -32,7 +32,7 @@ import {
   type NcReviewAnswerResult,
 } from './review-answers.js'
 import { countRefused, type NcCountAnswerResult } from './review-count-answer.js'
-import { type CountReply, CountReplySchema, countWire } from './review-count.js'
+import { type CountReply, CountReplySchema, countWire, noFrameWire } from './review-count.js'
 import { reviewFrameWidthOf, sendReviewFrame } from './review-frame.js'
 import { labelsOfBox } from './review-labels.js'
 import type { ReviewSetRow } from './review-set.js'
@@ -48,6 +48,20 @@ const REVIEW_ID_MAX = 64
 /** The path a push names the bar by: `review/<dlv>`. */
 export function reviewPathOf(deliveryRef: string): string {
   return `${REVIEW_PREFIX}/${deliveryRef}`
+}
+
+/**
+ * The field a push names the review of `row` by, never both. An app from before `reviewCount` reads
+ * `review` alone and cannot draw a set with no frame or no box, so it is not told of one.
+ */
+export function reviewFieldOf(
+  row: Pick<ReviewSetRow, 'noFrame' | 'boxes'>,
+  deliveryRef: string,
+): { readonly review: string } | { readonly reviewCount: string } {
+  const path = reviewPathOf(deliveryRef)
+  return row.noFrame === undefined && row.boxes.length > 0
+    ? { review: path }
+    : { reviewCount: path }
 }
 
 /** What the bar reads and writes. Absent on a node without review sets: the plane answers 503. */
@@ -144,7 +158,7 @@ function viewOf(
     at: row.at,
     ...(row.noFrame === undefined
       ? { frame: { path: `${reviewPathOf(ref)}/frame`, width: row.width, height: row.height } }
-      : { frame: null, noFrame: row.noFrame }),
+      : { frame: null, noFrame: noFrameWire(row.noFrame) }),
     subjectBoxId: row.subjectBoxId,
     boxes: row.boxes.map((box) => ({
       id: box.localId,
@@ -159,9 +173,7 @@ function viewOf(
     zones: row.zones.map((z) => ({ id: z.id, name: z.name, points: z.points })),
     ...(row.path === undefined ? {} : { path: row.path }),
     ...(row.pathAfter === undefined ? {} : { pathAfter: row.pathAfter }),
-    ...(row.count === undefined
-      ? {}
-      : { count: countWire(row.count, userId, row.noFrame === undefined, texts) }),
+    ...(row.count === undefined ? {} : { count: countWire(row.count, userId, texts) }),
   }
 }
 

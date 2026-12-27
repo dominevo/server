@@ -176,6 +176,7 @@ function notificationForMember(
     face: _upstreamFace,
     metadata,
     review,
+    reviewCount,
     content,
     undrawnBody,
     ...rest
@@ -195,6 +196,7 @@ function notificationForMember(
     ...(own !== undefined ? { attachments: [...own] } : {}),
     // A member the hub registered no delivery for would open a path that answers 404.
     ...(opensPaths && review !== undefined ? { review } : {}),
+    ...(opensPaths && reviewCount !== undefined ? { reviewCount } : {}),
     ...(drawsContent ? { content } : {}),
     ...(face === undefined ? {} : { face }),
   }
