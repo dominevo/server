@@ -184,6 +184,11 @@ export interface TrpcContext {
    */
   lang?: CatalogLang
   /**
+   * The person confirmed this in a card of the assistant (D1294). Set by `home-changes.ts` alone, from
+   * nothing a request carries; the audit names it.
+   */
+  via?: 'assistant'
+  /**
    * The originating HTTP/WS request. Absent for mesh-originated calls
    * (the core-cap bridge invokes procedures via `createCaller`, with no
    * request behind them).

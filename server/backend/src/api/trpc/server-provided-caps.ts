@@ -28,6 +28,7 @@ export const HUB_SERVICE_CAP_NAMES = [
   'cluster-update',
   'addons',
   'home-read',
+  'home-change',
 ] as const
 
 /**

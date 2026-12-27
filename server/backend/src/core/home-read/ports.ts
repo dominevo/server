@@ -57,6 +57,8 @@ export interface HomeReads {
   devicesWith(caps: readonly string[]): Promise<readonly number[]>
   /** `deviceManager.getDeviceStatusAggregateBatch`. */
   statuses(deviceIds: readonly number[], caps: readonly string[]): Promise<HomeStatuses>
+  /** Which of these lamps and plain switches this person may switch, by `switch.setState`'s own gate. */
+  switchable(deviceIds: readonly number[]): Promise<ReadonlySet<number>>
   /** `pipelineAnalytics.searchEvents`: what the cameras named saw, not what was heard or switched. */
   sightings(input: {
     readonly cameraIds: readonly number[]

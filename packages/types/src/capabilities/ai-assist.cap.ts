@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import { AiJsonValueSchema, AiSchema } from './ai-assist-schema.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { HomeProposalSchema } from './home-change.cap.js'
 import { HomeAnswerSchema } from './home-read.cap.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
@@ -346,6 +347,8 @@ export const AiAssistChatLookSchema = z.object({
   more: HomeAnswerSchema.shape.more.optional(),
   credit: HomeAnswerSchema.shape.credit.optional(),
   unread: HomeAnswerSchema.shape.unread.optional(),
+  /** A change the model proposed, or why there is none: the card is drawn from this and nothing else. */
+  proposal: HomeProposalSchema.optional(),
 })
 export type AiAssistChatLook = z.infer<typeof AiAssistChatLookSchema>
 

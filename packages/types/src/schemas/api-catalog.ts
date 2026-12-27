@@ -5,6 +5,7 @@
  * read off the live router by the hub (never a hand-written list).
  */
 import { z } from 'zod'
+import { HomeChangeSaidSchema } from '../capabilities/home-change.cap.js'
 
 export const ApiProcedureKindSchema = z.enum(['query', 'mutation', 'subscription'])
 export type ApiProcedureKind = z.infer<typeof ApiProcedureKindSchema>
@@ -82,8 +83,11 @@ export const McpToolEntrySchema = z.object({
   /** The tRPC path the tool forwards to. */
   path: z.string(),
   description: z.string().nullable(),
-  /** `read` calls the query; `write` runs behind the client's preview and confirm gate. */
-  effect: z.enum(['read', 'write']),
+  /**
+   * `read` calls the query; `write` runs behind the client's preview and confirm gate; `propose`
+   * changes nothing and is only ever offered to a person's own assistant (`mcp.functionsFor`).
+   */
+  effect: z.enum(['read', 'write', 'propose']),
   toolset: z.enum(['ops', 'configure', 'support']),
   /** The input as JSON Schema; `null` for a method without input or one whose schema cannot be produced. */
   inputSchema: JsonSchemaDocumentSchema.nullable(),
@@ -100,11 +104,15 @@ export const McpToolListOutputSchema = z.object({ tools: z.array(McpToolEntrySch
 export type McpToolListOutput = z.infer<typeof McpToolListOutputSchema>
 
 /**
- * What `mcp.functionsFor` answers: the light read tools the PERSON behind a
- * running request may use. `gone`: the request is over, or its credential no longer stands.
+ * What `mcp.functionsFor` answers: the light tools the PERSON behind a
+ * running request may use, and what became of the changes proposed to them a moment ago. `gone`: the request is over, or its credential no longer stands.
  */
 export const McpFunctionsForOutputSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('ok'), tools: z.array(McpToolEntrySchema) }),
+  z.object({
+    status: z.literal('ok'),
+    tools: z.array(McpToolEntrySchema),
+    changes: z.array(HomeChangeSaidSchema).optional(),
+  }),
   z.object({ status: z.literal('gone') }),
 ])
 export type McpFunctionsForOutput = z.infer<typeof McpFunctionsForOutputSchema>
@@ -122,7 +130,7 @@ export const McpCallForOutputSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), result: z.unknown() }),
   /** The person may not do this. */
   z.object({ status: z.literal('refused') }),
-  /** No light read tool has this name for this person. */
+  /** No light tool has this name for this person. */
   z.object({ status: z.literal('unknown-tool') }),
   /** `fields`: the names of the arguments that do not fit, never their values. */
   z.object({ status: z.literal('bad-arguments'), fields: z.array(z.string()) }),

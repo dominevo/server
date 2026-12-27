@@ -11,6 +11,7 @@ import type {
   WeatherPlace,
 } from '@dominevo/types'
 import type { HomeArea, HomeDevice, HomeReads, HomeStatuses } from '../../core/home-read/ports.js'
+import { type ChangeCaps, changeCallerThrough, switchableBy } from './home-changes.js'
 import type { mountAllCaps } from './generated-cap-mounts.js'
 import type { TrpcContext } from './trpc.context.js'
 import { createCallerFactory, trpcRouter } from './trpc.middleware.js'
@@ -23,7 +24,7 @@ type HomeReadCaps = Pick<
 /** The methods asked, on a caller that already IS the person: nothing here says who asks. */
 export interface HomeCaller {
   readonly deviceManager: {
-    listAll(input: { slim: true }): Promise<readonly HomeDevice[]>
+    listAll(input: { projection: 'slim' }): Promise<readonly HomeDevice[]>
     listAreas(): Promise<readonly HomeArea[]>
     listDeviceIdsByCaps(input: { capNames: string[] }): Promise<readonly number[]>
     getDeviceStatusAggregateBatch(input: {
@@ -60,9 +61,10 @@ function chunksOf<T>(items: readonly T[], size: number): readonly (readonly T[])
   )
 }
 
-export function homeReadsFrom(caller: HomeCaller): HomeReads {
+export function homeReadsFrom(caller: HomeCaller, switchable: HomeReads['switchable']): HomeReads {
   return {
-    devices: () => caller.deviceManager.listAll({ slim: true }),
+    switchable,
+    devices: () => caller.deviceManager.listAll({ projection: 'slim' }),
     areas: () => caller.deviceManager.listAreas(),
     devicesWith: (capNames) =>
       caller.deviceManager.listDeviceIdsByCaps({ capNames: [...capNames] }),
@@ -110,8 +112,10 @@ export function homeReadsFrom(caller: HomeCaller): HomeReads {
 }
 
 /** The same over the caps the hub mounts, as whoever `ctx` is. */
-export function homeReadsThrough(caps: HomeReadCaps, ctx: TrpcContext): HomeReads {
+export function homeReadsThrough(caps: HomeReadCaps & ChangeCaps, ctx: TrpcContext): HomeReads {
   const { deviceManager, pipelineAnalytics, calendarsRead, weatherForecast } = caps
   const asked = trpcRouter({ deviceManager, pipelineAnalytics, calendarsRead, weatherForecast })
-  return homeReadsFrom(createCallerFactory(asked)(ctx))
+  return homeReadsFrom(createCallerFactory(asked)(ctx), (deviceIds) =>
+    switchableBy(ctx, (as) => changeCallerThrough(caps, as), deviceIds),
+  )
 }

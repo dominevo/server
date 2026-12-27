@@ -811,5 +811,7 @@
   "alarm.outside-schedule": "Non è stato inserito nulla: questa modalità è fuori dal suo orario.",
   "alarm.changed-meanwhile": "Non è stato inserito nulla: nel frattempo l’allarme è cambiato.",
   "request.copy-left-out": "La richiesta rimanda a un valore che non scrive per intero. Invia ogni copia.",
-  "request.unreadable": "Impossibile leggere la richiesta"
+  "request.unreadable": "Impossibile leggere la richiesta",
+  "home-change.all-lights": "tutte le luci",
+  "home-change.notifies": "Invia una notifica"
 }

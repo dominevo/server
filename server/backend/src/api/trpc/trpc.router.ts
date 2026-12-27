@@ -29,12 +29,14 @@ import type {
 } from '@dominevo/server/system'
 import type { PersonTickets } from '../../auth/person-tickets.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
+import { createPendingChanges } from '../../core/home-change/pending-changes.js'
 import { createHomeReadProvider } from '../../core/home-read/home-read.provider.js'
 import type { HomeReads } from '../../core/home-read/ports.js'
 import { loadOrCreateHubId } from '@dominevo/server/system'
 import { readHubServerVersion } from '../../core/moleculer/hub-server-version.js'
 import type {
   BrokerConsumerAttribution,
+  IHomeChangeProvider,
   InferProvider,
   WebrtcClientHints,
   WebrtcStreamTarget,
@@ -113,6 +115,7 @@ import {
   extractUserAgent,
 } from './client-ip.js'
 import type { mountAllCaps } from './generated-cap-mounts.js'
+import { changeCallerThrough, homeChangeProviderFor } from './home-changes.js'
 import { homeReadsThrough } from './home-reads.js'
 import type { ServerProvidedCapName } from './server-provided-caps.js'
 import type { TrpcContext } from './trpc.context.js'
@@ -479,6 +482,7 @@ export const remoteWebrtcSessionProvider: RemoteProviderFactory = (remote, nodeI
 function buildServerProviders(
   services: RouterServices,
   homeReadsAs: (ctx: TrpcContext) => HomeReads,
+  homeChangesAs: (ctx: TrpcContext) => IHomeChangeProvider,
 ): Readonly<Record<ServerProvidedCapName, ServerProviderFactory>> {
   type SP = ServerProviderFactory
   const wrap =
@@ -502,6 +506,7 @@ function buildServerProviders(
     ),
     toast: wrap((ctx) => buildToastProvider(services.toastService, ctx)),
     'home-read': wrap((ctx) => createHomeReadProvider(homeReadsAs(ctx))),
+    'home-change': wrap(homeChangesAs),
     integrations: wrap((ctx) =>
       buildIntegrationsProvider(services.addonRegistry, services.loggingService, ctx.user),
     ),
@@ -584,11 +589,20 @@ function buildCapabilityRouters(
   // `generated-cap-mounts.ts` / `generated-cap-routers.ts` remain the TYPE
   // source of record.
   const deviceRegistry = services.addonRegistry.getDeviceRegistry()
+  const pendingChanges = createPendingChanges()
+  const changesLogger = services.loggingService.createLogger('home-change')
+  const homeReadsAs = (ctx: TrpcContext): HomeReads => homeReadsThrough(dynamicCaps, ctx)
+  const homeChangesAs = (ctx: TrpcContext): IHomeChangeProvider =>
+    homeChangeProviderFor(ctx, homeReadsAs(ctx), {
+      callerAs: (as) => changeCallerThrough(dynamicCaps, as),
+      pending: pendingChanges,
+      logger: changesLogger,
+    })
   const dynamicCaps: ReturnType<typeof mountAllCaps> = buildRuntimeCapRouters({
     capabilityRegistry: services.capabilityRegistry,
     moleculer: services.moleculer,
-    // Read lazily: `home-read` asks the other caps of this very object, as its caller.
-    serverProviders: buildServerProviders(services, (ctx) => homeReadsThrough(dynamicCaps, ctx)),
+    // Read lazily: `home-read` and `home-change` ask the other caps of this very object, as their caller.
+    serverProviders: buildServerProviders(services, homeReadsAs, homeChangesAs),
     remoteProviders: { 'webrtc-session': remoteWebrtcSessionProvider },
     logger: services.loggingService.createLogger('cap-router'),
     ...(services.authNetworkPolicy !== undefined ? { network: services.authNetworkPolicy } : {}),
@@ -647,6 +661,7 @@ function buildCapabilityRouters(
     mcp: createMcpToolsRouter(servedProcedures, {
       ...(services.personTickets !== undefined ? { tickets: services.personTickets } : {}),
       callerAs,
+      changesOf: (userId) => pendingChanges.saidOf(userId),
     }),
     preferences: createPreferencesRouter({
       preferences: preferencesFromRegistry(services.capabilityRegistry),

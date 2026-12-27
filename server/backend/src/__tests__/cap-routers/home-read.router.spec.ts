@@ -3,7 +3,7 @@
  * own the data, a person who holds one room is answered about that room and nothing else.
  *
  * Disarm check: the inner calls made with an administrator's context -> the other room appears, and
- * the calendars are read without the feature.
+ * the calendars are read without the feature. `projection` left out -> the configuration is read.
  */
 import {
   AreaSchema,
@@ -72,8 +72,12 @@ const EVENT: CalendarEvent = {
 
 function world() {
   const searched: EventSearchInput[] = []
+  const listed: unknown[] = []
   const deviceManager = buildMountedCapRouterForTest('device-manager', () => ({
-    listAll: async () => FLEET,
+    listAll: async (input: unknown) => {
+      listed.push(input)
+      return FLEET
+    },
     listAreas: async () => [],
     getDeviceStatusAggregateBatch: async () => ({}),
     listDeviceIdsByCaps: async () => [HERS, OTHER],
@@ -151,6 +155,7 @@ function world() {
   }
   return {
     searched,
+    listed,
     askedBy,
     as: (...items: GrantItem[]) =>
       createHomeReadProvider(
@@ -160,6 +165,7 @@ function world() {
             deviceScopeLookup: lookup,
             deviceFleet: () => FLEET,
           }),
+          async () => new Set(),
         ),
         () => NOW,
       ),
@@ -181,6 +187,13 @@ describe('home-read for a person who holds one camera', () => {
     expect(names(await provider.devices({}))).toEqual(['Camera sua'])
     expect(JSON.stringify(await provider.devices({ name: 'altrui' }))).not.toContain('altrui')
     expect(JSON.stringify(await provider.events({ camera: 'altrui' }))).not.toContain('altrui')
+  })
+
+  it('reads the devices without their configuration', async () => {
+    const { as, listed } = world()
+    await as(HER_CAMERA).devices({})
+    expect(listed.length).toBeGreaterThan(0)
+    for (const input of listed) expect(input).toMatchObject({ projection: 'slim' })
   })
 
   it('searches the events of that camera only', async () => {

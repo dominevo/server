@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2025 of 2041 methods.
+ * Coverage: 2030 of 2046 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -714,13 +714,18 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "heroLayout.getTiles": "The tiles of many devices in ONE call, built from the same data as the top section of the device page. One entry per request, in order; null = the device is unknown or reading it failed.",
   "heroLayout.resolveControlCall": "What a DETAIL control runs (getDetail row control id): the model's own call, as for resolveTileCall. A toggle takes on / off; stale = the control is not offered now.",
   "heroLayout.resolveTileCall": "What a tile action RUNS: the model's own call, never one a client names. stale = the tile does not offer the action now; invalid-value = the value is outside what the control takes.",
-  "homeRead.active": "List only what is on, open, unlocked, playing or running right now.",
+  "homeChange.answer": "The person's yes or no to one proposed change, from their own session.",
+  "homeChange.cover": "Propose to open, close or move shutters, blinds, curtains or awnings. The person confirms it in the app.",
+  "homeChange.power": "Propose to turn lights or plain switches on or off. The person confirms it in the app.",
+  "homeChange.run": "Propose to run a scene, script, action or automation by its name. The person confirms it in the app.",
+  "homeChange.temperature": "Propose the temperature a thermostat of the house should reach. The person confirms it in the app.",
+  "homeRead.active": "List only what is on, open, unlocked, playing or running right now. For one kind of thing give its kind.",
   "homeRead.batteries": "List low batteries and the parts or supplies to replace, refill or empty.",
   "homeRead.calendar": "List the calendar events of today or of the next days.",
-  "homeRead.devices": "Find devices by name, room or kind and read the state of each one.",
+  "homeRead.devices": "Find devices by name, room or kind and read the state of each one, like how warm a room is.",
   "homeRead.energy": "Read the energy used, produced and exchanged with the grid today.",
-  "homeRead.events": "List what the cameras saw today: people, vehicles, animals, packages.",
-  "homeRead.weather": "Read the weather now and the forecast of today or tomorrow: lowest, highest, rain, wind.",
+  "homeRead.events": "List what the cameras saw today: people, vehicles, animals, packages, everywhere or in one place.",
+  "homeRead.weather": "Read the weather outdoors, now and the forecast of today or tomorrow. Never of a room of the house.",
   "humidifier.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "humidifier.setMode": "Set the humidifier mode.",
   "humidifier.setOn": "Turn the humidifier on or off.",

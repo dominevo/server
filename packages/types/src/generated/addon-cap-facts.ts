@@ -133,6 +133,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "heat-pump-status",
   "heating-valve",
   "hero-layout",
+  "home-change",
   "home-read",
   "humidifier",
   "humidity-sensor",

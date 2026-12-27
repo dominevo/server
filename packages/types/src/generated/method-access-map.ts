@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2041 method paths across 271 capabilities.
+ * Coverage: 2046 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -739,6 +739,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'heroLayout.getTiles': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'heroLayout.resolveControlCall': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'heroLayout.resolveTileCall': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeChange.answer': { capName: "home-change", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeChange.cover': { capName: "home-change", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeChange.power': { capName: "home-change", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeChange.run': { capName: "home-change", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'homeChange.temperature': { capName: "home-change", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.active': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.batteries': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.calendar': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
@@ -2185,6 +2190,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "heat-pump-status",
   "heating-valve",
   "hero-layout",
+  "home-change",
   "home-read",
   "humidifier",
   "humidity-sensor",
@@ -2530,6 +2536,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "filesystem-browse",
   "geocoder",
   "hero-layout",
+  "home-change",
   "home-read",
   "integration-instances",
   "integrations",

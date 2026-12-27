@@ -227,9 +227,13 @@ describe('the chat reads the home over the runner -> hub route', () => {
       'home_active',
       'home_batteries',
       'home_calendar',
+      'home_cover',
       'home_devices',
       'home_energy',
       'home_events',
+      'home_run',
+      'home_switch',
+      'home_temperature',
       'home_weather',
     ])
   })
@@ -237,7 +241,9 @@ describe('the chat reads the home over the runner -> hub route', () => {
   it('runs every one of them down to the process that owns the data, as that person', async () => {
     const { ticket } = ticketOf(ann)
     const offered = await api.mcp.functionsFor.mutate({ ticket })
-    const tools = offered.status === 'ok' ? offered.tools.map(({ tool }) => tool) : []
+    const reads =
+      offered.status === 'ok' ? offered.tools.filter((one) => one.effect === 'read') : []
+    const tools = reads.map(({ tool }) => tool)
     const answers = await Promise.all(
       tools.map(async (tool) => ({
         tool,
@@ -249,6 +255,27 @@ describe('the chat reads the home over the runner -> hub route', () => {
     expect(said).toContain('Her camera')
     expect(said).toContain('Dentist')
     expect(said).not.toContain('Another camera')
+  })
+
+  it('proposes a change over the same route, and the runner cannot answer its card', async () => {
+    const { ticket } = ticketOf(ann)
+    const answer = await api.mcp.callFor.mutate({
+      ticket,
+      tool: 'home_switch',
+      input: { on: true, name: 'her camera' },
+    })
+    expect(answer).toMatchObject({ status: 'ok', result: { status: 'not_proposed' } })
+    await expect(
+      api.mcp.callFor.mutate({
+        ticket,
+        tool: 'homeChange.answer',
+        input: { token: 't', confirm: true },
+      }),
+    ).resolves.toEqual({ status: 'unknown-tool' })
+    const refusal = await refusalOf(
+      ai.callOut({ capName: 'home-change', method: 'answer', args: { token: 't', confirm: true } }),
+    )
+    expect(refusal.message).toContain('Only a person')
   })
 
   it('answers nobody once the request of the ticket is over', async () => {

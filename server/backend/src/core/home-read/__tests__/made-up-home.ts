@@ -8,7 +8,7 @@ import type {
   WeatherForecastAnswer,
   WeatherPlace,
 } from '@dominevo/types'
-import { DeviceType } from '@dominevo/types'
+import { DeviceRole, DeviceType } from '@dominevo/types'
 import type { HomeDevice, HomeReads, HomeSighting, HomeStatuses } from '../ports.js'
 
 /** Sunday 27 December 2026, 14:30 where the process runs. */
@@ -56,7 +56,7 @@ const DEVICES: readonly HomeDevice[] = [
   device(5, 'Termostato', DeviceType.Climate, 'a-living'),
   device(6, 'Porta ingresso', DeviceType.Lock, 'a-living'),
   device(7, 'Tapparella soggiorno', DeviceType.Cover, 'a-living'),
-  device(8, 'Portone garage', DeviceType.Cover, 'a-garage'),
+  device(8, 'Portone garage', DeviceType.Cover, 'a-garage', { role: DeviceRole.CoverGarage }),
   device(9, 'Camera garage', DeviceType.Camera, 'a-garage'),
   device(10, 'Camera giardino', DeviceType.Camera, 'a-garden'),
   device(11, 'Robot', DeviceType.Vacuum, 'a-living'),
@@ -90,7 +90,10 @@ const STATUSES: HomeStatuses = {
     'climate-control': {
       mode: 'heat',
       currentTemp: 20.46,
-      targetTemp: 21,
+      target: 21,
+      minTemp: 7,
+      maxTemp: 30,
+      tempStep: 0.5,
       lastChangedAt: 1,
     },
   },
@@ -277,6 +280,8 @@ export function madeUpHome(over: Partial<HomeReads> = {}): MadeUpHome {
         ? { state: 'unavailable', reason: 'place-not-found', refreshFailure: null }
         : forecastOf(found)
     },
+    // Whoever asks here holds nothing to switch with, unless a spec says so.
+    switchable: async () => new Set<number>(),
     calendar: async () => ({ events: CALENDAR, unread: [] }),
     ...over,
   }
@@ -293,6 +298,7 @@ export function madeUpHome(over: Partial<HomeReads> = {}): MadeUpHome {
       asked.push({ read: 'sightings', input })
       return reads.sightings(input)
     },
+    switchable: (deviceIds) => reads.switchable(deviceIds),
     weatherPlaces: () => reads.weatherPlaces(),
     forecast: (placeId) => {
       asked.push({ read: 'forecast', input: placeId })

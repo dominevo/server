@@ -287,6 +287,7 @@ export function commandActorFromContext(ctx: unknown): CommandActor | null {
     username: typeof username === 'string' ? username : id,
     credential: credentialOf(user),
     ...(typeof credentialId === 'string' ? { credentialId } : {}),
+    ...(Reflect.get(ctx, 'via') === 'assistant' ? { via: 'assistant' as const } : {}),
   }
 }
 

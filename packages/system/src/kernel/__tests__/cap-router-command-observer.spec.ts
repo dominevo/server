@@ -148,6 +148,17 @@ describe('hub mount command observer (D1022)', () => {
     expect(observed[0]?.actor).toMatchObject({ kind: 'user', userId: 'u1' })
   })
 
+  it('says that a person changed it through the assistant, and only when the context does', async () => {
+    const observed: DeviceCommandObservation[] = []
+    const r = router(makeServices(observed))
+    await r.setState!.call({ deviceId: 7, on: true, via: 'assistant' }, sessionCtx)
+    await r.setState!.call({ deviceId: 7, on: true }, { ...sessionCtx, via: 'assistant' })
+    await r.setState!.call({ deviceId: 7, on: true }, { ...sessionCtx, via: 'elsewhere' })
+    expect(observed[0]?.actor).not.toHaveProperty('via')
+    expect(observed[1]?.actor).toMatchObject({ userId: 'u1', via: 'assistant' })
+    expect(observed[2]?.actor).not.toHaveProperty('via')
+  })
+
   it('attributes a call with no HTTP request behind it to the mesh node', async () => {
     const observed: DeviceCommandObservation[] = []
     await router(makeServices(observed)).setState!.call(

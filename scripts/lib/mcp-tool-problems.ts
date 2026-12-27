@@ -18,10 +18,11 @@ export interface McpToolRow {
 export const LIGHT_TOOLS_MAX = 12
 export const LIGHT_ARGUMENTS_MAX = 3
 
-/** What a light tool owes: it only reads, and a small model can fill its arguments. */
+/** What a light tool owes: it only reads or proposes, and a small model can fill its arguments. */
 function lightToolProblems(row: McpToolRow): readonly string[] {
   const problems: string[] = []
-  if (row.decl.effect !== 'read') problems.push(`${row.path}: a light tool (data) only reads`)
+  if (row.decl.effect === 'write')
+    problems.push(`${row.path}: a light tool (data) only reads or proposes`)
   if (row.inputKeys === null || row.inputKeys.length > LIGHT_ARGUMENTS_MAX)
     problems.push(
       `${row.path}: a light tool (data) takes an object of at most ${LIGHT_ARGUMENTS_MAX} fields`,
@@ -61,8 +62,10 @@ export function mcpToolProblems(rows: readonly McpToolRow[]): readonly string[] 
     }
     if (effect === 'read' && row.kind !== 'query')
       problems.push(`${row.path}: a read tool must be a query, this is a ${row.kind}`)
-    if (effect === 'write' && row.kind !== 'mutation')
-      problems.push(`${row.path}: a write tool must be a mutation, this is a ${row.kind}`)
+    if (effect !== 'read' && row.kind !== 'mutation')
+      problems.push(`${row.path}: a ${effect} tool must be a mutation, this is a ${row.kind}`)
+    if (effect === 'propose' && decl.data === undefined)
+      problems.push(`${row.path}: only a light tool (data) proposes`)
   }
   const light = rows.filter((row) => row.decl.data !== undefined).length
   if (light > LIGHT_TOOLS_MAX)

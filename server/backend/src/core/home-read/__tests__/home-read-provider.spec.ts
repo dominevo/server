@@ -53,6 +53,25 @@ describe('devices', () => {
     })
   })
 
+  it('marks what this person may switch where it stands, and answers when that is not known', async () => {
+    const asked: number[][] = []
+    const { provider } = ask({
+      switchable: async (ids) => {
+        asked.push([...ids])
+        return new Set([2])
+      },
+    })
+    const answer = await provider.devices({ room: 'cucina' })
+    const rowsOfIt = answer.block?.type === 'devices' ? answer.block.rows : []
+    expect(
+      rowsOfIt.filter((row) => row.control === 'power').map(({ deviceId }) => deviceId),
+    ).toEqual([2])
+    // Asked of lamps and switches alone: a window has nothing to switch.
+    expect(asked).toEqual([[1, 2]])
+    const silent = ask({ switchable: () => Promise.reject(new Error('x')) }).provider
+    expect(names(await silent.devices({ room: 'cucina', kind: 'light' }))).toHaveLength(2)
+  })
+
   it('finds a name by its words, whatever their case and accents', async () => {
     expect(names(await ask().provider.devices({ name: 'GARAGE portone' }))).toEqual([
       'Portone garage',
@@ -267,6 +286,8 @@ describe('the forecast', () => {
     const answer = await provider.weather({ place: 'Parigi' })
     expect(answer.block).toBeNull()
     expect(answer.hint).toMatch(/Lago.*Isole|Isole.*Lago/)
+    // Often a room was meant, which is no place of the weather.
+    expect(answer.hint).toContain('call home_devices with that room')
     expect(home.asked).toEqual([])
   })
 

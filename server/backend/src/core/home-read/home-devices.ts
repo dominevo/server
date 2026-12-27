@@ -11,7 +11,7 @@ import { type NotRead, sentences } from './home-answer.js'
 import { closestNames, findNamed, kindWordsOf, type Named } from './home-names.js'
 import { kindOf, stateCapsOf, stateOf } from './home-state.js'
 import { type DeviceRead, readStatuses } from './home-statuses.js'
-import type { HomeDevice, HomeReads } from './ports.js'
+import type { HomeArea, HomeDevice, HomeReads } from './ports.js'
 
 /** A device with the name of its room, as a person would say it. */
 export interface PlacedDevice extends HomeDevice {
@@ -59,7 +59,24 @@ const VAGUE_ROLES: ReadonlySet<string> = new Set([
  */
 const ALWAYS_SAYS: ReadonlySet<HomeKind> = new Set(['lock', 'door_or_window', 'cover'])
 
-/** Every enabled device this person sees. A child without a room is where its parent is. */
+type RoomRow = Pick<HomeDevice, 'id' | 'areaId' | 'location' | 'parentDeviceId'>
+
+/** The room of a device. A child without one is where its parent is. */
+export function roomsOf(
+  devices: readonly RoomRow[],
+  areas: readonly HomeArea[],
+): (device: RoomRow) => string | null {
+  const areaNames = new Map(areas.map((area) => [area.id, area.name]))
+  const byId = new Map(devices.map((device) => [device.id, device]))
+  const ownRoom = (device: RoomRow): string | null =>
+    (device.areaId ? areaNames.get(device.areaId) : undefined) ?? (device.location || null)
+  return (device) => {
+    const parent = device.parentDeviceId === null ? undefined : byId.get(device.parentDeviceId)
+    return ownRoom(device) ?? (parent ? ownRoom(parent) : null)
+  }
+}
+
+/** Every enabled device this person sees. */
 export async function placedDevices(reads: HomeReads): Promise<readonly PlacedDevice[]> {
   const [devices, areas, live] = await Promise.all([
     reads.devices(),
@@ -67,14 +84,7 @@ export async function placedDevices(reads: HomeReads): Promise<readonly PlacedDe
     reads.devicesWith(ANY_DEVICE_CAPS),
   ])
   const known = new Set(live)
-  const areaNames = new Map(areas.map((area) => [area.id, area.name]))
-  const byId = new Map(devices.map((device) => [device.id, device]))
-  const ownRoom = (device: HomeDevice): string | null =>
-    (device.areaId ? areaNames.get(device.areaId) : undefined) ?? (device.location || null)
-  const roomOf = (device: HomeDevice): string | null => {
-    const parent = device.parentDeviceId === null ? undefined : byId.get(device.parentDeviceId)
-    return ownRoom(device) ?? (parent ? ownRoom(parent) : null)
-  }
+  const roomOf = roomsOf(devices, areas)
   return devices
     .filter((device) => !device.disabled)
     .map((device) => ({

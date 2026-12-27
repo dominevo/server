@@ -1,12 +1,12 @@
 /**
  * `mcp.functionsFor` / `mcp.callFor` (planning#1665): an addon of the hub reads as the PERSON it is
- * answering, with the light read functions and nothing more.
+ * answering, with the light functions and nothing more.
  *
  * Disarm checks: `assertHubItself` emptied; the toolset or the effect dropped from `functionsOf`;
  * `declared()` built at every call, or never again; `callableBy` asked once; `withoutBlanks` gone;
  * the call made with the hub's context instead of the person's; an error's own words answered.
  */
-import type { GrantItem, McpToolDecl } from '@dominevo/types'
+import type { GrantItem, HomeChangeSaid, McpToolDecl } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -32,6 +32,15 @@ const TOOLS: Readonly<Record<string, McpToolDecl>> = {
   // A command that says it is light, and a read of another set: neither is for a conversation.
   'homeRead.weather': { tool: 'home_change', effect: 'write', toolset: 'ops', data: 'home' },
   'homeRead.events': { tool: 'ops_read', effect: 'read', toolset: 'ops' },
+  'homeRead.active': { tool: 'home_switch', effect: 'propose', toolset: 'ops', data: 'home' },
+}
+
+const CHANGE: HomeChangeSaid = {
+  action: 'turn_off',
+  value: null,
+  names: [],
+  became: 'declined',
+  failed: [],
 }
 
 const person = (id: string, items: GrantItem[]): AuthenticatedAgent => ({
@@ -65,10 +74,15 @@ function world() {
         wrote += 1
       }),
       events: protectedProcedure.input(z.object({})).query(() => 'ops'),
+      active: protectedProcedure.input(z.object({})).mutation(() => 'a card'),
     }),
     mcp: createMcpToolsRouter(
       () => holder.procedures,
-      { tickets, callerAs: (ctx): unknown => createCallerFactory(app)(ctx) },
+      {
+        tickets,
+        callerAs: (ctx): unknown => createCallerFactory(app)(ctx),
+        changesOf: (userId) => [{ ...CHANGE, names: [userId] }],
+      },
       TOOLS,
     ),
   })
@@ -113,12 +127,25 @@ describe('the functions a person may use', () => {
         { tool: 'home_calendar', data: 'personal' },
         { tool: 'home_devices', data: 'home' },
         { tool: 'home_energy', data: 'home' },
+        { tool: 'home_switch', effect: 'propose' },
       ],
+      // What became of the last changes proposed to her, and to nobody else.
+      changes: [{ names: ['u-ann'], became: 'declined' }],
     })
     const bobSees = await hub.functionsFor({ ticket: ticketOf(bob).ticket })
     expect(bobSees).toMatchObject({
       status: 'ok',
-      tools: [{ tool: 'home_devices' }, { tool: 'home_energy' }],
+      tools: [{ tool: 'home_devices' }, { tool: 'home_energy' }, { tool: 'home_switch' }],
+    })
+  })
+
+  it('a proposal is offered to a person’s assistant alone: the list of tools leaves it out', async () => {
+    const { as, hub, ticketOf } = world()
+    const listed = await as({ user: ann }).listTools()
+    expect(listed.tools.map(({ tool }) => tool)).not.toContain('home_switch')
+    expect(await hub.callFor(call(ticketOf(ann).ticket, 'home_switch'))).toEqual({
+      status: 'ok',
+      result: 'a card',
     })
   })
 })
@@ -134,7 +161,7 @@ describe('the list is built once', () => {
     expect(await names(home, ann)).toContain('home_calendar')
     const walks = home.listed()
     expect(walks).toBeGreaterThan(0)
-    expect(await names(home, bob)).toEqual(['home_devices', 'home_energy'])
+    expect(await names(home, bob)).toEqual(['home_devices', 'home_energy', 'home_switch'])
     await home.hub.callFor(call(home.ticketOf(ann).ticket, 'home_devices'))
     expect(home.listed()).toBe(walks)
   })

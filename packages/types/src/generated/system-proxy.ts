@@ -48,6 +48,7 @@ import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
 import type { fanPresetsCapability } from '../capabilities/fan-presets.cap.js'
 import type { geocoderCapability } from '../capabilities/geocoder.cap.js'
 import type { heroLayoutCapability } from '../capabilities/hero-layout.cap.js'
+import type { homeChangeCapability } from '../capabilities/home-change.cap.js'
 import type { homeReadCapability } from '../capabilities/home-read.cap.js'
 import type { integrationInstancesCapability } from '../capabilities/integration-instances.cap.js'
 import type { integrationsCapability } from '../capabilities/integrations.cap.js'
@@ -164,6 +165,7 @@ export interface SystemProxy {
   readonly fanPresets: Pick<InferProvider<typeof fanPresetsCapability>, 'getPresets' | 'setPresets' | 'applyPreset' | 'capturePreset'>
   readonly geocoder: Pick<InferProvider<typeof geocoderCapability>, 'getStatus' | 'search'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getTiles' | 'resolveTileCall' | 'getLayout'>
+  readonly homeChange: Pick<InferProvider<typeof homeChangeCapability>, 'power' | 'cover' | 'temperature' | 'run' | 'answer'>
   readonly homeRead: Pick<InferProvider<typeof homeReadCapability>, 'devices' | 'active' | 'batteries' | 'events' | 'weather' | 'calendar' | 'energy'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'listRegistered' | 'adoptInstanceRows' | 'update' | 'delete' | 'listExportInstanceKinds' | 'previewExportInstance' | 'createExportInstance' | 'getAvailableTypes'>
@@ -787,6 +789,14 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getTiles: (input?: unknown) => dispatch('heroLayout', 'getTiles', 'query', input),
     resolveTileCall: (input?: unknown) => dispatch('heroLayout', 'resolveTileCall', 'query', input),
     getLayout: (input?: unknown) => dispatch('heroLayout', 'getLayout', 'query', input),
+  }
+
+  const homeChangeInterface = {
+    power: (input?: unknown) => dispatch('homeChange', 'power', 'mutation', input),
+    cover: (input?: unknown) => dispatch('homeChange', 'cover', 'mutation', input),
+    temperature: (input?: unknown) => dispatch('homeChange', 'temperature', 'mutation', input),
+    run: (input?: unknown) => dispatch('homeChange', 'run', 'mutation', input),
+    answer: (input?: unknown) => dispatch('homeChange', 'answer', 'mutation', input),
   }
 
   const homeReadInterface = {
@@ -1720,6 +1730,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     fanPresets: fanPresetsInterface,
     geocoder: geocoderInterface,
     heroLayout: heroLayoutInterface,
+    homeChange: homeChangeInterface,
     homeRead: homeReadInterface,
     integrationInstances: integrationInstancesInterface,
     integrations: integrationsInterface,

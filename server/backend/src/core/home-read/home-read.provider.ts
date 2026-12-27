@@ -13,6 +13,7 @@ import {
   type HomeAnswer,
   type HomeBlock,
   type HomeCell,
+  type HomeDeviceRow,
   type HomeEventsInput,
   type HomeLabel,
   type HomeUnread,
@@ -45,14 +46,32 @@ const CARE_CAPS = ['battery', 'consumables']
 
 type Table = Extract<HomeBlock, { type: 'table' }>
 
+/** What says on or off, and can be switched where it stands. A card without that is still an answer. */
+async function withControls(
+  reads: HomeReads,
+  rows: readonly HomeDeviceRow[],
+): Promise<HomeDeviceRow[]> {
+  const asked = rows.filter(
+    ({ kind, state }) =>
+      (kind === 'light' || kind === 'switch') && (state === 'on' || state === 'off'),
+  )
+  const ids = asked.map(({ deviceId }) => deviceId)
+  const may = ids.length === 0 ? null : await reads.switchable(ids).catch(() => null)
+  return rows.map((row) => (may?.has(row.deviceId) ? { ...row, control: 'power' } : row))
+}
+
 /** The rows shown, and what is not known of ALL the ones that were read. */
-function devicesAnswer(
+async function devicesAnswer(
+  reads: HomeReads,
   shown: readonly ReadRow[],
   parts: Partial<HomeAnswer['about']> & Pick<HomeAnswer, 'hint' | 'unread'>,
-): HomeAnswer {
+): Promise<HomeAnswer> {
   const about = { ...parts, count: shown.length }
   if (shown.length === 0) return answer(about)
-  const rows = shown.slice(0, HOME_READ_MAX_ROWS).map(({ row }) => row)
+  const rows = await withControls(
+    reads,
+    shown.slice(0, HOME_READ_MAX_ROWS).map(({ row }) => row),
+  )
   return answer({
     ...about,
     block: { type: 'devices', rows },
@@ -169,7 +188,7 @@ export function createHomeReadProvider(
         kind === 'door_or_window'
           ? rows.filter(({ row }) => row.kind === kind || question.name !== undefined)
           : rows
-      return devicesAnswer(shown, {
+      return devicesAnswer(reads, shown, {
         place,
         hint,
         atLeast: shown.length < rows.length,
@@ -195,7 +214,7 @@ export function createHomeReadProvider(
       }
       const unread = unreadIn(rows, now())
       const active = rows.filter(({ row }) => isActive(row.state))
-      return devicesAnswer(active, {
+      return devicesAnswer(reads, active, {
         place,
         atLeast: unread !== null,
         unread,

@@ -164,6 +164,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'llmRuntime',
     'aiAssist',
     'homeRead',
+    'homeChange',
     'modelConvert',
     'modelDistributor',
     'motionDetection',

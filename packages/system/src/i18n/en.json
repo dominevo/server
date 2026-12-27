@@ -811,5 +811,7 @@
   "alarm.outside-schedule": "Nothing was armed: this mode is outside its schedule.",
   "alarm.changed-meanwhile": "Nothing was armed: the alarm changed in the meantime.",
   "request.copy-left-out": "The request refers to a value it does not write in full. Send every copy.",
-  "request.unreadable": "The request could not be read"
+  "request.unreadable": "The request could not be read",
+  "home-change.all-lights": "all lights",
+  "home-change.notifies": "Send a notification"
 }

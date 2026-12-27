@@ -5345,6 +5345,7 @@ export {
   type HomeLabel,
   HomeLabelSchema,
   type HomeReading,
+  HomeReadingSchema,
   type HomeUnread,
   type HomeUnreadItem,
   HomeUnreadItemSchema,
@@ -5358,6 +5359,40 @@ export {
   homeReadCapability,
   type IHomeReadProvider,
 } from './home-read.cap.js'
+export {
+  HOME_CHANGE_MAX_TARGETS,
+  HOME_CHANGE_TTL_MS,
+  type HomeChange,
+  type HomeChangeAction,
+  HomeChangeActionSchema,
+  type HomeChangeAnswerInput,
+  HomeChangeAnswerInputSchema,
+  type HomeChangeEnd,
+  HomeChangeEndSchema,
+  type HomeChangeFailure,
+  HomeChangeFailureSchema,
+  type HomeChangeResult,
+  HomeChangeResultSchema,
+  type HomeChangeSaid,
+  HomeChangeSaidSchema,
+  HomeChangeSchema,
+  type HomeChangeTarget,
+  HomeChangeTargetSchema,
+  type HomeCoverInput,
+  HomeCoverInputSchema,
+  type HomeNoChangeReason,
+  HomeNoChangeReasonSchema,
+  type HomeProposal,
+  HomeProposalSchema,
+  type HomeRunInput,
+  HomeRunInputSchema,
+  type HomeSwitchInput,
+  HomeSwitchInputSchema,
+  type HomeTemperatureInput,
+  HomeTemperatureInputSchema,
+  homeChangeCapability,
+  type IHomeChangeProvider,
+} from './home-change.cap.js'
 export {
   type INotificationOwnHistoryProvider,
   NC_OWN_INBOX_IDS_MAX,
@@ -5705,6 +5740,7 @@ import type { weatherForecastCapability } from './weather-forecast.cap.js'
 import type { weatherForecastAdminCapability } from './weather-forecast-admin.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { homeReadCapability } from './home-read.cap.js'
+import type { homeChangeCapability } from './home-change.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
 import type { mediaTranscodeCapability } from './media-transcode.cap.js'
@@ -5993,6 +6029,7 @@ type AnyCapability =
   | typeof weatherForecastAdminCapability
   | typeof aiAssistCapability
   | typeof homeReadCapability
+  | typeof homeChangeCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
   | typeof mediaTranscodeCapability

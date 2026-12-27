@@ -29,6 +29,9 @@ import { findNamed, type Named } from './home-names.js'
 import { type DeviceRead, readStatuses } from './home-statuses.js'
 import type { HomeReads } from './ports.js'
 
+/** A name that is no place outdoors is often a room, whose temperature is not weather. */
+const NOT_A_ROOM =
+  'Leave the place out for the weather at home. For the temperature in a room, call home_devices with that room.'
 const KMH_PER_MS = 3.6
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -146,7 +149,7 @@ export async function homeWeather(
     const [found] = findNamed(saved, asked, namedPlace).best
     if (found === undefined) {
       const none = noSuch('saved place', saved.map(namedPlace), asked)
-      return answer({ count: 0, hint: `${none} Leave the place out for the home.` })
+      return answer({ count: 0, hint: `${none} ${NOT_A_ROOM}` })
     }
     placeId = found.id
   }

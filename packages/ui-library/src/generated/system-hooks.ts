@@ -1979,6 +1979,21 @@ export const useHeroLayoutResolveControlCall: typeof trpc.heroLayout.resolveCont
 /** Generated alias around `trpc.heroLayout.getLayout.useQuery`. */
 export const useHeroLayoutGetLayout: typeof trpc.heroLayout.getLayout.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getLayout.useQuery)
 
+/** Generated alias around `trpc.homeChange.power.useMutation`. */
+export const useHomeChangePower: typeof trpc.homeChange.power.useMutation = /*#__PURE__*/ alias(() => trpc.homeChange.power.useMutation)
+
+/** Generated alias around `trpc.homeChange.cover.useMutation`. */
+export const useHomeChangeCover: typeof trpc.homeChange.cover.useMutation = /*#__PURE__*/ alias(() => trpc.homeChange.cover.useMutation)
+
+/** Generated alias around `trpc.homeChange.temperature.useMutation`. */
+export const useHomeChangeTemperature: typeof trpc.homeChange.temperature.useMutation = /*#__PURE__*/ alias(() => trpc.homeChange.temperature.useMutation)
+
+/** Generated alias around `trpc.homeChange.run.useMutation`. */
+export const useHomeChangeRun: typeof trpc.homeChange.run.useMutation = /*#__PURE__*/ alias(() => trpc.homeChange.run.useMutation)
+
+/** Generated alias around `trpc.homeChange.answer.useMutation`. */
+export const useHomeChangeAnswer: typeof trpc.homeChange.answer.useMutation = /*#__PURE__*/ alias(() => trpc.homeChange.answer.useMutation)
+
 /** Generated alias around `trpc.homeRead.devices.useQuery`. */
 export const useHomeReadDevices: typeof trpc.homeRead.devices.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.devices.useQuery)
 

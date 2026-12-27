@@ -37,6 +37,8 @@ export const TransitionActorSchema = z.discriminatedUnion('kind', [
     username: z.string(),
     credential: z.enum(['session', 'token', 'integration']),
     credentialId: z.string().optional(),
+    /** They confirmed what the assistant proposed; absent = they did it themselves. */
+    via: z.literal('assistant').optional(),
   }),
   /** A bridge or any addon; the id is the transport stamp, never a claim. */
   z.object({

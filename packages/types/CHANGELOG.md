@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An alarm profile keeps the notification switches of each mode (during the entry delay, watched again, ignored) and the season or holiday of its schedule when you save or switch profile
+- New capability homeChange: an assistant proposes a change and only the person's own answer to the card makes it, once and for a short time.
 
 ## [0.1.164] - 2026-12-27
 

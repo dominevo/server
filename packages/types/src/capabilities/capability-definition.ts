@@ -280,8 +280,12 @@ export interface CapabilityMethodSchema<
   readonly mcp?: McpToolDecl
 }
 
-/** What an MCP tool backed by a hub method does: `read` is a query, `write` a mutation behind the confirm gate (planning#1392). */
-export type McpToolEffect = 'read' | 'write'
+/**
+ * What an MCP tool backed by a hub method does: `read` is a query, `write` a mutation behind the
+ * confirm gate (planning#1392). `propose` changes nothing: it answers with what a person confirms in
+ * their app (D1294). Only a person's own assistant is offered one; `mcp.listTools` leaves it out.
+ */
+export type McpToolEffect = 'read' | 'write' | 'propose'
 
 /** The toolset of the public CLI MCP a catalog tool belongs to. */
 export type McpToolset = 'ops' | 'configure' | 'support'
@@ -313,7 +317,7 @@ export interface McpToolDecl {
   readonly omit?: readonly string[]
   /**
    * Present = the tool is of the LIGHT set the Chat app offers to a model (planning#1665): a read
-   * with a plain name, few flat arguments and a short answer. Codegen holds it to that. It is a
+   * or a proposal with a plain name, few flat arguments and a short answer. Codegen holds it to that. It is a
    * field and not a toolset because a published client refuses a catalog with a toolset it does
    * not know, and ignores a field it does not know.
    */

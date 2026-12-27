@@ -86,7 +86,7 @@ export const HomeLabelSchema = z.enum([
 ])
 export type HomeLabel = z.infer<typeof HomeLabelSchema>
 
-const HomeReadingSchema = z.object({ value: z.number(), unit: z.string() })
+export const HomeReadingSchema = z.object({ value: z.number(), unit: z.string() })
 export type HomeReading = z.infer<typeof HomeReadingSchema>
 
 export const HomeDeviceRowSchema = z.object({
@@ -98,6 +98,8 @@ export const HomeDeviceRowSchema = z.object({
   state: HomeStateSchema.nullable(),
   /** A figure beside the state: brightness, opening, temperature. */
   reading: HomeReadingSchema.nullable(),
+  /** This person may switch it on and off as it stands here. Absent: they may not, or it is no such thing. */
+  control: z.literal('power').optional(),
 })
 export type HomeDeviceRow = z.infer<typeof HomeDeviceRowSchema>
 
@@ -177,7 +179,9 @@ const HomeNameSchema = z.string().trim().min(1).max(80)
 export const HomeDevicesInputSchema = z.object({
   name: HomeNameSchema.optional().describe('Part of the name of a device'),
   room: HomeNameSchema.optional().describe('Name of a room or area'),
-  kind: HomeKindSchema.optional().describe('Kind of device'),
+  kind: HomeKindSchema.optional().describe(
+    'Kind of device. Give it whenever one is asked about: door_or_window for what is open, light for lights',
+  ),
 })
 export type HomeDevicesInput = z.infer<typeof HomeDevicesInputSchema>
 
@@ -185,11 +189,13 @@ export const HomeActiveInputSchema = HomeDevicesInputSchema.pick({ room: true, k
 export type HomeActiveInput = z.infer<typeof HomeActiveInputSchema>
 
 export const HomeEventsInputSchema = z.object({
-  camera: HomeNameSchema.optional().describe('Name of a camera, or of the room it is in'),
+  camera: HomeNameSchema.optional().describe(
+    'Name of a camera, or of the room or place it looks at, like the garden. Give it whenever a place is said',
+  ),
   what: z
     .enum(['person', 'vehicle', 'animal', 'package'])
     .optional()
-    .describe('What the camera saw'),
+    .describe('What the camera saw. Give it whenever the question names one, like animals'),
 })
 export type HomeEventsInput = z.infer<typeof HomeEventsInputSchema>
 
@@ -198,7 +204,9 @@ export const HomeWeatherInputSchema = z.object({
     .enum(['today', 'tomorrow'])
     .optional()
     .describe('today (with the weather now) or tomorrow'),
-  place: HomeNameSchema.optional().describe('Name of a saved place; leave it out for the home'),
+  place: HomeNameSchema.optional().describe(
+    'Name of a town or a saved place outdoors, never a room; leave it out for the home',
+  ),
 })
 export type HomeWeatherInput = z.infer<typeof HomeWeatherInputSchema>
 
@@ -228,13 +236,13 @@ export const homeReadCapability = {
   mode: 'singleton',
   mount: { kind: 'server-provided' },
   methods: {
-    /** Find devices by name, room or kind and read the state of each one. */
+    /** Find devices by name, room or kind and read the state of each one, like how warm a room is. */
     devices: method(HomeDevicesInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',
       mcp: { tool: 'home_devices', effect: 'read', toolset: 'ops', data: 'home' },
     }),
-    /** List only what is on, open, unlocked, playing or running right now. */
+    /** List only what is on, open, unlocked, playing or running right now. For one kind of thing give its kind. */
     active: method(HomeActiveInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',
@@ -246,13 +254,13 @@ export const homeReadCapability = {
       role: 'baseline',
       mcp: { tool: 'home_batteries', effect: 'read', toolset: 'ops', data: 'home' },
     }),
-    /** List what the cameras saw today: people, vehicles, animals, packages. */
+    /** List what the cameras saw today: people, vehicles, animals, packages, everywhere or in one place. */
     events: method(HomeEventsInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',
       mcp: { tool: 'home_events', effect: 'read', toolset: 'ops', data: 'home' },
     }),
-    /** Read the weather now and the forecast of today or tomorrow: lowest, highest, rain, wind. */
+    /** Read the weather outdoors, now and the forecast of today or tomorrow. Never of a room of the house. */
     weather: method(HomeWeatherInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',

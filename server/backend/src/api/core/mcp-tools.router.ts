@@ -6,8 +6,10 @@
  *               ONLY the ones the CALLER may call. A client never shows a tool
  *               the hub would refuse, and a new tool is a new backend method:
  *               zero client code.
- *   functionsFor, callFor   the same list and its calls for an ADDON of the hub that is answering
- *               a person (planning#1665): the `assistant` read tools, as that person.
+ *   functionsFor, callFor   the light tools and their calls for an ADDON of the hub that is
+ *               answering a person (planning#1665), as that person: reads, and proposals a person
+ *               confirms in the app (D1294). A proposal is offered nowhere else: `listTools` leaves
+ *               it out, because its clients have no card.
  *
  * `listTools` is open to any authenticated session on purpose: the filter is `callableBy`, the
  * same gate `apiCatalog.list` marks each method with, and the real call is
@@ -15,6 +17,7 @@
  * listed (its device is named by the input, and decided there).
  */
 import {
+  type HomeChangeSaid,
   type JsonSchemaDocument,
   McpCallForInputSchema,
   type McpCallForOutput,
@@ -41,7 +44,7 @@ import { buildApiCatalog, inputSchemaOf, procedureShapeOf } from './api-catalog.
 import { callableBy, type ProcedureSource } from './api-catalog.router.js'
 import { withoutBlanks } from './blank-arguments.js'
 
-/** A `read` tool is a query, a `write` tool a mutation; anything else is never offered. */
+/** A `read` tool is a query, a `write` or `propose` tool a mutation; anything else is never offered. */
 function effectMatchesKind(decl: McpToolDecl, kind: string): boolean {
   return decl.effect === 'read' ? kind === 'query' : kind === 'mutation'
 }
@@ -73,6 +76,8 @@ export interface McpPersonDeps {
   readonly tickets?: PersonTickets
   /** A caller of the served router with this context; its shape is only known at run time. */
   readonly callerAs?: (ctx: TrpcContext) => unknown
+  /** What became of the changes proposed to a person a moment ago. */
+  readonly changesOf?: (userId: string) => readonly HomeChangeSaid[]
 }
 
 /** The hub's own process or one of its runners: no request behind it, no other node's name. */
@@ -158,13 +163,15 @@ export function createMcpToolsRouter(
       .filter(({ needs }) => needs.every((entry) => callableBy(user, entry) !== 'no'))
       .map(({ tool }) => tool)
 
-  /** What an assistant may use for a person: reads only, of the light set only. */
+  /** What an assistant may use for a person: the light set only, and nothing that writes. */
   const functionsOf = (user: AuthenticatedAgent): McpToolEntry[] =>
-    toolsOf(user).filter((entry) => entry.data !== undefined && entry.effect === 'read')
+    toolsOf(user).filter((entry) => entry.data !== undefined && entry.effect !== 'write')
 
   return trpcRouter({
     listTools: protectedProcedure.query(
-      ({ ctx }): McpToolListOutput => ({ tools: toolsOf(ctx.user) }),
+      ({ ctx }): McpToolListOutput => ({
+        tools: toolsOf(ctx.user).filter((entry) => entry.effect !== 'propose'),
+      }),
     ),
 
     functionsFor: adminProcedure
@@ -174,7 +181,11 @@ export function createMcpToolsRouter(
         assertHubItself(ctx)
         const asPerson = (await person.tickets?.personOf(input.ticket)) ?? null
         if (asPerson === null || asPerson.user === null) return { status: 'gone' }
-        return { status: 'ok', tools: functionsOf(asPerson.user) }
+        return {
+          status: 'ok',
+          tools: functionsOf(asPerson.user),
+          changes: [...(person.changesOf?.(asPerson.user.id) ?? [])],
+        }
       }),
 
     callFor: adminProcedure

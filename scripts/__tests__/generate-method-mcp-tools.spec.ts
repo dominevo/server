@@ -97,8 +97,11 @@ describe('mcpToolProblems', () => {
     ).toEqual([])
   })
 
-  it('holds a light tool to a read with at most three flat arguments', () => {
-    const light = (extra: Partial<McpToolRow> = {}, effect: 'read' | 'write' = 'read') =>
+  it('holds a light tool to a read or a proposal with at most three flat arguments', () => {
+    const light = (
+      extra: Partial<McpToolRow> = {},
+      effect: McpToolRow['decl']['effect'] = 'read',
+    ) =>
       mcpToolProblems([
         row('a.get', 'a_get', effect, effect === 'read' ? 'query' : 'mutation', {
           ...extra,
@@ -108,7 +111,11 @@ describe('mcpToolProblems', () => {
     expect(light({ inputKeys: ['a', 'b', 'c'] })).toEqual([])
     expect(light({ inputKeys: ['a', 'b', 'c', 'd'] })[0]).toContain('at most 3 fields')
     expect(light({ inputKeys: null })[0]).toContain('at most 3 fields')
-    expect(light({}, 'write')[0]).toContain('only reads')
+    expect(light({}, 'write')[0]).toContain('only reads or proposes')
+    // A proposal changes nothing, and is a mutation: it is not read twice, nor kept by a cache.
+    expect(light({}, 'propose')).toEqual([])
+    expect(light({ kind: 'query' }, 'propose')[0]).toContain('must be a mutation')
+    expect(mcpToolProblems([row('a.do', 'a_do', 'propose', 'mutation')])[0]).toContain('light tool')
     // The same shape is fine for a tool that is not offered to a light model.
     expect(
       mcpToolProblems([
