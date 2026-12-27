@@ -43,6 +43,7 @@ import { TimeIsFields } from './TimeIsFields'
 import { TriggeredByFields } from './TriggeredByFields'
 import { leafDeviceIds, leafWithDeviceRemoved, leafWithDeviceReplaced } from './missing-leaf-device'
 import { convertLeafKind } from './when-ops'
+import { ServiceIsLine } from './ServiceIsLine'
 
 export interface WhenLeafRowProps {
   readonly leaf: AutomationLeaf
@@ -214,6 +215,8 @@ function LeafFields({ leaf, devices, onChange }: LeafFieldsProps) {
       return <AudioFields leaf={leaf} onChange={onChange} />
     case 'device-is':
       return <DeviceIsFields leaf={leaf} devices={devices} onChange={onChange} />
+    case 'service-is':
+      return <ServiceIsLine leaf={leaf} />
     case 'stationary-present':
       return <StationaryPresentFields leaf={leaf} devices={devices} onChange={onChange} />
     case 'expression':

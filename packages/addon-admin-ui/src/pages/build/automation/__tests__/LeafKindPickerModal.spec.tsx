@@ -40,6 +40,11 @@ describe('LeafKindPickerModal', () => {
     expect(screen.getAllByText(leafKindLabel('device-is')).length).toBeGreaterThan(0)
   })
 
+  it('a service value cannot be filled in here yet, so it is not offered', () => {
+    render(<Modal />)
+    expect(screen.queryByText(leafKindLabel('service-is'))).toBeNull()
+  })
+
   it('inside an automation: "started by" is offered', () => {
     render(
       <TriggerRowsProvider when={{ kind: 'manual' }}>

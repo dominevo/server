@@ -210,12 +210,17 @@ export type NcRulePreserved = Pick<NcRule, 'confirm'> & {
  * (`mediaLinkedCameras`): carrying it here as well would let a stale stored
  * value override the operator setting it back to the default.
  */
-export type NcPreservedMedia = Pick<NcMediaPolicy, 'clipPreRollSec' | 'clipPostRollSec'>
+export type NcPreservedMedia = Pick<
+  NcMediaPolicy,
+  'clipPreRollSec' | 'clipPostRollSec' | 'liveTransport' | 'liveProfile'
+>
 
 function preservedMedia(media: NcMediaPolicy): NcPreservedMedia | undefined {
   const kept: NcPreservedMedia = {
     ...(media.clipPreRollSec !== undefined ? { clipPreRollSec: media.clipPreRollSec } : {}),
     ...(media.clipPostRollSec !== undefined ? { clipPostRollSec: media.clipPostRollSec } : {}),
+    ...(media.liveTransport !== undefined ? { liveTransport: media.liveTransport } : {}),
+    ...(media.liveProfile !== undefined ? { liveProfile: media.liveProfile } : {}),
   }
   return Object.keys(kept).length > 0 ? kept : undefined
 }
@@ -337,6 +342,13 @@ export function buildRuleInput(
           ...(form.mediaAudio ? { audio: true } : {}),
           // D1165: a live-view link needs a camera subject, which `carriesMedia` is.
           ...(form.mediaLive ? { live: true } : {}),
+          // How it is carried, only while there is one: a rule keeps what it was given.
+          ...(form.mediaLive && preserve?.media?.liveTransport !== undefined
+            ? { liveTransport: preserve.media.liveTransport }
+            : {}),
+          ...(form.mediaLive && preserve?.media?.liveProfile !== undefined
+            ? { liveProfile: preserve.media.liveProfile }
+            : {}),
           // planning#1336: only an opt-out is stored, on is absent.
           ...(form.mediaDevices ? {} : { devices: false }),
           ...(form.mediaProfile !== undefined ? { profile: form.mediaProfile } : {}),

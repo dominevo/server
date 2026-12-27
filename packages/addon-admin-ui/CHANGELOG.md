@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Alarm page: the texts about locks say that only a lock that does not already read locked is locked
+- An automation with a condition on a service value shows the condition in its row
+- Notifications: the last run and the history of a rule only its owner can see say so
+- Notifications: saving a rule keeps how its live view is carried, and the history of a rule says when it could not be read
 
 ## [0.1.196] - 2026-12-27
 

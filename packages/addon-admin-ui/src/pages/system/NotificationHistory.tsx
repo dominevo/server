@@ -5,7 +5,8 @@
  * outbox — with filters (rule, device, status, time range, limit) and THREE
  * distinct states:
  *   - ROWS         → the matching deliveries, newest-first.
- *   - EMPTY        → the query succeeded with zero rows ("no deliveries").
+ *   - EMPTY        → the query succeeded with zero rows ("no deliveries"), or the rule picked is one
+ *                    the hub does not tell this reader about, and the page says who can see it.
  *   - UNAVAILABLE  → the query ERRORED (the method is not live on this hub
  *                    until the next server-update train). This is deliberately
  *                    distinguished from EMPTY: a blank page would read as
@@ -47,6 +48,8 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminPage } from '../../components/AdminPage'
 import i18n from '../../i18n/index'
+import { isRuleWithheld, ruleWithheldPhrase } from './notification-rule-last-run'
+import { useRuleLastRuns } from './NotificationRuleLastRun'
 import { SNOOZES_QUERY_KEY } from './NotificationRuleSnoozeControl'
 import { snoozablePayload } from './notification-snooze-payload.helpers'
 import {
@@ -335,6 +338,12 @@ export function NotificationHistoryPage() {
     },
   })
 
+  const lastRuns = useRuleLastRuns()
+  const isWithheld = isRuleWithheld(lastRuns, filter.ruleId)
+  // no rows of one rule: which of the two it is waits for the hub to say so
+  const isUndecided = filter.ruleId !== '' && lastRuns.status === 'pending'
+  const isUnread = filter.ruleId !== '' && lastRuns.status === 'error'
+
   const cameraNameById = useMemo(() => {
     const m = new Map<number, string>()
     for (const d of devicesQuery.data ?? []) {
@@ -465,10 +474,16 @@ export function NotificationHistoryPage() {
       {/* EMPTY — succeeded, zero rows. */}
       {!unavailable && !historyQuery.isLoading && entries.length === 0 && (
         <div className="py-16 text-center text-xs text-foreground-subtle">
-          {t(
-            'system.notificationHistory.noDeliveriesMatchTheseFilters',
-            'No deliveries match these filters.',
-          )}
+          {isWithheld
+            ? ruleWithheldPhrase()
+            : isUndecided
+              ? null
+              : isUnread
+                ? t('system.notificationHistory.ruleCouldNotBeRead')
+                : t(
+                    'system.notificationHistory.noDeliveriesMatchTheseFilters',
+                    'No deliveries match these filters.',
+                  )}
         </div>
       )}
 

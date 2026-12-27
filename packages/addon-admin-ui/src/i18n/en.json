@@ -324,7 +324,8 @@
       "silenceFailed": "The snooze could not be opened.",
       "priority": "Priority",
       "group": "Group",
-      "replacedByRule": "Replaced by {{rule}}"
+      "replacedByRule": "Replaced by {{rule}}",
+      "ruleCouldNotBeRead": "The deliveries of this rule could not be read."
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Could not delete the rule",
@@ -7599,6 +7600,11 @@
         "label": "A camera hears a sound",
         "description": "Starts when a camera hears one of the sounds you pick, or a loud noise.",
         "example": "The porch camera hears glass breaking or an alarm"
+      },
+      "service-is": {
+        "label": "Service value is",
+        "description": "A value of a service, such as the forecast or a calendar, is a value right now",
+        "example": "chance of rain above 60%"
       }
     },
     "leafPicker": {
@@ -7611,7 +7617,8 @@
         "cameras": "Cameras",
         "events": "System events",
         "logic": "Logic",
-        "system": "Manual"
+        "system": "Manual",
+        "services": "Services"
       },
       "reason": {
         "event-in-guard": "An event cannot be checked here: a step has no instant to wait for. Use a state.",
@@ -7788,6 +7795,9 @@
       "waiting": "Requested. Waiting for the run to appear in the history…",
       "seen": "The run is in the history.",
       "missing": "No run appeared in the history. The request was accepted but the automation did not answer: it may be busy or restarting. Open its history and try again."
+    },
+    "serviceIs": {
+      "line": "{{source}} {{operator}} {{expected}}"
     }
   },
   "accessDenied": {
@@ -13264,7 +13274,8 @@
       "notInMinute_one": "Not in the last minute",
       "notInMinute_other": "Not in the last {{count}} minutes",
       "noDelivery": "No delivery on record",
-      "notInWindow": "Not in the window read"
+      "notInWindow": "Not in the window read",
+      "withheld": "Only its owner sees this"
     },
     "notificationSystemEventDelivery": {
       "wd_mon": "Mon",

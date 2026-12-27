@@ -17,6 +17,7 @@ import {
   ToggleLeft,
   TriangleAlert,
   type LucideIcon,
+  CloudSun,
 } from 'lucide-react'
 
 /** One icon per row kind. Total by its type: a new kind without an icon does not compile. */
@@ -33,6 +34,7 @@ export const CONDITION_KIND_ICONS: Readonly<Record<AutomationLeafKind, LucideIco
   interval: Timer,
   manual: Hand,
   'device-is': ToggleLeft,
+  'service-is': CloudSun,
   'stationary-present': Car,
   'time-is': Clock,
   'triggered-by': Split,

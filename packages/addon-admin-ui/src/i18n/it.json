@@ -324,7 +324,8 @@
       "silenceFailed": "Impossibile aprire lo snooze.",
       "priority": "Priorità",
       "group": "Gruppo",
-      "replacedByRule": "Sostituita da {{rule}}"
+      "replacedByRule": "Sostituita da {{rule}}",
+      "ruleCouldNotBeRead": "Impossibile leggere gli invii di questa regola."
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Impossibile eliminare la regola",
@@ -7678,6 +7679,11 @@
         "label": "Una telecamera sente un suono",
         "description": "Parte quando una telecamera sente uno dei suoni scelti, oppure un rumore forte.",
         "example": "La telecamera del portico sente un vetro rotto o un allarme"
+      },
+      "service-is": {
+        "label": "Il valore di un servizio è",
+        "description": "Un valore di un servizio, come le previsioni o un calendario, è quello scelto in questo momento",
+        "example": "probabilità di pioggia sopra il 60%"
       }
     },
     "leafPicker": {
@@ -7690,7 +7696,8 @@
         "cameras": "Telecamere",
         "events": "Eventi di sistema",
         "logic": "Logica",
-        "system": "Manuale"
+        "system": "Manuale",
+        "services": "Servizi"
       },
       "reason": {
         "event-in-guard": "Un evento qui non si può verificare: un passo non ha un istante da attendere. Usa uno stato.",
@@ -7867,6 +7874,9 @@
       "waiting": "Richiesto. In attesa che l'esecuzione compaia nella cronologia…",
       "seen": "L'esecuzione è nella cronologia.",
       "missing": "Nessuna esecuzione è comparsa nella cronologia. La richiesta è stata accettata ma l'automazione non ha risposto: potrebbe essere occupata o in riavvio. Apri la sua cronologia e riprova."
+    },
+    "serviceIs": {
+      "line": "{{source}} {{operator}} {{expected}}"
     }
   },
   "accessDenied": {
@@ -13286,7 +13296,8 @@
       "notInMinute_one": "Non nell'ultimo minuto",
       "notInMinute_other": "Non negli ultimi {{count}} minuti",
       "noDelivery": "Nessuna consegna registrata",
-      "notInWindow": "Non nella finestra letta"
+      "notInWindow": "Non nella finestra letta",
+      "withheld": "Lo vede solo il proprietario"
     },
     "notificationSystemEventDelivery": {
       "wd_mon": "Lun",

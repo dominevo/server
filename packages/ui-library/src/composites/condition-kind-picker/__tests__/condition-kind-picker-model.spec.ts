@@ -23,6 +23,11 @@ const TEXTS: Readonly<Record<AutomationLeafKind, KindTexts>> = {
     description: 'A camera hears a sound you picked',
     example: 'glass breaking on the porch',
   },
+  'service-is': {
+    label: 'Service value is',
+    description: 'A forecast or a calendar says something',
+    example: 'rain tomorrow',
+  },
   'device-becomes': {
     label: 'Device value becomes',
     description: 'A value changes',
@@ -88,6 +93,7 @@ const TEXTS: Readonly<Record<AutomationLeafKind, KindTexts>> = {
 
 const CATEGORY_LABELS = {
   devices: 'Devices',
+  services: 'Services',
   time: 'Time & schedule',
   cameras: 'Cameras & detection',
   events: 'Events',
@@ -119,6 +125,7 @@ describe('buildKindPicker', () => {
     expect([...kindsOf(view)].sort()).toEqual([...AUTOMATION_LEAF_KINDS].sort())
     expect(view.groups.map((g) => g.category)).toEqual([
       'devices',
+      'services',
       'time',
       'cameras',
       'events',
@@ -134,7 +141,7 @@ describe('buildKindPicker', () => {
       'device-fault-is',
     ])
     expect(devices?.count).toBe(5)
-    const cameras = view.groups[2]
+    const cameras = view.groups[3]
     expect(cameras?.items.map((i) => i.role)).toEqual(['event', 'event', 'event', 'state'])
   })
 

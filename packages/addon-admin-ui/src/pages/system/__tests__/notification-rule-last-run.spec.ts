@@ -4,7 +4,10 @@
  * with (`horizonMs`), never a constant.
  */
 import type { NcRuleLastRuns } from '@dominevo/types'
+import { render, screen } from '@testing-library/react'
+import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
+import { RuleLastRunCellView } from '../NotificationRuleLastRun'
 import {
   lastRunHorizonPhrase,
   type RuleLastRunsView,
@@ -46,6 +49,23 @@ describe('ruleLastRunCell', () => {
   it('answered and absent: absent, over the window the hub ANSWERED with', () => {
     const cell = ruleLastRunCell(answered({ runs: [], horizonMs: 3 * DAY_MS }), 'r1')
     expect(cell).toEqual({ kind: 'absent', phrase: 'Not in the last 3 days' })
+  })
+})
+
+describe('a rule the hub does not tell this reader about', () => {
+  const told = answered({ runs: [], horizonMs: 7 * DAY_MS, withheld: ['r1'] })
+
+  it('says who can see it, and claims no absence', () => {
+    expect(ruleLastRunCell(told, 'r1')).toEqual({
+      kind: 'withheld',
+      phrase: 'Only its owner sees this',
+    })
+    expect(ruleLastRunCell(told, 'r2').kind).toBe('absent')
+  })
+
+  it('is drawn with those words', () => {
+    render(createElement(RuleLastRunCellView, { cell: ruleLastRunCell(told, 'r1') }))
+    expect(screen.getByText('Only its owner sees this')).toBeTruthy()
   })
 })
 

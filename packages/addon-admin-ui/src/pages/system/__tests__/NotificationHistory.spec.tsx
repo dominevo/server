@@ -5,7 +5,7 @@
  * with zero rows), and unavailable (query errored → "requires server update").
  */
 import { selectOption, waitForSelectRows } from '@dominevo/ui-library/testing'
-import type { NcHistoryEntry } from '@dominevo/types'
+import type { NcHistoryEntry, NcRuleLastRuns } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -36,6 +36,7 @@ const mockListRules = vi.fn(() =>
     ],
   }),
 )
+const mockLastRuns = vi.fn<() => Promise<NcRuleLastRuns>>()
 const mockListAll = vi.fn(() => Promise.resolve([]))
 
 /** What the shared fleet query answers in these tests. */
@@ -59,6 +60,7 @@ vi.mock('@dominevo/ui-library', async () => {
         notificationRules: {
           listRules: { query: mockListRules },
           getHistory: { query: mockGetHistory },
+          getRuleLastRuns: { query: mockLastRuns },
         },
         deviceManager: { listAll: { query: mockListAll } },
       },
@@ -106,6 +108,7 @@ describe('NotificationHistory page', () => {
     mockHistoryImpl = () => Promise.resolve({ entries: [] })
     mockGetHistory.mockClear()
     mockListRules.mockClear()
+    mockLastRuns.mockReset().mockResolvedValue({ runs: [], horizonMs: null, withheld: ['r1'] })
     mockListAll.mockClear()
     listAllHook.mockClear()
   })
@@ -127,6 +130,35 @@ describe('NotificationHistory page', () => {
 
   it('shows the EMPTY state when the query succeeds with no rows', async () => {
     renderPage()
+    await waitFor(() => expect(screen.getByText(/No deliveries match/i)).toBeTruthy())
+  })
+
+  it('says who can see a rule the hub does not tell of, and claims no absence', async () => {
+    renderPage('/notifications?tab=history&ruleId=r1')
+    await waitFor(() => expect(screen.getByText('Only its owner sees this')).toBeTruthy())
+    expect(screen.queryByText(/No deliveries match/i)).toBeNull()
+  })
+
+  it('says that the deliveries of a rule could not be read when the hub cannot say whose they are', async () => {
+    mockLastRuns.mockRejectedValue(new Error('hub gone'))
+    renderPage('/notifications?tab=history&ruleId=r2')
+    await waitFor(() => expect(screen.getByText(/could not be read/i)).toBeTruthy())
+    expect(screen.queryByText(/No deliveries match/i)).toBeNull()
+  })
+
+  it('claims no absence of one rule before the hub said whether it tells of it', async () => {
+    let answer = (_runs: NcRuleLastRuns): void => undefined
+    mockLastRuns.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const { container } = renderPage('/notifications?tab=history&ruleId=r2')
+    // the history answered: nothing is loading any more
+    await waitFor(() => expect(mockGetHistory).toHaveBeenCalled())
+    await waitFor(() => expect(container.querySelector('.animate-spin')).toBeNull())
+    expect(screen.queryByText(/No deliveries match/i)).toBeNull()
+    answer({ runs: [], horizonMs: null })
     await waitFor(() => expect(screen.getByText(/No deliveries match/i)).toBeTruthy())
   })
 

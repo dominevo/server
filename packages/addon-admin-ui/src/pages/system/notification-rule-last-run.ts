@@ -7,6 +7,9 @@
  * with (`horizonMs` — the outbox prune window, narrowed when the hub's read hit
  * its bound), never a constant here: the operator can change the window, and a
  * UI that said "7 days" over a 3-day window would be lying about 4 of them.
+ *
+ * A rule the hub names in `withheld` is one it does not tell this reader about: that is neither a
+ * run nor an absence, and the cell says who can see it.
  */
 
 import type { NcHistoryStatus, NcRuleLastRuns } from '@dominevo/types'
@@ -23,6 +26,7 @@ export type RuleLastRunCell =
   | { readonly kind: 'pending' }
   | { readonly kind: 'failed'; readonly reason: string }
   | { readonly kind: 'absent'; readonly phrase: string }
+  | { readonly kind: 'withheld'; readonly phrase: string }
   | {
       readonly kind: 'ran'
       readonly lastAt: number
@@ -41,11 +45,21 @@ export function ruleLastRunCell(view: RuleLastRunsView, ruleId: string): RuleLas
     }
   }
   if (view.status !== 'success' || view.data === undefined) return { kind: 'pending' }
+  if (isRuleWithheld(view, ruleId)) return { kind: 'withheld', phrase: ruleWithheldPhrase() }
   const run = view.data.runs.find((r) => r.ruleId === ruleId)
   if (run === undefined) {
     return { kind: 'absent', phrase: lastRunHorizonPhrase(view.data.horizonMs) }
   }
   return { kind: 'ran', lastAt: run.lastAt, status: run.status, deviceId: run.deviceId }
+}
+
+/** Did the hub ANSWER that it does not tell this reader about the rule? */
+export function isRuleWithheld(view: RuleLastRunsView, ruleId: string): boolean {
+  return view.status === 'success' && view.data?.withheld?.includes(ruleId) === true
+}
+
+export function ruleWithheldPhrase(): string {
+  return i18n.t('helpers.notificationRuleLastRun.withheld')
 }
 
 const MINUTE_MS = 60_000

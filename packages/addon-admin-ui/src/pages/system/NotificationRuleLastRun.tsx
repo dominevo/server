@@ -78,6 +78,7 @@ export function RuleLastRunCellView({ cell }: { readonly cell: RuleLastRunCell }
         </span>
       )
     case 'absent':
+    case 'withheld':
       return <span className="text-caption text-foreground-subtle">{cell.phrase}</span>
     case 'ran':
       return (
