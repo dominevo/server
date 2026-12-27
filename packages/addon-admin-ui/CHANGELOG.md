@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rules can listen to a lock the alarm could not lock
 - The alarm page shows the state of each lock, door, window and cover in your language
 - Device history says when a person made a command through the assistant.
+
 ### Changed
 
 - Dashboards: the detail of a camera shows its picture, for everyone the camera is shared with, and a press on it opens the live view
