@@ -36,7 +36,7 @@ function Node({ node }: { readonly node: EnergyNode }): ReactNode {
   const { id, value, flow, tone } = node
   const name = t(`uiLibrary.deviceCard.energy.${id}`)
   return (
-    <li className="flex min-w-0 shrink-0 flex-col items-center">
+    <li className="flex min-w-10 flex-col items-center text-center">
       <span
         className={cn(
           'grid size-10 place-items-center rounded-lg',
@@ -45,7 +45,7 @@ function Node({ node }: { readonly node: EnergyNode }): ReactNode {
       >
         <CardIcon glyph={GLYPHS[id]} className="size-5" />
       </span>
-      <span className="mt-1.5 text-sm font-semibold leading-4.5 tabular-nums text-foreground">
+      <span className="mt-1.5 text-sm font-semibold leading-4.5 whitespace-nowrap tabular-nums text-foreground">
         {valueText(value, i18n.language)}
       </span>
       <span className="text-xs leading-4 text-foreground-muted">
@@ -69,19 +69,21 @@ function Nodes({ status }: { readonly status: EnergySystemStatus }): ReactNode {
     return <p className="text-xs text-foreground-muted">{t('dashboards.energy.nothing')}</p>
   }
   return (
-    <ul className="flex h-full items-center justify-between">
-      {nodes.map((node, at) => (
-        <Fragment key={node.id}>
-          {at > 0 && (
-            <li
-              aria-hidden
-              className="mx-1.5 mb-9 min-w-1 flex-1 border-t-2 border-dashed border-border-strong"
-            />
-          )}
-          <Node node={node} />
-        </Fragment>
-      ))}
-    </ul>
+    <div className="flex h-full items-center">
+      <ul className="flex w-full items-start justify-between">
+        {nodes.map((node, at) => (
+          <Fragment key={node.id}>
+            {at > 0 && (
+              <li
+                aria-hidden
+                className="mx-1 mt-5 min-w-0 flex-1 border-t-2 border-dashed border-border-strong"
+              />
+            )}
+            <Node node={node} />
+          </Fragment>
+        ))}
+      </ul>
+    </div>
   )
 }
 
