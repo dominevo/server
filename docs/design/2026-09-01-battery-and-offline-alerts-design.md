@@ -475,7 +475,7 @@ battery devices.** What is bought is that two rules can never disagree about it
 — the D62 shape, one level up.
 
 The **hysteresis is NOT a setting**. `BATTERY_LOW_HYSTERESIS_PCT = 5`, a constant
-in `alerts/battery-band.ts`: a fourth knob whose only job is to stop the third
+in `packages/types/src/device-health/battery-band.ts`: a fourth knob whose only job is to stop the third
 one misbehaving is a knob nobody can size.
 
 The interval is bounded — 0, or 15 minutes to 7 days. Under 15 minutes a
@@ -535,7 +535,7 @@ silently reads as an event that never happened.
 
 | Piece | Path |
 | --- | --- |
-| Band derivation, hysteresis, the never-reported gate | `notification-center/alerts/battery-band.ts` |
+| Band derivation, hysteresis, the never-reported gate | `packages/types/src/device-health/battery-band.ts` |
 | The episode reducer (seed / raise / remind / recover) + record ids | `notification-center/alerts/alert-episode.ts` |
 | The service: band → ledger → `consumeEvent`, and the reminder sweep | `notification-center/alerts/device-alerts.ts` |
 | The durable rows | `notification-center/alerts/alert-store.ts` (`notification-center:device-alerts`) |

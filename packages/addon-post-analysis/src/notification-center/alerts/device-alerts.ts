@@ -42,8 +42,18 @@
  * rather than a loophole.
  */
 
-import { deriveConsumableBand } from './consumable-band.js'
-import { EventCategory, type IScopedLogger } from '@dominevo/types'
+import {
+  deriveBatteryBand,
+  deriveConsumableBand,
+  deriveSupplyBand,
+  EventCategory,
+  type IScopedLogger,
+  NC_SUPPLY_HOLD_MS,
+  type NcBatteryBand,
+  type NcBatteryReading,
+  type NcSupplyBand,
+  supplyReadingOf,
+} from '@dominevo/types'
 import type { NcDeviceIdentity } from '../device-directory.js'
 import { labelRefOf } from '../keyed-label-params.js'
 import {
@@ -69,13 +79,6 @@ import {
   parseConsumableSubject,
 } from './consumable-subject.js'
 import {
-  deriveSupplyBand,
-  NC_SUPPLY_HOLD_MS,
-  type NcSupplyBand,
-  type NcSupplyReading,
-  supplyStatusFromLevel,
-} from './supply-band.js'
-import {
   alertRecordId,
   alertSubjectDeviceId,
   decideAlert,
@@ -84,7 +87,6 @@ import {
   nextAlertRow,
   withAlertDetail,
 } from './alert-episode.js'
-import { deriveBatteryBand, type NcBatteryBand, type NcBatteryReading } from './battery-band.js'
 import { tankSubject } from './tank-subject.js'
 import type { NcBatteryCapCensus, NcBatteryCapCensusPort } from './battery-cap-census.js'
 
@@ -342,7 +344,7 @@ export class NcDeviceAlerts {
 
   /** A supply / waste item — provider verdict only (D934). */
   private observeProviderConsumable(deviceId: number, sliceItem: NcConsumableSliceItem): void {
-    const reading = providerSupplyReading(sliceItem)
+    const reading = supplyReadingOf(sliceItem)
     const band = deriveSupplyBand(reading)
     if (band === null) return
     const subject = legacyConsumableSubject(deviceId, sliceItem.key)
@@ -931,48 +933,4 @@ function batteryCapVerdict(census: NcBatteryCapCensus | null): NcBatteryCapVerdi
 function tagsOf(subject: string): NcAlertLogTags {
   const deviceId = alertSubjectDeviceId(subject)
   return deviceId !== undefined ? { tags: { deviceId } } : {}
-}
-
-/** A supply with a level and no status: the band comes from the level (supply-band.ts). */
-function supplyReadingFromLevel(base: NcSupplyReading): NcSupplyReading {
-  const verdict = supplyStatusFromLevel(base.level)
-  if (verdict === null) return base
-  return { ...base, status: verdict === 'ok' ? 'ok' : 'low' }
-}
-
-function providerSupplyReading(item: NcConsumableSliceItem): NcSupplyReading {
-  const base: NcSupplyReading = {
-    key: item.key,
-    label: item.label,
-    level: item.level,
-    status: null,
-  }
-  const status = item.status
-  if (item.kind === 'supply') {
-    switch (status) {
-      case 'low':
-      case 'empty':
-      case 'replace':
-        return { ...base, status: 'low' }
-      case 'ok':
-      case 'full':
-        return { ...base, status: 'ok' }
-      default:
-        return status === null ? supplyReadingFromLevel(base) : base
-    }
-  }
-  if (item.kind === 'waste') {
-    switch (status) {
-      case 'full':
-      case 'replace':
-        return { ...base, status: 'full' }
-      case 'ok':
-      case 'low':
-      case 'empty':
-        return { ...base, status: 'ok' }
-      default:
-        return base
-    }
-  }
-  return base
 }

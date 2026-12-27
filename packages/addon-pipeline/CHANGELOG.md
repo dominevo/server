@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Groundwork for the new player protocol: several live streams on one connection, where a slow stream drops only its own pictures. No view uses it yet.
+### Added
+
+- The recorder tells the state of every recorded camera and how far back its footage goes in one read, for the recordings widget (planning#1667)
 
 ## [0.1.39] - 2026-12-26
 

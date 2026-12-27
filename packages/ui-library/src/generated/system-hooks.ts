@@ -1571,6 +1571,18 @@ export const useDeviceTilesReadValues: typeof trpc.deviceTiles.readValues.useQue
 /** Generated alias around `trpc.deviceTiles.resolveWidgets.useQuery`. */
 export const useDeviceTilesResolveWidgets: typeof trpc.deviceTiles.resolveWidgets.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.resolveWidgets.useQuery)
 
+/** Generated alias around `trpc.deviceTiles.getDeviceAttention.useQuery`. */
+export const useDeviceTilesGetDeviceAttention: typeof trpc.deviceTiles.getDeviceAttention.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getDeviceAttention.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.getSystemSummary.useQuery`. */
+export const useDeviceTilesGetSystemSummary: typeof trpc.deviceTiles.getSystemSummary.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getSystemSummary.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.getClusterSummary.useQuery`. */
+export const useDeviceTilesGetClusterSummary: typeof trpc.deviceTiles.getClusterSummary.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getClusterSummary.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.getRecordingSummary.useQuery`. */
+export const useDeviceTilesGetRecordingSummary: typeof trpc.deviceTiles.getRecordingSummary.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getRecordingSummary.useQuery)
+
 /** Generated alias around `trpc.deviceTiles.getDetail.useQuery`. */
 export const useDeviceTilesGetDetail: typeof trpc.deviceTiles.getDetail.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getDetail.useQuery)
 
@@ -3083,6 +3095,9 @@ export const useNotificationRulesTestRule: typeof trpc.notificationRules.testRul
 /** Generated alias around `trpc.notificationRules.previewStateSummary.useMutation`. */
 export const useNotificationRulesPreviewStateSummary: typeof trpc.notificationRules.previewStateSummary.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.previewStateSummary.useMutation)
 
+/** Generated alias around `trpc.notificationRules.getStandingState.useQuery`. */
+export const useNotificationRulesGetStandingState: typeof trpc.notificationRules.getStandingState.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getStandingState.useQuery)
+
 /** Generated alias around `trpc.notificationRules.getConditionCatalog.useQuery`. */
 export const useNotificationRulesGetConditionCatalog: typeof trpc.notificationRules.getConditionCatalog.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getConditionCatalog.useQuery)
 
@@ -4255,6 +4270,9 @@ export const useRecordingArchiveGetAvailabilityBatch: typeof trpc.recordingArchi
 
 /** Generated alias around `trpc.recordingArchive.getDaysWithRecordingsBatch.useQuery`. */
 export const useRecordingArchiveGetDaysWithRecordingsBatch: typeof trpc.recordingArchive.getDaysWithRecordingsBatch.useQuery = /*#__PURE__*/ alias(() => trpc.recordingArchive.getDaysWithRecordingsBatch.useQuery)
+
+/** Generated alias around `trpc.recordingArchive.getFleetState.useQuery`. */
+export const useRecordingArchiveGetFleetState: typeof trpc.recordingArchive.getFleetState.useQuery = /*#__PURE__*/ alias(() => trpc.recordingArchive.getFleetState.useQuery)
 
 /** Generated alias around `trpc.recordingArchive.getStorageUsage.useQuery`. */
 export const useRecordingArchiveGetStorageUsage: typeof trpc.recordingArchive.getStorageUsage.useQuery = /*#__PURE__*/ alias(() => trpc.recordingArchive.getStorageUsage.useQuery)

@@ -34,6 +34,7 @@
 import {
   areaPath,
   DeviceType,
+  isAccessoryParent,
   isStructuralContainerType,
   type Area,
   type IScopedLogger,
@@ -118,9 +119,7 @@ export function deviceLocationLabel(
  * failure this whole feature exists to avoid.
  */
 export function isAccessoryIdentity(identity: NcDeviceIdentity | undefined): boolean {
-  if (identity === undefined) return false
-  const parent = identity.parentDeviceId
-  return typeof parent === 'number'
+  return isAccessoryParent(identity?.parentDeviceId)
 }
 
 /** The no-I/O read the intake holds. `undefined` = this hub knows no such id. */

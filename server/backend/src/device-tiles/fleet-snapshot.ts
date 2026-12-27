@@ -54,6 +54,8 @@ export interface FleetSnapshot extends HouseFacts {
   readonly bound: (deviceId: number) => ReadonlySet<string>
   /** `null` when the device has no state of it, or is not reachable (a battery keeps its last level). */
   readonly slice: (deviceId: number, cap: string) => Slice | null
+  /** The last state the device left, reachable or not; `null` = it left none. */
+  readonly lastState: (deviceId: number, cap: string) => Slice | null
   /** The devices of a rule for who sees `sees`; it is judged once however many people ask. */
   readonly membersOf: (rule: DeviceRule, sees: Sees) => readonly RuleMember[]
 }
@@ -172,6 +174,7 @@ function fleetOf(
       if (device === undefined) return null
       return cap === 'battery' || isOnline(device) ? stateOf(deviceId, cap) : null
     },
+    lastState: (deviceId, cap) => (devices.has(deviceId) ? stateOf(deviceId, cap) : null),
     membersOf: (rule, sees) =>
       membersSeenBy(rule, judged(rule), { sees, roomOf: (id) => areaOf(id, sees) }, parents),
   }

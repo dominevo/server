@@ -23,7 +23,7 @@ import {
   NC_SUPPLY_HOLD_MS,
   NC_SUPPLY_LOW_PERCENT,
   supplyStatusFromLevel,
-} from '../supply-band.js'
+} from '@dominevo/types'
 
 const MIN = 60_000
 const VACUUM = 4385

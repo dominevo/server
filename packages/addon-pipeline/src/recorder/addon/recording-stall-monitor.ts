@@ -50,10 +50,18 @@ export interface RecordingDegradedEvent {
   readonly message: string
 }
 
+export interface RecordingStanding {
+  readonly state: 'recording' | 'stopped' | 'waiting' | 'unread'
+  /** When a segment was last finalized since the process started. */
+  readonly lastSegmentAt: number | null
+}
+
 interface DeviceState {
   /** Recording should be writing (enabled, not switched off, attached intent). */
   readonly expected: boolean
   readonly lastSegmentAt: number | null
+  /** The last REAL segment: `lastSegmentAt` also moves when recording is asked for again. */
+  readonly wroteAt: number | null
   readonly stalledReported: boolean
   readonly lastDegradedAt: number | null
   /** Nothing has settled this camera's health since the process started. */
@@ -79,6 +87,7 @@ export class RecordingStallMonitor {
       this.state.set(deviceId, {
         expected: false,
         lastSegmentAt: prev?.lastSegmentAt ?? null,
+        wroteAt: prev?.wroteAt ?? null,
         stalledReported: false,
         lastDegradedAt: prev?.lastDegradedAt ?? null,
         // Asked for and then switched off: what follows is a new period. A
@@ -95,10 +104,26 @@ export class RecordingStallMonitor {
     this.state.set(deviceId, {
       expected: true,
       lastSegmentAt: edge ? now : (prev?.lastSegmentAt ?? now),
+      wroteAt: prev?.wroteAt ?? null,
       stalledReported: edge ? false : (prev?.stalledReported ?? false),
       lastDegradedAt: prev?.lastDegradedAt ?? null,
       sinceStart: prev?.sinceStart ?? true,
     })
+  }
+
+  /**
+   * Where a camera stands, by the window {@link sweep} raises a stall at. `unread` = nothing has
+   * settled it since the process started: it neither wrote nor went silent for the whole window.
+   */
+  standingOf(deviceId: number, now: number): RecordingStanding {
+    const s = this.state.get(deviceId)
+    if (s === undefined) return { state: 'unread', lastSegmentAt: null }
+    // The clock restarts when recording is asked for: only a real segment is "when it last wrote".
+    const lastSegmentAt = s.wroteAt
+    if (!s.expected) return { state: 'waiting', lastSegmentAt }
+    const idleMs = s.lastSegmentAt === null ? 0 : now - s.lastSegmentAt
+    if (idleMs >= this.config.thresholdMs) return { state: 'stopped', lastSegmentAt }
+    return { state: s.sinceStart ? 'unread' : 'recording', lastSegmentAt }
   }
 
   /** A segment finalized for this camera (any profile). */
@@ -109,6 +134,7 @@ export class RecordingStallMonitor {
     this.state.set(deviceId, {
       expected: prev?.expected ?? false,
       lastSegmentAt: now,
+      wroteAt: now,
       stalledReported: false,
       lastDegradedAt: prev?.lastDegradedAt ?? null,
       sinceStart: false,
@@ -153,6 +179,7 @@ export class RecordingStallMonitor {
     this.state.set(deviceId, {
       expected: prev?.expected ?? false,
       lastSegmentAt: prev?.lastSegmentAt ?? null,
+      wroteAt: prev?.wroteAt ?? null,
       stalledReported: prev?.stalledReported ?? false,
       lastDegradedAt: now,
       sinceStart: prev?.sinceStart ?? true,

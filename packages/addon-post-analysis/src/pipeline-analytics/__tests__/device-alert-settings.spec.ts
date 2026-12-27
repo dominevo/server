@@ -8,7 +8,7 @@
  * (`pipeline-analytics/settings-schema.ts`), which is the one place this addon
  * already keeps knobs of exactly this shape.
  *
- * The hysteresis is NOT here. It is a constant in `alerts/battery-band.ts`,
+ * The hysteresis is NOT here. It is a constant in `device-health/battery-band.ts` of `@dominevo/types`,
  * because a fourth knob whose only job is to stop the first one misbehaving is
  * a knob nobody can size.
  */

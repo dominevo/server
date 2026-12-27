@@ -34,6 +34,7 @@ import type {
   RecordingRebalanceInput,
   RecordingRebalancePlan,
   RecordingStatus,
+  RecordingFleetState,
   RecordingStorageUsage,
   MoverClearanceAnswer,
   RelocateFootageInput,
@@ -100,15 +101,18 @@ import type { ArchiveDeviceUsage, FootageArchive, SegmentRow } from '../types.js
 import {
   activeModeForConfig,
   loadDeviceConfig,
+  readDeviceConfigs,
   type RecordingConfigsState,
   saveDeviceConfig,
   assertNoNewUnrecordableBand,
 } from './config-store.js'
 import { buildDeviceUsage, warnOnUsageMismatch } from './device-storage-usage.js'
 import { physicalRootKey } from './eviction-domain.js'
+import { recordingFleetState } from './fleet-state.js'
 import type { LedgerWalkReconciler } from './ledger-walk-reconcile.js'
 import { locationMayBeWritten, requireReadableLocation } from './location-resolve.js'
 import { planRebalance, type RebalanceHeadroom } from './rebalance-plan.js'
+import type { RecordingStanding } from './recording-stall-monitor.js'
 import type { RecordingsLocation } from './roots.js'
 import { userError } from '@dominevo/types'
 
@@ -221,6 +225,10 @@ export interface RecordingProviderDeps {
    * not read a camera's absence as "no footage" (D674).
    */
   readonly archiveUsageComplete?: (locationIds: ReadonlySet<string>) => boolean
+  /** Bytes the ledger holds of the hours from `sinceMs`; absent = no ledger (planning#1667). */
+  readonly archiveBytesSince?: (locationIds: ReadonlySet<string>, sinceMs: number) => number | null
+  /** Where a camera stands; absent = no write path here, so every camera is `unread`. */
+  readonly recordingStanding?: (deviceId: number) => RecordingStanding
   /**
    * The ARCHIVE — what the durable hour ledger says EXISTS, as opposed to what
    * `deps.index` happens to hold (D295).
@@ -1084,6 +1092,19 @@ export function buildRecordingProvider(deps: RecordingProviderDeps): IRecordingA
           }
         }),
       )
+    },
+
+    getFleetState: async (): Promise<RecordingFleetState> => {
+      const locationIds = new Set(deps.locations().map((l) => l.id))
+      return recordingFleetState({
+        configs: await readDeviceConfigs(deps.configStore),
+        standingOf: (deviceId) =>
+          deps.recordingStanding?.(deviceId) ?? { state: 'unread', lastSegmentAt: null },
+        archive: deps.archiveDeviceUsage?.(locationIds) ?? null,
+        archiveComplete: deps.archiveUsageComplete?.(locationIds) ?? false,
+        bytesSince: (sinceMs) => deps.archiveBytesSince?.(locationIds, sinceMs) ?? null,
+        nowMs: Date.now(),
+      })
     },
 
     getStorageUsage: async (): Promise<RecordingStorageUsage> => {

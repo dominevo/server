@@ -2051,6 +2051,42 @@ export const NcRuleSchema = NcRuleInputSchema.extend({
 })
 export type NcRule = z.infer<typeof NcRuleSchema>
 
+// ── getStandingState output (planning#1667) ─────────────────────────
+
+/**
+ * The open states the system notifications stand on, as facts and without words. A family is `null`
+ * when its ledger or the node directory did not answer: never read as "nothing is open".
+ */
+export const NcStandingStateSchema = z.object({
+  /** The percentage a battery is judged low at. */
+  batteryLowPercent: z.number(),
+  batteries: z.array(z.object({ deviceId: z.number(), since: z.number() })).nullable(),
+  consumables: z
+    .array(
+      z.object({
+        deviceId: z.number(),
+        key: z.string(),
+        thresholdPercent: z.number(),
+        since: z.number(),
+      }),
+    )
+    .nullable(),
+  nodesDown: z.array(z.object({ nodeId: z.string(), since: z.number().nullable() })).nullable(),
+  /** Updates waiting, and updates that failed. One entry per package and node. */
+  updates: z
+    .array(
+      z.object({
+        name: z.string(),
+        nodeId: z.string(),
+        version: z.string().nullable(),
+        failed: z.boolean(),
+        since: z.number().nullable(),
+      }),
+    )
+    .nullable(),
+})
+export type NcStandingState = z.infer<typeof NcStandingStateSchema>
+
 // ── previewStateSummary output (D647) ───────────────────────────────
 
 /**
@@ -4204,6 +4240,14 @@ export const notificationRulesCapability = {
       NcStateSummaryPreviewSchema,
       { kind: 'mutation', auth: 'admin', access: 'view' },
     ),
+    /**
+     * What is open now — low batteries and consumables, nodes down, updates waiting — as the
+     * ledgers of the system notifications hold it. From memory: no device is asked.
+     */
+    getStandingState: method(z.object({}), NcStandingStateSchema, {
+      kind: 'query',
+      auth: 'admin',
+    }),
     /**
      * The machine-readable condition surface a rule editor renders from, plus
      * the picker VOCABULARY those conditions draw on.

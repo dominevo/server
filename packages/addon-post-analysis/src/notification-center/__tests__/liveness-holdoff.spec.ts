@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DEVICE_LIVENESS_HOLDOFF_MS } from '@dominevo/types'
 import {
-  DEVICE_LIVENESS_HOLDOFF_MS,
   DeviceLivenessHoldoff,
   isDeviceLivenessKind,
   isNodeLivenessKind,

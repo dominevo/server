@@ -64,7 +64,7 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/index.ts
   - packages/addon-post-analysis/src/notification-center/rule-last-runs.ts
   - packages/addon-post-analysis/src/notification-center/alerts/consumable-subject.ts
-  - packages/addon-post-analysis/src/notification-center/alerts/supply-band.ts
+  - packages/types/src/device-health/supply-band.ts
   - packages/addon-admin-ui/src/pages/system/hub-rule-schema-probe.ts
   - packages/addon-post-analysis/src/pipeline-analytics/services/audio-marker-projector.ts
   - packages/addon-post-analysis/src/pipeline-analytics/services/sensor-marker-projector.ts

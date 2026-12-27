@@ -6722,6 +6722,42 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.resolveWidgets(methodInput as any)
       }),
+    getDeviceAttention: protectedProcedure
+      .input(deviceTilesCapability.methods.getDeviceAttention.input.loose())
+      .output(deviceTilesCapability.methods.getDeviceAttention.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDeviceAttention(methodInput as any)
+      }),
+    getSystemSummary: protectedProcedure
+      .input(deviceTilesCapability.methods.getSystemSummary.input.loose())
+      .output(deviceTilesCapability.methods.getSystemSummary.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getSystemSummary(methodInput as any)
+      }),
+    getClusterSummary: protectedProcedure
+      .input(deviceTilesCapability.methods.getClusterSummary.input.loose())
+      .output(deviceTilesCapability.methods.getClusterSummary.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getClusterSummary(methodInput as any)
+      }),
+    getRecordingSummary: protectedProcedure
+      .input(deviceTilesCapability.methods.getRecordingSummary.input.loose())
+      .output(deviceTilesCapability.methods.getRecordingSummary.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getRecordingSummary(methodInput as any)
+      }),
     getDetail: protectedProcedure
       .input(deviceTilesCapability.methods.getDetail.input.loose())
       .output(deviceTilesCapability.methods.getDetail.output)
@@ -13395,6 +13431,15 @@ export function createCapRouter_notificationRules(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.previewStateSummary(methodInput as any)
       }),
+    getStandingState: adminProcedure
+      .input(notificationRulesCapability.methods.getStandingState.input.loose())
+      .output(notificationRulesCapability.methods.getStandingState.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getStandingState(methodInput as any)
+      }),
     getConditionCatalog: protectedProcedure
       .input(notificationRulesCapability.methods.getConditionCatalog.input.loose())
       .output(notificationRulesCapability.methods.getConditionCatalog.output)
@@ -17285,6 +17330,15 @@ export function createCapRouter_recordingArchive(
         const p = resolveProvider('recording-archive', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getDaysWithRecordingsBatch(methodInput as any)
+      }),
+    getFleetState: adminProcedure
+      .input(recordingArchiveCapability.methods.getFleetState.input.loose())
+      .output(recordingArchiveCapability.methods.getFleetState.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('recording-archive', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getFleetState(methodInput as any)
       }),
     getStorageUsage: adminProcedure
       .input(recordingArchiveCapability.methods.getStorageUsage.input.loose())

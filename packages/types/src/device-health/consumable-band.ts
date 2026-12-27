@@ -65,18 +65,17 @@ export interface NcConsumableBandInput {
 
 export function deriveConsumableBand(input: NcConsumableBandInput): NcConsumableBand | null {
   const { level, status } = input.reading
-  const measured = level !== null && Number.isFinite(level)
-  if (!measured && status === null) return null
+  const value = level !== null && Number.isFinite(level) ? level : null
+  if (value === null && status === null) return null
 
   // The provider's verdict, honoured whatever the measurement says. A
   // `replace` is never talked out of by a healthy percentage.
   if (status === 'replace') return 'low'
 
-  if (!measured) {
+  if (value === null) {
     // `status === 'ok'` and nothing measured: the provider is the only voice.
     return 'normal'
   }
-  const value = level as number
   if (input.previous === 'low') {
     // Climbing out takes the threshold PLUS the hysteresis — a part is only
     // "no longer low" once it has clearly recovered, which for a consumable

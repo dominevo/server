@@ -43,6 +43,7 @@ repo path mentioned must resolve.
 | [architecture/services.md](architecture/services.md) | an addon offers something the hub knows that is not a device (a forecast, an agenda), or you touch the `services` door |
 | [architecture/automations.md](architecture/automations.md) | you touch how a condition is judged, or anything that waits for one |
 | [architecture/notifications.md](architecture/notifications.md) | you are touching rules, the outbox, attachments or notifiers |
+| [architecture/system-widgets.md](architecture/system-widgets.md) | you are touching the reads of the phone widgets: low batteries, offline devices, the state of the system, the cluster or the recordings |
 | [architecture/logging.md](architecture/logging.md) | you are touching log destinations, the log buffer, `logs.query` or the log viewer |
 | [architecture/assisted-setup-mcp.md](architecture/assisted-setup-mcp.md) | you are touching the public MCP's setup, `debug_report` or `client_logs` tools |
 | [architecture/object-detection.md](architecture/object-detection.md) | you are tuning a threshold, or a detection feature looks "not implemented" |

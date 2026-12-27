@@ -34,6 +34,7 @@ import {
   tileShownByDefault,
   type HeroTilesPort,
 } from '../device-tiles-provider.js'
+import { NO_HEALTH_PORTS } from './no-health-ports.js'
 import { createGridPresets } from '../grid-presets.js'
 import type { WidgetReader, WidgetWatchTap } from '../widget-watch/widget-watch.js'
 import { createWidgetLibrary } from '../widget-library.js'
@@ -843,6 +844,7 @@ function world(opts: Opts = {}) {
   const clusterCalls: string[] = []
   const todayCalls: string[] = []
   const provider = createDeviceTilesProvider({
+    health: NO_HEALTH_PORTS,
     widgetLibrary: createWidgetLibrary({ kind: () => null, logger }),
     gridPresets: createGridPresets({ kind: () => null, logger }),
     deviceManager: () => deviceManager,

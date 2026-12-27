@@ -110,3 +110,16 @@ export function deriveBatteryBand(input: NcBatteryBandInput): NcBatteryBand | nu
   }
   return reading.percentage <= input.thresholdPercent ? 'low' : 'normal'
 }
+
+/**
+ * A `battery` slice reduced to what the band reads. `null` when its level or its
+ * date is not a number: such a slice contributes nothing, never a made-up 0.
+ */
+export function batteryReadingOf(
+  slice: Readonly<Record<string, unknown>>,
+): NcBatteryReading | null {
+  const percentage = slice['level']
+  const lastUpdated = slice['lastUpdated']
+  if (typeof percentage !== 'number' || typeof lastUpdated !== 'number') return null
+  return { percentage, lastUpdated, ...(slice['binary'] === true ? { binary: true } : {}) }
+}

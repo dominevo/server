@@ -256,6 +256,8 @@ export interface RulesProviderHost {
   setAlarmConfig(patch: NcAlarmSettingsPatch): Promise<NcAlarmConfig>
   readonly snoozes: NcSnoozeStore
   readonly stateSummary: NcStateSummaryService
+  /** The cluster's low-battery threshold, as the alerts judge with it now. */
+  readonly batteryLowPercent: () => number
   readonly texts: NcTextCatalog
   validateTargetRefs(targetIds: readonly string[]): Promise<void>
   /** Buttons for a notification sent outside a rule (D1155). */
@@ -498,6 +500,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     // The state summary this rule (saved or a draft) would send NOW (D647).
     // RAM only; sends and stamps nothing.
     previewStateSummary: async ({ rule }) => host.stateSummary.preview(rule),
+    getStandingState: async () => host.stateSummary.standing(host.batteryLowPercent()),
     // `taxonomy` is what turns every list condition from a free-text box into
     // a grouped picker. It was already served on the `nc.*` bridge action;
     // serving it here too is what lets the admin UI, which reaches the cap,

@@ -329,6 +329,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
             // draining. A `disabled` location is one the system does not
             // touch at all, and that one still reports nothing.
             capacity: mayReadLocation(loc) ? await this.localCapacityOf(loc) : null,
+            ...this.pressureField(loc.id),
           })),
         )
       },
@@ -1538,9 +1539,15 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
    * reason once per distinct fault: `listLocations` is on the admin UI's poll,
    * so a line per call would be a line per second.
    */
+  /** The band the sweep left the location in; absent = not judged. */
+  private pressureField(locationId: string): Pick<StorageLocation, 'pressure'> {
+    const pressure = this.locationBandMonitor.pressureOf(locationId)
+    return pressure === undefined ? {} : { pressure }
+  }
+
   private async localCapacityOf(
     loc: StorageLocation,
-  ): Promise<{ totalBytes: number; availableBytes: number } | null> {
+  ): Promise<{ totalBytes: number; availableBytes: number; volumeId?: string } | null> {
     // Only THIS node can statfs its own volumes. `ctx.nodeId` does not exist
     // (it never did — the comparison was `undefined`, so the check leaned
     // entirely on the `'hub'` literal); the service's resolved local node id
@@ -1550,6 +1557,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       probe: {
         access: (target: string) => fs.access(target),
         statfs: async (target: string) => fs.statfs(target),
+        device: async (target: string) => (await fs.stat(target)).dev,
       },
       cwd: path.resolve('.'),
     })
@@ -1561,6 +1569,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     return {
       totalBytes: result.totalBytes,
       availableBytes: result.availableBytes,
+      ...(result.volumeId !== undefined ? { volumeId: result.volumeId } : {}),
     }
   }
 

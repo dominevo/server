@@ -8,6 +8,7 @@ import type {
   IScopedLogger,
   NcRule,
   NcRuleInput,
+  NcStandingState,
   NcStateSummaryPreview,
   TimeSite,
 } from '@dominevo/types'
@@ -31,7 +32,8 @@ import {
   consumableHistoryFacts,
   type NcLevelSeries,
 } from './consumable-history.js'
-import { type NcStateItem, pinnedToOneConsumable } from './state-model.js'
+import { type NcStateItem, type NcStateSources, pinnedToOneConsumable } from './state-model.js'
+import { standingStateOf } from './standing-state.js'
 import { type NcNodeView, stateSources } from './state-sources.js'
 import {
   collectStateSummary,
@@ -426,20 +428,29 @@ export class NcStateSummaryService {
   ): Promise<NcStateSummary> {
     const nodes = await this.nodeView()
     await this.reconcileCrashLoops()
-    return collectStateSummary({
-      rule,
-      nowMs,
-      isMuted,
-      sources: stateSources({
-        alerts: this.deps.alerts,
-        liveness: this.deps.liveness,
-        state: () => this.ledger.openRows(),
-        lookup: this.deps.lookup,
-        devicesAnswered: this.deps.devicesAnswered,
-        nodes,
-        ...(this.deps.packageName !== undefined ? { packageName: this.deps.packageName } : {}),
-        livenessHoldoffMs: this.deps.livenessHoldoffMs,
-      }),
+    return collectStateSummary({ rule, nowMs, isMuted, sources: this.sourcesNow(nodes) })
+  }
+
+  private sourcesNow(nodes: NcNodeView | null): NcStateSources {
+    return stateSources({
+      alerts: this.deps.alerts,
+      liveness: this.deps.liveness,
+      state: () => this.ledger.openRows(),
+      lookup: this.deps.lookup,
+      devicesAnswered: this.deps.devicesAnswered,
+      nodes,
+      ...(this.deps.packageName !== undefined ? { packageName: this.deps.packageName } : {}),
+      livenessHoldoffMs: this.deps.livenessHoldoffMs,
+    })
+  }
+
+  /** What is open now, as facts (planning#1667). Sends and stamps nothing. */
+  async standing(batteryLowPercent: number): Promise<NcStandingState> {
+    return standingStateOf({
+      batteryLowPercent,
+      alerts: this.deps.alerts(),
+      sources: this.sourcesNow(await this.nodeView()),
+      nowMs: this.deps.now(),
     })
   }
 

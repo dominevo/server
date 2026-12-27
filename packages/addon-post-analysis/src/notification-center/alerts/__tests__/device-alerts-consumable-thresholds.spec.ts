@@ -16,8 +16,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { IScopedLogger, LogExtras } from '@dominevo/types'
-import { NC_CONSUMABLE_LOW_PERCENT_MAX } from '@dominevo/types'
-import { CONSUMABLE_LOW_HYSTERESIS_PCT } from '../consumable-band.js'
+import { CONSUMABLE_LOW_HYSTERESIS_PCT, NC_CONSUMABLE_LOW_PERCENT_MAX } from '@dominevo/types'
 import type { NcConsumableItemReading, NcIncomingEvent } from '../../event-intake.js'
 import type { NcAlertRow } from '../alert-episode.js'
 import { type NcDeviceAlertSettings, NcDeviceAlerts } from '../device-alerts.js'

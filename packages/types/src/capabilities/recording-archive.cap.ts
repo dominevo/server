@@ -229,6 +229,26 @@ export type RecordingLocationUsage = z.infer<typeof RecordingLocationUsageSchema
 /** Aggregate recordings storage usage for a node: global total + per-camera +
  *  per-location used/available. Stat-based (accurate even for detached cameras),
  *  computed on demand — not from the name-only playback index. */
+/** Where one camera whose recording is switched on stands. `unread` = not known yet. */
+export const RecordingFleetCameraSchema = z.object({
+  deviceId: z.number(),
+  state: z.enum(['recording', 'stopped', 'waiting', 'unread']),
+  /** `stopped` only: when it last wrote; `null` = not known. */
+  stoppedSince: z.number().nullable(),
+  /** Start of the oldest footage held; `null` = none, or not known (see `archiveComplete`). */
+  oldestMs: z.number().nullable(),
+})
+export type RecordingFleetCamera = z.infer<typeof RecordingFleetCameraSchema>
+
+export const RecordingFleetStateSchema = z.object({
+  cameras: z.array(RecordingFleetCameraSchema),
+  /** Only when `true` is an `oldestMs` the oldest footage of the whole archive. */
+  archiveComplete: z.boolean(),
+  /** Bytes the held archive has of the last 24 hours; `null` = the archive did not answer whole. */
+  lastDayBytes: z.number().nullable(),
+})
+export type RecordingFleetState = z.infer<typeof RecordingFleetStateSchema>
+
 export const RecordingStorageUsageSchema = z.object({
   nodeId: z.string(),
   totalUsedBytes: z.number(),
@@ -521,6 +541,14 @@ export const recordingArchiveCapability = {
       z.array(RecordingDaysForDeviceSchema).readonly(),
       { role: 'baseline', kind: 'query', auth: 'protected' },
     ),
+    /**
+     * Every camera whose recording is switched on, and whether it writes: `stopped` by the same
+     * window that raises the "recording stopped" notification. No footage is scanned.
+     */
+    getFleetState: method(z.object({}), RecordingFleetStateSchema, {
+      kind: 'query',
+      auth: 'admin',
+    }),
     /** How much storage the recordings archive uses. */
     getStorageUsage: method(z.object({}), RecordingStorageUsageSchema, {
       kind: 'query',

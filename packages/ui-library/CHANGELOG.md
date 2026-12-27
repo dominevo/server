@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Hooks for the weather forecast capabilities.
 - The data hooks for the services (what add-ons know beyond the devices); no page uses them yet
+### Added
+
+- Generated hooks for the new widget reads (planning#1667)
 
 ## [0.1.119] - 2026-12-26
 

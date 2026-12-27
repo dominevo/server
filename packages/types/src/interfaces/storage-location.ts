@@ -98,7 +98,22 @@ export const StorageLocationSchema = z.object({
   /** COMPUTED at read time by the orchestrator (statfs of the backing volume
    *  for node-local locations it can reach) — never persisted, absent when the
    *  volume is remote/unreachable. The single capacity truth every UI reads. */
-  capacity: z.object({ totalBytes: z.number(), availableBytes: z.number() }).nullable().optional(),
+  capacity: z
+    .object({
+      totalBytes: z.number(),
+      availableBytes: z.number(),
+      /** Equal on two locations of one node = one disk: its space is counted once. */
+      volumeId: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
+  /**
+   * COMPUTED at read time, never persisted: the free-space band the "storage low" notifications
+   * hold for this location. ABSENT = not judged (no eviction floor, or not measured yet).
+   */
+  pressure: z
+    .object({ band: z.enum(['ok', 'low', 'critical']), floorPercent: z.number().optional() })
+    .optional(),
   /**
    * How much of that volume Dominevo ITSELF holds on this location (D388) —
    * COMPUTED at read time from the `storage-occupancy` providers' own figures,

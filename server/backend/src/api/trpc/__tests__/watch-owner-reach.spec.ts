@@ -153,6 +153,39 @@ describe('a watch token reaches its owner devices', () => {
   })
 })
 
+describe('the reads of the system widgets (planning#1667)', () => {
+  const METHODS = [
+    'getDeviceAttention',
+    'getSystemSummary',
+    'getClusterSummary',
+    'getRecordingSummary',
+  ]
+
+  it.each([
+    'watch',
+    'phone',
+  ] as const)('the credential of a %s reaches them as it reaches readValues, whoever owns it', (surface) => {
+    // The provider judges the person: an owner who is no administrator is refused there.
+    for (const owner of [ADMIN_OWNER, { isAdmin: false, scopes: ALL_DEVICES }]) {
+      const user = { ...watch(owner), scopes: deviceCredentialScopes(owner, surface) }
+      for (const method of ['readValues', ...METHODS]) {
+        expect(authorizeProcedureFor(user, `deviceTiles.${method}`, {}, lookup).ok).toBe(true)
+      }
+    }
+  })
+
+  it('and reaches none of the administrator methods they are read from', () => {
+    const user = watch(ADMIN_OWNER)
+    for (const path of [
+      'notificationRules.getStandingState',
+      'recordingArchive.getFleetState',
+      'nodes.directory',
+    ]) {
+      expect(authorizeProcedureFor(user, path, {}, lookup).ok).toBe(false)
+    }
+  })
+})
+
 describe('the owner reach is the device credential only (planning#1334 follow-up)', () => {
   it('a phone credential (DEVICE_EXTENSION_GRANTS) of an admin owner reads getTiles on any device', () => {
     const phone: AuthenticatedAgent = {

@@ -19,6 +19,7 @@ import {
 import { englishLookup } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createDeviceTilesProvider } from '../device-tiles-provider.js'
+import { NO_HEALTH_PORTS } from './no-health-ports.js'
 import { deviceTilesRecordKinds } from '../record-kinds.js'
 import { createGridPresets } from '../grid-presets.js'
 import { createWidgetLibrary } from '../widget-library.js'
@@ -67,6 +68,7 @@ async function setup() {
   /** A provider over the same records: calling it twice is a restart of the hub's process. */
   const boot = () =>
     createDeviceTilesProvider({
+      health: NO_HEALTH_PORTS,
       gridPresets: createGridPresets({ kind: () => presetKind, logger }),
       widgetLibrary: createWidgetLibrary({
         kind: () => kind,

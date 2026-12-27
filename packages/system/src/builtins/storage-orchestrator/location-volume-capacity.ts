@@ -56,6 +56,8 @@ export interface StatfsFacts {
 export interface VolumeProbe {
   readonly access: (target: string) => Promise<void>
   readonly statfs: (target: string) => Promise<StatfsFacts>
+  /** The device id of the volume a path is on (`fs.stat().dev`). */
+  readonly device: (target: string) => Promise<number>
 }
 
 export interface VolumeProbeDeps {
@@ -76,6 +78,8 @@ export type LocalVolumeCapacity =
       readonly path: string
       readonly totalBytes: number
       readonly availableBytes: number
+      /** Equal for two paths of one volume of this node; absent when it could not be told. */
+      readonly volumeId?: string
     }
   | { readonly kind: 'unknown'; readonly reason: string }
 
@@ -198,11 +202,14 @@ export async function readLocalVolumeCapacity(
 
   try {
     const st = await deps.probe.statfs(probed)
+    // Only says which locations share a disk: failing it costs that, never the capacity.
+    const device = await deps.probe.device(probed).catch(() => null)
     return {
       kind: 'measured',
       path: probed,
       totalBytes: st.blocks * st.bsize,
       availableBytes: st.bavail * st.bsize,
+      ...(device !== null ? { volumeId: `${localNodeId}:${String(device)}` } : {}),
     }
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : String(err)

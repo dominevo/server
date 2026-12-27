@@ -1310,6 +1310,10 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       // retention floor is read from them (D674).
       archiveDeviceUsage: (locationIds) => archiveDeviceUsageOf(this.segmentHours, locationIds),
       archiveUsageComplete: (locationIds) => archiveUsageComplete(this.segmentHours, locationIds),
+      archiveBytesSince: (locationIds, sinceMs) =>
+        this.segmentHours?.bytesSince(locationIds, sinceMs) ?? null,
+      recordingStanding: (deviceId) =>
+        this.controller?.recordingStanding(deviceId) ?? { state: 'unread', lastSegmentAt: null },
       // What EXISTS, as opposed to what `this.index` holds (D295). A thunk, not
       // a captured value: the ledger is null until `declare()` succeeds, and a
       // provider that closed over that null would refuse every retention prune

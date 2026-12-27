@@ -14,12 +14,11 @@
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
-import { DeviceType, NcRuleInputSchema } from '@dominevo/types'
+import { DeviceType, NC_SUPPLY_HOLD_MS, NcRuleInputSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcTargetRef } from '../dispatcher.js'
 import { NotificationCenter } from '../index.js'
-import { NC_SUPPLY_HOLD_MS } from '../alerts/supply-band.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 
 const VACUUM = 4385

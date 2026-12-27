@@ -5,6 +5,37 @@ import {
   RECORDING_STALL_THRESHOLD_MS,
 } from '../recording-stall-monitor.js'
 
+describe('where a camera stands (planning#1667)', () => {
+  const T = RECORDING_STALL_THRESHOLD_MS
+
+  it('is stopped from the instant the notification is raised, since it last wrote', () => {
+    const m = new RecordingStallMonitor()
+    m.setExpected(1, true, 0)
+    m.noteSegment(1, 1_000)
+    expect(m.standingOf(1, T)).toEqual({ state: 'recording', lastSegmentAt: 1_000 })
+    expect(m.standingOf(1, 1_000 + T)).toEqual({ state: 'stopped', lastSegmentAt: 1_000 })
+    expect(m.sweep(1_000 + T)).toHaveLength(1)
+  })
+
+  it('is not known until something settled it after a start', () => {
+    const m = new RecordingStallMonitor()
+    expect(m.standingOf(1, 0).state).toBe('unread')
+    m.setExpected(1, true, 0)
+    expect(m.standingOf(1, 1_000).state).toBe('unread')
+    expect(m.standingOf(1, T)).toEqual({ state: 'stopped', lastSegmentAt: null })
+  })
+
+  it('waits when nothing is to be written, and never takes a restart of the clock for a segment', () => {
+    const m = new RecordingStallMonitor()
+    m.setExpected(1, true, 0)
+    m.noteSegment(1, 1_000)
+    m.setExpected(1, false, 2_000)
+    expect(m.standingOf(1, 9 * T)).toEqual({ state: 'waiting', lastSegmentAt: 1_000 })
+    m.setExpected(1, true, 9 * T)
+    expect(m.standingOf(1, 10 * T)).toEqual({ state: 'stopped', lastSegmentAt: 1_000 })
+  })
+})
+
 describe('RecordingStallMonitor', () => {
   it('fires stall once when expected and silent past the threshold', () => {
     const m = new RecordingStallMonitor()

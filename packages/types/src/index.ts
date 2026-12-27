@@ -833,6 +833,7 @@ export {
   type WidgetStyle,
   type WidgetTap,
 } from './schemas/widget-design.js'
+export * from './schemas/system-widgets.js'
 export * from './schemas/notification-content.js'
 export * from './schemas/notification-block.js'
 export * from './schemas/notification-block-figures.js'
@@ -937,6 +938,47 @@ export {
   type RuleLooker,
   type RuleMember,
 } from './device-rule/device-rule.js'
+export {
+  BATTERY_LOW_HYSTERESIS_PCT,
+  batteryReadingOf,
+  deriveBatteryBand,
+  type NcBatteryBand,
+  type NcBatteryBandInput,
+  type NcBatteryReading,
+} from './device-health/battery-band.js'
+export {
+  CONSUMABLE_LOW_HYSTERESIS_PCT,
+  deriveConsumableBand,
+  type NcConsumableBand,
+} from './device-health/consumable-band.js'
+export {
+  deriveSupplyBand,
+  isNamedSupplyKey,
+  NC_SUPPLY_HOLD_MS,
+  NC_SUPPLY_LOW_PERCENT,
+  type NcNamedSupplyKey,
+  type NcSupplyBand,
+  type NcSupplyReading,
+  supplyStatusFromLevel,
+} from './device-health/supply-band.js'
+export {
+  type ConsumableFacts,
+  consumableVerdict,
+  isWearItem,
+  supplyReadingOf,
+  wearStatusOf,
+} from './device-health/consumable-reading.js'
+export {
+  DEVICE_LIVENESS_HOLDOFF_MS,
+  type DeviceLivenessReading,
+  deviceLivenessVerdict,
+  isAccessoryParent,
+} from './device-health/device-liveness.js'
+export {
+  NODE_CPU_ATTENTION_PERCENT,
+  NODE_MEMORY_ATTENTION_PERCENT,
+  nodeLoadState,
+} from './device-health/node-load.js'
 export {
   conditionDevices,
   DASHBOARD_WIDGET_BOUNDS,

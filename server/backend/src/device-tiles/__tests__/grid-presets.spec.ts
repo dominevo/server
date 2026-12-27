@@ -23,6 +23,7 @@ import {
 import { englishLookup } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createDeviceTilesProvider } from '../device-tiles-provider.js'
+import { NO_HEALTH_PORTS } from './no-health-ports.js'
 import { createGridPresets, gridPresetRemovalHook, tombstoneSourceOf } from '../grid-presets.js'
 import { deviceTilesRecordKinds } from '../record-kinds.js'
 import { createWidgetLibrary } from '../widget-library.js'
@@ -56,6 +57,7 @@ async function setup(opts: { readonly bound?: boolean } = {}) {
     randomId: () => Buffer.alloc(16, (counter += 1)),
   })
   const provider = createDeviceTilesProvider({
+    health: NO_HEALTH_PORTS,
     gridPresets,
     widgetLibrary: createWidgetLibrary({ kind: () => null, logger }),
     catalogLookup: () => englishLookup,

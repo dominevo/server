@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push to the Dominevo app carries what each alarm button does; an oversized push gives that up before any picture or button
 - A question about who may be told of a subject carries the verified id of the addon that asks.
 - Hub: administrators can search for TVs on the network that are not added yet, and add one. A TV that answers to both the Chromecast and the DLNA add-on is listed once for each
+- A storage location tells whether it is nearly full by the same rule as its notification, and which disk it is on (planning#1667)
 
 ### Changed
 
@@ -343,6 +344,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A "for 10 minutes" in a condition no longer counts the time in which the value could not be read: it goes on from where it was when the value is back. A value the device says it does not have starts the time again, except for "is different from", which waits.
 - The hub has one place to read what add-ons know beyond the devices, with the access checks in it. No add-on offers anything there yet, so nothing changes on screen
 
+### Removed
+
+- Device history no longer special-cases the retired Hub device type
+- Drop the legacy integration settings table once every owning addon's copy migration is applied
+- The settings addon-call no longer carries getIntegrationFormSchema
+- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
+- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
+
 ### Fixed
 
 - A disabled switch or light group no longer logs a 'not resolved' warning for every member on every apply; an enabled group logs a member problem once per change
@@ -388,14 +397,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A widget declaration that cannot be read is left out and logged, instead of making the list of every addon's widgets fail
 - A call that names one provider of a collection capability is answered by that provider, also when the capability returns no list
 - In a group, the app no longer repeats as text the debug data it already draws
-
-### Removed
-
-- Device history no longer special-cases the retired Hub device type
-- Drop the legacy integration settings table once every owning addon's copy migration is applied
-- The settings addon-call no longer carries getIntegrationFormSchema
-- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
-- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
 
 ## [1.2.537] - 2026-11-01
 

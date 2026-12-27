@@ -21,18 +21,9 @@
  * that was only seeded has no known start — `previousSince` is then absent.
  */
 
+import { DEVICE_LIVENESS_HOLDOFF_MS } from '@dominevo/types'
 import type { NcIncomingEvent } from './event-intake.js'
 import type { NcLivenessState } from './liveness-ledger.js'
-
-/**
- * Ninety seconds (planning#714, D1100 supersedes the 15 s of 2026-11-24): the
- * D1099 gate holds a device `unknown` only on the restart paths wired into
- * it; agent-hosted runners, hub-main in-process addons and crash respawns
- * still flap a device offline then online (a gateway back after 15 s, sensors
- * and climates within seconds). This window is the catch-all. It stays under
- * the 120 s D1099 bound. A fixed constant, not an operator knob.
- */
-export const DEVICE_LIVENESS_HOLDOFF_MS = 90_000
 
 /**
  * Stream offline / online keep their own short window (D1100): a stream's

@@ -38,6 +38,7 @@ function probeOf(volumes: Readonly<Record<string, FakeVolume>>): VolumeProbe {
       if (v === undefined) throw new Error(`ENOENT: ${p}`)
       return v
     },
+    device: async (p: string) => Object.keys(volumes).indexOf(p),
   }
 }
 
@@ -108,6 +109,7 @@ describe('capacity of a node-local location', () => {
       path: '/media-fast/recordingsLow',
       totalBytes: volume.blocks * volume.bsize,
       availableBytes: volume.bavail * volume.bsize,
+      volumeId: 'hub:1',
     })
   })
 
@@ -169,6 +171,7 @@ describe('capacity of a node-local location', () => {
         statfs: async () => {
           throw new Error('ESTALE: stale file handle')
         },
+        device: async () => 1,
       },
       cwd: '/app',
     })
@@ -192,5 +195,26 @@ describe('what the pressure guard is told about an unmeasurable volume', () => {
   it('is the real fraction once the volume answers', () => {
     expect(freePercentOf({ totalBytes: 1000, availableBytes: 250 })).toBe(25)
     expect(volumeTotalBytesOf({ totalBytes: 1000, availableBytes: 250 })).toBe(1000)
+  })
+})
+
+describe('which locations share a disk (planning#1667)', () => {
+  const at = (basePath: string, device: () => Promise<number>) =>
+    readLocalVolumeCapacity(location({ config: { basePath } }), true, 'hub', {
+      probe: {
+        access: async () => undefined,
+        statfs: async () => ({ blocks: 10, bsize: 1, bavail: 5 }),
+        device,
+      },
+      cwd: '/app',
+    })
+
+  it('names the volume by node and device, and keeps the capacity when it cannot', async () => {
+    expect(await at('/media/a', async () => 42)).toMatchObject({ volumeId: 'hub:42' })
+    const blind = await at('/media/a', async () => {
+      throw new Error('EACCES')
+    })
+    expect(blind).toMatchObject({ kind: 'measured', totalBytes: 10, availableBytes: 5 })
+    expect(blind).not.toHaveProperty('volumeId')
   })
 })

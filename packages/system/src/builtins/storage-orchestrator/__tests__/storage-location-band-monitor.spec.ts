@@ -168,3 +168,16 @@ describe('StorageLocationBandMonitor — locations managed by eviction', () => {
     expect(m.observe([sample(null)])).toEqual([])
   })
 })
+
+describe('pressureOf (planning#1667)', () => {
+  it('answers the band the last sweep left, through a measure that failed', () => {
+    const monitor = new StorageLocationBandMonitor()
+    expect(monitor.pressureOf('a')).toBeUndefined()
+    monitor.observe([{ locationId: 'a', freePercent: 1, floorPercent: 10 }])
+    expect(monitor.pressureOf('a')).toEqual({ band: 'critical', floorPercent: 10 })
+    monitor.observe([{ locationId: 'a', freePercent: null, floorPercent: 10 }])
+    expect(monitor.pressureOf('a')).toEqual({ band: 'critical', floorPercent: 10 })
+    monitor.observe([])
+    expect(monitor.pressureOf('a')).toBeUndefined()
+  })
+})

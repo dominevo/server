@@ -16,7 +16,7 @@ import { createEvent, DeviceType, NcRuleInputSchema, type SystemEvent } from '@d
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NotificationCenter } from '../index.js'
-import { DEVICE_LIVENESS_HOLDOFF_MS } from '../liveness-holdoff.js'
+import { DEVICE_LIVENESS_HOLDOFF_MS } from '@dominevo/types'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-deps.js'
 

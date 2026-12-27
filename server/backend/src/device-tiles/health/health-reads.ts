@@ -1,0 +1,223 @@
+/**
+ * The four reads of the phone widgets (planning#1667), and who is answered.
+ *
+ * Everybody reads what needs a hand among the devices they see. The system, the cluster and the
+ * recordings are of an administrator: the role is the one the person has NOW, never what the
+ * credential says, and nothing is read for anybody else. A link that shares a view is no person.
+ */
+import {
+  type CatalogLookup,
+  DEVICE_ATTENTION_FAMILIES,
+  type IDeviceTilesProvider,
+  type InferProvider,
+  type IScopedLogger,
+  type Locale,
+  type NcStandingState,
+  type NodeDirectory,
+  type recordingArchiveCapability,
+  type StorageLocation,
+  SYSTEM_SUMMARY_WORST_MAX,
+  SYSTEM_WIDGET_ROWS_MAX,
+} from '@dominevo/types'
+import type { FleetSnapshot } from '../fleet-snapshot.js'
+import type { SharedReadClock } from '../shared-read.js'
+import { type AgentLoadFacts, clusterSummary } from './cluster-summary.js'
+import { deviceAttention } from './device-attention.js'
+import { heldRead } from './held-read.js'
+import type { NodeFigures } from './node-resources.js'
+import { recordingSummary } from './recording-summary.js'
+import { storageClasses } from './storage-space.js'
+import { systemSummary } from './system-summary.js'
+import { freshnessAt } from './widget-text.js'
+
+type MaybePromise<T> = T | Promise<T>
+type NoInput = Readonly<Record<string, never>>
+
+/** Structural, so the real providers satisfy them as they are. `null` = not installed now. */
+export interface HealthPorts {
+  readonly standing: () => {
+    getStandingState(input: NoInput): Promise<NcStandingState>
+  } | null
+  readonly nodes: () => { directory(): MaybePromise<NodeDirectory> } | null
+  readonly storage: () => {
+    listLocations(input: NoInput): Promise<readonly StorageLocation[]>
+    listLocationDeclarations(): Promise<
+      readonly { readonly id: string; readonly displayName: string }[]
+    >
+  } | null
+  readonly recordings: () => Pick<
+    InferProvider<typeof recordingArchiveCapability>,
+    'getFleetState'
+  > | null
+  readonly orchestrator: () => {
+    getAgentLoad(): MaybePromise<readonly AgentLoadFacts[]>
+  } | null
+  readonly figuresOf: (nodeId: string) => NodeFigures
+}
+
+/** Who asks: their role now, and which devices they see. */
+export interface HealthReader {
+  readonly isAdmin: boolean
+  readonly sees: (deviceId: number) => boolean
+}
+
+export interface HealthReadsDeps {
+  readonly ports: HealthPorts
+  readonly fleet: () => Promise<FleetSnapshot>
+  /** Throws when the person cannot be read: nobody is answered unjudged. */
+  readonly reader: (userId: string) => Promise<HealthReader>
+  readonly catalogLookup: (locale: Locale) => CatalogLookup
+  readonly defaultLocale: Locale
+  readonly clock: SharedReadClock
+  readonly logger: IScopedLogger
+}
+
+export type HealthReads = Pick<
+  IDeviceTilesProvider,
+  'getDeviceAttention' | 'getSystemSummary' | 'getClusterSummary' | 'getRecordingSummary'
+>
+
+const REFUSED = { status: 'refused', reason: 'not-admin' } as const
+
+function present<T>(port: T | null, name: string): T {
+  if (port === null) throw new Error(`${name} is not available`)
+  return port
+}
+
+export function healthReads(deps: HealthReadsDeps): HealthReads {
+  const { ports, clock } = deps
+  const held = <T>(source: string, read: () => Promise<T>) => heldRead(source, read, deps)
+  // The house has its own hold and is fresher than ours: only the wait is bounded here.
+  const fleet = held('devices', deps.fleet)
+  const standing = held('notification-rules', async () =>
+    present(ports.standing(), 'notification-rules').getStandingState({}),
+  )
+  const directory = held('nodes', async () => present(ports.nodes(), 'nodes').directory())
+  const storage = held('storage', async () => {
+    const port = present(ports.storage(), 'storage')
+    const [locations, declarations] = await Promise.all([
+      port.listLocations({}),
+      port.listLocationDeclarations(),
+    ])
+    const names = new Map(declarations.map(({ id, displayName }) => [id, displayName]))
+    return { locations, classes: storageClasses(locations, names) }
+  })
+  const recordings = held('recording-archive', async () =>
+    present(ports.recordings(), 'recording-archive').getFleetState({}),
+  )
+  const loads = held('pipeline-orchestrator', async () =>
+    present(ports.orchestrator(), 'pipeline-orchestrator').getAgentLoad(),
+  )
+
+  /**
+   * `read` for an administrator. The role is read before, so nothing is gathered for anybody else,
+   * and again after, so who loses it meanwhile is refused: what is held is never a way round it.
+   */
+  const forAdministrator = async <T>(
+    caller: { readonly userId: string; readonly shareView?: true | undefined },
+    read: () => Promise<(reader: HealthReader) => T>,
+  ): Promise<T | typeof REFUSED> => {
+    if (caller.shareView === true) return REFUSED
+    if (!(await deps.reader(caller.userId)).isAdmin) return REFUSED
+    const answer = await read()
+    const reader = await deps.reader(caller.userId)
+    return reader.isAdmin ? answer(reader) : REFUSED
+  }
+
+  return {
+    getDeviceAttention: async (input) => {
+      const [house, open] = await Promise.all([fleet(), standing()])
+      // The rights are read after the house: what was taken away meanwhile is not shown.
+      const { sees } = await deps.reader(input.caller.userId)
+      const now = clock.now()
+      return {
+        ...freshnessAt(now),
+        families: deviceAttention({
+          fleet: house,
+          sees,
+          standing: open,
+          families: input.families ?? DEVICE_ATTENTION_FAMILIES,
+          batteryPercent: input.batteryPercent,
+          limit: input.limit ?? SYSTEM_WIDGET_ROWS_MAX,
+          lookup: deps.catalogLookup(input.locale ?? deps.defaultLocale),
+          now,
+        }),
+      }
+    },
+
+    getSystemSummary: ({ caller, locale }) =>
+      forAdministrator(caller, async () => {
+        const [house, open, nodes, stored] = await Promise.all([
+          fleet(),
+          standing(),
+          directory(),
+          storage(),
+        ])
+        return ({ sees }) => {
+          const now = clock.now()
+          const families = deviceAttention({
+            fleet: house,
+            sees,
+            standing: open,
+            families: DEVICE_ATTENTION_FAMILIES,
+            limit: SYSTEM_SUMMARY_WORST_MAX,
+            lookup: deps.catalogLookup(locale ?? deps.defaultLocale),
+            now,
+          })
+          return {
+            status: 'ok' as const,
+            ...freshnessAt(now),
+            ...systemSummary({
+              families,
+              standing: open,
+              directory: nodes,
+              storage: stored?.classes ?? null,
+            }),
+          }
+        }
+      }),
+
+    getClusterSummary: ({ caller }) =>
+      forAdministrator(caller, async () => {
+        const [house, open, nodes, load] = await Promise.all([
+          fleet(),
+          standing(),
+          directory(),
+          loads(),
+        ])
+        return () => ({
+          status: 'ok' as const,
+          ...freshnessAt(clock.now()),
+          ...clusterSummary({
+            directory: nodes,
+            standing: open,
+            figuresOf: ports.figuresOf,
+            loads: load,
+            camerasTotal: house === null ? null : camerasOf(house).size,
+          }),
+        })
+      }),
+
+    getRecordingSummary: ({ caller, limit }) =>
+      forAdministrator(caller, async () => {
+        const [house, state, stored] = await Promise.all([fleet(), recordings(), storage()])
+        return () => {
+          const now = clock.now()
+          return {
+            status: 'ok' as const,
+            ...freshnessAt(now),
+            ...recordingSummary({
+              fleet: state,
+              names: house === null ? null : camerasOf(house),
+              storage: stored,
+              limit: limit ?? SYSTEM_WIDGET_ROWS_MAX,
+              now,
+            }),
+          }
+        }
+      }),
+  }
+}
+
+const camerasOf = ({ devices }: FleetSnapshot): ReadonlyMap<number, { readonly name: string }> =>
+  new Map([...devices].filter(([, { isCamera }]) => isCamera))

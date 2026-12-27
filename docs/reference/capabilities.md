@@ -196,7 +196,7 @@ Singleton or collection providers, addressed without a device.
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dlna` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
 | `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `local-auth` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
-| `device-tiles` | 20 | — | — | — | — | — |
+| `device-tiles` | 24 | — | — | — | — | — |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
 | `egress-routes` | 11 | — | — | — | — | `local-network` |
 | `embedding-encoder` | 4 | — | — | — | ✓ | `embedding-encoder` |
@@ -247,7 +247,7 @@ Singleton or collection providers, addressed without a device.
 | `notification-groups` | 20 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-own-history` | 6 | — | — | — | — | `pipeline-analytics` |
-| `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
+| `notification-rules` | 33 | — | — | — | — | `pipeline-analytics` |
 | `notification-send` | 4 | — | — | — | — | `pipeline-analytics` |
 | `notification-source` | 7 | — | — | — | ✓ | `media-library` `pipeline-analytics` `calendars` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
@@ -263,7 +263,7 @@ Singleton or collection providers, addressed without a device.
 | `plate-gallery` | 18 | — | — | — | — | `pipeline-analytics` |
 | `platform-probe` | 5 | — | — | — | — | `platform-probe` |
 | `record-entries` | 4 | — | — | — | — | `record-entries` |
-| `recording-archive` | 34 | ✓ | — | — | — | `recorder` |
+| `recording-archive` | 35 | ✓ | — | — | — | `recorder` |
 | `recording-export` | 7 | — | — | — | — | `recorder` |
 | `records` | 17 | — | — | — | ✓ | `sqlite-settings` |
 | `remote` | 9 | — | — | — | — | `core-blocks` |

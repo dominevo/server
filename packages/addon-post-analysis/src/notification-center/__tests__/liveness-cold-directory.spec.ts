@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mergeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcDeviceIdentity } from '../device-directory.js'
 import { NotificationCenter } from '../index.js'
-import { DEVICE_LIVENESS_HOLDOFF_MS } from '../liveness-holdoff.js'
+import { DEVICE_LIVENESS_HOLDOFF_MS } from '@dominevo/types'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-deps.js'
 

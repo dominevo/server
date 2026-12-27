@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  DEVICE_LIVENESS_HOLDOFF_MS,
-  DeviceLivenessHoldoff,
-  type LivenessSuppressed,
-} from '../liveness-holdoff.js'
+import { DEVICE_LIVENESS_HOLDOFF_MS } from '@dominevo/types'
+import { DeviceLivenessHoldoff, type LivenessSuppressed } from '../liveness-holdoff.js'
 import type { NcIncomingEvent } from '../event-intake.js'
 
 /** The window the operator asked for (planning#714) — written out, never imported. */

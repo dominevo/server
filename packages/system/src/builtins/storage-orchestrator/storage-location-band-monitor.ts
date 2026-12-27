@@ -117,6 +117,8 @@ export class StorageLocationBandMonitor {
   private readonly config: StorageLocationBandConfig
   private readonly now: () => number
   private readonly band = new Map<string, StorageLocationBand>()
+  /** The floor each judged location was last measured against. */
+  private readonly floors = new Map<string, number>()
   /** When free first went under `lowEnter` and has stayed there. */
   private readonly belowLowSince = new Map<string, number>()
 
@@ -126,6 +128,16 @@ export class StorageLocationBandMonitor {
   ) {
     this.config = config
     this.now = now
+  }
+
+  /** The band the last sweep left the location in, with its floor; `undefined` = never judged. */
+  pressureOf(
+    locationId: string,
+  ): { readonly band: StorageLocationBand; readonly floorPercent?: number } | undefined {
+    const band = this.band.get(locationId)
+    if (band === undefined) return undefined
+    const floorPercent = this.floors.get(locationId)
+    return { band, ...(floorPercent !== undefined ? { floorPercent } : {}) }
   }
 
   private nextBand(
@@ -168,6 +180,8 @@ export class StorageLocationBandMonitor {
         sample.freePercent,
         boundsOf(sample.floorPercent, this.config),
       )
+      if (sample.floorPercent === undefined) this.floors.delete(sample.locationId)
+      else this.floors.set(sample.locationId, sample.floorPercent)
       if (previous === band) continue
       this.band.set(sample.locationId, band)
       // First observation of `ok` is silence — only transitions into a problem
@@ -189,6 +203,7 @@ export class StorageLocationBandMonitor {
     for (const id of [...this.band.keys()]) {
       if (!seen.has(id)) {
         this.band.delete(id)
+        this.floors.delete(id)
         this.belowLowSince.delete(id)
       }
     }

@@ -130,7 +130,7 @@ import type { ReapedWriter, StagingWriterGuard } from './staging-writer-guard.js
 import type { HeapDeltaTracker } from './heap-delta.js'
 import { withDeadline } from './with-deadline.js'
 import { recordingWakeDeps } from './recording-wake-deps.js'
-import { RecordingStallMonitor } from './recording-stall-monitor.js'
+import { RecordingStallMonitor, type RecordingStanding } from './recording-stall-monitor.js'
 
 /** Spawn surface the SegmentWriter needs — injected so tests stay process-free. */
 export type SpawnFn = SegmentWriterDeps['spawn']
@@ -2369,6 +2369,11 @@ export class RecordingController {
       skippedProfileDevices: this.skippedProfiles.size,
       skippedProfiles,
     }
+  }
+
+  /** Where a camera stands, by the monitor that raises the stall notification. */
+  recordingStanding(deviceId: number): RecordingStanding {
+    return this.stallMonitor.standingOf(deviceId, this.now())
   }
 
   /** The cameras with at least one attached profile right now. */

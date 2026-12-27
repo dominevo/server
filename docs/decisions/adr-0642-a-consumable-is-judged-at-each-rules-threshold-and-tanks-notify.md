@@ -12,7 +12,7 @@ applies-to:
   - packages/types/src/notification/template-vars.ts
   - packages/addon-post-analysis/src/notification-center/alerts/device-alerts.ts
   - packages/addon-post-analysis/src/notification-center/alerts/consumable-subject.ts
-  - packages/addon-post-analysis/src/notification-center/alerts/supply-band.ts
+  - packages/types/src/device-health/supply-band.ts
   - packages/addon-post-analysis/src/notification-center/rule-engine.ts
   - packages/addon-post-analysis/src/notification-center/event-intake.ts
   - packages/addon-admin-ui/src/pages/system/notification-system-events.ts

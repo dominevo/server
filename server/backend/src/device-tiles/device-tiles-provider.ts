@@ -82,6 +82,7 @@ import { choiceMark, chosenOf, ownChoice, ownChoicesOf, type ChoiceMark } from '
 import { readValues as readWidgetValues } from './read-values.js'
 import type { TodayExtremesReader } from './today-extremes.js'
 import { type DeviceStatesPort, fleetReader } from './fleet-snapshot.js'
+import { type HealthPorts, healthReads } from './health/health-reads.js'
 import { type ResolvedPage, resolveWidgets as resolvePage } from './resolve-widgets.js'
 import { readInTime, type SharedReadClock, sharedRead } from './shared-read.js'
 import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
@@ -193,6 +194,8 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
    * they cannot be read: the sources are then absent.
    */
   readonly addonNames: () => ReadonlyMap<string, string>
+  /** The sources of the system widgets, besides the devices (planning#1667). */
+  readonly health: HealthPorts
   /** Learns what a phone's widgets show from its own reads (planning#1443). Absent: nothing is learned. */
   readonly watch?: WidgetWatchTap
 }
@@ -752,6 +755,29 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     ),
     clock,
   )
+
+  const systemReads = healthReads({
+    ports: deps.health,
+    fleet: fleetNow,
+    reader: async (userId) => {
+      try {
+        const subject = await requireSubject(userId)
+        return {
+          isAdmin: subject.isAdmin,
+          sees: (deviceId) => mayView(subject, userId, deviceId),
+        }
+      } catch (err) {
+        deps.logger.warn('system widget read refused — the subject could not be read', {
+          meta: { userId, error: errorText(err) },
+        })
+        throw new Error(UNAVAILABLE)
+      }
+    },
+    catalogLookup: deps.catalogLookup,
+    defaultLocale: DEFAULT_LOCALE,
+    clock,
+    logger: deps.logger,
+  })
 
   const resolveWidgets: IDeviceTilesProvider['resolveWidgets'] = async (input) => {
     const { userId } = input.caller
@@ -1808,6 +1834,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     setTileChoice,
     readValues,
     resolveWidgets,
+    ...systemReads,
     getDetail,
     getDeviceDesigns,
     getCameraTiles,

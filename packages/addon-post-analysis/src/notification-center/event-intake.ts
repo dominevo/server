@@ -49,6 +49,8 @@ import {
   type AudioEvent,
   type ConsumableForm,
   type JudgedNotificationContent,
+  type NcBatteryBand,
+  type NcBatteryReading,
   type NotificationClosedLines,
   type NcDelivery,
   type NcSystemEventKind,
@@ -58,7 +60,6 @@ import {
   type Track,
 } from '@dominevo/types'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
-import type { NcBatteryBand, NcBatteryReading } from './alerts/battery-band.js'
 import { consumableSubject, legacyConsumableSubject } from './alerts/consumable-subject.js'
 import {
   intrusionDeviceOf,

@@ -20,7 +20,7 @@
  *
  * ## What is deliberately NOT a setting
  *
- * - **The hysteresis.** A constant in `alerts/battery-band.ts`. Its only job is
+ * - **The hysteresis.** A constant in `device-health/battery-band.ts` of `@dominevo/types`. Its only job is
  *   to stop the threshold misbehaving, and a knob nobody can size is a knob
  *   that gets set wrong once and is never looked at again.
  * - **The accessory rule.** `parentDeviceId !== null` produces no liveness
@@ -53,7 +53,7 @@ export const DeviceAlertSettingsSchema = z.object({
    *
    * A device whose battery is a BINARY indicator ignores this entirely: the
    * provider already decided, and its 15 %/100 % stand-ins are not readings to
-   * compare (see `alerts/battery-band.ts`).
+   * compare (see `device-health/battery-band.ts` of `@dominevo/types`).
    *
    * The default agrees with the HomeKit characteristic
    * (`addon-export-hap/.../battery.ts`, `LOW_BATTERY_THRESHOLD_PCT = 20`) so

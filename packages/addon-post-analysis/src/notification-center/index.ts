@@ -280,8 +280,8 @@ import {
   ruleStatusFor as runRuleStatusFor,
   timelapseStatusFor as runTimelapseStatusFor,
 } from './live-rule-status.js'
+import { DEVICE_LIVENESS_HOLDOFF_MS } from '@dominevo/types'
 import {
-  DEVICE_LIVENESS_HOLDOFF_MS,
   DeviceLivenessHoldoff,
   type LivenessJudgement,
   type LivenessTiming,
@@ -3165,6 +3165,7 @@ export class NotificationCenter implements NcEventConsumer {
       get snoozes() {
         return self.snoozes
       },
+      batteryLowPercent: () => self.deviceAlertSettings().batteryLowPercent,
       get stateSummary() {
         return self.stateSummary
       },

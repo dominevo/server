@@ -5,7 +5,6 @@
 
 import type { NcSensorDwellWatch } from './sensor-dwell-watch.js'
 import { NC_ALERT_EPISODE_MAX_AGE_MS, NcAlertEpisodeLedger } from './alert-episode-ledger.js'
-import type { NcBatteryReading } from './alerts/battery-band.js'
 import { consumablesSliceOf } from './alerts/consumable-routing.js'
 import type { NcDeviceAlertSettings } from './alerts/device-alerts.js'
 import { NcDeviceAlerts } from './alerts/device-alerts.js'
@@ -57,7 +56,9 @@ import {
   alertEpisodeRank,
   alertEpisodePayload,
   createEvent,
+  batteryReadingOf,
   errMsg,
+  type NcBatteryReading,
   isAlertEpisodeOpen,
   isAnnouncedAlertEpisode,
   parseAlertEpisodePayload,
@@ -82,17 +83,8 @@ export function batterySliceOf(
   if (typeof deviceId !== 'number') return null
   if (typeof slice !== 'object' || slice === null || Array.isArray(slice)) return null
   const raw = slice as Record<string, unknown>
-  const percentage = raw['level']
-  const lastUpdated = raw['lastUpdated']
-  if (typeof percentage !== 'number' || typeof lastUpdated !== 'number') return null
-  return {
-    deviceId,
-    reading: {
-      percentage,
-      lastUpdated,
-      ...(raw['binary'] === true ? { binary: true } : {}),
-    },
-  }
+  const reading = batteryReadingOf(raw)
+  return reading === null ? null : { deviceId, reading }
 }
 /** The most alerts one reconcile reads (the alert centre's own ceiling). */
 export const NC_ALERT_RECONCILE_LIMIT = 5_000

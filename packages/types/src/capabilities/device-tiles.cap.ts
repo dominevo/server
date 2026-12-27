@@ -14,6 +14,14 @@ import {
   WidgetDesignSchema,
 } from '../schemas/widget-design.js'
 import {
+  ClusterSummarySchema,
+  DeviceAttentionFamilyIdSchema,
+  DeviceAttentionSchema,
+  RecordingSummarySchema,
+  SYSTEM_WIDGET_ROWS_MAX,
+  SystemSummarySchema,
+} from '../schemas/system-widgets.js'
+import {
   DeviceDesignLookSchema,
   DeviceTileSchema,
   TileRefSchema,
@@ -441,6 +449,8 @@ export const ResolveWidgetsResultSchema = z.discriminatedUnion('unchanged', [
 export type ResolveWidgetsResult = z.infer<typeof ResolveWidgetsResultSchema>
 
 const localeField = LocaleSchema.optional()
+/** The bound on the rows of one family or list. */
+const rowsLimitField = z.number().int().min(1).max(SYSTEM_WIDGET_ROWS_MAX).optional()
 
 export const deviceTilesCapability = {
   name: 'device-tiles',
@@ -489,6 +499,48 @@ export const deviceTilesCapability = {
       ResolveWidgetsResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
+    /**
+     * What needs a hand among the devices the caller sees: low batteries, low or full consumables
+     * (one row each) and devices offline, by the rules the system notifications use. Answered from
+     * state the hub holds: no device is asked. A family that could not be read is `unread` alone.
+     */
+    getDeviceAttention: method(
+      z.object({
+        /** Absent = all three. */
+        families: z.array(DeviceAttentionFamilyIdSchema).min(1).max(3).optional(),
+        /** Low at or below this; absent = the threshold of the system notifications. */
+        batteryPercent: z.number().int().min(1).max(99).optional(),
+        limit: rowsLimitField,
+        locale: localeField,
+      }),
+      DeviceAttentionSchema,
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * The system at a glance: the three families of `getDeviceAttention`, nodes down, updates
+     * waiting, disks nearly full. Each part is fine, a number with its worst names, or not known.
+     * Only an administrator is answered: the provider reads the role of the caller now.
+     */
+    getSystemSummary: method(z.object({ locale: localeField }), SystemSummarySchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /** The nodes with their processor and memory, and the video analysis. Administrators only. */
+    getClusterSummary: method(z.object({}), ClusterSummarySchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /** Which cameras record, the days each one keeps, and the space. Administrators only. */
+    getRecordingSummary: method(z.object({ limit: rowsLimitField }), RecordingSummarySchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
     /**
      * The whole hero of one device — facts, badges, every row and its controls — for a detail
      * screen of a small surface. Same visibility and view-only rules as `getTiles`.

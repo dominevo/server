@@ -1563,6 +1563,15 @@ export class SegmentHourLedger implements FootageArchive {
     return out
   }
 
+  /** Bytes held on these locations of the hours that started at or after `sinceMs`. */
+  bytesSince(locationIds: ReadonlySet<string>, sinceMs: number): number {
+    let bytes = 0
+    for (const row of this.ledger.snapshot()) {
+      if (row.hourStartMs >= sinceMs && locationIds.has(row.locationId)) bytes += row.bytes
+    }
+    return bytes
+  }
+
   private async oldestSegmentsScoped(
     locationIds: ReadonlySet<string>,
     deviceIds: number[] | null,

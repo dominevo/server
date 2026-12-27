@@ -60,6 +60,9 @@ import {
   type IDeviceHistoryProvider,
   type IDeviceManagerProvider,
   type deviceStateCapability,
+  type INotificationRulesProvider,
+  type recordingArchiveCapability,
+  type storageCapability,
   type InferProvider,
   type ILocalNetworkProvider,
   type INotificationGroupsProvider,
@@ -128,6 +131,7 @@ import {
 } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
+import { watchNodeResources } from './device-tiles/health/node-resources.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
 import { hubTimeZone } from './api/core/site-location.js'
 import { createTodayExtremes } from './device-tiles/today-extremes.js'
@@ -940,6 +944,9 @@ async function bootstrap() {
   widgetWatch.start()
   // Closing the server stops the subscription and every timer.
   fastify.addHook('onClose', async () => widgetWatch.dispose())
+  // What each node last told of its processor and memory, for the system widgets (planning#1667).
+  const nodeResources = watchNodeResources(app.get(EventBusService), Date.now)
+  fastify.addHook('onClose', async () => nodeResources.dispose())
   // Hub-internal `device-tiles` provider (planning#1282): the tile of a device or a linked action,
   // read through `hero-layout`, run as the caller. Providers are resolved per call.
   capabilityRegistry.registerProvider(
@@ -967,6 +974,22 @@ async function bootstrap() {
           null,
         logger: loggingService.createLogger('device-tiles'),
       }),
+      health: {
+        standing: () =>
+          capabilityRegistry.getSingleton<INotificationRulesProvider>('notification-rules') ?? null,
+        nodes: () => capabilityRegistry.getSingleton<INodesProvider>('nodes') ?? null,
+        storage: () =>
+          capabilityRegistry.getSingleton<InferProvider<typeof storageCapability>>('storage') ??
+          null,
+        recordings: () =>
+          capabilityRegistry.getSingleton<InferProvider<typeof recordingArchiveCapability>>(
+            'recording-archive',
+          ) ?? null,
+        orchestrator: () =>
+          capabilityRegistry.getSingleton<IPipelineOrchestratorProvider>('pipeline-orchestrator') ??
+          null,
+        figuresOf: nodeResources.of,
+      },
       todayExtremes: createTodayExtremes({
         history: () =>
           capabilityRegistry.getSingleton<IDeviceHistoryProvider>('device-history') ?? null,

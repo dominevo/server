@@ -8,8 +8,10 @@ import {
   consumableFormOf,
   type ConsumableForm,
   type ConsumableKind,
+  isWearItem,
   KeyedLabelShape,
   type KeyedLabel,
+  wearStatusOf,
 } from '@dominevo/types'
 import { z } from 'zod'
 import { labelRefOf } from '../keyed-label-params.js'
@@ -40,19 +42,6 @@ export interface NcConsumableSliceItem extends KeyedLabel {
   readonly wear: NcConsumableItemReading | null
 }
 
-function wearStatus(status: string | null | undefined): NcConsumableItemReading['status'] {
-  switch (status) {
-    case 'replace':
-    case 'low':
-    case 'empty':
-      return 'replace'
-    case 'ok':
-      return 'ok'
-    default:
-      return null
-  }
-}
-
 function consumableKindOf(raw: NcRawConsumableItem): string | undefined {
   return typeof raw.kind === 'string' ? raw.kind : undefined
 }
@@ -78,14 +67,14 @@ export function parseConsumableSliceItem(raw: NcRawConsumableItem): NcConsumable
   const kind = consumableKindOf(raw)
   const form = consumableFormOfRaw(raw)
   const status = typeof raw.status === 'string' ? raw.status : null
-  const isWear = kind === undefined || kind === 'wear'
+  const isWear = isWearItem({ kind })
   const wear: NcConsumableItemReading | null = isWear
     ? {
         key: raw.key,
         label: raw.label,
         ...labelRefOf(raw),
         level: raw.level,
-        status: wearStatus(status),
+        status: wearStatusOf(status),
       }
     : null
   return {
