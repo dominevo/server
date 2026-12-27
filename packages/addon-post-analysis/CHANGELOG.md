@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock notification rule can fire only when the lock opens, or only when it locks; one opening gives one notification
+- A lock user without a name reads "User 3" in {{lockUserName}} instead of nothing.
+- The default text of a lock's opening says who opened it: the person, else the service or automation that asked, else how (badge, by hand), else that it is not known. New variable {{openedBy}}.
 
 ## [0.1.113] - 2026-12-27
 

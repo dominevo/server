@@ -985,6 +985,18 @@ read when it fires, so it does not combine with a hold.
 on the outbox row; both are empty when nobody was named. A user the lock knows only by its slot reads
 "User N".
 
+**Opened by.** `{{openedBy}}` and the default title of a lock's opening ("Front door opened by Anna")
+read one answer, frozen as `lockOpener` (`lock-opener.ts`): the lock's own user (name, else "User N"),
+else the command sent through the hub that explains the opening, else the method (each has its own
+sentence, `lock.opened.<method>.title`), else that it is not known. The command comes from
+`DeviceCommandSettled`, kept in memory (`lock-command-memory.ts`), and is asked for only when the lock
+names no user and no way used at the door. It counts only inside the same 10 s window, when it opened
+and succeeded, and when it is the only candidate: two people, or a failed or a locking command after
+it, is a doubt and reads as not known; a lock that locked has used up what came before. An opening
+nobody explains waits at most 1 s from its edge, while the pictures are taken. An actor is shown by
+display name, never by id. There is no condition on the service: `lockUsers` and `lockMethods` judge
+what the lock said.
+
 **Names.** The addon that owns the lock keeps Dominevo's name per user slot and puts it on the
 principal when it records the operation ([D1303](../decisions/adr-1303-a-lock-users-name-is-kept-by-the-addon-that-owns-the-lock.md)):
 free text or a household account, given on the lock's Access tab (`lockCredentials.setUserName`),

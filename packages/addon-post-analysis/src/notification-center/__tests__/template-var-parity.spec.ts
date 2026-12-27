@@ -355,6 +355,7 @@ function lockOperationEntry(): NcOutboxEntry {
         timestamp: 1_753_000_300_000,
         sensorState: 'unlocked',
         lockPrincipal: { name: 'Alice', method: 'pin' },
+        lockOpener: { kind: 'named', name: 'Alice' },
       },
     },
   }

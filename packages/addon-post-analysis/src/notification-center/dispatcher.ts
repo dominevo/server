@@ -131,6 +131,7 @@ import {
   readOutboxGroup,
 } from './grouped/grouped-payload.js'
 import { ncGroupSubjectText } from './grouped/grouped-text.js'
+import { lockOpenedTitleKey, openedByText } from './lock-opener.js'
 import { lockPrincipalVars } from './lock-principal-vars.js'
 import { describeUnreached, memberRetryOf, settledRetry } from './member-retry.js'
 import {
@@ -5742,6 +5743,7 @@ export function buildTemplateVars(
           ),
     // A LOCK edge: who operated it and how; empty when it named nobody.
     ...lockPrincipalVars(texts, subject.lockPrincipal),
+    openedBy: openedByText(texts, subject.lockOpener),
     // A sensor DWELL (planning#1145): how long it held, since when, which repeat.
     // Empty on every other row, per the missing-var rule.
     ...dwellVars(texts, subject.sensorDwell, timeZone),
@@ -6110,6 +6112,9 @@ function titleKeyFor(texts: NcTextCatalog, entry: NcOutboxEntry): string {
     return 'package.delivered.possible.title'
   }
   if (packagePhase !== undefined) return `package.${packagePhase}.title`
+  // A lock's opening says who or what opened it (planning#1683).
+  const opener = entry.payload.subject.lockOpener
+  if (opener !== undefined) return lockOpenedTitleKey(opener)
   // A sensor row is titled with the SENSOR, not the rule (nor its camera).
   if (entry.payload.subject.sensor !== undefined) return 'sensor.title'
   return 'detection.title'

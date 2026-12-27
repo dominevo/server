@@ -46,6 +46,7 @@ import type {
 } from '@dominevo/types'
 import { mayKnowGate } from './service-value-privacy.js'
 import { lockMethodMatches, lockUserMatches, serviceGateOf } from '@dominevo/types'
+import type { NcLockCommandBy } from './lock-opener.js'
 import { eventPrincipalOf, lockPrincipalOf } from './lock-principal.js'
 import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
@@ -617,6 +618,8 @@ export interface NcRuleSubject {
    * fails closed on null, `lockMethods` reads it as `unknown`.
    */
   readonly lockPrincipal?: DevicePrincipal | null
+  /** The command that explains a lock's opening, when the lock names nobody (planning#1683). */
+  readonly lockCommandBy?: NcLockCommandBy
   /** DEVICE-EVENT that a device sent itself: who it names as the cause. No condition reads it. */
   readonly eventPrincipal?: DevicePrincipal
   /**
@@ -874,6 +877,7 @@ export function subjectFromSensorEvent(
     ...(sensorRaised !== undefined ? { sensorRaised } : {}),
     ...(sensorState !== undefined ? { sensorState } : {}),
     ...(lockPrincipal !== undefined ? { lockPrincipal } : {}),
+    ...(edge?.lockCommandBy !== undefined ? { lockCommandBy: edge.lockCommandBy } : {}),
     ...(eventPrincipal !== null ? { eventPrincipal } : {}),
     // ONE evaluation for the whole linked set (ADR 0632): every camera it
     // shows, primary first — the same shape the unowned subject uses.

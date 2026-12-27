@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
+### Changed
+
+- The API reads and sets the name Dominevo keeps for a lock's user.
 
 ## [0.1.237] - 2026-12-27
 

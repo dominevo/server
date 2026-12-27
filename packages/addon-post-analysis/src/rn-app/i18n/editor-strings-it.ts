@@ -1137,6 +1137,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.devices': 'Dispositivi',
   'v2.nc.templateVars.duration': 'Durata del ciclo',
   'v2.nc.templateVars.lockMethod': 'Metodo della serratura',
+  'v2.nc.templateVars.openedBy': 'Aperta da',
   'v2.nc.templateVars.lockUserName': 'Utente della serratura',
   'v2.nc.templateVars.duty': 'Quota di movimento (%)',
   'v2.nc.templateVars.energy': 'Energia del ciclo',

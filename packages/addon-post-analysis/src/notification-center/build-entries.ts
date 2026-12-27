@@ -4,6 +4,7 @@
  */
 
 import { applianceCycleOf, sensorOf } from './appliance-cycle.js'
+import { frozenLockOpener } from './lock-opener.js'
 import { frozenLockPrincipal } from './lock-principal-vars.js'
 import { frozenSensorState } from './sensor-state-label.js'
 import { alarmIncidentGroup } from './alarm/alarm-incident-group.js'
@@ -420,6 +421,7 @@ export function buildEntries(
         // DEVICE-EVENT — the state word (`unlocked`, `pressed`) for the title.
         ...frozenSensorState(subject.sensorState, subject.eventType),
         ...frozenLockPrincipal(subject.lockPrincipal),
+        ...frozenLockOpener(subject),
         ...(subject.sensorDwell !== undefined ? { sensorDwell: subject.sensorDwell } : {}),
         ...applianceCycleOf(subject, rule.conditions.applianceCycle),
         ...sensorOf(subject, (id) => host.sensorName(id)),

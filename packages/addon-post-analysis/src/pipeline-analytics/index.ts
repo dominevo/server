@@ -173,6 +173,7 @@ import {
 } from '../shared/display-palette-painter.js'
 import { MotionEpisodeTracker } from './motion-episode-tracker.js'
 import { cutFormerOwnerRows } from './sensor-events-owner-cut.js'
+import { LockOpenerIntake, lockCommandNamePorts } from './services/lock-opener-intake.js'
 import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-operation-settle.js'
 
 /** The `storage-occupancy` request shape, derived from the cap's provider
@@ -3909,7 +3910,10 @@ export default class PipelineAnalyticsAddon
       onBindingsChanged: (data) => this.handleBindingsChangedEvent(data),
       onDeviceUnregistered: (deviceId) => this.handleDeviceUnregisteredEvent(deviceId),
       onClusterTopology: (nodes) => this.nodeLiveness.applySnapshot(nodes, Date.now()),
-      onSystemEvent: (event) => this.notificationCenter?.onSystemEvent(event),
+      onSystemEvent: (event) => {
+        this.lockOpeners.onSystemEvent(event)
+        this.notificationCenter?.onSystemEvent(event)
+      },
     })
 
     // Tracking tapes (D681): their OWN step, so a failed event-media plane can
@@ -11934,9 +11938,7 @@ export default class PipelineAnalyticsAddon
     // The edge the evaluation will read off the same slice (D640) — absent
     // when it cannot say, which the gate reads as "capture".
     const sensorRaised =
-      edge.repeated === true
-        ? 'neither'
-        : sensorRaisedOf(sensorKind, sensorSliceRecord(data.slice))
+      edge.repeated === true ? 'neither' : sensorRaisedOf(sensorKind, sensorSliceRecord(data.slice))
     try {
       return this.notificationCenter?.beginLinkedStills({
         sensorId: data.deviceId,
@@ -12004,6 +12006,12 @@ export default class PipelineAnalyticsAddon
       })
     }
   }
+
+  /** Who opened a lock through the hub (planning#1683). */
+  private readonly lockOpeners = new LockOpenerIntake(() => ({
+    names: lockCommandNamePorts(this.ctx.api),
+    logger: this.ctx.logger,
+  }))
 
   /**
    * The bus's door into {@link handleSensorStateChanged}: tracked, so shutdown
@@ -12079,7 +12087,9 @@ export default class PipelineAnalyticsAddon
     if (store === null || cache === null) return
     const transition = await this.sensorSliceTransition(received)
     if (!transition.changed) return
-    const edge: NcSensorEdgeFacts = transition.repeated === true ? { repeated: true } : {}
+    const startedAt = Date.now()
+    this.lockOpeners.onEdge(received, timestamp)
+    const seen: NcSensorEdgeFacts = transition.repeated === true ? { repeated: true } : {}
     // A lock's operation can land a moment AFTER its state edge: the settle runs ALONGSIDE
     // the camera capture below (capture never reads the operation) and only the rows and the
     // rule evaluation wait for it, so the rules judge the user who acted (planning#1234).
@@ -12106,7 +12116,7 @@ export default class PipelineAnalyticsAddon
       cameras.mediaCameraIds.length > 1 ||
       (cameras.mediaCameraIds.length === 1 && cameras.rowCameraIds.length === 0)
     const linkedStills = linkedSet
-      ? this.startLinkedStills(received, timestamp, cameras, edge)
+      ? this.startLinkedStills(received, timestamp, cameras, seen)
       : undefined
     const data = await settling
     // The rows this state change inserted, HELD rather than handed straight to
@@ -12245,6 +12255,13 @@ export default class PipelineAnalyticsAddon
         )
       }
     }
+    // A lock that names nobody may have been opened through the hub (planning#1683). Asked here,
+    // after the rows and the pictures, so the short wait for a late command rarely adds any.
+    const lockCommandBy =
+      seen.repeated === true
+        ? null
+        : await this.lockOpeners.commandBy({ data, eventTs: timestamp, startedAt })
+    const edge: NcSensorEdgeFacts = lockCommandBy === null ? seen : { ...seen, lockCommandBy }
     // NC device-event trigger (D-2), now carrying the marker the press just
     // produced as its media owner. The id is passed whether or not the marker
     // got its picture: it is the provenance of this notification either way,

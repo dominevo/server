@@ -33,6 +33,7 @@
 import type { OccupancyChange, OccupancyWitness } from './occupancy-watcher.js'
 import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
+import type { NcLockOpener } from './lock-opener.js'
 import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
 import { loggedOccurrenceKey } from './raise/logged-key.js'
 import {
@@ -797,6 +798,9 @@ export interface NcOutboxPayload {
     /** A LOCK edge only (planning#1234): who the lock named and by what method, frozen at
      *  enqueue for `{{lockUserName}}` and `{{lockMethod}}`. Absent when it named nobody. */
     readonly lockPrincipal?: NcOutboxLockPrincipal
+    /** A lock's OPENING only (planning#1683): who or what opened it, for `{{openedBy}}` and the
+     *  default title. */
+    readonly lockOpener?: NcLockOpener
     /** A sensor DWELL row only (planning#1145): which notice of the episode this is,
      *  frozen at enqueue for `{{heldFor}}`, `{{since}}`, `{{repeat}}` and the default
      *  wording. Absent on every other row. */

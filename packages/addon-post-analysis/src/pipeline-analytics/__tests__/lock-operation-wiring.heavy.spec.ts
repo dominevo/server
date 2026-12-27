@@ -4,10 +4,11 @@
  * the addon, emits a lock edge whose `lastOperation` is still the PREVIOUS user's, lets the
  * new operation land 300 ms later, and reads which user the notification hand-off carries.
  */
-import type { SensorEvent } from '@dominevo/types'
+import { EventCategory, type SensorEvent } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeDeviceStateChangedEvent } from '../../__tests__/support/events.js'
 import { NotificationCenter } from '../../notification-center/index.js'
+import type { NcSensorEdgeFacts } from '../../notification-center/sensor-edge-facts.js'
 import {
   bootSensorWiring,
   SENSOR_WIRING_SENSOR_ID,
@@ -103,9 +104,7 @@ describe('a lock operation that lands after its state edge', () => {
     const { bus } = booted
     const now = Date.now()
     const word = (state: string, lastChangedAt: number) =>
-      bus.bus.emit(
-        makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', { state, lastChangedAt }),
-      )
+      bus.bus.emit(makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', { state, lastChangedAt }))
     word('locked', now - 5000)
     word('door-open', now)
     await vi.waitFor(() => expect(handed.length).toBe(1), { timeout: 2000 })
@@ -115,5 +114,39 @@ describe('a lock operation that lands after its state edge', () => {
       ['door-open', false],
       ['unlocked', true],
     ])
+  })
+
+  it('hands the rules the person whose command opened a lock that names nobody (planning#1683)', async () => {
+    const handed: NcSensorEdgeFacts[] = []
+    vi.spyOn(NotificationCenter.prototype, 'onSensorEventPersisted').mockImplementation(
+      (_ev, _marker, edge) => {
+        if (edge !== undefined) handed.push(edge)
+      },
+    )
+    booted = await bootSensorWiring({})
+    const { bus } = booted
+    const now = Date.now()
+    const word = (state: string, lastChangedAt: number) =>
+      bus.bus.emit(makeDeviceStateChangedEvent(LOCK_ID, 'lock-control', { state, lastChangedAt }))
+    word('locked', now - 5000)
+    word('unlocked', now)
+    // The command returns AFTER the bolt has moved.
+    setTimeout(() => {
+      bus.bus.emit({
+        id: 'cmd-1',
+        timestamp: new Date(),
+        source: { type: 'device', id: LOCK_ID },
+        category: EventCategory.DeviceCommandSettled,
+        data: {
+          deviceId: LOCK_ID,
+          action: 'lock.unlock',
+          outcome: 'ok',
+          actor: { kind: 'user', userId: 'u-1', username: 'anna', credential: 'session' },
+          at: Date.now(),
+        },
+      })
+    }, 200)
+    await vi.waitFor(() => expect(handed.length).toBeGreaterThan(0), { timeout: 4000 })
+    expect(handed.at(-1)).toEqual({ lockCommandBy: { kind: 'named', name: 'anna' } })
   })
 })

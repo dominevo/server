@@ -544,10 +544,21 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     kinds: ['sensor'],
   },
   {
+    name: 'openedBy',
+    label: 'Opened by',
+    description:
+      'Who or what opened the lock: the person, else the service or automation that asked, else how (badge, by hand), else "unknown"; empty when the event is not a lock opening.',
+    example: 'Alice',
+    group: 'sensor',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['sensor'],
+  },
+  {
     name: 'lockUserName',
     label: 'Lock user',
     description:
-      'Who operated the lock (the person the lock or its integration named); empty when the lock named nobody.',
+      'Who operated the lock (the name given to the lock user, else "User 3"); empty when the lock named nobody.',
     example: 'Alice',
     group: 'sensor',
     families: ['rule'],

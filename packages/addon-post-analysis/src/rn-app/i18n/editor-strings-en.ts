@@ -1106,6 +1106,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.devices': 'Devices',
   'v2.nc.templateVars.duration': 'Cycle duration',
   'v2.nc.templateVars.lockMethod': 'Lock method',
+  'v2.nc.templateVars.openedBy': 'Opened by',
   'v2.nc.templateVars.lockUserName': 'Lock user',
   'v2.nc.templateVars.duty': 'Motion share (%)',
   'v2.nc.templateVars.energy': 'Cycle energy',

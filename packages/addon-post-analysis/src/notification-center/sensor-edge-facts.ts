@@ -1,3 +1,5 @@
+import type { NcLockCommandBy } from './lock-opener.js'
+
 /**
  * What the caller of a sensor door knows about ONE edge that the persisted slice cannot say
  * (planning#1683). It travels beside the `SensorEvent`, never inside its value: the row is what
@@ -6,4 +8,6 @@
 export interface NcSensorEdgeFacts {
   /** The edge tells an opening (or a locking) already told: no `sensorTransition` rule fires on it. */
   readonly repeated?: boolean
+  /** The one command sent through the hub that explains a lock's opening, by name. */
+  readonly lockCommandBy?: NcLockCommandBy
 }

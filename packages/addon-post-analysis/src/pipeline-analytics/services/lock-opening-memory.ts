@@ -40,9 +40,7 @@ export class LockOpeningMemory {
     this.sides.set(deviceId, { raised, word, atMs })
     if (prior === undefined || prior.raised !== raised) return false
     const pulledAgain =
-      word === LATCH_WORD &&
-      prior.word !== LATCH_WORD &&
-      atMs - prior.atMs > LOCK_SAME_OPENING_MS
+      word === LATCH_WORD && prior.word !== LATCH_WORD && atMs - prior.atMs > LOCK_SAME_OPENING_MS
     return !pulledAgain
   }
 }

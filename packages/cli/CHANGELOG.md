@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the movie collection methods of the media library.
+- The API catalogue lists the methods that name a lock's users.
 
 ## [0.1.104] - 2026-12-27
 
