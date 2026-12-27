@@ -5,12 +5,14 @@
  */
 import { useCapMutation } from '@dominevo/viewer-kit'
 import { useCallback } from 'react'
+import { isForbidden, isInputRefused } from './calendar-hub-errors.js'
 import { useWeather } from './weather-context.js'
+import type { PlaceWriteFailure } from './weather-messages.js'
+import { PLACE_NAME_MAX } from './weather-model.js'
 import type {
   WeatherAddPlaceInput,
   WeatherPlace,
   WeatherPlaceOwner,
-  WeatherPlaceRefusal,
   WeatherPlaceResult,
   WeatherRemovePlaceResult,
 } from './weather-types.js'
@@ -24,7 +26,7 @@ interface RemoveInput {
 }
 
 /** `null`: done. */
-export type PlaceWriteOutcome = WeatherPlaceRefusal | 'failed' | null
+export type PlaceWriteOutcome = PlaceWriteFailure | null
 
 export interface PlaceAdded {
   readonly refusal: PlaceWriteOutcome
@@ -38,6 +40,15 @@ export interface WeatherWrites {
   readonly remove: (place: WeatherPlace) => Promise<PlaceWriteOutcome>
   readonly adding: boolean
   readonly renaming: boolean
+  readonly removing: boolean
+}
+
+/** A name as the hub keeps it. */
+const keptName = (name: string): string => name.trim().slice(0, PLACE_NAME_MAX).trim()
+
+function failureOf(error: unknown): PlaceWriteFailure {
+  if (isForbidden(error)) return 'forbidden'
+  return isInputRefused(error) ? 'invalid' : 'failed'
 }
 
 export function useWeatherWrites(): WeatherWrites {
@@ -76,25 +87,39 @@ export function useWeatherWrites(): WeatherWrites {
         // A place that is gone means the list shown is an old one.
         if (result.ok || result.reason === 'not-found') refetch()
         return result.ok ? null : result.reason
-      } catch {
-        return 'failed'
+      } catch (error) {
+        return failureOf(error)
       }
     },
     [refetch],
   )
   return {
     add: async (owner, place) => {
-      const write = (owner === 'house' ? addHouse : addMine).mutateAsync(place)
+      const write = (owner === 'house' ? addHouse : addMine).mutateAsync({
+        ...place,
+        name: keptName(place.name),
+      })
       const refusal = await settle(write)
       if (refusal !== null) return { refusal, placeId: null }
       const added = await write
       return { refusal, placeId: added.ok ? added.place.id : null }
     },
     rename: ({ id, owner }, name) =>
-      settle((owner === 'house' ? renameHouse : renameMine).mutateAsync({ placeId: id, name })),
-    remove: ({ id, owner }) =>
-      settle((owner === 'house' ? removeHouse : removeMine).mutateAsync({ placeId: id })),
+      settle(
+        (owner === 'house' ? renameHouse : renameMine).mutateAsync({
+          placeId: id,
+          name: keptName(name),
+        }),
+      ),
+    remove: async ({ id, owner }) => {
+      const outcome = await settle(
+        (owner === 'house' ? removeHouse : removeMine).mutateAsync({ placeId: id }),
+      )
+      // Gone already, by another device or a request sent twice: what was asked for is so.
+      return outcome === 'not-found' ? null : outcome
+    },
     adding: addMine.isPending || addHouse.isPending,
     renaming: renameMine.isPending || renameHouse.isPending,
+    removing: removeMine.isPending || removeHouse.isPending,
   }
 }

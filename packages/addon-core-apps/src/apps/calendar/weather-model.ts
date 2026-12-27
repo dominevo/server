@@ -1,6 +1,6 @@
 /**
  * weather-model — the weather's decisions without React: which dates a month asks, the hours of one day, what "now" is,
- * when a forecast is old and why, and the next rain as a fact to put in words.
+ * how old a forecast is by now and why, and the next rain as a fact to put in words.
  */
 import { dateFormat } from './calendar-format.js'
 import type {
@@ -21,6 +21,11 @@ const MAX_HOURS = MAX_DAYS * 24 + 1
 /** A reading older than this is not "now". */
 const READING_HOLDS_MS = 2 * HOUR_MS
 
+/** A forecast of this age is no longer believed (`WEATHER_BELIEVED_MS`): the hub says so in its answer, and here an answer reaches it by itself. */
+export const BELIEVED_MS = 6 * HOUR_MS
+/** The longest name of a place the hub keeps (`WEATHER_PLACE_NAME_MAX_LENGTH`). */
+export const PLACE_NAME_MAX = 80
+
 const two = (value: number): string => String(value).padStart(2, '0')
 
 /** The calendar date of a day of the grid (this device's midnight): `2026-12-14`. */
@@ -39,6 +44,52 @@ export function dateInZone(ms: number, timeZone: string): string {
   }).formatToParts(ms)
   const part = (type: string): string => parts.find((entry) => entry.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+/** The zone of the place. The hub reads the home in its own zone, so a forecast without one does not happen; the phone's is then the best guess. */
+export function zoneOf({ place }: Pick<WeatherReady, 'place'>): string {
+  return place.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
+/** The moment a forecast is looked at, on the clock of the hub: the clock of the phone may be wrong. */
+export function momentOf({ fetchedAtMs, ageMs }: WeatherReady): number {
+  return fetchedAtMs + ageMs
+}
+
+/**
+ * An answer as it stands at `nowMs`, for one received at `receivedAtMs` (both on the phone's clock, of which only the time
+ * between them counts). It gets older while no newer one comes, and what has passed is no longer in it: hours, days, a rain
+ * that ended, a turn that came.
+ */
+export function answerAt(
+  answer: WeatherForecastAnswer,
+  receivedAtMs: number,
+  nowMs: number,
+): WeatherForecastAnswer {
+  if (answer.state !== 'ready') return answer
+  const ageMs = answer.ageMs + Math.max(0, nowMs - receivedAtMs)
+  const atMs = answer.fetchedAtMs + ageMs
+  const today = dateInZone(atMs, zoneOf(answer))
+  const { waitsForTurnUntilMs: turnMs, forecast, nextPrecipitation: next } = answer
+  const { hourly, daily } = forecast
+  // A rain whose end is not known is told as far as the source has hours.
+  const lastHour = hourly?.at(-1)
+  const rainEndMs =
+    next.state !== 'expected'
+      ? null
+      : (next.endMs ?? (lastHour === undefined ? null : lastHour.startMs + HOUR_MS))
+  return {
+    ...answer,
+    ageMs,
+    expired: answer.expired || ageMs >= BELIEVED_MS,
+    waitsForTurnUntilMs: turnMs !== null && turnMs > atMs ? turnMs : null,
+    nextPrecipitation: rainEndMs !== null && rainEndMs <= atMs ? { state: 'unknown' } : next,
+    forecast: {
+      ...forecast,
+      hourly: hourly?.filter((hour) => hour.startMs + HOUR_MS > atMs) ?? null,
+      daily: daily?.filter((day) => day.date >= today) ?? null,
+    },
+  }
 }
 
 export interface MonthAskInput {
@@ -128,8 +179,9 @@ export interface WeatherNow {
 }
 
 /** What to show as now: the reading, or the hour foreseen for this moment once the reading is hours old. */
-export function nowOf({ forecast, ageMs }: WeatherReady): WeatherNow | null {
-  const { current, hourly } = forecast
+export function nowOf(answer: WeatherReady): WeatherNow | null {
+  const { ageMs } = answer
+  const { current, hourly } = answer.forecast
   if (current !== null && ageMs < READING_HOLDS_MS)
     return {
       condition: current.condition,
@@ -137,8 +189,8 @@ export function nowOf({ forecast, ageMs }: WeatherReady): WeatherNow | null {
       temperature: current.temperature,
       forecastForMs: null,
     }
-  // The hub starts the hours at the one now running.
-  const running = hourly?.[0]
+  const atMs = momentOf(answer)
+  const running = hourly?.find((hour) => hour.startMs <= atMs && atMs < hour.startMs + HOUR_MS)
   if (running === undefined) return null
   return {
     condition: running.condition,

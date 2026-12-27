@@ -2,7 +2,7 @@
  * WeatherPlacesScreen — the places, pushed over the sections: those of the house (the home, and what administrators add
  * for everybody) and the person's own. A place that this person may change has a menu; the others have none.
  */
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import {
   FormSheet,
@@ -36,9 +36,6 @@ import { useWeather } from './weather-context.js'
 import { PLACE_REFUSAL_KEYS, placeDetail, placeName } from './weather-messages.js'
 import type { WeatherPlace } from './weather-types.js'
 
-/** The longest name the hub keeps. */
-const NAME_MAX = 80
-
 /** Runs `then` once the sheet just closed is gone: on a phone a second modal opened while it leaves stays unseen. */
 function afterSheet(then: () => void): void {
   if (Platform.OS === 'web') return then()
@@ -64,6 +61,17 @@ export function WeatherPlacesScreen(): React.JSX.Element {
   const [menuOf, setMenuOf] = useState<WeatherPlace | null>(null)
   const [draft, setDraft] = useState<RenameDraft | null>(null)
 
+  // One removal at a time, from the question to the hub's answer.
+  const removal = useRef(false)
+  const askRemoval = async (place: WeatherPlace): Promise<void> => {
+    if (removal.current) return
+    removal.current = true
+    try {
+      await remove(place)
+    } finally {
+      removal.current = false
+    }
+  }
   const remove = async (place: WeatherPlace): Promise<void> => {
     const agreed = await confirm({
       title: t('v2.calendarApp.weather.remove.title', { name: placeName(place, t) }),
@@ -87,7 +95,7 @@ export function WeatherPlacesScreen(): React.JSX.Element {
   }
   const saveName = async (): Promise<void> => {
     if (draft === null) return
-    const refusal = await writes.rename(draft.place, draft.name.trim().slice(0, NAME_MAX))
+    const refusal = await writes.rename(draft.place, draft.name)
     setDraft(refusal === null ? null : { ...draft, error: t(PLACE_REFUSAL_KEYS[refusal]) })
   }
   const actions: readonly KitHeaderAction[] = [
@@ -127,6 +135,7 @@ export function WeatherPlacesScreen(): React.JSX.Element {
                 title={t('v2.calendarApp.weather.places.house')}
                 places={house}
                 editable={admin}
+                busy={writes.removing}
                 onMenu={setMenuOf}
               />
               <Text style={note}>
@@ -140,6 +149,7 @@ export function WeatherPlacesScreen(): React.JSX.Element {
                 title={t('v2.calendarApp.weather.places.mine')}
                 places={mine}
                 editable
+                busy={writes.removing}
                 onMenu={setMenuOf}
                 empty={t('v2.calendarApp.weather.places.mineEmpty')}
               />
@@ -172,7 +182,7 @@ export function WeatherPlacesScreen(): React.JSX.Element {
                   tone: 'danger',
                   onPress: () => {
                     setMenuOf(null)
-                    afterSheet(() => void remove(menuOf))
+                    afterSheet(() => void askRemoval(menuOf))
                   },
                 },
               ]
@@ -207,6 +217,8 @@ interface PlaceGroupProps {
   readonly places: readonly WeatherPlace[]
   /** This person may rename and remove the places of the group. */
   readonly editable: boolean
+  /** A removal is running: no menu opens. */
+  readonly busy: boolean
   /** Said in place of the rows when there are none. */
   readonly empty?: string
   readonly onMenu: (place: WeatherPlace) => void
@@ -216,6 +228,7 @@ function PlaceGroup({
   title,
   places,
   editable,
+  busy,
   empty,
   onMenu,
 }: PlaceGroupProps): React.JSX.Element {
@@ -235,6 +248,7 @@ function PlaceGroup({
                 icon="ellipsis"
                 label={t('v2.calendarApp.weather.places.menu', { name: placeName(place, t) })}
                 onPress={() => onMenu(place)}
+                disabled={busy}
                 testID={`weather-place-menu-${place.id}`}
               />
             ) : undefined

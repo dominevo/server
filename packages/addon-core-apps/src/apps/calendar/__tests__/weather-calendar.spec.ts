@@ -3,11 +3,11 @@
  * The weather over the calendar (planning#1660): who has it, that a session or a hub without it asks nothing that fails,
  * and what the month, the day and the Agenda draw. A day without a forecast draws nothing.
  */
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetCalendarSections } from '../calendar-sections-context.js'
 import { CALENDAR_PREFS_DEFAULTS, withMonthMode } from '../calendar-prefs.js'
-import { HOME, ready } from './weather-fixtures.js'
+import { HOME, day, ready } from './weather-fixtures.js'
 import { ENGLISH, HubError, host, resetHost, setHost } from './host-stubs/fake-host.js'
 import {
   dateAt,
@@ -74,6 +74,42 @@ describe('who has the weather', () => {
       expect(weatherCalls()).toEqual(['weatherForecast.listPlaces'])
       cleanup()
     }
+  })
+
+  it('a question that got no answer is not a yes: no entry, nothing remembered, no loop', async () => {
+    let answers = false
+    hubHasWeather({
+      'weatherForecast.listPlaces': () =>
+        answers ? [HOME] : Promise.reject(new HubError('TIMEOUT', 'too late')),
+    })
+    const view = mountApp()
+    await waitFor(() => expect(weatherCalls()).toEqual(['weatherForecast.listPlaces']))
+    await later(50)
+    expect(view.queryByTestId('section-tab-weather')).toBeNull()
+    expect(host.personStored.get('hub-a/alice/weather')).toBeUndefined()
+    expect(weatherCalls()).toEqual(['weatherForecast.listPlaces'])
+    // The next time the person moves in the app it is asked again, once.
+    fireEvent.click(view.getByTestId('section-tab-agenda'))
+    await later(50)
+    expect(weatherCalls()).toEqual(['weatherForecast.listPlaces', 'weatherForecast.listPlaces'])
+    answers = true
+    fireEvent.click(view.getByTestId('section-tab-calendar'))
+    await view.findByTestId('section-tab-weather')
+    // Once answered, moving asks nothing more.
+    const asked = inputsOf('weatherForecast.listPlaces').length
+    fireEvent.click(view.getByTestId('section-tab-agenda'))
+    await later(50)
+    expect(inputsOf('weatherForecast.listPlaces')).toHaveLength(asked)
+  })
+
+  it('who had the weather keeps the entry and the forecast when that question fails', async () => {
+    const kept = JSON.stringify({ placeId: 'home', offered: true })
+    host.personStored.set('hub-a/alice/weather', kept)
+    hubHasWeather({ 'weatherForecast.listPlaces': () => Promise.reject(new Error('deadline')) })
+    const view = mountApp()
+    await view.findByTestId(`calendar-weather-${dateAt(0)}`)
+    expect(view.getByTestId('section-tab-weather')).toBeTruthy()
+    expect(host.personStored.get('hub-a/alice/weather')).toBe(kept)
   })
 
   it('the entry is there at once the next time, and goes when the permission does', async () => {
@@ -151,8 +187,22 @@ describe('the month', () => {
     await waitFor(() => expect(icons(todayCell(view))).toEqual(['sun']))
     fireEvent.click(todayCell(view))
     const button = await view.findByTestId(`calendar-weather-${dateAt(0)}`)
+    const sheet = view.getByRole('dialog')
+    fireEvent.click(within(sheet).getByTestId('weather-credit'))
+    expect(host.opened).toEqual(['https://example.org/'])
     fireEvent.click(button)
     await view.findByTestId('weather-hours')
+  })
+
+  it('a day without a forecast credits nobody in its sheet', async () => {
+    host.stored.set('prefs', JSON.stringify(withMonthMode(CALENDAR_PREFS_DEFAULTS, 'expanded')))
+    hubHasWeather({
+      'weatherForecast.getForecast': ready({ forecast: { daily: [day(dateAt(1))] } }),
+    })
+    const view = mountApp()
+    await view.findByTestId('weather-credit')
+    fireEvent.click(todayCell(view))
+    expect(within(await view.findByRole('dialog')).queryByTestId('weather-credit')).toBeNull()
   })
 
   it('on a wide window the icon of a day opens its hours', async () => {

@@ -102,7 +102,7 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
   const range = agenda ? reading.range : firstRange
   const eventsRead = agenda ? reading.eventsRead : firstRead
   // Beside the calendar's own reads and never before them: the days are drawn, then the weather arrives.
-  const weather = useCalendarWeather(agenda || view === 'month' ? range : null, todayMs)
+  const weather = useCalendarWeather(agenda || view === 'month' ? range : null, todayMs, nowMs)
   const writers = useEventWriters(eventsRead.refetch)
   const calendars = useMemo(() => calendarsRead.data ?? [], [calendarsRead.data])
   const events = useShownEvents(eventsRead.data, prefs)

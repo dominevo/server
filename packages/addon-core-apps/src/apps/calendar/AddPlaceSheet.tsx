@@ -139,7 +139,11 @@ function AddPlaceBody({
       ) : null}
       <SearchField
         value={text}
-        onChange={setText}
+        onChange={(next) => {
+          setText(next)
+          // It was about the results of the search before.
+          setRefusal(null)
+        }}
         placeholder={t('v2.calendarApp.weather.add.search')}
         autoFocus
         testID="weather-search"

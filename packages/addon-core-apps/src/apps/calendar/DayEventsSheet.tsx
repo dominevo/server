@@ -1,6 +1,6 @@
 /**
- * DayEventsSheet — one day's full list, opened from the expanded month: the day's title, its events as rows (or the
- * empty state). A tap on an event hands over to the screen, which closes this sheet before the next one opens.
+ * DayEventsSheet — one day's full list, opened from the expanded month: the day's title, its weather, its events as
+ * rows (or the empty state), and who the weather comes from. A tap on an event hands over to the screen, which closes this sheet before the next one opens.
  */
 import React from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
@@ -12,6 +12,7 @@ import { CalendarEventRow } from './CalendarEventRow.js'
 import { longDayTitle } from './calendar-format.js'
 import { eventsOnDay } from './calendar-layout.js'
 import type { CalendarEvent } from './calendar-types.js'
+import { CalendarWeatherCredit } from './CalendarWeatherCredit.js'
 import { DayWeather } from './DayWeather.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
 import { dateOfDay } from './weather-model.js'
@@ -45,6 +46,7 @@ export function DayEventsSheet({
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
   const dayEvents = dayMs === null ? [] : eventsOnDay(events, dayMs)
+  const sky = dayMs === null ? undefined : weather.days.get(dateOfDay(dayMs))
   const title = dayMs === null ? t('v2.calendarApp.title') : longDayTitle(dayMs, locale)
   return (
     <SheetModal
@@ -59,11 +61,7 @@ export function DayEventsSheet({
       {dayMs === null ? null : (
         <>
           <SheetHeader title={title} onClose={onClose} testID="calendar-day-sheet-header" />
-          <DayWeather
-            day={weather.days.get(dateOfDay(dayMs))}
-            locale={locale}
-            onOpen={onOpenWeather}
-          />
+          <DayWeather day={sky} locale={locale} onOpen={onOpenWeather} />
           {dayEvents.length === 0 ? (
             <EmptyState
               fill={false}
@@ -89,6 +87,7 @@ export function DayEventsSheet({
               ))}
             </ScrollView>
           )}
+          {sky === undefined ? null : <CalendarWeatherCredit weather={weather} locale={locale} />}
         </>
       )}
     </SheetModal>

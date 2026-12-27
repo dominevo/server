@@ -30,6 +30,7 @@ declare module 'react-native' {
     readonly marginTop?: number
     readonly marginBottom?: number
     readonly gap?: number
+    readonly columnGap?: number
     readonly backgroundColor?: string
     readonly borderRadius?: number
     readonly borderWidth?: number
@@ -177,6 +178,8 @@ declare module '@react-navigation/native' {
   export const NavigationContainer: ComponentType<NavigationContainerProps>
   /** The navigation object of a screen, typed by the caller's own route map. */
   export function useNavigation<TNavigation>(): TNavigation
+  /** Whether the screen is the one on top of its stack. */
+  export function useIsFocused(): boolean
 }
 
 declare module '@react-navigation/native-stack' {

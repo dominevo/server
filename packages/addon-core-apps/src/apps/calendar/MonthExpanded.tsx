@@ -22,7 +22,7 @@ import {
 import type { CalendarEvent } from './calendar-types.js'
 import { EventChip } from './EventChip.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
-import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { CalendarWeatherCredit } from './CalendarWeatherCredit.js'
 import { WeatherIcon } from './WeatherIcon.js'
 import { conditionKey } from './weather-look.js'
 import { dateOfDay } from './weather-model.js'
@@ -59,7 +59,7 @@ export function MonthExpanded({
   const metrics = cellMetrics(TYPOGRAPHY.size.xs, TYPOGRAPHY.size.sm, PixelRatio.getFontScale())
   const rowHeight = weeks.length === 0 ? 0 : gridHeight / weeks.length
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, weather.credit === null ? null : styles.pageWithCredit]}>
       <View style={styles.weekdays}>
         {initials.map((letter, index) => (
           <Text key={index} style={[styles.weekday, { color: colors.foregroundMuted }]}>
@@ -162,7 +162,7 @@ export function MonthExpanded({
       </View>
       {weather.credit === null ? null : (
         <View style={styles.credit}>
-          <WeatherCreditLine credit={weather.credit} />
+          <CalendarWeatherCredit weather={weather} locale={locale} oneLine />
         </View>
       )}
     </View>
@@ -187,6 +187,8 @@ function dayLabel(
 
 const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: SPACING.sm, paddingBottom: SCREEN_GUTTER },
+  // The credit is drawn in the gutter, so the weeks are as high as without it and no event line is lost to it.
+  pageWithCredit: { paddingBottom: SPACING.sm },
   weekdays: { flexDirection: 'row', paddingVertical: SPACING.sm },
   weekday: {
     flex: 1,
@@ -220,7 +222,7 @@ const styles = StyleSheet.create({
     height: DAY_NUMBER_SIZE,
     justifyContent: 'center',
   },
-  credit: { paddingHorizontal: SPACING.md, paddingTop: SPACING.sm },
+  credit: { paddingHorizontal: SPACING.md },
   numberText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   more: {
     fontSize: TYPOGRAPHY.size.xs,

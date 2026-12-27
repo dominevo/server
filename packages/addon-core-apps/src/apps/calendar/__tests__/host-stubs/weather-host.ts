@@ -33,7 +33,8 @@ export function forecast(
   const running = Math.floor(Date.now() / HOUR_MS) * HOUR_MS
   return ready({
     place: { ...place, timeZone: ZONE },
-    fetchedAtMs: Date.now() - 10 * 60_000,
+    // The hub's own two numbers: when it asked the source, and how long ago that was.
+    fetchedAtMs: Date.now() - (patch.ageMs ?? 10 * 60_000),
     forecast: {
       current: {
         atMs: Date.now(),

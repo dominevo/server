@@ -16,7 +16,7 @@ import { daySummary, eventsOnDay } from './calendar-layout.js'
 import type { CalendarEvent } from './calendar-types.js'
 import { DayWeather } from './DayWeather.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
-import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { CalendarWeatherCredit } from './CalendarWeatherCredit.js'
 import { WeatherIcon } from './WeatherIcon.js'
 import { conditionKey } from './weather-look.js'
 import { dateOfDay } from './weather-model.js'
@@ -147,7 +147,7 @@ export function MonthView({
           </View>
         )
       })}
-      {weather.credit === null ? null : <WeatherCreditLine credit={weather.credit} />}
+      <CalendarWeatherCredit weather={weather} locale={locale} />
       <View style={styles.dayHeading}>
         <Text style={[styles.dayTitle, { color: colors.foregroundMuted }]}>
           {dayTitle(selectedMs, locale)}

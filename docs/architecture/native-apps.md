@@ -483,9 +483,15 @@ targets and icons are those of the builtin `native` declarations.
 - **Calendar shows the weather** (planning#1660, `weather-context.tsx`, `use-weather-forecast.ts`,
   `weather-model.ts`, `weather-look.ts`; the hub side is [Weather forecast](weather-forecast.md)). It is offered when
   the session holds `weather.view` AND `weather-forecast.listPlaces` answers; otherwise there is no Weather section, no
-  icon and no other call, and an older hub looks the same as a person without the permission. The months and the
-  Agenda read the home once per view (`from` / `to`, `hours: 0`), beside the calendar's own reads and never before them;
-  a day the answer does not hold draws nothing. The hours of a day are asked when its sheet opens. The place chosen on
+  icon and no other call, and an older hub looks the same as a person without the permission. A `listPlaces` that fails
+  for another reason (a timeout) is neither answer: nothing new is offered or remembered, who had the section keeps it,
+  and it is asked again when the person opens another section or the connection comes back, never in a loop. The months
+  and the Agenda read the home once per view (`from` / `to`, `hours: 0`), beside the calendar's own reads and never before
+  them; a day the answer does not hold draws nothing. The hours of a day are asked when its sheet opens. An open screen
+  asks again (the calendar every 30 minutes, the Weather page every 10), only while it is the page in view; the hub
+  answers from its cache. An answer nobody could renew grows old on the phone (`answerAt`): its age is the hub's `ageMs`
+  plus the time since it was received, so a wrong clock does not matter, and passed hours, days and rain leave it. The
+  calendar says the age of an old forecast at the end of its credit line, the Weather page also says why. The place chosen on
   the Weather page is kept per hub and person (`useKitStorage('calendar')`, key `weather`), with whether the section was
   there, so the bar opens with it. Weather is the last section: a viewer whose bar takes four
   (`KIT_MAX_APP_SECTIONS` absent) leaves it out on a phone, which is why `hostApi` stays 25. Condition, icon and tone

@@ -12,7 +12,7 @@ import { FilterChip, useDateLocale } from './kit-parts.js'
 import { NOTIFY_COLUMN_WIDTH } from './NotificationsScreen.js'
 import { CONTROL, RADIUS, SCREEN_GUTTER, SPACING } from './tokens.js'
 import { useCalendarText, type CalendarText } from './use-calendar-text.js'
-import { useWeatherForecast } from './use-weather-forecast.js'
+import { PAGE_REFRESH_MS, useWeatherForecast } from './use-weather-forecast.js'
 import { WeatherOverview } from './WeatherOverview.js'
 import { WeatherPlaceSheet } from './WeatherPlaceSheet.js'
 import { WeatherProblem } from './WeatherProblem.js'
@@ -39,7 +39,9 @@ export function WeatherScreen(): React.JSX.Element {
     const timer = setInterval(() => setNowMs(Date.now()), NOW_TICK_MS)
     return () => clearInterval(timer)
   }, [])
-  const read = useWeatherForecast({ placeId, hours: PAGE_HOURS }, { refresh: true })
+  const read = useWeatherForecast({ placeId, hours: PAGE_HOURS }, nowMs, {
+    refreshMs: PAGE_REFRESH_MS,
+  })
   const answer = read.data
   const openPlaces = (): void => navigation.navigate('WeatherPlaces')
   return (
@@ -58,7 +60,7 @@ export function WeatherScreen(): React.JSX.Element {
             />
           </View>
           {answer?.state === 'ready' ? (
-            <WeatherOverview answer={answer} nowMs={nowMs} locale={locale} onOpenDay={setDate} />
+            <WeatherOverview answer={answer} locale={locale} onOpenDay={setDate} />
           ) : answer === undefined && !read.isError ? (
             <View testID="weather-loading">
               <SkeletonBox style={styles.skeleton} />

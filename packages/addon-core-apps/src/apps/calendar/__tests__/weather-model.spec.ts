@@ -1,12 +1,17 @@
 /** The weather's decisions without React (planning#1660): dates, hours of a day, what "now" is, when a forecast is old. */
+import { WEATHER_BELIEVED_MS, WEATHER_PLACE_NAME_MAX_LENGTH } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  BELIEVED_MS,
+  PLACE_NAME_MAX,
+  answerAt,
   dateOfDay,
   dateInZone,
   dayByDate,
   daysAfter,
   hoursNeeded,
   hoursOfDate,
+  momentOf,
   monthAsk,
   nowOf,
   precipitationLine,
@@ -109,6 +114,7 @@ describe('now', () => {
   })
   it('is the hour foreseen for this moment when the forecast is hours old', () => {
     const old = ready({
+      fetchedAtMs: NOON - 6 * HOUR_MS,
       ageMs: 10 * HOUR_MS,
       forecast: {
         current,
@@ -125,6 +131,84 @@ describe('now', () => {
   it('is nothing when an old forecast has no hour for it: the old reading is not shown as now', () => {
     expect(nowOf(ready({ ageMs: 10 * HOUR_MS, forecast: { current } }))).toBeNull()
     expect(nowOf(ready())).toBeNull()
+  })
+})
+
+describe('an answer some time after it was received', () => {
+  /** Received at this moment of the phone, whose clock is two hours behind the hub's. */
+  const RECEIVED = NOON - 2 * HOUR_MS
+  const rain = {
+    state: 'expected',
+    kind: 'rain',
+    startMs: NOON,
+    endMs: NOON + 3 * HOUR_MS,
+    probability: 80,
+    amount: 3,
+  } as const
+  const answer = ready({
+    fetchedAtMs: NOON - HOUR_MS,
+    ageMs: HOUR_MS,
+    nextPrecipitation: rain,
+    forecast: {
+      current: { ...hour(NOON, { temperature: 12 }), atMs: NOON },
+      hourly: Array.from({ length: 24 }, (_, i) => hour(NOON + i * HOUR_MS, { temperature: i })),
+      daily: [day('2026-12-14'), day('2026-12-15')],
+    },
+  })
+  const after = (hours: number): ReturnType<typeof ready> => {
+    const aged = answerAt(answer, RECEIVED, RECEIVED + hours * HOUR_MS)
+    if (aged.state !== 'ready') throw new Error('not ready')
+    return aged
+  }
+  it('is as old as the hub said plus what passed here, whatever the clock of the phone says', () => {
+    expect(after(0).ageMs).toBe(HOUR_MS)
+    expect(after(3).ageMs).toBe(4 * HOUR_MS)
+    expect(momentOf(after(3))).toBe(NOON + 3 * HOUR_MS)
+    // A clock moved back makes nothing younger.
+    expect(after(-5).ageMs).toBe(HOUR_MS)
+  })
+  it('expires by itself at the age the contract names', () => {
+    expect(BELIEVED_MS).toBe(WEATHER_BELIEVED_MS)
+    expect(after(4.9).expired).toBe(false)
+    expect(after(5).expired).toBe(true)
+    expect(staleOf(after(5))).toEqual({ why: 'old', turnAtMs: null })
+  })
+  it('has no hour and no day that passed', () => {
+    expect(after(0).forecast.hourly).toHaveLength(24)
+    expect(after(2.5).forecast.hourly?.[0]?.startMs).toBe(NOON + 2 * HOUR_MS)
+    expect(after(12).forecast.daily?.map((entry) => entry.date)).toEqual(['2026-12-15'])
+  })
+  it('now becomes the hour foreseen for this moment, never the first one it came with', () => {
+    expect(nowOf(after(2.5))).toMatchObject({
+      temperature: 2,
+      forecastForMs: NOON + 2 * HOUR_MS,
+    })
+    expect(nowOf(after(30))).toBeNull()
+  })
+  it('rain that ended is not told any more', () => {
+    expect(after(2).nextPrecipitation).toEqual(rain)
+    expect(after(3).nextPrecipitation).toEqual({ state: 'unknown' })
+    const open = answerAt({ ...answer, nextPrecipitation: { ...rain, endMs: null } }, 0, 0)
+    expect(open).toMatchObject({ nextPrecipitation: { state: 'expected' } })
+    // Past the last hour the source knows nobody says that it still rains.
+    expect(
+      answerAt({ ...answer, nextPrecipitation: { ...rain, endMs: null } }, 0, 24 * HOUR_MS),
+    ).toMatchObject({ nextPrecipitation: { state: 'unknown' } })
+  })
+  it('a turn that has come is not announced', () => {
+    const waits = { ...answer, waitsForTurnUntilMs: NOON + HOUR_MS }
+    expect(answerAt(waits, 0, 0)).toMatchObject({ waitsForTurnUntilMs: NOON + HOUR_MS })
+    expect(answerAt(waits, 0, HOUR_MS)).toMatchObject({ waitsForTurnUntilMs: null })
+  })
+  it('an answer without a forecast stays what it is', () => {
+    const none = { state: 'home-not-set' } as const
+    expect(answerAt(none, 0, HOUR_MS)).toBe(none)
+  })
+})
+
+describe('the limits written here', () => {
+  it('are those of the contract', () => {
+    expect(PLACE_NAME_MAX).toBe(WEATHER_PLACE_NAME_MAX_LENGTH)
   })
 })
 

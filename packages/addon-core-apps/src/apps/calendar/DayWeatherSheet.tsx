@@ -9,7 +9,7 @@ import { EmptyState, SheetHeader, SheetModal, SkeletonBox, useKitTheme } from '@
 import { HoursTable } from './HoursTable.js'
 import { CONTROL, RADIUS, SPACING, TABULAR, TYPOGRAPHY } from './tokens.js'
 import { useCalendarText } from './use-calendar-text.js'
-import { useWeatherForecast } from './use-weather-forecast.js'
+import { PAGE_REFRESH_MS, useWeatherForecast } from './use-weather-forecast.js'
 import { WeatherCreditLine } from './WeatherCreditLine.js'
 import { WeatherFacts } from './WeatherFacts.js'
 import { WeatherIcon } from './WeatherIcon.js'
@@ -18,7 +18,15 @@ import { WeatherStaleLine } from './WeatherStaleLine.js'
 import { dateTitle, degrees, hourInZone } from './weather-format.js'
 import { conditionKey } from './weather-look.js'
 import { placeName, updatedText } from './weather-messages.js'
-import { dateOfDay, hoursNeeded, hoursOfDate, staleOf, valuesEndMs } from './weather-model.js'
+import {
+  dateOfDay,
+  hoursNeeded,
+  hoursOfDate,
+  momentOf,
+  staleOf,
+  valuesEndMs,
+  zoneOf,
+} from './weather-model.js'
 import type { WeatherDay, WeatherReady } from './weather-types.js'
 
 export interface DayWeatherSheetProps {
@@ -45,6 +53,8 @@ export function DayWeatherSheet({
     date === null
       ? null
       : { placeId, from: date, to: date, days: 1, hours: hoursNeeded(date, today) },
+    nowMs,
+    { refreshMs: PAGE_REFRESH_MS },
   )
   const title = date === null ? t('v2.calendarApp.weather.title') : dateTitle(date, locale)
   const answer = read.data
@@ -70,7 +80,7 @@ export function DayWeatherSheet({
               </View>
             )
           ) : answer.state === 'ready' ? (
-            <DayWeatherBody answer={answer} date={date} nowMs={nowMs} locale={locale} />
+            <DayWeatherBody answer={answer} date={date} locale={locale} />
           ) : (
             <WeatherProblem answer={answer} onRetry={read.refetch} />
           )}
@@ -83,16 +93,14 @@ export function DayWeatherSheet({
 interface DayWeatherBodyProps {
   readonly answer: WeatherReady
   readonly date: string
-  readonly nowMs: number
   readonly locale: string
 }
 
-function DayWeatherBody({ answer, date, nowMs, locale }: DayWeatherBodyProps): React.JSX.Element {
+function DayWeatherBody({ answer, date, locale }: DayWeatherBodyProps): React.JSX.Element {
   const t = useCalendarText()
   const { forecast, place, source, fetchedAtMs } = answer
   const day = forecast.daily?.find((entry) => entry.date === date)
-  // The hub reads the home in its own zone, so a forecast without one does not happen; the phone's is then the best guess.
-  const timeZone = place.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const timeZone = zoneOf(answer)
   return (
     <>
       <WeatherStaleLine answer={answer} locale={locale} />
@@ -117,7 +125,11 @@ function DayWeatherBody({ answer, date, nowMs, locale }: DayWeatherBodyProps): R
       )}
       <WeatherCreditLine
         credit={source.credit}
-        updated={staleOf(answer) === null ? updatedText(fetchedAtMs, nowMs, locale, t) : undefined}
+        updated={
+          staleOf(answer) === null
+            ? updatedText(fetchedAtMs, momentOf(answer), locale, t)
+            : undefined
+        }
       />
     </>
   )
@@ -160,7 +172,7 @@ function DaySummary({ day, place, locale }: DaySummaryProps): React.JSX.Element 
   )
 }
 
-interface DayHoursProps extends Omit<DayWeatherBodyProps, 'nowMs'> {
+interface DayHoursProps extends DayWeatherBodyProps {
   readonly timeZone: string
 }
 

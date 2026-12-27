@@ -6,6 +6,7 @@ import {
   PLACE_REFUSAL_KEYS,
   REASON_KEYS,
   UV_KEYS,
+  ageText,
   placeDetail,
   placeName,
   precipitationText,
@@ -47,6 +48,14 @@ describe('the catalogues', () => {
   })
 })
 
+describe('what is said of a place', () => {
+  it('names nothing that does not read the weather yet', () => {
+    for (const catalogue of [en, it_])
+      for (const key of ['places.houseAdminNote', 'remove.house', 'remove.mine'] as const)
+        expect(catalogue[`v2.calendarApp.weather.${key}`]).not.toMatch(/autom|widget/i)
+  })
+})
+
 describe('the age of an old forecast', () => {
   const stale = (
     ageMs: number,
@@ -58,6 +67,13 @@ describe('the age of an old forecast', () => {
     expect(stale(25 * 60_000)).toMatch(/25 minutes/)
     expect(stale(5 * HOUR_MS)).toMatch(/5 hours/)
     expect(stale(72 * HOUR_MS)).toMatch(/3 days/)
+  })
+  it('has a short form without the reason, for the line of the credit', () => {
+    const age = (ageMs: number): string => ageText({ fetchedAtMs: AT, ageMs }, 'en', t)
+    expect(age(25 * 60_000)).toMatch(/^forecast of .*2:20.*, 25 minutes ago$/)
+    expect(age(HOUR_MS)).toMatch(/, 1 hour ago$/)
+    expect(age(10 * HOUR_MS)).toMatch(/, 10 hours ago$/)
+    expect(age(72 * HOUR_MS)).toMatch(/Dec 14, 3 days ago$/)
   })
   it('says when the turn of the place comes', () => {
     expect(stale(5 * HOUR_MS, 'turn', AT + HOUR_MS)).toMatch(/3:20|15:20/)

@@ -66,6 +66,8 @@ export interface FakeHost {
   /** What the hub says of one feature, where it is not what `feature` says of all of them. */
   features: Readonly<Record<string, FeatureState>>
   admin: boolean
+  /** The page is the one on top of the app's stack (`useIsFocused`). */
+  focused: boolean
   /** Every address opened outside the app, in order. */
   opened: string[]
   /** Every call that reached the hub, in order: `cap.method` and its input. */
@@ -101,6 +103,7 @@ export const host: FakeHost = {
   personStored: new Map(),
   features: {},
   admin: false,
+  focused: true,
   opened: [],
   calls: [],
 }
@@ -129,6 +132,7 @@ export function resetHost(): void {
     personStored: new Map(),
     features: {},
     admin: false,
+    focused: true,
     opened: [],
     calls: [],
   })
@@ -334,6 +338,10 @@ export const navigation = {
     navigate: (route: string) => host.navigated.push(route),
     goBack: () => undefined,
   }),
+  useIsFocused: (): boolean => {
+    useHostVersion()
+    return host.focused
+  },
 }
 
 // the kit ------------------------------------------------------------------------------------------------------------
@@ -387,6 +395,8 @@ interface QueryState {
   readonly isError: boolean
   readonly isPending: boolean
   readonly isFetching: boolean
+  /** When the data shown was received; 0 while it is another input's, kept up meanwhile. */
+  readonly dataUpdatedAt: number
 }
 
 /** What the hub's API client throws: the code is data on the error, as the real one carries it. */
@@ -448,6 +458,7 @@ function answer(cap: string, method: string, input: unknown): Promise<unknown> {
 interface CapQueryOptions {
   readonly enabled?: boolean
   readonly keepPrevious?: boolean
+  readonly refetchIntervalMs?: number
 }
 interface KeyedQueryState extends QueryState {
   readonly key: string
@@ -458,6 +469,7 @@ const UNANSWERED: QueryState = {
   isError: false,
   isPending: true,
   isFetching: true,
+  dataUpdatedAt: 0,
 }
 
 /**
@@ -475,6 +487,7 @@ function useCapQuery(
   const key = JSON.stringify([cap, method, input ?? null])
   const [state, setState] = useState<KeyedQueryState>({ ...UNANSWERED, key })
   const latest = useRef<unknown>(undefined)
+  const receivedAt = useRef(0)
   const run = useCallback(async (): Promise<QueryState> => {
     setState((previous) => ({ ...previous, isFetching: true }))
     let result: QueryState
@@ -482,12 +495,14 @@ function useCapQuery(
       const fresh = await answer(cap, method, input)
       if (latest.current === undefined || JSON.stringify(fresh) !== JSON.stringify(latest.current))
         latest.current = fresh
+      receivedAt.current = Date.now()
       result = {
         data: latest.current,
         error: null,
         isError: false,
         isPending: false,
         isFetching: false,
+        dataUpdatedAt: receivedAt.current,
       }
     } catch (error) {
       result = {
@@ -496,6 +511,7 @@ function useCapQuery(
         isError: true,
         isPending: false,
         isFetching: false,
+        dataUpdatedAt: receivedAt.current,
       }
     }
     setState({ ...result, key })
@@ -506,8 +522,15 @@ function useCapQuery(
   // A query that is switched off asks nothing, as on the host.
   useEffect(() => {
     latest.current = undefined
+    receivedAt.current = 0
     if (enabled) void run()
   }, [run, enabled])
+  const everyMs = opts?.refetchIntervalMs
+  useEffect(() => {
+    if (!enabled || everyMs === undefined) return undefined
+    const timer = setInterval(() => void run(), everyMs)
+    return () => clearInterval(timer)
+  }, [run, enabled, everyMs])
   const shown: QueryState =
     state.key === key ? state : { ...UNANSWERED, data: keepPrevious ? state.data : undefined }
   return { ...shown, refetch: run }

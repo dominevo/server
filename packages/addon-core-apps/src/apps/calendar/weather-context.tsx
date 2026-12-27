@@ -4,7 +4,9 @@
  *
  * The weather is offered when the session holds `weather.view` AND the hub answers its places. A person without the
  * permission, or an older hub without the capability, has no weather anywhere: no entry, no icon, no call that fails.
- * Every other read waits for that answer, so nothing here ever holds back the calendar.
+ * Every other read waits for that answer, so nothing here ever holds back the calendar. A question that failed for another
+ * reason says neither yes nor no: nothing new is offered or remembered, and it is asked again when the person opens another
+ * section, or by the host when the connection comes back.
  *
  * What is remembered is kept per hub and person (`useKitStorage`): the chosen place, and whether the entry was there
  * last time, so the bar opens with it instead of growing one entry a moment later.
@@ -19,13 +21,14 @@ import React, {
   useRef,
   useState,
 } from 'react'
-import { isUnknownProcedure } from './calendar-hub-errors.js'
+import { useCalendarSections } from './calendar-sections-context.js'
 import { useKitFeature } from './kit-parts.js'
 import type { HubRead } from './use-calendar-data.js'
 import {
   HOME_PLACE_ID,
   NOTHING_REMEMBERED,
   parseWeatherMemory,
+  probeOf,
   weatherAccess,
   type WeatherMemory,
 } from './weather-access.js'
@@ -136,17 +139,22 @@ export function WeatherProvider({ children }: WeatherProviderProps): React.JSX.E
     { enabled: feature === 'granted', retry: false, staleTimeMs: PLACES_STALE_MS },
   )
   const { data, isError, refetch } = query
-  const missing = data === null || (isError && isUnknownProcedure(query.error))
-  const { offered, readable } = weatherAccess({
-    feature,
-    answered: data !== undefined || isError,
-    missing,
-    remembered: memory.offered,
-  })
-  const settled = feature === 'denied' || (feature === 'granted' && (data !== undefined || isError))
+  const probe = probeOf(query)
+  const { offered, readable } = weatherAccess({ feature, probe, remembered: memory.offered })
+  const settled =
+    feature === 'denied' || (feature === 'granted' && (probe === 'has' || probe === 'missing'))
   useEffect(() => {
     if (settled && offered !== memory.offered) remember({ offered })
   }, [settled, offered, memory.offered, remember])
+
+  const { active } = useCalendarSections()
+  const section = useRef(active)
+  useEffect(() => {
+    // Only a change of section asks, never the failure itself: that would ask for ever.
+    if (section.current === active) return
+    section.current = active
+    if (probe === 'failed') void refetch()
+  }, [active, probe, refetch])
 
   const paused = query.isPending && !query.isFetching
   const places = useMemo<HubRead<readonly WeatherPlace[]>>(

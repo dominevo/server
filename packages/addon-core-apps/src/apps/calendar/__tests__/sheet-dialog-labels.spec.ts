@@ -102,7 +102,7 @@ describe('dialogLabel on every sheet', () => {
         locale: 'en',
         colorOf: () => '#336699',
         onOpenEvent: noop,
-        weather: { days: new Map(), credit: null },
+        weather: { days: new Map(), credit: null, old: null },
         onOpenWeather: noop,
         onClose: noop,
       }),

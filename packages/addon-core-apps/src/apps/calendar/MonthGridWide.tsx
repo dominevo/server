@@ -14,7 +14,7 @@ import { EventChip } from './EventChip.js'
 import { eventsOnDay } from './calendar-layout.js'
 import type { CalendarEvent } from './calendar-types.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
-import { WeatherCreditLine } from './WeatherCreditLine.js'
+import { CalendarWeatherCredit } from './CalendarWeatherCredit.js'
 import { WeatherIcon } from './WeatherIcon.js'
 import { dateTitle } from './weather-format.js'
 import { conditionKey } from './weather-look.js'
@@ -160,7 +160,7 @@ export function MonthGridWide({
           </View>
         ))}
       </View>
-      {weather.credit === null ? null : <WeatherCreditLine credit={weather.credit} />}
+      <CalendarWeatherCredit weather={weather} locale={locale} />
     </View>
   )
 }
