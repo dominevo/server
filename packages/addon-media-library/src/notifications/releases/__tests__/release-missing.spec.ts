@@ -125,3 +125,46 @@ it('a phone that failed, and a hub that was off, are told later', async () => {
     [HARBOUR, expect.stringContaining('ann-tablet')],
   ])
 })
+
+it('after quiet evenings, what is followed today and came out long ago is not announced', async () => {
+  await w.save('missing', 'ann')
+  for (const day of [1, 2, 3, 4, 5, 6, 7, 8, 9]) await evening(day)
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-06' })
+  await w.answers(2, 'The Paper Lantern', '2026-06-14')
+  await evening(10)
+  expect(bodies()).toEqual(['The Paper Lantern · Movie · out since June 14'])
+})
+
+it('while a folder of titles cannot be read nobody is told, and nothing is lost', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  w.health = () => ({ titlesRead: false })
+  await evening(1)
+  await evening(2)
+  expect(w.raised).toEqual([])
+  w.health = () => ({})
+  await w.tickAt(W0 + 2 * DAY + 70 * MIN)
+  expect(bodies()).toEqual([HARBOUR])
+})
+
+it('a retry after midnight tells what the first try did', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05', '2x2': '2026-06-06' })
+  await w.save('missing', 'ann', { hour: 23 })
+  w.answer = () => {
+    throw new Error('the hub went down')
+  }
+  const elevenOf = (day: number) => W0 + day * DAY + 4 * 60 * MIN
+  await w.tickAt(elevenOf(1) + 58 * MIN)
+  w.answer = () => QUEUED
+  await w.tickAt(elevenOf(1) + 65 * MIN)
+  expect(bodies()).toEqual([HARBOUR, HARBOUR])
+  await w.tickAt(elevenOf(2) + MIN)
+  expect(bodies().at(-1)).toContain('episode 2')
+})
+
+it('a hub that was off for months makes up the last thirty days only', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05', '2x2': '2026-07-20' })
+  await w.save('missing', 'ann')
+  await evening(60)
+  expect(bodies()).toEqual(['North Harbour · Season 2 · episode 2 · out since July 20'])
+})

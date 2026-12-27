@@ -80,8 +80,10 @@ export interface ReleaseWorld {
   beforePhones: () => void
   /** A throw: who may use Media cannot be read. */
   beforeFeatures: () => void
+  /** A throw: the accounts cannot be read. */
+  beforeAccounts: () => void
   /** The library as it answers now. */
-  health: () => LibraryHealth
+  health: () => Partial<LibraryHealth>
   answer: (input: NotificationRaiseInput) => NotificationRaiseResult
   loadPoster: PosterDeps['load']
   readonly raised: NotificationRaiseInput[]
@@ -226,7 +228,15 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         },
         copiesOf: (refs) => follows.copiesOf(refs),
       },
-      health: { read: async () => world.health() },
+      health: {
+        read: async () => ({
+          problems: [],
+          disks: [],
+          unknown: [],
+          titlesRead: true,
+          ...world.health(),
+        }),
+      },
       loadPoster: (id) => world.loadPoster(id),
       peerBytes: {
         offerBuffer: async () => ({
@@ -260,7 +270,10 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         addons: { list: { query: async () => [] } },
       },
       people: {
-        accounts: async () => world.accounts,
+        accounts: async () => {
+          world.beforeAccounts()
+          return world.accounts
+        },
         features: async () => {
           world.beforeFeatures()
           return { catalog: CATALOG, roleOverrides: {} }
@@ -296,7 +309,8 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
     beforeProgress: () => undefined,
     beforePhones: () => undefined,
     beforeFeatures: () => undefined,
-    health: () => ({ problems: [], disks: [] }),
+    beforeAccounts: () => undefined,
+    health: () => ({}),
     answer: () => QUEUED,
     loadPoster: async () => null,
     raised,

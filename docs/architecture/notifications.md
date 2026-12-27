@@ -7243,7 +7243,7 @@ kind says is `release-content.ts`.
 - **Not news**: a day that is already past, a season before the first one wanted, a special, and the
   first date of an episode in a season that already opened, which every running series gets weekly. A
   season that moved says it for its episodes; episodes that moved on their own are one line.
-- **Each phone gets what changed since it was last told** (`toldUntil`, one time per phone in the rule). It
+- **Each phone gets what changed since it was last told** (`newsUntil`, one time per phone in the rule). It
   starts when the phone is chosen or the rule is switched on, and moves only when that phone took a
   message, not when a window closes: a phone that failed for days, or an evening the hub was off, is made
   up at the next send, for as long as the changes are kept. A phone with nothing new gets nothing.
@@ -7279,16 +7279,29 @@ personal rule, off, every day at 19:00, to the phones the person chose.
   sent to only if that person is an administrator too; a shared phone is allowed.
 - **A person who is no longer an administrator keeps the rule**, still listed for them: its summary says
   that it sends nothing and why, and it can be switched off or deleted.
+- **When the accounts cannot be read** the lists still answer, without the two kinds nobody saved. A rule can
+  be switched off, not on.
 - **Missing is a followed title that is out since N days and has no file in any copy**
   (`HeldCalendar.missing`), cut by the owner's hidden titles and "never tell me about". Each release is
-  told once per phone, by its day: what was already out for N days when the rule was switched on is not
-  told, and a send that failed is made up, up to 30 days back. A series the library numbers another way
-  is left out, because what it lacks is not known.
+  told once per phone, by its day (`newsUntil`): what was already out for N days when the rule was
+  switched on is not told. A phone with nothing to tell moves forward too, so an old title followed today
+  is not announced; one that failed keeps its place and is made up for, up to 30 days back. A series the
+  library numbers another way is left out, because what it lacks is not known.
+- **While a folder of series or movies cannot be read, no "missing" message leaves**: the hub cannot tell
+  which titles were in it. It is tried again every hour, and no phone moves forward.
 - **The library is looked at when the message is due**, not watched (`library-health.ts`): the two sources
-  that are on, each folder they and the folder list name, and the room on each disk. An empty folder is a
-  problem only when the library has files in it. A folder that does not answer in 15 seconds counts as
-  unreadable. Room that could not be measured is logged and is never "full".
-- **A source or a folder is told only when it still fails 5 minutes later**, so a restart is not a problem.
-  A disk is told at once.
-- **The same problem is told to a phone again after 7 days** (`problemsTold`), a new one the same evening.
+  that are on, each folder they and the folder list name, and the room on each disk. Room that could not
+  be measured is logged and is never "full".
+- **An empty folder is a problem only when it is on another disk than when something was last seen in it**
+  (device number and size, kept per folder in the addon state, taken after every scan and at every look).
+  A folder emptied on its own disk is no problem. What this does not see: a disk that was already away
+  the first time the folder was looked at.
+- **Folders are looked at one by one.** One that does not answer in 15 seconds counts as unreadable, and
+  while it hangs no other look is started, because each holds a thread of the process: the other folders
+  are "not known", which is not a problem and not a solution.
+- **A source or a folder is told only when the same one failed in two looks 5 minutes apart**, so a
+  restart is not a problem. A disk is told at once. What the first message says is kept with its window
+  (`problemsLook`): a later try adds nothing, and leaves out what is over.
+- **The same problem is told to a phone again after 7 days** (`problemsTold`), a new one the same evening. One
+  that a look found over, and that comes back, is a new one.
   The message names no title, so it carries no `subject`.

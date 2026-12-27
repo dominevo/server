@@ -46,7 +46,13 @@ import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
-import { LibraryHealthReader, lookAtFolder } from './library-health.js'
+import {
+  FILLED_FOLDERS_KEY,
+  type FilledFolders,
+  FilledFoldersSchema,
+  LibraryHealthReader,
+  lookAtFolder,
+} from './library-health.js'
 import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
@@ -281,6 +287,13 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
     })
     this.readyNotifier = ready
+    const health = new LibraryHealthReader({
+      sources: async () => resolveSources(await this.readSettings()),
+      arrFetch: httpArrFetch,
+      look: lookAtFolder,
+      filled: this.state<FilledFolders>(FILLED_FOLDERS_KEY, FilledFoldersSchema, {}),
+      logger,
+    })
     const scans = new ScanController(
       {
         db,
@@ -325,6 +338,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       async () => resolveSources(await this.readSettings()),
       logger,
       async ({ inserted }) => {
+        await health.observe()
         // New in this scan = urgent; everything else the sweep finds waits for the night window.
         const fresh = inserted
         await markers.sweepFrom(
@@ -423,13 +437,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       records,
       store,
       follows,
-      health: new LibraryHealthReader({
-        sources: async () => resolveSources(await this.readSettings()),
-        arrFetch: httpArrFetch,
-        look: lookAtFolder,
-        holdsFilesIn: (root) => store.holdsFilesIn(root),
-        logger,
-      }),
+      health,
       loadPoster: async (itemId) => {
         const image = await loadImage(itemId, 'poster', await store.posterSources(itemId))
         return image === null ? null : { bytes: image.bytes, mime: image.contentType }

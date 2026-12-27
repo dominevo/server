@@ -80,18 +80,22 @@ describe('a person who is not an administrator any more', () => {
     expect(await kindIds()).not.toContain(kindIdOf(kind))
   })
 
-  it.each(ADMIN_KINDS)('is asked again right before "%s" leaves', async (kind) => {
-    await w.save(kind, 'ann')
+  it.each([
+    ['their own', 'ann'],
+    ['a shared', undefined],
+    ['another administrator’s', 'ben'],
+  ])('is asked again right before %s phone', async (_whose, owner) => {
+    w.phones = [owner === undefined ? { id: 'phone' } : { id: 'phone', owner }]
+    for (const kind of ADMIN_KINDS) await w.save(kind, 'ann', { targetIds: ['phone'] })
     await trouble()
     let reads = 0
     w.beforePhones = () => {
       reads += 1
-      w.accounts = [NOT_ADMIN]
+      w.accounts = [member('ann'), account('ben')]
     }
     await w.tickAt(DUE)
     expect(reads).toBeGreaterThan(0)
     expect(w.raised).toEqual([])
-    expect(w.said('not-allowed')).toBeGreaterThan(0)
   })
 
   it('is sent it again once an administrator again', async () => {
@@ -117,4 +121,51 @@ it.each(
   expect(w.raised).toHaveLength(2)
   expect(sentTo).toContain('ann-phone')
   expect(sentTo).toContain('hall')
+})
+
+it('a disabled administrator is none: not for the kinds, the rule, or their phone', async () => {
+  for (const kind of ADMIN_KINDS) await w.save(kind, 'ann', { targetIds: ['ben-phone'] })
+  await trouble()
+  w.accounts = [account('ann'), account('ben', { disabled: true })]
+  await w.tickAt(DUE)
+  expect(w.raised).toEqual([])
+  const { source } = w.made()
+  const offered = (await source.listKinds({ ownerUserId: 'ben' })).map((k) => k.kindId)
+  for (const kind of ADMIN_KINDS) expect(offered).not.toContain(kindIdOf(kind))
+  w.accounts = [account('ann', { disabled: true }), account('ben')]
+  await w.tickAt(DUE + DAY)
+  expect(w.raised).toEqual([])
+})
+
+describe('while the accounts cannot be read', () => {
+  beforeEach(async () => {
+    await w.save('week', 'ann')
+    await w.save('problems', 'ann')
+    w.beforeAccounts = () => {
+      throw new Error('the accounts cannot be read')
+    }
+  })
+
+  it('the kinds and the rules are still listed, and nothing false is said', async () => {
+    const kinds = await kindIds()
+    expect(kinds).toContain('releases-week')
+    expect(kinds).toContain('library-problems')
+    expect(kinds).not.toContain('releases-missing')
+    expect(await ruleOf('release-week:ann')).toBeDefined()
+    expect((await ruleOf('release-problems:ann'))?.summary).toBe('Every day at 19:00')
+    const all = await w.made().source.listRules({})
+    expect(all.rules.map((r) => r.id)).toContain('release-week:ann')
+  })
+
+  it('a rule can be switched off, by its switch and by its form, but not on', async () => {
+    const { source } = w.made()
+    const id = 'release-problems:ann'
+    const config = (await ruleOf(id))?.config ?? {}
+    const form = { kindId: 'library-problems', id, ownerUserId: 'ann', name: '', config }
+    expect(await source.saveRule({ ...form, enabled: false })).toMatchObject({ status: 'saved' })
+    const refused = { status: 'refused', code: 'admins-unread' }
+    expect(await source.saveRule({ ...form, enabled: true })).toMatchObject(refused)
+    expect(await source.setRuleEnabled({ id, enabled: true })).toMatchObject(refused)
+    expect(await source.setRuleEnabled({ id, enabled: false })).toMatchObject({ status: 'saved' })
+  })
 })

@@ -26,6 +26,7 @@ import { groupReleases, type ReleaseGroup, releaseLine } from './release-text.js
 
 /** A phone that was away for longer is told only of the last ones. */
 const MADE_UP_DAYS = 30
+const RETRY_FOLDER_MS = 60 * 60_000
 
 /** One group per title, dated by the first of its releases. */
 function byTitle(releases: readonly FollowRelease[]): readonly ReleaseGroup[] {
@@ -60,12 +61,13 @@ function missingWords(
 }
 
 /**
- * The releases that reached the chosen number of days since each phone was last told. What was already
- * out for longer when the rule was switched on is not told.
+ * The releases that reached the chosen number of days since each phone was last told, or since there was
+ * last nothing to tell it. What was already out for longer when the rule was switched on is not told.
+ * While a folder cannot be read, which file is missing is not known: nobody is told, and no phone moves.
  */
 export async function missingContent(
-  deps: Pick<ReleaseContentDeps, 'seesOf' | 'stoppedBy'>,
-  { rule, nowMs, firstTriedMs, calendar }: ReleaseContentAsk,
+  deps: Pick<ReleaseContentDeps, 'seesOf' | 'stoppedBy' | 'store'>,
+  { rule, nowMs, firstTriedMs, calendar, health }: ReleaseContentAsk,
 ): Promise<ReleaseContent> {
   const to = addDays(dayOf(firstTriedMs), -missingDaysOf(rule.config))
   const oldest = addDays(to, -MADE_UP_DAYS)
@@ -75,12 +77,17 @@ export async function missingContent(
   })
   const [from] = starts.map((start) => start.from).toSorted()
   if (from === undefined || from > to) return nothing('no release reached that many days')
+  if (!(await health()).titlesRead) {
+    const why = 'a folder of the library cannot be read, so what is missing is not known'
+    return { kind: 'unread', why, retryMs: RETRY_FOLDER_MS }
+  }
   const sees = await deps.seesOf(rule.ownerUserId)
   const stopped = new Set(await deps.stoppedBy(rule.ownerUserId))
   const missing = (await (await calendar()).missing({ from, to }, sees)).filter(
     ({ title }) => !stopped.has(titleKeyOf(title.kind, title.tmdbId)),
   )
   const today = dayOf(nowMs)
+  const until = dayStartMs(to)
   const messages = starts.flatMap((start): readonly ReleaseMessageContent[] => {
     const groups = byTitle(
       missing.filter(({ entry }) => {
@@ -98,10 +105,13 @@ export async function missingContent(
         subjectIds: groups.map(({ title }) => releaseSubjectId(title)),
         pictured:
           others.length > 0 ? null : picturedOf(releaseSubjectId(only.title), only.libraryItemId),
-        told: { kind: 'until', until: dayStartMs(to) },
+        told: { kind: 'until', until },
       },
     ]
   })
+  const owed = new Set(messages.flatMap(({ targetIds }) => targetIds ?? []))
+  const quiet = rule.config.targetIds.filter((id) => !owed.has(id))
+  if (quiet.length > 0) await deps.store.moveOn(rule.id, quiet, until)
   return messages.length === 0
     ? nothing('nothing that came out is missing')
     : { kind: 'messages', messages, facts: { messages: messages.length } }

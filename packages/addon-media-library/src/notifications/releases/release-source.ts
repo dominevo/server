@@ -2,6 +2,7 @@
  * The release kinds as `notification-source` offers them. A rule is always one person's, and
  * there is one per kind: there is nothing to create, and no level for everyone.
  */
+import { errMsg } from '@dominevo/types'
 import type {
   INotificationSourceProvider,
   IScopedLogger,
@@ -49,9 +50,11 @@ export interface ReleaseSourceDeps {
   readonly logger: IScopedLogger
 }
 
-/** `admins`: absent when its owner was just found to be one. */
-function viewOf(rule: ReleaseRule, locale: Locale, admins?: ReadonlySet<string>): SourceRule {
-  const isBarred = admins !== undefined && isAdminKind(rule.kind) && !admins.has(rule.ownerUserId)
+/** `null`: they could not be read, and nothing is said about it. */
+type Admins = ReadonlySet<string> | null
+
+function viewOf(rule: ReleaseRule, locale: Locale, admins: Admins = null): SourceRule {
+  const isBarred = admins !== null && isAdminKind(rule.kind) && !admins.has(rule.ownerUserId)
   return {
     id: rule.id,
     kindId: kindIdOf(rule.kind),
@@ -87,12 +90,30 @@ function refOfSave({ kindId, id, ownerUserId }: SaveSourceRuleInput): ReleaseRul
 export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationSourceProvider {
   const { store: kept, administrators, forget, logger } = deps
 
+  /** A list that cannot be read never hides the rules of anybody. */
+  async function admins(): Promise<Admins> {
+    try {
+      return await administrators()
+    } catch (error: unknown) {
+      logger.warn('release notifications: who is an administrator cannot be read', {
+        meta: { error: errMsg(error) },
+      })
+      return null
+    }
+  }
+
   /** The refusal of a change that only an administrator may make; or `null`. */
   async function barred(
     { kind, ownerUserId }: ReleaseRuleRef,
     locale: Locale,
   ): Promise<RuleChangeResult | null> {
-    if (!isAdminKind(kind) || (await administrators()).has(ownerUserId)) return null
+    if (!isAdminKind(kind)) return null
+    const known = await admins()
+    if (known === null) {
+      const message = notifyText(locale, 'release.adminsUnread')
+      return { status: 'refused', code: 'admins-unread', message }
+    }
+    if (known.has(ownerUserId)) return null
     const message = notifyText(locale, 'release.adminsOnly')
     return { status: 'refused', code: 'admins-only', message }
   }
@@ -102,7 +123,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
    * its rule while they were one: the rule stays theirs, and says why it sends nothing.
    */
   async function kindsFor(ownerUserId: string): Promise<readonly ReleaseKind[]> {
-    if ((await administrators()).has(ownerUserId)) return RELEASE_KINDS
+    if ((await admins())?.has(ownerUserId) === true) return RELEASE_KINDS
     const { rules, unreadable } = await rulesOf(ownerUserId)
     const saved = new Set([...rules.filter(({ rev }) => rev > 0), ...unreadable].map((r) => r.kind))
     return RELEASE_KINDS.filter((kind) => !isAdminKind(kind) || saved.has(kind))
@@ -136,11 +157,10 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
       const wanted = ({ kind }: ReleaseRuleRef): boolean =>
         kindId === undefined || kindIdOf(kind) === kindId
       const asked = read.rules.filter(wanted)
-      const admins = asked.some(({ kind }) => isAdminKind(kind))
-        ? await administrators()
-        : new Set<string>()
+      const known = asked.some(({ kind }) => isAdminKind(kind)) ? await admins() : null
       const shown = asked.filter(
-        ({ kind, rev, ownerUserId: owner }) => !isAdminKind(kind) || rev > 0 || admins.has(owner),
+        ({ kind, rev, ownerUserId: owner }) =>
+          !isAdminKind(kind) || rev > 0 || known?.has(owner) === true,
       )
       const unreadable = read.unreadable.filter(wanted).map((row) => ({
         id: row.id,
@@ -148,7 +168,7 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
         ownerUserId: row.ownerUserId,
       }))
       return {
-        rules: shown.map((rule) => viewOf(rule, locale, admins)),
+        rules: shown.map((rule) => viewOf(rule, locale, known)),
         ...(unreadable.length > 0 ? { unreadable } : {}),
       }
     },
@@ -157,7 +177,10 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
       const { ifRev, enabled, delivery, locale = 'en' } = input
       const ref = refOfSave(input)
       if (ref === null) return NOT_FOUND
-      const refusal = await barred(ref, locale)
+      // Off is always taken, for a rule that is there: it can only make it send less.
+      const isOff =
+        !enabled && isAdminKind(ref.kind) && (await kept.get(releaseRuleId(ref))) !== null
+      const refusal = isOff ? null : await barred(ref, locale)
       if (refusal !== null) return refusal
       const parsed = ReleaseConfigSchema.safeParse(input.config, { error: ISSUE_TEXTS[locale] })
       if (!parsed.success) {
@@ -185,9 +208,9 @@ export function createReleaseRuleSource(deps: ReleaseSourceDeps): INotificationS
       if (ref === null) return NOT_FOUND
       const refusal = enabled ? await barred(ref, locale) : null
       if (refusal !== null) return refusal
-      const admins = isAdminKind(ref.kind) ? await administrators() : undefined
       const edited = await kept.change(ref, undefined, ({ config }) => ({ config, enabled }))
-      return { status: edited.status, rule: viewOf(edited.rule, locale, admins) }
+      const known = isAdminKind(ref.kind) ? await admins() : null
+      return { status: edited.status, rule: viewOf(edited.rule, locale, known) }
     },
 
     deleteRule: async ({ id }) =>

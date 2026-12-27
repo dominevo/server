@@ -78,7 +78,10 @@ type BuildInput = TimedSummaryBuildInput<ReleaseRule, ReleaseConfig, MediaPerson
 type Delivery = TimedSummaryDelivery<ReleaseRule, ReleaseConfig, readonly ReleaseMessage[]>
 
 export interface ReleaseProducerDeps extends ReleaseContentDeps {
-  readonly store: Pick<ReleaseRuleStore, 'list' | 'get' | 'note' | 'noteUntil' | 'noteProblems'>
+  readonly store: Pick<
+    ReleaseRuleStore,
+    'list' | 'get' | 'note' | 'noteUntil' | 'noteProblems' | 'moveOn' | 'noteLook'
+  >
   readonly follows: Pick<FollowService, 'heldCalendar'>
   readonly watch: Pick<ReleaseWatch, 'observe' | 'changesOf'>
   readonly health: Pick<LibraryHealthReader, 'read'>

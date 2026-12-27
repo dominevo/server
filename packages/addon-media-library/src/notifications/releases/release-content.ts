@@ -12,7 +12,7 @@ import { type DateChange, idleDaysOf } from './record-kinds.js'
 import { releaseSubjectId } from './release-audience.js'
 import { newsBetween } from './release-dates.js'
 import type { ReleaseWords } from './release-lines.js'
-import type { ProblemsNote, ReleaseRule } from './release-store.js'
+import type { ProblemsNote, ReleaseRule, ReleaseRuleStore } from './release-store.js'
 import { groupReleases, releaseWords } from './release-text.js'
 import type { ReleaseWatch } from './release-watch.js'
 import type { RemindedTitles } from './reminded-titles.js'
@@ -58,6 +58,7 @@ export interface ReleaseContentDeps {
   readonly seesOf: (userId: string) => Promise<SeesTitle>
   /** The titles that person is never told about, by `titleKeyOf`. A throw: could not be read. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
+  readonly store: Pick<ReleaseRuleStore, 'moveOn' | 'noteLook'>
   readonly watch: Pick<ReleaseWatch, 'changesOf'>
   readonly library: WaitingReads
   readonly reminded: Pick<RemindedTitles, 'before'>
@@ -133,7 +134,7 @@ async function comingContent(
 export function targetsByStart(rule: ReleaseRule): ReadonlyMap<number, readonly string[]> {
   const byStart = new Map<number, readonly string[]>()
   for (const id of rule.config.targetIds) {
-    const after = rule.toldUntil?.[id] ?? rule.readySince
+    const after = rule.newsUntil?.[id] ?? rule.readySince
     byStart.set(after, [...(byStart.get(after) ?? []), id])
   }
   return byStart
@@ -255,6 +256,6 @@ export function releaseContent(
   if (kind === 'news') return newsContent(deps, ask)
   if (kind === 'unwatched') return reminderContent(deps, ask)
   if (kind === 'missing') return missingContent(deps, ask)
-  if (kind === 'problems') return problemsContent(ask)
+  if (kind === 'problems') return problemsContent(deps, ask)
   return comingContent(deps, ask, kind)
 }

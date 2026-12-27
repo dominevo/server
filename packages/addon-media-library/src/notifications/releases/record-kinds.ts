@@ -26,6 +26,7 @@ import {
 } from '@dominevo/types'
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
+import { ToldProblemSchema } from '../../library-problems.js'
 import { StoredPosterSchema, TARGETS_MAX } from '../record-kinds.js'
 
 const DAY_MS = 86_400_000
@@ -153,12 +154,24 @@ export const ReleaseRuleBodySchema = z.object({
   readySince: z.number().int(),
   /**
    * `news` and `missing`, by target: up to when it was told what changed, or up to which day of release
-   * what is missing. It starts when the target is chosen or the rule is switched on, and moves only when
-   * the target took a message.
+   * what is missing. It starts when the target is chosen or the rule is switched on, and moves when the
+   * target took a message; for `missing` also when there was nothing to tell it.
    */
-  toldUntil: z.record(z.string(), z.number().int()).optional(),
+  newsUntil: z.record(z.string(), z.number().int()).optional(),
   /** `problems` only, by target: when each problem was last told to it. */
   problemsTold: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
+  /** `problems` only: what the looks of one window saw, so that every try of it tells the same. */
+  problemsLook: z
+    .object({
+      windowEndMs: z.number(),
+      /** The first look. */
+      at: z.number().int(),
+      /** What could not be read then. */
+      keys: z.array(z.string()),
+      /** What the first message said; absent until it is made. */
+      told: z.array(ToldProblemSchema).optional(),
+    })
+    .optional(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   generatedAt: z.number().optional(),

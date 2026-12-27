@@ -215,12 +215,28 @@ describe('what each phone was told', () => {
     const rows = w.records.kind(releaseRecordKinds['release-rules'])
     const row = await rows.get('release-news:ann')
     if (row === null) throw new Error('no rule')
-    const { toldUntil: _none, ...data } = row.data
+    const { newsUntil: _none, ...data } = row.data
     await rows.put({ id: row.id, data })
     await noon(0, () => w.answers(2, 'The Paper Lantern', '2027-05-09'))
     await evening(0)
     await evening(1)
     expect(got).toEqual([`ann-phone: ${MOVED}`])
+  })
+
+  it('a rule stored before keeps up to when each phone was told', async () => {
+    const rows = w.records.kind(releaseRecordKinds['release-rules'])
+    await noon(0, () => w.answers(2, 'The Paper Lantern', '2027-05-09'))
+    const row = await rows.get('release-news:ann')
+    if (row === null) throw new Error('no rule')
+    // By its stored name: renamed, every phone would be told again what it knows.
+    const stored = JSON.stringify({ ...row.data, newsUntil: { 'ann-phone': W0 - MIN } })
+    await rows.put({ id: row.id, data: JSON.parse(stored) })
+    w.made()
+    await evening(0)
+    expect(got).toEqual([])
+    await noon(1, () => w.answers(2, 'The Paper Lantern', '2027-05-10'))
+    await evening(1)
+    expect(got).toHaveLength(1)
   })
 
   it('what is new between a send whose answer was lost and its retry is told the next day', async () => {

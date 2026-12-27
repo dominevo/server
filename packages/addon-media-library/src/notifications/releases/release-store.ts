@@ -57,6 +57,13 @@ export interface ProblemsNote {
   readonly forgetBefore: number
 }
 
+export interface ProblemsSeen {
+  /** Problems that are over: one that comes back is a new one. */
+  readonly solved: readonly string[]
+  /** Absent: as it was. */
+  readonly look?: NonNullable<ReleaseRuleBody['problemsLook']>
+}
+
 export class ReleaseRuleUnreadableError extends Error {
   constructor(readonly ruleId: string) {
     super('the stored release rule cannot be read')
@@ -113,8 +120,8 @@ function baselineOf(kind: ReleaseKind, config: ReleaseConfig, at: number): numbe
 }
 
 /** From when each target is told: one that is added, or a rule that goes on, starts now. */
-function toldUntilOf(from: ReleaseRule, to: ReleaseRuleEdit, at: number): Record<string, number> {
-  const known = goesOn(from, to) ? {} : (from.toldUntil ?? {})
+function newsUntilOf(from: ReleaseRule, to: ReleaseRuleEdit, at: number): Record<string, number> {
+  const known = goesOn(from, to) ? {} : (from.newsUntil ?? {})
   return Object.fromEntries(to.config.targetIds.map((id) => [id, known[id] ?? at]))
 }
 
@@ -190,8 +197,10 @@ export class ReleaseRuleStore {
         readySince: startsAnew(current, { enabled, config }) ? at : current.readySince,
         ...(baseline === null
           ? {}
-          : { toldUntil: toldUntilOf(current, { enabled, config }, baseline) }),
-        ...(goesOn(current, { enabled, config }) ? { problemsTold: undefined } : {}),
+          : { newsUntil: newsUntilOf(current, { enabled, config }, baseline) }),
+        ...(goesOn(current, { enabled, config })
+          ? { problemsTold: undefined, problemsLook: undefined }
+          : {}),
         createdAt: current.rev === 0 ? at : current.createdAt,
         updatedAt: at,
       }
@@ -227,10 +236,42 @@ export class ReleaseRuleStore {
 
   /** That target took what there was up to `until`. */
   noteUntil(id: string, targetId: string, until: number): Promise<void> {
-    return this.noteTarget(id, targetId, ({ toldUntil = {} }) => ({
+    return this.noteTarget(id, targetId, ({ newsUntil = {} }) => ({
       // Never back: the target may have been chosen again since.
-      toldUntil: { ...toldUntil, [targetId]: Math.max(toldUntil[targetId] ?? 0, until) },
+      newsUntil: { ...newsUntil, [targetId]: Math.max(newsUntil[targetId] ?? 0, until) },
     }))
+  }
+
+  /** There was nothing to tell those targets up to `until`: they were sent nothing. */
+  moveOn(id: string, targetIds: readonly string[], until: number): Promise<void> {
+    return this.locked(async () => {
+      const current = await this.get(id)
+      if (current === null) return
+      const known = current.newsUntil ?? {}
+      const moved = targetIds
+        .filter((targetId) => current.config.targetIds.includes(targetId))
+        .map((targetId): [string, number] => [targetId, Math.max(known[targetId] ?? 0, until)])
+      await this.write({ ...current, newsUntil: { ...known, ...Object.fromEntries(moved) } })
+    })
+  }
+
+  /** What a look at the library showed. */
+  noteLook(id: string, { solved, look }: ProblemsSeen): Promise<void> {
+    return this.locked(async () => {
+      const current = await this.get(id)
+      if (current === null) return
+      const problemsTold = Object.fromEntries(
+        Object.entries(current.problemsTold ?? {}).map(([targetId, told]) => [
+          targetId,
+          Object.fromEntries(Object.entries(told).filter(([key]) => !solved.includes(key))),
+        ]),
+      )
+      await this.write({
+        ...current,
+        problemsTold,
+        ...(look === undefined ? {} : { problemsLook: look }),
+      })
+    })
   }
 
   /** That target was told of these problems; what it was told before `forgetBefore` is dropped. */
