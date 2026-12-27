@@ -14,7 +14,7 @@ covers:
   - server/backend/src/api/static/asset-digests.ts
   - packages/system/src/builtins/apps-aggregator/app-asset-stamper.ts
   - scripts/check-viewer-kit-parity.ts
-last-verified: 2026-12-15
+last-verified: 2026-12-27
 ---
 
 # Native apps in the viewer shell
@@ -480,6 +480,17 @@ targets and icons are those of the builtin `native` declarations.
   A typed `outcomeUnknown`, or a call that failed with no typed answer (the host puts a plain `Error` on
   it, nothing tells a refusal from a lost answer), is never retried: the events are read again, the form
   closes so a second Save cannot copy the event again, and a notice says to check both calendars.
+- **Calendar shows the weather** (planning#1660, `weather-context.tsx`, `use-weather-forecast.ts`,
+  `weather-model.ts`, `weather-look.ts`; the hub side is [Weather forecast](weather-forecast.md)). It is offered when
+  the session holds `weather.view` AND `weather-forecast.listPlaces` answers; otherwise there is no Weather section, no
+  icon and no other call, and an older hub looks the same as a person without the permission. The months and the
+  Agenda read the home once per view (`from` / `to`, `hours: 0`), beside the calendar's own reads and never before them;
+  a day the answer does not hold draws nothing. The hours of a day are asked when its sheet opens. The place chosen on
+  the Weather page is kept per hub and person (`useKitStorage('calendar')`, key `weather`), with whether the section was
+  there, so the bar opens with it. Weather is the last section: a viewer whose bar takes four
+  (`KIT_MAX_APP_SECTIONS` absent) leaves it out on a phone, which is why `hostApi` stays 25. Condition, icon and tone
+  come from one table; a condition a newer hub adds is drawn as unknown. The home's position is not edited here: an
+  administrator is sent to the site location in the hub's settings.
 - **Intercom draws a state, not an engine.** The bundle is one screen over `useKitWalkie` (host API
   24): rows, support, registration and the talk phase come from the host, and `press(key)` /
   `release()` are the whole hold-to-talk. The push-kit module, the microphone permission and the audio

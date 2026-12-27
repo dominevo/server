@@ -1,6 +1,6 @@
 ---
 title: Weather forecast
-last-verified: 2026-12-26
+last-verified: 2026-12-27
 applies-to:
   - packages/system/src/builtins/weather-forecast/**
   - packages/types/src/capabilities/weather-forecast.cap.ts
@@ -24,7 +24,8 @@ The hub answers a forecast for the home and for the places people save. It is no
 | `weather-forecast-source` | the hub itself | a collection: one service translated, no state |
 
 The builtin addon `weather-forecast` provides the first two and one source, which needs no key. An
-integration such as `packages/addon-pirate-weather` adds one source per account.
+integration such as `packages/addon-pirate-weather` adds one source per account. The people see it in the
+Calendar app ([Native apps](native-apps.md)).
 
 ## Places
 
