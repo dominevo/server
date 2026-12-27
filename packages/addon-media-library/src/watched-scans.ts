@@ -28,8 +28,8 @@ export function createWatchedScans({
     ...folders,
     sources,
     arrFetch,
-    rescan: () => {
-      scans.start('folder-back')
+    rescan: (reason) => {
+      scans.start(reason)
     },
     now,
     logger,

@@ -30,6 +30,8 @@ import { groupReleases, type ReleaseGroup, releaseLine } from './release-text.js
 /** A phone that was away for longer is told only of the last ones. */
 const MADE_UP_DAYS = 30
 const RETRY_FOLDER_MS = 60 * 60_000
+/** How soon it is looked whether another scan ended. */
+const RETRY_SCAN_MS = 15 * 60_000
 /** A folder that is back is scanned at once; only when that takes this long is somebody told. */
 const SCAN_LATE_MS = 6 * 60 * 60_000
 /** In `problemsTold`: that what is missing cannot be checked. */
@@ -100,14 +102,19 @@ async function blockedContent(
   ask: ReleaseContentAsk,
   look: MissingLook | null,
   block: TitlesBlock,
+  isScanHiccup: boolean,
 ): Promise<ReleaseContent> {
   const { rule, windowEndMs, nowMs } = ask
   const isSame = look?.block?.root === block.root && look.block.why === block.why
   const at = isSame ? look.at : nowMs
   const says = look?.says === undefined ? {} : { says: look.says }
   if (!isSame) await store.noteMissingLook(rule.id, { windowEndMs, at, block, ...says })
-  const why = 'a folder of the library cannot be read, so what is missing is not known'
+  const why = 'not all of the library could be read, so what is missing is not known'
   const lastsMs = block.why === 'unscanned' ? SCAN_LATE_MS : CONFIRM_MS
+  // Another scan has to say the same first, however long that takes.
+  if (look?.says === undefined && isScanHiccup) {
+    return { kind: 'unread', why, retryMs: RETRY_SCAN_MS }
+  }
   if (look?.says === undefined && nowMs - at < lastsMs) {
     return { kind: 'unread', why, retryMs: Math.min(lastsMs, RETRY_FOLDER_MS) }
   }
@@ -120,7 +127,7 @@ async function blockedContent(
 /**
  * The releases that reached the chosen number of days since each phone was last told, or since there was
  * last nothing to tell it. What was already out for longer when the rule was switched on is not told.
- * While a folder cannot be read, which file is missing is not known: that is what the phones are told, at
+ * While a folder or a source cannot be read, which file is missing is not known: that is what the phones are told, at
  * most once a week, and no phone moves.
  */
 export async function missingContent(
@@ -138,8 +145,8 @@ export async function missingContent(
   if (from === undefined || from > to) return nothing('no release reached that many days')
   const look = rule.missingLook?.windowEndMs === windowEndMs ? rule.missingLook : null
   if (look?.says === 'block' && look.block !== null) return blockMessages(ask, look.block)
-  const { titlesBlock } = await health()
-  if (titlesBlock !== null) return blockedContent(deps, ask, look, titlesBlock)
+  const { titlesBlock, isScanHiccup } = await health()
+  if (titlesBlock !== null) return blockedContent(deps, ask, look, titlesBlock, isScanHiccup)
   const sees = await deps.seesOf(rule.ownerUserId)
   const stopped = new Set(await deps.stoppedBy(rule.ownerUserId))
   const missing = (await (await calendar()).missing({ from, to }, sees)).filter(

@@ -234,6 +234,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
           disks: [],
           unknown: [],
           titlesBlock: null,
+          isScanHiccup: false,
           ...world.health(),
         }),
       },

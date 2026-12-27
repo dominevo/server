@@ -7291,17 +7291,26 @@ personal rule, off, every day at 19:00, to the phones the person chose.
   hub cannot tell which ones were in it. Only the folders the scan walks for series and movies count. The
   app of a source names its own files, and a videos folder holds no title: those two are "Library problems"
   only. It is tried again every hour, and no phone moves forward, so nothing is lost.
-- **The phones of the rule are told that it cannot be checked, and which folder is the cause**: after two
+- **The phones of the rule are told that it cannot be checked, and which folder or source is the cause**: after two
   looks 5 minutes apart, at most once in 7 days per phone (`problemsTold`, key `check`). The summary of the
   rule says it too, as of its last look (`missingLook`). One evening says the line or the list, never both:
   a later try may answer for a message that arrived. What is missing is told the evening after the folder is back.
 - **A folder that is back is not known until a scan has read it**: a scan while it was away took its titles
   out of the library. A scan is asked for at once, and only one that began later and read every folder
-  counts (`ScanReport.folders`). When that takes 6 hours, the line says so.
+  counts (`ScanReport.folders`). When that takes 6 hours, the line says so. A videos folder, and a folder
+  inside one of the library that made the last scan fail, ask for a scan the same way.
 - **After a scan that could not read every folder, no title is called missing either**, until one does
   (`lastScan` in the kept state). One folder, or subfolder, that cannot be read makes the scan drop all it
   found, also in the others, so a new file is on the disk and not in the library. The line names the folder
   the scan could not read, a videos folder too.
+- **Nor after a scan that a source did not answer** (`ScanReading.unread`): the app of the series or of the
+  movies refused, or answered nothing while the library holds its titles, or a metadata provider failed for
+  a title that has no TMDB id yet, whose file is then not known as that of the followed title. Only a source
+  that is on counts, and the line names it.
+- **What one scan could not read blocks at once and is told later**: only when the next scan could not read
+  the same (`isScanHiccup`, `lastScan.isRepeated`). A scan a returning folder asked for does not count as
+  the next one. Where no timer rescans, a look asks for another scan 6 hours after one that did not read
+  everything, so the block ends or is told there too.
 - **The library is looked at when the message is due**, not watched (`library-health.ts`): the two sources
   that are on, each folder they and the folder list name, and the room on each disk. Room that could not
   be measured is logged and is never "full".

@@ -18,24 +18,51 @@ export type LibraryProblem = z.infer<typeof LibraryProblemSchema>
 /**
  * Why what the library lacks is not known. `unscanned`: the folder is back, and no scan has read it since.
  * `unwalked`: the last scan could not read all of it, and so kept nothing it found in any folder.
+ * `failed`: that scan failed as a whole. The last three: it read the folders, but not a source it asks.
  */
 export const TitlesBlockSchema = z.object({
-  /** `null` only for `failed`: the last scan failed as a whole. */
+  /** `null` where it is not one folder. */
   root: z.string().nullable(),
-  why: z.enum(['unreadable', 'gone', 'empty', 'unscanned', 'unwalked', 'failed']),
+  why: z.enum([
+    'unreadable',
+    'gone',
+    'empty',
+    'unscanned',
+    'unwalked',
+    'failed',
+    'seriesUnread',
+    'moviesUnread',
+    'titlesUnnamed',
+  ]),
 })
 export type TitlesBlock = z.infer<typeof TitlesBlockSchema>
 
 /**
  * Whether a scan read every folder it walks. `unread`: not all of `root`, and then nothing found in any
- * folder was kept. `failed`: the scan failed as a whole.
+ * folder was kept; `dir` is the first one that failed, `root` itself or one inside it. `failed`: the
+ * scan failed as a whole.
  */
 export const ScanFoldersSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('read') }),
-  z.object({ kind: z.literal('unread'), root: z.string() }),
+  z.object({ kind: z.literal('unread'), root: z.string(), dir: z.string() }),
   z.object({ kind: z.literal('failed') }),
 ])
 export type ScanFolders = z.infer<typeof ScanFoldersSchema>
+
+/**
+ * What a scan asks beside the folders. `metadata`: a service that names the titles did not answer for one
+ * that has no id yet, so a file of a followed title may not be known as its own.
+ */
+export const ScanSourceSchema = z.enum(['series', 'movies', 'metadata'])
+export type ScanSource = z.infer<typeof ScanSourceSchema>
+
+/** What a scan could read. */
+export const ScanReadingSchema = z.object({
+  folders: ScanFoldersSchema,
+  /** Asked, and with no answer the scan could use. */
+  unread: z.array(ScanSourceSchema).readonly(),
+})
+export type ScanReading = z.infer<typeof ScanReadingSchema>
 
 /** One disk, named by the first folder of the library that is on it. */
 export const LibraryDiskSchema = z.object({

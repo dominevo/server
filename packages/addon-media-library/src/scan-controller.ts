@@ -1,14 +1,17 @@
 import type { IScopedLogger, MediaScanStatus } from '@dominevo/types'
-import type { ScanFolders } from './library-problems.js'
+import type { ScanReading } from './library-problems.js'
 import { type ScanCounts, type ScanDeps, scanLibrary } from './scanner.js'
 import type { ResolvedSources } from './settings.js'
 
+/** `folder-back`: a folder can be read again. `retry`: the last scan is old and did not read everything. */
+export type ScanReason = 'timer' | 'manual' | 'boot' | 'settings' | 'folder-back' | 'retry'
+
 /** What a finished scan tells the work that follows it. */
-export interface ScanReport {
+export interface ScanReport extends ScanReading {
   readonly startedAt: number
+  readonly reason: ScanReason
   /** Items with no row before this scan: new to the library, whatever date their source gives them. */
   readonly inserted: ReadonlySet<string>
-  readonly folders: ScanFolders
 }
 
 /** Runs scans one at a time: a second request while one runs is answered "already running", never queued. */
@@ -41,21 +44,21 @@ export class ScanController {
   }
 
   /** Begin a scan in the background. `false` when one is already running. */
-  start(reason: 'timer' | 'manual' | 'boot' | 'settings' | 'folder-back'): boolean {
+  start(reason: ScanReason): boolean {
     if (this.running) return false
     this.running = true
     this.startedAt = this.deps.now()
     this.inserted = new Set()
     this.logger.info('scan started', { meta: { reason } })
     void this.deps.audit?.record({ action: 'scan-started', outcome: 'ok', detail: { reason } })
-    void this.run()
+    void this.run(reason)
     return true
   }
 
-  private async run(): Promise<void> {
+  private async run(reason: ScanReason): Promise<void> {
     let counts: ScanCounts | null = null
     let failure: string | null = null
-    let folders: ScanFolders = { kind: 'failed' }
+    let reading: ScanReading = { folders: { kind: 'failed' }, unread: [] }
     try {
       const inserted = this.inserted
       this.last = await scanLibrary(
@@ -65,8 +68,8 @@ export class ScanController {
           onCounts: (c) => {
             counts = c
           },
-          onFolders: (unread) => {
-            folders = unread === null ? { kind: 'read' } : { kind: 'unread', root: unread }
+          onRead: (read) => {
+            reading = read
           },
         },
         await this.sources(),
@@ -96,7 +99,8 @@ export class ScanController {
       },
     })
     try {
-      await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted, folders })
+      const { startedAt, inserted } = this
+      await this.afterScan({ startedAt, reason, inserted, ...reading })
     } catch (error) {
       this.logger.warn('after-scan work failed', {
         meta: { error: String(error) },

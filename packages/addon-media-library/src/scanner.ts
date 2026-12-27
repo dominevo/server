@@ -30,6 +30,7 @@ import {
   type FileRow,
   type ItemRow,
 } from './rows.js'
+import type { ScanFolders, ScanReading, ScanSource } from './library-problems.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
 
 export interface FileStat {
@@ -71,8 +72,8 @@ export interface ScanDeps {
   readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
   /** Told, once the scan finished normally, what it changed: the finish row of the audit record carries it. */
   readonly onCounts?: (counts: ScanCounts) => void
-  /** Told, once the scan finished normally, the first folder it could not read all of; `null`: none. */
-  readonly onFolders?: (unread: string | null) => void
+  /** Told, once the scan finished normally, what it could not read. */
+  readonly onRead?: (reading: ScanReading) => void
   /** The audit record: probe failures, prunes and identify outcomes land here. None by default. */
   readonly audit?: AuditWriter
   /** Reads sidecar files; the real disk by default. */
@@ -270,6 +271,14 @@ function movieItems(movies: readonly ArrMovie[], source: ArrSourceSettings): New
   )
 }
 
+interface UnreadFolder {
+  readonly root: string
+  readonly dir: string
+}
+
+/** `distrusted`: an empty answer from a source the library holds items of. */
+type HarvestEnd = 'read' | 'distrusted' | 'failed'
+
 /** One scan: gather the catalogue, reconcile it, probe what changed, prune what vanished. */
 export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Promise<ScanOutcome> {
   const { db, logger } = deps
@@ -293,7 +302,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const countOf = (sourceId: string): number =>
     [...existingItems.values()].filter((item) => item.sourceId === sourceId).length
 
-  const harvest = async (sourceId: string, read: () => Promise<NewItem[]>): Promise<boolean> => {
+  const harvest = async (sourceId: string, read: () => Promise<NewItem[]>): Promise<HarvestEnd> => {
     try {
       const items = await read()
       const before = countOf(sourceId)
@@ -307,7 +316,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         )
       }
       harvests.push({ sourceId, trusted: !suspicious, items })
-      return true
+      return suspicious ? 'distrusted' : 'read'
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       errors.push(`${sourceId}: ${message}`)
@@ -315,21 +324,24 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         meta: { sourceId, error: message },
       })
       harvests.push({ sourceId, trusted: false, items: [] })
-      return false
+      return 'failed'
     }
   }
 
+  const unread = new Set<ScanSource>()
   if (sources.series !== null) {
     const source = sources.series
-    await harvest(ARR_SERIES, async () =>
+    const end = await harvest(ARR_SERIES, async () =>
       seriesItems(await fetchArrSeries(source, deps.arrFetch), source),
     )
+    if (end !== 'read') unread.add('series')
   }
   if (sources.movies !== null) {
     const source = sources.movies
-    await harvest(ARR_MOVIES, async () =>
+    const end = await harvest(ARR_MOVIES, async () =>
       movieItems(await fetchArrMovies(source, deps.arrFetch), source),
     )
+    if (end !== 'read') unread.add('movies')
   }
 
   const claimed = new Set(
@@ -364,14 +376,14 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   ]
   const folderItemPins = new Map<string, PinnedIds>()
   const manualFolderPins = new Set<string>()
-  let unreadFolder: string | null = null
+  let folders: ScanFolders = { kind: 'read' }
   if (walkRoots.length > 0) {
     const folderPins = await loadFolderPins(db, (message) =>
       logger.warn(`dropped a folder pin: ${message}`),
     )
-    let failed: string | null = null
+    const failed: UnreadFolder[] = []
     let walking = ''
-    const isRead = await harvest(FOLDER, async () => {
+    const end = await harvest(FOLDER, async () => {
       const found: NewItem[] = []
       let allComplete = true
       const videoFiles: VideoRootFiles[] = []
@@ -380,7 +392,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         const walked = await deps.walk(root)
         if (!walked.complete) {
           allComplete = false
-          failed ??= root
+          failed.push({ root, dir: walked.unreadable[0]?.dir ?? root })
           for (const dir of walked.unreadable) {
             logger.warn('folder not readable: nothing of this source is pruned', {
               meta: { root, dir: dir.dir, reason: dir.reason },
@@ -438,7 +450,9 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       if (!allComplete) throw new Error('a folder root could not be read')
       return dedupe(found)
     })
-    if (!isRead) unreadFolder = failed ?? walking
+    if (end === 'failed') {
+      folders = { kind: 'unread', ...(failed[0] ?? { root: walking, dir: walking }) }
+    }
   }
 
   // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
@@ -459,6 +473,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     }
   }
   const language = (await deps.language?.()) ?? 'en'
+  const unnamed: string[] = []
   for (const [index, entry] of harvests.entries()) {
     try {
       const online = onlineProviders(deps, sources, language)
@@ -472,16 +487,25 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         pins,
         audit: deps.audit,
         checkpoint: () => saveMatches(MATCH_FLUSH_EVERY),
+        onUnnamed: ({ id }) => unnamed.push(id),
       })
       harvests[index] = { ...entry, items }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       errors.push(`${entry.sourceId} metadata: ${message}`)
+      unread.add('metadata')
       logger.error('metadata step failed: the items keep what their source said', {
         meta: { sourceId: entry.sourceId, error: message },
       })
     }
     await saveMatches(1)
+  }
+
+  if (unnamed.length > 0) {
+    unread.add('metadata')
+    logger.warn('titles without an id: a metadata provider did not answer for them', {
+      meta: { items: unnamed.length },
+    })
   }
 
   // Items: keep the first time the library saw one, stamp the scan that saw it now.
@@ -713,7 +737,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
 
   outcome.items = seenIds.size
-  deps.onFolders?.(unreadFolder)
+  deps.onRead?.({ folders, unread: [...unread] })
   deps.onCounts?.({
     added: inserted.length,
     updated: writes.length - inserted.length,

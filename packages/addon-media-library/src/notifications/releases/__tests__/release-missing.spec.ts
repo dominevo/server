@@ -198,6 +198,34 @@ it('a scan that failed as a whole is said without a folder', async () => {
   expect(bodies()).toEqual(['The last scan of the library failed'])
 })
 
+it.each([
+  ['unwalked', '/films', 'The last scan could not read all of the folder /films'],
+  ['seriesUnread', null, 'The last scan could not read the list of the series from their source'],
+  ['titlesUnnamed', null, expect.stringContaining('could not identify every title')],
+] as const)('what one scan could not read is told once another could not either: %s', async (why, root, line) => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  const of = (isScanHiccup: boolean) => () => ({ titlesBlock: { root, why }, isScanHiccup })
+  w.health = of(true)
+  await lookedTwice(1)
+  await w.tickAt(W0 + DAY + 70 * MIN)
+  expect(w.raised).toEqual([])
+  w.health = of(false)
+  await w.tickAt(W0 + DAY + 90 * MIN)
+  expect(bodies()).toEqual([line])
+})
+
+it('what the next scan can read is told as nothing but what is missing', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  w.health = () => ({ titlesBlock: { root: null, why: 'moviesUnread' }, isScanHiccup: true })
+  await lookedTwice(1)
+  expect(w.raised).toEqual([])
+  w.health = () => ({})
+  await w.tickAt(W0 + DAY + 70 * MIN)
+  expect(bodies()).toEqual([HARBOUR])
+})
+
 it('a folder that is read at the second look is no news, and what is missing is told', async () => {
   await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
   await w.save('missing', 'ann')

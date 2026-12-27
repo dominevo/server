@@ -89,7 +89,7 @@ describe('scanLibrary over the real SQLite store', () => {
       )
       controller.start('manual')
     })
-    const unread = { kind: 'unread', root: '/mnt/other' }
+    const unread = { kind: 'unread', root: '/mnt/other', dir: '/mnt/other' }
     expect(report.folders).toEqual(complete ? { kind: 'read' } : unread)
   })
 

@@ -12,11 +12,12 @@ import type { ArrFetch } from './arr-client.js'
 import {
   type LibraryDisk,
   type LibraryProblem,
-  type ScanFolders,
-  ScanFoldersSchema,
+  type ScanReading,
+  ScanReadingSchema,
+  type ScanSource,
   type TitlesBlock,
 } from './library-problems.js'
-import type { ScanReport } from './scan-controller.js'
+import type { ScanReason, ScanReport } from './scan-controller.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
 
 /** Where the addon keeps which disk each folder was on. */
@@ -27,6 +28,8 @@ const LOOK_LIMIT_MS = 15_000
 const SAME_SIZE = 0.05
 /** After this long an empty folder is taken as it is: it does not keep "missing" from being told. */
 const EMPTY_BLOCKS_MS = 6 * 86_400_000
+/** A scan that could not read everything is not the last word for longer, also where no timer rescans. */
+const RETRY_SCAN_MS = 6 * 60 * 60_000
 
 export interface LibraryHealth {
   readonly problems: readonly LibraryProblem[]
@@ -34,8 +37,10 @@ export interface LibraryHealth {
   readonly disks: readonly LibraryDisk[]
   /** Folders that were not looked at: whether they can be read is not known. */
   readonly unknown: readonly string[]
-  /** The folder that keeps what is missing from being known; `null`: it is known. */
+  /** What keeps what is missing from being known; `null`: it is known. */
   readonly titlesBlock: TitlesBlock | null
+  /** The block is what one scan alone could not read: the next one may. */
+  readonly isScanHiccup: boolean
 }
 
 export interface FolderLook {
@@ -56,10 +61,19 @@ const FilledFolderSchema = z.object({
 })
 type FilledFolder = z.infer<typeof FilledFolderSchema>
 
+const LastScanSchema = ScanReadingSchema.extend({
+  startedAt: z.number(),
+  /** The scan before could not read the same. */
+  isRepeated: z.boolean(),
+  /** The folder it could not read, inside one of the library, still could not be when last looked at. */
+  isDirAway: z.boolean(),
+})
+type LastScan = z.infer<typeof LastScanSchema>
+
 export const FilledFoldersSchema = z.object({
   folders: z.record(z.string(), FilledFolderSchema),
   /** What the last scan could read; `null`: none ended yet. */
-  lastScan: ScanFoldersSchema.nullable(),
+  lastScan: LastScanSchema.nullable(),
 })
 export type FilledFolders = z.infer<typeof FilledFoldersSchema>
 
@@ -79,8 +93,8 @@ export interface LibraryHealthDeps {
   /** A throw: the folder cannot be read. */
   readonly look: (root: string) => Promise<FolderLook>
   readonly filled: FilledFoldersState
-  /** Asks for a scan: a folder is back. */
-  readonly rescan: () => void
+  /** Asks for a scan. */
+  readonly rescan: (reason: Extract<ScanReason, 'folder-back' | 'retry'>) => void
   readonly now: () => number
   readonly logger: IScopedLogger
   /** Rejects after the limit; the spec's own clock. */
@@ -92,10 +106,12 @@ type FolderState =
   | { readonly kind: 'problem'; readonly why: 'unreadable' | 'gone' | 'empty' }
   | { readonly kind: 'unknown' }
 
-/** `titles`: walked by the scan for series and movies. That of an app is not: the app names its files. */
-type FolderUse = 'titles' | 'other'
+/** `titles`: walked by the scan for series and movies. That of an app is not walked: the app names its files. */
+type FolderUse = 'titles' | 'videos' | 'app'
+/** Folders whose looks wait for each other. */
+type LookLane = 'titles' | 'other'
 
-type ScanDone = Pick<ScanReport, 'startedAt' | 'folders'>
+type ScanDone = Omit<ScanReport, 'inserted'>
 
 interface FolderRef {
   readonly root: string
@@ -120,11 +136,13 @@ function foldersOf({
 }: HealthSources): readonly FolderRef[] {
   const mapped = [series, movies].map((source) => source?.pathTo || source?.pathFrom || '')
   // One in both lists is walked as videos.
-  const titles = distinct(folderRoots).filter((root) => !distinct(videoRoots).includes(root))
-  const others = distinct([...mapped, ...videoRoots]).filter((root) => !titles.includes(root))
+  const videos = distinct(videoRoots)
+  const titles = distinct(folderRoots).filter((root) => !videos.includes(root))
+  const useOf = (root: string): FolderUse => (videos.includes(root) ? 'videos' : 'app')
+  const others = distinct([...mapped, ...videos]).filter((root) => !titles.includes(root))
   return [
     ...titles.map((root): FolderRef => ({ root, use: 'titles' })),
-    ...others.map((root): FolderRef => ({ root, use: 'other' })),
+    ...others.map((root): FolderRef => ({ root, use: useOf(root) })),
   ]
 }
 
@@ -164,13 +182,44 @@ function emptyOn(
   return device === look.device ? 'same' : 'empty'
 }
 
+const SOURCE_BLOCKS: Readonly<Record<ScanSource, TitlesBlock['why']>> = {
+  series: 'seriesUnread',
+  movies: 'moviesUnread',
+  metadata: 'titlesUnnamed',
+}
+
+/** What a scan did not read, of what may hold a title: the folders first, then a source that is still on. */
+function scanBlockOf(scan: ScanReading | null, sources: HealthSources): TitlesBlock | null {
+  if (scan === null) return null
+  if (scan.folders.kind === 'failed') return { root: null, why: 'failed' }
+  const hasTitles = foldersOf(sources).some(({ use }) => use === 'titles')
+  if (scan.folders.kind === 'unread' && hasTitles) {
+    return { root: scan.folders.root, why: 'unwalked' }
+  }
+  const source = scan.unread.find((name) => name === 'metadata' || sources[name] !== null)
+  return source === undefined ? null : { root: null, why: SOURCE_BLOCKS[source] }
+}
+
+/** The scan as it is kept. Only one that was not asked for by a folder can say that the trouble stays. */
+function lastScanOf(
+  { startedAt, reason, folders, unread }: ScanDone,
+  before: LastScan | null,
+  sources: HealthSources,
+): LastScan {
+  const block = scanBlockOf({ folders, unread }, sources)
+  const last = scanBlockOf(before, sources)
+  const isSame = block !== null && block.why === last?.why && block.root === last.root
+  const isRepeated = isSame && (before?.isRepeated === true || reason !== 'folder-back')
+  return { startedAt, folders, unread, isRepeated, isDirAway: false }
+}
+
 /**
- * What keeps the titles from being known: a folder that is away now, before a scan that could not read
- * every folder (one of them stops the reading of them all), before a folder that is back.
+ * What keeps the titles from being known: a folder that is away now, before what the last scan could not
+ * read (one folder stops the reading of them all), before a folder that is back.
  */
 function titlesBlockOf(
   folders: readonly Folder[],
-  lastScan: ScanFolders | null,
+  scanBlock: TitlesBlock | null,
   nowMs: number,
 ): TitlesBlock | null {
   const titles = folders.filter(({ use }) => use === 'titles')
@@ -179,10 +228,7 @@ function titlesBlockOf(
     if (state.why !== 'empty') return { root, why: state.why }
     if (nowMs - (kept.emptySince ?? nowMs) < EMPTY_BLOCKS_MS) return { root, why: 'empty' }
   }
-  if (lastScan?.kind === 'failed') return { root: null, why: 'failed' }
-  if (lastScan?.kind === 'unread' && titles.length > 0) {
-    return { root: lastScan.root, why: 'unwalked' }
-  }
+  if (scanBlock !== null) return scanBlock
   for (const { root, state, kept } of titles) {
     if (state.kind === 'unknown') return { root, why: 'unreadable' }
     if (state.kind === 'read' && typeof kept.back === 'number') return { root, why: 'unscanned' }
@@ -193,9 +239,9 @@ function titlesBlockOf(
 export class LibraryHealthReader {
   /**
    * The folder whose look never answered: it holds a thread of the process until it does, and no other
-   * of its use is looked at. One per use, so that a videos folder does not hide the titles.
+   * of its lane is looked at. Two lanes, so that a videos folder does not hide the titles.
    */
-  private readonly hung = new Map<FolderUse, string>()
+  private readonly hung = new Map<LookLane, string>()
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly deps: LibraryHealthDeps) {}
@@ -218,11 +264,15 @@ export class LibraryHealthReader {
       const problems = folders.flatMap(({ root, state }): readonly LibraryProblem[] =>
         state.kind === 'problem' ? [{ kind: 'folder', root, why: state.why }] : [],
       )
+      const scanBlock = scanBlockOf(lastScan, sources)
+      const titlesBlock = titlesBlockOf(folders, scanBlock, this.deps.now())
       return {
         problems: [...seriesFails, ...moviesFails, ...problems],
         disks: [...disks.values()],
         unknown: folders.filter(({ state }) => state.kind === 'unknown').map(({ root }) => root),
-        titlesBlock: titlesBlockOf(folders, lastScan, this.deps.now()),
+        titlesBlock,
+        isScanHiccup:
+          titlesBlock !== null && titlesBlock === scanBlock && lastScan?.isRepeated === false,
       }
     })
   }
@@ -260,7 +310,7 @@ export class LibraryHealthReader {
   private async folders(
     sources: HealthSources,
     scan: ScanDone | null = null,
-  ): Promise<{ readonly folders: readonly Folder[]; readonly lastScan: ScanFolders | null }> {
+  ): Promise<{ readonly folders: readonly Folder[]; readonly lastScan: LastScan | null }> {
     const { filled: store, rescan } = this.deps
     const before = await store.get()
     const filled = before.folders
@@ -275,14 +325,32 @@ export class LibraryHealthReader {
         Object.keys(folder.kept).length === 0 ? [] : [[folder.root, folder.kept]],
       ),
     )
-    const lastScan = scan?.folders ?? before.lastScan
+    const known = scan === null ? before.lastScan : lastScanOf(scan, before.lastScan, sources)
+    const lastScan = known === null ? null : await this.withDir(known, folders)
     const next: FilledFolders = { folders: kept, lastScan }
     if (JSON.stringify(next) !== JSON.stringify(before)) await store.set(next)
     // Not after a scan that could not read the folders: the next one would be asked for at once, for ever.
     const isOwed = ({ root, kept: { back } }: Folder): boolean =>
       typeof back === 'number' && (scan?.folders.kind === 'read' || filled[root]?.back === null)
-    if (folders.some(isOwed)) rescan()
+    const isDirBack = scan === null && known?.isDirAway === true && lastScan?.isDirAway === false
+    if (isDirBack || folders.some(isOwed)) rescan('folder-back')
+    else if (lastScan !== null && this.isRetryDue(lastScan)) rescan('retry')
     return { folders, lastScan }
+  }
+
+  /** The scan, with whether the folder it could not read inside one of the library still cannot be. */
+  private async withDir(scan: LastScan, folders: readonly Folder[]): Promise<LastScan> {
+    if (scan.folders.kind !== 'unread' || scan.folders.dir === scan.folders.root) return scan
+    const { root, dir } = scan.folders
+    const holder = folders.find((folder) => folder.root === root)
+    if (holder?.state.kind !== 'read') return scan
+    const { kind } = await this.folder({ root: dir, use: holder.use }, undefined)
+    return kind === 'unknown' ? scan : { ...scan, isDirAway: kind === 'problem' }
+  }
+
+  private isRetryDue({ startedAt, folders, unread }: LastScan): boolean {
+    const isWhole = folders.kind === 'read' && unread.length === 0
+    return !isWhole && this.deps.now() - startedAt >= RETRY_SCAN_MS
   }
 
   private keptOf(
@@ -298,7 +366,7 @@ export class LibraryHealthReader {
       return {
         ...disk,
         ...(state.why === 'empty' ? { emptySince: last.emptySince ?? nowMs } : {}),
-        ...(use === 'titles' ? { back: null } : {}),
+        ...(use === 'app' ? {} : { back: null }),
       }
     }
     const { isEmpty, device, room } = state.look
@@ -312,7 +380,8 @@ export class LibraryHealthReader {
   }
 
   private async folder({ root, use }: FolderRef, last: FilledFolder['disk']): Promise<FolderState> {
-    const hung = this.hung.get(use)
+    const lane: LookLane = use === 'titles' ? 'titles' : 'other'
+    const hung = this.hung.get(lane)
     if (hung !== undefined) {
       if (hung === root) return { kind: 'problem', why: 'unreadable' }
       this.said('a folder is not looked at while another one hangs', { root, hung })
@@ -327,7 +396,7 @@ export class LibraryHealthReader {
       look = await (this.deps.limit ?? withinLimit)(running)
     } catch (error: unknown) {
       this.said('a folder cannot be read', { root, error: errMsg(error) })
-      if (!answered) this.waitFor({ root, use }, running)
+      if (!answered) this.waitFor(lane, root, running)
       return { kind: 'problem', why: 'unreadable' }
     }
     const why = look.isEmpty && last !== undefined ? emptyOn(last, look) : 'same'
@@ -339,10 +408,10 @@ export class LibraryHealthReader {
     return { kind: 'read', look }
   }
 
-  private waitFor({ root, use }: FolderRef, running: Promise<FolderLook>): void {
-    this.hung.set(use, root)
+  private waitFor(lane: LookLane, root: string, running: Promise<FolderLook>): void {
+    this.hung.set(lane, root)
     const free = (): void => {
-      this.hung.delete(use)
+      this.hung.delete(lane)
     }
     running.then(free, free)
   }

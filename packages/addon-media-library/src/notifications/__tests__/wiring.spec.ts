@@ -92,7 +92,15 @@ describe('the titles a form offers and a save takes', () => {
         datedFollows: async () => [],
         copiesOf: async () => [],
       },
-      health: { read: async () => ({ problems: [], disks: [], unknown: [], titlesBlock: null }) },
+      health: {
+        read: async () => ({
+          problems: [],
+          disks: [],
+          unknown: [],
+          titlesBlock: null,
+          isScanHiccup: false,
+        }),
+      },
       loadPoster: async () => null,
       peerBytes: undefined,
       artifacts: {

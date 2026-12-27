@@ -3,8 +3,8 @@
  * asked again for a day, and what waits is told once when the check is there.
  */
 import {
-  instanceApiOverTargets,
   type IScopedLogger,
+  instanceApiOverTargets,
   type NotificationRaiseInput,
   NotificationRaiseInputSchema,
   type NotificationSendSupport,
@@ -91,7 +91,15 @@ async function setUp(): Promise<void> {
       datedFollows: async () => [],
       copiesOf: async () => [],
     },
-    health: { read: async () => ({ problems: [], disks: [], unknown: [], titlesBlock: null }) },
+    health: {
+      read: async () => ({
+        problems: [],
+        disks: [],
+        unknown: [],
+        titlesBlock: null,
+        isScanHiccup: false,
+      }),
+    },
     loadPoster: async () => null,
     peerBytes: undefined,
     artifacts: {

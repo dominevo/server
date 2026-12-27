@@ -44,6 +44,8 @@ export interface EnrichDeps {
   readonly audit?: AuditWriter
   /** Called after each item: the scan saves the matches found so far, so a crash keeps them. */
   readonly checkpoint?: () => Promise<void>
+  /** Told of a series or movie left without a TMDB id by a provider that did not answer. Must not throw. */
+  readonly onUnnamed?: (item: NewItem) => void
   /** The language of the base text a translating provider answers; part of its cache keys. */
   readonly language?: string
 }
@@ -165,6 +167,8 @@ class Enricher {
   private readonly failures = new Map<string, number>()
   private readonly seriesMatch = new Map<string, ProviderMatch | null>()
   private readonly matches = new Map<string, Promise<ProviderMatch | null>>()
+  /** The items a provider was to be asked about and gave no answer for, not even an old one. */
+  private readonly unanswered = new Set<string>()
 
   constructor(
     private readonly steps: readonly MetadataStep[],
@@ -351,7 +355,10 @@ class Enricher {
     if (entry !== null && !this.predatesAnswers(provider, key, entry)) return known
     const pending = this.matches.get(key)
     if (pending !== undefined) return pending
-    if (this.paused(provider.id)) return known
+    if (this.paused(provider.id)) {
+      if (known === null) this.unanswered.add(item.id)
+      return known
+    }
     const run = (async (): Promise<ProviderMatch | null> => {
       try {
         const match = await ask()
@@ -361,6 +368,7 @@ class Enricher {
       } catch (error) {
         this.failed(provider.id, item.id, error)
         this.noteIdentifyFailed(item, provider.id, mode, error)
+        if (known === null) this.unanswered.add(item.id)
         return known
       }
     })()
@@ -615,6 +623,9 @@ class Enricher {
     acc = fill(acc, await this.askAgainByIds(item, acc))
     acc = fill(acc, fileLayer(item))
     const title = acc.title ?? item.title
+    if (item.kind !== 'episode' && acc.tmdbId === null && this.unanswered.has(item.id)) {
+      this.deps.onUnnamed?.(item)
+    }
     return {
       ...item,
       title,
