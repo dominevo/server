@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import en from '../../../../i18n/en.json'
 import it_ from '../../../../i18n/it.json'
-import { CONDITION_KEYS, chanceTone, weatherLook } from '../weather-look.js'
+import { CONDITION_KEYS, chanceTone, conditionKey, weatherLook } from '../weather-look.js'
 import type { WeatherCondition } from '../weather-types.js'
 
 const CONDITIONS: readonly WeatherCondition[] = [
@@ -54,6 +54,12 @@ describe('weatherLook', () => {
     expect(chanceTone('thunderstorm', 85)).toBe('info')
     expect(chanceTone('cloudy', 20)).toBe('foregroundMuted')
     expect(chanceTone('rain', null)).toBe('foregroundMuted')
+  })
+  it('a condition added by a newer hub is one not said, never a crash', () => {
+    const newer: WeatherCondition = JSON.parse('"sandstorm"')
+    expect(weatherLook(newer, true)).toBeNull()
+    expect(chanceTone(newer, 40)).toBe('foregroundMuted')
+    expect(conditionKey(newer)).toBe(CONDITION_KEYS.unknown)
   })
   it('every condition has a word in both languages', () => {
     for (const condition of CONDITIONS) {

@@ -9,7 +9,7 @@ import { ICON, SPACING, TABULAR, TYPOGRAPHY } from './tokens.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { WeatherIcon } from './WeatherIcon.js'
 import { dateTitle, degrees } from './weather-format.js'
-import { CONDITION_KEYS } from './weather-look.js'
+import { conditionKey } from './weather-look.js'
 import type { WeatherDay } from './weather-types.js'
 
 export interface DayWeatherProps {
@@ -30,7 +30,7 @@ export function DayWeather({ day, locale, onOpen }: DayWeatherProps): React.JSX.
       accessibilityRole="button"
       accessibilityLabel={t('v2.calendarApp.weather.open', {
         day: dateTitle(day.date, locale),
-        condition: t(CONDITION_KEYS[day.condition]),
+        condition: t(conditionKey(day.condition)),
         low,
         high,
       })}

@@ -16,7 +16,7 @@ import { WeatherIcon } from './WeatherIcon.js'
 import { WeatherProblem } from './WeatherProblem.js'
 import { WeatherStaleLine } from './WeatherStaleLine.js'
 import { dateTitle, degrees, hourInZone } from './weather-format.js'
-import { CONDITION_KEYS } from './weather-look.js'
+import { conditionKey } from './weather-look.js'
 import { placeName, updatedText } from './weather-messages.js'
 import { dateOfDay, hoursNeeded, hoursOfDate, staleOf, valuesEndMs } from './weather-model.js'
 import type { WeatherDay, WeatherReady } from './weather-types.js'
@@ -140,7 +140,7 @@ function DaySummary({ day, place, locale }: DaySummaryProps): React.JSX.Element 
       )}
       <View style={styles.words}>
         <Text style={[styles.condition, { color: colors.foreground }]}>
-          {t(CONDITION_KEYS[day.condition])}
+          {t(conditionKey(day.condition))}
         </Text>
         <Text style={[styles.place, { color: colors.foregroundMuted }]} numberOfLines={1}>
           {place}

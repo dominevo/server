@@ -18,7 +18,7 @@ import { DayWeather } from './DayWeather.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
 import { WeatherCreditLine } from './WeatherCreditLine.js'
 import { WeatherIcon } from './WeatherIcon.js'
-import { CONDITION_KEYS } from './weather-look.js'
+import { conditionKey } from './weather-look.js'
 import { dateOfDay } from './weather-model.js'
 
 export interface MonthViewProps {
@@ -94,7 +94,7 @@ export function MonthView({
                       ? title
                       : t('v2.calendarApp.weather.dayLabel', {
                           day: title,
-                          condition: t(CONDITION_KEYS[sky.condition]),
+                          condition: t(conditionKey(sky.condition)),
                         })
                   }
                   onPress={() => onSelectDay(cell.dayMs)}

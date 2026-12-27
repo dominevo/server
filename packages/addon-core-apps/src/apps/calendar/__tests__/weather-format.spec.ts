@@ -23,6 +23,7 @@ describe('weather numbers', () => {
   })
   it('zero is a value, and never minus zero', () => {
     expect(degrees(-0.3, 'it')).toBe('0°')
+    expect(degrees(-2.4, 'it')).toBe('\u22122°')
     expect(percent(0, 'it')).toBe('0 %')
   })
   it('wind is stored in metres per second and read in km/h', () => {

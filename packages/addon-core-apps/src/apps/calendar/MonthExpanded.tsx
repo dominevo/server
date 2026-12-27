@@ -24,7 +24,7 @@ import { EventChip } from './EventChip.js'
 import type { CalendarWeather } from './use-weather-forecast.js'
 import { WeatherCreditLine } from './WeatherCreditLine.js'
 import { WeatherIcon } from './WeatherIcon.js'
-import { CONDITION_KEYS } from './weather-look.js'
+import { conditionKey } from './weather-look.js'
 import { dateOfDay } from './weather-model.js'
 
 /** The size of the sky beside a day's number. */
@@ -82,7 +82,7 @@ export function MonthExpanded({
                   ? dayTitle(cell.dayMs, locale)
                   : t('v2.calendarApp.weather.dayLabel', {
                       day: dayTitle(cell.dayMs, locale),
-                      condition: t(CONDITION_KEYS[sky.condition]),
+                      condition: t(conditionKey(sky.condition)),
                     })
               const dayEvents = eventsOnDay(events, cell.dayMs)
               // Until the grid has been measured nothing is drawn but the numbers: a first frame never shows a cut chip.
