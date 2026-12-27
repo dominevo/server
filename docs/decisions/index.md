@@ -4,7 +4,7 @@
 
 # Decisions
 
-1253 architecture decision records. One file per decision, never
+1255 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1266,7 +1266,9 @@ that rots.
 | D1291 | [One engine sends every timed summary, once per window and target](adr-1291-one-engine-sends-every-timed-summary-once-per-window-and-target.md) | ✅ accepted | 2026-12-27 |
 | D1292 | [A socket for many cameras is admitted once, and every open on it is judged](adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md) | ✅ accepted | 2026-12-27 |
 | D1293 | [A live picture a device cannot take is converted the same way on every transport, and starts reduced while detection is slow](adr-1293-a-live-picture-a-device-cannot-take-is-converted-the-same-way-on-every-transport-and-starts-reduced-while-detection-is-slow.md) | ✅ accepted | 2026-12-27 |
+| D1294 | [An assistant proposes a change of the home, and the person's answer to a card makes it](adr-1294-an-assistant-proposes-a-change-and-the-persons-answer-to-the-card-makes-it.md) | ✅ accepted | 2026-12-27 |
 | D1295 | [A zone count is questioned on the review set, and a wrong one is only reported](adr-1295-a-zone-count-is-questioned-on-the-review-set-and-a-wrong-one-is-only-reported.md) | ✅ accepted | 2026-12-27 |
+| D1296 | [The alarm locks every lock it secures, whatever it reports, and says when one did not lock](adr-1296-the-alarm-locks-every-lock-it-secures-and-says-when-one-did-not-lock.md) | ✅ accepted | 2026-12-27 |
 | D1297 | [The hub hashes the app files it serves, and an asset can be asked for by its digest](adr-1297-the-hub-hashes-the-app-files-it-serves.md) | ✅ accepted | 2026-12-27 |
 
 Conventions, and why the numbering looks the way it does:

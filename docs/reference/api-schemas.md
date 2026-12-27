@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1812 shared schemas.**
+**1831 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -318,6 +318,7 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `more?`: `number`
 - `credit?`: `{ shortText: string; url: string } \| null`
 - `unread?`: `HomeUnreadSchema \| null`
+- `proposal?`: `HomeProposalSchema`
 
 ### `AiAssistChatLooksSchema`
 
@@ -4637,6 +4638,53 @@ Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unava
 
 - `days?`: `number`
 
+### `HomeChangeActionSchema`
+
+Enum: `"turn_on" \| "turn_off" \| "open" \| "close" \| "set_position" \| "set_temperature" \| "run"`
+
+### `HomeChangeAnswerInputSchema`
+
+- `token`: `string`
+- `confirm`: `boolean`
+
+### `HomeChangeEndSchema`
+
+Enum: `"done" \| "partly" \| "failed" \| "refused" \| "declined" \| "gone"`
+
+### `HomeChangeFailureSchema`
+
+- `name`: `string`
+- `reason`: `"refused" \| "no_answer" \| "failed" \| "changed"`
+
+### `HomeChangeResultSchema`
+
+- `end`: `HomeChangeEndSchema`
+- `atMs`: `number \| null`
+- `failed`: `HomeChangeFailureSchema[]`
+
+### `HomeChangeSchema`
+
+- `action`: `HomeChangeActionSchema`
+- `value`: `HomeReadingSchema \| null`
+- `targets`: `HomeChangeTargetSchema[]`
+- `unseen`: `boolean`
+- `does`: `{ steps: string[]; more: number } \| null`
+
+### `HomeChangeTargetSchema`
+
+- `deviceId`: `number \| null`
+- `name`: `string`
+- `room`: `string \| null`
+- `kind`: `HomeKindSchema \| null`
+- `state`: `HomeStateSchema \| null`
+- `reading`: `HomeReadingSchema \| null`
+
+### `HomeCoverInputSchema`
+
+- `position`: `number`
+- `name?`: `string`
+- `room?`: `string`
+
 ### `HomeDeviceRowSchema`
 
 - `deviceId`: `number`
@@ -4644,7 +4692,8 @@ Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unava
 - `room`: `string \| null`
 - `kind`: `HomeKindSchema`
 - `state`: `HomeStateSchema \| null`
-- `reading`: `{ value: number; unit: string } \| null`
+- `reading`: `HomeReadingSchema \| null`
+- `control?`: `"power"`
 
 ### `HomeDevicesInputSchema`
 
@@ -4665,9 +4714,39 @@ Enum: `"light" \| "switch" \| "door_or_window" \| "cover" \| "lock" \| "climate"
 
 Enum: `"condition" \| "temperature" \| "humidity" \| "wind" \| "pressure" \| "temperature_min" \| "temperature_max" \| "rain_chance" \| "rain" \| "house_today" \| "house_now" \| "solar_today" \| "solar_now" \| "grid_import_today" \| "grid_export_today" \| "battery_charge" \| "device" \| "room" \| "item" \| "level" \| "time" \| "camera" \| "what" \| "day" \| "title"`
 
+### `HomeNoChangeReasonSchema`
+
+Enum: `"not_found" \| "which_one" \| "already" \| "by_hand" \| "not_allowed" \| "offline" \| "out_of_range" \| "cannot" \| "too_many"`
+
+### `HomeProposalSchema`
+
+- `{ status: "proposed"; token: string; expiresInMs: number; change: HomeChangeSchema; hint: string \| null }`
+- `{ status: "not_proposed"; reason: HomeNoChangeReasonSchema; about: string \| null; hint: string }`
+
+### `HomeReadingSchema`
+
+- `value`: `number`
+- `unit`: `string`
+
+### `HomeRunInputSchema`
+
+- `name`: `string`
+
 ### `HomeStateSchema`
 
 Enum: `"on" \| "off" \| "open" \| "opening" \| "closing" \| "closed" \| "part_open" \| "locked" \| "unlocked" \| "locking" \| "unlocking" \| "jammed" \| "playing" \| "paused" \| "idle" \| "running" \| "docked" \| "error" \| "detected" \| "clear" \| "armed" \| "disarmed" \| "triggered" \| "offline" \| "unknown"`
+
+### `HomeSwitchInputSchema`
+
+- `on`: `boolean`
+- `name?`: `string`
+- `room?`: `string`
+
+### `HomeTemperatureInputSchema`
+
+- `degrees`: `number`
+- `name?`: `string`
+- `room?`: `string`
 
 ### `HomeUnreadItemSchema`
 
