@@ -89,7 +89,9 @@ describe('notification-rules additive fields', () => {
     // editors cannot render — and, worse, one `buildConditions` would strip
     // from a rule that already has it. `devices` is authored on its own tab and
     // still has its descriptor; only rule-level `schedule` has none.
-    const authored = Object.keys(NcConditionsSchema.shape)
+    // `serviceValue` has no editor yet: it gets its descriptor with one. Until then an editor that
+    // strips it loses nothing, because a patch without it keeps the stored gate (D1301).
+    const authored = Object.keys(NcConditionsSchema.shape).filter((key) => key !== 'serviceValue')
     const described = new Set(NC_CONDITION_CATALOG.map((d) => d.id))
     expect(authored.filter((key) => !described.has(key))).toEqual([])
   })

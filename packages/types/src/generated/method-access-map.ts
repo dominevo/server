@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2053 method paths across 272 capabilities.
+ * Coverage: 2056 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -299,6 +299,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'coreBlocks.list': { capName: "core-blocks", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'coreBlocks.listComposableCaps': { capName: "core-blocks", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'coreBlocks.listCompositions': { capName: "core-blocks", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'coreBlocks.listServiceMentions': { capName: "core-blocks", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'coreBlocks.listTemplateInstances': { capName: "core-blocks", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'coreBlocks.migrateCapLinks': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'coreBlocks.migrateRawSecrets': { capName: "core-blocks", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -1226,6 +1227,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.listDeviceMutes': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.listRules': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.listRuleTags': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationRules.listServiceMentions': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.listSnoozes': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'notificationRules.mintDeviceCommandButtons': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.previewStateSummary': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -1729,6 +1731,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'services.describe': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'services.listItems': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'services.read': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'services.readForOwner': { capName: "services", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'services.readList': { capName: "services", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'services.run': { capName: "services", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'services.usage': { capName: "services", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,

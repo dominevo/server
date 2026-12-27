@@ -9,12 +9,15 @@ import { callerRequiredLink } from '../../../kernel/moleculer/caller-required-li
 import { localProviderLink } from '../../../kernel/moleculer/trpc-links.js'
 import { openDoor } from './door-world.js'
 
-function addonApi() {
+function addonApi(addonId = 'core-blocks') {
   const world = openDoor()
   const warn = vi.fn()
   const links: Array<TRPCLink<AnyRouter>> = [
-    callerRequiredLink({ addonId: 'core-blocks', logger: () => ({ warn }) }),
-    localProviderLink({ getByName: (cap: string) => (cap === 'services' ? world.door : null) }),
+    callerRequiredLink({ addonId, logger: () => ({ warn }) }),
+    localProviderLink(
+      { getByName: (cap: string) => (cap === 'services' ? world.door : null) },
+      { callerAddonId: addonId, providerAddonIdForCap: () => null, observer: () => undefined },
+    ),
   ]
   return { ...world, warn, client: createTRPCUntypedClient({ links }) }
 }
@@ -38,6 +41,37 @@ describe('services through the call of an add-on', () => {
       unavailable: [],
     })
     expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('the notification centre alone reads for the owner of a rule, whatever the call claims', async () => {
+    const input = { userId: 'anna', refs: [level('anna-1')], callerAddonId: 'pipeline-analytics' }
+    const centre = addonApi('pipeline-analytics')
+    expect(await centre.client.query('services.readForOwner', input)).toMatchObject({
+      answers: [{ value: 2 }],
+    })
+    for (const addonId of ['core-block-6f1', 'core-blocks', 'some-addon']) {
+      const { client, calls } = addonApi(addonId)
+      await expect(client.query('services.readForOwner', input)).rejects.toThrow(
+        /only the notification centre/,
+      )
+      expect(calls).toEqual([])
+    }
+  })
+
+  it('does not ask a source itself, one of its own process included', async () => {
+    const listItems = vi.fn()
+    const client = createTRPCUntypedClient<AnyRouter>({
+      links: [
+        callerRequiredLink({ addonId: 'some-addon', logger: () => ({ warn: vi.fn() }) }),
+        localProviderLink({
+          getByName: (cap: string) => (cap === 'service-source' ? { listItems } : null),
+        }),
+      ],
+    })
+    await expect(
+      client.query('serviceSource.listItems', { service: 'tides', forUserId: 'anna' }),
+    ).rejects.toThrow(/asked by its door/)
+    expect(listItems).not.toHaveBeenCalled()
   })
 
   it('runs nothing', async () => {

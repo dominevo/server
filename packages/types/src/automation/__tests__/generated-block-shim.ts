@@ -3,6 +3,7 @@
  * bundled inside a spec. Deep modules only: the real entry pulls the whole
  * package (and every capability) into a one-file test bundle.
  */
+
 export { EventCategory } from '../../enums/event-category.js'
 export {
   collectWhenMirrorSources,
@@ -56,3 +57,4 @@ export { siteWithPhase } from '../../time/daylight-phase.js'
 export { siteWithModes } from '../../time/site-modes.js'
 export { BecomesWatch, HoldTracker, describeHold } from '../hold.js'
 export { OnForHolds } from '../on-for.js'
+export { ServiceValueDirectory, serviceChangeOf } from '../service-values.js'

@@ -6,7 +6,7 @@
  * node pin — `extractNodeId`), an `addonId` selector on a global collection
  * cap (`addonPinOf`), and — since D595 — the `provider` pin of a DEVICE
  * collection with the `deviceId` it applies to (`devicePinOf`). Under
- * raw-forward the parent never decodes `args`, so the SENDER lifts these
+ * raw-forward the parent routes on nothing it finds in `args`, so the SENDER lifts these
  * fields into the envelope, and the parent routes on the lifted copy in both
  * modes — one code path, whichever way the args travelled.
  *

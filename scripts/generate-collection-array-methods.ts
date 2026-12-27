@@ -106,6 +106,7 @@ async function main(): Promise<void> {
     if (methodNames.length > 0) callerRows.push({ cap: def.name, methods: methodNames })
   }
   callerRows.sort((a, b) => a.cap.localeCompare(b.cap))
+
   const totalCaller = callerRows.reduce((n, r) => n + r.methods.length, 0)
   const callerEntries = callerRows
     .map((r) => `  ${quote(r.cap)}: [${r.methods.map(quote).join(', ')}],`)

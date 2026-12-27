@@ -275,3 +275,27 @@ describe('normalizeActionUnits — a command step keeps its target and its marke
     expect(out.args).toEqual({ portion: 'MARK-42' })
   })
 })
+
+describe('a number compared to a service value', () => {
+  const leaf = (value: number | { value: number; unit: string }): AutomationWhen => ({
+    kind: 'service-is',
+    ref: { service: 'weather', item: 'home', value: 'now.temperature' },
+    operator: 'gt',
+    value,
+  })
+  const knowing = {
+    ...capUnitResolver([]),
+    serviceQuantity: (_service: string, value: string) =>
+      value === 'now.temperature' ? ('temperature' as const) : undefined,
+  }
+
+  it('is converted to the unit the service answers in, and keeps the one it was typed in', () => {
+    const { value } = normalizeConditionUnits(leaf({ value: 68, unit: '°F' }), knowing)
+    expect(value).toMatchObject({ value: expect.closeTo(20, 5), unit: '°F' })
+  })
+
+  it('stays as it was typed where the services were not read, for the hub to refuse', () => {
+    const typed = leaf({ value: 68, unit: '°F' })
+    expect(normalizeConditionUnits(typed, capUnitResolver([])).value).toEqual(typed)
+  })
+})

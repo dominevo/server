@@ -39,6 +39,7 @@ import {
   type AutomationStateDoc,
   EMPTY_AUTOMATION_STATE,
 } from '../trace.js'
+import type { ServiceValueAnswer, ServiceValueRef } from '../../service/refs.js'
 
 const HERE = path.dirname(new URL(import.meta.url).pathname)
 const SHIM = path.join(HERE, 'generated-block-shim.ts')
@@ -157,6 +158,8 @@ interface Options {
   readonly renderTemplate?: (
     source: string,
   ) => { ok: true; text: string } | { ok: false; reason: string }
+  /** What `services.read` answers for a value now; it may throw. Every call is counted by the spec. */
+  readonly readService?: (ref: ServiceValueRef) => ServiceValueAnswer | Promise<ServiceValueAnswer>
   /** The device registry a domain target resolves against. */
   readonly registry?: FakeRegistry
   /** What `daylightPhase.getPhase` answers (default: no authority, the sun). */
@@ -307,6 +310,18 @@ function start(block: BlockFn, options: Options = {}): Harness {
         listDeviceIdsByCaps: {
           query: async (q: { capNames: string[] }) =>
             options.registry?.directory.listDeviceIdsByCaps(q.capNames) ?? [],
+        },
+      },
+      services: {
+        read: {
+          query: async (q: { refs: ServiceValueRef[] }) => ({
+            answers: await Promise.all(
+              q.refs.map((ref) => {
+                if (options.readService === undefined) throw new Error('no service here')
+                return options.readService(ref)
+              }),
+            ),
+          }),
         },
       },
       daylightPhase: {
@@ -3553,5 +3568,191 @@ describe('a manual run (planning#1265): the trigger is skipped, the conditions o
     h.request(true)
     await settle()
     expect(h.traces().some((t) => t.outcome === 'skipped-overlap')).toBe(true)
+  })
+})
+
+describe('a condition on a service value', () => {
+  const RAIN: ServiceValueRef = { service: 'weather', item: 'home', value: 'rain.chance' }
+  const rains = { kind: 'service-is', ref: RAIN, operator: 'gte', value: 60 } as const
+  const TICK = 15_000
+  /** A service whose answer the spec changes, and which counts how often it was asked. */
+  function weather(first: number | null) {
+    const state = { chance: first, reads: 0, down: false }
+    return {
+      state,
+      readService: (): ServiceValueAnswer => {
+        state.reads += 1
+        if (state.down) throw new Error('hub busy')
+        return {
+          value: state.chance,
+          quantity: 'percentage',
+          display: null,
+          ...(state.chance === null ? { reason: 'expired' as const } : {}),
+          asOfMs: Date.now(),
+          freshUntilMs: Date.now() + 5 * 60_000,
+        }
+      },
+    }
+  }
+  const changed = (h: Harness, item: string | null = 'home'): void =>
+    h.emit('service.changed', { service: 'weather', item })
+  const states = (when: AutomationWhen): AutomationRecipe =>
+    AutomationRecipeSchema.parse({ when, actions: [SIREN] })
+
+  it('starts the automation when the service says that it became true', async () => {
+    const { state, readService } = weather(10)
+    const h = start(await load(states(rains)), { readService })
+    await settle()
+    state.chance = 80
+    changed(h, 'sea') // another place
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    changed(h)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    expect(state.reads).toBe(2)
+    h.stop()
+  })
+
+  it('asks again at the time the service gave, with no event, and not before', async () => {
+    const { state, readService } = weather(10)
+    const h = start(await load(states(rains)), { readService })
+    await settle()
+    state.chance = 80
+    await settle(5 * 60_000 - TICK)
+    expect(state.reads).toBe(1)
+    expect(h.mutate).not.toHaveBeenCalled()
+    await settle(TICK)
+    expect(state.reads).toBe(2)
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    h.stop()
+  })
+
+  it('true, not known, true again is not a new start; a NOT over it starts nothing', async () => {
+    const { state, readService } = weather(80)
+    const h = start(await load(states(rains)), { readService })
+    const never = start(await load(states({ kind: 'not', child: rains })), { readService })
+    await settle()
+    for (const chance of [null, 80]) {
+      state.chance = chance
+      changed(h)
+      changed(never)
+      await settle()
+    }
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(never.mutate).not.toHaveBeenCalled()
+    h.stop()
+    never.stop()
+  })
+
+  it('an event under a value that is not known does not run, and the trace says so', async () => {
+    const { readService } = weather(null)
+    const recipe = states({ kind: 'all', children: [MOTION, rains] })
+    const h = start(await load(recipe), { readService })
+    await settle()
+    h.emit(MOTION.category, { detected: true })
+    await settle(5_000)
+    expect(h.mutate).not.toHaveBeenCalled()
+    const [trace] = h.traces()
+    expect(trace).toMatchObject({ outcome: 'skipped-conditions' })
+    expect(trace?.conditions.find((node) => node.kind === 'service-is')).toMatchObject({
+      outcome: 'unknown',
+      reason: 'weather rain.chance is not known: the last answer is too old to be believed',
+    })
+    h.stop()
+  })
+
+  it('a hub that cannot be asked keeps the last value', async () => {
+    const { state, readService } = weather(80)
+    const recipe = states({ kind: 'all', children: [MOTION, rains] })
+    const h = start(await load(recipe), { readService })
+    await settle()
+    state.down = true
+    changed(h)
+    await settle()
+    h.emit(MOTION.category, { detected: true })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    h.stop()
+  })
+
+  it('a step asks nothing new for a value the automation already holds, and waits on it', async () => {
+    const { state, readService } = weather(10)
+    const recipe = AutomationRecipeSchema.parse({
+      when: MOTION,
+      actions: [
+        { ...SIREN, if: { kind: 'not', child: rains } },
+        { kind: 'wait-until', when: rains, timeoutS: 600, onTimeout: 'stop' },
+        SIREN,
+      ],
+    })
+    const h = start(await load(recipe), { readService })
+    await settle()
+    h.emit(MOTION.category, { detected: true })
+    await settle(4 * TICK)
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    expect(state.reads).toBe(1)
+    state.chance = 80
+    changed(h)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(2)
+    h.stop()
+  })
+
+  /** The same service, until the spec lets no answer come any more. */
+  function stallable(first: number) {
+    const { state, readService } = weather(first)
+    const door = { isStalled: false }
+    const never = new Promise<ServiceValueAnswer>(() => undefined)
+    return { state, door, readService: () => (door.isStalled ? never : readService()) }
+  }
+  /** Only a step names the service: the tree of the automation does not. */
+  const byStep = AutomationRecipeSchema.parse({
+    when: MOTION,
+    actions: [{ ...SIREN, if: rains }, SIREN],
+  })
+
+  it('an event does not wait for a service: a step’s condition is judged on what is held', async () => {
+    const { door, readService } = stallable(80)
+    const h = start(await load(byStep), { readService })
+    await settle()
+    door.isStalled = true
+    changed(h)
+    await settle()
+    h.emit(MOTION.category, { detected: true })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(2)
+    h.stop()
+  })
+
+  it('a service that never answered holds back its own step and nothing else', async () => {
+    const { door, readService } = stallable(80)
+    door.isStalled = true
+    const h = start(await load(byStep), { readService })
+    h.emit(MOTION.category, { detected: true })
+    await settle(5_000)
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    expect(h.traces()[0]?.steps.map(({ outcome }) => outcome)).toEqual(['skipped', 'ok'])
+    h.stop()
+  })
+
+  it('a value only a step names is kept fresh too', async () => {
+    const { state, readService } = weather(10)
+    const h = start(await load(byStep), { readService })
+    await settle()
+    state.chance = 80
+    changed(h)
+    await settle()
+    h.emit(MOTION.category, { detected: true })
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(2)
+    await settle(5 * 60_000 + TICK)
+    expect(state.reads).toBe(3)
+    h.stop()
+  })
+
+  it('an automation that names no service has nothing of this in its code', () => {
+    const recipe = AutomationRecipeSchema.parse({ when: MOTION, actions: [SIREN] })
+    expect(generateAutomationBlock({ name: 'x', recipe })).not.toContain('ServiceValueDirectory')
   })
 })

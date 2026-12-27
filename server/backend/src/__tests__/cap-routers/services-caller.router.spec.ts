@@ -34,7 +34,11 @@ function router(callers: unknown[]) {
     },
     usage: async (input: unknown) => {
       seen(input)
-      return []
+      return { uses: [], unread: [] }
+    },
+    readForOwner: async (input: unknown) => {
+      seen(input)
+      return { answers: [] }
     },
   }))
 }
@@ -61,6 +65,15 @@ describe('services: the caller is the session', () => {
     expect((await invokeProcedure(router(callers), 'usage', person(), input)).ok).toBe(false)
     expect((await invokeProcedure(router(callers), 'usage', makeCtx('admin'), input)).ok).toBe(true)
     expect(callers).toHaveLength(1)
+  })
+
+  it('reading as somebody else always says which session asked, so the door can refuse', async () => {
+    const callers: unknown[] = []
+    const input = { userId: 'anna', refs: [], caller: undefined }
+    expect((await invokeProcedure(router(callers), 'readForOwner', person(), input)).ok).toBe(false)
+    const admin = makeCtx('admin')
+    await invokeProcedure(router(callers), 'readForOwner', admin, input)
+    expect(callers).toMatchObject([{ userId: admin.user?.id, isAdmin: true }])
   })
 
   it.each([

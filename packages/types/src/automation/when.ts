@@ -38,6 +38,7 @@ import { audioTriggerFields, refineAudioTrigger } from './audio-trigger.js'
 import { DetectionSubjectSchema, StationarySubjectSchema } from './detection-subject.js'
 import { FaultCodesSchema } from './device-fault.js'
 import { BecomesOperatorSchema, HOLD_MAX_MS, HoldSpecSchema, holdOf } from './hold.js'
+import { ServiceValueRefSchema } from '../service/refs.js'
 
 /**
  * Depth of the `when` tree, counting the root container as level 1. The old
@@ -331,6 +332,18 @@ export const DeviceIsLeafSchema = z.object({
 })
 
 /**
+ * "is", for a value of a service of the hub (a forecast, an agenda) instead of a device
+ * (planning#1662): `ref` names the value, the rest is `device-is`. A value the service does not
+ * have, could not read or no longer believes is not known (D1287), with no exception.
+ */
+const ServiceIsLeafSchema = DeviceIsLeafSchema.pick({
+  operator: true,
+  value: true,
+  unit: true,
+  for: true,
+}).extend({ kind: z.literal('service-is'), ref: ServiceValueRefSchema })
+
+/**
  * True when the camera currently has a PARKED object matching `subjects` in at
  * least one of `zones` (`minCount` of them, default one). Reads the zone-analytics snapshot through the same
  * mirror as every other state leaf, so a dropped event never decides it (D49).
@@ -417,6 +430,7 @@ export type AutomationEventLeaf =
 export type AutomationStateLeaf =
   | z.infer<typeof DeviceIsLeafSchema>
   | z.infer<typeof DeviceFaultIsLeafSchema>
+  | z.infer<typeof ServiceIsLeafSchema>
   | z.infer<typeof StationaryPresentLeafSchema>
   | z.infer<typeof ExpressionLeafSchema>
   | z.infer<typeof TimeIsLeafSchema>
@@ -432,6 +446,7 @@ export type AudioLeaf = Extract<AutomationEventLeaf, { kind: 'audio' }>
 export type DeviceFaultRaisedLeaf = Extract<AutomationEventLeaf, { kind: 'device-fault-raised' }>
 export type DeviceFaultIsLeaf = Extract<AutomationStateLeaf, { kind: 'device-fault-is' }>
 export type DeviceIsLeaf = Extract<AutomationStateLeaf, { kind: 'device-is' }>
+export type ServiceIsLeaf = Extract<AutomationStateLeaf, { kind: 'service-is' }>
 export type StationaryPresentLeaf = Extract<AutomationStateLeaf, { kind: 'stationary-present' }>
 export type ExpressionLeaf = Extract<AutomationStateLeaf, { kind: 'expression' }>
 export type TimeIsLeaf = Extract<AutomationStateLeaf, { kind: 'time-is' }>
@@ -456,6 +471,7 @@ export const LEAF_DEVICE_ID_FIELD = {
   audio: 'deviceId',
   'device-is': 'deviceId',
   'device-fault-is': 'deviceId',
+  'service-is': null,
   'stationary-present': 'deviceId',
   expression: null,
   'time-is': null,
@@ -468,6 +484,30 @@ export function leafDeviceIdField(kind: unknown): 'deviceId' | 'deviceIds' | nul
   const known = Object.entries(LEAF_DEVICE_ID_FIELD).find(([name]) => name === kind)
   return known === undefined ? null : known[1]
 }
+
+/**
+ * Which field of each leaf kind names a value of a service. Exhaustive like the record above, so a
+ * leaf kind added later says whether a removed place can break it, and who uses a service stays true.
+ */
+export const LEAF_SERVICE_REF_FIELD = {
+  'device-becomes': null,
+  'device-event': null,
+  'device-fired': null,
+  'device-fault-raised': null,
+  schedule: null,
+  manual: null,
+  interval: null,
+  detection: null,
+  stationary: null,
+  audio: null,
+  'device-is': null,
+  'device-fault-is': null,
+  'service-is': 'ref',
+  'stationary-present': null,
+  expression: null,
+  'time-is': null,
+  'triggered-by': null,
+} as const satisfies Record<AutomationLeaf['kind'], 'ref' | null>
 
 export interface AutomationAll {
   readonly kind: 'all'
@@ -500,6 +540,7 @@ export const AutomationWhenSchema: z.ZodType<AutomationWhen> = z.lazy(() =>
     AudioLeafSchema,
     DeviceIsLeafSchema,
     DeviceFaultIsLeafSchema,
+    ServiceIsLeafSchema,
     StationaryPresentLeafSchema,
     ExpressionLeafSchema,
     TimeIsLeafSchema,
@@ -581,6 +622,16 @@ export function hasEventLeaves(node: AutomationWhen): boolean {
   let found = false
   forEachLeaf(node, (leaf) => {
     if (isEventLeaf(leaf)) found = true
+  })
+  return found
+}
+
+/** The `service-is` leaves of a tree, in tree order. */
+export function serviceLeavesOf(when: AutomationWhen | undefined): ServiceIsLeaf[] {
+  const found: ServiceIsLeaf[] = []
+  if (when === undefined) return found
+  forEachLeaf(when, (leaf) => {
+    if (leaf.kind === 'service-is') found.push(leaf)
   })
   return found
 }

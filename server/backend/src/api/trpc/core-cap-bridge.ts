@@ -29,7 +29,7 @@ import {
   RefusalLog,
   tablesNamedBy,
 } from '@dominevo/server/system'
-import type { IScopedLogger } from '@dominevo/types'
+import { doorOnlyRefusal, type IScopedLogger } from '@dominevo/types'
 import { Errors, type ServiceSchema } from 'moleculer'
 import {
   isRefusedToAgents,
@@ -37,6 +37,7 @@ import {
 } from '../../core/moleculer/agent-sign-in-grant.js'
 import { ForwardObservations } from './forward-observations.js'
 import {
+  DOOR_ONLY_REASON,
   FORWARD_REFUSED_PATHS,
   isNotificationUpdate,
   isNotificationUpdatePath,
@@ -373,6 +374,9 @@ export function remoteForwardRefusal(
 ): Error | null {
   const path = corePathOf(capName, method)
   const sender = senderNodeId ?? 'unknown'
+  if (doorOnlyRefusal(capName, method) !== null) {
+    return forwardedPathRefusal(sender, path, DOOR_ONLY_REASON, 'asked by its door', 'any-name')
+  }
   const operatorPath = FORWARD_REFUSED_PATHS.has(path)
   if (operatorPath || REMOTE_DENIED_NAMESPACES.has(capNameToNamespace(capName))) {
     return forwardedPathRefusal(

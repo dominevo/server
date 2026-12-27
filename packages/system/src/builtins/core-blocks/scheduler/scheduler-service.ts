@@ -43,6 +43,7 @@ import {
   timeSiteOf,
 } from './scheduler-timeline.js'
 import type { SchedulerHost } from './scheduler-types.js'
+import { type ServiceSaveCheck, serviceLeavesOfScheduler } from '../service-checks.js'
 
 export interface SchedulersServiceDeps {
   readonly store: SchedulersStore
@@ -53,6 +54,8 @@ export interface SchedulersServiceDeps {
   /** Each named device's own binding map, for the save check (D12). */
   readonly boundCaps: BoundCapsReader
   readonly units: UnitResolver
+  /** Judges the service values its conditions name. */
+  readonly checkServices: ServiceSaveCheck
   readonly logger: IScopedLogger
   readonly now?: () => number
 }
@@ -126,6 +129,11 @@ export class SchedulersService implements ISchedulersProvider {
       throw new SchedulerError('invalid-scheduler', message)
     }
     await this.requireOffered(prepared)
+    const service = await this.deps.checkServices(serviceLeavesOfScheduler(prepared), {
+      kind: 'scheduler',
+      name: input.name,
+    })
+    if (service !== null) throw new SchedulerError('invalid-scheduler', service)
     return prepared
   }
 

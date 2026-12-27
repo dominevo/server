@@ -353,6 +353,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app list says the SHA-256 and the size of every file of an installed app, read by the hub from the file it serves, so it stays right after an add-on is replaced under the same version.
 - The app list also says the SHA-256 and the size of the files of an app's beta build, when it declares one.
 - A phone whose owner chose not to send its position says so on its page, instead of asking to change the phone settings.
+- The weather forecast and the calendars are offered as services, so that widgets and rules can read them.
+- A condition on a service value is checked when it is saved, read again when the service says it may differ, and never lets anything act while the value is not known
+- A service value kept for one person, such as in their notification rule, is read with what that person may see
+- Before an item of a service is removed, Dominevo can tell which automations, schedules, actions and notification rules read it, and says so when some of them could not be checked
+- A slow service no longer delays the points of a scheduler that do not name it
+- A weather forecast read for a place is never shown as older than the place itself
+- Who is asking is stated by the signed-in session
 
 ### Removed
 

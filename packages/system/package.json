@@ -565,6 +565,9 @@
             "name": "calendar-source"
           },
           {
+            "name": "service-source"
+          },
+          {
             "name": "app-source"
           },
           {
@@ -593,6 +596,9 @@
           },
           {
             "name": "weather-forecast-source"
+          },
+          {
+            "name": "service-source"
           }
         ]
       },

@@ -82,6 +82,20 @@ describe('caller stamp cannot be supplied over the mount', () => {
     expect(deliver).not.toHaveProperty('callerAddonId')
   })
 
+  it('services: a session cannot read for a person as the notification centre (planning#1662)', async () => {
+    const asked = await seenByProvider('services', 'readForOwner', { userId: 'u1', refs: [] })
+    expect(asked).toMatchObject({ userId: 'u1' })
+    expect(asked).not.toHaveProperty('callerAddonId')
+  })
+
+  it.each([
+    'core-blocks',
+    'notification-rules',
+  ])('%s: a session cannot ask what names a service as the services door (planning#1662)', async (cap) => {
+    const asked = await seenByProvider(cap, 'listServiceMentions', { service: 'tides' })
+    expect(asked).toEqual({ service: 'tides' })
+  })
+
   it('notification-audience: a session cannot ask as the notification centre (planning#1589)', async () => {
     const asked = await seenByProvider('notification-audience', 'whoMaySee', {
       addonId: 'owner-addon',

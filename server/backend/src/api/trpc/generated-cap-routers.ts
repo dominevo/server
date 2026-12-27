@@ -3410,6 +3410,16 @@ export function createCapRouter_coreBlocks(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.list(methodInput as any)
       }),
+    listServiceMentions: adminProcedure
+      .input(coreBlocksCapability.methods.listServiceMentions.input.loose())
+      .output(coreBlocksCapability.methods.listServiceMentions.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('core-blocks', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listServiceMentions(methodInput as any)
+      }),
     get: adminProcedure
       .input(coreBlocksCapability.methods.get.input.loose())
       .output(coreBlocksCapability.methods.get.output)
@@ -13548,16 +13558,28 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.listRules.input.loose())
       .output(notificationRulesCapability.methods.listRules.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listRules(methodInput as any)
+      }),
+    listServiceMentions: adminProcedure
+      .input(notificationRulesCapability.methods.listServiceMentions.input.loose())
+      .output(notificationRulesCapability.methods.listServiceMentions.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listServiceMentions(methodInput as any)
       }),
     getRule: adminProcedure
       .input(notificationRulesCapability.methods.getRule.input.loose())
       .output(notificationRulesCapability.methods.getRule.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getRule(methodInput as any)
@@ -13566,7 +13588,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.createRule.input.loose())
       .output(notificationRulesCapability.methods.createRule.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createRule(methodInput as any)
@@ -13575,7 +13598,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.updateRule.input.loose())
       .output(notificationRulesCapability.methods.updateRule.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.updateRule(methodInput as any)
@@ -13584,7 +13608,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.deleteRule.input.loose())
       .output(notificationRulesCapability.methods.deleteRule.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.deleteRule(methodInput as any)
@@ -13593,7 +13618,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.setRuleEnabled.input.loose())
       .output(notificationRulesCapability.methods.setRuleEnabled.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setRuleEnabled(methodInput as any)
@@ -13602,7 +13628,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.listRuleTags.input.loose())
       .output(notificationRulesCapability.methods.listRuleTags.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listRuleTags(methodInput as any)
@@ -13611,7 +13638,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.setRuleTags.input.loose())
       .output(notificationRulesCapability.methods.setRuleTags.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setRuleTags(methodInput as any)
@@ -13620,7 +13648,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getClipRetentionAsks.input.loose())
       .output(notificationRulesCapability.methods.getClipRetentionAsks.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getClipRetentionAsks(methodInput as any)
@@ -13629,7 +13658,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.listDeviceMutes.input.loose())
       .output(notificationRulesCapability.methods.listDeviceMutes.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listDeviceMutes(methodInput as any)
@@ -13638,7 +13668,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.setDeviceMuted.input.loose())
       .output(notificationRulesCapability.methods.setDeviceMuted.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setDeviceMuted(methodInput as any)
@@ -13647,7 +13678,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.testRule.input.loose())
       .output(notificationRulesCapability.methods.testRule.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.testRule(methodInput as any)
@@ -13656,7 +13688,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.previewStateSummary.input.loose())
       .output(notificationRulesCapability.methods.previewStateSummary.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.previewStateSummary(methodInput as any)
@@ -13665,7 +13698,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getStandingState.input.loose())
       .output(notificationRulesCapability.methods.getStandingState.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getStandingState(methodInput as any)
@@ -13674,7 +13708,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getConditionCatalog.input.loose())
       .output(notificationRulesCapability.methods.getConditionCatalog.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getConditionCatalog(methodInput as any)
@@ -13683,7 +13718,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getTemplateCatalog.input.loose())
       .output(notificationRulesCapability.methods.getTemplateCatalog.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTemplateCatalog(methodInput as any)
@@ -13692,7 +13728,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.previewTemplate.input.loose())
       .output(notificationRulesCapability.methods.previewTemplate.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.previewTemplate(methodInput as any)
@@ -13701,7 +13738,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getHistory.input.loose())
       .output(notificationRulesCapability.methods.getHistory.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getHistory(methodInput as any)
@@ -13710,7 +13748,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getRuleLastRuns.input.loose())
       .output(notificationRulesCapability.methods.getRuleLastRuns.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getRuleLastRuns(methodInput as any)
@@ -13719,7 +13758,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.resolveArtifactUrl.input.loose())
       .output(notificationRulesCapability.methods.resolveArtifactUrl.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.resolveArtifactUrl(methodInput as any)
@@ -13728,7 +13768,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.mintDeviceCommandButtons.input.loose())
       .output(notificationRulesCapability.methods.mintDeviceCommandButtons.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.mintDeviceCommandButtons(methodInput as any)
@@ -13737,7 +13778,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.produceTestMedia.input.loose())
       .output(notificationRulesCapability.methods.produceTestMedia.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.produceTestMedia(methodInput as any)
@@ -13746,7 +13788,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.applyPushAction.input.loose())
       .output(notificationRulesCapability.methods.applyPushAction.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.applyPushAction(methodInput as any)
@@ -13755,7 +13798,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.listSnoozes.input.loose())
       .output(notificationRulesCapability.methods.listSnoozes.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listSnoozes(methodInput as any)
@@ -13764,7 +13808,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.createSnooze.input.loose())
       .output(notificationRulesCapability.methods.createSnooze.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createSnooze(methodInput as any)
@@ -13773,7 +13818,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.cancelSnooze.input.loose())
       .output(notificationRulesCapability.methods.cancelSnooze.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.cancelSnooze(methodInput as any)
@@ -13782,7 +13828,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getAlarmConfig.input.loose())
       .output(notificationRulesCapability.methods.getAlarmConfig.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getAlarmConfig(methodInput as any)
@@ -13791,7 +13838,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.setAlarmConfig.input.loose())
       .output(notificationRulesCapability.methods.setAlarmConfig.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setAlarmConfig(methodInput as any)
@@ -13800,7 +13848,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.createAlarmProfile.input.loose())
       .output(notificationRulesCapability.methods.createAlarmProfile.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createAlarmProfile(methodInput as any)
@@ -13809,7 +13858,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.renameAlarmProfile.input.loose())
       .output(notificationRulesCapability.methods.renameAlarmProfile.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.renameAlarmProfile(methodInput as any)
@@ -13818,7 +13868,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.deleteAlarmProfile.input.loose())
       .output(notificationRulesCapability.methods.deleteAlarmProfile.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.deleteAlarmProfile(methodInput as any)
@@ -13827,7 +13878,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.activateAlarmProfile.input.loose())
       .output(notificationRulesCapability.methods.activateAlarmProfile.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.activateAlarmProfile(methodInput as any)
@@ -13836,7 +13888,8 @@ export function createCapRouter_notificationRules(
       .input(notificationRulesCapability.methods.getAlarmSensors.input.loose())
       .output(notificationRulesCapability.methods.getAlarmSensors.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getAlarmSensors(methodInput as any)
@@ -18740,7 +18793,8 @@ export function createCapRouter_services(
       .input(servicesCapability.methods.describe.input.loose())
       .output(servicesCapability.methods.describe.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.describe(methodInput as any)
@@ -18749,7 +18803,8 @@ export function createCapRouter_services(
       .input(servicesCapability.methods.listItems.input.loose())
       .output(servicesCapability.methods.listItems.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listItems(methodInput as any)
@@ -18758,16 +18813,28 @@ export function createCapRouter_services(
       .input(servicesCapability.methods.read.input.loose())
       .output(servicesCapability.methods.read.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.read(methodInput as any)
+      }),
+    readForOwner: adminProcedure
+      .input(servicesCapability.methods.readForOwner.input.loose())
+      .output(servicesCapability.methods.readForOwner.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.readForOwner(methodInput as any)
       }),
     readList: protectedProcedure
       .input(servicesCapability.methods.readList.input.loose())
       .output(servicesCapability.methods.readList.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.readList(methodInput as any)
@@ -18776,7 +18843,8 @@ export function createCapRouter_services(
       .input(servicesCapability.methods.run.input.loose())
       .output(servicesCapability.methods.run.output)
       .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.run(methodInput as any)
@@ -18785,7 +18853,8 @@ export function createCapRouter_services(
       .input(servicesCapability.methods.usage.input.loose())
       .output(servicesCapability.methods.usage.output)
       .query(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('services', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.usage(methodInput as any)

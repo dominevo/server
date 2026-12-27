@@ -11,6 +11,7 @@ import { ALL_DAYS, at, harness, ROME } from './scheduler-support.js'
 import { capUnitResolver, ALL_CAPABILITY_DEFINITIONS, createRecordsAccess } from '@dominevo/types'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
+import type { ServiceSaveCheck } from '../service-checks.js'
 
 const MIDNIGHT = at('2026-03-09T23:00:00Z')
 
@@ -55,7 +56,10 @@ function holdScheduler(on: boolean, priority: number): SchedulerInput {
 }
 
 /** Each device's own binding map; by default every device is bound to every cap. */
-async function service(boundCaps?: BoundCapsReader) {
+async function service(
+  boundCaps?: BoundCapsReader,
+  checkServices: ServiceSaveCheck = async () => null,
+) {
   const w = await harness({ start: MIDNIGHT, devices: [{ id: 1 }] })
   const world = makeRecordsWorld()
   await world.provider.init()
@@ -81,6 +85,7 @@ async function service(boundCaps?: BoundCapsReader) {
         new Map(ids.map((id) => [id, ALL_CAPABILITY_DEFINITIONS.map((def) => def.name)])),
       deviceExists: async () => true,
     },
+    checkServices,
     units: capUnitResolver(ALL_CAPABILITY_DEFINITIONS),
     logger: w.logs.logger,
     now: () => w.clock.now(),
@@ -117,6 +122,26 @@ describe('schedulers service', () => {
       ],
     }
     await expect(svc.create({ scheduler: input })).rejects.toBeInstanceOf(SchedulerError)
+    expect(await w.store.list()).toHaveLength(0)
+  })
+
+  it('refuses a rule on a service value that cannot be used, and stores nothing', async () => {
+    const asked: string[] = []
+    const { w, svc } = await service(undefined, async (leaves) => {
+      asked.push(...leaves.map((leaf) => leaf.ref.value))
+      return 'the place is not there any more'
+    })
+    const input: SchedulerInput = {
+      ...holdScheduler(true, 0),
+      activeWhen: {
+        kind: 'service-is',
+        ref: { service: 'weather', item: 'gone', value: 'rain.expected' },
+        operator: 'eq',
+        value: false,
+      },
+    }
+    await expect(svc.create({ scheduler: input })).rejects.toThrow('not there any more')
+    expect(asked).toEqual(['rain.expected'])
     expect(await w.store.list()).toHaveLength(0)
   })
 

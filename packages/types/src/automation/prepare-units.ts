@@ -34,6 +34,14 @@ function stampCondition(condition: AutomationWhen, resolver: UnitResolver): Auto
       const base = baseUnitForQuantity(quantity)
       return base === undefined ? condition : { ...condition, unit: base }
     }
+    case 'service-is': {
+      if (typeof condition.value !== 'number' || condition.unit !== undefined) return condition
+      const { service, value } = condition.ref
+      const quantity = resolver.serviceQuantity?.(service, value)
+      if (quantity === undefined || unitsForQuantity(quantity).length < 2) return condition
+      const base = baseUnitForQuantity(quantity)
+      return base === undefined ? condition : { ...condition, unit: base }
+    }
     case 'not':
       return { ...condition, child: stampCondition(condition.child, resolver) }
     case 'all':

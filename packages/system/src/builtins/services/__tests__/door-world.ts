@@ -8,7 +8,9 @@ import {
   type ServiceSourceItems,
 } from '@dominevo/types'
 import { createTestLogger } from '../../app-rules/__tests__/test-logger.js'
+import type { OwnerAccount } from '../service-reader.js'
 import { createServicesDoor } from '../services-door.js'
+import type { UsageSource } from '../service-usage.js'
 
 export const FEATURE = 'tides.view'
 export const WARDEN = 'tides.warn'
@@ -119,6 +121,13 @@ export function tidesSource(over: Partial<IServiceSourceProvider> = {}): IServic
   }
 }
 
+/** The hub's accounts: Carla has no feature, Dario is switched off. */
+const ACCOUNTS: readonly OwnerAccount[] = [
+  { id: 'anna', disabled: false, holds: (feature) => feature === FEATURE },
+  { id: 'carla', disabled: false, holds: () => false },
+  { id: 'dario', disabled: true, holds: () => true },
+]
+
 function recorded(provider: IServiceSourceProvider, calls: Call[]): IServiceSourceProvider {
   return {
     describe: async (input) => provider.describe(input),
@@ -150,6 +159,7 @@ export interface OtherAddon {
 export function openDoor(
   source: Partial<IServiceSourceProvider> = {},
   others: readonly OtherAddon[] = [],
+  usage: readonly UsageSource[] = [],
 ) {
   const calls: Call[] = []
   const { logger, lines } = createTestLogger()
@@ -160,6 +170,8 @@ export function openDoor(
   const installed = [tides, ...others].map(({ addonId }) => addonId)
   const door = createServicesDoor({
     logger,
+    usage,
+    accounts: async () => ACCOUNTS,
     sources: () => ({
       running,
       installed: Promise.resolve({ addonIds: installed, known: true }),

@@ -149,7 +149,7 @@ export {
   ServiceRunRefusalSchema,
   ServiceRunResultSchema,
   servicesCapability,
-  ServiceUsageSchema,
+  SERVICES_OWNER_READER,
 } from './services.cap.js'
 export type {
   IServicesProvider,
@@ -158,7 +158,6 @@ export type {
   ServiceItemsAnswer,
   ServiceRunRefusal,
   ServiceRunResult,
-  ServiceUsage,
 } from './services.cap.js'
 export type {
   IJobSourceProvider,
@@ -562,7 +561,8 @@ export {
   type IDatabaseSnapshotProvider,
 } from './database-snapshot.cap.js'
 export { migrationsCapability, type IMigrationsProvider } from './migrations.cap.js'
-export { CALLER_STAMPED_CAPABILITIES, withoutCallerStamp } from './caller-stamp.js'
+export { CALLER_STAMPED_CAPABILITIES, isStampedAs, withoutCallerStamp } from './caller-stamp.js'
+export { DOOR_ONLY_CAPABILITIES, doorOnlyRefusal } from './door-only.js'
 export { CAP_METHOD_NOT_IMPLEMENTED, isCapMethodAbsent } from './cap-method-absent.js'
 export {
   type IStorageAdminProvider,
@@ -1846,6 +1846,13 @@ export {
   NcTargetOverridesSchema,
   type NcRuleUpdateInput,
   NcRuleUpdateInputSchema,
+  NC_WHEN_UNKNOWN_DEFAULT,
+  type NcServiceGateReading,
+  NcServiceGateReadingSchema,
+  type NcServiceValueCondition,
+  NcServiceValueConditionSchema,
+  type NcWhenUnknown,
+  NcWhenUnknownSchema,
   type NcDeviceReadingCondition,
   NcDeviceReadingConditionSchema,
   type NcDeviceReadingOperator,

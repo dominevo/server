@@ -119,6 +119,21 @@ describe('agent registry, grouped runner', () => {
     expect(calls[0]?.callerAddonId).toBe('member-addon')
   })
 
+  it('stamps a services call with the verified addon id, never the group id (planning#1662)', async () => {
+    const map = new RunnerOfAddon()
+    map.record('member-addon', GROUP)
+    const calls: CapCallInput[] = []
+    const { client, registry } = await connect(map.resolve, calls)
+    open.push(client, registry)
+    await client.callOut({
+      capName: 'services',
+      method: 'readForOwner',
+      args: {},
+      actingAddonId: 'member-addon',
+    })
+    expect(calls[0]?.callerAddonId).toBe('member-addon')
+  })
+
   it('refuses a claim for an addon the runner does not host', async () => {
     const map = new RunnerOfAddon()
     map.record('member-addon', GROUP)

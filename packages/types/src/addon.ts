@@ -110,6 +110,7 @@ export {
   CALLER_STAMPED_CAPABILITIES,
   withoutCallerStamp,
 } from './capabilities/caller-stamp.js'
+export { DOOR_ONLY_CAPABILITIES, doorOnlyRefusal } from './capabilities/door-only.js'
 export {
   CAP_METHOD_NOT_IMPLEMENTED,
   isCapMethodAbsent,

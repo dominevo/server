@@ -124,7 +124,7 @@ describe('raw-forward — the parent routes a sibling call by its envelope alone
     expect((analyzer.received[0]!.args as { settings: unknown }).settings).toEqual({
       minConfidence: 0.3,
     })
-    // The parent's own account of what it did: one opaque forward, no decode.
+    // The parent's own account of what it did: one opaque forward.
     expect(reg.readForwardCensus()).toEqual({ raw: 1, decoded: 0 })
   })
 

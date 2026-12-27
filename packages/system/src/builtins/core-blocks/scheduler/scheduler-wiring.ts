@@ -17,6 +17,7 @@ import {
   type RecordsAccess,
   type SiteReading,
   stableIdMapOf,
+  serviceChangeOf,
 } from '@dominevo/types'
 import { boundCapsOver, directoryOver, invokeCapOver } from '../actions-wiring.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
@@ -28,6 +29,7 @@ import { SchedulerEngine, SCHEDULER_TRACE_KEEP } from './scheduler-engine.js'
 import { SchedulersService } from './scheduler-service.js'
 import { SchedulersStore } from './scheduler-store.js'
 import type { SchedulerClock, SchedulerHost } from './scheduler-types.js'
+import { readHouseServices, serviceSaveCheckOver } from '../service-checks.js'
 
 export interface SchedulersRuntime {
   readonly service: SchedulersService
@@ -70,6 +72,7 @@ export function hostOver(api: () => AddonApi | undefined): SchedulerHost {
       })
       return stableIdMapOf(all)
     },
+    readServices: (refs) => readHouseServices(api, refs),
     invokeCap: invokeCapOver(api),
   }
 }
@@ -105,6 +108,7 @@ export function buildSchedulersRuntime(deps: SchedulersRuntimeDeps): SchedulersR
     host,
     targets,
     boundCaps: deps.boundCaps ?? boundCapsOver(deps.api),
+    checkServices: serviceSaveCheckOver(deps.api, deps.logger.child('schedulers')),
     units: capUnitResolver(ALL_CAPABILITY_DEFINITIONS),
     logger: deps.logger.child('schedulers'),
   })
@@ -115,6 +119,10 @@ export function buildSchedulersRuntime(deps: SchedulersRuntimeDeps): SchedulersR
     deps.eventBus.subscribe({ category: EventCategory.DeviceStateChanged }, (event) => {
       const data = parseConfirmedStateChanged(event.data)
       if (data !== null) engine.onDeviceState(data.deviceId, data.capName, data.slice)
+    }),
+    deps.eventBus.subscribe({ category: EventCategory.ServiceChanged }, (event) => {
+      const change = serviceChangeOf(event.data)
+      if (change !== null) engine.onServiceChanged(change)
     }),
   ]
   return {

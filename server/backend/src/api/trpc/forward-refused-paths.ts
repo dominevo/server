@@ -50,6 +50,9 @@ const NOTIFICATION_UPDATE_FIELDS: ReadonlyMap<string, readonly string[]> = new M
   ['serverManagement.applyServerUpdate', ['nodeId']],
 ])
 
+/** `data.reason` of the refusal of a capability only its door on the hub asks. */
+export const DOOR_ONLY_REASON = 'door-only-capability'
+
 /** `data.reason` of an update that is not the one of a notification's button. */
 export const NOT_A_NOTIFICATION_UPDATE_REASON = 'not-a-notification-update'
 

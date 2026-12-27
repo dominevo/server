@@ -15,11 +15,12 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * provider per addon, written with `serviceSource(defineService({ … }), handlers)`.
  *
  * Its only reader is the hub's `services` door (`scripts/check-service-source-one-reader.ts`),
- * which decides who may see what BEFORE a source is asked. `forUserId` is that decision, never a
+ * which decides who may see what BEFORE a source is asked; a call from an addon or from another node
+ * is refused (`door-only.ts`). `forUserId` is that decision, never a
  * client's word: the source answers the house's items and that person's, nobody else's.
  *
  * A source announces a change with `EventCategory.ServiceChanged`. The event carries no value: it
- * only wakes readers.
+ * only wakes readers. It does not name an item of one person: `item: null` stands for it.
  */
 
 const ForUserId = z.string().min(1).nullable()

@@ -10,6 +10,7 @@ import {
   ServiceValueAnswerSchema,
   ServiceValueRefSchema,
 } from '../service/refs.js'
+import { ServiceUsageAnswerSchema } from '../service/usage.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
@@ -21,13 +22,18 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  *   their own, of the services whose feature they hold. Another person's item answers
  *   `not-visible`, exactly like one that does not exist, to an administrator too.
  * - An addon's own call carries no person: it reads the house's items alone (`systemCaller`), and
- *   it runs nothing. An administrator's token is not a person either: the house's items alone.
+ *   it runs nothing. One that states a caller is refused before it gets here. An administrator's token is not a person either: the house's items alone.
+ * - A notification rule of one person is read as its owner, with `readForOwner`: the notification
+ *   centre's own call alone (the transport's `callerAddonId` stamp), and never an action.
  * - A device credential, a share link and any other token are refused with FORBIDDEN.
  * - An action is run by who holds its feature; without one, an item of the house is for
  *   administrators. Every run is logged: who, which service and action, how it ended.
  * - The door STORES nothing: every read asks the service, which keeps its own cache. Read again
  *   at `freshUntilMs`, or when `service.changed` says so.
  */
+
+/** The addon that alone reads on behalf of a person (`readForOwner`): the notification centre. */
+export const SERVICES_OWNER_READER = 'pipeline-analytics'
 
 export const ServiceItemSchema = z.object({
   id: z.string(),
@@ -80,12 +86,6 @@ export const ServiceRunResultSchema = z.discriminatedUnion('status', [
 ])
 export type ServiceRunResult = z.infer<typeof ServiceRunResultSchema>
 
-export const ServiceUsageSchema = z.object({
-  kind: z.enum(['automation', 'notification-rule']),
-  name: z.string(),
-})
-export type ServiceUsage = z.infer<typeof ServiceUsageSchema>
-
 export const servicesCapability = {
   name: 'services',
   scope: 'system',
@@ -109,6 +109,20 @@ export const servicesCapability = {
       z.object({ refs: z.array(ServiceValueRefSchema).max(SERVICE_READ_BATCH_MAX) }),
       z.object({ answers: z.array(ServiceValueAnswerSchema).readonly() }),
       { auth: 'protected', caller: 'required', systemCaller: true, role: 'baseline' },
+    ),
+    /**
+     * For the notification centre, which keeps rules of one PERSON: the values as that person reads
+     * them now, the features they hold and their own items included. Every other addon, a block of
+     * code, whoever is signed in and a call that states a caller are refused: they read as
+     * themselves, through `read`.
+     */
+    readForOwner: method(
+      z.object({
+        userId: z.string().min(1),
+        refs: z.array(ServiceValueRefSchema).max(SERVICE_READ_BATCH_MAX),
+      }),
+      z.object({ answers: z.array(ServiceValueAnswerSchema).readonly() }),
+      { auth: 'admin', caller: 'required', systemCaller: true },
     ),
     /** The rows of one list, bounded in number and in bytes. */
     readList: method(z.object({ ref: ServiceListRefSchema }), ServiceListAnswerSchema, {
@@ -134,10 +148,15 @@ export const servicesCapability = {
         role: 'baseline',
       },
     ),
-    /** The automations and notification rules that name a house item, by name. */
+    /**
+     * What names a house item, by name: automations, schedulers, actions and notification rules.
+     * Without `item`, what names any house item of the service, or the service itself. An item of a
+     * person is `not-visible`. A kind in `unread` was not read whole: say so, never "not used".
+     * `automation` is one while a block of hand-written code exists: what such code reads is not known.
+     */
     usage: method(
       z.object({ service: z.string().min(1), item: z.string().min(1).optional() }),
-      z.array(ServiceUsageSchema).readonly(),
+      ServiceUsageAnswerSchema,
       { auth: 'admin' },
     ),
   },

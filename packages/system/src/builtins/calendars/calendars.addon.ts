@@ -14,6 +14,7 @@ import {
   calendarsReadCapability,
   integrationInstancesCapability,
   notificationSourceCapability,
+  serviceSourceCapability,
   processTimeZoneOr,
   type CalendarEntry,
   type CalendarEvent,
@@ -31,6 +32,7 @@ import {
   installedHoldersOf,
   listAllNotificationTargets,
 } from '../shared/all-notification-targets.js'
+import { serviceChangeAnnouncer } from '../shared/service-changed.js'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
@@ -39,6 +41,7 @@ import {
   CalendarListingMemo,
   CALENDAR_LISTING_FRESH_MS,
   listCalendarsChecked,
+  type CalendarsCheckedListing,
   type CalendarsCheckedReadDeps,
   type ListedCalendar,
   localCalendarIdOf,
@@ -54,6 +57,8 @@ import { CalendarReminderEngine } from './calendar-reminder-engine.js'
 import { CalendarReminderLedger } from './calendar-reminder-ledger.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
+import { CALENDARS_SERVICE_ID } from './calendars-service.js'
+import { createCalendarsServiceSource } from './calendars-service-source.js'
 import type { CalendarColorOf } from './calendar-blocks.js'
 import { defaultCalendarColor } from './calendar-color.js'
 import { CalendarPrefsStore, patchCalendarPreference } from './calendar-prefs-store.js'
@@ -67,6 +72,8 @@ import { calendarsRecordKinds } from './record-kinds.js'
 const PER_SOURCE_TIMEOUT_MS = 8_000
 /** A rule form is read under a 5 s limit: it opens without the calendars of a slower source. */
 const FORM_LISTING_TIMEOUT_MS = 3_000
+/** The door to the services waits 5 seconds for everything, the events after this list included. */
+const SERVICE_LISTING_TIMEOUT_MS = 1_500
 
 function withSystemColors(
   entry: Omit<CalendarEntry, 'defaultColor' | 'color' | 'visible'>,
@@ -146,14 +153,18 @@ export class CalendarsAddon extends BaseAddon {
     })
     this.digests = digests
     digests.start()
+    const changed = serviceChangeAnnouncer(this.ctx.eventBus, this.id, CALENDARS_SERVICE_ID)
     const provider: ICalendarsProvider = {
       listCalendars: async () => this.listCalendars(),
       listEvents: async (input) => this.listEvents(input),
       getPreferences: async ({ caller }) => this.getPreferences(caller),
       setCalendarPreference: async ({ caller, calendarId, visible, color }) =>
         this.setCalendarPreference(caller, { calendarId, visible, color }),
-      importCalendarEvents: async ({ instanceId, rows }) =>
-        this.importer().replaceEvents(instanceId, rows),
+      importCalendarEvents: async ({ instanceId, rows }) => {
+        const result = await this.importer().replaceEvents(instanceId, rows)
+        changed(stampCalendarId(this.id, instanceId))
+        return result
+      },
     }
     this.ctx.logger.info('Initialized — aggregating calendar-source providers')
     return [
@@ -177,7 +188,10 @@ export class CalendarsAddon extends BaseAddon {
             timeoutMs: PER_SOURCE_TIMEOUT_MS,
             logger: this.ctx.logger,
             now: () => Date.now(),
-            onWritten: (change) => reminders.requestSync(change),
+            onWritten: (change) => {
+              reminders.requestSync(change)
+              changed(change.calendarId)
+            },
           },
         ),
       },
@@ -200,6 +214,14 @@ export class CalendarsAddon extends BaseAddon {
           users: () => this.users(),
           targets: () => listAllNotificationTargets(this.ctx.api),
           logger: this.ctx.logger,
+          now: () => Date.now(),
+        }),
+      },
+      {
+        capability: serviceSourceCapability,
+        provider: createCalendarsServiceSource({
+          read,
+          calendars: () => this.everyCalendar(read, listing),
           now: () => Date.now(),
         }),
       },
@@ -253,6 +275,42 @@ export class CalendarsAddon extends BaseAddon {
     read: CalendarsCheckedReadDeps,
     memo: CalendarListingMemo,
   ): Promise<readonly ListedCalendar[]> {
+    const { calendars, unanswered } = await this.listedLately(read, memo, FORM_LISTING_TIMEOUT_MS)
+    if (unanswered.length > 0) {
+      this.ctx.logger.warn('calendar rule form: calendars of a source that did not answer', {
+        meta: { sources: [...unanswered] },
+      })
+    }
+    return calendars
+  }
+
+  /**
+   * Every calendar, for the service: of a source that does not answer now, the ones it listed last.
+   * Throws while a source never listed any, or its calendars would read as not there.
+   */
+  private async everyCalendar(
+    read: CalendarsCheckedReadDeps,
+    memo: CalendarListingMemo,
+  ): Promise<readonly ListedCalendar[]> {
+    const { calendars, unanswered } = await this.listedLately(
+      read,
+      memo,
+      SERVICE_LISTING_TIMEOUT_MS,
+    )
+    const last = unanswered.flatMap((sourceId) => {
+      const kept = memo.recent(sourceId, Number.POSITIVE_INFINITY)
+      if (kept === null) throw new Error(`the calendars of "${sourceId}" are not known yet`)
+      return kept
+    })
+    return [...calendars, ...last]
+  }
+
+  /** What the sources listed lately, else what they list now. */
+  private async listedLately(
+    read: CalendarsCheckedReadDeps,
+    memo: CalendarListingMemo,
+    timeoutMs: number,
+  ): Promise<CalendarsCheckedListing> {
     const known: ListedCalendar[] = []
     const ask: string[] = []
     for (const source of this.sources()) {
@@ -260,17 +318,9 @@ export class CalendarsAddon extends BaseAddon {
       if (recent === null) ask.push(source.id)
       else known.push(...recent)
     }
-    if (ask.length === 0) return known
-    const listed = await listCalendarsChecked(
-      { ...read, timeoutMs: FORM_LISTING_TIMEOUT_MS },
-      { sourceIds: ask },
-    )
-    if (listed.unanswered.length > 0) {
-      this.ctx.logger.warn('calendar rule form: calendars of a source that did not answer', {
-        meta: { sources: [...listed.unanswered] },
-      })
-    }
-    return [...known, ...listed.calendars]
+    if (ask.length === 0) return { calendars: known, unanswered: [] }
+    const listed = await listCalendarsChecked({ ...read, timeoutMs }, { sourceIds: ask })
+    return { calendars: [...known, ...listed.calendars], unanswered: listed.unanswered }
   }
 
   private importer(): ImportedCalendars {

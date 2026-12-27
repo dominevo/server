@@ -1,5 +1,12 @@
 /** The seams the scheduler engine is built over, so a spec swaps the clock and the hub. */
-import type { CapCall, DaylightPhaseReading, SiteModesReading, SiteReading } from '@dominevo/types'
+import type {
+  CapCall,
+  DaylightPhaseReading,
+  SiteModesReading,
+  SiteReading,
+  ServiceValueAnswer,
+  ServiceValueRef,
+} from '@dominevo/types'
 
 export interface SchedulerClock {
   now(): number
@@ -40,6 +47,8 @@ export interface SchedulerHost {
   readModes?(): Promise<SiteModesReading | null>
   fetchSlice(deviceId: number, cap: string): Promise<unknown>
   fetchStableIds(): Promise<ReadonlyMap<string, number>>
+  /** Values of services, read as the house: one answer per ref. */
+  readServices(refs: readonly ServiceValueRef[]): Promise<readonly ServiceValueAnswer[]>
   invokeCap(call: CapCall): Promise<void>
 }
 

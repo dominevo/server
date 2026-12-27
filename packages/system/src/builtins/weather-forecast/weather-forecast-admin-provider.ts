@@ -2,9 +2,9 @@
 import type { IScopedLogger, IWeatherForecastAdminProvider } from '@dominevo/types'
 import type { ForecastCache } from './forecast-cache.js'
 import type { ForgetPlaces } from './forget-places.js'
+import { savedPlaceView } from './place-locator.js'
 import type { WeatherPlacesStore } from './places-store.js'
 import type { SourceDirectory } from './source-directory.js'
-import { savedPlaceView } from './weather-forecast-provider.js'
 
 export function createWeatherForecastAdminProvider(deps: {
   readonly directory: SourceDirectory
@@ -12,8 +12,10 @@ export function createWeatherForecastAdminProvider(deps: {
   readonly places: WeatherPlacesStore
   readonly forget: ForgetPlaces
   readonly logger: IScopedLogger
+  /** What the service readers know of a place, or (`null`) of every place, is no longer so. */
+  readonly changed: (placeId: string | null) => void
 }): IWeatherForecastAdminProvider {
-  const { directory, forecasts, places, forget, logger } = deps
+  const { directory, forecasts, places, forget, logger, changed } = deps
   return {
     listSources: async () => {
       const [selectedSourceId, listing] = await Promise.all([
@@ -51,6 +53,7 @@ export function createWeatherForecastAdminProvider(deps: {
       }
       await directory.select(sourceId)
       forecasts.sourceChosen(wanted)
+      changed(null)
       logger.info('weather forecast: source chosen', { meta: { sourceId: wanted } })
       return { ok: true, selectedSourceId: wanted }
     },
@@ -69,6 +72,7 @@ export function createWeatherForecastAdminProvider(deps: {
       const gone = await places.remove('house', placeId)
       if (gone === null) return { ok: false, reason: 'not-found' }
       await forget([gone])
+      changed(gone.id)
       return { ok: true }
     },
 

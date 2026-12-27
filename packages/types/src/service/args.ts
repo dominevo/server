@@ -1,7 +1,8 @@
 /** Are these the arguments a value, a list or an action takes? */
-import type { ServiceArg, ServiceArgs, ServiceOffer, ServiceScalar } from '@dominevo/types'
+import type { ServiceArg, ServiceOffer } from './declaration.js'
+import type { ServiceArgs, ServiceScalar } from './refs.js'
 
-function fits(offer: ServiceOffer, value: ServiceScalar): boolean {
+export function offerFits(offer: ServiceOffer, value: ServiceScalar): boolean {
   switch (offer.kind) {
     case 'enum':
       return offer.values.some((choice) => choice.value === value)
@@ -26,7 +27,7 @@ export function argsFit(declared: readonly ServiceArg[] | undefined, given: Serv
   if (Object.keys(given).some((key) => !known.some((arg) => arg.key === key))) return false
   return known.every((arg) => {
     const value = Object.hasOwn(given, arg.key) ? given[arg.key] : undefined
-    return value === undefined ? arg.optional === true : fits(arg.offer, value)
+    return value === undefined ? arg.optional === true : offerFits(arg.offer, value)
   })
 }
 

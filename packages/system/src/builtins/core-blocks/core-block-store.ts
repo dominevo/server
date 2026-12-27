@@ -122,6 +122,8 @@ export class CoreBlockStore {
   private readonly byId = new Map<string, CoreBlock>()
   /** Rows that exist but do not parse and may be compositions — held for the composer, never dropped (D49). */
   private unreadable: readonly ComposerUnreadableBlock[] = []
+  /** Every row the last load could not parse, a composition or not. */
+  private skippedIds: ReadonlySet<string> = new Set()
   private readonly blocks: RecordKindHandle<CoreBlockRowBody>
   private readonly logger: IScopedLogger
   private readonly now: () => number
@@ -149,6 +151,11 @@ export class CoreBlockStore {
   /** True only after a `load()` that READ the table. The composer withdraws nothing otherwise (D49). */
   isLoaded(): boolean {
     return this.loaded
+  }
+
+  /** Whether `list()` is every row there is: false before a load, and while a row does not parse. */
+  isComplete(): boolean {
+    return this.loaded && this.skippedIds.size === 0
   }
 
   /** Stored composition rows that do not parse, by id — the composer holds their devices. */
@@ -185,13 +192,13 @@ export class CoreBlockStore {
         })
         this.failedLoads = 0
       }
-      let skipped = 0
+      const skipped: string[] = []
       const unreadable: ComposerUnreadableBlock[] = []
       for (const row of rows) {
         const raw = row.data.block
         const parsed = parseStoredCoreBlock(raw)
         if (!parsed.success) {
-          skipped += 1
+          skipped.push(row.id)
           if (mayBeComposition(raw)) {
             const name = row.data.name
             unreadable.push({
@@ -205,10 +212,11 @@ export class CoreBlockStore {
         this.byId.set(parsed.data.id, parsed.data)
       }
       this.unreadable = unreadable
+      this.skippedIds = new Set(skipped)
       await this.backfillGeneratedHashes()
-      if (skipped > 0) {
+      if (skipped.length > 0) {
         this.logger.warn('core blocks skipped as unreadable — left on disk, not repaired', {
-          meta: { skipped, heldForComposer: unreadable.map((u) => u.id) },
+          meta: { skipped: skipped.length, heldForComposer: unreadable.map((u) => u.id) },
         })
       }
     } catch (err) {
@@ -477,6 +485,7 @@ export class CoreBlockStore {
   async delete(blockId: string): Promise<void> {
     this.byId.delete(blockId)
     this.unreadable = this.unreadable.filter((u) => u.id !== blockId)
+    this.skippedIds = new Set([...this.skippedIds].filter((id) => id !== blockId))
     await this.blocks.delete(blockId)
   }
 

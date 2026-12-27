@@ -4,8 +4,8 @@
  * every other consumer of the ONE `when` tree reads. A run on behalf of a
  * non-admin may only branch on devices that caller can see — a branch is an
  * answer, and an out-of-scope answer is a leak — so a tree naming any other
- * device (or a stable id, which cannot be proven) reads `unknown`: neither side
- * runs, and the trace says why.
+ * device (or a stable id, which cannot be proven, or a value of a service) reads
+ * `unknown`: neither side runs, and the trace says why.
  *
  * A `time-is` leaf reads the site clock: the door reads `system.getSiteLocation`
  * for a tree that holds one (never for a tree that does not). A site that
@@ -25,10 +25,26 @@ import {
   stableIdMapOf,
   type TimeSite,
   zoneOnlySite,
+  readServiceValues,
+  type ServiceValueAnswer,
+  type ServiceValueRef,
+  serviceRefKey,
 } from '@dominevo/types'
+import { readHouseServices } from './service-checks.js'
 
-/** Builds the evaluator for one run, bound to the devices its caller may read (`undefined` = all). */
-export type StepConditionDoor = (readable?: readonly number[]) => EvaluateStepCondition
+/** What a caller already holds of these service values: a missing key is not known. */
+export type HeldServiceValues = (
+  refs: readonly ServiceValueRef[],
+) => ReadonlyMap<string, ServiceValueAnswer>
+
+/**
+ * Builds the evaluator for one run, bound to the devices its caller may read (`undefined` = all).
+ * A caller that holds the service values itself hands them in, and none is asked for here.
+ */
+export type StepConditionDoor = (
+  readable?: readonly number[],
+  held?: HeldServiceValues,
+) => EvaluateStepCondition
 
 /**
  * The site a `time-is` leaf reads its clock on. Rejects when the site cannot be read; `asker` names
@@ -70,7 +86,7 @@ export function conditionDoorOver(
   api: () => AddonApi | undefined,
   logger?: IScopedLogger,
 ): StepConditionDoor {
-  return (readable) => async (when) => {
+  return (readable, held) => async (when) => {
     const current = api()
     if (current === undefined) {
       return {
@@ -80,12 +96,12 @@ export function conditionDoorOver(
     }
     if (readable !== undefined) {
       const outside = collectWhenMirrorSources(when).filter(
-        (source) => source.kind === 'stable' || !readable.includes(source.deviceId),
+        (source) => source.kind !== 'device' || !readable.includes(source.deviceId),
       )
       if (outside.length > 0) {
         return {
           result: 'unknown',
-          reason: 'the condition reads a device this caller was not proven to see',
+          reason: 'the condition reads something this caller was not proven to see',
         }
       }
     }
@@ -110,6 +126,16 @@ export function conditionDoorOver(
           current.deviceState.getCapSlice.query({ deviceId, capName: cap, confirmed: true }),
         fetchStableIds: async () =>
           stableIdMapOf(await current.deviceManager.listAll.query({ projection: 'slim' })),
+        fetchServices: async (refs) => {
+          if (held !== undefined) return held(refs)
+          const answers = await readServiceValues(refs, (batch) => readHouseServices(api, batch))
+          return new Map(
+            refs.flatMap((ref, i): [string, ServiceValueAnswer][] => {
+              const answer = answers[i]
+              return answer === undefined ? [] : [[serviceRefKey(ref), answer]]
+            }),
+          )
+        },
       },
       () => Date.now(),
       undefined,
@@ -122,8 +148,9 @@ export function conditionDoorOver(
 export function stepConditionEvaluator(
   door: StepConditionDoor | undefined,
   readable?: readonly number[],
+  held?: HeldServiceValues,
 ): EvaluateStepCondition | undefined {
-  return door === undefined ? undefined : door(readable)
+  return door === undefined ? undefined : door(readable, held)
 }
 
 /** The `evaluateCondition` dep of a step run, or nothing (a guarded step then reads `unknown`). */

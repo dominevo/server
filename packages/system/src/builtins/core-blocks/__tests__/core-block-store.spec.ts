@@ -288,9 +288,11 @@ describe('unreadable rows', () => {
       ),
     })
     await kind.put({ id: 'b9', data: row({ id: 'b9', name: 'old code' }, 'old code') })
+    expect(s.isComplete()).toBe(false)
     await s.load()
     expect(s.isLoaded()).toBe(true)
     expect(s.list().map((b) => b.id)).toEqual(['c1'])
+    expect(s.isComplete()).toBe(false)
     expect(s.unreadableCompositions()).toEqual([
       { id: 'c2', name: 'Broken', error: expect.stringContaining('source.composition') },
     ])

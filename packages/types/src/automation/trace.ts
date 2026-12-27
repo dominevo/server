@@ -21,6 +21,7 @@ import { HoldTraceSchema } from './hold.js'
 import { OnForHoldsSchema } from './on-for.js'
 import { AutomationRunModeSchema } from './recipe.js'
 import { SchedulerOutcomeSchema } from './scheduler.js'
+import { ServiceValueRefSchema } from '../service/refs.js'
 
 /** A value a trace may show: JSON primitives and short lists, nothing deeper. */
 export const TraceValueSchema = z.union([
@@ -75,6 +76,7 @@ export const AutomationConditionTraceNodeSchema = z.object({
     'condition',
     'device-is',
     'device-fault-is',
+    'service-is',
     'expression',
     'stationary-present',
     'time-is',
@@ -96,6 +98,8 @@ export const AutomationConditionTraceNodeSchema = z.object({
   deviceId: z.number().int().optional(),
   cap: z.string().optional(),
   fieldPath: z.string().optional(),
+  /** The service value a `service-is` leaf read. */
+  ref: ServiceValueRefSchema.optional(),
   operator: z.string().optional(),
   expected: TraceValueSchema.optional(),
   /** What the mirror held; `null` when it held nothing (unknown). */

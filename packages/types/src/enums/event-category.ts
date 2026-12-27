@@ -555,9 +555,9 @@ export enum EventCategory {
   SiteModesChanged = 'site-modes.changed',
   /**
    * The data a service holds for one of its items changed (planning#1662). Payload:
-   * `{service, item}`, `item` null for a service with no items. It carries no value and only wakes
-   * readers (D8), which read again through `services`. An item may be one person's, so it never
-   * leaves the hub (`OWNER_ONLY_EVENT_CATEGORIES`).
+   * `{service, item}`, `item` null for a service with no items, for every item of it, or for an item
+   * of one person, whose id is never announced. It carries no value and only wakes readers (D8),
+   * which read again through `services`. It never leaves the hub (`OWNER_ONLY_EVENT_CATEGORIES`).
    */
   ServiceChanged = 'service.changed',
   /**

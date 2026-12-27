@@ -27,8 +27,8 @@ export interface DeviceCallRedirectHook {
 
 /**
  * What the entry knows about the call; `deviceId` wins over one inside `args`.
- * `args` may be a thunk: an entry that forwards a raw frame decodes nothing
- * (D448), so the args are materialised only for a method the hook covers.
+ * `args` may be a thunk: an entry that forwards a raw frame has bytes (D448),
+ * so the args are asked for only for a method the hook covers.
  */
 export interface DeviceCallRedirectInput {
   readonly capName: string

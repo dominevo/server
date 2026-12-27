@@ -16,6 +16,7 @@
  * `notification-answers`: the owner checks that the notification centre hands over, by its addon id.
  * `notification-audience`: the same check, for the question who may be told about a subject.
  * `calendar-digest-adoption`: the same check, for the one hand-over of the digest rules.
+ * `services`: the same check, for the values read on behalf of the owner of a rule.
  */
 export const ADDON_KEYED_CAPS: readonly string[] = [
   'keychain',
@@ -26,6 +27,7 @@ export const ADDON_KEYED_CAPS: readonly string[] = [
   'notification-answers',
   'notification-audience',
   'calendar-digest-adoption',
+  'services',
 ]
 
 /** A child claimed an addon its runner does not host. Typed so a caller can tell it from a crash. */

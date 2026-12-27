@@ -24,6 +24,8 @@ export interface StoredWeatherPlace {
   readonly latitude: number
   readonly longitude: number
   readonly timeZone: string
+  /** Absent on a place saved before this was kept. */
+  readonly addedAtMs?: number
 }
 export interface WeatherPlacesBody {
   readonly places: readonly StoredWeatherPlace[]
@@ -40,6 +42,7 @@ const PlacesBodySchema: z.ZodType<WeatherPlacesBody> = z.object({
       latitude: z.number(),
       longitude: z.number(),
       timeZone: z.string().min(1),
+      addedAtMs: z.number().optional(),
     }),
   ),
   removed: z.array(z.string().min(1)),

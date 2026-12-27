@@ -8,6 +8,7 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { ALL_DAYS, at, harness } from './scheduler-support.js'
+import { SERVICE_FIRST_ANSWER_MS } from '../scheduler/scheduler-services.js'
 import type { StepConditionDoor } from '../step-condition-door.js'
 
 function turn(on: boolean, target: number | 'domain'): NarrowActionStep {
@@ -533,6 +534,36 @@ describe('scheduler engine — holds', () => {
     expect(w.calls).toHaveLength(1)
   })
 
+  it('a hold gated on a service value wakes when the service changes, and at the time it gave', async () => {
+    const w = await harness({
+      start: h(9),
+      devices: [{ id: 1 }],
+      seed: new Map([['1|switch', { on: false }]]),
+    })
+    const activeWhen: AutomationWhen = {
+      kind: 'service-is',
+      ref: { service: 'weather', item: 'home', value: 'rain.chance' },
+      operator: 'lt',
+      value: 50,
+    }
+    await w.create(scheduler([hold()], { activeWhen }))
+    await w.engine.start()
+    await w.settle()
+    expect(w.calls).toHaveLength(0) // not known: the hold does not act
+    w.service.value = 10
+    w.engine.onServiceChanged({ service: 'calendars', item: null })
+    await w.settle()
+    expect(w.service.reads).toBe(1)
+    w.engine.onServiceChanged({ service: 'weather', item: 'home' })
+    await w.settle()
+    expect(w.calls).toHaveLength(1)
+    w.service.value = 90 // and no event says so
+    await w.advanceTo(h(9, 4))
+    expect(w.engine.status()[0]?.hold?.suspendedInactive).toBe(false)
+    await w.advanceTo(h(9, 6))
+    expect(w.engine.status()[0]?.hold?.suspendedInactive).toBe(true)
+  })
+
   it('a hold gated on the HOLIDAY wakes when the modes change, with no clock boundary (planning#1137)', async () => {
     const w = await harness({
       start: h(9),
@@ -592,5 +623,275 @@ describe('scheduler engine — holds', () => {
     expect(w.slices.get('1|switch')).toEqual({ on: false })
     expect(w.outcomes(lowId)).toContain('overridden')
     expect(w.outcomes(highId)).toContain('held')
+  })
+})
+
+describe('scheduler engine — a service that is slow, or does not answer (planning#1662)', () => {
+  const DRY: AutomationWhen = {
+    kind: 'service-is',
+    ref: { service: 'weather', item: 'home', value: 'rain.chance' },
+    operator: 'lt',
+    value: 50,
+  }
+  const rain = { service: 'weather', item: 'home' }
+  /** 8:00 whatever the weather (device 1); 8:00 only when it is dry (device 2). */
+  const points = [
+    point('any', 8, 0, 'edge', [turn(true, 1)]),
+    point('dry', 8, 0, 'edge', [turn(true, 2)], { conditions: DRY }),
+  ]
+  /** The one that waits comes first. */
+  const inOrder = [
+    point('dry', 8, 0, 'edge', [turn(true, 2)], { conditions: DRY }),
+    point('any', 8, 1, 'edge', [turn(true, 1)]),
+  ]
+  const BEFORE = h(8) - 1_000
+  const world = (start = BEFORE) => harness({ start, devices: [{ id: 1 }, { id: 2 }] })
+  /** Nothing answers until `open()` is called. */
+  function stall(service: { gate: Promise<void> }): () => void {
+    let open = (): void => undefined
+    service.gate = new Promise((resolve) => (open = resolve))
+    return () => open()
+  }
+  const switched = (w: { calls: readonly { deviceId: number }[] }) =>
+    w.calls.map(({ deviceId }) => deviceId)
+
+  it('holds back nothing that does not name it, and what does waits for its first answer', async () => {
+    const w = await world()
+    w.service.value = 10
+    const open = stall(w.service)
+    const other = await w.create(scheduler([profile([points[0]!])]))
+    const id = await w.create(scheduler([profile([points[1]!])]))
+    expect(await w.engine.start()).toBe(true)
+    await w.advanceTo(h(8) + 5_000)
+    expect(switched(w)).toEqual([1])
+    expect(w.outcomes(other)).toEqual(['done'])
+    expect(w.outcomes(id)).toEqual([])
+    open()
+    await w.settle()
+    expect(switched(w)).toEqual([1, 2])
+    expect(w.outcomes(id)).toEqual(['done'])
+    await w.advanceTo(h(24 + 8, 1))
+    expect(switched(w)).toEqual([1, 2, 1, 2])
+  })
+
+  it('a later point of the same scheduler waits behind it, and each runs once', async () => {
+    for (const again of ['reload', 'edit'] as const) {
+      const w = await world(h(8) - 1_000)
+      w.service.value = 10
+      const open = stall(w.service)
+      const id = await w.create(scheduler([profile(points)]))
+      await w.engine.start()
+      await w.advanceTo(h(8) + 5_000)
+      expect(switched(w)).toEqual([])
+      expect(await w.store.processedUntil(id)).toBe(BEFORE)
+      if (again === 'edit') await w.store.update(id, scheduler([profile(points)]))
+      await w.engine.reload()
+      open()
+      await w.settle()
+      expect(switched(w).toSorted()).toEqual([1, 2])
+      // an edit put the stamp at its own moment: the points that waited do not take it back
+      const stamp = again === 'edit' ? h(8) + 5_000 : h(8)
+      expect(await w.store.processedUntil(id)).toBe(stamp)
+      await w.engine.reload()
+      await w.advanceTo(h(8, 5))
+      expect(switched(w).toSorted()).toEqual([1, 2])
+      w.engine.dispose()
+    }
+  })
+
+  it('a point that waits when the hub stops runs after the start, and nothing runs twice', async () => {
+    for (const waiting of [points, inOrder]) {
+      const w = await world()
+      stall(w.service)
+      await w.create(scheduler([profile(waiting)]))
+      // both are due already when it starts
+      await w.advanceTo(h(8, 2))
+      await w.engine.start()
+      await w.settle()
+      expect(switched(w)).toEqual([])
+      w.engine.dispose()
+      const next = w.restarted()
+      w.service.gate = Promise.resolve()
+      w.service.value = 10
+      await next.start()
+      await w.advanceTo(h(8, 5))
+      expect(switched(w).toSorted()).toEqual([1, 2])
+      next.dispose()
+    }
+  })
+
+  it('a door that never answers is waited for ten seconds, and the point says why it did not run', async () => {
+    const w = await world()
+    stall(w.service)
+    const id = await w.create(scheduler([profile(points)]))
+    await w.engine.start()
+    await w.advanceTo(BEFORE + SERVICE_FIRST_ANSWER_MS - 1)
+    // reading the schedulers again, or a change, does not start the wait again
+    await w.engine.reload()
+    w.engine.onServiceChanged(rain)
+    await w.settle()
+    expect(w.outcomes(id)).toEqual([])
+    await w.advanceTo(BEFORE + SERVICE_FIRST_ANSWER_MS)
+    expect(switched(w)).toEqual([1])
+    expect(w.seen.map(({ outcome, trace }) => [outcome, trace.trigger.reason])).toEqual([
+      ['done', 'ran'],
+      ['condition-false', 'skipped — the point conditions are not known'],
+    ])
+  })
+
+  it('a read that fails while the service keeps changing is waited for no longer', async () => {
+    const w = await world()
+    w.service.down = true
+    const id = await w.create(scheduler([profile(points)]))
+    let changing = true
+    // every read is overtaken by a change before it fails
+    w.service.onRead = () => {
+      if (changing && w.service.reads < 500) w.engine.onServiceChanged(rain)
+    }
+    await w.engine.start()
+    await w.advanceTo(BEFORE + SERVICE_FIRST_ANSWER_MS)
+    expect(w.outcomes(id).toSorted()).toEqual(['condition-false', 'done'])
+    changing = false
+    await w.settle()
+  })
+
+  it('a hold that names no service starts on time behind a point that waits', async () => {
+    const w = await world()
+    stall(w.service)
+    await w.create(
+      scheduler([
+        profile([
+          point('dry', 8, 0, 'edge', [turn(true, 2)], { conditions: DRY }),
+          point('on', 8, 0, 'hold', [turn(true, 1)]),
+          point('end', 9, 0, 'release'),
+        ]),
+      ]),
+    )
+    await w.engine.start()
+    await w.advanceTo(h(8) + 5_000)
+    expect(switched(w)).toEqual([1])
+  })
+
+  it('once it has answered, a point is judged on what is held and waits for no read', async () => {
+    const w = await world(MIDNIGHT)
+    w.service.value = 10
+    await w.create(scheduler([profile(points)]))
+    await w.engine.start()
+    await w.settle()
+    stall(w.service)
+    w.engine.onServiceChanged(rain)
+    await w.advanceTo(h(0, 5))
+    // too old to be believed after a while, and then not known
+    await w.engine.reload()
+    await w.settle()
+    expect(w.service.reads).toBe(2)
+    await w.advanceTo(h(8, 1))
+    expect(switched(w)).toEqual([1])
+    expect(w.outcomes()).toEqual(['done', 'condition-false'])
+  })
+
+  it('changes that come while a read is out cost one more read, not one each', async () => {
+    const w = await world()
+    w.service.value = 90
+    await w.create(scheduler([profile(points)]))
+    await w.engine.start()
+    await w.settle()
+    expect(w.service.reads).toBe(1)
+    const open = stall(w.service)
+    for (let i = 0; i < 5; i += 1) w.engine.onServiceChanged(rain)
+    await w.settle()
+    expect(w.service.reads).toBe(2)
+    w.service.value = 10
+    open()
+    await w.settle()
+    expect(w.service.reads).toBe(3)
+  })
+
+  it('one that cannot be asked leaves its points not known, and is asked again', async () => {
+    const w = await world(h(7, 59))
+    w.service.down = true
+    await w.create(scheduler([profile(points)]))
+    await w.engine.start()
+    await w.settle()
+    await w.advanceTo(h(8, 1))
+    expect(switched(w)).toEqual([1])
+    expect(w.outcomes().toSorted()).toEqual(['condition-false', 'done'])
+    expect(w.service.reads).toBeGreaterThan(1)
+    w.service.down = false
+    w.service.value = 10
+    await w.advanceTo(h(24 + 8, 1))
+    expect(switched(w).toSorted()).toEqual([1, 1, 2])
+    expect(w.logs.lines.filter(({ level }) => level === 'error')).toEqual([])
+  })
+
+  it('a point that waits runs once, also when the schedulers are read again meanwhile', async () => {
+    const w = await world()
+    w.service.value = 10
+    const open = stall(w.service)
+    await w.create(scheduler([profile(points)]))
+    await w.engine.start()
+    await w.advanceTo(h(8) + 5_000)
+    await w.engine.reload()
+    open()
+    await w.settle()
+    await w.advanceTo(h(24 + 8, 1))
+    expect(switched(w).toSorted()).toEqual([1, 1, 2, 2])
+  })
+
+  it('a hold waits for the first answer, so it does not start in the wrong profile', async () => {
+    const w = await world(h(9))
+    w.service.value = 10
+    const open = stall(w.service)
+    const held = (name: string, on: boolean, extra: Partial<SchedulerProfile> = {}) =>
+      profile(
+        [point(`${name}-on`, 8, 0, 'hold', [turn(on, 1)]), point(`${name}-end`, 10, 0, 'release')],
+        {
+          id: name,
+          name,
+          ...extra,
+        },
+      )
+    await w.create(scheduler([held('dry', true, { activeWhen: DRY }), held('other', false)]))
+    await w.engine.start()
+    await w.settle()
+    expect(w.calls).toEqual([])
+    open()
+    await w.settle()
+    expect(w.calls.map(({ args }) => args)).toEqual([{ on: true }])
+  })
+
+  it('the condition of a step reads what is held, and asks nothing', async () => {
+    const asked: unknown[] = []
+    const w = await harness({
+      start: MIDNIGHT,
+      devices: [{ id: 1 }],
+      conditions: (_readable, held) => async (when) => {
+        if (when.kind !== 'service-is') throw new Error('another tree')
+        const answers = held?.([when.ref])
+        asked.push([...(answers?.values() ?? [])].map(({ value }) => value))
+        return { result: 'true', reason: '' }
+      },
+    })
+    w.service.value = 10
+    const step: NarrowActionStep = { ...turn(true, 1), if: DRY }
+    await w.create(scheduler([profile([point('a', 0, 5, 'edge', [step])])]))
+    await w.engine.start()
+    await w.advanceTo(h(0, 6))
+    expect(asked).toEqual([[10]])
+    expect(switched(w)).toEqual([1])
+  })
+
+  it('nothing is asked or judged after it is stopped', async () => {
+    const w = await world()
+    const open = stall(w.service)
+    await w.create(scheduler([profile(points)]))
+    await w.engine.start()
+    w.engine.dispose()
+    open()
+    await w.settle()
+    w.engine.onServiceChanged(rain)
+    await w.settle()
+    expect(w.service.reads).toBe(1)
+    expect(w.clock.timers.size).toBe(0)
   })
 })

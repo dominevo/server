@@ -8,6 +8,7 @@
  * the deep modules (e.g. `../automation/recipe.js`), never through this file OR
  * the root barrel (see biome-plugins/no-types-barrel-leaf-import.grit).
  */
+
 export type { GenerateAutomationBlockInput } from './codegen.js'
 export { generateAutomationBlock } from './codegen.js'
 export type {
@@ -33,6 +34,7 @@ export {
   hasTimeLeaves,
   nextTimeBoundaryInMs,
   observeHoldLeaves,
+  mirrorSourceKey,
 } from './condition-eval.js'
 export type {
   BecomesDeps,
@@ -262,6 +264,7 @@ export type {
   StationaryLeaf,
   AudioLeaf,
   StationaryPresentLeaf,
+  ServiceIsLeaf,
 } from './when.js'
 export {
   AutomationConditionOperatorSchema,
@@ -285,6 +288,8 @@ export {
   MAX_WHEN_LEAVES,
   validateWhenTree,
   whenDepth,
+  LEAF_SERVICE_REF_FIELD,
+  serviceLeavesOf,
 } from './when.js'
 export type {
   LegacyCondition,
@@ -379,3 +384,14 @@ export {
   OnForSpecSchema,
   onForActionOf,
 } from './on-for.js'
+export type { LoadServiceValues, ServiceChange } from './service-values.js'
+export {
+  changeConcerns,
+  readServiceValues,
+  SERVICE_HELD_PAST_MS,
+  SERVICE_REREAD_MAX_MS,
+  SERVICE_REREAD_MIN_MS,
+  ServiceValueDirectory,
+  serviceChangeOf,
+  serviceRefKey,
+} from './service-values.js'

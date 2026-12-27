@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { BecomesOperatorSchema } from '../automation/hold.js'
 import { DevicePrincipalMethodSchema } from '../audit/device-principal.js'
-import { DeviceIsLeafSchema } from '../automation/when.js'
+import { AutomationConditionOperatorSchema, DeviceIsLeafSchema } from '../automation/when.js'
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
 import { KeepInFrontMinSchema, StoredKeepInFrontMinSchema } from '../notification/keep-in-front.js'
 import { LockUserMatchSchema } from '../notification/lock-principal-match.js'
@@ -16,6 +16,8 @@ import {
   PushActionTypeSchema,
 } from './notification-output.cap.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
+import { ServiceReasonSchema, ServiceValueRefSchema } from '../service/refs.js'
+import { ServiceMentionsSchema } from '../service/usage.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
 import { ModeClauseSchema } from '../time/site-modes.js'
 import { TimeSpecSchema } from '../time/time-spec.js'
@@ -1108,6 +1110,31 @@ export const NcDeviceReadingConditionSchema = DeviceIsLeafSchema.pick({
   })
 export type NcDeviceReadingCondition = z.infer<typeof NcDeviceReadingConditionSchema>
 
+/** What a rule does while its service value is not known: send all the same, or stay silent. */
+export const NcWhenUnknownSchema = z.enum(['notify', 'skip'])
+export type NcWhenUnknown = z.infer<typeof NcWhenUnknownSchema>
+
+/** The choice of a rule that names none: a forecast nobody could read must not hide an event. */
+export const NC_WHEN_UNKNOWN_DEFAULT: NcWhenUnknown = 'notify'
+
+/**
+ * "This rule applies only while a SERVICE says so": rain is expected, a calendar has an event now
+ * (planning#1662, D1301). A gate, sibling of `deviceReading`. The value is read through the
+ * `services` door as the rule's owner: a rule with no owner reads the house's items alone.
+ *
+ * Unlike the other gates, "not known" is not always a refusal: `whenUnknown` says what the rule
+ * does then. The hub writes it on every save; absent reads as {@link NC_WHEN_UNKNOWN_DEFAULT}.
+ * `value` is in the value's base unit, `unit` is display only.
+ */
+export const NcServiceValueConditionSchema = z.object({
+  ref: ServiceValueRefSchema,
+  operator: AutomationConditionOperatorSchema,
+  value: z.union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))]),
+  unit: z.string().min(1).optional(),
+  whenUnknown: NcWhenUnknownSchema.optional(),
+})
+export type NcServiceValueCondition = z.infer<typeof NcServiceValueConditionSchema>
+
 export const NcConditionsSchema = z.object({
   /** Gate on ANOTHER device's current state (the alarm armed, a switch on). */
   deviceState: NcDeviceStateConditionSchema.optional(),
@@ -1117,6 +1144,8 @@ export const NcConditionsSchema = z.object({
    * carry both. See {@link NcDeviceReadingCondition}.
    */
   deviceReading: NcDeviceReadingConditionSchema.optional(),
+  /** Gate on a value of a service: see {@link NcServiceValueCondition}. */
+  serviceValue: NcServiceValueConditionSchema.optional(),
   /**
    * Gate on a SCENE's state — "only while the bin is still out". Composes with
    * every trigger (detection, occupancy, audio, sensor, package, track-end);
@@ -1986,7 +2015,13 @@ export const NcRulePatchSchema = NcRuleInputSchema.partial().extend({
    * absent key is now genuinely absent.
    */
   enabled: z.boolean().optional(),
-  conditions: NcConditionsSchema.optional(),
+  /**
+   * Replaces the stored conditions, but for `serviceValue`: an editor that does not know the gate
+   * sends the conditions without it, so absent KEEPS the stored one and `null` removes it.
+   */
+  conditions: NcConditionsSchema.extend({
+    serviceValue: NcServiceValueConditionSchema.nullable().optional(),
+  }).optional(),
   media: NcMediaPolicySchema.optional(),
   throttle: NcThrottleSchema.optional(),
   priority: z.number().int().min(1).max(5).optional(),
@@ -2165,6 +2200,17 @@ export type NcStateSummaryPreview = z.infer<typeof NcStateSummaryPreviewSchema>
 
 // ── testRule dry-run output ─────────────────────────────────────────
 
+/** One reading of a `serviceValue` gate: `verdict: null` = not known, and `whenUnknown` decided. */
+export const NcServiceGateReadingSchema = z.object({
+  verdict: z.boolean().nullable(),
+  /** Why it is not known, as the services door says it. */
+  reason: ServiceReasonSchema.optional(),
+  whenUnknown: NcWhenUnknownSchema,
+  /** What the gate lets the rule do: the verdict, or the choice when there is none. */
+  passes: z.boolean(),
+})
+export type NcServiceGateReading = z.infer<typeof NcServiceGateReadingSchema>
+
 export const NcTestResultSchema = z.object({
   recordId: z.string(),
   recordKind: z.enum(['object-event', 'track', 'device-event', 'package-event', 'system-event']),
@@ -2175,6 +2221,8 @@ export const NcTestResultSchema = z.object({
   failedCondition: z.string().optional(),
   className: z.string().optional(),
   label: z.string().optional(),
+  /** The rule's `serviceValue` gate as it reads NOW; absent when the rule has none. */
+  serviceValue: NcServiceGateReadingSchema.optional(),
 })
 export type NcTestResult = z.infer<typeof NcTestResultSchema>
 
@@ -3399,6 +3447,11 @@ export type NcRuleLastRun = z.infer<typeof NcRuleLastRunSchema>
 export const NcRuleLastRunsSchema = z.object({
   runs: z.array(NcRuleLastRunSchema),
   horizonMs: z.number().nonnegative().nullable(),
+  /**
+   * The rules whose runs this caller is not told of (personal, with a service condition, somebody
+   * else's). Absent from `runs` then says nothing: never word it as "did not run".
+   */
+  withheld: z.array(z.string()).optional(),
 })
 export type NcRuleLastRuns = z.infer<typeof NcRuleLastRunsSchema>
 
@@ -4202,6 +4255,14 @@ export const notificationRulesCapability = {
     listRules: method(z.object({}), z.object({ rules: z.array(NcRuleSchema) }), {
       auth: 'admin',
     }),
+    /**
+     * The notification rules that wait on a value of `service`.
+     * For the `services` door alone (the `callerAddonId` stamp), which answers `services.usage`:
+     * the ids may be of one person's items. A rule row that does not parse makes the kind unread.
+     */
+    listServiceMentions: method(z.object({ service: z.string().min(1) }), ServiceMentionsSchema, {
+      auth: 'admin',
+    }),
     /** Fetch one notification rule by id; null when absent. */
     getRule: method(z.object({ ruleId: z.string() }), z.object({ rule: NcRuleSchema.nullable() }), {
       auth: 'admin',
@@ -4386,6 +4447,7 @@ export const notificationRulesCapability = {
      * The history of notifications sent: the rule that fired, a summary of the subject, target,
      * status, times and the error of a failed one. Newest first, at most `filter.limit`. An entry
      * is kept as long as its delivery record, there is no separate retention. Administrators only.
+     * What a personal rule with a service condition sent is told to its owner alone.
      *
      * A read-only view over the durable outbox; retention is the outbox's own terminal-row prune horizon.
      */
@@ -4407,7 +4469,7 @@ export const notificationRulesCapability = {
           .object({ historyFrom: z.number().nullable(), truncated: z.boolean() })
           .optional(),
       }),
-      { auth: 'admin' },
+      { auth: 'admin', caller: 'required', systemCaller: true },
     ),
     /**
      * The newest delivery of every rule, in ONE bounded read of the outbox —
@@ -4419,6 +4481,8 @@ export const notificationRulesCapability = {
      */
     getRuleLastRuns: method(z.object({}), NcRuleLastRunsSchema, {
       auth: 'admin',
+      caller: 'required',
+      systemCaller: true,
     }),
     /**
      * Mint a fresh, externally-reachable URL for one artefact a history row

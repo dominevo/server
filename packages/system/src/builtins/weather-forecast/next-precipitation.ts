@@ -17,9 +17,11 @@ const SNOW: ReadonlySet<WeatherCondition> = new Set([
   'snow-showers',
 ])
 
-/** `null`: the hour does not say how much falls. */
-function isWet(hour: WeatherHour): boolean | null {
-  const { precipitation, precipitationProbability: chance } = hour
+/** `null`: the hour, or the day, does not say how much falls. */
+export function isWet({
+  precipitation,
+  precipitationProbability: chance,
+}: Pick<WeatherHour, 'precipitation' | 'precipitationProbability'>): boolean | null {
   if (chance !== null && chance < LIKELY_FROM_PERCENT) return false
   return precipitation === null ? null : precipitation >= WET_FROM_MM
 }

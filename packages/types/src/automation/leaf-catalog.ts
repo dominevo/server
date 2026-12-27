@@ -17,6 +17,7 @@ export type AutomationLeafKind = AutomationLeaf['kind']
 /** Picker groups, in display order. */
 export const AUTOMATION_LEAF_CATEGORIES = [
   'devices',
+  'services',
   'time',
   'cameras',
   'events',
@@ -187,6 +188,21 @@ export const AUTOMATION_LEAF_CATALOG: AutomationLeafCatalog = {
       value: '',
     }),
   },
+  'service-is': {
+    kind: 'service-is',
+    category: 'services',
+    role: 'state',
+    allowedIn: STATE_CONTEXTS,
+    i18nKey: 'automation.leafCatalog.service-is',
+    keywords: ['service', 'weather', 'forecast', 'rain', 'calendar', 'event', 'tomorrow', 'value'],
+    needsDeviceValue: false,
+    seed: () => ({
+      kind: 'service-is',
+      ref: { service: '', value: '' },
+      operator: 'eq',
+      value: '',
+    }),
+  },
   'stationary-present': {
     kind: 'stationary-present',
     category: 'cameras',
@@ -246,6 +262,7 @@ export const AUTOMATION_LEAF_KINDS: readonly AutomationLeafKind[] = [
   'manual',
   'device-is',
   'device-fault-is',
+  'service-is',
   'stationary-present',
   'time-is',
   'triggered-by',

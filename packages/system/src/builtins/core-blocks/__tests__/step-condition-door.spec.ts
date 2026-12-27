@@ -3,7 +3,13 @@
  * clock the door fetches through `system.getSiteLocation`. Without the site it
  * read `unknown` and neither branch ran.
  */
-import type { AddonApi, AutomationWhen, DaylightPhaseReading, SiteReading } from '@dominevo/types'
+import type {
+  AddonApi,
+  AutomationWhen,
+  DaylightPhaseReading,
+  SiteReading,
+  ServiceValueRef,
+} from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { conditionDoorOver } from '../step-condition-door.js'
 import { recordingLogger } from './fixtures.js'
@@ -54,10 +60,17 @@ function apiOf(
       },
     },
     daylightPhase: { getPhase: { query: async () => ({ phase }) } },
+    services: {
+      read: {
+        query: async ({ refs }: { refs: ServiceValueRef[] }) => ({
+          answers: refs.map(() => ({ value: 80, asOfMs: 0, freshUntilMs: 0 })),
+        }),
+      },
+    },
     deviceState: { getCapSlice: { query: async () => ({ on: true }) } },
     deviceManager: { listAll: { query: async () => [] } },
   }
-  // The fake covers only the three routers the door reads.
+  // The fake covers only the routers the door reads.
   return {
     api: Object.assign(Object.create(null), fake),
     siteReads: () => siteReads,
@@ -138,5 +151,26 @@ describe('conditionDoorOver — a time-is guard', () => {
     expect(
       log.lines.some((l) => l.level === 'warn' && JSON.stringify(l).includes('authority down')),
     ).toBe(true)
+  })
+})
+
+describe('conditionDoorOver — a guard on a service value', () => {
+  const rains: AutomationWhen = {
+    kind: 'service-is',
+    ref: { service: 'weather', item: 'home', value: 'rain.chance' },
+    operator: 'gte',
+    value: 60,
+  }
+
+  it('is read through the services door', async () => {
+    const { api } = apiOf(async () => ROME)
+    const verdict = await conditionDoorOver(() => api)()(rains)
+    expect(verdict.result).toBe('true')
+  })
+
+  it('is not known in a run on behalf of somebody who was not proven to see it', async () => {
+    const { api } = apiOf(async () => ROME)
+    const verdict = await conditionDoorOver(() => api)([1])(rains)
+    expect(verdict.result).toBe('unknown')
   })
 })

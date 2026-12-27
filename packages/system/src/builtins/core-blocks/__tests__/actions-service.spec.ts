@@ -26,6 +26,7 @@ import { coreBlocksRecordKinds } from '../record-kinds.js'
 import { actionOwner, RunsLedger } from '../runs-ledger.js'
 import type { StepConditionDoor } from '../step-condition-door.js'
 import { recordingLogger } from './fixtures.js'
+import type { ServiceSaveCheck } from '../service-checks.js'
 
 const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
 const VIEWER: CapCaller = { userId: 'guest', isAdmin: false }
@@ -77,6 +78,7 @@ async function world(options?: {
   readonly sourceStop?: (input: { addonId: string; actionId: string }) => Promise<void>
   readonly templates?: DeviceTemplateDoor
   readonly conditions?: StepConditionDoor
+  readonly checkServices?: ServiceSaveCheck
 }) {
   const w = makeRecordsWorld()
   await w.provider.init()
@@ -133,6 +135,7 @@ async function world(options?: {
     logger: log.logger,
     ...(options?.templates === undefined ? {} : { templates: options.templates }),
     ...(options?.conditions === undefined ? {} : { conditions: options.conditions }),
+    ...(options?.checkServices === undefined ? {} : { checkServices: options.checkServices }),
     now: () => (clock += 10),
     newRunId: () => `run-${(runs += 1)}`,
     ...(options?.maxRunMs === undefined ? {} : { maxRunMs: options.maxRunMs }),
@@ -168,6 +171,31 @@ const STEP = (deviceId: number): ActionStep => ({
 })
 
 describe('actions — internal actions', () => {
+  it('refuses a guard on a service value that cannot be used, at create and at update', async () => {
+    const guarded: ActionStep = {
+      kind: 'wait-until',
+      timeoutS: 60,
+      onTimeout: 'stop',
+      when: {
+        kind: 'service-is',
+        ref: { service: 'weather', item: 'gone', value: 'rain.expected' },
+        operator: 'eq',
+        value: true,
+      },
+    }
+    const w = await world({
+      checkServices: async (leaves) => (leaves.length === 0 ? null : 'the place is not there'),
+    })
+    await expect(w.service.create({ action: { name: 'A', steps: [guarded] } })).rejects.toThrow(
+      'the place is not there',
+    )
+    const { action } = await w.service.create({ action: { name: 'A', steps: [STEP(1)] } })
+    await expect(
+      w.service.update({ actionId: action.id, action: { steps: [guarded] } }),
+    ).rejects.toThrow('the place is not there')
+    expect((await w.store.get(action.id))?.steps).toEqual([STEP(1)])
+  })
+
   it('runs the steps, substitutes variables, and writes a steps.N trace to the ledger', async () => {
     const w = await world()
     const { action } = await w.service.create({
@@ -1226,6 +1254,7 @@ describe('actions — a row stored with a step shape this version no longer read
 
     const listed = await w.service.list()
     expect(listed.map((e) => e.id)).toEqual([good.id])
+    expect((await w.store.read()).complete).toBe(false)
     expect((await w.service.get({ actionId: 'internal:legacy', caller: ADMIN })).action).toBeNull()
 
     const skipped = w.log.lines.filter((l) => l.message.startsWith('internal action skipped'))

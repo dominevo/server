@@ -23,6 +23,44 @@ async function runAs(
   return door.run({ caller, service: 'tides', item, actionId, args })
 }
 
+describe('services: what an add-on keeps for one person', () => {
+  const asOwner = async (userId: string, item: string) => {
+    const { door, calls } = openDoor()
+    const { answers } = await Reflect.apply(door.readForOwner, door, [
+      { userId, refs: [level(item)], callerAddonId: 'pipeline-analytics' },
+    ])
+    return { reason: answers[0]?.reason, value: answers[0]?.value, calls }
+  }
+
+  it('is read as that person: the house, their own items, and nobody else’s', async () => {
+    expect((await asOwner('anna', 'house-1')).value).toBe(2)
+    expect((await asOwner('anna', 'anna-1')).value).toBe(2)
+    expect((await asOwner('anna', 'bruno-1')).reason).toBe('not-visible')
+    expect((await asOwner('anna', 'anna-gone')).reason).toBe('item-removed')
+  })
+
+  it.each([
+    'carla',
+    'dario',
+    'nobody',
+  ])('%s lacks the feature, is switched off or is gone: the service is not asked', async (userId) => {
+    const { reason, calls } = await asOwner(userId, 'house-1')
+    expect(reason).toBe('not-visible')
+    expect(calls).toEqual([])
+  })
+
+  it('nobody who signed in reads as somebody else, not even an administrator', async () => {
+    const { door, calls } = openDoor()
+    for (const caller of [anna, ADMIN, ADMIN_TOKEN]) {
+      const input = { caller, userId: 'anna', refs: [level('anna-1')] }
+      await expect(
+        Reflect.apply(door.readForOwner, door, [{ ...input, callerAddonId: 'pipeline-analytics' }]),
+      ).rejects.toThrow(/only the notification centre/)
+    }
+    expect(calls).toEqual([])
+  })
+})
+
 describe('services: who may run what', () => {
   const warden = person('anna', [FEATURE, WARDEN])
   const DONE = { status: 'done' }

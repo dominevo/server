@@ -115,9 +115,9 @@ export interface CapActionCounters {
   reqBytes: number
   /** On-the-wire bytes of the answers. */
   resBytes: number
-  /** Of `calls`, how many this parent forwarded without reading (D448). */
+  /** Of `calls`, how many this parent forwarded as the sender's own bytes (D448). */
   raw: number
-  /** Of `calls`, how many it materialised the args of. */
+  /** Of `calls`, how many it handed on as a value. */
   decoded: number
 }
 

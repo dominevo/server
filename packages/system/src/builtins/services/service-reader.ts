@@ -19,7 +19,7 @@ export interface Reader {
   readonly holds: (feature: string) => boolean
 }
 
-const THE_HOUSE: Reader = {
+export const THE_HOUSE: Reader = {
   userId: null,
   account: null,
   isAdministrator: false,
@@ -53,6 +53,18 @@ export function readerOf(caller: CapCaller | undefined): Reader {
     isAdministrator: false,
     holds: (feature) => features.includes(feature),
   }
+}
+
+/** An account of the hub, with the features it holds now. */
+export interface OwnerAccount {
+  readonly id: string
+  readonly disabled: boolean
+  readonly holds: (feature: string) => boolean
+}
+
+/** That person as a reader, with the features they hold now; it runs nothing. */
+export function readerOfOwner({ id, holds }: OwnerAccount): Reader {
+  return { userId: id, account: null, isAdministrator: false, holds }
 }
 
 export function mayUse(service: ServiceDeclaration, reader: Reader): boolean {

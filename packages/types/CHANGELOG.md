@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The alarm configuration describes a lock's interval and last failure as they work now: only a lock that reads unlocked is locked again, and a failure ends when the lock reads locked
+- Automations, actions and schedulers can hold a condition on a service value, such as the chance of rain or whether a calendar has an event now
+- Notification rules have a condition on a service value, read as the owner of the rule by the notification centre alone
+- services.usage answers with the names that read a house item and with the kinds that could not be read whole, automations with code written by hand included
+- An automation, scheduler or notification rule that names a service value never waits for a slow service
+- The last runs of the notification rules say which rules the reader is not told about
 
 ## [0.1.168] - 2026-12-27
 

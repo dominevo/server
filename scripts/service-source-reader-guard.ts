@@ -25,8 +25,14 @@ function withoutComments(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
 }
 
+/** Waiting for a source to come up asks it nothing. Only the name given to the subscription itself. */
+const SUBSCRIPTION = /\bonCapabilityStateChange\(\s*['"`]service-source['"`]/g
+
+/** The list of what no addon and no other node may call: naming it there keeps readers away. */
+const REFUSED = /\bDOOR_ONLY_CAPABILITIES\b[^=\n]*=\s*\[[^\]]*\]/g
+
 export function readsServiceSource(code: string): boolean {
-  const bare = withoutComments(code)
+  const bare = withoutComments(code).replace(SUBSCRIPTION, ' ').replace(REFUSED, ' ')
   return READS.some((pattern) => pattern.test(bare))
 }
 

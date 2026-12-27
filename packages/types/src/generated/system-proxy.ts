@@ -147,7 +147,7 @@ export interface SystemProxy {
   readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'listFor' | 'hasLinked' | 'run'>
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob' | 'getClusterStatus' | 'checkClusterUpdates'>
-  readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'runNow' | 'claimManualRuns' | 'getTraces'>
+  readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'listServiceMentions' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'runNow' | 'claimManualRuns' | 'getTraces'>
   readonly dashboards: Pick<InferProvider<typeof dashboardsCapability>, 'list' | 'get' | 'create' | 'update' | 'duplicate' | 'delete' | 'judgeConditions' | 'listPeople' | 'countForUser'>
   readonly daylightPhase: Pick<InferProvider<typeof daylightPhaseCapability>, 'getPhase' | 'getSettings' | 'setSettings'>
   readonly decoder: Pick<InferProvider<typeof decoderCapability>, 'getInfo' | 'reprobeHwaccel'>
@@ -192,7 +192,7 @@ export interface SystemProxy {
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage' | 'listOwn' | 'createOwn' | 'updateOwn' | 'deleteOwn' | 'listOwnNotifiers' | 'createOwnNotifier' | 'updateOwnNotifier' | 'deleteOwnNotifier' | 'testOwnNotifier'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
-  readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getStandingState' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
+  readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'listServiceMentions' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getStandingState' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'getSupport' | 'cancel' | 'keepContent'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
@@ -212,7 +212,7 @@ export interface SystemProxy {
   readonly remoteLayoutComponents: Pick<InferProvider<typeof remoteLayoutComponentsCapability>, 'listComponents'>
   readonly schedulers: Pick<InferProvider<typeof schedulersCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'preview' | 'conflicts' | 'getStatus' | 'getTraces'>
   readonly serverManagement: Pick<InferProvider<typeof serverManagementCapability>, 'getServerPackageStatus' | 'checkServerUpdate' | 'applyServerUpdate' | 'installDesktopUpdate' | 'rollbackServerUpdate' | 'restartServer' | 'getLaunchOverrides' | 'setLaunchOverrides'>
-  readonly services: Pick<InferProvider<typeof servicesCapability>, 'describe' | 'listItems' | 'read' | 'readList' | 'run' | 'usage'>
+  readonly services: Pick<InferProvider<typeof servicesCapability>, 'describe' | 'listItems' | 'read' | 'readForOwner' | 'readList' | 'run' | 'usage'>
   readonly settingsStore: Pick<InferProvider<typeof settingsStoreCapability>, 'get' | 'set' | 'query' | 'upsert' | 'upsertMany' | 'insert' | 'insertMany' | 'transact' | 'update' | 'delete' | 'deleteWhere' | 'updateWhere' | 'count' | 'aggregate' | 'histogram' | 'isEmpty' | 'declareCollection'>
   readonly sharing: Pick<InferProvider<typeof sharingCapability>, 'listGrants' | 'grant' | 'revoke' | 'grantsForResource' | 'resourcesSharedWith' | 'listSharedWithMe'>
   readonly siteModes: Pick<InferProvider<typeof siteModesCapability>, 'getModes' | 'getSettings' | 'setSettings' | 'setOverride'>
@@ -485,6 +485,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const coreBlocksInterface = {
     list: (input?: unknown) => dispatch('coreBlocks', 'list', 'query', input),
+    listServiceMentions: (input?: unknown) => dispatch('coreBlocks', 'listServiceMentions', 'query', input),
     get: (input?: unknown) => dispatch('coreBlocks', 'get', 'query', input),
     create: (input?: unknown) => dispatch('coreBlocks', 'create', 'mutation', input),
     update: (input?: unknown) => dispatch('coreBlocks', 'update', 'mutation', input),
@@ -1161,6 +1162,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const notificationRulesInterface = {
     listRules: (input?: unknown) => dispatch('notificationRules', 'listRules', 'query', input),
+    listServiceMentions: (input?: unknown) => dispatch('notificationRules', 'listServiceMentions', 'query', input),
     getRule: (input?: unknown) => dispatch('notificationRules', 'getRule', 'query', input),
     createRule: (input?: unknown) => dispatch('notificationRules', 'createRule', 'mutation', input),
     updateRule: (input?: unknown) => dispatch('notificationRules', 'updateRule', 'mutation', input),
@@ -1471,6 +1473,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     describe: (input?: unknown) => dispatch('services', 'describe', 'query', input),
     listItems: (input?: unknown) => dispatch('services', 'listItems', 'query', input),
     read: (input?: unknown) => dispatch('services', 'read', 'query', input),
+    readForOwner: (input?: unknown) => dispatch('services', 'readForOwner', 'query', input),
     readList: (input?: unknown) => dispatch('services', 'readList', 'query', input),
     run: (input?: unknown) => dispatch('services', 'run', 'mutation', input),
     usage: (input?: unknown) => dispatch('services', 'usage', 'query', input),

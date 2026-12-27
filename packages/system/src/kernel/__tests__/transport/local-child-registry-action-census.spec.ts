@@ -20,6 +20,7 @@ import type {
   RequestHandler,
 } from '../../transport/local-transport.js'
 import type { CapActionChannelObserver } from '../../transport/cap-action-census.js'
+import { packPayload } from '../../transport/frame-codec.js'
 
 /** A channel that records the observer and replays frames through it. */
 class FakeChannel implements LocalChannel {
@@ -118,7 +119,7 @@ describe('per action, how much was forwarded and how much decoded', () => {
 
     await caller.handler(
       { kind: 'cap-call-out', capName: 'audio-chunks', method: 'push' },
-      new Uint8Array([1, 2, 3]),
+      packPayload({ sessionId: 'a' }),
     )
 
     expect(registry.readActionCensus().get('orchestrator')?.get('audio-chunks.push')).toMatchObject(

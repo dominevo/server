@@ -20,6 +20,7 @@
  *
  * Pure: the cap knowledge arrives as a {@link UnitResolver}.
  */
+
 import type { CapabilityDefinition } from '../capabilities/capability-definition.js'
 import {
   enumerateItemArrayFields,
@@ -44,12 +45,15 @@ import {
   type AutomationCommandStep,
   type AutomationRecipe,
 } from './recipe.js'
-import type { AutomationWhen, DeviceIsLeaf } from './when.js'
+import type { AutomationWhen, DeviceIsLeaf, ServiceIsLeaf } from './when.js'
 
 /** What the boundary needs to know about caps. */
 export interface UnitResolver {
   /** The quantity of a status field, or `undefined` when it is not a quantity. */
   fieldQuantity(cap: string, fieldPath: string): ReadingQuantity | undefined
+  /** The quantity of a service value, or `undefined` when it is not a quantity. Absent where the
+   *  services were not read: a number typed in a unit then stays as it is, and the hub refuses it. */
+  serviceQuantity?(service: string, value: string): ReadingQuantity | undefined
   /** What a method input declares for `arg`, or `undefined` when it is not a quantity. */
   paramMeta(cap: string, method: string, arg: string): ParamMeta | undefined
 }
@@ -123,28 +127,28 @@ function checkPickedUnit(unit: string, target: string): void {
   convertQuantityInput({ value: 1, unit, target })
 }
 
-interface LeafOutcome {
-  readonly leaf: AutomationConditionLeafLike
-  readonly warnings: readonly UnitWarning[]
-}
-type AutomationConditionLeafLike = DeviceIsLeaf
+type MeasuredLeaf = DeviceIsLeaf | ServiceIsLeaf
 
-function normalizeLeaf(
-  leaf: AutomationConditionLeafLike,
-  resolver: UnitResolver,
+/** What a leaf compares, by the name an error gives it. */
+interface ComparedField {
+  readonly name: string
+  readonly field: string
+  readonly quantity: ReadingQuantity | undefined
+  readonly deviceId?: number
+}
+
+function normalizeLeaf<L extends MeasuredLeaf>(
+  leaf: L,
+  { name, field, quantity, deviceId }: ComparedField,
   path: string,
-): LeafOutcome {
-  const quantity = resolver.fieldQuantity(leaf.cap, leaf.fieldPath)
+): UnitsNormalized<L> {
   const base = quantity === undefined ? undefined : baseUnitForQuantity(quantity)
   const wantsUnit = isQuantityValue(leaf.value) || leaf.unit !== undefined
   if (base === undefined || quantity === undefined) {
     if (wantsUnit) {
-      throw new QuantityUnitError(
-        'no-quantity',
-        `${leaf.cap}.${leaf.fieldPath} is not a quantity — it takes no unit`,
-      )
+      throw new QuantityUnitError('no-quantity', `${name} is not a quantity — it takes no unit`)
     }
-    return { leaf, warnings: [] }
+    return { value: leaf, warnings: [] }
   }
   if (isQuantityValue(leaf.value)) {
     const converted = convertQuantityInput({
@@ -153,23 +157,23 @@ function normalizeLeaf(
       target: base,
     })
     return {
-      leaf: { ...leaf, value: converted, unit: pickedUnit(leaf.value.unit) },
+      value: { ...leaf, value: converted, unit: pickedUnit(leaf.value.unit) },
       warnings: [],
     }
   }
-  if (typeof leaf.value !== 'number') return { leaf, warnings: [] }
+  if (typeof leaf.value !== 'number') return { value: leaf, warnings: [] }
   if (leaf.unit !== undefined) {
     checkPickedUnit(leaf.unit, base)
-    return { leaf, warnings: [] }
+    return { value: leaf, warnings: [] }
   }
-  if (!hasUnitChoice(quantity)) return { leaf, warnings: [] }
+  if (!hasUnitChoice(quantity)) return { value: leaf, warnings: [] }
   return {
-    leaf,
+    value: leaf,
     warnings: [
       bareWarning({
         path,
-        deviceId: leaf.deviceId,
-        field: leaf.fieldPath,
+        ...(deviceId === undefined ? {} : { deviceId }),
+        field,
         value: leaf.value,
         assumedUnit: base,
       }),
@@ -185,8 +189,16 @@ export function normalizeConditionUnits(
 ): UnitsNormalized<AutomationWhen> {
   switch (condition.kind) {
     case 'device-is': {
-      const { leaf, warnings } = normalizeLeaf(condition, resolver, path)
-      return { value: leaf, warnings }
+      const { cap, fieldPath, deviceId } = condition
+      const quantity = resolver.fieldQuantity(cap, fieldPath)
+      const compared = { name: `${cap}.${fieldPath}`, field: fieldPath, quantity, deviceId }
+      return normalizeLeaf(condition, compared, path)
+    }
+    case 'service-is': {
+      if (resolver.serviceQuantity === undefined) return { value: condition, warnings: [] }
+      const { service, value } = condition.ref
+      const quantity = resolver.serviceQuantity(service, value)
+      return normalizeLeaf(condition, { name: `${service} ${value}`, field: value, quantity }, path)
     }
     case 'not': {
       const inner = normalizeConditionUnits(condition.child, resolver, `${path}.child`)

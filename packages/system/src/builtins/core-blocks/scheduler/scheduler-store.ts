@@ -146,6 +146,13 @@ export class SchedulersStore {
     return row === null ? null : row.data.processedUntil
   }
 
+  /** The engine handled the point of `at`. An edit may have moved the stamp past it: it never goes back. */
+  async advanceProcessedUntil(schedulerId: string, at: number): Promise<void> {
+    if (at > ((await this.processedUntil(schedulerId)) ?? -Infinity)) {
+      await this.setProcessedUntil(schedulerId, at)
+    }
+  }
+
   async setProcessedUntil(schedulerId: string, at: number): Promise<void> {
     await this.state.put({ id: schedulerId, data: { processedUntil: at } })
   }

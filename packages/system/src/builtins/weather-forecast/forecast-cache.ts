@@ -19,6 +19,7 @@ import {
   type WeatherSourceForecastResult,
   WeatherSourceForecastResultSchema,
 } from '@dominevo/types'
+import { waitAtMost } from '../services/source-patience.js'
 import { roundCoordinate } from './places-store.js'
 import type { WeatherForecastRowBody } from './record-kinds.js'
 import {
@@ -72,6 +73,8 @@ export interface ForecastCacheDeps {
   readonly now: () => number
   /** How many positions the home and the places of the house are. */
   readonly housePositions: () => Promise<number>
+  /** A new forecast of this spot is kept. */
+  readonly refreshed?: (spot: string) => void
 }
 
 /** The position as it is asked for and kept. */
@@ -174,6 +177,23 @@ export class ForecastCache {
       })
     this.inFlight.set(rowId, started)
     return started
+  }
+
+  /**
+   * The same, for a reader who waits at most `patienceMs`: then what is held is served, and the
+   * refresh goes on behind it. `null`: nothing is held either, and nobody knows why yet.
+   */
+  async readWithin(
+    where: WeatherPosition,
+    reader: PlaceReader,
+    patienceMs: number,
+  ): Promise<ForecastRead | null> {
+    const wanted = this.read(where, reader)
+    const answer = await waitAtMost(patienceMs, () => wanted)
+    if (answer.status === 'ok') return answer.value
+    if (answer.status === 'failed') throw new Error('the forecast could not be read')
+    const row = await this.rowOf(rowIdOf(await this.deps.directory.selectedId(), spotOf(where)))
+    return row === null ? null : { row, failure: null, waitsUntilMs: null }
   }
 
   health(sourceId: string): SourceHealth {
@@ -303,6 +323,7 @@ export class ForecastCache {
       forecast: answer.forecast,
     }
     await this.keep(rowId, fresh)
+    this.deps.refreshed?.(asked.spot)
     return { row: fresh, failure: null, waitsUntilMs: null }
   }
 

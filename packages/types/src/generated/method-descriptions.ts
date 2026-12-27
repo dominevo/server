@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2037 of 2053 methods.
+ * Coverage: 2040 of 2056 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -275,6 +275,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "coreBlocks.list": "List the core blocks.",
   "coreBlocks.listComposableCaps": "The capabilities a composition may BUILD on a device of deviceType (a new device, or added to an existing one), with their fields — the editor's feature list and the presets' availability. Built from the validator's own blockers; a replace of a BOUND cap is not listed here (the device's bindings say what it has).",
   "coreBlocks.listCompositions": "List the compositions built from core blocks.",
+  "coreBlocks.listServiceMentions": "The automations, schedulers and actions that read a value of service. For the services door alone (the callerAddonId stamp), which answers services.usage: the ids may be of one person's items. A block of hand-written code makes the kind unread.",
   "coreBlocks.listTemplateInstances": "The automations made from one template, optionally those about one device. Reads the stored automations; create, update and delete go through create, update and delete, with the template link in the recipe. Never an empty list for \"could not read\": that throws.",
   "coreBlocks.migrateCapLinks": "Turn the plain per-field identity links of one cap, from one source device, into ONE capLink. Mixed groups are reported and left alone; a feature an identity link stamped is skipped; a second run changes nothing. Bounded by the stored customizations; a dry run writes nothing.",
   "coreBlocks.migrateRawSecrets": "Move every plaintext password a block's settingsSchema declares into the keychain and delete the legacy core-blocks:settings copy. Dry run unless apply; idempotent; counts only. A secret is read back from the keychain before its row is rewritten.",
@@ -1182,7 +1183,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.getAlarmSensors": "The CURRENT state of each asked device as the alarm reads it: open, closed, unknown (why) or not an opening, plus whether the device is reachable. Judged by the same rules as the check made when arming, so an editor and the arming never disagree. The caller names the ids; at most 500.",
   "notificationRules.getClipRetentionAsks": "WHAT THE RULES ACTUALLY ASK the stream broker to retain, per camera.",
   "notificationRules.getConditionCatalog": "The machine-readable condition surface a rule editor renders from, plus the picker VOCABULARY those conditions draw on.",
-  "notificationRules.getHistory": "The history of notifications sent: the rule that fired, a summary of the subject, target, status, times and the error of a failed one. Newest first, at most filter.limit. An entry is kept as long as its delivery record, there is no separate retention. Administrators only.",
+  "notificationRules.getHistory": "The history of notifications sent: the rule that fired, a summary of the subject, target, status, times and the error of a failed one. Newest first, at most filter.limit. An entry is kept as long as its delivery record, there is no separate retention. Administrators only. What a personal rule with a service condition sent is told to its owner alone.",
   "notificationRules.getRule": "Fetch one notification rule by id; null when absent.",
   "notificationRules.getRuleLastRuns": "The newest delivery of every rule, in ONE bounded read of the outbox — the \"Last run\" column. Never a getHistory per rule. A rule with no delivery inside horizonMs is absent from runs; see NcRuleLastRunsSchema for what absent means. A store that cannot answer FAILS the call rather than answering \"nothing ran\". Admin-only, like getHistory, of which it is a projection.",
   "notificationRules.getStandingState": "What is open now — low batteries and consumables, nodes down, updates waiting — as the ledgers of the system notifications hold it. From memory: no device is asked.",
@@ -1190,6 +1191,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.listDeviceMutes": "PERMANENT per-camera mute — the notifications half of the per-camera function switch group.",
   "notificationRules.listRules": "List the notification rules.",
   "notificationRules.listRuleTags": "Every rule of every kind with its tags — event rules, summaries, timelapses, device reports and the calendar digests that have not moved to the calendars yet. The tags cap counts and rewrites from this one read; a rule without tags is listed with [].",
+  "notificationRules.listServiceMentions": "The notification rules that wait on a value of service. For the services door alone (the callerAddonId stamp), which answers services.usage: the ids may be of one person's items. A rule row that does not parse makes the kind unread.",
   "notificationRules.listSnoozes": "Snooze windows currently in effect, plus any whose digest has not yet gone out. caller: 'required': a user sees their OWN windows and the global ones that silence them, never another person's private silence. An admin sees every window — a household-wide silence is exactly the thing an operator has to be able to find and cancel.",
   "notificationRules.mintDeviceCommandButtons": "Mint the tap-through buttons a notification sent OUTSIDE a rule carries (an automation's or an Action's notify step): one vocabulary action on one device per button, on the same token plane a rule's buttons use — a single-use device-command grant per button, redeemed by the centre's own callback route. The caller attaches actions to the notification it sends through notification-output.",
   "notificationRules.previewStateSummary": "The STATE SUMMARY a system rule would send now — for a saved rule or an unsaved draft. Pure: sends nothing, stamps nothing. A MUTATION only for transport (a whole rule does not belong in a GET URL). Admin, like testRule: it names devices and nodes across the installation.",
@@ -1693,9 +1695,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "services.describe": "The services the caller may use, and what each one offers.",
   "services.listItems": "The house's items of a service, and the caller's own.",
   "services.read": "Several values at once: one answer per ref, in the same order.",
+  "services.readForOwner": "For the notification centre, which keeps rules of one PERSON: the values as that person reads them now, the features they hold and their own items included. Every other addon, a block of code, whoever is signed in and a call that states a caller are refused: they read as themselves, through read.",
   "services.readList": "The rows of one list, bounded in number and in bytes.",
   "services.run": "Run one action of a service. A person or an administrator's token, never an addon on its own.",
-  "services.usage": "The automations and notification rules that name a house item, by name.",
+  "services.usage": "What names a house item, by name: automations, schedulers, actions and notification rules. Without item, what names any house item of the service, or the service itself. An item of a person is not-visible. A kind in unread was not read whole: say so, never \"not used\". automation is one while a block of hand-written code exists: what such code reads is not known.",
   "serviceSource.describe": "The services this addon offers, with their texts in the asked language.",
   "serviceSource.listItems": "The house's items and those of forUserId. A failed read THROWS: empty means none.",
   "serviceSource.read": "One answer per ref, in the same order.",

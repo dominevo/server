@@ -716,6 +716,9 @@ export const useControlGetStatus: typeof trpc.control.getStatus.useQuery = /*#__
 /** Generated alias around `trpc.coreBlocks.list.useQuery`. */
 export const useCoreBlocksList: typeof trpc.coreBlocks.list.useQuery = /*#__PURE__*/ alias(() => trpc.coreBlocks.list.useQuery)
 
+/** Generated alias around `trpc.coreBlocks.listServiceMentions.useQuery`. */
+export const useCoreBlocksListServiceMentions: typeof trpc.coreBlocks.listServiceMentions.useQuery = /*#__PURE__*/ alias(() => trpc.coreBlocks.listServiceMentions.useQuery)
+
 /** Generated alias around `trpc.coreBlocks.get.useQuery`. */
 export const useCoreBlocksGet: typeof trpc.coreBlocks.get.useQuery = /*#__PURE__*/ alias(() => trpc.coreBlocks.get.useQuery)
 
@@ -3128,6 +3131,9 @@ export const useNotificationOwnHistoryGetOwnTrackTexts: typeof trpc.notification
 /** Generated alias around `trpc.notificationRules.listRules.useQuery`. */
 export const useNotificationRulesListRules: typeof trpc.notificationRules.listRules.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listRules.useQuery)
 
+/** Generated alias around `trpc.notificationRules.listServiceMentions.useQuery`. */
+export const useNotificationRulesListServiceMentions: typeof trpc.notificationRules.listServiceMentions.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listServiceMentions.useQuery)
+
 /** Generated alias around `trpc.notificationRules.getRule.useQuery`. */
 export const useNotificationRulesGetRule: typeof trpc.notificationRules.getRule.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getRule.useQuery)
 
@@ -4615,6 +4621,9 @@ export const useServicesListItems: typeof trpc.services.listItems.useQuery = /*#
 
 /** Generated alias around `trpc.services.read.useQuery`. */
 export const useServicesRead: typeof trpc.services.read.useQuery = /*#__PURE__*/ alias(() => trpc.services.read.useQuery)
+
+/** Generated alias around `trpc.services.readForOwner.useQuery`. */
+export const useServicesReadForOwner: typeof trpc.services.readForOwner.useQuery = /*#__PURE__*/ alias(() => trpc.services.readForOwner.useQuery)
 
 /** Generated alias around `trpc.services.readList.useQuery`. */
 export const useServicesReadList: typeof trpc.services.readList.useQuery = /*#__PURE__*/ alias(() => trpc.services.readList.useQuery)

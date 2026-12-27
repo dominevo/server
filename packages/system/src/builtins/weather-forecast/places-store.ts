@@ -19,6 +19,7 @@ export type PlaceChange =
   | { readonly ok: true; readonly place: StoredWeatherPlace }
   | { readonly ok: false; readonly reason: WeatherPlaceRefusal }
 
+const NO_PLACES: WeatherPlacesBody = { places: [], removed: [] }
 const PEOPLE_PAGE = 1_000
 const HOUSE_ROW_ID = 'house'
 /** Per list. An older one answers as a place nobody knows. */
@@ -53,15 +54,27 @@ export class WeatherPlacesStore {
   constructor(
     private readonly rows: WeatherPlacesRows,
     private readonly newId: () => string,
+    private readonly now: () => number,
   ) {}
 
   async list(owner: PlaceOwner): Promise<readonly StoredWeatherPlace[]> {
     return (await this.bodyOf(owner)).places
   }
 
-  /** A place this person sees: their own or one of the house. Another person's is `unknown`. */
-  async find(userId: string, placeId: string): Promise<PlaceLookup> {
-    const [own, house] = await Promise.all([this.bodyOf({ userId }), this.bodyOf('house')])
+  /** The places of a list, and the ids of the removed ones. */
+  async listWithRemoved(owner: PlaceOwner): Promise<WeatherPlacesBody> {
+    return this.bodyOf(owner)
+  }
+
+  /**
+   * A place this person sees: their own or one of the house. Another person's is `unknown`, and
+   * for nobody (`null`) every person's is.
+   */
+  async find(userId: string | null, placeId: string): Promise<PlaceLookup> {
+    const [own, house] = await Promise.all([
+      userId === null ? NO_PLACES : this.bodyOf({ userId }),
+      this.bodyOf('house'),
+    ])
     for (const [owner, body] of [
       ['mine', own],
       ['house', house],
@@ -92,6 +105,7 @@ export class WeatherPlacesStore {
         latitude,
         longitude,
         timeZone: input.timeZone,
+        addedAtMs: this.now(),
       }
       await this.save(owner, { ...body, places: [...body.places, place] })
       return { ok: true, place }
@@ -134,13 +148,18 @@ export class WeatherPlacesStore {
 
   /** Every place on the hub, whoever owns it. For the hub itself, never for an answer. */
   async all(): Promise<readonly StoredWeatherPlace[]> {
-    const [house, people] = await Promise.all([this.bodyOf('house'), this.peoplePage()])
-    return [...house.places, ...people.flatMap((body) => body.places)]
+    const [house, people] = await Promise.all([this.list('house'), this.ofPeople()])
+    return [...house, ...people]
+  }
+
+  /** The places of every person. For the hub itself, never for an answer. */
+  async ofPeople(): Promise<readonly StoredWeatherPlace[]> {
+    return (await this.peoplePage()).flatMap((body) => body.places)
   }
 
   private async bodyOf(owner: PlaceOwner): Promise<WeatherPlacesBody> {
     const { rows, id } = this.rowOf(owner)
-    return (await rows.get(id))?.data ?? { places: [], removed: [] }
+    return (await rows.get(id))?.data ?? NO_PLACES
   }
 
   private async save(owner: PlaceOwner, data: WeatherPlacesBody): Promise<void> {

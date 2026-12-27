@@ -12,12 +12,14 @@ import {
 } from '@dominevo/types'
 import { ForecastCache } from '../forecast-cache.js'
 import { createForgetPlaces } from '../forget-places.js'
+import { createPlaceLocator } from '../place-locator.js'
 import { PlaceSearch } from '../place-search.js'
 import { WeatherPlacesStore } from '../places-store.js'
 import { weatherRecordKinds } from '../record-kinds.js'
 import { SourceDirectory } from '../source-directory.js'
 import { createWeatherForecastAdminProvider } from '../weather-forecast-admin-provider.js'
 import { createWeatherForecastProvider } from '../weather-forecast-provider.js'
+import { createWeatherServiceSource, itemsToAnnounce } from '../weather-service-source.js'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
@@ -160,13 +162,23 @@ export async function makeRig(
       house: mem.records.kind(weatherRecordKinds['house-places']),
     },
     () => `place-${String((ids += 1))}`,
+    now,
   )
+  const locator = createPlaceLocator({ places, siteLocation: () => site.status(), logger })
+  /** The items a service reader was told of, and `null` for all of them. */
+  const woken: (string | null)[] = []
+  const changed = (item: string | null): void => {
+    woken.push(item)
+  }
   const forecasts = new ForecastCache({
     directory,
     rows: mem.records.kind(weatherRecordKinds.forecasts),
     logger,
     now,
     housePositions: async () => (await places.list('house')).length + 1,
+    refreshed: (spot) => {
+      void itemsToAnnounce(spot, { places, locator }).then((items) => items.forEach(changed))
+    },
   })
   const forget = createForgetPlaces({
     places,
@@ -179,10 +191,32 @@ export async function makeRig(
     forecasts,
     search: new PlaceSearch({ directory, logger, now }),
     forget,
-    siteLocation: () => site.status(),
-    logger,
+    locator,
+    personalPlaceChanged: () => changed(null),
     now,
   })
-  const admin = createWeatherForecastAdminProvider({ directory, forecasts, places, forget, logger })
-  return { clock, lines, mem, ok, first, second, directory, forecasts, person, admin, site }
+  const admin = createWeatherForecastAdminProvider({
+    directory,
+    forecasts,
+    places,
+    forget,
+    logger,
+    changed,
+  })
+  const service = createWeatherServiceSource({ places, forecasts, directory, locator, now })
+  return {
+    clock,
+    lines,
+    mem,
+    ok,
+    first,
+    second,
+    directory,
+    forecasts,
+    person,
+    admin,
+    service,
+    woken,
+    site,
+  }
 }

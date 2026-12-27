@@ -49,7 +49,17 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   'notification-audience',
   // `adopt` is accepted only from the notification centre, which hands its digest rules over once.
   'calendar-digest-adoption',
+  // `readForOwner` answers only the notification centre, which keeps rules of one person.
+  'services',
+  // `listServiceMentions` answers only the services door.
+  'notification-rules',
 ]
+
+/** Whether the transport stamped this call as `addonId`'s own. */
+export function isStampedAs(input: unknown, addonId: string): boolean {
+  if (typeof input !== 'object' || input === null) return false
+  return Reflect.get(input, 'callerAddonId') === addonId
+}
 
 /** A copy of `input` without the caller stamp. Anything that is not a plain object passes through. */
 export function withoutCallerStamp<T>(input: T): T {

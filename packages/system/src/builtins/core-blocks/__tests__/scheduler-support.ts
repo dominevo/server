@@ -77,9 +77,23 @@ export interface Device {
   readonly location?: string | null
 }
 
+/** What a service answers: the value of every ref, how often it was asked, and how it behaves. */
+export interface FakeService {
+  value: number | null
+  reads: number
+  /** Every read waits for this first. */
+  gate: Promise<void>
+  /** Every read fails. */
+  down: boolean
+  /** Called while each read is out. */
+  onRead: () => void
+}
+
 export interface Harness {
   readonly clock: FakeClock
   readonly engine: SchedulerEngine
+  /** Another engine over the same store and hub, as after a hub restart. Not started. */
+  restarted(): SchedulerEngine
   readonly targets: ActionTargetResolver
   readonly store: SchedulersStore
   readonly calls: CapCall[]
@@ -87,6 +101,7 @@ export interface Harness {
   readonly logs: ReturnType<typeof recordingLogger>
   /** The device state the fake hub holds, `${deviceId}|${cap}` → slice. */
   readonly slices: Map<string, Record<string, unknown>>
+  readonly service: FakeService
   /** Devices a domain target resolves to. */
   readonly devices: DirectoryDevice[]
   /** When true, a write is accepted but the state does not follow (drift). */
@@ -139,6 +154,13 @@ export async function harness(options: HarnessOptions): Promise<Harness> {
     areaId: null,
     disabled: false,
   }))
+  const service: FakeService = {
+    value: null,
+    reads: 0,
+    gate: Promise.resolve(),
+    down: false,
+    onRead: () => undefined,
+  }
   const calls: CapCall[] = []
   const ignoreWrites = { value: false }
   const site: { value: SiteReading | null } = { value: ROME }
@@ -159,6 +181,19 @@ export async function harness(options: HarnessOptions): Promise<Harness> {
     readModes: async () => modes.value,
     fetchSlice: async (deviceId, cap) => slices.get(`${deviceId}|${cap}`) ?? {},
     fetchStableIds: async () => new Map(),
+    readServices: async (refs) => {
+      service.reads += 1
+      await service.gate
+      service.onRead()
+      if (service.down) throw new Error('hub gone')
+      return refs.map(() => ({
+        value: service.value,
+        quantity: null,
+        display: null,
+        asOfMs: clock.now(),
+        freshUntilMs: clock.now() + 5 * 60_000,
+      }))
+    },
     invokeCap: async (call) => {
       calls.push(call)
       if (ignoreWrites.value) return
@@ -172,35 +207,38 @@ export async function harness(options: HarnessOptions): Promise<Harness> {
   }
   const seen: Seen[] = []
   const targets = new ActionTargetResolver(directory, log.logger)
-  const engine = new SchedulerEngine({
-    store,
-    host,
-    targets,
-    logger: log.logger,
-    clock,
-    ...(options.templates === undefined ? {} : { templates: options.templates }),
-    ...(options.conditions === undefined ? {} : { conditions: options.conditions }),
-    ...(options.settleMs === undefined ? {} : { settleMs: options.settleMs }),
-    record: async (schedulerId, trace) => {
-      seen.push({ schedulerId, outcome: trace.scheduler, trace })
-    },
-  })
-  engineRef = engine
+  const newEngine = (): SchedulerEngine =>
+    (engineRef = new SchedulerEngine({
+      store,
+      host,
+      targets,
+      logger: log.logger,
+      clock,
+      ...(options.templates === undefined ? {} : { templates: options.templates }),
+      ...(options.conditions === undefined ? {} : { conditions: options.conditions }),
+      ...(options.settleMs === undefined ? {} : { settleMs: options.settleMs }),
+      record: async (schedulerId, trace) => {
+        seen.push({ schedulerId, outcome: trace.scheduler, trace })
+      },
+    }))
+  const engine = newEngine()
   const settle = async (): Promise<void> => {
     for (let i = 0; i < 6; i += 1) {
-      await engine.idle()
+      await (engineRef ?? engine).idle()
       await new Promise<void>((resolve) => setImmediate(resolve))
     }
   }
   return {
     clock,
     engine,
+    restarted: newEngine,
     targets,
     store,
     calls,
     seen,
     logs: log,
     slices,
+    service,
     devices,
     ignoreWrites,
     site,

@@ -303,8 +303,3 @@ describe('services: an action', () => {
     expect(silent.result).toEqual({ status: 'refused', reason: 'failed' })
   })
 })
-
-it('nothing can name a service yet, so nothing uses one', async () => {
-  expect(await openDoor().door.usage({ service: 'tides', item: 'house-1' })).toEqual([])
-  expect((await openDoor().door.describe({ caller: ADMIN })).services).toHaveLength(1)
-})

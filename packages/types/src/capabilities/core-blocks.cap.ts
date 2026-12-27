@@ -25,6 +25,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { DeviceType } from '../device/device-type.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { RunningThresholdProposalSchema } from '../running-state/proposal-schema.js'
+import { ServiceMentionsSchema } from '../service/usage.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
 import {
   SettingsPatchSchema,
@@ -466,6 +467,14 @@ export const coreBlocksCapability = {
   methods: {
     /** List the core blocks. */
     list: method(z.object({}), z.object({ blocks: z.array(CoreBlockSchema) }), {
+      auth: 'admin',
+    }),
+    /**
+     * The automations, schedulers and actions that read a value of `service`.
+     * For the `services` door alone (the `callerAddonId` stamp), which answers `services.usage`:
+     * the ids may be of one person's items. A block of hand-written code makes the kind unread.
+     */
+    listServiceMentions: method(z.object({ service: z.string().min(1) }), ServiceMentionsSchema, {
       auth: 'admin',
     }),
     /** Fetch one core block by id; null when absent. */

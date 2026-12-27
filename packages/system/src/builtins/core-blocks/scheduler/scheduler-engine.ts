@@ -15,7 +15,8 @@
  * `reconcile` asks the timeline which window `now` is in.
  *
  * Everything that changes engine state runs on one promise chain, so a state
- * event and a timer never interleave.
+ * event and a timer never interleave. A service is asked beside it
+ * (`scheduler-services.ts`), and only its answer is taken in on the chain.
  */
 import { randomUUID } from 'node:crypto'
 import {
@@ -43,6 +44,8 @@ import {
   type AutomationWhen,
   type DaylightPhaseReading,
   type SiteModesReading,
+  mirrorSourceKey,
+  type ServiceChange,
 } from '@dominevo/types'
 import { type DeviceTemplateDoor, stepRenderer } from '../device-template-door.js'
 import {
@@ -51,6 +54,8 @@ import {
   stepConditionEvaluator,
 } from '../step-condition-door.js'
 import { HoldManager } from './scheduler-holds.js'
+import { isSameEntry, pointOf, type PointEntry, type QueueEntry } from './scheduler-queue.js'
+import { SchedulerServices, serviceRefsOfHolds, serviceRefsOfPoint } from './scheduler-services.js'
 import type { SchedulersStore } from './scheduler-store.js'
 import {
   localDateIn,
@@ -72,20 +77,6 @@ import {
 const MAX_TIMER_MS = 2_147_000_000
 /** The ring a scheduler keeps in the runs ledger. */
 export const SCHEDULER_TRACE_KEEP = 50
-
-export type QueueEntry =
-  | {
-      readonly kind: 'point'
-      readonly at: number
-      readonly schedulerId: string
-      readonly profileId: string
-      readonly pointId: string
-    }
-  | {
-      readonly kind: 'wake'
-      readonly at: number
-      readonly schedulerId: string
-    }
 
 export interface SchedulerEngineDeps {
   readonly store: SchedulersStore
@@ -122,6 +113,13 @@ export class SchedulerEngine {
   private mirror = new ConditionMirror([])
   /** `deviceId|cap` → the schedulers that read it. */
   private watchers = new Map<string, Set<string>>()
+  /** The service values the rules name, asked again when they may differ. */
+  private readonly services: SchedulerServices
+  /** The schedulers whose trees name a service value. */
+  private serviceReaders = new Set<string>()
+  /** Points that are due: one waits for the first answer of a service, the later ones for it. */
+  private heldBack: readonly PointEntry[] = []
+  private answersQueued = false
   private dirty = new Set<string>()
   private reconcileQueued = false
   private siteKnown = false
@@ -130,6 +128,11 @@ export class SchedulerEngine {
   constructor(private readonly deps: SchedulerEngineDeps) {
     this.clock = deps.clock ?? createRealClock()
     this.newRunId = deps.newRunId ?? randomUUID
+    this.services = new SchedulerServices({
+      clock: this.clock,
+      read: (refs) => deps.host.readServices(refs),
+      onAsked: () => this.takeServiceAnswers(),
+    })
     this.holds = new HoldManager({
       clock: this.clock,
       host: deps.host,
@@ -204,6 +207,11 @@ export class SchedulerEngine {
     if (readers !== undefined) this.requestReconcile([...readers])
   }
 
+  /** A `service.changed` event: ask for the values it may have moved, then judge again. */
+  onServiceChanged(change: ServiceChange): void {
+    if (!this.disposed) this.services.changed(change)
+  }
+
   /** Whether a state tree holds right now (a rule with no tree is true). */
   truth(): StateTruth {
     return this.truthAt(this.clock.now())
@@ -218,7 +226,9 @@ export class SchedulerEngine {
     this.disposed = true
     if (this.timer !== null) this.clock.clearTimer(this.timer)
     this.timer = null
+    this.services.dispose()
     this.queue = []
+    this.heldBack = []
   }
 
   /** The entries waiting, soonest first (a spec reads it; the cap does not). */
@@ -321,14 +331,13 @@ export class SchedulerEngine {
 
   /** Every (device, cap) a scheduler's rules or holds read, so state events can wake it. */
   private async rebuildMirror(): Promise<void> {
+    this.services.watch(this.schedulers)
     const sources = new Map<string, MirrorSource>()
     const watchers = new Map<string, Set<string>>()
+    const serviceReaders = new Set<string>()
     const add = (schedulerId: string, source: MirrorSource): void => {
-      const key =
-        source.kind === 'device'
-          ? `d|${source.deviceId}|${source.cap}`
-          : `s|${source.stableId}|${source.cap}`
-      sources.set(key, source)
+      sources.set(mirrorSourceKey(source), source)
+      if (source.kind === 'service') serviceReaders.add(schedulerId)
       if (source.kind === 'device') {
         const wk = `${source.deviceId}|${source.cap}`
         watchers.set(wk, (watchers.get(wk) ?? new Set()).add(schedulerId))
@@ -348,15 +357,32 @@ export class SchedulerEngine {
     }
     this.mirror = new ConditionMirror([...sources.values()])
     this.watchers = watchers
+    this.serviceReaders = serviceReaders
     const report = await this.mirror.refresh({
       fetchSlice: (deviceId, cap) => this.deps.host.fetchSlice(deviceId, cap),
       fetchStableIds: () => this.deps.host.fetchStableIds(),
+      fetchServices: async (refs) => this.services.heldOf(refs),
     })
     if (report.kept > 0) {
       this.deps.logger.debug('scheduler mirror kept stale values for sources it could not read', {
         meta: { ...report },
       })
     }
+  }
+
+  /** The services were asked: run what waited for that, and judge who names one. */
+  private takeServiceAnswers(): void {
+    if (this.answersQueued) return
+    this.answersQueued = true
+    void this.serial(async () => {
+      this.answersQueued = false
+      if (this.disposed) return
+      const waited = this.heldBack
+      this.heldBack = []
+      for (const entry of waited) this.insert(entry)
+      for (const id of this.serviceReaders) this.dirty.add(id)
+      await this.drain()
+    })
   }
 
   private async holdSources(s: Scheduler, point: SchedulerPoint): Promise<MirrorSource[]> {
@@ -395,14 +421,7 @@ export class SchedulerEngine {
 
   private insert(entry: QueueEntry): void {
     if (this.disposed) return
-    if (
-      entry.kind === 'wake' &&
-      this.queue.some(
-        (e) => e.kind === 'wake' && e.schedulerId === entry.schedulerId && e.at === entry.at,
-      )
-    ) {
-      return
-    }
+    if (this.queue.some((queued) => isSameEntry(queued, entry))) return
     const index = this.queue.findIndex((e) => e.at > entry.at)
     this.queue.splice(index === -1 ? this.queue.length : index, 0, entry)
     this.arm()
@@ -447,19 +466,65 @@ export class SchedulerEngine {
       }
     }
     this.queue.sort((a, b) => a.at - b.at)
+    // a point that waits for a service is still due, wherever its scheduler was last processed
+    const waited = this.heldBack.filter((entry) => this.isStillPlaced(entry))
+    this.heldBack = []
+    for (const entry of waited) this.insert(entry)
     this.arm()
+  }
+
+  private isStillPlaced(entry: PointEntry): boolean {
+    const found = pointOf(this.schedulers, entry)
+    if (found === null || !found.scheduler.enabled || !found.profile.enabled) return false
+    const { point, profile } = found
+    return nextOccurrence(point.at, entry.at - 1, this.site, { days: profile.days }) === entry.at
   }
 
   /** Everything due, in time order, then the holds. */
   private async drain(): Promise<void> {
+    // from memory: an answer that is too old by now is not known
+    await this.mirror.refreshServices({
+      fetchServices: async (refs) => this.services.heldOf(refs),
+    })
     for (;;) {
       const head = this.queue[0]
       if (head === undefined || head.at > this.clock.now()) break
-      this.queue.shift()
+      // a hold is read from the timeline: it waits for no other point
       this.dirty.add(head.schedulerId)
+      if (head.kind === 'point' && this.isHeldBack(head)) {
+        this.queue.shift()
+        this.heldBack = [...this.heldBack, head]
+        continue
+      }
+      this.queue.shift()
       if (head.kind === 'point') await this.handlePoint(head)
     }
     await this.settle()
+  }
+
+  /**
+   * A scheduler's points run in the order of its timeline: one stamp says how far it is, so none
+   * runs while one of its moment, or of an earlier one, waits. After a restart nothing is then
+   * skipped, and nothing runs twice.
+   */
+  private isHeldBack(entry: PointEntry): boolean {
+    return (
+      this.heldBack.some(({ schedulerId }) => schedulerId === entry.schedulerId) ||
+      this.queue.some(
+        (other) =>
+          other.kind === 'point' &&
+          other.schedulerId === entry.schedulerId &&
+          other.at === entry.at &&
+          this.isWaitingForService(other),
+      )
+    )
+  }
+
+  private isWaitingForService(entry: PointEntry): boolean {
+    const found = pointOf(this.schedulers, entry)
+    return (
+      found !== null && this.services.isWaiting(serviceRefsOfPoint(found.scheduler, found.point))
+    )
   }
 
   private async settle(): Promise<void> {
@@ -469,7 +534,8 @@ export class SchedulerEngine {
       for (const id of ids) {
         const s = this.schedulers.find((x) => x.id === id)
         if (s === undefined) this.holds.end(id)
-        else {
+        // judged when the services were asked: that marks it again
+        else if (!this.services.isWaiting(s.enabled ? serviceRefsOfHolds(s) : [])) {
           await this.holds.reconcile(s)
           this.wakeAtTimeBoundary(s)
         }
@@ -505,17 +571,16 @@ export class SchedulerEngine {
 
   // ── points ─────────────────────────────────────────────────────────────
 
-  private async handlePoint(entry: Extract<QueueEntry, { kind: 'point' }>): Promise<void> {
-    const scheduler = this.schedulers.find((s) => s.id === entry.schedulerId)
-    const profile = scheduler?.profiles.find((p) => p.id === entry.profileId)
-    const point = profile?.points.find((p) => p.id === entry.pointId)
-    if (scheduler === undefined || profile === undefined || point === undefined) return
+  private async handlePoint(entry: PointEntry): Promise<void> {
+    const found = pointOf(this.schedulers, entry)
+    if (found === null) return
+    const { scheduler, profile, point } = found
     const next = nextOccurrence(point.at, entry.at, this.site, {
       days: profile.days,
     })
     if (next !== null) this.insert({ ...entry, at: next })
     try {
-      await this.deps.store.setProcessedUntil(scheduler.id, entry.at)
+      await this.deps.store.advanceProcessedUntil(scheduler.id, entry.at)
     } catch (err: unknown) {
       this.deps.logger.warn('scheduler: the processed-until stamp could not be written', {
         meta: { schedulerId: scheduler.id, error: errorMessage(err) },
@@ -623,7 +688,12 @@ export class SchedulerEngine {
             this.deps.targets.resolve(target, actionId, v, origin),
           owner: `scheduler:${scheduler.id}`,
           renderTemplates: stepRenderer(this.deps.templates),
-          ...conditionDeps(stepConditionEvaluator(this.deps.conditions)),
+          // a service value is what the engine holds: a step asks no service while the queue waits
+          ...conditionDeps(
+            stepConditionEvaluator(this.deps.conditions, undefined, (refs) =>
+              this.services.heldOf(refs),
+            ),
+          ),
           onMissingVar: () => undefined,
         },
       )

@@ -33,6 +33,7 @@ import { buildRunsApi, type RunsApi } from './runs-api.js'
 import { RunsLedger } from './runs-ledger.js'
 import { conditionDoorOver } from './step-condition-door.js'
 import { tcpConnect } from './tcp-connect.js'
+import { serviceSaveCheckOver } from './service-checks.js'
 
 export interface ActionsRuntime {
   readonly service: ActionsService
@@ -194,6 +195,7 @@ export function buildActionsRuntime(deps: ActionsRuntimeDeps): ActionsRuntime {
     invokeCap: invokeCapOver(deps.api),
     templates: templateDoorOver(deps.api),
     conditions: conditionDoorOver(deps.api, deps.logger.child('conditions')),
+    checkServices: serviceSaveCheckOver(deps.api, deps.logger.child('actions')),
     effects: {
       fetch: globalThis.fetch,
       connect: tcpConnect,

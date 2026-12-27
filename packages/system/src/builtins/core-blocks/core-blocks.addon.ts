@@ -36,6 +36,7 @@ import {
   deviceRemovalHookCapability,
   EventCategory,
   fanPresetsCapability,
+  forbiddenError,
   heroLayoutCapability,
   historyRetentionFromSettings,
   hydrateSchema,
@@ -45,6 +46,7 @@ import {
   type IScopedLogger,
   integrationInstancesCapability,
   irLibraryCapability,
+  isStampedAs,
   legacyCustomizeKindsOf,
   normalizeCoreBlockWrite,
   PHASE_RECHECK_MS,
@@ -55,6 +57,7 @@ import {
   remoteCapability,
   remoteLayoutComponentsCapability,
   resolveCoreBlockEntry,
+  SERVICE_MENTIONS_CALLER,
   SUPPORTED_LOCALES,
   schedulersCapability,
   siteModesCapability,
@@ -148,6 +151,8 @@ import type { TagsService } from './tags-service.js'
 import { buildTagsService } from './tags-wiring.js'
 import type { TimedRunService } from './timed-run/timed-run-service.js'
 import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
+import { serviceLeavesOfBlock, serviceSaveCheckOver } from './service-checks.js'
+import { listServiceMentions } from './service-mentions.js'
 
 /**
  * How often the supervisor re-reads the world.
@@ -1180,6 +1185,14 @@ export class CoreBlocksAddon extends BaseAddon {
     return result.js
   }
 
+  /** An automation whose condition names a service value that cannot be used is not saved. */
+  private async requireServices(block: Pick<Partial<CoreBlockInput>, 'code' | 'name'>) {
+    const check = serviceSaveCheckOver(() => this.ctx.api, this.ctx.logger)
+    const { name } = block
+    const problem = await check(serviceLeavesOfBlock(block), { kind: 'automation', name })
+    if (problem !== null) throw new Error(`core-blocks: ${problem}`)
+  }
+
   private requirePrefs(): BlockSettingsStore {
     if (this.prefs === null) throw new Error('core-blocks: not initialized')
     return this.prefs
@@ -1204,9 +1217,30 @@ export class CoreBlocksAddon extends BaseAddon {
   private buildProvider(): ICoreBlocksProvider {
     return {
       list: async () => ({ blocks: [...this.requireStore().list()] }),
+      listServiceMentions: async (input) => {
+        if (!isStampedAs(input, SERVICE_MENTIONS_CALLER)) {
+          throw forbiddenError('only the services door asks what names a service')
+        }
+        return listServiceMentions(
+          {
+            blocks: () => {
+              const store = this.requireStore()
+              return { blocks: store.list(), complete: store.isComplete() }
+            },
+            schedulers: async () => {
+              if (this.schedulers === null) throw new Error('core-blocks: not initialized')
+              return this.schedulers.store.list()
+            },
+            actions: () => this.requireActions().store.read(),
+            logger: this.ctx.logger.child('service-mentions'),
+          },
+          input.service,
+        )
+      },
       get: async ({ blockId }) => ({ block: this.requireStore().get(blockId) }),
 
       create: async ({ block, caller }) => {
+        await this.requireServices(block)
         const js = await this.gate(block)
         let created = await this.requireStore().create(block, caller.userId)
         const withSchema = await this.maybeCacheSettingsSchema(
@@ -1233,6 +1267,7 @@ export class CoreBlocksAddon extends BaseAddon {
           let js: string | null = null
           if (sourceChanged) {
             const existing = this.requireStore().get(blockId)
+            await this.requireServices({ code: block.code, name: block.name ?? existing?.name })
             js = await this.gate({
               code: block.code ?? existing?.code,
               files: block.files ?? existing?.files,

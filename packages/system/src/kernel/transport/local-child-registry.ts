@@ -47,6 +47,7 @@ import type {
 } from './child-cap-protocol.js'
 import { childNativeCapsDelta } from './child-cap-protocol.js'
 import { ADDON_KEYED_CAPS, ActingAddonRefusedError } from './acting-addon.js'
+import { childCallRefusal } from './child-call-refusal.js'
 import { unpackPayload } from './frame-codec.js'
 import type { LocalChannel, LocalTransportServer } from './local-transport.js'
 import type { SocketTrafficSample } from './socket-traffic.js'
@@ -268,7 +269,7 @@ export interface LocalChildRegistryOptions {
    * The third argument is the call's ROUTING HINTS (`{ nodeId?, addonId? }`,
    * `cap-routing-hints.ts`) — the two top-level string fields the parent ever
    * read out of the args — not the args themselves. Under raw-forward the
-   * parent does not decode the args at all; the sender lifts the hints, and
+   * parent reads only a stated caller in the args; the sender lifts the hints, and
    * for a legacy frame the parent lifts them itself. Both modes reach this
    * predicate with the same shape.
    *
@@ -398,8 +399,7 @@ export interface LocalChildRegistryOptions {
    * child issues, with the addon the SOCKET belongs to as the actor (D1022).
    * An `origin` claim in the frame adds the detail of why (an action run, a
    * scheduler); it is re-parsed here and never names the caller. Args are
-   * decoded only for a call that is a command (D448), so every other call pays
-   * one Set lookup. The blind spots are the ones of {@link capUsageObserver}:
+   * read only for a call that is a command. The blind spots are the ones of {@link capUsageObserver}:
    * hub-main in-process addons are reported by their own client, not here.
    * MUST NOT throw; the call site catches anyway.
    */
@@ -426,6 +426,16 @@ interface ChildEntry {
   readonly eventPatterns: readonly string[] | null
   /** The child declared it takes payload-borne args (`RegisterMessage.rawForward`). */
   readonly rawForward: boolean
+}
+
+/** The arguments of one call as a value, decoded at the first ask and shared by every later one. */
+function onceDecoded(payload: Uint8Array | undefined, inline: unknown): () => unknown {
+  if (payload === undefined) return () => inline
+  let read: { readonly value: unknown } | null = null
+  return () => {
+    read ??= { value: unpackPayload(payload) }
+    return read.value
+  }
 }
 
 /**
@@ -1387,11 +1397,18 @@ export class LocalChildRegistry {
         // both modes: lifted by the sender under raw-forward (the args are
         // opaque bytes here), lifted by the parent for a legacy inline frame.
         const hints = out.hints ?? liftRoutingHints(out.args)
-        // The args as a VALUE — only materialised on the paths that need one.
-        // Under raw-forward that is a decode of the payload the parent would
-        // otherwise never touch, so it is deferred to the branch that pays it.
-        const materialise = (): unknown =>
-          payload !== undefined ? unpackPayload(payload) : out.args
+        // The args as a VALUE, decoded ONCE per call: the refusal below reads them for
+        // every call, and each later branch shares that value. What travels on to a
+        // sibling is still the sender's own bytes (D448).
+        const materialise = onceDecoded(payload, out.args)
+        const refused = childCallRefusal(out.capName, out.method, materialise)
+        if (refused !== null) {
+          this.logger?.warn?.('refused: a child call the hub does not take from an addon', {
+            tags: { addonId: callerStamp ?? 'unknown' },
+            meta: { capName: out.capName, method: out.method, reason: refused.reason },
+          })
+          throw refused
+        }
         const buildInput = (keepDeviceId = true): CapCallInput => ({
           capName: out.capName,
           method: out.method,
@@ -1415,9 +1432,8 @@ export class LocalChildRegistry {
         // before any name-based resolution below. See
         // `LocalChildRegistryOptions.claimedStatus`. The device is the lifted
         // `out.deviceId`; a legacy inline frame carries it in `out.args`. A
-        // raw-forward tail is NOT decoded for it (D448: the parent decodes
-        // nothing of what it carries) — the sender lifts the id whenever the
-        // args hold one, so a raw frame without it has none to find.
+        // raw-forward tail is not searched for it — the sender lifts the id
+        // whenever the args hold one, so a raw frame without it has none to find.
         if (this.claimedStatus !== undefined && out.method === GET_STATUS_METHOD) {
           const claimed = await answerClaimedGetStatus(this.claimedStatus, {
             capName: out.capName,
@@ -1435,7 +1451,6 @@ export class LocalChildRegistry {
           }
         }
         // A covered device-scoped call the device's remote takes over (D963).
-        // Args are decoded only for a method the hook covers (D448).
         const redirected = await answerDeviceCallRedirect(this.deviceCallRedirect, {
           capName: out.capName,
           method: out.method,
@@ -1554,7 +1569,8 @@ export class LocalChildRegistry {
             // is written through to the sibling behind a fresh envelope, and
             // the sibling's answer (a `PayloadReply` or a plain value) is
             // returned to the caller's channel as-is, which writes it the
-            // same way. The parent decoded nothing of what either carries.
+            // same way. The parent read the args once, for the refusal above, and
+            // encodes neither them nor the answer.
             this.forwardedRaw += 1
             this.actionCensus.recordForward(actionPeer, actionLabel, 'raw')
             const forward: CapCallMessage = {

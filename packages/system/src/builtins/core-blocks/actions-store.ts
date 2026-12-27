@@ -134,17 +134,24 @@ export class ActionsStore {
   }
 
   async list(): Promise<ActionEntry[]> {
-    const out: ActionEntry[] = []
+    return (await this.read()).entries
+  }
+
+  /** The readable rows, and whether that is every row there is. */
+  async read(): Promise<{ readonly entries: ActionEntry[]; readonly complete: boolean }> {
+    const entries: ActionEntry[] = []
+    let complete = true
     let cursor: string | undefined
     do {
       const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
       for (const row of page.records) {
         const entry = this.readable(row.id, row.data)
-        if (entry !== null) out.push(entry)
+        if (entry === null) complete = false
+        else entries.push(entry)
       }
       cursor = page.nextCursor ?? undefined
     } while (cursor !== undefined)
-    return out
+    return { entries, complete }
   }
 
   async get(actionId: string): Promise<ActionEntry | null> {

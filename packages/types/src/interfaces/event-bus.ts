@@ -1008,7 +1008,8 @@ export interface EventCatalog {
   'system.ready-state': SystemReadyStatePayload
   /** A dashboard changed. A hint, delivered only to the people who may open it, or could before. */
   'dashboards.changed': { id: string; revision: number }
-  /** What a service knows of one item changed. It only wakes readers; `null` = a service with no items. */
+  /** What a service knows of one item changed. It only wakes readers; `null` = a service with
+   *  no items, every item of it, or an item of one person, which is never named. */
   'service.changed': { readonly service: string; readonly item: string | null }
   /** A job in the `jobs` ledger changed state. A hint: the ledger is the authority. */
   'jobs.changed': { jobId: string; state: JobState }

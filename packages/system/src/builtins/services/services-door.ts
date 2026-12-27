@@ -6,8 +6,10 @@
 import {
   describeService,
   forbiddenError,
+  isStampedAs,
   ServiceRunAnswerSchema,
   ServiceSourceItemsSchema,
+  SERVICES_OWNER_READER,
   SourceListAnswerSchema,
   SourceValueAnswerSchema,
   type CapCaller,
@@ -21,16 +23,18 @@ import {
   type ServiceListRef,
   type ServiceReason,
   type ServiceRunResult,
+  type ServiceUsageAnswer,
   type ServiceSourceItems,
   type ServiceValue,
   type ServiceValueAnswer,
   type ServiceValueRef,
   type SourceValueAnswer,
   type SourceValueRef,
+  argsFit,
+  sameArgs,
 } from '@dominevo/types'
 import { z } from 'zod'
 import { listAnswer, noRows, noValue, valueAnswer } from './service-answers.js'
-import { argsFit, sameArgs } from './service-args.js'
 import {
   couldRun,
   isOwnItem,
@@ -38,8 +42,11 @@ import {
   mayRun,
   mayUse,
   readerOf,
+  THE_HOUSE,
   shownItem,
   visibleItems,
+  readerOfOwner,
+  type OwnerAccount,
   type Reader,
 } from './service-reader.js'
 import {
@@ -50,6 +57,7 @@ import {
   type ServiceSources,
   type SourceAnswer,
 } from './service-sources.js'
+import { mentionsOfService, usageAnswer, type UsageSource } from './service-usage.js'
 import {
   type Deadline,
   RestingSources,
@@ -59,9 +67,13 @@ import {
 } from './source-patience.js'
 
 export interface ServicesDoorDeps {
+  /** The addons that store what can name a service. */
+  readonly usage: readonly UsageSource[]
   readonly logger: IScopedLogger
   /** Every addon that offers services: asked once per question. */
   readonly sources: () => ServiceSources
+  /** The hub's accounts, for a read on behalf of one. Rejects when they cannot be read. */
+  readonly accounts: () => Promise<readonly OwnerAccount[]>
 }
 
 const NO_ITEMS: ServiceSourceItems = { items: [], removed: [] }
@@ -388,6 +400,38 @@ export function createServicesDoor(deps: ServicesDoorDeps): IServicesProvider {
     return result
   }
 
+  /**
+   * Judged as the house, whoever asks: a rule may name an item its owner added, and neither that
+   * item nor who uses it is told to anybody here.
+   */
+  async function usage(id: string, item: string | undefined): Promise<ServiceUsageAnswer> {
+    const deadline = startDeadline(SERVICE_READ_TIMEOUT_MS)
+    const found = findService(await offered(deadline), id, THE_HOUSE)
+    if (found.status === 'missing') return { uses: null, unread: [], reason: found.reason }
+    const { service } = found.entry
+    const items = await itemsOf(found.entry, THE_HOUSE, deadline)
+    if (items.status !== 'ok') return { uses: null, unread: [], reason: 'read-failed' }
+    // a removed item still counts: what names it is what is broken
+    const isOfTheHouse = (named: string): boolean => {
+      const verdict = judgeItem(service, named, items.value, THE_HOUSE)
+      return verdict === 'visible' || verdict === 'item-removed'
+    }
+    if (item !== undefined && !isOfTheHouse(item)) {
+      return { uses: null, unread: [], reason: 'not-visible' }
+    }
+    const mentions = await mentionsOfService({
+      sources: deps.usage,
+      service: id,
+      timeoutMs: deadline.left(),
+      logger,
+    })
+    return usageAnswer(mentions, (mention) =>
+      item === undefined
+        ? mention.item === null || isOfTheHouse(mention.item)
+        : mention.item === item,
+    )
+  }
+
   return {
     describe: async ({ caller, locale }) => {
       const reader = readerOf(caller)
@@ -404,10 +448,21 @@ export function createServicesDoor(deps: ServicesDoorDeps): IServicesProvider {
     },
     listItems: async ({ caller, service, locale }) => listItems(service, readerOf(caller), locale),
     read: async ({ caller, refs }) => ({ answers: await read(refs, readerOf(caller)) }),
+    readForOwner: async (input) => {
+      const { caller, userId, refs } = input
+      if (caller !== undefined || !isStampedAs(input, SERVICES_OWNER_READER)) {
+        throw forbiddenError('only the notification centre reads for the owner of a rule')
+      }
+      const owner = (await deps.accounts()).find(({ id }) => id === userId)
+      // an account that is gone or switched off reads nothing, like somebody else's item
+      if (owner === undefined || owner.disabled) {
+        return { answers: refs.map(() => noValue('not-visible')) }
+      }
+      return { answers: await read(refs, readerOfOwner(owner)) }
+    },
     readList: async ({ caller, ref }) => readList(ref, readerOf(caller)),
     run: async ({ caller, service, item, actionId, args }) =>
       run({ service, item, actionId, args: args ?? {} }, caller),
-    // No automation and no notification rule can name a service yet, so nothing uses one.
-    usage: async () => [],
+    usage: async ({ service, item }) => usage(service, item),
   }
 }

@@ -38,6 +38,7 @@ import {
   waitSecondsOf,
 } from './recipe.js'
 import { instanceCodeHash } from './recipe-literal.js'
+import { serviceRefKey } from './service-values.js'
 import { commandStepMeta, type StepMeta } from './step-runner.js'
 import { triggerLeafVariables } from './trigger-variables.js'
 import {
@@ -46,6 +47,7 @@ import {
   forEachLeaf,
   hasEventLeaves,
   isEventLeaf,
+  serviceLeavesOf,
 } from './when.js'
 
 export interface GenerateAutomationBlockInput {
@@ -615,10 +617,12 @@ ${branches}
     },`
 }
 
-/** The devices whose report can change a tree's answer; null when one is named by a stable id (any report wakes it). */
+/** The devices whose report can change a tree's answer; null when one is named by a stable id (any
+ *  report wakes it). A service value wakes every paused run by its own event. */
 function wakeDevicesOf(when: AutomationWhen): number[] | null {
   const ids: number[] = []
   for (const source of collectWhenMirrorSources(when)) {
+    if (source.kind === 'service') continue
     if (source.kind !== 'device') return null
     if (!ids.includes(source.deviceId)) ids.push(source.deviceId)
   }
@@ -754,6 +758,17 @@ function renderAutomationBlock(input: GenerateAutomationBlockInput): string {
   const hasTime =
     hasTimeLeaves(recipe.when) ||
     recipe.actions.some((a) => stepConditionsOf(a).some(({ when }) => hasTimeLeaves(when)))
+  // Every service value the recipe names, a step's condition included: read off the event path and
+  // held in memory, so no run waits for a service (D49).
+  const serviceRefs = [
+    ...new Map(
+      [
+        recipe.when,
+        ...recipe.actions.flatMap((a) => stepConditionsOf(a).map(({ when }) => when)),
+      ].flatMap((when) => serviceLeavesOf(when).map(({ ref }) => [serviceRefKey(ref), ref])),
+    ).values(),
+  ]
+  const hasService = serviceRefs.length > 0
   const hasWaitUntil = recipe.actions.some(
     (a) => a.kind === 'wait-until' || nestedStepsOf(a).some((n) => n.kind === 'wait-until'),
   )
@@ -828,7 +843,7 @@ import {
   runWaitUntilBody,
   repeatLoopFields,
   resolveNumericInput,
-  siteFor,
+${hasService ? '  serviceChangeOf,\n  ServiceValueDirectory,\n' : ''}  siteFor,
   siteWithModes,
   siteWithPhase,
   validateTimeSpecForSite,
@@ -1108,7 +1123,31 @@ ${
   // stable id → device id: read once and held; a registry event marks it stale and the
   // next reconcile reads it again (never the whole listing every 15 s, never its config)
   const stableIds = new StableIdDirectory(() => ctx.api.deviceManager.listAll.query({ projection: 'slim' }))
-  async function refreshMirror(): Promise<void> {
+${
+  hasService
+    ? `  // the service values this automation names, its steps' included: read as the house, off the
+  // event path, and asked again when they may differ
+  const SERVICE_REFS = ${j(serviceRefs)}
+  const serviceValues = new ServiceValueDirectory(async (refs) =>
+    (await ctx.api.services.read.query({ refs: [...refs] })).answers,
+  )
+
+  /** Ask for the ones that are due, then judge again. The only place that waits for a service. */
+  async function refreshServices(): Promise<void> {
+    await serviceValues.refresh(SERVICE_REFS)
+    if (stopped) return
+    await Promise.all([
+      mirror.refreshServices(mirrorFetchers()),
+      guardMirror.refreshServices(mirrorFetchers()),
+    ])
+    feedHolds()
+    evaluateStateTree()
+    for (const wake of [...stateWaiters.keys()]) wake()
+  }
+
+`
+    : ''
+}  async function refreshMirror(): Promise<void> {
     const report = await mirror.refresh(mirrorFetchers())
     if (report.kept > 0) {
       ctx.logger.debug('condition mirror kept stale values for sources it could not read', report)
@@ -1120,7 +1159,7 @@ ${
     return {
       fetchSlice: (deviceId: number, cap: string) => ctx.api.deviceState.getCapSlice.query({ deviceId, capName: cap, confirmed: true }),
       fetchStableIds: () => stableIds.read(),
-    }
+${hasService ? '      // from memory: what waits here is a run\n      fetchServices: async (refs: Parameters<typeof serviceValues.heldOf>[0]) => serviceValues.heldOf(refs),\n' : ''}    }
   }
 
   /** Feed the clock of every \`for\` (the tree's and the guards'), and arm a timer for the
@@ -1463,7 +1502,7 @@ ${
     await mutate({ ...resolved, deviceId })
   }
 
-  /** A step's \`if\` (#472), read on a mirror filled for exactly its leaves, NOW (D49: unread = unknown). */
+  /** A step's \`if\` (#472), read on a mirror filled for exactly its leaves, NOW (D49: unread = unknown).${hasService ? '\n   *  A service value comes from memory: the run does not wait for a service.' : ''} */
   function evaluateCondition(when: AutomationWhen, path: string, vars: Record<string, unknown>) {
     // \`triggered-by\` reads the run: the id of the leaf that started it, by the path the trigger carries.
     const firedLeaf = vars['leaf']
@@ -1768,6 +1807,23 @@ ${hasTime ? '    await refreshSite()\n' : ''}    await refreshMirror()
   }
 
 ${
+  hasService
+    ? `  // a service says that a value may have changed: ask for it. The tick asks for the ones whose
+  // time is over, so a dropped event only delays.
+  disposers.push(
+    ctx.eventBus.subscribe({ category: EventCategory.ServiceChanged }, (event) => {
+      const change = serviceChangeOf(event.data)
+      if (change === null || !serviceValues.changed(change)) return
+      void refreshServices()
+    }),
+  )
+  const serviceTick = setInterval(() => void refreshServices(), RECONCILE_MS)
+  disposers.push(() => clearInterval(serviceTick))
+  void refreshServices()
+
+`
+    : ''
+}${
   hasWaitUntil
     ? `  // a paused run reads its condition again when one of its devices reports
   disposers.push(

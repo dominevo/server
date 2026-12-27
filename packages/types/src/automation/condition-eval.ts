@@ -40,12 +40,16 @@ import {
   eventLeafIdAt,
   forEachLeaf,
   isEventLeaf,
+  type DeviceIsLeaf,
+  type ServiceIsLeaf,
 } from './when.js'
 import type { AutomationConditionTraceNode, TraceNodeOutcome, TraceValue } from './trace.js'
+import type { ServiceReason, ServiceValueAnswer, ServiceValueRef } from '../service/refs.js'
+import { serviceRefKey } from './service-values.js'
 
 // ── The mirror ────────────────────────────────────────────────────────────
 
-/** One device cap whose slice the mirror must hold. */
+/** One device cap whose slice the mirror must hold, or one value of a service. */
 export type MirrorSource =
   | { readonly kind: 'device'; readonly deviceId: number; readonly cap: string }
   | {
@@ -55,6 +59,7 @@ export type MirrorSource =
       /** The owning addon — a stableId alone is only unique per addon. */
       readonly addonId?: string
     }
+  | { readonly kind: 'service'; readonly ref: ServiceValueRef }
 
 /**
  * The key a `stableId → device id` map answers on. A pair (`addonId`, `stableId`)
@@ -182,6 +187,9 @@ function collectInto(cond: AutomationWhen, out: MirrorSource[]): void {
     case 'device-fault-is':
       out.push({ kind: 'device', deviceId: cond.deviceId, cap: ERROR_CAP })
       return
+    case 'service-is':
+      out.push({ kind: 'service', ref: cond.ref })
+      return
     case 'stationary-present':
       out.push({
         kind: 'device',
@@ -213,17 +221,26 @@ function collectInto(cond: AutomationWhen, out: MirrorSource[]): void {
   }
 }
 
-/** Every (device, cap) a `when` tree's STATE leaves read, deduplicated. */
+/** One key per thing read, so that two leaves on it are one source. */
+export function mirrorSourceKey(source: MirrorSource): string {
+  switch (source.kind) {
+    case 'device':
+      return `d|${source.deviceId}|${source.cap}`
+    case 'stable':
+      return `s|${stableIdKey(source.stableId, source.addonId)}|${source.cap}`
+    case 'service':
+      return `v|${serviceRefKey(source.ref)}`
+  }
+}
+
+/** Every device cap and service value a `when` tree's STATE leaves read, deduplicated. */
 export function collectWhenMirrorSources(cond: AutomationWhen | undefined): MirrorSource[] {
   if (cond === undefined) return []
   const all: MirrorSource[] = []
   collectInto(cond, all)
   const seen = new Set<string>()
   return all.filter((s) => {
-    const key =
-      s.kind === 'device'
-        ? `d|${s.deviceId}|${s.cap}`
-        : `s|${stableIdKey(s.stableId, s.addonId)}|${s.cap}`
+    const key = mirrorSourceKey(s)
     if (seen.has(key)) return false
     seen.add(key)
     return true
@@ -276,6 +293,8 @@ export interface ConditionReader {
   /** `undefined` = unknown. */
   read(deviceId: number, cap: string, fieldPath: string): unknown
   readStable(stableId: string, cap: string, fieldPath: string, addonId?: string): unknown
+  /** What the service answered last; `undefined` = never read. */
+  readService(ref: ServiceValueRef): ServiceValueAnswer | undefined
 }
 
 export interface MirrorRefreshReport {
@@ -289,6 +308,11 @@ export interface MirrorRefreshFetchers {
   /** `stableIdKey(stableId, addonId)` → device id (the bare stableId only when unique). A
    *  rejection leaves the previous map. */
   readonly fetchStableIds: () => Promise<ReadonlyMap<string, number>>
+  /** `serviceRefKey` → answer; a key that is missing was not read. Absent where no tree may name a
+   *  service: its values are then not known. A rejection leaves the previous answers. */
+  readonly fetchServices?: (
+    refs: readonly ServiceValueRef[],
+  ) => Promise<ReadonlyMap<string, ServiceValueAnswer>>
 }
 
 function sliceKey(deviceId: number, cap: string): string {
@@ -311,12 +335,16 @@ function isSliceObject(value: unknown): value is object {
 export class ConditionMirror implements ConditionReader {
   private readonly slices = new Map<string, object>()
   private stableIds: ReadonlyMap<string, number> = new Map()
+  private services: ReadonlyMap<string, ServiceValueAnswer> = new Map()
   private readonly watched: ReadonlySet<string>
+  /** The service values the sources name. */
+  readonly serviceRefs: readonly ServiceValueRef[]
 
   constructor(private readonly sources: readonly MirrorSource[]) {
     this.watched = new Set(
       sources.filter((s) => s.kind === 'device').map((s) => sliceKey(s.deviceId, s.cap)),
     )
+    this.serviceRefs = sources.filter((s) => s.kind === 'service').map((s) => s.ref)
   }
 
   /** A `device.state-changed` event. Slices nobody reads are ignored. */
@@ -355,8 +383,37 @@ export class ConditionMirror implements ConditionReader {
     return deviceId === undefined ? undefined : this.read(deviceId, cap, fieldPath)
   }
 
-  /** Fill / reconcile. A read that fails or answers nothing keeps the old value. */
+  readService(ref: ServiceValueRef): ServiceValueAnswer | undefined {
+    return this.services.get(serviceRefKey(ref))
+  }
+
+  /** The service values alone, after a `service.changed`. */
+  async refreshServices(
+    fetchers: Pick<MirrorRefreshFetchers, 'fetchServices'>,
+  ): Promise<MirrorRefreshReport> {
+    if (this.serviceRefs.length === 0) return { updated: 0, kept: 0 }
+    try {
+      this.services = (await fetchers.fetchServices?.(this.serviceRefs)) ?? new Map()
+    } catch {
+      return { updated: 0, kept: this.serviceRefs.length }
+    }
+    return { updated: this.services.size, kept: this.serviceRefs.length - this.services.size }
+  }
+
+  /** Fill / reconcile. A read that fails or answers nothing keeps the old value. The states of the
+   *  devices are held as they come, whatever a service takes to answer. */
   async refresh(fetchers: MirrorRefreshFetchers): Promise<MirrorRefreshReport> {
+    const [services, devices] = await Promise.all([
+      this.refreshServices(fetchers),
+      this.refreshDevices(fetchers),
+    ])
+    return { updated: services.updated + devices.updated, kept: services.kept + devices.kept }
+  }
+
+  /** The states of the devices alone. */
+  async refreshDevices(
+    fetchers: Pick<MirrorRefreshFetchers, 'fetchSlice' | 'fetchStableIds'>,
+  ): Promise<MirrorRefreshReport> {
     let updated = 0
     let kept = 0
     if (this.sources.some((s) => s.kind === 'stable')) {
@@ -368,6 +425,7 @@ export class ConditionMirror implements ConditionReader {
     }
     const targets = new Map<string, { deviceId: number; cap: string }>()
     for (const s of this.sources) {
+      if (s.kind === 'service') continue
       const deviceId =
         s.kind === 'device' ? s.deviceId : this.stableIds.get(stableIdKey(s.stableId, s.addonId))
       if (deviceId === undefined) {
@@ -750,6 +808,46 @@ function groupVerdict(group: GroupReading): {
     : { outcome: 'fail', reason: `none of ${children} passed → fail` }
 }
 
+/** Why a service value is not known, as a run trace says it. */
+const SERVICE_UNKNOWN: Readonly<Record<ServiceReason, string>> = {
+  'not-visible': 'it is not there, or cannot be read here',
+  'no-binding': 'the service has no such value',
+  'no-value': 'the service has nothing to say now',
+  'read-failed': 'the service could not read it',
+  'item-removed': 'what it was read for was removed',
+  expired: 'the last answer is too old to be believed',
+}
+
+/** A value that was read, compared to what a leaf expects, and for how long when the leaf asks that. */
+function evalCompared(
+  leaf: DeviceIsLeaf | ServiceIsLeaf,
+  name: string,
+  observed: unknown,
+  base: Omit<AutomationConditionTraceNode, 'outcome' | 'reason'>,
+  now: number,
+  out: AutomationConditionTraceNode[],
+  state: EvalState,
+): Judged {
+  const { path } = base
+  const compared = compare(observed, leaf.operator, leaf.value)
+  const hold =
+    leaf.for === undefined
+      ? undefined
+      : judgeHold(
+          leaf.for,
+          state.holds?.observe(path, leaf.for, { holds: compared, value: observed }, now),
+          compared,
+        )
+  noteDue(state, hold)
+  const outcome = hold?.outcome ?? passOrFail(compared)
+  out.push({
+    ...base,
+    outcome,
+    reason: `${name} ${show(observed)}, expected ${OPERATOR_SYMBOL[leaf.operator]} ${show(leaf.value)}${hold === undefined ? '' : ` (${hold.why})`} → ${OUTCOME_WORD[outcome]}`,
+  })
+  return worth(outcome)
+}
+
 function evalNode(
   cond: AutomationWhen,
   path: string,
@@ -804,23 +902,34 @@ function evalNode(
         state.holds?.unread(path, now)
         return notKnown(reason, base)
       }
-      const compared = compare(observed, cond.operator, cond.value)
-      const hold =
-        cond.for === undefined
-          ? undefined
-          : judgeHold(
-              cond.for,
-              state.holds?.observe(path, cond.for, { holds: compared, value: observed }, now),
-              compared,
-            )
-      noteDue(state, hold)
-      const outcome = hold?.outcome ?? passOrFail(compared)
-      out.push({
-        ...base,
-        outcome,
-        reason: `${cond.fieldPath} ${show(observed)}, expected ${OPERATOR_SYMBOL[cond.operator]} ${show(cond.value)}${hold === undefined ? '' : ` (${hold.why})`} → ${OUTCOME_WORD[outcome]}`,
-      })
-      return worth(outcome)
+      return evalCompared(cond, cond.fieldPath, observed, base, now, out, state)
+    }
+    case 'service-is': {
+      const { ref } = cond
+      const name = `${ref.service} ${ref.value}`
+      const answer = reader.readService(ref)
+      const observed = answer?.value ?? null
+      const base = {
+        path,
+        kind: cond.kind,
+        ref,
+        operator: cond.operator,
+        expected: toTraceValue(cond.value),
+        observed,
+      } as const
+      if (isQuantityValue(cond.value)) {
+        return notKnown(
+          `${name} cannot be compared: the expected value's unit was never converted`,
+          base,
+        )
+      }
+      if (observed === null) {
+        state.holds?.unread(path, now)
+        const why =
+          answer === undefined ? 'it was not read' : SERVICE_UNKNOWN[answer.reason ?? 'no-value']
+        return notKnown(`${name} is not known: ${why}`, base)
+      }
+      return evalCompared(cond, name, observed, base, now, out, state)
     }
     case 'device-fault-is': {
       const reading = readFault(
@@ -1055,9 +1164,7 @@ export function evaluateWhenTree(
 export function hasHoldLeaves(when: AutomationWhen): boolean {
   let found = false
   forEachLeaf(when, (leaf) => {
-    if ((leaf.kind === 'device-is' || leaf.kind === 'expression') && leaf.for !== undefined) {
-      found = true
-    }
+    if ('for' in leaf && !isEventLeaf(leaf) && leaf.for !== undefined) found = true
   })
   return found
 }
@@ -1078,8 +1185,7 @@ export function observeHoldLeaves(
   forEachLeaf(
     when,
     (leaf, path) => {
-      if ((leaf.kind !== 'device-is' && leaf.kind !== 'expression') || leaf.for === undefined)
-        return
+      if (isEventLeaf(leaf) || !('for' in leaf) || leaf.for === undefined) return
       const state: EvalState = {
         firedPath: undefined,
         triggerSkipped: false,

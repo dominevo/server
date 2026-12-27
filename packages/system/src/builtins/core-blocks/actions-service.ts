@@ -89,6 +89,7 @@ import {
   type StepConditionDoor,
   stepConditionEvaluator,
 } from './step-condition-door.js'
+import { type ServiceSaveCheck, serviceLeavesOfAction } from './service-checks.js'
 
 /** The ring an Action keeps. */
 const ACTION_TRACE_KEEP = 20
@@ -131,6 +132,8 @@ export interface ActionsServiceDeps {
   readonly templates?: DeviceTemplateDoor
   /** Reads a conditional step's `if` (#472). */
   readonly conditions?: StepConditionDoor
+  /** Judges the service values its guards name; absent, nothing here may name one. */
+  readonly checkServices?: ServiceSaveCheck
   /** What the steps beyond a device command reach out with; absent where there is none, and such a step then fails when it runs. */
   readonly effects?: ActionRunEffects
 }
@@ -243,6 +246,7 @@ export class ActionsService implements IActionsProvider {
   private readonly targets: ActionTargetResolver
   private readonly templates: DeviceTemplateDoor | undefined
   private readonly conditions: StepConditionDoor | undefined
+  private readonly checkServices: ServiceSaveCheck | undefined
   private readonly effects: ActionRunEffects | undefined
   private readonly lanes = new Map<string, ActionLane>()
   /** Last run START per action — the throttle's memory. */
@@ -271,6 +275,7 @@ export class ActionsService implements IActionsProvider {
     this.targets = new ActionTargetResolver(deps.directory, deps.logger)
     this.templates = deps.templates
     this.conditions = deps.conditions
+    this.checkServices = deps.checkServices
     this.effects = deps.effects
   }
 
@@ -1052,12 +1057,22 @@ export class ActionsService implements IActionsProvider {
     this.requireNumericBindings(input.action.steps, input.action.variables, input.action.name)
     this.requireWithinCeiling(input.action.steps, input.action.name)
     await this.requireOffered(input.action.steps, input.action.name)
+    await this.requireServices(input.action.steps, input.action.name)
     const { steps, warnings } = this.normalizeSteps(input.action.steps, input.action.name)
     const action = await this.store.create({ ...input.action, steps })
     this.logger.info('internal action created', {
       meta: { actionId: action.id, name: action.name },
     })
     return { action, ...(warnings.length > 0 ? { warnings } : {}) }
+  }
+
+  /** A guard on a service value that cannot be read is refused at save, not found out at a run. */
+  private async requireServices(steps: ActionInput['steps'], name: string): Promise<void> {
+    const problem = await this.checkServices?.(serviceLeavesOfAction(steps), {
+      kind: 'action',
+      name,
+    })
+    if (problem !== undefined && problem !== null) throw new ActionError('invalid-steps', problem)
   }
 
   async update(input: Parameters<IActionsProvider['update']>[0]): Promise<{
@@ -1077,8 +1092,10 @@ export class ActionsService implements IActionsProvider {
     }
     if (patch.steps !== undefined)
       this.requireWithinCeiling(patch.steps, patch.name ?? existing.name)
-    if (patch.steps !== undefined)
+    if (patch.steps !== undefined) {
       await this.requireOffered(patch.steps, patch.name ?? existing.name)
+      await this.requireServices(patch.steps, patch.name ?? existing.name)
+    }
     const { steps, warnings } = this.normalizeSteps(
       patch.steps ?? existing.steps ?? [],
       patch.name ?? existing.name,

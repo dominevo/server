@@ -2,6 +2,7 @@
 // bare entry because both `addon-pipeline` (the broker) and
 // `addon-pipeline-orchestrator` (the window accumulator) bundle it into their
 // own dist, so the lever ships with `dominevo deploy` (D455).
+
 export * from './audio/audio-chunk-format.js'
 export * from './brokers/smtp-inbound.js'
 export * from './brokers/unraid.js'
@@ -3118,6 +3119,7 @@ export {
   readingValueOf,
   type NcReadingSlices,
 } from './notification/device-reading-gate.js'
+export { serviceGateOf } from './notification/service-value-gate.js'
 export {
   NC_SENSOR_DWELL_MEANINGS,
   NC_SENSOR_TRANSITION_MEANINGS,
@@ -3925,6 +3927,9 @@ export type {
   OnForOutcome,
   OnForSpec,
   OnForTimers,
+  LoadServiceValues,
+  ServiceChange,
+  ServiceIsLeaf,
 } from './automation/index.js'
 export {
   ON_FOR_HOLDS_MAX,
@@ -3934,6 +3939,17 @@ export {
   OnForHoldsSchema,
   OnForSpecSchema,
   onForActionOf,
+  changeConcerns,
+  LEAF_SERVICE_REF_FIELD,
+  mirrorSourceKey,
+  readServiceValues,
+  SERVICE_HELD_PAST_MS,
+  SERVICE_REREAD_MAX_MS,
+  SERVICE_REREAD_MIN_MS,
+  ServiceValueDirectory,
+  serviceChangeOf,
+  serviceLeavesOf,
+  serviceRefKey,
 } from './automation/index.js'
 
 // D1089 - rooms, tags and zones are records with an id.

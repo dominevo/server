@@ -1,5 +1,6 @@
 import {
   createRecordsAccess,
+  EventCategory,
   type IIntegrationInstancesProvider,
   type ICalendarsProvider,
   type ICalendarSourceProvider,
@@ -24,6 +25,13 @@ interface Booted {
   readonly calendars: ICalendarsProvider
   readonly instances: IIntegrationInstancesProvider
   readonly registered: readonly string[]
+  /** Every event the addon emitted, in order. */
+  readonly emitted: readonly EmittedEvent[]
+}
+
+interface EmittedEvent {
+  readonly category: string
+  readonly data: unknown
 }
 
 async function boot(): Promise<Booted> {
@@ -35,6 +43,7 @@ async function boot(): Promise<Booted> {
     secrets: null,
   })
   const sources: [string, ICalendarSourceProvider][] = []
+  const emitted: EmittedEvent[] = []
   const addon = new CalendarsAddon()
   const result = await addon.initialize({
     api: { settingsStore: {} },
@@ -44,6 +53,7 @@ async function boot(): Promise<Booted> {
       getCollectionEntries: (name: string) => (name === 'calendar-source' ? sources : []),
     },
     logger: quietLogger(),
+    eventBus: { emit: (event: EmittedEvent) => void emitted.push(event) },
     addonConfig: {},
     kernel: {},
     settings: {
@@ -72,12 +82,13 @@ async function boot(): Promise<Booted> {
     calendars: aggregator.provider as ICalendarsProvider,
     instances: instances.provider as IIntegrationInstancesProvider,
     registered: providers.map((p) => p.capability.name),
+    emitted,
   }
 }
 
 describe('CalendarsAddon — imported calendars wiring', () => {
   it('importCalendarEvents reaches the store and listEvents serves the stamped events once', async () => {
-    const { calendars, instances, registered } = await boot()
+    const { calendars, instances, registered, emitted } = await boot()
     expect(registered).toEqual(
       expect.arrayContaining(['calendars', 'calendar-source', 'integration-instances']),
     )
@@ -90,6 +101,13 @@ describe('CalendarsAddon — imported calendars wiring', () => {
       ],
     })
     expect(result).toEqual({ imported: 1, rejected: 1 })
+    // An import is a change the hub made itself: whoever reads the calendar service is woken.
+    expect(emitted).toContainEqual(
+      expect.objectContaining({
+        category: EventCategory.ServiceChanged,
+        data: { service: 'calendars', item: `calendars:${instanceId}` },
+      }),
+    )
     const events = await calendars.listEvents(WINDOW)
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
