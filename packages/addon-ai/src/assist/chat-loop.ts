@@ -19,6 +19,7 @@ import { AnswerText, type ChatCall, type ChatCallOutcome, runChatCall } from './
 import {
   HOME_MAX_CALLS,
   HOME_MAX_ROUNDS,
+  type HomeCallRan,
   type HomeFunctions,
   type HomeSession,
 } from './home-functions.js'
@@ -49,6 +50,8 @@ export interface ChatLoop extends Omit<ChatCall, 'home' | 'answer' | 'spent' | '
   readonly home: HomeAnswerFor
   /** What was looked at, for the app. */
   readonly look: (look: AiAssistChatLook) => void
+  /** One function ended, for the usage of the run. */
+  readonly ran: (call: HomeCallRan) => void
   /** Something of the home is about to be read for this answer. */
   readonly readsHome: () => void
   /** The profile as it reads now and whether the home still goes there, or why nothing more is sent. */
@@ -95,6 +98,9 @@ async function runWithin(loop: BoundLoop): Promise<ChatLoopOutcome> {
 
   const { functions } = opened
   const now = nowInWords(loop.now())
+  // They name things of the home: told where the home may go, and the answer may repeat them.
+  const changes = loop.home.kind === 'allowed' ? opened.changes : []
+  if (changes.length > 0) loop.readsHome()
   let { profile } = begins
   let steps: readonly LlmFunctionStep[] = []
   let used = 0
@@ -106,7 +112,7 @@ async function runWithin(loop: BoundLoop): Promise<ChatLoopOutcome> {
     const outcome = await runChatCall({
       ...loop,
       profile,
-      home: { functions, steps, answerNow, now },
+      home: { functions, steps, answerNow, now, changes },
       answer,
     })
     if (outcome.status === 'no-functions') {
@@ -199,7 +205,7 @@ async function openHome(
   const { functions, ticket } = loop
   if (functions === null || ticket === null || loop.home.kind === 'declined') return 'not-asked'
   if (functions.isWithout(modelKey(loop.profile))) return 'not-asked'
-  const opened = await functions.open(ticket, loop.userId, ending)
+  const opened = await functions.open(ticket, loop.userId, ending, loop.ran)
   if (opened.kind === 'gone') return 'gone'
   return opened.kind === 'open' ? opened.session : null
 }

@@ -19,7 +19,7 @@ import type {
   AiReach,
 } from '@dominevo/viewer-kit'
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
-import type { HomeLook } from './home-looks.js'
+import type { ChangeResult, HomeLook } from './home-looks.js'
 
 /** An end that may come without a word. */
 export type KeptEnd =
@@ -40,6 +40,8 @@ export type AnswerEnd =
       readonly truncated: boolean
       /** How many of the oldest messages the engine did not get. */
       readonly droppedTurns: number
+      /** The name of the service online that wrote it; `null` = none, or none to show. */
+      readonly service: string | null
     }
   | KeptEnd
 
@@ -54,13 +56,27 @@ export interface AnswerPart {
 }
 
 export type Answer =
-  | { readonly phase: 'waiting'; readonly since: number }
+  /** `since: null`: not for the engine but for the person, who is being asked something. */
+  | { readonly phase: 'waiting'; readonly since: number | null }
   | { readonly phase: 'writing'; readonly parts: readonly AnswerPart[] }
   | {
       readonly phase: 'ended'
       readonly parts: readonly AnswerPart[]
       readonly end: AnswerEnd
     }
+
+/** Where one proposed change is, for its card. */
+export type CardState =
+  | {
+      readonly kind: 'waiting'
+      /** After this the hub no longer takes an answer. */
+      readonly until: number
+      /** An answer was given and the hub was not heard: it may have been made. */
+      readonly unheard: boolean
+    }
+  | { readonly kind: 'answering'; readonly confirm: boolean; readonly before: CardState }
+  /** `maybe`: the hub knows it no more, after an answer that may have reached it. */
+  | { readonly kind: 'ended'; readonly result: ChangeResult; readonly maybe: boolean }
 
 /** A message of the person and the answer to it. */
 export interface Exchange {
@@ -71,6 +87,8 @@ export interface Exchange {
   readonly runId: number
   /** What was looked at in the home for it. */
   readonly looks: readonly HomeLook[]
+  /** The cards of the changes proposed in it, by their token. */
+  readonly cards: Readonly<Record<string, CardState>>
 }
 
 /** Why a message is back in the field, or was not sent. */
@@ -121,9 +139,22 @@ export type ChatEvent =
       readonly runId: number
       readonly outcome: AiDone<AiChatResult> | AiFailure
       readonly now: number
+      /** The name of the service online that answered; `null` = none, or none to show. */
+      readonly service: string | null
     }
   /** What was looked at so far, or, after the answer, all of it. */
-  | { readonly type: 'looked'; readonly runId: number; readonly looks: readonly HomeLook[] }
+  | {
+      readonly type: 'looked'
+      readonly runId: number
+      readonly looks: readonly HomeLook[]
+      readonly now: number
+    }
+  /** The person tapped a card. */
+  | { readonly type: 'answering'; readonly token: string; readonly confirm: boolean }
+  /** What the hub said to it; `null` = it was not heard. */
+  | { readonly type: 'answered'; readonly token: string; readonly result: ChangeResult | null }
+  /** The hub needs the person's word about the data of the home: nothing runs until they give it. */
+  | { readonly type: 'held'; readonly runId: number }
   /** The person answered about the data of the home, and the engine starts again: the same run, from its beginning. */
   | { readonly type: 'resumed'; readonly runId: number; readonly now: number }
   | { readonly type: 'stopped' }
@@ -139,6 +170,51 @@ export const EMPTY_CHAT: ChatState = {
   run: null,
   asking: false,
   notice: null,
+}
+
+/** A card not seen before waits from now on. */
+function withCards(
+  cards: Exchange['cards'],
+  looks: readonly HomeLook[],
+  now: number,
+): Exchange['cards'] {
+  const fresh = looks.flatMap(({ proposal }): (readonly [string, CardState])[] =>
+    proposal?.kind === 'change' && cards[proposal.token] === undefined
+      ? [[proposal.token, { kind: 'waiting', until: now + proposal.expiresInMs, unheard: false }]]
+      : [],
+  )
+  return fresh.length === 0 ? cards : { ...cards, ...Object.fromEntries(fresh) }
+}
+
+function withCard(
+  state: ChatState,
+  token: string,
+  next: (card: CardState) => CardState,
+): ChatState {
+  return {
+    ...state,
+    exchanges: state.exchanges.map((exchange) => {
+      const card = exchange.cards[token]
+      return card === undefined
+        ? exchange
+        : { ...exchange, cards: { ...exchange.cards, [token]: next(card) } }
+    }),
+  }
+}
+
+/** The card of a token, wherever it is. */
+export function cardOf(state: ChatState, token: string): CardState | null {
+  return state.exchanges.find(({ cards }) => cards[token] !== undefined)?.cards[token] ?? null
+}
+
+function afterAnswer(card: CardState, result: ChangeResult | null): CardState {
+  if (card.kind !== 'answering') return card
+  const { before, confirm } = card
+  const unheard = before.kind === 'waiting' && before.unheard
+  if (result === null)
+    // A no that was not heard changes nothing: only a yes may have been carried out.
+    return before.kind === 'waiting' ? { ...before, unheard: unheard || confirm } : before
+  return { kind: 'ended', result, maybe: result.end === 'gone' && unheard }
 }
 
 export function canRedo(state: ChatState): boolean {
@@ -220,7 +296,7 @@ function settled(
   state: ChatState,
   run: ChatRun,
   outcome: AiDone<AiChatResult> | AiFailure,
-  now: number,
+  { now, service }: Pick<Extract<ChatEvent, { type: 'settled' }>, 'now' | 'service'>,
 ): ChatState {
   if (outcome.status === 'cancelled') return ended(state, { kind: 'stopped' })
   if (outcome.status !== 'done') {
@@ -241,6 +317,7 @@ function settled(
     durationMs: Math.max(0, now - run.startedAt),
     truncated: outcome.truncated,
     droppedTurns: outcome.droppedTurns,
+    service,
   }
   return {
     ...withLastAnswer(state, { phase: 'ended', parts: partsOf(outcome.text), end }),
@@ -261,6 +338,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         answer: { phase: 'waiting', since: event.now },
         runId: state.nextId + 1,
         looks: [],
+        cards: {},
       }
       return {
         ...state,
@@ -286,6 +364,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         answer: { phase: 'waiting', since: event.now },
         runId: state.nextId,
         looks: [],
+        cards: {},
       }
       return {
         ...state,
@@ -300,14 +379,32 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
       return withLastAnswer(state, { phase: 'writing', parts: partsOf(event.progress.text) })
     case 'settled':
       if (state.run?.id !== event.runId) return state
-      return settled(state, state.run, event.outcome, event.now)
+      return settled(state, state.run, event.outcome, event)
     case 'looked':
       return {
         ...state,
         exchanges: state.exchanges.map((exchange) =>
-          exchange.runId === event.runId ? { ...exchange, looks: event.looks } : exchange,
+          exchange.runId === event.runId
+            ? {
+                ...exchange,
+                looks: event.looks,
+                cards: withCards(exchange.cards, event.looks, event.now),
+              }
+            : exchange,
         ),
       }
+    case 'answering':
+      return withCard(state, event.token, (card) =>
+        card.kind === 'waiting'
+          ? { kind: 'answering', confirm: event.confirm, before: card }
+          : card,
+      )
+    case 'answered':
+      return withCard(state, event.token, (card) => afterAnswer(card, event.result))
+    case 'held':
+      return state.run?.id === event.runId
+        ? withLastAnswer(state, { phase: 'waiting', since: null })
+        : state
     case 'resumed': {
       const { run } = state
       if (run?.id !== event.runId) return state

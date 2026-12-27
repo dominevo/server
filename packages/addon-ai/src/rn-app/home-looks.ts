@@ -9,7 +9,10 @@ import type {
   HomeAnswer,
   HomeBlock,
   HomeCell,
+  HomeChangeAction,
+  HomeChangeEnd,
   HomeDeviceRow,
+  HomeReading,
   HomeUnreadItem,
 } from '@dominevo/types'
 
@@ -22,6 +25,8 @@ type Word = string
 export interface DeviceRow extends Pick<HomeDeviceRow, 'deviceId' | 'name' | 'room' | 'reading'> {
   readonly kind: Word
   readonly state: Word | null
+  /** The person may turn it on and off from here. */
+  readonly control: boolean
 }
 export interface Figure extends Omit<Values['values'][number], 'label'> {
   readonly label: Word
@@ -51,6 +56,40 @@ export interface Unread {
   readonly items: readonly UnreadItem[]
 }
 
+/** One thing of a change, as it was when it was proposed. */
+export interface ChangeTarget extends Omit<DeviceRow, 'deviceId' | 'kind' | 'control'> {
+  readonly kind: Word | null
+}
+export interface HomeChange {
+  readonly action: HomeChangeAction
+  readonly value: HomeReading | null
+  readonly targets: readonly ChangeTarget[]
+  /** The hub cannot see what it does. */
+  readonly unseen: boolean
+  /** What the steps of an Action do; `null` = none, or a hub that does not say it. */
+  readonly does: { readonly steps: readonly string[]; readonly more: number } | null
+}
+
+/** A change the hub is ready to make, or why it is not. */
+export type HomeProposal =
+  | {
+      readonly kind: 'change'
+      /** The person's answer goes to the hub with it: nothing else makes the change. */
+      readonly token: string
+      readonly expiresInMs: number
+      readonly change: HomeChange
+    }
+  | { readonly kind: 'none'; readonly reason: Word; readonly about: string | null }
+  /** Of a hub newer than this app: nothing to say yes to. */
+  | { readonly kind: 'unknown' }
+
+/** How a change ended, as the hub says it. */
+export interface ChangeResult {
+  readonly end: HomeChangeEnd
+  readonly atMs: number | null
+  readonly failed: readonly { readonly name: string; readonly reason: Word }[]
+}
+
 export interface HomeLook {
   readonly id: string
   readonly function: Word
@@ -61,6 +100,7 @@ export interface HomeLook {
   readonly more: number
   readonly credit: HomeAnswer['credit']
   readonly unread: Unread | null
+  readonly proposal: HomeProposal | null
 }
 
 /** The online service that would get what is read in the home. */
@@ -105,21 +145,107 @@ function listOf<T>(value: unknown, read: (item: unknown) => T | null): readonly 
   return items
 }
 
+function readReading(value: unknown): HomeReading | null {
+  const figure = numberOf(field(value, 'value'))
+  return figure === null ? null : { value: figure, unit: textOf(field(value, 'unit')) ?? '' }
+}
+
 function readRow(value: unknown): DeviceRow | null {
   const deviceId = numberOf(field(value, 'deviceId'))
   const name = textOf(field(value, 'name'))
   const kind = textOf(field(value, 'kind'))
   if (deviceId === null || name === null || kind === null) return null
-  const reading = field(value, 'reading')
-  const figure = numberOf(field(reading, 'value'))
   return {
     deviceId,
     name,
     room: textOf(field(value, 'room')),
     kind,
     state: textOf(field(value, 'state')),
-    reading: figure === null ? null : { value: figure, unit: textOf(field(reading, 'unit')) ?? '' },
+    reading: readReading(field(value, 'reading')),
+    control: field(value, 'control') === 'power',
   }
+}
+
+const ACTIONS: ReadonlySet<unknown> = new Set<HomeChangeAction>([
+  'turn_on',
+  'turn_off',
+  'open',
+  'close',
+  'set_position',
+  'set_temperature',
+  'run',
+])
+const ENDS: ReadonlySet<unknown> = new Set<HomeChangeEnd>([
+  'done',
+  'partly',
+  'failed',
+  'refused',
+  'declined',
+  'gone',
+])
+const isAction = (value: unknown): value is HomeChangeAction => ACTIONS.has(value)
+const isEnd = (value: unknown): value is HomeChangeEnd => ENDS.has(value)
+
+function readTarget(value: unknown): ChangeTarget | null {
+  const name = textOf(field(value, 'name'))
+  if (name === null) return null
+  return {
+    name,
+    room: textOf(field(value, 'room')),
+    kind: textOf(field(value, 'kind')),
+    state: textOf(field(value, 'state')),
+    reading: readReading(field(value, 'reading')),
+  }
+}
+
+const UNREADABLE: HomeProposal = { kind: 'unknown' }
+
+/** `undefined` = not read. A hub older than this field leaves it out. */
+function readDoes(value: unknown): HomeChange['does'] | undefined {
+  if (value === null || value === undefined) return null
+  const steps = listOf(field(value, 'steps'), textOf)
+  const more = numberOf(field(value, 'more'))
+  return steps === null || more === null ? undefined : { steps, more }
+}
+
+/** A card is drawn only from a change read whole: a yes to half of it would be a yes to something else. */
+function readProposal(value: unknown): HomeProposal | null {
+  if (value === null || value === undefined) return null
+  if (field(value, 'status') === 'not_proposed') {
+    const reason = textOf(field(value, 'reason'))
+    return reason === null
+      ? UNREADABLE
+      : { kind: 'none', reason, about: textOf(field(value, 'about')) }
+  }
+  const token = textOf(field(value, 'token'))
+  const expiresInMs = numberOf(field(value, 'expiresInMs'))
+  const change = field(value, 'change')
+  const action = field(change, 'action')
+  const targets = listOf(field(change, 'targets'), readTarget)
+  const asked = field(change, 'value')
+  const amount = readReading(asked)
+  const whole = targets !== null && targets.length > 0 && (amount !== null || asked === null)
+  const does = readDoes(field(change, 'does'))
+  if (token === null || expiresInMs === null || !isAction(action) || !whole) return UNREADABLE
+  if (does === undefined) return UNREADABLE
+  const unseen = field(change, 'unseen') === true
+  return {
+    kind: 'change',
+    token,
+    expiresInMs,
+    change: { action, value: amount, targets, unseen, does },
+  }
+}
+
+/** `null`: the hub's word was not understood, so nothing is known of the change. */
+export function readChangeResult(value: unknown): ChangeResult | null {
+  const end = field(value, 'end')
+  if (!isEnd(end)) return null
+  const failed = listOf(field(value, 'failed'), (item) => {
+    const name = textOf(field(item, 'name'))
+    return name === null ? null : { name, reason: textOf(field(item, 'reason')) ?? 'failed' }
+  })
+  return { end, atMs: numberOf(field(value, 'atMs')), failed: failed ?? [] }
 }
 
 function readColumn(value: unknown): Column | null {
@@ -198,6 +324,7 @@ function readLook(value: unknown): HomeLook | null {
     more: numberOf(field(value, 'more')) ?? 0,
     credit: shortText === null || url === null ? null : { shortText, url },
     unread: readUnread(field(value, 'unread')),
+    proposal: readProposal(field(value, 'proposal')),
   }
 }
 
@@ -228,6 +355,10 @@ export function readLooks(value: unknown): HomeLooks | null {
   if (runId === null || ageMs === null || looks === null) return null
   return { runId, ageMs, looks, consent: readDestination(field(value, 'homeConsent')) }
 }
+
+/** The cards of an answer, in the order they were proposed. */
+export const cardsOf = (looks: readonly HomeLook[]): readonly HomeLook[] =>
+  looks.filter(({ proposal }) => proposal !== null && proposal.kind !== 'none')
 
 /** The results to draw: each one once, however often the model asked for it. What could not be read is one too. */
 export function resultsOf(looks: readonly HomeLook[]): readonly HomeLook[] {

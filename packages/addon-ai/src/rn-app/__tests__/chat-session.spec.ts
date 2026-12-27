@@ -14,7 +14,12 @@ beforeEach(() => {
     ai: () => engine,
     languages: () => ['it'],
     now: () => now,
-    home: () => ({ looks: () => Promise.resolve(null), answer: () => Promise.resolve(true) }),
+    home: () => ({
+      looks: () => Promise.resolve(null),
+      answer: () => Promise.resolve(true),
+      change: () => Promise.resolve(null),
+    }),
+    service: () => null,
     askHome: () => Promise.reject(new Error('nobody asked for the home')),
     wait: () => new Promise(() => undefined),
   })

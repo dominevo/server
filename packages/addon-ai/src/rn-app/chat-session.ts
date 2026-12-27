@@ -20,6 +20,7 @@ import {
   type ChatEvent,
   type ChatState,
   canRedo,
+  cardOf,
   EMPTY_CHAT,
   reduceChat,
   turnsToAsk,
@@ -41,7 +42,9 @@ export interface ChatSessionDeps {
   readonly languages: () => readonly string[]
   readonly now: () => number
   /** What the hub says it looked at in the home. */
-  readonly home: () => Pick<HomeReader, 'looks' | 'answer'>
+  readonly home: () => Pick<HomeReader, 'looks' | 'answer' | 'change'>
+  /** The name of the service online that answers now; `null` = none, or none to show. */
+  readonly service: () => string | null
   /** Asks the person whether what is read in the home may go to this service. */
   readonly askHome: (destination: HomeDestination) => Promise<boolean>
   readonly wait: (ms: number) => Promise<void>
@@ -55,6 +58,8 @@ export interface ChatSession {
   readonly send: () => void
   /** Only from a tap. Asks the last question again; its answer is replaced. */
   readonly redo: () => void
+  /** Only from a tap on the card of a proposed change: the person's yes or no to exactly what it shows. */
+  readonly answerCard: (token: string, confirm: boolean) => void
   readonly stop: () => void
   /** Another chat. An answer being written is stopped. */
   readonly renew: () => void
@@ -105,7 +110,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       // An older run of the same words is not this one; an answer that comes late says less than the last read.
       if (view === null || view.ageMs > deps.now() - beganAt || (!last && !watching)) return null
       const looks = JSON.stringify(view.looks)
-      if (looks !== shown) apply({ type: 'looked', runId, looks: view.looks })
+      if (looks !== shown) apply({ type: 'looked', runId, looks: view.looks, now: deps.now() })
       shown = looks
       return view
     }
@@ -142,9 +147,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     current = started
     const outcome = await started.result
     const now = deps.now()
+    const service = reach === 'hub-cloud' ? deps.service() : null
     // The kit has no word for "the hub needs a yes about the home": it says `error`, and the hub is asked why.
     if (outcome.status !== 'error' || lastLook === null) {
-      apply({ type: 'settled', runId, outcome, now })
+      apply({ type: 'settled', runId, outcome, now, service })
       await lastLook?.()
       return
     }
@@ -152,7 +158,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     const answered = consent !== null && !asked && isGoing(runId) && (await askHome(runId, consent))
     if (!isGoing(runId)) return
     if (!answered) {
-      apply({ type: 'settled', runId, outcome, now })
+      apply({ type: 'settled', runId, outcome, now, service })
       return
     }
     apply({ type: 'resumed', runId, now: deps.now() })
@@ -161,6 +167,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
 
   /** Whether the hub has the person's answer: a yes and a no alike, each for this service only. */
   const askHome = async (runId: number, destination: HomeDestination): Promise<boolean> => {
+    apply({ type: 'held', runId })
     const allow = await deps.askHome(destination)
     // Stopped, or another chat meanwhile: an answer given to it lets nothing out.
     return isGoing(runId) && deps.home().answer(destination.destinationId, allow)
@@ -205,6 +212,12 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     start(what, availability.reach)
   }
 
+  const answerCard = async (token: string, confirm: boolean): Promise<void> => {
+    if (cardOf(state, token)?.kind !== 'waiting') return
+    apply({ type: 'answering', token, confirm })
+    apply({ type: 'answered', token, result: await deps.home().change(token, confirm) })
+  }
+
   /** Forgotten before the engine is told: its `cancelled` is nobody's. */
   const drop = (event: ChatEvent): void => {
     const run = current
@@ -226,6 +239,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     redo: () => {
       if (canRedo(state)) ask('redone')
     },
+    answerCard: (token, confirm) => void answerCard(token, confirm),
     stop: () => drop({ type: 'stopped' }),
     renew: () => drop({ type: 'renewed' }),
     leave: () => {

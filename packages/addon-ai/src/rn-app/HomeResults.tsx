@@ -1,34 +1,44 @@
 /** HomeResults — what the home answered, drawn from the hub's own figures: never from what a model wrote of them. */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { useMemo } from 'react'
+import React, { useContext, useMemo } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { DeviceRow, Figure, HomeLook, HomeResult } from './home-looks.js'
-import { deviceDetail, homeTable, kindIcon, shownFigure, unreadLine } from './home-words.js'
+import { deviceDetail, homeTable, kindIcon, shownFigures, unreadLine } from './home-words.js'
 import { StatTile, useDateLocale } from './kit-parts.js'
 import { safeHref } from './markup/href.js'
+import { SMALL_TEXT } from './markup/look.js'
 import { useMarkupActions } from './markup/markup-actions.js'
 import { TableBox } from './markup/TableBox.js'
-import { RowCard } from './RowCard.js'
+import { type CardRow, RowCard } from './RowCard.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
+import { HomeSwitchesContext } from './use-home-switches.js'
 
 function Devices({ rows }: { readonly rows: readonly DeviceRow[] }): React.JSX.Element {
   const text = useChatText()
   const locale = useDateLocale()
-  return (
-    <RowCard
-      testID="chat-devices"
-      rows={rows.map((row) => ({
-        id: String(row.deviceId),
-        icon: kindIcon(row.kind),
-        title: row.name,
-        detail: deviceDetail(text, row, locale),
-      }))}
-    />
-  )
+  const switches = useContext(HomeSwitchesContext)
+  const shown = (row: DeviceRow): CardRow => {
+    const { deviceId, name, kind } = row
+    const plain = { id: String(deviceId), icon: kindIcon(kind), title: name }
+    const on = row.control ? (switches.on(deviceId) ?? row.state === 'on') : null
+    if (on === null) return { ...plain, detail: deviceDetail(text, row, locale) }
+    // Off, a light has no brightness, whatever it had when it was asked.
+    const now = { ...row, state: on ? 'on' : 'off', reading: on ? row.reading : null }
+    return {
+      ...plain,
+      detail: deviceDetail(text, now, locale),
+      toggle: {
+        on,
+        busy: switches.busy(deviceId),
+        onChange: (next) => switches.set({ deviceId, name }, next),
+      },
+    }
+  }
+  return <RowCard testID="chat-devices" rows={rows.map(shown)} />
 }
 
-/** Two on a line; a word has a line of its own. */
+/** Two on a line; a word, or the last one alone, has the whole of it. */
 function linesOf<T extends { readonly wide: boolean }>(figures: readonly T[]): readonly T[][] {
   return figures.reduce<T[][]>((lines, figure) => {
     const last = lines.at(-1)
@@ -39,10 +49,17 @@ function linesOf<T extends { readonly wide: boolean }>(figures: readonly T[]): r
 
 function Figures({ values }: { readonly values: readonly Figure[] }): React.JSX.Element {
   const text = useChatText()
+  const { colors } = useKitTheme()
   const locale = useDateLocale()
+  const shown = shownFigures(text, values, locale)
   return (
     <View testID="chat-values" style={styles.figures}>
-      {linesOf(values.map((value) => shownFigure(text, value, locale))).map((line, index) => (
+      {shown.line === null ? null : (
+        <Text testID="chat-values-line" style={[SMALL_TEXT, { color: colors.foreground }]}>
+          {shown.line}
+        </Text>
+      )}
+      {linesOf(shown.figures).map((line, index) => (
         <View key={index} style={styles.line}>
           {line.map(({ label, value, unit }) => (
             <StatTile
@@ -53,7 +70,6 @@ function Figures({ values }: { readonly values: readonly Figure[] }): React.JSX.
               {...(unit === undefined ? {} : { unit })}
             />
           ))}
-          {line.length === 1 && line[0]?.wide === false ? <View style={styles.empty} /> : null}
         </View>
       ))}
     </View>
@@ -148,8 +164,6 @@ const styles = StyleSheet.create({
   },
   figures: { gap: SPACING.md },
   line: { flexDirection: 'row', gap: SPACING.md },
-  // As wide as a tile, whose air counts in its share of the line.
-  empty: { flex: 1, paddingHorizontal: SPACING.lg },
   small: { fontSize: TYPOGRAPHY.size.sm, lineHeight: SPACING.xl },
   credit: { alignSelf: 'flex-start' },
   source: { textDecorationLine: 'underline' },

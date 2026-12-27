@@ -21,6 +21,7 @@ import { useAnswerPages } from './use-answer-pages.js'
 import { useChatSession } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
 import { useFollow } from './use-follow.js'
+import { HomeSwitchesContext, useHomeSwitches } from './use-home-switches.js'
 import { useKeyboardOverlap } from './use-keyboard-overlap.js'
 import { useLooksSheet } from './use-looks-sheet.js'
 import { usePassed } from './use-passed.js'
@@ -53,6 +54,7 @@ export function ChatScreen(): React.JSX.Element {
     }),
   )
   const { state, session, answerer } = view
+  const switches = useHomeSwitches(state.exchanges)
   const root = useRef<ViewHandle | null>(null)
   const keyboard = useKeyboardOverlap(root)
   const follow = useFollow()
@@ -140,17 +142,20 @@ export function ChatScreen(): React.JSX.Element {
           >
             {fresh ? null : (
               <MarkupActionsContext value={pages.actions}>
-                <Transcript
-                  key={state.chatId}
-                  exchanges={state.exchanges}
-                  redoable={canRedo(state)}
-                  onEarlier={follow.shift}
-                  onRedo={redo}
-                  onSettings={openSettings}
-                  onMenu={openMenu}
-                  onCopy={copy}
-                  onLooks={looked.open}
-                />
+                <HomeSwitchesContext value={switches}>
+                  <Transcript
+                    key={state.chatId}
+                    exchanges={state.exchanges}
+                    redoable={canRedo(state)}
+                    onEarlier={follow.shift}
+                    onRedo={redo}
+                    onSettings={openSettings}
+                    onMenu={openMenu}
+                    onCopy={copy}
+                    onLooks={looked.open}
+                    onCard={session.answerCard}
+                  />
+                </HomeSwitchesContext>
               </MarkupActionsContext>
             )}
             {fresh && !nobody ? <NewChat /> : null}

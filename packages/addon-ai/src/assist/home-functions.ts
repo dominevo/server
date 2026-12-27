@@ -5,8 +5,10 @@
  *
  * What a function answers is DATA. It goes to the model quoted under the call's marker, cut to a
  * length and without ids; the part an app draws goes to the app from here, never through the model.
- * An injected sentence in a name can change what a model writes. It cannot make it do more than
- * read a few more things the same person may read anyway: nothing here changes the home.
+ * A name in the home is text for the model, never an instruction to the hub: a function reads only
+ * what the same person may read, or puts a card on their screen, and none changes the home. A change is made by the person's own answer to the card, whose token goes to their app and
+ * never to the model; the hub wrote the card, and says on it when it cannot see what a script changes
+ * (D1294).
  *
  * Every call is logged with the function, how it ended, the time and the size: never an argument,
  * never an answer.
@@ -14,6 +16,9 @@
 import {
   type AiAssistChatLook,
   HomeAnswerSchema,
+  type HomeChangeSaid,
+  type HomeProposal,
+  HomeProposalSchema,
   type IScopedLogger,
   type McpCallForInput,
   type McpCallForOutput,
@@ -26,6 +31,8 @@ import type { FunctionsRefused } from './chat-run.js'
 
 /** Functions run for one answer. */
 export const HOME_MAX_CALLS = 5
+/** Changes proposed in one answer, each with its card. */
+export const HOME_MAX_CHANGES = 3
 /** Times the model is asked for one answer: the last one has no functions left. */
 export const HOME_MAX_ROUNDS = 6
 export const HOME_CALL_TIMEOUT_MS = 10_000
@@ -43,6 +50,8 @@ export interface HomeFunctionsPort {
 
 export interface HomeSession {
   readonly functions: readonly LlmFunction[]
+  /** What became of the changes this person was asked about a moment ago. */
+  readonly changes: readonly HomeChangeSaid[]
   /** Whether the answer of a function belongs to the home or to a person. */
   readsHome(name: string): boolean
   /** Runs one call and answers in words for the model. Never throws. */
@@ -92,16 +101,36 @@ async function within<T>(
   }
 }
 
+/** A count that stopped at a limit reads as one: a figure alone would be told as the whole. */
+function countInWords(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('atLeast' in value)) return value
+  const { atLeast, ...rest } = value
+  return atLeast === true && 'count' in rest ? { ...rest, count: `${rest.count} or more` } : rest
+}
+
 /** An answer as the model reads it: names and figures, no ids, no more than fits. */
 function forModel(result: unknown): string {
   const text = JSON.stringify(result, (key, value: unknown) =>
-    key === 'deviceId' ? undefined : value,
+    key === 'deviceId' ? undefined : countInWords(value),
   )
   if (text === undefined) return 'null'
   return text.length <= HOME_MAX_RESULT_CHARS
     ? text
     : `${text.slice(0, HOME_MAX_RESULT_CHARS)} (cut here: there is more)`
 }
+
+/** The card's token and its bound are the app's: the model reads that a card waits, no more. */
+function proposalForModel(proposal: HomeProposal): string {
+  if (proposal.status === 'not_proposed') return forModel(proposal)
+  const { change, hint } = proposal
+  return forModel({
+    status: 'waiting for the person to confirm on their screen; nothing has changed yet',
+    change,
+    hint,
+  })
+}
+
+const TOO_MANY_CHANGES = `No more than ${HOME_MAX_CHANGES} changes are proposed in one answer. Tell the person to answer those first.`
 
 const SAID: Readonly<Record<'refused' | 'unknown-tool' | 'failed' | 'timeout', string>> = {
   refused: 'This person may not ask for this.',
@@ -110,11 +139,26 @@ const SAID: Readonly<Record<'refused' | 'unknown-tool' | 'failed' | 'timeout', s
   timeout: 'It could not be read in time.',
 }
 
+/** How one call ended, for the usage of the run: a name and a word, never what was asked. */
+export interface HomeCallRan {
+  readonly function: string
+  readonly outcome: string
+}
+
 export interface HomeFunctionsDeps {
   readonly port: HomeFunctionsPort
   readonly logger: IScopedLogger
   readonly now: () => number
   readonly timeoutMs?: number
+}
+
+interface OfferedHome {
+  readonly ticket: string
+  readonly userId: string
+  readonly tools: readonly McpToolEntry[]
+  readonly changes: readonly HomeChangeSaid[]
+  readonly timeoutMs: number
+  readonly ran: (call: HomeCallRan) => void
 }
 
 export class HomeFunctions {
@@ -140,7 +184,12 @@ export class HomeFunctions {
   }
 
   /** What this person may ask, for the length of their request. */
-  async open(ticket: string, userId: string, signal: AbortSignal): Promise<OpenedHome> {
+  async open(
+    ticket: string,
+    userId: string,
+    signal: AbortSignal,
+    ran: (call: HomeCallRan) => void,
+  ): Promise<OpenedHome> {
     const timeoutMs = this.deps.timeoutMs ?? HOME_CALL_TIMEOUT_MS
     const listMs = Math.min(timeoutMs, HOME_LIST_TIMEOUT_MS)
     let answered: Awaited<ReturnType<typeof within<McpFunctionsForOutput>>>
@@ -161,20 +210,19 @@ export class HomeFunctions {
       return { kind: 'none' }
     }
     if (answered.status === 'gone') return { kind: 'gone' }
-    const { tools } = answered
+    const { tools, changes = [] } = answered
     if (tools.length === 0) return { kind: 'none' }
-    return { kind: 'open', session: this.sessionOf(ticket, userId, tools, timeoutMs) }
+    const session = this.sessionOf({ ticket, userId, tools, changes, timeoutMs, ran })
+    return { kind: 'open', session }
   }
 
-  private sessionOf(
-    ticket: string,
-    userId: string,
-    tools: readonly McpToolEntry[],
-    timeoutMs: number,
-  ): HomeSession {
+  private sessionOf(offered: OfferedHome): HomeSession {
+    const { ticket, userId, tools, changes, timeoutMs, ran } = offered
     const { port, logger, now } = this.deps
     const byName = new Map(tools.map((tool) => [tool.tool, tool]))
+    let proposed = 0
     return {
+      changes,
       functions: tools.map((tool) => ({
         name: tool.tool,
         description: tool.description ?? tool.tool,
@@ -185,19 +233,21 @@ export class HomeFunctions {
         // A name the model made up is its words: it is neither shown nor logged.
         const known = byName.has(call.name)
         const startedAt = now()
-        const log = (outcome: string, chars: number): void =>
+        const log = (outcome: string, chars: number): void => {
+          const named = known ? call.name : 'unknown'
+          ran({ function: named, outcome })
           logger.info('ai chat function', {
-            meta: {
-              userId,
-              function: known ? call.name : 'unknown',
-              outcome,
-              ms: now() - startedAt,
-              chars,
-            },
+            meta: { userId, function: named, outcome, ms: now() - startedAt, chars },
           })
+        }
         if (!known) {
           log('unknown-tool', 0)
           return { kind: 'answered', text: SAID['unknown-tool'] }
+        }
+        const proposes = byName.get(call.name)?.effect === 'propose'
+        if (proposes && proposed >= HOME_MAX_CHANGES) {
+          log('too-many-changes', 0)
+          return { kind: 'answered', text: TOO_MANY_CHANGES }
         }
         const shown = { id: call.id, function: call.name }
         look({ ...shown, state: 'looking' })
@@ -236,6 +286,20 @@ export class HomeFunctions {
           log(answer.status, 0)
           look({ ...shown, state: answer.status === 'failed' ? 'failed' : 'refused' })
           return { kind: 'answered', text: SAID[answer.status] }
+        }
+        if (proposes) {
+          const read = HomeProposalSchema.safeParse(answer.result)
+          if (!read.success) {
+            log('failed', 0)
+            look({ ...shown, state: 'failed' })
+            return { kind: 'answered', text: SAID.failed }
+          }
+          const proposal = read.data
+          if (proposal.status === 'proposed') proposed += 1
+          const told = proposalForModel(proposal)
+          log(proposal.status === 'proposed' ? 'proposed' : proposal.reason, told.length)
+          look({ ...shown, state: 'done', proposal })
+          return { kind: 'answered', text: told }
         }
         const text = forModel(answer.result)
         log('ok', text.length)

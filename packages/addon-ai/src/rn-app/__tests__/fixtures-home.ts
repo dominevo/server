@@ -25,6 +25,7 @@ export const WEATHER = look({
       { label: 'temperature_min', value: 5, unit: '°C' },
       { label: 'temperature_max', value: 10.5, unit: '°C' },
       { label: 'rain_chance', value: 60, unit: '%' },
+      { label: 'rain', value: 2.1, unit: 'mm' },
       { label: 'wind', value: null, unit: 'km/h' },
     ],
   },
@@ -79,3 +80,44 @@ export const UNREAD = look({
   },
 })
 export const DESTINATION = { reach: 'hub-cloud', destinationId: 'd1', provider: 'OpenAI' }
+/** A change the hub proposed: only its own figures, and a token no engine sees. */
+export const change = (over: object = {}): object => ({
+  action: 'turn_off',
+  value: null,
+  targets: [
+    {
+      deviceId: 4,
+      name: 'Lampada',
+      room: 'Soggiorno',
+      kind: 'light',
+      state: 'on',
+      reading: { value: 60, unit: '%' },
+    },
+  ],
+  unseen: false,
+  does: null,
+  ...over,
+})
+export const card = (over: object = {}, token = 'tok-1'): object =>
+  look({
+    id: token,
+    function: 'home_switch',
+    about: undefined,
+    block: undefined,
+    credit: undefined,
+    unread: undefined,
+    more: undefined,
+    proposal: {
+      status: 'proposed',
+      token,
+      expiresInMs: 120_000,
+      change: change(over),
+      hint: null,
+    },
+  })
+export const notProposed = (reason: string, about: string | null): object =>
+  look({
+    id: `no-${reason}`,
+    function: 'home_cover',
+    proposal: { status: 'not_proposed', reason, about, hint: 'Ask the person.' },
+  })

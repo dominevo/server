@@ -102,7 +102,11 @@ describe('functions on the wire', () => {
     ])
     expect(text).toBe('The table light.')
     expect(home.asked[0]?.input).toEqual({ room: 'kitchen' })
-    expect(bodies[0]?.tools?.map((t) => t.function.name)).toEqual(['home_devices', 'public_facts'])
+    expect(bodies[0]?.tools?.map((t) => t.function.name)).toEqual([
+      'home_devices',
+      'home_switch',
+      'public_facts',
+    ])
     expect(bodies[0]?.tool_choice).toBe('auto')
     const [system, person, asked, answered] = bodies[1]?.messages ?? []
     expect([system?.role, person?.role]).toEqual(['system', 'user'])

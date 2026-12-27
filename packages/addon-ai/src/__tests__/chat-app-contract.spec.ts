@@ -79,7 +79,9 @@ async function appOn(options: AssistWorldOptions = {}, allow = false): Promise<A
         })
         return true
       },
+      change: async () => null,
     }),
+    service: () => null,
     askHome: () => Promise.resolve(allow),
     wait: () => new Promise((resolve) => setTimeout(resolve, 5)),
   })

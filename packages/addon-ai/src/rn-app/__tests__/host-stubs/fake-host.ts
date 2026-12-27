@@ -28,6 +28,10 @@ export interface FakeHost {
   consent: { readonly destination: object; readonly allowed: boolean } | null
   /** The hub hears nothing. */
   hubFails: boolean
+  /** What the hub answers to the yes or no of a card. */
+  changeSays: object | null
+  /** What the switches of the home are, by device; what a tap does to them is written here. */
+  switches: Record<string, boolean>
   /** Each thing asked of the hub itself. */
   hub: { readonly call: string; readonly input: object | undefined }[]
   /** The words of each question put to the person. */
@@ -45,6 +49,9 @@ export interface FakeHost {
   back: (() => boolean) | null
   /** What the person says when asked. */
   sure: boolean
+  /** They take their time: `decide` is their answer. */
+  askLater: boolean
+  decide: (sure: boolean) => void
   confirms: number
   /** Each `scrollToEnd` of the conversation. */
   toEnd: number
@@ -81,6 +88,8 @@ const blank = (): FakeHost => ({
   looks: null,
   consent: null,
   hubFails: false,
+  changeSays: null,
+  switches: {},
   hub: [],
   questions: [],
   settingsOpened: 0,
@@ -91,6 +100,8 @@ const blank = (): FakeHost => ({
   notices: [],
   back: null,
   sure: true,
+  askLater: false,
+  decide: () => undefined,
   confirms: 0,
   toEnd: 0,
   scrolledTo: [],
@@ -288,11 +299,29 @@ function lookUp(catalog: Catalog, key: string, vars: KitTextVars = {}): string {
 
 const colors: Readonly<Record<string, string>> = new Proxy({}, { get: () => 'gray' })
 
+interface Mutated {
+  readonly answer?: string
+  readonly deviceId?: number
+  readonly on?: boolean
+}
+function readOf(method: string): object | null {
+  if (method === 'getHomeConsent') return host.consent
+  if (method !== 'getDeviceStatusAggregateBatch') return host.looks
+  return Object.fromEntries(
+    Object.entries(host.switches).map(([id, on]) => [id, { switch: { on, lastChangedAt: 1 } }]),
+  )
+}
+
 /** One client for the life of the app, as the kit's. */
 const client = {
   query: (cap: string, method: string, input?: object) =>
-    hear(`${cap}.${method}`, input, method === 'getHomeConsent' ? host.consent : host.looks),
-  mutate: (cap: string, method: string, input?: { readonly answer?: string }) => {
+    hear(`${cap}.${method}`, input, readOf(method)),
+  mutate: (cap: string, method: string, input?: Mutated) => {
+    if (cap === 'homeChange') return hear(`${cap}.${method}`, input, host.changeSays)
+    if (cap === 'switch') {
+      if (!host.hubFails) host.switches[String(input?.deviceId)] = input?.on === true
+      return hear(`${cap}.${method}`, input, null)
+    }
     if (host.consent !== null && !host.hubFails) {
       host.consent = { ...host.consent, allowed: input?.answer === 'allow' }
     }
@@ -311,6 +340,15 @@ interface TileProps {
   readonly testID?: string
 }
 
+interface ToggleProps {
+  readonly label: string
+  readonly description?: string
+  readonly value: boolean
+  readonly disabled?: boolean
+  readonly switchTestID?: string
+  readonly onValueChange: (value: boolean) => void
+}
+
 interface Action {
   readonly id: string
   readonly label: string
@@ -325,6 +363,9 @@ interface ToolbarProps {
 interface LabelledProps {
   readonly label: string
   readonly testID?: string
+  readonly kind?: string
+  readonly disabled?: boolean
+  readonly busy?: boolean
   readonly onPress: () => void
 }
 interface SearchProps {
@@ -358,6 +399,10 @@ export const kit = {
   useConfirm: () => (options: object) => {
     host.confirms += 1
     host.questions.push(options)
+    if (host.askLater)
+      return new Promise<boolean>((resolve) => {
+        host.decide = resolve
+      })
     return Promise.resolve(host.sure)
   },
   useNotice:
@@ -401,8 +446,29 @@ export const kit = {
   ICON: { sm: 14, md: 16, lg: 18 },
   Icon: ({ name }: { readonly name: string }): ReactNode =>
     createElement('i', { 'data-icon': name }),
-  Button: ({ label, testID, onPress }: LabelledProps): ReactNode =>
-    createElement('button', { type: 'button', 'data-testid': testID, onClick: onPress }, label),
+  Button: ({ label, testID, onPress, disabled, busy, kind }: LabelledProps): ReactNode =>
+    createElement(
+      'button',
+      {
+        type: 'button',
+        'data-testid': testID,
+        'data-kind': kind ?? 'primary',
+        onClick: disabled === true || busy === true ? undefined : onPress,
+      },
+      label,
+    ),
+  ToggleRow: (props: ToggleProps): ReactNode =>
+    createElement(
+      'button',
+      {
+        type: 'button',
+        role: 'switch',
+        'data-testid': props.switchTestID,
+        'aria-checked': props.value,
+        onClick: props.disabled === true ? undefined : () => props.onValueChange(!props.value),
+      },
+      [props.label, props.description ?? ''].join('|'),
+    ),
   EmptyState: ({ title }: { readonly title: string }): ReactNode => createElement('p', null, title),
   SearchField: (props: SearchProps): ReactNode =>
     createElement('input', {

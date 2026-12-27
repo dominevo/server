@@ -1,14 +1,22 @@
 /**
  * use-home-reader — what this app asks the hub itself (planning#1665): what was looked at in the home for an answer,
- * which service online may get that, and the person's own word on it. Nothing else of the hub is reached from here, and no
+ * which service online may get that, and the person's own word on it and on a change it proposed. Nothing else of the hub is reached from here, and no
  * other source of the app reaches it: the chat goes through the kit.
  */
 import { useCapClient } from '@dominevo/viewer-kit'
 import { useMemo } from 'react'
 import { chatQuestionKey } from '../assist/question-key.js'
-import { type HomeConsent, type HomeLooks, readConsent, readLooks } from './home-looks.js'
+import {
+  type ChangeResult,
+  type HomeConsent,
+  type HomeLooks,
+  readChangeResult,
+  readConsent,
+  readLooks,
+} from './home-looks.js'
 
 const CAP = 'aiAssist'
+const CHANGE_CAP = 'homeChange'
 /** What was looked at is worth a short wait, never the answer's. */
 const DEADLINE_MS = 3_000
 
@@ -17,6 +25,8 @@ export interface HomeReader {
   readonly looks: (question: string) => Promise<HomeLooks | null>
   /** Yes, or not for this question. `false`: the hub did not hear it. */
   readonly answer: (destinationId: string, allow: boolean) => Promise<boolean>
+  /** The person's yes or no to one proposed change. `null`: the hub was not heard, and it may have been made. */
+  readonly change: (token: string, confirm: boolean) => Promise<ChangeResult | null>
   /** Who answers online now; `null` when nothing does, or the hub was not heard. */
   readonly consent: () => Promise<HomeConsent | null>
   /** The yes is taken back: the next question that needs it asks. `false`: the hub did not hear it. */
@@ -51,6 +61,13 @@ export function useHomeReader(): HomeReader {
           return readConsent(
             await hub.query(CAP, 'getHomeConsent', {}, { deadlineMs: DEADLINE_MS }),
           )
+        } catch {
+          return null
+        }
+      },
+      change: async (token, confirm) => {
+        try {
+          return readChangeResult(await hub.mutate(CHANGE_CAP, 'answer', { token, confirm }))
         } catch {
           return null
         }

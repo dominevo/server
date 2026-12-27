@@ -103,12 +103,12 @@ describe('after the answer', () => {
   it('the figures are the hub’s, one not reported is a dash, and the source is named', async () => {
     await answered([WEATHER], 'Ci saranno 99 gradi.')
     expect(all('chat-value')).toEqual([
-      'Tempo|Pioggia leggera|',
       'Minima|5°|',
       'Massima|10,5°|',
-      'Probabilità di pioggia|60|%',
+      'Pioggia|60%|· 2,1 mm',
       'Vento|—|',
     ])
+    expect(textOf('chat-values-line')).toBe('Pioggia leggera')
     expect(before('chat-answer-text', 'chat-values')).toBe(true)
     expect(textOf('chat-result-credit')).toBe('Dati: Example Weather')
     press('chat-result-credit')
@@ -266,7 +266,7 @@ describe('the data of the home and a service online', () => {
     expect(textOf('chat-who')).toBe('Risponde OpenAI, tramite il tuo hub')
     await settle(() => ask('ciao'))
     await settle(() => host.engine.finish('Ciao!'))
-    expect(textOf('chat-by')).toContain('Un servizio online, tramite il tuo hub · ')
+    expect(textOf('chat-by')).toContain('OpenAI, tramite il tuo hub · ')
   })
 
   it('a model of the house is the hub, and nobody is asked about a service', async () => {

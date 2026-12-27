@@ -31,7 +31,7 @@ const done = (text: string, extra: Partial<AiDone<AiChatResult>> = {}): AiDone<A
   ...extra,
 })
 const settle = (state: ChatState, outcome: AiDone<AiChatResult> | AiFailure, now = 0): ChatState =>
-  reduceChat(state, { type: 'settled', runId: runOf(state), outcome, now })
+  reduceChat(state, { type: 'settled', runId: runOf(state), outcome, now, service: null })
 const write = (state: ChatState, text: string): ChatState =>
   reduceChat(state, {
     type: 'progress',
@@ -82,7 +82,14 @@ describe('the answer', () => {
     expect(lastAnswer(state)).toEqual({
       phase: 'ended',
       parts: partsOf('Ciao!'),
-      end: { kind: 'done', reach: 'hub-local', durationMs: 4200, truncated: true, droppedTurns: 2 },
+      end: {
+        kind: 'done',
+        reach: 'hub-local',
+        durationMs: 4200,
+        truncated: true,
+        droppedTurns: 2,
+        service: null,
+      },
     })
   })
 
@@ -104,7 +111,7 @@ describe('the answer', () => {
     const late = play(
       [
         { type: 'progress', runId, progress: { phase: 'writing', text: 'tardi' } },
-        { type: 'settled', runId, outcome: done('tardi'), now: 9 },
+        { type: 'settled', runId, outcome: done('tardi'), now: 9, service: null },
       ],
       stopped,
     )
@@ -288,7 +295,13 @@ describe('a new chat', () => {
     const fresh = reduceChat(writing, { type: 'renewed' })
     expect(fresh).toMatchObject({ draft: 'bozza', exchanges: [], run: null, asking: false })
     expect(fresh.chatId).not.toBe(writing.chatId)
-    const late: ChatEvent = { type: 'settled', runId: runOf(writing), outcome: done('A'), now: 1 }
+    const late: ChatEvent = {
+      type: 'settled',
+      runId: runOf(writing),
+      outcome: done('A'),
+      now: 1,
+      service: null,
+    }
     expect(reduceChat(fresh, late)).toBe(fresh)
     // The next run of the new chat is not mistaken for the old one.
     expect(runOf(play([{ type: 'sent', now: 0, reach: 'hub-local' }], fresh))).not.toBe(

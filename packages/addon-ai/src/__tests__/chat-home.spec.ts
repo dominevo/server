@@ -893,7 +893,7 @@ describe('the list of the functions', () => {
         logger: quietLogger,
         now: () => 0,
       })
-      const opened = functions.open(TICKET, 'alice', new AbortController().signal)
+      const opened = functions.open(TICKET, 'alice', new AbortController().signal, () => undefined)
       await vi.advanceTimersByTimeAsync(HOME_LIST_TIMEOUT_MS)
       await expect(opened).resolves.toEqual({ kind: 'none' })
     } finally {

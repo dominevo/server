@@ -3,9 +3,9 @@
  * to be and handed on piece by piece, and how it ended in the words of `ai-assist`. The gates
  * before it and the usage row after it are the runner's (`run.ts`), the same as for every other run.
  */
-import type { LlmErrorCode, LlmProfile } from '@dominevo/types'
+import type { HomeChangeSaid, LlmErrorCode, LlmProfile } from '@dominevo/types'
 import type { LlmFunction, LlmFunctionStep } from '../client/llm-client.js'
-import type { PeopleOps } from '../provider.js'
+import type { PeopleOps, PeopleStreamRequest } from '../provider.js'
 import { type AskedFunctions, type ModelStreamEnd, runModelStream } from '../stream/model-stream.js'
 import {
   type CallProgress,
@@ -17,6 +17,7 @@ import {
 } from './bounds.js'
 import type { ChatDone, ChatFailure, ChatRequest, ChatUsage } from './chat-contract.js'
 import { buildChatSystem } from './prompts.js'
+import { reachOfProfile } from './reach.js'
 
 /** Where an answer goes as it arrives. */
 export interface ChatSink {
@@ -34,6 +35,19 @@ export interface ChatHome {
   readonly answerNow: boolean
   /** As a person reads it, for `today` and `tomorrow`. */
   readonly now: string
+  /** What became of the changes proposed a moment ago. */
+  readonly changes: readonly HomeChangeSaid[]
+}
+
+/**
+ * Which function to call is not a matter of taste, and small models of the house answer without
+ * looking at their usual setting. Not sent online: some services turn a request away for it.
+ */
+export const HOME_TEMPERATURE = 0.2
+function temperatureFor(profile: LlmProfile): Pick<PeopleStreamRequest, 'temperature'> {
+  return profile.temperature === undefined && reachOfProfile(profile) === 'hub-local'
+    ? { temperature: HOME_TEMPERATURE }
+    : {}
 }
 
 export interface ChatCall {
@@ -151,7 +165,7 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
     languages: request.languages,
     maxOutputChars: call.maxOutputChars,
     nonce: call.nonce,
-    ...(home !== null ? { now: home.now } : {}),
+    ...(home !== null ? { home } : {}),
   })
   const history = request.turns
     .slice(0, -1)
@@ -180,7 +194,12 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
             prompt,
             maxTokens: call.maxOutputChars,
             ...(home !== null
-              ? { functions: home.functions, steps: home.steps, answerNow: home.answerNow }
+              ? {
+                  functions: home.functions,
+                  steps: home.steps,
+                  answerNow: home.answerNow,
+                  ...temperatureFor(profile),
+                }
               : {}),
           },
           opts,

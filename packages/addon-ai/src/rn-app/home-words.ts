@@ -3,8 +3,19 @@
  * figures as their language writes them. Pure. A word this build does not know is shown as the hub wrote it.
  */
 import type { HomeCell, HomeReading } from '@dominevo/types'
+import type { CardState } from './chat-model.js'
 import en from '../../i18n/en.json'
-import type { Column, DeviceRow, Figure, HomeLook, HomeResult, Unread } from './home-looks.js'
+import type {
+  ChangeResult,
+  ChangeTarget,
+  Column,
+  DeviceRow,
+  Figure,
+  HomeChange,
+  HomeLook,
+  HomeResult,
+  Unread,
+} from './home-looks.js'
 import type { TableBlock } from './markup/blocks.js'
 import type { ChatText } from './use-chat-text.js'
 
@@ -25,6 +36,10 @@ const FUNCTION_ICONS: Readonly<Record<string, string>> = {
   home_weather: 'cloud-rain',
   home_calendar: 'calendar',
   home_energy: 'zap',
+  home_switch: 'lightbulb',
+  home_cover: 'blinds',
+  home_temperature: 'thermometer',
+  home_run: 'play',
 }
 const KIND_ICONS: Readonly<Record<string, string>> = {
   light: 'lightbulb',
@@ -81,7 +96,7 @@ export function lookDetail(text: ChatText, look: HomeLook): string {
 const atLeast = (text: ChatText, what: string): string => text('chat.looked.atLeast', { what })
 
 function figure(value: number, locale: string): string {
-  return value.toLocaleString(locale, { maximumFractionDigits: 1 })
+  return value.toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: 'always' })
 }
 
 /** A sign stands against its figure, a unit after a space: "60%", "5°", "9,4 kWh". */
@@ -96,9 +111,13 @@ export function withUnit(value: number, unit: string | null, locale: string): st
 const FEMININE = new Set(['light', 'door_or_window', 'cover', 'lock', 'camera'])
 
 /** "Accesa · 60% · Cucina". */
-export function deviceDetail(text: ChatText, row: DeviceRow, locale: string): string {
-  const state =
-    row.state === null ? null : said(text, 'state', row.state, FEMININE.has(row.kind) ? '.f' : '')
+export function deviceDetail(
+  text: ChatText,
+  row: DeviceRow | ChangeTarget,
+  locale: string,
+): string {
+  const form = row.kind !== null && FEMININE.has(row.kind) ? '.f' : ''
+  const state = row.state === null ? null : said(text, 'state', row.state, form)
   return [state, reading(row.reading, locale), row.room].filter((part) => part !== null).join(' · ')
 }
 const reading = (value: HomeReading | null, locale: string): string | null =>
@@ -111,6 +130,42 @@ export interface ShownFigure {
   readonly unit?: string
   /** A word, not a figure: it needs the whole width. */
   readonly wide: boolean
+}
+
+export interface ShownFigures {
+  /** The weather in words, above the figures. */
+  readonly line: string | null
+  readonly figures: readonly ShownFigure[]
+}
+
+/** The figures as they are drawn: the sky is a sentence, and the chance of rain stands with how much of it. */
+export function shownFigures(
+  text: ChatText,
+  values: readonly Figure[],
+  locale: string,
+): ShownFigures {
+  const of = (label: string): Figure | undefined => values.find((value) => value.label === label)
+  const sky = of('condition')
+  const line =
+    sky !== undefined && typeof sky.value === 'string' ? said(text, 'sky', sky.value) : null
+  const chance = of('rain_chance')
+  const joined = chance !== undefined && of('rain') !== undefined
+  const figures = values.flatMap((value) => {
+    if ((value.label === 'condition' && line !== null) || (joined && value === chance)) return []
+    const shown = shownFigure(text, value, locale)
+    if (value.label !== 'rain' || typeof chance?.value !== 'number') return [shown]
+    const amount =
+      shown.value === null ? {} : { unit: `· ${shown.value} ${shown.unit ?? ''}`.trim() }
+    return [
+      {
+        label: shown.label,
+        value: withUnit(chance.value, chance.unit, locale),
+        wide: false,
+        ...amount,
+      },
+    ]
+  })
+  return { line, figures }
 }
 
 export function shownFigure(
@@ -210,5 +265,117 @@ export function homeTable(
       columns.map((column, index) => plain(cellText(text, row[index] ?? null, column, locale))),
     ),
     open: false,
+  }
+}
+
+const WAYS_SAID = new Set(['not_allowed', 'by_hand', 'offline'])
+
+/** "Cancello: non hai il permesso"; `null` = the answer says it, no line of its own. */
+export function notProposed(text: ChatText, { proposal, function: name }: HomeLook): string | null {
+  if (proposal?.kind !== 'none' || !WAYS_SAID.has(proposal.reason)) return null
+  const what = proposal.about ?? functionName(text, name)
+  return text(`chat.change.none.${proposal.reason}`, { what })
+}
+
+/** What a card asks about: the one thing by its name, more of them by how many. */
+function changedThings(text: ChatText, targets: readonly ChangeTarget[]): string {
+  const [first] = targets
+  if (first !== undefined && targets.length === 1) return first.name
+  const kinds = new Set(targets.map(({ kind }) => kind))
+  const same = kinds.size === 1 && (first?.kind === 'light' || first?.kind === 'cover')
+  return text(`chat.change.many.${same ? first.kind : 'other'}`, { count: targets.length })
+}
+
+/** "Spegni Luce tavolo, Chiudi Tapparella e altre 2 cose". */
+function doesWords(text: ChatText, { steps, more }: NonNullable<HomeChange['does']>): string {
+  const said = steps.join(', ')
+  if (more === 0) return said
+  return steps.length === 0
+    ? text('chat.change.does.unnamed', { count: more })
+    : text('chat.change.does.more', { steps: said, count: more })
+}
+
+export interface CardWords {
+  readonly icon: string
+  readonly title: string
+  /** Empty: the title alone. */
+  readonly detail: string
+}
+
+/** The question of a card, made of what the hub sent and nothing a model wrote. */
+export function cardWords(text: ChatText, change: HomeChange, locale: string): CardWords {
+  const { action, targets, value, does } = change
+  const [first] = targets
+  const amount = reading(value, locale) ?? ''
+  const things =
+    first !== undefined && targets.length === 1
+      ? deviceDetail(text, first, locale)
+      : targets.map(({ name }) => name).join(', ')
+  return {
+    icon: action === 'run' ? 'play' : kindIcon(first?.kind ?? ''),
+    title: text(`chat.change.ask.${action}`, {
+      what: changedThings(text, targets),
+      value: amount,
+    }),
+    detail: does === null ? things : doesWords(text, does),
+  }
+}
+
+export type CardTone = 'good' | 'quiet' | 'bad'
+export interface CardEnding {
+  readonly tone: CardTone
+  readonly icon: string
+  readonly words: string
+}
+
+/** "Fatto · 21:14". */
+function timeOf(atMs: number | null, locale: string): string {
+  if (atMs === null) return ''
+  const time = new Date(atMs).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  return ` · ${time}`
+}
+
+function failedWords(text: ChatText, { failed }: ChangeResult): string {
+  const reasons = [...new Set(failed.map(({ reason }) => reason))]
+  const [reason] = reasons
+  return said(text, 'change.why', reasons.length === 1 && reason !== undefined ? reason : 'failed')
+}
+
+/** How a card ended. Only the hub's word makes it "done". */
+export function cardEnding(
+  text: ChatText,
+  { result, maybe }: Omit<Extract<CardState, { kind: 'ended' }>, 'kind'>,
+  locale: string,
+): CardEnding {
+  const { end, failed } = result
+  switch (end) {
+    case 'done':
+      return {
+        tone: 'good',
+        icon: 'circle-check',
+        words: `${text('chat.change.end.done')}${timeOf(result.atMs, locale)}`,
+      }
+    case 'declined':
+      return { tone: 'quiet', icon: 'circle-x', words: text('chat.change.end.declined') }
+    case 'gone':
+      return maybe
+        ? { tone: 'bad', icon: 'triangle-alert', words: text('chat.change.end.unknown') }
+        : { tone: 'quiet', icon: 'clock', words: text('chat.change.end.expired') }
+    case 'partly':
+      return {
+        tone: 'bad',
+        icon: 'triangle-alert',
+        words: text('chat.change.end.partly', {
+          names: failed.map(({ name }) => name).join(', '),
+        }),
+      }
+    case 'refused':
+      return { tone: 'bad', icon: 'triangle-alert', words: text('chat.change.end.refused') }
+    case 'failed':
+      return {
+        tone: 'bad',
+        icon: 'triangle-alert',
+        words: text('chat.change.end.failed', { why: failedWords(text, result) }),
+      }
   }
 }

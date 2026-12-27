@@ -6,9 +6,22 @@ import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { HomeLook } from './home-looks.js'
-import { lookedAt, lookingAt, lookName } from './home-words.js'
+import { lookedAt, lookingAt, lookName, notProposed } from './home-words.js'
 import { ICON, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
+
+/** Why a change is not proposed, in the hub's word: the answer may say it otherwise. */
+function NotProposed({ words }: { readonly words: string }): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <View testID="chat-not-proposed" style={styles.line}>
+      <View style={styles.sign}>
+        <Icon name="triangle-alert" size={ICON.sm} color={colors.warning} />
+      </View>
+      <Text style={[styles.words, { color: colors.foregroundMuted }]}>{words}</Text>
+    </View>
+  )
+}
 
 interface LineProps {
   readonly look: HomeLook
@@ -64,9 +77,13 @@ export function LookLines({ looks, ended, onOpen }: LookLinesProps): React.JSX.E
       </View>
     )
   // The answer is over: what was still being looked at was not looked at.
-  const done = looks.filter(({ state }) => state === 'done')
+  // A proposed change has its card.
+  const done = looks.filter(({ state, proposal }) => state === 'done' && proposal === null)
+  const no = [...new Set(looks.map((look) => notProposed(text, look)))].filter(
+    (words) => words !== null,
+  )
   const bad = looks.filter(({ state }) => state === 'refused' || state === 'failed')
-  if (done.length === 0 && bad.length === 0) return null
+  if (done.length + bad.length + no.length === 0) return null
   return (
     <View testID="chat-looks" style={styles.lines}>
       {done.length === 0 ? null : (
@@ -87,6 +104,9 @@ export function LookLines({ looks, ended, onOpen }: LookLinesProps): React.JSX.E
           <Icon name="chevron-right" size={ICON.sm} color={colors.foregroundMuted} />
         </Pressable>
       )}
+      {no.map((words) => (
+        <NotProposed key={words} words={words} />
+      ))}
       {bad.map((look) => (
         <Line key={look.id} look={look} />
       ))}

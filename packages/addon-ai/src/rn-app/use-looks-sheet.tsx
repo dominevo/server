@@ -27,7 +27,9 @@ export function useLooksSheet(state: ChatState): LooksSheet {
   const open = useCallback((id: number) => setShown({ id, open: true }), [])
   const close = (): void => setShown((now) => (now === null ? null : { ...now, open: false }))
   const exchange = state.exchanges.find(({ id }) => id === shown?.id)
-  const looks = (exchange?.looks ?? []).filter((look) => look.state !== 'looking')
+  const looks = (exchange?.looks ?? []).filter(
+    ({ state, proposal }) => state !== 'looking' && proposal === null,
+  )
   const title = text('chat.looked.title')
   return {
     open,

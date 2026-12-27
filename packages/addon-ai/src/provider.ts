@@ -254,6 +254,8 @@ export interface PeopleStreamRequest {
   readonly functions?: readonly LlmFunction[]
   readonly steps?: readonly LlmFunctionStep[]
   readonly answerNow?: boolean
+  /** Over the profile's own. */
+  readonly temperature?: number
 }
 
 /**
@@ -970,6 +972,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
           ...(request.functions !== undefined ? { functions: request.functions } : {}),
           ...(request.steps !== undefined ? { steps: request.steps } : {}),
           ...(request.answerNow !== undefined ? { answerNow: request.answerNow } : {}),
+          ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
           prompt: request.prompt,
           maxTokens: request.maxTokens,
           retry: { enabled: false, maxAttempts: 1 },

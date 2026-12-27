@@ -37,7 +37,9 @@ beforeEach(() => {
         answers.push({ id, allow })
         return Promise.resolve(hears)
       },
+      change: () => Promise.resolve(null),
     }),
+    service: () => 'OpenAI',
     askHome: ({ provider }) => {
       questions.push(String(provider))
       return new Promise((resolve) => {

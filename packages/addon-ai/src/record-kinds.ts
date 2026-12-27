@@ -95,6 +95,8 @@ export const UsageBodySchema = z.object({
   userId: z.string().optional(),
   appId: z.string().optional(),
   verb: z.enum(['generate', 'translate', 'chat']).optional(),
+  /** The functions of the home a chat used: which, and how each ended. Never what was asked. */
+  functions: z.array(z.object({ function: z.string(), outcome: z.string() })).optional(),
 })
 export type UsageBody = z.infer<typeof UsageBodySchema>
 
@@ -176,7 +178,7 @@ export const aiRecordKinds = defineRecordKinds({
     schema: UsageBodySchema,
     class: 'audit',
     writeTrigger:
-      'one row per completed LLM call — consumer, profile, kind, token counts, latency and error code; a run a person asked for also names the person, the app and the verb, never any text',
+      'one row per completed LLM call — consumer, profile, kind, token counts, latency and error code; a run a person asked for also names the person, the app, the verb and the functions it used with how each ended, never any text',
     device: 'none',
     at: 'required',
     retention: { ttlMs: USAGE_RETENTION_MS, from: 'at' },

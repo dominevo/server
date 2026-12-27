@@ -39,6 +39,7 @@ interface Latest {
   readonly language: string
   readonly home: HomeReader
   readonly askHome: ChatSessionDeps['askHome']
+  readonly service: string | null
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -48,10 +49,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   const kitAi = useKitAi()
   const { resolved } = useKitLanguage()
   const home = useHomeReader()
-  const latest = useRef<Latest>({ ai: kitAi, language: resolved, home, askHome })
-  useLayoutEffect(() => {
-    latest.current = { ai: kitAi, language: resolved, home, askHome }
-  }, [kitAi, resolved, home, askHome])
+  const latest = useRef<Latest>({ ai: kitAi, language: resolved, home, askHome, service: null })
 
   const [session] = useState(() =>
     createChatSession({
@@ -59,6 +57,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
       languages: () => [latest.current.language],
       now: () => Date.now(),
       home: () => latest.current.home,
+      service: () => latest.current.service,
       askHome: (destination) => latest.current.askHome(destination),
       wait,
     }),
@@ -76,6 +75,10 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     (answerer.kind === 'ready' || answerer.kind === 'preparing') && answerer.who === 'online'
   // After each answer, and in each chat: the person may have said something else meanwhile, here or elsewhere.
   const homeConsent = useHomeConsent(home, online, `${state.chatId}:${state.run?.id ?? 'still'}`)
+  const service = homeConsent.consent?.destination.provider ?? null
+  useLayoutEffect(() => {
+    latest.current = { ai: kitAi, language: resolved, home, askHome, service }
+  }, [kitAi, resolved, home, askHome, service])
 
   const checking = answerer.kind === 'checking'
   const [lateFor, setLateFor] = useState<number | null>(null)

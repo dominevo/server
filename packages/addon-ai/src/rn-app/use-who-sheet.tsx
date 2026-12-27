@@ -70,6 +70,7 @@ export function useWhoSheet(
           )}
           <Button
             testID="chat-who-take-back"
+            kind="secondary"
             size="lg"
             grow
             busy={busy}

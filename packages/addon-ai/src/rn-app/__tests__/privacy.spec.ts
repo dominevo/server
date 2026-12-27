@@ -35,16 +35,24 @@ describe('what the app keeps', () => {
       expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(FORBIDDEN)
   })
 
-  it('one source asks the hub something itself, and only what was looked at and the word on sending it', () => {
+  it('two sources ask the hub something themselves: the words of the chat, and the switches of its cards', () => {
     const asking = SOURCES.filter((name) =>
       readFileSync(`${DIR}/${name}`, 'utf8').includes('useCapClient'),
     )
-    expect(asking).toEqual(['use-home-reader.ts'])
+    expect(asking.toSorted()).toEqual(['use-home-reader.ts', 'use-home-switches.ts'])
     const source = readFileSync(`${DIR}/use-home-reader.ts`, 'utf8')
-    const calls = [...source.matchAll(/hub\.\w+\(\s*CAP,\s*'(\w+)'/g)].map(([, method]) => method)
-    expect(calls).toEqual(['answerHomeConsent', 'getChatLooks', 'getHomeConsent'])
-    expect(source.match(/hub\./g)).toHaveLength(3)
+    const calls = [...source.matchAll(/hub\.\w+\(\s*\w+,\s*'(\w+)'/g)].map(([, method]) => method)
+    expect(calls).toEqual(['answerHomeConsent', 'getChatLooks', 'getHomeConsent', 'answer'])
+    expect(source.match(/hub\./g)).toHaveLength(4)
     expect(source).toContain("const CAP = 'aiAssist'")
+    expect(source).toContain("const CHANGE_CAP = 'homeChange'")
+    const switches = readFileSync(`${DIR}/use-home-switches.ts`, 'utf8')
+    const acts = [...switches.matchAll(/hub\.(\w+)\(\s*'(\w+)',\s*'(\w+)'/g)]
+    expect(acts.map(([, , cap, method]) => `${cap}.${method}`)).toEqual([
+      'deviceManager.getDeviceStatusAggregateBatch',
+      'switch.setState',
+    ])
+    expect(switches.match(/hub\./g)).toHaveLength(2)
   })
 
   it('the per-person store is only a sign of who is there: one source names it', () => {

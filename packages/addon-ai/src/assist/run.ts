@@ -57,7 +57,7 @@ import { joinedTurns } from './chat-turns.js'
 import { EarlyCancels } from './early-cancels.js'
 import { HomeConsents } from './home-consents.js'
 import { HomeFreeAnswers } from './home-free-answers.js'
-import type { HomeFunctions } from './home-functions.js'
+import type { HomeCallRan, HomeFunctions } from './home-functions.js'
 import { firstUnsupportedLanguage } from './languages.js'
 import { isPersonHere, mayUse } from './may-use.js'
 import {
@@ -96,6 +96,8 @@ interface LiveRun {
   inputTokens: number
   outputTokens: number
   lastErrorCode: LlmErrorCode | null
+  /** The functions of the home it used, for its usage row. */
+  functions: readonly HomeCallRan[]
 }
 
 interface RunFrame {
@@ -373,6 +375,9 @@ export class AssistRunner {
           userId,
           home,
           look: seen.look,
+          ran: (call) => {
+            run.functions = [...run.functions, call]
+          },
           readsHome: () => {
             ofHome = true
           },
@@ -587,6 +592,7 @@ export class AssistRunner {
       inputTokens: 0,
       outputTokens: 0,
       lastErrorCode: null,
+      functions: [],
     }
     this.live.set(key, run)
     const startedAt = this.now()
@@ -646,6 +652,7 @@ export class AssistRunner {
         userId,
         ...(frame.appId !== undefined ? { appId: frame.appId } : {}),
         verb: frame.verb,
+        ...(run.functions.length > 0 ? { functions: [...run.functions] } : {}),
       })
     } catch (err) {
       this.deps.logger.warn('ai-assist usage row was not written', {

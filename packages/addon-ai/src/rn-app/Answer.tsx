@@ -7,11 +7,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Cursor } from './Cursor.js'
 import { whoOf } from './chat-answerer.js'
-import type { AnswerEnd, Answer as ChatAnswer } from './chat-model.js'
+import { ChangeCard } from './ChangeCard.js'
+import type { AnswerEnd, Answer as ChatAnswer, Exchange } from './chat-model.js'
 import { answerText } from './chat-model.js'
 import { failureNote, type NoteAction } from './chat-notes.js'
 import { HomeResultView, isAbove } from './HomeResults.js'
-import { type HomeLook, resultsOf } from './home-looks.js'
+import { cardsOf, type HomeLook, resultsOf } from './home-looks.js'
 import { useDateLocale } from './kit-parts.js'
 import { LookLines } from './LookLines.js'
 import { Markup } from './markup/Markup.js'
@@ -30,6 +31,9 @@ export interface AnswerProps {
   readonly answer: ChatAnswer
   /** What was looked at in the home for it. */
   readonly looks: readonly HomeLook[]
+  /** Where the changes it proposes are, by their token. */
+  readonly cards: Exchange['cards']
+  readonly onCard: (token: string, confirm: boolean) => void
   /** Only on the last answer, and only while nothing is being written. */
   readonly onRedo?: () => void
   readonly onSettings: () => void
@@ -99,14 +103,20 @@ function EndLine({ end, onRedo }: EndLineProps): React.JSX.Element | null {
         </Text>
       ) : null}
       <Text testID="chat-by" style={muted}>
-        {sentence(text(`chat.by.${whoOf(end.reach)}`, { device, seconds }))}
+        {sentence(
+          text(`chat.by.${whoOf(end.reach)}`, {
+            device,
+            seconds,
+            service: end.service ?? text('chat.home.online'),
+          }),
+        )}
       </Text>
     </>
   )
 }
 
 export function Answer(props: AnswerProps): React.JSX.Element {
-  const { answer, looks, onRedo, onSettings, onMenu, onCopy, onLooks } = props
+  const { answer, looks, cards, onCard, onRedo, onSettings, onMenu, onCopy, onLooks } = props
   const { colors } = useKitTheme()
   const text = useChatText()
   const locale = useDateLocale()
@@ -120,6 +130,10 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   const redoable = onRedo !== undefined
   // Only under a finished answer: they would move at every word of a growing one.
   const results = useMemo(() => (ended ? resultsOf(looks) : []), [ended, looks])
+  // An answer that was stopped or did not come asks for nothing.
+  const proposed = answer.phase === 'ended' && answer.end.kind === 'done' ? cardsOf(looks) : []
+  // The person is being asked something: the wait is theirs, and nothing is being written.
+  const held = answer.phase === 'waiting' && answer.since === null
   const looking = !ended && looks.some(({ state }) => state === 'looking')
   const copyLabel = text('chat.copy')
   const redoLabel = text('chat.redo')
@@ -144,7 +158,7 @@ export function Answer(props: AnswerProps): React.JSX.Element {
       {results.filter(isAbove).map((look) => (
         <HomeResultView key={look.id} look={look} />
       ))}
-      {words === '' && (ended || looking) ? null : (
+      {words === '' && (ended || looking || held) ? null : (
         <Pressable
           testID="chat-answer-text"
           // A screen reader goes from block to block, each with the actions of the answer.
@@ -172,6 +186,28 @@ export function Answer(props: AnswerProps): React.JSX.Element {
         .map((look) => (
           <HomeResultView key={look.id} look={look} />
         ))}
+      {proposed.map(({ id, proposal }) => {
+        if (proposal?.kind !== 'change')
+          return (
+            <Text
+              key={id}
+              testID="chat-change-unknown"
+              style={[styles.line, { color: colors.foregroundMuted }]}
+            >
+              {text('chat.change.update')}
+            </Text>
+          )
+        const { token, change } = proposal
+        const card = cards[token]
+        return card === undefined ? null : (
+          <ChangeCard
+            key={id}
+            change={change}
+            card={card}
+            onAnswer={(confirm) => onCard(token, confirm)}
+          />
+        )
+      })}
       {slow && looks.length === 0 ? (
         <Text testID="chat-slow" style={[styles.line, { color: colors.foregroundMuted }]}>
           {text('chat.waiting')}

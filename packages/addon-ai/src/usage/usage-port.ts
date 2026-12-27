@@ -10,6 +10,7 @@ import type {
   LlmProfileKind,
   LlmUsageRollup,
 } from '@dominevo/types'
+import type { UsageBody } from '../record-kinds.js'
 
 export interface UsageRowInput {
   readonly ts: number
@@ -27,6 +28,8 @@ export interface UsageRowInput {
   readonly userId?: string
   readonly appId?: string
   readonly verb?: 'generate' | 'translate' | 'chat'
+  /** The functions of the home a chat used: which, and how each ended. */
+  readonly functions?: UsageBody['functions']
 }
 
 export interface PeopleUsageWindow {
