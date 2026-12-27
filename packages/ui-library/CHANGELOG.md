@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ValueBar: a large bar for a device value that never changes it when the page is scrolled from it
+
 ### Changed
 
 - The climate card and the app's page follow one rule for a thermostat that works or waits.
