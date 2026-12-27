@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A kind of notification rule says who it is for and explains itself in full
+
 ## [0.1.18] - 2026-12-25
 
 ### Changed

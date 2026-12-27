@@ -2369,6 +2369,10 @@ export interface AppRuleKind {
   readonly kindId: string
   readonly label: string
   readonly description?: string
+  /** The full explanation, for its form. */
+  readonly help?: string
+  /** Who it is for; absent = everyone. */
+  readonly audience?: 'everyone' | 'admin'
   readonly icon: string
   /** `admin`: a house rule, which belongs to nobody. */
   readonly level: 'personal' | 'admin'
