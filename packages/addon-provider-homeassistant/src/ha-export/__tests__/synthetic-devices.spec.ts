@@ -68,6 +68,14 @@ function at(
 }
 
 describe('a figure a node did not measure', () => {
+  it('publishes no boot instant when its uptime is not known: that would read as a restart', () => {
+    const [hub] = INPUT.nodes
+    if (hub === undefined) throw new Error('no node')
+    const values = projectSynthetic({ ...INPUT, nodes: [{ ...hub, uptimeMs: null }] }, NOW)
+    expect(values.some(({ topic }) => topic.endsWith('_online'))).toBe(true)
+    expect(values.filter(({ topic }) => topic.endsWith('_uptime'))).toEqual([])
+  })
+
   it('publishes nothing for its processor, never 0', () => {
     const [hub] = INPUT.nodes
     if (hub === undefined) throw new Error('no node')
@@ -256,7 +264,9 @@ describe('projectSynthetic', () => {
   it('the boot instant does not move between two passes five minutes apart', () => {
     const later = {
       ...INPUT,
-      nodes: INPUT.nodes.map((n) => (n.online ? { ...n, uptimeMs: n.uptimeMs + 300_000 } : n)),
+      nodes: INPUT.nodes.map((n) =>
+        n.online && n.uptimeMs !== null ? { ...n, uptimeMs: n.uptimeMs + 300_000 } : n,
+      ),
     }
     const srv = `dominevo-${SERVER_STABLE_ID}`
     const a = at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/hub_uptime`)

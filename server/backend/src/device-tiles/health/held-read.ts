@@ -12,7 +12,7 @@ import { LOST_READ_MS, type SharedReadClock } from '../shared-read.js'
 export const SOURCE_LIMIT_MS = 2_500
 /** How long a source that answered is served again. */
 export const SOURCE_HELD_MS = 15_000
-/** How long a source that failed is left alone. */
+/** How long a source that failed, or answered that it does not know, is left alone. */
 export const SOURCE_FAILED_MS = 3_000
 
 export interface HeldReadDeps {
@@ -45,7 +45,7 @@ export function heldRead<T>(
     const work = Promise.resolve()
       .then(read)
       .then(
-        (value) => settle(value, SOURCE_HELD_MS),
+        (value) => settle(value, value === null ? SOURCE_FAILED_MS : SOURCE_HELD_MS),
         (err: unknown) => {
           logger.warn('widget summary: a source could not be read — its part is not known', {
             meta: { source, error: errorText(err) },

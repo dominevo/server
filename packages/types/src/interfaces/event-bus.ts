@@ -838,7 +838,8 @@ export interface TopologyNode {
   /** `null` when it was not measured or not reported (D393). */
   readonly cpuPercent: number | null
   readonly memoryPercent: number | null
-  readonly uptime: number
+  /** Milliseconds; `null` when an online node did not report it. */
+  readonly uptime: number | null
   readonly lastSeen: string
   /** Local IP addresses visible on the network (non-internal, IPv4/IPv6). */
   readonly localIps: readonly string[]

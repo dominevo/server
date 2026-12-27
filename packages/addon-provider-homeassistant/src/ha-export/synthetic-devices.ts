@@ -114,8 +114,8 @@ export interface SyntheticNode {
   readonly cpuPercent: number | null
   /** `null` when unknown: no state is published (D393). */
   readonly memoryPercent: number | null
-  /** Milliseconds since the node booted — the topology's `uptime` is `Date.now() - connectedSince`. */
-  readonly uptimeMs: number
+  /** Milliseconds since the node booted; `null` when unknown: no boot instant is published. */
+  readonly uptimeMs: number | null
   /** `nodes.topology[].isHub` — the hub already carries `server_version` /
    *  `update_available` of its own, so D3's per-node rows are agent-only. */
   readonly isHub: boolean
@@ -809,7 +809,7 @@ export function projectSynthetic(
     // A node that is offline has no meaningful boot instant to publish, and a
     // stale one would read as an uptime that keeps growing while the machine is
     // down. Absent renders as `unknown`, which is what it is.
-    if (node.online && node.uptimeMs > 0) {
+    if (node.online && node.uptimeMs !== null && node.uptimeMs > 0) {
       values.push({
         topic: stateTopic(srv, `${slug}_uptime`),
         value: new Date(nowMs - node.uptimeMs).toISOString(),

@@ -178,7 +178,8 @@ export interface AgentListItem {
     readonly fps: Readonly<Record<string, number>>
     readonly errors: readonly string[]
   }
-  readonly connectedSince: number
+  /** `null` when the node did not say how long it has been up. */
+  readonly connectedSince: number | null
   readonly isHub: boolean
   readonly isOnline?: boolean
   /** Online, but its status call failed: what it is and what it runs is not known now. */

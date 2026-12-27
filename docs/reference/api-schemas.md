@@ -11919,7 +11919,7 @@ Enum: `"s" \| "min"`
 - `isOnline`: `boolean`
 - `cpuPercent`: `number \| null`
 - `memoryPercent`: `number \| null`
-- `uptime`: `number`
+- `uptime`: `number \| null`
 - `lastSeen`: `string`
 - `localIps`: `string[]`
 - `addons`: `({ id: string; capabilities: string[]; status: string })[]`

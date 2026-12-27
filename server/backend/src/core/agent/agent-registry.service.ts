@@ -1809,9 +1809,7 @@ export class AgentRegistryService {
         errors: [],
       },
       connectedSince:
-        typeof status.uptime === 'number'
-          ? Date.now() - (status.uptime as number) * 1000
-          : Date.now(),
+        typeof status.uptime === 'number' ? Date.now() - (status.uptime as number) * 1000 : null,
       isHub: false,
       subProcesses,
       agentAddons,
@@ -1851,9 +1849,8 @@ export class AgentRegistryService {
    * Minimal, honestly-degraded entry for a node Moleculer's registry still
    * remembers but marks `available: false`. No RPC round-trip is attempted
    * (the node is unreachable by definition) so every live-only field is
-   * null/zeroed rather than guessed. `connectedSince: Date.now()`
-   * keeps the downstream `uptime = Date.now() - connectedSince` topology
-   * projection at ~0 instead of asserting a stale/undefined value.
+   * null/zeroed rather than guessed. `connectedSince` is null too: "now" would
+   * read as a node that just started.
    */
   private buildOfflineEntry(node: RemoteNode): AgentListItem {
     return { ...this.buildBareEntry(node), isOnline: false }
@@ -1880,7 +1877,7 @@ export class AgentRegistryService {
         fps: {},
         errors: [],
       },
-      connectedSince: Date.now(),
+      connectedSince: null,
       isHub: false,
       subProcesses: [],
       agentAddons: [],

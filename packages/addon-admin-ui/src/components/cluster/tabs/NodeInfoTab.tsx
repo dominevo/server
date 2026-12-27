@@ -17,12 +17,12 @@ interface NodeInfoTabProps {
   readonly memoryMB: number
   readonly engines: readonly string[]
   readonly isHub: boolean
-  readonly uptime?: number
+  readonly uptime?: number | null
   readonly localIps?: readonly string[]
   readonly rootPackage?: { readonly name: string; readonly version: string } | null
 }
 
-function formatUptime(ms: number | undefined): string {
+function formatUptime(ms: number | null | undefined): string {
   if (ms === undefined || ms === null) return '—'
   const secs = Math.floor(ms / 1000)
   const days = Math.floor(secs / 86400)

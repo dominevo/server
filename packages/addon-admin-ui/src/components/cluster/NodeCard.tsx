@@ -84,7 +84,7 @@ export interface NodeData {
   readonly cpuPercent: number | null
   /** `null` when the node's memory read failed (D393): shown as unknown. */
   readonly memoryPercent: number | null
-  readonly uptime?: number
+  readonly uptime?: number | null
   readonly lastSeen?: string | number
   readonly localIps?: readonly string[]
   readonly addons: readonly NodeAddon[]

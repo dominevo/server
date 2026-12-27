@@ -626,6 +626,7 @@ export const WidgetRangeSchema = z.object({
 })
 export type WidgetRange = z.infer<typeof WidgetRangeSchema>
 
+/** `cpu` is the mean of the node's last five minutes, as in the cluster summary. */
 export const WIDGET_NODE_METRICS = [
   'cpu',
   'memory',

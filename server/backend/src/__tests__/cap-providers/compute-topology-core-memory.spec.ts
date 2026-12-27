@@ -34,7 +34,10 @@ function agent(status: {
 }
 
 async function topologyOf(
-  node: ReturnType<typeof agent> & { unreported?: true },
+  node: Omit<ReturnType<typeof agent>, 'connectedSince'> & {
+    connectedSince: number | null
+    unreported?: true
+  },
   history: readonly object[] = [],
 ) {
   const registry = { listNodes: async () => [node], getClusterNodeHistory: async () => history }
@@ -62,7 +65,7 @@ describe('computeTopology — core process memory', () => {
 
   it('an online agent that did not tell what it is keeps its last-known row, online', async () => {
     const silent = agent({ memoryPercent: null, cpuPercent: null })
-    const row = await topologyOf({ ...silent, unreported: true }, [
+    const row = await topologyOf({ ...silent, connectedSince: null, unreported: true }, [
       {
         id: 'mac',
         name: 'Studio',
@@ -84,8 +87,10 @@ describe('computeTopology — core process memory', () => {
       cpuCores: 10,
       isOnline: true,
       cpuPercent: null,
+      uptime: null,
       localIps: ['192.0.2.7'],
     })
+    expect(row.processes[0]?.uptimeSeconds).toBe(0)
     expect(row.addons.map(({ id }) => id)).toEqual(['pipeline-runner'])
   })
 })

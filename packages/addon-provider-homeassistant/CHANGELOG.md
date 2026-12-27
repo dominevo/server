@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A node's processor load is no longer sent to Home Assistant as 0 when it is not known.
+- A node's processor load is no longer sent to Home Assistant as 0 when it is not known, and a node that is slow to answer no longer looks restarted.
 
 ## [0.1.19] - 2026-12-26
 

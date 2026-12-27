@@ -4910,7 +4910,7 @@
 
 ### `nodes` → `nodes.*`
 
-- **Source:** `packages/types/src/capabilities/nodes.cap.ts:230`
+- **Source:** `packages/types/src/capabilities/nodes.cap.ts:231`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `INodesProvider`

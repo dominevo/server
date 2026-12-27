@@ -568,7 +568,11 @@ async function computeTopologyInternal(
           // The agent's own process RSS from $agent.status; 0 only for an agent
           // that predates the field.
           memoryRss: node.status?.processRssBytes ?? 0,
-          uptimeSeconds: Math.floor((Date.now() - node.connectedSince) / 1000),
+          // 0 = not told, like the other figures of a process row.
+          uptimeSeconds:
+            node.connectedSince === null
+              ? 0
+              : Math.floor((Date.now() - node.connectedSince) / 1000),
           services: mainProcessServices,
         }
     const childProcesses = isolatedProcesses.map((p) => {
@@ -650,7 +654,7 @@ async function computeTopologyInternal(
       isOnline: node.isOnline !== false,
       cpuPercent: node.status?.cpuPercent ?? null,
       memoryPercent: node.status?.memoryPercent ?? null,
-      uptime: Date.now() - node.connectedSince,
+      uptime: node.connectedSince === null ? null : Date.now() - node.connectedSince,
       // Fix (was hardcoded `new Date().toISOString()` — always "now", a bug
       // even for online nodes): report the persisted `lastActive` when we have
       // it, falling back to now only for a node with no history row yet.
@@ -917,7 +921,7 @@ export function buildNodesProvider(
       const hubMap = new Map(hubAddons.map((a) => [a.manifest.id, a]))
 
       const nodes = await agentRegistry.listNodes()
-      const remoteNodes = nodes.filter((n) => !n.isHub && n.connectedSince > 0)
+      const remoteNodes = nodes.filter((n) => !n.isHub)
 
       const remoteStatuses = await Promise.all(
         remoteNodes.map(async (node) => {

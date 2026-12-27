@@ -130,12 +130,11 @@ function getLocalIps(): string[] {
 
 /**
  * Resolve a promise but never block longer than `ms` — on timeout, resolve to
- * `fallback`. `$agent.status`/`$agent.health` MUST always answer promptly: the
- * hub drops a node from `nodes.topology` whenever `$agent.status` times out, so
- * a status RPC that hangs on a transiently-unavailable metrics provider (e.g.
- * mid-reload) makes the agent silently vanish from the cluster. Bounding the
- * metrics fetch keeps the node visible with a degraded (zeroed) metrics block
- * instead of disappearing.
+ * `fallback`. `$agent.status`/`$agent.health` MUST always answer promptly: when
+ * `$agent.status` times out the hub keeps the node listed as online, but knows
+ * none of its figures. Bounding the metrics fetch means a metrics provider that
+ * is briefly away (e.g. mid-reload) costs only the measurements, not the rest of
+ * what the status tells.
  */
 async function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined

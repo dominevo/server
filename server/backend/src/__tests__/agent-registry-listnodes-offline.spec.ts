@@ -126,6 +126,8 @@ describe('AgentRegistryService.listNodes() — offline nodes', () => {
       unreported: true,
       info: { hostname: 'slow-host' },
       status: { cpuPercent: null, memoryPercent: null },
+      // Not "now": that would read as a node that just started.
+      connectedSince: null,
     })
     // What it is was not learned: its last-known row is not overwritten with blanks.
     const snapshot = vi.fn(async () => undefined)

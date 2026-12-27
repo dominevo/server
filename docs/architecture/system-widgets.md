@@ -70,7 +70,7 @@ No call wakes a device or walks the recordings.
 | --- | --- |
 | Devices | the state the hub mirrors (`fleet-snapshot.ts`) |
 | Since when, updates, nodes down | `notification-rules.getStandingState`, the ledgers of the notifications |
-| CPU, memory, temperature | the mirror of the `metrics.node-resources-snapshot` event; older than 150 s is not known |
+| CPU, memory, temperature | the mirror of the `metrics.node-resources-snapshot` event; older than 150 s is not known. CPU is the mean of the last five minutes, in the summaries and in a `node-metric` value alike |
 | Analysis | `pipeline-runner.getLocalLoad`, asked of each node by itself: one that hangs or fails is counted in `unread` and the two numbers are without it. `camerasAnalysed` counts the cameras attached now: one that waits for motion is not among them |
 | Cameras, footage | `recording-archive.getFleetState`, from the recorder's memory and ledger |
 | Space | the capacity on `StorageLocation`; `volumeId` tells two locations on one disk apart from two disks |
