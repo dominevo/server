@@ -16295,7 +16295,8 @@
       "device-card": "Device card",
       "auto-list": "Automatic list",
       "computed-value": "Computed value",
-      "battery": "Battery"
+      "battery": "Battery",
+      "weather": "Weather"
     },
     "tile": {
       "device": "Device",
@@ -16477,6 +16478,10 @@
           "title": "Battery",
           "description": "How full it is, and whether it is charging",
           "pick": "The battery of which device?"
+        },
+        "weather": {
+          "title": "Weather",
+          "description": "The weather now, the next rain and the next hours"
         }
       },
       "settings": {
@@ -16883,6 +16888,29 @@
       "dayOf": "{{word}} in 24 hours, {{span}}",
       "span": "{{low}} to {{high}}",
       "nothing": "Nothing recorded in the last 24 hours"
+    },
+    "weather": {
+      "rainFrom": "rain from {{time}}",
+      "snowFrom": "snow from {{time}}",
+      "rainNow": "rain now",
+      "snowNow": "snow now",
+      "rainUntil": "rain until {{time}}",
+      "snowUntil": "snow until {{time}}",
+      "old": "Forecast from {{hours}} hours ago",
+      "noHours": "This source gives no hours.",
+      "denied": "Your role does not have the weather.",
+      "homeNotSet": "The position of the home is not set.",
+      "placeRemoved": "This place was removed. Choose another one in the settings of the widget.",
+      "placeNotYours": "This place is not visible to you.",
+      "homeUnread": "The position of the home could not be read.",
+      "notYet": "There is no forecast for this place yet.",
+      "place": "Place",
+      "home": "Home",
+      "mine": "{{name}} (only you see it)",
+      "placeHelp": "A place of your own stays yours: anyone else who opens this dashboard sees neither its name nor its weather.",
+      "placesUnread": "The places could not be read.",
+      "notSeen": "A place you cannot see",
+      "kept": "The place already chosen"
     }
   },
   "apps": {

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a large control keeps every button of the small one: the remote of a TV, the oscillation of a fan, and the power and modes of a thermostat
 - Dashboards: a large alarm lights the mode the alarm is really in, also for vacation and custom bypass
 - Dashboards: a large reading shows the value of a sensor with its last 24 hours, the lowest and the highest; a battery widget shows how full a device is and whether it charges
+- A dashboard can show the weather of a place: the sky now, when it will rain, and the next hours.
 
 ### Fixed
 

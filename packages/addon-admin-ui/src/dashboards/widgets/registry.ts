@@ -17,6 +17,7 @@ import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
 import { SensorChartWidget } from './SensorChartWidget'
+import { WeatherWidget } from './WeatherWidget'
 import type { SizedWidgetProps } from './widget-props'
 
 export interface CoreWidgetDefinition {
@@ -163,6 +164,17 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
     defaultSize: size(4, 3),
     configSchema: z.object({ ...TITLE, calendarIds: z.array(z.string()).optional() }),
+  },
+  weather: {
+    component: WeatherWidget,
+    devices: 'none',
+    usualTap: 'own',
+    named: true,
+    icon: 'widget',
+    sizes: [size(4, 2), size(6, 2)],
+    defaultSize: size(4, 2),
+    // The id of the place, never its name: one of somebody's own is theirs only.
+    configSchema: z.object({ ...TITLE, placeId: z.string().optional() }),
   },
   clock: {
     component: ClockWidget,

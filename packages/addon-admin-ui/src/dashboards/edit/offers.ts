@@ -9,6 +9,7 @@ import {
   Cctv,
   ChartLine,
   Clock,
+  CloudSun,
   LayoutPanelTop,
   Lightbulb,
   ListFilter,
@@ -106,6 +107,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
   { source: 'core', id: 'auto-list', icon: ListFilter, adminOnly: true },
   { source: 'core', id: 'computed-value', icon: Calculator, adminOnly: true },
   { source: 'core', id: 'agenda', icon: CalendarDays },
+  { source: 'core', id: 'weather', icon: CloudSun },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
 ]
