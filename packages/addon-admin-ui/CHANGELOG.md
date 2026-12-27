@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.196] - 2026-12-27
+
 ### Changed
 
 - Dashboards: a widget for the lights of a room, with how many are on, one button and one brightness for all of them; the room shows as loading until every light of it is read
