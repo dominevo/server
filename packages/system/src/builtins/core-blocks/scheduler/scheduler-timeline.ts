@@ -20,6 +20,7 @@ import {
   type SiteModesReading,
   siteWithModes,
   siteWithPhase,
+  type StepConditionResult,
 } from '@dominevo/types'
 
 /** `localDate` moved by `days`. */
@@ -92,8 +93,13 @@ export function windowAt(entries: readonly TimelineEntry[], t: number): Timeline
   return found !== null && t < found.until ? found : null
 }
 
-/** Is a `when` state tree true right now? `undefined` (no tree) is true. */
-export type StateTruth = (when: AutomationWhen | undefined) => boolean
+/** What a `when` state tree is right now. `undefined` (no tree) is true. Only `'true'` lets anything act. */
+export type StateTruth = (when: AutomationWhen | undefined) => StepConditionResult
+
+/** The words for a tree that did not let something act. */
+export function untrueWords(result: StepConditionResult): 'false' | 'not known' {
+  return result === 'unknown' ? 'not known' : 'false'
+}
 
 export type ProfileState =
   | 'in-force'
@@ -109,16 +115,17 @@ export function profileState(
   scheduler: Scheduler,
   profile: SchedulerProfile,
   localDate: string,
-  isTrue: StateTruth,
+  truth: StateTruth,
 ): ProfileState {
   if (!scheduler.enabled) return 'scheduler-disabled'
-  if (!isTrue(scheduler.activeWhen)) return 'scheduler-inactive'
+  if (truth(scheduler.activeWhen) !== 'true') return 'scheduler-inactive'
   if (!profile.enabled) return 'profile-disabled'
   if (!profile.days.includes(weekdayOfLocalDate(localDate))) return 'not-today'
-  if (!isTrue(profile.activeWhen)) return 'profile-inactive'
+  if (truth(profile.activeWhen) !== 'true') return 'profile-inactive'
   const earlier = scheduler.profiles.slice(0, scheduler.profiles.indexOf(profile))
   const shadowing = earlier.some(
-    (p) => p.enabled && p.days.includes(weekdayOfLocalDate(localDate)) && isTrue(p.activeWhen),
+    (p) =>
+      p.enabled && p.days.includes(weekdayOfLocalDate(localDate)) && truth(p.activeWhen) === 'true',
   )
   return shadowing ? 'shadowed' : 'in-force'
 }
@@ -135,19 +142,20 @@ export type ProfileSelection =
 export function selectProfile(
   scheduler: Scheduler,
   localDate: string,
-  isTrue: StateTruth,
+  truth: StateTruth,
 ): ProfileSelection {
   if (!scheduler.enabled) return { profile: null, idleReason: 'the scheduler is switched off' }
-  if (!isTrue(scheduler.activeWhen)) {
+  const active = truth(scheduler.activeWhen)
+  if (active !== 'true') {
     return {
       profile: null,
-      idleReason: 'the scheduler is not active (its condition is false)',
+      idleReason: `the scheduler is not active (its condition is ${untrueWords(active)})`,
     }
   }
   const weekday = weekdayOfLocalDate(localDate)
   for (const profile of scheduler.profiles) {
     if (!profile.enabled || !profile.days.includes(weekday)) continue
-    if (!isTrue(profile.activeWhen)) continue
+    if (truth(profile.activeWhen) !== 'true') continue
     return { profile, idleReason: null }
   }
   return { profile: null, idleReason: `no profile is in force on ${weekday}` }

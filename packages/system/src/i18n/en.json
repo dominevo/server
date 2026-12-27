@@ -732,6 +732,8 @@
   "personalDevicesAddon.positionAccess.denied": "Off. The phone does not let the app use its position. Allow it in the phone settings.",
   "personalDevicesAddon.positionAccess.notDetermined": "Off. The app has not asked for the position yet: open it on the phone and allow it.",
   "personalDevicesAddon.positionAccess.approximate": "Off. The phone gives the app only an approximate position, which can be kilometres away.",
+  "manifest.services.name": "Services",
+  "manifest.services.description": "The one place to read what every add-on knows beyond the devices (`service-source`), with one set of access checks.",
   "manifest.app-rules.name": "App Rules",
   "manifest.app-rules.description": "The one place to read and change the notification rules every add-on offers (`notification-source`), with one set of access checks.",
   "calendars.rules.digest.label": "Calendar digest",

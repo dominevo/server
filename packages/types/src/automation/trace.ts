@@ -45,8 +45,9 @@ export const AutomationRunOutcomeSchema = z.enum([
 ])
 export type AutomationRunOutcome = z.infer<typeof AutomationRunOutcomeSchema>
 
-/** `not-evaluated` = a short-circuit never reached the node. */
-export const TraceNodeOutcomeSchema = z.enum(['pass', 'fail', 'not-evaluated'])
+/** `unknown` = a value it needs could not be read, so it is neither true nor false (D1287).
+ *  `not-evaluated` = a short-circuit never reached the node. */
+export const TraceNodeOutcomeSchema = z.enum(['pass', 'fail', 'unknown', 'not-evaluated'])
 export type TraceNodeOutcome = z.infer<typeof TraceNodeOutcomeSchema>
 
 export const AutomationTriggerTraceSchema = z.object({

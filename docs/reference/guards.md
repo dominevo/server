@@ -4,12 +4,12 @@
 
 # Guards
 
-298 repository guards: 293 in `scripts/`,
+299 repository guards: 294 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (283)
+## Enforced by CI checks (284)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -251,6 +251,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-seal-authority.ts` | Seal-authority guard — a seal is a CLAIM OF COMPLETENESS, and only a party that could KNOW the hour is complete may write one (D521). |
 | `scripts/check-secret-fields-declared.ts` | Every credential-named config field is DECLARED secret by its schema (D783). |
 | `scripts/check-secret-files-owner-only.ts` | A secret-bearing file is restricted to its owner through ONE helper. |
+| `scripts/check-service-source-one-reader.ts` | GUARD: only the `services` door reads `service-source` (D1286). |
 | `scripts/check-session-jwt-single-mint.ts` | D712 guard — a session JWT is signed in ONE place. |
 | `scripts/check-settings-help-length.ts` | Provider settings help-text guard — a settings field explains only what an operator cannot read off its label. |
 | `scripts/check-settings-key-has-reader.ts` | Settings-key guard — a form must not offer a knob that writes a store NOBODY READS. |

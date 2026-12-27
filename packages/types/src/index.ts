@@ -1372,6 +1372,7 @@ export type {
   UnitWarning,
   UnitsNormalized,
 } from './automation/index.js'
+export * from './service/index.js'
 export * from './automation/action.js'
 export * from './automation/numeric-input.js'
 export * from './automation/action-target.js'

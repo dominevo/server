@@ -530,6 +530,7 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'system',
     'Season or holiday changed',
   ),
+  [EventCategory.ServiceChanged]: e(EventCategory.ServiceChanged, 'system', 'Service data changed'),
   [EventCategory.AutomationRunRequested]: e(
     EventCategory.AutomationRunRequested,
     'system',

@@ -248,6 +248,22 @@ describe('traceView', () => {
     expect(view.when.tone).toBe('fail')
     expect(view.thenBlock.tone).toBe('idle')
   })
+
+  it('a tree that is not known refused the run: red, with what could not be read', () => {
+    const view = traceView({
+      ...BASE,
+      outcome: 'skipped-conditions',
+      conditions: [
+        {
+          path: 'when',
+          kind: 'all',
+          outcome: 'unknown',
+          reason: 'when.1 is not known → not known',
+        },
+      ],
+    })
+    expect(view.when).toEqual({ tone: 'fail', reason: 'when.1 is not known → not known' })
+  })
 })
 
 describe('traceDetails', () => {

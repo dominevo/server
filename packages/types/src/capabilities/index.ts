@@ -118,6 +118,44 @@ export {
   SaveAppRuleInputSchema,
   appRulesCapability,
 } from './app-rules.cap.js'
+export {
+  ServiceRunAnswerSchema,
+  serviceSourceCapability,
+  ServiceSourceItemsSchema,
+  SourceListAnswerSchema,
+  SourceListRefSchema,
+  SourceServiceItemSchema,
+  SourceValueAnswerSchema,
+  SourceValueRefSchema,
+} from './service-source.cap.js'
+export type {
+  IServiceSourceProvider,
+  ServiceRunAnswer,
+  ServiceSourceItems,
+  SourceListAnswer,
+  SourceListRef,
+  SourceServiceItem,
+  SourceValueAnswer,
+  SourceValueRef,
+} from './service-source.cap.js'
+export {
+  ServiceCatalogSchema,
+  ServiceItemsAnswerSchema,
+  ServiceItemSchema,
+  ServiceRunRefusalSchema,
+  ServiceRunResultSchema,
+  servicesCapability,
+  ServiceUsageSchema,
+} from './services.cap.js'
+export type {
+  IServicesProvider,
+  ServiceCatalog,
+  ServiceItem,
+  ServiceItemsAnswer,
+  ServiceRunRefusal,
+  ServiceRunResult,
+  ServiceUsage,
+} from './services.cap.js'
 export type {
   IJobSourceProvider,
   JobFailure,
@@ -5518,6 +5556,8 @@ import type { accessoriesCapability } from './accessories.cap.js'
 import type { addonPagesCapability } from './addon-pages.cap.js'
 import type { addonPagesSourceCapability } from './addon-pages-source.cap.js'
 import type { appRulesCapability } from './app-rules.cap.js'
+import type { serviceSourceCapability } from './service-source.cap.js'
+import type { servicesCapability } from './services.cap.js'
 import type { appSourceCapability } from './app-source.cap.js'
 import type { appsCapability } from './apps.cap.js'
 import type { jobSourceCapability } from './job-source.cap.js'
@@ -5841,6 +5881,8 @@ type AnyCapability =
   | typeof addonPagesCapability
   | typeof addonPagesSourceCapability
   | typeof appRulesCapability
+  | typeof serviceSourceCapability
+  | typeof servicesCapability
   | typeof appSourceCapability
   | typeof appsCapability
   | typeof jobSourceCapability

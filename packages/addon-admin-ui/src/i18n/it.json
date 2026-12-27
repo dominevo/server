@@ -14524,7 +14524,8 @@
       "stepFailed": "Questo passo e fallito",
       "stepGuard": "Condizione",
       "runFailed": "L'esecuzione e fallita",
-      "outcomeSuperseded": "Sostituita da una nuova esecuzione"
+      "outcomeSuperseded": "Sostituita da una nuova esecuzione",
+      "nodeUnknown": "Non nota"
     },
     "scope": {
       "className": "cosa ha visto",

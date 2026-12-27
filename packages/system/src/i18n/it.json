@@ -732,6 +732,8 @@
   "personalDevicesAddon.positionAccess.denied": "Non attiva. Il telefono non permette all'app di usare la posizione. Consentilo nelle impostazioni del telefono.",
   "personalDevicesAddon.positionAccess.notDetermined": "Non attiva. L'app non ha ancora chiesto la posizione: aprila sul telefono e consentila.",
   "personalDevicesAddon.positionAccess.approximate": "Non attiva. Il telefono dà all'app solo una posizione approssimativa, che può essere lontana chilometri.",
+  "manifest.services.name": "Servizi",
+  "manifest.services.description": "L'unico punto da cui leggere ciò che ogni add-on sa oltre ai dispositivi (`service-source`), con un solo controllo degli accessi.",
   "manifest.app-rules.name": "Regole delle app",
   "manifest.app-rules.description": "L'unico punto in cui leggere e modificare le regole di notifica offerte da ogni componente aggiuntivo (`notification-source`), con un solo insieme di controlli di accesso.",
   "calendars.rules.digest.label": "Riepilogo del calendario",

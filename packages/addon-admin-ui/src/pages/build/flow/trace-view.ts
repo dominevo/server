@@ -70,8 +70,8 @@ function stepsOf(trace: AutomationRunTrace): readonly StepView[] {
 
 /**
  * The When block: the event that fired, then the whole tree asked at that
- * instant. A fired event inside a tree that is false is the run the tree
- * refused, and reads red with the tree's own reason.
+ * instant. A fired event inside a tree that is false, or not known, is the run
+ * the tree refused, and reads red with the tree's own reason.
  */
 function whenView(trace: AutomationRunTrace): BlockView {
   const triggerTone: BlockTone = trace.trigger.outcome === 'pass' ? 'pass' : 'fail'
@@ -80,7 +80,7 @@ function whenView(trace: AutomationRunTrace): BlockView {
   if (triggerTone === 'fail' || root === undefined) {
     return { tone: triggerTone, reason: triggerReason }
   }
-  if (root.outcome === 'fail')
+  if (root.outcome === 'fail' || root.outcome === 'unknown')
     return { tone: 'fail', reason: nonEmpty(root.reason) ?? triggerReason }
   return { tone: root.outcome === 'pass' ? 'pass' : 'idle', reason: triggerReason }
 }

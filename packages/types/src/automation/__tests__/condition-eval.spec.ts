@@ -70,18 +70,21 @@ describe('the traced evaluation', () => {
     ])
   })
 
-  it('an unknown value is false with a reason, never a throw and never true', () => {
+  it('an unread value is not known, with a reason: never a throw and never a pass', () => {
     const l = leaf(1, 'tank', 'gte', 1)
     const r = evaluateConditionTree(l, mirrorWith(l, {}), 0)
     expect(r.pass).toBe(false)
-    expect(r.nodes[0]?.reason).toBe('tank value unknown → fail')
+    expect(r.nodes[0]?.reason).toBe('tank is not known')
+    expect(r.unknown).toBe(true)
     expect(r.nodes[0]?.observed).toBeNull()
   })
 
   it('no condition tree passes with no nodes', () => {
     expect(evaluateConditionTree(undefined, new ConditionMirror([]), 0)).toEqual({
       pass: true,
+      result: 'true',
       unknown: false,
+      observedFalse: false,
       nodes: [],
     })
   })
@@ -95,7 +98,7 @@ describe('the traced evaluation', () => {
       },
     }
     const m = new ConditionMirror(collectMirrorSources(expr))
-    expect(evaluateConditionTree(expr, m, 0).nodes[0]?.reason).toBe('outdoor value unknown → fail')
+    expect(evaluateConditionTree(expr, m, 0).nodes[0]?.reason).toBe('outdoor is not known')
   })
 })
 

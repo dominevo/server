@@ -357,6 +357,8 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'resync',
   'sceneMonitor',
   'schedulers',
+  'serviceSource',
+  'services',
   'smtpProvider',
   'snapshot',
   'streamBroker',

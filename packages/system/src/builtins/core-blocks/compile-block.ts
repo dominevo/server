@@ -195,9 +195,13 @@ let typesLocation: TypesLocation | undefined
 
 /**
  * Bump when the bundling rules change (what is inlined, what is redirected, the
- * guard): a build stamped with an older revision is recompiled, never reused.
+ * guard), or when stored automations must take a new behaviour of the library a
+ * bundle inlines whatever the types version says: a build stamped with an older
+ * revision is recompiled at the next start, never reused.
+ *
+ * 2: conditions are true, false or not known (D1287).
  */
-export const BLOCK_COMPILER_REVISION = 1
+export const BLOCK_COMPILER_REVISION = 2
 
 /**
  * What a compiled block depends on besides its own source: the bundling rules and

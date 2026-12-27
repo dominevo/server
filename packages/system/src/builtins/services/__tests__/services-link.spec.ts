@@ -1,0 +1,49 @@
+/**
+ * An add-on reads the house through `ctx.api`: the real refusal link of its call chain
+ * (`callerRequiredLink`), then the door. Calling the door by hand would prove nothing here.
+ */
+import { createTRPCUntypedClient, type TRPCLink } from '@trpc/client'
+import type { AnyRouter } from '@trpc/server'
+import { describe, expect, it, vi } from 'vitest'
+import { callerRequiredLink } from '../../../kernel/moleculer/caller-required-link.js'
+import { localProviderLink } from '../../../kernel/moleculer/trpc-links.js'
+import { openDoor } from './door-world.js'
+
+function addonApi() {
+  const world = openDoor()
+  const warn = vi.fn()
+  const links: Array<TRPCLink<AnyRouter>> = [
+    callerRequiredLink({ addonId: 'core-blocks', logger: () => ({ warn }) }),
+    localProviderLink({ getByName: (cap: string) => (cap === 'services' ? world.door : null) }),
+  ]
+  return { ...world, warn, client: createTRPCUntypedClient({ links }) }
+}
+
+const level = (item: string) => ({ service: 'tides', item, value: 'level' })
+
+describe('services through the call of an add-on', () => {
+  it('reads the items of the house and of nobody else', async () => {
+    const { client, warn } = addonApi()
+    const refs = [level('house-1'), level('anna-1'), level('root-1')]
+    expect(await client.query('services.read', { refs })).toMatchObject({
+      answers: [{ value: 2 }, { reason: 'not-visible' }, { reason: 'not-visible' }],
+    })
+    expect(await client.query('services.listItems', { service: 'tides' })).toMatchObject({
+      items: [{ id: 'house-1' }],
+    })
+    const ref = { service: 'tides', item: 'house-1', list: 'next' }
+    expect(await client.query('services.readList', { ref })).toMatchObject({ rows: [] })
+    expect(await client.query('services.describe', {})).toMatchObject({
+      services: [{ id: 'tides' }],
+      unavailable: [],
+    })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('runs nothing', async () => {
+    const { client, calls } = addonApi()
+    const input = { service: 'tides', item: 'house-1', actionId: 'mark', args: { level: 1 } }
+    await expect(client.mutation('services.run', input)).rejects.toThrow(/needs a user session/)
+    expect(calls).toEqual([])
+  })
+})

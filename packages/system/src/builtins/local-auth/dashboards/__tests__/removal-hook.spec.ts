@@ -123,7 +123,7 @@ describe('dashboardRemovalHook', () => {
     })
     const spec = {
       ...tile('widget01', KEPT),
-      visible: { when: all(locked(GONE), locked(KEPT)) },
+      visible: { when: any(locked(GONE), locked(KEPT)) },
     }
     const id = await make(w, ALICE, doc('Mine', [spec]))
     const verdictNow = async () => {

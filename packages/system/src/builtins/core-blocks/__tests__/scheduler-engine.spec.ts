@@ -310,6 +310,39 @@ describe('scheduler engine — edges and the queue', () => {
     expect(w.calls).toHaveLength(0)
   })
 
+  it('a NOT over a state nobody read is not known: the point does not act, and says so (D1287)', async () => {
+    const unread: AutomationWhen = {
+      kind: 'not',
+      child: {
+        kind: 'device-is',
+        deviceId: 9,
+        cap: 'switch',
+        fieldPath: 'on',
+        operator: 'eq',
+        value: true,
+      },
+    }
+    const w = await harness({ start: MIDNIGHT, devices: [{ id: 1 }] })
+    await w.create(
+      scheduler([profile([point('a', 8, 0, 'edge', [turn(true, 1)], { conditions: unread })])]),
+    )
+    const gated = await w.create({
+      ...scheduler([profile([point('b', 9, 0, 'edge', [turn(true, 1)])])]),
+      activeWhen: unread,
+    })
+    await w.engine.start()
+    await w.advanceTo(h(10))
+    expect(w.calls).toHaveLength(0)
+    expect(w.outcomes(gated)).toEqual(['inactive'])
+    expect(w.seen.map((s) => s.trace.trigger.reason)).toEqual([
+      'skipped — the point conditions are not known',
+      'skipped — the scheduler is not active (its condition is not known)',
+    ])
+    await w.manual(9, 'switch', { on: false })
+    await w.advanceTo(h(32, 30))
+    expect(w.calls).toHaveLength(1)
+  })
+
   it('catches up an edge missed during downtime when it is under maxLateMs', async () => {
     const w = await harness({ start: MIDNIGHT, devices: [{ id: 1 }] })
     await w.create(

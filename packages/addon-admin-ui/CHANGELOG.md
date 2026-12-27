@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The weather forecast methods have their place in the API explorer.
+- The run of an automation shows "Not known" on a condition whose value could not be read, instead of "Failed".
 
 ## [0.1.188] - 2026-12-26
 

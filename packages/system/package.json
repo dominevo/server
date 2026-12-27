@@ -655,6 +655,21 @@
         ]
       },
       {
+        "id": "services",
+        "category": "system",
+        "name": "Services",
+        "icon": "assets/services/icon.svg",
+        "color": "#4f46e5",
+        "description": "The one place to read what every add-on knows beyond the devices (`service-source`), with one set of access checks.",
+        "entry": "./dist/builtins/services/index.js",
+        "protected": true,
+        "capabilities": [
+          {
+            "name": "services"
+          }
+        ]
+      },
+      {
         "id": "apps-aggregator",
         "category": "system",
         "name": "Apps Aggregator",

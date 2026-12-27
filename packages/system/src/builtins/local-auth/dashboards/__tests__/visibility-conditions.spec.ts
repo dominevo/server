@@ -96,6 +96,43 @@ describe('judging a visibility condition', () => {
     ])
   })
 
+  it('what is known decides beside a state that is not, whatever the order (D1287)', async () => {
+    const w = await world({ rights: RIGHTS, conditionReads: gateOpen() })
+    const lamp = gateIs('on', LAMP)
+    const answers = await verdicts(
+      w,
+      ALICE,
+      { kind: 'all', children: [lamp, gateIs('locked')] },
+      { kind: 'any', children: [lamp, gateIs('unlocked')] },
+      { kind: 'any', children: [lamp, gateIs('locked')] },
+    )
+    expect(answers).toEqual(['hidden', 'shown', 'unknown'])
+  })
+
+  it('a number the device says it has no value for hides, one that was not read shows (D1287)', async () => {
+    const brighter: AutomationWhen = {
+      kind: 'device-is',
+      deviceId: LAMP,
+      cap: 'brightness',
+      fieldPath: 'level',
+      operator: 'gt',
+      value: 20,
+    }
+    const saying = async (slice: object) => {
+      const reads = gateOpen({
+        slice: async () => slice,
+        offered: async () => offering(['brightness', 'level']),
+      })
+      const w = await world({ rights: RIGHTS, conditionReads: reads })
+      const lit: AutomationWhen = { ...brighter, operator: 'ne', value: 0 }
+      return verdicts(w, ALICE, brighter, { kind: 'not', child: brighter }, lit)
+    }
+    // "is not 0" does not hide a widget because the number went empty
+    expect(await saying({ level: null })).toEqual(['hidden', 'unknown', 'unknown'])
+    expect(await saying({})).toEqual(['unknown', 'unknown', 'unknown'])
+    expect(await saying({ level: 80 })).toEqual(['shown', 'hidden', 'shown'])
+  })
+
   it('a read that fails, or a site that cannot be read, costs only its own conditions', async () => {
     const reads = gateOpen({
       slice: async (deviceId) => {

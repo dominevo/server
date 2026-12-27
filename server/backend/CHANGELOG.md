@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Weather forecast for home, for places an administrator adds for the house and for those each person saves, from a built-in source that needs no key. Phone and watch widgets can read it.
 - Deleting a user also removes the weather places they saved.
+- A condition that cannot be read is now "not known" instead of false, in every automation and scheduler, the ones you already have included: "NOT (the door is closed)" no longer counts as true while the door cannot be read, so the automation does not run, and its run list says what was not known. Active after the update, nothing to save again.
+- "Is different from" a number or an on/off value no longer counts as true while the device says it has no value, so an automation that ran for that no longer does. It does not count as false either: the same value coming back does not start the automation again.
+- "Else" no longer runs when a number or an on/off value of the condition is empty: neither side runs, and the run says why.
+- A loop ends, and its run says why, when a number or an on/off value of its condition is empty; it used to go on.
+- "Any of" is true as soon as one part that can be read is true, and "all of" is false as soon as one is false, whatever the order of the parts; one that could not be read could stop the whole rule.
+- The condition of a dashboard widget follows the same rules: the widget is hidden when what can be read already says no, and still shown when nobody can say. A condition that needs a number the device has no value for hides it, unless it says NOT or "is different from".
+- A "for 10 minutes" in a condition no longer counts the time in which the value could not be read: it goes on from where it was when the value is back.
+- The hub has one place to read what add-ons know beyond the devices, with the access checks in it. No add-on offers anything there yet, so nothing changes on screen
 
 ## [0.1.230] - 2026-12-26
 

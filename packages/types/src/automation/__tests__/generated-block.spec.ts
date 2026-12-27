@@ -3,7 +3,7 @@
  * The generated block, RUN against a fake ctx. The string assertions in
  * codegen.spec.ts say what the source contains; these say what it DOES.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
@@ -29,6 +29,7 @@ import {
   AutomationRecipeSchema,
   type LegacyAutomationRecipe,
 } from '../recipe.js'
+import type { AutomationWhen } from '../when.js'
 
 /** What a fixture may be written as: the new tree, or the old shape the schema converts. */
 type RecipeInput = LegacyAutomationRecipe | AutomationRecipe
@@ -107,7 +108,10 @@ function sharedShimUrl(): Promise<string> {
 }
 
 async function load(input: RecipeInput, name = 'Test automation'): Promise<BlockFn> {
-  const source = generateAutomationBlock({ name, recipe: AutomationRecipeSchema.parse(input) })
+  return loadSource(generateAutomationBlock({ name, recipe: AutomationRecipeSchema.parse(input) }))
+}
+
+async function loadSource(source: string): Promise<BlockFn> {
   const shim = await sharedShimUrl()
   const bundled = await build({
     stdin: { contents: source, loader: 'ts', resolveDir: HERE, sourcefile: 'generated.ts' },
@@ -774,7 +778,7 @@ describe('conditions read the mirror, not the hub', () => {
     actions: [SIREN],
   }
 
-  it('unknown mirror value => false, logged with the device tag, traced with its reason', async () => {
+  it('a value the mirror does not hold is not known: no run, logged with the device tag, traced', async () => {
     const h = start(await load(gate), { failSliceReads: true })
     await settle()
     h.emit('motion.on-motion-changed', {})
@@ -785,13 +789,54 @@ describe('conditions read the mirror, not the hub', () => {
     expect(t).toMatchObject({ outcome: 'skipped-conditions' })
     expect(t?.conditions.find((n) => n.kind === 'device-is')).toMatchObject({
       path: 'when.1',
-      outcome: 'fail',
-      reason: 'bowl value unknown → fail',
+      outcome: 'unknown',
+      reason: 'bowl is not known',
       observed: null,
     })
     expect(
       h.logs.some((l) => l.level === 'warn' && JSON.stringify(l.meta).includes('"deviceId":3')),
     ).toBe(true)
+  })
+
+  it('a NOT over a value that cannot be read does not run (D1287), and runs once it is read', async () => {
+    const h = start(
+      await load({
+        when: {
+          kind: 'all',
+          children: [
+            MOTION,
+            {
+              kind: 'not',
+              child: {
+                kind: 'device-is',
+                deviceId: 3,
+                cap: 'sensor',
+                fieldPath: 'bowl',
+                operator: 'gte',
+                value: 5,
+              },
+            },
+          ],
+        },
+        actions: [SIREN],
+      }),
+      { failSliceReads: true },
+    )
+    await settle()
+    h.emit('motion.on-motion-changed', {})
+    await settle(5_000)
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()[0]).toMatchObject({ outcome: 'skipped-conditions' })
+    expect(h.traces()[0]?.conditions.map((n) => [n.path, n.outcome])).toEqual([
+      ['when', 'unknown'],
+      ['when.0', 'pass'],
+      ['when.1', 'unknown'],
+      ['when.1.0', 'unknown'],
+    ])
+    h.emit('device.state-changed', { deviceId: 3, capName: 'sensor', slice: { bowl: 1 } }, 3)
+    h.emit('motion.on-motion-changed', {})
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
   })
 
   it('fire time does no read: the value comes from the fill, then from a state-changed event', async () => {
@@ -1386,6 +1431,168 @@ describe('one when tree: an instant is an event, the rest is state', () => {
     const h = start(await load(bothNow), { failSliceReads: true })
     await settle(5_000)
     expect(h.mutate).not.toHaveBeenCalled()
+  })
+
+  it('rule 2: what is known can make the tree true beside a state that is not, and true → not known → true is not a second fire (D1287)', async () => {
+    const h = start(
+      await load({ when: { kind: 'any', children: [lightOnNow, doorOpenNow] }, actions: [SIREN] }),
+      { slices: { '3|contact': { open: false }, '5|switch': { on: false } } },
+    )
+    await settle()
+    // the light stops saying whether it is on, then the door opens
+    h.emit('device.state-changed', { deviceId: 5, capName: 'switch', slice: {} }, 5)
+    doorEvent(h)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    h.emit('device.state-changed', { deviceId: 3, capName: 'contact', slice: {} }, 3)
+    await settle()
+    doorEvent(h)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('rule 2: a device that answers "no value" arms the edge again, an unread field does not', async () => {
+    const h = start(
+      await load({
+        when: {
+          kind: 'device-is',
+          deviceId: 7,
+          cap: 'media-player',
+          fieldPath: 'duration',
+          operator: 'gt',
+          value: 600,
+        },
+        actions: [SIREN],
+      }),
+      { slices: { '7|media-player': { duration: null } } },
+    )
+    await settle()
+    const says = async (slice: object) => {
+      h.emit('device.state-changed', { deviceId: 7, capName: 'media-player', slice }, 7)
+      await settle()
+    }
+    await says({ duration: 7200 })
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    await says({ duration: null })
+    await says({ duration: 7200 })
+    expect(h.mutate).toHaveBeenCalledTimes(2)
+    await says({})
+    await says({ duration: 7200 })
+    expect(h.mutate).toHaveBeenCalledTimes(2)
+  })
+})
+
+/**
+ * An automation in a home keeps the source it was saved with, and its node compiles that source with
+ * the evaluator of today. So each of these runs twice: a source written before D1287 (the fixture
+ * says what it is), and the same tree generated now.
+ */
+describe('a tree of states, stored before D1287 and generated now', () => {
+  const MIN = 60_000
+  const AT = '7|media-player'
+  const duration = {
+    kind: 'device-is',
+    deviceId: 7,
+    cap: 'media-player',
+    fieldPath: 'duration',
+    operator: 'gt',
+    value: 600,
+  } as const satisfies AutomationWhen
+  const notZero = { ...duration, operator: 'ne', value: 0 } as const satisfies AutomationWhen
+  const TEN_MINUTES = { ms: 10 * MIN, mode: 'held' } as const
+  const STORED = readFileSync(path.join(HERE, 'fixtures', 'stored-block-before-d1287.txt'), 'utf8')
+
+  /** The stored source with another tree: the two places where that generator wrote it. */
+  function storedSource(when: AutomationWhen, hasHold: boolean): string {
+    const tree = /"when": \{[\s\S]*?\n {2}\},/
+    const flag = 'const HAS_HOLD = false'
+    expect(STORED).toMatch(tree)
+    expect(STORED).toContain(flag)
+    return STORED.replace(tree, `"when": ${JSON.stringify(when)},`).replace(
+      flag,
+      `const HAS_HOLD = ${String(hasHold)}`,
+    )
+  }
+
+  const SOURCES = {
+    stored: (when: AutomationWhen, hasHold: boolean) => loadSource(storedSource(when, hasHold)),
+    generated: (when: AutomationWhen) => load({ when, actions: [SIREN] }),
+  } as const
+
+  /** Runs the block; `says` reports the device's duration (`{}`: the field is not there). */
+  async function running(
+    source: keyof typeof SOURCES,
+    when: AutomationWhen,
+    first: object,
+    hasHold = false,
+  ) {
+    const slices: Record<string, object> = { [AT]: first }
+    const h = start(await SOURCES[source](when, hasHold), { slices })
+    await settle()
+    const says = async (slice: object, thenMinutes = 0): Promise<number> => {
+      slices[AT] = slice
+      h.emit('device.state-changed', { deviceId: 7, capName: 'media-player', slice }, 7)
+      await settle(thenMinutes * MIN)
+      return h.mutate.mock.calls.length
+    }
+    return says
+  }
+  const v = (value: number | null) => ({ duration: value })
+
+  it('the stored source is the old one: it leaves the edge alone on `unknown` and asks nothing else', () => {
+    expect(STORED).toContain('    if (evaluation.unknown) return\n')
+  })
+
+  describe.each(['stored', 'generated'] as const)('%s', (source) => {
+    it('"no value" arms the edge again, an unread field leaves it alone', async () => {
+      const says = await running(source, duration, v(null))
+      expect(await says(v(7200))).toBe(1)
+      expect(await says(v(null))).toBe(1)
+      expect(await says(v(7200))).toBe(2)
+      expect(await says({})).toBe(2)
+      expect(await says(v(7200))).toBe(2)
+    })
+
+    it('a NOT over an unread or an empty field does not fire, and fires once it is read', async () => {
+      const says = await running(source, { kind: 'not', child: duration }, v(7200))
+      expect(await says({})).toBe(0)
+      expect(await says(v(null))).toBe(0)
+      expect(await says(v(60))).toBe(1)
+    })
+
+    it('a `for` stands still through a gap, and starts again after "no value"', async () => {
+      const says = await running(source, { ...duration, for: TEN_MINUTES }, v(60), true)
+      expect(await says(v(7200), 4)).toBe(0)
+      expect(await says({}, 60)).toBe(0)
+      expect(await says(v(7200), 5)).toBe(0)
+      expect(await says(v(7200), 1.5)).toBe(1)
+      expect(await says({}, 60)).toBe(1)
+      expect(await says(v(7200), 60)).toBe(1)
+      expect(await says(v(null), 1)).toBe(1)
+      expect(await says(v(7200), 9)).toBe(1)
+      expect(await says(v(7200), 1.5)).toBe(2)
+    })
+
+    it('"is not 0" is not seen to end while the value is empty: 30, no value, 30 is one fire', async () => {
+      const says = await running(source, notZero, v(0))
+      expect(await says(v(30))).toBe(1)
+      expect(await says(v(null))).toBe(1)
+      expect(await says(v(30))).toBe(1)
+      expect(await says(v(0))).toBe(1)
+      // empty starts nothing; the first real value does
+      expect(await says(v(null))).toBe(1)
+      expect(await says(v(30))).toBe(2)
+    })
+
+    it('"is not 0 for 10 minutes" stands still while the value is empty', async () => {
+      const says = await running(source, { ...notZero, for: TEN_MINUTES }, v(0), true)
+      expect(await says(v(30), 4)).toBe(0)
+      expect(await says(v(null), 60)).toBe(0)
+      expect(await says(v(30), 5)).toBe(0)
+      expect(await says(v(30), 1.5)).toBe(1)
+      expect(await says(v(null), 60)).toBe(1)
+      expect(await says(v(30), 60)).toBe(1)
+    })
   })
 })
 

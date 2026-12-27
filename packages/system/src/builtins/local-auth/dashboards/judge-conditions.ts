@@ -2,6 +2,7 @@
  * Which widgets a person sees now (planning#765): each visibility condition judged on what that
  * person reaches on their own. A device they cannot see is not read and makes the whole condition
  * `unknown`, so no answer tells a state. `unknown` shows the widget, so nothing here ever throws.
+ * A device that answers "no value" was read: a condition that needs the value does not hold.
  *
  * What a person may name of a device they do see is what it offers (`offeredState`): any other field
  * is `unknown` like one that does not exist, or a yes and a no would tell a password letter by letter.
@@ -160,14 +161,15 @@ export async function judgeConditions(judging: ConditionJudging): Promise<Dashbo
     }
     const { when } = read
     const site = hasTimeLeaves(when) ? await reads.site() : undefined
-    const { result } = await evaluateStepCondition(
+    const { result, observedFalse } = await evaluateStepCondition(
       withNamedReadings(when),
       { fetchSlice: reads.fetchSlice, fetchStableIds: async () => new Map() },
       now,
       undefined,
       site,
     )
-    return result === 'unknown' ? 'unknown' : result === 'true' ? 'shown' : 'hidden'
+    if (result === 'true') return 'shown'
+    return observedFalse ? 'hidden' : 'unknown'
   }
   const deadline = startDeadline(JUDGE_TIMEOUT_MS)
   const answers = conditions.map(async (condition) => {

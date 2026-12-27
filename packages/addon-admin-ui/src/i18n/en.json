@@ -14502,7 +14502,8 @@
       "stepFailed": "This step failed",
       "stepGuard": "Condition",
       "runFailed": "The run failed",
-      "outcomeSuperseded": "Replaced by a new run"
+      "outcomeSuperseded": "Replaced by a new run",
+      "nodeUnknown": "Not known"
     },
     "scope": {
       "className": "what it saw",

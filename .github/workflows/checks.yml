@@ -377,6 +377,7 @@ jobs:
             scripts/check-no-adhoc-number-format.ts \
             scripts/check-helper-kinds-are-aggregators.ts \
             scripts/check-single-composition-creator.ts \
+            scripts/check-service-source-one-reader.ts \
             scripts/check-migrations-well-formed.ts \
             scripts/check-migration-api-append-only.ts \
             scripts/check-migration-ports-surface.ts \

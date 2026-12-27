@@ -46,6 +46,7 @@ import {
   profileTimeline,
   selectProfile,
   type StateTruth,
+  untrueWords,
   windowAt,
 } from './scheduler-timeline.js'
 import { schedulerTrace } from './scheduler-trace.js'
@@ -251,8 +252,10 @@ export class HoldManager {
       this.deps.wake(scheduler.id, entry.until)
     }
 
-    if (!truth(point.conditions)) {
-      this.suspend(scheduler, run, 'condition', 'the point conditions are false', events)
+    const conditions = truth(point.conditions)
+    if (conditions !== 'true') {
+      const reason = `the point conditions are ${untrueWords(conditions)}`
+      this.suspend(scheduler, run, 'condition', reason, events)
       await this.flush(scheduler, run, events)
       return
     }

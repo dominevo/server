@@ -107,8 +107,8 @@ describe('state leaves', () => {
     expect(GEN).toContain('await refreshMirror()')
   })
 
-  it('logs an unknown leaf with the device tag and treats it as false', () => {
-    expect(GEN).toContain('condition leaf value unknown')
+  it('logs a leaf whose value is not known with the device tag', () => {
+    expect(GEN).toContain('a condition reads a value that is not known')
     expect(GEN).toContain('tags: { deviceId: node.deviceId }')
   })
 })

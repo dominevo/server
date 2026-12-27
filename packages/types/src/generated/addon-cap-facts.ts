@@ -240,6 +240,8 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "schedulers",
   "script-runner",
   "server-management",
+  "service-source",
+  "services",
   "settings-store",
   "sharing",
   "siren",

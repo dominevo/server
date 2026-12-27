@@ -398,6 +398,15 @@
     - packages/types/src/automation/**
     - packages/types/src/composition/**
 
+- id: services
+  title: Services
+  purpose: >
+    What the hub knows that is not a device (a forecast, an agenda): declared by
+    an addon, read through one door.
+  globs:
+    - packages/system/src/builtins/services/**
+    - packages/types/src/service/**
+
 - id: alerts-and-health
   title: Alerts, liveness and system health
   purpose: >

@@ -21,6 +21,7 @@ import {
 const NODE_VARIANT: Readonly<Record<TraceNodeOutcome, BadgeVariant>> = {
   pass: 'success',
   fail: 'danger',
+  unknown: 'warning',
   'not-evaluated': 'neutral',
 }
 
@@ -49,7 +50,9 @@ function useNodeOutcomeLabel(): (outcome: TraceNodeOutcome) => string {
       ? t('flow.runs.nodePass', 'Passed')
       : outcome === 'fail'
         ? t('flow.runs.nodeFail', 'Failed')
-        : t('flow.runs.nodeNotEvaluated', 'Not evaluated')
+        : outcome === 'unknown'
+          ? t('flow.runs.nodeUnknown', 'Not known')
+          : t('flow.runs.nodeNotEvaluated', 'Not evaluated')
 }
 
 function operatorText(operator: string): string {

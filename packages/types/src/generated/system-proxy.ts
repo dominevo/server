@@ -93,6 +93,7 @@ import type { remoteCapability } from '../capabilities/remote.cap.js'
 import type { remoteLayoutComponentsCapability } from '../capabilities/remote-layout-components.cap.js'
 import type { schedulersCapability } from '../capabilities/schedulers.cap.js'
 import type { serverManagementCapability } from '../capabilities/server-management.cap.js'
+import type { servicesCapability } from '../capabilities/services.cap.js'
 import type { settingsStoreCapability } from '../capabilities/settings-store.cap.js'
 import type { sharingCapability } from '../capabilities/sharing.cap.js'
 import type { siteModesCapability } from '../capabilities/site-modes.cap.js'
@@ -207,6 +208,7 @@ export interface SystemProxy {
   readonly remoteLayoutComponents: Pick<InferProvider<typeof remoteLayoutComponentsCapability>, 'listComponents'>
   readonly schedulers: Pick<InferProvider<typeof schedulersCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'preview' | 'conflicts' | 'getStatus' | 'getTraces'>
   readonly serverManagement: Pick<InferProvider<typeof serverManagementCapability>, 'getServerPackageStatus' | 'checkServerUpdate' | 'applyServerUpdate' | 'installDesktopUpdate' | 'rollbackServerUpdate' | 'restartServer' | 'getLaunchOverrides' | 'setLaunchOverrides'>
+  readonly services: Pick<InferProvider<typeof servicesCapability>, 'describe' | 'listItems' | 'read' | 'readList' | 'run' | 'usage'>
   readonly settingsStore: Pick<InferProvider<typeof settingsStoreCapability>, 'get' | 'set' | 'query' | 'upsert' | 'upsertMany' | 'insert' | 'insertMany' | 'transact' | 'update' | 'delete' | 'deleteWhere' | 'updateWhere' | 'count' | 'aggregate' | 'histogram' | 'isEmpty' | 'declareCollection'>
   readonly sharing: Pick<InferProvider<typeof sharingCapability>, 'listGrants' | 'grant' | 'revoke' | 'grantsForResource' | 'resourcesSharedWith' | 'listSharedWithMe'>
   readonly siteModes: Pick<InferProvider<typeof siteModesCapability>, 'getModes' | 'getSettings' | 'setSettings' | 'setOverride'>
@@ -1426,6 +1428,15 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     setLaunchOverrides: (input?: unknown) => dispatch('serverManagement', 'setLaunchOverrides', 'mutation', input),
   }
 
+  const servicesInterface = {
+    describe: (input?: unknown) => dispatch('services', 'describe', 'query', input),
+    listItems: (input?: unknown) => dispatch('services', 'listItems', 'query', input),
+    read: (input?: unknown) => dispatch('services', 'read', 'query', input),
+    readList: (input?: unknown) => dispatch('services', 'readList', 'query', input),
+    run: (input?: unknown) => dispatch('services', 'run', 'mutation', input),
+    usage: (input?: unknown) => dispatch('services', 'usage', 'query', input),
+  }
+
   const settingsStoreInterface = {
     get: (input?: unknown) => dispatch('settingsStore', 'get', 'query', input),
     set: (input?: unknown) => dispatch('settingsStore', 'set', 'mutation', input),
@@ -1732,6 +1743,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     remoteLayoutComponents: remoteLayoutComponentsInterface,
     schedulers: schedulersInterface,
     serverManagement: serverManagementInterface,
+    services: servicesInterface,
     settingsStore: settingsStoreInterface,
     sharing: sharingInterface,
     siteModes: siteModesInterface,

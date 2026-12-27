@@ -547,6 +547,13 @@ export enum EventCategory {
    */
   SiteModesChanged = 'site-modes.changed',
   /**
+   * The data a service holds for one of its items changed (planning#1662). Payload:
+   * `{service, item}`, `item` null for a service with no items. It carries no value and only wakes
+   * readers (D8), which read again through `services`. An item may be one person's, so it never
+   * leaves the hub (`OWNER_ONLY_EVENT_CATEGORIES`).
+   */
+  ServiceChanged = 'service.changed',
+  /**
    * The operator asked an automation to run by hand (`core-blocks.runNow`,
    * planning#1265). Payload: `{ blockId, evaluateConditions }`. Owner-only: the
    * one block whose id matches runs its actions with a `manual` trigger. A lost
@@ -1029,6 +1036,7 @@ export enum EventCategory {
 export const OWNER_ONLY_EVENT_CATEGORIES: ReadonlySet<string> = new Set<string>([
   EventCategory.DeviceNativeShadowChanged,
   EventCategory.AutomationRunRequested,
+  EventCategory.ServiceChanged,
 ])
 
 export function isOwnerOnlyEventCategory(category: string): boolean {

@@ -53,10 +53,10 @@ describe('the stationary-present leaf', () => {
     expect(r.nodes[0]?.reason).toContain('no parked')
   })
 
-  it('an unread slice is UNKNOWN: fail, and the reason says so (D49)', () => {
+  it('an unread slice is not known: no pass, and the reason says so (D49)', () => {
     const r = run(present(), null)
     expect(r.pass).toBe(false)
-    expect(r.nodes[0]?.reason).toContain('unknown')
+    expect(r.nodes[0]?.reason).toContain('not known')
   })
 
   it('NOT inverts it', () => {

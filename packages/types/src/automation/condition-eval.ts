@@ -4,9 +4,13 @@
  * D49: a trigger is a one-shot event, so its gate must never hang on a read
  * that can fail. Every field a condition leaf names is therefore kept in
  * memory — filled at start, updated off device state-changed events, reconciled
- * on a timer — and evaluation reads that memory ONLY. A value the mirror does
- * not hold is UNKNOWN, which is `fail` with a reason, never a throw and never a
- * `pass`. A failed refresh changes nothing: the previous value stays.
+ * on a timer — and evaluation reads that memory ONLY. A failed refresh changes
+ * nothing: the previous value stays.
+ *
+ * A condition is true, false or NOT KNOWN (D1287). A value the mirror does not
+ * hold is not known, never a throw; a `not` over it is not known; `all` is false
+ * when a child is false, else not known when one is; `any` is the mirror of that.
+ * Only a tree that is TRUE passes.
  *
  * The evaluator returns a node per tree position (containers, leaves, and the
  * ones a short-circuit never reached) with a stable path and a human reason, so
@@ -37,7 +41,7 @@ import {
   forEachLeaf,
   isEventLeaf,
 } from './when.js'
-import type { AutomationConditionTraceNode, TraceValue } from './trace.js'
+import type { AutomationConditionTraceNode, TraceNodeOutcome, TraceValue } from './trace.js'
 
 // ── The mirror ────────────────────────────────────────────────────────────
 
@@ -179,7 +183,11 @@ function collectInto(cond: AutomationWhen, out: MirrorSource[]): void {
       out.push({ kind: 'device', deviceId: cond.deviceId, cap: ERROR_CAP })
       return
     case 'stationary-present':
-      out.push({ kind: 'device', deviceId: cond.deviceId, cap: ZONE_ANALYTICS_CAP })
+      out.push({
+        kind: 'device',
+        deviceId: cond.deviceId,
+        cap: ZONE_ANALYTICS_CAP,
+      })
       return
     case 'expression':
       for (const binding of Object.values(cond.bindings)) {
@@ -415,11 +423,23 @@ function show(value: unknown): string {
   return Array.isArray(value) ? `[${value.join(', ')}]` : String(value)
 }
 
+/** What a tree is worth. */
+export type ConditionResult = 'true' | 'false' | 'unknown'
+
 export interface ConditionEvaluation {
+  /** True, false or not known (D1287). An unread leaf that decided nothing does not make it `unknown`. */
+  readonly result: ConditionResult
+  /** The tree is TRUE. */
   readonly pass: boolean
-  /** A state leaf could not be read (the mirror held nothing for it). A false
-   *  that comes with this is "not known", and a `not` over it is not to be trusted. */
+  /** Nothing says whether the tree holds, so the edge of a states-only automation stays where it is.
+   *  Every stored automation asks exactly this, and its source is not written again: a device that
+   *  ANSWERS "no value" must not set it, although `result` is `unknown` then too. To know whether a
+   *  tree is not known, read `result`. */
   readonly unknown: boolean
+  /** The tree does not hold now: it is false, or it is not known only because a device ANSWERED
+   *  that it has no value. A value nobody read never sets it (D1287). It hides a widget and lets
+   *  nothing act. Never set together with `unknown`. */
+  readonly observedFalse: boolean
   /** Pre-order: a container, then its children. */
   readonly nodes: readonly AutomationConditionTraceNode[]
   /** The soonest a pending `for` completes (ms from now); absent when none is pending. */
@@ -442,6 +462,49 @@ function markSkipped(
   } else if (cond.kind === 'not') {
     markSkipped(cond.child, `${path}.0`, why, out)
   }
+}
+
+/** What a part of the tree is worth: a `not-evaluated` part (a skipped trigger) says nothing either way. */
+const OUTCOME_WORD: Readonly<Record<TraceNodeOutcome, string>> = {
+  pass: 'pass',
+  fail: 'fail',
+  unknown: 'not known',
+  'not-evaluated': 'not evaluated',
+}
+
+const passOrFail = (truth: boolean): 'pass' | 'fail' => (truth ? 'pass' : 'fail')
+
+/**
+ * Does the device answer that it has no value? An empty (`null`) number or on/off
+ * value is a measurement that failed (D393): it cannot be compared. An empty CHOICE
+ * can: nothing is chosen.
+ */
+function isEmptyReading(observed: unknown, expected: unknown): boolean {
+  return observed === null && (typeof expected === 'number' || typeof expected === 'boolean')
+}
+
+/** What a part of the tree is worth. */
+interface Judged {
+  readonly outcome: TraceNodeOutcome
+  /** The same with an empty reading compared as it is: no number, so different from every one, and
+   *  neither above nor below any. It differs only from `unknown`. */
+  readonly seen: TraceNodeOutcome
+}
+
+const worth = (outcome: TraceNodeOutcome, seen: TraceNodeOutcome = outcome): Judged => ({
+  outcome,
+  seen,
+})
+
+/** A block that is not known, with the empty readings below it compared as they are. */
+function seenGroup(
+  kind: 'all' | 'any',
+  children: readonly TraceNodeOutcome[],
+): 'pass' | 'fail' | 'unknown' {
+  const deciding = kind === 'all' ? 'fail' : 'pass'
+  if (children.includes(deciding)) return deciding
+  if (children.includes('unknown')) return 'unknown'
+  return kind === 'all' ? 'pass' : 'fail'
 }
 
 interface ParkedObjectRow {
@@ -481,23 +544,29 @@ function zonesOfParked(zones: unknown, parkedId: string): readonly string[] {
 /**
  * Is a matching parked object there NOW? Read off the mirrored zone-analytics
  * snapshot: `frame` is always present in a snapshot, so its absence means the
- * slice was never read (UNKNOWN, a fail that says so), while a snapshot without
+ * slice was never read (not known), while a snapshot without
  * `stationaryObjects` is a definite "nothing parked" (the provider omits an
  * empty list).
  */
 function judgeStationaryPresent(
   cond: StationaryPresentLeaf,
   reader: ConditionReader,
-): { readonly pass: boolean; readonly why: string; readonly unknown?: true } {
+): { readonly outcome: TraceNodeOutcome; readonly why: string } {
   const frame = reader.read(cond.deviceId, ZONE_ANALYTICS_CAP, 'frame')
   if (frame === undefined) {
-    return { pass: false, why: `device ${cond.deviceId} occupancy snapshot unknown`, unknown: true }
+    return {
+      outcome: 'unknown',
+      why: `device ${cond.deviceId} occupancy snapshot is not known`,
+    }
   }
   const parked = parkedObjectsOf(
     reader.read(cond.deviceId, ZONE_ANALYTICS_CAP, 'stationaryObjects'),
   )
   if (parked.length === 0) {
-    return { pass: false, why: `no parked objects on device ${cond.deviceId}` }
+    return {
+      outcome: 'fail',
+      why: `no parked objects on device ${cond.deviceId}`,
+    }
   }
   const zones = reader.read(cond.deviceId, ZONE_ANALYTICS_CAP, 'zones')
   const matching: ParkedObjectRow[] = []
@@ -518,7 +587,7 @@ function judgeStationaryPresent(
   const first = matching[0]
   if (first !== undefined && matching.length >= needed) {
     return {
-      pass: true,
+      outcome: 'pass',
       why:
         needed === 1
           ? `parked ${first.className} (${first.id}) on device ${cond.deviceId}`
@@ -527,12 +596,12 @@ function judgeStationaryPresent(
   }
   if (matching.length > 0) {
     return {
-      pass: false,
+      outcome: 'fail',
       why: `only ${matching.length} of ${needed} needed parked objects match on device ${cond.deviceId}`,
     }
   }
   return {
-    pass: false,
+    outcome: 'fail',
     why: `${parked.length} parked on device ${cond.deviceId}, none matching the class/zone filter`,
   }
 }
@@ -544,7 +613,6 @@ interface EvalState {
   readonly triggerSkipped: boolean
   /** Where a leaf's `for` keeps its clock; absent, a hold cannot be judged. */
   readonly holds: HoldTracker | undefined
-  unknown: boolean
   /** The soonest a pending hold completes (ms from `now`), so the caller can arm a timer for it. */
   holdDueInMs: number | undefined
   /** Where the site-local clock is read (`time-is`); absent, a time leaf is unknown. */
@@ -558,8 +626,7 @@ interface EvalState {
 interface HoldVerdict {
   /** Pending only: ms until the window completes. */
   readonly due?: number
-  readonly pass: boolean
-  readonly unknown: boolean
+  readonly outcome: 'pass' | 'fail' | 'unknown'
   readonly why: string
 }
 
@@ -569,44 +636,45 @@ function noteDue(state: EvalState, hold: HoldVerdict | undefined): void {
     state.holdDueInMs === undefined ? hold.due : Math.min(state.holdDueInMs, hold.due)
 }
 
-/** What a state leaf's hold says, given whether the leaf's own condition is true NOW. */
+/** What a state leaf's hold says, given whether the leaf's own condition is true NOW.
+ *  A condition that is false now has not held, whatever its history. */
 function judgeHold(
   hold: HoldSpec,
   reading: HoldReading | undefined,
   conditionTrue: boolean,
 ): HoldVerdict {
   const window = `${hold.mode === 'stable' ? 'stable' : 'held'} for ${describeHoldMs(hold.ms)}`
+  if (!conditionTrue) {
+    return { outcome: 'fail', why: `${window}: the condition is not true` }
+  }
   if (reading === undefined) {
-    return { pass: false, unknown: true, why: `${window}: nothing keeps this leaf's history here` }
+    return {
+      outcome: 'unknown',
+      why: `${window}: nothing keeps this leaf's history here`,
+    }
   }
   switch (reading.phase) {
     case 'met':
-      return { pass: true, unknown: false, why: `${window}: met` }
+      return { outcome: 'pass', why: `${window}: met` }
     case 'pending':
       return {
         due: reading.remainingMs,
-        pass: false,
-        unknown: false,
+        outcome: 'fail',
         why: `${window}: ${describeHoldMs(hold.ms - reading.remainingMs)} so far`,
       }
     case 'inherited':
       return {
-        pass: false,
-        unknown: true,
+        outcome: 'unknown',
         why: `${window}: it was already true when watching began, so how long it has held is not known`,
       }
     case 'idle':
-      return {
-        pass: false,
-        unknown: false,
-        why: conditionTrue ? `${window}: just changed` : `${window}: the condition is not true`,
-      }
+      return { outcome: 'fail', why: `${window}: just changed` }
   }
 }
 
 /**
  * An event leaf is an instant: true only when it is the one that fired. In a run by
- * hand the trigger is skipped, so it is NEUTRAL (`null`): it says nothing either way
+ * hand the trigger is skipped, so it is NEUTRAL (`not-evaluated`): it says nothing either way
  * and the state leaves around it decide.
  */
 function evalEventLeaf(
@@ -614,7 +682,7 @@ function evalEventLeaf(
   path: string,
   state: EvalState,
   out: AutomationConditionTraceNode[],
-): boolean | null {
+): Judged {
   if (state.triggerSkipped) {
     out.push({
       path,
@@ -622,18 +690,63 @@ function evalEventLeaf(
       outcome: 'not-evaluated',
       reason: `${cond.kind}: trigger skipped, run by hand`,
     })
-    return null
+    return worth('not-evaluated')
   }
   const occurred = state.firedPath === path
   out.push({
     path,
     kind: cond.kind,
-    outcome: occurred ? 'pass' : 'fail',
+    outcome: passOrFail(occurred),
     reason: occurred
       ? `${cond.kind} occurred → pass`
       : `${cond.kind} is an instant and did not occur now → fail`,
   })
-  return occurred
+  return worth(passOrFail(occurred))
+}
+
+const NEGATED: Readonly<Record<TraceNodeOutcome, TraceNodeOutcome>> = {
+  pass: 'fail',
+  fail: 'pass',
+  unknown: 'unknown',
+  'not-evaluated': 'not-evaluated',
+}
+
+interface GroupReading {
+  readonly kind: 'all' | 'any'
+  readonly path: string
+  readonly children: number
+  /** Children that said something (a skipped trigger does not). */
+  readonly judged: number
+  /** The child that decided the group: the first false of an `all`, the first true of an `any`. */
+  readonly decided: number | null
+  readonly unknownAt: readonly string[]
+}
+
+function groupVerdict(group: GroupReading): {
+  readonly outcome: TraceNodeOutcome
+  readonly reason: string
+} {
+  const { kind, path, children, judged, decided, unknownAt } = group
+  if (judged === 0 && children > 0) {
+    return {
+      outcome: 'not-evaluated',
+      reason: 'trigger skipped: nothing but triggers here',
+    }
+  }
+  if (decided !== null) {
+    return kind === 'all'
+      ? { outcome: 'fail', reason: `${path}.${decided} failed → fail` }
+      : { outcome: 'pass', reason: `${path}.${decided} passed → pass` }
+  }
+  if (unknownAt.length > 0) {
+    return {
+      outcome: 'unknown',
+      reason: `${unknownAt.join(', ')} ${unknownAt.length === 1 ? 'is' : 'are'} not known → not known`,
+    }
+  }
+  return kind === 'all'
+    ? { outcome: 'pass', reason: `all ${children} passed → pass` }
+    : { outcome: 'fail', reason: `none of ${children} passed → fail` }
 }
 
 function evalNode(
@@ -643,8 +756,17 @@ function evalNode(
   now: number,
   out: AutomationConditionTraceNode[],
   state: EvalState,
-): boolean | null {
+): Judged {
   if (isEventLeaf(cond)) return evalEventLeaf(cond, path, state, out)
+  /** A leaf that could not be judged, and what it could not read. */
+  const notKnown = (
+    reason: string,
+    facts: Partial<AutomationConditionTraceNode> = {},
+    seen: 'unknown' | 'pass' | 'fail' = 'unknown',
+  ): Judged => {
+    out.push({ ...facts, path, kind: cond.kind, outcome: 'unknown', reason })
+    return worth('unknown', seen)
+  }
   switch (cond.kind) {
     case 'device-is': {
       const observed = reader.read(cond.deviceId, cond.cap, cond.fieldPath)
@@ -659,17 +781,27 @@ function evalNode(
         observed: toTraceValue(observed),
       } as const
       if (isQuantityValue(cond.value)) {
-        out.push({
-          ...base,
-          outcome: 'fail',
-          reason: `${cond.fieldPath} expected value's unit was never converted → fail`,
-        })
-        return false
+        return notKnown(
+          `${cond.fieldPath} cannot be compared: the expected value's unit was never converted`,
+          base,
+          'fail',
+        )
       }
       if (observed === undefined) {
-        state.unknown = true
-        out.push({ ...base, outcome: 'fail', reason: `${cond.fieldPath} value unknown → fail` })
-        return false
+        state.holds?.unread(path, now)
+        return notKnown(`${cond.fieldPath} is not known`, base)
+      }
+      if (isEmptyReading(observed, cond.value)) {
+        const reason = `${cond.fieldPath} is empty: the device answers that it has no value`
+        const differs = compare(observed, cond.operator, cond.value)
+        if (cond.for === undefined) return notKnown(reason, base, passOrFail(differs))
+        if (!differs) {
+          state.holds?.observe(path, cond.for, { holds: false, value: observed }, now)
+          return notKnown(reason, base, 'fail')
+        }
+        // "is not 5" is not seen to end, nor to go on: the clock stands still
+        state.holds?.unread(path, now)
+        return notKnown(reason, base)
       }
       const compared = compare(observed, cond.operator, cond.value)
       const hold =
@@ -680,15 +812,14 @@ function evalNode(
               state.holds?.observe(path, cond.for, { holds: compared, value: observed }, now),
               compared,
             )
-      if (hold?.unknown === true) state.unknown = true
       noteDue(state, hold)
-      const ok = compared && (hold === undefined || hold.pass)
+      const outcome = hold?.outcome ?? passOrFail(compared)
       out.push({
         ...base,
-        outcome: ok ? 'pass' : 'fail',
-        reason: `${cond.fieldPath} ${show(observed)}, expected ${OPERATOR_SYMBOL[cond.operator]} ${show(cond.value)}${hold === undefined ? '' : ` (${hold.why})`} → ${ok ? 'pass' : 'fail'}`,
+        outcome,
+        reason: `${cond.fieldPath} ${show(observed)}, expected ${OPERATOR_SYMBOL[cond.operator]} ${show(cond.value)}${hold === undefined ? '' : ` (${hold.why})`} → ${OUTCOME_WORD[outcome]}`,
       })
-      return ok
+      return worth(outcome)
     }
     case 'device-fault-is': {
       const reading = readFault(
@@ -704,37 +835,24 @@ function evalNode(
         fieldPath: 'faults',
         expected: cond.codes.join(', '),
       } as const
-      if (reading === undefined) {
-        state.unknown = true
-        out.push({
-          ...base,
-          outcome: 'fail',
-          reason: 'whether the device has a fault is unknown → fail',
-        })
-        return false
-      }
-      const ok = faultMatches(reading, cond.codes)
+      if (reading === undefined)
+        return notKnown('whether the device has a fault is not known', base)
+      const outcome = passOrFail(faultMatches(reading, cond.codes))
       const shown = reading.active ? reading.codes.join(', ') || 'a fault' : 'none'
       out.push({
         ...base,
-        outcome: ok ? 'pass' : 'fail',
+        outcome,
         observed: shown,
-        reason: `faults: ${shown}, expected ${describeWantedFaults(cond.codes)} → ${ok ? 'pass' : 'fail'}`,
+        reason: `faults: ${shown}, expected ${describeWantedFaults(cond.codes)} → ${outcome}`,
       })
-      return ok
+      return worth(outcome)
     }
     case 'stationary-present': {
-      const verdict = judgeStationaryPresent(cond, reader)
-      if (verdict.unknown === true) state.unknown = true
-      out.push({
-        path,
-        kind: cond.kind,
-        outcome: verdict.pass ? 'pass' : 'fail',
-        reason: `${verdict.why} → ${verdict.pass ? 'pass' : 'fail'}`,
-        deviceId: cond.deviceId,
-        cap: ZONE_ANALYTICS_CAP,
-      })
-      return verdict.pass
+      const { outcome, why } = judgeStationaryPresent(cond, reader)
+      const at = { deviceId: cond.deviceId, cap: ZONE_ANALYTICS_CAP } as const
+      if (outcome === 'unknown') return notKnown(why, at)
+      out.push({ ...at, path, kind: cond.kind, outcome, reason: `${why} → ${outcome}` })
+      return worth(outcome)
     }
     case 'expression': {
       const values: Record<string, string | number | boolean | null> = {}
@@ -753,26 +871,18 @@ function evalNode(
               )
             : undefined
         if (raw === undefined) {
-          out.push({
-            path,
-            kind: cond.kind,
-            outcome: 'fail',
-            reason: `${alias} value unknown → fail`,
-          })
-          state.unknown = true
-          return false
+          state.holds?.unread(path, now)
+          return notKnown(`${alias} is not known`)
         }
         values[alias] = toExpressionValue(raw) ?? null
       }
       const result = evaluateExpressionSource(cond.expr, values, now)
       if (!result.ok) {
-        out.push({
-          path,
-          kind: cond.kind,
-          outcome: 'fail',
-          reason: `${cond.expr}: ${result.error} → fail`,
-        })
-        return false
+        // every input was read: an empty one is what cannot be computed with
+        if (cond.for !== undefined) {
+          state.holds?.observe(path, cond.for, { holds: false, value: false }, now)
+        }
+        return notKnown(`${cond.expr} could not be computed: ${result.error}`, {}, 'fail')
       }
       const truth = result.value === true
       const hold =
@@ -783,124 +893,100 @@ function evalNode(
               state.holds?.observe(path, cond.for, { holds: truth, value: truth }, now),
               truth,
             )
-      if (hold?.unknown === true) state.unknown = true
       noteDue(state, hold)
-      const ok = truth && (hold === undefined || hold.pass)
+      const outcome = hold?.outcome ?? passOrFail(truth)
       out.push({
         path,
         kind: cond.kind,
-        outcome: ok ? 'pass' : 'fail',
-        reason: `${cond.expr} with ${JSON.stringify(values)}${hold === undefined ? '' : ` (${hold.why})`} → ${ok ? 'pass' : 'fail'}`,
+        outcome,
+        reason: `${cond.expr} with ${JSON.stringify(values)}${hold === undefined ? '' : ` (${hold.why})`} → ${OUTCOME_WORD[outcome]}`,
       })
-      return ok
+      return worth(outcome)
     }
     case 'time-is': {
-      if (state.site === undefined) {
-        state.unknown = true
-        out.push({
-          path,
-          kind: cond.kind,
-          outcome: 'fail',
-          reason: 'the site clock is not known here → fail',
-        })
-        return false
-      }
+      if (state.site === undefined) return notKnown('the site clock is not known here')
       const verdict = judgeTimeWindow(cond, now, state.site)
-      if (verdict.unknown) state.unknown = true
       if (verdict.nextChangeAtMs !== null) {
         const due = Math.max(0, verdict.nextChangeAtMs - now)
         state.timeDueInMs = state.timeDueInMs === undefined ? due : Math.min(state.timeDueInMs, due)
       }
+      if (verdict.unknown) return notKnown(verdict.why)
+      const outcome = passOrFail(verdict.inside)
       out.push({
         path,
         kind: cond.kind,
-        outcome: verdict.inside ? 'pass' : 'fail',
-        reason: `${verdict.why} → ${verdict.inside ? 'pass' : 'fail'}`,
+        outcome,
+        reason: `${verdict.why} → ${outcome}`,
       })
-      return verdict.inside
+      return worth(outcome)
     }
     case 'triggered-by': {
       const named = cond.leafIds.map((id) => `"${id}"`).join(', ')
       if (state.trigger === 'unknown') {
-        state.unknown = true
-        out.push({
-          path,
-          kind: cond.kind,
-          outcome: 'fail',
-          reason: `what started this run is not known here, so "triggered by ${named}" cannot be judged → fail`,
-        })
-        return false
+        return notKnown(
+          `what started this run is not known here, so "triggered by ${named}" cannot be judged`,
+        )
       }
       const fired = state.trigger.leafId
-      const ok = fired !== null && cond.leafIds.includes(fired)
+      const outcome = passOrFail(fired !== null && cond.leafIds.includes(fired))
       out.push({
         path,
         kind: cond.kind,
-        outcome: ok ? 'pass' : 'fail',
-        reason: `${fired === null ? 'no named trigger started this run' : `started by "${fired}"`}, wanted ${named} → ${ok ? 'pass' : 'fail'}`,
+        outcome,
+        reason: `${fired === null ? 'no named trigger started this run' : `started by "${fired}"`}, wanted ${named} → ${outcome}`,
       })
-      return ok
+      return worth(outcome)
     }
     case 'not': {
       const at = out.length
       out.push({ path, kind: 'not', outcome: 'not-evaluated', reason: '' })
       const inner = evalNode(cond.child, `${path}.0`, reader, now, out, state)
-      if (inner === null) {
-        out.splice(at, 1, {
-          path,
-          kind: 'not',
-          outcome: 'not-evaluated',
-          reason: 'trigger skipped: nothing to negate',
-        })
-        return null
-      }
-      const ok = !inner
+      const outcome = NEGATED[inner.outcome]
       out.splice(at, 1, {
         path,
         kind: 'not',
-        outcome: ok ? 'pass' : 'fail',
-        reason: `not (${inner ? 'pass' : 'fail'}) → ${ok ? 'pass' : 'fail'}`,
+        outcome,
+        reason:
+          inner.outcome === 'not-evaluated'
+            ? 'trigger skipped: nothing to negate'
+            : `not (${OUTCOME_WORD[inner.outcome]}) → ${OUTCOME_WORD[outcome]}`,
       })
-      return ok
+      return worth(outcome, NEGATED[inner.seen])
     }
     case 'all':
     case 'any': {
-      const isAll = cond.kind === 'all'
       const at = out.length
       out.push({ path, kind: cond.kind, outcome: 'not-evaluated', reason: '' })
+      // `all` is decided by a false, `any` by a true; an unread child decides nothing,
+      // so the ones after it are still judged
+      const deciding = cond.kind === 'all' ? 'fail' : 'pass'
       let decided: number | null = null
-      let judged = 0
-      for (let i = 0; i < cond.children.length; i += 1) {
-        const child = cond.children[i]
-        if (child === undefined) continue
+      const unknownAt: string[] = []
+      const seen: TraceNodeOutcome[] = []
+      for (const [i, child] of cond.children.entries()) {
+        const childPath = `${path}.${i}`
         if (decided !== null) {
-          markSkipped(child, `${path}.${i}`, `short-circuited by ${path}.${decided}`, out)
+          markSkipped(child, childPath, `short-circuited by ${path}.${decided}`, out)
           continue
         }
-        const ok = evalNode(child, `${path}.${i}`, reader, now, out, state)
-        if (ok === null) continue // a skipped trigger: the siblings decide
-        judged += 1
-        if (isAll ? !ok : ok) decided = i
+        const { outcome, seen: childSeen } = evalNode(child, childPath, reader, now, out, state)
+        if (outcome === 'not-evaluated') continue // a skipped trigger: the siblings decide
+        seen.push(childSeen)
+        if (outcome === deciding) decided = i
+        else if (outcome === 'unknown') unknownAt.push(childPath)
       }
-      if (judged === 0 && cond.children.length > 0) {
-        out.splice(at, 1, {
-          path,
-          kind: cond.kind,
-          outcome: 'not-evaluated',
-          reason: 'trigger skipped: nothing but triggers here',
-        })
-        return null
-      }
-      const ok = isAll ? decided === null : decided !== null
-      const reason = isAll
-        ? ok
-          ? `all ${cond.children.length} passed → pass`
-          : `${path}.${decided} failed → fail`
-        : ok
-          ? `${path}.${decided} passed → pass`
-          : `none of ${cond.children.length} passed → fail`
-      out.splice(at, 1, { path, kind: cond.kind, outcome: ok ? 'pass' : 'fail', reason })
-      return ok
+      const verdict = groupVerdict({
+        kind: cond.kind,
+        path,
+        children: cond.children.length,
+        judged: seen.length,
+        decided,
+        unknownAt,
+      })
+      out.splice(at, 1, { path, kind: cond.kind, ...verdict })
+      return verdict.outcome === 'unknown'
+        ? worth('unknown', seenGroup(cond.kind, seen))
+        : worth(verdict.outcome)
     }
   }
 }
@@ -942,7 +1028,6 @@ export function evaluateWhenTree(
     firedPath: options.firedPath,
     triggerSkipped: options.triggerSkipped === true,
     holds: options.holds,
-    unknown: false,
     holdDueInMs: undefined,
     site: options.site,
     timeDueInMs: undefined,
@@ -950,11 +1035,15 @@ export function evaluateWhenTree(
       leafId: options.firedPath === undefined ? null : eventLeafIdAt(when, options.firedPath),
     },
   }
+  const { outcome, seen } = evalNode(when, options.rootPath ?? 'when', reader, now, nodes, state)
   // a tree of nothing but skipped triggers has no condition left to fail
-  const pass = evalNode(when, options.rootPath ?? 'when', reader, now, nodes, state) !== false
+  const pass = outcome === 'pass' || outcome === 'not-evaluated'
+  const observedFalse = seen === 'fail'
   return {
+    result: pass ? 'true' : outcome === 'unknown' ? 'unknown' : 'false',
     pass,
-    unknown: state.unknown,
+    unknown: outcome === 'unknown' && !observedFalse,
+    observedFalse,
     nodes,
     ...(state.holdDueInMs === undefined ? {} : { holdDueInMs: state.holdDueInMs }),
     ...(state.timeDueInMs === undefined ? {} : { timeDueInMs: state.timeDueInMs }),
@@ -994,7 +1083,6 @@ export function observeHoldLeaves(
         firedPath: undefined,
         triggerSkipped: false,
         holds,
-        unknown: false,
         holdDueInMs: undefined,
         site: undefined,
         timeDueInMs: undefined,
@@ -1015,6 +1103,10 @@ export function evaluateConditionTree(
   reader: ConditionReader,
   now: number,
 ): ConditionEvaluation {
-  if (cond === undefined) return { pass: true, unknown: false, nodes: [] }
-  return evaluateWhenTree(convertLegacyCondition(cond), reader, now, { rootPath: 'conditions' })
+  if (cond === undefined) {
+    return { result: 'true', pass: true, unknown: false, observedFalse: false, nodes: [] }
+  }
+  return evaluateWhenTree(convertLegacyCondition(cond), reader, now, {
+    rootPath: 'conditions',
+  })
 }

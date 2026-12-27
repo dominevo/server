@@ -1586,7 +1586,7 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
         nodes = [...evaluation.nodes]
         for (const node of nodes) {
           if (node.kind === 'device-is' && node.observed === null && node.deviceId !== undefined) {
-            ctx.logger.warn('condition leaf value unknown — treated as false', {
+            ctx.logger.warn('a condition reads a value that is not known', {
               tags: { deviceId: node.deviceId },
               path: node.path,
               cap: node.cap,
@@ -1596,7 +1596,7 @@ ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}
         }
         if (!evaluation.pass) {
           outcome = 'skipped-conditions'
-          ctx.logger.debug('automation did not run — the rule tree was false at that instant', { trigger, ...deviceTags(trigger) })
+          ctx.logger.debug(evaluation.result === 'unknown' ? 'automation did not run — the rule tree was not known at that instant' : 'automation did not run — the rule tree was false at that instant', { trigger, ...deviceTags(trigger) })
           return
         }
       }
@@ -1722,8 +1722,9 @@ ${hasTime ? '    await refreshSite()\n' : ''}    await refreshMirror()
   /**
    * Rule 2 — a tree of states only. It fires when the tree goes false → true.
    * The FIRST evaluation only seeds \`treeWasTrue\` (a tree that is already true
-   * when the hub or runner starts must not fire), and an evaluation that read an
-   * unknown value neither seeds nor moves it: unknown is not false.
+   * when the hub or runner starts must not fire), and a tree about which
+   * nothing is known neither seeds nor moves it. A device that answers "no value"
+   * is not that case: it says that the tree does not hold now, and the next true is a new one.
    */
   let treeWasTrue: boolean | undefined
   let stateWatching = false

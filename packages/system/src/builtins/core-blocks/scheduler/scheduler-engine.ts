@@ -52,7 +52,13 @@ import {
 } from '../step-condition-door.js'
 import { HoldManager } from './scheduler-holds.js'
 import type { SchedulersStore } from './scheduler-store.js'
-import { localDateIn, profileState, type StateTruth, timeSiteOf } from './scheduler-timeline.js'
+import {
+  localDateIn,
+  profileState,
+  type StateTruth,
+  timeSiteOf,
+  untrueWords,
+} from './scheduler-timeline.js'
 import { schedulerTrace } from './scheduler-trace.js'
 import {
   createRealClock,
@@ -306,7 +312,9 @@ export class SchedulerEngine {
 
   private truthAt(now: number): StateTruth {
     return (when: AutomationWhen | undefined) =>
-      when === undefined || evaluateWhenTree(when, this.mirror, now, { site: this.site }).pass
+      when === undefined
+        ? 'true'
+        : evaluateWhenTree(when, this.mirror, now, { site: this.site }).result
   }
 
   // ── the mirror ─────────────────────────────────────────────────────────
@@ -533,10 +541,11 @@ export class SchedulerEngine {
     }
     const state = profileState(scheduler, profile, localDateIn(at, this.site), truth)
     if (state === 'scheduler-inactive' || state === 'profile-inactive') {
+      const owner = state === 'scheduler-inactive' ? scheduler : profile
       await this.say(
         scheduler.id,
         'inactive',
-        `skipped — ${state === 'scheduler-inactive' ? 'the scheduler' : 'the profile'} is not active (its condition is false)`,
+        `skipped — ${state === 'scheduler-inactive' ? 'the scheduler' : 'the profile'} is not active (its condition is ${untrueWords(truth(owner.activeWhen))})`,
         vars,
         now,
       )
@@ -559,11 +568,12 @@ export class SchedulerEngine {
       )
       return
     }
-    if (!truth(point.conditions)) {
+    const conditions = truth(point.conditions)
+    if (conditions !== 'true') {
       await this.say(
         scheduler.id,
         'condition-false',
-        'skipped — the point conditions are false',
+        `skipped — the point conditions are ${untrueWords(conditions)}`,
         vars,
         now,
       )

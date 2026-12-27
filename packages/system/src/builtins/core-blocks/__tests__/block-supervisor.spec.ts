@@ -11,6 +11,7 @@
  * where it lives (`crash-supervisor.spec.ts`, `block-runner-e2e.spec.ts`).
  */
 
+import { blockCompilerStamp } from '../compile-block.js'
 import * as fs from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -822,6 +823,15 @@ describe('launch — a build on disk that is still good', () => {
     await launchOnce({ compilerStamp: 'bundle-2|types@1.0.0' })
     await launchOnce({ compilerStamp: 'bundle-2|types@1.0.1' })
     expect(compiles).toHaveLength(3)
+  })
+
+  it('a build made before conditions could be "not known" is recompiled, whatever the types version (D1287)', async () => {
+    const now = await blockCompilerStamp()
+    const typesPart = now.slice(now.indexOf('|'))
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: `bundle-1${typesPart}` })
+    await launchOnce({ compilerStamp: now })
+    expect(compiles).toHaveLength(2)
   })
 
   it('recompiles when the source changed', async () => {

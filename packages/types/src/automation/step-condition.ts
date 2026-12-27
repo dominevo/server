@@ -9,6 +9,7 @@ import type { TimeSite } from '../time/time-spec.js'
 import {
   collectWhenMirrorSources,
   ConditionMirror,
+  type ConditionResult,
   evaluateWhenTree,
   type MirrorRefreshFetchers,
   type RunTrigger,
@@ -16,12 +17,18 @@ import {
 import type { HoldTracker } from './hold.js'
 import type { AutomationWhen } from './when.js'
 
-export type StepConditionResult = 'true' | 'false' | 'unknown'
+export type StepConditionResult = ConditionResult
 
 export interface StepConditionVerdict {
   readonly result: StepConditionResult
-  /** Why, in the evaluator's own words (the failing leaf for a false, the unread state for an unknown). */
+  /** Why, in the evaluator's own words (the failing part for a false, every unread state for an unknown). */
   readonly reason: string
+}
+
+/** A verdict read off the devices, which also says whether the condition is seen not to hold. */
+export interface StepConditionReading extends StepConditionVerdict {
+  /** False, or not known only because a device answers that it has no value (D1287). */
+  readonly observedFalse: boolean
 }
 
 /** What a consumer provides to evaluate a step's `if`. */
@@ -38,6 +45,8 @@ export interface StepConditionHistory {
   readonly rootPath: string
 }
 
+const isGroup = (kind: string): boolean => kind === 'all' || kind === 'any' || kind === 'not'
+
 /** Fill a mirror for the tree's leaves from `fetchers` and judge it NOW. */
 export async function evaluateStepCondition(
   when: AutomationWhen,
@@ -48,7 +57,7 @@ export async function evaluateStepCondition(
   site?: TimeSite,
   /** What started the run, for a `triggered-by` leaf; absent, such a leaf is unknown. */
   trigger?: RunTrigger,
-): Promise<StepConditionVerdict> {
+): Promise<StepConditionReading> {
   const mirror = history?.mirror ?? new ConditionMirror(collectWhenMirrorSources(when))
   await mirror.refresh(fetchers)
   const evaluation = evaluateWhenTree(when, mirror, now(), {
@@ -56,15 +65,16 @@ export async function evaluateStepCondition(
     ...(site === undefined ? {} : { site }),
     trigger: trigger ?? 'unknown',
   })
-  const reasons = evaluation.nodes.filter((n) => n.outcome !== 'pass').map((n) => n.reason)
-  const first = reasons[0]
-  if (evaluation.unknown) {
+  const { result, observedFalse } = evaluation
+  if (result === 'unknown') {
+    const unread = evaluation.nodes.filter((n) => n.outcome === 'unknown' && !isGroup(n.kind))
     return {
-      result: 'unknown',
-      reason: `a state the condition reads is not known${first === undefined ? '' : ` (${first})`}`,
+      result,
+      observedFalse,
+      reason: `a state the condition reads is not known (${unread.map((n) => n.reason).join('; ')})`,
     }
   }
-  return evaluation.pass
-    ? { result: 'true', reason: 'the condition holds' }
-    : { result: 'false', reason: first ?? 'the condition does not hold' }
+  const first = evaluation.nodes.find((n) => n.outcome !== 'pass')?.reason
+  const reason = result === 'true' ? 'the condition holds' : first
+  return { result, observedFalse, reason: reason ?? 'the condition does not hold' }
 }

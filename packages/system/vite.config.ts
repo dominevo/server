@@ -79,6 +79,8 @@ const base = buildLibPreset({
     'builtins/addon-pages-aggregator/index': 'src/builtins/addon-pages-aggregator/index.ts',
     'builtins/addon-pages-aggregator/addon-pages-aggregator.addon':
       'src/builtins/addon-pages-aggregator/addon-pages-aggregator.addon.ts',
+    'builtins/services/index': 'src/builtins/services/index.ts',
+    'builtins/services/services.addon': 'src/builtins/services/services.addon.ts',
     'builtins/app-rules/index': 'src/builtins/app-rules/index.ts',
     'builtins/app-rules/app-rules.addon': 'src/builtins/app-rules/app-rules.addon.ts',
     'builtins/apps-aggregator/index': 'src/builtins/apps-aggregator/index.ts',

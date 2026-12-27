@@ -151,8 +151,24 @@ export class HoldCore {
   private since: number | null = null
   private inherited = false
   private anchor: unknown = undefined
+  /** Since when the value is unread: the clock stands still at this moment. */
+  private unreadSince: number | null = null
 
   constructor(private readonly spec: HoldSpec) {}
+
+  /**
+   * The value cannot be read any more. The clock stops at the first such look and goes on at the
+   * next {@link observe}: time nobody observed is not part of the hold.
+   */
+  unread(now: number): void {
+    this.unreadSince ??= now
+  }
+
+  /** The value is read again: the hold starts later by as long as it was not. */
+  private resume(now: number): void {
+    if (this.unreadSince !== null && this.since !== null) this.since += now - this.unreadSince
+    this.unreadSince = null
+  }
 
   /**
    * One KNOWN observation. `holds` is whether the condition is true now; `value`
@@ -160,6 +176,7 @@ export class HoldCore {
    * the caller simply does not call this (D49: it never cancels a hold).
    */
   observe(holds: boolean, value: unknown, now: number): HoldReading {
+    this.resume(now)
     const first = !this.seen
     this.seen = true
     const wasRunning = this.since !== null
@@ -217,6 +234,11 @@ export class HoldTracker {
       this.cores.set(key, core)
     }
     return core.observe(input.holds, input.value, now)
+  }
+
+  /** The leaf's value cannot be read now: its clock, if it has one, stands still. */
+  unread(key: string, now: number): void {
+    this.cores.get(key)?.unread(now)
   }
 }
 

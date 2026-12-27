@@ -262,6 +262,7 @@
   "eventCategory.retention.cleanup": "Pulizia della conservazione",
   "eventCategory.running.finished": "Esecuzione terminata",
   "eventCategory.running.started": "Esecuzione avviata",
+  "eventCategory.service.changed": "Dati di un servizio cambiati",
   "eventCategory.session.track.expired": "Traccia di sessione scaduta",
   "eventCategory.session.track.new": "Nuova traccia di sessione",
   "eventCategory.site-modes.changed": "Stagione o festività cambiata",

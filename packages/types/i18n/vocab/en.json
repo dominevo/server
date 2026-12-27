@@ -263,6 +263,7 @@
   "eventCategory.retention.cleanup": "Retention cleanup",
   "eventCategory.running.finished": "Run finished",
   "eventCategory.running.started": "Run started",
+  "eventCategory.service.changed": "Service data changed",
   "eventCategory.session.track.expired": "Session track expired",
   "eventCategory.session.track.new": "Session track started",
   "eventCategory.site-modes.changed": "Season or holiday changed",

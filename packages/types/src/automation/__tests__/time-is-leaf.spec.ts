@@ -68,14 +68,13 @@ describe('time-is evaluation', () => {
     expect(r.timeDueInMs).toBe(at('2026-01-14T05:00:00Z') - now)
   })
 
-  it('is unknown without a site, and a not over it is flagged', () => {
+  it('is unknown without a site, and so is a not over it', () => {
     const r = evaluateWhenTree(
       { kind: 'not', child: nightWeekdays },
       mirror,
       at('2026-01-13T22:00:00Z'),
     )
-    expect(r.pass).toBe(true)
-    expect(r.unknown).toBe(true)
+    expect(r).toMatchObject({ pass: false, unknown: true })
     expect(r.timeDueInMs).toBeUndefined()
   })
 

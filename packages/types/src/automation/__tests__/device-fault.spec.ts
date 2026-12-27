@@ -87,7 +87,7 @@ describe('device-fault-is', () => {
 
   it('a not-leaf over an unknown reading stays unknown, never passes', () => {
     const r = evaluate({ kind: 'not', child: isFault(['unreachable']) }, undefined)
-    expect(r.unknown).toBe(true)
+    expect(r).toMatchObject({ pass: false, unknown: true })
   })
 })
 

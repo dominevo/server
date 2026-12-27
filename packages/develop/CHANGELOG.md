@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The weather forecast changes (places and source) are for the operator, not for an assistant's api_call.
+- The assistant does not run the actions of a service by itself: that stays with the operator
 
 ## [0.1.25] - 2026-12-25
 
