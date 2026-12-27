@@ -172,9 +172,9 @@ const OWN_LOCK_EVENTS: ReadonlySet<string> = new Set([
 
 function isOwnWord(move: NcAlarmLockMove): boolean {
   if (move.kind === 'lock') return OWN_LOCK_WORDS.has(move.state)
-  return (
-    move.kind === LOCK_OWN_EVENT_KIND && OWN_LOCK_EVENTS.has(move.state) && move.byPerson !== true
-  )
+  if (move.kind !== LOCK_OWN_EVENT_KIND || !OWN_LOCK_EVENTS.has(move.state)) return false
+  // Who did it matters for an unlock alone: some locks report the hub's own lock command as remote.
+  return move.state !== 'unlocked' || move.byPerson !== true
 }
 
 /** Is this move of the lock the effect of our own command? */

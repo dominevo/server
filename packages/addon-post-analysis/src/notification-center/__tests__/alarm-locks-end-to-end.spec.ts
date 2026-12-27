@@ -444,6 +444,7 @@ describe('a lock that sends its own events, watched by a rule that names no kind
 
   it.each([
     ['locked', undefined],
+    ['locked', 'remote'],
     ['alarm-jammed', undefined],
     ['door-jammed', undefined],
     ['unlocked', undefined],
@@ -459,6 +460,7 @@ describe('a lock that sends its own events, watched by a rule that names no kind
 
   it.each([
     ['unlocked', 'pin'],
+    ['unlocked', 'remote'],
     ['alarm-forced-open', undefined],
     ['alarm-tamper', undefined],
     ['door-opened', undefined],
