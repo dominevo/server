@@ -169,14 +169,21 @@ export function CatalogueHeading({
 
 export interface CatalogueNoticeProps {
   readonly text: string
-  readonly onRetry: () => void
+  /** What can be done about it; absent for a word that asks nothing. */
+  readonly onRetry?: () => void
+  /** What pressing it does, when it is not reading again ("Undo"). */
+  readonly actionLabel?: string
+  /** What was pressed is on its way: a second press does nothing. */
+  readonly busy?: boolean
   readonly testID: string
 }
 
-/** The list is there and a part of what its rows say is not: which one, and a way to read it again. */
+/** A line under what it is about, and what can be done: a part that could not be read, a thing just done. */
 export function CatalogueNotice({
   text,
   onRetry,
+  actionLabel,
+  busy = false,
   testID,
 }: CatalogueNoticeProps): React.JSX.Element {
   const t = useMediaT()
@@ -185,19 +192,23 @@ export function CatalogueNotice({
     <View style={styles.notice} testID={testID}>
       <Icon name="info" size={TYPOGRAPHY.size.lg} color={colors.foregroundMuted} />
       <Text style={[styles.noticeText, { color: colors.foregroundMuted }]}>{text}</Text>
-      <Pressable
-        accessibilityRole="button"
-        hitSlop={SPACING.lg}
-        testID={`${testID}-retry`}
-        onPress={() => {
-          haptics.tap()
-          onRetry()
-        }}
-      >
-        <Text style={[styles.noticeAction, { color: colors.primary }]}>
-          {t('media.common.retry')}
-        </Text>
-      </Pressable>
+      {onRetry === undefined ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          hitSlop={SPACING.lg}
+          testID={`${testID}-retry`}
+          onPress={() => {
+            haptics.tap()
+            onRetry()
+          }}
+        >
+          <Text style={[styles.noticeAction, { color: colors.primary }]}>
+            {busy ? t('media.catalogue.following') : (actionLabel ?? t('media.common.retry'))}
+          </Text>
+        </Pressable>
+      )}
     </View>
   )
 }
@@ -212,16 +223,19 @@ export function episodeName(row: {
   return row.title === null ? code : `${code} · ${row.title}`
 }
 
-const PILL_ICON = 'calendar'
+/** The glyph the kit's own word does not have; `null` leaves the kit's. */
+const pillIcon = ({ tone, icon }: FollowPill): string | null =>
+  icon !== undefined ? icon : tone === 'unknown' ? 'calendar' : null
 
 export function CataloguePill({ pill }: { readonly pill: FollowPill }): React.JSX.Element {
   const t = useMediaT()
+  const icon = pillIcon(pill)
   return (
     <StatusPill
       size="sm"
       status={pill.tone}
       label={t(pill.key, pill.values)}
-      {...(pill.tone === 'unknown' ? { icon: PILL_ICON } : {})}
+      {...(icon === null ? {} : { icon })}
     />
   )
 }

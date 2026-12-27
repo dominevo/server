@@ -69,6 +69,10 @@ export interface FollowedParams {
   readonly kind: TitleKind
   readonly tmdbId: number
 }
+/** A TMDB collection, by its number there. */
+export interface CollectionParams {
+  readonly collectionId: number
+}
 /** The shelves of the home that have a full list behind them. */
 export const MEDIA_LISTS = [
   'my-list',
@@ -96,6 +100,7 @@ export type MediaRoute =
   | { readonly name: 'List'; readonly params: MediaListParams }
   | { readonly name: 'Person'; readonly params: PersonParams }
   | { readonly name: 'Followed'; readonly params: FollowedParams }
+  | { readonly name: 'Collection'; readonly params: CollectionParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
 
@@ -146,6 +151,11 @@ export function castPath(sessionId: string): string {
 /** The titles of a person of the cast or crew. */
 export function personPath(personId: number): string {
   return `/person/${personId}`
+}
+
+/** The page of a collection of films, followed or not. */
+export function collectionPath(collectionId: number): string {
+  return `/catalogue/collection/${collectionId}`
 }
 
 /** The page of a followed title. */
@@ -238,6 +248,9 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/settings') return { name: 'Settings', params: {} }
   const person = /^\/person\/(\d{1,15})$/.exec(clean)
   if (person !== null) return { name: 'Person', params: { id: Number(person[1]) } }
+  const collection = /^\/catalogue\/collection\/(\d{1,15})$/.exec(clean)
+  if (collection !== null)
+    return { name: 'Collection', params: { collectionId: Number(collection[1]) } }
   const followed = /^\/catalogue\/(series|movie)\/(\d{1,15})$/.exec(clean)
   if (followed !== null)
     return {
@@ -294,7 +307,11 @@ export function openingSection(path: string): MediaSection {
 /** The section a title opened by a link belongs to; `null` for a link to anything else. */
 export function linkedSection(path: string): MediaSection | null {
   const name = parseMediaPath(path)?.name
-  return name === 'Series' || name === 'Movie' || name === 'Album' || name === 'Followed'
+  return name === 'Series' ||
+    name === 'Movie' ||
+    name === 'Album' ||
+    name === 'Followed' ||
+    name === 'Collection'
     ? activeMediaSection(path)
     : null
 }

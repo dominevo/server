@@ -146,6 +146,8 @@ export interface Phrase {
 export type Tone = 'online' | 'degraded' | 'unknown'
 export interface FollowPill extends Phrase {
   readonly tone: Tone
+  /** The glyph of an `unknown` one: a calendar unless said, `null` for the kit's own question mark. */
+  readonly icon?: string | null
 }
 
 export interface Clock {

@@ -80,6 +80,8 @@ const open = (hub: Record<string, HubAnswer>, tweak = admin) =>
         calendar: [],
         searchSeries: [],
         lookupMovies: [],
+        listCollections: [],
+        searchCollections: [],
         ...hub,
       }).map(([method, answer]) => [`mediaLibrary.${method}`, answer]),
     ),

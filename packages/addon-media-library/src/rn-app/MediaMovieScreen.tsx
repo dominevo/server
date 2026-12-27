@@ -16,6 +16,7 @@ import { useBottomInset } from './media-bottom-inset.js'
 import { formatClock, formatDuration, movieEntry, progressFraction } from './media-progress.js'
 import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
+import { MediaMovieCollection } from './components/MediaMovieCollection.js'
 import { MediaFactsBox, MediaFactsBoxSkeleton } from './components/MediaFactsBox.js'
 import { MediaSameGenre } from './components/MediaSameGenre.js'
 import { MediaStartTracksRow } from './components/MediaStartTracksRow.js'
@@ -312,6 +313,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     ) : null
   const rest = (
     <>
+      {hasDetail ? <MediaMovieCollection itemId={movieId} /> : null}
       {hasDetail ? <MediaBlockedFor itemId={movieId} title={detail.title} /> : null}
       {details.isPending ? (
         <MediaCastRowSkeleton />

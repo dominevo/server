@@ -44,6 +44,8 @@ export interface FakeHost {
   navCalls: NavCall[]
   hostBack: (() => boolean) | null
   confirms: { title: string }[]
+  /** What the last question said under its title. */
+  confirmMessage: string | null
   /** What the person answers a question with (yes unless a spec says no). */
   confirmAnswer: boolean
   notices: { title: string; dismissLabel: string | null; message?: string }[]
@@ -95,6 +97,7 @@ export function freshHost(): FakeHost {
     navCalls: [],
     hostBack: null,
     confirms: [],
+    confirmMessage: null,
     confirmAnswer: true,
     notices: [],
     mediaOrigin: { origin: 'https://hub.example', ready: true, reportFailure: () => undefined },

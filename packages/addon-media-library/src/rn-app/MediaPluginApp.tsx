@@ -13,6 +13,7 @@ import { MediaAlbumScreen } from './MediaAlbumScreen.js'
 import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
+import { MediaCollectionScreen } from './MediaCollectionScreen.js'
 import { MediaFollowedScreen } from './MediaFollowedScreen.js'
 import { MediaListScreen } from './MediaListScreen.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
@@ -31,6 +32,7 @@ import {
   openingSection,
   parseMediaPath,
   type BrowseParams,
+  type CollectionParams,
   type FollowedParams,
   type ItemParams,
   type MediaListParams,
@@ -103,6 +105,10 @@ function FollowedRoute({ route }: RouteProps<FollowedParams>): React.JSX.Element
   return withCastBar(<MediaFollowedScreen {...route.params} />)
 }
 
+function CollectionRoute({ route }: RouteProps<CollectionParams>): React.JSX.Element {
+  return withCastBar(<MediaCollectionScreen {...route.params} />)
+}
+
 function ListRoute({ route }: RouteProps<MediaListParams>): React.JSX.Element {
   const { id, genre } = route.params
   return withCastBar(<MediaListScreen list={id} {...(genre !== undefined ? { genre } : {})} />)
@@ -159,6 +165,7 @@ export function MediaPluginApp({ initialPath: opened }: PluginRootProps): React.
           <Stack.Screen name="Search" component={SearchRoute} />
           <Stack.Screen name="Person" component={PersonRoute} />
           <Stack.Screen name="Followed" component={FollowedRoute} />
+          <Stack.Screen name="Collection" component={CollectionRoute} />
           <Stack.Screen name="List" component={ListRoute} />
           <Stack.Screen name="Settings" component={SettingsRoute} />
         </Stack.Navigator>

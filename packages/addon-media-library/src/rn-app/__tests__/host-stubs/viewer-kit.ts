@@ -152,9 +152,13 @@ export function useHostBack(handler: () => boolean): void {
   fakeHost.hostBack = handler
 }
 
-export const useConfirm = (): ((o: { readonly title: string }) => Promise<boolean>) =>
+export const useConfirm = (): ((o: {
+  readonly title: string
+  readonly message?: string
+}) => Promise<boolean>) =>
   useCallback(async (o) => {
     fakeHost.confirms.push({ title: o.title })
+    fakeHost.confirmMessage = o.message ?? null
     return fakeHost.confirmAnswer
   }, [])
 

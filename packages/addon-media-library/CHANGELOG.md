@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The calendar and the release notifications also show the day a movie is in cinemas, named as such
 - A movie whose home release is learned only after it has passed is told too: it counts as out from the day it was learned, in the news and in what is still missing
 - Movie collections: following one follows every movie of it that is not in the library, and movies announced later are followed by themselves.
+- Movie collections in the app: the page of a movie shows the others of its collection, and a collection has its own page, its row in the Catalogue and its place in the search.
 
 ## [0.1.60] - 2026-12-27
 

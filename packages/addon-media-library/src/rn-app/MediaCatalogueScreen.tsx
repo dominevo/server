@@ -7,7 +7,7 @@
  * does not know, so the refusal is the hub's own: until then the first list is read, and only a person
  * the hub refuses is told whom to ask.
  */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   FilterChips,
@@ -18,21 +18,28 @@ import {
 } from '@dominevo/viewer-kit'
 import type { Followed } from '@dominevo/types'
 import { CALENDAR_SHAPE, MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
-import { MediaCatalogueFollowed, MediaCatalogueHits } from './components/MediaCatalogueFollowed.js'
+import {
+  MediaCatalogueFollowed,
+  MediaCatalogueHits,
+  useEntriesCount,
+} from './components/MediaCatalogueFollowed.js'
 import { CatalogueCard, CatalogueStack } from './components/MediaCatalogueFrame.js'
 import {
   CatalogueAdminOnly,
   CatalogueListSkeleton,
   CatalogueNotice,
+  type ListQuery,
 } from './components/MediaCatalogueParts.js'
 import { MediaSkeleton } from './components/MediaSkeleton.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { useBottomInset } from './media-bottom-inset.js'
-import { CALENDAR_DAYS, isForbidden, lacksSomething } from './media-catalogue.js'
+import { CALENDAR_DAYS, isForbidden } from './media-catalogue.js'
+import { catalogueEntries, entryLacks, type CatalogueEntry } from './media-collections.js'
 import { useMediaFrame } from './media-frame.js'
 import { followedPath } from './media-routes.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { useCatalogueWrites, useFollowCalendar, useFollowed } from './use-catalogue.js'
+import { useCollections, useCollectionWrites } from './use-collections.js'
 import { useDebounced } from './use-debounced.js'
 import { useKeptScroll } from './use-kept-scroll.js'
 import { useMediaNav } from './use-media-nav.js'
@@ -86,6 +93,19 @@ function Catalogue(): React.JSX.Element {
   const followed = useFollowed(true)
   const calendar = useFollowCalendar(true)
   const writes = useCatalogueWrites()
+  const collections = useCollections(true)
+  const { pending: pendingCollections } = useCollectionWrites()
+  const countOf = useEntriesCount()
+  const entries = useMemo((): readonly CatalogueEntry[] | undefined => {
+    // their films would stand in the list one moment and be gone the next
+    if (followed.data === undefined || collections.isPending) return undefined
+    return catalogueEntries(followed.data, collections.data ?? [])
+  }, [followed.data, collections.isPending, collections.data])
+  const rows: ListQuery<CatalogueEntry> = {
+    data: entries,
+    isError: followed.isError,
+    refetch: () => followed.refetch(),
+  }
   // not read yet, or not at all: the rows then say nothing of a next episode
   const ahead = calendar.data ?? null
 
@@ -98,8 +118,9 @@ function Catalogue(): React.JSX.Element {
       testID="media-catalogue-search"
     />
   )
-  const total = followed.data?.length ?? 0
-  const lacking = followed.data?.filter((entry) => lacksSomething(entry, Date.now())).length ?? 0
+  const total = entries?.length ?? 0
+  const lacking = entries?.filter((entry) => entryLacks(entry, Date.now())).length ?? 0
+  const hasCollections = entries?.some(({ kind }) => kind === 'collection') === true
   const filter =
     total === 0 || query !== '' ? null : (
       <FilterChips
@@ -111,11 +132,12 @@ function Catalogue(): React.JSX.Element {
       />
     )
   const shownCount =
-    total === 0
-      ? null
-      : onlyMissing
-        ? t('media.catalogue.shownOf', { shown: lacking, count: total })
-        : t('media.catalogue.titles', { count: total })
+    total > 0 && onlyMissing
+      ? t(hasCollections ? 'media.collection.shownOf' : 'media.catalogue.shownOf', {
+          shown: lacking,
+          count: total,
+        })
+      : countOf(entries ?? [])
   const unread =
     calendar.isError && ahead === null && total > 0 && query === '' ? (
       <CatalogueNotice
@@ -124,18 +146,33 @@ function Catalogue(): React.JSX.Element {
         onRetry={() => void calendar.refetch()}
       />
     ) : null
+  const collectionsUnread =
+    collections.isError && collections.data === undefined && total > 0 ? (
+      <CatalogueNotice
+        testID="media-catalogue-collections-unread"
+        text={t('media.collection.listUnread')}
+        onRetry={() => void collections.refetch()}
+      />
+    ) : null
   const titles = (
     <>
+      {collectionsUnread}
       <MediaCatalogueFollowed
-        query={followed}
+        query={rows}
         calendar={ahead}
         onlyMissing={onlyMissing}
         onShowAll={() => setOnlyMissing(false)}
         search={query}
         writes={writes}
+        pendingCollections={pendingCollections}
       />
       {query === '' ? null : (
-        <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
+        <MediaCatalogueHits
+          term={term}
+          followed={followed.data}
+          entries={entries}
+          writes={writes}
+        />
       )}
     </>
   )

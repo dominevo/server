@@ -16,6 +16,8 @@ export interface MediaRailProps {
   readonly children: React.ReactNode
   /** How many titles the whole list holds. */
   readonly count?: number
+  /** A line under the title ("3 of 7 in the library"). */
+  readonly note?: string
   /** Opens the whole list. */
   readonly onSeeAll?: () => void
   /** The space kept on both sides; the page gutter unless the shelf sits inside a padded column. */
@@ -29,6 +31,7 @@ export function MediaRail({
   title,
   children,
   count,
+  note,
   onSeeAll,
   gutter = SCREEN_GUTTER,
   testID,
@@ -64,6 +67,11 @@ export function MediaRail({
           </Pressable>
         ) : null}
       </View>
+      {note === undefined ? null : (
+        <Text style={[styles.note, { paddingHorizontal: gutter, color: colors.foregroundMuted }]}>
+          {note}
+        </Text>
+      )}
       {/* scroll-inset-ok: a horizontal strip, not a screen scroller */}
       <ScrollView
         horizontal
@@ -118,6 +126,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.md },
   title: { flexShrink: 1, fontSize: 17, fontWeight: TYPOGRAPHY.weight.medium },
   count: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
+  // it belongs to the title: closer to it than the shelf is
+  note: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 17, marginTop: -SPACING.md },
   spring: { flex: 1 },
   all: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   allText: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.medium },

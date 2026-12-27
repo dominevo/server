@@ -10,7 +10,6 @@ import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { EmptyState, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import type { Followed } from '@dominevo/types'
-import { CatalogueCard } from './components/MediaCatalogueFrame.js'
 import {
   CatalogueAdminOnly,
   CatalogueListSkeleton,
@@ -25,6 +24,7 @@ import {
   MediaFollowedHero,
   MediaFollowedHeroSkeleton,
 } from './components/MediaFollowedHead.js'
+import { MediaFollowedLayout } from './components/MediaFollowedLayout.js'
 import { MediaFollowedSeasons } from './components/MediaFollowedSeasons.js'
 import { MediaSeasonSheet, useSeasonLabel } from './components/MediaSeasonSheet.js'
 import { MediaSkeleton } from './components/MediaSkeleton.js'
@@ -46,7 +46,7 @@ import {
 } from './media-followed.js'
 import { useMediaFrame } from './media-frame.js'
 import { moviePath, seriesPath } from './media-routes.js'
-import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { SPACING, TYPOGRAPHY } from './media-tokens.js'
 import {
   useCatalogueWrites,
   useFollowCalendar,
@@ -108,7 +108,7 @@ export function MediaFollowedScreen({ kind, tmdbId }: MediaFollowedScreenProps):
     )
   return (
     <View style={page}>
-      <Layout
+      <MediaFollowedLayout
         framed={framed}
         head={
           <>
@@ -117,8 +117,9 @@ export function MediaFollowedScreen({ kind, tmdbId }: MediaFollowedScreenProps):
             <MediaSkeleton style={styles.actionsShadow} />
           </>
         }
-        episodes={kind === 'series' ? <CatalogueListSkeleton {...EPISODES_SHAPE} /> : null}
-        episodesCount={null}
+        list={kind === 'series' ? <CatalogueListSkeleton {...EPISODES_SHAPE} /> : null}
+        listTitle={t('media.catalogue.episodes')}
+        listCount={null}
       />
     </View>
   )
@@ -240,11 +241,12 @@ function Title({ entry, onReleasing, onReleased }: TitleProps): React.JSX.Elemen
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
-        <Layout
+        <MediaFollowedLayout
           framed={framed}
           head={head}
-          episodes={below}
-          episodesCount={episodes === null ? null : say(episodesCount(episodes))}
+          list={below}
+          listTitle={t('media.catalogue.episodes')}
+          listCount={episodes === null ? null : say(episodesCount(episodes))}
         />
       </ScrollView>
       <MediaSeasonSheet
@@ -267,51 +269,8 @@ const episodesCount = ({
   ...(coming === 0 ? [] : [{ key: 'media.catalogue.episodesAhead', values: { count: coming } }]),
 ]
 
-interface LayoutProps {
-  readonly framed: boolean
-  readonly head: React.ReactNode
-  /** `null` for a movie. */
-  readonly episodes: React.ReactNode
-  readonly episodesCount: string | null
-}
-
-function Layout({ framed, head, episodes, episodesCount: count }: LayoutProps): React.JSX.Element {
-  const t = useMediaT()
-  if (!framed)
-    return (
-      <View style={styles.content}>
-        <View style={styles.head}>{head}</View>
-        {episodes}
-      </View>
-    )
-  return (
-    <View style={styles.columns}>
-      <View style={styles.aside}>
-        <CatalogueCard>
-          <View style={styles.head}>{head}</View>
-        </CatalogueCard>
-      </View>
-      {episodes === null ? null : (
-        <CatalogueCard column title={t('media.catalogue.episodes')} count={count}>
-          {episodes}
-        </CatalogueCard>
-      )}
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg },
-  columns: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING['2xl'],
-    paddingHorizontal: SPACING['2xl'],
-    paddingTop: SPACING.md,
-  },
-  aside: { width: 420 },
-  head: { gap: SPACING.lg },
   actionsShadow: { height: 128 },
   note: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 18 },
 })

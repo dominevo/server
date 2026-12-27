@@ -19,9 +19,11 @@ declare module '@dominevo/viewer-kit' {
 export function matching<T>(
   items: readonly T[],
   query: string,
-  textOf: (item: T) => string,
+  textOf: (item: T) => string | readonly string[],
 ): readonly T[] {
   return typeof ViewerKit.fuzzySearch === 'function'
     ? ViewerKit.fuzzySearch(items, query, textOf)
-    : items.filter((item) => ViewerKit.matchesQuery(textOf(item), query))
+    : items.filter((item) =>
+        [textOf(item)].flat().some((words) => ViewerKit.matchesQuery(words, query)),
+      )
 }

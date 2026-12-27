@@ -37,12 +37,14 @@ import { useMediaT } from './use-media-t.js'
 
 const DEADLINE_MS = 12_000
 /** The online database answers a search, through the hub, more slowly than the library. */
-const SEARCH_DEADLINE_MS = 20_000
+export const SEARCH_DEADLINE_MS = 20_000
 /** The lists change when a file lands or a day ends: a return to the page within this asks nothing. */
-const FRESH_MS = 30_000
+export const FRESH_MS = 30_000
 
-const CATALOGUE_KEY = [...MEDIA_KEY, 'catalogue'] as const
+export const CATALOGUE_KEY = [...MEDIA_KEY, 'catalogue'] as const
 const FOLLOWED_KEY = [...CATALOGUE_KEY, 'followed'] as const
+/** Every read of a collection: where its films stand changes with each follow (`use-collections`). */
+export const COLLECTIONS_KEY = [...CATALOGUE_KEY, 'collections'] as const
 const CALENDAR_KEY = [...CATALOGUE_KEY, 'calendar'] as const
 const EPISODES_KEY = [...CATALOGUE_KEY, 'episodes'] as const
 const HITS_KEY = [...CATALOGUE_KEY, 'hits'] as const
@@ -51,9 +53,9 @@ const WRITE_KEY = [...CATALOGUE_KEY, 'write'] as const
 /** The method each kind of title is searched with. */
 const SEARCH_METHOD = { series: 'searchSeries', movie: 'lookupMovies' } as const
 
-type CapClient = ReturnType<typeof useCapClient>
+export type CapClient = ReturnType<typeof useCapClient>
 
-async function ask(
+export async function ask(
   client: CapClient,
   method: string,
   input: Readonly<Record<string, unknown>>,
@@ -193,6 +195,13 @@ function keepWritten(queryClient: QueryClient, key: string, written: Written): v
   )
 }
 
+/** The lists a follow stands in. It ends when the collections on screen are read: their rows then say it. */
+export function readFollowsAgain(queryClient: QueryClient): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: FOLLOWED_KEY })
+  void queryClient.invalidateQueries({ queryKey: CALENDAR_KEY })
+  return queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY })
+}
+
 /** What follows a write, if who asked for it is still on screen. */
 export interface WriteThen {
   /** The hub said so. */
@@ -201,6 +210,9 @@ export interface WriteThen {
   readonly onFailed: () => void
 }
 
+/** What names a followed title for a write. */
+export type ReleasedTitle = Pick<Followed, 'id' | 'tmdbId' | 'title'> & { readonly kind: TitleKind }
+
 export interface CatalogueWrites {
   /** The titles (`titleKey`) a write is under way for. */
   readonly pending: ReadonlySet<string>
@@ -208,7 +220,7 @@ export interface CatalogueWrites {
     title: { readonly kind: TitleKind; readonly tmdbId: number; readonly title: string },
     fromSeason?: number,
   ) => void
-  readonly unfollow: (entry: Followed, then?: WriteThen) => void
+  readonly unfollow: (entry: ReleasedTitle, then?: WriteThen) => void
 }
 
 export function useCatalogueWrites(): CatalogueWrites {
@@ -236,10 +248,9 @@ export function useCatalogueWrites(): CatalogueWrites {
     },
     // Also after a failure: the hub may have done what it did not manage to say.
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: FOLLOWED_KEY })
-      void queryClient.invalidateQueries({ queryKey: CALENDAR_KEY })
       void queryClient.invalidateQueries({ queryKey: EPISODES_KEY })
       void queryClient.invalidateQueries({ queryKey: [...MEDIA_KEY, 'absent-episodes'] })
+      return readFollowsAgain(queryClient)
     },
   })
   const writing = useMutationState({
