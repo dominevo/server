@@ -20,7 +20,9 @@ import {
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/details'
 import {
   forecastAt,
+  HEAT_PUMP_LINK,
   PLACE_HOUSE,
+  PLACE_MINE,
   PLACES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/readings'
 import { camera } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/tiles'
@@ -36,7 +38,7 @@ import { defineFixtures } from './_define'
 
 const DAY_MS = 86_400_000
 const STEP_MS = 900_000
-const KEY = 'cap:temperature-sensor.celsius'
+const KEY = 'cap:temperature-sensor.temperature'
 
 interface ReadManyInput {
   readonly from: number
@@ -73,8 +75,16 @@ const percent = {
 /** Measured now and then, and not at all for some hours: no value is held in between. */
 const measured = { ...percent, key: 'addon:demo/humidity', source: 'addon' }
 
+/** A sensor with a battery keeps it too; a door keeps nothing else, or nothing at all. */
+const charge = { ...percent, key: 'cap:battery.level', displayName: 'Battery level' }
+
 function listSeries({ deviceId }: { readonly deviceId: number }): unknown {
-  return failedAs() ?? [deviceId === 179 ? measured : DAMP.has(deviceId) ? percent : series]
+  const failed = failedAs()
+  if (failed) return failed
+  if (deviceId === 170) return [charge, series]
+  if (deviceId === 181) return [charge]
+  if (deviceId === 182) return []
+  return [deviceId === 179 ? measured : DAMP.has(deviceId) ? percent : series]
 }
 
 /** `?status=denied|failed|pending`: what the hub answers in place of a state, a day or a forecast. */
@@ -107,6 +117,12 @@ function forecast({ placeId }: { readonly placeId: string }): unknown {
   const failed = failedAs()
   if (failed) return failed
   if (placeId === 'p-lake') return { ...forecastAt(Date.now(), PLACE_HOUSE), ageMs: 8 * HOUR_MS }
+  if (placeId === 'p-own') {
+    // A short forecast nobody read again: its two hours are over.
+    const past = forecastAt(Date.now() - 3 * HOUR_MS, PLACE_MINE)
+    const hourly = past.forecast.hourly?.slice(0, 2) ?? []
+    return { ...past, ageMs: 3 * HOUR_MS, forecast: { ...past.forecast, hourly } }
+  }
   if (placeId === 'p-gone') return { state: 'place-removed' }
   if (placeId === 'p-other') {
     return { state: 'unavailable', reason: 'place-not-found', refreshFailure: null }
@@ -387,6 +403,11 @@ export default defineFixtures({
     'mediaPlayer.getStatus': statusOf,
     'battery.getStatus': statusOf,
     'energySystem.getStatus': statusOf,
+    'heatPumpStatus.getStatus': statusOf,
+    'coreBlocks.getCapLinks': ({ deviceId }: { readonly deviceId: number }) => ({
+      status: 'ok',
+      links: deviceId === 177 ? [HEAT_PUMP_LINK] : [],
+    }),
     'weatherForecast.getForecast': forecast,
     'weatherForecast.listPlaces': [...PLACES],
     'deviceHistory.query': readDay,

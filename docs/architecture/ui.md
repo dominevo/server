@@ -2191,15 +2191,21 @@ change the target.
 of the tile, and the lowest and the highest of its last 24 hours. `dayOf` in `use-day-series.ts` takes that
 range from what was recorded, gives none for a day with nothing in it, and breaks the line where nobody
 measured. A chosen series shows its own last value, never the one of the tile. One row stays the plain chart.
+Without a chosen series the line is of the reading the tile shows: `readingOfTile` (`tile-reading.ts`) finds its
+history key from the role and the unit of the tile, and the range then includes the value of now unless the page
+is stale. Where that reading is not kept or cannot be told, the line is the one `pickPrimarySeriesKey` picks, the
+widget names it ("Chart: Battery") and gives no range. A device with a state and no reading says its state.
 The catalogue offers it a second time as `large-reading`, to administrators only like the chart: placing
 one opens the history of the device, which the hub asks an administrator for (`person-device-reach.ts`).
 `battery`, `energy` and `weather` are widgets of their own. The first two read `getStatus` of `battery` and of
 `energy-system`, which the hub answers to whoever may see the device. The tone of a level is `batteryTone`
 (`@dominevo/types`), the one the hub puts on the badge of the card; the parts of a system come from
-`energyFlowsOf`, and a part whose power is not known keeps its place with a dash.
+`energyFlowsOf`, and a part whose power is not known keeps its place with a dash. A linked heat pump (D1076) is
+read from its own device as on the energy card (`heatPumpLinkOf`, `withLinkedHeatPump`), and is a dash for a person
+who may not see that device. "Charging" comes from `chargeState` alone, never from what the device is fed by.
 **A dashboard never holds the name of a weather place.** `weather` stores `placeId` alone and takes the name
 from the answer of `weatherForecast.getForecast`, which knows the caller: of somebody else's own place it says
 `place-not-found`, so whoever else opens the dashboard reads that the place is not visible to them. The
 forecast is read again every ten minutes while the page is looked at, its age goes on counting while the
-hub is away, and from six hours (`WEATHER_BELIEVED_MS`) the widget says the age in place of the sky. The credit
+hub is away, and from six hours (`WEATHER_BELIEVED_MS`) the widget says the age in place of the sky; so it does from one hour when every hour it holds is over. The credit
 of the source, with its link, is always drawn. `?dashboards=readings` of `ui:shots` draws them with their states.

@@ -84,14 +84,18 @@ describe('the battery', () => {
 
   it.each([
     [{ chargeState: 'charging' }, 'Charging'],
-    [{ charging: 'solar' }, 'Charging'],
+    // The supply says nothing of the cell: it may be full, or not fed at all.
+    [{ charging: 'solar' }, 'Battery'],
+    [{ charging: 'dc', chargeState: 'unknown' }, 'Battery'],
     [{ charging: 'dc', chargeState: 'full' }, 'Full'],
     [{ charging: 'dc', chargeState: 'idle' }, 'Battery'],
     [{ charging: 'unknown', chargeState: 'unknown' }, 'Battery'],
   ])('%o reads "%s"', async (over, word) => {
     hub.battery.mockResolvedValue({ ...BATTERY_STATUS, ...over })
     draw()
-    expect(await screen.findByText(word)).toBeTruthy()
+    // Until it is read the line says "Battery" as well.
+    await screen.findByText('12%')
+    expect(screen.getByText(word)).toBeTruthy()
   })
 
   it('says low or normal, and no number, of a source that has none', async () => {

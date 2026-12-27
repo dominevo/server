@@ -16,39 +16,22 @@ import {
   useHistoryReads,
 } from '../../device-history/use-device-history'
 import type { EnergyDayWindow } from './energy-day'
-import { type LinkedHeatPump, linkedHeatPumpOf } from './energy-model'
-
-/** The energy-system link the heat pump fills (`energy-system.cap.ts`, `customize.links`). */
-export const ENERGY_HEAT_PUMP_LINK = {
-  cap: 'energy-system',
-  linkId: 'heat-pump',
-} as const
-
-/**
- * `pending` until the read answered with a loaded engine; `none` when no link holds (or the read was
- * refused: the system's own branch then stands); `linked` with the source device.
- */
-export type HeatPumpLink =
-  | { readonly status: 'pending' }
-  | { readonly status: 'none' }
-  | { readonly status: 'linked'; readonly sourceDeviceId: number }
+import {
+  type HeatPumpLink,
+  heatPumpLinkOf,
+  type LinkedHeatPump,
+  linkedHeatPumpOf,
+} from './energy-model'
 
 export function useHeatPumpLink(deviceId: number): HeatPumpLink {
   const read = useCoreBlocksGetCapLinks({ deviceId })
-  return useMemo((): HeatPumpLink => {
-    // The engine not loaded yet is unknown, not absent (D315): stay pending.
-    if (read.status === 'pending' || read.data?.status === 'not-loaded')
-      return { status: 'pending' }
-    if (read.status === 'error' || read.data === undefined || read.data.status !== 'ok') {
-      return { status: 'none' }
-    }
-    const link = read.data.links.find(
-      (row) => row.cap === ENERGY_HEAT_PUMP_LINK.cap && row.linkId === ENERGY_HEAT_PUMP_LINK.linkId,
-    )
-    return link?.state === 'linked' && link.source.deviceId !== null
-      ? { status: 'linked', sourceDeviceId: link.source.deviceId }
-      : { status: 'none' }
-  }, [read.status, read.data])
+  return useMemo(
+    (): HeatPumpLink =>
+      read.status === 'pending'
+        ? { status: 'pending' }
+        : heatPumpLinkOf(read.status === 'error' ? undefined : read.data),
+    [read.status, read.data],
+  )
 }
 
 const PREFIX = 'cap:heat-pump-status.'

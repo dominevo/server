@@ -137,15 +137,15 @@ function ForecastTile({ forecast, title, look, size }: ForecastTileProps): React
   const chosen = useIcon(look?.icon, 'cloud-sun')
   const { current, hourly } = forecast.forecast
   const age = ageOf(forecast, now)
-  const old = isTooOld(age)
+  // An hour stays until it is over.
+  const ahead = (hourly ?? []).filter(({ startMs }) => startMs + HOUR_MS > now)
+  const isOver = ahead.length === 0 && hourly !== null && hourly.length > 0
+  const old = isTooOld(age) || (isOver && age >= HOUR_MS)
   const sky = current && skyWord(current, text)
   const line = old
-    ? t('dashboards.weather.old', { hours: Math.floor(age / HOUR_MS) })
+    ? t('dashboards.weather.old', { count: Math.floor(age / HOUR_MS) })
     : [sky, precipitation(forecast.nextPrecipitation, now)].filter((one) => one).join(', ')
-  // An hour stays until it is over.
-  const hours = (hourly ?? [])
-    .filter(({ startMs }) => startMs + HOUR_MS > now)
-    .slice(0, hoursShown(size))
+  const hours = ahead.slice(0, hoursShown(size))
   return (
     <TileFrame
       look={old ? 'unknown' : 'plain'}
@@ -165,7 +165,9 @@ function ForecastTile({ forecast, title, look, size }: ForecastTileProps): React
         {hours.length > 0 ? (
           <Hours hours={hours} hourOf={clock.hour} />
         ) : (
-          <p className="text-xs text-foreground-muted">{t('dashboards.weather.noHours')}</p>
+          <p className="text-xs text-foreground-muted">
+            {t(isOver ? 'dashboards.weather.hoursOver' : 'dashboards.weather.noHours')}
+          </p>
         )}
       </div>
       <div className="absolute inset-x-3 bottom-2.5 flex justify-end leading-4">

@@ -16916,7 +16916,8 @@
       "day": "Ultime 24 ore, {{span}}",
       "dayOf": "{{word}} in 24 ore, {{span}}",
       "span": "da {{low}} a {{high}}",
-      "nothing": "Niente di registrato nelle ultime 24 ore"
+      "nothing": "Niente di registrato nelle ultime 24 ore",
+      "lineOf": "Grafico: {{word}}"
     },
     "weather": {
       "rainFrom": "pioggia dalle {{time}}",
@@ -16925,7 +16926,6 @@
       "snowNow": "neve adesso",
       "rainUntil": "pioggia fino alle {{time}}",
       "snowUntil": "neve fino alle {{time}}",
-      "old": "Previsione di {{hours}} ore fa",
       "noHours": "Questa fonte non dà le ore.",
       "denied": "Il tuo ruolo non ha il meteo.",
       "homeNotSet": "La posizione della casa non è impostata.",
@@ -16939,7 +16939,10 @@
       "placeHelp": "Un luogo tuo resta tuo: chi altro apre questa dashboard non ne vede né il nome né il meteo.",
       "placesUnread": "Non è stato possibile leggere i luoghi.",
       "notSeen": "Un luogo che non puoi vedere",
-      "kept": "Il luogo già scelto"
+      "kept": "Il luogo già scelto",
+      "hoursOver": "Le ore di questa previsione sono passate.",
+      "old_one": "Previsione di {{count}} ora fa",
+      "old_other": "Previsione di {{count}} ore fa"
     },
     "energy": {
       "produced": "{{kwh}} kWh prodotti oggi",

@@ -98,6 +98,21 @@ describe('the weather', () => {
     expect(screen.queryByText(/rain from/)).toBeNull()
   })
 
+  it('says a forecast is old when its hours are over, not that there are none', async () => {
+    const answer = forecastAt(NOW - 3 * HOUR_MS)
+    const hourly = answer.forecast.hourly?.slice(0, 2) ?? []
+    const over = { ...answer, forecast: { ...answer.forecast, hourly }, ageMs: 3 * HOUR_MS }
+    hub.forecast.mockResolvedValue(over)
+    draw()
+    expect(await screen.findByText('Forecast from 3 hours ago')).toBeTruthy()
+    expect(screen.getByText('The hours of this forecast are over.')).toBeTruthy()
+    expect(screen.queryByText('This source gives no hours.')).toBeNull()
+    cleanup()
+    hub.forecast.mockResolvedValue({ ...over, ageMs: HOUR_MS })
+    draw()
+    expect(await screen.findByText('Forecast from 1 hour ago')).toBeTruthy()
+  })
+
   it('names nothing of a place that belongs to somebody else', async () => {
     hub.forecast.mockResolvedValue({
       state: 'unavailable',

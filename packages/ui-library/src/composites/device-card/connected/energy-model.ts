@@ -5,6 +5,7 @@
  */
 import {
   balanceConsumptionKwh,
+  type CapLinksRead,
   type EnergyBalanceInput,
   energyBalance,
   type EnergySystemStatus,
@@ -162,6 +163,34 @@ export function energyTodayOf(status: EnergySystemStatus): EnergyToday | null {
     heatPumpShareNowPct: facts.heatPumpShareNowPct,
   }
   return Object.values(today).some((v) => v !== null) ? today : null
+}
+
+/** The energy-system link the heat pump fills (`energy-system.cap.ts`, `customize.links`). */
+export const ENERGY_HEAT_PUMP_LINK = {
+  cap: 'energy-system',
+  linkId: 'heat-pump',
+} as const
+
+/**
+ * `pending` until the read answered with a loaded engine; `none` when no link holds (or the read was
+ * refused: the system's own branch then stands); `linked` with the source device.
+ */
+export type HeatPumpLink =
+  | { readonly status: 'pending' }
+  | { readonly status: 'none' }
+  | { readonly status: 'linked'; readonly sourceDeviceId: number }
+
+/** The heat pump link in what `core-blocks.getCapLinks` answered; `undefined` = it did not. */
+export function heatPumpLinkOf(read: CapLinksRead | undefined): HeatPumpLink {
+  if (read === undefined) return { status: 'none' }
+  // The engine not loaded yet is unknown, not absent (D315): stay pending.
+  if (read.status === 'not-loaded') return { status: 'pending' }
+  const link = read.links.find(
+    (row) => row.cap === ENERGY_HEAT_PUMP_LINK.cap && row.linkId === ENERGY_HEAT_PUMP_LINK.linkId,
+  )
+  return link?.state === 'linked' && link.source.deviceId !== null
+    ? { status: 'linked', sourceDeviceId: link.source.deviceId }
+    : { status: 'none' }
 }
 
 /** What the linked heat pump device (D1076) reads, for one day; every field null while unknown. */
