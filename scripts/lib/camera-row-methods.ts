@@ -31,6 +31,9 @@ export const ROW_READS_FEATURE = 'analytics.retrain'
 
 const COUNTS = 'counts of the review set per camera, no frame, box or track'
 
+const OWN_CALLS =
+  'made of the caller’s own calls of other capability methods (home-reads.ts), each judged for them'
+
 const NAME = 'names a person or a vehicle, not the row of a camera'
 
 /** `<capability>.<method>` -> why it states none of the above. */
@@ -42,6 +45,13 @@ export const REVIEWED_METHODS: Readonly<Record<string, string>> = {
   'plateGallery.createVehicle': NAME,
   'plateGallery.renameVehicle': NAME,
   'plateGallery.deleteVehicle': NAME,
+  'homeRead.devices': OWN_CALLS,
+  'homeRead.active': OWN_CALLS,
+  'homeRead.batteries': OWN_CALLS,
+  'homeRead.events': OWN_CALLS,
+  'homeRead.weather': OWN_CALLS,
+  'homeRead.calendar': OWN_CALLS,
+  'homeRead.energy': OWN_CALLS,
   'pipelineAnalytics.getDiscardLabelCensus': COUNTS,
   'pipelineAnalytics.getRetrainCorpusKpi': COUNTS,
   'pipelineAnalytics.listRetrainCollections': 'names and sizes of the collections, no camera',
