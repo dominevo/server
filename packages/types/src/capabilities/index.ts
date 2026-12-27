@@ -39,6 +39,8 @@ export const PIPELINE_OWNER_CAPABILITY_NAMES: readonly string[] = [
 ]
 
 export type {
+  AppBetaBuild,
+  AppBuildSignature,
   AppDeclaration,
   AppEntry,
   AppIcon,
@@ -50,6 +52,8 @@ export type {
   IAppSourceProvider,
 } from './app-source.cap.js'
 export {
+  AppBetaBuildSchema,
+  AppBuildSignatureSchema,
   AppDeclarationSchema,
   AppEntrySchema,
   AppIconSchema,

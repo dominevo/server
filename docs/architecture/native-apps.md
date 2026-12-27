@@ -116,12 +116,13 @@ What each step guarantees:
 ### The digest of what the hub serves
 
 `apps.listApps` carries, next to each `rn-plugin` app, `assets`: for every file the entry names, its
-`{ sha256, bytes }`, keyed by the path exactly as the entry spells it (D1297). The hub reads the file
+`{ sha256, bytes }` (the files of `beta` included), keyed by the path exactly as the entry spells it (D1297). The hub reads the file
 its asset route would serve and never takes the value from the addon, so the digest stays true after
 a package is deployed by hand over the same version. A missing key means the hub could not read that
 file, or not within a second; the hub logs `app asset has no digest` with the addon, the path and the
-reason, once per change. The rest of the list is not affected. An app that names no hub file has no
-`assets`, and neither has any app on a hub older than this.
+reason, once per change. The rest of the list is not affected. An app that names no hub file, or whose
+entry is malformed (logged as `app entry is malformed`), has no `assets`, and neither has any app on a hub
+older than this.
 
 `GET /api/addon-assets/<addonId>/<path>?sha256=<64 lowercase hex>` asks for exactly those bytes:
 
@@ -135,6 +136,29 @@ The digest is of the file, not of the gzip or brotli body it may travel in. A pa
 serve answers 403 or 404 as without the parameter. Without the parameter nothing changed, and a hub
 that does not know it ignores it, so a client hashes what it received in any case. The viewer does not
 use `assets` or the parameter yet.
+
+### Optional fields of an entry: `beta`, `nativeModules`, `signature`
+
+The four fields `native`, `web`, `hostApi` and `version` are the stable build. An `rn-plugin` entry may
+also carry:
+
+| Field | Shape | Meaning |
+| --- | --- | --- |
+| `nativeModules` | non-empty strings | the native modules the bundle asks its host for |
+| `signature` | `{ keyId, value }` | who built it, over addonId, appId, version, hostApi and the sha256 of both files |
+| `beta` | `{ native, web, hostApi, version, nativeModules?, signature? }` | a second build of the same app, with a signature of its own |
+
+- `beta` is omitted when its bytes equal the stable ones. "Beta on" means: use `beta` if present, else
+  the stable build.
+- `version` is a label. The identity of a build is the sha256 in `assets`.
+- An unreadable `beta` file is a missing key in `assets` and changes nothing for the stable build.
+- They are fields of `rn-plugin` and not a new entry `kind`, because a viewer drops an entry whose kind
+  it does not know.
+
+**Nothing builds or checks `beta` and `signature` yet.** The hub passes the three fields
+through as the addon wrote them, without checking even their shape: a client treats `beta` and
+`signature` as unchecked input. The build tool writes none of them, the publish makes no beta, and
+neither the hub nor the viewer verifies a signature. A `signature` in the list proves nothing today.
 
 ### The refusal paths
 

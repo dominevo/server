@@ -14,6 +14,27 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 export const AppLabelSchema = z.object({ key: NonEmptyString, fallback: z.string() })
 export type AppLabel = z.infer<typeof AppLabelSchema>
 
+/** Names of the native modules a bundle asks its host for. */
+const AppNativeModulesSchema = z.array(NonEmptyString)
+
+/**
+ * Who built a bundle: the id of the key and the signature over addonId, appId, version, hostApi and
+ * the sha256 of both files. The hub passes it through and does not check it.
+ */
+export const AppBuildSignatureSchema = z.object({ keyId: NonEmptyString, value: NonEmptyString })
+export type AppBuildSignature = z.infer<typeof AppBuildSignatureSchema>
+
+/** A second build of the same app, for whoever turned beta on. Absent when it equals the stable one. */
+export const AppBetaBuildSchema = z.object({
+  native: NonEmptyString,
+  web: NonEmptyString,
+  hostApi: z.number().int().min(1),
+  version: NonEmptyString,
+  nativeModules: AppNativeModulesSchema.optional(),
+  signature: AppBuildSignatureSchema.optional(),
+})
+export type AppBetaBuild = z.infer<typeof AppBetaBuildSchema>
+
 /** How the shell opens the app. */
 export const AppEntrySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('native'), route: z.string() }),
@@ -34,6 +55,10 @@ export const AppEntrySchema = z.discriminatedUnion('kind', [
     hostApi: z.number().int().min(1),
     /** Cache key of the bundle on the device: a new value fetches it again. */
     version: NonEmptyString,
+    nativeModules: AppNativeModulesSchema.optional(),
+    signature: AppBuildSignatureSchema.optional(),
+    /** The fields above are the stable build; the hub reads none of these three. */
+    beta: AppBetaBuildSchema.optional(),
   }),
 ])
 export type AppEntry = z.infer<typeof AppEntrySchema>

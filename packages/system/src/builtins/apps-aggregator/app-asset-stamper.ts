@@ -18,9 +18,11 @@ export interface AppAssetStamperDeps {
   readonly timeoutMs?: number
 }
 
-/** Every asset path an entry names, exactly as it spells it. */
+/** Every asset path an entry names, stable build first, exactly as it spells it. */
 export function assetPathsOf(entry: AppEntry): readonly string[] {
-  return entry.kind === 'rn-plugin' ? [...new Set([entry.native, entry.web])] : []
+  if (entry.kind !== 'rn-plugin') return []
+  const beta = entry.beta === undefined ? [] : [entry.beta.native, entry.beta.web]
+  return [...new Set([entry.native, entry.web, ...beta])]
 }
 
 /** Stable per cause, so the same failure reads the same on every list. */
