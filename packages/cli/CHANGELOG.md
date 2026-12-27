@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- dominevo develop icon-kit, check-icon, preview-icons and install-icon: design an app or addon icon from the terminal
+
 ## [0.1.103] - 2026-12-27
 
 ### Added
 
 - The API catalogue has homeChange: an assistant proposes a change of the home and a person confirms it.
-### Added
-
-- dominevo develop icon-kit, check-icon, preview-icons and install-icon: design an app or addon icon from the terminal
 
 ### Changed
 
