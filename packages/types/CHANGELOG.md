@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Media connections: a connection that has used up its stream ids now says so (ids-used-up, close code 4007), so a page knows to connect again.
+
+### Changed
+
+- New capabilities for a weather forecast: the forecast and the places of a person, the choice of its source for administrators, and the contract a source implements.
+
 ## [0.1.160] - 2026-12-26
 
 ### Added
 
 - New entry media-protocol: the messages of the coming live and playback connection, for the hub and for the player page. Nothing uses it yet.
 - A meter that reports a power factor shows it with its other readings.
-- Media connections: a connection that has used up its stream ids now says so (ids-used-up, close code 4007), so a page knows to connect again.
 
 ### Changed
 
@@ -40,9 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A weather station opened on the Watch lists every reading it has, each with its name and unit, instead of three numbers without a name.
 - A value that rounds to zero is shown as 0, never as -0.
-### Changed
-
-- New capabilities for a weather forecast: the forecast and the places of a person, the choice of its source for administrators, and the contract a source implements.
 
 ## [0.1.158] - 2026-12-26
 

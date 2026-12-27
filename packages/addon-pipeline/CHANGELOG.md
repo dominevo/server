@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Groundwork for the new player protocol: several live streams on one connection, where a slow stream drops only its own pictures. No view uses it yet.
+
 ## [0.1.39] - 2026-12-26
 
 ### Added
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A camera relayed from another node starts from the picture that node already holds, instead of waiting for the camera's next keyframe. Update the nodes that own cameras first, or all nodes together: until its owner node is updated, a relayed camera has no picture on an updated node.
-- Groundwork for the new player protocol: several live streams on one connection, where a slow stream drops only its own pictures. No view uses it yet.
 
 ## [0.1.38] - 2026-12-26
 

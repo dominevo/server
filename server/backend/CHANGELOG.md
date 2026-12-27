@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Weather forecast for home, for places an administrator adds for the house and for those each person saves, from a built-in source that needs no key. Phone and watch widgets can read it.
+- Deleting a user also removes the weather places they saved.
+
 ## [0.1.230] - 2026-12-26
 
 ### Changed
@@ -24,10 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A weather station opened on the Watch lists every reading it has (temperature, humidity, pressure, wind, rain, sun), each with its name and unit, instead of three numbers without a name.
 - A value that rounds to zero is shown as 0, never as -0.
-### Changed
-
-- Weather forecast for home, for places an administrator adds for the house and for those each person saves, from a built-in source that needs no key. Phone and watch widgets can read it.
-- Deleting a user also removes the weather places they saved.
 
 ## [0.1.228] - 2026-12-26
 
