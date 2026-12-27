@@ -5513,6 +5513,13 @@ switch was off now receives everything. No target ⇒ one
   every 5 s. A clock set back puts nothing off: what is owed counts from the new time.
 - `live.locks` of `getAlarmConfig` gives each covered lock's `lastFailure` (reason and time; `null` =
   none since the last command that worked; absent = not known). It survives a restart.
+- The alarm page's sensor table draws both (`alarm-lock-row.ts`, `alarm-lock-cell.tsx`): under the
+  name of a lock the mode secures, a select from never to 4 hours (another stored value stays a
+  choice) that writes ONE `relockEveryEdit` through the same one-write-at-a-time gate as the
+  switches; above the table, once, what is done to the locks and what the alarm ignores after a
+  command; in the state cell, "Did not lock" with the reason and the time while the lock does not
+  read locked, and only a note once it does. A hub that sends no `relockEvery` gets no select and no
+  line about the locks.
 
 **Bypassing one input until disarm** (`alarm/alarm-input-bypasses.ts`). A false
 positive that keeps re-triggering the alarm is silenced without disarming it:

@@ -22,6 +22,7 @@
  * Every device, not just cameras: an alarm panel arms locks and sirens.
  */
 import { NC_ALARM_SENSORS_MAX, type NcAlarmConfig, type NcAlarmSensors } from '@dominevo/types'
+import { formatLocaleTime } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -236,6 +237,7 @@ vi.mock('@dominevo/ui-library', async () => {
 
 import { NotificationAlarmPage } from '../NotificationAlarm'
 import { listedUncoveredWords } from '../alarm-sensor-table'
+import type { NcAlarmLiveView } from '../notification-alarm.helpers'
 
 /** Selects the mode's tab when another mode is shown: one mode is rendered at a time. */
 function openMode(mode: string): void {
@@ -1192,6 +1194,141 @@ describe('NotificationAlarm — an answer from a hub older than D697 / D636 (rev
     // Controllable (lock 42): Blocks defaults OFF. Contact (50): Blocks defaults ON.
     expect(switchOf('away', '42').getAttribute('aria-checked')).toBe('false')
     expect(switchOf('away', '50').getAttribute('aria-checked')).toBe('true')
+  })
+})
+
+/** The alarm armed for `away`, with the front-door lock the hub keeps locked. */
+function lockConfig(
+  over: Partial<NcAlarmConfig['settings']>,
+  live: Partial<NcAlarmLiveView>,
+): NcAlarmConfig {
+  if (ALARM_CONFIG.live === undefined) throw new Error('the base config has a live panel')
+  return {
+    ...ALARM_CONFIG,
+    settings: { ...ALARM_CONFIG.settings, relockEvery: [], ...over },
+    live: { ...ALARM_CONFIG.live, ...live },
+  }
+}
+
+describe('NotificationAlarm — locks kept locked while armed (planning#1671)', () => {
+  const FAILED_AT = Date.now() - 60_000
+  const FAILED: Partial<NcAlarmLiveView> = {
+    locks: [{ deviceId: 42, lastFailure: { reason: 'jammed', at: FAILED_AT } }],
+  }
+  const clock = formatLocaleTime(FAILED_AT, { hour: '2-digit', minute: '2-digit' })
+
+  const lockReads = (reading: 'open' | 'closed', state: string): void => {
+    mockGetAlarmSensors.mockImplementation(() =>
+      Promise.resolve({
+        ...SENSORS_ANSWER,
+        sensors: SENSORS_ANSWER.sensors.map((s) =>
+          s.deviceId === 42 ? { ...s, reading, state, controllable: true } : s,
+        ),
+      }),
+    )
+  }
+
+  beforeEach(() => {
+    mockSetAlarmConfig.mockReset()
+    lockReads('closed', 'locked')
+  })
+  afterEach(() => {
+    mockGetAlarmConfig.mockReset()
+    mockGetAlarmConfig.mockImplementation(() => Promise.resolve(ALARM_CONFIG))
+    mockGetAlarmSensors.mockReset()
+    mockGetAlarmSensors.mockImplementation(() => Promise.resolve(SENSORS_ANSWER))
+    mockSetAlarmConfig.mockReset()
+    mockSetAlarmConfig.mockImplementation(() => Promise.resolve(ALARM_CONFIG))
+  })
+
+  const relockOf = (id: string): HTMLElement | null =>
+    within(rowOf('away', id)).queryByRole('combobox')
+
+  it('a secured lock shows its interval; picking one sends ONE edit for that lock', async () => {
+    const before = lockConfig({}, {})
+    const after = lockConfig(
+      { relockEvery: [{ mode: 'away', locks: [{ deviceId: 42, minutes: 30 }] }] },
+      {},
+    )
+    mockGetAlarmConfig.mockImplementation(() => Promise.resolve(before))
+    mockSetAlarmConfig.mockImplementation(() => Promise.resolve(after))
+    renderPage()
+    await waitFor(() => expect(rowIds('away')).toEqual(['42', '50']))
+    await waitFor(() => expect(relockOf('42')?.textContent).toContain('never'))
+    // The contact beside it has no lock to lock.
+    expect(relockOf('50')).toBeNull()
+    const hint = screen.getByTestId('alarm-locks-hint').textContent
+    expect(hint).toContain('after every opening')
+    expect(hint).toContain('Never when the door is known to be open')
+    expect(hint).toContain(
+      'the alarm ignores what that lock reports, unless a door opens or a code is used',
+    )
+    const select = relockOf('42')
+    if (select === null) throw new Error('no interval select')
+    expect(select.getAttribute('aria-label')).toContain('Serratura front door')
+    fireEvent.click(select)
+    fireEvent.click(await screen.findByRole('option', { name: '30 min' }))
+    await waitFor(() =>
+      expect(mockSetAlarmConfig).toHaveBeenCalledWith({
+        patch: { relockEveryEdit: { mode: 'away', deviceId: 42, minutes: 30 } },
+      }),
+    )
+    expect(mockSetAlarmConfig).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(relockOf('42')?.textContent).toContain('30 min'))
+    expect(screen.queryByTestId('alarm-switch-not-landed')).toBeNull()
+  })
+
+  it('an interval picked while a switch write is in flight is refused by name, and never sent', async () => {
+    mockGetAlarmConfig.mockImplementation(() => Promise.resolve(lockConfig({}, {})))
+    mockSetAlarmConfig.mockImplementation(() => new Promise<NcAlarmConfig>(() => {}))
+    renderPage()
+    await waitFor(() => expect(relockOf('42')).not.toBeNull())
+    fireEvent.click(switchOf('away', '50'))
+    const select = relockOf('42')
+    if (select === null) throw new Error('no interval select')
+    fireEvent.click(select)
+    fireEvent.click(await screen.findByRole('option', { name: '1 hour' }))
+    expect((await screen.findByTestId('alarm-switch-refused')).textContent).toContain('Porch')
+    expect(mockSetAlarmConfig).toHaveBeenCalledTimes(1)
+  })
+
+  it('no interval on a lock the mode does not secure, nor on a hub that does not know them', async () => {
+    mockGetAlarmConfig.mockImplementation(() =>
+      Promise.resolve(lockConfig({ secureOnArmOff: [{ mode: 'away', deviceIds: [42] }] }, {})),
+    )
+    const first = renderPage()
+    await waitFor(() => expect(screen.getByTestId('alarm-locks-hint')).toBeTruthy())
+    expect(relockOf('42')).toBeNull()
+    first.unmount()
+    mockGetAlarmConfig.mockImplementation(() => Promise.resolve(ALARM_CONFIG))
+    renderPage()
+    await waitFor(() => expect(cell('away', '42', 'state')).toContain('locked'))
+    expect(relockOf('42')).toBeNull()
+    expect(screen.queryByTestId('alarm-locks-hint')).toBeNull()
+  })
+
+  it('a lock that did not lock says so, why and when', async () => {
+    lockReads('open', 'jammed')
+    mockGetAlarmConfig.mockImplementation(() => Promise.resolve(lockConfig({}, FAILED)))
+    renderPage()
+    await waitFor(() => expect(badge('away', '42', 'state')).toBe('Did not lock'))
+    expect(note('away', '42', 'state')).toBe(`jammed, ${clock}`)
+  })
+
+  it('locked again since: the state is what it reads now, the failure only a note', async () => {
+    mockGetAlarmConfig.mockImplementation(() => Promise.resolve(lockConfig({}, FAILED)))
+    renderPage()
+    await waitFor(() => expect(badge('away', '42', 'state')).toBe('locked'))
+    expect(note('away', '42', 'state')).toBe(`Did not lock: jammed, ${clock}`)
+  })
+
+  it('no failure, or a hub that does not say, adds nothing to the state', async () => {
+    mockGetAlarmConfig.mockImplementation(() =>
+      Promise.resolve(lockConfig({}, { locks: [{ deviceId: 42, lastFailure: null }] })),
+    )
+    renderPage()
+    await waitFor(() => expect(badge('away', '42', 'state')).toBe('locked'))
+    expect(note('away', '42', 'state')).toBeNull()
   })
 })
 

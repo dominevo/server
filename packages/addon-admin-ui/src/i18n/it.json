@@ -1142,7 +1142,21 @@
       "switchNotSortable": "Un interruttore è un comando, non un valore.",
       "filters": "Filtri dei sensori",
       "clearFilters": "Azzera i filtri",
-      "noMatch": "Nessun sensore corrisponde."
+      "noMatch": "Nessun sensore corrisponde.",
+      "locksHint": "Le serrature da mettere in sicurezza si chiudono quando inserisci l'allarme e di nuovo dopo ogni apertura, finché resta inserito. Mai quando si sa che la porta è aperta.",
+      "relockIgnored": "Fino a circa un minuto dopo ogni comando di chiusura, di più se non riesce, l'allarme ignora quello che segnala quella serratura, a meno che si apra una porta o si usi un codice.",
+      "relockEvery": "Richiudi anche ogni",
+      "relockEveryShort": "Richiudi ogni",
+      "relockEveryOf": "Richiudi {{name}} anche a intervalli",
+      "relockNever": "mai",
+      "relockMinutes": "{{minutes}} min",
+      "relockHours_one": "{{count}} ora",
+      "relockHours_other": "{{count}} ore",
+      "lockFailed": "Non si è chiusa",
+      "lockFailJammed": "bloccata",
+      "lockFailNotLocked": "ancora aperta",
+      "lockFailNoAnswer": "nessuna risposta",
+      "lockFailCommand": "comando non riuscito"
     },
     "notificationClassScopeField": {
       "addValue": "Aggiungi valore…"

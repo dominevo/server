@@ -1142,7 +1142,21 @@
       "switchNotSortable": "A switch is a control, not a value.",
       "filters": "Sensor filters",
       "clearFilters": "Clear filters",
-      "noMatch": "No sensor matches."
+      "noMatch": "No sensor matches.",
+      "locksHint": "Locks to secure are locked when you arm and again after every opening, for as long as it stays armed. Never when the door is known to be open.",
+      "relockIgnored": "For up to about a minute after each lock command, longer if it fails, the alarm ignores what that lock reports, unless a door opens or a code is used.",
+      "relockEvery": "Also lock again every",
+      "relockEveryShort": "Lock again every",
+      "relockEveryOf": "Lock {{name}} again at an interval too",
+      "relockNever": "never",
+      "relockMinutes": "{{minutes}} min",
+      "relockHours_one": "{{count}} hour",
+      "relockHours_other": "{{count}} hours",
+      "lockFailed": "Did not lock",
+      "lockFailJammed": "jammed",
+      "lockFailNotLocked": "still unlocked",
+      "lockFailNoAnswer": "no answer",
+      "lockFailCommand": "command failed"
     },
     "notificationClassScopeField": {
       "addValue": "Add value…"

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue lists the field a notification uses to ask whether the count of a zone was right
 - The API catalogue knows how long a notification or a rule is kept in front on a phone
+- The API catalogue knows the alarm's lock intervals and the locks that did not lock
 
 ## [0.1.101] - 2026-12-27
 

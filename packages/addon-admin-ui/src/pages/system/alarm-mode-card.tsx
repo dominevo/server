@@ -40,11 +40,8 @@ import {
   nonBlockingOptions,
 } from './alarm-nonblocking.helpers'
 import { AlarmSensorTable } from './alarm-sensor-table'
-import {
-  type AlarmSensorRow,
-  type AlarmSwitchWrite,
-  alarmSensorTableState,
-} from './alarm-sensor-table-model'
+import { type AlarmTableWrite, alarmLockFacts } from './alarm-lock-row'
+import { type AlarmSensorRow, alarmSensorTableState } from './alarm-sensor-table-model'
 import type { PickerAreasRead } from './device-picker-model'
 import {
   coverageIsEmpty,
@@ -71,12 +68,14 @@ interface AlarmModeCardProps {
   readonly rows: readonly AlarmSensorRow[]
   /** Retry of a FAILED sensors read; null otherwise. */
   readonly sensorsRetry: (() => void) | null
-  readonly inFlight: AlarmSwitchWrite | null
+  readonly inFlight: AlarmTableWrite | null
   readonly onSwitch: (
     row: AlarmSensorRow,
     kind: 'blocks' | 'secureOnArm',
     nextValue: boolean,
   ) => void
+  /** The interval one lock is locked again at in this mode; null = never. */
+  readonly onRelock: (row: AlarmSensorRow, minutes: number | null) => void
   readonly areas: PickerAreasRead
   /** A typed value, or "Use default", for ONE of this mode's delays (the page decides the edit). */
   readonly onDelayEdit: (field: NcAlarmDelayField, next: number | 'default') => void
@@ -445,6 +444,7 @@ export function AlarmModeCard({
   sensorsRetry,
   inFlight,
   onSwitch,
+  onRelock,
   areas,
   onDelayEdit,
   onPostTriggeredEdit,
@@ -509,6 +509,8 @@ export function AlarmModeCard({
             sensorsRetry={sensorsRetry}
             inFlight={inFlight}
             onSwitch={onSwitch}
+            locks={alarmLockFacts(rows, coverage.mode, settings, live?.locks)}
+            onRelock={onRelock}
             areas={areas}
             disabled={disabled}
           />

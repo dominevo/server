@@ -58,14 +58,17 @@ import {
   nonBlockingOptions,
 } from './alarm-nonblocking.helpers'
 import {
+  type AlarmTableWrite,
+  alarmTableOutcome,
+  alarmTablePatch,
+  beginAlarmRelock,
+} from './alarm-lock-row'
+import {
   type AlarmSensorRow,
   type AlarmSensorsRead,
-  type AlarmSwitchWrite,
   alarmSensorReadChunks,
   alarmSensorRows,
   alarmSensorsHubTooOld,
-  alarmSwitchOutcome,
-  alarmSwitchPatch,
   beginAlarmSwitch,
 } from './alarm-sensor-table-model'
 import { usePickerAreas } from './device-picker-grouping'
@@ -97,9 +100,9 @@ function errorText(err: unknown): string {
 
 /** What the page says about the switch write it just made, or refused to make. */
 type SwitchNotice =
-  | { readonly kind: 'refused'; readonly inFlight: AlarmSwitchWrite }
-  | { readonly kind: 'not-landed'; readonly write: AlarmSwitchWrite }
-  | { readonly kind: 'failed'; readonly write: AlarmSwitchWrite; readonly error: string }
+  | { readonly kind: 'refused'; readonly inFlight: AlarmTableWrite }
+  | { readonly kind: 'not-landed'; readonly write: AlarmTableWrite }
+  | { readonly kind: 'failed'; readonly write: AlarmTableWrite; readonly error: string }
 
 interface SwitchNoticeLineProps {
   readonly notice: SwitchNotice
@@ -337,16 +340,16 @@ export function NotificationAlarmPage() {
       : { status: 'pending' }
 
   // The write gate is the REF: two presses in one tick must not both start.
-  const inFlightRef = useRef<AlarmSwitchWrite | null>(null)
-  const [inFlight, setInFlight] = useState<AlarmSwitchWrite | null>(null)
+  const inFlightRef = useRef<AlarmTableWrite | null>(null)
+  const [inFlight, setInFlight] = useState<AlarmTableWrite | null>(null)
   const [notice, setNotice] = useState<SwitchNotice | null>(null)
 
-  const runSwitchWrite = async (write: AlarmSwitchWrite): Promise<void> => {
+  const runSwitchWrite = async (write: AlarmTableWrite): Promise<void> => {
     try {
       const answer = await system.trpcClient.notificationRules.setAlarmConfig.mutate({
-        patch: alarmSwitchPatch(write),
+        patch: alarmTablePatch(write),
       })
-      if (alarmSwitchOutcome(write, answer.settings).kind === 'landed') {
+      if (alarmTableOutcome(write, answer.settings).kind === 'landed') {
         queryClient.setQueryData(ALARM_QUERY_KEY, answer)
       } else {
         setNotice({ kind: 'not-landed', write })
@@ -363,21 +366,35 @@ export function NotificationAlarmPage() {
     }
   }
 
+  const startWrite = (write: AlarmTableWrite): void => {
+    inFlightRef.current = write
+    setInFlight(write)
+    setNotice(null)
+    void runSwitchWrite(write)
+  }
+
   const onSwitch = (
     mode: AlarmArmMode,
     row: AlarmSensorRow,
     switchKind: 'blocks' | 'secureOnArm',
     nextValue: boolean,
   ): void => {
-    const begin = beginAlarmSwitch(inFlightRef.current, mode, row, switchKind, nextValue)
+    const inFlightNow = inFlightRef.current
+    if (inFlightNow !== null) {
+      setNotice({ kind: 'refused', inFlight: inFlightNow })
+      return
+    }
+    const begin = beginAlarmSwitch(null, mode, row, switchKind, nextValue)
+    if (begin.kind === 'start') startWrite(begin.write)
+  }
+
+  const onRelock = (mode: AlarmArmMode, row: AlarmSensorRow, minutes: number | null): void => {
+    const begin = beginAlarmRelock(inFlightRef.current, mode, row, minutes)
     if (begin.kind === 'refused') {
       setNotice({ kind: 'refused', inFlight: begin.inFlight })
       return
     }
-    inFlightRef.current = begin.write
-    setInFlight(begin.write)
-    setNotice(null)
-    void runSwitchWrite(begin.write)
+    startWrite(begin.write)
   }
 
   if (configQuery.isLoading) {
@@ -592,6 +609,7 @@ export function NotificationAlarmPage() {
             }
             inFlight={inFlight}
             onSwitch={(r, kind, next) => onSwitch(activeCoverage.mode, r, kind, next)}
+            onRelock={(r, minutes) => onRelock(activeCoverage.mode, r, minutes)}
             areas={areas}
             onDelayEdit={(field, next) => editModeDelay(activeCoverage.mode, field, next)}
             onPostTriggeredEdit={(next) => editModePostTriggered(activeCoverage.mode, next)}

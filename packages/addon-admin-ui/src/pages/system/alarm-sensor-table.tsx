@@ -42,11 +42,12 @@ import {
 import { adminUiText } from '../../i18n/ui-text-bridge'
 import { Loader2 } from 'lucide-react'
 import type { ComponentProps, ReactElement } from 'react'
+import { AlarmLocksHint, AlarmRelockSelect, lockStateWords } from './alarm-lock-cell'
+import { type AlarmLockFacts, type AlarmTableWrite, relockControlWrite } from './alarm-lock-row'
 import {
   type AlarmCoverageCell,
   type AlarmSensorCell,
   type AlarmSensorRow,
-  type AlarmSwitchWrite,
 } from './alarm-sensor-table-model'
 import { typeLabel } from './device-filter-bar'
 import type { PickerAreasRead } from './device-picker-model'
@@ -59,12 +60,16 @@ export interface AlarmSensorTableProps {
   /** Retry of a FAILED sensors read; null otherwise. */
   readonly sensorsRetry: (() => void) | null
   /** The write in flight anywhere on the page (one at a time across modes). */
-  readonly inFlight: AlarmSwitchWrite | null
+  readonly inFlight: AlarmTableWrite | null
   readonly onSwitch: (
     row: AlarmSensorRow,
     kind: 'blocks' | 'secureOnArm',
     nextValue: boolean,
   ) => void
+  /** What the hub says about each LOCK of the rows, by device id (`alarm-lock-row.ts`). */
+  readonly locks: ReadonlyMap<number, AlarmLockFacts>
+  /** The interval one lock is locked again at in this mode; null = never. */
+  readonly onRelock: (row: AlarmSensorRow, minutes: number | null) => void
   readonly areas: PickerAreasRead
   readonly disabled: boolean
 }
@@ -265,7 +270,7 @@ function AlarmNamedSwitch(props: AlarmNamedSwitchProps): ReactElement {
 }
 
 function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmSensorRow>[] {
-  const { mode, inFlight, onSwitch, areas, disabled } = props
+  const { mode, inFlight, onSwitch, areas, disabled, locks, onRelock } = props
   return [
     {
       key: 'name',
@@ -274,6 +279,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
       sortValue: (r) => r.device.name,
       render: (r) => {
         const place = areaLocationLabel(r.device, areas)
+        const relock = locks.get(r.device.id)?.relock ?? null
         return (
           <span
             className="flex min-w-0 flex-col"
@@ -288,6 +294,16 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
               >
                 {place}
               </span>
+            )}
+            {relock === null ? null : (
+              <AlarmRelockSelect
+                deviceId={r.device.id}
+                storedName={r.device.name}
+                minutes={relock.minutes}
+                onPick={(minutes) => onRelock(r, minutes)}
+                write={relockControlWrite(inFlight, mode, r.device.id)}
+                disabled={disabled}
+              />
             )}
           </span>
         )
@@ -312,9 +328,13 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
         'system.alarmSensorTable.notSortable',
         'A state with a note has no single order.',
       ),
-      render: (r) => (
-        <WordsCell name="state" variant={sensorVariant(r.cell)} words={sensorWords(r.cell)} />
-      ),
+      render: (r) => {
+        const read = { variant: sensorVariant(r.cell), words: sensorWords(r.cell) }
+        const failure = locks.get(r.device.id)?.failure ?? null
+        const shown =
+          failure === null ? read : lockStateWords(r.cell, read, failure, Date.now(), adminUiText)
+        return <WordsCell name="state" variant={shown.variant} words={shown.words} />
+      },
     },
     {
       key: 'coverage',
@@ -438,6 +458,7 @@ export function AlarmSensorTable(props: AlarmSensorTableProps) {
           </Button>
         </div>
       ) : null}
+      <AlarmLocksHint locks={props.locks} />
       <SensorList {...props} />
     </div>
   )

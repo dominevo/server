@@ -154,6 +154,7 @@ export {
   alarmDeviceBlocksArming,
   alarmDeviceSecureOnArm,
   alarmPatchLanded,
+  alarmRelockMinutes,
   canonicalIconKey,
   deviceIconKey,
   personKeysOfKind,

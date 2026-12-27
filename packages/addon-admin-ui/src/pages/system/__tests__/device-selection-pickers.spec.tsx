@@ -324,6 +324,7 @@ describe('the alarm non-blocking picker', () => {
         sensorsRetry={null}
         inFlight={null}
         onSwitch={onSwitch}
+        onRelock={() => {}}
         areas={{
           state: 'answered',
           areas: [],
