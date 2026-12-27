@@ -6,7 +6,7 @@ import {
   widgetConditionProblem,
 } from '@dominevo/types/client'
 import { Checkbox, ErrorBox, FormField, ScopeSelector, Switch } from '@dominevo/ui-library'
-import { EyeOff } from 'lucide-react'
+import { CircleHelp, EyeOff, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutomationDevices } from '../../pages/build/automation/automation-data'
@@ -19,6 +19,7 @@ import { usePeople } from '../data/use-people'
 import { useVerdicts } from '../data/use-verdicts'
 import { hiddenBecause } from '../model/visibility'
 import { useWhyHidden } from './use-why-hidden'
+import { useWhyUnknown } from './use-why-unknown'
 import {
   type Audience,
   isUnfinished,
@@ -53,8 +54,23 @@ type PartProps = Pick<VisibilityFieldsProps, 'draft' | 'onChange'>
 /** What an empty list does is set, and said, with the list itself. */
 const neverEmpty = (): boolean => false
 
+interface NoticeProps {
+  readonly icon: LucideIcon
+  readonly text: string
+}
+
+const Notice = ({ icon: Icon, text }: NoticeProps): ReactNode => (
+  <p
+    role="status"
+    className="flex items-center gap-2 rounded-lg bg-surface-hover px-3 py-2 text-sm text-foreground"
+  >
+    <Icon className="size-4 shrink-0 text-foreground-muted" aria-hidden />
+    <span>{text}</span>
+  </p>
+)
+
 /** The rule as it stands here, judged now: nothing needs to be saved to see what it does. */
-function HiddenNotice({ widget, draft, editing }: Omit<VisibilityFieldsProps, 'onChange'>) {
+function RuleNow({ widget, draft, editing }: Omit<VisibilityFieldsProps, 'onChange'>) {
   const { t } = useTranslation()
   const { callerId, breakpoint } = editing
   const asked = useMemo(
@@ -69,16 +85,23 @@ function HiddenNotice({ widget, draft, editing }: Omit<VisibilityFieldsProps, 'o
   const verdictOf = useVerdicts(callerId, conditions)
   const namesPeople = draft.audience !== 'all'
   const whyHidden = useWhyHidden({ ...editing, namesPeople, screen: breakpoint })
+  const whyUnknown = useWhyUnknown()
   const because = hiddenBecause(asked, { breakpoint, callerId, verdictOf, isEmpty: neverEmpty })
-  if (because === null || showsToNobody(draft)) return null
+  if (showsToNobody(draft)) return null
+  if (because !== null) {
+    return (
+      <Notice
+        icon={EyeOff}
+        text={t('dashboards.edit.visibility.now', { why: whyHidden(asked, because) })}
+      />
+    )
+  }
+  if (when === undefined || verdictOf(widget.id) !== 'unknown') return null
   return (
-    <p
-      role="status"
-      className="flex items-center gap-2 rounded-lg bg-surface-hover px-3 py-2 text-sm text-foreground"
-    >
-      <EyeOff className="size-4 shrink-0 text-foreground-muted" aria-hidden />
-      <span>{t('dashboards.edit.visibility.now', { why: whyHidden(asked, because) })}</span>
-    </p>
+    <Notice
+      icon={CircleHelp}
+      text={t('dashboards.edit.visibility.notKnown', { why: whyUnknown(when) })}
+    />
   )
 }
 
@@ -181,7 +204,7 @@ export function VisibilityFields(props: VisibilityFieldsProps): ReactNode {
   return (
     <>
       <p className="text-xs text-foreground-muted">{t('dashboards.edit.visibility.intro')}</p>
-      <HiddenNotice widget={widget} draft={draft} editing={editing} />
+      <RuleNow widget={widget} draft={draft} editing={editing} />
       <ScreenFields draft={draft} onChange={onChange} />
       <PeopleFields draft={draft} onChange={onChange} editing={editing} />
       {canChangeCondition(widget, editing.isAdmin) ? (

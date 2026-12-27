@@ -7,7 +7,7 @@ import type {
   ProviderRegistration,
 } from '@dominevo/types'
 import { BaseAddon, adminUiCapability, appSourceCapability } from '@dominevo/types'
-import { buildAdminApp } from './admin-app'
+import { buildApps } from './apps'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -46,7 +46,7 @@ export class AdminUIAddon extends BaseAddon {
       getVersion: async () => ({ version: __APP_VERSION__ }),
     }
     const appSource: IAppSourceProvider = {
-      listApps: async () => [buildAdminApp(await this.readAddonPages())],
+      listApps: async () => buildApps(await this.readAddonPages()),
     }
     return [
       { capability: adminUiCapability, provider },

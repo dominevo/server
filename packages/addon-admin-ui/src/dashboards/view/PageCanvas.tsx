@@ -5,7 +5,7 @@ import {
   type DashboardPage,
 } from '@dominevo/types/client'
 import { Button, EmptyState } from '@dominevo/ui-library'
-import { EyeOff, LayoutGrid, TriangleAlert } from 'lucide-react'
+import { EyeOff, LayoutGrid, Pencil, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -57,9 +57,11 @@ export interface PageCanvasProps {
   readonly callerId: string
   readonly page: DashboardPage
   readonly breakpoint: DashboardBreakpoint
+  /** Offered on a page with nothing on it; absent for who may only look. */
+  readonly onEdit?: (() => void) | undefined
 }
 
-export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): ReactNode {
+export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasProps): ReactNode {
   const { t } = useTranslation()
   const autoItems = useMemo(() => autoItemsOf(widgetsOf(page)), [page])
   const auto = useAutoWidgetsRead(callerId, autoItems)
@@ -110,6 +112,14 @@ export function PageCanvas({ callerId, page, breakpoint }: PageCanvasProps): Rea
         icon={LayoutGrid}
         title={t('dashboards.emptyPage.title')}
         description={t('dashboards.emptyPage.description')}
+        action={
+          onEdit && (
+            <Button type="button" onClick={onEdit}>
+              <Pencil className="size-4" aria-hidden />
+              {t('dashboards.edit.open')}
+            </Button>
+          )
+        }
       />
     )
   }

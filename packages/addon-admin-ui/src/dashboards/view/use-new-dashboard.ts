@@ -29,6 +29,8 @@ export function useNewDashboard(
   callerId: string,
   base: DashboardBase,
   breakpoint: DashboardBreakpoint,
+  /** The page it is made from opens the first dashboard: going back there would only return. */
+  replace = false,
 ): () => Promise<void> {
   const { t } = useTranslation()
   const ask = usePrompt()
@@ -53,11 +55,13 @@ export function useNewDashboard(
       const answer = await create(
         emptyDashboard(title.trim(), t('dashboards.new.firstPage'), breakpoint),
       )
-      if (answer.status === 'saved') return void navigate(dashboardPath(base, answer.dashboard.id))
+      if (answer.status === 'saved') {
+        return void navigate(dashboardPath(base, answer.dashboard.id), { replace })
+      }
       const full = answer.code === 'invalid' && (await ownsTheMost(port, callerId))
       await failed(refusalText(answer, full, t))
     } catch (error) {
       await failed(failureText(error, t('dashboards.new.notSent'), t))
     }
-  }, [ask, tell, t, port, callerId, create, navigate, base, breakpoint])
+  }, [ask, tell, t, port, callerId, create, navigate, base, breakpoint, replace])
 }

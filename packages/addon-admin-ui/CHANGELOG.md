@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards are now an app of their own in the phone app and the web app, next to Admin, and have an entry in the admin menu
+- Dashboards on a phone: back goes from the editor to the page before leaving, an empty page offers Edit, and a live view the phone does not start by itself has a play button
+- When the hub cannot check a widget's condition, the editor says so and why
+
 ### Fixed
 
 - A node whose processor load is not known now shows that instead of 0%.

@@ -30,6 +30,7 @@ window.__dominevoTypes = Types
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { listenForShellGreeting } from './lib/app-shell-greeting'
 import { isSsoCompletePath } from './lib/sso-popup'
 import { routerBasename } from './lib/mount'
 import { mountSsoComplete } from './pages/SsoComplete'
@@ -43,6 +44,8 @@ const root = createRoot(document.getElementById('root')!)
 if (isSsoCompletePath(window.location.pathname, routerBasename())) {
   mountSsoComplete(root)
 } else {
+  // Before anything is awaited: the shell speaks as soon as the document has loaded.
+  listenForShellGreeting()
   // The framework catalogs of the active language arrive before the first paint
   // (D1112), so a phrase never flashes in English.
   void bootFrameworkCatalogs().then(() => {
