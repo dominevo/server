@@ -135,16 +135,97 @@ it('after quiet evenings, what is followed today and came out long ago is not an
   expect(bodies()).toEqual(['The Paper Lantern · Movie · out since June 14'])
 })
 
-it('while a folder of titles cannot be read nobody is told, and nothing is lost', async () => {
+const blocked = (why: 'unreadable' | 'empty' | 'unscanned' = 'unreadable') => {
+  w.health = () => ({ titlesBlock: { root: '/films', why } })
+}
+const GONE = 'The folder /films cannot be read'
+/** An evening, and the look some minutes later. */
+const lookedTwice = async (day: number) => {
+  await evening(day)
+  await w.tickAt(W0 + day * DAY + 7 * MIN)
+}
+const summaryOf = async (id: string) => {
+  const { rules } = await w.made().source.listRules({ ownerUserId: 'ann' })
+  return rules.find((rule) => rule.id === id)?.summary
+}
+
+it('while a folder cannot be read that is told once a week, and nothing is lost', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  const id = await w.save('missing', 'ann')
+  blocked()
+  await evening(1)
+  expect(w.raised).toEqual([])
+  await w.tickAt(W0 + DAY + 7 * MIN)
+  expect(w.raised[0]).toMatchObject({
+    title: 'What is missing cannot be checked',
+    body: GONE,
+    translations: { it: { body: 'La cartella /films non si legge' } },
+  })
+  expect(NotificationRaiseInputSchema.safeParse(w.raised[0]).error).toBeUndefined()
+  expect(await summaryOf(id)).toBe(`Every day at 19:00. Cannot be checked now: ${GONE}`)
+  for (const day of [2, 3, 4, 5, 6, 7]) await lookedTwice(day)
+  expect(bodies()).toEqual([GONE])
+  await lookedTwice(8)
+  expect(bodies()).toEqual([GONE, GONE])
+  w.health = () => ({})
+  await evening(9)
+  expect(bodies().slice(2)).toEqual([HARBOUR])
+  expect(await summaryOf(id)).toBe('Every day at 19:00')
+})
+
+it('a folder that is read at the second look is no news, and what is missing is told', async () => {
   await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
   await w.save('missing', 'ann')
-  w.health = () => ({ titlesRead: false })
+  blocked()
   await evening(1)
-  await evening(2)
-  expect(w.raised).toEqual([])
   w.health = () => ({})
-  await w.tickAt(W0 + 2 * DAY + 70 * MIN)
+  await w.tickAt(W0 + DAY + 7 * MIN)
   expect(bodies()).toEqual([HARBOUR])
+})
+
+it('a folder that is back is waited for: told only when the scan is late', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  blocked('unscanned')
+  await lookedTwice(1)
+  await w.tickAt(W0 + DAY + 70 * MIN)
+  expect(w.raised).toEqual([])
+  await w.tickAt(W0 + DAY + 400 * MIN)
+  expect(bodies()).toEqual([expect.stringContaining('has not been scanned since')])
+})
+
+it('a send whose answer was lost says the same again, whatever the folder does since', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  blocked()
+  w.answer = () => {
+    throw new Error('the hub went down')
+  }
+  await lookedTwice(1)
+  w.answer = () => QUEUED
+  w.health = () => ({})
+  w.made()
+  await w.tickAt(W0 + DAY + 20 * MIN)
+  expect(bodies()).toEqual([GONE, GONE])
+  await evening(2)
+  expect(bodies().at(-1)).toBe(HARBOUR)
+})
+
+it('a list that is still owed to a phone does not become the line of the folder', async () => {
+  await w.answers(1, 'North Harbour', { '2x1': '2026-06-05' })
+  await w.save('missing', 'ann')
+  w.answer = () => {
+    throw new Error('the hub went down')
+  }
+  await evening(1)
+  w.answer = () => QUEUED
+  blocked()
+  await w.tickAt(W0 + DAY + 12 * MIN)
+  await w.tickAt(W0 + DAY + 80 * MIN)
+  expect(bodies()).toEqual([HARBOUR])
+  w.health = () => ({})
+  await w.tickAt(W0 + DAY + 150 * MIN)
+  expect(bodies()).toEqual([HARBOUR, HARBOUR])
 })
 
 it('a retry after midnight tells what the first try did', async () => {

@@ -233,7 +233,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
           problems: [],
           disks: [],
           unknown: [],
-          titlesRead: true,
+          titlesBlock: null,
           ...world.health(),
         }),
       },

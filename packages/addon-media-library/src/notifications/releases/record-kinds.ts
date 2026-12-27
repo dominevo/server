@@ -26,7 +26,7 @@ import {
 } from '@dominevo/types'
 import { defineRecordKinds } from '@dominevo/types/addon'
 import { z } from 'zod'
-import { ToldProblemSchema } from '../../library-problems.js'
+import { TitlesBlockSchema, ToldProblemSchema } from '../../library-problems.js'
 import { StoredPosterSchema, TARGETS_MAX } from '../record-kinds.js'
 
 const DAY_MS = 86_400_000
@@ -158,8 +158,20 @@ export const ReleaseRuleBodySchema = z.object({
    * target took a message; for `missing` also when there was nothing to tell it.
    */
   newsUntil: z.record(z.string(), z.number().int()).optional(),
-  /** `problems` only, by target: when each problem was last told to it. */
+  /** `problems`, by target: when each problem was last told to it. `missing`: when, that it cannot be checked. */
   problemsTold: z.record(z.string(), z.record(z.string(), z.number().int())).optional(),
+  /** `missing` only: the last look at the folders of the titles. */
+  missingLook: z
+    .object({
+      windowEndMs: z.number(),
+      /** Since when it finds the same. */
+      at: z.number().int(),
+      /** `null`: what is missing is known. */
+      block: TitlesBlockSchema.nullable(),
+      /** What the messages of this window say; every try says the same. */
+      says: z.enum(['list', 'block']).optional(),
+    })
+    .optional(),
   /** `problems` only: what the looks of one window saw, so that every try of it tells the same. */
   problemsLook: z
     .object({

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notifications about new films and episodes, releases, release news and what was left to watch can be kept in front for 1, 2 or 5 minutes.
 ### Added
 
-- Two notifications for administrators, each switched on by the person: "Out but missing", what came out 1, 3 or 7 days ago among the followed titles and has no file yet, and "Library problems", a source that does not answer, a folder that cannot be read or a disk nearly full
+- Two notifications for administrators, each switched on by the person: "Out but missing", what came out 1, 3 or 7 days ago among the followed titles and has no file yet, or which folder keeps that from being checked, and "Library problems", a source that does not answer, a folder that cannot be read or a disk nearly full
 
 ## [0.1.59] - 2026-12-27
 

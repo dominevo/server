@@ -21,6 +21,7 @@ import {
   type ReleaseKind,
   sendTimeOf,
 } from './record-kinds.js'
+import { folderLine } from './problems-content.js'
 import { kindIdOf, releaseKind, releaseKindOf, releaseSummary } from './release-kinds.js'
 import {
   type ReleaseRule,
@@ -53,6 +54,14 @@ export interface ReleaseSourceDeps {
 /** `null`: they could not be read, and nothing is said about it. */
 type Admins = ReadonlySet<string> | null
 
+/** When it is sent; and why it cannot say what it is for, while it cannot. */
+function summaryOf({ kind, config, enabled, missingLook }: ReleaseRule, locale: Locale): string {
+  const when = releaseSummary(locale, kind, config)
+  const block = missingLook?.block ?? null
+  if (!enabled || block === null) return when
+  return notifyText(locale, 'release.missing.blocked', { when, cause: folderLine(locale, block) })
+}
+
 function viewOf(rule: ReleaseRule, locale: Locale, admins: Admins = null): SourceRule {
   const isBarred = admins !== null && isAdminKind(rule.kind) && !admins.has(rule.ownerUserId)
   return {
@@ -66,9 +75,7 @@ function viewOf(rule: ReleaseRule, locale: Locale, admins: Admins = null): Sourc
     rev: rule.rev,
     // None chosen is none, never "all of their devices".
     targets: { kind: 'ids', ids: [...rule.config.targetIds] },
-    summary: isBarred
-      ? notifyText(locale, 'release.adminsOnly')
-      : releaseSummary(locale, rule.kind, rule.config),
+    summary: isBarred ? notifyText(locale, 'release.adminsOnly') : summaryOf(rule, locale),
     ...(rule.lastSentAt !== undefined ? { lastSentAt: rule.lastSentAt } : {}),
     createdAt: rule.createdAt,
     updatedAt: rule.updatedAt,

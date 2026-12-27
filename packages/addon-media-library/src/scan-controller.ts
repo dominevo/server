@@ -7,6 +7,8 @@ export interface ScanReport {
   readonly startedAt: number
   /** Items with no row before this scan: new to the library, whatever date their source gives them. */
   readonly inserted: ReadonlySet<string>
+  /** Whether it read every folder it walks; one that cannot be read stops the reading of them all. */
+  readonly foldersRead: boolean
 }
 
 /** Runs scans one at a time: a second request while one runs is answered "already running", never queued. */
@@ -39,7 +41,7 @@ export class ScanController {
   }
 
   /** Begin a scan in the background. `false` when one is already running. */
-  start(reason: 'timer' | 'manual' | 'boot' | 'settings'): boolean {
+  start(reason: 'timer' | 'manual' | 'boot' | 'settings' | 'folder-back'): boolean {
     if (this.running) return false
     this.running = true
     this.startedAt = this.deps.now()
@@ -53,6 +55,7 @@ export class ScanController {
   private async run(): Promise<void> {
     let counts: ScanCounts | null = null
     let failure: string | null = null
+    let foldersRead = false
     try {
       const inserted = this.inserted
       this.last = await scanLibrary(
@@ -61,6 +64,9 @@ export class ScanController {
           onInserted: (ids) => ids.forEach((id) => inserted.add(id)),
           onCounts: (c) => {
             counts = c
+          },
+          onFoldersRead: () => {
+            foldersRead = true
           },
         },
         await this.sources(),
@@ -90,7 +96,7 @@ export class ScanController {
       },
     })
     try {
-      await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted })
+      await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted, foldersRead })
     } catch (error) {
       this.logger.warn('after-scan work failed', {
         meta: { error: String(error) },

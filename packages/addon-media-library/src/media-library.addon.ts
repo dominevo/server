@@ -292,6 +292,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       arrFetch: httpArrFetch,
       look: lookAtFolder,
       filled: this.state<FilledFolders>(FILLED_FOLDERS_KEY, FilledFoldersSchema, {}),
+      rescan: () => {
+        this.scans?.start('folder-back')
+      },
+      now: () => Date.now(),
       logger,
     })
     const scans = new ScanController(
@@ -337,8 +341,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
       async () => resolveSources(await this.readSettings()),
       logger,
-      async ({ inserted }) => {
-        await health.observe()
+      async ({ inserted, startedAt, foldersRead }) => {
+        await health.observe({ startedAt, foldersRead })
         // New in this scan = urgent; everything else the sweep finds waits for the night window.
         const fresh = inserted
         await markers.sweepFrom(

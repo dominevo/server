@@ -2,8 +2,10 @@
 import type { Locale } from '@dominevo/types'
 import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
 import type { FollowRelease } from '../../follow-service.js'
+import type { TitlesBlock } from '../../library-problems.js'
 import { titleKeyOf } from '../title-key.js'
 import { notifyText } from '../texts.js'
+import { CONFIRM_MS, folderLine, tellAgainBefore } from './problems-content.js'
 import { missingDaysOf } from './record-kinds.js'
 import { releaseSubjectId } from './release-audience.js'
 import {
@@ -22,11 +24,16 @@ import {
   type ReleaseWords,
   shortDay,
 } from './release-lines.js'
+import type { MissingLook } from './release-store.js'
 import { groupReleases, type ReleaseGroup, releaseLine } from './release-text.js'
 
 /** A phone that was away for longer is told only of the last ones. */
 const MADE_UP_DAYS = 30
 const RETRY_FOLDER_MS = 60 * 60_000
+/** A folder that is back is scanned at once; only when that takes this long is somebody told. */
+const SCAN_LATE_MS = 6 * 60 * 60_000
+/** In `problemsTold`: that what is missing cannot be checked. */
+const BLOCK_KEY = 'check'
 
 /** One group per title, dated by the first of its releases. */
 function byTitle(releases: readonly FollowRelease[]): readonly ReleaseGroup[] {
@@ -60,15 +67,67 @@ function missingWords(
   }
 }
 
+/** That what is missing cannot be checked, to the phones that were not told this week. */
+function blockMessages(
+  { rule, firstTriedMs }: ReleaseContentAsk,
+  block: TitlesBlock,
+): ReleaseContent {
+  const forgetBefore = tellAgainBefore(firstTriedMs)
+  const targetIds = rule.config.targetIds.filter(
+    (id) => (rule.problemsTold?.[id]?.[BLOCK_KEY] ?? 0) < forgetBefore,
+  )
+  if (targetIds.length === 0) return nothing('that it cannot be checked was told this week')
+  const message: ReleaseMessageContent = {
+    targetIds,
+    after: null,
+    wordsIn: (locale) => ({
+      title: notifyText(locale, 'release.missing.blockTitle'),
+      body: folderLine(locale, block),
+    }),
+    subjectIds: [],
+    pictured: null,
+    told: { kind: 'problems', note: { keys: [BLOCK_KEY], at: firstTriedMs, forgetBefore } },
+  }
+  return { kind: 'messages', messages: [message], facts: { blocked: 1 } }
+}
+
+/**
+ * Told only when it lasts. A window that said it does not say the list too, nor the other way round: a
+ * later try may answer for a message that arrived. What is missing is told once the folder is back.
+ */
+async function blockedContent(
+  { store }: Pick<ReleaseContentDeps, 'store'>,
+  ask: ReleaseContentAsk,
+  look: MissingLook | null,
+  block: TitlesBlock,
+): Promise<ReleaseContent> {
+  const { rule, windowEndMs, nowMs } = ask
+  const isSame = look?.block?.root === block.root && look.block.why === block.why
+  const at = isSame ? look.at : nowMs
+  const says = look?.says === undefined ? {} : { says: look.says }
+  if (!isSame) await store.noteMissingLook(rule.id, { windowEndMs, at, block, ...says })
+  const why = 'a folder of the library cannot be read, so what is missing is not known'
+  const lastsMs = block.why === 'unscanned' ? SCAN_LATE_MS : CONFIRM_MS
+  if (look?.says === undefined && nowMs - at < lastsMs) {
+    return { kind: 'unread', why, retryMs: Math.min(lastsMs, RETRY_FOLDER_MS) }
+  }
+  const content = look?.says === 'list' ? null : blockMessages(ask, block)
+  if (content?.kind !== 'messages') return { kind: 'unread', why, retryMs: RETRY_FOLDER_MS }
+  await store.noteMissingLook(rule.id, { windowEndMs, at, block, says: 'block' })
+  return content
+}
+
 /**
  * The releases that reached the chosen number of days since each phone was last told, or since there was
  * last nothing to tell it. What was already out for longer when the rule was switched on is not told.
- * While a folder cannot be read, which file is missing is not known: nobody is told, and no phone moves.
+ * While a folder cannot be read, which file is missing is not known: that is what the phones are told, at
+ * most once a week, and no phone moves.
  */
 export async function missingContent(
   deps: Pick<ReleaseContentDeps, 'seesOf' | 'stoppedBy' | 'store'>,
-  { rule, nowMs, firstTriedMs, calendar, health }: ReleaseContentAsk,
+  ask: ReleaseContentAsk,
 ): Promise<ReleaseContent> {
+  const { rule, windowEndMs, nowMs, firstTriedMs, calendar, health } = ask
   const to = addDays(dayOf(firstTriedMs), -missingDaysOf(rule.config))
   const oldest = addDays(to, -MADE_UP_DAYS)
   const starts = [...targetsByStart(rule)].map(([after, targetIds]) => {
@@ -77,10 +136,10 @@ export async function missingContent(
   })
   const [from] = starts.map((start) => start.from).toSorted()
   if (from === undefined || from > to) return nothing('no release reached that many days')
-  if (!(await health()).titlesRead) {
-    const why = 'a folder of the library cannot be read, so what is missing is not known'
-    return { kind: 'unread', why, retryMs: RETRY_FOLDER_MS }
-  }
+  const look = rule.missingLook?.windowEndMs === windowEndMs ? rule.missingLook : null
+  if (look?.says === 'block' && look.block !== null) return blockMessages(ask, look.block)
+  const { titlesBlock } = await health()
+  if (titlesBlock !== null) return blockedContent(deps, ask, look, titlesBlock)
   const sees = await deps.seesOf(rule.ownerUserId)
   const stopped = new Set(await deps.stoppedBy(rule.ownerUserId))
   const missing = (await (await calendar()).missing({ from, to }, sees)).filter(
@@ -112,7 +171,12 @@ export async function missingContent(
   const owed = new Set(messages.flatMap(({ targetIds }) => targetIds ?? []))
   const quiet = rule.config.targetIds.filter((id) => !owed.has(id))
   if (quiet.length > 0) await deps.store.moveOn(rule.id, quiet, until)
-  return messages.length === 0
-    ? nothing('nothing that came out is missing')
-    : { kind: 'messages', messages, facts: { messages: messages.length } }
+  const isListed = messages.length > 0
+  if (isListed || (rule.missingLook?.block ?? null) !== null) {
+    const says = isListed ? { says: 'list' as const } : {}
+    await deps.store.noteMissingLook(rule.id, { windowEndMs, at: nowMs, block: null, ...says })
+  }
+  return isListed
+    ? { kind: 'messages', messages, facts: { messages: messages.length } }
+    : nothing('nothing that came out is missing')
 }

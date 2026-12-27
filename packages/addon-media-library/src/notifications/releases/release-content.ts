@@ -58,7 +58,7 @@ export interface ReleaseContentDeps {
   readonly seesOf: (userId: string) => Promise<SeesTitle>
   /** The titles that person is never told about, by `titleKeyOf`. A throw: could not be read. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
-  readonly store: Pick<ReleaseRuleStore, 'moveOn' | 'noteLook'>
+  readonly store: Pick<ReleaseRuleStore, 'moveOn' | 'noteLook' | 'noteMissingLook'>
   readonly watch: Pick<ReleaseWatch, 'changesOf'>
   readonly library: WaitingReads
   readonly reminded: Pick<RemindedTitles, 'before'>

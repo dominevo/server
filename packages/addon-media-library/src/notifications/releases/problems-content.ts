@@ -2,7 +2,13 @@
 import type { Locale } from '@dominevo/types'
 import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
 import type { LibraryHealth } from '../../library-health.js'
-import type { LibraryDisk, ToldProblem } from '../../library-problems.js'
+import {
+  isToldOnce,
+  type LibraryDisk,
+  problemKey,
+  type TitlesBlock,
+  type ToldProblem,
+} from '../../library-problems.js'
 import { notifyCountText, notifyText } from '../texts.js'
 import { freePercentOf } from './record-kinds.js'
 import {
@@ -17,12 +23,14 @@ import { cutTitle, moreLine, RELEASE_LINES_MAX, type ReleaseWords } from './rele
 /** A problem that stays is told again after this many days. */
 const TELL_AGAIN_DAYS = 7
 /** A source that does not answer once may be restarting: it is looked at again before anybody is told. */
-const CONFIRM_MS = 5 * 60_000
+export const CONFIRM_MS = 5 * 60_000
+/** A disk is over only with this much more room than the limit: around it, it would be told every evening. */
+const OVER_POINTS = 2
 const GIGA = 1_000_000_000
 
-function keyOf(problem: ToldProblem): string {
-  return problem.kind === 'source' ? `source:${problem.source}` : `${problem.kind}:${problem.root}`
-}
+/** What was told before this may be told again. */
+export const tellAgainBefore = (firstTriedMs: number): number =>
+  dayStartMs(addDays(dayOf(firstTriedMs), 1 - TELL_AGAIN_DAYS))
 
 const freeOf = ({ freeBytes, totalBytes }: LibraryDisk): number => (freeBytes / totalBytes) * 100
 
@@ -33,14 +41,17 @@ function problemsIn({ problems, disks }: LibraryHealth, limit: number): readonly
   return [...problems, ...full]
 }
 
+/** What is wrong with a folder, by the path its administrator typed. */
+export function folderLine(locale: Locale, { root, why }: TitlesBlock): string {
+  return notifyText(locale, `release.problems.folder.${why}`, { root: cutTitle(root) })
+}
+
 function lineOf(locale: Locale, problem: ToldProblem): string {
   if (problem.kind === 'source') {
     return notifyText(locale, `release.problems.source.${problem.source}`)
   }
+  if (problem.kind === 'folder') return folderLine(locale, problem)
   const root = cutTitle(problem.root)
-  if (problem.kind === 'folder') {
-    return notifyText(locale, `release.problems.folder.${problem.why}`, { root })
-  }
   const size = new Intl.NumberFormat(locale, {
     style: 'unit',
     unit: 'gigabyte',
@@ -59,11 +70,16 @@ function problemsWords(locale: Locale, problems: readonly ToldProblem[]): Releas
 }
 
 /** Whether a good look found that this problem is over. What was not looked at stays as it was. */
-function isOver(key: string, health: LibraryHealth, problems: readonly ToldProblem[]): boolean {
-  if (problems.some((problem) => keyOf(problem) === key)) return false
+function isOver(key: string, { problems, disks, unknown }: LibraryHealth, limit: number): boolean {
   const root = key.slice(key.indexOf(':') + 1)
-  if (key.startsWith('folder:')) return !health.unknown.includes(root)
-  return key.startsWith('source:') || health.disks.some((disk) => disk.root === root)
+  if (key.startsWith('source:')) {
+    return !problems.some((problem) => problemKey(problem) === key)
+  }
+  if (key.startsWith('disk:')) {
+    return disks.some((disk) => disk.root === root && freeOf(disk) >= limit + OVER_POINTS)
+  }
+  const isWrong = problems.some((problem) => problem.kind === 'folder' && problem.root === root)
+  return !isWrong && !unknown.includes(root)
 }
 
 /**
@@ -83,25 +99,29 @@ export async function problemsContent(
   } as const
   if (first !== null && first.told === undefined && nowMs - first.at < CONFIRM_MS) return again
   const seen = await health()
-  const now = problemsIn(seen, freePercentOf(rule.config))
-  const forgetBefore = dayStartMs(addDays(dayOf(firstTriedMs), 1 - TELL_AGAIN_DAYS))
+  const limit = freePercentOf(rule.config)
+  const now = problemsIn(seen, limit)
+  const forgetBefore = tellAgainBefore(firstTriedMs)
   const known = Object.values(rule.problemsTold ?? {}).flatMap((told) => Object.keys(told))
-  const solved = [...new Set(known)].filter((key) => isOver(key, seen, now))
-  const isNew = (targetId: string, problem: ToldProblem): boolean =>
-    (rule.problemsTold?.[targetId]?.[keyOf(problem)] ?? 0) < forgetBefore
+  const solved = [...new Set(known)].filter((key) => isOver(key, seen, limit))
+  const isNew = (targetId: string, problem: ToldProblem): boolean => {
+    const key = problemKey(problem)
+    const told = rule.problemsTold?.[targetId]?.[key]
+    return told === undefined || (!isToldOnce(key) && told < forgetBefore)
+  }
   const toSome = (problem: ToldProblem): boolean =>
     rule.config.targetIds.some((targetId) => isNew(targetId, problem))
 
   const unsure = now.filter((problem) => problem.kind !== 'disk')
   if (first === null && unsure.some(toSome)) {
-    const look = { windowEndMs, at: nowMs, keys: unsure.map(keyOf) }
+    const look = { windowEndMs, at: nowMs, keys: unsure.map(problemKey) }
     await store.noteLook(rule.id, { solved, look })
     return again
   }
   const problems =
-    first?.told?.filter((problem) => !isOver(keyOf(problem), seen, now)) ??
+    first?.told?.filter((problem) => !isOver(problemKey(problem), seen, limit)) ??
     now.filter(
-      (problem) => problem.kind === 'disk' || (first?.keys.includes(keyOf(problem)) ?? false),
+      (problem) => problem.kind === 'disk' || (first?.keys.includes(problemKey(problem)) ?? false),
     )
   const messages = rule.config.targetIds.flatMap((targetId): readonly ReleaseMessageContent[] => {
     const news = problems.filter((problem) => isNew(targetId, problem))
@@ -113,7 +133,10 @@ export async function problemsContent(
         wordsIn: (locale) => problemsWords(locale, news),
         subjectIds: [],
         pictured: null,
-        told: { kind: 'problems', note: { keys: news.map(keyOf), at: firstTriedMs, forgetBefore } },
+        told: {
+          kind: 'problems',
+          note: { keys: news.map(problemKey), at: firstTriedMs, forgetBefore },
+        },
       },
     ]
   })

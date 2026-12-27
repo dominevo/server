@@ -70,6 +70,24 @@ describe('scanLibrary over the real SQLite store', () => {
     expect(reports[0]?.startedAt).toBeGreaterThan(0)
   })
 
+  it.each([
+    true,
+    false,
+  ])('tells the controller whether every folder was read: %s', async (complete) => {
+    const rig = scanRig(real.db, logger)
+    const walk = async () => ({ files: [], complete, unreadable: [] })
+    const report = await new Promise<{ readonly foldersRead: boolean }>((resolve) => {
+      const controller = new ScanController(
+        { ...rig.deps, walk },
+        async () => ({ ...ARR_SOURCES, folderRoots: ['/mnt/lib'] }),
+        logger,
+        async (done) => resolve(done),
+      )
+      controller.start('manual')
+    })
+    expect(report.foldersRead).toBe(complete)
+  })
+
   it('writes one start row and exactly one finish row with the scan counts', async () => {
     const rig = scanRig(real.db, logger)
     const events: AuditEvent[] = []

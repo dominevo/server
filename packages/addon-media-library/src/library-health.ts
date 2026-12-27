@@ -2,20 +2,25 @@
  * Whether what the library is made of can be read NOW: the apps it takes its catalogue from, its
  * folders, and the room on their disks. Looked at when somebody is about to be told.
  *
- * An empty folder is a problem only when it had something in it on ANOTHER disk: which disk each folder
- * was last seen on, with something in it, is kept. One that was emptied on its own disk is not.
+ * An empty folder is a problem only when it had something in it on what may be ANOTHER disk: which disk
+ * each folder was last seen on, with something in it, is kept. One emptied on its own disk is not.
  */
 import { opendir, stat, statfs } from 'node:fs/promises'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import type { ArrFetch } from './arr-client.js'
-import type { LibraryDisk, LibraryProblem } from './library-problems.js'
+import type { LibraryDisk, LibraryProblem, TitlesBlock } from './library-problems.js'
+import type { ScanReport } from './scan-controller.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
 
 /** Where the addon keeps which disk each folder was on. */
 export const FILLED_FOLDERS_KEY = 'mediaFilledFolders'
 /** A disk of the network may never answer. */
 const LOOK_LIMIT_MS = 15_000
+/** How much the size of one disk may move: some count the free room of a pool in it. */
+const SAME_SIZE = 0.05
+/** After this long an empty folder is taken as it is: it does not keep "missing" from being told. */
+const EMPTY_BLOCKS_MS = 6 * 86_400_000
 
 export interface LibraryHealth {
   readonly problems: readonly LibraryProblem[]
@@ -23,8 +28,8 @@ export interface LibraryHealth {
   readonly disks: readonly LibraryDisk[]
   /** Folders that were not looked at: whether they can be read is not known. */
   readonly unknown: readonly string[]
-  /** Whether every folder that holds series and movies was read. */
-  readonly titlesRead: boolean
+  /** The folder that keeps what is missing from being known; `null`: it is known. */
+  readonly titlesBlock: TitlesBlock | null
 }
 
 export interface FolderLook {
@@ -35,11 +40,18 @@ export interface FolderLook {
   readonly room: Pick<LibraryDisk, 'freeBytes' | 'totalBytes'> | null
 }
 
-/** By folder: the disk it was on when something was last seen in it. */
-export const FilledFoldersSchema = z.record(
-  z.string(),
-  z.object({ device: z.number(), totalBytes: z.number().nullable() }),
-)
+const FilledFolderSchema = z.object({
+  /** The disk it was on when something was last seen in it. */
+  disk: z.object({ device: z.number(), totalBytes: z.number().nullable() }).optional(),
+  /** Since when it is empty on another disk. */
+  emptySince: z.number().optional(),
+  /** Its titles may be out of the library until a scan: `null` while it is away, then since when it is back. */
+  back: z.number().nullable().optional(),
+})
+type FilledFolder = z.infer<typeof FilledFolderSchema>
+
+/** By folder. */
+export const FilledFoldersSchema = z.record(z.string(), FilledFolderSchema)
 export type FilledFolders = z.infer<typeof FilledFoldersSchema>
 
 export interface FilledFoldersState {
@@ -56,6 +68,9 @@ export interface LibraryHealthDeps {
   /** A throw: the folder cannot be read. */
   readonly look: (root: string) => Promise<FolderLook>
   readonly filled: FilledFoldersState
+  /** Asks for a scan: a folder is back. */
+  readonly rescan: () => void
+  readonly now: () => number
   readonly logger: IScopedLogger
   /** Rejects after the limit; the spec's own clock. */
   readonly limit?: <T>(work: Promise<T>) => Promise<T>
@@ -66,19 +81,40 @@ type FolderState =
   | { readonly kind: 'problem'; readonly why: 'unreadable' | 'empty' }
   | { readonly kind: 'unknown' }
 
-interface Folder {
+/** `titles`: walked by the scan for series and movies. That of an app is not: the app names its files. */
+type FolderUse = 'titles' | 'other'
+
+type ScanDone = Pick<ScanReport, 'startedAt' | 'foldersRead'>
+
+interface FolderRef {
   readonly root: string
+  readonly use: FolderUse
+}
+
+interface Folder extends FolderRef {
   readonly state: FolderState
+  readonly kept: FilledFolder
 }
 
 function distinct(roots: readonly string[]): readonly string[] {
   return [...new Set(roots.map((root) => root.trim()))].filter((root) => root !== '').toSorted()
 }
 
-/** The folders of series and movies the library reads now; that of a source that is off is not one. */
-function titleRootsOf({ series, movies, folderRoots }: HealthSources): readonly string[] {
+/** Every folder the library reads now, those of the titles first; that of a source that is off is not one. */
+function foldersOf({
+  series,
+  movies,
+  folderRoots,
+  videoRoots = [],
+}: HealthSources): readonly FolderRef[] {
   const mapped = [series, movies].map((source) => source?.pathTo || source?.pathFrom || '')
-  return distinct([...folderRoots, ...mapped])
+  // One in both lists is walked as videos.
+  const titles = distinct(folderRoots).filter((root) => !distinct(videoRoots).includes(root))
+  const others = distinct([...mapped, ...videoRoots]).filter((root) => !titles.includes(root))
+  return [
+    ...titles.map((root): FolderRef => ({ root, use: 'titles' })),
+    ...others.map((root): FolderRef => ({ root, use: 'other' })),
+  ]
 }
 
 async function hasEntry(root: string): Promise<boolean> {
@@ -105,14 +141,38 @@ function withinLimit<T>(work: Promise<T>): Promise<T> {
   })
 }
 
-/** The number of a disk may change at a restart, its size does not. */
-function isSameDisk(last: FilledFolders[string], { device, room }: FolderLook): boolean {
-  return last.device === device || (room !== null && room.totalBytes === last.totalBytes)
+/** The same number and about the same size. A number may change at a restart: then it is not certain. */
+function isSameDisk(
+  { device, totalBytes }: NonNullable<FilledFolder['disk']>,
+  look: FolderLook,
+): boolean {
+  if (device !== look.device) return false
+  if (totalBytes === null || look.room === null) return true
+  const moved = Math.abs(totalBytes - look.room.totalBytes)
+  return moved <= SAME_SIZE * Math.max(totalBytes, look.room.totalBytes)
+}
+
+/** What keeps the titles from being known: a folder that cannot be read before one not scanned yet. */
+function titlesBlockOf(folders: readonly Folder[], nowMs: number): TitlesBlock | null {
+  const titles = folders.filter(({ use }) => use === 'titles')
+  for (const { root, state, kept } of titles) {
+    if (state.kind !== 'problem') continue
+    if (state.why === 'unreadable') return { root, why: 'unreadable' }
+    if (nowMs - (kept.emptySince ?? nowMs) < EMPTY_BLOCKS_MS) return { root, why: 'empty' }
+  }
+  for (const { root, state, kept } of titles) {
+    if (state.kind === 'unknown') return { root, why: 'unreadable' }
+    if (state.kind === 'read' && typeof kept.back === 'number') return { root, why: 'unscanned' }
+  }
+  return null
 }
 
 export class LibraryHealthReader {
-  /** The folder whose look never answered: it holds a thread of the process until it does. */
-  private hung: string | null = null
+  /**
+   * The folder whose look never answered: it holds a thread of the process until it does, and no other
+   * of its use is looked at. One per use, so that a videos folder does not hide the titles.
+   */
+  private readonly hung = new Map<FolderUse, string>()
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly deps: LibraryHealthDeps) {}
@@ -132,7 +192,6 @@ export class LibraryHealthReader {
         const { isEmpty, room, device } = state.look
         if (!isEmpty && room !== null && !disks.has(device)) disks.set(device, { root, ...room })
       }
-      const titleRoots = titleRootsOf(sources)
       const problems = folders.flatMap(({ root, state }): readonly LibraryProblem[] =>
         state.kind === 'problem' ? [{ kind: 'folder', root, why: state.why }] : [],
       )
@@ -140,17 +199,15 @@ export class LibraryHealthReader {
         problems: [...seriesFails, ...moviesFails, ...problems],
         disks: [...disks.values()],
         unknown: folders.filter(({ state }) => state.kind === 'unknown').map(({ root }) => root),
-        titlesRead: folders.every(
-          ({ root, state }) => state.kind === 'read' || !titleRoots.includes(root),
-        ),
+        titlesBlock: titlesBlockOf(folders, this.deps.now()),
       }
     })
   }
 
-  /** After a scan: which folders have something in them, and on which disk. Never throws. */
-  async observe(): Promise<void> {
+  /** After a scan: what each folder has in it, and on which disk. Never throws. */
+  async observe(scan: ScanDone): Promise<void> {
     try {
-      await this.oneAtATime(async () => this.folders(await this.deps.sources()))
+      await this.oneAtATime(async () => this.folders(await this.deps.sources(), scan))
     } catch (error: unknown) {
       this.said('the folders could not be looked at', { error: errMsg(error) })
     }
@@ -177,33 +234,62 @@ export class LibraryHealthReader {
   }
 
   /** One after the other: a look that hangs holds a thread, and the process has few. */
-  private async folders(sources: HealthSources): Promise<readonly Folder[]> {
-    const filled = await this.deps.filled.get()
+  private async folders(
+    sources: HealthSources,
+    scan: ScanDone | null = null,
+  ): Promise<readonly Folder[]> {
+    const { filled: store, rescan } = this.deps
+    const filled = await store.get()
     const folders: Folder[] = []
-    const next = new Map<string, FilledFolders[string]>()
-    for (const root of distinct([...titleRootsOf(sources), ...(sources.videoRoots ?? [])])) {
-      const last = filled[root]
-      const state = await this.folder(root, last)
-      folders.push({ root, state })
-      if (state.kind !== 'read') {
-        if (last !== undefined) next.set(root, last)
-      } else if (!state.look.isEmpty) {
-        const { device, room } = state.look
-        next.set(root, { device, totalBytes: room?.totalBytes ?? null })
-      }
+    for (const ref of foldersOf(sources)) {
+      const last = filled[ref.root] ?? {}
+      const state = await this.folder(ref, last.disk)
+      folders.push({ ...ref, state, kept: this.keptOf(ref, state, last, scan) })
     }
-    const kept = Object.fromEntries(next)
-    if (JSON.stringify(kept) !== JSON.stringify(filled)) await this.deps.filled.set(kept)
+    const kept = Object.fromEntries(
+      folders.flatMap((folder) =>
+        Object.keys(folder.kept).length === 0 ? [] : [[folder.root, folder.kept]],
+      ),
+    )
+    if (JSON.stringify(kept) !== JSON.stringify(filled)) await store.set(kept)
+    // Not after a scan that could not read the folders: the next one would be asked for at once, for ever.
+    const isOwed = ({ root, kept: { back } }: Folder): boolean =>
+      typeof back === 'number' && (scan?.foldersRead === true || filled[root]?.back === null)
+    if (folders.some(isOwed)) rescan()
     return folders
   }
 
-  private async folder(
-    root: string,
-    last: FilledFolders[string] | undefined,
-  ): Promise<FolderState> {
-    if (this.hung !== null) {
-      if (this.hung === root) return { kind: 'problem', why: 'unreadable' }
-      this.said('a folder is not looked at while another one hangs', { root, hung: this.hung })
+  private keptOf(
+    { use }: FolderRef,
+    state: FolderState,
+    last: FilledFolder,
+    scan: ScanDone | null,
+  ): FilledFolder {
+    if (state.kind === 'unknown') return last
+    const nowMs = this.deps.now()
+    const disk = last.disk === undefined ? {} : { disk: last.disk }
+    if (state.kind === 'problem') {
+      return {
+        ...disk,
+        ...(state.why === 'empty' ? { emptySince: last.emptySince ?? nowMs } : {}),
+        ...(use === 'titles' ? { back: null } : {}),
+      }
+    }
+    const { isEmpty, device, room } = state.look
+    const back = last.back === null ? nowMs : last.back
+    // Only a scan that began after it was seen back, and read the folders, has read what is in it.
+    const isOwed = back !== undefined && !(scan?.foldersRead === true && scan.startedAt >= back)
+    return {
+      ...(isEmpty ? {} : { disk: { device, totalBytes: room?.totalBytes ?? null } }),
+      ...(isOwed ? { back } : {}),
+    }
+  }
+
+  private async folder({ root, use }: FolderRef, last: FilledFolder['disk']): Promise<FolderState> {
+    const hung = this.hung.get(use)
+    if (hung !== undefined) {
+      if (hung === root) return { kind: 'problem', why: 'unreadable' }
+      this.said('a folder is not looked at while another one hangs', { root, hung })
       return { kind: 'unknown' }
     }
     let answered = false
@@ -215,21 +301,21 @@ export class LibraryHealthReader {
       look = await (this.deps.limit ?? withinLimit)(running)
     } catch (error: unknown) {
       this.said('a folder cannot be read', { root, error: errMsg(error) })
-      if (!answered) this.waitFor(root, running)
+      if (!answered) this.waitFor({ root, use }, running)
       return { kind: 'problem', why: 'unreadable' }
     }
     if (look.isEmpty && last !== undefined && !isSameDisk(last, look)) {
-      this.said('a folder is empty and on another disk than before', { root })
+      this.said('a folder is empty and may be on another disk than before', { root })
       return { kind: 'problem', why: 'empty' }
     }
     if (look.room === null) this.said('the room of a disk cannot be measured', { root })
     return { kind: 'read', look }
   }
 
-  private waitFor(root: string, running: Promise<FolderLook>): void {
-    this.hung = root
+  private waitFor({ root, use }: FolderRef, running: Promise<FolderLook>): void {
+    this.hung.set(use, root)
     const free = (): void => {
-      this.hung = null
+      this.hung.delete(use)
     }
     running.then(free, free)
   }

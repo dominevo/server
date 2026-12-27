@@ -71,6 +71,8 @@ export interface ScanDeps {
   readonly onFilesAppeared?: (files: readonly AppearedFile[]) => void
   /** Told, once the scan finished normally, what it changed: the finish row of the audit record carries it. */
   readonly onCounts?: (counts: ScanCounts) => void
+  /** Told, once the scan finished normally, that it read every folder it walks. */
+  readonly onFoldersRead?: () => void
   /** The audit record: probe failures, prunes and identify outcomes land here. None by default. */
   readonly audit?: AuditWriter
   /** Reads sidecar files; the real disk by default. */
@@ -291,7 +293,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const countOf = (sourceId: string): number =>
     [...existingItems.values()].filter((item) => item.sourceId === sourceId).length
 
-  const harvest = async (sourceId: string, read: () => Promise<NewItem[]>): Promise<void> => {
+  const harvest = async (sourceId: string, read: () => Promise<NewItem[]>): Promise<boolean> => {
     try {
       const items = await read()
       const before = countOf(sourceId)
@@ -305,6 +307,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         )
       }
       harvests.push({ sourceId, trusted: !suspicious, items })
+      return true
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       errors.push(`${sourceId}: ${message}`)
@@ -312,6 +315,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         meta: { sourceId, error: message },
       })
       harvests.push({ sourceId, trusted: false, items: [] })
+      return false
     }
   }
 
@@ -360,11 +364,12 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   ]
   const folderItemPins = new Map<string, PinnedIds>()
   const manualFolderPins = new Set<string>()
+  let foldersRead = true
   if (walkRoots.length > 0) {
     const folderPins = await loadFolderPins(db, (message) =>
       logger.warn(`dropped a folder pin: ${message}`),
     )
-    await harvest(FOLDER, async () => {
+    foldersRead = await harvest(FOLDER, async () => {
       const found: NewItem[] = []
       let allComplete = true
       const videoFiles: VideoRootFiles[] = []
@@ -703,6 +708,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
 
   outcome.items = seenIds.size
+  if (foldersRead) deps.onFoldersRead?.()
   deps.onCounts?.({
     added: inserted.length,
     updated: writes.length - inserted.length,

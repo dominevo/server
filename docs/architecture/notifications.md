@@ -7287,21 +7287,32 @@ personal rule, off, every day at 19:00, to the phones the person chose.
   switched on is not told. A phone with nothing to tell moves forward too, so an old title followed today
   is not announced; one that failed keeps its place and is made up for, up to 30 days back. A series the
   library numbers another way is left out, because what it lacks is not known.
-- **While a folder of series or movies cannot be read, no "missing" message leaves**: the hub cannot tell
-  which titles were in it. It is tried again every hour, and no phone moves forward.
+- **While a folder of titles cannot be read, no title is called missing** (`LibraryHealth.titlesBlock`): the
+  hub cannot tell which ones were in it. Only the folders the scan walks for series and movies count. The
+  app of a source names its own files, and a videos folder holds no title: those two are "Library problems"
+  only. It is tried again every hour, and no phone moves forward, so nothing is lost.
+- **The phones of the rule are told that it cannot be checked, and which folder is the cause**: after two
+  looks 5 minutes apart, at most once in 7 days per phone (`problemsTold`, key `check`). The summary of the
+  rule says it too, as of its last look (`missingLook`). One evening says the line or the list, never both:
+  a later try may answer for a message that arrived. What is missing is told the evening after the folder is back.
+- **A folder that is back is not known until a scan has read it**: a scan while it was away took its titles
+  out of the library. A scan is asked for at once, and only one that began later and read every folder
+  counts (`ScanReport.foldersRead`). When that takes 6 hours, the line says so.
 - **The library is looked at when the message is due**, not watched (`library-health.ts`): the two sources
   that are on, each folder they and the folder list name, and the room on each disk. Room that could not
   be measured is logged and is never "full".
-- **An empty folder is a problem only when it is on another disk than when something was last seen in it**
-  (device number and size, kept per folder in the addon state, taken after every scan and at every look).
-  A folder emptied on its own disk is no problem. What this does not see: a disk that was already away
-  the first time the folder was looked at.
-- **Folders are looked at one by one.** One that does not answer in 15 seconds counts as unreadable, and
-  while it hangs no other look is started, because each holds a thread of the process: the other folders
-  are "not known", which is not a problem and not a solution.
+- **An empty folder is a problem only when it may be on another disk than when something was last seen in
+  it**, kept per folder in the addon state, taken after every scan and at every look. The same disk is the
+  same device number and a size within 5%. A folder emptied on its own disk is no problem. A number may
+  change at a restart, so an emptied folder may be asked about for nothing: it is told once per phone, not
+  every week, and after 6 days it no longer keeps "missing" from being told. What this does not see: a disk
+  that was already away the first time the folder was looked at.
+- **Folders are looked at one by one, those of the titles first.** One that does not answer in 15 seconds
+  counts as unreadable, and while it hangs no other of its group (titles, or the rest) is looked at, because
+  each holds a thread of the process: those are "not known", which is not a problem and not a solution.
 - **A source or a folder is told only when the same one failed in two looks 5 minutes apart**, so a
   restart is not a problem. A disk is told at once. What the first message says is kept with its window
   (`problemsLook`): a later try adds nothing, and leaves out what is over.
 - **The same problem is told to a phone again after 7 days** (`problemsTold`), a new one the same evening. One
-  that a look found over, and that comes back, is a new one.
+  that a look found over, and that comes back, is a new one. A disk is over only 2 points above the limit.
   The message names no title, so it carries no `subject`.

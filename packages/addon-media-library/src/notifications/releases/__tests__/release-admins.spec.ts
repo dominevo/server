@@ -16,6 +16,7 @@ const NOT_ADMIN = member('ann')
 const DAY = 24 * 60 * MIN
 const ONLY = 'Sends nothing: it is only for administrators.'
 const DUE = W0 + DAY + MIN
+const LAST_READ = 6
 let w: ReleaseWorld
 
 beforeEach(async () => {
@@ -95,6 +96,21 @@ describe('a person who is not an administrator any more', () => {
     }
     await w.tickAt(DUE)
     expect(reads).toBeGreaterThan(0)
+    expect(w.raised).toEqual([])
+  })
+
+  it.each(ADMIN_KINDS)('is asked again right before the phone of another: "%s"', async (kind) => {
+    w.phones = [{ id: 'phone', owner: 'ben' }]
+    await w.save(kind, 'ann', { targetIds: ['phone'] })
+    await trouble()
+    let reads = 0
+    w.beforePhones = () => {
+      reads += 1
+      // The last read before the send: the one of the phone itself.
+      if (reads === LAST_READ) w.accounts = [member('ann'), account('ben')]
+    }
+    await w.tickAt(DUE)
+    expect(reads).toBe(LAST_READ)
     expect(w.raised).toEqual([])
   })
 

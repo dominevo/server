@@ -91,7 +91,7 @@ async function setUp(): Promise<void> {
       datedFollows: async () => [],
       copiesOf: async () => [],
     },
-    health: { read: async () => ({ problems: [], disks: [], unknown: [], titlesRead: true }) },
+    health: { read: async () => ({ problems: [], disks: [], unknown: [], titlesBlock: null }) },
     loadPoster: async () => null,
     peerBytes: undefined,
     artifacts: {

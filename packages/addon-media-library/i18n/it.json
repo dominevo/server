@@ -201,7 +201,10 @@
   "mediaLibrary.notify.release.problems.source.series": "La sorgente delle serie non risponde",
   "mediaLibrary.notify.release.problems.source.movies": "La sorgente dei film non risponde",
   "mediaLibrary.notify.release.problems.folder.unreadable": "La cartella {root} non si legge",
-  "mediaLibrary.notify.release.problems.folder.empty": "La cartella {root} è vuota e non è più sul disco di prima: il disco è montato?",
+  "mediaLibrary.notify.release.problems.folder.empty": "La cartella {root} è vuota e forse non è più sul disco di prima: il disco è montato?",
   "mediaLibrary.notify.release.problems.disk": "Il disco di {root} è quasi pieno: {percent}% libero, {size}",
-  "mediaLibrary.notify.release.adminsUnread": "Ora non si riesce a leggere chi è amministratore. Riprova tra poco."
+  "mediaLibrary.notify.release.adminsUnread": "Ora non si riesce a leggere chi è amministratore. Riprova tra poco.",
+  "mediaLibrary.notify.release.missing.blockTitle": "Non si può controllare cosa manca",
+  "mediaLibrary.notify.release.missing.blocked": "{when}. Ora non si può controllare: {cause}",
+  "mediaLibrary.notify.release.problems.folder.unscanned": "La cartella {root} è tornata, ma la libreria non è stata ancora riletta"
 }

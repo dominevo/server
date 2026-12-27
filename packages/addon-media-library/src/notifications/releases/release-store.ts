@@ -5,6 +5,7 @@
  */
 import type { RecordKindHandle, RuleDelivery, TimedSummaryLedger } from '@dominevo/types'
 import { addDays, dayOf, dayStartMs } from '../../calendar-day.js'
+import { isToldOnce } from '../../library-problems.js'
 import {
   defaultConfigOf,
   missingDaysOf,
@@ -56,6 +57,8 @@ export interface ProblemsNote {
   readonly at: number
   readonly forgetBefore: number
 }
+
+export type MissingLook = NonNullable<ReleaseRuleBody['missingLook']>
 
 export interface ProblemsSeen {
   /** Problems that are over: one that comes back is a new one. */
@@ -199,7 +202,7 @@ export class ReleaseRuleStore {
           ? {}
           : { newsUntil: newsUntilOf(current, { enabled, config }, baseline) }),
         ...(goesOn(current, { enabled, config })
-          ? { problemsTold: undefined, problemsLook: undefined }
+          ? { problemsTold: undefined, problemsLook: undefined, missingLook: undefined }
           : {}),
         createdAt: current.rev === 0 ? at : current.createdAt,
         updatedAt: at,
@@ -274,6 +277,13 @@ export class ReleaseRuleStore {
     })
   }
 
+  noteMissingLook(id: string, missingLook: MissingLook): Promise<void> {
+    return this.locked(async () => {
+      const current = await this.get(id)
+      if (current !== null) await this.write({ ...current, missingLook })
+    })
+  }
+
   /** That target was told of these problems; what it was told before `forgetBefore` is dropped. */
   noteProblems(
     id: string,
@@ -282,7 +292,7 @@ export class ReleaseRuleStore {
   ): Promise<void> {
     return this.noteTarget(id, targetId, ({ problemsTold = {} }) => {
       const recent = Object.entries(problemsTold[targetId] ?? {}).filter(
-        ([, told]) => told >= forgetBefore,
+        ([key, told]) => told >= forgetBefore || isToldOnce(key),
       )
       const told = Object.fromEntries([
         ...recent,

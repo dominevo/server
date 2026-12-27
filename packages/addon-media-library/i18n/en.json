@@ -201,7 +201,10 @@
   "mediaLibrary.notify.release.problems.source.series": "The source of the series does not answer",
   "mediaLibrary.notify.release.problems.source.movies": "The source of the movies does not answer",
   "mediaLibrary.notify.release.problems.folder.unreadable": "The folder {root} cannot be read",
-  "mediaLibrary.notify.release.problems.folder.empty": "The folder {root} is empty and not on the disk it was on: is the disk mounted?",
+  "mediaLibrary.notify.release.problems.folder.empty": "The folder {root} is empty and may not be on the disk it was on: is the disk mounted?",
   "mediaLibrary.notify.release.problems.disk": "The disk of {root} is nearly full: {percent}% free, {size}",
-  "mediaLibrary.notify.release.adminsUnread": "Who is an administrator cannot be read now. Try again in a moment."
+  "mediaLibrary.notify.release.adminsUnread": "Who is an administrator cannot be read now. Try again in a moment.",
+  "mediaLibrary.notify.release.missing.blockTitle": "What is missing cannot be checked",
+  "mediaLibrary.notify.release.missing.blocked": "{when}. Cannot be checked now: {cause}",
+  "mediaLibrary.notify.release.problems.folder.unscanned": "The folder {root} is back, but the library has not been scanned since"
 }

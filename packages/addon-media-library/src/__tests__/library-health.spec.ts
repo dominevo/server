@@ -20,11 +20,15 @@ const source = (host: string, pathTo = '') => ({
   pathFrom: '',
   pathTo,
 })
+const DAY = 86_400_000
+const block = (why: string, root = '/a') => ({ root, why })
 const folders = (...folderRoots: readonly string[]) => ({ series: null, movies: null, folderRoots })
 
 function reader(over: Partial<LibraryHealthDeps> = {}, before: FilledFolders = {}) {
   const log = recordingLogger()
   let filled = before
+  const clock = { now: 1000 }
+  const rescans: number[] = []
   const deps: LibraryHealthDeps = {
     sources: async () => folders('/a'),
     arrFetch: async () => ({}),
@@ -35,10 +39,18 @@ function reader(over: Partial<LibraryHealthDeps> = {}, before: FilledFolders = {
         filled = next
       },
     },
+    rescan: () => {
+      rescans.push(clock.now)
+    },
+    now: () => clock.now,
     logger: log,
     ...over,
   }
-  return { health: new LibraryHealthReader(deps), log, filled: () => filled }
+  const health = new LibraryHealthReader(deps)
+  /** A scan that began `ago` before now is over. */
+  const scanned = (ago = 0, foldersRead = true) =>
+    health.observe({ startedAt: clock.now - ago, foldersRead })
+  return { health, scanned, clock, rescans, log, filled: () => filled }
 }
 
 it('asks only the sources that are on, and names the one that fails', async () => {
@@ -61,34 +73,88 @@ it('asks only the sources that are on, and names the one that fails', async () =
 
 it('a disk that is gone is a problem for as long as it is, also after scans', async () => {
   let look = fine
-  const { health, filled } = reader({ look: async () => look })
-  await health.observe()
+  const { health, scanned, filled } = reader({ look: async () => look })
+  await scanned()
   look = { isEmpty: true, device: 9, room: { freeBytes: 5, totalBytes: 50 } }
   const gone = [{ kind: 'folder', root: '/a', why: 'empty' }]
-  expect(await health.read()).toMatchObject({ problems: gone, disks: [], titlesRead: false })
-  await health.observe()
+  expect(await health.read()).toMatchObject({
+    problems: gone,
+    disks: [],
+    titlesBlock: block('empty'),
+  })
+  await scanned()
   expect((await health.read()).problems).toEqual(gone)
   look = { ...fine, device: 4 }
   expect((await health.read()).problems).toEqual([])
-  expect(filled()).toEqual({ '/a': { device: 4, totalBytes: 100 } })
+  await scanned()
+  expect(filled()).toEqual({ '/a': { disk: { device: 4, totalBytes: 100 } } })
+})
+
+const ON_ONE = { '/a': { disk: { device: 1, totalBytes: 100 } } }
+
+it.each([
+  ['its size is not known', { isEmpty: true, device: 1, room: null }],
+  ['its size moved a little', { isEmpty: true, device: 1, room: { ...room, totalBytes: 97 } }],
+])('a folder emptied on purpose is no problem: %s', async (_what, emptied) => {
+  const { health, filled } = reader({ look: async () => emptied }, ON_ONE)
+  expect(await health.read()).toMatchObject({ problems: [], titlesBlock: null })
+  expect(filled()).toEqual({})
 })
 
 it.each([
-  ['the same disk', { isEmpty: true, device: 1, room: null }],
-  ['the same disk under another number', { isEmpty: true, device: 7, room }],
-])('a folder emptied on purpose is no problem: %s', async (_what, emptied) => {
-  const { health, filled } = reader(
-    { look: async () => emptied },
-    { '/a': { device: 1, totalBytes: 100 } },
+  [
+    'the same number, another size',
+    { isEmpty: true, device: 1, room: { ...room, totalBytes: 50 } },
+  ],
+  ['another number, the same size', { isEmpty: true, device: 7, room }],
+])('an empty folder that may be on another disk is a problem: %s', async (_what, look) => {
+  const { health } = reader({ look: async () => look }, ON_ONE)
+  expect(await health.read()).toMatchObject({
+    problems: [{ kind: 'folder', root: '/a', why: 'empty' }],
+    titlesBlock: block('empty'),
+  })
+})
+
+it('an empty folder keeps the titles from being known for six days, not for ever', async () => {
+  const { health, clock } = reader(
+    { look: async () => ({ ...fine, isEmpty: true, device: 7 }) },
+    ON_ONE,
   )
-  expect(await health.read()).toMatchObject({ problems: [], titlesRead: true })
-  expect(filled()).toEqual({})
+  await health.read()
+  clock.now += 5 * DAY
+  expect((await health.read()).titlesBlock).toEqual(block('empty'))
+  clock.now += DAY
+  const { problems, titlesBlock } = await health.read()
+  expect(problems).toHaveLength(1)
+  expect(titlesBlock).toBeNull()
+})
+
+it('a folder that is back is not known until a scan that began later has read it', async () => {
+  let look = fine
+  const { health, scanned, clock, rescans } = reader({ look: async () => look }, ON_ONE)
+  look = { ...fine, isEmpty: true, device: 7 }
+  await health.read()
+  look = fine
+  clock.now += 100
+  expect((await health.read()).titlesBlock).toEqual(block('unscanned'))
+  expect(rescans).toEqual([1100])
+  await health.read()
+  expect(rescans).toHaveLength(1)
+  clock.now += 10
+  await scanned(50)
+  expect(rescans).toHaveLength(2)
+  await scanned(0, false)
+  expect(rescans).toHaveLength(2)
+  expect((await health.read()).titlesBlock).toEqual(block('unscanned'))
+  await scanned()
+  expect((await health.read()).titlesBlock).toBeNull()
+  expect(rescans).toHaveLength(2)
 })
 
 it('an empty folder nobody saw anything in is no problem, and one not listed any more is forgotten', async () => {
   const { health, filled } = reader(
     { look: async () => ({ ...fine, isEmpty: true }) },
-    { '/old': { device: 1, totalBytes: 100 } },
+    { '/old': { disk: { device: 1, totalBytes: 100 } } },
   )
   expect((await health.read()).problems).toEqual([])
   expect(filled()).toEqual({})
@@ -130,21 +196,51 @@ it('while one folder hangs no other look is started, and the others are not know
   })
   const [first, second] = await Promise.all([health.read(), health.read()])
   const hangs = [{ kind: 'folder', root: '/b', why: 'unreadable' }]
-  expect(first).toMatchObject({ problems: hangs, unknown: ['/c'], titlesRead: false })
+  expect(first).toMatchObject({
+    problems: hangs,
+    unknown: ['/c'],
+    titlesBlock: block('unreadable', '/b'),
+  })
   expect(second).toMatchObject({ problems: hangs, unknown: ['/a', '/c'] })
   expect(looked).toEqual(['/a', '/b'])
   answer()
   await Promise.resolve()
-  expect(await health.read()).toMatchObject({ problems: [], unknown: [], titlesRead: true })
+  expect(await health.read()).toMatchObject({ problems: [], unknown: [] })
 })
 
-it('a videos folder that cannot be read is a problem, but holds no title', async () => {
+it('a videos folder, and that of an app, are a problem but keep no title from being known', async () => {
   const { health } = reader({
-    sources: async () => ({ ...folders('/a'), videoRoots: ['/clips'] }),
+    sources: async () => ({
+      ...folders('/a', '/both'),
+      series: source('one', '/shows'),
+      videoRoots: ['/clips', '/both'],
+    }),
     look: async (root) => (root === '/a' ? fine : Promise.reject(new Error('gone'))),
   })
-  const problems = [{ kind: 'folder', root: '/clips', why: 'unreadable' }]
-  expect(await health.read()).toMatchObject({ problems, titlesRead: true })
+  const { problems, titlesBlock } = await health.read()
+  expect(problems).toEqual(
+    ['/both', '/clips', '/shows'].map((root) => ({ kind: 'folder', root, why: 'unreadable' })),
+  )
+  expect(titlesBlock).toBeNull()
+})
+
+it('the folders of titles are looked at first, and also while a videos folder hangs', async () => {
+  const looked: string[] = []
+  const { health } = reader({
+    sources: async () => ({ ...folders('/titles', '/more'), videoRoots: ['/clips', '/all'] }),
+    look: (root) => {
+      looked.push(root)
+      return root === '/all' ? new Promise(() => undefined) : Promise.resolve(fine)
+    },
+    limit: async (work) => {
+      if (looked.at(-1) === '/all') throw new Error('no answer in time')
+      return work
+    },
+  })
+  await health.read()
+  expect(looked).toEqual(['/more', '/titles', '/all'])
+  expect(await health.read()).toMatchObject({ unknown: ['/clips'], titlesBlock: null })
+  expect(looked.slice(3)).toEqual(['/more', '/titles'])
 })
 
 it('looks at real folders', async () => {

@@ -80,7 +80,14 @@ type Delivery = TimedSummaryDelivery<ReleaseRule, ReleaseConfig, readonly Releas
 export interface ReleaseProducerDeps extends ReleaseContentDeps {
   readonly store: Pick<
     ReleaseRuleStore,
-    'list' | 'get' | 'note' | 'noteUntil' | 'noteProblems' | 'moveOn' | 'noteLook'
+    | 'list'
+    | 'get'
+    | 'note'
+    | 'noteUntil'
+    | 'noteProblems'
+    | 'moveOn'
+    | 'noteLook'
+    | 'noteMissingLook'
   >
   readonly follows: Pick<FollowService, 'heldCalendar'>
   readonly watch: Pick<ReleaseWatch, 'observe' | 'changesOf'>

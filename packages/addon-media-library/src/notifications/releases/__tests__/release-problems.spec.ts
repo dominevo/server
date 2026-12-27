@@ -17,6 +17,7 @@ const SERIES: LibraryProblem = { kind: 'source', source: 'series' }
 const MOVIES: LibraryProblem = { kind: 'source', source: 'movies' }
 const SERIES_LINE = 'The source of the series does not answer'
 const MOVIES_LINE = 'The source of the movies does not answer'
+const UNREADABLE: LibraryProblem = { kind: 'folder', root: '/films', why: 'unreadable' }
 const EMPTY: LibraryProblem = { kind: 'folder', root: '/films', why: 'empty' }
 let w: ReleaseWorld
 
@@ -48,7 +49,7 @@ it('says every problem in one message, about no title', async () => {
     title: 'Media library: 3 problems',
     body: [
       'The source of the series does not answer',
-      'The folder /films is empty and not on the disk it was on: is the disk mounted?',
+      'The folder /films is empty and may not be on the disk it was on: is the disk mounted?',
       'The disk of /shows is nearly full: 4% free, 40 GB',
     ].join('\n'),
     translations: { it: { title: 'Libreria multimediale: 3 problemi' } },
@@ -190,7 +191,7 @@ it('a problem that was over and comes back is told again, one nobody looked at i
   await w.save('problems', 'ann')
   failing(SERIES, EMPTY)
   await evening(0)
-  w.health = () => ({ unknown: ['/films'], titlesRead: false })
+  w.health = () => ({ unknown: ['/films'] })
   await evening(1)
   failing(SERIES, EMPTY)
   await evening(2)
@@ -199,7 +200,7 @@ it('a problem that was over and comes back is told again, one nobody looked at i
 
 it('what was told long ago is not kept, and a rule that goes on starts again', async () => {
   const id = await w.save('problems', 'ann')
-  failing(EMPTY)
+  failing(UNREADABLE)
   await evening(0)
   w.health = () => ({ problems: [SERIES], unknown: ['/films'] })
   await evening(1)
@@ -212,4 +213,29 @@ it('what was told long ago is not kept, and a rule that goes on starts again', a
   const before = w.raised.length
   await evening(9)
   expect(bodies().slice(before)).toEqual([SERIES_LINE])
+})
+
+it('an empty folder is told once for as long as it is empty', async () => {
+  await w.save('problems', 'ann')
+  failing(EMPTY)
+  for (const day of [0, 1, 7, 8, 15, 22]) await evening(day)
+  expect(w.raised).toHaveLength(1)
+  failing()
+  await evening(23)
+  failing(EMPTY)
+  await evening(24)
+  expect(w.raised).toHaveLength(2)
+})
+
+it('a disk around the limit is told once, and again only after it had some room', async () => {
+  await w.save('problems', 'ann')
+  const roomOf = async (day: number, percent: number) => {
+    w.health = () => ({ disks: [disk('/films', percent)] })
+    await evening(day)
+  }
+  for (const [day, percent] of [9.9, 10.1, 9.9, 11.9, 9.9].entries()) await roomOf(day, percent)
+  expect(w.raised).toHaveLength(1)
+  await roomOf(5, 12.1)
+  await roomOf(6, 9.9)
+  expect(w.raised).toHaveLength(2)
 })
