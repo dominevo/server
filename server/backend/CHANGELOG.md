@@ -7,23 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The values of a service are read through the services of the hub, with the access of the signed-in person
+- The API reads and sets the name Dominevo keeps for a lock's user.
+
 ## [0.1.239] - 2026-12-27
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- The values of a service are read through the services of the hub, with the access of the signed-in person
 
 ## [0.1.238] - 2026-12-27
 
 ### Changed
 
 - The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
-### Changed
-
-- The API reads and sets the name Dominevo keeps for a lock's user.
 
 ## [0.1.237] - 2026-12-27
 

@@ -7,14 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An automation with a condition on a service value shows the condition in its row
+- Notifications: the last run and the history of a rule only its owner can see say so
+- Notifications: saving a rule keeps how its live view is carried, and the history of a rule says when it could not be read
+- A lock notification rule can fire only when the lock opens, or only when it locks; one opening gives one notification
+- The Access tab of a lock shows when and how each user last operated it, and asks who an unnamed user is.
+
+### Fixed
+
+- Dashboards: the food readings of a pet feeder are named in the language of the person
+
 ## [0.1.197] - 2026-12-27
 
 ### Changed
 
 - Alarm page: the texts about locks say that only a lock that does not already read locked is locked
-- An automation with a condition on a service value shows the condition in its row
-- Notifications: the last run and the history of a rule only its owner can see say so
-- Notifications: saving a rule keeps how its live view is carried, and the history of a rule says when it could not be read
 
 ## [0.1.196] - 2026-12-27
 
@@ -23,10 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a widget for the lights of a room, with how many are on, one button and one brightness for all of them; the room shows as loading until every light of it is read
 - Dashboards: a widget for a room, with its temperature, what is open, and its lights, climate and covers
 - Dashboards: a widget for the people at home, with who is out and since when; phones count as out only when your home is one of the places
-### Changed
-
-- A lock notification rule can fire only when the lock opens, or only when it locks; one opening gives one notification
-- The Access tab of a lock shows when and how each user last operated it, and asks who an unnamed user is.
 
 ## [0.1.195] - 2026-12-27
 

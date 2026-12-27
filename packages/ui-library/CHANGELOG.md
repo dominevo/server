@@ -10,13 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The condition picker knows the service value condition
+- Hooks for the names Dominevo keeps for a lock's users.
+
+### Fixed
+
+- The rule that tells a pet device without errors from a faulty one is shared with the app
 
 ## [0.1.126] - 2026-12-27
 
 ### Changed
 
 - The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
-- Hooks for the names Dominevo keeps for a lock's users.
 
 ## [0.1.125] - 2026-12-27
 

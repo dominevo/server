@@ -7,16 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.169] - 2026-12-27
-
 ### Changed
 
-- The alarm configuration describes a lock's interval and last failure as they work now: only a lock that reads unlocked is locked again, and a failure ends when the lock reads locked
 - Automations, actions and schedulers can hold a condition on a service value, such as the chance of rain or whether a calendar has an event now
 - Notification rules have a condition on a service value, read as the owner of the rule by the notification centre alone
 - services.usage answers with the names that read a house item and with the kinds that could not be read whole, automations with code written by hand included
 - An automation, scheduler or notification rule that names a service value never waits for a slow service
 - The last runs of the notification rules say which rules the reader is not told about
+- A lock notification rule can fire only when the lock opens, or only when it locks
+- lock-credentials: listUserNames and setUserName, the names Dominevo keeps for a lock's users.
+- Notification template variable {{openedBy}}: who or what opened a lock.
+
+### Fixed
+
+- The water in a pet fountain is shown in millilitres as it is, not a thousand times less
+- A pet feeder or a fountain that reports no error is no longer shown as an alert
+- The history of a pet feeder names the food level, the food in the bowl and the two hoppers
+- A phone, a tablet or a watch without a known position shows its own icon and its charge, or that it is online, instead of a dash
+
+## [0.1.169] - 2026-12-27
+
+### Changed
+
+- The alarm configuration describes a lock's interval and last failure as they work now: only a lock that reads unlocked is locked again, and a failure ends when the lock reads locked
 
 ## [0.1.168] - 2026-12-27
 
@@ -26,11 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a widget for a room
 - Dashboards: a widget for the people at home
 - The media library can find, read, follow and stop following a TMDB movie collection (searchCollections, listCollections, getCollection, getMovieCollection, followCollection, unfollowCollection, refreshCollection).
-### Changed
-
-- A lock notification rule can fire only when the lock opens, or only when it locks
-- lock-credentials: listUserNames and setUserName, the names Dominevo keeps for a lock's users.
-- Notification template variable {{openedBy}}: who or what opened a lock.
 
 ## [0.1.167] - 2026-12-27
 
