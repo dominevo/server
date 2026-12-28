@@ -19,6 +19,7 @@ import {
   failureOf,
   FROZEN_MS,
   type HandOverReason,
+  isDenied,
   isQuietEnd,
   isStaleAnswer,
   type MissingFunction,
@@ -273,6 +274,15 @@ export class LiveSession {
     this.tryAgainIn(againInMs)
   }
 
+  /** The right is gone, or never was: the picture goes with it. */
+  private denied(reason: string): void {
+    this.closeStreams()
+    this.sink?.close()
+    this.sink = null
+    this.input.events.denied()
+    this.ends(reason, true)
+  }
+
   /** Over until a person asks. */
   private ends(reason: string, isFinal: boolean): void {
     this.hasEnded = true
@@ -343,7 +353,7 @@ export class LiveSession {
 
   private notConnected(taken: Extract<Acquired, { ok: false }>): void {
     if (taken.kind === 'cannot') return this.leave(taken.limit)
-    if (taken.kind === 'forbidden') return this.ends('scope', true)
+    if (taken.kind === 'forbidden') return this.denied('scope')
     this.failed({ reason: taken.failure, detail: taken.detail, leastMs: 0 }, 'link')
   }
 
@@ -356,8 +366,10 @@ export class LiveSession {
   }
 
   private streamOf(connection: MediaConnection, profile: CamProfile): ViewStream | null {
-    const { sink, answers, now, input } = this
-    if (sink === null) return null
+    const { answers, now, input, choice } = this
+    if (choice === null) return null
+    this.sink ??= this.sinkOf(choice)
+    const { sink } = this
     const stream: ViewStream = new ViewStream({
       connection,
       sink,
@@ -591,6 +603,9 @@ export class LiveSession {
   }
 
   private onFailed(stream: ViewStream, failure: StreamFailure): void {
+    if (failure.kind === 'refused' && isDenied(failure.refusal.reason)) {
+      return this.denied(failure.refusal.reason)
+    }
     if (this.next?.stream === stream) return this.changeFailed(this.next.cause, failure)
     if (this.main !== stream) return
     this.main = null

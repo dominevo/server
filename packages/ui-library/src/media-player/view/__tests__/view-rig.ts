@@ -109,6 +109,7 @@ export function rig(options: RigOptions = {}): Rig {
     climbed: vi.fn<LiveSessionEvents['climbed']>(),
     trouble: vi.fn<LiveSessionEvents['trouble']>(),
     blanked: vi.fn<LiveSessionEvents['blanked']>(),
+    denied: vi.fn<LiveSessionEvents['denied']>(),
     handOver: vi.fn<LiveSessionEvents['handOver']>(),
   }
   const measureLink = vi.fn(async () => mbps)

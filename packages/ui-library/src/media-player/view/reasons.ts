@@ -70,6 +70,10 @@ export function verdictOf(reason: MediaRefusalWord): Verdict {
   }
 }
 
+/** The person may not see this camera: nothing of it may stay on the screen. */
+export const isDenied = (reason: MediaRefusalWord): boolean =>
+  reason === 'scope' || reason === 'revoked'
+
 function failureOfRefusal({ reason, retryAfterS }: Refusal): Failure {
   const askedMs = (retryAfterS ?? 0) * 1000
   switch (reason) {

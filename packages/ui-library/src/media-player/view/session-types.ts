@@ -50,6 +50,8 @@ export interface LiveSessionEvents {
   trouble(trouble: Trouble): void
   /** The video element is about to lose its picture: the owner draws it until the next one. */
   blanked(): void
+  /** The person may not see this camera. The video element is empty: the owner removes what it drew. */
+  denied(): void
   /** Once, and the last thing it says. The last picture stays until `close`. */
   handOver(reason: HandOverReason, detail: string | null, report: OpeningReport): void
 }

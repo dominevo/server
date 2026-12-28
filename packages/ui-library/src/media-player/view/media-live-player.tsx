@@ -75,6 +75,8 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
   const [isDrawn, setDrawn] = useState(false)
   /** The last picture of a video element that was emptied. */
   const [still, setStill] = useState<string | null>(null)
+  /** Until a picture comes again: not even the still from before. */
+  const [isDenied, setDenied] = useState(false)
 
   const holdVideo = useCallback((video: HTMLVideoElement | null): void => {
     // React writes `muted` as a property only: a page may not start a picture that could be heard.
@@ -88,6 +90,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     if (video === null) return undefined
     setDrawn(false)
     setStill(null)
+    setDenied(false)
     const { answers } = latest.current
     const session = new LiveSession({
       link,
@@ -100,7 +103,10 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       surfacePx: () => surfaceOf(video),
       events: {
         state: (state) => {
-          if (state.state === 'playing') setStill(null)
+          if (state.state === 'playing') {
+            setStill(null)
+            setDenied(false)
+          }
           latest.current.onState?.(state)
         },
         served: (picture) => latest.current.onServed?.(picture),
@@ -112,6 +118,10 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
         trouble: (trouble) => latest.current.onTrouble?.(trouble),
         // Emptied twice before a new picture: the first still is the last picture.
         blanked: () => setStill((before) => before ?? lastPictureOf(video)),
+        denied: () => {
+          setStill(null)
+          setDenied(true)
+        },
         handOver: (...said) => latest.current.onHandOver(...said),
       },
     })
@@ -149,7 +159,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     sessionRef.current?.reconnect(latest.current.isAsked !== false)
   }, [reconnectSignal])
 
-  const cover = still ?? (isDrawn ? null : posterUrl)
+  const cover = isDenied ? null : (still ?? (isDrawn ? null : posterUrl))
 
   return (
     <div className={`relative isolate bg-black overflow-hidden ${className}`}>
