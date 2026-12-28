@@ -29,11 +29,26 @@ export const NO_LAUNCH: NcLaunch = {
 
 /** Every section the app has: a new `NC_SECTIONS` row is a launch target with no edit here. */
 const SECTIONS: readonly NcSectionId[] = NC_SECTIONS.map((s) => s.id)
-const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm', 'deliveries', 'exports']
+const PAGES: readonly NcSettingsPageId[] = [
+  'phone',
+  'targets',
+  'snooze',
+  'alarm',
+  'deliveries',
+  'exports',
+]
 const FAMILIES: readonly NcRuleFamilyId[] = ['event', 'timelapse', 'summary']
 
-function pick<T extends string>(options: readonly T[], value: string | undefined): T | null {
+function pick<T extends string>(options: readonly T[], value: unknown): T | null {
   return options.find((o) => o === value) ?? null
+}
+
+export function settingsPageOf(value: unknown): NcSettingsPageId | null {
+  return pick(PAGES, value)
+}
+
+export function ruleFamilyOf(value: unknown): NcRuleFamilyId | null {
+  return pick(FAMILIES, value)
 }
 
 function filled(value: string | undefined): string | null {
@@ -52,9 +67,10 @@ export function parseLaunch(
 ): NcLaunch {
   const ruleId = filled(params['rule'])
   const historyId = ctx.role === 'admin' ? filled(params['ruleHistory']) : null
-  const rawPage = pick(PAGES, params['settingsPage'])
+  const rawPage = settingsPageOf(params['settingsPage'])
   const page =
-    (rawPage === 'alarm' || rawPage === 'deliveries' || rawPage === 'exports') && ctx.role !== 'admin'
+    (rawPage === 'alarm' || rawPage === 'deliveries' || rawPage === 'exports') &&
+    ctx.role !== 'admin'
       ? null
       : rawPage === 'phone' && !ctx.phone
         ? null
@@ -65,7 +81,7 @@ export function parseLaunch(
   const rule =
     ruleId === null || toHistory
       ? null
-      : { family: pick(FAMILIES, params['ruleFamily']) ?? 'event', ruleId }
+      : { family: ruleFamilyOf(params['ruleFamily']) ?? 'event', ruleId }
   const delivery = parseDeliveryTarget(params['target'])
   // A named place implies its section.
   if (delivery !== null && page === null && rule === null && historyId === null) section = 'history'

@@ -80,3 +80,8 @@ export function supportsGallery(kit: Readonly<Record<string, unknown>>): boolean
 export function supportsShareMedia(kit: Readonly<Record<string, unknown>>): boolean {
   return hasFunctions(kit, ['useKitShareMedia'])
 }
+
+/** The page the app had open, brought back at the next opening (host API 35). */
+export function supportsPlace(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, ['useKitPlace'])
+}

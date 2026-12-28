@@ -1,9 +1,9 @@
 /**
  * Z2mPluginApp — the root of the Zigbee2MQTT plugin: the networks the addon owns (one per
  * integration) and the one shown, as the kit's sections (`NetworkApp`); the picker of several is the
- * Settings entry. Admin-only: the addon's mesh actions refuse anyone else on the server.
+ * Settings entry, and the picked one is remembered. Admin-only: the addon's mesh actions refuse anyone else on the server.
  */
-import React, { useState } from 'react'
+import React from 'react'
 import { StyleSheet } from 'react-native'
 import { EmptyState, SkeletonBox } from '@dominevo/viewer-kit'
 import { selectNetwork } from './mesh-model.js'
@@ -11,6 +11,7 @@ import { NetworkApp } from './NetworkApp.js'
 import { Z2mPage } from './Z2mPage.js'
 import { useMeshApi, useMeshNetworks } from './use-mesh.js'
 import { SCREEN_GUTTER } from './z2m-tokens.js'
+import { useRememberedChoice } from './use-remembered-choice.js'
 import { useZ2mT } from './use-z2m-t.js'
 
 /** The props the host mounts a plugin root with (host API doc, "Bundle"): the viewer-kit declares no type for them. */
@@ -23,8 +24,8 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
   const t = useZ2mT()
   const api = useMeshApi()
   const { networks, error, reload } = useMeshNetworks(api)
-  const [picked, setPicked] = useState<string | null>(null)
-  const selected = networks === undefined ? undefined : selectNetwork(networks, picked)
+  const choice = useRememberedChoice('zigbee-z2m', 'network')
+  const selected = networks === undefined ? undefined : selectNetwork(networks, choice.value)
 
   const page = (children: React.ReactNode): React.JSX.Element => (
     <Z2mPage title={t('z2m.title')} onReload={reload}>
@@ -41,7 +42,8 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
       />,
     )
   }
-  if (networks === undefined) {
+  // Several networks wait for the remembered one, so the app does not open on the default first.
+  if (networks === undefined || (networks.length > 1 && !choice.ready)) {
     return page(<SkeletonBox style={styles.skeleton} />)
   }
   if (selected === undefined) {
@@ -56,7 +58,7 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
       networkId={selected.id}
       networkName={selected.name}
       networks={networks}
-      onPick={setPicked}
+      onPick={choice.choose}
       onReloadNetworks={reload}
     />
   )

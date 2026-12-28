@@ -18,11 +18,11 @@ import { PhonePage } from './PhonePage.js'
 import { RulesTab } from './RulesTab.js'
 import { SettingsTab } from './SettingsTab.js'
 import { supportsPhone } from './nc-kit-gate.js'
-import { launchForSettingsPage, launchStateKey, type NcLaunch } from './nc-launch.js'
+import { launchStateKey } from './nc-launch.js'
 import { NcJumpContext } from './nc-jump.js'
-import type { NcSettingsPageId } from './nc-model.js'
 import { ExportsPage } from './ExportsPage.js'
 import { useNcLaunch } from './use-nc-launch.js'
+import { useNcPlaces } from './use-nc-places.js'
 import * as kit from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
@@ -37,13 +37,8 @@ export function NcPluginApp(): React.JSX.Element {
   const notifiers = useNcNotifiers()
 
   const opened = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
-  // An in-app jump (a link inside a screen) replaces the place the app was opened at.
-  const [jumped, setJumped] = useState<NcLaunch | null>(null)
-  const launch = jumped ?? opened
-  const jump = useCallback(
-    (page: NcSettingsPageId): void => setJumped(launchForSettingsPage(page)),
-    [],
-  )
+  const places = useNcPlaces(opened)
+  const { launch } = places
 
   // The group page's "history" link: the History tab opens filtered by that group.
   const [groupHistory, setGroupHistory] = useState<string | null>(null)
@@ -60,7 +55,7 @@ export function NcPluginApp(): React.JSX.Element {
       </KitScreenScroll>
     )
   }
-  if (me.data === undefined) {
+  if (me.data === undefined || !places.ready) {
     return (
       <KitScreenScroll contentContainerStyle={styles.content}>
         <BlockSkeleton />
@@ -74,7 +69,7 @@ export function NcPluginApp(): React.JSX.Element {
         return (
           <InboxTab
             cameras={cameras.data}
-            initialRef={launch.delivery}
+            initialRef={places.live.delivery}
             initialGroupId={groupHistory}
             isAdmin={roleOf(meData) === 'admin'}
           />
@@ -93,8 +88,9 @@ export function NcPluginApp(): React.JSX.Element {
             notifiers={notifiers}
             cameras={cameras}
             isAdmin={roleOf(meData) === 'admin'}
-            initialEdit={launch.rule}
-            initialHistory={launch.ruleHistory}
+            place={places.rule}
+            linkedRule={launch.rule}
+            initialHistory={places.live.ruleHistory}
           />
         )
       case 'settings':
@@ -104,7 +100,7 @@ export function NcPluginApp(): React.JSX.Element {
             notifiers={notifiers}
             cameras={cameras}
             phone={HAS_PHONE}
-            initialPage={launch.settingsPage}
+            place={places.settingsPage}
             extraPage={(id) => {
               if (id === 'phone')
                 return <PhonePage cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
@@ -136,7 +132,7 @@ export function NcPluginApp(): React.JSX.Element {
   }))
 
   return (
-    <NcJumpContext.Provider value={jump}>
+    <NcJumpContext.Provider value={places.jump}>
       <AppSections
         sections={sections}
         initial={kitSectionId(groupJump > 0 ? 'history' : (launch.section ?? 'history'))}

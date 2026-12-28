@@ -31,6 +31,13 @@ export default defineConfig({
           'src/rn-app/__tests__/host-stubs/viewer-kit.ts',
         ),
       },
+      {
+        find: /^react-native$/,
+        replacement: path.join(
+          path.dirname(fileURLToPath(import.meta.url)),
+          'src/rn-app/__tests__/host-stubs/react-native.ts',
+        ),
+      },
       { find: /^@dominevo\/ui-library\/headless$/, replacement: headlessEntry },
     ],
   },

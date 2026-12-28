@@ -4,7 +4,7 @@
  * deletes it; the toolbar's `+` makes a room and its `⋯` a heating group. The heating no room holds is a
  * strip at the top of the section. Every write asks first.
  */
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, MenuRow } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
@@ -34,8 +34,8 @@ import { RoomScreen } from './RoomScreen.js'
 import { ChannelsSheet, NameSheet } from './RoomSheets.js'
 import { useRoomActions } from './room-actions.js'
 import { useCcuT } from './use-ccu-t.js'
+import type { RoomPlace, RoomsScreen } from './use-room-place.js'
 
-type Screen = { readonly kind: 'room'; readonly id: string } | { readonly kind: 'outside' }
 type Form =
   | { readonly kind: 'create' }
   | { readonly kind: 'rename'; readonly room: CcuRoom }
@@ -44,7 +44,13 @@ type Form =
 
 const NO_HEATING: RoomHeating = { groups: [], thermostats: [] }
 
-export function RoomsSection({ session }: { readonly session: CcuSession }): React.JSX.Element {
+export function RoomsSection({
+  session,
+  place,
+}: {
+  readonly session: CcuSession
+  readonly place: RoomPlace
+}): React.JSX.Element {
   const t = useCcuT()
   const { trpc, integrationId } = session
   const input = useMemo(() => ({ integrationId }), [integrationId])
@@ -52,7 +58,13 @@ export function RoomsSection({ session }: { readonly session: CcuSession }): Rea
   const heating = useCcuData(trpc, 'listHeatingGroups', input, HeatingOverviewSchema)
   const roomActions = useRoomActions(trpc, integrationId, rooms.reload)
   const heatingActions = useHeatingActions(trpc, integrationId, heating.reload)
-  const [screen, setScreen] = useState<Screen | null>(null)
+  const { value: placed, set: setPlace } = place
+  // A room of another CCU is not this one's, whatever its id.
+  const screen = placed?.integrationId === integrationId ? placed : null
+  const setScreen = useCallback(
+    (next: RoomsScreen | null): void => setPlace(next === null ? null : { ...next, integrationId }),
+    [setPlace, integrationId],
+  )
   const [form, setForm] = useState<Form | null>(null)
 
   const reloadRooms = rooms.reload
@@ -71,6 +83,18 @@ export function RoomsSection({ session }: { readonly session: CcuSession }): Rea
   )
 
   const openRoom = screen?.kind === 'room' ? roomList?.find((r) => r.id === screen.id) : undefined
+  // Only a list that ANSWERED says a room is gone.
+  const gone = screen?.kind === 'room' && roomList !== undefined && openRoom === undefined
+  useEffect(() => {
+    if (gone) setScreen(null)
+  }, [gone, setScreen])
+  // The remembered page is on its way: the table does not show itself first.
+  const recalling =
+    !place.ready ||
+    (screen?.kind === 'outside' &&
+      placement === null &&
+      rooms.error === null &&
+      heating.error === null)
   const groupsError = overview?.groupsError ?? null
   const canNewGroup = overview !== undefined && groupsError === null
 
@@ -215,7 +239,13 @@ export function RoomsSection({ session }: { readonly session: CcuSession }): Rea
           <RoomsTable
             rows={roomList ?? []}
             placement={placement}
-            state={rooms.error !== null ? 'error' : roomList === undefined ? 'loading' : 'ready'}
+            state={
+              rooms.error !== null
+                ? 'error'
+                : roomList === undefined || recalling
+                  ? 'loading'
+                  : 'ready'
+            }
             error={rooms.error}
             onRetry={rooms.reload}
             onOpen={(room) => setScreen({ kind: 'room', id: room.id })}

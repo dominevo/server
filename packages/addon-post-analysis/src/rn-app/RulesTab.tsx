@@ -9,7 +9,7 @@
  * The hub decides what the caller receives: a non-admin is served only their own rules, never a global row.
  */
 import { targetNameOf } from './nc-model.js'
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Switch, Text, View } from 'react-native'
 import {
   DataList,
@@ -69,24 +69,26 @@ import { useRuleLastRuns } from './rule-history-api.js'
 import { relativeTimeOf } from './form/rule-history-reads.js'
 import { lastRunBadge, ruleLastRunLine } from './form/rule-last-run.js'
 import { useNow } from './use-now.js'
+import type { NcRulePlace } from './use-nc-places.js'
+import { ruleKey, rulePlaceStatus } from './rule-place.js'
 
 const SCOPE_MANAGE = { scope: 'manage' } as const
-
-/** The rule being edited, or none. */
-type Editing = EditingRule | null
 
 export function RulesTab({
   notifiers,
   cameras,
   isAdmin,
-  initialEdit = null,
+  place,
+  linkedRule = null,
   initialHistory = null,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
   readonly cameras: NcData<readonly NcCamera[]>
   readonly isAdmin: boolean
-  /** The rule the app was opened at (launch parameters): its editor opens at once. */
-  readonly initialEdit?: { readonly family: EditingRule['family']; readonly ruleId: string } | null
+  /** The rule in the editor: picked here, named by a link, or remembered from the last time. */
+  readonly place: NcRulePlace
+  /** The rule a link named: its editor opens at once and says itself when the rule is gone. */
+  readonly linkedRule?: EditingRule | null
   /** The rule whose delivery history the app was opened at (admin). */
   readonly initialHistory?: string | null
 }): React.JSX.Element {
@@ -94,12 +96,12 @@ export function RulesTab({
   const events = useNcAction('nc.listRules', SCOPE_MANAGE, NcRulesAnswerSchema)
   const timelapse = useNcTimelapseRules()
   const summary = useNcSummaryRules()
-  const [editing, setEditing] = useState<Editing>(initialEdit)
+  const { rule: placed, open: setEditing } = place
   // A rule's delivery history (admin) takes the editor's place, the table staying mounted under it.
   const [history, setHistory] = useState<{
     readonly ruleId: string
     readonly name?: string
-  } | null>(initialHistory === null || initialEdit !== null ? null : { ruleId: initialHistory })
+  } | null>(initialHistory === null || linkedRule !== null ? null : { ruleId: initialHistory })
   const [picking, setPicking] = useState(false)
 
   const reloadEvents = events.reload
@@ -123,7 +125,24 @@ export function RulesTab({
       ),
     [events.data, timelapse.data, summary.data, notifiers.data],
   )
-  const loading = events.data === undefined && events.error === null
+  const reads = { event: events, timelapse, summary }
+  // The rule whose editor has opened: a reload that drops its row does not close it.
+  const [shownKey, setShownKey] = useState<string | null>(null)
+  const status = rulePlaceStatus({
+    rule: placed,
+    linked: linkedRule,
+    shownKey,
+    rows,
+    read: placed === null ? null : reads[placed.family],
+  })
+  const placedKey = placed === null ? null : ruleKey(placed)
+  const editing = status === 'open' ? placed : null
+  if (editing !== null && shownKey !== placedKey) setShownKey(placedKey)
+  const gone = status === 'gone'
+  useEffect(() => {
+    if (gone) setEditing(null)
+  }, [gone, setEditing])
+  const loading = (events.data === undefined && events.error === null) || status === 'waiting'
   // Events are the section's core: their failure is the screen's. A family that failed is a notice, never a blank.
   const partial = timelapse.error !== null || summary.error !== null
   const canCreateSummary = summary.data?.canAuthor === true
@@ -149,6 +168,7 @@ export function RulesTab({
     <View style={styles.fill}>
       {editing === null ? null : (
         <RuleEditorHost
+          key={ruleKey(editing)}
           editing={editing}
           row={editingRow}
           notifiers={notifiers.data ?? []}

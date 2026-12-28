@@ -2,7 +2,8 @@
  * CcuPluginApp — the root of the Homematic CCU app. It asks which CCUs exist and offers four sections
  * through the kit's `AppSections` (Devices, Rooms, Automations, Overview; it opens on Devices). Each
  * section draws its own `ScreenToolbar`. With several CCUs, the picker is the Settings entry the kit
- * appends; with one there is nothing to choose and no Settings entry.
+ * appends; with one there is nothing to choose and no Settings entry. The picked CCU and the open room come back
+ * with the app.
  */
 import React, { useCallback, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -27,6 +28,8 @@ import { OverviewTab } from './OverviewTab.js'
 import { RoomsSection } from './RoomsSection.js'
 import { SPACING } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
+import { useRememberedChoice } from './use-remembered-choice.js'
+import { useRoomPlace } from './use-room-place.js'
 
 const CcuListSchema = z.array(CcuListItemSchema)
 const NO_INPUT = {}
@@ -35,9 +38,13 @@ export function CcuPluginApp(): React.JSX.Element {
   const t = useCcuT()
   const trpc = useCcuTrpc()
   const ccus = useCcuData(trpc, 'listCcus', NO_INPUT, CcuListSchema)
-  const [picked, setPicked] = useState<string | null>(null)
+  const choice = useRememberedChoice('homematic-ccu', 'ccu')
+  const roomPlace = useRoomPlace()
   const [openAddress, setOpenAddress] = useState<string | null>(null)
-  const ccu = ccus.data === undefined ? undefined : selectCcu(ccus.data, picked)
+  // Several CCUs wait for the remembered one, so the app does not open on the default first.
+  const list =
+    ccus.data !== undefined && showsCcuPicker(ccus.data) && !choice.ready ? undefined : ccus.data
+  const ccu = list === undefined ? undefined : selectCcu(list, choice.value)
   const integrationId = ccu !== undefined && ccu.connected ? ccu.integrationId : null
   const input = useMemo(() => (integrationId === null ? null : { integrationId }), [integrationId])
   const devices = useCcuData(trpc, 'listCcuDevices', input, CcuDevicesResultSchema)
@@ -59,7 +66,7 @@ export function CcuPluginApp(): React.JSX.Element {
           trpc,
           integrationId,
           ccuName: ccu.name,
-          namesCcu: ccus.data !== undefined && showsCcuPicker(ccus.data),
+          namesCcu: list !== undefined && showsCcuPicker(list),
           devices,
           programs,
           openDevice: setOpenAddress,
@@ -70,7 +77,7 @@ export function CcuPluginApp(): React.JSX.Element {
     let body: React.ReactNode
     if (ccus.error !== null) {
       body = <ReadWarning title={t('page.loadFailed')} message={ccus.error} onRetry={ccus.reload} />
-    } else if (ccus.data === undefined) {
+    } else if (list === undefined) {
       body = <BlockSkeleton />
     } else if (ccu === undefined) {
       body = (
@@ -97,7 +104,7 @@ export function CcuPluginApp(): React.JSX.Element {
       case 'devices':
         return <DevicesSection session={session} />
       case 'rooms':
-        return <RoomsSection session={session} />
+        return <RoomsSection key={session.integrationId} session={session} place={roomPlace} />
       case 'automations':
         return <AutomationsSection session={session} />
       case 'overview':
@@ -120,7 +127,7 @@ export function CcuPluginApp(): React.JSX.Element {
   }))
 
   const settings =
-    ccus.data !== undefined && showsCcuPicker(ccus.data)
+    list !== undefined && showsCcuPicker(list)
       ? {
           render: () => (
             <Section title={t('page.ccuPicker')}>
@@ -128,10 +135,10 @@ export function CcuPluginApp(): React.JSX.Element {
                 label={t('page.ccuPicker')}
                 value={ccu?.integrationId ?? ''}
                 onChange={(id) => {
-                  setPicked(id)
+                  choice.choose(id)
                   setOpenAddress(null)
                 }}
-                options={(ccus.data ?? []).map((item) => ({
+                options={list.map((item) => ({
                   value: item.integrationId,
                   label: item.name,
                 }))}

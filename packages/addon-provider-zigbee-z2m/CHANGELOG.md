@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Zigbee app remembers which network you picked
+
 ## [0.1.29] - 2026-12-25
 
 ### Changed
