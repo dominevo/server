@@ -37,6 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation ejected to code with an earlier version does not start (its error is "AUTOMATION_RECIPE is not defined"), because its rule was removed from the code. It cannot be ejected again: make the automation again in the editor, or restore it from a backup made before the eject, and then eject it
 - The form of an automation made from a template warns too, when it is saved or converted to a free automation, that a "Run code" step seems to use a name it can no longer reach
 - The message of a rename that keeps the old code says that the automation will not follow a replaced or removed device until its step is corrected
+### Changed
+
+- Dashboards: a thermostat, a sensor and a battery can be drawn in the Chart style (the value with the line of its last 24 hours, or a bar of the battery), from two cells in one row up; the line is offered to administrators
+- Dashboards: a camera and a player can be drawn in the Image style (the picture of the camera, or the cover of what is playing with its controls); adding a camera as a device starts from its picture
+- Dashboards: changing the style of a camera in its settings now turns its picture into a plain tile and back; in the Simple style a camera shows whether it is online, a sensor names its reading and a player says "Playing"
+- Dashboards: the energy and the weather widgets have the Simple and Chart styles, from one cell up, and the weather always names its source
+- Dashboards: a room and the lights of a room have the Simple and Control styles; the lights go from one cell, where a tap turns them all on or off and a long press opens them one by one
 
 ## [0.1.204] - 2026-12-28
 
@@ -48,11 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: adding a device opens one dialog with its style and the widget as it will look; the settings show the same preview, and the size of a widget with a style is changed only on the page
 - Dashboards: an alarm asks before it is armed and a lock before it is locked on every widget, also the ones already placed
 - Dashboards: a room added as a section draws its devices in the Control style; holding a widget always opens the device's card and never acts
-- Dashboards: a thermostat, a sensor and a battery can be drawn in the Chart style (the value with the line of its last 24 hours, or a bar of the battery), from two cells in one row up; the line is offered to administrators
-- Dashboards: a camera and a player can be drawn in the Image style (the picture of the camera, or the cover of what is playing with its controls); adding a camera as a device starts from its picture
-- Dashboards: changing the style of a camera in its settings now turns its picture into a plain tile and back; in the Simple style a camera shows whether it is online, a sensor names its reading and a player says "Playing"
-- Dashboards: the energy and the weather widgets have the Simple and Chart styles, from one cell up, and the weather always names its source
-- Dashboards: a room and the lights of a room have the Simple and Control styles; the lights go from one cell, where a tap turns them all on or off and a long press opens them one by one
 
 ## [0.1.203] - 2026-12-28
 

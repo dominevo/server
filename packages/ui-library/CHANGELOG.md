@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The option lists, tile pickers, add-many dialog and tables find a row with the words in any order and without accents, with one typing mistake in a word of five letters or more and two from eight; a picker lists the best match first, and a table finds a serial or an address by a piece of it
+### Changed
+
+- TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart
 
 ## [0.1.130] - 2026-12-28
 
@@ -31,7 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New generated hook for the widget catalogue of a dashboard (addonWidgets.getDashboardCatalog).
 - The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
-- TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart
 
 ## [0.1.128] - 2026-12-28
 
