@@ -1,6 +1,7 @@
 /** A player without its cover: what it plays, its transport and its volume. */
 import { Volume2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import type { LargeProps } from '../large/BarControls'
 import { stepperOf } from '../large/large-form'
 import { Mute, Transport, Volume } from '../large/PlayerTile'
 import { muteOf } from '../large/player-parts'
@@ -11,23 +12,29 @@ import { Block, FIXED, IN_ROW, Strip, Three } from './parts'
 
 const WIDE = 4
 
-export function PlayerForm(control: ControlProps): ReactNode {
-  const { size, tile, commands, look, name, line } = control
-  const { playing } = usePlaying(tile)
-  const title = playing?.title ?? null
-  const shown: ControlProps =
-    title === null ? control : { ...control, name: title, nameHidden: false, line: name }
-  const wide = size.w >= WIDE
-  const hasVolume = stepperOf(tile, 'level') !== undefined
-  // Beside the volume there is room for the tracks and what is between them: the rest is on the card.
-  const few = !wide || (size.h === 1 && hasVolume)
-  const transport = (className: string): ReactNode => (
-    <>
-      <Transport tile={tile} commands={commands} className={className} plain few={few} />
-      {tile.remote === true && !few && <RemotePad commands={commands} className={className} />}
-    </>
-  )
-  const volume = hasVolume && (
+type PlayerProps = Pick<LargeProps, 'tile' | 'commands'>
+
+const hasVolume = ({ tile }: PlayerProps): boolean => stepperOf(tile, 'level') !== undefined
+
+interface KeysProps extends PlayerProps {
+  /** Only the tracks and what is between them: the rest is on the card. */
+  readonly few: boolean
+  readonly className: string
+}
+
+const Keys = ({ tile, commands, few, className }: KeysProps): ReactNode => (
+  <>
+    <Transport tile={tile} commands={commands} className={className} plain few={few} />
+    {tile.remote === true && !few && <RemotePad commands={commands} className={className} />}
+  </>
+)
+
+interface RowProps extends PlayerProps {
+  readonly wide: boolean
+}
+
+function Loudness({ tile, commands, wide }: RowProps): ReactNode {
+  return (
     <>
       {wide &&
         (muteOf(tile).length > 0 ? (
@@ -38,22 +45,56 @@ export function PlayerForm(control: ControlProps): ReactNode {
       <Volume tile={tile} commands={commands} className="h-full" />
     </>
   )
+}
+
+/** All of it in one row: a narrow one has no room for the volume. */
+export function PlayerRow(props: RowProps): ReactNode {
+  const { wide, ...player } = props
+  const beside = wide && hasVolume(player)
+  const few = !wide || beside
+  return (
+    <>
+      {beside ? (
+        <Keys {...player} few={few} className={FIXED} />
+      ) : (
+        <Three>
+          <Keys {...player} few={few} className={IN_ROW} />
+        </Three>
+      )}
+      {beside && <Loudness {...props} />}
+    </>
+  )
+}
+
+export function PlayerForm(control: ControlProps): ReactNode {
+  const { size, tile, commands, look, name, line } = control
+  const { playing } = usePlaying(tile)
+  const title = playing?.title ?? null
+  const shown: ControlProps =
+    title === null ? control : { ...control, name: title, nameHidden: false, line: name }
+  const wide = size.w >= WIDE
+  const player = { tile, commands }
   if (size.h === 1) {
     // The name of the player gives way to what it plays.
     const value = title === null ? line : wide ? name : ''
     return (
       <Strip control={shown} value={value}>
-        {wide && hasVolume ? transport(FIXED) : <Three>{transport(IN_ROW)}</Three>}
-        {wide && volume}
+        <PlayerRow {...player} wide={wide} />
       </Strip>
     )
   }
   return (
     <Block control={shown} look={look}>
       <div className="flex min-h-0 flex-1">
-        <Three>{transport(IN_ROW)}</Three>
+        <Three>
+          <Keys {...player} few={!wide} className={IN_ROW} />
+        </Three>
       </div>
-      {volume && <div className="flex min-h-0 flex-1 gap-2">{volume}</div>}
+      {hasVolume(player) && (
+        <div className="flex min-h-0 flex-1 gap-2">
+          <Loudness {...player} wide={wide} />
+        </div>
+      )}
     </Block>
   )
 }

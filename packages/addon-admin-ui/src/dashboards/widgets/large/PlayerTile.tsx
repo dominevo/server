@@ -1,16 +1,16 @@
 /** A player as a picture of what it plays, with its transport and its volume under it. */
 import { type DeviceTile, TILE_SECONDARY_UNIT, TILE_SECONDARY_VALUE_ACTION } from '@dominevo/types'
-import { cn, MediaArtwork, mediaArtworkOf, Skeleton, ValueBar } from '@dominevo/ui-library'
-import { type ReactNode, useState } from 'react'
+import { cn, ValueBar } from '@dominevo/ui-library'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { withUnit } from '../tenths'
-import { NotReadLink } from '../TileLink'
 import { unitsOf } from '../tile-controls'
 import type { LargeProps } from './BarControls'
+import { Cover } from './Cover'
 import { isPress, type PressPart, secondaryOf, stepperOf } from './large-form'
 import { isVolume, muteOf } from './player-parts'
 import { PartPad, RemotePad } from './TilePads'
-import { usePlaying } from './use-playing'
+import { playingWords, useCover } from './use-cover'
 
 export interface PlayerTileProps extends LargeProps {
   /** The icon of the device in its tone, where there is no picture. */
@@ -40,13 +40,18 @@ export interface TransportProps extends Pressed {
   readonly plain?: boolean
   /** Only the main one between the tracks, where there is no room for more. */
   readonly few?: boolean
+  /** The main one alone, without the tracks. */
+  readonly mainOnly?: boolean
 }
 
 /** The tracks are the pair around the main button; whatever else the player offers follows it. */
 export function Transport(props: TransportProps): ReactNode {
-  const { tile, commands, className = KEY, plain = false, few = false } = props
+  const { tile, commands, className = KEY, plain = false } = props
+  const { mainOnly = false, few = mainOnly } = props
   const units = unitsOf(tile).filter((unit) => !isVolume(unit))
-  const tracks = units.find(({ id }) => id === 'skip')?.parts.filter(isPress) ?? []
+  const tracks = mainOnly
+    ? []
+    : (units.find(({ id }) => id === 'skip')?.parts.filter(isPress) ?? [])
   const all = units.filter(({ id }) => id !== 'skip').flatMap(({ parts }) => parts.filter(isPress))
   const main = few ? all.slice(0, 1) : all
   const before = tracks.length > 1 ? tracks.slice(0, 1) : []
@@ -105,44 +110,14 @@ const isPlayingNow = (tile: DeviceTile): boolean => tile.lit === true
 
 export function PlayerTile(props: PlayerTileProps): ReactNode {
   const { tile, commands, icon, name, nameHidden, line, problem, controlsHidden } = props
-  const { t } = useTranslation()
-  const { on, read, status, playing } = usePlaying(tile)
-  const [broken, setBroken] = useState<string | null>(null)
-  const cover = playing?.artworkUrl ?? null
-  const picture = cover !== null && cover !== broken ? cover : null
-  const waits = on && read.status === 'pending'
-  const title = playing?.title ?? name
-  const under = [playing?.subtitle ?? null, title === name || nameHidden ? null : name]
-    .filter((one) => one !== null)
-    .join(' · ')
+  const cover = useCover(tile)
+  const { title, under } = playingWords(cover.playing, name, nameHidden)
   return (
     <div
       data-look={isPlayingNow(tile) ? 'lit' : 'plain'}
       className="flex h-full flex-col bg-surface"
     >
-      <div
-        // The address of a cover may have expired: its place is then the icon of the player.
-        onErrorCapture={() => setBroken(picture)}
-        aria-busy={waits}
-        className="grid min-h-0 flex-1 place-items-center overflow-hidden bg-surface-hover"
-      >
-        {waits ? (
-          <Skeleton className="h-full w-full rounded-none" />
-        ) : status && picture !== null ? (
-          <MediaArtwork
-            kind={mediaArtworkOf(status)}
-            on
-            imageUrl={picture}
-            className="h-full w-full rounded-none"
-          />
-        ) : (
-          <div className="grid justify-items-center gap-1.5 text-xs text-foreground-muted">
-            {icon}
-            {on && read.status === 'denied' && <p>{t('dashboards.tile.unavailable')}</p>}
-            {on && read.status === 'failed' && <NotReadLink onPress={read.retry} />}
-          </div>
-        )}
-      </div>
+      <Cover cover={cover} icon={icon} />
       <div className="flex flex-col gap-2 p-3 pt-2.5">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">

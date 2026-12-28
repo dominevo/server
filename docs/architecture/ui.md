@@ -2183,7 +2183,7 @@ the finger decides, and a scroll that starts on a bar never changes the device.
 The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
 `camera` widget is made of, so both ask for a still, and open the live view, by the same rules.
 **A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple`,
-`control` or `chart` today. A widget without one, or with a word this version does not draw, is drawn as before
+`control`, `chart` or `image` today. A widget without one, or with a word this version does not draw, is drawn as before
 there were styles, and the word is kept. `model/style-sizes.ts` holds which sizes each style has for each
 kind of device and the one it is added with; an alarm has the ones its modes fit in. Nothing in a form
 sets a size: a corner of the widget, or Shift and an arrow, goes from one of those to the next, and
@@ -2203,6 +2203,11 @@ and hours at its sides. The history is for administrators, so only they are offe
 a placed one says so to everybody else, and keeps its style and sizes. A battery is a bar of what is left, read
 from `battery.getStatus`, and is offered to everybody. `battery` and `sensor-chart` can have a style too:
 `widgetSubjectOf` says which side of their device they are of.
+**The image style** is for a camera and a player. The picture of a camera is `CameraWidget`, drawn as without a
+style: the same still, live view and press. Only the `camera` widget opens a camera to the people a dashboard is
+shared with, so "Device" adds a camera as that widget with its picture, and as a `device-tile` without it
+(`widgetInStyle`). A player is its cover (`PictureForm.tsx`, `Cover.tsx`): in two rows the words and one button
+stand over it, from three all of `PlayerRow` under it. Who may only look at a player is offered the cover too.
 **A lock and an alarm never act on one press, with a style or without**: `askingFirst`
 (`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
 the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.

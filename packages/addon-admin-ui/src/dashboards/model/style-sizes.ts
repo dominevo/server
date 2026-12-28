@@ -15,6 +15,7 @@ const DRAWN_STYLES = [
   'simple',
   'control',
   'chart',
+  'image',
 ] as const satisfies readonly DashboardWidgetStyle[]
 export type DrawnStyle = (typeof DRAWN_STYLES)[number]
 
@@ -25,6 +26,7 @@ const STYLED_WIDGETS: ReadonlySet<string> = new Set([
   'media-player',
   'sensor-chart',
   'battery',
+  'camera',
 ])
 
 export const canHaveStyle = ({ source, widgetId }: DashboardWidget): boolean =>
@@ -53,6 +55,10 @@ export type StyleSubject =
   /** One number the hub keeps the history of, and nothing to command. */
   | 'reading'
   | 'battery'
+  /** Its picture, and the live view behind it: the widget of a camera, not a tile of one. */
+  | 'camera'
+  /** A player this person may only look at. */
+  | 'playing'
   /** Nothing to command, or nothing that fits a tile. */
   | 'other'
 
@@ -76,7 +82,7 @@ const DIMMED: StyleScale = {
 }
 
 /** What has nothing to command. */
-type Watched = 'reading' | 'battery' | 'other'
+type Watched = 'reading' | 'battery' | 'camera' | 'playing' | 'other'
 const CONTROL: Readonly<Record<Exclude<StyleSubject, 'alarm' | Watched>, StyleScale>> = {
   light: DIMMED,
   fan: DIMMED,
@@ -121,8 +127,25 @@ const CHART = { climate: TREND, reading: TREND, battery: LEVEL } as const satisf
 type Charted = keyof typeof CHART
 const isCharted = (subject: StyleSubject): subject is Charted => subject in CHART
 
+/** The still of a camera. */
+const VIEW: StyleScale = {
+  sizes: [size(2, 1), size(2, 2), size(4, 2), size(4, 3), size(6, 3)],
+  start: size(4, 2),
+}
+/** The cover of what plays. */
+const COVER: StyleScale = {
+  sizes: [size(2, 2), size(2, 3), size(4, 3), size(4, 4)],
+  start: size(4, 3),
+}
+
+const IMAGE = { camera: VIEW, player: COVER, playing: COVER } as const satisfies Partial<
+  Record<StyleSubject, StyleScale>
+>
+type Pictured = keyof typeof IMAGE
+const isPictured = (subject: StyleSubject): subject is Pictured => subject in IMAGE
+
 const isWatched = (subject: StyleSubject): subject is Watched =>
-  subject === 'reading' || subject === 'battery' || subject === 'other'
+  !(subject in CONTROL) && subject !== 'alarm'
 
 /** The styles a device can be drawn in, in the order they are offered; never none. */
 export function stylesOf(subject: StyleSubject): readonly DrawnStyle[] {
@@ -131,6 +154,7 @@ export function stylesOf(subject: StyleSubject): readonly DrawnStyle[] {
     'simple',
     ...(isWatched(subject) ? [] : ['control' as const]),
     ...(isCharted(subject) ? ['chart' as const] : []),
+    ...(isPictured(subject) ? ['image' as const] : []),
   ]
 }
 
@@ -146,7 +170,7 @@ export const offeredStyles = (
 ): readonly DrawnStyle[] =>
   stylesOf(subject).filter((style) => style !== 'chart' || subject === 'battery' || readsHistory)
 
-const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'simple']
+const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'image', 'simple']
 
 /** The style a device is added with: its commands, else more than its state where there is more. */
 export const firstOf = (offered: readonly DrawnStyle[]): DrawnStyle =>
@@ -173,6 +197,7 @@ export function scaleOf(
 ): StyleScale | null {
   const drawn = fittingStyle(subject, style)
   if (drawn === 'chart' && isCharted(subject)) return CHART[subject]
+  if (drawn === 'image' && isPictured(subject)) return IMAGE[subject]
   if (drawn === 'simple' || isWatched(subject)) return SIMPLE
   if (subject !== 'alarm') return CONTROL[subject]
   if (modes === null) return null
@@ -190,6 +215,7 @@ const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
   simple: SIMPLE.sizes,
   control: allOf([...Object.values(CONTROL), FEW_MODES, MANY_MODES]),
   chart: allOf(Object.values(CHART)),
+  image: COVER.sizes,
 }
 
 /**
@@ -200,6 +226,7 @@ const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
 export function sizesOfStyle(widget: DashboardWidget): readonly GridSize[] {
   const style = drawnStyleOf(widget)
   if (style === null) return NO_SIZES
-  // The bar of a battery has no size as wide as the line of a day.
-  return style === 'chart' && widget.widgetId === 'battery' ? LEVEL.sizes : ALL[style]
+  // These two are of one thing only, which has sizes of its own.
+  if (style === 'chart' && widget.widgetId === 'battery') return LEVEL.sizes
+  return style === 'image' && widget.widgetId === 'camera' ? VIEW.sizes : ALL[style]
 }

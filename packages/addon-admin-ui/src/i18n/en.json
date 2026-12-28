@@ -17107,14 +17107,17 @@
         "now": "As now",
         "simple": "Simple",
         "control": "Control",
-        "chart": "Chart"
+        "chart": "Chart",
+        "image": "Image"
       },
       "about": {
         "now": "Stays as it is, with the look and the size it has today.",
         "simple": "Name and state. A tap opens the card.",
         "control": "The controls, directly on the tile.",
         "chart": "The value and how it has changed.",
-        "batteryChart": "How much is left, as a bar."
+        "batteryChart": "How much is left, as a bar.",
+        "image": "The cover of what is playing.",
+        "cameraImage": "Tap it to see it live."
       },
       "becomes": "From <strong>{{from}}</strong> it becomes <strong>{{to}}</strong>, the nearest size of this style.",
       "dragCorner": "For the size, drag a corner on the page.",

@@ -102,7 +102,7 @@ function listSeries({ deviceId }: { readonly deviceId: number }): unknown {
   if (failed) return failed
   if (deviceId === 170) return [charge, series]
   if (deviceId === 181) return [charge]
-  if (deviceId === 182) return []
+  if (deviceId === 182 || deviceId === 262) return []
   if (deviceId === 243) return [measuredByThermostat]
   return [deviceId === 179 ? measured : DAMP.has(deviceId) ? percent : series]
 }

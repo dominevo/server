@@ -14,7 +14,7 @@ import { AddonWidget } from './AddonWidget'
 import { CellBoundary } from './CellBoundary'
 import { CrashedTile } from './CrashedTile'
 import { coreWidgetOf } from './registry'
-import { StyledWidget } from './style/StyledWidget'
+import { isCameraView, StyledWidget } from './style/StyledWidget'
 import { TapCell } from './Tap'
 import { MissingTile } from './TileCard'
 import { useWidgetLabel } from './use-addon-widgets'
@@ -90,7 +90,7 @@ export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
     <TapCell
       widget={widget}
       name={labelOf(widget)}
-      usual={isStyled ? 'card' : (core?.usualTap ?? 'own')}
+      usual={isStyled && !isCameraView(widget) ? 'card' : (core?.usualTap ?? 'own')}
     >
       <CellBoundary
         name={`widget ${widget.widgetId}`}

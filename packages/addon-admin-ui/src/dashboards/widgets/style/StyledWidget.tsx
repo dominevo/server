@@ -13,6 +13,7 @@ import {
 import { pressesOf } from '../large/large-form'
 import { askAction } from '../large/Pad'
 import { isSilent } from '../room/room-tiles'
+import { CameraWidget } from '../CameraWidget'
 import { TileCard, TileOfDevice } from '../TileCard'
 import { TONE_FILL, useIcon } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
@@ -27,6 +28,7 @@ import { ChartForm } from './ChartForm'
 import { ClimateForm } from './ClimateForm'
 import type { ControlProps } from './control-props'
 import { Header } from './parts'
+import { PictureForm } from './PictureForm'
 import { PlayerForm } from './PlayerForm'
 import { SimpleTile } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
@@ -48,6 +50,8 @@ const SCENE_KINDS: Readonly<Record<string, string>> = {
 
 interface FormProps extends ControlProps {
   readonly subject: StyleSubject
+  /** With its picture, and not only its controls. */
+  readonly picture: boolean
 }
 
 /** One cell: the icon of what it is and the word for it, on the colour of its state. */
@@ -94,8 +98,9 @@ function SceneStrip(props: ControlProps): ReactNode {
 }
 
 function ControlForm(props: FormProps): ReactNode {
-  const { subject, size } = props
+  const { subject, size, picture } = props
   if (size.w === 1) return <CellForm {...props} />
+  if (picture) return <PictureForm {...props} />
   switch (subject) {
     case 'light':
       return <LightForm {...props} />
@@ -124,8 +129,13 @@ interface StyledTileProps {
   readonly size: GridSize
 }
 
-function ControlTile(props: StyledTileProps & { readonly subject: StyleSubject }): ReactNode {
-  const { deviceId, tile, title, look, size, subject } = props
+interface ControlTileProps extends StyledTileProps {
+  readonly subject: StyleSubject
+  readonly picture?: boolean
+}
+
+function ControlTile(props: ControlTileProps): ReactNode {
+  const { deviceId, tile, title, look, size, subject, picture = false } = props
   const { t, i18n } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const unknown = subject !== 'scene' && tile.state === 'unknown'
@@ -137,6 +147,7 @@ function ControlTile(props: StyledTileProps & { readonly subject: StyleSubject }
     <ControlForm
       // What an unknown one offers is buttons, and not the form of what it is.
       subject={unknown ? 'buttons' : subject}
+      picture={picture}
       deviceId={deviceId}
       tile={tile}
       commands={commands}
@@ -178,7 +189,11 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   const style = fittingStyle(subject, drawnIn)
   const name = title ?? tile.name
   const simple = <SimpleTile tile={tile} name={name} look={look} size={size} oneCell={oneCell} />
-  if (tile.state !== 'offline' && style !== 'control' && isOfBattery(widget, subject, style)) {
+  if (
+    tile.state !== 'offline' &&
+    (style === 'simple' || style === 'chart') &&
+    isOfBattery(widget, subject, style)
+  ) {
     return (
       <BatteryForm
         deviceId={deviceId}
@@ -218,6 +233,8 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   // Nobody knows its state, and the hub still offers both ways: they are its buttons.
   if (silent)
     return pressesOf(tile).length > 0 ? <ControlTile {...props} subject="buttons" /> : plain
+  // In one row there is no room for a picture: its controls are.
+  if (style === 'image' && size.h > 1) return <ControlTile {...props} subject={subject} picture />
   const drawn = drawnSubjectOf(tile)
   // It has commands that no form holds, such as a thermostat that says only on and off: it keeps them.
   if (drawn === null) return unitsOf(tile).length === 0 ? simple : plain
@@ -226,9 +243,15 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   return <ControlTile {...props} subject={drawn} />
 }
 
+/** The picture of a camera: a press on it is its own. */
+export const isCameraView = (widget: DashboardWidget): boolean =>
+  widget.widgetId === 'camera' && drawnStyleOf(widget) === 'image'
+
 export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
   const title = textSetting(widget, 'title')
   const style = drawnStyleOf(widget) ?? 'simple'
+  // The still, the live view and what a press does are those of a camera without a style.
+  if (isCameraView(widget)) return <CameraWidget widget={widget} />
   const oneCell = textSetting(widget, 'line') === 'name' ? 'name' : 'value'
   return (
     <TileOfDevice

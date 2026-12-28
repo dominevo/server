@@ -14,6 +14,7 @@ import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { canHaveStyle } from '../model/style-sizes'
 import { type CoreWidgetDefinition, coreWidgetOf } from '../widgets/registry'
+import { CameraWidget } from '../widgets/CameraWidget'
 import { autoName } from '../widgets/rule-texts'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import { AutoListFields } from './AutoListFields'
@@ -64,6 +65,8 @@ function iconSettingOf(
   size: GridSize,
 ): CoreWidgetDefinition['icon'] {
   if (style === 'now') return core.iconAt?.(size) === false ? null : core.icon
+  // Nothing but a picture, or a line.
+  if (core.component === CameraWidget && style === 'image') return null
   if (style === 'chart' && size.h === 1) return null
   return core.icon ?? 'device'
 }

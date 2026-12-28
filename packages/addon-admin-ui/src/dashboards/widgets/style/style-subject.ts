@@ -7,7 +7,7 @@
  */
 import type { DeviceTile, TileKind } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import type { StyleSubject } from '../../model/style-sizes'
+import type { DrawnStyle, StyleSubject } from '../../model/style-sizes'
 import { formOf } from '../large/large-form'
 import { isSilent } from '../room/room-tiles'
 
@@ -52,13 +52,19 @@ const OF_KIND: Readonly<Record<TileKind, StyleSubject>> = {
   generic: 'other',
 }
 
+/** What is left of it for a person who may only look, where that is more than its state. */
+const LOOKED_AT: Readonly<Partial<Record<StyleSubject, StyleSubject>>> = {
+  climate: 'reading',
+  player: 'playing',
+}
+
 /** What it is, whatever it is doing now. */
 export function styleSubjectOf(tile: DeviceTile): StyleSubject {
   const own = OF_KIND[tile.kind]
   if (own === 'reading') return tile.role === 'battery' ? 'battery' : own
   if (own === 'other' || own === 'scene' || isSilent(tile)) return own
   // This person may only look at it: it has commands, and none of them is for them.
-  if (tile.primaryGated) return own === 'climate' ? 'reading' : 'other'
+  if (tile.primaryGated) return LOOKED_AT[own] ?? 'other'
   switch (formOf(tile)) {
     // It has buttons and nothing to set.
     case 'buttons':
@@ -74,9 +80,30 @@ export function styleSubjectOf(tile: DeviceTile): StyleSubject {
 
 /** What a widget is of. Some are of one side of their device, whatever else that is. */
 export function widgetSubjectOf({ widgetId }: DashboardWidget, tile: DeviceTile): StyleSubject {
-  if (widgetId === 'battery') return 'battery'
+  if (widgetId === 'battery' || widgetId === 'camera') return widgetId
   return widgetId === 'sensor-chart' ? 'reading' : styleSubjectOf(tile)
 }
+
+/**
+ * The widget a device is added as, by its style. The picture of a camera is a widget of its own: that is
+ * what opens it to the people a dashboard is shared with. Without a picture it stays a tile, which does not.
+ */
+export function widgetInStyle(
+  widget: DashboardWidget,
+  tile: DeviceTile,
+  style: DrawnStyle,
+): DashboardWidget {
+  const isPicture = tile.kind === 'camera' && style === 'image'
+  return {
+    ...widget,
+    widgetId: isPicture ? 'camera' : widget.widgetId,
+    look: { ...widget.look, style },
+  }
+}
+
+/** What a device about to be added is of: of a camera there is also the picture. */
+export const addedSubjectOf = (widget: DashboardWidget, tile: DeviceTile): StyleSubject =>
+  tile.kind === 'camera' ? 'camera' : widgetSubjectOf(widget, tile)
 
 /** The form its controls can be drawn in now, or `null` while it offers none. */
 export function drawnSubjectOf(tile: DeviceTile): StyleSubject | null {

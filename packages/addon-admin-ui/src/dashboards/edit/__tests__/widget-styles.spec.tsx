@@ -9,7 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { alarmHome, dimmerOn } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
-import { lockLocked, offline, reading, scene } from '../../__fixtures__/tiles'
+import {
+  camera,
+  lockLocked,
+  offline,
+  playerPlaying,
+  reading,
+  scene,
+} from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
 import { scaleOf } from '../../model/style-sizes'
@@ -196,6 +203,31 @@ describe('adding a device', () => {
     expect(onDone).toHaveBeenCalledWith({ ...NEW, look: { style: 'chart' } }, { w: 4, h: 2 })
   })
 
+  it('adds the picture of a camera as its own widget, and without it a tile', () => {
+    const { onDone } = adding({ 1: ok(camera(1)) })
+    expect(styles()).toEqual(['Simple', 'Image'])
+    expect(screen.getByRole('radio', { name: 'Image' })).toBeChecked()
+    expect(screen.getByRole('dialog').textContent).toContain('Tap it to see it live.')
+    fireEvent.click(add())
+    expect(onDone).toHaveBeenCalledWith(
+      { ...NEW, widgetId: 'camera', look: { style: 'image' } },
+      { w: 4, h: 2 },
+    )
+    pick('Simple')
+    fireEvent.click(add())
+    expect(onDone).toHaveBeenLastCalledWith({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 })
+  })
+
+  it('offers a player its cover, after its controls', () => {
+    const { onDone } = adding({ 1: ok(playerPlaying(1)) })
+    expect(styles()).toEqual(['Simple', 'Control', 'Image'])
+    expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
+    pick('Image')
+    expect(screen.getByRole('dialog').textContent).toContain('The cover of what is playing.')
+    fireEvent.click(add())
+    expect(onDone.mock.lastCall?.[1]).toEqual({ w: 4, h: 3 })
+  })
+
   it('asks nothing where there is one style', () => {
     adding({ 1: ok(reading(1, 'temperature', 'Bathroom', '21.4°')) })
     expect(styles()).toEqual([])
@@ -310,6 +342,16 @@ describe('the settings', () => {
     const { done } = open(chart, { w: 6, h: 3 }, BATHROOM)
     expect(screen.getByRole('radio', { name: 'Chart' })).toBeChecked()
     expect(done()).toMatchObject({ size: { w: 6, h: 3 }, options: { look: { style: 'chart' } } })
+  })
+
+  it('of a camera ask how the picture fills it only where there is one', () => {
+    const one = widget('tile0001', 'camera', [1])
+    const fit = (): HTMLElement | null => screen.queryByRole('combobox', { name: 'Image' })
+    open({ ...one, look: { style: 'image' } }, { w: 4, h: 2 }, camera(1))
+    expect(styles()).toEqual(['Simple', 'Image'])
+    expect(fit()).not.toBeNull()
+    pick('Simple')
+    expect(fit()).toBeNull()
   })
 
   it('of a battery offer its bar to everybody, in its own words', () => {

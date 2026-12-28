@@ -17129,14 +17129,17 @@
         "now": "Come ora",
         "simple": "Semplice",
         "control": "Comando",
-        "chart": "Grafico"
+        "chart": "Grafico",
+        "image": "Immagine"
       },
       "about": {
         "now": "Resta com'è, con l'aspetto e la misura di oggi.",
         "simple": "Nome e stato. Toccandolo si apre la scheda.",
         "control": "I comandi, direttamente sul riquadro.",
         "chart": "Il valore e il suo andamento.",
-        "batteryChart": "Quanto resta, come barra."
+        "batteryChart": "Quanto resta, come barra.",
+        "image": "La copertina di quello che suona.",
+        "cameraImage": "Toccandola si apre dal vivo."
       },
       "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
       "dragCorner": "Per la misura trascina un angolo sulla pagina.",

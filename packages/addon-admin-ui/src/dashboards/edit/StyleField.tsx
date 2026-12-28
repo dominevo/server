@@ -18,8 +18,10 @@ export interface StyleFieldProps {
   readonly children?: ReactNode
 }
 
-const aboutOf = (choice: StyleChoice, subject: StyleSubject | null): string =>
-  choice === 'chart' && subject === 'battery' ? 'batteryChart' : choice
+function aboutOf(choice: StyleChoice, subject: StyleSubject | null): string {
+  if (choice === 'chart' && subject === 'battery') return 'batteryChart'
+  return choice === 'image' && subject === 'camera' ? 'cameraImage' : choice
+}
 
 export function StyleField(props: StyleFieldProps): ReactNode {
   const { choices, value, subject, onChange, children } = props

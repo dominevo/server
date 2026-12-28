@@ -27,7 +27,13 @@ import {
 } from '../../../__fixtures__/tiles'
 import { firstOf, scaleOf, type StyleSubject, stylesOf } from '../../../model/style-sizes'
 import { widget } from '../../../__fixtures__/documents'
-import { drawnSubjectOf, styleSubjectOf, widgetSubjectOf } from '../style-subject'
+import {
+  addedSubjectOf,
+  drawnSubjectOf,
+  styleSubjectOf,
+  widgetInStyle,
+  widgetSubjectOf,
+} from '../style-subject'
 
 /** A light whose brightness is a stepper of the row, and one that only turns on and off. */
 const onOffLamp: DeviceTile = {
@@ -55,6 +61,11 @@ describe('what a widget with a style is of', () => {
     ['a player that is off', playerOff(1), 'player'],
     ['a camera', camera(1), 'other'],
     ['a reading', reading(1, 'humidity', 'Bath', '40%'), 'reading'],
+    [
+      'a player this person may only look at',
+      { ...playerPlaying(1), primary: null, primaryGated: true, rowActions: [] },
+      'playing',
+    ],
     ['a battery', { ...reading(1, 'power', 'Remote', '12%'), role: 'battery' }, 'battery'],
     [
       'a thermostat this person may only look at',
@@ -111,7 +122,20 @@ it('a widget of one side of a device is of that, whatever else the device is', (
   const of = (widgetId: string) => widgetSubjectOf(widget('widgaaaa', widgetId, [1]), lockLocked(1))
   expect(of('battery')).toBe('battery')
   expect(of('sensor-chart')).toBe('reading')
+  expect(of('camera')).toBe('camera')
   expect(of('device-tile')).toBe('lock')
+})
+
+it('a camera is added as its own widget with its picture, and as a tile without it', () => {
+  const tileWidget = widget('widgaaaa', 'device-tile', [1])
+  expect(addedSubjectOf(tileWidget, camera(1))).toBe('camera')
+  expect(widgetSubjectOf(tileWidget, camera(1))).toBe('other')
+  expect(widgetInStyle(tileWidget, camera(1), 'image')).toMatchObject({
+    widgetId: 'camera',
+    look: { style: 'image' },
+  })
+  expect(widgetInStyle(tileWidget, camera(1), 'simple').widgetId).toBe('device-tile')
+  expect(widgetInStyle(tileWidget, playerPlaying(1), 'image').widgetId).toBe('device-tile')
 })
 
 it('keeps what it is while it offers nothing, and has no form to draw then', () => {

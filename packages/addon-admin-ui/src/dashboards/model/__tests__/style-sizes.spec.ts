@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import {
+  type DrawnStyle,
   drawnStyleOf,
   firstOf,
   fittingStyle,
@@ -16,7 +17,7 @@ const words = (sizes: readonly { readonly w: number; readonly h: number }[]): st
   sizes.map(({ w, h }) => `${w}x${h}`).join(' ')
 
 describe('the sizes of a style', () => {
-  it.each<readonly [StyleSubject, 'simple' | 'control' | 'chart', number | null, string, string]>([
+  it.each<readonly [StyleSubject, DrawnStyle, number | null, string, string]>([
     ['light', 'simple', null, '1x1 2x1 3x1 4x1', '2x1'],
     ['other', 'simple', null, '1x1 2x1 3x1 4x1', '2x1'],
     ['light', 'control', null, '1x1 2x1 4x1 2x2 2x3 4x2', '2x3'],
@@ -35,6 +36,9 @@ describe('the sizes of a style', () => {
     ['climate', 'chart', null, '2x1 4x1 2x2 4x2 6x2 6x3', '4x2'],
     ['reading', 'chart', null, '2x1 4x1 2x2 4x2 6x2 6x3', '4x2'],
     ['battery', 'chart', null, '2x1 4x1 2x2', '2x2'],
+    ['camera', 'image', null, '2x1 2x2 4x2 4x3 6x3', '4x2'],
+    ['player', 'image', null, '2x2 2x3 4x3 4x4', '4x3'],
+    ['playing', 'image', null, '2x2 2x3 4x3 4x4', '4x3'],
   ])('%s, %s, %s modes', (subject, style, modes, sizes, start) => {
     const scale = scaleOf(subject, style, modes)
     expect(scale && words(scale.sizes)).toBe(sizes)
@@ -68,6 +72,15 @@ describe('the styles of a device', () => {
     }
   })
 
+  it('start with the picture where that is what there is to see', () => {
+    expect(stylesOf('player')).toEqual(['simple', 'control', 'image'])
+    expect(firstOf(stylesOf('player'))).toBe('control')
+    for (const subject of ['camera', 'playing'] as const) {
+      expect(stylesOf(subject)).toEqual(['simple', 'image'])
+      expect(firstOf(stylesOf(subject))).toBe('image')
+    }
+  })
+
   it('offer the line of a day only to who may read it; the bar of a battery is for everybody', () => {
     const forPerson = (subject: StyleSubject) => offeredStyles(subject, { readsHistory: false })
     expect(forPerson('reading')).toEqual(['simple'])
@@ -96,7 +109,9 @@ describe('the styles of a device', () => {
     expect(of('device-tile', 'chart')).toBe('chart')
     expect(of('sensor-chart', 'chart')).toBe('chart')
     expect(of('battery', 'chart')).toBe('chart')
-    expect(of('device-tile', 'image')).toBeNull()
+    expect(of('camera', 'image')).toBe('image')
+    expect(of('camera-events', 'image')).toBeNull()
+    expect(of('device-tile', 'full')).toBeNull()
     expect(of('clock', 'simple')).toBeNull()
   })
 })
@@ -110,4 +125,6 @@ it('knows the sizes of a style before any device is read', () => {
   expect(of('control')).toContain('4x3')
   expect(of('chart')).toBe('2x1 4x1 2x2 4x2 6x2 6x3')
   expect(of('chart', 'battery')).toBe('2x1 4x1 2x2')
+  expect(of('image')).toBe('2x2 2x3 4x3 4x4')
+  expect(of('image', 'camera')).toBe('2x1 2x2 4x2 4x3 6x3')
 })

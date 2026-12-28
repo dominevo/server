@@ -164,7 +164,7 @@ export function WidgetFields(props: WidgetFieldsProps): ReactNode {
       // A cell that is a button says what it does.
       return size.w === 1 && drawnIn !== 'control' ? <LineField {...props} /> : null
     case 'camera':
-      return <FitField {...props} />
+      return drawnIn === 'simple' ? null : <FitField {...props} />
     case 'sensor-chart':
       // The simple one says what the tile says.
       return widget.devices.length > 0 && drawnIn !== 'simple' ? <SeriesField {...props} /> : null

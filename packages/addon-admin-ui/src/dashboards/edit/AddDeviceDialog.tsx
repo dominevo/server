@@ -17,7 +17,7 @@ import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
 import { type DrawnStyle, firstOf, offeredStyles, type StyleScale } from '../model/style-sizes'
-import { widgetSubjectOf } from '../widgets/style/style-subject'
+import { addedSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
@@ -99,13 +99,13 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
   const [picked, setPicked] = useState<DrawnStyle | null>(null)
   const scaleOf = useScaleOfTile(tile ? [tile] : [])
 
-  const subject = tile && widgetSubjectOf(widget, tile)
+  const subject = tile && addedSubjectOf(widget, tile)
   const styles = subject && offeredStyles(subject, { readsHistory })
   // A style chosen for one device stays for the next one, where that has it.
   const style = styles && (styles.find((one) => one === picked) ?? firstOf(styles))
-  const scale = tile && style ? scaleOf(widget, tile, style) : null
+  const styled = tile && style ? widgetInStyle(widget, tile, style) : null
+  const scale = tile && style && styled ? scaleOf(styled, tile, style) : null
   const size = scale ? refitSize(scale.sizes, scale.start, columns) : HELD
-  const styled = style && scale ? { ...widget, look: { ...widget.look, style } } : null
   const isKnown = read.status === 'failed' || read.status === 'gone'
 
   return (
@@ -118,7 +118,7 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
           <StyleDialogLayout
             preview={
               <StylePreview
-                widget={styled ?? (isKnown ? widget : null)}
+                widget={(scale && styled) ?? (isKnown ? widget : null)}
                 size={size}
                 cellPx={cellPx}
               />
@@ -161,8 +161,8 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
           <Button
             className={TOUCH}
             type="button"
-            disabled={styled === null}
-            onClick={() => styled && onDone(styled, size)}
+            disabled={scale === null}
+            onClick={() => scale && styled && onDone(styled, size)}
           >
             {t('dashboards.edit.addDone')}
           </Button>

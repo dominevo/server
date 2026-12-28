@@ -26,9 +26,12 @@ import { widget } from '../../../__fixtures__/documents'
 import { forbidden, personClient } from '../../../__fixtures__/person-client'
 import {
   action as actionOf,
+  camera,
   lockLocked,
   lockUnknown,
   offline,
+  playerOff,
+  playerPlaying,
   reading,
   scene,
 } from '../../../__fixtures__/tiles'
@@ -587,6 +590,112 @@ describe('a battery', () => {
     expect(cell.textContent).toContain('Battery at 12%')
     // Not what the tile of the device says.
     expect(cell.textContent).not.toContain('21.4°')
+  })
+})
+
+describe('the image of a player', () => {
+  const SPEAKER = playerPlaying(249, 'Speaker')
+  const image = styled(249, 'image')
+  const cover = (cell: HTMLElement): Element | null => cell.querySelector('img')
+  const names = (cell: HTMLElement): (string | null)[] =>
+    within(cell)
+      .getAllByRole('button')
+      .map((one) => one.getAttribute('aria-label') ?? one.textContent)
+      .filter((one) => !one?.startsWith('Open the card'))
+
+  it('in two by two has its one button over the cover', async () => {
+    const cell = await draw(SPEAKER, SQUARE, image)
+    expect(cover(cell)).not.toBeNull()
+    expect(cell.textContent).toMatch(/Evening song.*Speaker/)
+    expect(cell.textContent).not.toContain('The Artist')
+    expect(names(cell)).toEqual(['Pause'])
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    await settled()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(openDevice).not.toHaveBeenCalled()
+  })
+
+  it('in two by three has the tracks under it, and no volume', async () => {
+    const cell = await draw(SPEAKER, { w: 2, h: 3 }, image)
+    expect(cover(cell)).not.toBeNull()
+    expect(names(cell)).toEqual(['Previous', 'Pause', 'Next'])
+    expect(within(cell).queryByRole('slider')).toBeNull()
+  })
+
+  it.each([
+    { w: 4, h: 3 },
+    { w: 4, h: 4 },
+  ])('in $w by $h has the volume too', async (size) => {
+    const cell = await draw(SPEAKER, size, image)
+    expect(names(cell)).toEqual(['Previous', 'Pause', 'Next', 'Mute'])
+    expect(within(cell).getByRole('slider', { name: 'Volume' })).toBeTruthy()
+  })
+
+  it('has its icon in the place of a cover that does not open', async () => {
+    const cell = await draw(SPEAKER, SQUARE, image)
+    fireEvent.error(cover(cell) ?? never())
+    expect(cover(cell)).toBeNull()
+    expect(cell.textContent).toContain('Evening song')
+  })
+
+  it('that is off says so, and can be turned on', async () => {
+    for (const size of [SQUARE, { w: 2, h: 3 }]) {
+      const cell = await draw(playerOff(260, 'Speaker'), size, styled(260, 'image'))
+      expect(cover(cell)).toBeNull()
+      expect(cell.textContent).toMatch(/Speaker.*Off/)
+      expect(names(cell)).toEqual(['Turn on'])
+      cleanup()
+    }
+  })
+
+  it('has nothing to press for who may only look', async () => {
+    const watched = { ...SPEAKER, primary: null, primaryGated: true, rowActions: [] }
+    for (const size of [SQUARE, { w: 4, h: 3 }]) {
+      const cell = await draw(watched, size, image)
+      expect(cover(cell)).not.toBeNull()
+      expect(names(cell)).toEqual([])
+      cleanup()
+    }
+  })
+
+  it('of another device is not drawn', async () => {
+    const lamp = await draw(dimmerOn(1), SQUARE, styled(1, 'image'))
+    expect(cover(lamp)).toBeNull()
+    expect(within(lamp).getByRole('slider')).toBeTruthy()
+  })
+})
+
+describe('the image of a camera', () => {
+  const plain = widget('came0001', 'camera', [1], { fit: 'contain' })
+  const inStyle = (style: string): DashboardWidget => ({ ...plain, look: { style } })
+
+  it.each([
+    STRIP,
+    SQUARE,
+    { w: 4, h: 2 },
+    { w: 4, h: 3 },
+    { w: 6, h: 3 },
+  ])('at $w x $h is the camera as it is without a style', async (size) => {
+    const before = (await draw(camera(1), size, plain)).innerHTML
+    cleanup()
+    const cell = await draw(camera(1), size, inStyle('image'))
+    expect(cell.innerHTML).toBe(before)
+    expect(within(cell).getByRole('button', { name: /live/i })).toBeTruthy()
+    expect(within(cell).queryByRole('button', { name: /Open the card/ })).toBeNull()
+  })
+
+  it('that is away keeps its last picture, as without a style', async () => {
+    const away: DeviceTile = { ...camera(1), state: 'offline' }
+    const before = (await draw(away, SQUARE, plain)).innerHTML
+    cleanup()
+    expect((await draw(away, SQUARE, inStyle('image'))).innerHTML).toBe(before)
+  })
+
+  it('has none in the simple style, which opens its card', async () => {
+    const cell = await draw(camera(1), STRIP, inStyle('simple'))
+    expect(cell.querySelector('[data-camera-state]')).toBeNull()
+    fireEvent.click(within(cell).getByRole('button', { name: /Open the card/ }))
+    expect(openDevice).toHaveBeenCalledWith(1)
   })
 })
 

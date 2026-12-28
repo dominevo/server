@@ -20,7 +20,17 @@ import {
   VACATION_STATUS,
 } from './controls'
 import { pos, widget } from './documents'
-import { lampOn, lockLocked, lockUnknown, offline, playerPlaying, reading, scene } from './tiles'
+import {
+  camera,
+  lampOn,
+  lockLocked,
+  lockUnknown,
+  offline,
+  playerOff,
+  playerPlaying,
+  reading,
+  scene,
+} from './tiles'
 
 export const STYLE_TILES: readonly DeviceTile[] = [
   dimmerOn(240),
@@ -42,6 +52,11 @@ export const STYLE_TILES: readonly DeviceTile[] = [
   reading(256, 'temperature', 'Garden sensor', '12.1°'),
   reading(257, 'temperature', 'Attic sensor', '24°'),
   { ...reading(258, 'humidity', 'Cellar', '—'), state: 'unknown' },
+  // The hub keeps no history of this one.
+  reading(262, 'humidity', 'Laundry', '48%'),
+  camera(259, 'Garden'),
+  playerOff(260, 'Bedroom speaker'),
+  { ...playerPlaying(261, 'Bathroom speaker'), primary: null, primaryGated: true, rowActions: [] },
 ]
 
 export const STYLE_DETAILS: readonly DeviceDetail[] = [colourDetail(240), fanDetail(242)]
@@ -56,6 +71,7 @@ export const STYLE_STATUS: ReadonlyMap<number, object> = new Map<number, object>
   [247, ALARM_STATUS],
   [248, VACATION_STATUS],
   [249, PLAYER_STATUS],
+  [261, PLAYER_STATUS],
   [255, battery({})],
   [256, battery({ level: 64, charging: 'solar', chargeState: 'charging' })],
 ])
@@ -81,6 +97,7 @@ const FAMILIES: readonly Family[] = [
   { title: 'Alarm with six modes', deviceId: 248, subject: 'alarm', modes: 6 },
   { title: 'Player', deviceId: 249, subject: 'player' },
   { title: 'Reading', deviceId: 250, subject: 'reading' },
+  { title: 'Camera', deviceId: 259, subject: 'camera', widgetId: 'camera' },
   { title: 'Battery', deviceId: 255, subject: 'battery', widgetId: 'battery' },
 ]
 
@@ -104,8 +121,14 @@ const OTHERS: readonly Wanted[] = [
   [251, 'control', { w: 2, h: 1 }],
   [251, 'control', { w: 2, h: 2 }],
   [254, 'simple', { w: 1, h: 1 }],
+  [260, 'image', { w: 2, h: 2 }],
+  [261, 'image', { w: 2, h: 2 }],
+  [260, 'image', { w: 2, h: 3 }],
+  [261, 'image', { w: 2, h: 3 }],
   [258, 'chart', { w: 2, h: 1 }],
   [258, 'chart', { w: 2, h: 2 }],
+  [262, 'chart', { w: 2, h: 1 }],
+  [262, 'chart', { w: 2, h: 2 }],
   [256, 'chart', { w: 2, h: 1 }, 'battery'],
   [256, 'chart', { w: 2, h: 2 }, 'battery'],
   [257, 'chart', { w: 2, h: 1 }, 'battery'],
@@ -166,6 +189,7 @@ const WIDE = packed(
     [243, 'chart', { w: 6, h: 3 }],
     [250, 'chart', { w: 6, h: 2 }],
     [250, 'chart', { w: 6, h: 3 }],
+    [259, 'image', { w: 6, h: 3 }, 'camera'],
   ],
   COLUMNS * ACROSS,
 )
