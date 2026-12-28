@@ -3968,12 +3968,16 @@ export type {
   OnForOutcome,
   OnForSpec,
   OnForTimers,
+  LinkPause,
   LoadServiceValues,
   ServiceChange,
   ServiceIsLeaf,
 } from './automation/index.js'
 export {
   AREA_UNREAD_LIMIT_MS,
+  LINK_PAUSES_MAX,
+  LinkPauseSchema,
+  LinkPausesSchema,
   ON_FOR_HOLDS_MAX,
   ON_FOR_MAX_SECONDS,
   OnForHoldSchema,

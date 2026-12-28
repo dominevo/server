@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { isSecretMarkerLike } from '../keychain/secret-marker.js'
 import { HoldTraceSchema } from './hold.js'
 import { OnForHoldsSchema } from './on-for.js'
+import { LinkPausesSchema } from './link-pause.js'
 import { AutomationRunModeSchema } from './recipe.js'
 import { SchedulerOutcomeSchema } from './scheduler.js'
 import { ServiceValueRefSchema } from '../service/refs.js'
@@ -257,6 +258,8 @@ export const AutomationStateDocSchema = z.object({
   traces: z.array(AutomationRunTraceSchema),
   /** The devices the block turned on and still owes an off (`on-for.ts`). Absent = none. */
   onForHolds: OnForHoldsSchema.optional(),
+  /** The links the engine paused and that still follow their origin (`link-pause.ts`). Absent = none. */
+  linkPauses: LinkPausesSchema.optional(),
   /** Manual runs asked for and not yet claimed by the block; claimed once, expired after `MANUAL_RUN_TTL_MS`. */
   pendingRuns: z.array(PendingManualRunSchema).optional(),
 })

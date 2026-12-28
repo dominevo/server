@@ -134,6 +134,18 @@ describe('runs api — a block writes only its own row', () => {
     expect(released.onForHolds).toEqual([])
     expect(released.traces).toHaveLength(1)
   })
+
+  it('keeps the paused links of a block across the reports that do not name them', async () => {
+    const w = await world()
+    const pause = { deviceId: 30, cap: 'switch', fieldPath: 'on', becomes: true, until: 5_000 }
+    await w.api.reportAutomationRun({ blockId: 'b1', linkPauses: [pause], ...asBlock('b1') })
+    await w.api.reportAutomationRun({ blockId: 'b1', trace: trace('r1', 'ran'), ...asBlock('b1') })
+    const paused = await w.api.getAutomationRunState({ blockId: 'b1', ...asBlock('b1') })
+    expect(paused.linkPauses).toEqual([pause])
+    await w.api.reportAutomationRun({ blockId: 'b1', linkPauses: [], ...asBlock('b1') })
+    const over = await w.api.getAutomationRunState({ blockId: 'b1', ...asBlock('b1') })
+    expect(over.linkPauses).toEqual([])
+  })
 })
 
 describe('manual run requests are durable, claimed once, and expire', () => {

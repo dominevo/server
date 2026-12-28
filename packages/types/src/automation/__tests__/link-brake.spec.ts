@@ -43,11 +43,28 @@ const link = (from: number, becomes: boolean, to: number, cap = 'switch', fieldP
     action: { actionId: becomes ? 'switch.on' : 'switch.off' },
     sources: [{ kind: 'device-becomes', deviceId: from, cap, fieldPath, becomes }],
   })
+const toggling = (from: number, becomes: boolean, to: number) =>
+  recipeOf({
+    targetDeviceId: to,
+    action: { actionId: 'switch.toggle' },
+    sources: [{ kind: 'device-becomes', deviceId: from, cap: 'switch', fieldPath: 'on', becomes }],
+  })
+/** What the hub would hand a new run of the same block: the pauses it was last told. */
+const storedIn = (host: FakeHost): unknown =>
+  host
+    .inputsOf('coreBlocks.reportAutomationRun')
+    .flatMap((input) => (Object(input).linkPauses === undefined ? [] : [Object(input).linkPauses]))
+    .at(-1)
 const both = (from: number, to: number) => [link(from, true, to), link(from, false, to)]
 const PAIR = [...both(PLUG, LAMP), ...both(LAMP, PLUG)]
 
 /** Every recipe in a host of its own, as on a hub, over switches that take `latencyMs` to report. */
-function home(recipes: readonly AutomationRecipe[], latencyMs: number, on: readonly number[] = []) {
+function home(
+  recipes: readonly AutomationRecipe[],
+  latencyMs: number,
+  on: readonly number[] = [],
+  stored: readonly unknown[] = [],
+) {
   const running = recipes.map((recipe, i) => ({ recipe, host: new FakeHost(`b${i}`, 0), taken: 0 }))
   const state = new Map([
     [PLUG, on.includes(PLUG)],
@@ -66,12 +83,20 @@ function home(recipes: readonly AutomationRecipe[], latencyMs: number, on: reado
       const fresh = each.host.calls.slice(each.taken)
       each.taken += fresh.length
       for (const { what, input } of fresh) {
-        if (what !== 'switch.setState') continue
+        if (what !== 'switch.setState' && what !== 'switch.toggle') continue
+        const { deviceId, on } = Object(input)
         commandedAt.push(performance.now())
-        setTimeout(() => publish(Object(input).deviceId, Object(input).on), latencyMs)
+        setTimeout(() => publish(deviceId, on ?? state.get(deviceId) !== true), latencyMs)
       }
     }
   }, 20)
+  for (const [i, { host }] of running.entries()) {
+    host.answers.set('coreBlocks.getAutomationRunState', {
+      lastRunStartedAt: null,
+      traces: [],
+      linkPauses: stored[i],
+    })
+  }
   const stops = running.map(({ host, recipe }) => runAutomation(host.host(), recipe))
   return {
     hosts: running.map(({ host }) => host),
@@ -217,5 +242,72 @@ describe('links that follow each other', () => {
     await turn(2 * LINK_BRAKE_PAUSE_MS)
     expect(h.sent()).toBe(before)
     expect(h.hosts.map((host) => host.timers.size)).toEqual(h.hosts.map(() => 0))
+  })
+
+  it('a pause is kept across a stop: the new run follows its origin once', async () => {
+    const recipes = both(PLUG, LAMP)
+    const first = home(recipes, 50)
+    await turn(1_000)
+    // ends with the plug off and the lamp left on
+    await flick(first, 2 * LINK_BRAKE_MAX_STARTS + 1, 1_000)
+    await flick(first, 2, 1_000)
+    first.publish(PLUG, false)
+    await turn(1_000)
+    const stored = first.hosts.map(storedIn)
+    expect(stored).toEqual([[expect.any(Object)], [expect.any(Object)]])
+    first.end()
+
+    const second = home(recipes, 50, [LAMP], stored)
+    await turn(1_000)
+    expect(second.sent()).toBe(0)
+    await turn(LINK_BRAKE_PAUSE_MS)
+    expect(second.state.get(LAMP)).toBe(false)
+    expect(second.sent()).toBe(1)
+    // what was followed is not owed any more
+    expect(second.hosts.map(storedIn)).toEqual([[], []])
+    second.end()
+  })
+
+  it('a pause that ran out while it was stopped is followed at the start', async () => {
+    const origin = { deviceId: PLUG, cap: 'switch', fieldPath: 'on' }
+    const h = home(
+      both(PLUG, LAMP),
+      50,
+      [LAMP],
+      [[{ ...origin, becomes: true, until: 0 }], [{ ...origin, becomes: false, until: 0 }]],
+    )
+    await turn(2_000)
+    expect(h.state.get(LAMP)).toBe(false)
+    expect(h.sent()).toBe(1)
+    h.end()
+  })
+
+  it('a pause of a link that was edited to start from something else is dropped', async () => {
+    const h = home(
+      [link(PLUG, false, LAMP)],
+      50,
+      [LAMP],
+      [[{ deviceId: CONTACT, cap: 'switch', fieldPath: 'on', becomes: false, until: 0 }]],
+    )
+    await turn(2 * LINK_BRAKE_PAUSE_MS)
+    expect(h.sent()).toBe(0)
+    expect(h.hosts.map(storedIn)).toEqual([[]])
+    h.end()
+  })
+
+  it('a link that toggles does nothing when its pause is over, then works again', async () => {
+    const h = home([toggling(PLUG, true, LAMP)], 50)
+    await turn(1_000)
+    await flick(h, 2 * LINK_BRAKE_MAX_STARTS + 1, 1_000)
+    expect(h.sent()).toBe(LINK_BRAKE_MAX_STARTS)
+    await turn(2 * LINK_BRAKE_PAUSE_MS)
+    expect(h.sent()).toBe(LINK_BRAKE_MAX_STARTS)
+    expect(h.hosts.map(storedIn)).toEqual([undefined])
+    h.publish(PLUG, false)
+    await turn(1_000)
+    h.publish(PLUG, true)
+    await turn(1_000)
+    expect(h.sent()).toBe(LINK_BRAKE_MAX_STARTS + 1)
+    h.end()
   })
 })

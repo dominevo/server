@@ -370,6 +370,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every automation, link and script is compiled again once at the first start of this version; one that does not compile keeps running its last good build
 - An automation with a "Run code" step that can no longer be written again is left as it is, with the reason, when a device is deleted or its template changes
 - The device picker finds a device by what its kind is called ("contatto porta ingresso"), in any word order and with a typing mistake
+- The hub keeps the pause of a link that was switching back and forth, so a restart does not lose what the link still has to do
 
 ### Removed
 

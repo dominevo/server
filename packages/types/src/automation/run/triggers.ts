@@ -22,7 +22,14 @@ import { cronMatches, msToNextMinute } from './cron.js'
 import { MAX_TIMER_MS } from './device-commands.js'
 import { type AutomationHost, type AutomationLog, errorText } from './host.js'
 import type { HubReads } from './hub-reads.js'
-import { LINK_BRAKE_MAX_STARTS, LINK_BRAKE_WINDOW_MS, LinkBrake } from './link-brake.js'
+import {
+  LINK_BRAKE_MAX_STARTS,
+  LINK_BRAKE_WINDOW_MS,
+  LinkBrake,
+  type LinkBraking,
+  type LinkOrigin,
+  type LinkPauses,
+} from './link-brake.js'
 
 /** How often what was read is read again: the backstop for a dropped event (D8). */
 export const RECONCILE_MS = 15_000
@@ -39,8 +46,9 @@ export interface TriggerParts {
   readonly recordSkip: (trigger: TriggerOccurrence, reason: string, accepted: boolean) => void
   /** A pause that ends with the automation: after the stop it never resolves. */
   readonly sleep: (ms: number) => Promise<void>
-  /** How long a link from this leaf pauses when it swings; null: it is no such link (`link-brake.ts`). */
-  readonly linkPauseMs: (leaf: AutomationEventLeaf) => number | null
+  /** How a link from this leaf is braked when it swings; null: it is no such link (`link-brake.ts`). */
+  readonly linkBrakingOf: (leaf: AutomationEventLeaf) => LinkBraking | null
+  readonly linkPauses: LinkPauses
   /** What stops this trigger when the automation stops. */
   readonly onStop: (dispose: () => void) => void
 }
@@ -317,15 +325,29 @@ function armBecomes(leaf: LeafOf<'device-becomes'>, path: string, parts: Trigger
     return unknown ? { ok: false } : answer
   }
 
-  const pauseMs = parts.linkPauseMs(leaf)
+  const braking = parts.linkBrakingOf(leaf)
+  const { linkPauses } = parts
+  const origin: LinkOrigin = {
+    deviceId,
+    cap: leaf.cap,
+    fieldPath: leaf.fieldPath,
+    becomes: leaf.becomes === true,
+  }
   const brake =
-    pauseMs === null
+    braking === null
       ? null
       : new LinkBrake({
           clock,
-          pauseMs,
+          pauseMs: braking.pauseMs,
           retryMs: RECONCILE_MS,
+          onPause: (until) => {
+            if (braking.follows) linkPauses.began(origin, until)
+          },
+          onOver: () => {
+            if (braking.follows) linkPauses.ended(origin)
+          },
           inState: async () => {
+            if (!braking.follows) return false
             const answer = await read()
             return answer.ok ? answer.value === leaf.becomes : null
           },
@@ -348,14 +370,17 @@ function armBecomes(leaf: LeafOf<'device-becomes'>, path: string, parts: Trigger
             )
           },
         })
-  if (brake !== null) onStop(() => brake.dispose())
+  if (brake !== null) {
+    onStop(() => brake.dispose())
+    if (braking?.follows === true) linkPauses.add(origin, brake)
+  }
 
   /** Whether this change may start the link. One that swings is held back, and says so. */
   const letThrough = (occurrence: TriggerOccurrence): boolean => {
     const answer = brake?.start() ?? 'go'
     if (answer === 'go') return true
     const why =
-      `paused for ${(pauseMs ?? 0) / 1000} s: it started more than ${LINK_BRAKE_MAX_STARTS} times ` +
+      `paused for ${(braking?.pauseMs ?? 0) / 1000} s: it started more than ${LINK_BRAKE_MAX_STARTS} times ` +
       `in ${LINK_BRAKE_WINDOW_MS / 1000} s, as when two devices keep switching each other`
     if (answer === 'braked') log.warn(`the link is ${why}`, about)
     recordSkip(occurrence, why, true)

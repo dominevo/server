@@ -2,6 +2,7 @@
  * The hub's run ledger as one automation writes it: the cooldown stamp and the holds are read ONCE
  * at start, the traces go out through one ordered chain, and equal skips are folded before they do.
  */
+import type { LinkPause } from '../link-pause.js'
 import type { OnForHold } from '../on-for.js'
 import { type AutomationRunTrace, isSkippedTrace, mergeSkipTraces } from '../trace.js'
 import type { TimerHandle } from '../hold.js'
@@ -13,6 +14,7 @@ const SKIP_FLUSH_MS = 5_000
 interface RunReport {
   readonly trace?: AutomationRunTrace
   readonly runStartedAt?: number
+  readonly linkPauses?: LinkPause[]
 }
 
 export class RunLedger {

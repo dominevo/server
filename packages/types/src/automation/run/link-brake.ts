@@ -8,7 +8,9 @@
  * back to the same state again and again. So a link that started {@link LINK_BRAKE_MAX_STARTS}
  * times within {@link LINK_BRAKE_WINDOW_MS} sends nothing at the next one, for
  * {@link LINK_BRAKE_PAUSE_MS}: the chain is broken, and the others come to rest. Then it reads its
- * origin once, and does its action only if the origin is in its state at that moment.
+ * origin once, and does its action only if the origin is in its state at that moment. The hub keeps
+ * a pause ({@link LinkPauses}), so a stop in the middle does not lose what the link still owes. A
+ * link that toggles owes nothing: it only pauses.
  *
  * Two links that chase each other in opposite directions can reach the end of the pause together
  * and swap the states again. So a link towards the device with the lower number waits
@@ -19,9 +21,10 @@
  * leak cannot be part of a circle of commands, however often they report. A round slower than
  * `LINK_BRAKE_WINDOW_MS / LINK_BRAKE_MAX_STARTS` (5 s) does not meet the brake.
  */
-import { allVocabActions } from '../../device/cap-vocabulary/action-index.js'
+import { actionEffect, allVocabActions } from '../../device/cap-vocabulary/action-index.js'
 import { LINKED_TRIGGER_TEMPLATE_ID } from '../../template/linked-trigger.js'
 import type { TimerHandle } from '../hold.js'
+import type { LinkPause } from '../link-pause.js'
 import type { AutomationRecipe } from '../recipe.js'
 import type { AutomationEventLeaf } from '../when.js'
 import type { AutomationClock } from './host.js'
@@ -43,17 +46,32 @@ function isCommanded(cap: string, field: string): boolean {
   )
 }
 
-/** How long the pause of a link from this leaf is; null: it is never braked. */
-export function linkPauseMs(recipe: AutomationRecipe, leaf: AutomationEventLeaf): number | null {
+/** How a link from one leaf is braked. */
+export interface LinkBraking {
+  readonly pauseMs: number
+  /**
+   * Whether the link acts once more when the pause is over. A toggle does not: it leads to no state
+   * of its own, so doing it late would leave the target in either.
+   */
+  readonly follows: boolean
+}
+
+/** How a link from this leaf is braked; null: it never is. */
+export function linkBrakingOf(
+  recipe: AutomationRecipe,
+  leaf: AutomationEventLeaf,
+): LinkBraking | null {
   if (recipe.template?.templateId !== LINKED_TRIGGER_TEMPLATE_ID) return null
   if (leaf.kind !== 'device-becomes' || typeof leaf.becomes !== 'boolean') return null
   if (!isCommanded(leaf.cap, leaf.fieldPath)) return null
-  const targets = recipe.actions.flatMap((action) =>
-    action.kind === 'command' && action.target.kind === 'devices' ? action.target.ids : [],
-  )
+  const commands = recipe.actions.flatMap((action) => (action.kind === 'command' ? [action] : []))
+  const targets = commands.flatMap(({ target }) => (target.kind === 'devices' ? target.ids : []))
   if (targets.length === 0) return null
   const downwards = targets.some((id) => id < leaf.deviceId)
-  return LINK_BRAKE_PAUSE_MS + (downwards ? LINK_BRAKE_STAGGER_MS : 0)
+  return {
+    pauseMs: LINK_BRAKE_PAUSE_MS + (downwards ? LINK_BRAKE_STAGGER_MS : 0),
+    follows: commands.every(({ actionId, args }) => actionEffect(actionId, args) !== null),
+  }
 }
 
 /** Whether a start may go on: `braked` = the pause begins with it, `paused` = it is running. */
@@ -64,6 +82,10 @@ export interface LinkBrakeDeps {
   readonly pauseMs: number
   /** How long to wait before the origin is read again when it is not known. */
   readonly retryMs: number
+  /** The pause began, and is over at `until`. */
+  readonly onPause: (until: number) => void
+  /** The pause is over, whether or not the link followed. */
+  readonly onOver: () => void
   /** Whether the origin is in the state of this link now; null: not known. */
   readonly inState: () => Promise<boolean | null>
   /** The pause is over and the origin is in the state of this link. */
@@ -90,7 +112,15 @@ export class LinkBrake {
     this.paused = true
     this.starts = []
     this.wait(this.deps.pauseMs)
+    this.deps.onPause(now + this.deps.pauseMs)
     return 'braked'
+  }
+
+  /** A pause that a previous life of this link left. One that began since is newer. */
+  resume(until: number): void {
+    if (this.paused || this.disposed) return
+    this.paused = true
+    this.wait(Math.max(0, until - this.deps.clock.now()))
   }
 
   dispose(): void {
@@ -116,5 +146,66 @@ export class LinkBrake {
     }
     this.paused = false
     if (inState) this.deps.follow()
+    this.deps.onOver()
+  }
+}
+
+/** The state a link starts from: what names its pause. */
+export type LinkOrigin = Omit<LinkPause, 'until'>
+
+function sameOrigin(a: LinkOrigin, b: LinkOrigin): boolean {
+  return (
+    a.deviceId === b.deviceId &&
+    a.cap === b.cap &&
+    a.fieldPath === b.fieldPath &&
+    a.becomes === b.becomes
+  )
+}
+
+/** The pauses of one automation that still owe a follow, kept by the hub across a stop. */
+export class LinkPauses {
+  private pauses: readonly LinkPause[] = []
+  private readonly brakes: Array<{ readonly origin: LinkOrigin; readonly brake: LinkBrake }> = []
+
+  constructor(private readonly persist: (pauses: readonly LinkPause[]) => void) {}
+
+  get used(): boolean {
+    return this.brakes.length > 0
+  }
+
+  add(origin: LinkOrigin, brake: LinkBrake): void {
+    this.brakes.push({ origin, brake })
+  }
+
+  began(origin: LinkOrigin, until: number): void {
+    this.replace([...this.pauses.filter((p) => !sameOrigin(p, origin)), { ...origin, until }])
+  }
+
+  ended(origin: LinkOrigin): void {
+    this.replace(this.pauses.filter((p) => !sameOrigin(p, origin)))
+  }
+
+  /** What the hub kept. A pause of a state no link starts from any more is forgotten there too. */
+  restore(stored: readonly LinkPause[]): void {
+    if (stored.length === 0) return
+    const owed = stored.filter(
+      (pause) =>
+        this.brakes.some(({ origin }) => sameOrigin(origin, pause)) &&
+        !this.pauses.some((p) => sameOrigin(p, pause)),
+    )
+    // the hub has another list than this one: a pause was dropped, or one began before this answer
+    const differs = owed.length !== stored.length || this.pauses.length > 0
+    this.pauses = [...this.pauses, ...owed]
+    if (differs) this.persist(this.pauses)
+    for (const pause of owed) {
+      for (const { origin, brake } of this.brakes) {
+        if (sameOrigin(origin, pause)) brake.resume(pause.until)
+      }
+    }
+  }
+
+  private replace(pauses: readonly LinkPause[]): void {
+    this.pauses = pauses
+    this.persist(pauses)
   }
 }

@@ -16,6 +16,7 @@ import {
   type AutomationConditionTraceNode,
   type AutomationRunTrace,
   type AutomationRunVerdict,
+  type AutomationStateDoc,
   type AutomationStepTrace,
   buildTriggerTrace,
 } from '../trace.js'
@@ -24,7 +25,7 @@ import type { AutomationCodeSteps } from './code-steps.js'
 import { DeviceCommands } from './device-commands.js'
 import { type AutomationHost, type AutomationLog, errorText } from './host.js'
 import { HubReads } from './hub-reads.js'
-import { linkPauseMs } from './link-brake.js'
+import { LinkPauses, linkBrakingOf } from './link-brake.js'
 import { recipeFactsOf, type RecipeFacts } from './recipe-facts.js'
 import { RuleTree } from './rule-tree.js'
 import { RunLedger } from './run-ledger.js'
@@ -86,6 +87,7 @@ class RunningAutomation {
   private readonly commands: DeviceCommands
   private readonly tree: RuleTree
   private readonly pauses: Pauses
+  private readonly linkPauses: LinkPauses
   private readonly disposers: Array<() => void> = []
   private readonly runs = new Set<RunToken>()
   private readonly queue: QueuedRun[] = []
@@ -108,6 +110,9 @@ class RunningAutomation {
     this.pauses = new Pauses(host.clock, RECONCILE_MS)
     this.reads = new HubReads(host)
     this.ledger = new RunLedger(host, this.facts.keepTraces)
+    this.linkPauses = new LinkPauses((linkPauses) => {
+      if (!this.stopped) void this.ledger.send({ linkPauses: [...linkPauses] })
+    })
     this.commands = new DeviceCommands(host, this.reads, this.ledger, this.facts)
     this.tree = new RuleTree({
       host,
@@ -143,7 +148,8 @@ class RunningAutomation {
             this.skipTrace(trigger, reason, 'skipped-trigger', undefined, accepted),
           ),
         sleep: (ms) => this.pauses.untilStopped(ms),
-        linkPauseMs: (of) => linkPauseMs(this.recipe, of),
+        linkBrakingOf: (of) => linkBrakingOf(this.recipe, of),
+        linkPauses: this.linkPauses,
         onStop: (dispose) => this.disposers.push(dispose),
       })
     }
@@ -178,10 +184,10 @@ class RunningAutomation {
     try {
       const state = await this.host.api.coreBlocks.getAutomationRunState.query({ blockId })
       this.lastRunStartedAt = state.lastRunStartedAt
-      this.commands.restoreHolds(state.onForHolds ?? [])
+      this.restore(state)
     } catch (error: unknown) {
       this.stampUnknown = true
-      if (this.facts.hasOnFor) this.restoreHoldsLater(blockId)
+      if (this.facts.hasOnFor || this.linkPauses.used) this.restoreLater(blockId)
       this.log.warn('could not read the stored cooldown stamp — the first run is let through', {
         blockId,
         error: errorText(error),
@@ -189,14 +195,21 @@ class RunningAutomation {
     }
   }
 
-  /** The stored holds could not be read at start: asked again until the hub answers. */
-  private restoreHoldsLater(blockId: string): void {
+  /** The holds and the link pauses a previous life of this automation left. */
+  private restore(state: AutomationStateDoc): void {
+    if (this.stopped) return
+    this.commands.restoreHolds(state.onForHolds ?? [])
+    this.linkPauses.restore(state.linkPauses ?? [])
+  }
+
+  /** What was stored could not be read at start: asked again until the hub answers. */
+  private restoreLater(blockId: string): void {
     if (this.stopped) return
     const timer = this.host.clock.setTimeout(() => {
       if (this.stopped) return
       this.host.api.coreBlocks.getAutomationRunState.query({ blockId }).then(
-        (state) => this.commands.restoreHolds(state.onForHolds ?? []),
-        () => this.restoreHoldsLater(blockId),
+        (state) => this.restore(state),
+        () => this.restoreLater(blockId),
       )
     }, RECONCILE_MS)
     this.disposers.push(() => this.host.clock.clearTimeout(timer))

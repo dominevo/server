@@ -10,6 +10,7 @@ import {
   PendingManualRunSchema,
 } from '../automation/trace.js'
 import { OnForHoldsSchema } from '../automation/on-for.js'
+import { LinkPausesSchema } from '../automation/link-pause.js'
 import {
   CapLinksReadSchema,
   MigrateCapLinksInputSchema,
@@ -743,7 +744,8 @@ export const coreBlocksCapability = {
      * An automation reports one run (or one group of skipped runs) to the hub's run history. Only
      * the automation itself may: the hub knows which process calls, and any other caller is
      * refused. `keepTraces` limits how many entries are kept; `runStartedAt` moves the start of the
-     * cooldown; `onForHolds` replaces the list of devices the automation is keeping on.
+     * cooldown; `onForHolds` replaces the list of devices the automation is keeping on;
+     * `linkPauses` replaces the list of links it paused because they were switching back and forth.
      *
      * The transport stamps `callerAddonId`; anything but `core-block-<blockId>` is refused. Holds: `on-for.ts`.
      */
@@ -754,6 +756,7 @@ export const coreBlocksCapability = {
         runStartedAt: z.number().optional(),
         keepTraces: z.number().int().min(1).max(MAX_TRACE_KEEP).optional(),
         onForHolds: OnForHoldsSchema.optional(),
+        linkPauses: LinkPausesSchema.optional(),
       }),
       z.void(),
       { kind: 'mutation', auth: 'admin' },

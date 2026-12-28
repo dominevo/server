@@ -12,6 +12,7 @@ import {
   type AutomationStateDoc,
   coreBlockAddonId,
   type IScopedLogger,
+  type LinkPause,
   type OnForHold,
   type PendingManualRun,
 } from '@dominevo/types'
@@ -24,6 +25,8 @@ export interface ReportAutomationRunInput {
   readonly keepTraces?: number
   /** The devices the block holds on, whole: an empty list releases them all. */
   readonly onForHolds?: readonly OnForHold[]
+  /** The paused links, whole: an empty list says none is. */
+  readonly linkPauses?: readonly LinkPause[]
 }
 
 export interface RunsApi {
@@ -59,7 +62,8 @@ export function buildRunsApi(ledger: RunsLedger, logger: IScopedLogger): RunsApi
       if (
         input.trace === undefined &&
         input.runStartedAt === undefined &&
-        input.onForHolds === undefined
+        input.onForHolds === undefined &&
+        input.linkPauses === undefined
       ) {
         logger.warn('reportAutomationRun ignored — it carried neither a trace nor a stamp', {
           meta: { blockId: input.blockId },
@@ -71,6 +75,7 @@ export function buildRunsApi(ledger: RunsLedger, logger: IScopedLogger): RunsApi
         ...(input.runStartedAt === undefined ? {} : { runStartedAt: input.runStartedAt }),
         ...(input.keepTraces === undefined ? {} : { keepTraces: input.keepTraces }),
         ...(input.onForHolds === undefined ? {} : { onForHolds: input.onForHolds }),
+        ...(input.linkPauses === undefined ? {} : { linkPauses: input.linkPauses }),
       })
     },
 
@@ -82,6 +87,7 @@ export function buildRunsApi(ledger: RunsLedger, logger: IScopedLogger): RunsApi
         lastRunStartedAt: view.lastRunStartedAt,
         traces: [...view.traces],
         ...(view.onForHolds === undefined ? {} : { onForHolds: [...view.onForHolds] }),
+        ...(view.linkPauses === undefined ? {} : { linkPauses: [...view.linkPauses] }),
       }
     },
 

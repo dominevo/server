@@ -34,6 +34,16 @@ it, and says so in the log and in the trace. That breaks the chain. Then it read
 its origin once, and acts only if the origin is in the state of the link at that
 moment; a state that is not known is asked for again.
 
+The pause is kept in the run ledger of the automation, as the holds of "on for"
+are. A restart, an edit or a disable in the middle does not lose the follow: the
+new run waits for what is left of the pause, or follows at once when it is over.
+A pause names the state the link starts from, so a link edited to start from
+another one drops it.
+
+A link whose action leads to no state of its own (a toggle) only pauses. Doing
+it late would leave the target in either state, so it does nothing when the pause
+is over, and acts again at the next change of its origin.
+
 A link towards a device with a lower number waits 10 seconds longer. Without it,
 two links that chase each other in opposite directions end the pause together and
 swap the states again.
@@ -45,6 +55,11 @@ door or a motion sensor cannot be part of a circle of commands.
 
 - A person who switches a light more than 6 times to the same state in half a
   minute sees the other device wait up to 70 seconds, then follow.
+- A link that was disabled during a pause follows its origin when it is enabled
+  again, however long after.
+- A toggle that was held back is lost: the target may stay in the state the swing
+  left it in.
+- A hub older than this field ignores it, and the follow is then lost at a stop.
 - A round slower than 5 seconds does not meet the brake.
 - A circle with no state to rest in (one follows, the other does the opposite)
   would start again after each pause. The dialog refuses such a link.
@@ -52,4 +67,5 @@ door or a motion sensor cannot be part of a circle of commands.
 ## Enforcement
 
 `link-brake.spec.ts`: the real pair of links with 100, 500 and 900 ms of latency,
-both switched at the same instant, and the cases that must never meet the brake.
+both switched at the same instant, a stop in the middle, a toggle, and the cases
+that must never meet the brake. `runs-api.spec.ts`: the ledger keeps the pauses.

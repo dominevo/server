@@ -24,6 +24,7 @@ import {
   type AutomationStateDoc,
   EMPTY_AUTOMATION_STATE,
   type IScopedLogger,
+  type LinkPause,
   type OnForHold,
   MANUAL_RUN_TTL_MS,
   MAX_PENDING_MANUAL_RUNS,
@@ -58,6 +59,8 @@ export interface RunsReport {
   readonly keepTraces?: number
   /** Replaces the held devices; absent keeps what the row has. */
   readonly onForHolds?: readonly OnForHold[]
+  /** Replaces the paused links; absent keeps what the row has. */
+  readonly linkPauses?: readonly LinkPause[]
 }
 
 export interface RunsLedgerView extends AutomationStateDoc {
@@ -100,6 +103,7 @@ export class RunsLedger {
       traces: row.data.traces,
       lastError: row.data.lastError,
       ...(row.data.onForHolds === undefined ? {} : { onForHolds: row.data.onForHolds }),
+      ...(row.data.linkPauses === undefined ? {} : { linkPauses: row.data.linkPauses }),
       ...(row.data.pendingRuns === undefined ? {} : { pendingRuns: row.data.pendingRuns }),
     }
   }
@@ -116,6 +120,7 @@ export class RunsLedger {
         traces: row.data.traces,
         lastError: row.data.lastError,
         ...(row.data.onForHolds === undefined ? {} : { onForHolds: row.data.onForHolds }),
+        ...(row.data.linkPauses === undefined ? {} : { linkPauses: row.data.linkPauses }),
         ...(row.data.pendingRuns === undefined ? {} : { pendingRuns: row.data.pendingRuns }),
       })
     }
@@ -184,6 +189,7 @@ export class RunsLedger {
     const lastError =
       report.trace === undefined || isSkip(report.trace) ? current.lastError : failure
     const onForHolds = report.onForHolds ?? current.onForHolds
+    const linkPauses = report.linkPauses ?? current.linkPauses
     await this.runs.put({
       id: owner,
       data: {
@@ -193,6 +199,7 @@ export class RunsLedger {
         lastError: lastError ?? null,
         updatedAt: this.now(),
         ...(onForHolds === undefined ? {} : { onForHolds: [...onForHolds] }),
+        ...(linkPauses === undefined ? {} : { linkPauses: [...linkPauses] }),
         ...(current.pendingRuns === undefined ? {} : { pendingRuns: [...current.pendingRuns] }),
       },
     })
@@ -213,6 +220,7 @@ export class RunsLedger {
         lastError: current.lastError,
         updatedAt: this.now(),
         ...(current.onForHolds === undefined ? {} : { onForHolds: [...current.onForHolds] }),
+        ...(current.linkPauses === undefined ? {} : { linkPauses: [...current.linkPauses] }),
         pendingRuns: change.pendingRuns,
       },
     })

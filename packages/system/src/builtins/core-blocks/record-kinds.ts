@@ -65,6 +65,8 @@ export type RunsRowBody = {
   readonly updatedAt: number
   /** The devices an automation turned on and owes an off ("on for a time"). */
   readonly onForHolds?: z.infer<typeof AutomationStateDocSchema>['onForHolds']
+  /** The links the engine paused and that still follow their origin. */
+  readonly linkPauses?: z.infer<typeof AutomationStateDocSchema>['linkPauses']
   /** Manual runs asked for and not yet claimed by the block (consumed once, expire). */
   readonly pendingRuns?: z.infer<typeof AutomationStateDocSchema>['pendingRuns']
 }

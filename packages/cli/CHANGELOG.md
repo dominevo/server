@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue says that an automation can hold a device on until an area of a camera is empty
+- The API catalogue has the paused links in the run state of an automation (coreBlocks.reportAutomationRun, coreBlocks.getAutomationRunState)
 
 ## [0.1.110] - 2026-12-28
 
