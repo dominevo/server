@@ -22,7 +22,6 @@ import {
   type AutomationTemplatePayload,
   type CoreBlock,
   codeFingerprint,
-  codeStepsWithLostNames,
   coreBlockComposition,
   deviceIdsNamedIn,
   errMsg,
@@ -38,8 +37,10 @@ import {
   TemplateInputValuesSchema,
   templateValueDeviceIds,
   type UnitResolver,
+  type StoredAutomationCode,
 } from '@dominevo/types'
 import { isGeneratedCode } from './automation-template-instances.js'
+import { lostNamesReason } from './lost-names-reason.js'
 
 /** What a block is, for the purpose of finding the devices it names. */
 export type RecipeBlockRead =
@@ -289,18 +290,14 @@ type GeneratedCode =
   | { readonly ok: true; readonly code: string }
   | { readonly ok: false; readonly why: string }
 
-/** Why a recipe is not written again with nobody watching, or null: a step may stop working (D1305). */
-export function lostNamesReason(recipe: AutomationRecipe): string | null {
-  const [found] = codeStepsWithLostNames(recipe.actions)
-  if (found === undefined) return null
-  const names = found.names.map((name) => `"${name}"`).join(', ')
-  return `step ${found.step} ("Run code") seems to use ${names}, which a step can no longer reach`
-}
-
-/** What a rewrite with nobody watching would save. */
-function rewritten(name: string, recipe: AutomationRecipe, units: UnitResolver): GeneratedCode {
-  const why = lostNamesReason(recipe)
-  return why === null ? generated(name, recipe, units) : { ok: false, why }
+/** What a rewrite of `stored` with nobody watching would save. */
+function rewritten(
+  stored: StoredAutomationCode,
+  next: AutomationRecipe,
+  units: UnitResolver,
+): GeneratedCode {
+  const why = lostNamesReason(stored, next)
+  return why === null ? generated(stored.name, next, units) : { ok: false, why }
 }
 
 /** The code the editor would save for this recipe, or why it would refuse to. */
@@ -340,7 +337,7 @@ export function fingerprintAtStart(
   const read = readRecipeLiteral(code)
   if (read.status === 'none') return { kind: 'script' }
   if (read.status === 'invalid') return { kind: 'left', reason: read.detail }
-  const lost = lostNamesReason(read.recipe)
+  const lost = lostNamesReason({ name, code }, read.recipe)
   if (lost !== null) return { kind: 'left', reason: lost }
   const now = generated(name, read.recipe, units)
   if (!now.ok) return { kind: 'left', reason: now.why }
@@ -379,7 +376,7 @@ async function regenerate(
   next: AutomationRecipe,
   units: UnitResolver,
 ): Promise<RecipeRewrite> {
-  const now = rewritten(read.block.name, next, units)
+  const now = rewritten(read.block, next, units)
   if (!now.ok) {
     return {
       kind: 'cannot',
@@ -513,7 +510,7 @@ export function recipeWithoutDevice(
       detail: 'the device is the only thing the automation acts on: kept, nothing left to do',
     }
   }
-  const now = rewritten(read.block.name, actions.data, units)
+  const now = rewritten(read.block, actions.data, units)
   if (!now.ok) {
     return {
       kind: 'kept',

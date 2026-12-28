@@ -37,7 +37,7 @@ import {
   type UnitResolver,
 } from '@dominevo/types'
 import { inLanes, LINK_LAUNCH_LANES } from './block-launch-queue.js'
-import { lostNamesReason } from './recipe-device-refs.js'
+import { lostNamesReason } from './lost-names-reason.js'
 
 export interface AutomationTemplateInstances {
   /** The automations whose recipe links to the template. */
@@ -318,7 +318,7 @@ export function automationTemplateInstancesOver(
             recipe: prepared.recipe,
           })
           if (code === block.code) return
-          const lost = lostNamesReason(prepared.recipe)
+          const lost = lostNamesReason(block, prepared.recipe)
           if (lost !== null) throw new Error(lost)
           await deps.saveCode(block.id, code, block.updatedAt)
         } catch (error: unknown) {

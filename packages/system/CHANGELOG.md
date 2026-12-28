@@ -427,6 +427,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each node now reports how full its disk is.
 - An automation saved, switched off or deleted in the moment its status was being written no longer goes back to what it was before
 - An automation saved while the hub regenerates it from its template keeps what was saved
+- An automation whose "Run code" step may stop working when its code is written again is left as it is at the start, when its template changes and when a device is replaced or removed, and the log says why; one already on the new code is updated like any other
 
 ## [1.2.537] - 2026-11-01
 
