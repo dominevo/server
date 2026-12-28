@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2060 method paths across 272 capabilities.
+ * Coverage: 2062 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1229,6 +1229,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.getStandingState': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.getTemplateCatalog': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'notificationRules.listDeviceMutes': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationRules.listMyDeviceStops': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationRules.listRules': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.listRuleTags': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.listServiceMentions': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -1241,6 +1242,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.resolveArtifactUrl': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.setAlarmConfig': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.setDeviceMuted': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationRules.setMyDeviceStop': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'notificationRules.setRuleEnabled': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.setRuleTags': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationRules.testRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,

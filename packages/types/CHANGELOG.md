@@ -7,21 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.174] - 2026-12-28
-
-### Changed
-
-- An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
 ### Added
 
 - Dashboards can list the widgets of add-ons for everyone who signs in, not only administrators (new read addonWidgets.getDashboardCatalog).
-### Added
-
 - The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
 
 ### Changed
 
 - The outcome of a notifier group can say that a member was left out because its person stopped the camera
+
+## [0.1.174] - 2026-12-28
+
+### Changed
+
+- An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
 
 ## [0.1.173] - 2026-12-28
 

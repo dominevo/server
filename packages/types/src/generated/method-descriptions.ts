@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2045 of 2060 methods.
+ * Coverage: 2047 of 2062 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1194,6 +1194,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.getStandingState": "What is open now — low batteries and consumables, nodes down, updates waiting — as the ledgers of the system notifications hold it. From memory: no device is asked.",
   "notificationRules.getTemplateCatalog": "The declared {{var}} vocabulary; editors filter it with templateVarsFor.",
   "notificationRules.listDeviceMutes": "PERMANENT per-camera mute — the notifications half of the per-camera function switch group.",
+  "notificationRules.listMyDeviceStops": "What is silent for the CALLER: the cameras whose notifications they stopped for themselves, and the ones an administrator muted for the whole house, so an app can tell the two apart. Only devices the caller may see, in both lists. Throws when the stops were never read: an empty list means \"none\", never \"not known\".",
   "notificationRules.listRules": "List the notification rules.",
   "notificationRules.listRuleTags": "Every rule of every kind with its tags — event rules, summaries, timelapses, device reports and the calendar digests that have not moved to the calendars yet. The tags cap counts and rewrites from this one read; a rule without tags is listed with [].",
   "notificationRules.listServiceMentions": "The notification rules that wait on a value of service. For the services door alone (the callerAddonId stamp), which answers services.usage: the ids may be of one person's items. A rule row that does not parse makes the kind unread.",
@@ -1206,6 +1207,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.resolveArtifactUrl": "Mint a fresh, externally-reachable URL for one artefact a history row named in NcHistoryEntrySchema.shape.artifactIds — the SAME signed-link mechanism the dispatcher uses to attach media to an outgoing notification (one derivation; this never re-implements it).",
   "notificationRules.setAlarmConfig": "Patch the settings (durations — global and per mode —, recipients, per-mode non-blocking lists or one membership edit; announceArm is accepted and ignored). Returns the WHOLE config, coverage and live included, so a client never has to guess what the server settled on — the panel clamps and normalises, and a form that re-rendered from its own input would show a value the alarm is not using.",
   "notificationRules.setDeviceMuted": "Mute or unmute one camera. Idempotent; an unmute of a camera that was never muted succeeds.",
+  "notificationRules.setMyDeviceStop": "Stop, or start again, the notifications of one camera on the CALLER's own phones. Not a snooze: it has no end and owes no digest. It never reaches a shared destination, another person's phone, an alarm rule or a danger (smoke, water, gas), and it is not the house-wide setDeviceMuted. In a notifier group only the caller's own phones are left out. Idempotent. Refused for a device the caller may not see or that does not exist, and for a credential that is not a signed-in person.",
   "notificationRules.setRuleEnabled": "Enable or disable a notification rule.",
   "notificationRules.setRuleTags": "Replace ONE rule's tags and nothing else — the tags cap's rename and remove write through this. kind names the store the rule lives in. Normalised on write (trimmed, deduplicated case-insensitively); [] clears them.",
   "notificationRules.testRule": "Dry-run a rule against recently persisted records (object events for immediate, closed tracks for track-end). Mutation kind only to carry the full rule object safely; no side effects.",

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2060 methods.**
+**272 capabilities · 2062 methods.**
 
 ## Method index
 
@@ -1206,6 +1206,8 @@
 | `notificationRules.getClipRetentionAsks` | query | admin | notification-rules |
 | `notificationRules.listDeviceMutes` | query | admin | notification-rules |
 | `notificationRules.setDeviceMuted` | mutation | admin | notification-rules |
+| `notificationRules.listMyDeviceStops` | query | protected | notification-rules |
+| `notificationRules.setMyDeviceStop` | mutation | protected | notification-rules |
 | `notificationRules.testRule` | mutation | admin | notification-rules |
 | `notificationRules.previewStateSummary` | mutation | admin | notification-rules |
 | `notificationRules.getStandingState` | query | admin | notification-rules |
@@ -5033,7 +5035,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:736`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:741`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -5064,7 +5066,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4267`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4277`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -5083,6 +5085,8 @@
 | getClipRetentionAsks | `notificationRules.getClipRetentionAsks` | query | admin | `{}` | `NcClipRetentionPlanSchema` |
 | listDeviceMutes | `notificationRules.listDeviceMutes` | query | admin | `{}` | `{ mutedDeviceIds: number[] }` |
 | setDeviceMuted | `notificationRules.setDeviceMuted` | mutation | admin | `{ deviceId: number; muted: boolean }` | `{ success: true }` |
+| listMyDeviceStops | `notificationRules.listMyDeviceStops` | query | protected | `{}` | `{ stoppedDeviceIds: number[]; mutedForAllDeviceIds: number[] }` |
+| setMyDeviceStop | `notificationRules.setMyDeviceStop` | mutation | protected | `{ deviceId: number; stopped: boolean }` | `{ success: true }` |
 | testRule | `notificationRules.testRule` | mutation | admin | `{ rule: NcRuleInputSchema; lookbackMinutes?: number = 60 }` | `{ results: NcTestResultSchema[] }` |
 | previewStateSummary | `notificationRules.previewStateSummary` | mutation | admin | `{ rule: NcRuleInputSchema }` | `NcStateSummaryPreviewSchema` |
 | getStandingState | `notificationRules.getStandingState` | query | admin | `{}` | `NcStandingStateSchema` |
