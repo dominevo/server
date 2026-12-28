@@ -1,22 +1,10 @@
-/** What a view does when something lets it down: it ends on the other transport, or it goes on. */
+/** What a view does when something lets it down: it stays, and gets its picture back. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
-import { HubLink } from '../../connection'
 import { DecoderAnswers } from '../../sink'
 import { LiveSession } from '../live-session'
-import {
-  accepts,
-  delivers,
-  flush,
-  HUB,
-  type Open,
-  type Rig,
-  rig,
-  type RigOptions,
-} from './view-rig'
+import { accepts, delivers, flush, type Open, type Rig, rig, type RigOptions } from './view-rig'
 
-/** The watchdog of the WebRTC view: a frozen picture is never left alone for longer. */
-const WATCHDOG_MS = 10_000
 const OTHER = 'https://other.example'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -26,8 +14,9 @@ afterEach(() => {
 })
 
 const profiles = (view: Rig): readonly string[] => view.opens().map(({ profile }) => profile)
-const fallbacks = (view: Rig): readonly unknown[] =>
-  view.events.fallback.mock.calls.map(([reason, detail]) => [reason, detail])
+const troubles = (view: Rig): readonly unknown[] =>
+  view.events.trouble.mock.calls.map(([{ reason, detail }]) => [reason, detail])
+const lastState = (view: Rig): unknown => view.events.state.mock.calls.at(-1)?.[0]
 
 async function shown(options: RigOptions = {}): Promise<Rig> {
   const view = rig(options)
@@ -46,7 +35,7 @@ async function plays(view: Rig, stream: number, ms: number, from = 120): Promise
 }
 
 describe('a picture that is frozen', () => {
-  it('opens the stream again once, then goes to WebRTC, before the old watchdog would act', async () => {
+  it('opens the stream again, and again when that brings nothing', async () => {
     const view = await shown({
       onOpen: (open, socket) => {
         accepts(open, socket)
@@ -55,58 +44,61 @@ describe('a picture that is frozen', () => {
     })
     await flush(3_000)
     expect(view.opens()).toHaveLength(1)
-    await flush(WATCHDOG_MS - 3_000)
+    await flush(1_500)
     expect(view.opens().map(({ start }) => 'intent' in start && start.intent)).toEqual([
       'play',
       'glance',
     ])
-    expect(view.events.fallback).toHaveBeenCalledTimes(1)
-    expect(view.openStreams()).toEqual([])
+    await flush(20_000)
+    expect(troubles(view)).toEqual([
+      ['frozen', null],
+      ['no-picture', 'no picture'],
+      ['no-picture', 'no picture'],
+      ['no-picture', 'no picture'],
+    ])
+    expect(view.events.handOver).not.toHaveBeenCalled()
+    // The last picture is still there.
+    expect(view.screen.video.hasAttribute('src')).toBe(true)
   })
 
-  it('is not opened a second time when it froze again', async () => {
+  it('that freezes again and again is opened ever more slowly', async () => {
     const view = await shown()
-    await flush(4_500)
-    expect(view.opens()).toHaveLength(2)
-    await view.drawn()
-    expect(view.events.fallback).not.toHaveBeenCalled()
-    await flush(5_000)
-    expect(view.opens()).toHaveLength(2)
-    expect(fallbacks(view)).toEqual([['stalls', 'frozen']])
+    let seen = view.opens().length
+    for (let at = 0; at < 60_000; at += 100) {
+      await flush(100)
+      if (view.opens().length === seen) continue
+      seen = view.opens().length
+      view.screen.draw()
+    }
+    const pauses = view.events.trouble.mock.calls.map(([{ againInMs }]) => againInMs)
+    expect(pauses.slice(0, 5)).toEqual([0, 1_000, 2_000, 4_000, 8_000])
+    expect(pauses.length).toBeLessThan(8)
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
-  it('that moves again after the stream was opened again stays here', async () => {
+  it('that moves again after the stream was opened again goes on', async () => {
     const view = await shown()
     await flush(4_500)
     await view.drawn()
     await plays(view, 2, 20_000)
     expect(view.opens()).toHaveLength(2)
-    expect(view.events.fallback).not.toHaveBeenCalled()
-    expect(view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
+    expect(lastState(view)).toEqual({ state: 'playing' })
   })
 
-  it('goes to WebRTC in time also when the hub accepts late and then sends nothing', async () => {
-    const view = await shown({
-      onOpen: (open, socket) => {
-        if (open.stream > 1) return void setTimeout(() => accepts(open, socket), 4_000)
-        accepts(open, socket)
-        delivers(socket, 1)
-      },
-    })
-    await flush(WATCHDOG_MS)
-    expect(fallbacks(view)).toEqual([['stalls', 'frozen']])
-  })
-
-  it('on a line that is dead: another connection is tried, then WebRTC', async () => {
+  it('on a line that is dead: another connection is made, as soon as there is one', async () => {
     let isUp = true
     const view = await shown({ answers: () => isUp })
     isUp = false
-    await flush(WATCHDOG_MS)
-    expect(view.hub.sockets).toHaveLength(2)
-    expect(fallbacks(view)).toEqual([['no-connection', 'late']])
+    await flush(20_000)
+    expect(lastState(view)).toMatchObject({ state: 'trying-again', reason: 'no-connection' })
+    isUp = true
+    view.session.tryNow()
+    await view.drawn()
+    expect(lastState(view)).toEqual({ state: 'playing' })
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
-  it('after a climb: the step back is the one new stream it gets', async () => {
+  it('after a climb: a step back without a picture is tried again, small', async () => {
     const view = await shown({
       quality: 'auto',
       mbps: 60,
@@ -117,9 +109,9 @@ describe('a picture that is frozen', () => {
     })
     await view.drawn()
     expect(view.openStreams()).toEqual([2])
-    await flush(WATCHDOG_MS)
-    expect(profiles(view)).toEqual(['low', 'high', 'low'])
-    expect(view.events.fallback).toHaveBeenCalledTimes(1)
+    await flush(10_000)
+    expect(profiles(view)).toEqual(['low', 'high', 'low', 'low'])
+    expect(troubles(view)).toEqual([['no-picture', 'step back: no picture']])
   })
 
   it('while the page is away nothing is opened and nothing is given up', async () => {
@@ -128,7 +120,7 @@ describe('a picture that is frozen', () => {
     view.session.hidden()
     await flush(120_000)
     expect(view.opens()).toHaveLength(1)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     vi.restoreAllMocks()
   })
 
@@ -147,11 +139,11 @@ describe('a picture that is frozen', () => {
       },
     })
     await flush(20_000)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     await flush(4_500)
     await view.drawn()
     await plays(view, 2, 3_000)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     expect(view.opens()).toHaveLength(2)
   })
 
@@ -168,7 +160,7 @@ describe('a picture that is frozen', () => {
     view.hub.last().say({ t: 'ended', stream: 1, reason: 'source-lost', fallback: false })
     await flush(40_000)
     expect(view.opens().length).toBeGreaterThan(4)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
   it('a person who asks again gets the time of a new view', async () => {
@@ -183,7 +175,8 @@ describe('a picture that is frozen', () => {
     view.session.reconnect()
     await flush(3_000)
     await view.drawn()
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(lastState(view)).toEqual({ state: 'playing' })
+    expect(view.opens()).toHaveLength(3)
   })
 })
 
@@ -224,22 +217,32 @@ describe('what a failure says of the codec', () => {
     ],
     ['a refused append', (view) => view.screen.source().buffer?.dispatchEvent(new Event('error'))],
     ['a source that is gone', (view) => breaks(view, 4)],
-  ])('nothing after %s: WebRTC for this view, and the next camera is asked as before', async (_name, fails) => {
+  ])('nothing after %s: a new player in the same element, and the hub is asked as before', async (_name, fails) => {
     const { view, answers } = await withAnswers()
     fails(view)
     await flush(10)
-    expect(view.events.fallback.mock.calls.map(([reason]) => reason)).toEqual(['buffer-error'])
+    expect(view.events.trouble.mock.calls.map(([{ reason }]) => reason)).toEqual(['buffer-error'])
+    expect(view.events.blanked).toHaveBeenCalledTimes(1)
+    await view.drawn()
+    expect(lastState(view)).toEqual({ state: 'playing' })
+    expect(view.opens().map(({ accept }) => accept)).toEqual([
+      { yes: [codec], no: [] },
+      { yes: [codec], no: [] },
+    ])
     expect(answers.accept).toEqual({ yes: [codec], no: [] })
   })
 
   it('that it cannot be played after a decode error', async () => {
     const { view, answers } = await withAnswers()
     breaks(view, 3)
-    expect(fallbacks(view)).toEqual([['buffer-error', 'media 3']])
+    expect(troubles(view)).toEqual([['buffer-error', 'media 3']])
     expect(answers.accept).toEqual({ yes: [], no: [codec] })
+    // The hub is asked for something else.
+    await flush()
+    expect(view.opens().at(-1)?.accept).toEqual({ yes: [], no: [codec] })
   })
 
-  it('and a hub without another stream sends that camera to WebRTC, not to an error', async () => {
+  it('and a hub without another stream: what broke is tried again, what the device refuses is not', async () => {
     const answers = new DecoderAnswers(() => true)
     const refuses = rig({
       onOpen: ({ stream }, socket) =>
@@ -266,16 +269,18 @@ describe('what a failure says of the codec', () => {
       }).start()
       await flush()
     }
-    // The device itself says no: the other transport would say the same.
+    // The device itself says no.
     await open()
-    expect(refuses.events.fallback).not.toHaveBeenCalled()
     expect(refuses.events.state).toHaveBeenLastCalledWith({
       state: 'error',
       reason: 'codec-unsupported',
+      isFinal: true,
     })
+    expect(refuses.events.trouble).not.toHaveBeenCalled()
     answers.failed(codec)
     await open()
-    expect(fallbacks(refuses)).toEqual([['hub-asked', 'codec-unsupported']])
+    expect(troubles(refuses)).toEqual([['buffer-error', 'codec-unsupported']])
+    expect(refuses.opens().at(-1)?.accept).toEqual({ yes: [], no: [] })
   })
 })
 
@@ -283,12 +288,34 @@ describe('a hub that is busy', () => {
   const busy = ({ stream }: Open, socket: FakeSocket): void =>
     socket.say({ t: 'refused', stream, command: 'open', reason: 'busy', fallback: false })
 
-  it('sends the view to WebRTC, never to an error', async () => {
+  it('says so at once, and is asked again slowly', async () => {
     const view = rig({ onOpen: busy })
     view.session.start()
     await flush()
-    expect(fallbacks(view)).toEqual([['hub-asked', 'busy']])
-    expect(view.events.state.mock.calls.map(([{ state }]) => state)).toEqual(['connecting'])
+    expect(lastState(view)).toEqual({ state: 'trying-again', reason: 'busy', isLong: false })
+    await flush(29_000)
+    expect(view.opens()).toHaveLength(3)
+    expect(view.events.handOver).not.toHaveBeenCalled()
+  })
+
+  it('keeps the picture when another quality is refused, and asks for it again', async () => {
+    let isBusy = true
+    const view = await shown({
+      onOpen: (open, socket) => {
+        if (open.profile !== 'low' && isBusy) return busy(open, socket)
+        accepts(open, socket)
+        delivers(socket, open.stream)
+      },
+    })
+    view.session.setQuality('high')
+    await flush()
+    expect(lastState(view)).toEqual({ state: 'playing' })
+    expect(view.openStreams()).toEqual([1])
+    isBusy = false
+    await plays(view, 1, 10_100)
+    await view.drawn()
+    expect(profiles(view)).toEqual(['low', 'high', 'high'])
+    expect(view.openStreams()).toEqual([3])
   })
 
   it('leaves "Automatic" on the picture it has', async () => {
@@ -305,7 +332,7 @@ describe('a hub that is busy', () => {
       outcome: 'did-not-start',
       detail: 'busy',
     })
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 })
 
@@ -321,7 +348,7 @@ describe('"Automatic" chosen on a large picture', () => {
     // It is where a step back would go: nothing is opened for a short stall.
     await flush(2_000)
     expect(profiles(view)).toEqual(['high', 'low'])
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
   it('does not ask twice for a small picture the hub replaces with another', async () => {
@@ -356,7 +383,7 @@ describe('another address', () => {
     expect(view.hub.sockets[0]?.closedWith).toBe(1000)
   })
 
-  it('while the ticket is on its way: a new one, no fallback', async () => {
+  it('while the ticket is on its way: a new one, no failure', async () => {
     const view = rig({
       mint: () => new Promise((done) => setTimeout(() => done({ ok: true, ticket: 't' }), 200)),
     })
@@ -366,7 +393,7 @@ describe('another address', () => {
     await flush(400)
     await view.drawn()
     expect(view.hub.sockets).toHaveLength(1)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.trouble).not.toHaveBeenCalled()
     expect(view.events.drawn).toHaveBeenCalledTimes(1)
   })
 
@@ -426,21 +453,27 @@ describe('another address', () => {
     }
     expect(view.hub.last().said('close')).toHaveLength(1)
     expect(view.openStreams()).toEqual([1])
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     expect(view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
   })
 })
 
 describe('what is left behind', () => {
   it('no second picture when a person asks again while the camera is waited for', async () => {
-    const view = await shown()
+    const view = await shown({
+      onOpen: (open, socket) => {
+        accepts(open, socket)
+        if (open.stream !== 2) return delivers(socket, open.stream)
+        socket.say({ t: 'ended', stream: 2, reason: 'source-lost', fallback: false })
+      },
+    })
     view.hub.last().say({ t: 'ended', stream: 1, reason: 'source-lost', fallback: false })
     await flush(500)
     view.session.reconnect()
     await view.drawn()
-    expect(view.opens()).toHaveLength(2)
-    await plays(view, 2, 2_000)
-    expect(view.opens()).toHaveLength(2)
+    expect(view.opens()).toHaveLength(3)
+    await plays(view, 3, 2_000)
+    expect(view.opens()).toHaveLength(3)
   })
 
   it('no stream when the view is closed while it is being opened', async () => {
@@ -473,41 +506,13 @@ describe('what is left behind', () => {
     expect(vi.getTimerCount()).toBe(before)
   })
 
-  it('no fallback, and no attempt, of a page that is away', async () => {
+  it('no failure, and no attempt, of a page that is away', async () => {
     const view = rig({ answers: () => false })
     view.session.start()
     view.session.hidden()
     await flush(60_000)
-    expect(view.events.fallback).not.toHaveBeenCalled()
-  })
-})
-
-describe('a socket that cannot be made', () => {
-  it('sends the view to WebRTC at once', async () => {
-    const view = rig()
-    const link = new HubLink(
-      {
-        mintTicket: async () => ({ ok: true, ticket: 't' }),
-        dialerOf: () => () => {
-          throw new DOMException('no', 'SecurityError')
-        },
-      },
-      HUB,
-    )
-    const { events, screen, measureLink } = view
-    const session = new LiveSession({
-      link,
-      video: screen.video,
-      camera: 615,
-      quality: 'low',
-      mediaSource: screen.choice,
-      measureLink,
-      surfacePx: () => 1_179,
-      events,
-    })
-    session.start()
-    await flush()
-    expect(events.fallback.mock.calls.map(([reason]) => reason)).toEqual(['no-connection'])
+    expect(view.events.trouble).not.toHaveBeenCalled()
+    expect(view.hub.sockets).toHaveLength(1)
   })
 })
 
@@ -532,7 +537,7 @@ describe('a camera that sleeps on its battery, on a hub 400 ms away', () => {
     await flush(5 * FAR + 3_000)
     await view.drawn()
     expect(states(view)).not.toContain('error')
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     expect(view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
   }
 
@@ -576,39 +581,38 @@ describe('a camera that sleeps on its battery, on a hub 400 ms away', () => {
     view.hub.last().drop(1006)
     await flush(4 * FAR)
     expect(intents(view)).toEqual(['play', 'glance'])
-    expect(view.events.state).toHaveBeenLastCalledWith({ state: 'error', reason: 'battery-asleep' })
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.state).toHaveBeenLastCalledWith({
+      state: 'error',
+      reason: 'battery-asleep',
+      isFinal: false,
+    })
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
-  it('goes to WebRTC when it fell asleep under a picture that froze', async () => {
+  it('is woken once more when it fell asleep under a picture that froze', async () => {
     const view = rig({ roundTripMs: FAR, onOpen: asleep })
     view.session.start()
     await wokenUp(view)
-    await flush(WATCHDOG_MS)
-    expect(intents(view)).toEqual(['play', 'glance'])
-    expect(fallbacks(view)).toEqual([['stalls', 'battery-asleep']])
+    await flush(5_000)
+    expect(intents(view)).toEqual(['play', 'glance', 'play'])
+    await flush(2 * FAR + 3_000)
+    await view.drawn()
     expect(states(view)).not.toContain('error')
+    expect(lastState(view)).toEqual({ state: 'playing' })
   })
 
-  it('goes there also when the connection breaks on the step back from a larger picture', async () => {
-    let awakeOn: FakeSocket | null = null
-    const view = await shown({
-      quality: 'auto',
-      mbps: 60,
+  it('that does not wake is not woken again and again, and nothing is offered', async () => {
+    const view = rig({
       onOpen: (open, socket) => {
-        awakeOn ??= socket
-        if (socket !== awakeOn) return refusesAsleep(open, socket)
-        if (open.stream === 3) return socket.drop(1006)
-        accepts(open, socket)
-        delivers(socket, open.stream)
+        if (intentOf(open) === 'glance') return refusesAsleep(open, socket)
+        socket.say({ t: 'state', stream: open.stream, state: 'waking' })
       },
     })
-    await view.drawn()
-    expect(view.openStreams()).toEqual([2])
-    await flush(WATCHDOG_MS)
-    expect(profiles(view)).toEqual(['low', 'high', 'low', 'low'])
-    expect(fallbacks(view)).toEqual([['stalls', 'battery-asleep']])
-    expect(states(view)).not.toContain('error')
+    view.session.start()
+    await flush(180_000)
+    expect(intents(view)).toEqual(['play', 'glance'])
+    expect(lastState(view)).toEqual({ state: 'error', reason: 'battery-asleep', isFinal: false })
+    expect(states(view)).not.toContain('trying-again')
   })
 })
 

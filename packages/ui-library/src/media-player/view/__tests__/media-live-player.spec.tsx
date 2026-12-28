@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveSession } from '../live-session'
 import { MediaLivePlayer } from '../media-live-player'
@@ -29,7 +29,8 @@ function mounted(view: Rig) {
       onSession={(session) => {
         if (session !== null) sessions.push(session)
       }}
-      onFallback={view.events.fallback}
+      posterUrl="poster.jpg"
+      onHandOver={view.events.handOver}
     />,
   )
   const [session] = sessions
@@ -67,4 +68,29 @@ it('is away once the small window over a hidden page is closed, and not before',
   Object.defineProperty(document, OUTSIDE, { value: video, configurable: true })
   video.dispatchEvent(new Event('enterpictureinpicture'))
   expect(visible).toHaveBeenCalledTimes(1)
+})
+
+it('draws the last picture while the video element has none', async () => {
+  const view = rig()
+  const { page, video } = mounted(view)
+  const cover = (): string | null =>
+    page.container.querySelector('img')?.getAttribute('src') ?? null
+  expect(cover()).toBe('poster.jpg')
+  await flush()
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:last')
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    Object.create({ drawImage: () => undefined }),
+  )
+  Object.defineProperty(video, 'videoWidth', { value: 320 })
+  Object.defineProperty(video, 'videoHeight', { value: 180 })
+  act(() => void video.dispatchEvent(new Event('error')))
+  expect(cover()).toBe('data:last')
+})
+
+it('tries again at once when the network is back', async () => {
+  const view = rig()
+  const { session } = mounted(view)
+  const tryNow = vi.spyOn(session, 'tryNow')
+  window.dispatchEvent(new Event('online'))
+  expect(tryNow).toHaveBeenCalledTimes(1)
 })

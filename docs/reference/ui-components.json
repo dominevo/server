@@ -817,7 +817,7 @@
       "need": "Live camera video",
       "admin": "`CameraStreamPlayer`, `StreamPanel`",
       "viewer": "the embed player (`embed/`)",
-      "notes": "WebRTC. The embed player may draw it over the hub's media connection instead (`@dominevo/ui-library/media-player`), and falls back to WebRTC by itself"
+      "notes": "WebRTC. The embed player may draw it over the hub's media connection instead (`@dominevo/ui-library/media-player`) where that is chosen; what it does not have yet stays on WebRTC"
     },
     {
       "need": "A live log or event tail",

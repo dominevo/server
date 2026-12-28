@@ -8,11 +8,14 @@ export {
 } from './carrier'
 export {
   type Acquired,
+  type AcquireOptions,
   HubLink,
   type HubLinkDeps,
   type LinkFailure,
+  type LinkLimit,
   type Ticket,
   type TicketReason,
+  type TicketRefusal,
 } from './hub-link'
 export {
   type ConnectionEnd,
@@ -22,3 +25,4 @@ export {
   type StreamEvents,
   type StreamMessage,
 } from './media-connection'
+export { RetryPace, STEADY_MS } from './retry-pace'

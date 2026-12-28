@@ -8,19 +8,27 @@ export {
   HubLink,
   type HubLinkDeps,
   type LinkFailure,
+  type LinkLimit,
   mediaSocketUrl,
   type Ticket,
   type TicketReason,
+  type TicketRefusal,
 } from './connection'
 export { DecoderAnswers, findMediaSource, type MediaSourceChoice } from './sink'
 export {
   type ClimbReport,
-  type FallbackReason,
+  type FailureReason,
+  type HandOverReason,
+  lastPictureOf,
   LiveSession,
   type LiveViewState,
   measureLink,
   MediaLivePlayer,
   type MediaLivePlayerProps,
+  type MissingFunction,
   type OpenedPicture,
   type OpeningReport,
+  type SystemLimit,
+  type Trouble,
+  type TryingAgain,
 } from './view'

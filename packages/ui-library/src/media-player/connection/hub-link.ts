@@ -4,10 +4,22 @@
  */
 import type { DialCarrier } from './carrier'
 import { type ConnectionEnd, MediaConnection } from './media-connection'
+import { RetryPace, STEADY_MS } from './retry-pace'
+
+/**
+ * `not-offered`: this hub has no such tickets, so it does not serve this protocol. `forbidden`: this
+ * person may not have one. `failed`: anything else, and worth another try.
+ */
+export type TicketRefusal = 'not-offered' | 'forbidden' | 'failed'
 
 export type Ticket =
   | { readonly ok: true /** `null`: this page needs none. */; readonly ticket: string | null }
-  | { readonly ok: false /** For the log. Never the ticket. */; readonly detail: string }
+  | {
+      readonly ok: false
+      readonly why: TicketRefusal
+      /** For the log. Never the ticket. */
+      readonly detail: string
+    }
 
 export type TicketReason = 'warm-up' | 'open' | 'reconnect' | 'new-address'
 
@@ -16,9 +28,13 @@ export interface HubLinkDeps {
   /** `null`: a page cannot connect to this address. */
   readonly dialerOf: (hubUrl: string, ticket: string | null) => DialCarrier | null
   readonly now?: () => number
+  /** Of the pauses between attempts, 0 to 1. */
+  readonly random?: () => number
 }
 
-export type LinkFailure = 'insecure-address' | 'ticket-late' | 'ticket-refused' | 'no-connection'
+/** What another attempt does not change. */
+export type LinkLimit = 'insecure-address' | 'hub-cannot'
+export type LinkFailure = 'ticket-late' | 'ticket-refused' | 'no-connection'
 
 export type Acquired =
   | {
@@ -27,18 +43,32 @@ export type Acquired =
       /** It was open before it was asked for. */
       readonly warm: boolean
     }
-  | { readonly ok: false; readonly failure: LinkFailure; readonly detail: string }
+  | { readonly ok: false; readonly kind: 'cannot'; readonly limit: LinkLimit }
+  | { readonly ok: false; readonly kind: 'forbidden'; readonly detail: string }
+  | {
+      readonly ok: false
+      readonly kind: 'failed'
+      readonly failure: LinkFailure
+      readonly detail: string
+      /** The next `acquire` waits that long, unless somebody asks for it at once. */
+      readonly againInMs: number
+    }
+
+export interface AcquireOptions {
+  /** Whoever asked needs it no longer. */
+  readonly signal?: AbortSignal
+  /** A person waits: do not sit out the pause. */
+  readonly atOnce?: boolean
+}
 
 export const TICKET_MAX_MS = 1_500
 export const CONNECT_MAX_MS = 3_000
-/** So much later than that by the time of day: the device slept, and the hub is not to blame. */
-const SLEPT_MS = 1_000
 /** Long enough to look at another app and come back, short enough to cost no battery. */
 export const HIDDEN_CLOSE_MS = 20_000
 /** A page that comes back asks whether the hub is still there, and waits this long. */
 export const ALIVE_ANSWER_MS = 1_000
-/** A hub that could not be connected to is not tried again for so long: the next view need not wait. */
-export const SILENT_FOR_MS = 180_000
+/** A hub without this protocol may be updated: it is asked again after so long. */
+export const CANNOT_FOR_MS = 300_000
 
 interface Attempt {
   readonly hubUrl: string
@@ -50,9 +80,12 @@ interface Attempt {
 
 const failed = (failure: LinkFailure, detail: string): Acquired => ({
   ok: false,
+  kind: 'failed',
   failure,
   detail,
+  againInMs: 0,
 })
+const cannot = (limit: LinkLimit): Acquired => ({ ok: false, kind: 'cannot', limit })
 
 function within<T>(ms: number, work: Promise<T>, late: () => T): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -66,9 +99,14 @@ export class HubLink {
   private hubUrl: string
   /** Replaced by one at another address, and still with streams. */
   private readonly leaving = new Set<MediaConnection>()
-  /** The hub did not answer at this address: until then it is not asked. */
-  private silentUntil: number | null = null
-  private isAway = false
+  /** One for all views: they share the attempt, so they share the pause before it. */
+  private readonly pace: RetryPace
+  private notBefore = 0
+  private pauseTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly waiting = new Set<() => void>()
+  private cannotUntil = 0
+  /** A hub that served this protocol once is only restarting when it does not know the tickets. */
+  private hasConnected = false
   private closeTimer: ReturnType<typeof setTimeout> | null = null
   private readonly movedTold = new Set<() => void>()
   private readonly now: () => number
@@ -79,24 +117,56 @@ export class HubLink {
   ) {
     this.hubUrl = hubUrl
     this.now = deps.now ?? ((): number => performance.now())
+    this.pace = new RetryPace(deps.random)
+  }
+
+  /** What is known already to keep any view from this protocol, before one is opened. */
+  get limit(): LinkLimit | null {
+    if (this.deps.dialerOf(this.hubUrl, null) === null) return 'insecure-address'
+    return this.now() < this.cannotUntil ? 'hub-cannot' : null
+  }
+
+  /** Until the next attempt. 0: it may be made now. */
+  get pauseMs(): number {
+    return Math.max(0, Math.ceil(this.notBefore - this.now()))
   }
 
   /** Makes the connection before anybody needs it. */
   warmUp(): void {
-    if (this.current === null && !this.isSilent) void this.attempt('warm-up').result
+    if (this.current !== null || this.limit !== null || this.pauseMs > 0) return
+    void this.attempt('warm-up').result
   }
 
-  /** The connection, open. Only a hub that did not answer is remembered, for a while. */
-  async acquire(): Promise<Acquired> {
-    const known = this.current
-    if (known === null && this.isSilent) return failed('no-connection', 'did not answer before')
+  /** The connection, open. After a failure it is made once for everybody who waits, after a pause. */
+  async acquire(options: AcquireOptions = {}): Promise<Acquired> {
+    const { signal, atOnce = false } = options
+    while (!atOnce && this.current === null && this.pauseMs > 0) {
+      await this.pauseIsOver(signal)
+      if (signal?.aborted === true) return failed('no-connection', 'given up')
+    }
+    const { limit, current: known } = this
+    if (limit !== null) return cannot(limit)
     const isReady = known?.connection?.isOpen === true && known.connection.limits !== null
     const attempt = known ?? this.attempt('open')
     const taken = await attempt.result
     // The address changed on the way, or another attempt took the place of this one: that one counts.
     const isReplaced = attempt.isLeft || (this.current !== null && this.current !== attempt)
-    if (!taken.ok && isReplaced) return this.acquire()
+    if (!taken.ok && isReplaced) return this.acquire(options)
     return taken.ok ? { ...taken, warm: isReady } : taken
+  }
+
+  /** The network is back, or a person asks: no pause, and it starts from the beginning. */
+  tryNow(): void {
+    this.pace.reset()
+    this.notBefore = 0
+    this.endPause()
+    const connection = this.current?.connection
+    if (connection?.isOpen !== true) return
+    const askedAt = this.now()
+    connection.ping()
+    setTimeout(() => {
+      if (connection.isOpen && connection.heardAt < askedAt) this.giveUp(connection)
+    }, ALIVE_ANSWER_MS)
   }
 
   /** This connection does not answer: the next `acquire` gets another one. */
@@ -112,7 +182,11 @@ export class HubLink {
   moveTo(hubUrl: string): void {
     if (hubUrl === this.hubUrl) return
     this.hubUrl = hubUrl
-    this.silentUntil = null
+    this.cannotUntil = 0
+    this.hasConnected = false
+    this.pace.reset()
+    this.notBefore = 0
+    this.endPause()
     const old = this.current
     if (old === null) return
     old.isLeft = true
@@ -142,20 +216,12 @@ export class HubLink {
   /** @param keep the picture is watched outside the page. */
   hidden(keep: boolean): void {
     this.stopClosing()
-    this.isAway = true
     if (!keep) this.closeTimer = setTimeout(() => this.close(), HIDDEN_CLOSE_MS)
   }
 
   visible(): void {
     this.stopClosing()
-    this.isAway = false
-    const connection = this.current?.connection
-    if (connection?.isOpen !== true) return
-    const askedAt = this.now()
-    connection.ping()
-    setTimeout(() => {
-      if (connection.isOpen && connection.heardAt < askedAt) this.giveUp(connection)
-    }, ALIVE_ANSWER_MS)
+    this.tryNow()
   }
 
   close(): void {
@@ -166,16 +232,33 @@ export class HubLink {
     for (const connection of [...this.leaving]) connection.close()
   }
 
-  private get isSilent(): boolean {
-    return this.silentUntil !== null && this.now() < this.silentUntil
+  private failedOnce(): void {
+    this.notBefore = this.now() + this.pace.next()
   }
 
-  /** A page that is away is slow, and an address that was left counts for nothing. */
-  private didNotAnswer(attempt: Attempt, dialledAt: number): void {
-    // The clock of a page may stand still in its sleep, like its timers. The time of day does not.
-    const hasSlept = Date.now() - dialledAt > CONNECT_MAX_MS + SLEPT_MS
-    if (this.isAway || hasSlept || this.current !== attempt) return
-    this.silentUntil = this.now() + SILENT_FOR_MS
+  private pauseIsOver(signal: AbortSignal | undefined): Promise<void> {
+    return new Promise((resolve) => {
+      const done = (): void => {
+        signal?.removeEventListener('abort', done)
+        this.waiting.delete(done)
+        if (this.waiting.size === 0) this.stopPauseTimer()
+        resolve()
+      }
+      if (signal?.aborted === true) return resolve()
+      signal?.addEventListener('abort', done)
+      this.waiting.add(done)
+      this.pauseTimer ??= setTimeout(() => this.endPause(), this.pauseMs)
+    })
+  }
+
+  private endPause(): void {
+    this.stopPauseTimer()
+    for (const done of [...this.waiting]) done()
+  }
+
+  private stopPauseTimer(): void {
+    if (this.pauseTimer !== null) clearTimeout(this.pauseTimer)
+    this.pauseTimer = null
   }
 
   private stopClosing(): void {
@@ -191,46 +274,55 @@ export class HubLink {
       isLeft: false,
       result: Promise.resolve()
         .then(() => this.connect(attempt, reason))
-        .then((taken) => {
-          if (!taken.ok && this.current === attempt) this.current = null
-          return taken
-        }),
+        .then((taken) => this.settled(attempt, taken)),
     }
     this.current = attempt
+    this.endPause()
     return attempt
+  }
+
+  /** An attempt that was closed, or left for another address, says nothing of the hub. */
+  private settled(attempt: Attempt, taken: Acquired): Acquired {
+    if (taken.ok) return taken
+    if (this.current === attempt) {
+      this.current = null
+      if (taken.kind === 'cannot') this.cannotUntil = this.now() + CANNOT_FOR_MS
+      if (taken.kind === 'failed') this.failedOnce()
+    }
+    return taken.kind === 'failed' ? { ...taken, againInMs: this.pauseMs } : taken
   }
 
   private async connect(attempt: Attempt, reason: TicketReason): Promise<Acquired> {
     const { mintTicket, dialerOf } = this.deps
-    if (dialerOf(attempt.hubUrl, null) === null) return failed('insecure-address', '')
-    const late = { ok: false, detail: 'late' } as const
+    const late = { ok: false, why: 'failed', detail: 'late' } as const
     const minted = await within<Ticket>(
       TICKET_MAX_MS,
-      mintTicket(reason).catch((): Ticket => ({ ok: false, detail: 'failed' })),
+      mintTicket(reason).catch((): Ticket => ({ ok: false, why: 'failed', detail: 'failed' })),
       () => late,
     )
     if (!minted.ok) {
+      if (minted.why === 'not-offered' && !this.hasConnected) return cannot('hub-cannot')
+      if (minted.why === 'forbidden') return { ok: false, kind: 'forbidden', detail: minted.detail }
       return failed(minted === late ? 'ticket-late' : 'ticket-refused', minted.detail)
     }
     if (this.current !== attempt) return failed('no-connection', 'given up')
     const dial = dialerOf(attempt.hubUrl, minted.ticket)
-    if (dial === null) return failed('insecure-address', '')
+    if (dial === null) return cannot('insecure-address')
     // A browser refuses some sockets while they are being made.
-    const dialledAt = Date.now()
-    return this.dialled(attempt, dial, dialledAt).catch(() => {
-      this.didNotAnswer(attempt, dialledAt)
-      return failed('no-connection', 'cannot dial')
-    })
+    return this.dialled(attempt, dial).catch(() => failed('no-connection', 'cannot dial'))
   }
 
-  private dialled(attempt: Attempt, dial: DialCarrier, dialledAt: number): Promise<Acquired> {
+  private dialled(attempt: Attempt, dial: DialCarrier): Promise<Acquired> {
     return new Promise((resolve) => {
       let isReady = false
       const ended = (end: ConnectionEnd): void => {
         clearTimeout(timer)
         this.leaving.delete(connection)
-        if (!isReady && end === 'link') this.didNotAnswer(attempt, dialledAt)
-        if (this.current === attempt) this.current = null
+        if (isReady && this.current === attempt) {
+          this.current = null
+          if (this.now() - connection.since >= STEADY_MS) this.pace.reset()
+          this.failedOnce()
+        }
         resolve(failed('no-connection', end))
       }
       const connection = new MediaConnection(
@@ -238,6 +330,7 @@ export class HubLink {
         {
           ready: () => {
             isReady = true
+            if (this.current === attempt) this.hasConnected = true
             clearTimeout(timer)
             resolve({ ok: true, connection, warm: false })
           },
@@ -246,7 +339,6 @@ export class HubLink {
         this.now,
       )
       const timer = setTimeout(() => {
-        this.didNotAnswer(attempt, dialledAt)
         resolve(failed('no-connection', 'late'))
         connection.close()
       }, CONNECT_MAX_MS)

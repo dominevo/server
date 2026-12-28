@@ -33,14 +33,15 @@ export type WaitingFor = 'waking' | 'converting'
 
 export interface Refusal {
   readonly reason: MediaRefusalWord
-  readonly fallback: boolean
+  /** What it was about, when it was about a codec. */
+  readonly codec: string | null
   readonly retryAfterS: number | null
 }
 
 /** How a stream ended that its owner did not close. */
 export type StreamFailure =
   | { readonly kind: 'refused'; readonly refusal: Refusal }
-  | { readonly kind: 'ended'; readonly reason: string; readonly fallback: boolean }
+  | { readonly kind: 'ended'; readonly reason: string }
   | { readonly kind: 'late'; readonly detail: string }
   | { readonly kind: 'lost'; readonly end: ConnectionEnd }
 
@@ -107,9 +108,11 @@ export class ViewStream {
       },
     })
     if (this.handle === null) {
+      // It ended a moment ago, or has no room for one more.
+      if (!connection.isOpen) return this.fail({ kind: 'lost', end: 'link' })
       return this.fail({
         kind: 'refused',
-        refusal: { reason: 'other', fallback: true, retryAfterS: null },
+        refusal: { reason: 'busy', codec: null, retryAfterS: null },
       })
     }
     this.wait(PICTURE_MAX_MS, 'no answer')
@@ -164,7 +167,7 @@ export class ViewStream {
       case 'refused':
         return this.refused(message)
       case 'ended':
-        return this.fail({ kind: 'ended', reason: message.reason, fallback: message.fallback })
+        return this.fail({ kind: 'ended', reason: message.reason })
       default:
     }
   }
@@ -174,7 +177,7 @@ export class ViewStream {
     this.input.events.served(this.picture)
   }
 
-  private refused({ command, reason, fallback, codec, retryAfterS }: RefusedMessage): void {
+  private refused({ command, reason, codec, retryAfterS }: RefusedMessage): void {
     // Only the opening is asked for here.
     if (command !== 'open') return
     if (reason === 'codec-unasked' && codec !== undefined && this.questions < CODEC_QUESTIONS_MAX) {
@@ -183,17 +186,9 @@ export class ViewStream {
       this.handle?.close()
       return this.open()
     }
-    // The other transport is not bound by what this connection has room for, nor by a decoder that
-    // broke here.
-    const canElsewhere =
-      reason === 'busy' || (reason === 'codec-unsupported' && this.input.answers.broke(codec))
     this.fail({
       kind: 'refused',
-      refusal: {
-        reason,
-        fallback: fallback || canElsewhere,
-        retryAfterS: retryAfterS ?? null,
-      },
+      refusal: { reason, codec: codec ?? null, retryAfterS: retryAfterS ?? null },
     })
   }
 

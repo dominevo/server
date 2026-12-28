@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type ClimbInput, climbTarget } from '../climb'
-import { isQuietEnd, isStaleAnswer, Strikes } from '../fallback'
+import { failureOf, isQuietEnd, isStaleAnswer, verdictOf } from '../reasons'
 import { signOfLifeWithin } from '../live-session'
 
 describe('the climb of "Automatic"', () => {
@@ -66,13 +66,6 @@ describe('the climb of "Automatic"', () => {
 })
 
 describe('what is borne, and what is not', () => {
-  it('counts within a minute', () => {
-    const strikes = new Strikes(3)
-    expect([0, 1_000, 61_500].map((at) => strikes.strike(at))).toEqual([false, false, false])
-    expect([62_000, 62_500].map((at) => strikes.strike(at))).toEqual(
-      [true, true].map((_, i) => i > 0),
-    )
-  })
   it('does not take a new right, or used-up numbers, for a fault', () => {
     expect(isQuietEnd('access-changed') && isQuietEnd('ids-used-up')).toBe(true)
     expect(isQuietEnd('link') || isQuietEnd('hub-stopping') || isQuietEnd('peer-stalled')).toBe(
@@ -82,6 +75,24 @@ describe('what is borne, and what is not', () => {
   it('doubts "not found" only from an old connection', () => {
     expect(isStaleAnswer('not-found', 31_000)).toBe(true)
     expect(isStaleAnswer('not-found', 1_000) || isStaleAnswer('scope', 31_000)).toBe(false)
+  })
+  it.each([
+    ['command-unsupported', 'missing'],
+    ['battery-asleep', 'asleep'],
+    ['scope', 'final'],
+    ['not-found', 'final'],
+    ['codec-unsupported', 'final'],
+    ['source-unavailable', 'failure'],
+    ['busy', 'failure'],
+    ['other', 'failure'],
+  ] as const)('a hub that says "%s": %s', (reason, verdict) => {
+    expect(verdictOf(reason)).toBe(verdict)
+  })
+  it('asks a full hub slowly, and never sooner than it said', () => {
+    const refused = (retryAfterS: number | null) =>
+      failureOf({ kind: 'refused', refusal: { reason: 'capacity', codec: null, retryAfterS } })
+    expect(refused(null)).toEqual({ reason: 'busy', detail: 'capacity', leastMs: 10_000 })
+    expect(refused(45)).toMatchObject({ leastMs: 45_000 })
   })
   it.each([
     [0, 300],

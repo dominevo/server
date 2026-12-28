@@ -1,6 +1,13 @@
-import { MEDIA_CLOSE_CODES } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HIDDEN_CLOSE_MS, HubLink, type HubLinkDeps, SILENT_FOR_MS, type Ticket } from '../hub-link'
+import {
+  type Acquired,
+  CANNOT_FOR_MS,
+  HIDDEN_CLOSE_MS,
+  HubLink,
+  type HubLinkDeps,
+  type Ticket,
+} from '../hub-link'
+import { PAUSE_MAX_MS, RetryPace, STEADY_MS } from '../retry-pace'
 import { type FakeHub, fakeHub } from './fake-hub'
 
 const HUB = 'https://hub.example'
@@ -12,7 +19,7 @@ function linkTo(
 ) {
   const mintTicket = vi.fn(mint)
   const dialerOf = vi.fn((hubUrl: string) => (hubUrl.startsWith('https:') ? hub.dial : null))
-  return { link: new HubLink({ mintTicket, dialerOf }, HUB), mintTicket, dialerOf }
+  return { link: new HubLink({ mintTicket, dialerOf, random: () => 0 }, HUB), mintTicket, dialerOf }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -52,7 +59,7 @@ describe('the link to the hub', () => {
   it.each<[string, HubLinkDeps['mintTicket'], number, object]>([
     [
       'a refused ticket at once',
-      async (): Promise<Ticket> => ({ ok: false, detail: 'no right' }),
+      async (): Promise<Ticket> => ({ ok: false, why: 'failed', detail: 'no right' }),
       0,
       { failure: 'ticket-refused', detail: 'no right' },
     ],
@@ -62,6 +69,12 @@ describe('the link to the hub', () => {
       () => new Promise(() => undefined),
       1_500,
       { failure: 'ticket-late' },
+    ],
+    [
+      'a person without the right',
+      async (): Promise<Ticket> => ({ ok: false, why: 'forbidden', detail: 'x' }),
+      0,
+      { kind: 'forbidden' },
     ],
   ])('answers %s', async (_name, mint, afterMs, expected) => {
     const { link } = linkTo(fakeHub(), mint)
@@ -81,64 +94,137 @@ describe('the link to the hub', () => {
     return { hub, fake, ...linkTo(fake) }
   }
 
-  it('gives up on a hub that does not answer in three seconds, and for minutes says so at once', async () => {
-    const { hub, fake, link, mintTicket } = silentHub()
-    const asked = link.acquire()
+  /** Everybody asks again as soon as they are told no, as the views do. */
+  function views(link: HubLink, count: number) {
+    const taken: Acquired[] = []
+    const ask = async (): Promise<void> => {
+      const answer = await link.acquire()
+      taken.push(answer)
+      if (!answer.ok) await ask()
+    }
+    for (let view = 0; view < count; view += 1) void ask()
+    return taken
+  }
+
+  it('tries again at once, then ever more slowly, and once for all the views that wait', async () => {
+    const { link, mintTicket } = linkTo(fakeHub(), async () => ({
+      ok: false,
+      why: 'failed',
+      detail: 'x',
+    }))
+    const startedAt = performance.now()
+    const at: number[] = []
+    mintTicket.mockImplementation(async () => {
+      at.push(Math.round((performance.now() - startedAt) / 1000))
+      return { ok: false, why: 'failed', detail: 'x' }
+    })
+    views(link, 5)
+    await vi.advanceTimersByTimeAsync(121_000)
+    expect(at).toEqual([0, 0, 1, 3, 7, 15, 31, 61, 91, 121])
+  })
+
+  it('gives up on a hub that does not answer in three seconds, and finds it when it is back', async () => {
+    const { hub, fake, link } = silentHub()
+    const taken = views(link, 3)
     await vi.advanceTimersByTimeAsync(3_000)
-    expect(await asked).toMatchObject({ ok: false, failure: 'no-connection' })
+    expect(taken[0]).toMatchObject({ ok: false, failure: 'no-connection', againInMs: 0 })
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(taken.at(-1)).toMatchObject({ ok: false, againInMs: 1_000 })
     hub.silent = false
-    link.warmUp()
-    expect(await link.acquire()).toMatchObject({ ok: false, failure: 'no-connection' })
-    expect(mintTicket).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(SILENT_FOR_MS)
-    expect(await link.acquire()).toMatchObject({ ok: true })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fake.sockets).toHaveLength(3)
+    expect(taken.slice(-3).map(({ ok }) => ok)).toEqual([true, true, true])
+  })
+
+  it('does not sit out the pause when the network is back, the page is back, or a person asks', async () => {
+    const wakes: readonly ((link: HubLink) => void)[] = [
+      (link) => link.tryNow(),
+      (link) => link.visible(),
+      (link) => link.moveTo('https://other.example'),
+      (link) => void link.acquire({ atOnce: true }),
+    ]
+    for (const wake of wakes) {
+      const { hub, fake, link } = silentHub()
+      const taken = views(link, 2)
+      await vi.advanceTimersByTimeAsync(23_000)
+      expect(link.pauseMs).toBeGreaterThan(1_000)
+      const before = fake.sockets.length
+      hub.silent = false
+      wake(link)
+      await flush()
+      expect(fake.sockets).toHaveLength(before + 1)
+      expect(taken.slice(-2).map(({ ok }) => ok)).toEqual([true, true])
+      link.close()
+    }
+  })
+
+  it('counts a connection that ends as soon as it is there, not one that held', async () => {
+    const hub = fakeHub()
+    const { link } = linkTo(hub)
+    for (const pauseMs of [0, 1_000, 2_000]) {
+      await link.acquire({ atOnce: true })
+      hub.last().drop(1006)
+      expect(link.pauseMs).toBe(pauseMs)
+    }
+    await link.acquire({ atOnce: true })
+    await vi.advanceTimersByTimeAsync(STEADY_MS)
+    hub.last().drop(1006)
+    expect(link.pauseMs).toBe(0)
+  })
+
+  it('makes no attempt for a view that is gone', async () => {
+    const { fake, link } = silentHub()
+    const gone = new AbortController()
+    // A wait that does not end with its view goes round without a timer: it would hang this spec, and a phone.
+    let looked = 0
+    vi.spyOn(gone.signal, 'aborted', 'get').mockImplementation(() => {
+      looked += 1
+      if (looked > 10) throw new Error('goes round without waiting')
+      return gone.signal.reason !== undefined
+    })
+    void link.acquire()
+    await vi.advanceTimersByTimeAsync(3_000)
+    void link.acquire()
+    await vi.advanceTimersByTimeAsync(3_000)
+    const asked = link.acquire({ signal: gone.signal })
+    gone.abort()
+    expect(await asked).toMatchObject({ ok: false, detail: 'given up' })
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(60_000)
     expect(fake.sockets).toHaveLength(2)
   })
 
-  it('tries at once at another address, or on a page that was made anew', async () => {
-    const { hub, fake, link } = silentHub()
-    const asked = link.acquire()
-    await vi.advanceTimersByTimeAsync(3_000)
-    await asked
-    hub.silent = false
-    expect(await linkTo(fake).link.acquire()).toMatchObject({ ok: true })
+  it('remembers a hub that has no such tickets, for a while and at this address', async () => {
+    const { link, mintTicket } = linkTo(fakeHub(), async () => ({
+      ok: false,
+      why: 'not-offered',
+      detail: 'x',
+    }))
+    expect(link.limit).toBeNull()
+    const no = { ok: false, kind: 'cannot', limit: 'hub-cannot' }
+    expect(await link.acquire()).toEqual(no)
+    expect(link.limit).toBe('hub-cannot')
+    expect(await link.acquire()).toEqual(no)
+    link.warmUp()
+    expect(mintTicket).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(CANNOT_FOR_MS)
+    expect(link.limit).toBeNull()
+    await link.acquire()
     link.moveTo('https://other.example')
-    expect(await link.acquire()).toMatchObject({ ok: true })
+    expect(link.limit).toBeNull()
   })
 
-  it('does not hold it against the hub when the page was away, or a right had changed', async () => {
-    const away = silentHub()
-    const asked = away.link.acquire()
-    away.link.hidden(true)
-    await vi.advanceTimersByTimeAsync(3_000)
-    await asked
-    away.link.visible()
-    away.hub.silent = false
-    expect(await away.link.acquire()).toMatchObject({ ok: true })
-    const changed = silentHub()
-    const first = changed.link.acquire()
-    await flush()
-    changed.fake.last().drop(MEDIA_CLOSE_CODES['access-changed'])
-    expect(await first).toMatchObject({ ok: false, detail: 'access-changed' })
-    changed.hub.silent = false
-    expect(await changed.link.acquire()).toMatchObject({ ok: true })
-  })
-
-  it('does not hold it against the hub when the device slept meanwhile', async () => {
-    const { hub, fake, link } = silentHub()
-    const asked = link.acquire()
-    await vi.advanceTimersByTimeAsync(1_000)
-    // The timer of a device that sleeps stands still, the time of day does not.
-    vi.setSystemTime(Date.now() + 60_000)
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(await asked).toMatchObject({ ok: false, failure: 'no-connection' })
-    const again = link.acquire()
-    await flush()
-    vi.setSystemTime(Date.now() + 60_000)
-    fake.last().drop(1006)
-    expect(await again).toMatchObject({ ok: false, detail: 'link' })
-    hub.silent = false
-    expect(await link.acquire()).toMatchObject({ ok: true })
+  it('takes a hub that served before and knows no tickets now for one that restarts', async () => {
+    let isUp = true
+    const hub = fakeHub()
+    const { link } = linkTo(hub, async () =>
+      isUp ? { ok: true, ticket: 'one' } : { ok: false, why: 'not-offered', detail: 'x' },
+    )
+    await link.acquire()
+    isUp = false
+    hub.last().drop(1006)
+    expect(await link.acquire()).toMatchObject({ kind: 'failed', failure: 'ticket-refused' })
+    expect(link.limit).toBeNull()
   })
 
   it.each([
@@ -171,7 +257,7 @@ describe('the link to the hub', () => {
       },
       HUB,
     )
-    expect(await link.acquire()).toEqual({
+    expect(await link.acquire()).toMatchObject({
       ok: false,
       failure: 'no-connection',
       detail: 'cannot dial',
@@ -196,7 +282,12 @@ describe('the link to the hub', () => {
   it('knows an address a page cannot connect to without asking for a ticket', async () => {
     const { link, mintTicket } = linkTo(fakeHub())
     link.moveTo('http://hub.example')
-    expect(await link.acquire()).toMatchObject({ ok: false, failure: 'insecure-address' })
+    expect(await link.acquire()).toEqual({
+      ok: false,
+      kind: 'cannot',
+      limit: 'insecure-address',
+    })
+    expect(link.limit).toBe('insecure-address')
     expect(mintTicket).not.toHaveBeenCalled()
   })
 
@@ -274,5 +365,20 @@ describe('the link to the hub', () => {
     link.visible()
     await vi.advanceTimersByTimeAsync(1_000)
     expect(taken.ok && taken.connection.isOpen).toBe(false)
+  })
+})
+
+describe('the pause before the next attempt', () => {
+  const pauses = (random: number, least = 0): readonly number[] => {
+    const pace = new RetryPace(() => random)
+    return Array.from({ length: 8 }, () => pace.next(least))
+  }
+  it('has an upper limit, and is spread', () => {
+    expect(pauses(0)).toEqual([0, 1_000, 2_000, 4_000, 8_000, 16_000, 30_000, PAUSE_MAX_MS])
+    expect(pauses(1)).toEqual([0, 700, 1_400, 2_800, 5_600, 11_200, 21_000, 21_000])
+  })
+  it('is not shorter than the hub asked for', () => {
+    expect(pauses(0, 10_000).slice(0, 2)).toEqual([10_000, 10_000])
+    expect(pauses(1, 10_000).slice(0, 2)).toEqual([13_000, 13_000])
   })
 })

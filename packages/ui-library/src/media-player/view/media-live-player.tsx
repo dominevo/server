@@ -1,15 +1,18 @@
 /**
  * The live picture over the hub's own media protocol. It takes the place of the WebRTC player in a
- * page and looks the same: a picture on black, the still of the camera until it moves. When it
- * cannot go on it says so once, and its owner draws the other player over the last picture.
+ * page and looks the same: a picture on black, the still of the camera until it moves. A failure keeps
+ * the last picture and is tried again here. For what is missing here it hands over, once, and its
+ * owner draws the other player over the last picture.
  */
 import type { MediaQuality } from '@dominevo/types/media-protocol'
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import type { HubLink } from '../connection'
 import type { DecoderAnswers } from '../sink'
 import type { ClimbReport } from './climb'
-import type { FallbackReason } from './fallback'
+import { lastPictureOf } from './last-picture'
 import { LiveSession, type LiveViewState, type OpeningReport } from './live-session'
+import type { HandOverReason } from './reasons'
+import type { Trouble } from './trouble-log'
 import type { OpenedPicture } from './view-stream'
 
 export interface MediaLivePlayerProps {
@@ -32,8 +35,9 @@ export interface MediaLivePlayerProps {
   readonly onServed?: (picture: OpenedPicture) => void
   readonly onDrawn?: (report: OpeningReport) => void
   readonly onClimb?: (report: ClimbReport) => void
-  readonly onFallback: (
-    reason: FallbackReason,
+  readonly onTrouble?: (trouble: Trouble) => void
+  readonly onHandOver: (
+    reason: HandOverReason,
     detail: string | null,
     report: OpeningReport,
   ) => void
@@ -63,6 +67,8 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
   const sessionRef = useRef<LiveSession | null>(null)
   const signalRef = useRef(reconnectSignal)
   const [isDrawn, setDrawn] = useState(false)
+  /** The last picture of a video element that was emptied. */
+  const [still, setStill] = useState<string | null>(null)
 
   const holdVideo = useCallback((video: HTMLVideoElement | null): void => {
     // React writes `muted` as a property only: a page may not start a picture that could be heard.
@@ -75,6 +81,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     const video = videoRef.current
     if (video === null) return undefined
     setDrawn(false)
+    setStill(null)
     const { answers } = latest.current
     const session = new LiveSession({
       link,
@@ -85,14 +92,20 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       measureLink: () => latest.current.measureLink(),
       surfacePx: () => surfaceOf(video),
       events: {
-        state: (state) => latest.current.onState?.(state),
+        state: (state) => {
+          if (state.state === 'playing') setStill(null)
+          latest.current.onState?.(state)
+        },
         served: (picture) => latest.current.onServed?.(picture),
         drawn: (report) => {
           setDrawn(true)
           latest.current.onDrawn?.(report)
         },
         climbed: (report) => latest.current.onClimb?.(report),
-        fallback: (...said) => latest.current.onFallback(...said),
+        trouble: (trouble) => latest.current.onTrouble?.(trouble),
+        // Emptied twice before a new picture: the first still is the last picture.
+        blanked: () => setStill((before) => before ?? lastPictureOf(video)),
+        handOver: (...said) => latest.current.onHandOver(...said),
       },
     })
     sessionRef.current = session
@@ -110,6 +123,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     const { signal } = listeners
     document.addEventListener('visibilitychange', onVisibility, { signal })
     for (const event of OUTSIDE_EVENTS) video.addEventListener(event, onOutside, { signal })
+    window.addEventListener('online', () => session.tryNow(), { signal })
     onVisibility()
     session.start()
     return () => {
@@ -128,6 +142,8 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     sessionRef.current?.reconnect()
   }, [reconnectSignal])
 
+  const cover = still ?? (isDrawn ? null : posterUrl)
+
   return (
     <div className={`relative isolate bg-black overflow-hidden ${className}`}>
       <video
@@ -137,9 +153,9 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
         muted
         playsInline
       />
-      {!isDrawn && posterUrl != null && posterUrl !== '' && (
+      {cover != null && cover !== '' && (
         <img
-          src={posterUrl}
+          src={cover}
           alt=""
           className="absolute inset-0 w-full h-full object-contain z-[5] transform-gpu pointer-events-none"
         />

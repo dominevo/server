@@ -1,7 +1,8 @@
 import { MEDIA_CLOSE_CODES } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
-import type { FallbackReason } from '../fallback'
+import type { FailureReason, HandOverReason, MissingFunction } from '../reasons'
+import type { LiveViewState } from '../live-session'
 import { accepts, delivers, flush, type Open, type Rig, rig, type RigOptions } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -45,7 +46,7 @@ describe('a live view', () => {
       drawnMs: expect.any(Number),
     })
     expect(view.session.shownCapturedAtMs).toBe(1_000)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     expect(view.measureLink).not.toHaveBeenCalled()
   })
 
@@ -120,7 +121,7 @@ describe('a live view', () => {
     await view.drawn()
     expect(view.hub.sockets).toHaveLength(2)
     expect(view.events.drawn).toHaveBeenCalledTimes(1)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
   it('goes on without a word when its rights changed, also when only the code arrives', async () => {
@@ -128,7 +129,11 @@ describe('a live view', () => {
     view.session.start()
     await view.drawn()
     for (const lost of [1, 2, 3]) {
+      await flush(900)
+      view.screen.draw()
       view.hub.last().drop(MEDIA_CLOSE_CODES['access-changed'])
+      // The third in a row is no longer answered at once.
+      await flush(lost === 3 ? 2_000 : lost === 2 ? 1_000 : 0)
       await view.drawn()
       expect(view.hub.sockets).toHaveLength(lost + 1)
     }
@@ -139,7 +144,7 @@ describe('a live view', () => {
       'glance',
       'glance',
     ])
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     expect(view.events.state.mock.calls.map(([{ state }]) => state)).not.toContain('error')
     expect(
       view.events.state.mock.calls.filter(([{ state }]) => state === 'connecting'),
@@ -191,7 +196,7 @@ describe('a live view', () => {
     await view.drawn()
     expect(view.hub.sockets).toHaveLength(2)
     expect(view.openStreams()).toHaveLength(1)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 })
 
@@ -216,7 +221,7 @@ describe('another quality', () => {
     await flush()
     expect(view.openStreams()).toEqual([2])
     expect(view.screen.video.hasAttribute('src')).toBe(true)
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 })
 
@@ -287,7 +292,7 @@ describe('"Automatic"', () => {
       to: 'high',
     })
     expect(view.openStreams()).toEqual([1])
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
   it('goes on small when the climbed stream arrives and is never drawn', async () => {
@@ -300,10 +305,10 @@ describe('"Automatic"', () => {
     await view.drawn()
     expect(profiles(view)).toEqual(['low', 'high', 'low'])
     expect(view.openStreams()).toEqual([3])
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 
-  it('steps back once when the climbed stream stalls; only stalls of the small one end it', async () => {
+  it('steps back once when the climbed stream stalls; a stall of the small one is left alone', async () => {
     const view = automatic()
     view.session.start()
     await view.drawn()
@@ -316,88 +321,58 @@ describe('"Automatic"', () => {
     expect(profiles(view)).toEqual(['low', 'high', 'low'])
     await view.drawn()
     expect(view.openStreams()).toEqual([3])
-    for (const stall of [1, 2, 3]) {
-      expect(view.events.fallback).not.toHaveBeenCalled()
+    for (const _ of [1, 2, 3, 4]) {
       await flush(1_500)
-      if (stall < 3) await view.drawn()
+      await view.drawn()
     }
-    expect(view.events.fallback).toHaveBeenCalledExactlyOnceWith('stalls', null, expect.anything())
+    expect(view.events.handOver).not.toHaveBeenCalled()
+    expect(view.events.trouble).not.toHaveBeenCalled()
     expect(view.events.climbed).toHaveBeenCalledTimes(2)
     expect(profiles(view)).toEqual(['low', 'high', 'low'])
   })
 })
 
-describe('to the other transport', () => {
-  const refuses =
-    (
-      reason: 'source-unavailable' | 'not-found' | 'codec-unsupported' | 'battery-asleep',
-      fallback: boolean,
-    ) =>
-    ({ stream }: Open, socket: FakeSocket): void =>
-      socket.say({ t: 'refused', stream, command: 'open', reason, fallback })
+const refuses =
+  (
+    reason: 'source-unavailable' | 'not-found' | 'codec-unsupported' | 'battery-asleep' | 'scope',
+    fallback = false,
+  ) =>
+  ({ stream }: Open, socket: FakeSocket): void =>
+    socket.say({ t: 'refused', stream, command: 'open', reason, fallback })
 
-  const cases: readonly [FallbackReason, string, RigOptions, (view: Rig) => Promise<void>][] = [
+describe('to the other transport', () => {
+  const missing =
+    (reason: MissingFunction) =>
+    async (view: Rig): Promise<void> => {
+      await view.drawn()
+      view.session.handOver(reason)
+    }
+  const cases: readonly [HandOverReason, string, RigOptions, (view: Rig) => Promise<void>][] = [
+    ['no-media-source', 'a browser without one', { noMediaSource: true }, async () => undefined],
+    ['insecure-address', 'an address a page cannot reach', { dials: false }, async () => undefined],
     [
-      'no-media-source',
-      'the browser has no media source',
-      { noMediaSource: true },
+      'hub-cannot',
+      'a hub without this protocol',
+      { mint: async () => ({ ok: false, why: 'not-offered', detail: 'no' }) },
       async () => undefined,
     ],
     [
-      'insecure-address',
-      'a page cannot connect to the address',
-      { dials: false },
-      async () => undefined,
-    ],
-    [
-      'ticket-refused',
-      'the ticket is refused',
-      { mint: async () => ({ ok: false, detail: 'no' }) },
-      async () => undefined,
-    ],
-    [
-      'ticket-late',
-      'the ticket is late',
-      { mint: () => new Promise(() => undefined) },
-      () => flush(1_500),
-    ],
-    ['no-connection', 'the hub does not answer', { answers: () => false }, () => flush(3_000)],
-    ['no-picture', 'no picture follows', { onOpen: accepts }, () => flush(5_000)],
-    [
-      'hub-asked',
-      'the hub says so',
-      { onOpen: refuses('source-unavailable', true) },
-      async () => undefined,
-    ],
-    [
-      'buffer-error',
-      'the decoder gives up',
-      {},
-      async (view) => {
-        await view.drawn()
-        view.screen.video.dispatchEvent(new Event('error'))
+      'command',
+      'a hub that does not serve the command',
+      {
+        onOpen: ({ stream }, socket) =>
+          socket.say({
+            t: 'refused',
+            stream,
+            command: 'open',
+            reason: 'command-unsupported',
+            fallback: true,
+          }),
       },
+      async () => undefined,
     ],
-    [
-      'connection-lost',
-      'the connection is lost twice in a minute',
-      {},
-      async (view) => {
-        for (const _ of [1, 2]) {
-          await view.drawn()
-          view.hub.last().drop(1006)
-        }
-      },
-    ],
-    [
-      'sound',
-      'sound is asked for',
-      {},
-      async (view) => {
-        await view.drawn()
-        view.session.handOver('sound')
-      },
-    ],
+    ['sound', 'sound is asked for', {}, missing('sound')],
+    ['talk', 'the person wants to talk', {}, missing('talk')],
   ]
   it.each(cases)('%s: %s', async (reason, _name, options, until) => {
     const view = rig(options)
@@ -405,10 +380,11 @@ describe('to the other transport', () => {
     await flush()
     await until(view)
     await flush()
-    expect(view.events.fallback.mock.calls.map(([said]) => said)).toEqual([reason])
+    expect(view.events.handOver.mock.calls.map(([said]) => said)).toEqual([reason])
     // It does not come back by itself, and leaves no stream behind.
     await flush(120_000)
-    expect(view.events.fallback).toHaveBeenCalledTimes(1)
+    expect(view.events.handOver).toHaveBeenCalledTimes(1)
+    expect(view.events.trouble).not.toHaveBeenCalled()
     expect(view.openStreams()).toEqual([])
   })
 
@@ -420,18 +396,6 @@ describe('to the other transport', () => {
     expect(view.screen.video.hasAttribute('src')).toBe(true)
     view.session.close()
     expect(view.screen.video.hasAttribute('src')).toBe(false)
-  })
-
-  it.each([
-    'not-found',
-    'codec-unsupported',
-    'battery-asleep',
-  ] as const)('not for %s: the other one would say the same', async (reason) => {
-    const view = rig({ onOpen: refuses(reason, false) })
-    view.session.start()
-    await flush(60_000)
-    expect(view.events.fallback).not.toHaveBeenCalled()
-    expect(view.events.state).toHaveBeenLastCalledWith({ state: 'error', reason })
   })
 
   it('not while a camera wakes or is being converted', async () => {
@@ -447,7 +411,7 @@ describe('to the other transport', () => {
     view.session.start()
     await flush(12_000)
     await view.drawn()
-    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
     expect(view.events.state).toHaveBeenCalledWith({ state: 'connecting', waitingFor: 'waking' })
     expect(view.events.drawn.mock.calls[0]?.[0]).toMatchObject({ waitedFor: 'waking' })
   })
@@ -463,5 +427,174 @@ describe('to the other transport', () => {
     await flush()
     expect(view.openStreams()).toEqual([2])
     expect(view.hub.sockets).toHaveLength(1)
+  })
+})
+
+describe('a failure stays here', () => {
+  const said = (view: Rig): readonly LiveViewState[] =>
+    view.events.state.mock.calls.map(([state]) => state)
+  const reasons = (view: Rig): readonly FailureReason[] =>
+    view.events.trouble.mock.calls.map(([{ reason }]) => reason)
+
+  /** Each happens for as long as it lasts, and then the hub is well again. */
+  const cases: readonly [FailureReason, string, (isBad: () => boolean) => RigOptions][] = [
+    [
+      'ticket-refused',
+      'the ticket is refused',
+      (isBad) => ({
+        mint: async () =>
+          isBad() ? { ok: false, why: 'failed', detail: 'no' } : { ok: true, ticket: 't' },
+      }),
+    ],
+    [
+      'ticket-late',
+      'the ticket is late',
+      (isBad) => ({
+        mint: () =>
+          isBad() ? new Promise(() => undefined) : Promise.resolve({ ok: true, ticket: 't' }),
+      }),
+    ],
+    ['no-connection', 'the hub does not answer', (isBad) => ({ answers: () => !isBad() })],
+    [
+      'no-picture',
+      'no picture follows',
+      (isBad) => ({
+        onOpen: (open, socket) => {
+          accepts(open, socket)
+          if (!isBad()) delivers(socket, open.stream)
+        },
+      }),
+    ],
+    [
+      'no-source',
+      'the camera is not there, also when the hub would send the view away',
+      (isBad) => ({
+        onOpen: (open, socket) => {
+          if (isBad()) return refuses('source-unavailable', true)(open, socket)
+          accepts(open, socket)
+          delivers(socket, open.stream)
+        },
+      }),
+    ],
+    [
+      'no-source',
+      'the stream breaks in the hub',
+      (isBad) => ({
+        onOpen: (open, socket) => {
+          accepts(open, socket)
+          if (!isBad()) return delivers(socket, open.stream)
+          socket.say({ t: 'ended', stream: open.stream, reason: 'failed', fallback: true })
+        },
+      }),
+    ],
+  ]
+  it.each(cases)('%s: %s', async (reason, _name, optionsOf) => {
+    let isBad = true
+    const view = rig(optionsOf(() => isBad))
+    view.session.start()
+    await flush(29_000)
+    expect(new Set(reasons(view))).toEqual(new Set([reason]))
+    // The first failure is not worth a word, the next ones are.
+    expect(said(view).slice(0, 3)).toEqual([
+      { state: 'connecting', waitingFor: null },
+      { state: 'connecting', waitingFor: null },
+      { state: 'trying-again', reason, isLong: false },
+    ])
+    await flush(1_500)
+    expect(said(view).at(-1)).toEqual({ state: 'trying-again', reason, isLong: true })
+    // Attempts go on, and their number has a limit: a picture may take 5 s to be missed.
+    await flush(270_000)
+    expect(view.events.trouble.mock.calls.length).toBeGreaterThan(10)
+    expect(view.events.trouble.mock.calls.length).toBeLessThan(20)
+    isBad = false
+    for (let at = 0; at < 35_000 && said(view).at(-1)?.state !== 'playing'; at += 500) {
+      await flush(500)
+      view.screen.draw()
+    }
+    expect(said(view).at(-1)).toEqual({ state: 'playing' })
+    expect(view.events.handOver).not.toHaveBeenCalled()
+  })
+
+  it('is tried again at once, then after 1, 2, 4, 8, 16 and at most 30 seconds', async () => {
+    const view = rig({ onOpen: refuses('source-unavailable') })
+    view.session.start()
+    await flush(150_500)
+    expect(view.events.trouble.mock.calls.map(([{ againInMs }]) => againInMs / 1000)).toEqual([
+      0, 1, 2, 4, 8, 16, 30, 30, 30, 30,
+    ])
+    expect(view.opens()).toHaveLength(10)
+  })
+
+  it('does not wait for the next attempt when the network is back, the page is back or a person asks', async () => {
+    const wakes: readonly ((view: Rig) => void)[] = [
+      ({ session }) => session.tryNow(),
+      ({ session }) => session.reconnect(),
+      ({ session }) => {
+        session.hidden()
+        session.visible()
+      },
+    ]
+    for (const wake of wakes) {
+      const view = rig({ onOpen: refuses('source-unavailable') })
+      view.session.start()
+      await flush(40_000)
+      const before = view.opens().length
+      wake(view)
+      await flush()
+      // At once, and once more: the pauses start from the beginning.
+      expect(view.opens()).toHaveLength(before + 2)
+      view.session.close()
+    }
+  })
+
+  it('says it has been long also when the next attempt is far away', async () => {
+    const view = rig({ onOpen: refuses('source-unavailable') })
+    view.session.start()
+    await flush(29_900)
+    expect(said(view).at(-1)).toMatchObject({ isLong: false })
+    await flush(200)
+    expect(said(view).at(-1)).toMatchObject({ isLong: true })
+    expect(view.events.trouble).toHaveBeenCalledTimes(6)
+  })
+
+  it.each([
+    ['scope', true],
+    ['not-found', true],
+    ['codec-unsupported', true],
+    ['battery-asleep', false],
+  ] as const)('not "%s": it says so and stops', async (reason, isFinal) => {
+    const view = rig({ onOpen: refuses(reason) })
+    view.session.start()
+    await flush(120_000)
+    expect(view.opens()).toHaveLength(1)
+    expect(view.events.trouble).not.toHaveBeenCalled()
+    expect(view.events.handOver).not.toHaveBeenCalled()
+    expect(said(view).at(-1)).toEqual({ state: 'error', reason, isFinal })
+  })
+
+  it('nor a person without the right to a ticket', async () => {
+    const view = rig({ mint: async () => ({ ok: false, why: 'forbidden', detail: 'x' }) })
+    view.session.start()
+    await flush(120_000)
+    expect(said(view).at(-1)).toEqual({ state: 'error', reason: 'scope', isFinal: true })
+    expect(view.events.trouble).not.toHaveBeenCalled()
+  })
+
+  it('of a lost connection: one new one for all the views on it', async () => {
+    const view = rig()
+    view.session.start()
+    await view.drawn()
+    const others = [view.make(), view.make()]
+    for (const other of others) other.start()
+    await flush()
+    expect(view.openStreams()).toHaveLength(3)
+    for (const sockets of [2, 3, 4]) {
+      view.hub.last().drop(1006)
+      await flush(2_000)
+      expect(view.hub.sockets).toHaveLength(sockets)
+      expect(view.openStreams()).toHaveLength(3)
+    }
+    expect(new Set(reasons(view))).toEqual(new Set(['connection-lost']))
+    expect(view.events.handOver).not.toHaveBeenCalled()
   })
 })

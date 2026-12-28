@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ViewSwitch has a large size, 44 px high on a phone
 - A key held down on the button that opens a question no longer answers the question
 - New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, changes quality without going black, and hands over to WebRTC by itself when it cannot go on. Used by the app behind a switch of the Cameras app.
+- New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, and changes quality without going black. Used by the app where it is chosen as the live protocol in the Cameras settings.
+- The live player over the hub's own protocol tries again by itself after a failure, keeping the last picture, and says why; it hands over to WebRTC only for what it does not have yet.
 
 ## [0.1.129] - 2026-12-28
 

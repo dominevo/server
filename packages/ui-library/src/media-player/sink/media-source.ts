@@ -58,11 +58,18 @@ export class DecoderAnswers {
   }
 
   /**
-   * Whether the "no" is a decoder that broke, not the word of the device: another player may still
-   * show it. Without a codec: whether any did.
+   * The hub has nothing else for this codec: what broke once is tried again. Without a codec: all
+   * that did. @returns whether there was any; otherwise the "no" is the word of the device.
    */
-  broke(codecString: string | undefined): boolean {
-    return codecString === undefined ? this.broken.size > 0 : this.broken.has(codecString)
+  forgive(codecString: string | undefined): boolean {
+    const forgiven = codecString === undefined ? [...this.broken] : [codecString]
+    return (
+      forgiven.filter((codec) => {
+        if (!this.broken.delete(codec)) return false
+        this.answers.delete(codec)
+        return true
+      }).length > 0
+    )
   }
 
   get accept(): { yes: string[]; no: string[] } {

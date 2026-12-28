@@ -91,7 +91,11 @@ export function rig(options: RigOptions = {}): Rig {
   })
   const mintTicket = options.mint ?? (async (): Promise<Ticket> => ({ ok: true, ticket: 't' }))
   const link = new HubLink(
-    { mintTicket, dialerOf: () => (options.dials === false ? null : hub.dial) },
+    {
+      mintTicket,
+      dialerOf: () => (options.dials === false ? null : hub.dial),
+      random: () => 0,
+    },
     HUB,
   )
   const screen: FakeScreen = fakeScreen(options.canPlay)
@@ -100,7 +104,9 @@ export function rig(options: RigOptions = {}): Rig {
     served: vi.fn<LiveSessionEvents['served']>(),
     drawn: vi.fn<LiveSessionEvents['drawn']>(),
     climbed: vi.fn<LiveSessionEvents['climbed']>(),
-    fallback: vi.fn<LiveSessionEvents['fallback']>(),
+    trouble: vi.fn<LiveSessionEvents['trouble']>(),
+    blanked: vi.fn<LiveSessionEvents['blanked']>(),
+    handOver: vi.fn<LiveSessionEvents['handOver']>(),
   }
   const measureLink = vi.fn(async () => mbps)
   const make = (): LiveSession =>
@@ -113,6 +119,7 @@ export function rig(options: RigOptions = {}): Rig {
       measureLink,
       surfacePx: () => 1_179,
       events,
+      random: () => 0,
     })
   const session = make()
   const opens = (): readonly Open[] => hub.sockets.flatMap((socket) => socket.said('open'))
