@@ -52,7 +52,8 @@ function partOf(words: readonly string[]): Part {
 const withoutAndOf = (asked: string, names: readonly string[]): string =>
   names
     .map(normalizeSearchText)
-    .filter((name) => AND.test(name))
+    // Called "E" and nothing else, it is the word itself.
+    .filter((name) => name.split(AND).filter((part) => part.trim() !== '').length > 1)
     .reduce(
       (text, name) => text.replaceAll(name, name.split(AND).join(' ')),
       normalizeSearchText(asked),

@@ -17,7 +17,9 @@ export interface Look {
 
 export interface Looked {
   readonly looks: readonly Look[]
-  /** The room every one of them is in, when one was named and the sentence joins two kinds. */
+  /** What is in the room that was said, or in the home. */
+  readonly there: Devices
+  /** The room that was said. */
   readonly place: string | null
   readonly hint: string | null
   /** The covers there are, when two kinds stand together and nothing says which is meant. */
@@ -57,6 +59,7 @@ export async function wayInMeant(ports: ChangePorts, all: Devices, name: string)
   })
 }
 
+/** The covers are looked for in the room that was said, and nowhere else. */
 export async function coversLooked(
   ports: ChangePorts,
   all: Devices,
@@ -64,29 +67,39 @@ export async function coversLooked(
   room: string | undefined,
 ): Promise<Looked> {
   const every = saysAll(name)
-  const whole = devicesFor(all, { name, room, every })
+  const here = room === undefined ? null : devicesFor(all, { room })
+  const nothing = { looks: [], place: here?.place ?? null, unclear: null, dropped: [] }
+  if (here?.missed) return { ...nothing, there: [], hint: here.hint }
+  const there = here?.devices ?? all
+  const whole = devicesFor(there, { name, every })
+  // Only one thing has that name in the whole home: the room was said wrong.
+  const isCalledSo = (device: KnownDevice): boolean => isCalled(device.name, name)
+  const exact = every || whole.devices.length > 0 ? [] : all.filter(isCover).filter(isCalledSo)
+  if (here !== null && exact.length === 1) {
+    const hint = `Not in ${here.place}: this is what has that name in the home.`
+    return { ...nothing, there, looks: [{ ask: name, devices: exact }], hint }
+  }
   const said = coversSaid(
     name,
     all.flatMap((device) => [device.name, device.room ?? '']),
   )
-  const one = { looks: [{ ask: name, devices: whole.devices }], place: null, hint: whole.hint }
-  const isNamed = whole.devices.some((device) => isCalled(device.name, name))
-  if (said === null || isNamed) return { ...one, unclear: null, dropped: [] }
+  const one = {
+    ...nothing,
+    there,
+    looks: [{ ask: name, devices: whole.devices }],
+    hint: whole.hint,
+  }
+  if (said === null || whole.devices.some(isCalledSo)) return one
   if (said.asks.length === 1) {
     const { apart } = said
-    if (apart === null) return { ...one, unclear: null, dropped: [] }
+    if (apart === null) return one
     const dropped = whole.devices.filter(
       (device) => isCover(device) && !isExplained(device, name, apart),
     )
     const devices = whole.devices.filter((device) => !dropped.includes(device))
-    const there = room === undefined ? all : devicesFor(all, { room }).devices
     const unclear = devices.length === 0 ? there.filter(isCover) : null
     return { ...one, looks: [{ ask: name, devices }], unclear, dropped }
   }
-  // Each kind in the room that was said: one of another room is not what was asked beside it.
-  const here = room === undefined ? null : devicesFor(all, { room })
-  if (here?.missed) return { ...one, looks: [], hint: here.hint, unclear: null, dropped: [] }
-  const there = here?.devices ?? all
   const looks = await Promise.all(
     said.asks.map(async (ask): Promise<Look> => {
       const found = devicesFor(there, { name: ask, every }).devices
@@ -94,7 +107,7 @@ export async function coversLooked(
       return { ask, devices: [...found, ...wayIn.filter((device) => !found.includes(device))] }
     }),
   )
-  return { looks, place: here?.place ?? null, hint: null, unclear: null, dropped: [] }
+  return { ...nothing, there, looks, hint: null }
 }
 
 /** Which of the kinds that were said is not there. */
@@ -106,6 +119,10 @@ export function notThere(asks: readonly string[], place: string | null): string 
     : `Not in ${place}: ${which}. Say so.`
 }
 
-/** The covers of a home, for whoever has to say which is meant. */
-export const coversThere = (devices: Devices): string =>
-  `The covers are: ${knownNames(devices.filter(isCover).map(({ name }) => name))}.`
+/** The covers of the room, or of the home when it has none: for whoever has to say which is meant. */
+export function coversThere(there: Devices, all: Devices): string {
+  const covers = (there.some(isCover) ? there : all).filter(isCover)
+  return covers.length === 0
+    ? 'There is no cover.'
+    : `The covers are: ${knownNames(covers.map(({ name }) => name))}.`
+}

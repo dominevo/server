@@ -644,6 +644,72 @@ describe('a word for a kind of cover', () => {
     }
   })
 
+  describe('one kind in a room', () => {
+    const HOME = [
+      cover(63, 'Nord', DeviceRole.CoverCurtain, 'a-kitchen'),
+      cover(61, 'Est', DeviceRole.CoverBlind),
+      cover(82, 'Ovest', DeviceRole.CoverShutter),
+    ]
+
+    it.each([
+      'tutte le tapparelle',
+      'le tapparelle',
+      'all blinds',
+      'tapparella est',
+    ])('%j moves none of another room, and names what the room has', async (name) => {
+      const answer = await close(name, HOME, 'Cucina')
+      expect(answer).toMatchObject({
+        reason: 'not_found',
+        hint: expect.stringMatching(/Not in Cucina: .*The covers are: Nord\./),
+      })
+    })
+
+    it('names those of the home when the room has none', async () => {
+      const lamp = device(1, 'Luce tavolo', DeviceType.Light, 'a-garage')
+      expect(await close('le tapparelle', [...HOME, lamp], 'Garage')).toMatchObject({
+        reason: 'not_found',
+        hint: expect.stringMatching(/Not in Garage: .*Nord, Est, Ovest/),
+      })
+    })
+
+    it('takes those of the room', async () => {
+      const here = cover(88, 'Lato', null, 'a-kitchen')
+      expect(shown(await close('tutte le tende', HOME, 'Cucina'))).toEqual(['Nord'])
+      expect(shown(await close('lato', [...HOME, here], 'Cucina'))).toEqual(['Lato'])
+    })
+
+    it('takes the one cover with the exact name from another room, and says so', async () => {
+      const answer = await close('est', HOME, 'Cucina')
+      expect(shown(answer)).toEqual(['Est'])
+      expect(answer).toMatchObject({ hint: expect.stringContaining('Not in Cucina') })
+      const two = [...HOME, cover(89, 'Est', DeviceRole.CoverBlind, 'a-garden')]
+      expect(why(await close('est', two, 'Cucina'))).toBe('not_found')
+    })
+
+    it('a lamp is still found in another room by its name', async () => {
+      const answer = await world().ann.power({ on: false, name: 'luce tavolo', room: 'soggiorno' })
+      expect(shown(answer)).toEqual(['Luce tavolo'])
+    })
+  })
+
+  it('names a cover that was left out once', async () => {
+    const answer = await close('le tende e le tapparelle', [
+      cover(90, 'Tenda sala', DeviceRole.CoverCurtain),
+      cover(91, 'Vorhang ovest', null),
+      cover(61, 'Est', DeviceRole.CoverBlind),
+    ])
+    expect(shown(answer).toSorted()).toEqual(['Est', 'Tenda sala'])
+    expect(answer).toMatchObject({
+      hint: 'Left out, it is not known what kind of cover it is: Vorhang ovest. Say so.',
+    })
+  })
+
+  it('asks which cover is meant without a word on kinds when one was a place', async () => {
+    const answer = await close('tapparelle finestra', [cover(61, 'Est', DeviceRole.CoverBlind)])
+    expect(answer).toMatchObject({ reason: 'which_one', hint: expect.stringContaining('Est') })
+    expect(answer).not.toMatchObject({ hint: expect.stringContaining('Two kinds') })
+  })
+
   describe('two kinds at once', () => {
     const BOTH = [
       cover(63, 'Nord', DeviceRole.CoverCurtain, 'a-kitchen'),
@@ -691,6 +757,12 @@ describe('a word for a kind of cover', () => {
       expect(shown(answer).toSorted()).toEqual(['Est', 'Nord', 'Tapparella e tenda'])
       const one = await ann.cover({ position: 0, name: 'tapparella e tenda' })
       expect(shown(one)).toEqual(['Tapparella e tenda'])
+    })
+
+    it('a device called with a joiner alone does not join the kinds', async () => {
+      const devices = [...BOTH, cover(93, 'E', DeviceRole.CoverAwning)]
+      const answer = await close('tutte le tapparelle e le tende da sole', devices)
+      expect(shown(answer).toSorted()).toEqual(['E', 'Est', 'Ovest'])
     })
 
     it('without an "and" asks back with what there is, and guesses none', async () => {

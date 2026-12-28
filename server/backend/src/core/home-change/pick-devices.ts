@@ -157,14 +157,21 @@ async function lookedFor(
 ): Promise<Looked> {
   if (of.covers && name !== undefined) return coversLooked(ports, all, name, room)
   const { devices, hint } = devicesFor(all, { name, room })
-  return { looks: [{ ask: name ?? '', devices }], place: null, hint, unclear: null, dropped: [] }
+  return {
+    looks: [{ ask: name ?? '', devices }],
+    there: devices,
+    place: null,
+    hint,
+    unclear: null,
+    dropped: [],
+  }
 }
 
 /** Nothing was found: by hand, asked back or not there, and what there is instead. */
 async function nothingFor(
   ports: ChangePorts,
   all: readonly KnownDevice[],
-  { looks, place, hint, unclear }: Looked,
+  { looks, there, place, hint, unclear }: Looked,
   name: string,
   of: ChangeOf,
 ): Promise<NotProposed> {
@@ -173,12 +180,12 @@ async function nothingFor(
   if (unclear !== null && unclear.length > 0) {
     return notProposed(
       'which_one',
-      `Two kinds of cover were said and it is not clear which is meant. Ask. ${coversThere(unclear)}`,
+      `It is not clear which cover is meant. Ask. ${coversThere(unclear, all)}`,
     )
   }
-  if (looks.length > 1) {
+  if (looks.length > 1 || (looks.length === 1 && place !== null)) {
     const asks = looks.map(({ ask }) => ask)
-    return notProposed('not_found', `${notThere(asks, place)} ${coversThere(all)}`)
+    return notProposed('not_found', `${notThere(asks, place)} ${coversThere(there, all)}`)
   }
   return notProposed('not_found', hint ?? `There is no ${of.what}.`)
 }
@@ -199,7 +206,9 @@ export async function pickDevices(
   const which = meantBy(asked.looks, facts, name, of)
   if ('status' in which) return which
   const { meant, unsure, otherKind, absent } = which
-  const more = [...which.more, ...asked.dropped]
+  const more = [...which.more, ...asked.dropped].filter(
+    (device) => !unsure.includes(device) && !otherKind.includes(device),
+  )
   const { ofRoom } = of
   const ours = meant.filter(
     ({ id }) =>
