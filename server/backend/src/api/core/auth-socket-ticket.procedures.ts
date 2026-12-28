@@ -7,13 +7,18 @@
  * and the caller must pass its `access`, share and feature check. Only then
  * does the store mint a one-shot ticket bound to the caller and that route.
  * Generic for any addon socket route; nothing here names an addon.
+ *
+ * `auth.openMediaChannel({ addonId, prefix, ticket, offer })` spends such a ticket on a WebRTC data
+ * channel to the same plane, for an address where an encrypted socket cannot open (planning#1368).
+ * Every check is the door's (`media-channel-door.ts`); here its refusals get their codes.
  */
 import type { DataPlaneRegistry } from '@dominevo/server/system'
-import type { IScopedLogger } from '@dominevo/types'
+import { type IScopedLogger, MEDIA_CHANNEL_OFFER_MAX_CHARS } from '@dominevo/types'
 import { z } from 'zod'
 import { authorizeAddonBearer } from '../../auth/addon-route-auth.js'
 import type { Principal } from '../../auth/credential-verifier.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
+import type { MediaChannelDoor, MediaChannelRefusal } from '../data-plane/media-channel-door.js'
 import type { AuthenticatedAgent } from '../trpc/trpc.context.js'
 import { protectedProcedure } from '../trpc/trpc.middleware.js'
 import { trpcUserError } from '../trpc/user-error.js'
@@ -22,6 +27,8 @@ export interface SocketTicketProcedureDeps {
   readonly tickets: SocketTicketStore | null
   readonly registry: Pick<DataPlaneRegistry, 'match'> | null
   readonly logger?: IScopedLogger
+  /** `null`: this hub opens no data channel. */
+  readonly mediaChannel?: MediaChannelDoor | null
 }
 
 const MintSocketTicketInput = z.object({
@@ -34,6 +41,72 @@ const MintSocketTicketOutput = z.object({
   /** Epoch milliseconds. */
   expiresAt: z.number(),
 })
+
+const OpenMediaChannelInput = MintSocketTicketInput.extend({
+  ticket: z.string().min(1).max(200),
+  /** The SDP offer of one data channel. Its addresses are not read. */
+  offer: z.string().min(1).max(MEDIA_CHANNEL_OFFER_MAX_CHARS),
+})
+
+const OpenMediaChannelOutput = z.object({
+  /** The SDP answer, with every address of the hub in it: no candidate follows. */
+  answer: z.string(),
+})
+
+interface RefusalText {
+  readonly trpc:
+    | 'BAD_REQUEST'
+    | 'FORBIDDEN'
+    | 'NOT_FOUND'
+    | 'TOO_MANY_REQUESTS'
+    | 'SERVICE_UNAVAILABLE'
+  readonly code: string
+  readonly text: string
+}
+
+/** Never `UNAUTHORIZED`: the caller is signed in, and a client may sign out on it. */
+const CHANNEL_REFUSALS: Readonly<Record<MediaChannelRefusal, RefusalText>> = {
+  address: {
+    trpc: 'FORBIDDEN',
+    code: 'auth.media-channel-address',
+    text: 'This connection is only offered at home and on the mesh network',
+  },
+  'not-offered': {
+    trpc: 'NOT_FOUND',
+    code: 'auth.media-channel-not-offered',
+    text: 'This connection is not offered here',
+  },
+  ticket: {
+    trpc: 'BAD_REQUEST',
+    code: 'auth.media-channel-ticket',
+    text: 'The ticket is not valid any more',
+  },
+  offer: {
+    trpc: 'BAD_REQUEST',
+    code: 'auth.media-channel-offer',
+    text: 'The offer is not one of a data channel',
+  },
+  refused: {
+    trpc: 'FORBIDDEN',
+    code: 'auth.media-channel-refused',
+    text: 'This session may not open that connection',
+  },
+  busy: {
+    trpc: 'TOO_MANY_REQUESTS',
+    code: 'auth.media-channel-busy',
+    text: 'There are too many connections open',
+  },
+  unavailable: {
+    trpc: 'SERVICE_UNAVAILABLE',
+    code: 'auth.media-channel-unavailable',
+    text: 'The connection cannot be opened now',
+  },
+}
+
+function channelRefusal(reason: MediaChannelRefusal): ReturnType<typeof trpcUserError> {
+  const { trpc, code, text } = CHANNEL_REFUSALS[reason]
+  return trpcUserError(trpc, code, undefined, text)
+}
 
 /** The caller as the upgrade's verifier would have seen it; `null` when the request carries no credential row. */
 function principalOfAgent(user: AuthenticatedAgent): Principal | null {
@@ -108,6 +181,19 @@ export function createSocketTicketProcedures(deps: SocketTicketProcedureDeps) {
           }
         }
         return deps.tickets.mint(principal, { addonId: input.addonId, prefix: endpoint.prefix })
+      }),
+
+    /** Spends a ticket of the caller on a data channel, at home or on the mesh. */
+    openMediaChannel: protectedProcedure
+      .input(OpenMediaChannelInput)
+      .output(OpenMediaChannelOutput)
+      .mutation(async ({ ctx, input }) => {
+        if (!deps.mediaChannel) throw channelRefusal('not-offered')
+        const principal = principalOfAgent(ctx.user)
+        if (principal === null) throw channelRefusal('refused')
+        const opened = await deps.mediaChannel({ ...input, principal, request: ctx.req })
+        if (!opened.ok) throw channelRefusal(opened.reason)
+        return { answer: opened.answer }
       }),
   }
 }

@@ -18,6 +18,8 @@ interface ChainLink {
 const SESSION = 'packages/addon-pipeline/src/stream-broker/media-session/media-session.ts'
 const SOCKET = 'packages/addon-pipeline/src/stream-broker/media-socket'
 const UPGRADE = 'server/backend/src/api/data-plane/addon-ws-upgrade.ts'
+const CHANNEL = 'server/backend/src/api/data-plane/media-channel-door.ts'
+const CHANNEL_PLANE = 'packages/addon-pipeline/src/stream-broker/media-channel/channel-door.ts'
 const MAIN = 'server/backend/src/main.ts'
 
 export const MANY_CAMERA_CHAIN: readonly ChainLink[] = [
@@ -59,6 +61,31 @@ export const MANY_CAMERA_CHAIN: readonly ChainLink[] = [
     wants:
       /\bconnections\.follow\(\{[\s\S]*?= followMediaConnection\([^)]*\)\s+if \(drop === null\) \{\s+refuse\([^\n]*\n\s+return\n/,
     lost: 'a connection is let in that is not followed, so nothing reviews it',
+  },
+  // The same plane over a data channel (D1310): the same admission, behind a question of its own.
+  {
+    file: CHANNEL,
+    wants:
+      /if \(!isHomeOrMeshCaller\(request\.request, deps\.network\)\) \{\s+return refuse\([\s\S]*?tickets\.redeem\(/,
+    lost: 'a data channel is not refused to a caller who is not known to be at home, before the ticket is read',
+  },
+  {
+    file: CHANNEL,
+    wants:
+      /if \(!redeemed\.ok\) return refuse\([^\n]*\n\s+if \(!isSamePerson\(redeemed\.principal, principal\)\) return refuse\([\s\S]*?\n\s+if \(!\(await mayPass\(request, endpoint\)\)\) return refuse\(/,
+    lost: 'a data channel opens without a ticket of the caller, or past the access of the route',
+  },
+  {
+    file: CHANNEL,
+    wants:
+      /connections\.admit\(principal\)\s+if \(!admission\.ok\) return refuse\([\s\S]*?\[MEDIA_REACH_HEADER\]: admission\.stamp[\s\S]*?connections\.follow\(\{[\s\S]*?if \(drop === null\) \{[\s\S]*?return refuse\([\s\S]*?upstream\.send\(/,
+    lost: 'a data channel is opened that is not admitted, stamped or followed',
+  },
+  {
+    file: CHANNEL_PLANE,
+    wants:
+      /const caller = callerOf\(req\)\s+if \(caller === null\) return refuse\([\s\S]*?connections\.reserve\(caller\)/,
+    lost: 'the plane answers an offer that the hub did not stamp',
   },
   {
     file: MAIN,

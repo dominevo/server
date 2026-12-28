@@ -58,6 +58,7 @@ const AUTHENTICATED_CORE_ROUTES: readonly string[] = [
   'auth.reauthenticate',
   'auth.mintToken',
   'auth.mintSocketTicket',
+  'auth.openMediaChannel',
   'auth.listTokens',
   'auth.extendToken',
   'auth.revokeToken',

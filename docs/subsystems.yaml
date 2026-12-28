@@ -224,6 +224,7 @@
     - packages/addon-pipeline/src/stream-broker/derived/**
     - packages/addon-pipeline/src/stream-broker/stream-broker/**
     - packages/addon-pipeline/src/stream-broker/media-session/**
+    - packages/addon-pipeline/src/stream-broker/media-channel/**
     - packages/addon-pipeline/src/stream-broker/widgets/**
     - packages/addon-static-turn/**
     - packages/werift-turn-fix/**

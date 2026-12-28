@@ -83,6 +83,7 @@ import { CliApprovalService } from '../../core/auth/cli-approval.service.js'
 import { createCliLoginProcedures } from './auth-cli-login.procedures.js'
 import { createSocketTicketProcedures } from './auth-socket-ticket.procedures.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
+import type { MediaChannelDoor } from '../data-plane/media-channel-door.js'
 import { createSignInApprovalProcedures } from './auth-signin-approval.procedures.js'
 import { SignInApprovals } from '../../auth/signin-approvals.js'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service.js'
@@ -167,6 +168,8 @@ export interface AuthRouterOptions {
   readonly socketTickets?: SocketTicketStore | null
   /** The data-plane routes a socket ticket is minted for. */
   readonly dataPlaneRegistry?: Pick<DataPlaneRegistry, 'match'> | null
+  /** The data channel to a media plane (planning#1368). Absent: `openMediaChannel` refuses. */
+  readonly mediaChannel?: MediaChannelDoor | null
   /** Pending terminal sign-ins (D988). Override in specs for a controllable clock. */
   readonly cliApprovals?: CliApprovalService
   /** The hub's id and version for `getHubAddresses`; absent: both answer null. */
@@ -1785,6 +1788,7 @@ export function createAuthRouter(
     ...createSocketTicketProcedures({
       tickets: options.socketTickets ?? null,
       registry: options.dataPlaneRegistry ?? null,
+      mediaChannel: options.mediaChannel ?? null,
       ...(options.logger !== undefined ? { logger: options.logger } : {}),
     }),
 

@@ -29,6 +29,7 @@ import type {
 } from '@dominevo/server/system'
 import type { PersonTickets } from '../../auth/person-tickets.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
+import type { MediaChannelDoor } from '../data-plane/media-channel-door.js'
 import { createPendingChanges } from '../../core/home-change/pending-changes.js'
 import { createHomeReadProvider } from '../../core/home-read/home-read.provider.js'
 import type { HomeReads } from '../../core/home-read/ports.js'
@@ -141,6 +142,8 @@ export interface RouterServices {
   personTickets?: PersonTickets
   /** The data-plane routes `auth.mintSocketTicket` checks a ticket against. */
   dataPlaneRegistry?: Pick<DataPlaneRegistry, 'match'>
+  /** What `auth.openMediaChannel` opens a data channel with (planning#1368). */
+  mediaChannel?: MediaChannelDoor
   /** The login-session table the auth router's mint opens sessions in. */
   sessionBacking?: () => SessionBacking | null
   configService: ConfigService
@@ -700,6 +703,7 @@ function buildCapabilityRouters(
         }),
         socketTickets: services.socketTickets ?? null,
         dataPlaneRegistry: services.dataPlaneRegistry ?? null,
+        mediaChannel: services.mediaChannel ?? null,
         logger: services.loggingService.createLogger('auth'),
       },
     ),

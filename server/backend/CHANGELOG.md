@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - API routes for AI abilities, ability tests and personal model choices
+- An app at home or on the mesh network can open the live connection over an encrypted data channel where a secure WebSocket cannot open
 
 ## [0.1.245] - 2026-12-28
 

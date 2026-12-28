@@ -109,6 +109,7 @@ import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.j
 import { personDeviceReachOf } from './auth/person-device-reach.js'
 import { createPersonTickets } from './auth/person-tickets.js'
 import { createSocketTicketStore } from './auth/socket-ticket-store.js'
+import { createMediaChannelDoor } from './api/data-plane/media-channel-door.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
@@ -740,6 +741,14 @@ async function bootstrap() {
   const dataPlaneRegistry = new DataPlaneRegistry()
   // One-shot tickets for a web client off the hub's origin to open an addon socket (planning#1247).
   const socketTickets = createSocketTicketStore()
+  // The router is built before what judges open connections: until then the door says "not now".
+  let openMediaConnections: OpenMediaConnections | null = null
+  const mediaChannel = createMediaChannelDoor({
+    registry: dataPlaneRegistry,
+    tickets: socketTickets,
+    connections: () => openMediaConnections,
+    logger: loggingService.createLogger('media-channel'),
+  })
   // What lets an addon read as the person it is answering, while it answers (planning#1665).
   const personTickets = createPersonTickets()
 
@@ -1046,6 +1055,7 @@ async function bootstrap() {
       handoffCodeService,
       signInApprovals,
       socketTickets,
+      mediaChannel,
       personTickets,
       dataPlaneRegistry,
       externalLinkIntents,
@@ -1872,6 +1882,7 @@ async function bootstrap() {
       sessions: sessionConnections,
       logger: mediaReviewLogger,
     })
+    openMediaConnections = mediaConnections
     const openMedia = getOpenMediaReview()
     openMedia.setLogger(mediaReviewLogger)
     const mediaReviewTimer = setInterval(() => {

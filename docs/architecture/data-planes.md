@@ -539,9 +539,11 @@ is a `LiveOpener`. The media sockets below use it. What it enforces:
 **The media sockets** (`stream-broker/media-socket/`,
 [D1292](../decisions/adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md))
 are the first plane on it: `/addon/stream-broker/live-ws`, one connection per person and hub, many
-cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds nothing.
+cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds nothing. On an
+address without TLS the same plane is reached over a data channel (below), under the same switch,
+the same limits and the same review.
 
-- **The way in.** Only on the TLS listener; the plain one answers 426 `insecure-address` before the
+- **The way in of a socket.** Only on the TLS listener; the plain one answers 426 `insecure-address` before the
   ticket is read. The hub picks the credential by origin and stamps three lists on the request:
   whose live picture, recordings and clips this person may watch. `mediaReach` on the plane asks
   for all of this, and `server/backend/src/auth/open-media-connections.ts` does it.
@@ -562,6 +564,51 @@ cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds 
 - **A source on another node is shared with WebRTC** and is let go when nobody uses it
   (`stream-broker/remote-source-use.ts`): no consumer, no WebRTC session on it, and none being
   opened. Demand alone does not tell: a WebRTC session that plays a clip has none.
+
+**The same plane over one WebRTC data channel** (`stream-broker/media-channel/`,
+[D1310](../decisions/adr-1310-the-live-protocol-also-runs-on-a-data-channel-that-only-a-checked-caller-at-home-or-on-the-mesh-can-open.md)),
+for `http://` addresses at home and on the mesh. No media track, no STUN, no TURN. Every message is
+the same as on the socket, from `hello` on.
+
+The contract for an app:
+
+1. Make one `RTCPeerConnection({ iceServers: [] })` and on it one channel,
+   `createDataChannel('dominevo.media.v1', { ordered: true })`, with `binaryType = 'arraybuffer'`.
+   The label is `MEDIA_SUBPROTOCOL`. Give no `maxRetransmits` and no `maxPacketLifeTime`.
+2. At the same time call `auth.mintSocketTicket(MEDIA_SOCKET_ROUTE)` and `createOffer()` with
+   `setLocalDescription()`. Do not wait for addresses: the hub does not read them. A `.local` name or
+   no address at all is fine.
+3. Call `auth.openMediaChannel({ ...MEDIA_SOCKET_ROUTE, ticket, offer })` with the SDP text, 8192
+   characters at most. It gives `{ answer }`: the SDP text of the answer, whole. No address follows it.
+4. `setRemoteDescription({ type: 'answer', sdp: answer })`. When the channel opens, say `hello`. The
+   hub waits 10 s for the channel and 10 s for the `hello`.
+5. Keep the connection while the app is in front, and open cameras on it. To leave: `bye`, then
+   `channel.close()`, then `close()` on the connection. Without the second one the hub notices only
+   after 15 to 30 s.
+
+There is no close code. **`bye` says why the connection ends** (`access-changed`: connect again;
+`signed-out`: do not); a channel that closes without a `bye` was lost: connect again. Send no message
+over 64 KB, and no second channel.
+
+| `data.i18n.code` of a refusal | What it means | What the app does |
+| --- | --- | --- |
+| `auth.media-channel-address` (403) | Not known to be at home or on the mesh: the internet, or through a proxy | WebRTC. Not again on this address |
+| `auth.media-channel-not-offered` (404) | Switched off, or a hub without it (an older hub has no such method) | WebRTC. Not again until the app connects to the hub again |
+| `auth.media-channel-ticket` (400) | Used, older than 30 s, or of another sign-in. Every call spends its ticket, unless the refusal was `address` | A new ticket and one more try, then WebRTC |
+| `auth.media-channel-offer` (400) | Not the offer of one data channel | WebRTC, and report it |
+| `auth.media-channel-refused` (403) | This credential may not open the plane | WebRTC |
+| `auth.media-channel-busy` (429) | 2 set-ups of this person or 16 in total are not open yet, no place is left, or 60 offers in a minute | WebRTC now, again after 30 s |
+| `auth.media-channel-unavailable` (503) | The hub cannot answer now: it starts, or has no address at home | WebRTC now, again after 30 s |
+
+No channel 3 s after the answer: close the connection and use WebRTC. The hub then has an address
+that this device does not reach. On an `https://` address use the socket first.
+
+On the hub's side: six values are taken from the offer and a description is made from them; the answer
+has at most 8 addresses, home and mesh; a question that is not signed with the password of the answer
+is not answered; the other end must have the certificate of the offer. The hub's call to the addon
+stays open as long as the connection. A connection leaves the lines `media connection opened` and
+`media session ended` with `carrier: data-channel`, one that never opened `media channel not opened`.
+`scripts/bench-media-channel.mts` measures it.
 
 **A live picture the device cannot take is converted, the same way on both transports**
 ([D1293](../decisions/adr-1293-a-live-picture-a-device-cannot-take-is-converted-the-same-way-on-every-transport-and-starts-reduced-while-detection-is-slow.md)).
@@ -1112,10 +1159,12 @@ that route (`auth/socket-ticket-store.ts`); the upgrade redeems `?ticket=` in
 place of the bearer and strips it before the addon sees the URL.
 
 From origin `null` (a local file) only a ticket counts, on every addon socket. An endpoint that
-serves many cameras on one socket declares `mediaReach: { end }`
+serves many cameras on one socket declares `mediaReach: { end, offer? }`
 ([D1292](../decisions/adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md)):
 TLS only, a ticket only from another origin, the cameras of the caller stamped on the request
-(`mediaConnectionStampOf`), and `end(connectionId, reason)` called when the hub ends it.
+(`mediaConnectionStampOf`), and `end(connectionId, reason)` called when the hub ends it. With `offer`
+it also takes a WebRTC data channel, stamped the same way: `auth.openMediaChannel` hands the offer over
+(`packages/system/src/http/offer-upstream-connection.ts`).
 
 An endpoint that serves HTML for the hub's own pages to frame sets
 `frameable: true`: a data-plane reply bypasses the D425 frame policy, so the
