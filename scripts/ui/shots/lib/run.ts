@@ -20,8 +20,8 @@ import {
 
 const HARNESS = path.resolve(import.meta.dirname, '..', 'harness')
 /** One minute after the fixtures' NOW (`fixtures/_time.ts`). */
-const FROZEN_CLOCK = Date.UTC(2026, 9, 9, 9, 31)
-const FIRST_LOAD_TIMEOUT_MS = 180_000
+export const FROZEN_CLOCK = Date.UTC(2026, 9, 9, 9, 31)
+export const FIRST_LOAD_TIMEOUT_MS = 180_000
 const LOAD_TIMEOUT_MS = 60_000
 const STICKY_SETTLE_MS = 250
 
@@ -50,7 +50,7 @@ export function commitOf(root: string): string {
   }
 }
 
-function harnessUrl(
+export function harnessUrl(
   port: number,
   route: string,
   fixtures: ShotsArgs['fixtures'],
@@ -217,12 +217,11 @@ function freePort(): Promise<number> {
   })
 }
 
-export async function runShots(
-  args: ShotsArgs,
-  root: string,
-  log: (line: string) => void,
-): Promise<RunResult> {
-  const before = args.compare === null ? null : readBefore(args.compare)
+/** The harness served on a port of its own with a browser beside it, for as long as `use` runs. */
+export async function withHarness<T>(
+  wantedPort: number,
+  use: (browser: Browser, port: number) => Promise<T>,
+): Promise<T> {
   const { chromium } = await import('playwright')
   if (!fs.existsSync(chromium.executablePath())) throw new Error(INSTALL_HINT)
   const { createServer } = await import('vite')
@@ -230,7 +229,7 @@ export async function runShots(
   // `node_modules` through a symlink) re-optimising one shared directory
   // deleted each other's chunks, and the page failed with "Failed to fetch
   // dynamically imported module" after minutes.
-  const port = args.port === 0 ? await freePort() : args.port
+  const port = wantedPort === 0 ? await freePort() : wantedPort
   const cacheDir = path.join(os.tmpdir(), `ui-shots-vite-${process.pid}-${Date.now()}`)
   const server = await createServer({
     configFile: path.join(HARNESS, 'vite.config.ts'),
@@ -238,15 +237,30 @@ export async function runShots(
     server: { port },
   })
   await server.listen()
-  const bound: ShotsArgs = { ...args, port }
   // Transform the entry and wait for the dependency optimiser BEFORE the first
   // navigation, so the browser never races a re-optimise reload.
   await server.warmupRequest('/main.tsx')
   await server.environments.client.waitForRequestsIdle()
   const browser = await chromium.launch()
-  clearRun(args.out)
-  const shots: ShotRecord[] = []
   try {
+    return await use(browser, port)
+  } finally {
+    await browser.close()
+    await server.close()
+    fs.rmSync(cacheDir, { recursive: true, force: true })
+  }
+}
+
+export async function runShots(
+  args: ShotsArgs,
+  root: string,
+  log: (line: string) => void,
+): Promise<RunResult> {
+  const before = args.compare === null ? null : readBefore(args.compare)
+  const shots = await withHarness(args.port, async (browser, port) => {
+    const bound: ShotsArgs = { ...args, port }
+    clearRun(args.out)
+    const taken: ShotRecord[] = []
     let first = true
     for (const route of args.routes) {
       for (const viewport of args.viewports) {
@@ -257,15 +271,12 @@ export async function runShots(
           log(
             `  ${route} ${viewport.name} ${theme}: overflow doc=${m.overflowDoc} main=${m.overflowMain ?? '—'} wide=${m.wide.length} sticky=${m.sticky.measured ? `${m.sticky.pinned}/${m.sticky.total}` : 'n/a'}${s.missingFixtures.length > 0 ? ` missing=${s.missingFixtures.join(',')}` : ''}${s.pageErrors.length > 0 ? ` errors=${s.pageErrors.length}` : ''}`,
           )
-          shots.push(s)
+          taken.push(s)
         }
       }
     }
-  } finally {
-    await browser.close()
-    await server.close()
-    fs.rmSync(cacheDir, { recursive: true, force: true })
-  }
+    return taken
+  })
   const report: ShotsReport = {
     label: args.label,
     createdAt: new Date().toISOString(),

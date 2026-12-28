@@ -260,8 +260,10 @@ const ROOMS = {
   containers: [],
 }
 
+/** The pages with rooms on them: that of the rooms, and that of every widget. */
+const ROOM_PAGES: ReadonlySet<string | null> = new Set(['rooms', 'catalogue'])
 const isRooms = (): boolean =>
-  new URLSearchParams(window.location.search).get('dashboards') === 'rooms'
+  ROOM_PAGES.has(new URLSearchParams(window.location.search).get('dashboards'))
 
 /** Who is of the house; the other pages ask for no such list. */
 const household = (): object | null =>

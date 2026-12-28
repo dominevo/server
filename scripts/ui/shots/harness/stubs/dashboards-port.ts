@@ -22,11 +22,14 @@ import type {
   DashboardUpdateAnswer,
 } from '@admin/dashboards/data/port'
 import { HubNotConnectedError } from '@dominevo/sdk'
+import { dashboardEntries } from '../../../../design/catalogue/dashboard-entries'
+import { catalogueHome } from '../../../../design/catalogue/dashboard-home'
+import catalogue from '../../../../design/catalogue/dashboard-manifest.json'
 
 const CALLER = 'u-admin'
 const wanted = new URLSearchParams(window.location.search).get('dashboards')
 const people = [
-  { id: CALLER, admin: wanted === 'admin' },
+  { id: CALLER, admin: wanted === 'admin' || wanted === 'catalogue' },
   { id: 'u-guest', admin: true },
 ]
 
@@ -41,13 +44,14 @@ const port = createFakePort({
   people: people.map((person) => (person.admin ? person : { ...person, reach })),
 })
 
-/** `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. */
+/** `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. `catalogue`: every widget. */
 const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
   ['styles', DEMO_STYLES],
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
+  ['catalogue', catalogueHome(dashboardEntries(catalogue.widgets))],
 ])
 
 async function seed(): Promise<void> {

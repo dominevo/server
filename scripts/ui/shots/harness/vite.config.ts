@@ -198,14 +198,19 @@ function trainingFrames(): Plugin {
   }
 }
 
+/** The picture of what a camera saw, of the `dashboards-catalogue` fixtures. */
+const SIGHTING = /^\/addon\/pipeline-analytics\/event-media\/o\/track\/sighting-\d+/
+
 /** `/addon/snapshot/media/<id>.jpg` — the camera-card fixtures' synthetic stills (see `stubs/snapshot-frames`). */
 function snapshotFrames(): Plugin {
   return {
     name: 'ui-shots-snapshot-frames',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const m = /^\/addon\/snapshot\/media\/(\d+)\.jpg/.exec(req.url ?? '')
-        const svg = m === null ? undefined : SNAPSHOT_FRAMES[Number(m[1])]
+        const url = req.url ?? ''
+        const m = /^\/addon\/snapshot\/media\/(\d+)\.jpg/.exec(url)
+        const id = SIGHTING.test(url) ? 101 : Number(m?.[1])
+        const svg = SNAPSHOT_FRAMES[id]
         if (svg === undefined) return next()
         res.setHeader('content-type', 'image/svg+xml')
         res.end(svg)
