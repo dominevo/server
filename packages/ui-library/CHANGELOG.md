@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart
+- Charts and sparklines write the value under the pointer with the formatter of the chart
 
 ## [0.1.130] - 2026-12-28
 

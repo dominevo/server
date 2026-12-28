@@ -407,24 +407,30 @@ export interface LineTooltipBodyInput {
   readonly timeLabel: string
   readonly series: readonly LineTooltipSample[]
   readonly preference?: DisplayPreference
+  /** How the chart writes a value; without it the quantity and the preference say how. */
+  readonly formatValue?: ((v: number, unit: string | null) => string) | undefined
   /** Rows after the series (e.g. the bands under the cursor). */
   readonly extra?: readonly ChartTooltipLine[]
 }
 
 /** Time plus one line per visible series. */
 export function lineTooltipBody(input: LineTooltipBodyInput): ChartTooltipBody {
+  const { formatValue } = input
   const lines = input.series
     .filter((sample) => sample.visible !== false)
     .map((sample) => ({
       id: sample.id,
       label: sample.label,
-      value: formatTooltipValue({
-        value: sample.value,
-        quantity: sample.quantity,
-        unit: sample.unit,
-        precision: sample.precision,
-        preference: input.preference,
-      }),
+      value:
+        formatValue !== undefined && typeof sample.value === 'number'
+          ? formatValue(sample.value, sample.unit ?? null)
+          : formatTooltipValue({
+              value: sample.value,
+              quantity: sample.quantity,
+              unit: sample.unit,
+              precision: sample.precision,
+              preference: input.preference,
+            }),
     }))
   return asBody(input.timeLabel, [...lines, ...(input.extra ?? [])])
 }

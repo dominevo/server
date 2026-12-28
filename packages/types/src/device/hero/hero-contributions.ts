@@ -73,6 +73,7 @@ import {
   type Draft,
   type HeroPhrase,
   NOT_REPORTED_PHRASE,
+  heroDecimal,
   heroPhrase,
   heroValue,
 } from './hero-draft.js'
@@ -301,7 +302,7 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
                 {
                   id: 'energy',
                   label: heroPhrase('core.powerMeter.tiles.left.label.else', 'Energy'),
-                  value: heroValue(`${slice.energy} kWh`),
+                  value: heroDecimal(String(slice.energy), ' kWh'),
                 },
               ],
             }),

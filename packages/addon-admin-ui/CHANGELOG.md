@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a scene or a script keeps its icon, name and state while it runs, when its state is unknown and for who may only look; it was an empty cell
 - Dashboards: a cover in two by two cells has Stop while it moves
 - Dashboards: a player that plays is "In riproduzione" in Italian, the lights of a room say how many are on in the same words at every size, and a state nobody knows is no longer cut in a small chart
+- Dashboards: the numbers of a chart have the decimal comma in Italian, also at the point under the pointer
 
 ## [0.1.204] - 2026-12-28
 

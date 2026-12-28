@@ -7,7 +7,7 @@ import {
   TimeSeriesChart,
   type TimeSeriesDef,
 } from '@dominevo/ui-library'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NotReadLink, TileLink } from './TileLink'
 import { withUnit } from './tenths'
@@ -23,6 +23,14 @@ export interface DayLineProps extends Pick<SparklineProps, 'token' | 'area'> {
   readonly brief?: boolean
 }
 
+type FormatValue = (value: number, unit: string | null) => string
+
+/** A number of the line, as the tile over it writes its own. */
+function useFormatValue(): FormatValue {
+  const { language } = useTranslation().i18n
+  return useCallback((value, unit) => withUnit(value, unit, language), [language])
+}
+
 /** Over the plot the chart keeps a line of its own, empty here. */
 const CHART_HEAD_PX = 4
 
@@ -31,7 +39,7 @@ interface DayChartProps extends Pick<DayLineProps, 'label' | 'height'> {
 }
 
 function DayChart({ day, label, height }: DayChartProps): ReactNode {
-  const { i18n } = useTranslation()
+  const formatValue = useFormatValue()
   const { points, unit } = day
   const series = useMemo<readonly TimeSeriesDef[]>(
     () => [
@@ -47,7 +55,7 @@ function DayChart({ day, label, height }: DayChartProps): ReactNode {
       area
       series={series}
       height={height - CHART_HEAD_PX}
-      formatValue={(value, of) => withUnit(value, of, i18n.language)}
+      formatValue={formatValue}
     />
   )
 }
@@ -55,6 +63,7 @@ function DayChart({ day, label, height }: DayChartProps): ReactNode {
 export function DayLine(props: DayLineProps): ReactNode {
   const { series, label, height, token, area, axes = false, brief = false } = props
   const { t } = useTranslation()
+  const formatValue = useFormatValue()
   const words = cn('text-xs text-foreground-muted', brief && 'leading-4')
   if (series.status === 'pending') return <Skeleton className="h-full w-full" />
   if (series.status === 'failed') {
@@ -88,6 +97,7 @@ export function DayLine(props: DayLineProps): ReactNode {
       height={height}
       widthClassName="w-full"
       unit={series.unit ?? undefined}
+      formatValue={formatValue}
       xIsTime
       token={token}
       area={area}

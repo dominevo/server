@@ -241,6 +241,19 @@ describe('tooltip values carry their unit', () => {
     expect(body.liveText).toContain('Temperature 20 °C')
   })
 
+  it('writes a known value in the way the chart was asked to', () => {
+    const body = lineTooltipBody({
+      timeLabel: '10:00',
+      formatValue: (value, unit) => `${String(value).replace('.', ',')}${unit ?? ''}`,
+      series: [
+        { id: 't', label: 'Temperature', value: 21.4, unit: '°' },
+        { id: 'p', label: 'Power', value: null, unit: 'W' },
+      ],
+    })
+    expect(body.lines.map(({ value }) => value)).toEqual(['21,4°', '—'])
+    expect(body.liveText).toContain('Temperature 21,4°')
+  })
+
   it('names a state and how long that span lasts', () => {
     const hit = stateSpanAt(
       [

@@ -10,7 +10,7 @@
  */
 import { tileThermalOf } from './device-thermal.js'
 import { tileOscillationOf } from './oscillation-view.js'
-import { heroEnglish, heroPhrase, heroValue, type Draft } from '../hero/hero-draft.js'
+import { heroDecimal, heroEnglish, heroPhrase, heroValue, type Draft } from '../hero/hero-draft.js'
 import type { HeroMeasurementQuantity } from '../hero/hero-measurement.js'
 import type { HeroControl, HeroModel } from '../hero/hero-model.js'
 import { heroRemoteOpen } from '../hero/hero-row.js'
@@ -347,7 +347,7 @@ function valueOf(model: Draft<HeroModel>, identity: TileIdentity): Phrase | null
         ? undefined
         : model.measurements?.find((x) => x.quantity === quantity)
   if (m === undefined) return null
-  return m.unit === null ? m.value : heroValue(`${heroEnglish(m.value)} ${m.unit}`)
+  return measurementPhrase(m)
 }
 
 /** The glyph of an identity: the closed list's entry named `kind.role`, else the generic one. */
@@ -391,8 +391,13 @@ export interface TileChoiceParts {
   readonly secondaries: readonly { readonly id: string; readonly draft: TileSecondaryDraft }[]
 }
 
-function measurementPhrase(m: Draft<HeroMeasurementOf>): Phrase {
-  return m.unit === null ? m.value : heroValue(`${heroEnglish(m.value)} ${m.unit}`)
+const DECIMAL = /^-?\d+\.\d+$/
+
+/** The number and its unit in one text; the decimal sign is left to the language of who reads it. */
+function measurementPhrase({ value, unit }: Draft<HeroMeasurementOf>): Phrase {
+  if (unit === null) return value
+  const written = heroEnglish(value)
+  return DECIMAL.test(written) ? heroDecimal(written, ` ${unit}`) : heroValue(`${written} ${unit}`)
 }
 type HeroMeasurementOf = NonNullable<HeroModel['measurement']>
 
@@ -403,7 +408,7 @@ function secondaryDisplay(s: TileSecondaryDraft): Phrase | null {
     case 'position':
       return s.value === null ? null : heroValue(`${s.value}%`)
     case 'setpoint':
-      return s.value === null ? null : heroValue(`${s.value}${s.unit}`)
+      return s.value === null ? null : heroDecimal(String(s.value), s.unit)
     case 'modes':
       return s.options.find((o) => o.value === s.current)?.label ?? null
   }

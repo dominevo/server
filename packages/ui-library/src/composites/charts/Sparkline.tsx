@@ -43,6 +43,8 @@ export interface SparklineProps {
   readonly quantity?: ReadingQuantity
   /** Display preference for a base-unit sample in the point tooltip. Default metric. */
   readonly displayPreference?: DisplayPreference
+  /** How the point tooltip writes a value; default: by its quantity and the preference. */
+  readonly formatValue?: (v: number, unit: string | null) => string
   /** The x is epoch ms: the tooltip reads a time, not the raw number. Default false (an epoch index). */
   readonly xIsTime?: boolean
   /** Fill the area under the line with the token at low opacity: a line that reads as a surface. */
@@ -66,6 +68,7 @@ export function Sparkline({
   unit = null,
   quantity,
   displayPreference,
+  formatValue,
   xIsTime = false,
   area = false,
   className,
@@ -84,11 +87,12 @@ export function Sparkline({
         return lineTooltipBody({
           timeLabel: sparklinePointLabel(point.x, xs, xIsTime),
           preference: displayPreference,
+          formatValue,
           series: [{ id: 'value', label: ariaLabel, value: point.v, unit, quantity }],
         })
       },
     }
-  }, [points, ariaLabel, unit, quantity, displayPreference, xIsTime])
+  }, [points, ariaLabel, unit, quantity, displayPreference, formatValue, xIsTime])
   const data = useMemo<uPlot.AlignedData>(
     () => [points.map((p) => p.x), points.map((p) => p.v)],
     [points],

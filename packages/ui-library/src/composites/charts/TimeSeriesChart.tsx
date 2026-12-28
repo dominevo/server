@@ -78,7 +78,7 @@ export interface TimeSeriesChartProps<TId extends string = string> {
   readonly syncKey?: string
   /** Keep the right axis gutter of a sync group that holds a dual-axis chart (see `plotPadding`). */
   readonly reserveRightAxis?: boolean
-  /** Value formatter per unit; default: bytes binary, `%` glued, unit after a space. */
+  /** Value formatter per unit, in the point tooltip too; default: bytes binary, `%` glued, unit after a space. */
   readonly formatValue?: (v: number, unit: string | null) => string
   /** Display preference for base-unit samples in the point tooltip. Default metric. */
   readonly displayPreference?: DisplayPreference
@@ -109,6 +109,7 @@ interface SeriesTooltipInput {
   readonly bands: readonly ChartBand[]
   readonly range: ChartRange | undefined
   readonly preference: DisplayPreference | undefined
+  readonly formatValue: TimeSeriesChartProps['formatValue']
   readonly onDataX: (dataX: number | null) => void
 }
 
@@ -127,6 +128,7 @@ function seriesTooltip(input: SeriesTooltipInput): ChartTooltipSpec {
       return lineTooltipBody({
         timeLabel: formatCursorTime(at, span),
         preference: input.preference,
+        formatValue: input.formatValue,
         series: input.series.map((sample, i) => ({
           id: sample.id,
           label: sample.label,
@@ -357,11 +359,12 @@ export function TimeSeriesChart<TId extends string = string>({
         bands,
         range,
         preference: displayPreference,
+        formatValue,
         onDataX: (dataX) => {
           setCursorIdx(dataX === null ? null : nearestPointIndex(model.xs, dataX))
         },
       }),
-    [model, series, bands, range, displayPreference],
+    [model, series, bands, range, displayPreference, formatValue],
   )
 
   const shown = readoutAt(model, cursorIdx)

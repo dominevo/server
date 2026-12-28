@@ -346,3 +346,26 @@ describe('tile remote flag (planning#1416)', () => {
     expect('remote' in project('light on').tile).toBe(false)
   })
 })
+
+describe('a number of a tile in the language of who reads it', () => {
+  const inLanguage = (language: 'en' | 'it', label: string, over: Partial<TileFixture>) => {
+    const base = TILE_FIXTURES.find((x) => x.label === 'light on')
+    if (base === undefined) throw new Error('fixture')
+    const model = buildFixture({ ...base, label, features: [], role: null, ...over })
+    const tile = projectDeviceTile(model, ctx)
+    const { stateText, value } = resolveDeviceTile(tile, frameworkCatalogLookup(language))
+    return [stateText.text, value?.text ?? ''].join(' | ')
+  }
+  const SENSOR: Partial<TileFixture> = {
+    type: DeviceType.Sensor,
+    caps: ['temperature-sensor'],
+    slices: { 'temperature-sensor': { temperature: 21.4, lastFetchedAt: 0 } },
+  }
+
+  it('has its own decimal sign beside a unit too', () => {
+    expect(inLanguage('en', 'temperature', SENSOR)).toContain('21.4')
+    const italian = inLanguage('it', 'temperature', SENSOR)
+    expect(italian).toContain('21,4')
+    expect(italian).not.toMatch(/\d\.\d/)
+  })
+})
