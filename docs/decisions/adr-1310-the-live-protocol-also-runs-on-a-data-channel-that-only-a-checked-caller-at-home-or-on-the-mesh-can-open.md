@@ -49,7 +49,9 @@ same table as a socket and speaks to the same session, under the same switch.
    answer. An answer with any other address does not leave.
 4. **Who is heard** on those sockets is who signed a question with the password of the answer, from a
    home or a mesh address, and nobody else. The other end must have the certificate of the offer and
-   have signed the handshake with its key.
+   have signed the handshake with its key. Every WebRTC connection of a client has these checks on
+   the other end, the live view included, from one place (`webrtc/peer-identity`); only the home and
+   mesh rule belongs to this door.
 5. **The call to the addon stays open as long as the connection.** Either side that closes it ends the
    connection, so the hub follows a channel as it follows a socket.
 6. **What arrived** is what the client's own software acknowledged. The bound on what waits here (1 MB)

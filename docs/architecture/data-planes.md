@@ -1307,6 +1307,32 @@ state only; there is no registry of consumers.
   one per-device `TalkLeases`, so reading it covers the Watch talk, intercom and
   WebRTC two-way audio. The header counts viewers and talkers separately.
 
+## Who is at the other end of a WebRTC connection
+
+`stream-broker/webrtc/peer-identity/` checks the peer of every WebRTC connection that the stream broker
+makes: the live view, playback and talk (`AdaptiveSession`, whoever offers) and the media data channel.
+`guardPeer(pc, refused)` is called right after the peer connection is made and covers every transport
+it gets.
+
+| Check | Rule |
+| --- | --- |
+| Connectivity check (STUN request) | Signed with the password our description gave, on our own sockets and through a relay. Any other is not answered and gives no address. Where it comes from does not matter: a client may be anywhere. The media data channel adds its own rule, home and mesh addresses only |
+| Certificate | Its fingerprint is in the peer's description. Lines of the session and of the media count, in upper or lower case. With several hashes the strongest one counts; with several lines of it, one must match |
+| Key | The peer signed this handshake with the key of that certificate, as the DTLS server or as the DTLS client. When the hub is the DTLS server it asks for the certificate |
+
+The handshake ends only after the last two, so before it nothing is sent to the peer and nothing it
+sends is read. A handshake is settled once: a second message of the same type is not part of it. A
+datagram that is lost is waited for, as the peer sends it again.
+
+A refusal closes the session with one line, `WebRTC peer refused — closing session` (device, session and
+reason; no descriptions, no fingerprints, no addresses). Checks that were not signed are counted, in one
+line when the session closes. Neither line appears for a client that merely cannot reach the hub: that
+one has `reportConnectFailure`.
+
+The checks use structures of werift that are not its public face; they are verified at run time, and a
+version without them connects nobody. Bumping werift means running
+`webrtc/peer-identity/__tests__/live-view-peer.spec.ts`, which is on the real stack.
+
 ## WebRTC gotchas
 
 These are all field-learned; each cost a debugging session.
