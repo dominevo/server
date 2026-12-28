@@ -19,6 +19,7 @@ import { createUpstreamProxyHandler } from '../../http/upstream-proxy.js'
 import {
   CONNECTION_END_HEADER,
   CONNECTION_ID_HEADER,
+  CONNECTION_OFFER_HEADER,
   DATAPLANE_SECRET_HEADER,
   isAnswerJudgedGate,
   isHubConnectionEnd,
@@ -165,7 +166,13 @@ export function createAddonDataPlaneFacility(args: {
       endConnection(best.entry, req, res)
       return
     }
-    Promise.resolve(best.entry.handler(req, res)).catch((err: unknown) => {
+    const offered = req.headers[CONNECTION_OFFER_HEADER] !== undefined
+    const handler = offered ? best.entry.mediaReach?.offer : best.entry.handler
+    if (handler === undefined) {
+      res.writeHead(404, NO_STORE).end()
+      return
+    }
+    Promise.resolve(handler(req, res)).catch((err: unknown) => {
       args.logger.warn('data-plane handler threw', {
         meta: {
           prefix: best.prefix,

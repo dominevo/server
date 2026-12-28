@@ -4,7 +4,11 @@
  * open connection that no client request can take.
  */
 import { request } from 'node:http'
-import type { AddonDataPlaneEndpoint, AddonDataPlaneServeOptions } from '@dominevo/types'
+import type {
+  AddonDataPlaneEndpoint,
+  AddonDataPlaneServeOptions,
+  DataPlaneHandler,
+} from '@dominevo/types'
 import {
   CONNECTION_END_HEADER,
   CONNECTION_ID_HEADER,
@@ -13,6 +17,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataPlaneRegistry } from '../../../http/data-plane-registry.js'
 import { endUpstreamConnection } from '../../../http/end-upstream-connection.js'
+import { offerUpstreamConnection } from '../../../http/offer-upstream-connection.js'
 import { createAddonDataPlaneFacility } from '../addon-data-plane-facility.js'
 
 const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -47,9 +52,11 @@ const plane: AddonDataPlaneServeOptions = {
   mediaReach: { end },
 }
 
-async function served(): Promise<AddonDataPlaneEndpoint> {
+async function served(
+  options: AddonDataPlaneServeOptions = plane,
+): Promise<AddonDataPlaneEndpoint> {
   const { published, dataPlane } = facility()
-  await dataPlane.serve(plane)
+  await dataPlane.serve(options)
   const endpoint = published[0]
   if (endpoint === undefined) throw new Error('nothing published')
   return endpoint
@@ -107,6 +114,47 @@ describe('mediaReach on a data plane', () => {
     })
     expect(status).toBe(404)
     expect(end).not.toHaveBeenCalled()
+  })
+
+  it('hands an offer to the plane and keeps the call open until one side ends it', async () => {
+    const lines: Array<{ readonly gone: boolean; end(): void }> = []
+    const offer: DataPlaneHandler = async (req, res) => {
+      let text = ''
+      for await (const chunk of req) text += String(chunk)
+      let gone = false
+      res.once('close', () => {
+        gone = true
+      })
+      lines.push({
+        get gone() {
+          return gone
+        },
+        end: () => void res.end(),
+      })
+      res.writeHead(200).write(`${JSON.stringify({ answer: `to ${text}` })}\n`)
+    }
+    const endpoint = await served({ ...plane, mediaReach: { end, offer } })
+    const [byHub, byPlane] = [
+      offerUpstreamConnection(endpoint, {}),
+      offerUpstreamConnection(endpoint, {}),
+    ]
+    expect(await byHub.send('one')).toEqual({ ok: true, answer: 'to one' })
+    expect(await byPlane.send('two')).toEqual({ ok: true, answer: 'to two' })
+    const over = vi.fn()
+    byPlane.line.once('close', over)
+    expect(lines.map(({ gone }) => gone)).toEqual([false, false])
+    byHub.line.destroy()
+    await vi.waitFor(() => expect(lines[0]?.gone).toBe(true))
+    expect(over).not.toHaveBeenCalled()
+    lines[1]?.end()
+    await vi.waitFor(() => expect(over).toHaveBeenCalledOnce())
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('has no place for an offer when the plane takes none', async () => {
+    const answered = await offerUpstreamConnection(await served(), {}).send('one')
+    expect(answered).toMatchObject({ ok: false, status: 404 })
+    expect(handler).not.toHaveBeenCalled()
   })
 
   it('answers false for a listener that is gone', async () => {

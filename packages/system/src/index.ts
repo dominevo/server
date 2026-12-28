@@ -339,6 +339,12 @@ export { loggablePath } from './http/loggable-path.js'
 export { proxyToUpstream, proxyUpgradeToUpstream } from './http/reverse-proxy.js'
 export { endUpstreamConnection } from './http/end-upstream-connection.js'
 export type {
+  UpstreamAnswer,
+  UpstreamLine,
+  UpstreamOffer,
+} from './http/offer-upstream-connection.js'
+export { offerUpstreamConnection } from './http/offer-upstream-connection.js'
+export type {
   ChildFanoutDelta,
   ChildFanoutRegistry,
   ChildFanoutSample,

@@ -9,6 +9,15 @@ export const MEDIA_SUBPROTOCOL = 'dominevo.media.v1'
 /** Where the hub serves it: `/addon/<addon>/<prefix>`, also what a ticket is minted for. */
 export const MEDIA_SOCKET_ROUTE = { addonId: 'stream-broker', prefix: 'live-ws' } as const
 
+/**
+ * The same protocol over one WebRTC data channel, for an address where a secure socket cannot open.
+ * The channel has {@link MEDIA_SUBPROTOCOL} as its label, is ordered and loses nothing.
+ */
+export const MEDIA_CHANNEL_OFFER_MAX_CHARS = 8192
+
+/** From the offer to the open channel. The hub drops a set-up that takes longer. */
+export const MEDIA_CHANNEL_OPEN_MAX_MS = 10_000
+
 /** Kind name -> the byte on the wire. A code is never given a second meaning. */
 export const MEDIA_KIND_CODES = {
   'video-config': 1,

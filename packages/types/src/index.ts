@@ -211,7 +211,9 @@ export {
 } from './interfaces/addon-data-plane.js'
 export { type DataPlaneCaller, dataPlaneCallerOf } from './interfaces/data-plane-caller.js'
 export {
+  CONNECTION_ANSWER_TYPE,
   CONNECTION_END_HEADER,
+  CONNECTION_OFFER_HEADER,
   CONNECTION_ID_HEADER,
   encodeMediaReach,
   HUB_CONNECTION_ENDS,

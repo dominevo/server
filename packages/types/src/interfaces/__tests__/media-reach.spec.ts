@@ -3,6 +3,7 @@ import { isHubOwnedRequestHeader } from '../addon-data-plane.js'
 import {
   CONNECTION_END_HEADER,
   CONNECTION_ID_HEADER,
+  CONNECTION_OFFER_HEADER,
   encodeMediaReach,
   MEDIA_REACH_HEADER,
   type MediaReach,
@@ -60,7 +61,12 @@ describe('the media reach stamp', () => {
   })
 
   it('is written by the hub only', () => {
-    for (const name of [MEDIA_REACH_HEADER, CONNECTION_ID_HEADER, CONNECTION_END_HEADER]) {
+    for (const name of [
+      MEDIA_REACH_HEADER,
+      CONNECTION_ID_HEADER,
+      CONNECTION_END_HEADER,
+      CONNECTION_OFFER_HEADER,
+    ]) {
       expect(isHubOwnedRequestHeader(name.toUpperCase())).toBe(true)
     }
   })

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import * as root from '../../index.js'
@@ -9,6 +9,8 @@ const FOLDER = fileURLToPath(new URL('../', import.meta.url))
 const EXPORTS: readonly string[] = [
   'HUB_TO_PAGE_KINDS',
   'HubMessageSchema',
+  'MEDIA_CHANNEL_OFFER_MAX_CHARS',
+  'MEDIA_CHANNEL_OPEN_MAX_MS',
   'MEDIA_CLOSE_CODES',
   'MEDIA_HEADER_BYTES',
   'MEDIA_KIND_CODES',

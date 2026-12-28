@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream'
 import type { RouteAccess } from './addon-routes.js'
 import {
   CONNECTION_END_HEADER,
+  CONNECTION_OFFER_HEADER,
   CONNECTION_ID_HEADER,
   type HubConnectionEnd,
   MEDIA_REACH_HEADER,
@@ -100,6 +101,7 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   MEDIA_REACH_HEADER,
   CONNECTION_ID_HEADER,
   CONNECTION_END_HEADER,
+  CONNECTION_OFFER_HEADER,
 ])
 
 /**
@@ -220,6 +222,13 @@ export type DataPlaneUpgradeHandler = (
 export interface DataPlaneMediaReachOptions {
   /** End the open connection of this id. `false` when there is none. */
   readonly end: (connectionId: string, reason: HubConnectionEnd) => boolean
+  /**
+   * The same connection over a WebRTC data channel. The request is stamped like an upgrade and its
+   * body is the client's offer. The handler answers 200, `CONNECTION_ANSWER_TYPE` and one line
+   * `{"answer": "<sdp>"}`, and ends the response when the connection is over. The hub ends the
+   * connection by closing the request. Any other status carries `{"reason": "<code>"}`.
+   */
+  readonly offer?: DataPlaneHandler
 }
 
 /** The WebSocket half of a serve call: declared together or not at all. */

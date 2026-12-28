@@ -237,7 +237,9 @@ export {
   mediaReachConflict,
 } from './interfaces/addon-data-plane.js'
 export {
+  CONNECTION_ANSWER_TYPE,
   CONNECTION_END_HEADER,
+  CONNECTION_OFFER_HEADER,
   CONNECTION_ID_HEADER,
   isHubConnectionEnd,
 } from './interfaces/media-reach.js'

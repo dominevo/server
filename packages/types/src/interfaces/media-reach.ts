@@ -19,6 +19,15 @@ export const CONNECTION_ID_HEADER = 'x-dominevo-connection-id'
 /** On a request of the hub to the addon's own listener: end the connection it names, for this reason. */
 export const CONNECTION_END_HEADER = 'x-dominevo-connection-end'
 
+/**
+ * On a request of the hub to the addon's own listener: its body is a client's offer of a data channel.
+ * The answer to it stays open for as long as the connection does ({@link CONNECTION_ANSWER_TYPE}).
+ */
+export const CONNECTION_OFFER_HEADER = 'x-dominevo-connection-offer'
+
+/** The first line of the answer is `{"answer": "<sdp>"}`. Nothing follows it until the end. */
+export const CONNECTION_ANSWER_TYPE = 'application/x-ndjson'
+
 /** Why the hub ends an open connection. Each is a close reason of the media protocol. */
 export const HUB_CONNECTION_ENDS = ['access-changed', 'signed-out', 'credential-expired'] as const
 export type HubConnectionEnd = (typeof HUB_CONNECTION_ENDS)[number]
