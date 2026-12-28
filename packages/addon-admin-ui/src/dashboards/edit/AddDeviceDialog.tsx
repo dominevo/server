@@ -29,12 +29,13 @@ const HELD: GridSize = { w: 2, h: 3 }
 interface NotesProps {
   readonly read: TileRead
   readonly scale: StyleScale | null
+  readonly style: DrawnStyle | null
   readonly size: GridSize
   readonly columns: number
   readonly onRetry: () => void
 }
 
-function Notes({ read, scale, size, columns, onRetry }: NotesProps): ReactNode {
+function Notes({ read, scale, style, size, columns, onRetry }: NotesProps): ReactNode {
   const { t } = useTranslation()
   if (read.status === 'failed') {
     return (
@@ -48,7 +49,12 @@ function Notes({ read, scale, size, columns, onRetry }: NotesProps): ReactNode {
   }
   if (read.status === 'gone') return <p role="status">{t('dashboards.tile.unavailable')}</p>
   if (read.status === 'pending' || scale === null) return <p>{t('dashboards.style.soon')}</p>
-  if (read.tile.state === 'offline') return <p>{t('dashboards.style.offline')}</p>
+  if (read.tile.state === 'offline')
+    return (
+      <p>
+        {t(style === 'control' ? 'dashboards.style.offline' : 'dashboards.style.offlineSimple')}
+      </p>
+    )
   const cells = ({ w, h }: GridSize): string => t('dashboards.grid.cells', { w, h })
   const sizes = scale.sizes.filter(({ w }) => w <= columns)
   return (
@@ -116,7 +122,14 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
               />
             }
             notes={
-              <Notes read={read} scale={scale} size={size} columns={columns} onRetry={reload} />
+              <Notes
+                read={read}
+                scale={scale}
+                style={style}
+                size={size}
+                columns={columns}
+                onRetry={reload}
+              />
             }
           >
             <div className="flex flex-col gap-4">

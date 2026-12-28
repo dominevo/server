@@ -4,11 +4,17 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { useTrpcClient } from '@dominevo/ui-library'
 import { useQueries } from '@tanstack/react-query'
 import { useAuth } from '../../../contexts/auth-context'
-import type { PageTiles } from '../../data/page-tiles'
+import type { PageTiles, TileRead } from '../../data/page-tiles'
 import { NOT_READY_RETRY } from '../../data/read-errors'
 import { deviceStatusKey } from '../../data/use-device-status'
 import { drawnDevice } from '../../detail/use-device-detail'
-import { drawnStyleOf, type DrawnStyle, scaleOf, type StyleScale } from '../../model/style-sizes'
+import {
+  drawnStyleOf,
+  type DrawnStyle,
+  scaleOf,
+  sizesOfStyle,
+  type StyleScale,
+} from '../../model/style-sizes'
 import { modesOf } from '../large/alarm-modes'
 import { styleSubjectOf } from './style-subject'
 
@@ -57,16 +63,22 @@ export function useSizesOfWidget(
   widgets: readonly DashboardWidget[],
   tileOf: PageTiles['tileOf'],
 ): SizesOfWidget {
-  const readOf = ({ devices: [deviceId] }: DashboardWidget): DeviceTile | null => {
-    const read = deviceId === undefined ? undefined : tileOf(deviceId)
-    return read?.status === 'ok' ? read.tile : null
-  }
+  const readOf = ({ devices: [deviceId] }: DashboardWidget): TileRead =>
+    deviceId === undefined ? { status: 'gone' } : tileOf(deviceId)
   const styled = widgets.filter((widget) => drawnStyleOf(widget) !== null)
-  const scaleOfTile = useScaleOfTile(styled.flatMap((widget) => readOf(widget) ?? []))
+  const scaleOfTile = useScaleOfTile(
+    styled.flatMap((widget) => {
+      const read = readOf(widget)
+      return read.status === 'ok' ? [read.tile] : []
+    }),
+  )
   return (widget) => {
     const style = drawnStyleOf(widget)
     if (style === null) return undefined
-    const tile = readOf(widget)
-    return (tile && scaleOfTile(tile, style)?.sizes) ?? NOT_KNOWN
+    const read = readOf(widget)
+    if (read.status === 'pending') return NOT_KNOWN
+    // The device is gone, or was not read: the sizes its style has for one or another.
+    if (read.status !== 'ok') return sizesOfStyle(widget)
+    return scaleOfTile(read.tile, style)?.sizes ?? NOT_KNOWN
   }
 }

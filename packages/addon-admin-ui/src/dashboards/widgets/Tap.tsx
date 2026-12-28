@@ -33,24 +33,19 @@ export function useCardOpening(deviceId: number | undefined, name: string): Open
   return { label: t('dashboards.tap.device', { name }), open: () => taps.openDevice(deviceId) }
 }
 
-/** What a press beside the controls of the cell does, for one that is all a control. */
-export const CellOpeningContext = createContext<Opening | null>(null)
+/** The card of the device, for a cell that is all a control: whatever a press was set to do. */
+export const CellCardContext = createContext<Opening | null>(null)
 
 interface OpeningOptions {
   readonly tap: DashboardWidgetTap | undefined
-  readonly deviceId: number | undefined
-  readonly name: string
-  /** The hub gave this person the device. A press that only refuses is no press. */
-  readonly known: boolean
+  readonly card: Opening | null
   readonly usual: TapCellProps['usual']
 }
 
 function useOpening(options: OpeningOptions): Opening | null {
-  const { tap, deviceId, name, known, usual } = options
+  const { tap, card, usual } = options
   const { t } = useTranslation()
   const taps = useContext(WidgetTapsContext)
-  const opening = useCardOpening(deviceId, name)
-  const card = known ? opening : null
   if (!taps) return null
   if (tap === undefined) return usual === 'card' ? card : null
   switch (tap.kind) {
@@ -78,13 +73,10 @@ export interface TapCellProps {
 export function TapCell({ widget, name, usual, children }: TapCellProps): ReactNode {
   const [deviceId] = widget.devices
   const known = useTile(deviceId).status === 'ok'
-  const opening = useOpening({
-    tap: widget.tap,
-    deviceId,
-    name,
-    known,
-    usual,
-  })
+  const cardOfDevice = useCardOpening(deviceId, name)
+  // The hub gave this person the device. A press that only refuses is no press.
+  const card = known ? cardOfDevice : null
+  const opening = useOpening({ tap: widget.tap, card, usual })
   const press = usePress(() => opening?.open())
   return (
     // The same element with and without a press: a widget keeps its state when its device answers.
@@ -92,7 +84,7 @@ export function TapCell({ widget, name, usual, children }: TapCellProps): ReactN
       className={cn('relative h-full', opening && 'cursor-pointer')}
       {...(opening !== null && press)}
     >
-      <CellOpeningContext.Provider value={opening}>{children}</CellOpeningContext.Provider>
+      <CellCardContext.Provider value={card}>{children}</CellCardContext.Provider>
       {opening && (
         <PressTarget label={opening.label} onPress={opening.open} className="rounded-2xl" />
       )}

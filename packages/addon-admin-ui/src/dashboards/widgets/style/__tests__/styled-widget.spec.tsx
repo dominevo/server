@@ -21,9 +21,17 @@ import {
   STYLE_STATUS,
   STYLE_TILES,
 } from '../../../__fixtures__/demo-styles'
+import { DEMO_TILES } from '../../../__fixtures__/demo-home'
 import { widget } from '../../../__fixtures__/documents'
 import { forbidden, personClient } from '../../../__fixtures__/person-client'
-import { lockLocked, lockUnknown, offline, reading, scene } from '../../../__fixtures__/tiles'
+import {
+  action as actionOf,
+  lockLocked,
+  lockUnknown,
+  offline,
+  reading,
+  scene,
+} from '../../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../../data/page-tiles'
 import type { GridSize } from '../../../model/layout'
 import { type WidgetTaps, WidgetTapsContext } from '../../Tap'
@@ -40,6 +48,10 @@ vi.mock('../../../../hooks/useConnectionHealth', () => ({
 }))
 vi.mock('../../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'bob', username: 'bob', isAdmin: false } }),
+}))
+// Two cells: the plain tile draws the buttons that fit.
+vi.mock('../../use-element-size', () => ({
+  useElementSize: () => ({ ref: () => undefined, size: { width: 160, height: 94 } }),
 }))
 vi.mock('../../../data/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
@@ -207,6 +219,34 @@ describe('a control in one cell', () => {
     expect(openDevice).not.toHaveBeenCalled()
   })
 
+  it.each<readonly [string, DashboardWidget['tap']]>([
+    ['nothing', { kind: 'none' }],
+    ['another page', { kind: 'page', pageId: 'pagebeds' }],
+  ])('pressed long opens the card also when a press is set to do %s', async (_what, tap) => {
+    await draw(dimmerOn(1), CELL, { ...styled(1, 'control'), ...(tap && { tap }) })
+    vi.useFakeTimers()
+    const button = screen.getByRole('button', { name: 'Lamp: Turn off' })
+    fireEvent.pointerDown(button, { button: 0, clientX: 5, clientY: 5 })
+    act(() => void vi.advanceTimersByTime(600))
+    fireEvent.pointerUp(button)
+    fireEvent.click(button, { detail: 1 })
+    expect(openDevice).toHaveBeenCalledWith(1)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('held long after the finger moved does nothing', async () => {
+    await draw(dimmerOn(1), CELL)
+    vi.useFakeTimers()
+    const button = screen.getByRole('button', { name: 'Lamp: Turn off' })
+    fireEvent.pointerDown(button, { button: 0, clientX: 5, clientY: 5 })
+    fireEvent.pointerMove(button, { clientX: 5, clientY: 20 })
+    act(() => void vi.advanceTimersByTime(600))
+    fireEvent.pointerUp(button)
+    fireEvent.click(button, { detail: 1 })
+    expect(openDevice).not.toHaveBeenCalled()
+    expect(run).not.toHaveBeenCalled()
+  })
+
   it('of a disarmed alarm asks before it arms, and runs only after yes', async () => {
     await draw(alarmOff(1), CELL)
     const tap = (): boolean =>
@@ -282,6 +322,66 @@ it('an alarm asks before any of its modes', async () => {
   await settled()
   expect(run).not.toHaveBeenCalled()
   expect(screen.getByRole('dialog')).toBeTruthy()
+})
+
+it('an alarm that needs a code keeps its modes', async () => {
+  await draw(alarmWithCode(1), { w: 4, h: 2 })
+  expect(screen.getByRole('button', { name: 'Away' })).toBeEnabled()
+})
+
+it('a device whose state nobody knows keeps both its buttons', async () => {
+  const heater: DeviceTile = {
+    ...lockUnknown(1, 'Boiler'),
+    kind: 'heater',
+    role: 'heater',
+    guarded: false,
+    pair: [actionOf('turnOn', 'Turn on'), actionOf('turnOff', 'Turn off')],
+  }
+  for (const size of [STRIP, SQUARE]) {
+    const plain = (await draw(heater, size, widget('tile0001', 'device-tile', [1]))).innerHTML
+    cleanup()
+    const drawn = await draw(heater, size)
+    expect(screen.getByRole('button', { name: 'Turn on' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Turn off' })).toBeEnabled()
+    // In the style it was given, not as a widget without one.
+    expect(drawn.innerHTML).not.toBe(plain)
+    cleanup()
+  }
+})
+
+it('a thermostat whose target nobody told keeps its button', async () => {
+  // What the demo home has: a target to step and no temperature, which no form holds.
+  const tile = DEMO_TILES.get(113) ?? never()
+  await draw(tile, STRIP)
+  expect(screen.getByRole('button', { name: 'Turn off' })).toBeEnabled()
+})
+
+describe('without a style, as those already placed and those of a room', () => {
+  const placed = widget('tile0001', 'device-tile', [1])
+  const buttons = (cell: HTMLElement): HTMLElement[] =>
+    within(cell)
+      .getAllByRole('button')
+      .filter((one) => !one.getAttribute('aria-label')?.startsWith('Open the card'))
+
+  it.each<readonly [string, DeviceTile, GridSize, DashboardWidget]>([
+    ['an alarm', alarmOff(1), STRIP, placed],
+    ['a large alarm', alarmOff(1), { w: 4, h: 2 }, placed],
+    ['an alarm of a room', alarmOff(1), STRIP, styled(1, 'control')],
+    ['a lock', { ...lockUnknown(1), pair: [actionOf('lock', 'Lock')] }, STRIP, placed],
+    ['a large lock', { ...lockUnknown(1), pair: [actionOf('lock', 'Lock')] }, SQUARE, placed],
+  ])('%s asks at every press', async (_what, tile, size, one) => {
+    const cell = await draw(tile, size, one)
+    const enabled = buttons(cell).filter((button) => !button.hasAttribute('disabled'))
+    expect(enabled.length).toBeGreaterThan(0)
+    for (const button of enabled) {
+      fireEvent.click(button)
+      await settled()
+      const dialog = screen.getByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await settled()
+    }
+    expect(run).not.toHaveBeenCalled()
+  })
 })
 
 it('an alarm in one row still says its name', async () => {

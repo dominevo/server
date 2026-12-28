@@ -1,15 +1,17 @@
 /**
  * What the device of a widget is, for the styles it can have. Pure.
  *
- * It comes from what the hub offers on its tile, as for the large controls. A device that does not
- * answer offers nothing for a while: then its kind tells, so that its widget keeps its style and its
- * sizes until it is back.
+ * Its kind says it, and what the hub offers on its tile only refines it. What it offers comes and goes:
+ * a lock that is moving, an appliance that has finished and a device that is away offer nothing, and
+ * none of them is another device for it.
  */
 import type { DeviceTile, TileKind } from '@dominevo/types'
 import type { StyleSubject } from '../../model/style-sizes'
-import { formOf, type LargeForm } from '../large/large-form'
+import { formOf } from '../large/large-form'
+import { isSilent } from '../room/room-tiles'
 
-const OF_KIND: Readonly<Partial<Record<TileKind, StyleSubject>>> = {
+/** Every kind: a new one does not compile without its place here. */
+const OF_KIND: Readonly<Record<TileKind, StyleSubject>> = {
   light: 'light',
   fan: 'fan',
   cover: 'cover',
@@ -18,35 +20,61 @@ const OF_KIND: Readonly<Partial<Record<TileKind, StyleSubject>>> = {
   lock: 'lock',
   alarm: 'alarm',
   media: 'player',
+  action: 'scene',
   switch: 'buttons',
-  valve: 'buttons',
+  heater: 'buttons',
   siren: 'buttons',
+  valve: 'buttons',
   vacuum: 'buttons',
   mower: 'buttons',
+  humidifier: 'buttons',
+  appliance: 'buttons',
+  'pet-feeder': 'buttons',
+  'pet-fountain': 'buttons',
+  group: 'buttons',
+  // Nothing the hub can be asked for on their tile.
+  'sensor-binary': 'other',
+  'sensor-measurement': 'other',
+  camera: 'other',
+  vehicle: 'other',
+  energy: 'other',
+  weather: 'other',
+  presence: 'other',
+  'heat-pump': 'other',
+  gateway: 'other',
+  workload: 'other',
+  update: 'other',
+  notifier: 'other',
+  'event-emitter': 'other',
+  image: 'other',
+  control: 'other',
+  generic: 'other',
 }
 
-const OF_FORM: Readonly<Record<Exclude<LargeForm, 'buttons'>, StyleSubject>> = {
-  level: 'light',
-  speed: 'fan',
-  position: 'cover',
-  thermal: 'climate',
-  player: 'player',
-  alarm: 'alarm',
-}
-
-function ofButtons({ kind }: DeviceTile): StyleSubject {
-  if (kind === 'lock') return 'lock'
-  return kind === 'light' ? 'lamp' : 'buttons'
-}
-
-/** Whether what the device offers is not known now: it is away, or nobody knows its state. */
-export const isSilent = ({ state }: DeviceTile): boolean =>
-  state === 'offline' || state === 'unknown'
-
+/** What it is, whatever it is doing now. */
 export function styleSubjectOf(tile: DeviceTile): StyleSubject {
-  if (tile.kind === 'action') return 'scene'
-  if (isSilent(tile)) return OF_KIND[tile.kind] ?? 'other'
+  const own = OF_KIND[tile.kind]
+  if (own === 'other' || own === 'scene' || isSilent(tile)) return own
+  // This person may only look at it: it has commands, and none of them is for them.
+  if (tile.primaryGated) return 'other'
+  switch (formOf(tile)) {
+    // It has buttons and nothing to set.
+    case 'buttons':
+      if (own === 'light') return 'lamp'
+      return own === 'fan' || own === 'cover' ? 'buttons' : own
+    // A valve that opens by degrees.
+    case 'position':
+      return 'cover'
+    default:
+      return own
+  }
+}
+
+/** The form its controls can be drawn in now, or `null` while it offers none. */
+export function drawnSubjectOf(tile: DeviceTile): StyleSubject | null {
+  const subject = styleSubjectOf(tile)
+  if (subject === 'scene' || subject === 'alarm') return subject
   const form = formOf(tile)
-  if (form === null) return 'other'
-  return form === 'buttons' ? ofButtons(tile) : OF_FORM[form]
+  if (form === null) return null
+  return form === 'buttons' && subject !== 'lock' && subject !== 'lamp' ? 'buttons' : subject
 }

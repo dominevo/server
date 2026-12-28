@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { usePageTilesContext } from '../data/page-tiles'
 import { sendNow } from '../data/send-now'
+import { askingFirst } from './asks-first'
 
 const PROBLEM_SHOWN_MS = 6_000
 
@@ -179,7 +180,8 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
   const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])
 
   const ask = useCallback(
-    async (asked: TileAsk): Promise<boolean> => {
+    async (given: TileAsk): Promise<boolean> => {
+      const asked = askingFirst(tile, given)
       tell(null)
       if (asked.needsInput === true) {
         openDevice()
@@ -200,7 +202,7 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
         },
       })
     },
-    [tell, openDevice, run, confirm, t, tile.name, tile.stateText.text],
+    [tell, openDevice, run, confirm, t, tile],
   )
   return useMemo(
     () => ({ blocked: running > 0 || !connected, connected, problem, ask, openDevice }),

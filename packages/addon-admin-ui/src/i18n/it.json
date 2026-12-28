@@ -17130,7 +17130,8 @@
       "reading": "Lettura del dispositivo…",
       "soon": "Tra un attimo si può aggiungere.",
       "offline": "Ora non risponde: sulla pagina si vedrà così. I comandi compaiono quando torna.",
-      "preview": "Anteprima, {{w}} per {{h}} celle"
+      "preview": "Anteprima, {{w}} per {{h}} celle",
+      "offlineSimple": "Ora non risponde: sulla pagina si vedrà così."
     }
   },
   "apps": {

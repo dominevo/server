@@ -172,7 +172,10 @@ describe('adding a device', () => {
   it('one that is away can be added, and is drawn away', () => {
     adding({ 1: ok(offline(1)) })
     expect(preview().textContent).toContain('Not reachable')
+    expect(screen.getByRole('dialog').textContent).toContain('The controls appear when it is back')
+    pick('Simple')
     expect(screen.getByRole('dialog').textContent).toContain('It does not answer now')
+    expect(screen.getByRole('dialog').textContent).not.toContain('The controls appear')
     expect(add()).toBeEnabled()
   })
 
@@ -246,6 +249,24 @@ describe('the settings', () => {
     const change = done()
     expect(change).toMatchObject({ size: { w: 4, h: 1 }, options: { look: { style: 'simple' } } })
     expect(change?.sizes).toContainEqual({ w: 1, h: 1 })
+  })
+
+  it('wait for the sizes of the style: nothing is stored without them', () => {
+    hub.modes = null
+    const { done } = open({ ...NEW }, { w: 3, h: 2 }, alarmHome(1))
+    pick('Control')
+    expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled()
+    expect(done()).toBeUndefined()
+    pick('Simple')
+    expect(done()).toMatchObject({ size: { w: 3, h: 1 }, options: { look: { style: 'simple' } } })
+  })
+
+  it('ask for the line of one cell only where it is drawn', () => {
+    open({ ...NEW, look: { style: 'simple' } }, { w: 1, h: 1 })
+    expect(screen.getByRole('combobox', { name: 'Line under the icon' })).toBeTruthy()
+    cleanup()
+    open(control, { w: 1, h: 1 })
+    expect(screen.queryByRole('combobox', { name: 'Line under the icon' })).toBeNull()
   })
 
   it('keep a size out of scale while the style is not touched', () => {

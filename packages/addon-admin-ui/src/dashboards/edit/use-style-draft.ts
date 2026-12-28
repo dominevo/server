@@ -30,6 +30,8 @@ export interface StyleDraft {
   readonly size: GridSize
   /** The sizes to refit it to on every page size; absent when nothing about them changed. */
   readonly sizes?: readonly GridSize[]
+  /** The style or the device changed, and its sizes are not known yet: nothing can be stored. */
+  readonly waiting: boolean
 }
 
 export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
@@ -47,5 +49,6 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
     style: changed ? style : null,
     size: sizes ? refitSize(sizes, size, columns) : size,
     ...(sizes && { sizes }),
+    waiting: changed && style !== null && sizes === undefined,
   }
 }

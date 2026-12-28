@@ -1,11 +1,11 @@
 /**
- * A cell that is a button: a tap does the one thing its device is pressed for, a long press what a
- * press beside the controls of a larger tile does. A keyboard has the second one on its own
- * (`PressTarget` of the cell).
+ * A cell that is a button: a tap does the one thing its device is pressed for, a long press never
+ * does it. That opens the card of the device, whatever a press on the widget was set to do. A
+ * keyboard has that press on its own (`PressTarget` of the cell).
  */
 import { Button, cn } from '@dominevo/ui-library'
 import { type PointerEvent, type ReactNode, useContext, useEffect, useRef } from 'react'
-import { CellOpeningContext } from '../Tap'
+import { CellCardContext } from '../Tap'
 
 const LONG_PRESS_MS = 500
 /** Further than this, the finger scrolls the page. */
@@ -13,6 +13,8 @@ const SLOP_PX = 8
 
 interface Held {
   readonly timer: ReturnType<typeof setTimeout>
+  /** It scrolls the page, or left the cell: held long, it opens nothing either. */
+  readonly moved: boolean
   readonly x: number
   readonly y: number
 }
@@ -23,7 +25,7 @@ interface LongPress {
   readonly onPointerUp: () => void
   readonly onPointerCancel: () => void
   readonly onPointerLeave: () => void
-  /** Whether the click that follows ends a long press, which has done its own thing. */
+  /** Whether the click that follows ends a long press, and is not a tap. */
   readonly wasLong: () => boolean
 }
 
@@ -35,25 +37,29 @@ function useLongPress(onLongPress: (() => void) | undefined): LongPress {
     held.current = null
   }
   useEffect(() => drop, [])
+  const move = (): void => {
+    if (held.current) held.current = { ...held.current, moved: true }
+  }
   return {
     onPointerDown: ({ clientX, clientY, button }) => {
       drop()
       long.current = false
-      if (!onLongPress || button !== 0) return
+      if (button !== 0) return
       const timer = setTimeout(() => {
+        const moved = held.current?.moved === true
         long.current = true
         held.current = null
-        onLongPress()
+        if (!moved) onLongPress?.()
       }, LONG_PRESS_MS)
-      held.current = { timer, x: clientX, y: clientY }
+      held.current = { timer, moved: false, x: clientX, y: clientY }
     },
     onPointerMove: ({ clientX, clientY }) => {
       const from = held.current
-      if (from && Math.hypot(clientX - from.x, clientY - from.y) > SLOP_PX) drop()
+      if (from && Math.hypot(clientX - from.x, clientY - from.y) > SLOP_PX) move()
     },
     onPointerUp: drop,
     onPointerCancel: drop,
-    onPointerLeave: drop,
+    onPointerLeave: move,
     wasLong: () => {
       const was = long.current
       long.current = false
@@ -75,8 +81,8 @@ export interface WholeButtonProps {
 
 export function WholeButton(props: WholeButtonProps): ReactNode {
   const { label, fill, className, disabled, onPress, children } = props
-  const opening = useContext(CellOpeningContext)
-  const { wasLong, ...pointer } = useLongPress(opening?.open)
+  const card = useContext(CellCardContext)
+  const { wasLong, ...pointer } = useLongPress(card?.open)
   return (
     <Button
       type="button"

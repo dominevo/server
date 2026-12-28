@@ -27,6 +27,8 @@ export interface SettingsDialogProps {
   readonly tabs: Readonly<Partial<Record<SettingsTab, ReactNode>>>
   /** The tab "Done" shows instead of closing: something in it is to be finished. */
   readonly unfinished: SettingsTab | null
+  /** Something it depends on is being read: "Done" waits. */
+  readonly waiting?: boolean
   /** The widget as it is being set: it stays in sight under every tab. */
   readonly preview?: ReactNode
   readonly onDone: () => void
@@ -36,7 +38,7 @@ export interface SettingsDialogProps {
 const ORDER: readonly SettingsTab[] = ['content', 'look', 'rule']
 
 export function SettingsDialog(props: SettingsDialogProps): ReactNode {
-  const { name, tabs, unfinished, preview, onDone, onClose } = props
+  const { name, tabs, unfinished, waiting = false, preview, onDone, onClose } = props
   const { t } = useTranslation()
   const shown = ORDER.filter((id) => tabs[id] !== undefined)
   const [open, setOpen] = useState<string>(shown[0] ?? 'look')
@@ -44,7 +46,7 @@ export function SettingsDialog(props: SettingsDialogProps): ReactNode {
   const done = (): void => (unfinished === null ? onDone() : setOpen(unfinished))
   const submit = (event: FormEvent): void => {
     event.preventDefault()
-    done()
+    if (!waiting) done()
   }
   const fields = (id: SettingsTab): ReactNode => {
     const className = 'flex flex-col gap-4 pt-4'
@@ -96,11 +98,11 @@ export function SettingsDialog(props: SettingsDialogProps): ReactNode {
             {t('dashboards.edit.cancel')}
           </Button>
           {open === 'rule' ? (
-            <Button className={TOUCH} type="button" onClick={done}>
+            <Button className={TOUCH} type="button" disabled={waiting} onClick={done}>
               {t('dashboards.edit.done')}
             </Button>
           ) : (
-            <Button className={TOUCH} type="submit" form={form}>
+            <Button className={TOUCH} type="submit" form={form} disabled={waiting}>
               {t('dashboards.edit.done')}
             </Button>
           )}

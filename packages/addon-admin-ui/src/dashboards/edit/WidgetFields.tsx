@@ -10,6 +10,7 @@ import { listSetting, textSetting } from '../widgets/widget-props'
 import { HomePlaceField } from './PeopleFields'
 import { PlaceField } from './PlaceField'
 import { RoomField } from './RoomField'
+import type { StyleChoice } from './StyleField'
 import type { withSetting } from './widget-options'
 
 export interface WidgetFieldsProps {
@@ -17,6 +18,8 @@ export interface WidgetFieldsProps {
   readonly widget: DashboardWidget
   /** As chosen so far, in cells. */
   readonly size: GridSize
+  /** Absent for a widget that cannot have a style. */
+  readonly drawnIn?: StyleChoice
   /** Who is asking: what is read belongs to them. */
   readonly callerId: string
   readonly onChange: (key: string, value: Parameters<typeof withSetting>[2]) => void
@@ -155,10 +158,11 @@ function CalendarsField({ widget, onChange }: WidgetFieldsProps): ReactNode {
 const NOTE_LENGTH = 4000
 
 export function WidgetFields(props: WidgetFieldsProps): ReactNode {
-  const { widget, size } = props
+  const { widget, size, drawnIn } = props
   switch (widget.widgetId) {
     case 'device-tile':
-      return size.w === 1 ? <LineField {...props} /> : null
+      // A cell that is a button says what it does.
+      return size.w === 1 && drawnIn !== 'control' ? <LineField {...props} /> : null
     case 'camera':
       return <FitField {...props} />
     case 'sensor-chart':

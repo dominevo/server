@@ -72,14 +72,17 @@ export interface WidgetSettingsProps extends OptionTabsProps {
 }
 
 interface SizeNoteProps {
+  readonly waiting: boolean
   readonly from: GridSize
   readonly to: GridSize
 }
 
 /** The size is not a setting: it follows the style, and the rest is done on the page. */
-function SizeNote({ from, to }: SizeNoteProps): ReactNode {
+function SizeNote({ from, to, waiting }: SizeNoteProps): ReactNode {
   const { t } = useTranslation()
   const cells = ({ w, h }: GridSize): string => t('dashboards.grid.cells', { w, h })
+  if (waiting)
+    return <p className="text-sm text-foreground-muted">{t('dashboards.style.reading')}</p>
   return (
     <p className="text-sm text-foreground-muted">
       {sizeKey(from) === sizeKey(to) ? (
@@ -122,6 +125,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     columns,
     scaleOf: styling?.scaleOf ?? NO_SCALE,
   })
+  const isUnread = read?.status === 'gone' || read?.status === 'failed'
   const cells = styling ? drafted.size : (picked ?? fittingSize(found, columns) ?? size)
   const offered = (core?.sizes ?? []).filter(({ w }) => w <= columns)
   // The one it was dragged to is a size like the others.
@@ -178,9 +182,13 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           />
         </FormField>
       )}
-      {styling ? (
+      {styling && isUnread ? (
+        <p role="status" className="text-sm text-foreground-muted">
+          {t(read?.status === 'gone' ? 'dashboards.tile.unavailable' : 'dashboards.tile.notRead')}
+        </p>
+      ) : styling ? (
         <StyleField choices={drafted.choices} value={drafted.value} onChange={drafted.choose}>
-          <SizeNote from={size} to={cells} />
+          <SizeNote from={size} to={cells} waiting={drafted.waiting} />
         </StyleField>
       ) : (
         <FormField label={t('dashboards.edit.settings.size')}>
@@ -203,6 +211,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
         <WidgetFields
           widget={{ ...widget, config, devices }}
           size={cells}
+          {...(styling && { drawnIn: drafted.value })}
           callerId={editing.callerId}
           onChange={setSetting}
         />
@@ -217,6 +226,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       name={name}
       onDone={submit}
       onClose={onClose}
+      waiting={drafted.waiting}
       unfinished={incomplete ? 'content' : unfinished}
       {...(styling && {
         preview: (

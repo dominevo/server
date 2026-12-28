@@ -124,11 +124,9 @@ export function scaleOf(
 
 const NO_SIZES: readonly GridSize[] = []
 
-const ALL_CONTROLS: readonly GridSize[] = [
-  ...Object.values(CONTROL),
-  FEW_MODES,
-  MANY_MODES,
-].flatMap(({ sizes }) => sizes)
+const ALL_CONTROLS: readonly GridSize[] = [...Object.values(CONTROL), FEW_MODES, MANY_MODES]
+  .flatMap(({ sizes }) => sizes)
+  .filter((one, at, all) => all.findIndex(({ w, h }) => w === one.w && h === one.h) === at)
 
 /**
  * The sizes the style of a widget has for one device or another, and none for a widget without a

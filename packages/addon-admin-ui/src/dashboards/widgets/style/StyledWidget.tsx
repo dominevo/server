@@ -1,7 +1,7 @@
 /** A widget with a style: what its device is chooses the form, its size how much of it there is. */
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidgetLook } from '@dominevo/types/client'
-import { type ReactNode, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../../model/layout'
 import {
@@ -12,12 +12,12 @@ import {
 } from '../../model/style-sizes'
 import { pressesOf } from '../large/large-form'
 import { askAction } from '../large/Pad'
-import { askingFirst } from '../asks-first'
+import { isSilent } from '../room/room-tiles'
 import { TileCard, TileOfDevice } from '../TileCard'
 import { TONE_FILL, useIcon } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
-import { mainAction } from '../tile-controls'
-import { type TileCommands, useTileCommands } from '../use-tile-commands'
+import { mainAction, unitsOf } from '../tile-controls'
+import { useTileCommands } from '../use-tile-commands'
 import { type SizedWidgetProps, textSetting } from '../widget-props'
 import { AlarmForm } from './AlarmForm'
 import { CoverForm, FanForm, LightForm } from './BarForms'
@@ -28,20 +28,16 @@ import { Header } from './parts'
 import { PlayerForm } from './PlayerForm'
 import { SimpleTile } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
-import { isSilent, styleSubjectOf } from './style-subject'
+import { drawnSubjectOf, styleSubjectOf } from './style-subject'
 import { WholeButton } from './WholeButton'
 
 /** The ones with one thing to do: one cell is a button. */
 const WHOLE: ReadonlySet<StyleSubject> = new Set(['light', 'lamp', 'fan', 'lock', 'scene', 'alarm'])
 
-const isGuarded = (subject: StyleSubject): boolean => subject === 'lock' || subject === 'alarm'
+/** The least cells for the modes of an alarm in one row. */
+const MODES_W = 4
 
-function useAskingFirst(commands: TileCommands, tile: DeviceTile): TileCommands {
-  return useMemo(
-    () => ({ ...commands, ask: (asked) => commands.ask(askingFirst(tile, asked)) }),
-    [commands, tile],
-  )
-}
+const isGuarded = (subject: StyleSubject): boolean => subject === 'lock' || subject === 'alarm'
 
 const SCENE_KINDS: Readonly<Record<string, string>> = {
   scene: 'dashboards.tile.kind.scene',
@@ -129,7 +125,7 @@ interface StyledTileProps {
 function ControlTile(props: StyledTileProps & { readonly subject: StyleSubject }): ReactNode {
   const { deviceId, tile, title, look, size, subject } = props
   const { t, i18n } = useTranslation()
-  const commands = useAskingFirst(useTileCommands(deviceId, tile), tile)
+  const commands = useTileCommands(deviceId, tile)
   const unknown = subject !== 'scene' && tile.state === 'unknown'
   const texts = simpleTextsOf(tile, { language: i18n.language, now: (value) => value })
   // A scene has no state to tell: the line says what it is.
@@ -174,18 +170,26 @@ function Styled({ drawnIn, oneCell, ...props }: StyledProps): ReactNode {
   )
   if (fittingStyle(subject, drawnIn) === 'simple') return simple
   const silent = isSilent(tile) && subject !== 'scene'
-  if (size.w === 1 && (silent || !WHOLE.has(subject) || mainAction(tile) === null)) return simple
-  // Not known, but it can still be locked: with the question, which the plain tile does not ask.
-  const asks = tile.state === 'unknown' && isGuarded(subject) && pressesOf(tile).length > 0
-  // Away, or in a state nobody knows: the plain tile says so, and offers what the hub still does.
-  if ((silent && !asks) || tile.state === 'offline') {
-    return tile.state === 'offline' && size.h === 1 ? (
+  if (size.w === 1) {
+    const action = silent || !WHOLE.has(subject) ? null : mainAction(tile)
+    // A code is typed in the card, which a tap on the simple one opens.
+    return action === null || action.needsInput ? (
       simple
     ) : (
-      <TileCard deviceId={deviceId} tile={tile} title={title} look={look} size={size} />
+      <ControlTile {...props} subject={subject} />
     )
   }
-  return <ControlTile {...props} subject={subject} />
+  const plain = <TileCard deviceId={deviceId} tile={tile} title={title} look={look} size={size} />
+  if (tile.state === 'offline') return size.h === 1 ? simple : plain
+  // Nobody knows its state, and the hub still offers both ways: they are its buttons.
+  if (silent)
+    return pressesOf(tile).length > 0 ? <ControlTile {...props} subject="buttons" /> : plain
+  const drawn = drawnSubjectOf(tile)
+  // It has commands that no form holds, such as a thermostat that says only on and off: it keeps them.
+  if (drawn === null) return unitsOf(tile).length === 0 ? simple : plain
+  // Its modes do not fit there: it was put on the page with a room, at the size of the others.
+  if (drawn === 'alarm' && size.h === 1 && size.w < MODES_W) return plain
+  return <ControlTile {...props} subject={drawn} />
 }
 
 export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {

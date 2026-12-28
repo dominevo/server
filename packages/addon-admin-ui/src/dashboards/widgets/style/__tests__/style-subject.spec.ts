@@ -1,5 +1,5 @@
 /** What a widget with a style is of, by what the hub offers of its device. */
-import type { DeviceTile } from '@dominevo/types'
+import { type DeviceTile, TILE_ACTION_SOURCES, TILE_KINDS, type TileKind } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   alarmHome,
@@ -25,8 +25,8 @@ import {
   scene,
   tile,
 } from '../../../__fixtures__/tiles'
-import type { StyleSubject } from '../../../model/style-sizes'
-import { styleSubjectOf } from '../style-subject'
+import { firstStyleOf, scaleOf, type StyleSubject } from '../../../model/style-sizes'
+import { drawnSubjectOf, styleSubjectOf } from '../style-subject'
 
 /** A light whose brightness is a stepper of the row, and one that only turns on and off. */
 const onOffLamp: DeviceTile = {
@@ -49,13 +49,16 @@ describe('what a widget with a style is of', () => {
     ['a siren', siren(1), 'buttons'],
     ['a scene', scene(1), 'scene'],
     ['an alarm', alarmHome(1), 'alarm'],
-    // Its code is typed in its card: it has no control here.
-    ['an alarm that wants a code', alarmWithCode(1), 'other'],
+    ['an alarm that wants a code', alarmWithCode(1), 'alarm'],
     ['a player', playerPlaying(1), 'player'],
     ['a player that is off', playerOff(1), 'player'],
     ['a camera', camera(1), 'other'],
     ['a reading', reading(1, 'humidity', 'Bath', '40%'), 'other'],
-    ['a device nobody may command', { ...dimmerOn(1), primary: null, rowActions: [] }, 'other'],
+    [
+      'a device this person may only look at',
+      { ...dimmerOn(1), primary: null, primaryGated: true, rowActions: [] },
+      'other',
+    ],
   ])('%s', (_name, of, subject) => {
     expect(styleSubjectOf(of)).toBe(subject)
   })
@@ -73,4 +76,32 @@ describe('what a widget with a style is of', () => {
     expect(away('action')).toBe('scene')
     expect(away('sensor-measurement')).toBe('other')
   })
+})
+
+describe('every kind of device', () => {
+  const canBeCommanded = (kind: TileKind): boolean =>
+    Object.keys(TILE_ACTION_SOURCES[kind]).length > 0
+  const at = (kind: TileKind, state: string): DeviceTile => tile(1, { kind, role: kind, state })
+
+  it.each(TILE_KINDS)('%s that is away is added in the style the hub has commands for', (kind) => {
+    const first = firstStyleOf(styleSubjectOf(at(kind, 'offline')))
+    expect(first).toBe(canBeCommanded(kind) ? 'control' : 'simple')
+  })
+
+  it.each(
+    TILE_KINDS,
+  )('%s has the same style and sizes away, not known and between two states', (kind) => {
+    const facts = ['offline', 'unknown', 'moving'].map((state) => {
+      const subject = styleSubjectOf(at(kind, state))
+      return { subject, scale: scaleOf(subject, 'control', 4) }
+    })
+    expect(new Set(facts.map((one) => JSON.stringify(one))).size).toBe(1)
+  })
+})
+
+it('keeps what it is while it offers nothing, and has no form to draw then', () => {
+  const moving: DeviceTile = { ...lockLocked(1), state: 'moving', primary: null, rowActions: [] }
+  expect(styleSubjectOf(moving)).toBe('lock')
+  expect(drawnSubjectOf(moving)).toBeNull()
+  expect(drawnSubjectOf(lockLocked(1))).toBe('lock')
 })

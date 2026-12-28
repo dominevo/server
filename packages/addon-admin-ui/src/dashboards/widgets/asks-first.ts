@@ -10,7 +10,8 @@ const isGuarded = (tile: DeviceTile): boolean => {
 }
 
 /**
- * A lock and an alarm never act on a single press. The tile has a question only for what lets
+ * A lock and an alarm never act on a single press, wherever on a dashboard they are pressed:
+ * `useCommands` passes everything through here. The tile has a question only for what lets
  * somebody in, and its words are a closed list that installed phones read: arming, and locking, are
  * asked here in the words of the command. One that needs a code still opens the device.
  */

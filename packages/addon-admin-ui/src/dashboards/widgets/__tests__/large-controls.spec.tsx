@@ -548,12 +548,15 @@ describe('an alarm', () => {
     expect(hub.alarm).not.toHaveBeenCalled()
   })
 
-  it('arms from disarmed', async () => {
+  it('arms from disarmed, once it asked', async () => {
     hub.alarm.mockResolvedValue({ ...ALARM_STATUS, state: 'disarmed' })
     draw(alarmOff(101), WIDE)
     await waitFor(() => expect(button('Disarmed').getAttribute('aria-pressed')).toBe('true'))
     expect(button('Disarmed').disabled).toBe(true)
     fireEvent.click(button('Night'))
+    const question = await screen.findByRole('dialog')
+    expect(runs()).toEqual([])
+    fireEvent.click(within(question).getByRole('button', { name: 'Arm night' }))
     await waitFor(() => expect(runs()).toEqual([['armNight', undefined]]))
   })
 })
