@@ -48,8 +48,10 @@ of behaviour goes there, never in `codegen.ts`. A step has no timeout of its own
 ends after 60 s, unless the method declares its own time.
 
 A "Run code" step has `ctx` and `vars`. When one seems to name a part of the engine that the blocks
-of an earlier generator had in scope (`code-step-names.ts`), the editor warns and saves all the
-same; a rewrite nobody watches, and a rename, leave the stored text as it is and say why. "Eject to code" (`ejectRecipeFromCode`) leaves the recipe in the code as
+of an earlier generator had in scope (`code-step-names.ts`), the editor and the form of a
+template's automation warn and save all the same; a rewrite nobody watches, and a rename, leave an
+older text as it is and say why (`codeStepsLostByRewrite`). In the log, `stepNumber` is the step as
+the editor numbers it, and `step` counts from 0 like the trace. "Eject to code" (`ejectRecipeFromCode`) leaves the recipe in the code as
 data and changes its declaration, which is what every reader looks for.
 
 ## How a condition is judged

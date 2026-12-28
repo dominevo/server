@@ -36,14 +36,19 @@ recipe, one function per "Run code" step, and that one call.**
 - A "Run code" step is found by its path in the recipe. It is given `vars`, `scope`, `env` and
   `sleep`, and `ctx` from the block around it. The names that the old text happened to have in
   scope (the engine's own functions and state, and what it imported) are not part of that. A step
-  that seems to use one gets a **warning in the editor**, with the step and the name
+  that seems to use one gets a **warning in the editor** and in the form of an automation made from
+  a template (its save, and its conversion to a free automation), with the step and the name
   (`run/code-step-names.ts`), and can be saved and ejected all the same: the reading is a guess
   that does not follow scopes, and a guess never locks anybody out. If the name is really missing,
-  the step fails when it runs, and the log and the trace say which step and which name. Handing the
+  the step fails when it runs, and the log and the trace say which step and which name. The warning
+  counts steps from 1, as the editor shows them. The log line has that number as `stepNumber`,
+  beside `step`, which counts from 0 like the trace's path (`actions.1` is step 2). Handing the
   names over was the other way: it would have tied the engine's inner state to texts nobody can
   see. What rewrites a block with nobody watching (the pass at the hub's start, a template's
-  re-expansion, a device's removal) leaves such a block on the text it has, which still runs, and
-  says why; so does a rename.
+  re-expansion, a device's replacement or removal) leaves such a block on the text it has, which
+  still runs, and says why; so does a rename. Until its step is corrected, such a block follows no
+  replaced or removed device. A block that already has today's text is not held back: its step lost
+  the names when it was saved (`codeStepsLostByRewrite`).
 - "Eject to code" keeps the recipe in the block as plain data, under a declaration that no reader
   takes for an automation: the code uses it, so a block without it does not start.
 - **No timeout per step.** Every call to the hub already ends: a process waits 60 s for an answer
@@ -90,7 +95,8 @@ get an engine"). Its reason stands: there is one store, one recipe and one imple
   from a stored block of the previous generator that is kept as a fixture.
 - `AutomationEditor.notices.spec.tsx`: the warning stands beside Save and stops nothing; a recipe
   that no code can be generated for says why there too. `lost-code-step-names.spec.ts`: the passes
-  nobody watches leave such a block as it is and log the reason.
+  nobody watches leave such a block as it is and log the reason, and rewrite one that has today's
+  text. `TemplateInstanceEditor.spec.tsx`: the same warning at the save and at the conversion.
 - At the move, a harness played the previous text and the new one against the same scripted events
   and clock, and compared every call, log line and trace. It is deleted with the previous text.
 - Nothing checks that behaviour is not written into `codegen.ts` again: review only.
