@@ -50,12 +50,23 @@ describe('personDeviceReachOf', () => {
 
   it('a device grant opens that device only', () => {
     const items: GrantItem[] = [{ kind: 'device', deviceId: CAMERA }]
-    expect(rights(items)).toMatchObject({ sight: 'seen', watch: true })
+    expect(rights(items)).toMatchObject({ sight: 'seen', watch: true, chart: true })
     expect(rights(items, false, OTHER)).toEqual(NOTHING)
   })
 
-  it('a chart widget opens the batch read, which stays an administrator read, so nobody else may chart', () => {
-    expect(rights([{ kind: 'all-devices' }])).toMatchObject({ sight: 'seen', chart: false })
+  it('a chart follows the devices a person may view, each one judged alone', () => {
+    expect(rights([{ kind: 'all-devices' }])).toMatchObject({ sight: 'seen', chart: true })
+    const items: GrantItem[] = [{ kind: 'device', deviceId: CAMERA }]
+    const charted = [CAMERA, OTHER].map((deviceId) => rights(items, false, deviceId).chart)
+    expect(charted).toEqual([true, false])
+  })
+
+  it('a chart of a device of somebody else, or of one that does not exist, is refused', () => {
+    const all: GrantItem[] = [{ kind: 'all-devices' }]
+    expect(rights(all, false, CAMERA, { getOwner: () => 'bob' }).chart).toBe(false)
+    const absent: Partial<DeviceScopeLookup> = { getType: () => null, getOwner: () => undefined }
+    expect(rights(all, false, CAMERA, absent).chart).toBe(false)
+    expect(rights([{ kind: 'device', deviceId: OTHER }], false, CAMERA, absent).chart).toBe(false)
   })
 
   it('a device the mirror does not know is unknown, never hidden, but for an administrator', () => {

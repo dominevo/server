@@ -28,6 +28,7 @@
   "addonSettings.unsetStoredSettingsKeys": "admin",
   "addonSettings.updateDeviceSettings": "admin",
   "addonSettings.updateScopedSettings": "admin",
+  "addonWidgets.getDashboardCatalog": "baseline",
   "addonWidgets.listWidgets": "admin",
   "addonWidgetsSource.listWidgets": "admin",
   "addons.applyAutoUpdateToAll": "admin",

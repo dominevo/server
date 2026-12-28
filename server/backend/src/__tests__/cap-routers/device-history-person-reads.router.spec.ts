@@ -92,6 +92,52 @@ describe('device-history: a person reads the devices they were granted', () => {
     expect(provider[method]).not.toHaveBeenCalled()
   })
 
+  it.each(
+    READS,
+  )('%s refuses alike a device out of reach and one that is not there', async (method, rest) => {
+    const { router, provider } = mounted()
+    // The hub's own mirror: the owner of a device it does not hold is not known, which is no owner.
+    const deviceScopeLookup: DeviceScopeLookup = {
+      ...lookup,
+      getOwner: (id) => (KNOWN.has(id) ? (lookup.getOwner?.(id) ?? null) : undefined),
+    }
+    const NOT_THERE = 99
+    const answerOf = async (deviceId: number, items = ONE_DEVICE) => {
+      const ctx: TrpcContext = { ...person(items), deviceScopeLookup }
+      const result = await invokeProcedure(router, method, ctx, { deviceId, ...rest })
+      return JSON.stringify(result).replaceAll(String(deviceId), 'ID')
+    }
+    const notThere = await answerOf(NOT_THERE)
+    expect(notThere).toContain('FORBIDDEN')
+    expect(await answerOf(OTHER)).toBe(notThere)
+    expect(await answerOf(OWNED_BY_ANOTHER)).toBe(notThere)
+    const ALL: readonly GrantItem[] = [{ kind: 'all-devices' }]
+    expect(await answerOf(OWNED_BY_ANOTHER, ALL)).toBe(await answerOf(NOT_THERE, ALL))
+    expect(provider[method]).not.toHaveBeenCalled()
+  })
+
+  it.each(READS)('%s of several devices answers for each on its own', async (method, rest) => {
+    const { router, provider } = mounted()
+    const answered = await Promise.all(
+      [MINE, OTHER, MY_ACCESSORY].map(async (deviceId) => {
+        const input = { deviceId, ...rest }
+        return (await invokeProcedure(router, method, person(ONE_DEVICE), input)).ok
+      }),
+    )
+    expect(answered).toEqual([true, false, true])
+    expect(provider[method]).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(READS)('%s asks for a session', async (method, rest) => {
+    const { router, provider } = mounted()
+    const ctx: TrpcContext = { ...makeCtx('anonymous'), deviceScopeLookup: lookup }
+    expect(await invokeProcedure(router, method, ctx, { deviceId: MINE, ...rest })).toMatchObject({
+      ok: false,
+      code: 'UNAUTHORIZED',
+    })
+    expect(provider[method]).not.toHaveBeenCalled()
+  })
+
   it.each(READS)('%s takes no other way to name a device', async (method, rest) => {
     const { router, provider } = mounted()
     const inputs: readonly Record<string, unknown>[] = [

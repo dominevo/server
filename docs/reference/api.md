@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2059 methods.**
+**272 capabilities · 2060 methods.**
 
 ## Method index
 
@@ -43,6 +43,7 @@
 | `addonSettings.getDeviceSettings` | query | protected | addon-settings |
 | `addonSettings.updateDeviceSettings` | mutation | admin | addon-settings |
 | `addonWidgets.listWidgets` | query | protected | addon-widgets |
+| `addonWidgets.getDashboardCatalog` | query | protected | addon-widgets |
 | `addonWidgetsSource.listWidgets` | query | admin | addon-widgets-source |
 | `addons.list` | query | protected | addons |
 | `addons.getLogs` | query | protected | addons |
@@ -2180,7 +2181,7 @@
 
 ### `addon-widgets` → `addonWidgets.*`
 
-- **Source:** `packages/types/src/capabilities/addon-widgets.cap.ts:28`
+- **Source:** `packages/types/src/capabilities/addon-widgets.cap.ts:77`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAddonWidgetsAggregatorProvider`
@@ -2188,6 +2189,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listWidgets | `addonWidgets.listWidgets` | query | protected | `void` | `EnrichedWidgetMetadataSchema[]` |
+| getDashboardCatalog | `addonWidgets.getDashboardCatalog` | query | protected | `void` | `DashboardCatalogSchema` |
 
 ### `addon-widgets-source` → `addonWidgetsSource.*`
 

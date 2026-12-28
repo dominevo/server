@@ -200,6 +200,9 @@ export const useAddonSettingsUpdateDeviceSettings: typeof trpc.addonSettings.upd
 /** Generated alias around `trpc.addonWidgets.listWidgets.useQuery`. */
 export const useAddonWidgetsListWidgets: typeof trpc.addonWidgets.listWidgets.useQuery = /*#__PURE__*/ alias(() => trpc.addonWidgets.listWidgets.useQuery)
 
+/** Generated alias around `trpc.addonWidgets.getDashboardCatalog.useQuery`. */
+export const useAddonWidgetsGetDashboardCatalog: typeof trpc.addonWidgets.getDashboardCatalog.useQuery = /*#__PURE__*/ alias(() => trpc.addonWidgets.getDashboardCatalog.useQuery)
+
 /** Generated alias around `trpc.aiActions.listActions.useQuery`. */
 export const useAiActionsListActions: typeof trpc.aiActions.listActions.useQuery = /*#__PURE__*/ alias(() => trpc.aiActions.listActions.useQuery)
 

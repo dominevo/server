@@ -36,6 +36,8 @@ export const LOCALIZED_SCHEMA_PATHS: ReadonlyMap<string, LanguageOrder> = new Ma
   ['addons.list', 'profile-first'],
   // The widgets of addons: their names, and the settings schema of each.
   ['addonWidgets.listWidgets', 'profile-first'],
+  // The same widgets as a dashboard offers and draws them, inside the app.
+  ['addonWidgets.getDashboardCatalog', 'asked-first'],
   // The apps the shell offers: the phrases of each app, its sections and groups.
   ['apps.listApps', 'asked-first'],
   // The permissions: an app root is named as its app.

@@ -736,6 +736,13 @@ export function createCapRouter_addonWidgets(
         const p = resolveProvider('addon-widgets', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
         return p.listWidgets()
       }),
+    getDashboardCatalog: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(addonWidgetsCapability.methods.getDashboardCatalog.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('addon-widgets', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.getDashboardCatalog()
+      }),
   })
 }
 

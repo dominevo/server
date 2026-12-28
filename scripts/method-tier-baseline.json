@@ -59,6 +59,7 @@
   "addonSettings.unsetStoredSettingsKeys": "admin",
   "addonSettings.updateDeviceSettings": "admin",
   "addonSettings.updateScopedSettings": "admin",
+  "addonWidgets.getDashboardCatalog": "protected",
   "addonWidgets.listWidgets": "protected",
   "addonWidgetsSource.listWidgets": "admin",
   "addressRoleSource.listAddressRoles": "admin",

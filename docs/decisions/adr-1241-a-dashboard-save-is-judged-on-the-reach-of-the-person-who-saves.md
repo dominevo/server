@@ -46,7 +46,8 @@ read again leaves it.
   after the whole fleet was read once. A failed read, an empty fleet or an answer without any known
   device confirms nothing (D49). A device below a confirmed absent one counts as absent too. An
   administrator is not refused for a device that is unknown or gone.
-- The history methods are for administrators today, so another editor cannot add a chart.
+- A chart needs the two history reads it calls, which follow the devices a person may view. So another
+  editor adds a chart of a device they see (planning#1695).
 - Moving a dashboard to another device is not offered on a device replacement: it would place a
   device nobody checked.
 

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1845 shared schemas.**
+**1846 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2392,6 +2392,11 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 ### `DashboardAccessSchema`
 
 Enum: `"owner" \| "edit" \| "view"`
+
+### `DashboardCatalogSchema`
+
+- `widgets`: `({ widgetId: string; addonId: string; stableId: string; label: string; labelKey?: string; description?: string; descriptionKey?: string; icon?: string; order?: number; hosts: WidgetHostEnum[]; requires: { deviceContext?: boolean = false; hostApi?: number; deviceTypes?: string[] }; defaultSize?: WidgetSizeEnum = "md"; allowedSizes?: WidgetSizeEnum[] = ["sm","md","lg"]; defaultRows?: number = 1; configSchema?: <custom>; bundleUrl: string; remote: { remoteName: string; exposedModule: string; componentKey?: string } })[]`
+- `addons`: `({ id: string; name: string; nameKey?: string; state: "starting" \| "running" \| "stopped" \| "unknown" })[]`
 
 ### `DashboardConditionSchema`
 

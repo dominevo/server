@@ -272,6 +272,58 @@ describe('the widgets of addons', () => {
   })
 })
 
+describe('the widget catalogue of a dashboard', () => {
+  beforeEach(() => {
+    resetCatalogRegistryForTests()
+    const italian = { 'widget.clock.label': 'Orologio', 'manifest.demo.name': 'Dimostrazione' }
+    getCatalogRegistry().set('demo', 'it', italian, 'spec')
+  })
+  afterEach(() => resetCatalogRegistryForTests())
+
+  const answer = {
+    widgets: [
+      {
+        widgetId: 'demo/clock',
+        addonId: 'demo',
+        stableId: 'clock',
+        label: 'Clock',
+        labelKey: 'demo:widget.clock.label',
+        hosts: ['dashboard' as const],
+        requires: {},
+        bundleUrl: '/api/addon-widgets/demo/remoteEntry.js',
+        remote: { remoteName: 'demo_widgets', exposedModule: './widgets' },
+      },
+    ],
+    addons: [
+      { id: 'demo', name: 'Demo', nameKey: 'demo:manifest.demo.name', state: 'running' as const },
+    ],
+  }
+  const router = trpcRouter({
+    addonWidgets: trpcRouter({
+      getDashboardCatalog: protectedProcedure
+        .output(addonWidgetsCapability.methods.getDashboardCatalog.output)
+        .query(() => answer),
+    }),
+  })
+
+  it('names widgets and addons in the language the app is drawn in', async () => {
+    const read = await createCallerFactory(router)({
+      user: {
+        id: 'u',
+        username: 'u',
+        isAdmin: false,
+        isApiKey: false,
+        permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+        scopes: ['*'],
+      },
+      lang: 'en',
+      askedLang: 'it',
+    }).addonWidgets.getDashboardCatalog()
+    expect(read.widgets[0]?.label).toBe('Orologio')
+    expect(read.addons[0]?.name).toBe('Dimostrazione')
+  })
+})
+
 describe('the apps the shell offers', () => {
   beforeEach(() => resetCatalogRegistryForTests())
   afterEach(() => resetCatalogRegistryForTests())

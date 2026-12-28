@@ -152,7 +152,7 @@ Singleton or collection providers, addressed without a device.
 | `addon-pages-source` | 1 | — | — | — | ✓ | `benchmark` `matter-broker` `model-studio` `net-tools` `osd-manager` `provider-homematic` `provider-zigbee-z2m` `training` |
 | `addon-routes` | 2 | — | — | — | ✓ | `auth-oidc` `export-alexa` `export-google` `google-services` `import-alexa` `notifiers` `provider-homeassistant` `homeassistant-export` `provider-personal-devices` |
 | `addon-settings` | 9 | — | — | — | — | — |
-| `addon-widgets` | 1 | — | — | — | — | `addon-widgets-aggregator` |
+| `addon-widgets` | 2 | — | — | — | — | `addon-widgets-aggregator` |
 | `addon-widgets-source` | 1 | — | — | — | ✓ | `auth-webauthn` `stream-broker` `pipeline-orchestrator` `pipeline-analytics` `provider-homematic` |
 | `addons` | 32 | — | — | — | — | — |
 | `address-role-source` | 1 | — | — | — | ✓ | `media-library` |

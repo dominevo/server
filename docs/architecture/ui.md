@@ -197,6 +197,15 @@ addon package's `i18n/<lang>.json`. `addonWidgets.listWidgets` answers in the la
 request, and the English beside the key is shown when there is no text for it. A widget with
 `preAuth` belongs to the sign-in page and is never drawn on a dashboard.
 
+**The read for everybody** is `addonWidgets.getDashboardCatalog`: any signed-in person gets the widgets
+a dashboard may place (never one with `integrationContext` or `preAuth`) and, of the addons that bring
+widgets, the id, the name and a state (`starting`, `running`, `stopped`, `unknown`). It is built field
+by field (`packages/system/src/builtins/addon-widgets-aggregator/dashboard-catalog.ts`), so a field added
+to a declaration or to `addons.list` stays with administrators until it is written there. Its
+`configSchema` is built again as well (`catalog-settings-form.ts`): no `value`, no list that stored
+settings fill (`optionsFrom`, `suggestionsFrom`), and of a secret field, or of a type a dashboard does
+not draw, only the type, the key and the label. A type the page learns to draw is added in both places.
+
 The editor lists the widgets by addon under "From installed addons" (`edit/AddonCatalogue.tsx`). One
 that asks for a newer host is listed and cannot be added. The declared sizes are widths, 2, 4, 6, 8
 and 12 columns from `xs` to `xl` (`widgets/addon-widths.ts`): a new widget is `defaultSize` wide and
@@ -2181,8 +2190,9 @@ detail calls a method only an administrator may: `deviceState.getCapSlice`, `cap
 `deviceHistory.queryMany` are such, and the hooks of the library around them (`useDeviceCapSlice`,
 `useDeviceSeriesList`, `useHistoryReads`) with them. A spec takes its client from
 `__fixtures__/person-client.ts`, which refuses those by `METHOD_ACCESS_MAP` and writes them down;
-`ui:shots` with `?as=person` answers them with 403. The exception today is the widgets of addons,
-whose list (`addonWidgets.listWidgets`, `addons.list`) the hub gives to administrators only.
+`ui:shots` with `?as=person` answers them with 403. The exception today is the widgets of addons:
+the page reads `addonWidgets.listWidgets` and `addons.list`, which the hub gives to administrators
+only. `addonWidgets.getDashboardCatalog` is the read for everybody (see below).
 A large button asks what the main action of the tile asks (`askAction` in `Pad.tsx`), and a garage, a
 gate or a door shows its position without a bar to move. The dial is a drawing: only its two buttons
 change the target.
@@ -2198,7 +2208,7 @@ history key from the role and the unit of the tile, and the range then includes 
 is stale. Where that reading is not kept or cannot be told, the line is the one `pickPrimarySeriesKey` picks, the
 widget names it ("Chart: Battery") and gives no range. A device with a state and no reading says its state.
 The catalogue offers it a second time as `large-reading`, to administrators only like the chart: placing
-one opens the history of the device, which the hub asks an administrator for (`person-device-reach.ts`).
+one opens the history of the device, which the hub allows to whoever may view it (`person-device-reach.ts`).
 `battery`, `energy` and `weather` are widgets of their own. The first two read `getStatus` of `battery` and of
 `energy-system`, which the hub answers to whoever may see the device. The tone of a level is `batteryTone`
 (`@dominevo/types`), the one the hub puts on the badge of the card; the parts of a system come from

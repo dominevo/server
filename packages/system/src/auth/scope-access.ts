@@ -125,6 +125,14 @@ export function isOwnedDeviceVisible(
 }
 
 /**
+ * How a person is refused a device: one sentence for a device that is not theirs, one of somebody
+ * else and one that does not exist, so a refusal never says which (planning#1695).
+ */
+export function deviceRefusal(deviceId: number): string {
+  return `Device ${deviceId} is not shared with this user`
+}
+
+/**
  * Pull `deviceId` off a tRPC request input. Device-scope cap methods
  * uniformly take `{deviceId: number, ...}` per the DeviceProxy contract,
  * so a single extractor covers every device-scope call. Returns null when
@@ -361,7 +369,7 @@ function checkGrantsAccess(
           lookup.getType(id) === null ? null : lookup.getAncestors(id)
   for (const deviceId of referencedDeviceIds(path, input)) {
     if (!grantsCoverDevice(items, deviceId, ancestors)) {
-      return { ok: false, reason: `Device ${deviceId} is outside this person's devices` }
+      return { ok: false, reason: deviceRefusal(deviceId) }
     }
   }
   return { ok: true, access: meta.access }

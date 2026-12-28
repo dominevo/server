@@ -18,12 +18,11 @@ import { personSessionScopes } from './person-session-scopes.js'
 /** A camera widget opens snapshots and live view: the person needs both. */
 const CAMERA_PROBES = ['snapshot.getSnapshot', 'webrtcSession.createSession'] as const
 /**
- * What a chart widget opens first. The batch hides its device ids inside `items`, where the device
- * gate cannot see them, so it is an administrator read, and only an administrator places a chart.
- * That is a choice, not a limit of the chart: `readHistory` falls back to `deviceHistory.query`,
- * which a person may call for a device they were granted (planning#1422), so one would be drawn.
+ * A chart asks which series a device has, then reads the points of one: the person needs both. Each
+ * names one device, so the matcher judges that device; the batch (`deviceHistory.queryMany`) names
+ * its devices inside `items`, stays an administrator read, and no dashboard calls it.
  */
-const CHART_PROBE = 'deviceHistory.queryMany'
+const CHART_PROBES = ['deviceHistory.listSeries', 'deviceHistory.query'] as const
 
 /**
  * Whether the hub's mirror knows the device and what it hangs from. Ownership is the read that
@@ -58,7 +57,7 @@ export function personDeviceReachOf(lookup: DeviceScopeLookup): PersonDeviceReac
       },
       mayCommand: (deviceId) => may(DEVICE_COMMAND_PROBE, deviceId),
       mayWatch: (deviceId) => CAMERA_PROBES.every((path) => may(path, deviceId)),
-      mayChart: (deviceId) => may(CHART_PROBE, deviceId),
+      mayChart: (deviceId) => CHART_PROBES.every((path) => may(path, deviceId)),
     }
   }
 }

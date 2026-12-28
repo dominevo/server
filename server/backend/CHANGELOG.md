@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- An ordinary person may place a chart on a dashboard for the devices they may view, and reads the widgets add-ons bring to dashboards. A device that is not theirs is refused like one that does not exist.
 
 ## [0.1.243] - 2026-12-28
 

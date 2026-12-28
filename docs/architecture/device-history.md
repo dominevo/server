@@ -297,10 +297,11 @@ ROUTING key, and `nodeId: 'agent-a'` used to send the read to that agent,
 which hosts no device-history. `queryMany` (admin) answers up to 24 reads
 (`{ deviceId | forNodeId, key, scope? }`) over one window, in order, one entry
 per item (`{ ok: true, result } | { ok: false, error }`). Its device ids are
-nested, where the check cannot see them, so it stays an administrator read. Only an
-administrator may place a chart widget on a dashboard, because that right is asked of
-`queryMany` (`CHART_PROBE` in `server/backend/src/auth/person-device-reach.ts`). It is a
-choice: the chart itself falls back to `query` and would draw for a person.
+nested, where the check cannot see them, so it stays an administrator read. A chart on a
+dashboard asks `listSeries`, then `query`, so whoever may view a device may place one of it
+(`CHART_PROBES` in `server/backend/src/auth/person-device-reach.ts`). A person is refused a
+device of somebody else, one that was not granted and one that does not exist with the same
+words (`deviceRefusal` in `scope-access.ts`).
 
 ### What a person is answered
 

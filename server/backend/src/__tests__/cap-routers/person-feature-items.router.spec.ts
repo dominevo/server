@@ -110,7 +110,7 @@ describe('feature grants through the admin tier', () => {
       monitorId: 'm',
     })
     expect(blocked.ok).toBe(false)
-    if (!blocked.ok) expect(blocked.message).toContain('outside')
+    if (!blocked.ok) expect(blocked.message).toBe(`Device ${CAMERA} is not shared with this user`)
   })
 
   it('retrain: staging is reached, the corpus export stays admin', async () => {

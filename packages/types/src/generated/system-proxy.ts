@@ -127,7 +127,7 @@ export interface SystemProxy {
   readonly addonPages: Pick<InferProvider<typeof addonPagesCapability>, 'listPages'>
   readonly addons: Pick<InferProvider<typeof addonsCapability>, 'list' | 'getLogs' | 'listPackages' | 'installPackage' | 'uninstallPackage' | 'listInstallations' | 'reloadPackages' | 'searchAvailable' | 'listUpdates' | 'updatePackage' | 'rollbackPackage' | 'forceRefresh' | 'restartServer' | 'getLastRestart' | 'listFrameworkPackages' | 'listCapabilityProviders' | 'setCapabilityProviderEnabled' | 'getVersions' | 'getPackageDocs' | 'restartAddon' | 'retryLoad' | 'getAutoUpdateSettings' | 'setAutoUpdateSettings' | 'getAddonAutoUpdate' | 'setAddonAutoUpdate' | 'applyAutoUpdateToAll' | 'custom' | 'startJob' | 'getJob' | 'listJobs' | 'cancelJob' | 'onAddonLogs'>
   readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
-  readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets'>
+  readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets' | 'getDashboardCatalog'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
@@ -314,6 +314,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const addonWidgetsInterface = {
     listWidgets: (input?: unknown) => dispatch('addonWidgets', 'listWidgets', 'query', input),
+    getDashboardCatalog: (input?: unknown) => dispatch('addonWidgets', 'getDashboardCatalog', 'query', input),
   }
 
   const aiActionsInterface = {

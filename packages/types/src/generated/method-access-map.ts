@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2059 method paths across 272 capabilities.
+ * Coverage: 2060 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -91,6 +91,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'addonSettings.unsetStoredSettingsKeys': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'addonSettings.updateDeviceSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'addonSettings.updateScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'addonWidgets.getDashboardCatalog': { capName: "addon-widgets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'addonWidgets.listWidgets': { capName: "addon-widgets", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'addonWidgetsSource.listWidgets': { capName: "addon-widgets-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'addressRoleSource.listAddressRoles': { capName: "address-role-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,

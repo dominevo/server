@@ -43,6 +43,7 @@ import { CORE_ROUTE_TIERS } from './core-route-tiers.js'
 import { effectiveFeaturesOfItems } from './effective-features.js'
 import {
   checkScopeAccess,
+  deviceRefusal,
   type DeviceScopeLookup,
   isOwnedDeviceVisible,
   referencedDeviceIds,
@@ -290,7 +291,7 @@ function authorizeProcedure(
   // before any scope can widen it (planning#946).
   for (const deviceId of deviceReachProven ? [] : referencedDeviceIds(path, rawInput)) {
     if (isOwnedDeviceVisible(subject.subjectId, false, deviceId, lookup) === false) {
-      return refuse(`Device ${deviceId} is not shared with this user`)
+      return refuse(deviceRefusal(deviceId))
     }
   }
   const capability = capabilityScopesOf(scopes)

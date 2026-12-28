@@ -236,10 +236,18 @@ export {
   SettingsUpdateResultSchema,
 } from './addon-settings.cap.js'
 export type {
+  DashboardCatalog,
+  DashboardCatalogAddon,
+  DashboardCatalogAddonState,
+  DashboardCatalogWidget,
   EnrichedWidgetMetadata,
   IAddonWidgetsAggregatorProvider,
 } from './addon-widgets.cap.js'
-export { addonWidgetsCapability, EnrichedWidgetMetadataSchema } from './addon-widgets.cap.js'
+export {
+  addonWidgetsCapability,
+  DashboardCatalogSchema,
+  EnrichedWidgetMetadataSchema,
+} from './addon-widgets.cap.js'
 export type { IAddonWidgetsSourceProvider, WidgetMetadata } from './addon-widgets-source.cap.js'
 export {
   addonWidgetsSourceCapability,

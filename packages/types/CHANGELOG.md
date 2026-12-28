@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
+### Added
+
+- Dashboards can list the widgets of add-ons for everyone who signs in, not only administrators (new read addonWidgets.getDashboardCatalog).
 
 ## [0.1.173] - 2026-12-28
 

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2044 of 2059 methods.
+ * Coverage: 2045 of 2060 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -70,6 +70,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "addonSettings.unsetStoredSettingsKeys": "Remove stored settings keys of an addon, reporting which were removed and which refused.",
   "addonSettings.updateDeviceSettings": "Apply a settings patch to one device through its addon.",
   "addonSettings.updateScopedSettings": "Apply a settings patch to one capability scope of an addon.",
+  "addonWidgets.getDashboardCatalog": "The widgets a dashboard may place and the state of the addons that bring them, for any signed-in person. Widgets of an integration page or of the sign-in page are left out.",
   "addonWidgets.listWidgets": "List the widgets addons contribute to the UI, with versioned bundle URLs.",
   "addonWidgetsSource.listWidgets": "The widgets one add-on contributes, as the add-on declares them. For the hub's own use: the complete list, ready to load, is addonWidgets.listWidgets.",
   "addressRoleSource.listAddressRoles": "List the address roles this addon declares.",

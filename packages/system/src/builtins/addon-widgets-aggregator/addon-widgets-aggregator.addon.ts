@@ -26,12 +26,14 @@ import {
   BaseAddon,
   EventCategory,
   addonWidgetsCapability,
+  type DashboardCatalog,
   errMsg,
   type IAddonWidgetsAggregatorProvider,
   type IAddonWidgetsSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
 import { resolveAddonDistDir } from '../../kernel/addon-package-dir.js'
+import { type AddonRosterRow, catalogAddons, catalogWidgets } from './dashboard-catalog.js'
 import { readableWidgets } from './readable-widgets.js'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 
@@ -98,6 +100,10 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
 
     const provider: IAddonWidgetsAggregatorProvider = {
       listWidgets: async (): Promise<readonly EnrichedWidget[]> => this.aggregate(),
+      getDashboardCatalog: async (): Promise<DashboardCatalog> => {
+        const [widgets, roster] = await Promise.all([this.aggregate(), this.roster()])
+        return { widgets: catalogWidgets(widgets), addons: catalogAddons(roster) }
+      },
     }
 
     this.ctx.logger.info('Initialized — aggregating addon-widgets-source providers')
@@ -108,6 +114,21 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
     for (const t of this.retryTimers.values()) clearTimeout(t)
     this.retryTimers.clear()
     this.lastGood.clear()
+  }
+
+  /**
+   * The addons of the hub. A read that fails fails the call, since an empty list would say that
+   * nothing is installed; the reason is for the log, never for the person who asked.
+   */
+  private async roster(): Promise<readonly AddonRosterRow[]> {
+    try {
+      return await this.ctx.api.addons.list.query({})
+    } catch (err: unknown) {
+      this.ctx.logger.warn('dashboard catalog refused: the addon roster could not be read', {
+        meta: { error: errMsg(err) },
+      })
+      throw new Error('the list of addons could not be read')
+    }
   }
 
   // ── Aggregation ───────────────────────────────────────────────────
