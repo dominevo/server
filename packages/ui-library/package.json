@@ -40,6 +40,11 @@
       "import": "./dist/playback/index.js",
       "require": "./dist/playback/index.cjs"
     },
+    "./media-player": {
+      "types": "./dist/media-player/index.d.ts",
+      "import": "./dist/media-player/index.js",
+      "require": "./dist/media-player/index.cjs"
+    },
     "./headless/testing": {
       "types": "./src/headless/testing.ts",
       "import": "./src/headless/testing.ts"

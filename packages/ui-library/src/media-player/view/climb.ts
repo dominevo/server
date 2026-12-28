@@ -1,0 +1,78 @@
+/**
+ * "Automatic" until the hub climbs by itself. The view starts on the smallest quality, as the
+ * WebRTC view does, and goes once to the one that view settles on: by the measured link, never on
+ * a tile. Where the WebRTC view is not adaptive (away from home), nobody asks for this.
+ */
+import type { CamProfile } from '@dominevo/types'
+import {
+  createDownlinkProbe,
+  measureDownlinkMbps,
+  resolveProbeOrigin,
+  suggestedAdaptiveTier,
+} from '../../composites/adaptive-downlink'
+import type { OpenedPicture } from './view-stream'
+
+/** The smallest quality the hub has: it goes up by itself when there is no `low`. */
+export const START_PROFILE = 'low' as const
+/** Same as the hub's own rule for the WebRTC view: below this the surface is a tile. */
+const TILE_MAX_PX = 240
+/** Same as the WebRTC view: an answer is good for a minute, and nobody measures twice at once. */
+const MEASURED_FOR_MS = 60_000
+
+const BEST_FIRST: readonly CamProfile[] = ['high', 'mid', 'low']
+
+export type ClimbHold = 'link-unknown' | 'link-slow' | 'tile' | 'nothing-better' | 'stream-limit'
+
+export type ClimbTarget =
+  | { readonly to: CamProfile; readonly mbps: number }
+  | { readonly to: null; readonly hold: ClimbHold; readonly mbps: number | null }
+
+export interface ClimbInput {
+  readonly picture: Pick<OpenedPicture, 'profiles' | 'served'>
+  /** The longer side of the picture on the screen, in device pixels. `null`: not laid out. */
+  readonly surfacePx: number | null
+  /** `undefined`: it could not be measured, which is not "slow". */
+  readonly mbps: number | undefined
+}
+
+export function climbTarget({ picture, surfacePx, mbps }: ClimbInput): ClimbTarget {
+  const hold = (why: ClimbHold): ClimbTarget => ({ to: null, hold: why, mbps: mbps ?? null })
+  if (surfacePx !== null && surfacePx > 0 && surfacePx < TILE_MAX_PX) return hold('tile')
+  if (mbps === undefined) return hold('link-unknown')
+  const allowed = BEST_FIRST.slice(BEST_FIRST.indexOf(suggestedAdaptiveTier(mbps)))
+  if (allowed.length === 1) return hold('link-slow')
+  const to = allowed.find((profile) => picture.profiles.includes(profile))
+  return to === undefined || to === START_PROFILE || to === picture.served
+    ? hold('nothing-better')
+    : { to, mbps }
+}
+
+const probe = createDownlinkProbe({ now: () => Date.now(), ttlMs: MEASURED_FOR_MS })
+
+/** The link to the hub in Mbit/s, measured once a minute. `undefined`: not known. */
+export function measureLink(hubUrl: string, token: string | null): Promise<number | undefined> {
+  const origin = resolveProbeOrigin(hubUrl, undefined)
+  if (origin === null) return Promise.resolve(undefined)
+  const headers = new Headers(token === null ? [] : [['authorization', `Bearer ${token}`]])
+  return probe.measured(origin, () =>
+    measureDownlinkMbps(origin, {
+      fetchImpl: (url, init) => fetch(url, { ...init, headers }),
+      now: () => performance.now(),
+    }),
+  )
+}
+
+/** How the one climb of a view went, for the log. */
+export interface ClimbReport {
+  /** From the start of the view. */
+  readonly atMs: number
+  readonly to: CamProfile | null
+  readonly outcome: 'up' | 'held' | 'did-not-start' | 'stalled'
+  /** Why it was held, or did not start. */
+  readonly detail: string | null
+  readonly mbps: number | null
+  /** From the `open` to its first picture on the screen. */
+  readonly tookMs: number | null
+  /** `converted`: for a moment the hub converted the camera twice, if it did before. */
+  readonly codecPath: string | null
+}

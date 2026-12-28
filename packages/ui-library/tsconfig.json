@@ -20,6 +20,7 @@
     // main checkout, so Node would otherwise typecheck a sibling tree's dist.
     "paths": {
       "@dominevo/types": ["../types/dist/index.d.ts"],
+      "@dominevo/types/media-protocol": ["../types/dist/media-protocol/index.d.ts"],
       "@dominevo/types/*": ["../types/dist/*"]
     }
   },

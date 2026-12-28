@@ -14,6 +14,7 @@ const base = buildLibPreset({
     'theme/tokens': 'src/theme/tokens.ts',
     'headless/index': 'src/headless/index.ts',
     'playback/index': 'src/playback/index.ts',
+    'media-player/index': 'src/media-player/index.ts',
   },
   externals: 'framework+ui',
 })

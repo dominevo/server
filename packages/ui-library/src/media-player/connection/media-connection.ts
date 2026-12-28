@@ -1,0 +1,212 @@
+/**
+ * One connection to the hub and the streams on it. It speaks the protocol and decides nothing:
+ * when to connect is the link's, what to do with a stream is the view's.
+ */
+import {
+  decodeHubMessage,
+  encodeMediaText,
+  HUB_TO_PAGE_KINDS,
+  type HubMessage,
+  MEDIA_CLOSE_CODES,
+  type MediaByeReason,
+  mediaByeReasonOf,
+  type MediaHeader,
+  type MediaLimits,
+  MediaReassembler,
+  type PageMessage,
+} from '@dominevo/types/media-protocol'
+import { AckPace } from './ack-pace'
+import type { CarrierKind, DialCarrier, MediaCarrier } from './carrier'
+
+type OnStream<M> = M extends { readonly stream: number } ? M : never
+export type StreamMessage = OnStream<HubMessage>
+type WithoutStream<M> = M extends unknown ? Omit<M, 'stream'> : never
+/** A command as its sender writes it: the stream fills in its own number. */
+export type StreamCommand = WithoutStream<Exclude<OnStream<PageMessage>, { t: 'close' | 'ack' }>>
+
+/** `link`: it broke without a word. */
+export type ConnectionEnd = MediaByeReason | 'link'
+
+export interface StreamEvents {
+  message(message: StreamMessage): void
+  /** A whole binary message of any kind. The payload is a view: it is copied by who keeps it. */
+  media(header: MediaHeader, payload: Uint8Array): void
+  /** The connection ended under the stream. Nothing follows. */
+  lost(end: ConnectionEnd): void
+}
+
+export interface MediaStreamHandle {
+  readonly id: number
+  send(command: StreamCommand): void
+  /** Nothing of this stream is delivered after it. */
+  close(): void
+}
+
+export interface StreamOptions {
+  readonly events: StreamEvents
+  /** Picture time that waits in the page, for the confirmations. */
+  readonly bufferMs: () => number
+}
+
+export interface ConnectionEvents {
+  ready(limits: MediaLimits): void
+  ended(end: ConnectionEnd): void
+}
+
+interface OpenStream extends StreamOptions {
+  readonly pace: AckPace
+}
+
+export const PING_EVERY_MS = 25_000
+const MAX_STREAM_ID = 0xffff
+
+export class MediaConnection {
+  readonly carrierKind: CarrierKind
+  readonly since: number
+  /** When anything last came from the hub. */
+  heardAt: number
+  private readonly carrier: MediaCarrier
+  private readonly reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
+  private readonly streams = new Map<number, OpenStream>()
+  private readonly pings: ReturnType<typeof setInterval>
+  private readonly pongs = new Map<number, () => void>()
+  private limitsNow: MediaLimits | null = null
+  private lastStream = 0
+  private lastPing = 0
+  private saidBye: MediaByeReason | null = null
+  private end: ConnectionEnd | null = null
+
+  constructor(
+    dial: DialCarrier,
+    private readonly events: ConnectionEvents,
+    private readonly now: () => number = () => performance.now(),
+  ) {
+    this.since = now()
+    this.heardAt = this.since
+    this.carrier = dial({
+      message: (data) => this.take(data),
+      closed: (code) => this.finish(this.saidBye ?? reasonOf(code)),
+    })
+    this.carrierKind = this.carrier.kind
+    // The hub ends a connection that does not introduce itself.
+    this.say({ t: 'hello', caps: [] })
+    this.pings = setInterval(() => this.ping(), PING_EVERY_MS)
+  }
+
+  /** `null` until the hub said them. */
+  get limits(): MediaLimits | null {
+    return this.limitsNow
+  }
+
+  get isOpen(): boolean {
+    return this.end === null
+  }
+
+  get openStreams(): number {
+    return this.streams.size
+  }
+
+  get hasRoom(): boolean {
+    return this.limitsNow !== null && this.streams.size < this.limitsNow.streams
+  }
+
+  /** `null` when no stream may be opened here any more: at the limit, or without numbers left. */
+  stream(options: StreamOptions): MediaStreamHandle | null {
+    if (!this.isOpen || !this.hasRoom || this.lastStream >= MAX_STREAM_ID) return null
+    this.lastStream += 1
+    const id = this.lastStream
+    this.streams.set(id, { ...options, pace: new AckPace() })
+    return {
+      id,
+      send: (command) => {
+        if (this.streams.has(id)) this.say({ ...command, stream: id })
+      },
+      close: () => {
+        if (!this.streams.delete(id)) return
+        this.reader.forget(id)
+        this.say({ t: 'close', stream: id })
+      },
+    }
+  }
+
+  /** Answers whether the hub is still there. */
+  ping(onPong?: () => void): void {
+    this.lastPing += 1
+    if (onPong !== undefined) this.pongs.set(this.lastPing, onPong)
+    this.say({ t: 'ping', id: this.lastPing })
+  }
+
+  close(reason: 'normal' | 'protocol-error' = 'normal'): void {
+    if (!this.isOpen) return
+    this.say({ t: 'bye', reason })
+    this.carrier.close(MEDIA_CLOSE_CODES[reason])
+    this.finish(reason)
+  }
+
+  private say(message: PageMessage): void {
+    if (this.isOpen) this.carrier.send(encodeMediaText(message))
+  }
+
+  private take(data: string | Uint8Array): void {
+    if (!this.isOpen) return
+    this.heardAt = this.now()
+    if (typeof data === 'string') this.takeText(data)
+    else this.takeBinary(data)
+  }
+
+  private takeText(text: string): void {
+    const read = decodeHubMessage(text)
+    // What a later hub says and this page does not know is skipped, like a message it cannot read.
+    if (!read.ok) return
+    const message = read.value
+    if (message.t === 'welcome') {
+      if (this.limitsNow !== null) return
+      this.limitsNow = message.limits
+      this.events.ready(message.limits)
+    } else if (message.t === 'pong') {
+      this.pongs.get(message.id)?.()
+      this.pongs.delete(message.id)
+    } else if (message.t === 'bye') {
+      this.saidBye = message.reason
+      this.carrier.close(MEDIA_CLOSE_CODES.normal)
+      this.finish(message.reason)
+    } else this.streams.get(message.stream)?.events.message(message)
+  }
+
+  private takeBinary(data: Uint8Array): void {
+    const outcome = this.reader.take(data)
+    if (outcome.status === 'refused') {
+      if (outcome.reason === 'overrun' || outcome.reason === 'unreadable') {
+        this.close('protocol-error')
+      }
+      return
+    }
+    if (outcome.status !== 'complete') return
+    const { header, payload } = outcome.message
+    const stream = this.streams.get(header.stream)
+    if (stream === undefined) return
+    stream.events.media(header, payload)
+    // The handler may have closed the stream, and a closed one confirms nothing.
+    if (header.kind !== 'video-unit' || !this.streams.has(header.stream)) return
+    if (!stream.pace.isDue(this.now(), payload.byteLength)) return
+    const bufferMs = Math.max(0, Math.round(stream.bufferMs()))
+    this.say({ t: 'ack', stream: header.stream, seq: header.seq, bufferMs })
+  }
+
+  private finish(end: ConnectionEnd): void {
+    if (this.end !== null) return
+    this.end = end
+    clearInterval(this.pings)
+    const streams = [...this.streams.values()]
+    this.streams.clear()
+    this.pongs.clear()
+    this.events.ended(end)
+    for (const stream of streams) stream.events.lost(end)
+  }
+}
+
+function reasonOf(code: number | null): ConnectionEnd {
+  const reason = code === null ? null : mediaByeReasonOf(code)
+  // A plain close of the other side without a word is a lost link to the page.
+  return reason === null || reason === 'normal' ? 'link' : reason
+}

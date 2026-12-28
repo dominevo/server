@@ -1,0 +1,134 @@
+/**
+ * The live picture over the hub's own media protocol. It takes the place of the WebRTC player in a
+ * page and looks the same: a picture on black, the still of the camera until it moves. When it
+ * cannot go on it says so once, and its owner draws the other player over the last picture.
+ */
+import type { MediaQuality } from '@dominevo/types/media-protocol'
+import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
+import type { HubLink } from '../connection'
+import type { DecoderAnswers } from '../sink'
+import type { ClimbReport } from './climb'
+import type { FallbackReason } from './fallback'
+import { LiveSession, type LiveViewState, type OpeningReport } from './live-session'
+import type { OpenedPicture } from './view-stream'
+
+export interface MediaLivePlayerProps {
+  /** The connection of the page. It outlives this player. */
+  readonly link: HubLink
+  /** The numeric device id. */
+  readonly camera: number
+  readonly quality: MediaQuality
+  readonly measureLink: () => Promise<number | undefined>
+  /** Shared by the players of a page. */
+  readonly answers?: DecoderAnswers
+  /** Shown until the first picture is drawn. */
+  readonly posterUrl?: string | null
+  /** Each new value asks for the picture again. */
+  readonly reconnectSignal?: number
+  readonly className?: string
+  readonly onVideoElement?: (video: HTMLVideoElement | null) => void
+  readonly onSession?: (session: LiveSession | null) => void
+  readonly onState?: (state: LiveViewState) => void
+  readonly onServed?: (picture: OpenedPicture) => void
+  readonly onDrawn?: (report: OpeningReport) => void
+  readonly onClimb?: (report: ClimbReport) => void
+  readonly onFallback: (
+    reason: FallbackReason,
+    detail: string | null,
+    report: OpeningReport,
+  ) => void
+}
+
+const surfaceOf = (video: HTMLVideoElement): number | null => {
+  const { width, height } = video.getBoundingClientRect()
+  return width > 0 ? Math.max(width, height) * window.devicePixelRatio : null
+}
+
+const isWatchedOutside = (video: HTMLVideoElement): boolean =>
+  document.pictureInPictureElement === video ||
+  Reflect.get(video, 'webkitPresentationMode') === 'picture-in-picture'
+
+export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
+  const { link, camera, quality, posterUrl, reconnectSignal = 0, className = '' } = props
+  const latest = useRef(props)
+  latest.current = props
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const sessionRef = useRef<LiveSession | null>(null)
+  const signalRef = useRef(reconnectSignal)
+  const [isDrawn, setDrawn] = useState(false)
+
+  const holdVideo = useCallback((video: HTMLVideoElement | null): void => {
+    // React writes `muted` as a property only: a page may not start a picture that could be heard.
+    if (video !== null) video.muted = true
+    videoRef.current = video
+    latest.current.onVideoElement?.(video)
+  }, [])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (video === null) return undefined
+    setDrawn(false)
+    const { answers } = latest.current
+    const session = new LiveSession({
+      link,
+      video,
+      camera,
+      quality: latest.current.quality,
+      ...(answers === undefined ? {} : { answers }),
+      measureLink: () => latest.current.measureLink(),
+      surfacePx: () => surfaceOf(video),
+      events: {
+        state: (state) => latest.current.onState?.(state),
+        served: (picture) => latest.current.onServed?.(picture),
+        drawn: (report) => {
+          setDrawn(true)
+          latest.current.onDrawn?.(report)
+        },
+        climbed: (report) => latest.current.onClimb?.(report),
+        fallback: (...said) => latest.current.onFallback(...said),
+      },
+    })
+    sessionRef.current = session
+    latest.current.onSession?.(session)
+    const onVisibility = (): void => {
+      if (!document.hidden) session.visible()
+      else if (!isWatchedOutside(video)) session.hidden()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    onVisibility()
+    session.start()
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      sessionRef.current = null
+      latest.current.onSession?.(null)
+      session.close()
+    }
+  }, [link, camera])
+
+  useEffect(() => sessionRef.current?.setQuality(quality), [quality])
+
+  useEffect(() => {
+    if (signalRef.current === reconnectSignal) return
+    signalRef.current = reconnectSignal
+    sessionRef.current?.reconnect()
+  }, [reconnectSignal])
+
+  return (
+    <div className={`relative isolate bg-black overflow-hidden ${className}`}>
+      <video
+        ref={holdVideo}
+        className="w-full h-full object-contain relative z-0"
+        autoPlay
+        muted
+        playsInline
+      />
+      {!isDrawn && posterUrl != null && posterUrl !== '' && (
+        <img
+          src={posterUrl}
+          alt=""
+          className="absolute inset-0 w-full h-full object-contain z-[5] transform-gpu pointer-events-none"
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,139 @@
+/** A whole view against a hub that is a script and a browser without a decoder. */
+import type { HubMessage, MediaQuality, PageMessage } from '@dominevo/types/media-protocol'
+import { type Mock, vi } from 'vitest'
+import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
+import { HubLink, type Ticket } from '../../connection'
+import { type FakeScreen, fakeScreen } from '../../sink/__tests__/fake-media'
+import { type LiveSessionEvents, LiveSession } from '../live-session'
+
+export const HUB = 'https://hub.example'
+export type Open = Extract<PageMessage, { t: 'open' }>
+type Opened = Extract<HubMessage, { t: 'opened' }>
+
+export const flush = async (ms = 0): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms))
+
+export interface RigOptions {
+  readonly quality?: MediaQuality
+  readonly streams?: number
+  /** What the hub does with an `open`. By default the camera is there, as it is. */
+  readonly onOpen?: (open: Open, socket: FakeSocket) => void
+  readonly mbps?: number
+  readonly canPlay?: (mime: string) => boolean
+  readonly noMediaSource?: boolean
+  readonly mint?: () => Promise<Ticket>
+  readonly dials?: boolean
+  readonly answers?: () => boolean
+}
+
+export const served = (stream: number, more: Partial<Opened> = {}): Opened => ({
+  t: 'opened',
+  stream,
+  profiles: ['high', 'mid', 'low'],
+  served: 'low',
+  codecPath: 'as-is',
+  reduced: null,
+  audio: false,
+  talk: false,
+  recorded: false,
+  ...more,
+})
+
+export function accepts(open: Open, socket: FakeSocket, more: Partial<Opened> = {}): void {
+  const { stream, profile } = open
+  if (profile === 'auto') throw new Error('this hub does not climb')
+  socket.say(served(stream, { served: profile, ...more }))
+}
+
+/** What follows `opened` when the camera delivers: a burst that has caught up. */
+export function delivers(socket: FakeSocket, stream: number, from = 0): void {
+  socket.say({ t: 'run', stream, run: 1, source: 'live', atMs: 1_000, rate: 1, ptsBase: from })
+  socket.say({ t: 'state', stream, state: 'live' })
+  socket.config(stream)
+  socket.picture(stream, from, { keyframe: true })
+  socket.picture(stream, from + 40, { burst: true })
+  socket.picture(stream, from + 80)
+}
+
+export interface Rig {
+  readonly hub: FakeHub
+  readonly link: HubLink
+  readonly screen: FakeScreen
+  readonly events: { readonly [Name in keyof LiveSessionEvents]: Mock<LiveSessionEvents[Name]> }
+  readonly session: LiveSession
+  /** Another view on the same page. */
+  readonly make: () => LiveSession
+  readonly measureLink: Mock<() => Promise<number | undefined>>
+  readonly opens: () => readonly Open[]
+  readonly openStreams: () => readonly number[]
+  readonly drawn: () => Promise<void>
+}
+
+export function rig(options: RigOptions = {}): Rig {
+  const { quality = 'low', streams = 8, mbps, noMediaSource = false } = options
+  const onOpen =
+    options.onOpen ??
+    ((open: Open, socket: FakeSocket): void => {
+      accepts(open, socket)
+      delivers(socket, open.stream)
+    })
+  const hub: FakeHub = fakeHub((message, socket) => {
+    if (options.answers?.() === false) return
+    if (message.t === 'hello') socket.say({ t: 'welcome', limits: { streams } })
+    if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
+    if (message.t === 'open') onOpen(message, socket)
+  })
+  const mintTicket = options.mint ?? (async (): Promise<Ticket> => ({ ok: true, ticket: 't' }))
+  const link = new HubLink(
+    { mintTicket, dialerOf: () => (options.dials === false ? null : hub.dial) },
+    HUB,
+  )
+  const screen: FakeScreen = fakeScreen(options.canPlay)
+  const events = {
+    state: vi.fn<LiveSessionEvents['state']>(),
+    served: vi.fn<LiveSessionEvents['served']>(),
+    drawn: vi.fn<LiveSessionEvents['drawn']>(),
+    climbed: vi.fn<LiveSessionEvents['climbed']>(),
+    fallback: vi.fn<LiveSessionEvents['fallback']>(),
+  }
+  const measureLink = vi.fn(async () => mbps)
+  const make = (): LiveSession =>
+    new LiveSession({
+      link,
+      video: screen.video,
+      camera: 615,
+      quality,
+      mediaSource: noMediaSource ? null : screen.choice,
+      measureLink,
+      surfacePx: () => 1_179,
+      events,
+    })
+  const session = make()
+  const opens = (): readonly Open[] => hub.sockets.flatMap((socket) => socket.said('open'))
+  /** Streams the hub was asked for and not told to close. */
+  const openStreams = (): readonly number[] =>
+    hub.sockets.flatMap((socket) => {
+      const closed = socket.said('close').map(({ stream }) => stream)
+      const over = socket.closedWith !== null || socket.said('bye').length > 0
+      return over
+        ? []
+        : socket.said('open').flatMap(({ stream }) => (closed.includes(stream) ? [] : [stream]))
+    })
+  /** Lets the connection, the open and the first append happen, then draws. */
+  const drawn = async (): Promise<void> => {
+    await flush()
+    screen.draw()
+    await flush()
+  }
+  return {
+    hub,
+    link,
+    screen,
+    events,
+    session,
+    make,
+    measureLink,
+    opens,
+    openStreams,
+    drawn,
+  }
+}

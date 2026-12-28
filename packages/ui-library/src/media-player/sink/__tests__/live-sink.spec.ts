@@ -1,0 +1,197 @@
+import type { VideoConfig } from '@dominevo/types/media-protocol'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type LivePicture, LiveSink, type PictureFeed } from '../live-sink'
+import { type FakeSourceBuffer, fakeScreen } from './fake-media'
+
+const h264: VideoConfig = {
+  codec: 'h264',
+  width: 320,
+  height: 180,
+  codecString: 'avc1.64000b',
+  parameterSets: [Uint8Array.of(0x67, 0x64, 0, 0x0b, 1), Uint8Array.of(0x68, 1)],
+}
+const other: VideoConfig = { ...h264, codecString: 'avc1.640028' }
+const picture = (timeMs: number, more: Partial<LivePicture> = {}): LivePicture => ({
+  timeMs,
+  keyframe: false,
+  burst: false,
+  capturedAtMs: 1_000_000 + timeMs,
+  payload: Uint8Array.of(0, 0, 0, 1, 9),
+  ...more,
+})
+const flush = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(0))
+
+async function opened() {
+  const screen = fakeScreen()
+  const events = { shown: vi.fn(), stalled: vi.fn(), failed: vi.fn() }
+  const sink = new LiveSink(screen.video, screen.choice, events)
+  screen.source().open()
+  const buffer = (): FakeSourceBuffer => {
+    const found = screen.source().buffer
+    if (found === null) throw new Error('nothing was appended')
+    return found
+  }
+  /** A keyframe and the pictures after it, as the hub sends them when it attaches. */
+  const burst = (feed: PictureFeed, count: number, from = 0): void => {
+    feed.picture(picture(from, { keyframe: true }))
+    for (let index = 1; index < count; index += 1) {
+      feed.picture(picture(from + index * 40, { burst: index < count - 1 }))
+    }
+  }
+  return { screen, events, sink, buffer, burst }
+}
+
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('the picture of a stream', () => {
+  it('appends the first picture alone, draws it, and then goes to the live edge', async () => {
+    const { screen, events, sink, buffer, burst } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    burst(feed, 50)
+    await flush()
+    expect(buffer().appends.map(({ init, pictures }) => [init, pictures])).toEqual([
+      [true, 1],
+      [false, 49],
+    ])
+    expect(screen.video.currentTime).toBe(0)
+    screen.draw(0)
+    expect(events.shown).toHaveBeenCalledExactlyOnceWith(feed.id)
+    expect(sink.shownCapturedAtMs).toBe(1_000_000)
+    // The end of the media, less the target.
+    expect(screen.video.currentTime).toBeCloseTo(2.01 - 0.25)
+  })
+
+  it('waits for a keyframe, and for a config', async () => {
+    const { sink, screen } = await opened()
+    const feed = sink.feed()
+    feed.picture(picture(0, { keyframe: true }))
+    feed.config(h264)
+    feed.picture(picture(40))
+    await flush()
+    expect(screen.source().buffer).toBeNull()
+  })
+
+  it('goes on from the keyframe of a source that starts again, with its new config', async () => {
+    const { sink, buffer } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(picture(0, { keyframe: true }))
+    await flush()
+    feed.restarts()
+    feed.config(other)
+    feed.picture(picture(40))
+    feed.picture(picture(90_000, { keyframe: true }))
+    await flush()
+    expect(buffer().types).toEqual([
+      'video/mp4; codecs="avc1.64000b"',
+      'video/mp4; codecs="avc1.640028"',
+    ])
+    expect(buffer().entries).toEqual([
+      { start: 0, end: 50 },
+      { start: 50, end: 250 },
+    ])
+  })
+
+  it('makes room when the browser says it is full, and fails when there is none', async () => {
+    const { sink, buffer, burst, screen, events } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    burst(feed, 200)
+    await flush()
+    screen.draw(0)
+    screen.draw(7)
+    buffer().fullOnce = true
+    feed.picture(picture(8_000))
+    await flush()
+    expect(buffer().entries[0]?.start).toBeGreaterThan(5_000)
+    expect(events.failed).not.toHaveBeenCalled()
+    screen.video.currentTime = 0
+    buffer().fullOnce = true
+    feed.picture(picture(8_040))
+    await flush()
+    expect(events.failed).toHaveBeenCalledExactlyOnceWith('full', 'avc1.64000b')
+  })
+
+  it('tells of a picture that stands still, not while the page is away', async () => {
+    const { sink, screen, events } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(picture(0, { keyframe: true }))
+    await flush()
+    screen.draw(0)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(events.stalled).not.toHaveBeenCalled()
+    hidden.mockReturnValue(false)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(events.stalled).toHaveBeenCalledExactlyOnceWith(feed.id)
+    hidden.mockRestore()
+  })
+
+  it('says what was being decoded when the decoder gives up, once', async () => {
+    const { sink, screen, events } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(picture(0, { keyframe: true }))
+    screen.video.dispatchEvent(new Event('error'))
+    screen.video.dispatchEvent(new Event('error'))
+    expect(events.failed).toHaveBeenCalledExactlyOnceWith('media 0', 'avc1.64000b')
+    // The last picture stays until the owner lets go.
+    expect(screen.video.hasAttribute('src')).toBe(true)
+    sink.close()
+    expect(screen.video.hasAttribute('src')).toBe(false)
+  })
+})
+
+describe('a second stream', () => {
+  it('is collected beside the first and takes over at once when it caught up', async () => {
+    const { sink, screen, buffer, burst, events } = await opened()
+    const low = sink.feed()
+    low.config(h264)
+    burst(low, 25)
+    await flush()
+    screen.draw(0)
+    screen.draw(0.8)
+    const high = sink.feed()
+    high.config(other)
+    high.picture(picture(0, { keyframe: true }))
+    high.picture(picture(40, { burst: true }))
+    await flush()
+    // Until then the first goes on.
+    low.picture(picture(1_000))
+    await flush()
+    expect(buffer().types).toHaveLength(1)
+    const takeoverAt = buffer().buffered.end(0)
+    high.picture(picture(80))
+    low.picture(picture(1_040))
+    await flush()
+    expect(buffer().types).toHaveLength(2)
+    expect(screen.video.currentTime).toBeGreaterThanOrEqual(takeoverAt)
+    expect(events.shown).toHaveBeenCalledTimes(1)
+    screen.draw()
+    expect(events.shown).toHaveBeenLastCalledWith(high.id)
+    // What the first still says is not appended: three pictures of the second, none of the first.
+    expect(buffer().appends.at(-1)?.pictures).toBe(3)
+  })
+
+  it('that is closed before it caught up changes nothing', async () => {
+    const { sink, buffer, burst } = await opened()
+    const low = sink.feed()
+    low.config(h264)
+    burst(low, 3)
+    const high = sink.feed()
+    high.config(other)
+    high.picture(picture(0, { keyframe: true }))
+    high.close()
+    high.picture(picture(40))
+    low.picture(picture(120))
+    await flush()
+    expect(buffer().types).toHaveLength(1)
+    expect(buffer().entries).toHaveLength(4)
+  })
+})

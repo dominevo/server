@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import { DecoderAnswers, findMediaSource } from '../media-source'
+import { StallWatch } from '../stalls'
+import { steer, type SteeringInput } from '../steering'
+import { SinkTimeline } from '../timeline'
+
+describe('where the playhead belongs', () => {
+  const live: SteeringInput = {
+    at: 9.75,
+    ranges: [{ start: 0, end: 10 }],
+    phase: 'live',
+    takeoverAt: null,
+  }
+  const stay = { seekTo: null, rate: 1, trimBefore: null }
+  it.each<[string, Partial<SteeringInput>, Partial<ReturnType<typeof steer>>]>([
+    ['nothing is buffered', { ranges: [] }, stay],
+    ['it is where it belongs', {}, stay],
+    ['a little behind: faster, no jump', { at: 9.5 }, { ...stay, rate: 1.08 }],
+    ['far behind: a jump', { at: 8.4 }, { seekTo: 9.75, rate: 1 }],
+    ['the first picture is not drawn: nothing is skipped', { at: 0, phase: 'opening' }, stay],
+    [
+      'the start is not at zero',
+      { at: 0, phase: 'opening', ranges: [{ start: 3, end: 4 }] },
+      { seekTo: 3 },
+    ],
+    ['the pictures up to now are arriving', { at: 0, phase: 'catching-up' }, stay],
+    ['they are all here: a jump, once', { at: 9.5, phase: 'caught-up' }, { seekTo: 9.75 }],
+    [
+      'the browser threw away what was watched',
+      { at: 2, ranges: [{ start: 9, end: 10 }] },
+      { seekTo: 9.75 },
+    ],
+    ['another stream takes over', { at: 5, takeoverAt: 8 }, { seekTo: 9.75 }],
+    ['it has one picture so far', { at: 5, takeoverAt: 9.9 }, { seekTo: 9.9 }],
+    ['the playhead is there already', { at: 9.95, takeoverAt: 9.9 }, stay],
+    [
+      'much is behind',
+      { at: 29.75, ranges: [{ start: 0, end: 30 }] },
+      { seekTo: null, trimBefore: 19.75 },
+    ],
+  ])('%s', (_name, input, expected) => {
+    expect(steer({ ...live, ...input })).toMatchObject(expected)
+  })
+})
+
+describe('the timeline', () => {
+  const origin = { feed: 1, capturedAtMs: null }
+  it('puts picture after picture without a hole, and never drifts', () => {
+    const timeline = new SinkTimeline()
+    const times = [0, 40, 95, 120, 160, 260, 300]
+    const placed = times.map((timeMs) => timeline.place(timeMs, origin))
+    placed.slice(1).forEach((picture, index) => {
+      const before = placed[index]
+      expect(picture.startMs).toBe((before?.startMs ?? 0) + (before?.durationMs ?? 0))
+    })
+    expect(timeline.nextMs - (placed[0]?.durationMs ?? 0)).toBe(300)
+  })
+  it('does not make up for a silence, but keeps the pace of a slow camera', () => {
+    const quick = new SinkTimeline()
+    for (const at of [0, 40, 80]) quick.place(at, origin)
+    expect(quick.place(5_080, origin).durationMs).toBe(200)
+    const slow = new SinkTimeline()
+    for (let at = 0; at < 20_000; at += 500) slow.place(at, origin)
+    expect(slow.place(20_000, origin).durationMs).toBe(500)
+  })
+  it('knows the picture under a media time, and which stream it is of', () => {
+    const timeline = new SinkTimeline()
+    timeline.place(0, { feed: 1, capturedAtMs: 1_000 })
+    const next = timeline.place(9_000, { feed: 2, capturedAtMs: 1_040 })
+    expect(timeline.originAt(0.01)).toEqual({ feed: 1, capturedAtMs: 1_000 })
+    expect(timeline.originAt(next.startMs / 1000 - 0.0005)).toEqual({
+      feed: 2,
+      capturedAtMs: 1_040,
+    })
+    expect(timeline.originAt(-1)).toBeNull()
+  })
+})
+
+describe('stalls', () => {
+  it('counts a standing picture once, and again after it moved', () => {
+    const watch = new StallWatch()
+    expect(watch.check(5_000, 40)).toBe(false)
+    watch.shown(0)
+    expect([watch.check(1_000, 40), watch.check(1_001, 40), watch.check(2_000, 40)]).toEqual([
+      false,
+      true,
+      false,
+    ])
+    watch.shown(2_100)
+    expect(watch.check(3_200, 40)).toBe(true)
+  })
+  it('gives a slow camera its time, and a page that was away a new start', () => {
+    const watch = new StallWatch()
+    watch.shown(0)
+    expect(watch.check(1_400, 500)).toBe(false)
+    watch.excuse(60_000)
+    expect(watch.check(60_900, 40)).toBe(false)
+  })
+})
+
+describe('the media source of the browser', () => {
+  class Found {
+    static isTypeSupported = (mime: string): boolean => mime.includes('avc1')
+  }
+  it('takes the managed one first, the plain one where there is no other, or none', () => {
+    expect(findMediaSource({ ManagedMediaSource: Found, MediaSource: Found })?.api).toBe('managed')
+    expect(findMediaSource({ MediaSource: Found })?.api).toBe('plain')
+    expect(findMediaSource({})).toBeNull()
+  })
+  it('remembers each answer, and that a decoder did not keep its word', () => {
+    const answers = new DecoderAnswers((mime) => mime.includes('avc1'))
+    expect(answers.accept).toEqual({ yes: [], no: [] })
+    expect([answers.ask('avc1.64000b'), answers.ask('hvc1.1.6.L93.90')]).toEqual([true, false])
+    expect(answers.accept).toEqual({ yes: ['avc1.64000b'], no: ['hvc1.1.6.L93.90'] })
+    answers.failed('avc1.64000b')
+    expect(answers.ask('avc1.64000b')).toBe(false)
+    for (let index = 0; index < 60; index += 1) answers.ask(`avc1.${index}`)
+    expect(answers.accept.yes).toHaveLength(32)
+  })
+})
