@@ -1012,7 +1012,8 @@ describe('a "Run code" step that uses a name it can no longer reach', () => {
     ])
     expect(h.logs.find((l) => l.msg.startsWith('action failed'))).toMatchObject({
       level: 'warn',
-      meta: { step: 1, error: 'readField is not defined' },
+      // `step` counts from 0, as the trace does; `stepNumber` is what the editor shows
+      meta: { step: 1, stepNumber: 2, error: 'readField is not defined' },
     })
   })
 })

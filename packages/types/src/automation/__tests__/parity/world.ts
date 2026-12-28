@@ -317,6 +317,14 @@ async function settle(turns: number, ms = 0): Promise<void> {
   }
 }
 
+/** The one field the new log lines have and the previous ones had not: the step as the editor numbers it. */
+function withoutStepNumber(extras: unknown): unknown {
+  if (extras === undefined) return undefined
+  return JSON.parse(
+    JSON.stringify(extras, (key, value: unknown) => (key === 'stepNumber' ? undefined : value)),
+  )
+}
+
 /** Run one block through a script, on a clock of its own, and write down everything it did. */
 export async function play(
   block: BlockFn,
@@ -335,7 +343,7 @@ export async function play(
   syncBuiltinESMExports()
   try {
     const log = (level: string) => (message: string, extras?: unknown) =>
-      world.note(`log ${level}: ${message}`, extras)
+      world.note(`log ${level}: ${message}`, withoutStepNumber(extras))
     const stop = block({
       id: 'core-block-parity',
       logger: { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') },

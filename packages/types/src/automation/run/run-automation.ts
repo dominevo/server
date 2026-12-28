@@ -67,6 +67,11 @@ function deviceTags(trigger: TriggerOccurrence): { readonly tags?: { readonly de
   return typeof deviceId === 'number' ? { tags: { deviceId } } : {}
 }
 
+/** `step` counts from 0, like the trace's paths; `stepNumber` is the number the editor shows. */
+function stepPlace(step: StepFailure | StepGuardUnknown) {
+  return { step: step.index, stepNumber: step.index + 1 }
+}
+
 function stepTags(step: StepFailure | StepGuardUnknown) {
   return step.deviceId === undefined ? {} : { tags: { deviceId: step.deviceId } }
 }
@@ -453,19 +458,19 @@ class RunningAutomation {
       onFailure: (failure) =>
         log.warn('action failed — stopping the sequence', {
           ...stepTags(failure),
-          step: failure.index,
+          ...stepPlace(failure),
           error: failure.message,
         }),
       onContinuedFailure: (failure) =>
         log.warn('action failed — continuing, the step is marked to be passed over', {
           ...stepTags(failure),
-          step: failure.index,
+          ...stepPlace(failure),
           error: failure.message,
         }),
       onGuardUnknown: (skipped) =>
         log.warn('step skipped — its condition could not be read', {
           ...stepTags(skipped),
-          step: skipped.index,
+          ...stepPlace(skipped),
           reason: skipped.reason,
         }),
     })

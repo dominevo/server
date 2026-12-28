@@ -4,8 +4,8 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import type tsModule from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { generateAutomationBlock } from '../codegen.js'
-import { readRecipeLiteral } from '../recipe-literal.js'
+import { codeStepsLostByRewrite, generateAutomationBlock } from '../codegen.js'
+import { readRecipeLiteral, replaceRecipeLiteral } from '../recipe-literal.js'
 import type { AutomationRecipe } from '../recipe.js'
 import {
   codeStepsWithLostNames,
@@ -69,6 +69,37 @@ describe('a "Run code" step that seems to name a part of the engine', () => {
 
   it('is written all the same', () => {
     expect(generateAutomationBlock({ name: 'x', recipe })).toContain('await readField(7')
+  })
+
+  describe('and a stored block that is written again', () => {
+    const today = generateAutomationBlock({ name: 'x', recipe })
+    const older = `// an earlier generator\n${today}`
+
+    it('loses the names when its text is an older one', () => {
+      expect(codeStepsLostByRewrite({ name: 'x', code: older }, recipe)).toEqual([
+        { step: 2, names: ['readField', 'EventCategory'] },
+      ])
+    })
+
+    it('loses nothing more when its text is already today’s, whatever the order of the recipe’s keys', () => {
+      expect(codeStepsLostByRewrite({ name: 'x', code: today }, recipe)).toEqual([])
+      const { when, actions } = recipe
+      const reordered = replaceRecipeLiteral(today, { actions, when })
+      expect(reordered).not.toBe(today)
+      expect(codeStepsLostByRewrite({ name: 'x', code: reordered ?? '' }, recipe)).toEqual([])
+    })
+
+    it('an instance of a template on today’s text loses nothing more', () => {
+      const linked = { ...recipe, template: { templateId: 't', values: {} } }
+      const code = generateAutomationBlock({ name: 'x', recipe: linked })
+      expect(codeStepsLostByRewrite({ name: 'x', code }, linked)).toEqual([])
+    })
+
+    it('code whose recipe cannot be read counts as an older text', () => {
+      expect(codeStepsLostByRewrite({ name: 'x', code: 'export default 1' }, recipe)).toHaveLength(
+        1,
+      )
+    })
   })
 })
 

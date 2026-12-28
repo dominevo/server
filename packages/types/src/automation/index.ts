@@ -9,8 +9,8 @@
  * the root barrel (see biome-plugins/no-types-barrel-leaf-import.grit).
  */
 
-export type { GenerateAutomationBlockInput } from './codegen.js'
-export { generateAutomationBlock } from './codegen.js'
+export type { GenerateAutomationBlockInput, StoredAutomationCode } from './codegen.js'
+export { codeStepsLostByRewrite, generateAutomationBlock } from './codegen.js'
 export * from './run/index.js'
 export type {
   ConditionEvaluation,

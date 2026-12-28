@@ -15,7 +15,8 @@
  */
 
 import { type AutomationAction, type AutomationRecipe, validateRecipeBounds } from './recipe.js'
-import { instanceCodeHash } from './recipe-literal.js'
+import { instanceCodeHash, readRecipeLiteral } from './recipe-literal.js'
+import { type CodeStepWithLostNames, codeStepsWithLostNames } from './run/code-step-names.js'
 
 export interface GenerateAutomationBlockInput {
   /** The block's name — the ONE name for the artefact (§2.1). */
@@ -55,7 +56,7 @@ ${body}
  * discover that, but it is the last place it can still be caught before code
  * that the operator did not author starts running. A "Run code" step that seems to
  * name what it cannot reach is written all the same: who saves is warned, and who
- * rewrites unattended asks first (`run/code-step-names.ts`).
+ * rewrites unattended asks {@link codeStepsLostByRewrite} first.
  *
  * An instance of an automation template (#527) also carries the fingerprint of
  * the code it was generated as (`template.codeHash`), so the hub can tell a
@@ -80,6 +81,35 @@ export function generateAutomationBlock(input: GenerateAutomationBlockInput): st
     ...input,
     recipe: { ...input.recipe, template: { ...unstamped, codeHash } },
   })
+}
+
+/** A block as it is stored: its name and its code. */
+export interface StoredAutomationCode {
+  readonly name: string
+  readonly code: string
+}
+
+/** Whether the block's text, its recipe aside, is what this generator writes for that recipe. */
+function isTodaysText({ name, code }: StoredAutomationCode): boolean {
+  const read = readRecipeLiteral(code)
+  if (read.status !== 'recipe' || validateRecipeBounds(read.recipe) !== null) return false
+  return (
+    instanceCodeHash(generateAutomationBlock({ name, recipe: read.recipe })) ===
+    instanceCodeHash(code)
+  )
+}
+
+/**
+ * The "Run code" steps that may stop working when `stored` is written again as `next`, with nobody
+ * there to be warned. None when the stored text is already today's: such a step lost the names when
+ * it was saved, and holding the block back would only keep it from following its devices.
+ */
+export function codeStepsLostByRewrite(
+  stored: StoredAutomationCode,
+  next: AutomationRecipe,
+): readonly CodeStepWithLostNames[] {
+  const lost = codeStepsWithLostNames(next.actions)
+  return lost.length === 0 || isTodaysText(stored) ? [] : lost
 }
 
 function renderAutomationBlock({ name, recipe }: GenerateAutomationBlockInput): string {
