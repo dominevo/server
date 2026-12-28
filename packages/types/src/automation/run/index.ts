@@ -1,3 +1,4 @@
+export { type CodeStepWithLostNames, codeStepsWithLostNames } from './code-step-names.js'
 export type {
   AutomationCodeStep,
   AutomationCodeStepInput,

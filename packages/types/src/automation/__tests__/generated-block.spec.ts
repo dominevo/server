@@ -992,6 +992,31 @@ describe('action steps', () => {
   })
 })
 
+describe('a "Run code" step that uses a name it can no longer reach', () => {
+  it('fails when it runs: the log and the trace say which step and which name', async () => {
+    const block = await load({
+      triggers: [MOTION],
+      actions: [SIREN, { kind: 'code', code: "await readField(616, 'switch', 'on')" }, SIREN],
+    })
+    const h = start(block)
+    await settle()
+    h.emit('motion.on-motion-changed', {})
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    const t = h.traces()[0]
+    expect(t?.outcome).toBe('failed')
+    expect(t?.steps).toMatchObject([
+      { path: 'actions.0', outcome: 'ok' },
+      { path: 'actions.1', outcome: 'error', message: 'readField is not defined' },
+      { path: 'actions.2', outcome: 'not-run' },
+    ])
+    expect(h.logs.find((l) => l.msg.startsWith('action failed'))).toMatchObject({
+      level: 'warn',
+      meta: { step: 1, error: 'readField is not defined' },
+    })
+  })
+})
+
 describe('step args in the trace', () => {
   it('a ran step records what it sent, with a secret-named parameter redacted', async () => {
     const block = await load({

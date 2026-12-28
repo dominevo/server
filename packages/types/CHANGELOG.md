@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
 - A dashboard widget can store how it shows its device: simple, control, chart, image or full.
 - The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
-- A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
+- A "Run code" step that uses a name the automation can no longer reach gets a warning in the editor, with the step and the name; it can still be saved, and if the name is really missing the step fails when it runs and the log says so
 
 ### Fixed
 
