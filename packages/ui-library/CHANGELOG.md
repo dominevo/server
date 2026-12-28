@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - ViewSwitch has a large size, 44 px high on a phone
+- A key held down on the button that opens a question no longer answers the question
 
 ## [0.1.128] - 2026-12-28
 

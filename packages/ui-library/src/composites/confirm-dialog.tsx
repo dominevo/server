@@ -428,6 +428,13 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
         cancel()
         return
       }
+      // The key that opened the question is still held, and the browser repeats it: that is no answer,
+      // here or as a press of the button in focus. In the prompt input a space is only typed.
+      if (e.repeat && (e.key === 'Enter' || (e.key === ' ' && e.target !== inputRef.current))) {
+        e.stopPropagation()
+        e.preventDefault()
+        return
+      }
       if (e.key !== 'Enter') return
       // Inside the prompt input the form's submit already handles Enter.
       if (e.target === inputRef.current) return
