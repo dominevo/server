@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.174] - 2026-12-28
+
 ### Changed
 
 - An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.

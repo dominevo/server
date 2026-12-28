@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-28
+
 ### Changed
 
 - Building a native app also writes build.json: the host API it was made for and the host modules it needs.

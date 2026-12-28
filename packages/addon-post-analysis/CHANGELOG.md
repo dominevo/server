@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.117] - 2026-12-28
+
 ### Changed
 
 - The Notifications app reopens on the rule or the Settings page you had open; a rule not saved yet is not reopened
