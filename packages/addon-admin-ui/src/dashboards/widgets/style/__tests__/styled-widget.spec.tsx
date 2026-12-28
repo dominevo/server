@@ -11,8 +11,10 @@ import {
   alarmHome,
   alarmOff,
   alarmWithCode,
+  blind,
   dimmerOn,
   fanOn,
+  garage,
   thermostat,
 } from '../../../__fixtures__/controls'
 import {
@@ -542,6 +544,105 @@ it('a scene in one row runs when it is pressed anywhere', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Good night: Run' }))
   await settled()
   expect(run).toHaveBeenCalledTimes(1)
+})
+
+/** The buttons it draws, without the press that opens its card. */
+const controlsOf = (cell: HTMLElement): HTMLElement[] =>
+  within(cell)
+    .queryAllByRole('button')
+    .filter((one) => !one.getAttribute('aria-label')?.startsWith('Open the card'))
+const labelsOf = (cell: HTMLElement): (string | null)[] =>
+  controlsOf(cell).map((one) => one.getAttribute('aria-label'))
+
+describe('a cover in two by two', () => {
+  const moving: DeviceTile = {
+    ...blind(1, 30),
+    state: 'moving',
+    stateText: textOf('Opening'),
+    primary: actionOf('stop', 'Stop'),
+  }
+
+  it('has its two directions while it stands still', async () => {
+    expect(labelsOf(await draw(blind(1), SQUARE))).toEqual(['Open', 'Close'])
+  })
+
+  it('has Stop while it moves, which runs at once', async () => {
+    const cell = await draw(moving, SQUARE)
+    expect(labelsOf(cell)).toEqual(['Stop'])
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await settled()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0]?.[0]).toMatchObject({ action: 'stop' })
+  })
+
+  it('has all three wherever they fit, moving or not', async () => {
+    for (const tile of [moving, blind(1)]) {
+      for (const size of [STRIP, { w: 4, h: 1 }, { w: 2, h: 3 }, { w: 4, h: 2 }]) {
+        expect(labelsOf(await draw(tile, size))).toEqual(['Open', 'Stop', 'Close'])
+        cleanup()
+      }
+    }
+  })
+})
+
+describe('a garage, a gate and a motorised door', () => {
+  const wayIn = (role: string, over: Partial<DeviceTile> = {}): DeviceTile => ({
+    ...garage(1, 'Way in'),
+    role,
+    ...over,
+  })
+  const SIZES: readonly GridSize[] = [
+    CELL,
+    STRIP,
+    { w: 4, h: 1 },
+    SQUARE,
+    { w: 2, h: 3 },
+    { w: 4, h: 2 },
+  ]
+  const WAYS = ['garage', 'gate', 'door'].flatMap((role) => [
+    [role, 'with its position', wayIn(role)] as const,
+    [role, 'without one', wayIn(role, { secondary: [] })] as const,
+  ])
+
+  it.each(
+    WAYS,
+  )('%s, %s, asks before it opens or closes at every size', async (_role, _how, tile) => {
+    const asked = new Set<string | null>()
+    for (const size of SIZES) {
+      const cell = await draw(tile, size)
+      for (const press of controlsOf(cell)) {
+        const label = press.getAttribute('aria-label')
+        if (label === 'Stop') continue
+        fireEvent.click(press)
+        await settled()
+        const dialog = screen.getByRole('dialog')
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+        await settled()
+        asked.add(label)
+      }
+      cleanup()
+    }
+    expect([...asked]).toEqual(['Open', 'Close'])
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it.each(WAYS)('%s, %s, moves after yes, and once', async (_role, _how, tile) => {
+    await draw(tile, SQUARE)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await settled()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open' }))
+    await settled()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0]?.[0]).toMatchObject({ action: 'open' })
+  })
+
+  it.each(['garage', 'gate', 'door'])('%s has no bar to move', async (role) => {
+    for (const size of SIZES) {
+      const cell = await draw(wayIn(role), size)
+      expect(within(cell).queryByRole('slider')).toBeNull()
+      cleanup()
+    }
+  })
 })
 
 describe('a scene that cannot be run', () => {

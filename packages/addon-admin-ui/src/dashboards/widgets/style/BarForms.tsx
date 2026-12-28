@@ -97,6 +97,14 @@ export function CoverForm(control: ControlProps): ReactNode {
   const bar = (orientation: 'vertical' | 'horizontal'): ReactNode => (
     <PositionBar tile={tile} commands={commands} orientation={orientation} />
   )
+  const stop = presses.filter(isStop)
+  // Two cells high there is room for two: the directions, and while it moves what ends that.
+  const fitting =
+    size.h > 2
+      ? presses
+      : tile.state === 'moving' && stop.length > 0
+        ? stop
+        : presses.filter((part) => !isStop(part))
   if (size.h === 1) {
     return (
       <Strip control={control}>
@@ -115,10 +123,7 @@ export function CoverForm(control: ControlProps): ReactNode {
   }
   return (
     <Block control={control} look={look}>
-      <BesideColumn bar={bar('vertical')}>
-        {/* Two cells high there is room for two: the third is on its card. */}
-        {pads('min-h-0 flex-1', size.h > 2 ? presses : presses.filter((part) => !isStop(part)))}
-      </BesideColumn>
+      <BesideColumn bar={bar('vertical')}>{pads('min-h-0 flex-1', fitting)}</BesideColumn>
     </Block>
   )
 }
