@@ -101,7 +101,7 @@ describe('the app closed in the middle', () => {
   ])('after another name as long as the first, %s: the list has the new one', async (_n, names) => {
     const files = new FakeFiles()
     const { store } = open(files)
-    await store.save('a', chat('Pane'))
+    await store.save('a', chat('Pane', 'Perché 2 € di 🍞?'))
     // The chats are written, the index is not any more.
     const { write } = files
     files.write = (name, text) =>

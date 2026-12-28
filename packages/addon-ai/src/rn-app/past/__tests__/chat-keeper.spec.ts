@@ -119,6 +119,35 @@ describe('the chat on the screen is saved', () => {
     expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
   })
 
+  it('a question handed back whose file could not be deleted is sent again into the same file', async () => {
+    await ask('Pane?')
+    files.removeFails = true
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    await turn()
+    expect(files.chats()).toEqual(['c-n1.json'])
+    // Nothing of it is on the screen: from the list it opens as any other.
+    expect(keeper.current()).toBeNull()
+    session.send()
+    await turn()
+    engine.finish('Tre ore.')
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
+    expect(files.chats()).toEqual(['c-n1.json'])
+  })
+
+  it('a question sent again while the file of the one handed back is deleted is saved', async () => {
+    await ask('Pane?')
+    let open = (): void => undefined
+    files.gate = new Promise((resolve) => (open = resolve))
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    await turn()
+    session.send()
+    await turn()
+    open()
+    expect(await kept()).toEqual([['Pane?', '']])
+    engine.finish('Tre ore.')
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
+  })
+
   it('another one begins another file', async () => {
     await talk('Pane?', 'Tre ore.')
     session.renew()
@@ -169,6 +198,19 @@ describe('a save that fails', () => {
     expect(keeper.problem()).toBe('full')
     engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
     await turn()
+    expect(keeper.problem()).toBeNull()
+  })
+
+  it('is not said of a question handed back before its save failed', async () => {
+    let open = (): void => undefined
+    files.gate = new Promise((resolve) => (open = resolve))
+    files.refuses = { ok: false, reason: 'disk-full' }
+    await ask('Pane?')
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    await turn()
+    open()
+    await turn()
+    await keeper.settled()
     expect(keeper.problem()).toBeNull()
   })
 
@@ -241,6 +283,41 @@ describe('what must not be written', () => {
     expect(keeper.deleted()).toBe(false)
     expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
     expect(files.chats()).toEqual(['c-n2.json'])
+  })
+
+  it.each<[string, () => void, () => void]>([
+    [
+      'its question is handed back for a consent',
+      () => session.type('E poi?'),
+      () => engine.fail({ status: 'consent-needed', reach: 'hub-cloud' }),
+    ],
+    [
+      'its question is handed back as too long',
+      () => session.type('E poi?'),
+      () =>
+        engine.fail({
+          status: 'too-long',
+          limits: { contextTokens: null, maxInputChars: 1, maxOutputChars: 1, maxBatch: 1 },
+        }),
+    ],
+    ['the answer asked again fails', () => session.redo(), () => engine.fail({ status: 'error' })],
+    ['the answer asked again is stopped', () => session.redo(), () => session.stop()],
+  ])('one being deleted while %s: the one before does not bring it back', async (_name, begin, end) => {
+    await talk('Pane?', 'Tre ore.')
+    begin()
+    session.send()
+    await turn()
+    let open = (): void => undefined
+    files.gate = new Promise((resolve) => (open = resolve))
+    const deleting = deleteAll()
+    end()
+    await turn()
+    open()
+    await deleting
+    await keeper.settled()
+    expect(shown()).toEqual([['Pane?', 'Tre ore.']])
+    expect(files.chats()).toEqual([])
+    expect(keeper.deleted()).toBe(true)
   })
 
   it('one gone on with while it is being deleted is a new chat', async () => {

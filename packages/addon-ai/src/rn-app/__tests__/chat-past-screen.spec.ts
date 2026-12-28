@@ -363,6 +363,11 @@ describe('the list', () => {
     expect(words('chat-past-unread')).toContain('2 chat non sono state lette')
     await press('chat-past-unread-action')
     expect(host.notices).toEqual(['2 chat non sono state lette'])
+    host.sure = false
+    await press('action-delete-all')
+    expect(host.questions.at(-1)).toMatchObject({
+      message: 'Non si possono recuperare. Sono comprese 2 chat che non si possono leggere.',
+    })
     expect(files().chats()).toHaveLength(2)
     files().read = read
     await press('chat-past-unread-action')

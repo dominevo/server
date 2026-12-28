@@ -15,7 +15,7 @@ export interface ChatKeeper {
   /** Why the chat on the screen is not saved as it is; `null` = it is, or there is nothing to save. */
   readonly problem: () => SaveProblem | null
   readonly subscribe: (listener: () => void) => () => void
-  /** What the chat on the screen is called in the store, also while no save of it went well; `null` = no save was asked. */
+  /** What the chat on the screen is called in the store, also while no save of it went well; `null` = no save was asked, or it is empty. */
   readonly current: () => string | null
   /** The chat on the screen was deleted while its answer was being written: nothing of it is kept until it goes on. */
   readonly deleted: () => boolean
@@ -80,9 +80,19 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
   }
   /** Its only question is back in the field: there is no chat any more. */
   const discard = (to: ChatStore): void => {
-    if (id !== null) wait(to.remove([id]))
-    id = null
     setProblem(null)
+    const chat = id
+    if (chat === null) return
+    wait(
+      to.remove([chat]).then(({ gone }) => {
+        // Still there, it is the file of the next question; gone, one sent meanwhile needs another.
+        if (id !== chat || !gone.includes(chat)) return
+        id = null
+        // What its save said may have come after it was handed back.
+        setProblem(null)
+        if (last.exchanges.length > 0) keep(last, true)
+      }),
+    )
   }
 
   const keep = (state: ChatState, force: boolean): void => {
@@ -98,7 +108,8 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     if (exchanges.length === 0) discard(to)
     else put(to, exchanges)
   }
-  const lastAsked = (): number | undefined => last.exchanges.at(-1)?.runId
+  /** Every run has a higher id than those before it. */
+  const lastAsked = (): number => last.exchanges.at(-1)?.runId ?? 0
   const retry = (): void => keep(last, problem !== null)
 
   session.subscribe(() => {
@@ -131,7 +142,7 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    current: () => id,
+    current: () => (last.exchanges.length === 0 ? null : id),
     deleted: () => deleted,
     open: (chat, { exchanges }) => {
       session.open(exchanges)
@@ -153,7 +164,8 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
         retry()
         return removal
       }
-      const goneOn = lastAsked() !== asked
+      // Lower: the last question was handed back, or the answer it was to replace is.
+      const goneOn = lastAsked() > asked
       if (!writing && !goneOn) {
         empty(session.renew)
         return removal
