@@ -1,5 +1,5 @@
 ---
-id: D1313
+id: D1314
 title: A link that swings is paused by the engine, then follows its origin once
 status: accepted
 date: 2026-12-29
