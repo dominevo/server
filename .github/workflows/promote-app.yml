@@ -1,0 +1,99 @@
+name: Promote App
+
+# Makes the beta build of ONE native app its stable build (app-tracks.json, D1304).
+# Nothing is built: the addon is taken from npm as published, only the stable build
+# of the named app changes, and it goes out as the next patch version. With `restore`
+# the app goes back to a build that was its stable one before, in the same way.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App id, as listed in app-tracks.json"
+        required: true
+        type: string
+      restore:
+        description: "Leave empty to promote the beta. Or the version of an earlier stable build to go back to"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+# Shared with Publish Packages: both read and write app-tracks.json and npm versions.
+# `queue: max`: a run that arrives while another waits joins the queue.
+concurrency:
+  group: publish-packages
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull latest (pick up prior publish bumps)
+        run: git pull --rebase origin main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build types
+        run: npm run build -w packages/types
+
+      - name: Repack the published addon
+        env:
+          APP: ${{ inputs.app }}
+          RESTORE: ${{ inputs.restore }}
+        run: |
+          if [ -n "$RESTORE" ]; then
+            npm run app-tracks -- restore "$APP" "$RESTORE" --out "$RUNNER_TEMP/package-dir"
+          else
+            npm run app-tracks -- promote "$APP" --out "$RUNNER_TEMP/package-dir"
+          fi
+
+      - name: Gate - only this one step
+        run: npx tsx scripts/check-app-tracks.ts
+
+      # Empty: npm already serves this change and only its record was left to commit.
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          DIR=$(cat "$RUNNER_TEMP/package-dir")
+          if [ -n "$DIR" ]; then
+            npm publish "$DIR" --access public --ignore-scripts
+          fi
+
+      # The subject is never "chore: publish packages" and no package.json changes:
+      # publish-base.mjs would take unpublished work on main as published.
+      - name: Commit app-tracks.json and the changelog
+        env:
+          APP: ${{ inputs.app }}
+          RESTORE: ${{ inputs.restore }}
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add app-tracks.json packages/*/CHANGELOG.md
+          git diff --staged --quiet && exit 0
+          SUBJECT="promote $APP to stable"
+          if [ -n "$RESTORE" ]; then SUBJECT="restore $APP to $RESTORE"; fi
+          git commit --no-verify -m "chore: $SUBJECT [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main || git rebase --abort || true
+            git push && exit 0
+            sleep 2
+          done
+          echo "::error::the change is on npm but not in git: run Promote App again with the same inputs"
+          exit 1

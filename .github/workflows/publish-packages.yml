@@ -40,9 +40,11 @@ permissions:
   contents: write
   actions: write
 
+# Shared with Promote App. `queue: max`: a run that arrives while another waits joins the queue.
 concurrency:
   group: publish-packages
   cancel-in-progress: false
+  queue: max
 
 env:
   NODE_VERSION: "24"
@@ -372,6 +374,22 @@ jobs:
         env:
           NODE_OPTIONS: "--max-old-space-size=8192"
 
+      # ── Stable and beta builds of the native apps ─────────────────
+      # What was just built becomes the beta of each tracked app; the stable build
+      # comes back from npm, checked by digest (app-tracks.json, D1304). Before the
+      # comparison below, so it sees the package as it will be published.
+      - name: Gate - app-tracks.json changed one step at a time since the last publish
+        if: steps.detect.outputs.packages != ''
+        env:
+          BASE: ${{ steps.base.outputs.tag }}
+        run: npx tsx scripts/check-app-tracks.ts ${BASE:+--base "$BASE"}
+
+      - name: Assemble the native app builds
+        if: steps.detect.outputs.packages != ''
+        env:
+          PACKAGES: ${{ steps.detect.outputs.packages }}
+        run: npm run app-tracks -- assemble "$PACKAGES"
+
       # Candidates are packages the bundle cascade added and nothing else.
       # Hash each built tarball against the registry (version stamps
       # normalised). Equal → drop it and, on a real run, revert the bump so
@@ -614,7 +632,7 @@ jobs:
           npx tsx scripts/docs-generate.ts
           git add packages/*/package.json server/*/package.json package-lock.json \
             packages/*/CHANGELOG.md server/*/CHANGELOG.md \
-            docs/reference docs/decisions/index.md
+            docs/reference docs/decisions/index.md app-tracks.json
           # `--no-verify`: this commit is MACHINE-generated and contains nothing but
           # version numbers and the lockfile. Pre-commit hooks police human edits;
           # here they can only produce a false failure — and they do it at the worst

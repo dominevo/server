@@ -9,7 +9,7 @@
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (286)
+## Enforced by CI checks (287)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -38,6 +38,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-age-keyed-retention.ts` | Retention guard — there is exactly ONE age-keyed sweep, and it is over TRACKS. |
 | `scripts/check-api-catalogue-classified.ts` | GUARD: every mutation in the API catalogue is classified for the public MCP's `api_call` (`packages/develop/src/mcp/api-call-policy.ts`). |
 | `scripts/check-api-catalogue-descriptions.ts` | GUARD: every method in the API catalogue carries a description. |
+| `scripts/check-app-tracks.ts` | A promotion of a native app changes the stable build of that app and nothing else; a beta release changes only betas (planning#909). |
 | `scripts/check-auth-single-verifier.ts` | Every authenticated call goes through the ONE verifier and the ONE matcher (D892, planning#857). |
 | `scripts/check-authored-fields-reachable.ts` | Authored-field guard — **a field an operator is meant to set has a control that sets it, or it does not exist.** ## The failure this catches `RecordingTriggers.sensorDeviceIds` shipped on 2026-08 with a schema, a recorder that listened o… |
 | `scripts/check-broker-cap-is-bus-only.ts` | The `broker` capability is the message bus only (D1013). |
@@ -317,7 +318,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (12)
+## Available but not wired into CI (11)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -325,7 +326,6 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | Guard | Refuses |
 | --- | --- |
 | `scripts/check-addon-types-reachability.ts` | Types-reachability guard on the BUILT addon dists (D1074, amends D28). |
-| `scripts/check-app-tracks.ts` | A promotion of a native app changes the stable build of that app and nothing else; a beta release changes only betas (planning#909). |
 | `scripts/check-capability-activation-single-authority.ts` | Capability activation has ONE authority: the addon manifest's `autoActivate`. |
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-family-icon-copies.ts` | The app icons shipped with `@dominevo/develop` are the icons the apps really serve. |
