@@ -127,6 +127,50 @@ type Asked =
   | { readonly kind: 'refused' }
   | { readonly kind: 'silent' }
 
+interface AskedCamera {
+  readonly camera: PlacedDevice
+  readonly end: Asked
+}
+
+interface Shown extends Meant {
+  /** The ones asked for their picture, with how that ended; none of them is refused. */
+  readonly asked: readonly AskedCamera[]
+}
+
+/**
+ * The cameras that are meant, and their pictures. One that is refused is taken out and the choice is
+ * made again without it, so the answer is that of a home that has no such camera.
+ */
+async function shownOf(
+  all: readonly PlacedDevice[],
+  name: string | undefined,
+  ask: (camera: PlacedDevice) => Promise<Asked>,
+  known: ReadonlyMap<number, Asked> = new Map(),
+): Promise<Shown> {
+  const meant = camerasMeant(all, name)
+  const first = meant.cameras
+    .toSorted((a, b) => Number(a.disabled) - Number(b.disabled))
+    .slice(0, HOME_READ_MAX_PICTURES)
+  const asked = await Promise.all(
+    first.map(
+      async (camera): Promise<AskedCamera> => ({
+        camera,
+        end: known.get(camera.id) ?? (await ask(camera)),
+      }),
+    ),
+  )
+  const refused = new Set(
+    asked.filter(({ end }) => end.kind === 'refused').map(({ camera }) => camera.id),
+  )
+  if (refused.size === 0) return { ...meant, asked }
+  return shownOf(
+    all.filter(({ id }) => !refused.has(id)),
+    name,
+    ask,
+    new Map([...known, ...asked.map(({ camera, end }) => [camera.id, end] as const)]),
+  )
+}
+
 export async function homeCamera(
   reads: HomeReads,
   question: HomeCameraInput,
@@ -134,50 +178,30 @@ export async function homeCamera(
   wait: Wait,
 ): Promise<HomeAnswer> {
   const all = (await everyPlacedDevice(reads)).filter((device) => device.isCamera)
-  const { cameras, hint } = camerasMeant(all, question.camera)
+  const { cameras, hint, asked } = await shownOf(all, question.camera, async ({ id }) => {
+    try {
+      const read = await settledPicture(reads, id, wait)
+      return read === null ? { kind: 'refused' } : { kind: 'read', read }
+    } catch {
+      return { kind: 'silent' }
+    }
+  })
   if (cameras.length === 0) return answer({ count: 0, hint })
-
-  const first = cameras
-    .toSorted((a, b) => Number(a.disabled) - Number(b.disabled))
-    .slice(0, HOME_READ_MAX_PICTURES)
-  const asked = await Promise.all(
-    first.map(async (camera): Promise<{ camera: PlacedDevice; end: Asked }> => {
-      try {
-        const read = await settledPicture(reads, camera.id, wait)
-        return { camera, end: read === null ? { kind: 'refused' } : { kind: 'read', read } }
-      } catch {
-        return { camera, end: { kind: 'silent' } }
-      }
-    }),
-  )
-  const refused = new Set(
-    asked.filter(({ end }) => end.kind === 'refused').map(({ camera }) => camera.id),
-  )
-  const seen = cameras.filter(({ id }) => !refused.has(id))
-  if (seen.length === 0) {
-    return answer({
-      count: 0,
-      hint: camerasMeant(
-        all.filter(({ id }) => !refused.has(id)),
-        question.camera,
-      ).hint,
-    })
-  }
   const nowMs = now()
   const pictures = asked.flatMap(({ camera, end }) =>
     end.kind === 'read' ? [pictureOf(camera, end.read, nowMs)] : [],
   )
   if (pictures.length === 0) throw new Error('The pictures of the cameras could not be read')
-  const more = seen.length - asked.filter(({ end }) => end.kind !== 'refused').length
-  const [only] = seen
+  const more = cameras.length - asked.length
+  const [only] = cameras
   return answer({
-    place: seen.length === 1 ? (only?.name ?? null) : null,
-    count: seen.length,
+    place: cameras.length === 1 ? (only?.name ?? null) : null,
+    count: cameras.length,
     block: { type: 'pictures', cameras: pictures },
     more,
     hint: sentences(
       NOT_SEEN,
-      more > 0 && `Only ${pictures.length} of ${seen.length} cameras are shown: say so.`,
+      more > 0 && `Only ${pictures.length} of ${cameras.length} cameras are shown: say so.`,
     ),
     unread: unreadOf(
       asked.map(({ camera, end }) =>

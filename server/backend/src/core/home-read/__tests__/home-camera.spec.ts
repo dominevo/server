@@ -188,6 +188,32 @@ describe('a camera this person may not see', () => {
     expect(JSON.stringify(answer)).not.toContain('Camera garage')
   })
 
+  it.each([
+    ['by its room', [cam(2, 'Cancello', { areaId: 'a-garden' })]],
+    ['by part of its name', [cam(2, 'Giardino nord')]],
+    ['by part of their names', [cam(2, 'Giardino nord'), cam(3, 'Giardino sud')]],
+    ['not at all', [cam(2, 'Cancello')]],
+  ])('leaves the word to the others: one that fits %s', async (_how, others) => {
+    const seen = async (id: number) => (id === 1 ? null : pictureOf())
+    const refused = ask({ ...fleet(cam(1, 'Giardino'), ...others), picture: seen })
+    const absent = ask({ ...fleet(...others), picture: seen })
+    expect(await refused.provider.camera({ camera: 'giardino' })).toEqual(
+      await absent.provider.camera({ camera: 'giardino' }),
+    )
+    // Nobody is asked twice for it.
+    expect(new Set(refused.pictures()).size).toBe(refused.pictures().length)
+  })
+
+  it('does not take the place of one that can be shown', async () => {
+    const six = [1, 2, 3, 4, 5, 6].map((id) => cam(id, `Posto ${id}`))
+    const picture = async (id: number) => (id <= 2 ? null : pictureOf())
+    const answer = await ask({ ...fleet(...six), picture }).provider.camera({
+      camera: 'telecamere',
+    })
+    expect(names(answer)).toEqual(['Posto 3', 'Posto 4', 'Posto 5', 'Posto 6'])
+    expect(answer).toMatchObject({ about: { count: 4 }, more: 0 })
+  })
+
   it('is left out of all of them, uncounted', async () => {
     const { provider } = ask({ picture: async (id) => (id === 9 ? null : pictureOf()) })
     const answer = await provider.camera({ camera: 'telecamere' })
