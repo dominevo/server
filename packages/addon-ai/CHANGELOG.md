@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
+
 ## [0.1.14] - 2026-12-28
 
 ### Changed
@@ -20,9 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Chat: ask to see a camera and its picture is shown in the answer, with when it was taken, or why there is none; up to four at once, only cameras the person may see
 - Chat: what it cannot do is said plainly, with where in the app it is done; it no longer offers to do what is only done by hand, such as a siren or a lock
-### Changed
-
-- The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
 
 ## [0.1.12] - 2026-12-27
 

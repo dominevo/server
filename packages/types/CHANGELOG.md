@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
+
 ## [0.1.173] - 2026-12-28
 
 ### Changed
@@ -56,9 +60,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The alarm configuration describes a lock's interval and last failure as they work now: only a lock that reads unlocked is locked again, and a failure ends when the lock reads locked
 
 ## [0.1.168] - 2026-12-27
-### Changed
-
-- An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
 
 ### Fixed
 

@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Building a native app also writes build.json: the host API it was made for and the host modules it needs.
+
 ## [0.1.28] - 2026-12-28
 
 ### Changed
 
 - Assistants connected for development get a clear refusal, with the reason, for calls that move a device or handle credentials, positions or voice; the remaining new calls are left to the operator
-### Changed
-
-- Building a native app also writes build.json: the host API it was made for and the host modules it needs.
 
 ## [0.1.27] - 2026-12-27
 

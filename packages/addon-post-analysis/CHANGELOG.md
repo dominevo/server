@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Notifications app reopens on the rule or the Settings page you had open; a rule not saved yet is not reopened
 - A link that reaches the open Notifications app asks before it drops unsaved changes to a rule or to the alarm settings
+- The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
 
 ## [0.1.116] - 2026-12-28
 
@@ -42,9 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The alarm no longer sends a lock command to a lock that already reads locked, on arming, after an opening or at an interval: on some locks that command could jam the bolt and leave the door open. A lock that reads locked no longer shows an old failure
-### Changed
-
-- The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
 
 ## [0.1.113] - 2026-12-27
 
