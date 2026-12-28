@@ -1,0 +1,77 @@
+---
+id: D1305
+title: An automation made in the app has one implementation, and it takes the recipe as data
+status: accepted
+date: 2026-12-28
+applies-to:
+  - packages/types/src/automation/run/**
+  - packages/types/src/automation/codegen.ts
+  - packages/system/src/builtins/core-blocks/compile-block.ts
+---
+
+## Context
+
+The generator wrote about 1100 lines of glue into every automation: the subscription of each
+trigger, the queue, the cooldown, the traces, the call of each step. Most of the behaviour was
+already in the library, but the part that joins it was text in a template string. No type check
+read it, a stored automation kept the glue of the day it was saved, and nothing could run a recipe
+without compiling it.
+
+The approved goal is one process for all the links and automations made in the app, where one that
+breaks stops alone and saving one does not restart the others. That needs an implementation that
+takes a recipe as data. Writing a second one beside the generated text would give two behaviours
+that drift apart.
+
+## Decision
+
+**How an automation made in the app behaves is written once, in `runAutomation(host, recipe,
+codeSteps)` (`packages/types/src/automation/run/`). The block the generator writes holds the
+recipe, one function per "Run code" step, and that one call.**
+
+- The function keeps nothing outside the call. The clock, the logger, the block id, the hub client,
+  the event bus and the network come in with the host, so one process can run many. What it returns
+  ends every timer and subscription it made.
+- A run that its conditions or its cooldown refuse is over in the same turn, with no `await` before
+  the refusal: a second trigger of that instant is judged, not dropped as an overlap.
+- A "Run code" step is found by its path in the recipe. It is given `vars`, `scope`, `env` and
+  `sleep`, and `ctx` from the block around it. The names that the old text happened to have in
+  scope are not part of that.
+- **No timeout per step.** Every call to the hub already ends: a process waits 60 s for an answer
+  (`DEFAULT_UDS_REQUEST_TIMEOUT_MS`, `socket-channel.ts`) unless the method declares its own time,
+  and a call to another node 60 s (`REMOTE_CALL_TIMEOUT_MS`, `cap-route-resolver.ts`). Probes and
+  HTTP requests have their own limit in the recipe.
+- A press that arrives while the hub is stopped stays lost. Nothing is replayed at the start.
+- Hand-written scripts, and a generated block that was edited by hand, are not touched.
+
+This is the first of two approved parts and changes no process: one block, one process, as before.
+**The second part is approved and not built:** one host process that runs the recipes of all
+eligible blocks through this same function, fed like the composer (D659). A block with a "Run code"
+step, a script and a block edited by hand keep a process each. This record will say how it routes
+them when it lands.
+
+It amends decision 4 of `docs/design/2026-08-08-automation-scripts-custom-devices.md` ("it does not
+get an engine"). Its reason stands: there is one store, one recipe and one implementation.
+
+## Consequences
+
+- `BLOCK_COMPILER_REVISION` is 3, so every block is compiled once more at the first start of the
+  new version. Until its turn in the launch queue a block is not running, as at every start. If its
+  compile is refused, the last good build of the same source runs and the block says so.
+- The revision compiles the **stored** source again, it does not write it again. The new text
+  reaches an untouched instance of a built-in template at the start (its regeneration), and any
+  other automation when it is next saved. Until then that automation runs the glue it was saved
+  with, on the library of today. So the library exports the old text imports must stay, and the
+  second part must read the recipe of a block, never look for the call in its code.
+- A change of behaviour goes to `automation/run/`. From the next save on, an automation takes it by
+  the compiler revision alone.
+- An error in this function reaches every automation at once, where a wrong text reached only the
+  ones saved since.
+
+## Enforcement
+
+- `generated-block.spec.ts` runs generated blocks end to end and passed unchanged over the move.
+- `run-automation.spec.ts`: two automations in one process, nothing left after a stop, the refusal
+  in the same turn, a code step that is missing.
+- At the move, a harness played the previous text and the new one against the same scripted events
+  and clock, and compared every call, log line and trace. It is deleted with the previous text.
+- Nothing checks that behaviour is not written into `codegen.ts` again: review only.

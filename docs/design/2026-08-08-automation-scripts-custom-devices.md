@@ -1116,7 +1116,10 @@ To be written as records when the corresponding phase starts, not before:
    the same artefact distinguished by the capability it registers. One store,
    one runtime, one on/off authority (D62).
 4. **A visual automation compiles to a block; it does not get an engine.** The
-   recipe is stored, the code is generated, eject is one-way.
+   recipe is stored, the code is generated, eject is one-way. *Amended by
+   [D1305](../decisions/adr-1305-an-automation-made-in-the-app-has-one-implementation-that-takes-its-recipe-as-data.md):
+   the generated code calls one library function that takes the recipe as data. Still one store and
+   one implementation.*
 5. **A composed cap carries its host's liveness** — a dead block makes its
    device's caps unavailable, not stale, and what "unavailable" means is
    declared per capability.

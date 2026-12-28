@@ -378,7 +378,7 @@ with nothing, and is invisible to the guard's regex. There are **twelve** such
 | `packages/addon-admin-ui/src/pages/system/NotificationRules.tsx:209` | **full** |
 | `packages/addon-admin-ui/src/pages/system/NotificationRules.tsx:247` | **full** |
 | `packages/addon-admin-ui/src/pages/system/NotificationHistory.tsx:91` | **full** |
-| `packages/types/src/automation/codegen.ts:364` | **full** |
+| `packages/types/src/automation/codegen.ts` | **full** |
 | `NotificationRules.tsx:231`, `NotificationAlarm.tsx:123`, `automation-data.ts:43`, `AiTestChat.tsx:717`/`:776`, `NotificationSummaries.tsx:102`, `NotificationTimelapses.tsx:95` | slim |
 
 Six of them take the **full** projection, which the cap's own docblock warns

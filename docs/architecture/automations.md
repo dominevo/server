@@ -5,6 +5,7 @@ applies-to:
   - packages/types/src/automation/condition-eval.ts
   - packages/types/src/automation/step-condition.ts
   - packages/types/src/automation/codegen.ts
+  - packages/types/src/automation/run/**
   - packages/system/src/builtins/core-blocks/compile-block.ts
   - packages/system/src/builtins/core-blocks/block-supervisor.ts
   - packages/system/src/builtins/core-blocks/block-launch-queue.ts
@@ -15,6 +16,36 @@ applies-to:
 A visual automation is a recipe: one `when` tree (D980) and a list of steps. Saving it
 generates TypeScript (`codegen.ts`), which is stored in the block and compiled into a
 bundle that runs as its own addon.
+
+## Where the behaviour is
+
+The generated text says what the automation is, not how one behaves
+([D1305](../decisions/adr-1305-an-automation-made-in-the-app-has-one-implementation-that-takes-its-recipe-as-data.md)):
+
+```ts
+const AUTOMATION_RECIPE = { … } as const
+export default function block(ctx: AddonContext) {
+  // only with a "Run code" step: const codeSteps = { 'actions.1': ({ vars, … }) => … }
+  return runAutomation(automationHostOf(ctx), AUTOMATION_RECIPE)
+}
+```
+
+`runAutomation` (`automation/run/`) is the one implementation:
+
+| File | Holds |
+| --- | --- |
+| `run-automation.ts` | from a trigger to a run: the run mode, the queue, the cooldown, the trace |
+| `rule-tree.ts` | what the `when` tree reads, kept in memory, and the edge of a tree of states only |
+| `triggers.ts` | each trigger: its subscription, its timer, its filter |
+| `build-steps.ts`, `code-steps.ts` | the recipe's steps, for the step runner that actions use too |
+| `device-commands.ts` | who a step acts on, the call, "on for a time" |
+| `run-ledger.ts` | what goes to the hub: the start of a run, the traces, the holds |
+| `hub-reads.ts`, `pauses.ts`, `cron.ts`, `recipe-facts.ts` | what the others read, wait for and know of the recipe |
+| `host.ts` | all it needs from its process: block id, hub client, bus, logger, clock, network |
+
+It keeps nothing outside the call, and what it returns ends every timer and subscription. A change
+of behaviour goes there, never in `codegen.ts`. A step has no timeout of its own: a call to the hub
+ends after 60 s, unless the method declares its own time.
 
 ## How a condition is judged
 
@@ -90,8 +121,10 @@ automation takes a change of the evaluator when its node starts on the new versi
 - Do not count on the types version alone (it need not move with every build). A behaviour
   every stored automation must take bumps `BLOCK_COMPILER_REVISION`.
 - The stored **source** is not generated again. A change in the text `codegen.ts` emits
-  reaches an automation only when it is saved. So a rule every automation must take goes in
-  the library, behind what the stored sources already ask. A spec runs a source of an older
+  reaches an automation only when it is saved, or at the start for an untouched instance of a
+  built-in template. So a rule every automation must take goes in the library, behind what the
+  stored sources already ask. An automation saved before D1305 holds the glue of that day in its
+  own text, and takes `runAutomation` when it is next saved: what that text imports stays exported. A spec runs a source of an older
   generator on the evaluator of today (`stored-block-before-d1287.txt`).
 - When the compile fails, the last good build of the same source runs, with the old
   behaviour, and the block says so.
