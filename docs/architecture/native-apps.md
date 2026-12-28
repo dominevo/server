@@ -4,6 +4,7 @@ covers:
   - packages/types/src/capabilities/app-source.cap.ts
   - packages/types/src/capabilities/apps.cap.ts
   - packages/types/src/app-builds/app-builds.ts
+  - packages/types/src/app-builds/app-build-signing.ts
   - app-tracks.json
   - scripts/app-tracks.ts
   - scripts/lib/app-tracks.ts
@@ -200,6 +201,36 @@ The hub passes the three fields through as the addon wrote them, and a client ch
 `signature` is optional. It belongs to a build: `signature` of that build in `app-tracks.json`, from
 there `build.json`, from there the entry. Neither the hub nor the viewer verifies a signature yet: one in
 the list proves nothing today.
+
+#### The text a signature is over
+
+`appBuildSigningText(...)` (`@dominevo/types` and `@dominevo/types/client`) builds it:
+seven lines joined with a line feed, none after the last. What is signed is their UTF-8 bytes.
+
+```
+dominevo-app-build/1
+<addonId>
+<appId>
+<version>
+<hostApi, decimal>
+<sha256 of the native bundle, 64 lowercase hex digits>
+<sha256 of the web bundle, 64 lowercase hex digits>
+```
+
+The function never throws. It answers one of three things:
+
+| `status` | When |
+| --- | --- |
+| `ok`, with `text` | every field is there and well formed |
+| `refused`, with `field` and `reason` | an empty `addonId`, `appId` or `version`, or one with a control character, a line break (U+2028 and U+2029 included) or half a surrogate pair; a `hostApi` that is not a positive integer; a digest that is not 64 lowercase hex digits |
+| `unknown`, with `missing` | a digest is `null`: not known yet, which says nothing against the build |
+
+- `addonId` is the id in the addon's manifest, as the hub stamps it on the app (`core-apps`), not the package name.
+- Nothing is trimmed, lowercased or normalised: a field is signed as it is written. A refusal wins over a missing digest.
+- The track is not in the text, so a promotion, which moves the same bytes, keeps the signature.
+- `signature.value` is the base64 of the 64 bytes of an Ed25519 signature, `signature.keyId` the name of its key.
+- `@dominevo/types/app-build-signing-vectors.json` holds texts and signatures, good and bad, for both sides to
+  test against. Its keys were made for that file and sign nothing real.
 
 An addon does not write these fields by hand. `readAppEntry(packageDir, 'dist/rn-app', hostApi)` of
 `@dominevo/types/node` reads the builds in the package and returns the entry, or `null` when there is

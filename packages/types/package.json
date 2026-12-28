@@ -95,6 +95,7 @@
       "import": "./dist/catalogs/index.mjs",
       "require": "./dist/catalogs/index.js"
     },
+    "./app-build-signing-vectors.json": "./src/app-builds/app-build-signing-vectors.json",
     "./i18n/*": "./i18n/*",
     "./package.json": "./package.json"
   },
@@ -106,6 +107,7 @@
   "files": [
     "dist",
     "i18n",
+    "src/app-builds/app-build-signing-vectors.json",
     "README.md",
     "CHANGELOG.md"
   ],

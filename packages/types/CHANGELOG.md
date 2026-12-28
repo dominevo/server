@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The text an app build is signed over has one shared definition, with test vectors, so that whoever signs a build and whoever checks it agree
+
 ## [0.1.175] - 2026-12-28
 
 ### Added

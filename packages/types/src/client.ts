@@ -610,3 +610,12 @@ export type {
   AiSchemaValidation,
   AiSchemaViolation,
 } from './capabilities/ai-assist-schema.js'
+
+// What an app build is signed over: the same text for whoever signs it and whoever verifies it.
+export type {
+  AppBuildSigningDigest,
+  AppBuildSigningInput,
+  AppBuildSigningRefusal,
+  AppBuildSigningText,
+} from './app-builds/app-build-signing.js'
+export { APP_BUILD_SIGNING_HEADER, appBuildSigningText } from './app-builds/app-build-signing.js'
