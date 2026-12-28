@@ -4,7 +4,9 @@ import type { AutomationWhen } from '../automation/when.js'
 import * as client from '../client.js'
 import {
   DASHBOARD_WIDGET_BOUNDS,
+  DASHBOARD_WIDGET_STYLES,
   widgetConditionProblem,
+  widgetStyleOf,
 } from '../schemas/dashboard-widget-options.js'
 import {
   conditionDevicesOf,
@@ -91,6 +93,27 @@ describe('the options of a widget', () => {
     expect(refusals({ look: { icon: 'i'.repeat(65) } })).toEqual([
       'widget "widgaaaa" has an icon over 64 characters',
     ])
+  })
+
+  it('take a style by its name, and keep one this version does not know', () => {
+    for (const style of DASHBOARD_WIDGET_STYLES) {
+      const [widget] = parsed({ look: { style } }).pages[0]!.sections[0]!.widgets
+      expect(widgetStyleOf(widget!.look)).toBe(style)
+    }
+    const [later] = parsed({ look: { style: 'hologram' } }).pages[0]!.sections[0]!.widgets
+    expect(later!.look).toEqual({ style: 'hologram' })
+    expect(widgetStyleOf(later!.look)).toBeNull()
+    expect(widgetStyleOf(undefined)).toBeNull()
+  })
+
+  it('refuse a style that is no short text', () => {
+    expect(refusals({ look: { style: 's'.repeat(DASHBOARD_WIDGET_BOUNDS.styleLength) } })).toEqual(
+      [],
+    )
+    expect(refusals({ look: { style: 's'.repeat(33) } })).toEqual([
+      'widget "widgaaaa" has a style over 32 characters',
+    ])
+    expect(refusals({ look: { style: 2 } })).toHaveLength(1)
   })
 
   it('open only a page of the same dashboard', () => {

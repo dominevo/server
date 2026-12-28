@@ -26,6 +26,15 @@ it('gives back what was stored, unknown keys included, when nothing was changed'
   expect(withLook(DRESSED, lookDraftOf(DRESSED))).toEqual({ look, tap, visible })
 })
 
+it('keeps a style, also one from a newer version, whatever else of the look is changed', () => {
+  for (const style of ['control', 'hologram']) {
+    const styled: DashboardWidget = { ...LAMP, look: { style, icon: 'flower' } }
+    const draft = lookDraftOf(styled)
+    expect(withLook(styled, draft).look).toEqual({ style, icon: 'flower' })
+    expect(withLook(styled, { ...draft, icon: null }).look).toEqual({ style })
+  }
+})
+
 it('takes off each option that is put back to its default, and only that', () => {
   const plain = { titleHidden: false, icon: null, accent: 'auto', tap: 'usual' } as const
   expect(withLook(DRESSED, { ...lookDraftOf(DRESSED), ...plain })).toEqual({

@@ -23,6 +23,7 @@ import type { KeepsUnknown } from './keeps-unknown.js'
 export const DASHBOARD_WIDGET_BOUNDS = {
   /** Characters. */
   iconLength: 64,
+  styleLength: 32,
   people: 100,
   userIdLength: 128,
   /** How many conditions one `judgeConditions` takes: one for each widget of a dashboard. */
@@ -35,15 +36,28 @@ export const DASHBOARD_WIDGET_BOUNDS = {
 export const DashboardAccentSchema = z.enum(['primary', 'info', 'success', 'heat'])
 export type DashboardAccent = z.infer<typeof DashboardAccentSchema>
 
+/**
+ * How a widget shows its device. The document stores plain text and not one of these: a page of an
+ * older version reads a style it does not know as none, and keeps it.
+ */
+export const DASHBOARD_WIDGET_STYLES = ['simple', 'control', 'chart', 'image', 'full'] as const
+export type DashboardWidgetStyle = (typeof DASHBOARD_WIDGET_STYLES)[number]
+
 const LookShape = z.object({
   /** The name is not drawn, only read out. The name itself stays in `config.title`. */
   title: z.literal('hidden').optional(),
   icon: z.string().optional(),
   /** At rest only: on, alarm and fault keep their own colour. */
   accent: DashboardAccentSchema.optional(),
+  /** One of `DASHBOARD_WIDGET_STYLES`, read by `widgetStyleOf`. Absent = drawn as before styles. */
+  style: z.string().optional(),
 })
 export const DashboardWidgetLookSchema: KeepsUnknown<typeof LookShape> = LookShape.loose()
 export type DashboardWidgetLook = z.infer<typeof DashboardWidgetLookSchema>
+
+/** The style of a widget, or `null` for none and for one this version does not know. */
+export const widgetStyleOf = (look: DashboardWidgetLook | undefined): DashboardWidgetStyle | null =>
+  DASHBOARD_WIDGET_STYLES.find((style) => style === look?.style) ?? null
 
 const TapShape = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('none') }),
@@ -203,10 +217,13 @@ export function widgetOptionProblems(options: {
   readonly look?: DashboardWidgetLook | undefined
   readonly visible?: DashboardWidgetVisibility | undefined
 }): readonly string[] {
-  const { iconLength } = DASHBOARD_WIDGET_BOUNDS
+  const { iconLength, styleLength } = DASHBOARD_WIDGET_BOUNDS
   return [
     ...((options.look?.icon ?? '').length > iconLength
       ? [`has an icon over ${iconLength} characters`]
+      : []),
+    ...((options.look?.style ?? '').length > styleLength
+      ? [`has a style over ${styleLength} characters`]
       : []),
     ...(options.visible === undefined ? [] : visibilityProblems(options.visible)),
   ]

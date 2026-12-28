@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
 - AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
+### Changed
+
+- A dashboard widget can store how it shows its device: simple, control, chart, image or full.
 
 ## [0.1.173] - 2026-12-28
 

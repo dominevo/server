@@ -552,16 +552,19 @@ export {
 export {
   conditionDevices,
   DASHBOARD_WIDGET_BOUNDS,
+  DASHBOARD_WIDGET_STYLES,
   type DashboardAccent,
   DashboardAccentSchema,
   type DashboardWidgetLook,
   type DashboardWidgetPeople,
+  type DashboardWidgetStyle,
   type DashboardWidgetTap,
   type DashboardWidgetVisibility,
   readWidgetCondition,
   WIDGET_CONDITION_KINDS,
   widgetConditionProblem,
   type WidgetConditionRead,
+  widgetStyleOf,
 } from './schemas/dashboard-widget-options.js'
 export type {
   SharedWidgetDesign,

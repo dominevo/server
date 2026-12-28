@@ -104,6 +104,29 @@ describe('dashboards: a save', () => {
     ])
   })
 
+  it('keeps the style of a widget through a save, also one it does not know', async () => {
+    const w = await world({ rights: { alice: { sees: [LAMP], command: [LAMP] } } })
+    const styled = (title: string) =>
+      doc(title, [
+        { ...tile('widget01', LAMP), look: { style: 'control' } },
+        { ...tile('widget02', LAMP), look: { style: 'hologram' } },
+      ])
+    const id = await make(w, ALICE, styled('Mine'))
+    const first = await w.service.get({ caller: ALICE, id })
+    if (first.status !== 'ok') throw new Error(first.status)
+    const renamed = { ...first.dashboard.content, title: 'Ours' }
+    await w.service.update({ caller: ALICE, id, baseRevision: 1, content: renamed })
+
+    const read = await w.restart().get({ caller: ALICE, id })
+    if (read.status !== 'ok') throw new Error(read.status)
+    const [section] = read.dashboard.content.pages.flatMap((page) => page.sections)
+    expect(read.dashboard.content.title).toBe('Ours')
+    expect(section?.widgets.map(({ look }) => look)).toEqual([
+      { style: 'control' },
+      { style: 'hologram' },
+    ])
+  })
+
   it('answers an invalid document with a message, in create and in update', async () => {
     const w = await world()
     const id = await make(w, ALICE, doc('Mine', []))
