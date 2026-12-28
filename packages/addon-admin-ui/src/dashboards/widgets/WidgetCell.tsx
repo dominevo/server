@@ -83,10 +83,15 @@ export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
   const labelOf = useWidgetLabel(usePageTilesContext())
   const core = coreWidgetOf(widget)
   // Without a style it is drawn as before there were any.
-  const Core = drawnStyleOf(widget) === null ? core?.component : StyledWidget
+  const isStyled = drawnStyleOf(widget) !== null
+  const Core = isStyled ? StyledWidget : core?.component
   if (!Core && widget.source !== 'addon') return <UnknownWidget widget={widget} />
   return (
-    <TapCell widget={widget} name={labelOf(widget)} usual={core?.usualTap ?? 'own'}>
+    <TapCell
+      widget={widget}
+      name={labelOf(widget)}
+      usual={isStyled ? 'card' : (core?.usualTap ?? 'own')}
+    >
       <CellBoundary
         name={`widget ${widget.widgetId}`}
         drawnFrom={[widget, ...answers]}

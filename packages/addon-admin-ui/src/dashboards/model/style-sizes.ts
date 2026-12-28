@@ -11,11 +11,21 @@ import {
 import type { GridSize } from './layout'
 
 /** The styles this version draws. A widget with another one is drawn as one without. */
-const DRAWN_STYLES = ['simple', 'control'] as const satisfies readonly DashboardWidgetStyle[]
+const DRAWN_STYLES = [
+  'simple',
+  'control',
+  'chart',
+] as const satisfies readonly DashboardWidgetStyle[]
 export type DrawnStyle = (typeof DRAWN_STYLES)[number]
 
-/** The widgets that can have a style: each is of one device, and may command it. */
-const STYLED_WIDGETS: ReadonlySet<string> = new Set(['device-tile', 'scene-button', 'media-player'])
+/** The widgets that can have a style: each is of one device. */
+const STYLED_WIDGETS: ReadonlySet<string> = new Set([
+  'device-tile',
+  'scene-button',
+  'media-player',
+  'sensor-chart',
+  'battery',
+])
 
 export const canHaveStyle = ({ source, widgetId }: DashboardWidget): boolean =>
   source === 'core' && STYLED_WIDGETS.has(widgetId)
@@ -40,7 +50,10 @@ export type StyleSubject =
   | 'scene'
   | 'alarm'
   | 'player'
-  /** Nothing to command, or nothing that fits a tile: a reading, a camera. */
+  /** One number the hub keeps the history of, and nothing to command. */
+  | 'reading'
+  | 'battery'
+  /** Nothing to command, or nothing that fits a tile. */
   | 'other'
 
 export interface StyleScale {
@@ -62,7 +75,9 @@ const DIMMED: StyleScale = {
   start: size(2, 3),
 }
 
-const CONTROL: Readonly<Record<Exclude<StyleSubject, 'alarm' | 'other'>, StyleScale>> = {
+/** What has nothing to command. */
+type Watched = 'reading' | 'battery' | 'other'
+const CONTROL: Readonly<Record<Exclude<StyleSubject, 'alarm' | Watched>, StyleScale>> = {
   light: DIMMED,
   fan: DIMMED,
   // The sizes of a light where one button has something to fill.
@@ -92,19 +107,60 @@ const MANY_MODES: StyleScale = {
 /** The most modes that stand beside each other in one row of a phone. */
 const MODES_IN_ROW = 4
 
+/** The line of a day. */
+const TREND: StyleScale = {
+  sizes: [size(2, 1), size(4, 1), size(2, 2), size(4, 2), size(6, 2), size(6, 3)],
+  start: size(4, 2),
+}
+/** The bar of a battery. */
+const LEVEL: StyleScale = { sizes: [size(2, 1), size(4, 1), size(2, 2)], start: size(2, 2) }
+
+const CHART = { climate: TREND, reading: TREND, battery: LEVEL } as const satisfies Partial<
+  Record<StyleSubject, StyleScale>
+>
+type Charted = keyof typeof CHART
+const isCharted = (subject: StyleSubject): subject is Charted => subject in CHART
+
+const isWatched = (subject: StyleSubject): subject is Watched =>
+  subject === 'reading' || subject === 'battery' || subject === 'other'
+
 /** The styles a device can be drawn in, in the order they are offered; never none. */
 export function stylesOf(subject: StyleSubject): readonly DrawnStyle[] {
   if (subject === 'scene') return ['control']
-  return subject === 'other' ? ['simple'] : ['simple', 'control']
+  return [
+    'simple',
+    ...(isWatched(subject) ? [] : ['control' as const]),
+    ...(isCharted(subject) ? ['chart' as const] : []),
+  ]
 }
 
-/** The style a widget of the device is added with: what can be commanded is. */
-export const firstStyleOf = (subject: StyleSubject): DrawnStyle =>
-  stylesOf(subject).includes('control') ? 'control' : 'simple'
+export interface StyleOffer {
+  /** The hub gives the history of a device to this person. The bar of a battery needs none. */
+  readonly readsHistory: boolean
+}
 
-/** The style it can be drawn in: a device that changed may not have the stored one any more. */
-export const fittingStyle = (subject: StyleSubject, style: DrawnStyle): DrawnStyle =>
-  stylesOf(subject).includes(style) ? style : firstStyleOf(subject)
+/** The styles one person can choose for a device: none that would only say it is not for them. */
+export const offeredStyles = (
+  subject: StyleSubject,
+  { readsHistory }: StyleOffer,
+): readonly DrawnStyle[] =>
+  stylesOf(subject).filter((style) => style !== 'chart' || subject === 'battery' || readsHistory)
+
+const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'simple']
+
+/** The style a device is added with: its commands, else more than its state where there is more. */
+export const firstOf = (offered: readonly DrawnStyle[]): DrawnStyle =>
+  PREFERRED.find((style) => offered.includes(style)) ?? 'simple'
+
+/**
+ * The style it can be drawn in: a device that changed may not have the stored one any more. The same
+ * for everybody, so not what somebody would be offered.
+ */
+export function fittingStyle(subject: StyleSubject, style: DrawnStyle): DrawnStyle {
+  const styles = stylesOf(subject)
+  if (styles.includes(style)) return style
+  return styles.includes('control') ? 'control' : 'simple'
+}
 
 /**
  * The sizes of a style. `null` while they cannot be told: those of an alarm depend on how many modes
@@ -116,7 +172,8 @@ export function scaleOf(
   modes: number | null,
 ): StyleScale | null {
   const drawn = fittingStyle(subject, style)
-  if (drawn === 'simple' || subject === 'other') return SIMPLE
+  if (drawn === 'chart' && isCharted(subject)) return CHART[subject]
+  if (drawn === 'simple' || isWatched(subject)) return SIMPLE
   if (subject !== 'alarm') return CONTROL[subject]
   if (modes === null) return null
   return modes > MODES_IN_ROW ? MANY_MODES : FEW_MODES
@@ -124,9 +181,16 @@ export function scaleOf(
 
 const NO_SIZES: readonly GridSize[] = []
 
-const ALL_CONTROLS: readonly GridSize[] = [...Object.values(CONTROL), FEW_MODES, MANY_MODES]
-  .flatMap(({ sizes }) => sizes)
-  .filter((one, at, all) => all.findIndex(({ w, h }) => w === one.w && h === one.h) === at)
+const allOf = (scales: readonly StyleScale[]): readonly GridSize[] =>
+  scales
+    .flatMap(({ sizes }) => sizes)
+    .filter((one, at, all) => all.findIndex(({ w, h }) => w === one.w && h === one.h) === at)
+
+const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
+  simple: SIMPLE.sizes,
+  control: allOf([...Object.values(CONTROL), FEW_MODES, MANY_MODES]),
+  chart: allOf(Object.values(CHART)),
+}
 
 /**
  * The sizes the style of a widget has for one device or another, and none for a widget without a
@@ -136,5 +200,6 @@ const ALL_CONTROLS: readonly GridSize[] = [...Object.values(CONTROL), FEW_MODES,
 export function sizesOfStyle(widget: DashboardWidget): readonly GridSize[] {
   const style = drawnStyleOf(widget)
   if (style === null) return NO_SIZES
-  return style === 'simple' ? SIMPLE.sizes : ALL_CONTROLS
+  // The bar of a battery has no size as wide as the line of a day.
+  return style === 'chart' && widget.widgetId === 'battery' ? LEVEL.sizes : ALL[style]
 }

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import {
   drawnStyleOf,
-  firstStyleOf,
+  firstOf,
   fittingStyle,
+  offeredStyles,
   scaleOf,
   sizesOfStyle,
   type StyleSubject,
@@ -15,7 +16,7 @@ const words = (sizes: readonly { readonly w: number; readonly h: number }[]): st
   sizes.map(({ w, h }) => `${w}x${h}`).join(' ')
 
 describe('the sizes of a style', () => {
-  it.each<readonly [StyleSubject, 'simple' | 'control', number | null, string, string]>([
+  it.each<readonly [StyleSubject, 'simple' | 'control' | 'chart', number | null, string, string]>([
     ['light', 'simple', null, '1x1 2x1 3x1 4x1', '2x1'],
     ['other', 'simple', null, '1x1 2x1 3x1 4x1', '2x1'],
     ['light', 'control', null, '1x1 2x1 4x1 2x2 2x3 4x2', '2x3'],
@@ -31,6 +32,9 @@ describe('the sizes of a style', () => {
     ['alarm', 'control', 5, '2x3 4x2 4x3', '4x2'],
     ['alarm', 'control', 6, '2x3 4x2 4x3', '4x2'],
     ['player', 'control', null, '2x1 4x1 2x2 4x2', '4x1'],
+    ['climate', 'chart', null, '2x1 4x1 2x2 4x2 6x2 6x3', '4x2'],
+    ['reading', 'chart', null, '2x1 4x1 2x2 4x2 6x2 6x3', '4x2'],
+    ['battery', 'chart', null, '2x1 4x1 2x2', '2x2'],
   ])('%s, %s, %s modes', (subject, style, modes, sizes, start) => {
     const scale = scaleOf(subject, style, modes)
     expect(scale && words(scale.sizes)).toBe(sizes)
@@ -49,10 +53,30 @@ describe('the sizes of a style', () => {
 describe('the styles of a device', () => {
   it('start with a control where there is something to command', () => {
     expect(stylesOf('light')).toEqual(['simple', 'control'])
-    expect(firstStyleOf('light')).toBe('control')
+    expect(firstOf(stylesOf('light'))).toBe('control')
+    expect(stylesOf('climate')).toEqual(['simple', 'control', 'chart'])
+    expect(firstOf(stylesOf('climate'))).toBe('control')
     expect(stylesOf('other')).toEqual(['simple'])
-    expect(firstStyleOf('other')).toBe('simple')
+    expect(firstOf(stylesOf('other'))).toBe('simple')
     expect(stylesOf('scene')).toEqual(['control'])
+  })
+
+  it('start with the chart where there is only a value', () => {
+    for (const subject of ['reading', 'battery'] as const) {
+      expect(stylesOf(subject)).toEqual(['simple', 'chart'])
+      expect(firstOf(stylesOf(subject))).toBe('chart')
+    }
+  })
+
+  it('offer the line of a day only to who may read it; the bar of a battery is for everybody', () => {
+    const forPerson = (subject: StyleSubject) => offeredStyles(subject, { readsHistory: false })
+    expect(forPerson('reading')).toEqual(['simple'])
+    expect(firstOf(forPerson('reading'))).toBe('simple')
+    expect(forPerson('climate')).toEqual(['simple', 'control'])
+    expect(forPerson('battery')).toEqual(['simple', 'chart'])
+    expect(offeredStyles('climate', { readsHistory: true })).toEqual(stylesOf('climate'))
+    // Drawn the same for everybody: who may not read it is told so.
+    expect(fittingStyle('reading', 'chart')).toBe('chart')
   })
 
   it('fall back to the simple one when the stored one does not fit any more', () => {
@@ -69,16 +93,21 @@ describe('the styles of a device', () => {
     expect(of('scene-button', 'control')).toBe('control')
     expect(of('device-tile')).toBeNull()
     expect(of('device-tile', 'hologram')).toBeNull()
-    expect(of('device-tile', 'chart')).toBeNull()
+    expect(of('device-tile', 'chart')).toBe('chart')
+    expect(of('sensor-chart', 'chart')).toBe('chart')
+    expect(of('battery', 'chart')).toBe('chart')
+    expect(of('device-tile', 'image')).toBeNull()
     expect(of('clock', 'simple')).toBeNull()
   })
 })
 
 it('knows the sizes of a style before any device is read', () => {
-  const of = (style?: string) =>
-    words(sizesOfStyle({ ...widget('widgaaaa', 'device-tile', [1]), look: { style } }))
+  const of = (style?: string, widgetId = 'device-tile') =>
+    words(sizesOfStyle({ ...widget('widgaaaa', widgetId, [1]), look: { style } }))
   expect(of()).toBe('')
   expect(of('hologram')).toBe('')
   expect(of('simple')).toBe('1x1 2x1 3x1 4x1')
   expect(of('control')).toContain('4x3')
+  expect(of('chart')).toBe('2x1 4x1 2x2 4x2 6x2 6x3')
+  expect(of('chart', 'battery')).toBe('2x1 4x1 2x2')
 })

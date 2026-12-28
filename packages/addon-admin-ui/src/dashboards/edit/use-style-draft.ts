@@ -4,12 +4,20 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { useState } from 'react'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
-import { type DrawnStyle, drawnStyleOf, fittingStyle, stylesOf } from '../model/style-sizes'
-import { styleSubjectOf } from '../widgets/style/style-subject'
+import {
+  type DrawnStyle,
+  drawnStyleOf,
+  fittingStyle,
+  offeredStyles,
+  type StyleOffer,
+  type StyleSubject,
+  stylesOf,
+} from '../model/style-sizes'
+import { widgetSubjectOf } from '../widgets/style/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import type { StyleChoice } from './StyleField'
 
-export interface StyleDraftOptions {
+export interface StyleDraftOptions extends StyleOffer {
   readonly widget: DashboardWidget
   /** The device chosen for it; `null` while it is not read. */
   readonly deviceId: number | undefined
@@ -23,6 +31,8 @@ export interface StyleDraft {
   /** `null` while they are not known. */
   readonly choices: readonly StyleChoice[] | null
   readonly value: StyleChoice
+  /** What the device chosen for it is; `null` while that is not known. */
+  readonly subject: StyleSubject | null
   readonly choose: (choice: StyleChoice) => void
   /** What is stored; `null` leaves the look as it is, with whatever this version does not know. */
   readonly style: DrawnStyle | null
@@ -35,16 +45,22 @@ export interface StyleDraft {
 }
 
 export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
-  const { widget, deviceId, tile, size, columns, scaleOf } = options
+  const { widget, deviceId, tile, size, columns, scaleOf, readsHistory } = options
   const stored = drawnStyleOf(widget)
   const [picked, setPicked] = useState<DrawnStyle | null>(stored)
-  const subject = tile && styleSubjectOf(tile)
+  const subject = tile && widgetSubjectOf(widget, tile)
   const style = picked !== null && subject ? fittingStyle(subject, picked) : picked
   const changed = picked !== stored || (picked !== null && deviceId !== widget.devices[0])
-  const sizes = changed && tile && style !== null ? scaleOf(tile, style)?.sizes : undefined
+  const sizes = changed && tile && style !== null ? scaleOf(widget, tile, style)?.sizes : undefined
+  const offered = subject && offeredStyles(subject, { readsHistory })
   return {
-    choices: subject && [...(stored === null ? ['now' as const] : []), ...stylesOf(subject)],
+    // The one it has stays among them, also for who would not be offered it.
+    choices: subject && [
+      ...(stored === null ? ['now' as const] : []),
+      ...stylesOf(subject).filter((one) => one === style || offered?.includes(one)),
+    ],
     value: style ?? 'now',
+    subject,
     choose: (choice) => setPicked(choice === 'now' ? null : choice),
     style: changed ? style : null,
     size: sizes ? refitSize(sizes, size, columns) : size,

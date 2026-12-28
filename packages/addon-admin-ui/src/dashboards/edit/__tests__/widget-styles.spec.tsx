@@ -2,6 +2,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,7 @@ import { lockLocked, offline, reading, scene } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
 import { scaleOf } from '../../model/style-sizes'
-import { styleSubjectOf } from '../../widgets/style/style-subject'
+import { widgetSubjectOf } from '../../widgets/style/style-subject'
 import type { ScaleOfTile } from '../../widgets/style/use-widget-scale'
 import { AddDeviceDialog } from '../AddDeviceDialog'
 import { previewGeometry } from '../StylePreview'
@@ -22,7 +23,8 @@ const hub = vi.hoisted((): { modes: number | null; run: ReturnType<typeof vi.fn>
   modes: 4,
   run: vi.fn(),
 }))
-const scaleOfTile: ScaleOfTile = (tile, style) => scaleOf(styleSubjectOf(tile), style, hub.modes)
+const scaleOfTile: ScaleOfTile = (one, tile, style) =>
+  scaleOf(widgetSubjectOf(one, tile), style, hub.modes)
 
 vi.mock('../../widgets/style/use-widget-scale', () => ({ useScaleOfTile: () => scaleOfTile }))
 vi.mock('../../widgets/use-element-size', () => ({
@@ -72,10 +74,15 @@ function Tiles({ reads, children }: { readonly reads: Reads; readonly children: 
     replace: nothing,
     settle: nothing,
   }
+  const [queries] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  )
   return (
-    <ConfirmDialogProvider>
-      <PageTilesContext.Provider value={page}>{children}</PageTilesContext.Provider>
-    </ConfirmDialogProvider>
+    <QueryClientProvider client={queries}>
+      <ConfirmDialogProvider>
+        <PageTilesContext.Provider value={page}>{children}</PageTilesContext.Provider>
+      </ConfirmDialogProvider>
+    </QueryClientProvider>
   )
 }
 
@@ -86,7 +93,7 @@ const styles = (): (string | null)[] =>
 const pick = (name: string): boolean => fireEvent.click(screen.getByRole('radio', { name }))
 const add = (): HTMLElement => screen.getByRole('button', { name: 'Add' })
 
-function adding(reads: Reads, columns = 4) {
+function adding(reads: Reads, columns = 4, readsHistory = false) {
   const onDone = vi.fn<(one: DashboardWidget, size: GridSize) => void>()
   function Adding(): ReactNode {
     const [one, setOne] = useState(NEW)
@@ -95,6 +102,7 @@ function adding(reads: Reads, columns = 4) {
         widget={one}
         columns={columns}
         cellPx={83}
+        readsHistory={readsHistory}
         onDevice={(id) => setOne({ ...one, devices: [id] })}
         onDone={onDone}
         onClose={() => undefined}
@@ -179,6 +187,15 @@ describe('adding a device', () => {
     expect(add()).toBeEnabled()
   })
 
+  it('starts a reading from its chart where the person may read the history', () => {
+    const { onDone } = adding({ 1: ok(reading(1, 'temperature', 'Bathroom', '21.4°')) }, 4, true)
+    expect(styles()).toEqual(['Simple', 'Chart'])
+    expect(screen.getByRole('dialog').textContent).toContain('The value and how it has changed.')
+    expect(preview().textContent).toContain('21.4°')
+    fireEvent.click(add())
+    expect(onDone).toHaveBeenCalledWith({ ...NEW, look: { style: 'chart' } }, { w: 4, h: 2 })
+  })
+
   it('asks nothing where there is one style', () => {
     adding({ 1: ok(reading(1, 'temperature', 'Bathroom', '21.4°')) })
     expect(styles()).toEqual([])
@@ -204,7 +221,12 @@ describe('adding a device', () => {
 })
 
 describe('the settings', () => {
-  function open(one: DashboardWidget, size: GridSize, tile: DeviceTile = dimmerOn(1)) {
+  function open(
+    one: DashboardWidget,
+    size: GridSize,
+    tile: DeviceTile = dimmerOn(1),
+    isAdmin = false,
+  ) {
     const onDone = vi.fn<(change: WidgetChange) => void>()
     render(
       <Tiles reads={{ 1: ok(tile) }}>
@@ -215,7 +237,7 @@ describe('the settings', () => {
           pages={[]}
           size={size}
           columns={12}
-          editing={{ callerId: 'a', dashboardId: 'd', isAdmin: false, breakpoint: 'desktop' }}
+          editing={{ callerId: 'a', dashboardId: 'd', isAdmin, breakpoint: 'desktop' }}
           styling={{ scaleOf: scaleOfTile, cellPx: 83, onDevice: () => undefined }}
           onDone={onDone}
           onClose={() => undefined}
@@ -273,6 +295,27 @@ describe('the settings', () => {
     const change = open(control, { w: 3, h: 4 }).done()
     expect(change).toMatchObject({ size: { w: 3, h: 4 } })
     expect(change?.sizes).toBeUndefined()
+  })
+
+  it('offer the chart to who may read it, and keep it for who may not', () => {
+    const BATHROOM = reading(1, 'temperature', 'Bathroom', '21.4°')
+    const chart = { ...NEW, look: { style: 'chart' } }
+    open({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 }, BATHROOM)
+    // One style is nothing to choose.
+    expect(styles()).toEqual([])
+    cleanup()
+    open({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 }, BATHROOM, true)
+    expect(styles()).toEqual(['Simple', 'Chart'])
+    cleanup()
+    const { done } = open(chart, { w: 6, h: 3 }, BATHROOM)
+    expect(screen.getByRole('radio', { name: 'Chart' })).toBeChecked()
+    expect(done()).toMatchObject({ size: { w: 6, h: 3 }, options: { look: { style: 'chart' } } })
+  })
+
+  it('of a battery offer its bar to everybody, in its own words', () => {
+    open({ ...widget('tile0001', 'battery', [1]), look: { style: 'chart' } }, { w: 2, h: 2 })
+    expect(styles()).toEqual(['Simple', 'Chart'])
+    expect(screen.getByRole('dialog').textContent).toContain('How much is left, as a bar.')
   })
 
   it('keep a style of a later version', () => {

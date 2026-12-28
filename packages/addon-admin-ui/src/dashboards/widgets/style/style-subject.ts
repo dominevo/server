@@ -6,6 +6,7 @@
  * none of them is another device for it.
  */
 import type { DeviceTile, TileKind } from '@dominevo/types'
+import type { DashboardWidget } from '@dominevo/types/client'
 import type { StyleSubject } from '../../model/style-sizes'
 import { formOf } from '../large/large-form'
 import { isSilent } from '../room/room-tiles'
@@ -32,9 +33,9 @@ const OF_KIND: Readonly<Record<TileKind, StyleSubject>> = {
   'pet-feeder': 'buttons',
   'pet-fountain': 'buttons',
   group: 'buttons',
+  'sensor-measurement': 'reading',
   // Nothing the hub can be asked for on their tile.
   'sensor-binary': 'other',
-  'sensor-measurement': 'other',
   camera: 'other',
   vehicle: 'other',
   energy: 'other',
@@ -54,9 +55,10 @@ const OF_KIND: Readonly<Record<TileKind, StyleSubject>> = {
 /** What it is, whatever it is doing now. */
 export function styleSubjectOf(tile: DeviceTile): StyleSubject {
   const own = OF_KIND[tile.kind]
+  if (own === 'reading') return tile.role === 'battery' ? 'battery' : own
   if (own === 'other' || own === 'scene' || isSilent(tile)) return own
   // This person may only look at it: it has commands, and none of them is for them.
-  if (tile.primaryGated) return 'other'
+  if (tile.primaryGated) return own === 'climate' ? 'reading' : 'other'
   switch (formOf(tile)) {
     // It has buttons and nothing to set.
     case 'buttons':
@@ -68,6 +70,12 @@ export function styleSubjectOf(tile: DeviceTile): StyleSubject {
     default:
       return own
   }
+}
+
+/** What a widget is of. Some are of one side of their device, whatever else that is. */
+export function widgetSubjectOf({ widgetId }: DashboardWidget, tile: DeviceTile): StyleSubject {
+  if (widgetId === 'battery') return 'battery'
+  return widgetId === 'sensor-chart' ? 'reading' : styleSubjectOf(tile)
 }
 
 /** The form its controls can be drawn in now, or `null` while it offers none. */

@@ -1,58 +1,20 @@
 /** The battery of a device: how full it is, and whether it is charging. */
-import { type BatteryStatus, BatteryStatusSchema, batteryTone } from '@dominevo/types'
+import type { BatteryStatus } from '@dominevo/types'
 import type { DashboardWidgetLook } from '@dominevo/types/client'
-import {
-  BATTERY_BADGE_LOW_KEY,
-  BATTERY_BADGE_NORMAL_KEY,
-  binaryBatteryIsLow,
-  Progress,
-  type ProgressTone,
-  Skeleton,
-  useTrpcClient,
-} from '@dominevo/ui-library'
+import { Progress, Skeleton } from '@dominevo/ui-library'
 import { BatteryWarning, CircleHelp, CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useDeviceStatus } from '../data/use-device-status'
 import type { WidgetRead } from '../data/widget-read'
 import type { GridSize } from '../model/layout'
 import { BigValue } from './large/BigValue'
 import { MissingTile, NotReadLink, TileOfDevice, UNKNOWN_ICON } from './TileCard'
-import { IconTile, TileFrame, TONE_FILL, useIcon } from './TileFrame'
-import { withUnit } from './tenths'
-import { fieldIcon, fieldWord, valueWord } from './vocab-words'
+import { IconTile, TileFrame, TONE_FILL } from './TileFrame'
+import { useBattery, useBatteryFacts } from './use-battery'
 import { type SizedWidgetProps, textSetting } from './widget-props'
 
-const CAP = 'battery'
 /** The value stands beside the name from this width, or in one row. */
 const BESIDE_NAME = 4
-
-/**
- * What the cell is doing, in a word of the vocabulary; null when there is nothing to say of it. Only
- * `chargeState` tells: a device on the mains or on a panel may be full, or not charging.
- */
-const chargeOf = ({ chargeState }: BatteryStatus): 'charging' | 'full' | null =>
-  chargeState === 'full' || chargeState === 'charging' ? chargeState : null
-
-const BAR_TONES: Readonly<Record<ReturnType<typeof batteryTone>, ProgressTone>> = {
-  success: 'success',
-  warning: 'warning',
-  danger: 'danger',
-  primary: 'primary',
-  heat: 'primary',
-  info: 'primary',
-  muted: 'primary',
-}
-
-/** "12%"; a source that only says low or normal has no number. */
-function useLevelText(): (status: BatteryStatus | null) => string {
-  const { t, i18n } = useTranslation()
-  return (status) => {
-    const level = status?.level ?? null
-    if (level === null || status?.binary !== true) return withUnit(level, '%', i18n.language)
-    return t(binaryBatteryIsLow(level) ? BATTERY_BADGE_LOW_KEY : BATTERY_BADGE_NORMAL_KEY)
-  }
-}
 
 interface BatteryTileProps {
   readonly status: WidgetRead<BatteryStatus | null>
@@ -62,11 +24,8 @@ interface BatteryTileProps {
 }
 
 function BatteryTile({ status, name, look, size }: BatteryTileProps): ReactNode {
-  const { t, i18n } = useTranslation()
-  const levelText = useLevelText()
-  const read = status.status === 'ok' ? status.data : null
-  const charge = read ? chargeOf(read) : null
-  const icon = useIcon(look?.icon, fieldIcon(CAP, charge === 'charging' ? 'chargeState' : 'level'))
+  const { t } = useTranslation()
+  const facts = useBatteryFacts(status.status === 'ok' ? status.data : null, look)
   if (status.status === 'denied') {
     return <MissingTile name={name} line={t('dashboards.tile.unavailable')} />
   }
@@ -79,25 +38,19 @@ function BatteryTile({ status, name, look, size }: BatteryTileProps): ReactNode 
       />
     )
   }
-  const level = read?.level ?? null
+  const { level, value } = facts
   const isPending = status.status === 'pending'
   const isUnknown = !isPending && level === null
-  const tone = batteryTone(level)
-  const word =
-    (charge && valueWord(CAP, 'chargeState', charge, i18n.language)) ??
-    fieldWord(CAP, 'level', i18n.language)
   const beside = size.w >= BESIDE_NAME
   const oneRow = size.h === 1
-  const value = levelText(read)
-  const fill = tone === 'success' && look?.accent ? look.accent : tone
-  const known = isUnknown ? t('dashboards.tile.unknown') : word
+  const known = isUnknown ? t('dashboards.tile.unknown') : (facts.charge ?? facts.word)
   return (
     <TileFrame
       look={isUnknown ? 'unknown' : 'plain'}
       icon={
         <IconTile
-          icon={isUnknown ? CircleHelp : icon}
-          className={isUnknown ? UNKNOWN_ICON : TONE_FILL[fill]}
+          icon={isUnknown ? CircleHelp : facts.icon}
+          className={isUnknown ? UNKNOWN_ICON : TONE_FILL[facts.fill]}
         />
       }
       name={name}
@@ -113,10 +66,10 @@ function BatteryTile({ status, name, look, size }: BatteryTileProps): ReactNode 
       {!isPending && !beside && !oneRow && (
         <BigValue className="absolute inset-x-3 top-14">{value}</BigValue>
       )}
-      {level !== null && read?.binary !== true && (
+      {level !== null && !facts.binary && (
         // The value is said above.
         <div aria-hidden className="absolute inset-x-3 bottom-3">
-          <Progress value={level} tone={BAR_TONES[tone]} />
+          <Progress value={level} tone={facts.barTone} />
         </div>
       )}
     </TileFrame>
@@ -128,14 +81,7 @@ interface BatteryOfProps extends Omit<BatteryTileProps, 'status'> {
 }
 
 function BatteryOf({ deviceId, ...props }: BatteryOfProps): ReactNode {
-  const client = useTrpcClient()
-  const status = useDeviceStatus({
-    cap: CAP,
-    deviceId,
-    read: (input) => client.battery.getStatus.query(input),
-    schema: BatteryStatusSchema,
-  })
-  return <BatteryTile status={status} {...props} />
+  return <BatteryTile status={useBattery(deviceId)} {...props} />
 }
 
 export function BatteryWidget({ widget, size }: SizedWidgetProps): ReactNode {

@@ -166,7 +166,8 @@ export function WidgetFields(props: WidgetFieldsProps): ReactNode {
     case 'camera':
       return <FitField {...props} />
     case 'sensor-chart':
-      return widget.devices.length > 0 ? <SeriesField {...props} /> : null
+      // The simple one says what the tile says.
+      return widget.devices.length > 0 && drawnIn !== 'simple' ? <SeriesField {...props} /> : null
     case 'agenda':
       return <CalendarsField {...props} />
     case 'weather':

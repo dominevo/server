@@ -24041,6 +24041,12 @@
           "doc": "The title is for screen readers only: the chart sits under a heading that names it."
         },
         {
+          "name": "hideValue",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The latest value of a single line stands beside the chart already: only the tooltip and the summary say one."
+        },
+        {
           "name": "series",
           "type": "readonly TimeSeriesDef[]",
           "optional": false,

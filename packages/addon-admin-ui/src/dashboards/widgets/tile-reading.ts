@@ -1,5 +1,6 @@
 /** Which recorded reading the value of a tile is, and its number. Pure. */
 import { type DeviceTile, tileLeadsWithMeasured } from '@dominevo/types'
+import { withUnit } from './tenths'
 
 /** A reading by its key in the history, with the number the tile says of it. */
 export interface TileReading {
@@ -64,4 +65,33 @@ export function readingOfTile(tile: DeviceTile): TileReading | null {
   const own = OF_ROLE[tile.role]
   const series = [...(own ? [own] : []), ...ambient].find((one) => isUnit(unit, one.unit))
   return series ? { key: series.key, value } : null
+}
+
+/** A sensor says its reading as its state, anything else beside it. */
+export function currentReading(tile: DeviceTile): string | null {
+  if (tile.state === 'unknown') return null
+  if (tile.value) return tile.value.text
+  return tile.kind === 'sensor-measurement' ? tile.stateText.text : null
+}
+
+/** With room for one thing in large, a device says its state where it has no reading. */
+export const currentState = (tile: DeviceTile): string | null =>
+  currentReading(tile) ?? (tile.state === 'unknown' ? null : tile.stateText.text)
+
+/** The value a chart is about, and the recorded reading it is of. */
+export interface ChartedReading {
+  readonly now: string | null
+  readonly shown: TileReading | null
+}
+
+/** Of a thermostat the temperature it measures, whatever its tile leads with: never the one asked of it. */
+export function chartedReadingOf(tile: DeviceTile, language: string): ChartedReading {
+  const key = OF_THERMAL[tile.kind]
+  if (key === undefined) return { now: currentState(tile), shown: readingOfTile(tile) }
+  if (tile.state === 'unknown') return { now: null, shown: null }
+  const measured = tile.thermal?.current ?? null
+  return {
+    now: withUnit(measured, tile.thermal?.unit ?? null, language),
+    shown: measured === null ? null : { key, value: measured },
+  }
 }

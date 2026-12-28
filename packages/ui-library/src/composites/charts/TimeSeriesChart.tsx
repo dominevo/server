@@ -61,6 +61,8 @@ export interface TimeSeriesChartProps<TId extends string = string> {
   readonly title: string
   /** The title is for screen readers only: the chart sits under a heading that names it. */
   readonly hideTitle?: boolean
+  /** The latest value of a single line stands beside the chart already: only the tooltip and the summary say one. */
+  readonly hideValue?: boolean
   readonly series: readonly TimeSeriesDef[]
   /** Spans shaded behind the lines (a run, a window); the point tooltip names the ones under the cursor. */
   readonly bands?: readonly ChartBand[]
@@ -146,6 +148,7 @@ function seriesTooltip(input: SeriesTooltipInput): ChartTooltipSpec {
 export function TimeSeriesChart<TId extends string = string>({
   title,
   hideTitle = false,
+  hideValue = false,
   series,
   bands = NO_BANDS,
   range,
@@ -371,12 +374,19 @@ export function TimeSeriesChart<TId extends string = string>({
       token: style.token,
       dashed: s.compare === true || style.dash.length > 0,
       muted: s.compare === true,
-      value: v === null || v === undefined ? (model.empty ? undefined : '—') : fmt(v, unitOf(s)),
+      value:
+        hideValue && series.length === 1
+          ? undefined
+          : v === null || v === undefined
+            ? model.empty
+              ? undefined
+              : '—'
+            : fmt(v, unitOf(s)),
     }
   })
 
   const readoutTime =
-    cursorIdx !== null && model.xs[cursorIdx] !== undefined
+    !hideValue && cursorIdx !== null && model.xs[cursorIdx] !== undefined
       ? formatCursorTime(model.xs[cursorIdx] ?? 0, spanMs())
       : null
 

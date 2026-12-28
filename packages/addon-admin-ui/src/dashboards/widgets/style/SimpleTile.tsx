@@ -47,15 +47,40 @@ const SHORT_LENGTH = 8
 function SimpleFace(props: SimpleTileProps & { readonly about?: string | undefined }): ReactNode {
   const { tile, name, look, size, oneCell, about } = props
   const { look: state, texts } = useFacts(tile)
+  return (
+    <SimpleView
+      state={state}
+      texts={texts}
+      icon={(iconSize) =>
+        state === 'offline' ? (
+          <IconTile icon={CloudOff} className={UNKNOWN_ICON} size={iconSize} />
+        ) : (
+          <TileIcon tile={tile} look={look} unknown={state === 'unknown'} size={iconSize} />
+        )
+      }
+      name={name}
+      nameHidden={look?.title === 'hidden'}
+      size={size}
+      oneCell={oneCell}
+      about={about}
+    />
+  )
+}
+
+export interface SimpleViewProps extends Pick<SimpleTileProps, 'name' | 'size' | 'oneCell'> {
+  readonly state: TileFacts['look']
+  readonly texts: SimpleTexts
+  readonly icon: (size: 'medium' | 'large') => ReactNode
+  readonly nameHidden: boolean
+  /** Under the name, in the place of the state. */
+  readonly about?: string | undefined
+}
+
+export function SimpleView(props: SimpleViewProps): ReactNode {
+  const { state, texts, icon: iconAt, name, nameHidden, size, oneCell, about } = props
   const small = size.w === 1
   const known = state === 'lit' || state === 'plain'
-  const iconSize = small ? 'medium' : 'large'
-  const icon =
-    state === 'offline' ? (
-      <IconTile icon={CloudOff} className={UNKNOWN_ICON} size={iconSize} />
-    ) : (
-      <TileIcon tile={tile} look={look} unknown={state === 'unknown'} size={iconSize} />
-    )
+  const icon = iconAt(small ? 'medium' : 'large')
   if (small) {
     const [seen, heard] = oneCell === 'name' ? [name, texts.short] : [texts.short, name]
     return (
@@ -80,7 +105,6 @@ function SimpleFace(props: SimpleTileProps & { readonly about?: string | undefin
     )
   }
   const large = known && size.w >= LARGE_VALUE_COLUMNS
-  const nameHidden = look?.title === 'hidden'
   const line = about ?? (large ? texts.rest : texts.line)
   return (
     <div data-look={state} className="flex h-full items-center gap-2.5 bg-surface p-3">

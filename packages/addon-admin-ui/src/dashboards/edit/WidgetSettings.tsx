@@ -13,7 +13,7 @@ import { PageTilesContext } from '../data/page-tiles'
 import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { canHaveStyle } from '../model/style-sizes'
-import { coreWidgetOf } from '../widgets/registry'
+import { type CoreWidgetDefinition, coreWidgetOf } from '../widgets/registry'
 import { autoName } from '../widgets/rule-texts'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import { AutoListFields } from './AutoListFields'
@@ -23,7 +23,7 @@ import { PeopleField } from './PeopleFields'
 import { ComputedValueFields } from './ComputedValueFields'
 import { coreOfferOf } from './offers'
 import { SettingsDialog } from './SettingsDialog'
-import { StyleField } from './StyleField'
+import { type StyleChoice, StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
 import { useStyleDraft } from './use-style-draft'
@@ -56,6 +56,17 @@ const NO_SCALE: ScaleOfTile = () => null
 
 const fits = (auto: AutoWidgetId | null, config: DashboardWidget['config']): boolean =>
   auto === null || (auto === 'auto-list' ? readAutoList(config) : readComputedValue(config)).ok
+
+/** Which icon it draws in a style at a size, for the setting of it. */
+function iconSettingOf(
+  core: CoreWidgetDefinition,
+  style: StyleChoice,
+  size: GridSize,
+): CoreWidgetDefinition['icon'] {
+  if (style === 'now') return core.iconAt?.(size) === false ? null : core.icon
+  if (style === 'chart' && size.h === 1) return null
+  return core.icon ?? 'device'
+}
 
 const sizeKey = ({ w, h }: GridSize): string => `${w}x${h}`
 
@@ -124,6 +135,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     size,
     columns,
     scaleOf: styling?.scaleOf ?? NO_SCALE,
+    readsHistory: isAdmin,
   })
   const isUnread = read?.status === 'gone' || read?.status === 'failed'
   const cells = styling ? drafted.size : (picked ?? fittingSize(found, columns) ?? size)
@@ -153,7 +165,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const submit = (): void =>
     onDone({ ...change, size: cells, ...(drafted.sizes && { sizes: drafted.sizes }) })
 
-  const icon = core && core.iconAt?.(cells) !== false ? core.icon : null
+  const icon = core ? iconSettingOf(core, styling ? drafted.value : 'now', cells) : null
   const count = core?.devices ?? 'one'
   const autoFields = {
     callerId: editing.callerId,
@@ -187,7 +199,12 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           {t(read?.status === 'gone' ? 'dashboards.tile.unavailable' : 'dashboards.tile.notRead')}
         </p>
       ) : styling ? (
-        <StyleField choices={drafted.choices} value={drafted.value} onChange={drafted.choose}>
+        <StyleField
+          choices={drafted.choices}
+          value={drafted.value}
+          subject={drafted.subject}
+          onChange={drafted.choose}
+        >
           <SizeNote from={size} to={cells} waiting={drafted.waiting} />
         </StyleField>
       ) : (

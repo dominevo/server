@@ -2,7 +2,7 @@
 import { FormField, Skeleton, ViewSwitch } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { DrawnStyle } from '../model/style-sizes'
+import type { DrawnStyle, StyleSubject } from '../model/style-sizes'
 
 /** `now`: without a style, as a widget from before there were any. */
 export type StyleChoice = DrawnStyle | 'now'
@@ -11,12 +11,18 @@ export interface StyleFieldProps {
   /** `null` while they are not known. */
   readonly choices: readonly StyleChoice[] | null
   readonly value: StyleChoice | undefined
+  /** What it is of: the same style is told in other words. `null` while that is not known. */
+  readonly subject: StyleSubject | null
   readonly onChange: (choice: StyleChoice) => void
   /** Under what the style is. */
   readonly children?: ReactNode
 }
 
-export function StyleField({ choices, value, onChange, children }: StyleFieldProps): ReactNode {
+const aboutOf = (choice: StyleChoice, subject: StyleSubject | null): string =>
+  choice === 'chart' && subject === 'battery' ? 'batteryChart' : choice
+
+export function StyleField(props: StyleFieldProps): ReactNode {
+  const { choices, value, subject, onChange, children } = props
   const { t } = useTranslation()
   const label = t('dashboards.style.label')
   if (choices !== null && choices.length < 2) return children
@@ -39,7 +45,7 @@ export function StyleField({ choices, value, onChange, children }: StyleFieldPro
       <p className="text-sm text-foreground-muted" role="status">
         {choices === null || value === undefined
           ? t('dashboards.style.reading')
-          : t(`dashboards.style.about.${value}`)}
+          : t(`dashboards.style.about.${aboutOf(value, subject)}`)}
       </p>
       {children}
     </div>

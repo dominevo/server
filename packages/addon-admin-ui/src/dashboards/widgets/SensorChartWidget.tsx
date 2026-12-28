@@ -2,14 +2,13 @@
  * The last day of a reading: its shape, and the value of now. In two rows it is a large reading
  * (`large/ReadingTile.tsx`), with the same settings.
  */
-import type { DeviceTile } from '@dominevo/types'
 import { ChartLine, CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DayLine } from './DayLine'
 import { isLargeReading, ReadingTile, wordOf } from './large/ReadingTile'
 import { MissingTile, TileOfDevice } from './TileCard'
-import { readingOfTile } from './tile-reading'
+import { currentReading, currentState, readingOfTile } from './tile-reading'
 import { useDaySeries } from './use-day-series'
 import { useElementSize } from './use-element-size'
 import { type SizedWidgetProps, textSetting } from './widget-props'
@@ -55,17 +54,6 @@ function DayChart(props: DayChartProps): ReactNode {
   )
 }
 
-/** A sensor says its reading as its state, anything else beside it. */
-function currentReading(tile: DeviceTile): string | null {
-  if (tile.state === 'unknown') return null
-  if (tile.value) return tile.value.text
-  return tile.kind === 'sensor-measurement' ? tile.stateText.text : null
-}
-
-/** With room for one thing in large, a device says its state where it has no reading. */
-const currentState = (tile: DeviceTile): string | null =>
-  currentReading(tile) ?? (tile.state === 'unknown' ? null : tile.stateText.text)
-
 export function SensorChartWidget({ widget, size }: SizedWidgetProps): ReactNode {
   const { t } = useTranslation()
   const title = textSetting(widget, 'title')
@@ -88,6 +76,7 @@ export function SensorChartWidget({ widget, size }: SizedWidgetProps): ReactNode
             name={title ?? tile.name}
             look={widget.look}
             now={currentState(tile)}
+            shown={readingOfTile(tile)}
             size={size}
           />
         ) : (

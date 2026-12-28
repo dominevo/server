@@ -58,6 +58,41 @@ vi.mock('../../../data/send-now', () => ({
 }))
 
 const run = vi.fn()
+const listSeries = vi.fn()
+const query = vi.fn()
+const batteryStatus = vi.fn()
+
+const seriesOf = (key: string, unit = '°C') => ({
+  key,
+  scope: '',
+  kind: 'gauge',
+  unit,
+  values: null,
+  displayName: 'Temperature',
+  source: 'cap',
+})
+const OF_SENSOR = seriesOf('cap:temperature-sensor.temperature')
+const OF_THERMOSTAT = seriesOf('cap:climate-control.currentTemp')
+
+/** Three hours of it: 18, 19 and 20. */
+const dayFrom = async (input: unknown) => ({
+  resolution: 'raw',
+  series: [
+    {
+      scope: '',
+      before: null,
+      points: [18, 19, 20].map((v, at) => ({
+        t: Number(field(input, 'from')) + (at + 1) * 3_600_000,
+        count: 1,
+        min: v,
+        max: v,
+        mean: v,
+        twMean: v,
+        last: v,
+      })),
+    },
+  ],
+})
 const openDevice = vi.fn()
 
 const field = (input: unknown, key: string): unknown =>
@@ -66,8 +101,11 @@ const field = (input: unknown, key: string): unknown =>
 beforeEach(() => {
   run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
   openDevice.mockReset()
+  listSeries.mockReset().mockResolvedValue([OF_SENSOR, OF_THERMOSTAT])
+  query.mockReset().mockImplementation(dayFrom)
   const status = async (input: unknown) =>
     STYLE_STATUS.get(Number(field(input, 'deviceId'))) ?? null
+  batteryStatus.mockReset().mockImplementation(status)
   hub.client = personClient({
     'deviceTiles.run': run,
     'deviceTiles.runControl': run,
@@ -78,6 +116,9 @@ beforeEach(() => {
     },
     'alarmPanel.getStatus': status,
     'mediaPlayer.getStatus': status,
+    'battery.getStatus': batteryStatus,
+    'deviceHistory.listSeries': listSeries,
+    'deviceHistory.query': query,
   }).client
 })
 afterEach(() => {
@@ -394,6 +435,159 @@ it('a scene in one row runs when it is pressed anywhere', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Good night: Run' }))
   await settled()
   expect(run).toHaveBeenCalledTimes(1)
+})
+
+describe('a chart', () => {
+  const BATHROOM = reading(1, 'temperature', 'Bathroom', '21.4°')
+  const CHART_SIZES: readonly GridSize[] = [
+    STRIP,
+    { w: 4, h: 1 },
+    SQUARE,
+    { w: 4, h: 2 },
+    { w: 6, h: 2 },
+  ]
+  const lines = (): HTMLElement[] => screen.queryAllByRole('img', { name: /Bathroom/ })
+
+  it.each(CHART_SIZES)('at $w x $h says the value once, over its line', async (size) => {
+    const cell = await draw(BATHROOM, size, styled(1, 'chart'))
+    expect(screen.getAllByText('21.4°')).toHaveLength(1)
+    expect(lines()).toHaveLength(1)
+    expect(within(cell).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(within(cell).getByRole('button', { name: 'Open the card of Bathroom' }))
+    expect(openDevice).toHaveBeenCalledWith(1)
+  })
+
+  it('has values and hours at its sides from six by three', async () => {
+    const cell = await draw(BATHROOM, { w: 6, h: 3 }, styled(1, 'chart'))
+    expect(cell.querySelector('[data-chart-kind="lines"]')).not.toBeNull()
+    expect(screen.getAllByText('21.4°')).toHaveLength(1)
+    cleanup()
+    const lower = await draw(BATHROOM, { w: 6, h: 2 }, styled(1, 'chart'))
+    expect(lower.querySelector('[data-chart-kind="lines"]')).toBeNull()
+  })
+
+  it('of a thermostat is of what it measures, not of what is asked of it', async () => {
+    const cell = await draw(thermostat(1, 'heating'), { w: 4, h: 2 }, styled(1, 'chart'))
+    expect(screen.getByText('19.5°')).toBeTruthy()
+    expect(screen.queryByText('21°')).toBeNull()
+    expect(query.mock.calls[0]?.[0]).toMatchObject({ key: OF_THERMOSTAT.key })
+    // The present value is in the range of the day.
+    expect(cell.textContent).toContain('18° to 20°')
+  })
+
+  it.each([
+    STRIP,
+    { w: 4, h: 1 },
+    SQUARE,
+    { w: 4, h: 2 },
+  ])('at $w x $h tells a refusal, a failure and no history apart, and keeps the value', async (size) => {
+    const said = async (): Promise<string> => {
+      const cell = await draw(BATHROOM, size, styled(1, 'chart'))
+      const words = cell.textContent ?? ''
+      expect(words).toContain('21.4°')
+      expect(lines()).toHaveLength(0)
+      cleanup()
+      return words
+    }
+    listSeries.mockRejectedValue(forbidden())
+    expect(await said()).toContain('The history is not available to you.')
+    listSeries.mockResolvedValue([])
+    const none = await said()
+    listSeries.mockRejectedValue(new Error('no answer'))
+    const failed = await said()
+    expect(failed).not.toBe(none)
+    expect(failed).toMatch(/again|not be read|not read/i)
+  })
+
+  it('of a reading nobody knows says so, and no number', async () => {
+    for (const size of [STRIP, SQUARE]) {
+      const unknown: DeviceTile = { ...BATHROOM, state: 'unknown' }
+      const cell = await draw(unknown, size, styled(1, 'chart'))
+      expect(cell.textContent).toContain('State unknown')
+      expect(cell.textContent).not.toMatch(/\d/)
+      cleanup()
+    }
+  })
+
+  it('of a device that is away says that, and reads nothing', async () => {
+    const away: DeviceTile = { ...BATHROOM, state: 'offline' }
+    const cell = await draw(away, SQUARE, styled(1, 'chart'))
+    expect(cell.textContent).toContain('Not reachable')
+    expect(listSeries).not.toHaveBeenCalled()
+  })
+
+  it('draws the reading that was chosen for the widget', async () => {
+    const chosen = seriesOf('cap:pressure-sensor.pressure', 'hPa')
+    listSeries.mockResolvedValue([OF_SENSOR, chosen])
+    const one = widget('chart001', 'sensor-chart', [1], { series: chosen.key })
+    await draw(BATHROOM, STRIP, { ...one, look: { style: 'chart' } })
+    expect(query.mock.calls[0]?.[0]).toMatchObject({ key: chosen.key })
+    expect(screen.queryByText('21.4°')).toBeNull()
+  })
+
+  it('without a style is drawn as before', async () => {
+    const plain = widget('chart001', 'sensor-chart', [1])
+    const before = (await draw(BATHROOM, STRIP, plain)).innerHTML
+    cleanup()
+    const styledOne = await draw(BATHROOM, STRIP, { ...plain, look: { style: 'chart' } })
+    expect(styledOne.innerHTML).not.toBe(before)
+    cleanup()
+    const odd = await draw(BATHROOM, STRIP, { ...plain, look: { style: 'hologram' } })
+    expect(odd.innerHTML).toBe(before)
+  })
+})
+
+describe('a battery', () => {
+  const REMOTE = reading(1, 'temperature', 'Remote', '21.4°')
+  const of = (style?: string): DashboardWidget => ({
+    ...widget('batt0001', 'battery', [1]),
+    ...(style !== undefined && { look: { style } }),
+  })
+  const bar = (cell: HTMLElement): Element | null => cell.querySelector('[role="progressbar"]')
+  const FORMS = [STRIP, { w: 4, h: 1 }, SQUARE] as const
+
+  it.each(FORMS)('at $w x $h says how much is left once, over its bar', async (size) => {
+    batteryStatus.mockResolvedValue({ ...STYLE_STATUS.get(255) })
+    const cell = await draw(REMOTE, size, of('chart'))
+    expect(screen.getAllByText('12%')).toHaveLength(1)
+    expect(cell.textContent).toContain(size.w === 4 ? 'Battery low' : 'Low')
+    expect(bar(cell)).not.toBeNull()
+  })
+
+  it.each(FORMS)('at $w x $h draws no bar for a level nobody knows', async (size) => {
+    batteryStatus.mockResolvedValue({ ...STYLE_STATUS.get(255), level: null })
+    const cell = await draw(REMOTE, size, of('chart'))
+    expect(cell.textContent).toContain('State unknown')
+    expect(cell.textContent).not.toMatch(/\d/)
+    expect(bar(cell)).toBeNull()
+  })
+
+  it('that only says low or normal has no number and no bar', async () => {
+    batteryStatus.mockResolvedValue({ ...STYLE_STATUS.get(255), level: 15, binary: true })
+    const cell = await draw(REMOTE, SQUARE, of('chart'))
+    expect(screen.getByText('Low')).toBeTruthy()
+    expect(cell.textContent).not.toMatch(/\d/)
+    expect(bar(cell)).toBeNull()
+  })
+
+  it.each(FORMS)('at $w x $h tells a refusal and a failure apart', async (size) => {
+    batteryStatus.mockRejectedValue(forbidden())
+    const refused = (await draw(REMOTE, size, of('chart'))).textContent
+    cleanup()
+    batteryStatus.mockRejectedValue(new Error('no answer'))
+    const cell = await draw(REMOTE, size, of('chart'))
+    expect(refused).toContain('Remote')
+    expect(cell.textContent).not.toBe(refused)
+    for (const words of [refused, cell.textContent]) expect(words).not.toMatch(/\d/)
+  })
+
+  it('simple says it in one line', async () => {
+    batteryStatus.mockResolvedValue({ ...STYLE_STATUS.get(255) })
+    const cell = await draw(REMOTE, STRIP, of('simple'))
+    expect(cell.textContent).toContain('Battery at 12%')
+    // Not what the tile of the device says.
+    expect(cell.textContent).not.toContain('21.4°')
+  })
 })
 
 describe('a device that is not what the style was chosen for', () => {

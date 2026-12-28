@@ -62,6 +62,7 @@ function StyleStepDialog(props: EditorDialogsProps & { readonly widget: Dashboar
       widget={widget}
       columns={useTargetColumns(props)}
       cellPx={cell}
+      readsHistory={props.isAdmin}
       onDevice={additions.pickDevice}
       onDone={additions.addFilled}
       onClose={additions.cancel}

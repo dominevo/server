@@ -16,12 +16,16 @@ import {
   type StyleScale,
 } from '../../model/style-sizes'
 import { modesOf } from '../large/alarm-modes'
-import { styleSubjectOf } from './style-subject'
+import { styleSubjectOf, widgetSubjectOf } from './style-subject'
 
 const ALARM_CAP = 'alarm-panel'
 
-/** The sizes of a style for one device; `null` while they cannot be told. */
-export type ScaleOfTile = (tile: DeviceTile, style: DrawnStyle) => StyleScale | null
+/** The sizes of a style for a widget of one device; `null` while they cannot be told. */
+export type ScaleOfTile = (
+  widget: DashboardWidget,
+  tile: DeviceTile,
+  style: DrawnStyle,
+) => StyleScale | null
 
 /** How many modes a panel has is in what it reports: `tiles` are the ones that may be asked for. */
 export function useScaleOfTile(tiles: readonly DeviceTile[]): ScaleOfTile {
@@ -47,10 +51,10 @@ export function useScaleOfTile(tiles: readonly DeviceTile[]): ScaleOfTile {
       return read === undefined || read.isPending ? [] : [[id, read.data ?? null] as const]
     }),
   )
-  return (tile, style) => {
+  return (widget, tile, style) => {
     const status = modes.get(drawnDevice(tile, tile.authority))
     const count = status === undefined ? null : modesOf(tile, status).shown.length
-    return scaleOf(styleSubjectOf(tile), style, count)
+    return scaleOf(widgetSubjectOf(widget, tile), style, count)
   }
 }
 
@@ -79,6 +83,6 @@ export function useSizesOfWidget(
     if (read.status === 'pending') return NOT_KNOWN
     // The device is gone, or was not read: the sizes its style has for one or another.
     if (read.status !== 'ok') return sizesOfStyle(widget)
-    return scaleOfTile(read.tile, style)?.sizes ?? NOT_KNOWN
+    return scaleOfTile(widget, read.tile, style)?.sizes ?? NOT_KNOWN
   }
 }

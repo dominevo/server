@@ -17128,12 +17128,15 @@
       "name": {
         "now": "Come ora",
         "simple": "Semplice",
-        "control": "Comando"
+        "control": "Comando",
+        "chart": "Grafico"
       },
       "about": {
         "now": "Resta com'è, con l'aspetto e la misura di oggi.",
         "simple": "Nome e stato. Toccandolo si apre la scheda.",
-        "control": "I comandi, direttamente sul riquadro."
+        "control": "I comandi, direttamente sul riquadro.",
+        "chart": "Il valore e il suo andamento.",
+        "batteryChart": "Quanto resta, come barra."
       },
       "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
       "dragCorner": "Per la misura trascina un angolo sulla pagina.",
@@ -17143,7 +17146,9 @@
       "soon": "Tra un attimo si può aggiungere.",
       "offline": "Ora non risponde: sulla pagina si vedrà così. I comandi compaiono quando torna.",
       "preview": "Anteprima, {{w}} per {{h}} celle",
-      "offlineSimple": "Ora non risponde: sulla pagina si vedrà così."
+      "offlineSimple": "Ora non risponde: sulla pagina si vedrà così.",
+      "batteryLow": "Batteria scarica",
+      "batteryAt": "Batteria al {{value}}"
     }
   },
   "apps": {

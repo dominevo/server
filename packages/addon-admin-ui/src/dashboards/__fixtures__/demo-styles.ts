@@ -1,5 +1,5 @@
 /** Every style a device is drawn in, at every size of it, for the screenshots (`?dashboards=styles`). */
-import type { DeviceDetail, DeviceTile } from '@dominevo/types'
+import type { BatteryStatus, DeviceDetail, DeviceTile } from '@dominevo/types'
 import type { DashboardContent, DashboardWidget, GridItem } from '@dominevo/types/client'
 import { type GridSize, placeNew } from '../model/layout'
 import { type DrawnStyle, scaleOf, type StyleSubject, stylesOf } from '../model/style-sizes'
@@ -7,6 +7,7 @@ import {
   ALARM_STATUS,
   alarmHome,
   alarmVacation,
+  BATTERY_STATUS,
   blind,
   colourDetail,
   dimmerOff,
@@ -37,14 +38,26 @@ export const STYLE_TILES: readonly DeviceTile[] = [
   offline(252),
   dimmerOff(253, 'Night lamp'),
   lockUnknown(254, 'Back door'),
+  reading(255, 'temperature', 'Hall sensor', '19.8°'),
+  reading(256, 'temperature', 'Garden sensor', '12.1°'),
+  reading(257, 'temperature', 'Attic sensor', '24°'),
+  { ...reading(258, 'humidity', 'Cellar', '—'), state: 'unknown' },
 ]
 
 export const STYLE_DETAILS: readonly DeviceDetail[] = [colourDetail(240), fanDetail(242)]
+
+const battery = (over: Partial<BatteryStatus>): object => ({
+  ...BATTERY_STATUS,
+  level: 12,
+  ...over,
+})
 
 export const STYLE_STATUS: ReadonlyMap<number, object> = new Map<number, object>([
   [247, ALARM_STATUS],
   [248, VACATION_STATUS],
   [249, PLAYER_STATUS],
+  [255, battery({})],
+  [256, battery({ level: 64, charging: 'solar', chargeState: 'charging' })],
 ])
 
 interface Family {
@@ -52,6 +65,8 @@ interface Family {
   readonly deviceId: number
   readonly subject: StyleSubject
   readonly modes?: number
+  /** A tile of the device, unless it is of one side of it. */
+  readonly widgetId?: string
 }
 
 const FAMILIES: readonly Family[] = [
@@ -65,11 +80,20 @@ const FAMILIES: readonly Family[] = [
   { title: 'Alarm', deviceId: 247, subject: 'alarm', modes: 4 },
   { title: 'Alarm with six modes', deviceId: 248, subject: 'alarm', modes: 6 },
   { title: 'Player', deviceId: 249, subject: 'player' },
-  { title: 'Reading', deviceId: 250, subject: 'other' },
+  { title: 'Reading', deviceId: 250, subject: 'reading' },
+  { title: 'Battery', deviceId: 255, subject: 'battery', widgetId: 'battery' },
+]
+
+/** The device, the style, the size, and the widget it is where that is not a tile. */
+type Wanted = readonly [
+  deviceId: number,
+  style: DrawnStyle,
+  size: GridSize,
+  widgetId?: string | undefined,
 ]
 
 /** Away, off, not known: the states a style is also drawn in. */
-const OTHERS: readonly (readonly [number, DrawnStyle, GridSize])[] = [
+const OTHERS: readonly Wanted[] = [
   [252, 'control', { w: 1, h: 1 }],
   [252, 'control', { w: 2, h: 1 }],
   [253, 'control', { w: 1, h: 1 }],
@@ -80,6 +104,12 @@ const OTHERS: readonly (readonly [number, DrawnStyle, GridSize])[] = [
   [251, 'control', { w: 2, h: 1 }],
   [251, 'control', { w: 2, h: 2 }],
   [254, 'simple', { w: 1, h: 1 }],
+  [258, 'chart', { w: 2, h: 1 }],
+  [258, 'chart', { w: 2, h: 2 }],
+  [256, 'chart', { w: 2, h: 1 }, 'battery'],
+  [256, 'chart', { w: 2, h: 2 }, 'battery'],
+  [257, 'chart', { w: 2, h: 1 }, 'battery'],
+  [257, 'chart', { w: 2, h: 2 }, 'battery'],
 ]
 
 interface Placed {
@@ -88,42 +118,58 @@ interface Placed {
 }
 
 const COLUMNS = 4
+/** The width of the page of a desktop. */
+const ACROSS = 3
 
-const styledWidget = (id: string, deviceId: number, style: DrawnStyle): DashboardWidget => ({
-  ...widget(id, 'device-tile', [deviceId]),
+const styledWidget = (id: string, [deviceId, style, , widgetId]: Wanted): DashboardWidget => ({
+  ...widget(id, widgetId ?? 'device-tile', [deviceId]),
   look: { style },
 })
 
 function packed(
   prefix: string,
-  wanted: readonly (readonly [number, DrawnStyle, GridSize])[],
+  wanted: readonly Wanted[],
+  columns: number = COLUMNS,
 ): readonly Placed[] {
-  return wanted.reduce<readonly Placed[]>((placed, [deviceId, style, size], at) => {
+  return wanted.reduce<readonly Placed[]>((placed, one, at) => {
     const id = `${prefix}${String(at).padStart(4, '0')}`
     const rect = placeNew(
       placed.map(({ item }) => item),
-      size,
-      COLUMNS,
+      one[2],
+      columns,
     )
-    return [...placed, { widget: styledWidget(id, deviceId, style), item: { id, ...rect } }]
+    return [...placed, { widget: styledWidget(id, one), item: { id, ...rect } }]
   }, [])
 }
 
 const SECTIONS = [
-  ...FAMILIES.map(({ title, deviceId, subject, modes }, at) => ({
+  ...FAMILIES.map(({ title, deviceId, subject, modes, widgetId }, at) => ({
     id: `styles${String(at).padStart(2, '0')}`,
     title,
     placed: packed(
       `st${String(at).padStart(2, '0')}`,
       stylesOf(subject).flatMap((style) =>
-        (scaleOf(subject, style, modes ?? null)?.sizes ?? []).map(
-          (size) => [deviceId, style, size] as const,
-        ),
+        (scaleOf(subject, style, modes ?? null)?.sizes ?? [])
+          .filter(({ w }) => w <= COLUMNS)
+          .map((size): Wanted => [deviceId, style, size, widgetId]),
       ),
     ),
   })),
   { id: 'styles99', title: 'Other states', placed: packed('st99', OTHERS) },
 ]
+
+/** What is wider than a phone, side by side; there each is as wide as the page. */
+const WIDE = packed(
+  'st98',
+  [
+    [243, 'chart', { w: 6, h: 2 }],
+    [243, 'chart', { w: 6, h: 3 }],
+    [250, 'chart', { w: 6, h: 2 }],
+    [250, 'chart', { w: 6, h: 3 }],
+  ],
+  COLUMNS * ACROSS,
+)
+const WIDE_ID = 'styles98'
 
 const rowsOf = (placed: readonly Placed[]): number =>
   Math.max(...placed.map(({ item }) => item.y + item.h))
@@ -131,12 +177,18 @@ const rowsOf = (placed: readonly Placed[]): number =>
 /** The sections one under the other, in as many columns of four as the page has. */
 function sectionsIn(across: number) {
   const bottoms = Array.from({ length: across }, () => 0)
-  return SECTIONS.map(({ id, placed }) => {
+  const sections = SECTIONS.map(({ id, placed }) => {
     const column = bottoms.indexOf(Math.min(...bottoms))
     const y = bottoms[column] ?? 0
     bottoms[column] = y + rowsOf(placed)
     return pos(id, column * COLUMNS, y, COLUMNS, ...placed.map(({ item }) => item))
   })
+  const columns = COLUMNS * across
+  const wide = WIDE.reduce<readonly GridItem[]>((items, { item }) => {
+    const size = { w: Math.min(item.w, columns), h: item.h }
+    return [...items, { id: item.id, ...placeNew(items, size, columns) }]
+  }, [])
+  return [...sections, pos(WIDE_ID, 0, Math.max(...bottoms), columns, ...wide)]
 }
 
 export const DEMO_STYLES: DashboardContent = {
@@ -147,12 +199,14 @@ export const DEMO_STYLES: DashboardContent = {
       id: 'stylepag',
       title: 'Styles',
       icon: 'house',
-      sections: SECTIONS.map(({ id, title, placed }) => ({
-        id,
-        title,
-        widgets: placed.map((one) => one.widget),
-      })),
-      layouts: { phone: { sections: sectionsIn(1) }, desktop: { sections: sectionsIn(3) } },
+      sections: [...SECTIONS, { id: WIDE_ID, title: 'Wide', placed: WIDE }].map(
+        ({ id, title, placed }) => ({
+          id,
+          title,
+          widgets: placed.map((one) => one.widget),
+        }),
+      ),
+      layouts: { phone: { sections: sectionsIn(1) }, desktop: { sections: sectionsIn(ACROSS) } },
     },
   ],
 }

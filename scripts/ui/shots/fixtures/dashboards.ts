@@ -95,12 +95,15 @@ const measured = { ...percent, key: 'addon:demo/humidity', source: 'addon' }
 /** A sensor with a battery keeps it too; a door keeps nothing else, or nothing at all. */
 const charge = { ...percent, key: 'cap:battery.level', displayName: 'Battery level' }
 
+const measuredByThermostat = { ...series, key: 'cap:climate-control.currentTemp' }
+
 function listSeries({ deviceId }: { readonly deviceId: number }): unknown {
   const failed = failedAs()
   if (failed) return failed
   if (deviceId === 170) return [charge, series]
   if (deviceId === 181) return [charge]
   if (deviceId === 182) return []
+  if (deviceId === 243) return [measuredByThermostat]
   return [deviceId === 179 ? measured : DAMP.has(deviceId) ? percent : series]
 }
 

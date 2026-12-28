@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New generated hook for the widget catalogue of a dashboard (addonWidgets.getDashboardCatalog).
 - The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
+- TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart
 
 ## [0.1.128] - 2026-12-28
 

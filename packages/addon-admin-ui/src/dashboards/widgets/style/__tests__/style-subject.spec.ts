@@ -25,8 +25,9 @@ import {
   scene,
   tile,
 } from '../../../__fixtures__/tiles'
-import { firstStyleOf, scaleOf, type StyleSubject } from '../../../model/style-sizes'
-import { drawnSubjectOf, styleSubjectOf } from '../style-subject'
+import { firstOf, scaleOf, type StyleSubject, stylesOf } from '../../../model/style-sizes'
+import { widget } from '../../../__fixtures__/documents'
+import { drawnSubjectOf, styleSubjectOf, widgetSubjectOf } from '../style-subject'
 
 /** A light whose brightness is a stepper of the row, and one that only turns on and off. */
 const onOffLamp: DeviceTile = {
@@ -53,7 +54,13 @@ describe('what a widget with a style is of', () => {
     ['a player', playerPlaying(1), 'player'],
     ['a player that is off', playerOff(1), 'player'],
     ['a camera', camera(1), 'other'],
-    ['a reading', reading(1, 'humidity', 'Bath', '40%'), 'other'],
+    ['a reading', reading(1, 'humidity', 'Bath', '40%'), 'reading'],
+    ['a battery', { ...reading(1, 'power', 'Remote', '12%'), role: 'battery' }, 'battery'],
+    [
+      'a thermostat this person may only look at',
+      { ...thermostat(1, 'heating'), primary: null, primaryGated: true, rowActions: [] },
+      'reading',
+    ],
     [
       'a device this person may only look at',
       { ...dimmerOn(1), primary: null, primaryGated: true, rowActions: [] },
@@ -74,7 +81,7 @@ describe('what a widget with a style is of', () => {
     expect(away('media')).toBe('player')
     expect(away('vacuum')).toBe('buttons')
     expect(away('action')).toBe('scene')
-    expect(away('sensor-measurement')).toBe('other')
+    expect(away('sensor-measurement')).toBe('reading')
   })
 })
 
@@ -84,8 +91,9 @@ describe('every kind of device', () => {
   const at = (kind: TileKind, state: string): DeviceTile => tile(1, { kind, role: kind, state })
 
   it.each(TILE_KINDS)('%s that is away is added in the style the hub has commands for', (kind) => {
-    const first = firstStyleOf(styleSubjectOf(at(kind, 'offline')))
-    expect(first).toBe(canBeCommanded(kind) ? 'control' : 'simple')
+    const first = firstOf(stylesOf(styleSubjectOf(at(kind, 'offline'))))
+    const watched = kind === 'sensor-measurement' ? 'chart' : 'simple'
+    expect(first).toBe(canBeCommanded(kind) ? 'control' : watched)
   })
 
   it.each(
@@ -97,6 +105,13 @@ describe('every kind of device', () => {
     })
     expect(new Set(facts.map((one) => JSON.stringify(one))).size).toBe(1)
   })
+})
+
+it('a widget of one side of a device is of that, whatever else the device is', () => {
+  const of = (widgetId: string) => widgetSubjectOf(widget('widgaaaa', widgetId, [1]), lockLocked(1))
+  expect(of('battery')).toBe('battery')
+  expect(of('sensor-chart')).toBe('reading')
+  expect(of('device-tile')).toBe('lock')
 })
 
 it('keeps what it is while it offers nothing, and has no form to draw then', () => {

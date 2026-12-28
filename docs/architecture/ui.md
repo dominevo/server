@@ -2182,8 +2182,8 @@ Its sliders are the library's `ValueBar`: on a page that scrolls the first movem
 the finger decides, and a scroll that starts on a bar never changes the device.
 The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
 `camera` widget is made of, so both ask for a still, and open the live view, by the same rules.
-**A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple` or
-`control` today. A widget without one, or with a word this version does not draw, is drawn as before
+**A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple`,
+`control` or `chart` today. A widget without one, or with a word this version does not draw, is drawn as before
 there were styles, and the word is kept. `model/style-sizes.ts` holds which sizes each style has for each
 kind of device and the one it is added with; an alarm has the ones its modes fit in. Nothing in a form
 sets a size: a corner of the widget, or Shift and an arrow, goes from one of those to the next, and
@@ -2196,6 +2196,13 @@ What a device is comes from its kind (`style-subject.ts`, every kind has a place
 offers at the moment: one that is away, moving or finished offers nothing, and its styles and sizes stay.
 A cell that is a button never acts on a long press, which opens the card whatever the tap was set to do.
 "Create from a room" gives every device but a camera the control style.
+**The chart style** is for a thermostat, a sensor and a battery (`ChartForm.tsx`, `BatteryForms.tsx`). The first
+two draw the value and the line of its day with the hooks of `sensor-chart`; a thermostat the temperature it
+measures, never the one asked of it. From six by three the line is the library's `TimeSeriesChart`, with values
+and hours at its sides. The history is for administrators, so only they are offered that chart (`offeredStyles`);
+a placed one says so to everybody else, and keeps its style and sizes. A battery is a bar of what is left, read
+from `battery.getStatus`, and is offered to everybody. `battery` and `sensor-chart` can have a style too:
+`widgetSubjectOf` says which side of their device they are of.
 **A lock and an alarm never act on one press, with a style or without**: `askingFirst`
 (`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
 the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.

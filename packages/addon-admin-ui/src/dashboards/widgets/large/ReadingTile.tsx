@@ -10,7 +10,7 @@ import { DayLine } from '../DayLine'
 import { TileFrame } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
 import { withUnit } from '../tenths'
-import { readingOfTile } from '../tile-reading'
+import type { TileReading } from '../tile-reading'
 import { type DayRange, type DaySeries, useDaySeries } from '../use-day-series'
 import { useElementSize } from '../use-element-size'
 import { fieldWord } from '../vocab-words'
@@ -23,16 +23,23 @@ const BESIDE_NAME = 4
 /** In one row there is room for the line and its name only. */
 export const isLargeReading = ({ w, h }: GridSize): boolean => w >= 2 && h >= 2
 
-export interface ReadingTileProps {
-  readonly tile: DeviceTile
+export interface ReadingOptions {
   readonly deviceId: number
   /** The reading chosen for it; without one, the one the tile shows. */
   readonly seriesKey: string | undefined
-  readonly name: string
-  readonly look: DashboardWidgetLook | undefined
   /** What the tile reads; null when nobody knows. */
   readonly now: string | null
+  /** The recorded reading `now` is of; null when it cannot be told. */
+  readonly shown: TileReading | null
+}
+
+export interface ReadingTileProps extends ReadingOptions {
+  readonly tile: DeviceTile
+  readonly name: string
+  readonly look: DashboardWidgetLook | undefined
   readonly size: GridSize
+  /** The values and the hours at the sides of the line. */
+  readonly axes?: boolean
 }
 
 type SeriesInfo = Extract<DaySeries, { readonly status: 'ok' }>['info']
@@ -63,16 +70,26 @@ function useDayText(): (series: DaySeries, isChosen: boolean, present: number | 
   }
 }
 
-export function ReadingTile(props: ReadingTileProps): ReactNode {
-  const { tile, deviceId, seriesKey, name, look, now, size } = props
+export interface Reading {
+  readonly series: DaySeries
+  /** What it reads now; null while that is not known yet. */
+  readonly value: string | null
+  readonly unknown: boolean
+  /** What the line is of, where that is not simply what the tile shows. */
+  readonly note: string | null
+  /** "Humidity": what the line is of. */
+  readonly word: string
+  /** What there is to say of the day. */
+  readonly day: string
+}
+
+/** A value and the line of its day, which is never passed off as that of another reading. */
+export function useReading({ deviceId, seriesKey, now, shown }: ReadingOptions): Reading {
   const { t, i18n } = useTranslation()
   const { stale } = usePageTilesContext()
-  const shown = readingOfTile(tile)
   const series = useDaySeries(deviceId, seriesKey, shown?.key ?? null)
-  const { ref, size: room } = useElementSize<HTMLDivElement>()
   const dayText = useDayText()
   const isChosen = seriesKey !== undefined
-  const wide = size.w >= BESIDE_NAME
   // The tile knows nothing of a chosen reading, nor the reading of the state of the tile.
   const unknown = !isChosen && now === null
   const own = series.status === 'ok' ? withUnit(series.last, series.unit, i18n.language) : null
@@ -81,13 +98,24 @@ export function ReadingTile(props: ReadingTileProps): ReactNode {
   // The line is of another reading than the value: it says which, and no range that is not of it.
   const isOther = !isChosen && series.status === 'ok' && series.info.key !== shown?.key
   const present = !isChosen && !stale ? (shown?.value ?? null) : null
-  const line = unknown
-    ? t('dashboards.tile.unknown')
-    : isOther
-      ? t('dashboards.reading.lineOf', { word })
-      : wide
-        ? dayText(series, isChosen, present)
-        : word
+  const of = isOther ? t('dashboards.reading.lineOf', { word }) : word
+  return {
+    series,
+    value,
+    unknown,
+    note: isOther || isChosen ? of : null,
+    word: of,
+    day: isOther ? of : dayText(series, isChosen, present),
+  }
+}
+
+export function ReadingTile(props: ReadingTileProps): ReactNode {
+  const { tile, name, look, size, axes = false } = props
+  const { t } = useTranslation()
+  const { series, value, unknown, word, day } = useReading(props)
+  const { ref, size: room } = useElementSize<HTMLDivElement>()
+  const wide = size.w >= BESIDE_NAME
+  const line = unknown ? t('dashboards.tile.unknown') : wide ? day : word
   return (
     <TileFrame
       look={unknown ? 'unknown' : isLit(tile) ? 'lit' : 'plain'}
@@ -109,6 +137,7 @@ export function ReadingTile(props: ReadingTileProps): ReactNode {
           label={t('dashboards.chart.title', { name })}
           height={Math.max(MIN_LINE_PX, room?.height ?? 0)}
           area
+          axes={axes}
         />
       </div>
     </TileFrame>

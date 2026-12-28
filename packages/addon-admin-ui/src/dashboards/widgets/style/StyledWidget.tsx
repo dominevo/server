@@ -1,6 +1,6 @@
 /** A widget with a style: what its device is chooses the form, its size how much of it there is. */
 import type { DeviceTile } from '@dominevo/types'
-import type { DashboardWidgetLook } from '@dominevo/types/client'
+import type { DashboardWidget, DashboardWidgetLook } from '@dominevo/types/client'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../../model/layout'
@@ -21,14 +21,16 @@ import { useTileCommands } from '../use-tile-commands'
 import { type SizedWidgetProps, textSetting } from '../widget-props'
 import { AlarmForm } from './AlarmForm'
 import { CoverForm, FanForm, LightForm } from './BarForms'
+import { BatteryForm } from './BatteryForms'
 import { ButtonsForm } from './ButtonsForm'
+import { ChartForm } from './ChartForm'
 import { ClimateForm } from './ClimateForm'
 import type { ControlProps } from './control-props'
 import { Header } from './parts'
 import { PlayerForm } from './PlayerForm'
 import { SimpleTile } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
-import { drawnSubjectOf, styleSubjectOf } from './style-subject'
+import { drawnSubjectOf, widgetSubjectOf } from './style-subject'
 import { WholeButton } from './WholeButton'
 
 /** The ones with one thing to do: one cell is a button. */
@@ -158,17 +160,49 @@ function ControlTile(props: StyledTileProps & { readonly subject: StyleSubject }
 }
 
 interface StyledProps extends StyledTileProps {
+  readonly widget: DashboardWidget
   readonly drawnIn: DrawnStyle
   readonly oneCell: 'value' | 'name'
 }
 
-function Styled({ drawnIn, oneCell, ...props }: StyledProps): ReactNode {
+/** Whether what is drawn is its battery: a tile that is all a battery says that itself. */
+const isOfBattery = (
+  { widgetId }: DashboardWidget,
+  subject: StyleSubject,
+  style: DrawnStyle,
+): boolean => subject === 'battery' && (widgetId === 'battery' || style === 'chart')
+
+function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode {
   const { tile, deviceId, title, look, size } = props
-  const subject = styleSubjectOf(tile)
-  const simple = (
-    <SimpleTile tile={tile} name={title ?? tile.name} look={look} size={size} oneCell={oneCell} />
-  )
-  if (fittingStyle(subject, drawnIn) === 'simple') return simple
+  const subject = widgetSubjectOf(widget, tile)
+  const style = fittingStyle(subject, drawnIn)
+  const name = title ?? tile.name
+  const simple = <SimpleTile tile={tile} name={name} look={look} size={size} oneCell={oneCell} />
+  if (tile.state !== 'offline' && style !== 'control' && isOfBattery(widget, subject, style)) {
+    return (
+      <BatteryForm
+        deviceId={deviceId}
+        name={name}
+        look={look}
+        size={size}
+        drawnIn={style}
+        oneCell={oneCell}
+      />
+    )
+  }
+  if (style === 'simple') return simple
+  if (style === 'chart' && size.w > 1 && tile.state !== 'offline') {
+    return (
+      <ChartForm
+        tile={tile}
+        deviceId={deviceId}
+        seriesKey={textSetting(widget, 'series')}
+        name={name}
+        look={look}
+        size={size}
+      />
+    )
+  }
   const silent = isSilent(tile) && subject !== 'scene'
   if (size.w === 1) {
     const action = silent || !WHOLE.has(subject) ? null : mainAction(tile)
@@ -204,6 +238,7 @@ export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
     >
       {(tile, deviceId) => (
         <Styled
+          widget={widget}
           deviceId={deviceId}
           tile={tile}
           title={title}

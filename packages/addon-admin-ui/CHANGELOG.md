@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: adding a device opens one dialog with its style and the widget as it will look; the settings show the same preview, and the size of a widget with a style is changed only on the page
 - Dashboards: an alarm asks before it is armed and a lock before it is locked on every widget, also the ones already placed
 - Dashboards: a room added as a section draws its devices in the Control style; holding a widget always opens the device's card and never acts
+- Dashboards: a thermostat, a sensor and a battery can be drawn in the Chart style (the value with the line of its last 24 hours, or a bar of the battery), from two cells in one row up; the line is offered to administrators
 
 ## [0.1.203] - 2026-12-28
 

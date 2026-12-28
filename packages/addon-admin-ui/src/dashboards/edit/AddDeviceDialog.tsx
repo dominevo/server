@@ -16,8 +16,8 @@ import { Trans, useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
-import { type DrawnStyle, firstStyleOf, type StyleScale, stylesOf } from '../model/style-sizes'
-import { styleSubjectOf } from '../widgets/style/style-subject'
+import { type DrawnStyle, firstOf, offeredStyles, type StyleScale } from '../model/style-sizes'
+import { widgetSubjectOf } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
@@ -81,13 +81,15 @@ export interface AddDeviceDialogProps {
   /** The columns of the section it goes in. */
   readonly columns: number
   readonly cellPx: number | null
+  /** The hub gives this person the history of a device. */
+  readonly readsHistory: boolean
   readonly onDevice: (deviceId: number) => void
   readonly onDone: (widget: DashboardWidget, size: GridSize) => void
   readonly onClose: () => void
 }
 
 export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
-  const { widget, columns, cellPx, onDevice, onDone, onClose } = props
+  const { widget, columns, cellPx, readsHistory, onDevice, onDone, onClose } = props
   const { t } = useTranslation()
   const [deviceId] = widget.devices
   const { reload } = usePageTilesContext()
@@ -97,11 +99,11 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
   const [picked, setPicked] = useState<DrawnStyle | null>(null)
   const scaleOf = useScaleOfTile(tile ? [tile] : [])
 
-  const subject = tile && styleSubjectOf(tile)
-  const styles = subject && stylesOf(subject)
+  const subject = tile && widgetSubjectOf(widget, tile)
+  const styles = subject && offeredStyles(subject, { readsHistory })
   // A style chosen for one device stays for the next one, where that has it.
-  const style = subject && (styles?.find((one) => one === picked) ?? firstStyleOf(subject))
-  const scale = tile && style ? scaleOf(tile, style) : null
+  const style = styles && (styles.find((one) => one === picked) ?? firstOf(styles))
+  const scale = tile && style ? scaleOf(widget, tile, style) : null
   const size = scale ? refitSize(scale.sizes, scale.start, columns) : HELD
   const styled = style && scale ? { ...widget, look: { ...widget.look, style } } : null
   const isKnown = read.status === 'failed' || read.status === 'gone'
@@ -145,6 +147,7 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
                 <StyleField
                   choices={scale === null ? null : (styles ?? null)}
                   value={style ?? undefined}
+                  subject={subject}
                   onChange={(next) => next !== 'now' && setPicked(next)}
                 />
               )}
