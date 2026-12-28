@@ -11,8 +11,9 @@
  * have moved it. The text says only what is true of both, "not fully locked", and never who. It is
  * said when the lock itself reports its bolt so, STILL does {@link LOCK_NOT_HOME_CONFIRM_MS} after
  * the edge (a bolt on its way out says the same for a moment), and the last command carried out
- * before it was to lock. An open door, before or meanwhile, is somebody at the door: it is never
- * said then. Anything less is the ordinary "not known by whom".
+ * before it was to lock. A door that reads open at the edge, or opens in the time after it, is
+ * somebody at the door: it is never said then. A door that opened and closed again before the edge
+ * does not count. Anything less is the ordinary "not known by whom".
  */
 import { type DevicePrincipal, type IScopedLogger, type TransitionActor } from '@dominevo/types'
 import type { NcLockCommandBy } from '../../notification-center/lock-opener.js'

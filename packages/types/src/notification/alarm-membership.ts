@@ -22,11 +22,14 @@
  *    "not the alarm", and the cost is one closing notification too many.
  *  - {@link ruleHearsDoorAsAlarm} decides whether an open door on a lock is told
  *    (D1308). There the roles turn: "not the alarm" is the SILENT answer, so
- *    that one must be proven, through every Action the rule's Actions run.
+ *    that one must be proven, through every Action the rule's Actions run. A
+ *    step that starts something the hub cannot read (`stepRunsUnreadableContent`)
+ *    proves nothing. An ordinary device command counts as harmless: that
+ *    something else acts on the device and pulls the panel is not visible here.
  */
 import type { ActionStep } from '../automation/recipe.js'
 import { actionIdsCalledBy, flattenActionSteps } from '../automation/action-graph.js'
-import { stepPullsAlarmTrigger } from './alarm-steps.js'
+import { stepPullsAlarmTrigger, stepRunsUnreadableContent } from './alarm-steps.js'
 import type { NcConditions, NcRuleActions } from '../capabilities/notification-rules.cap.js'
 
 const ARMED_WORD_PREFIX = 'armed_'
@@ -72,8 +75,9 @@ function actionPullsAlarmTrigger(
 }
 
 /**
- * May this Action, or one it runs, pull the panel's trigger? `true` unless every step is known
- * and none does. An Action met again (a cycle) adds nothing to the answer already being found.
+ * May this Action, or one it runs, pull the panel's trigger? `true` unless every step is known,
+ * none does, and none starts something the hub cannot read. An Action met again (a cycle) adds
+ * nothing to the answer already being found.
  */
 function actionMayPullAlarm(
   actionId: string,
@@ -85,8 +89,9 @@ function actionMayPullAlarm(
   const steps = actionStepsOf?.(actionId)
   if (steps === undefined) return true
   return (
-    flattenActionSteps(steps).some(stepPullsAlarmTrigger) ||
-    actionIdsCalledBy(steps).some((called) => actionMayPullAlarm(called, actionStepsOf, met))
+    flattenActionSteps(steps).some(
+      (step) => stepPullsAlarmTrigger(step) || stepRunsUnreadableContent(step),
+    ) || actionIdsCalledBy(steps).some((called) => actionMayPullAlarm(called, actionStepsOf, met))
   )
 }
 
@@ -117,8 +122,8 @@ export function ruleBelongsToAlarm(rule: NcAlarmMembershipSubject): boolean {
 /**
  * Is an open door an OPENING of the lock for this rule, whatever its bolt says (D1308)? In doubt
  * it is: a rule gated on an active panel, one whose on-match Action reaches the panel's trigger at
- * any depth, and one whose Actions cannot all be read. Only a rule proven ordinary is judged on
- * the bolt alone.
+ * any depth, and one whose Actions cannot all be read or start something that cannot. Any other
+ * rule is judged on the bolt alone.
  */
 export function ruleHearsDoorAsAlarm(rule: NcAlarmMembershipSubject): boolean {
   if (ruleGatedOnArmedState(rule)) return true

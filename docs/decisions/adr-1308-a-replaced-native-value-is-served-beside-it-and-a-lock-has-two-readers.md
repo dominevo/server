@@ -43,12 +43,15 @@ no edge. **A rule of the alarm** hears the word, `door-open` included, exactly a
 `lock-door-edge.ts` is the only place that says which of the two a rule is judged on, so
 evaluation, camera capture and text agree.
 
-**In doubt the door is heard: silence needs proof that the rule is ordinary**
+**In doubt the door is heard: a rule is ordinary only when everything the hub can read says so**
 (`ruleHearsDoorAsAlarm`). A rule is the alarm's when it is gated on a panel that is `armed_*`,
 `arming`, `pending` or `triggered`; when an on-match Action pulls the panel, itself or through the
-Actions it runs; and when the steps of any of those Actions are not known. This is a question of its
-own beside `ruleBelongsToAlarm`, which decides what an alarm rule does NOT hear and where an
-unproven Action is therefore not the alarm's.
+Actions it runs; when the steps of any of those Actions are not known; and when one of those steps,
+at any depth, starts something whose content the hub cannot read (`stepRunsUnreadableContent`): a
+script run, an external automation triggered, a button or scene pressed, an HTTP request. Stopping a
+script, or enabling or disabling an automation, starts nothing and does not count. This is a
+question of its own beside `ruleBelongsToAlarm`, which decides what an alarm rule does NOT hear and
+where an unproven Action is therefore not the alarm's.
 
 ## Consequences
 
@@ -60,6 +63,12 @@ unproven Action is therefore not the alarm's.
 - A lock that never read `locked` gives no notice to a "when it opens" rule: its bolt never moved.
 - An ordinary rule whose on-match Action cannot be read hears the door. An Action declared by an
   addon has no readable steps, so a rule that runs one is always judged so.
+- An ordinary rule that runs a script, triggers an external automation, presses a button or sends an
+  HTTP request hears the door too, also when that has nothing to do with the alarm.
+- **Known limit.** The hub reads what a rule runs, not what others do with the result. A rule that
+  switches a device, or sends a message, on which a separate automation pulls the panel is judged
+  ordinary, and an open door on a thrown bolt is not told by it. Gating the rule on the armed panel,
+  or pulling the panel from its own Action, makes it the alarm's.
 - An Action edited to pull the panel counts once the centre has read the Actions again (30 s).
 - A lock that reports `door-open` by itself and returns to `locked` without ever saying `unlocked`
   is no opening for an ordinary rule.
@@ -71,8 +80,9 @@ unproven Action is therefore not the alarm's.
 On every push (the affected-tests lane) and in `npm run test:related`: `lock-bolt-edge.spec.ts`
 takes one opening of the door on a thrown bolt from the bus to an ordinary and to an armed rule;
 `rule-engine-sensor-transition.spec.ts` holds the choice of rule, `sensor-transition-gate.spec.ts`
-the bolt's edge, `alarm-locks-end-to-end.spec.ts` the panel, `field-ownership.spec.ts` and
-`device-state-mirror-ownership.spec.ts` the served native value.
+the bolt's edge, `alarm-locks-end-to-end.spec.ts` the panel and the Actions read again,
+`field-ownership.spec.ts` and `device-state-mirror-ownership.spec.ts` the served
+native value.
 
 Nightly and in the on-demand Checks workflow only (`npm run test:heavy`, or `test:related` with
 `DOMINEVO_HEAVY_SPECS=1`): `lock-bolt-edge.heavy.spec.ts` walks all the sequences from the bus to

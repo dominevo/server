@@ -6,7 +6,13 @@
  * action or push; a door that really opens in those same seconds must.
  */
 import { makeNcRecords } from './support/nc-test-deps.js'
-import { DeviceType, type LockState, NcRuleInputSchema, type SensorEvent } from '@dominevo/types'
+import {
+  type ActionEntry,
+  DeviceType,
+  type LockState,
+  NcRuleInputSchema,
+  type SensorEvent,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makePanelContext,
@@ -18,6 +24,7 @@ import type { NcAlarmLockReading } from '../alarm/alarm-lock-reading.js'
 import { NcAlarmPanelDevice } from '../alarm/alarm-panel-device.js'
 import { ncAlarmPanelPort } from '../alarm/alarm-panel-port.js'
 import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
+import { DEFAULT_RULE_RELOAD_INTERVAL_MS } from '../boot-lifecycle.js'
 import { NotificationCenter } from '../index.js'
 import { resolvePruneWindows } from '../prune-windows.js'
 import { capAction, type FakeActuation, makeFakeActions } from './fake-actions.js'
@@ -74,8 +81,8 @@ interface WorldOptions {
   readonly everyKind?: boolean
   /** That rule fires only on this edge of the sensor. */
   readonly edge?: 'raised'
-  /** Counts the reads of the Actions list; the rules are read again every second. */
-  readonly onActionsRead?: () => void
+  /** The Actions beside the ones of the spec, as stored now; the rules are read again at the real pace. */
+  readonly storedActions?: () => readonly ActionEntry[]
 }
 
 interface World {
@@ -178,13 +185,10 @@ async function world(options: WorldOptions = {}): Promise<World> {
     },
     actions: {
       ...fakeActions,
-      list: () => {
-        options.onActionsRead?.()
-        return fakeActions.list()
-      },
+      list: async () => [...(await fakeActions.list()), ...(options.storedActions?.() ?? [])],
     },
     drainIntervalMs: 3_600_000,
-    ruleReloadIntervalMs: options.onActionsRead === undefined ? 3_600_000 : 1_000,
+    ...(options.storedActions === undefined ? { ruleReloadIntervalMs: 3_600_000 } : {}),
   })
   centers.push(center)
   await center.start({ evaluation: true })
@@ -845,11 +849,54 @@ describe('an open door is an opening for the alarm, whatever the bolt says (plan
     expect(w.panel.currentState()).toBe(setsOff ? 'triggered' : 'armed_night')
   })
 
-  it('an Action edited on its own page is read again with the rules, not only when one runs', async () => {
-    let reads = 0
-    const w = await world({ onActionsRead: () => (reads += 1) })
-    const before = reads
-    await w.run(3)
-    expect(reads).toBeGreaterThanOrEqual(before + 2)
+  it('an Action edited on its own page counts from the next read of the rules', async () => {
+    const stored: ActionEntry = {
+      id: 'internal:evening',
+      name: 'Evening',
+      addonId: 'core-blocks',
+      source: 'internal',
+      readOnly: false,
+      status: { isRunning: false, lastRunAt: null, lastError: null },
+      steps: [{ kind: 'command', target: { kind: 'devices', ids: [SIREN] }, actionId: 'light.on' }],
+    }
+    let actions: readonly ActionEntry[] = [stored]
+    const w = await world({ keeps: false, storedActions: () => actions })
+    const caller = { userId: 'admin', isAdmin: true }
+    await w.center.buildProvider().createRule({
+      caller,
+      rule: NcRuleInputSchema.parse({
+        name: 'Front opens',
+        delivery: 'device-event',
+        conditions: { devices: [FRONT], sensorKinds: ['lock'], sensorTransition: 'raised' },
+        targets: [{ targetId: 'tgt-phone' }],
+        throttle: { cooldownSec: 0, scope: 'rule-device' },
+        actions: { onTrigger: [stored.id] },
+      }),
+    })
+    w.lock(FRONT, 'locked')
+    await w.run(1)
+    const pushedByDoor = async (): Promise<number> => {
+      w.sends.splice(0)
+      w.emitAt(FRONT, 'lock', DOOR, Date.now())
+      await w.run(1)
+      return w.sends.length
+    }
+    expect(await pushedByDoor()).toBe(0)
+
+    actions = [
+      {
+        ...stored,
+        steps: [
+          {
+            kind: 'command',
+            target: { kind: 'devices', ids: [TEST_PANEL_ID] },
+            actionId: 'alarm.trigger',
+          },
+        ],
+      },
+    ]
+    expect(await pushedByDoor()).toBe(0)
+    await w.run(DEFAULT_RULE_RELOAD_INTERVAL_MS / 1_000)
+    expect(await pushedByDoor()).toBe(1)
   })
 })

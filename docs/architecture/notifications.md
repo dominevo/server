@@ -964,8 +964,12 @@ and both editors say "opens" / "locks" when the rule is about locks only.
 - **A rule of the alarm hears the door as well, and in doubt a rule is one** (`ruleHearsDoorAsAlarm`).
   Judged as before D1308, so that `door-open` is an opening whatever the bolt says: a rule gated on a
   panel that is `armed_*`, `arming`, `pending` or `triggered`; one whose on-match Action pulls the
-  panel, itself or through the Actions it runs; and one with an on-match Action whose steps are not
-  known (an addon's own, a list not read yet). The centre reads the Actions again every 30 s, so an
+  panel, itself or through the Actions it runs; one with an on-match Action whose steps are not
+  known (an addon's own, a list not read yet); and one whose steps, at any depth, start something the
+  hub cannot read (`stepRunsUnreadableContent`: `script.run`, `haAutomation.trigger`, `button.press`,
+  an `http-request` step). Known limit: a command to a device, or a message, on which a separate
+  automation pulls the panel is not visible, and that rule is judged ordinary; gate it on the armed
+  panel to make it the alarm's. The centre reads the Actions again every 30 s, so an
   Action edited on its own page counts within that time. A closing keeps the older question
   (`ruleBelongsToAlarm`), where an unknown Action is not the alarm's. One opening
   told by several words is one (`LockOpeningMemory`, `repeated`), and an open door more than 30 s

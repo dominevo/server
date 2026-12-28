@@ -222,6 +222,67 @@ describe('a lock - "tell me when it is opened" (planning#1683)', () => {
       expect(hearsDoor(['light'])).toBe(true)
     })
 
+    const always = { kind: 'all' as const, children: [] }
+    /** One step alone, at every depth an Action can hold it. */
+    const depthsOf = (unread: string): [string, readonly ActionStep[]][] => {
+      const step =
+        unread === 'http-request'
+          ? {
+              kind: 'http-request' as const,
+              method: 'POST' as const,
+              url: 'http://192.0.2.1/',
+              timeoutSeconds: 5,
+            }
+          : {
+              kind: 'command' as const,
+              target: { kind: 'devices' as const, ids: [900] },
+              actionId: unread,
+            }
+      const branches = [{ if: always, steps: [step] }]
+      // A parallel holds no HTTP request: the schema refuses it.
+      const parallel: [string, readonly ActionStep[]][] =
+        step.kind === 'command' ? [['parallel', [{ kind: 'parallel', steps: [step] }]]] : []
+      return [
+        ['top level', [command('light.on'), step]],
+        ['choose', [{ kind: 'choose', branches }]],
+        ['else', [{ kind: 'choose', branches: [{ if: always, steps: [] }], else: [step] }]],
+        ...parallel,
+        ['repeat', [{ kind: 'repeat', loop: { by: 'count', count: 2 }, steps: [step] }]],
+      ]
+    }
+    const hearsDoorOf = (steps: readonly ActionStep[], through: boolean): boolean => {
+      const stored: Readonly<Record<string, readonly ActionStep[]>> = {
+        outer: [runs('middle')],
+        middle: [runs('inner')],
+        inner: steps,
+      }
+      return hearsDoor([through ? 'outer' : 'inner'], (id) => stored[id])
+    }
+
+    it.each([
+      'http-request',
+      'script.run',
+      'haAutomation.trigger',
+      'button.press',
+    ])('an Action that starts something whose content is not in its steps: %s', (unread) => {
+      for (const [where, steps] of depthsOf(unread)) {
+        expect(hearsDoorOf(steps, false), where).toBe(true)
+        expect(hearsDoorOf(steps, true), `${where}, through two Actions`).toBe(true)
+      }
+    })
+
+    it.each([
+      'script.stop',
+      'haAutomation.enable',
+      'haAutomation.disable',
+      'switch.on',
+    ])('a command that starts nothing of the kind leaves the rule ordinary: %s', (actionId) => {
+      for (const [where, steps] of depthsOf(actionId)) {
+        expect(hearsDoorOf(steps, false), where).toBe(false)
+        expect(hearsDoorOf(steps, true), `${where}, through two Actions`).toBe(false)
+      }
+    })
+
     it('an Action known to the end that pulls nothing leaves the rule ordinary', () => {
       for (const ids of [['light'], ['viaLight'], ['loop'], []]) {
         expect(hearsDoor(ids, known), ids.join()).toBe(false)

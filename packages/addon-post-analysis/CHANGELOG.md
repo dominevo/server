@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A rule for when a lock opens is about the bolt: with a linked door contact, opening and closing the door no longer gives an "opened" notification, and an unlock made while the door is open is notified at once. Alarm rules still hear the door
 - A notification says that a lock is not fully locked when it was told to lock and reports that its bolt is not home
+- A lock rule whose Action runs a script, starts an external automation, presses a button or sends a web request hears the door like an alarm rule: what those do cannot be read
 
 ## [0.1.117] - 2026-12-28
 
