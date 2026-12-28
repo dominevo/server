@@ -236,7 +236,8 @@ export class HomeFunctions {
       run: async (call, signal, look) => {
         if (call.name === NOT_COVERED_FUNCTION.name) {
           const kind = notCoveredKind(call.input)
-          ran({ function: NOT_COVERED_FUNCTION.name, outcome: kind })
+          // The usage row names the person: the kind stays out of it.
+          ran({ function: NOT_COVERED_FUNCTION.name, outcome: 'ok' })
           logger.info('ai chat: not covered', { meta: { kind } })
           return { kind: 'answered', text: notCoveredText(kind) }
         }

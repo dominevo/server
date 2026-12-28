@@ -53,6 +53,10 @@ describe('a request no function covers', () => {
     const line = world.w.logs.find(({ message }) => message === 'ai chat: not covered')
     expect(line?.extras?.meta).toEqual({ kind: 'siren' })
     expect(JSON.stringify(world.w.logs)).not.toContain('SENTINEL')
+    // The usage row names the person, so it does not say what they asked for.
+    const rows = JSON.stringify([...(world.w.world.tables.get('usage')?.values() ?? [])])
+    expect(rows).toContain('"functions":[{"function":"not_covered","outcome":"ok"}]')
+    expect(rows).not.toContain('siren')
     expect(home.asked).toEqual([])
     // Nothing was looked at, so the app shows nothing of it.
     expect(looks?.looks).toEqual([])
