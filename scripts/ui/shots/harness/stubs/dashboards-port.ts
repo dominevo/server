@@ -12,6 +12,7 @@ import {
   DEMO_USAGE,
 } from '@admin/dashboards/__fixtures__/demo-home'
 import { DEMO_LARGE } from '@admin/dashboards/__fixtures__/demo-large'
+import { DEMO_STYLES } from '@admin/dashboards/__fixtures__/demo-styles'
 import { DEMO_READINGS } from '@admin/dashboards/__fixtures__/demo-readings'
 import { DEMO_ROOMS } from '@admin/dashboards/__fixtures__/demo-rooms'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
@@ -44,6 +45,7 @@ const port = createFakePort({
 const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
+  ['styles', DEMO_STYLES],
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
 ])

@@ -1,29 +1,16 @@
 /** A player as a picture of what it plays, with its transport and its volume under it. */
-import {
-  deriveMediaPlayerView,
-  type DeviceTile,
-  MediaPlayerStatusSchema,
-  TILE_SECONDARY_UNIT,
-  TILE_SECONDARY_VALUE_ACTION,
-  type TileRowUnit,
-} from '@dominevo/types'
-import {
-  MediaArtwork,
-  mediaArtworkOf,
-  Skeleton,
-  useTrpcClient,
-  ValueBar,
-} from '@dominevo/ui-library'
+import { type DeviceTile, TILE_SECONDARY_UNIT, TILE_SECONDARY_VALUE_ACTION } from '@dominevo/types'
+import { cn, MediaArtwork, mediaArtworkOf, Skeleton, ValueBar } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useDeviceStatus } from '../../data/use-device-status'
-import { drawnDevice } from '../../detail/use-device-detail'
 import { withUnit } from '../tenths'
 import { NotReadLink } from '../TileLink'
 import { unitsOf } from '../tile-controls'
 import type { LargeProps } from './BarControls'
 import { isPress, type PressPart, secondaryOf, stepperOf } from './large-form'
+import { isVolume, muteOf } from './player-parts'
 import { PartPad, RemotePad } from './TilePads'
+import { usePlaying } from './use-playing'
 
 export interface PlayerTileProps extends LargeProps {
   /** The icon of the device in its tone, where there is no picture. */
@@ -37,29 +24,42 @@ export interface PlayerTileProps extends LargeProps {
   readonly controlsHidden: boolean
 }
 
-type Pressed = Pick<LargeProps, 'tile' | 'commands'>
-
-/** The unit of the volume: its bar is drawn from the stepper, its mute stands beside it. */
-const isVolume = ({ parts }: TileRowUnit): boolean => parts.some(({ type }) => type === 'stepper')
-
-function Mute({ tile, commands }: Pressed): ReactNode {
-  const parts = unitsOf(tile).find(isVolume)?.parts.filter(isPress) ?? []
-  return parts.map((part, at) => (
-    <PartPad key={at} part={part} tile={tile} commands={commands} quiet className={KEY} />
-  ))
+interface Pressed extends Pick<LargeProps, 'tile' | 'commands'> {
+  readonly className?: string
 }
 
 const KEY = 'min-h-11 flex-none'
 
+export const Mute = ({ tile, commands, className = KEY }: Pressed): ReactNode =>
+  muteOf(tile).map((part, at) => (
+    <PartPad key={at} part={part} tile={tile} commands={commands} quiet className={className} />
+  ))
+
+export interface TransportProps extends Pressed {
+  /** All its buttons look the same: they fill a row between them. */
+  readonly plain?: boolean
+  /** Only the main one between the tracks, where there is no room for more. */
+  readonly few?: boolean
+}
+
 /** The tracks are the pair around the main button; whatever else the player offers follows it. */
-function Transport({ tile, commands }: Pressed): ReactNode {
+export function Transport(props: TransportProps): ReactNode {
+  const { tile, commands, className = KEY, plain = false, few = false } = props
   const units = unitsOf(tile).filter((unit) => !isVolume(unit))
   const tracks = units.find(({ id }) => id === 'skip')?.parts.filter(isPress) ?? []
-  const main = units.filter(({ id }) => id !== 'skip').flatMap(({ parts }) => parts.filter(isPress))
+  const all = units.filter(({ id }) => id !== 'skip').flatMap(({ parts }) => parts.filter(isPress))
+  const main = few ? all.slice(0, 1) : all
   const before = tracks.length > 1 ? tracks.slice(0, 1) : []
   const draw = (parts: readonly PressPart[], quiet: boolean): ReactNode =>
     parts.map((part, at) => (
-      <PartPad key={at} part={part} tile={tile} commands={commands} quiet={quiet} className={KEY} />
+      <PartPad
+        key={at}
+        part={part}
+        tile={tile}
+        commands={commands}
+        quiet={quiet && !plain}
+        className={className}
+      />
     ))
   return (
     <>
@@ -70,15 +70,16 @@ function Transport({ tile, commands }: Pressed): ReactNode {
   )
 }
 
-function Volume({ tile, commands }: Pressed): ReactNode {
+export function Volume({ tile, commands, className }: Pressed): ReactNode {
   const { t, i18n } = useTranslation()
   const level = stepperOf(tile, 'level')
   const label = t('dashboards.large.volume')
   if (!level) return null
   return (
     // Two mute buttons and the tracks still leave a bar a finger can set.
-    <div className="min-w-20 flex-1">
+    <div className={cn('flex-1', className === undefined ? 'min-w-20' : 'min-w-0')}>
       <ValueBar
+        {...(className !== undefined && { className })}
         ariaLabel={label}
         value={(secondaryOf(tile, 'level') ?? level).value}
         min={0}
@@ -105,18 +106,7 @@ const isPlayingNow = (tile: DeviceTile): boolean => tile.lit === true
 export function PlayerTile(props: PlayerTileProps): ReactNode {
   const { tile, commands, icon, name, nameHidden, line, problem, controlsHidden } = props
   const { t } = useTranslation()
-  const client = useTrpcClient()
-  const on = tile.state !== 'off'
-  const read = useDeviceStatus({
-    cap: 'media-player',
-    deviceId: drawnDevice(tile, tile.authority),
-    read: (input) => client.mediaPlayer.getStatus.query(input),
-    schema: MediaPlayerStatusSchema,
-    enabled: on,
-  })
-  // What a player that is off played before is not what it plays.
-  const status = on && read.status === 'ok' ? read.data : null
-  const playing = status ? deriveMediaPlayerView(status, []).nowPlaying : null
+  const { on, read, status, playing } = usePlaying(tile)
   const [broken, setBroken] = useState<string | null>(null)
   const cover = playing?.artworkUrl ?? null
   const picture = cover !== null && cover !== broken ? cover : null

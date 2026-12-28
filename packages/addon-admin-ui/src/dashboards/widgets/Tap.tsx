@@ -33,6 +33,9 @@ export function useCardOpening(deviceId: number | undefined, name: string): Open
   return { label: t('dashboards.tap.device', { name }), open: () => taps.openDevice(deviceId) }
 }
 
+/** What a press beside the controls of the cell does, for one that is all a control. */
+export const CellOpeningContext = createContext<Opening | null>(null)
+
 interface OpeningOptions {
   readonly tap: DashboardWidgetTap | undefined
   readonly deviceId: number | undefined
@@ -89,7 +92,7 @@ export function TapCell({ widget, name, usual, children }: TapCellProps): ReactN
       className={cn('relative h-full', opening && 'cursor-pointer')}
       {...(opening !== null && press)}
     >
-      {children}
+      <CellOpeningContext.Provider value={opening}>{children}</CellOpeningContext.Provider>
       {opening && (
         <PressTarget label={opening.label} onPress={opening.open} className="rounded-2xl" />
       )}

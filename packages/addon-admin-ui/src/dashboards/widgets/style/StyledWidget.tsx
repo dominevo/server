@@ -1,0 +1,220 @@
+/** A widget with a style: what its device is chooses the form, its size how much of it there is. */
+import type { DeviceTile } from '@dominevo/types'
+import type { DashboardWidgetLook } from '@dominevo/types/client'
+import { type ReactNode, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { GridSize } from '../../model/layout'
+import {
+  type DrawnStyle,
+  drawnStyleOf,
+  fittingStyle,
+  type StyleSubject,
+} from '../../model/style-sizes'
+import { pressesOf } from '../large/large-form'
+import { askAction } from '../large/Pad'
+import { TileCard, TileOfDevice } from '../TileCard'
+import { TONE_FILL, useIcon } from '../TileFrame'
+import { isLit, TileIcon } from '../TileIcon'
+import { mainAction } from '../tile-controls'
+import { type TileCommands, useTileCommands } from '../use-tile-commands'
+import { type SizedWidgetProps, textSetting } from '../widget-props'
+import { AlarmForm } from './AlarmForm'
+import { CoverForm, FanForm, LightForm } from './BarForms'
+import { ButtonsForm } from './ButtonsForm'
+import { ClimateForm } from './ClimateForm'
+import type { ControlProps } from './control-props'
+import { Header } from './parts'
+import { PlayerForm } from './PlayerForm'
+import { SimpleTile } from './SimpleTile'
+import { simpleTextsOf } from './simple-texts'
+import { isSilent, styleSubjectOf } from './style-subject'
+import { WholeButton } from './WholeButton'
+
+/** The ones with one thing to do: one cell is a button. */
+const WHOLE: ReadonlySet<StyleSubject> = new Set(['light', 'lamp', 'fan', 'lock', 'scene'])
+
+const isGuarded = (subject: StyleSubject): boolean => subject === 'lock' || subject === 'alarm'
+
+/** A lock and an alarm never act on a single press, whatever the hub asks for. */
+function useAskingFirst(commands: TileCommands, asks: boolean): TileCommands {
+  return useMemo(
+    () =>
+      asks
+        ? {
+            ...commands,
+            ask: (asked) => commands.ask({ ...asked, confirm: asked.confirm ?? 'action' }),
+          }
+        : commands,
+    [commands, asks],
+  )
+}
+
+const SCENE_KINDS: Readonly<Record<string, string>> = {
+  scene: 'dashboards.tile.kind.scene',
+  script: 'dashboards.tile.kind.script',
+}
+
+interface FormProps extends ControlProps {
+  readonly subject: StyleSubject
+}
+
+/** One cell: the icon of what it is and the word for it, on the colour of its state. */
+function CellForm({ subject, tile, commands, name, value, problem }: FormProps): ReactNode {
+  const action = mainAction(tile)
+  const Icon = useIcon(subject === 'lock' || subject === 'scene' ? tile.icon : action?.icon)
+  if (!action) return null
+  const words = subject === 'scene' ? name : subject === 'lock' ? action.label.text : value
+  return (
+    <WholeButton
+      label={`${name}: ${action.label.text}`}
+      fill={isLit(tile) ? TONE_FILL[tile.tone] : undefined}
+      disabled={commands.blocked}
+      onPress={() => askAction(commands, tile, action)}
+      className="flex-col items-center justify-center gap-1.5 p-1.5"
+    >
+      <Icon className="size-6.5 shrink-0" aria-hidden />
+      <span
+        role={problem === null ? undefined : 'status'}
+        className="line-clamp-2 max-w-full break-words text-center text-label font-semibold leading-4"
+      >
+        {problem ?? words}
+      </span>
+    </WholeButton>
+  )
+}
+
+/** The whole of a scene in one row runs it: there is nothing else to press. */
+function SceneStrip(props: ControlProps): ReactNode {
+  const { t } = useTranslation()
+  const { tile, commands, name, line } = props
+  const action = mainAction(tile)
+  if (!action) return null
+  return (
+    <WholeButton
+      label={`${name}: ${action.label.text}`}
+      disabled={commands.blocked}
+      onPress={() => askAction(commands, tile, action)}
+      className="items-center p-3 text-left"
+    >
+      <Header control={{ ...props, line: t('dashboards.style.tapToRun', { kind: line }) }} />
+    </WholeButton>
+  )
+}
+
+function ControlForm(props: FormProps): ReactNode {
+  const { subject, size } = props
+  if (size.w === 1) return <CellForm {...props} />
+  switch (subject) {
+    case 'light':
+      return <LightForm {...props} />
+    case 'fan':
+      return <FanForm {...props} />
+    case 'cover':
+      return <CoverForm {...props} />
+    case 'climate':
+      return <ClimateForm {...props} />
+    case 'alarm':
+      return <AlarmForm {...props} />
+    case 'player':
+      return <PlayerForm {...props} />
+    case 'scene':
+      return size.h === 1 ? <SceneStrip {...props} /> : <ButtonsForm {...props} />
+    default:
+      return <ButtonsForm {...props} />
+  }
+}
+
+interface StyledTileProps {
+  readonly deviceId: number
+  readonly tile: DeviceTile
+  readonly title: string | undefined
+  readonly look: DashboardWidgetLook | undefined
+  readonly size: GridSize
+}
+
+function ControlTile(props: StyledTileProps & { readonly subject: StyleSubject }): ReactNode {
+  const { deviceId, tile, title, look, size, subject } = props
+  const { t, i18n } = useTranslation()
+  const commands = useAskingFirst(useTileCommands(deviceId, tile), isGuarded(subject))
+  const unknown = subject !== 'scene' && tile.state === 'unknown'
+  const texts = simpleTextsOf(tile, { language: i18n.language, now: (value) => value })
+  // A scene has no state to tell: the line says what it is.
+  const kind = t(SCENE_KINDS[tile.role] ?? 'dashboards.tile.kind.button')
+  const isScene = subject === 'scene'
+  return (
+    <ControlForm
+      // What an unknown one offers is buttons, and not the form of what it is.
+      subject={unknown ? 'buttons' : subject}
+      deviceId={deviceId}
+      tile={tile}
+      commands={commands}
+      size={size}
+      look={unknown ? 'unknown' : isLit(tile) ? 'lit' : 'plain'}
+      icon={
+        <TileIcon
+          tile={tile}
+          look={look}
+          unknown={unknown}
+          size={isScene && size.h === 1 ? 'large' : 'small'}
+        />
+      }
+      name={title ?? tile.name}
+      nameHidden={look?.title === 'hidden'}
+      line={isScene ? kind : unknown ? t('dashboards.tile.unknown') : texts.line}
+      value={isScene ? kind : unknown ? t('dashboards.tile.unknown') : texts.short}
+      problem={commands.problem}
+    />
+  )
+}
+
+interface StyledProps extends StyledTileProps {
+  readonly drawnIn: DrawnStyle
+  readonly oneCell: 'value' | 'name'
+}
+
+function Styled({ drawnIn, oneCell, ...props }: StyledProps): ReactNode {
+  const { tile, deviceId, title, look, size } = props
+  const subject = styleSubjectOf(tile)
+  const simple = (
+    <SimpleTile tile={tile} name={title ?? tile.name} look={look} size={size} oneCell={oneCell} />
+  )
+  if (fittingStyle(subject, drawnIn) === 'simple') return simple
+  const silent = isSilent(tile) && subject !== 'scene'
+  if (size.w === 1 && (silent || !WHOLE.has(subject) || mainAction(tile) === null)) return simple
+  // Not known, but it can still be locked: with the question, which the plain tile does not ask.
+  const asks = tile.state === 'unknown' && isGuarded(subject) && pressesOf(tile).length > 0
+  // Away, or in a state nobody knows: the plain tile says so, and offers what the hub still does.
+  if ((silent && !asks) || tile.state === 'offline') {
+    return tile.state === 'offline' && size.h === 1 ? (
+      simple
+    ) : (
+      <TileCard deviceId={deviceId} tile={tile} title={title} look={look} size={size} />
+    )
+  }
+  return <ControlTile {...props} subject={subject} />
+}
+
+export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
+  const title = textSetting(widget, 'title')
+  const style = drawnStyleOf(widget) ?? 'simple'
+  const oneCell = textSetting(widget, 'line') === 'name' ? 'name' : 'value'
+  return (
+    <TileOfDevice
+      deviceId={widget.devices[0]}
+      title={title}
+      compact={size.w === 1 ? oneCell : undefined}
+    >
+      {(tile, deviceId) => (
+        <Styled
+          deviceId={deviceId}
+          tile={tile}
+          title={title}
+          look={widget.look}
+          size={size}
+          drawnIn={style}
+          oneCell={oneCell}
+        />
+      )}
+    </TileOfDevice>
+  )
+}

@@ -67,7 +67,7 @@ const usePercent = (): ((value: number) => string) => {
   return (value) => withUnit(value, TILE_SECONDARY_UNIT, language)
 }
 
-function ColourMenu({ colours, commands }: ColourMenuProps): ReactNode {
+export function ColourMenu({ colours, commands }: ColourMenuProps): ReactNode {
   const { t } = useTranslation()
   const label = t('dashboards.large.colour')
   return (
@@ -104,40 +104,57 @@ interface ColourMenuProps {
   readonly commands: TileCommands
 }
 
-export function LevelControl({ tile, deviceId, commands }: LargeProps): ReactNode {
+export interface BarProps extends Pick<LargeProps, 'tile' | 'commands'> {
+  readonly orientation: 'vertical' | 'horizontal'
+}
+
+/** Upright a bar takes the height it is given; lying down it is told to. */
+const FULL = 'h-full'
+
+/** The colours a light can be given. */
+export const useColours = (tile: DeviceTile, deviceId: number): ColourMenuProps['colours'] =>
+  useLargeDetail(tile, deviceId)
+    .ofRow('color')
+    .filter((one) => one.kind === 'action')
+
+export function LevelSetter({ tile, commands, orientation }: BarProps): ReactNode {
   const percent = usePercent()
-  const detail = useLargeDetail(tile, deviceId)
-  const level = stepperOf(tile, 'level')
-  // A stepper moves by tens: the value beside it is exact.
-  const value = (secondaryOf(tile, 'level') ?? level)?.value ?? null
-  const colours = detail.ofRow('color').filter((one) => one.kind === 'action')
   const { t } = useTranslation()
+  const level = stepperOf(tile, 'level')
   const label = t('dashboards.large.level')
   if (!level) return null
   return (
+    <ValueBar
+      ariaLabel={label}
+      orientation={orientation}
+      // A stepper moves by tens: the value beside it is exact.
+      value={(secondaryOf(tile, 'level') ?? level).value}
+      min={0}
+      max={100}
+      step={1}
+      valueText={percent}
+      handle
+      className={FULL}
+      fillClassName={litFill(tile) ?? NEUTRAL}
+      disabled={!commands.connected}
+      onCommit={(value) =>
+        commands.ask({
+          command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.level },
+          label,
+          value,
+        })
+      }
+    />
+  )
+}
+
+export function LevelControl({ tile, deviceId, commands }: LargeProps): ReactNode {
+  const colours = useColours(tile, deviceId)
+  if (!stepperOf(tile, 'level')) return null
+  return (
     <BarRow
       buttons={padCount(tile) + (colours.length > 0 ? 1 : 0)}
-      bar={
-        <ValueBar
-          ariaLabel={label}
-          orientation="vertical"
-          value={value}
-          min={0}
-          max={100}
-          step={1}
-          valueText={percent}
-          handle
-          fillClassName={litFill(tile) ?? NEUTRAL}
-          disabled={!commands.connected}
-          onCommit={(value) =>
-            commands.ask({
-              command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.level },
-              label,
-              value,
-            })
-          }
-        />
-      }
+      bar={<LevelSetter tile={tile} commands={commands} orientation="vertical" />}
     >
       <TilePads tile={tile} commands={commands} />
       {colours.length > 0 && <ColourMenu colours={colours} commands={commands} />}
@@ -145,41 +162,50 @@ export function LevelControl({ tile, deviceId, commands }: LargeProps): ReactNod
   )
 }
 
-/** It hangs from the top, like what it stands for: the more open, the less of it is drawn. */
-export function PositionControl({ tile, commands }: LargeProps): ReactNode {
+/**
+ * Upright it hangs from the top, like what it stands for: the more open, the less of it is drawn.
+ * Lying down it is how far open.
+ */
+export function PositionBar({ tile, commands, orientation }: BarProps): ReactNode {
   const percent = usePercent()
   const { t } = useTranslation()
   const position = secondaryOf(tile, 'position')
   const label = t('dashboards.large.position')
   if (!position) return null
   return (
+    <ValueBar
+      ariaLabel={label}
+      orientation={orientation}
+      fillFrom={orientation === 'vertical' ? 'end' : 'start'}
+      value={position.value}
+      min={0}
+      max={100}
+      step={1}
+      valueText={percent}
+      handle
+      className={FULL}
+      fillClassName={NEUTRAL}
+      disabled={!commands.connected}
+      // A garage, a gate and a motorised door move by their buttons only, which ask first.
+      // So does what this person may only look at.
+      readOnly={!movesByNumber(tile) || pressesOf(tile).length === 0}
+      onCommit={(value) =>
+        commands.ask({
+          command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.position },
+          label,
+          value,
+        })
+      }
+    />
+  )
+}
+
+export function PositionControl({ tile, commands }: LargeProps): ReactNode {
+  if (!secondaryOf(tile, 'position')) return null
+  return (
     <BarRow
       buttons={padCount(tile)}
-      bar={
-        <ValueBar
-          ariaLabel={label}
-          orientation="vertical"
-          fillFrom="end"
-          value={position.value}
-          min={0}
-          max={100}
-          step={1}
-          valueText={percent}
-          handle
-          fillClassName={NEUTRAL}
-          disabled={!commands.connected}
-          // A garage, a gate and a motorised door move by their buttons only, which ask first.
-          // So does what this person may only look at.
-          readOnly={!movesByNumber(tile) || pressesOf(tile).length === 0}
-          onCommit={(value) =>
-            commands.ask({
-              command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.position },
-              label,
-              value,
-            })
-          }
-        />
-      }
+      bar={<PositionBar tile={tile} commands={commands} orientation="vertical" />}
     >
       {/* Up and down are directions: neither is the state. */}
       <TilePads tile={{ ...tile, lit: false }} commands={commands} />
@@ -194,61 +220,90 @@ function segmentsOf(step: number | undefined): number | undefined {
   return count >= 2 && count <= MOST_SEGMENTS ? count : undefined
 }
 
-export function SpeedControl({ tile, deviceId, commands }: LargeProps): ReactNode {
+export function SpeedBar(props: BarProps & Pick<LargeProps, 'deviceId'>): ReactNode {
+  const { tile, deviceId, commands, orientation } = props
   const percent = usePercent()
   const { t } = useTranslation()
-  const detail = useLargeDetail(tile, deviceId)
+  const slider = useLargeDetail(tile, deviceId).find('slider', 'fan.speed')
   const speed = stepperOf(tile, 'speed')
-  const value = (secondaryOf(tile, 'speed') ?? speed)?.value ?? null
-  const slider = detail.find('slider', 'fan.speed')
-  const direction = detail.find('picker', 'fan.direction')
   const label = slider?.label.text ?? t('dashboards.large.speed')
   if (!speed) return null
   const segments = segmentsOf(slider?.step)
-  const [ahead] = direction?.options ?? []
-  const other = direction?.options.find(({ value }) => value !== direction.current)
+  return (
+    <ValueBar
+      ariaLabel={label}
+      orientation={orientation}
+      value={(secondaryOf(tile, 'speed') ?? speed).value}
+      min={0}
+      max={100}
+      step={segments === undefined ? (slider?.step ?? 1) : 100 / segments}
+      {...(segments !== undefined && { segments })}
+      valueText={percent}
+      handle
+      className={FULL}
+      fillClassName={litFill(tile) ?? NEUTRAL}
+      disabled={!commands.connected}
+      onCommit={(value) =>
+        commands.ask({
+          command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.speed },
+          label,
+          value,
+        })
+      }
+    />
+  )
+}
+
+type DirectionPicker = Extract<DetailControl, { readonly kind: 'picker' }>
+
+export interface Direction {
+  readonly picker: DirectionPicker
+  /** The way it does not turn now. */
+  readonly other: DirectionPicker['options'][number]
+}
+
+/** `null` for a fan that turns one way only. */
+export function useDirection(tile: DeviceTile, deviceId: number): Direction | null {
+  const picker = useLargeDetail(tile, deviceId).find('picker', 'fan.direction')
+  const other = picker?.options.find(({ value }) => value !== picker.current)
+  return picker && other ? { picker, other } : null
+}
+
+export interface DirectionPadProps {
+  readonly direction: Direction
+  readonly commands: TileCommands
+}
+
+export function DirectionPad({ direction, commands }: DirectionPadProps): ReactNode {
+  const { picker, other } = direction
+  const label = picker.label.text
+  return (
+    <Pad
+      icon={picker.current === picker.options[0]?.value ? RotateCw : RotateCcw}
+      label={label}
+      className="min-h-0 flex-1"
+      disabled={commands.blocked}
+      onPress={() =>
+        void commands.ask({
+          command: { via: 'control', control: picker.id },
+          label,
+          value: other.value,
+        })
+      }
+    />
+  )
+}
+
+export function SpeedControl({ tile, deviceId, commands }: LargeProps): ReactNode {
+  const direction = useDirection(tile, deviceId)
+  if (!stepperOf(tile, 'speed')) return null
   return (
     <BarRow
-      buttons={padCount(tile) + (direction && other ? 1 : 0)}
-      bar={
-        <ValueBar
-          ariaLabel={label}
-          orientation="vertical"
-          value={value}
-          min={0}
-          max={100}
-          step={segments === undefined ? (slider?.step ?? 1) : 100 / segments}
-          {...(segments !== undefined && { segments })}
-          valueText={percent}
-          handle
-          fillClassName={litFill(tile) ?? NEUTRAL}
-          disabled={!commands.connected}
-          onCommit={(value) =>
-            commands.ask({
-              command: { via: 'run', action: TILE_SECONDARY_VALUE_ACTION.speed },
-              label,
-              value,
-            })
-          }
-        />
-      }
+      buttons={padCount(tile) + (direction ? 1 : 0)}
+      bar={<SpeedBar tile={tile} deviceId={deviceId} commands={commands} orientation="vertical" />}
     >
       <TilePads tile={tile} commands={commands} />
-      {direction && other && (
-        <Pad
-          icon={direction.current === ahead?.value ? RotateCw : RotateCcw}
-          label={direction.label.text}
-          className="min-h-0 flex-1"
-          disabled={commands.blocked}
-          onPress={() =>
-            void commands.ask({
-              command: { via: 'control', control: direction.id },
-              label: direction.label.text,
-              value: other.value,
-            })
-          }
-        />
-      )}
+      {direction && <DirectionPad direction={direction} commands={commands} />}
     </BarRow>
   )
 }

@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Dashboards: a widget with a display style is resized only to the sizes that style has, shown while a corner is held; Shift with an arrow key goes to the next one
+- Dashboards: a device widget can be drawn in the Simple style (name and state) or the Control style (its commands on the tile), each in several sizes down to one cell; widgets without a style look as before
 
 ## [0.1.201] - 2026-12-28
 

@@ -9,10 +9,12 @@ import { useFollowed } from '../data/followed'
 import { usePageTilesContext } from '../data/page-tiles'
 import { roomIdOf } from '../data/rooms'
 import type { GridSize } from '../model/layout'
+import { drawnStyleOf } from '../model/style-sizes'
 import { AddonWidget } from './AddonWidget'
 import { CellBoundary } from './CellBoundary'
 import { CrashedTile } from './CrashedTile'
 import { coreWidgetOf } from './registry'
+import { StyledWidget } from './style/StyledWidget'
 import { TapCell } from './Tap'
 import { MissingTile } from './TileCard'
 import { useWidgetLabel } from './use-addon-widgets'
@@ -80,7 +82,8 @@ export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
   const answers = useAnswers(widget)
   const labelOf = useWidgetLabel(usePageTilesContext())
   const core = coreWidgetOf(widget)
-  const Core = core?.component
+  // Without a style it is drawn as before there were any.
+  const Core = drawnStyleOf(widget) === null ? core?.component : StyledWidget
   if (!Core && widget.source !== 'addon') return <UnknownWidget widget={widget} />
   return (
     <TapCell widget={widget} name={labelOf(widget)} usual={core?.usualTap ?? 'own'}>

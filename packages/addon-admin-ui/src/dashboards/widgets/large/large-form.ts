@@ -60,6 +60,10 @@ export const isPress = (part: TileRowPart): part is PressPart =>
 export const pressesOf = (tile: DeviceTile): readonly PressPart[] =>
   unitsOf(tile).flatMap(({ parts }) => parts.filter(isPress))
 
+/** The one of the three buttons of a cover that is not a direction. */
+export const isStop = (part: PressPart): boolean =>
+  part.type === 'action' && part.command.via === 'run' && part.command.action === 'stop'
+
 export type ChoicePart = Extract<TileRowPart, { readonly type: 'choice' }>
 
 export const choiceOf = (tile: DeviceTile): ChoicePart | undefined =>

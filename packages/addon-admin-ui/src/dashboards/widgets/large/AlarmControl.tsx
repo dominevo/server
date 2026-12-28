@@ -1,6 +1,6 @@
 /** Every mode of an alarm side by side: the one it is in is lit, the ones it refuses now are faded. */
 import { AlarmPanelStatusSchema, type DeviceTile, type TileRowAction } from '@dominevo/types'
-import { alarmModeLabel, Skeleton, useTrpcClient, useUiText } from '@dominevo/ui-library'
+import { alarmModeLabel, cn, Skeleton, useTrpcClient, useUiText } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDeviceStatus } from '../../data/use-device-status'
@@ -39,9 +39,12 @@ interface ModePadProps {
   readonly current: boolean | undefined
   readonly action: TileRowAction | null
   readonly commands: TileCommands
+  /** Two beside each other in two cells: the longest word has a shorter one. */
+  readonly narrow: boolean
 }
 
-function ModePad({ mode, tile, current, action, commands }: ModePadProps): ReactNode {
+function ModePad({ mode, tile, current, action, commands, narrow }: ModePadProps): ReactNode {
+  const { t } = useTranslation()
   const words = useUiText()
   const icon = useIcon(ICONS.get(MODES[mode].state))
   return (
@@ -50,7 +53,9 @@ function ModePad({ mode, tile, current, action, commands }: ModePadProps): React
       label={
         mode === OFF
           ? words('uiLibrary.deviceCard.alarm.disarmed', 'Disarmed')
-          : alarmModeLabel(mode, words)
+          : narrow && mode === 'custom_bypass'
+            ? t('dashboards.style.customMode')
+            : alarmModeLabel(mode, words)
       }
       words="under"
       pressed={current}
@@ -62,7 +67,22 @@ function ModePad({ mode, tile, current, action, commands }: ModePadProps): React
   )
 }
 
-export function AlarmControl({ tile, deviceId, commands }: LargeProps): ReactNode {
+/** Without one, all the modes are in one row whatever their number. */
+export type AlarmGrid = 'row' | 'narrow' | 'wide'
+
+/** Beside each other in four cells: more of them take two rows of three. */
+const MOST_IN_ROW = 4
+
+function columnsOf(grid: AlarmGrid | undefined, count: number): string {
+  if (grid === 'narrow') return 'grid auto-rows-fr grid-cols-2'
+  return grid === 'wide' && count > MOST_IN_ROW ? 'grid auto-rows-fr grid-cols-3' : 'flex'
+}
+
+export interface AlarmControlProps extends LargeProps {
+  readonly grid?: AlarmGrid
+}
+
+export function AlarmControl({ tile, deviceId, commands, grid }: AlarmControlProps): ReactNode {
   const { t } = useTranslation()
   const client = useTrpcClient()
   const detail = useLargeDetail(tile, deviceId)
@@ -80,7 +100,7 @@ export function AlarmControl({ tile, deviceId, commands }: LargeProps): ReactNod
   )
   return (
     <div className="flex h-full flex-col gap-1.5" aria-busy={read.status === 'pending'}>
-      <div className="flex min-h-0 flex-1 gap-1.5">
+      <div className={cn('min-h-0 flex-1 gap-1.5', columnsOf(grid, shown.length))}>
         {shown.map((mode) => (
           <ModePad
             key={mode}
@@ -89,6 +109,7 @@ export function AlarmControl({ tile, deviceId, commands }: LargeProps): ReactNod
             current={known ? mode === current : undefined}
             action={actionFor(mode, tile, detail)}
             commands={commands}
+            narrow={grid === 'narrow'}
           />
         ))}
         {/* The modes that are not known yet. */}

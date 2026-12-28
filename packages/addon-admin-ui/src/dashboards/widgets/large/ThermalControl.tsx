@@ -21,7 +21,7 @@ import { type TileCommands, useSteppedValue } from '../use-tile-commands'
 import type { LargeProps } from './BarControls'
 import { commandIcons } from './command-icons'
 import { type ChoicePart, choiceOf, pressesOf, type StepperPart, stepperOf } from './large-form'
-import { PAD, Pad } from './Pad'
+import { PAD, Pad, type PadProps } from './Pad'
 import { TilePads } from './TilePads'
 
 /** More modes than this are a list: an icon each would be too small to press. */
@@ -31,12 +31,13 @@ const MODE_ICONS = commandIcons('mode')
 
 type Mode = ChoicePart['options'][number]
 
-interface ModePadProps {
+export interface ModePadProps {
   readonly modes: ChoicePart
   readonly option: Mode
   readonly tile: DeviceTile
   readonly current: boolean
   readonly commands: TileCommands
+  readonly words?: PadProps['words']
 }
 
 const askMode = (commands: TileCommands, modes: ChoicePart, { value, label }: Mode): void =>
@@ -48,12 +49,14 @@ const modeFill = (tile: DeviceTile): string =>
     ? 'bg-neutral-fill text-neutral-on'
     : toneClass(tile.tone, tile.lit === true)
 
-function ModePad({ modes, option, tile, current, commands }: ModePadProps): ReactNode {
+export function ModePad(props: ModePadProps): ReactNode {
+  const { modes, option, tile, current, commands, words } = props
   const icon = useIcon(MODE_ICONS.get(option.value))
   return (
     <Pad
       icon={icon}
       label={option.label.text}
+      words={words}
       pressed={current}
       fill={current ? modeFill(tile) : undefined}
       className="min-w-0 flex-1"
@@ -63,9 +66,10 @@ function ModePad({ modes, option, tile, current, commands }: ModePadProps): Reac
   )
 }
 
-function ModeList({ modes, commands }: ModeListProps): ReactNode {
+export function ModeList({ modes, commands, tile }: ModeListProps): ReactNode {
   const { t } = useTranslation()
   const current = modes.options.find(({ value }) => value === modes.current)
+  const Icon = useIcon(current && MODE_ICONS.get(current.value))
   const label = t('dashboards.large.mode')
   return (
     // The wrapper of the menu is no wider than its words: here it fills its place.
@@ -76,11 +80,13 @@ function ModeList({ modes, commands }: ModeListProps): ReactNode {
           disabled={commands.blocked}
           className={cn(
             PAD,
-            'w-full gap-2 bg-surface-hover px-3 text-sm font-semibold text-foreground',
+            'w-full gap-2 px-3 text-sm font-semibold',
+            tile && current ? modeFill(tile) : 'bg-surface-hover text-foreground',
           )}
         >
+          {tile && current && <Icon className="size-4.5 shrink-0" aria-hidden />}
           <span className="truncate">{current?.label.text ?? label}</span>
-          <ChevronDown className="size-4 shrink-0" aria-hidden />
+          {!tile && <ChevronDown className="size-4 shrink-0" aria-hidden />}
         </DropdownTrigger>
         <DropdownContent align="start">
           {modes.options.map((option) => (
@@ -98,9 +104,11 @@ function ModeList({ modes, commands }: ModeListProps): ReactNode {
   )
 }
 
-interface ModeListProps {
+export interface ModeListProps {
   readonly modes: ChoicePart
   readonly commands: TileCommands
+  /** Drawn in the colour of the mode it is in, with its icon. */
+  readonly tile?: DeviceTile
 }
 
 function ModeRow({ tile, commands }: Pick<LargeProps, 'tile' | 'commands'>): ReactNode {
@@ -129,7 +137,7 @@ function ModeRow({ tile, commands }: Pick<LargeProps, 'tile' | 'commands'>): Rea
   )
 }
 
-interface DialFaceProps {
+export interface DialFaceProps {
   readonly tile: DeviceTile
   readonly thermal: TileThermal
   /** Its range, and the target as the person has pressed it so far. */
@@ -139,7 +147,7 @@ interface DialFaceProps {
 /** Without a range nothing on the arc can be placed: it stays grey. */
 const NO_RANGE = { min: 0, max: 40 }
 
-function DialFace({ tile, thermal, target }: DialFaceProps): ReactNode {
+export function DialFace({ tile, thermal, target }: DialFaceProps): ReactNode {
   const { t, i18n } = useTranslation()
   const { current, targetRange } = thermal
   const words = (value: number | null): string => withUnit(value, thermal.unit, i18n.language)
@@ -245,36 +253,61 @@ interface SetpointProps extends Omit<ThermalControlProps, 'deviceId'> {
   readonly stepper: StepperPart
 }
 
-function WithSetpoint({ stepper, ...rest }: SetpointProps): ReactNode {
-  const { commands, thermal } = rest
-  const { min, max, step: by, minus, plus } = stepper
+export interface Setpoint {
+  readonly stepper: StepperPart
+  /** The target as the person has pressed it so far; `null` while nobody knows it. */
+  readonly target: DialFaceProps['target']
+  /** Nothing can be pressed: the hub is away, or there is no number to start from. */
+  readonly none: boolean
+  readonly step: (by: number) => void
+}
+
+export function useSetpoint(stepper: StepperPart, commands: TileCommands): Setpoint {
+  const { min, max } = stepper
   const { value, step } = useSteppedValue(stepper.value, min, max, (next) =>
-    commands.ask({ command: stepper.command, label: plus.label.text, value: next }),
+    commands.ask({ command: stepper.command, label: stepper.plus.label.text, value: next }),
   )
-  const Minus = useIcon(minus.icon)
-  const Plus = useIcon(plus.icon)
-  const none = !commands.connected || value === null
+  return {
+    stepper,
+    target: value === null ? null : { value, min, max },
+    none: !commands.connected || value === null,
+    step,
+  }
+}
+
+export interface StepPadProps {
+  readonly setpoint: Setpoint
+  readonly to: 'minus' | 'plus'
+  readonly className?: string
+}
+
+export function StepPad({ setpoint, to, className }: StepPadProps): ReactNode {
+  const { stepper, target, none, step } = setpoint
+  const { icon, label } = stepper[to]
+  const Icon = useIcon(icon)
+  const atEnd =
+    target !== null && (to === 'minus' ? target.value <= target.min : target.value >= target.max)
+  return (
+    <Pad
+      icon={Icon}
+      label={label.text}
+      className={cn('flex-1', className)}
+      disabled={none || atEnd}
+      onPress={() => step(to === 'minus' ? -stepper.step : stepper.step)}
+    />
+  )
+}
+
+function WithSetpoint({ stepper, ...rest }: SetpointProps): ReactNode {
+  const setpoint = useSetpoint(stepper, rest.commands)
   return (
     <ThermalLayout
       {...rest}
-      thermal={thermal}
-      target={value === null ? null : { value, min, max }}
+      target={setpoint.target}
       steps={
         <>
-          <Pad
-            icon={Minus}
-            label={minus.label.text}
-            className="flex-1"
-            disabled={none || value <= min}
-            onPress={() => step(-by)}
-          />
-          <Pad
-            icon={Plus}
-            label={plus.label.text}
-            className="flex-1"
-            disabled={none || value >= max}
-            onPress={() => step(by)}
-          />
+          <StepPad setpoint={setpoint} to="minus" />
+          <StepPad setpoint={setpoint} to="plus" />
         </>
       }
     />
@@ -288,7 +321,7 @@ export interface ThermalControlProps extends LargeProps {
 export const isWide = ({ h }: GridSize): boolean => h < 3
 
 export function ThermalControl({ deviceId: _, ...props }: ThermalControlProps): ReactNode {
-  const { tile, commands } = props
+  const { tile } = props
   const stepper = stepperOf(tile, 'setpoint')
   const { thermal } = tile
   if (!thermal) return null

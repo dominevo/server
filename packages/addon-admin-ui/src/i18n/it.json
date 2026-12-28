@@ -17113,6 +17113,10 @@
       "covers": "Coperture",
       "noControls": "Nessuna luce, clima o copertura da mostrare",
       "loading": "La stanza si sta caricando"
+    },
+    "style": {
+      "tapToRun": "{{kind}}, tocca",
+      "customMode": "Su misura"
     }
   },
   "apps": {

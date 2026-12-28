@@ -81,17 +81,26 @@ export function TileFrame(props: TileFrameProps): ReactNode {
 export interface IconTileProps {
   readonly icon: LucideIcon
   readonly className?: string
+  /** 36, 40 or 44 px: larger where the icon stands by itself. */
+  readonly size?: 'small' | 'medium' | 'large'
 }
 
-export function IconTile({ icon: Icon, className }: IconTileProps): ReactNode {
+const ICON_SIZES: Readonly<Record<NonNullable<IconTileProps['size']>, string>> = {
+  small: 'size-9 rounded-lg',
+  medium: 'size-10 rounded-lg',
+  large: 'size-11 rounded-xl',
+}
+
+export function IconTile({ icon: Icon, className, size = 'small' }: IconTileProps): ReactNode {
   return (
     <span
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-lg',
+        'grid shrink-0 place-items-center',
+        ICON_SIZES[size],
         className ?? TONE_FILL.muted,
       )}
     >
-      <Icon className="size-4.5" aria-hidden />
+      <Icon className={size === 'small' ? 'size-4.5' : 'size-5'} aria-hidden />
     </span>
   )
 }

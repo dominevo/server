@@ -7,6 +7,11 @@ import {
   LARGE_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-large'
 import {
+  STYLE_DETAILS,
+  STYLE_STATUS,
+  STYLE_TILES,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-styles'
+import {
   READING_STATUS,
   READING_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-readings'
@@ -158,7 +163,11 @@ function dayOf(
 
 /** What only the state of a capability says. */
 const statusOf = ({ deviceId }: { readonly deviceId: number }): unknown =>
-  failedAs() ?? LARGE_STATUS.get(deviceId) ?? READING_STATUS.get(deviceId) ?? null
+  failedAs() ??
+  LARGE_STATUS.get(deviceId) ??
+  STYLE_STATUS.get(deviceId) ??
+  READING_STATUS.get(deviceId) ??
+  null
 
 interface SearchInput {
   readonly ids?: readonly number[]
@@ -260,8 +269,7 @@ const sectionsOf = (): object => (isRooms() ? ROOM_SECTIONS : ROOMS)
  * `?rooms=late`: the rooms are not read the first time. Once somebody asks again they are, and the
  * tiles of their devices stay on their way.
  */
-const isLate = (): boolean =>
-  new URLSearchParams(window.location.search).get('rooms') === 'late'
+const isLate = (): boolean => new URLSearchParams(window.location.search).get('rooms') === 'late'
 let askedRooms = false
 function listSections(): object {
   const isFirst = !askedRooms
@@ -404,12 +412,12 @@ const DETAILS = new Map([
   [116, lockDetail(116)],
   [117, lampViewOnly(117)],
   [122, offlineDetail(122)],
-  ...LARGE_DETAILS.map((detail) => [detail.tile.authority, detail] as const),
+  ...[...LARGE_DETAILS, ...STYLE_DETAILS].map((detail) => [detail.tile.authority, detail] as const),
 ])
 
 const TILES = new Map([
   ...DEMO_TILES,
-  ...[...LARGE_TILES, ...READING_TILES, ...ROOM_TILES, ...PEOPLE_TILES].map(
+  ...[...LARGE_TILES, ...STYLE_TILES, ...READING_TILES, ...ROOM_TILES, ...PEOPLE_TILES].map(
     (tile) => [tile.authority, tile] as const,
   ),
 ])

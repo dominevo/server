@@ -17091,6 +17091,10 @@
       "covers": "Covers",
       "noControls": "No lights, climate or covers to show",
       "loading": "The room is loading"
+    },
+    "style": {
+      "tapToRun": "{{kind}}, tap",
+      "customMode": "Custom"
     }
   },
   "apps": {
