@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../../model/layout'
 import { Waiting } from '../TileCard'
 import { IconTile, type IconTileProps, TONE_FILL, UNKNOWN_ICON } from '../TileFrame'
+import { UNKNOWN_WORD, unknownWordAt } from '../unknown-word'
 import { type BatteryFacts, useBattery, useBatteryFacts } from '../use-battery'
 import { MissingForm } from './MissingForm'
 import { Header } from './parts'
@@ -39,13 +40,13 @@ const iconOf = (facts: BatteryFacts, size: IconTileProps['size']): ReactNode =>
   )
 
 /** What it is doing, else whether it is low; a source without a number says that as its value. */
-function useStateWord(): (facts: BatteryFacts, wide: boolean) => string {
+function useStateWord(): (facts: BatteryFacts, columns: number) => string {
   const { t } = useTranslation()
-  return (facts, wide) => {
-    if (facts.level === null) return t('dashboards.tile.unknown')
+  return (facts, columns) => {
+    if (facts.level === null) return t(unknownWordAt(columns))
     if (facts.charge !== null) return facts.charge
     if (facts.binary || !isLow(facts)) return facts.word
-    return t(wide ? 'dashboards.style.batteryLow' : BATTERY_BADGE_LOW_KEY)
+    return t(columns >= WIDE ? 'dashboards.style.batteryLow' : BATTERY_BADGE_LOW_KEY)
   }
 }
 
@@ -66,8 +67,8 @@ function SimpleBattery({ facts, name, look, size, oneCell }: KnownProps): ReactN
       texts={{
         short: level === null ? unknown : value,
         line,
-        rest: stateWord(facts, true),
-        ...(level === null && { cell: t('uiLibrary.deviceCard.unknown') }),
+        rest: stateWord(facts, WIDE),
+        ...(level === null && { cell: t(UNKNOWN_WORD) }),
       }}
       icon={(iconSize) => iconOf(facts, iconSize)}
       name={name}
@@ -79,7 +80,7 @@ function SimpleBattery({ facts, name, look, size, oneCell }: KnownProps): ReactN
 }
 
 function LevelForm({ facts, name, look, size }: KnownProps): ReactNode {
-  const word = useStateWord()(facts, size.w >= WIDE)
+  const word = useStateWord()(facts, size.w)
   const { level, value, binary, barTone } = facts
   const nameHidden = look?.title === 'hidden'
   const state = level === null ? 'unknown' : 'plain'

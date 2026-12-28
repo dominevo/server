@@ -50,6 +50,7 @@ import analyticsEn from '../../../../packages/addon-post-analysis/i18n/en.json'
 import analyticsIt from '../../../../packages/addon-post-analysis/i18n/it.json'
 import { createAnalyticsWidgetsProvider } from '../../../../packages/addon-post-analysis/src/pipeline-analytics/runtime/widget-manifest'
 import type { WidgetMetadata } from '../../../../packages/types/src/capabilities/addon-widgets-source.cap'
+import type { DeviceTile, TileText } from '../../../../packages/types/src/index'
 import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
 import { defineFixtures } from './_define'
 
@@ -293,12 +294,29 @@ function listSections(): object {
   return failedAs() ?? sectionsOf()
 }
 
+/** The language of the person: `?lang=it`. */
+const languageAsked = () => new URLSearchParams(window.location.search).get('lang')
+
+/** The hub writes a number in the language of who reads it; the demo tiles hold it in English. */
+const inOwnNumbers = (words: TileText): TileText =>
+  languageAsked() === 'it' ? { ...words, text: words.text.replace(/(\d)\.(\d)/g, '$1,$2') } : words
+const asHubWrites = (tile: DeviceTile): DeviceTile => ({
+  ...tile,
+  stateText: inOwnNumbers(tile.stateText),
+  value: tile.value && inOwnNumbers(tile.value),
+})
+
+function tileOf(deviceId: number): DeviceTile | null {
+  const tile = TILES.get(deviceId)
+  return tile ? asHubWrites(tile) : null
+}
+
 function getTiles({ deviceIds }: { readonly deviceIds: readonly number[] }): object {
   if (isLate() && deviceIds.includes(202)) return { __hang: true }
   return {
     unchanged: false,
     revision: 'r1',
-    tiles: deviceIds.map((id) => TILES.get(id) ?? null),
+    tiles: deviceIds.map(tileOf),
   }
 }
 
@@ -444,6 +462,12 @@ export default defineFixtures({
   area: 'dashboards',
   description: 'Dashboards: a home with every core widget, and a page with what has no state',
   handlers: {
+    'auth.me': () => ({
+      id: 'u-admin',
+      username: 'admin',
+      isAdmin: true,
+      language: languageAsked(),
+    }),
     'addonWidgets.listWidgets': listWidgets,
     'addons.list': addonNames,
     'deviceTiles.getTiles': getTiles,

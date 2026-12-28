@@ -30,7 +30,15 @@ function Words(props: WordsProps): ReactNode {
       )}
     >
       <Icon className={cn('shrink-0', small ? 'size-4' : 'size-5')} aria-hidden />
-      <span className="max-w-full truncate">{words}</span>
+      <span
+        className={cn(
+          'max-w-full',
+          // "2 on" goes in two rows before it is cut.
+          tight ? 'line-clamp-2 text-center leading-4' : 'truncate',
+        )}
+      >
+        {words}
+      </span>
       {about !== undefined && (
         <span className="-mt-1 max-w-full truncate text-xs font-normal">{about}</span>
       )}

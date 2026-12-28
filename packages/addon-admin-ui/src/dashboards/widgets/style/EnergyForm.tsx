@@ -13,7 +13,8 @@ import { TONE_FILL, UNKNOWN_ICON } from '../TileFrame'
 import { TileIcon } from '../TileIcon'
 import { MissingForm } from './MissingForm'
 import { Header } from './parts'
-import { SimpleView, UNKNOWN_WORD } from './SimpleTile'
+import { UNKNOWN_WORD } from '../unknown-word'
+import { SimpleView } from './SimpleTile'
 
 /** From here the parts are in one line, with what goes between them. */
 const WIDE = 4

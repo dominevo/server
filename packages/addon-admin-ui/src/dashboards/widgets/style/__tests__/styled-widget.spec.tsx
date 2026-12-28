@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import '../../../../i18n'
+import i18n from '../../../../i18n'
 import {
   alarmHome,
   alarmOff,
@@ -288,6 +288,20 @@ describe('simple, as it was drawn', () => {
     expect((await draw(playerPlaying(1), STRIP)).textContent).toContain('Playing')
   })
 
+  it('a television that plays is not said to ring, in Italian', async () => {
+    await i18n.changeLanguage('it')
+    try {
+      for (const size of [CELL, STRIP, FOUR]) {
+        const { cell } = await words(playerPlaying(1), size)
+        expect(cell.textContent).toContain('In riproduzione')
+        expect(cell.textContent).not.toContain('Suona')
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it.each([
     ['offline', 'No answer', 'Not reachable'],
     ['unknown', 'Unknown', 'State unknown'],
@@ -451,7 +465,7 @@ it('a lock asks also for what the hub asks nothing for', async () => {
 
 it('a lock whose state nobody knows asks too', async () => {
   const cell = await draw(lockUnknown(1), SQUARE)
-  expect(cell.textContent).toContain('State unknown')
+  expect(cell.textContent).toContain('Unknown')
   const presses = within(cell)
     .getAllByRole('button')
     .filter((one) => !one.getAttribute('aria-label')?.startsWith('Open the card'))
@@ -745,10 +759,16 @@ describe('a chart', () => {
   })
 
   it('of a reading nobody knows says so, and no number', async () => {
-    for (const size of [STRIP, SQUARE]) {
+    // Beside an icon two columns have no room for the whole words in every language.
+    for (const [size, said] of [
+      [STRIP, 'Unknown'],
+      [SQUARE, 'Unknown'],
+      [{ w: 4, h: 1 }, 'State unknown'],
+      [{ w: 4, h: 2 }, 'State unknown'],
+    ] as const) {
       const unknown: DeviceTile = { ...BATHROOM, state: 'unknown' }
       const cell = await draw(unknown, size, styled(1, 'chart'))
-      expect(cell.textContent).toContain('State unknown')
+      expect(screen.getByText(said)).toBeTruthy()
       expect(cell.textContent).not.toMatch(/\d/)
       cleanup()
     }
@@ -802,7 +822,7 @@ describe('a battery', () => {
   it.each(FORMS)('at $w x $h draws no bar for a level nobody knows', async (size) => {
     batteryStatus.mockResolvedValue({ ...STYLE_STATUS.get(255), level: null })
     const cell = await draw(REMOTE, size, of('chart'))
-    expect(cell.textContent).toContain('State unknown')
+    expect(screen.getByText(size.w === 4 ? 'State unknown' : 'Unknown')).toBeTruthy()
     expect(cell.textContent).not.toMatch(/\d/)
     expect(bar(cell)).toBeNull()
   })

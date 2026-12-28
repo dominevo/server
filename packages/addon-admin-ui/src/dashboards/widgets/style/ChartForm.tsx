@@ -9,6 +9,7 @@ import { DayLine } from '../DayLine'
 import { type ReadingOptions, ReadingTile, useReading } from '../large/ReadingTile'
 import { isLit } from '../TileIcon'
 import { chartedReadingOf } from '../tile-reading'
+import { unknownWordAt } from '../unknown-word'
 import { useElementSize } from '../use-element-size'
 
 /** From here the line stands beside its value, and under it in a narrower one. */
@@ -30,15 +31,16 @@ interface ChartStripProps extends ReadingOptions {
   readonly tile: DeviceTile
   readonly name: string
   readonly nameHidden: boolean
-  readonly wide: boolean
+  readonly columns: number
 }
 
 function ChartStrip(props: ChartStripProps): ReactNode {
-  const { tile, name, nameHidden, wide } = props
+  const { tile, name, nameHidden, columns } = props
   const { t } = useTranslation()
+  const wide = columns >= WIDE
   const { series, value, unknown, note } = useReading(props)
   const { ref, size: room } = useElementSize<HTMLDivElement>()
-  const said = unknown ? t('dashboards.tile.unknown') : note
+  const said = unknown ? t(unknownWordAt(columns)) : note
   const isDrawn = series.status === 'ok' && series.points.length > 0
   const notes = said !== null && (
     <span className="min-w-0 truncate text-xs leading-4 text-foreground-muted">{said}</span>
@@ -97,7 +99,7 @@ export function ChartForm(props: ChartFormProps): ReactNode {
         tile={tile}
         name={name}
         nameHidden={look?.title === 'hidden'}
-        wide={size.w >= WIDE}
+        columns={size.w}
       />
     )
   }

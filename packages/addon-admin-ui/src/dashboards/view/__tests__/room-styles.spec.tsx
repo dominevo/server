@@ -169,8 +169,8 @@ describe('a room with a style', () => {
       .map(({ textContent }) => textContent)
 
   it.each([
-    [4, 1, ['2', '21°', '60%']],
-    [2, 2, ['2', '21°', '60%']],
+    [4, 1, ['2 on', '21°', '60%']],
+    [2, 2, ['2 on', '21°', '60%']],
     [4, 2, ['2 on', '21°', '60%']],
     [6, 2, ['2 onLights', '21°Climate', '60%Covers']],
   ])('at %ix%i has its lights, its climate and its covers', async (w, h, words) => {
@@ -179,6 +179,18 @@ describe('a room with a style', () => {
     expect(chips()).toEqual(words)
     // What is open is said where there is room for it.
     expect(screen.queryByText(/1 door or window open/) !== null).toBe(w >= 4 && h > 1)
+  })
+
+  it.each([
+    [4, 1],
+    [2, 2],
+    [4, 2],
+    [6, 2],
+  ])('at %ix%i says that none is on in the words it says how many are', async (w, h) => {
+    tiles = [dimmerOff(1), dimmerOff(2)]
+    await open('room', 'control', w, h)
+    const chip = await screen.findByRole('button', { name: 'Lights, 0 on' })
+    expect(within(chip).getByText('0 on')).toBeVisible()
   })
 
   it('opens the devices of one kind, and commands none by itself', async () => {

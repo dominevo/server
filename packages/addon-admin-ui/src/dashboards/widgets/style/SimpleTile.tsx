@@ -11,6 +11,7 @@ import { isSilent } from '../room/room-tiles'
 import { CameraDot } from '../CameraWidget'
 import { IconTile, UNKNOWN_ICON } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
+import { UNKNOWN_WORD } from '../unknown-word'
 import { READING_WORDS, type SimpleTexts, simpleTextsOf } from './simple-texts'
 
 /** From here the value stands by itself at the end of the line. */
@@ -31,9 +32,6 @@ interface TileFacts {
   readonly look: 'lit' | 'plain' | 'unknown' | 'offline'
   readonly texts: SimpleTexts
 }
-
-/** Shorter than "State unknown". */
-export const UNKNOWN_WORD = 'uiLibrary.deviceCard.unknown'
 
 function useFacts(tile: DeviceTile): TileFacts {
   const { t, i18n } = useTranslation()

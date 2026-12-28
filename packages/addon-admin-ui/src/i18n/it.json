@@ -17165,7 +17165,7 @@
         "control": "I comandi, direttamente sul riquadro.",
         "chart": "Il valore e il suo andamento.",
         "batteryChart": "Quanto resta, come barra.",
-        "image": "La copertina di quello che suona.",
+        "image": "La copertina di quello che è in riproduzione.",
         "cameraImage": "Toccandola si apre dal vivo.",
         "energyChart": "Da dove viene e dove va.",
         "weatherChart": "Le prossime ore.",
@@ -17184,7 +17184,7 @@
       "offlineSimple": "Ora non risponde: sulla pagina si vedrà così.",
       "batteryLow": "Batteria scarica",
       "batteryAt": "Batteria al {{value}}",
-      "playing": "Suona",
+      "playing": "In riproduzione",
       "online": "In linea",
       "tapToSee": "Tocca per vederla dal vivo"
     }

@@ -178,7 +178,7 @@ it('reads a chosen reading from its own history, not from the tile', async () =>
 
 it('does not write a number for a value nobody knows', async () => {
   draw({}, TWO_WIDE, { ...BATHROOM, state: 'unknown' })
-  expect(screen.getByText('State unknown')).toBeTruthy()
+  expect(screen.getByText('Unknown')).toBeTruthy()
   expect(screen.getByText('—')).toBeTruthy()
   // What was recorded is still true.
   expect(await screen.findByRole('img', { name: /Bathroom/ })).toBeTruthy()
@@ -249,7 +249,7 @@ it.each([
   expect(await screen.findByText('No history is kept for this reading.')).toBeTruthy()
   cleanup()
   draw({}, size, { ...door, state: 'unknown' })
-  expect(screen.getByText('State unknown')).toBeTruthy()
+  expect(screen.getByText(size.w === 2 ? 'Unknown' : 'State unknown')).toBeTruthy()
 })
 
 it('asks again when it is pressed after a failure', async () => {

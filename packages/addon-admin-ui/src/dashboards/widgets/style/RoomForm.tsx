@@ -97,7 +97,7 @@ function Kinds({ parts, size }: KindsProps): ReactNode {
           title={t('dashboards.room.lights')}
           devices={lamps}
           icon={Lightbulb}
-          words={narrow ? String(on) : lit}
+          words={lit}
           spoken={lit}
           fill={lampsFill(lamps)}
           size={size}

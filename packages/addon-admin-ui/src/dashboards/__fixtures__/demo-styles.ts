@@ -30,6 +30,7 @@ import {
   playerPlaying,
   reading,
   scene,
+  text,
 } from './tiles'
 
 export const STYLE_TILES: readonly DeviceTile[] = [
@@ -57,6 +58,10 @@ export const STYLE_TILES: readonly DeviceTile[] = [
   camera(259, 'Garden'),
   playerOff(260, 'Bedroom speaker'),
   { ...playerPlaying(261, 'Bathroom speaker'), primary: null, primaryGated: true, rowActions: [] },
+  { ...scene(263, 'Movie night'), state: 'running', stateText: text('Running'), primary: null },
+  { ...scene(264, 'Wake up'), state: 'unknown', stateText: text('Unknown'), primary: null },
+  { ...blind(265, 40, 'Moving blind'), state: 'moving', stateText: text('Opening') },
+  playerPlaying(266, 'TV'),
 ]
 
 export const STYLE_DETAILS: readonly DeviceDetail[] = [colourDetail(240), fanDetail(242)]
@@ -195,6 +200,17 @@ const OTHERS: readonly Wanted[] = [
   [256, 'chart', { w: 2, h: 2 }, 'battery'],
   [257, 'chart', { w: 2, h: 1 }, 'battery'],
   [257, 'chart', { w: 2, h: 2 }, 'battery'],
+  [258, 'chart', { w: 4, h: 1 }],
+  [258, 'chart', { w: 4, h: 2 }],
+  [263, 'control', { w: 2, h: 1 }],
+  [264, 'control', { w: 2, h: 1 }],
+  [263, 'control', { w: 1, h: 1 }],
+  [264, 'control', { w: 1, h: 1 }],
+  [265, 'control', { w: 2, h: 2 }],
+  [265, 'control', { w: 2, h: 3 }],
+  [266, 'simple', { w: 2, h: 1 }],
+  [266, 'simple', { w: 1, h: 1 }],
+  [266, 'simple', { w: 4, h: 1 }],
 ]
 
 interface Placed {

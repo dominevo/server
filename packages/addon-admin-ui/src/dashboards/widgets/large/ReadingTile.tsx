@@ -11,6 +11,7 @@ import { TileFrame } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
 import { withUnit } from '../tenths'
 import type { TileReading } from '../tile-reading'
+import { unknownWordAt } from '../unknown-word'
 import { type DayRange, type DaySeries, useDaySeries } from '../use-day-series'
 import { useElementSize } from '../use-element-size'
 import { fieldWord } from '../vocab-words'
@@ -115,7 +116,7 @@ export function ReadingTile(props: ReadingTileProps): ReactNode {
   const { series, value, unknown, word, day } = useReading(props)
   const { ref, size: room } = useElementSize<HTMLDivElement>()
   const wide = size.w >= BESIDE_NAME
-  const line = unknown ? t('dashboards.tile.unknown') : wide ? day : word
+  const line = unknown ? t(unknownWordAt(size.w)) : wide ? day : word
   return (
     <TileFrame
       look={unknown ? 'unknown' : isLit(tile) ? 'lit' : 'plain'}

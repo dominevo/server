@@ -36,7 +36,8 @@ import { PictureForm } from './PictureForm'
 import { PlayerForm } from './PlayerForm'
 import { RoomForm } from './RoomForm'
 import { RoomLightsForm } from './RoomLightsForm'
-import { SimpleTile, UNKNOWN_WORD } from './SimpleTile'
+import { UNKNOWN_WORD, unknownWordAt } from '../unknown-word'
+import { SimpleTile } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
 import { drawnSubjectOf, widgetSubjectOf } from './style-subject'
 import { WeatherForm } from './WeatherForm'
@@ -186,7 +187,7 @@ function ControlTile(props: ControlTileProps): ReactNode {
       }
       name={title ?? tile.name}
       nameHidden={look?.title === 'hidden'}
-      line={unknown ? t('dashboards.tile.unknown') : said.line}
+      line={unknown ? t(unknownWordAt(size.w)) : said.line}
       value={unknown ? t(UNKNOWN_WORD) : said.short}
       problem={commands.problem}
     />
