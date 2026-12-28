@@ -20,6 +20,8 @@ export class FakeHost {
   readonly subscriptions = new Map<Handler, { category: string; deviceId?: number }>()
   /** What each device reports, by `<deviceId>|<cap>`. */
   readonly slices = new Map<string, unknown>()
+  /** What a procedure answers, by `cap.method`, or by `cap.method|<deviceId>` for one device. */
+  readonly answers = new Map<string, unknown>()
   /** The procedures (`cap.method`) the hub refuses, and the log messages that throw. */
   readonly refused = new Set<string>()
   private readonly manual: { requestId: string; evaluateConditions: boolean }[] = []
@@ -63,6 +65,9 @@ export class FakeHost {
       const call = async (input: unknown): Promise<unknown> => {
         this.note(what, input)
         if (this.refused.has(what)) throw new Error('refused')
+        const own = `${what}|${Object(input)['deviceId']}`
+        if (this.answers.has(own)) return this.answers.get(own)
+        if (this.answers.has(what)) return this.answers.get(what)
         if (what === 'deviceState.getCapSlice') {
           return this.slices.get(`${Object(input)['deviceId']}|${Object(input)['capName']}`)
         }

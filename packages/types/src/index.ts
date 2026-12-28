@@ -3973,6 +3973,7 @@ export type {
   ServiceIsLeaf,
 } from './automation/index.js'
 export {
+  AREA_UNREAD_LIMIT_MS,
   ON_FOR_HOLDS_MAX,
   ON_FOR_MAX_SECONDS,
   OnForHoldSchema,

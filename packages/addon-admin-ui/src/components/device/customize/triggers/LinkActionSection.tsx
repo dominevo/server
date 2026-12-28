@@ -3,11 +3,16 @@
  * "Controls" link the device is picked here first, with the same selector the
  * source half uses, and its actions follow the pick.
  */
-import type { ActionTarget, AutomationCommandStep } from '@dominevo/types'
-import { Switch } from '@dominevo/ui-library'
+import {
+  type ActionTarget,
+  AREA_UNREAD_LIMIT_MS,
+  type AutomationCommandStep,
+} from '@dominevo/types'
+import { InfoHint, Switch } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionEditor } from '../../../../pages/build/templates/TemplateActionPicker'
+import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { SourceSelector } from '../source-selector/SourceSelector'
@@ -21,6 +26,8 @@ export interface LinkActionSectionProps {
   readonly targets: Known<readonly AssignmentCandidate[]> | null
   /** How many other devices fire this same link: an edit here changes it for them too. */
   readonly otherSources: number
+  /** An area of a camera limits the link, so its time can count from when the area is empty. */
+  readonly byArea: boolean
   readonly busy: boolean
 }
 
@@ -28,6 +35,7 @@ export function LinkActionSection({
   draft,
   targets,
   otherSources,
+  byArea,
   busy,
 }: LinkActionSectionProps): ReactNode {
   const { t } = useTranslation()
@@ -108,6 +116,26 @@ export function LinkActionSection({
           maxSeconds={draft.maxOnForSeconds}
           onChange={draft.pickHold}
         />
+      )}
+      {holdable && hold !== null && byArea && (
+        <span className="flex items-center gap-1">
+          <label className="flex items-center gap-2 text-xs text-foreground-muted">
+            <Switch
+              aria-label={t('customize.triggers.areaEmpty')}
+              checked={draft.areaEmpty}
+              disabled={busy}
+              data-testid="trigger-area-empty"
+              onCheckedChange={draft.pickAreaEmpty}
+            />
+            {t('customize.triggers.areaEmpty')}
+          </label>
+          <InfoHint side="top">
+            {t('customize.triggers.areaEmptyHint', {
+              max: formatSeconds(draft.maxOnForSeconds),
+              unread: formatSeconds(AREA_UNREAD_LIMIT_MS / 1000),
+            })}
+          </InfoHint>
+        </span>
       )}
     </section>
   )

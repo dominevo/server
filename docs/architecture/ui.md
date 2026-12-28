@@ -1141,6 +1141,10 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   own, and what every device says of itself (online, asleep) is left out. A link
   that would close a circle of links switching each other for ever is refused in
   the dialog (`triggers/link-loops.ts`).
+  A camera link may be limited to areas drawn on that camera
+  (`triggers/link-areas.ts`, `AreaFields.tsx`, planning#1710): they are chosen
+  here, never drawn, and a deleted one stays in the link and is shown as such
+  ([D1312](../decisions/adr-1312-off-when-the-area-is-empty-is-read-from-the-zone-count-and-never-waits-for-ever.md)).
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

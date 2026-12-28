@@ -84,6 +84,8 @@ describe('triggerRows', () => {
         deviceId: 12,
         action: { actionId: 'switch.toggle' },
         onForSeconds: null,
+        onForAreaEmpty: false,
+        area: null,
         condition: null,
         enabled: true,
         flagged: false,
@@ -156,7 +158,7 @@ describe('triggerRows', () => {
 
 describe('row edits', () => {
   it('changes the action of the instance', () => {
-    const next = withActionHold(paramsOf(live), { actionId: 'switch.off' }, null)
+    const next = withActionHold(paramsOf(live), { actionId: 'switch.off' }, null, false)
     expect(next.action).toEqual({ actionId: 'switch.off' })
     expect(next.sources).toHaveLength(2)
   })
@@ -424,8 +426,10 @@ describe('on for a time, motion and cameras', () => {
 
   it('another held-capable action keeps the time; one that cannot be held drops it', () => {
     const time = paramsOf(held).onForSeconds ?? null
-    expect(withActionHold(paramsOf(held), { actionId: 'switch.on' }, time).onForSeconds).toBe(300)
-    const plain = withActionHold(paramsOf(held), { actionId: 'switch.toggle' }, time)
+    expect(
+      withActionHold(paramsOf(held), { actionId: 'switch.on' }, time, false).onForSeconds,
+    ).toBe(300)
+    const plain = withActionHold(paramsOf(held), { actionId: 'switch.toggle' }, time, false)
     expect(plain.action).toEqual({ actionId: 'switch.toggle' })
     expect('onForSeconds' in plain).toBe(false)
     // the values the template takes agree: no duration is written for a toggle
@@ -437,6 +441,7 @@ describe('on for a time, motion and cameras', () => {
       paramsOf(live),
       { actionId: 'brightness.set', args: { level: 30 } },
       null,
+      false,
     )
     expect(next.action).toEqual({
       actionId: 'brightness.set',
@@ -445,7 +450,9 @@ describe('on for a time, motion and cameras', () => {
   })
 
   it('changes the time, the window and the classes of an instance', () => {
-    expect(withActionHold(paramsOf(held), paramsOf(held).action, 3_600).onForSeconds).toBe(3_600)
+    expect(withActionHold(paramsOf(held), paramsOf(held).action, 3_600, false).onForSeconds).toBe(
+      3_600,
+    )
     const window = { days: ['sat' as const, 'sun' as const] }
     expect(withCondition(held, { kind: 'time-is', ...window })?.condition).toEqual({
       kind: 'time-is',
@@ -829,11 +836,11 @@ describe('moving a row to another source device', () => {
     }
 
     it('keeps the hold only for an action that can be held', () => {
-      expect(withActionHold(params, { actionId: 'switch.on' }, 60).onForSeconds).toBe(60)
-      expect(withActionHold(params, { actionId: 'switch.on' }, null)).not.toHaveProperty(
+      expect(withActionHold(params, { actionId: 'switch.on' }, 60, false).onForSeconds).toBe(60)
+      expect(withActionHold(params, { actionId: 'switch.on' }, null, false)).not.toHaveProperty(
         'onForSeconds',
       )
-      const toggled = withActionHold(params, { actionId: 'switch.toggle' }, 60)
+      const toggled = withActionHold(params, { actionId: 'switch.toggle' }, 60, false)
       expect(toggled.action).toEqual({ actionId: 'switch.toggle' })
       expect(toggled).not.toHaveProperty('onForSeconds')
     })
@@ -843,9 +850,10 @@ describe('moving a row to another source device', () => {
         params,
         { actionId: 'light.setBrightness', args: { level: 40 } },
         null,
+        false,
       )
       expect(generic.action.args).toEqual({ level: 40 })
-      const plain = withActionHold(params, { actionId: 'switch.off' }, null)
+      const plain = withActionHold(params, { actionId: 'switch.off' }, null, false)
       expect(linkedTriggerActionValues(plain)['action']).toEqual({
         actionId: 'switch.off',
       })

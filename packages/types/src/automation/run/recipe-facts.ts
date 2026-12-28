@@ -1,4 +1,5 @@
 /** What a recipe needs from its runtime, read once when it starts. */
+
 import { hasHoldLeaves, hasTimeLeaves } from '../condition-eval.js'
 import type { ServiceValueRef } from '../../service/refs.js'
 import {
@@ -44,6 +45,10 @@ export interface RecipeFacts {
   readonly hasWaitUntil: boolean
   /** A command step holds its device on for a time. */
   readonly hasOnFor: boolean
+  /** The longest time a step holds a device on for (ms); null: no step does. */
+  readonly longestOnForMs: number | null
+  /** The longest wait of the steps that hold until their area is empty (ms); null: no step does. */
+  readonly areaWaitMs: number | null
   readonly guardHoldTrees: readonly GuardHoldTree[]
   /** Every service value the recipe names, a step's condition included. */
   readonly serviceRefs: readonly ServiceValueRef[]
@@ -71,11 +76,16 @@ function serviceRefsOf(trees: readonly AutomationWhen[]): readonly ServiceValueR
   return [...byKey.values()]
 }
 
+function longest(times: readonly number[]): number | null {
+  return times.length === 0 ? null : Math.max(...times)
+}
+
 export function recipeFactsOf(recipe: AutomationRecipe): RecipeFacts {
   const conditions = recipe.actions.flatMap((action, i) =>
     stepConditionsOf(action).map(({ path, when }) => ({ path: `actions.${i}.${path}`, when })),
   )
   const steps = recipe.actions.flatMap((a) => [a, ...nestedStepsOf(a)])
+  const holds = steps.flatMap((a) => (a.kind === 'command' && a.onFor ? [a.onFor] : []))
   return {
     runMode: recipe.runMode ?? { mode: 'single' },
     keepTraces: recipe.keepTraces ?? DEFAULT_TRACE_KEEP,
@@ -86,7 +96,9 @@ export function recipeFactsOf(recipe: AutomationRecipe): RecipeFacts {
     hasHold: hasHoldLeaves(recipe.when),
     hasTime: hasTimeLeaves(recipe.when) || conditions.some(({ when }) => hasTimeLeaves(when)),
     hasWaitUntil: steps.some((a) => a.kind === 'wait-until'),
-    hasOnFor: steps.some((a) => a.kind === 'command' && a.onFor !== undefined),
+    hasOnFor: holds.length > 0,
+    longestOnForMs: longest(holds.map((h) => h.seconds * 1000)),
+    areaWaitMs: longest(holds.flatMap((h) => (h.whenAreaEmpty === true ? [h.seconds * 1000] : []))),
     guardHoldTrees: conditions.filter(({ when }) => hasHoldLeaves(when)),
     serviceRefs: serviceRefsOf([recipe.when, ...conditions.map(({ when }) => when)]),
     eventLeaves: eventLeavesOf(recipe.when),

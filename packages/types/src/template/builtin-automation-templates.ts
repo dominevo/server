@@ -5,14 +5,16 @@
  * are code, not seeded rows, so a new release changes them without a
  * migration and nothing an operator saved is ever overwritten.
  */
+
+import { ON_FOR_MAX_SECONDS } from '../automation/on-for.js'
 import {
   AUTOMATION_TEMPLATE_VERSION,
   type AutomationTemplatePayload,
   type TemplateGateBinding,
   type TemplateScalarInput,
 } from './automation-template.js'
-import { ON_FOR_MAX_SECONDS } from '../automation/on-for.js'
 import {
+  LINKED_TRIGGER_AREA_EMPTY_INPUT,
   LINKED_TRIGGER_CONDITION_INPUT,
   LINKED_TRIGGER_ON_FOR_INPUT,
   LINKED_TRIGGER_SOURCES_MAX,
@@ -95,6 +97,14 @@ const linkedTrigger: BuiltinAutomationTemplate = {
         max: ON_FOR_MAX_SECONDS,
         optional: true,
       },
+      {
+        kind: 'boolean',
+        key: LINKED_TRIGGER_AREA_EMPTY_INPUT,
+        label: 'Count the time from when the area is empty',
+        description:
+          'When an area of a camera starts it: it stays on while somebody is there, and goes off this long after the area is empty.',
+        optional: true,
+      },
       conditionInput,
     ],
     bindings: [
@@ -110,6 +120,11 @@ const linkedTrigger: BuiltinAutomationTemplate = {
         kind: 'value',
         input: LINKED_TRIGGER_ON_FOR_INPUT,
         path: ['actions', 0, 'onFor', 'seconds'],
+      },
+      {
+        kind: 'value',
+        input: LINKED_TRIGGER_AREA_EMPTY_INPUT,
+        path: ['actions', 0, 'onFor', 'whenAreaEmpty'],
       },
       conditionGate,
     ],

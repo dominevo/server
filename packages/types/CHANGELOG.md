@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The log line of a failed or skipped step also has stepNumber, the number of the step as the editor shows it
 - A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
 - Automations: a switch whose state is not known for a moment no longer counts as turned on or off when it is known again
+- An automation that holds a device on for a time can count that time from when an area of a camera is empty
 
 ### Fixed
 

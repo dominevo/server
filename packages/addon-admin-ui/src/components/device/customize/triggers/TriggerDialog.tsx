@@ -44,7 +44,9 @@ import {
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { SourceSelector } from '../source-selector/SourceSelector'
+import { AreaFields } from './AreaFields'
 import { LinkActionSection } from './LinkActionSection'
+import type { LinkArea } from './link-areas'
 import type { LinkSide } from './link-sides'
 import {
   type DetectionClass,
@@ -59,8 +61,8 @@ import {
   type TriggerFilter,
   type TriggerSourceKind,
 } from './linked-triggers-model'
-import type { StateOrigin } from './state-origin-model'
 import { StateFields } from './StateFields'
+import type { StateOrigin } from './state-origin-model'
 import { ClassFields, FiredFields } from './TriggerConditionFields'
 import { type LinkTargetDevice, useLinkAction } from './use-link-action'
 
@@ -79,11 +81,14 @@ export interface TriggerDialogInitial {
   readonly filter: TriggerFilter
   readonly pick: FiredPick
   readonly classes: readonly DetectionClass[]
+  /** The areas the stored camera source is limited to; null: the whole picture. */
+  readonly area: LinkArea | null
   /** The stored condition tree, as the editor shows it; null: always active. */
   readonly condition: AutomationWhen | null
   /** The stored action of the commanded device, and its hold; null: plain. */
   readonly action: TemplateActionValue
   readonly onForSeconds: number | null
+  readonly onForAreaEmpty: boolean
 }
 
 /**
@@ -97,6 +102,8 @@ export interface TriggerDialogResult extends TriggerConditions {
   readonly action: TemplateActionValue
   /** Held on for this long; null: not held. Only ever set on an action that can be held. */
   readonly onForSeconds: number | null
+  /** The time counts from when the area is empty. */
+  readonly onForAreaEmpty: boolean
 }
 
 /** What a link does together with the links that exist already. */
@@ -132,6 +139,7 @@ export interface TriggerDialogProps {
   readonly onClose: () => void
 }
 
+const WHOLE_PICTURE: LinkArea = { zones: [], shared: false }
 const NO_PICK: FiredPick = { events: [], parts: [] }
 /** The order the kinds are offered in. */
 const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera', 'audio', 'state']
@@ -160,6 +168,7 @@ export function TriggerDialog({
   const [eventsTouched, setEventsTouched] = useState(false)
   const [kindPicked, setKindPicked] = useState<TriggerSourceKind | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
+  const [zones, setZones] = useState<readonly string[] | null>(null)
   const [audio, setAudio] = useState<AudioMatch | null>(null)
   const [origin, setOrigin] = useState<StateOrigin | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
@@ -187,6 +196,9 @@ export function TriggerDialog({
   const firedShown = fired ?? (sameKind ? initial.pick : NO_PICK)
   const classesShown =
     classes ?? (sameKind && initial.classes.length > 0 ? initial.classes : DEFAULT_CLASSES)
+  // An area belongs to its camera: another one starts on the whole picture.
+  const storedArea = (ownRow && sameKind ? initial.area : null) ?? WHOLE_PICTURE
+  const areaShown: LinkArea = zones === null ? storedArea : { zones, shared: false }
   const audioShown =
     audio ??
     (sameKind && initial.filter.kind === 'audio' ? initial.filter.match : DEFAULT_AUDIO_MATCH)
@@ -238,11 +250,13 @@ export function TriggerDialog({
           kind,
           fired: firedSaved,
           classes,
+          zones: kind === 'camera' ? zones : null,
           audio,
           state: kind === 'state' ? originShown : null,
           condition: isEmptyCondition(condition) ? undefined : condition,
           action,
           onForSeconds: link.holdable ? link.hold : null,
+          onForAreaEmpty: link.areaEmpty,
         }
   const together =
     result === null || missing.length > 0 || kind !== 'state' ? APART : togetherOf(result, opened)
@@ -254,6 +268,7 @@ export function TriggerDialog({
     setFired(null)
     setEventsTouched(false)
     setClasses(null)
+    setZones(null)
     setAudio(null)
     setOrigin(null)
   }
@@ -337,7 +352,17 @@ export function TriggerDialog({
                     )}
                   </>
                 )}
-                {kind === 'camera' && <ClassFields classes={classesShown} onChange={setClasses} />}
+                {kind === 'camera' && (
+                  <>
+                    <ClassFields classes={classesShown} onChange={setClasses} />
+                    <AreaFields
+                      key={deviceId}
+                      deviceId={deviceId}
+                      area={areaShown}
+                      onChange={setZones}
+                    />
+                  </>
+                )}
                 {kind === 'audio' && (
                   <AudioMatchFields match={audioShown} disabled={busy} onChange={setAudio} />
                 )}
@@ -387,6 +412,7 @@ export function TriggerDialog({
             draft={link}
             targets={side === 'source' ? candidates : null}
             otherSources={initial?.otherSources ?? 0}
+            byArea={kind === 'camera' && areaShown.zones.length > 0}
             busy={busy}
           />
         </DialogBody>

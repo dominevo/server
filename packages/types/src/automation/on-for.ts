@@ -17,7 +17,9 @@
  *  - a report that the device went off ends the hold: the operator switched it;
  *  - a new event while the device has not yet reported our own on (ON_FOR_SETTLE_MS)
  *    extends the hold and sends nothing: one command, not one per source event;
- *  - a state that cannot be read starts no hold (D49); inside a hold the command is sent.
+ *  - a state that cannot be read starts no hold (D49); inside a hold the command is sent;
+ *  - with `whenAreaEmpty` the deadline is the most the device may be held on for, and
+ *    `area-presence.ts` ends the hold ({@link OnForHolds.endNow}) before it.
  *
  * The holds are persisted through `persist` (the hub's runs ledger row of the
  * block) with their deadline — BEFORE the device is turned on, and rolled back
@@ -32,6 +34,11 @@ export const ON_FOR_MAX_SECONDS = 86_400
 
 export const OnForSpecSchema = z.object({
   seconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS),
+  /**
+   * When an area of a camera started it: off `seconds` after that area is EMPTY, not after the
+   * event (`area-presence.ts`). A start that names no area holds for the fixed time.
+   */
+  whenAreaEmpty: z.boolean().optional(),
 })
 export type OnForSpec = z.infer<typeof OnForSpecSchema>
 
@@ -143,9 +150,14 @@ export class OnForHolds<H> {
     return this.work
   }
 
-  /** The holds the ledger kept: each is armed for what is left of it. */
-  restore(holds: readonly OnForHold[]): void {
-    for (const hold of holds) {
+  /**
+   * The holds the ledger kept: each is armed for what is left of it, at most `mostMs`. A hold that
+   * waited for an area stored a deadline far off; the block that restores it may no longer wait.
+   */
+  restore(holds: readonly OnForHold[], mostMs = Number.POSITIVE_INFINITY): void {
+    const latest = this.deps.timers.now() + mostMs
+    for (const stored of holds) {
+      const hold = { ...stored, deadline: Math.min(stored.deadline, latest) }
       if (onForActionOfCap(hold.cap) === null) continue
       // a hold taken since the block started is newer than the stored one
       if (this.entries.has(hold.deviceId)) continue
@@ -176,6 +188,15 @@ export class OnForHolds<H> {
         await this.changed(deviceId)
       })
       .catch(() => undefined)
+  }
+
+  /** The reason for this hold is gone: its off is sent now. */
+  endNow(deviceId: number): void {
+    const entry = this.entries.get(deviceId)
+    if (entry === undefined || this.disposed) return
+    entry.hold = { ...entry.hold, deadline: this.deps.timers.now() }
+    entry.retries = 0
+    this.arm(entry)
   }
 
   /** `ms` cut to what the device may be held on for. */

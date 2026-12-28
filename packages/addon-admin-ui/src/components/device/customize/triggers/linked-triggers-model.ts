@@ -8,13 +8,13 @@
  * row removes that device from it.
  */
 import {
+  type AutomationWhen,
   type DetectionSubject,
   type LinkedTriggerActionParams,
   type LinkedTriggerSource,
   linkedTriggerActionParamsOf,
   linkedTriggerActionValues,
   onForActionOf,
-  type AutomationWhen,
   type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
@@ -26,6 +26,7 @@ import {
   audioMatchStored,
   DEFAULT_AUDIO_MATCH,
 } from '../../../../pages/build/automation/audio-match-model'
+import { hasAreas, type LinkArea, linkAreaOf, withCameraAreas, withRowZones } from './link-areas'
 import { type StateOrigin, stateOriginOf, stateSourceOf } from './state-origin-model'
 
 /** The time a new "on for" starts with. */
@@ -69,12 +70,16 @@ export interface TriggerRow {
   readonly action: TemplateActionValue
   /** With `switch.on`: held on for this long, then turned off. Null: a plain action. */
   readonly onForSeconds: number | null
+  /** The time counts from when the area is empty, not from the event. */
+  readonly onForAreaEmpty: boolean
   /** The condition tree that limits when the trigger runs; null: always. It belongs to the whole automation. */
   readonly condition: AutomationWhen | null
   readonly enabled: boolean
   /** The last re-expansion refused the stored values. */
   readonly flagged: boolean
   readonly filter: TriggerFilter
+  /** The areas of the picture a camera source is limited to; null: the whole picture, or no camera. */
+  readonly area: LinkArea | null
 }
 
 export interface UnreadableTrigger {
@@ -210,10 +215,12 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
         deviceId,
         action: params.action,
         onForSeconds: params.onForSeconds ?? null,
+        onForAreaEmpty: params.onForAreaEmpty === true,
         condition: params.condition ?? null,
         enabled: instance.enabled,
         flagged: instance.problems !== undefined && instance.problems.length > 0,
         filter: filterOf(params.sources.filter((s) => sourceDeviceIds(s).includes(deviceId))),
+        area: linkAreaOf(params.sources, deviceId),
       })
     }
   }
@@ -336,8 +343,8 @@ export function withRowFilter(
 
 /**
  * The instance with one source device swapped for another. The same kind of source
- * keeps every condition (events, parts, classes, payload) and only names the new
- * device; another kind starts from that kind's default source, in the old position.
+ * keeps every condition (events, parts, classes, payload) but the areas, and only names
+ * the new device; another kind starts from that kind's default source, in the old position.
  * The action, time, window and state stay as stored.
  */
 export function withRowSource(
@@ -351,6 +358,8 @@ export function withRowSource(
   if (params === null) return null
   if (from === to && fromKind === toKind) return params
   if (fromKind === toKind) {
+    // An area belongs to its camera: another one starts on the whole picture.
+    if (linkAreaOf(params.sources, from) !== null) return withCameraAreas(params, from, to, [])
     const sources = params.sources.map((source): LinkedTriggerSource => {
       if (source.kind === 'detection') {
         if (!source.deviceIds.includes(from)) return source
@@ -373,6 +382,8 @@ export function withRowSource(
 export interface TriggerConditions {
   readonly fired: FiredPick | null
   readonly classes: readonly DetectionClass[] | null
+  /** The areas a camera is limited to, none for the whole picture; absent or null: left as stored. */
+  readonly zones?: readonly string[] | null
   /** What an audio source matches; absent or null: left as stored. */
   readonly audio?: AudioMatch | null
   /** The two-state reading a "state" source starts from; absent or null: left as stored. */
@@ -397,6 +408,9 @@ export function withConditions(
   }
   if (params !== null && conditions.classes !== null) {
     params = withRowClasses(asInstance(params), deviceId, conditions.classes)
+  }
+  if (params !== null && conditions.zones !== undefined && conditions.zones !== null) {
+    params = withRowZones(params, deviceId, conditions.zones)
   }
   if (params !== null && conditions.audio !== undefined && conditions.audio !== null) {
     params = withRowAudio(asInstance(params), deviceId, conditions.audio)
@@ -616,16 +630,24 @@ export function filterSummary(filter: TriggerFilter): FilterSummary {
   return { events: filter.events, parts: filter.parts, custom: false }
 }
 
-/** The parameters with another action and hold: a hold stays only on an action that can be held. */
+/**
+ * The parameters with another action and hold: a hold stays only on an action that can be held,
+ * and counts from the empty area only while a camera of the link is limited to one.
+ */
 export function withActionHold(
   params: LinkedTriggerActionParams,
   action: TemplateActionValue,
   holdSeconds: number | null,
+  areaEmpty: boolean,
 ): LinkedTriggerActionParams {
-  const { onForSeconds: _dropped, ...plain } = params
-  return canHold(action.actionId) && holdSeconds !== null
-    ? { ...plain, action, onForSeconds: holdSeconds }
-    : { ...plain, action }
+  const { onForSeconds: _held, onForAreaEmpty: _empty, ...plain } = params
+  if (!canHold(action.actionId) || holdSeconds === null) return { ...plain, action }
+  return {
+    ...plain,
+    action,
+    onForSeconds: holdSeconds,
+    ...(areaEmpty && hasAreas(params) ? { onForAreaEmpty: true as const } : {}),
+  }
 }
 
 /** What the link dialog still needs, in the order it shows them. */

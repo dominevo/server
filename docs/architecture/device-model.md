@@ -754,6 +754,11 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
   "Triggered by" on the commanded device, "Controls" on the one that fires it
   ([D1086](../decisions/adr-1086-an-operator-linked-trigger-is-an-automation-template-instance-on-the-target.md),
   [D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
+- **An "on for" step may count from when an area of the picture is empty**
+  (`onFor.whenAreaEmpty`, `automation/area-presence.ts`): the camera's own count
+  per area is read while the hold runs, unknown is not empty, and three bounds
+  end it anyway
+  ([D1312](../decisions/adr-1312-off-when-the-area-is-empty-is-read-from-the-zone-count-and-never-waits-for-ever.md)).
 
 ## Composed devices: a device built from other devices' fields
 

@@ -25,6 +25,7 @@ export interface StoredLinkAction {
   readonly targetDeviceId: number
   readonly action: TemplateActionValue
   readonly onForSeconds: number | null
+  readonly onForAreaEmpty: boolean
 }
 
 export interface LinkActionInput {
@@ -43,9 +44,12 @@ export interface LinkActionDraft {
   readonly holdable: boolean
   readonly hold: number | null
   readonly maxOnForSeconds: number
+  /** The time counts from when the area is empty. It is stored only while an area limits the link. */
+  readonly areaEmpty: boolean
   readonly pickTarget: (deviceId: number | null) => void
   readonly pickAction: (action: TemplateActionValue | null) => void
   readonly pickHold: (seconds: number | null) => void
+  readonly pickAreaEmpty: (areaEmpty: boolean) => void
 }
 
 export function useLinkAction({
@@ -58,6 +62,7 @@ export function useLinkAction({
   // Undefined: not touched, so the stored value or the default shows.
   const [actionPicked, setActionPicked] = useState<TemplateActionValue | null | undefined>()
   const [holdPicked, setHoldPicked] = useState<number | null | undefined>()
+  const [areaEmptyPicked, setAreaEmptyPicked] = useState<boolean | null>(null)
   const targetId = fixedTargetId ?? targetPicked
   const target = targetId === null ? null : targetOf(targetId)
   const boundCaps = useDevicesBoundCaps(targetId === null ? [] : [targetId])
@@ -90,12 +95,15 @@ export function useLinkAction({
       target === null
         ? ON_FOR_MAX_SECONDS
         : Math.min(ON_FOR_MAX_SECONDS, switchRunLimitOf(target.type, target.role).maxSeconds),
+    areaEmpty: areaEmptyPicked ?? own?.onForAreaEmpty ?? false,
     pickTarget: (deviceId) => {
       setTargetPicked(deviceId)
       setActionPicked(undefined)
       setHoldPicked(undefined)
+      setAreaEmptyPicked(null)
     },
     pickAction: setActionPicked,
     pickHold: setHoldPicked,
+    pickAreaEmpty: setAreaEmptyPicked,
   }
 }

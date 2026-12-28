@@ -107,7 +107,7 @@ class RunningAutomation {
     this.pauses = new Pauses(host.clock, RECONCILE_MS)
     this.reads = new HubReads(host)
     this.ledger = new RunLedger(host, this.facts.keepTraces)
-    this.commands = new DeviceCommands(host, this.reads, this.ledger)
+    this.commands = new DeviceCommands(host, this.reads, this.ledger, this.facts)
     this.tree = new RuleTree({
       host,
       reads: this.reads,
@@ -126,7 +126,7 @@ class RunningAutomation {
   start(): void {
     const { facts, host, commands } = this
     if (facts.hasDomainTarget) this.disposers.push(...commands.watchRegistry())
-    this.disposers.push(() => commands.holds.dispose())
+    this.disposers.push(() => commands.dispose())
     if (facts.hasOnFor) this.disposers.push(commands.watchHeldDevices())
     this.ready = this.load()
     this.disposers.push(...this.tree.watch())
@@ -176,7 +176,7 @@ class RunningAutomation {
     try {
       const state = await this.host.api.coreBlocks.getAutomationRunState.query({ blockId })
       this.lastRunStartedAt = state.lastRunStartedAt
-      this.commands.holds.restore(state.onForHolds ?? [])
+      this.commands.restoreHolds(state.onForHolds ?? [])
     } catch (error: unknown) {
       this.stampUnknown = true
       if (this.facts.hasOnFor) this.restoreHoldsLater(blockId)
@@ -193,7 +193,7 @@ class RunningAutomation {
     const timer = this.host.clock.setTimeout(() => {
       if (this.stopped) return
       this.host.api.coreBlocks.getAutomationRunState.query({ blockId }).then(
-        (state) => this.commands.holds.restore(state.onForHolds ?? []),
+        (state) => this.commands.restoreHolds(state.onForHolds ?? []),
         () => this.restoreHoldsLater(blockId),
       )
     }, RECONCILE_MS)

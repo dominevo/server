@@ -10,17 +10,19 @@ import { Pencil, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AudioMatch } from '../../../../pages/build/automation/audio-match-model'
-import { vocabLocale } from '../../../../pages/build/flow/command-vocab'
 import { EVENT_EMITTER_CAP, firedEvents } from '../../../../pages/build/automation/fired-model'
+import { vocabLocale } from '../../../../pages/build/flow/command-vocab'
+import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
+import { EmptyCollectionCell } from '../kinds/EmptyCollectionCell'
 import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
-import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
-import { TriggerHistory } from './TriggerHistory'
-import { linkVocabularyOf } from './link-vocabulary'
-import { canHold, filterSummary } from './linked-triggers-model'
-import { EmptyCollectionCell } from '../kinds/EmptyCollectionCell'
+import { areaView, type LinkArea } from './link-areas'
 import type { LinkSideState, TriggerTableLine, TriggerTableRow } from './link-lines'
 import type { LinkSide } from './link-sides'
+import { linkVocabularyOf } from './link-vocabulary'
+import { canHold, filterSummary } from './linked-triggers-model'
+import { TriggerHistory } from './TriggerHistory'
+import { useCameraAreas } from './use-camera-areas'
 
 function Muted({ children }: { readonly children: ReactNode }): ReactNode {
   return <span className="text-xs text-foreground-subtle">{children}</span>
@@ -158,8 +160,8 @@ function FiredText({ events, parts, unfiltered, declared }: FiredTextProps): Rea
 
 /**
  * The value column keeps one line on a phone. A sound summary (many labels and
- * a threshold) and a two-state one (a sentence with the device's name) are the ones that
- * can outgrow every other row, so they alone wrap inside a floor; the other rows are laid
+ * a threshold), a two-state one (a sentence with the device's name) and one with areas are
+ * the ones that can outgrow every other row, so they alone wrap inside a floor; the other rows are laid
  * out as before.
  */
 const LONG_SUMMARY_PHONE_WRAP = 'max-sm:inline-block max-sm:min-w-40 max-sm:whitespace-normal'
@@ -169,6 +171,45 @@ function audioLabelNames(match: AudioMatch, locale: VocabLocale): readonly strin
   return match.labels.map((id) => eventKindLabel(`audio-${id}`, locale))
 }
 
+interface AreaTextProps {
+  readonly deviceId: number
+  readonly area: LinkArea
+}
+
+/**
+ * The areas a camera link is limited to, by the name they have now. A deleted one is said here:
+ * the link does not start there any more, and it never widens to the whole picture by itself.
+ */
+function AreaText({ deviceId, area }: AreaTextProps): ReactNode {
+  const { t } = useTranslation()
+  const areas = useCameraAreas(deviceId)
+  if (areas.kind !== 'known') {
+    return (
+      <span role={areas.kind === 'pending' ? 'status' : 'alert'}>
+        {' · '}
+        {t(
+          areas.kind === 'pending'
+            ? 'customize.triggers.areasLoading'
+            : 'customize.triggers.areasUnread',
+        )}
+      </span>
+    )
+  }
+  const { names, gone } = areaView(area, areas.all)
+  return (
+    <>
+      {names.length > 0 && ` ${t('customize.triggers.inAreas', { areas: names.join(', ') })}`}
+      {gone.length > 0 && (
+        <span role="alert" className="block text-caption text-warning">
+          {t(
+            names.length === 0 ? 'customize.triggers.areaGone' : 'customize.triggers.areaGoneSome',
+          )}
+        </span>
+      )}
+    </>
+  )
+}
+
 function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
   const { t, i18n } = useTranslation()
   const summary = filterSummary(row.filter)
@@ -176,7 +217,7 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
   const declared = useDeclaredEvents(row.deviceId, row.filter.kind === 'fired')
   return (
     <span
-      className={`min-w-0 break-words text-xs text-foreground-subtle ${row.filter.kind === 'audio' || row.stateText !== null ? LONG_SUMMARY_PHONE_WRAP : ''}`}
+      className={`min-w-0 break-words text-xs text-foreground-subtle ${row.filter.kind === 'audio' || row.stateText !== null || row.area !== null ? LONG_SUMMARY_PHONE_WRAP : ''}`}
     >
       {row.stateText !== null ? (
         row.stateText
@@ -201,6 +242,7 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
           declared={declared}
         />
       )}
+      {row.area !== null && <AreaText deviceId={row.deviceId} area={row.area} />}
       {row.condition !== null && (
         <span className="ml-1 text-caption text-foreground-muted">
           {t('customize.triggers.windowSet')}
@@ -230,9 +272,14 @@ function TriggerAction({
       {row.onForSeconds !== null && hold && (
         <span className="ml-1 text-foreground-subtle">
           ·{' '}
-          {t('customize.triggers.heldFor', {
-            time: formatSeconds(row.onForSeconds),
-          })}
+          {t(
+            row.onForAreaEmpty && row.area !== null
+              ? 'customize.triggers.heldForArea'
+              : 'customize.triggers.heldFor',
+            {
+              time: formatSeconds(row.onForSeconds),
+            },
+          )}
         </span>
       )}
     </span>

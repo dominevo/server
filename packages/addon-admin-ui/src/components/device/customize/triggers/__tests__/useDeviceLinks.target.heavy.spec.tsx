@@ -111,6 +111,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useDeviceStateGetCapSlice: () => slice.current,
+    useZonesListZones: () => ({ status: 'success', data: [] }),
     useDeviceManagerListAreas: () => ({ data: [] }),
     // The rows' activation history asks for traces; none is the answer these specs do not look at.
     useCoreBlocksGetTraces: () => ({

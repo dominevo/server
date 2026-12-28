@@ -268,7 +268,9 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
       values,
     }
     const params = withConditions(base, result.deviceId, result)
-    return params === null ? null : withActionHold(params, result.action, result.onForSeconds)
+    return params === null
+      ? null
+      : withActionHold(params, result.action, result.onForSeconds, result.onForAreaEmpty)
   }
 
   /** What an edit stores: the device swapped when it changed, the conditions touched, the limits. */
@@ -283,7 +285,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     const values = linkedTriggerActionValues(moved)
     const params = withConditions({ ...instance, values }, result.deviceId, result)
     if (params === null) return null
-    const held = withActionHold(params, result.action, result.onForSeconds)
+    const held = withActionHold(params, result.action, result.onForSeconds, result.onForAreaEmpty)
     return { ...held, targetDeviceId: result.targetDeviceId }
   }
 
@@ -439,9 +441,11 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     filter: row.filter,
     pick: editPickOf(instance, row.deviceId),
     classes: row.filter.kind === 'detection' ? row.filter.classes : [],
+    area: row.area,
     condition: row.condition,
     action: row.action,
     onForSeconds: row.onForSeconds,
+    onForAreaEmpty: row.onForAreaEmpty,
   })
 
   const busy = busyOf.target || busyOf.source

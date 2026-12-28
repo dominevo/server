@@ -1,4 +1,5 @@
 /** The recipe's steps as the shared step runner takes them (`runSteps`). */
+
 import { sendToExportedTarget } from '../export-entities.js'
 import {
   type AutomationAction,
@@ -176,13 +177,7 @@ class StepBuilder {
       case 'command':
         return action.onFor === undefined
           ? commands.actuate(scope, action.target, action.actionId, action.args ?? {}, env.vars)
-          : commands.holdOn(
-              scope,
-              action.target,
-              action.actionId,
-              action.onFor.seconds * 1000,
-              env.vars,
-            )
+          : commands.holdOn(scope, action.target, action.actionId, action.onFor, env.vars)
       case 'action':
         // awaited: the step takes THAT run's outcome
         return runActionBody(action, {

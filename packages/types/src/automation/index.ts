@@ -385,6 +385,7 @@ export {
   OnForSpecSchema,
   onForActionOf,
 } from './on-for.js'
+export { AREA_UNREAD_LIMIT_MS } from './area-presence.js'
 export type { LoadServiceValues, ServiceChange } from './service-values.js'
 export {
   changeConcerns,

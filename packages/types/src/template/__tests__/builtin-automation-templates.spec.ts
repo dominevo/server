@@ -268,6 +268,23 @@ describe('built-in automation templates', () => {
     expect(out.recipe.actions[0]).not.toHaveProperty('onFor')
   })
 
+  it('Linked trigger: an area and "when it is empty" reach the recipe, and a stored link has neither', () => {
+    const values = linkedTriggerActionValues({
+      targetDeviceId: 4,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 60,
+      onForAreaEmpty: true,
+      sources: [
+        { kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }], zones: ['gate'] },
+      ],
+    })
+    const out = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), values)
+    expect(out.ok).toBe(true)
+    if (!out.ok) return
+    expect(out.recipe.when).toMatchObject({ children: [{ deviceIds: [9], zones: ['gate'] }] })
+    expect(out.recipe.actions[0]).toMatchObject({ onFor: { seconds: 60, whenAreaEmpty: true } })
+  })
+
   it('the motion-light built-in is retired: its instances are flagged, never re-expanded', () => {
     expect(builtinAutomationTemplate('builtin:motion-light')).toBeUndefined()
   })

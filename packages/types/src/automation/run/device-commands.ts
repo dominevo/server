@@ -7,8 +7,23 @@ import {
   type ActionTarget,
   ActionTargetResolver,
 } from '../action-target.js'
+import {
+  AREA_UNREAD_LIMIT_MS,
+  type AreaEnd,
+  AreaPresence,
+  type AreaReading,
+  areaReadingOf,
+  areasOfLeaf,
+  type WatchedArea,
+} from '../area-presence.js'
 import type { TimerHandle } from '../hold.js'
-import { OnForHolds } from '../on-for.js'
+import {
+  ON_FOR_MAX_SECONDS,
+  type OnForHold,
+  OnForHolds,
+  type OnForSpec,
+  type OnForTimers,
+} from '../on-for.js'
 import {
   resolveStepArgs,
   resolveStepArgsWithTemplates,
@@ -17,6 +32,7 @@ import {
 } from '../step-runner.js'
 import { type AutomationHost, type AutomationLog, errorText } from './host.js'
 import type { HubReads } from './hub-reads.js'
+import type { RecipeFacts } from './recipe-facts.js'
 import type { RunLedger } from './run-ledger.js'
 
 type Vars = Record<string, unknown>
@@ -42,11 +58,14 @@ export class DeviceCommands {
   private readonly log: AutomationLog
   private readonly targets: ActionTargetResolver
   readonly holds: OnForHolds<TimerHandle>
+  /** The holds that end when their area is empty, not when a time is up. */
+  private readonly areas: AreaPresence<TimerHandle>
 
   constructor(
     private readonly host: AutomationHost,
     private readonly reads: HubReads,
     ledger: Pick<RunLedger, 'persistHolds'>,
+    private readonly facts: Pick<RecipeFacts, 'eventLeaves' | 'areaWaitMs' | 'longestOnForMs'>,
   ) {
     this.log = host.logger
     const { deviceManager } = host.api
@@ -72,6 +91,41 @@ export class DeviceCommands {
       host.logger,
     )
     this.holds = this.buildHolds(ledger)
+    this.areas = this.buildAreas()
+  }
+
+  dispose(): void {
+    this.areas.dispose()
+    this.holds.dispose()
+  }
+
+  /**
+   * The holds a previous life of this automation left. While a step waits for an empty area they
+   * wait for every area of the tree (the ledger does not say which one started them), from now.
+   * Otherwise none lasts longer than this recipe holds a device: its stored deadline may be the far
+   * one of an area it no longer waits for.
+   */
+  restoreHolds(holds: readonly OnForHold[]): void {
+    const { areaWaitMs, longestOnForMs, eventLeaves } = this.facts
+    if (areaWaitMs === null) {
+      this.holds.restore(holds, longestOnForMs ?? AREA_UNREAD_LIMIT_MS)
+      return
+    }
+    this.holds.restore(holds)
+    const areas = eventLeaves.flatMap(({ leaf }) =>
+      leaf.kind === 'detection' ? areasOfLeaf(leaf) : [],
+    )
+    if (areas.length === 0) return
+    for (const { deviceId } of this.holds.list()) this.areas.watch(deviceId, areas, areaWaitMs)
+  }
+
+  /** The areas of the camera that started this run; none when something else did, or no area limits it. */
+  private startedBy(vars: Vars): readonly WatchedArea[] {
+    const site = this.facts.eventLeaves.find(({ path }) => path === vars['leaf'])
+    const deviceId = vars['deviceId']
+    return site?.leaf.kind === 'detection' && typeof deviceId === 'number'
+      ? areasOfLeaf(site.leaf, [deviceId])
+      : []
   }
 
   /** The registry events that can change who a domain target reaches. */
@@ -122,19 +176,34 @@ export class DeviceCommands {
     })
   }
 
-  /** "On for N": on only if it is off, off again when the time is up. The hold outlives the run. */
+  /**
+   * "On for N": on only if it is off, off again when the time is up, or that long after the area
+   * that started it is empty. The hold outlives the run.
+   */
   async holdOn(
     scope: StepScope,
     target: ActionTarget,
     actionId: string,
-    ms: number,
+    onFor: OnForSpec,
     vars: Vars,
   ): Promise<void> {
+    const ms = onFor.seconds * 1000
+    const areas = onFor.whenAreaEmpty === true ? this.startedBy(vars) : []
     await this.onEachDevice(scope, target, actionId, vars, async (deviceId) => {
-      const outcome = await this.holds.trigger(deviceId, actionId, ms)
-      scope.setArgs({ onForMs: ms, outcome })
+      // started by something without an area while an area holds it: it goes on waiting for that one
+      const untilEmpty =
+        areas.length > 0 || (onFor.whenAreaEmpty === true && this.areas.watching(deviceId))
+      const outcome = await this.holds.trigger(
+        deviceId,
+        actionId,
+        untilEmpty ? await this.longestHoldMs(deviceId) : ms,
+      )
+      if (untilEmpty && this.holds.list().some((hold) => hold.deviceId === deviceId)) {
+        this.areas.watch(deviceId, areas, ms)
+      }
+      scope.setArgs({ onForMs: ms, outcome, ...(untilEmpty ? { whenAreaEmpty: true } : {}) })
       const tags = { tags: { deviceId } }
-      const off = `off in ${ms / 1000} s`
+      const off = `off ${untilEmpty ? `${ms / 1000} s after the area is empty` : `in ${ms / 1000} s`}`
       switch (outcome) {
         case 'turned-on':
           this.log.info(`on-for: turned on, ${off}`, tags)
@@ -160,6 +229,20 @@ export class DeviceCommands {
           throw new Error(`${actionId} cannot be held on for a time`)
       }
     })
+  }
+
+  /** The most a device is held on for while its area is not empty: its own limit, at most a day. */
+  private async longestHoldMs(deviceId: number): Promise<number> {
+    const limit = await this.limitSecondsOf(deviceId).catch(() => null)
+    return Math.min(ON_FOR_MAX_SECONDS, limit ?? ON_FOR_MAX_SECONDS) * 1000
+  }
+
+  private async limitSecondsOf(deviceId: number): Promise<number | null> {
+    const [row] = await this.host.api.deviceManager.listAll.query({
+      deviceIds: [deviceId],
+      projection: 'slim',
+    })
+    return row === undefined ? null : switchRunLimitOf(row.type, row.role).maxSeconds
   }
 
   /** `{{vars.x}}` slots and `{ $var }` values. Substitution only, never evaluation. */
@@ -216,15 +299,62 @@ export class DeviceCommands {
     return out.results
   }
 
+  private timers(): OnForTimers<TimerHandle> {
+    const { clock } = this.host
+    return {
+      set: (fn, ms) => clock.setTimeout(fn, Math.min(ms, MAX_TIMER_MS)),
+      clear: (handle) => clock.clearTimeout(handle),
+      now: () => clock.now(),
+    }
+  }
+
+  /** Who is in the areas a hold waits for, from each camera's own count (area-presence.ts). */
+  private buildAreas(): AreaPresence<TimerHandle> {
+    return new AreaPresence<TimerHandle>({
+      timers: this.timers(),
+      read: (area) => this.readArea(area),
+      held: (deviceId) => this.holds.list().some((hold) => hold.deviceId === deviceId),
+      end: (deviceId, why) => this.endHold(deviceId, why),
+    })
+  }
+
+  private async readArea(area: WatchedArea): Promise<AreaReading> {
+    const { deviceId } = area
+    try {
+      const { zoneAnalytics } = this.host.api
+      const reading = areaReadingOf(
+        area,
+        await zoneAnalytics.getCurrentSnapshot.query({ deviceId }),
+      )
+      if (reading.kind !== 'empty') return reading
+      // an offline camera keeps its last count: what it does not see is not an empty area
+      const online = await this.reads.field(deviceId, 'device-status', 'online')
+      return online.ok && online.value === false ? { kind: 'unknown' } : reading
+    } catch (error: unknown) {
+      this.log.debug('on-for: who is in the area could not be read — not taken as empty', {
+        tags: { deviceId },
+        error: errorText(error),
+      })
+      return { kind: 'unknown' }
+    }
+  }
+
+  private endHold(deviceId: number, why: AreaEnd): void {
+    const tags = { tags: { deviceId } }
+    if (why === 'empty') this.log.info('on-for: the area is empty — off', tags)
+    else {
+      this.log.warn(
+        'on-for: nothing has been known about the area for too long — off, so it is not left on',
+        tags,
+      )
+    }
+    this.holds.endNow(deviceId)
+  }
+
   /** The devices this automation turned on and owes an off (on-for.ts). They outlive every run. */
   private buildHolds(ledger: Pick<RunLedger, 'persistHolds'>): OnForHolds<TimerHandle> {
-    const { clock, api } = this.host
     return new OnForHolds<TimerHandle>({
-      timers: {
-        set: (fn, ms) => clock.setTimeout(fn, Math.min(ms, MAX_TIMER_MS)),
-        clear: (handle) => clock.clearTimeout(handle),
-        now: () => clock.now(),
-      },
+      timers: this.timers(),
       readOn: async (deviceId, action) => {
         const read = await this.reads.field(deviceId, action.cap, action.fieldPath)
         return read.ok && typeof read.value === 'boolean' ? read.value : null
@@ -236,13 +366,7 @@ export class DeviceCommands {
       },
       persist: (holds) => ledger.persistHolds(holds),
       // a hold never outlasts what the device may be kept on for: cut at arming, stored holds too
-      limitSecondsOf: async (deviceId) => {
-        const [row] = await api.deviceManager.listAll.query({
-          deviceIds: [deviceId],
-          projection: 'slim',
-        })
-        return row === undefined ? null : switchRunLimitOf(row.type, row.role).maxSeconds
-      },
+      limitSecondsOf: (deviceId) => this.limitSecondsOf(deviceId),
       onLimitUnknown: (deviceId) =>
         this.log.warn('on-for: the device limit could not be read — the hold is kept as asked', {
           tags: { deviceId },

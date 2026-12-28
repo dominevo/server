@@ -76,6 +76,12 @@ export const LinkedTriggerDetectionSourceSchema = z.object({
   kind: z.literal('detection'),
   deviceIds: z.array(deviceId).min(1),
   subjects: z.array(DetectionSubjectSchema).min(1),
+  /**
+   * Only what entered one of these areas (zone ids); absent is the whole picture. A zone id
+   * belongs to one camera, so a source with areas names the cameras that have them. An area that
+   * was deleted matches nothing: the source stops, it never widens.
+   */
+  zones: z.array(z.string().min(1)).min(1).optional(),
 })
 
 /**
@@ -102,6 +108,8 @@ export type LinkedTriggerAction = z.infer<typeof LinkedTriggerActionSchema>
 
 /** The template input keys of the optional duration and condition. */
 export const LINKED_TRIGGER_ON_FOR_INPUT = 'onFor'
+/** Whether the time counts from when the area is empty, not from the event (planning#1710). */
+export const LINKED_TRIGGER_AREA_EMPTY_INPUT = 'onForAreaEmpty'
 export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
 /** The retired inputs the condition replaced (D1144): read only by the migration. */
 const LEGACY_WINDOW_INPUT = 'active'
@@ -254,6 +262,8 @@ export const LinkedTriggerActionParamsSchema = z
     action: TemplateActionValueSchema,
     /** With `switch.on`: on only if it is off, and off again after this long. */
     onForSeconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS).optional(),
+    /** With a time and a source limited to areas: the time counts from when the area is empty. */
+    onForAreaEmpty: z.literal(true).optional(),
     /** Only while this condition tree holds; absent is always active. */
     condition: TemplateConditionValueSchema.optional(),
     sources: z.array(LinkedTriggerSourceSchema).min(1).max(LINKED_TRIGGER_SOURCES_MAX),
@@ -289,6 +299,13 @@ export const LinkedTriggerActionParamsSchema = z
         path: ['onForSeconds'],
       })
     }
+    if (params.onForAreaEmpty === true && params.onForSeconds === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'waiting for an empty area needs a time',
+        path: ['onForAreaEmpty'],
+      })
+    }
   })
 /**
  * The recursive condition schema takes `unknown` in, so `z.input` would type
@@ -311,6 +328,7 @@ export function linkedTriggerActionValues(params: LinkedTriggerActionParams): Te
     ...(parsed.onForSeconds === undefined
       ? {}
       : { [LINKED_TRIGGER_ON_FOR_INPUT]: parsed.onForSeconds }),
+    ...(parsed.onForAreaEmpty === undefined ? {} : { [LINKED_TRIGGER_AREA_EMPTY_INPUT]: true }),
     ...(parsed.condition === undefined
       ? {}
       : { [LINKED_TRIGGER_CONDITION_INPUT]: parsed.condition }),
@@ -334,6 +352,8 @@ export function linkedTriggerActionParamsOf(
     ...(values[LINKED_TRIGGER_ON_FOR_INPUT] === undefined
       ? {}
       : { onForSeconds: values[LINKED_TRIGGER_ON_FOR_INPUT] }),
+    // off is the same as absent
+    ...(values[LINKED_TRIGGER_AREA_EMPTY_INPUT] === true ? { onForAreaEmpty: true } : {}),
     ...(values[LINKED_TRIGGER_CONDITION_INPUT] === undefined
       ? {}
       : { condition: values[LINKED_TRIGGER_CONDITION_INPUT] }),

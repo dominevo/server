@@ -358,4 +358,42 @@ describe('the generic action form (planning#1084)', () => {
       }),
     ).toThrow(/can be held for a time/)
   })
+
+  it('a camera limited to areas, off again when they are empty, reads back as written', () => {
+    const params = {
+      targetDeviceId: 1,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 30,
+      onForAreaEmpty: true as const,
+      sources: [
+        {
+          kind: 'detection' as const,
+          deviceIds: [9],
+          subjects: [{ macro: 'person' as const }],
+          zones: ['gate'],
+        },
+      ],
+    }
+    const values = linkedTriggerActionValues(params)
+    expect(linkedTriggerActionParamsOf(values)).toEqual(params)
+    // a template form stores "off" as false: the same as no choice
+    const off = linkedTriggerActionParamsOf({ ...values, onForAreaEmpty: false })
+    expect(off).not.toBeNull()
+    expect(off).not.toHaveProperty('onForAreaEmpty')
+  })
+
+  it('waiting for the empty area needs a time, and an area list is never empty', () => {
+    const base = { targetDeviceId: 1, action: { actionId: 'switch.on' } }
+    expect(() => linkedTriggerActionValues({ ...base, sources, onForAreaEmpty: true })).toThrow(
+      /needs a time/,
+    )
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        sources: [
+          { kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }], zones: [] },
+        ],
+      }),
+    ).toThrow()
+  })
 })

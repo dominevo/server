@@ -3486,7 +3486,22 @@
       "stateNone": "Questo dispositivo non segnala nulla da cui far partire un collegamento.",
       "stateUnread": "Impossibile leggere che cosa segnala questo dispositivo.",
       "followEachOther": "Questi due dispositivi si seguono a vicenda: si fermano appena sono nello stesso stato.",
-      "endlessLoop": "Questi collegamenti si accenderebbero e spegnerebbero a vicenda per sempre: {{names}}. Cambia che cosa fa uno di loro."
+      "endlessLoop": "Questi collegamenti si accenderebbero e spegnerebbero a vicenda per sempre: {{names}}. Cambia che cosa fa uno di loro.",
+      "areasLabel": "Aree dell'immagine",
+      "areasWhole": "Nessuna scelta: vale tutta l'immagine.",
+      "areasNone": "Su questa telecamera non è disegnata nessuna area: vale tutta l'immagine.",
+      "areasDraw": "Disegna le aree nella pagina della telecamera",
+      "areasLoading": "Lettura delle aree…",
+      "areasUnread": "Impossibile leggere le aree di questa telecamera.",
+      "areaDeleted": "Area eliminata",
+      "areaGone": "La sua area è stata eliminata: il collegamento non parte più da questa telecamera.",
+      "areaGoneSome": "Una delle sue aree è stata eliminata.",
+      "areaGoneHint": "L'area è stata eliminata, quindi il collegamento non parte. Scegli un'altra area, oppure toglila per usare tutta l'immagine.",
+      "areaGoneSomeHint": "Una delle aree è stata eliminata. Il collegamento parte ancora dalle altre.",
+      "inAreas": "in {{areas}}",
+      "heldForArea": "si spegne {{time}} dopo che l'area è vuota",
+      "areaEmpty": "Conta il tempo da quando l'area è vuota",
+      "areaEmptyHint": "Resta acceso finché ciò che rileva è ancora nell'area e si spegne dopo questo tempo da quando l'area è vuota. Se la telecamera non sa dirlo per {{unread}}, si spegne comunque. Non resta mai acceso più di {{max}}."
     },
     "usedBy": {
       "section": "Usato da",

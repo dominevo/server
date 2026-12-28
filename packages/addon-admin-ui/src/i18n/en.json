@@ -3407,7 +3407,22 @@
       "stateNone": "This device reports nothing a link can start from.",
       "stateUnread": "Could not read what this device reports.",
       "followEachOther": "These two devices follow each other: they stop as soon as both are in the same state.",
-      "endlessLoop": "These links would switch each other on and off for ever: {{names}}. Change what one of them does."
+      "endlessLoop": "These links would switch each other on and off for ever: {{names}}. Change what one of them does.",
+      "areasLabel": "Areas of the picture",
+      "areasWhole": "None picked: the whole picture counts.",
+      "areasNone": "No area is drawn on this camera: the whole picture counts.",
+      "areasDraw": "Draw areas on the camera's page",
+      "areasLoading": "Reading the areas…",
+      "areasUnread": "The areas of this camera could not be read.",
+      "areaDeleted": "Deleted area",
+      "areaGone": "Its area was deleted: this link no longer starts from this camera.",
+      "areaGoneSome": "One of its areas was deleted.",
+      "areaGoneHint": "The area was deleted, so this link does not start. Pick another area, or take it out to use the whole picture.",
+      "areaGoneSomeHint": "One of the areas was deleted. The link still starts from the others.",
+      "inAreas": "in {{areas}}",
+      "heldForArea": "off again {{time}} after the area is empty",
+      "areaEmpty": "Count the time from when the area is empty",
+      "areaEmptyHint": "Stays on while what it detects is still in the area, and goes off this long after the area is empty. If the camera cannot tell for {{unread}}, it goes off anyway. It is never on for longer than {{max}}."
     },
     "usedBy": {
       "section": "Used by",
