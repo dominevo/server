@@ -1417,7 +1417,7 @@
       "tone": "muted",
       "animation": "none",
       "glyph": "presence.phone",
-      "icon": "power",
+      "icon": "smartphone",
       "iconOverridden": false,
       "name": "Dev",
       "stateText": {
