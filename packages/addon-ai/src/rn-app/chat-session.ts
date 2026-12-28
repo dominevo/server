@@ -22,6 +22,7 @@ import {
   canRedo,
   cardOf,
   EMPTY_CHAT,
+  type PastExchange,
   reduceChat,
   turnsToAsk,
 } from './chat-model.js'
@@ -63,7 +64,9 @@ export interface ChatSession {
   readonly stop: () => void
   /** Another chat. An answer being written is stopped. */
   readonly renew: () => void
-  /** The app goes: the run is stopped and nothing is kept, the typed text included. */
+  /** One of the chats kept, to go on with. An answer being written is stopped. */
+  readonly open: (exchanges: readonly PastExchange[]) => void
+  /** The app goes: the run is stopped and nothing stays on the screen, the typed text included. */
   readonly leave: () => void
 }
 
@@ -242,6 +245,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     answerCard: (token, confirm) => void answerCard(token, confirm),
     stop: () => drop({ type: 'stopped' }),
     renew: () => drop({ type: 'renewed' }),
+    open: (exchanges) => drop({ type: 'opened', exchanges }),
     leave: () => {
       drop({ type: 'renewed' })
       apply({ type: 'typed', text: '' })

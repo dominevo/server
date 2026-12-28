@@ -3,7 +3,15 @@ import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { useContext, useMemo } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { DeviceRow, Figure, HomeLook, HomeResult } from './home-looks.js'
-import { deviceDetail, homeTable, kindIcon, shownFigures, unreadLine } from './home-words.js'
+import {
+  deviceDetail,
+  homeTable,
+  kindIcon,
+  noPictureWords,
+  shownFigures,
+  takenText,
+  unreadLine,
+} from './home-words.js'
 import { StatTile, useDateLocale } from './kit-parts.js'
 import { safeHref } from './markup/href.js'
 import { SMALL_TEXT } from './markup/look.js'
@@ -88,6 +96,32 @@ function Table({
   return <TableBox table={table} />
 }
 
+/** The pictures were never kept, and a new one would be of another moment. */
+function PastPictures({
+  cameras,
+}: {
+  readonly cameras: Extract<HomeResult, { type: 'past-pictures' }>['cameras']
+}): React.JSX.Element {
+  const text = useChatText()
+  const locale = useDateLocale()
+  const detail = ({ picture, takenAt, why }: (typeof cameras)[number]): string => {
+    if (picture === 'none') return noPictureWords(text, why)
+    const taken = takenAt === null ? '' : `${takenText(takenAt, locale)} · `
+    return `${taken}${text('chat.camera.past')}`
+  }
+  return (
+    <RowCard
+      testID="chat-past-pictures"
+      rows={cameras.map((camera) => ({
+        id: String(camera.deviceId),
+        icon: kindIcon('camera'),
+        title: camera.name,
+        detail: detail(camera),
+      }))}
+    />
+  )
+}
+
 function Block({ block }: { readonly block: HomeResult }): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
@@ -100,6 +134,8 @@ function Block({ block }: { readonly block: HomeResult }): React.JSX.Element {
       return <Table block={block} />
     case 'pictures':
       return <CameraPictures block={block} />
+    case 'past-pictures':
+      return <PastPictures cameras={block.cameras} />
     case 'unknown':
       return (
         <Text
@@ -127,9 +163,14 @@ export function HomeResultView({ look }: { readonly look: HomeLook }): React.JSX
       {block === null ? null : <Block block={block} />}
       {more > 0 ? (
         <Text testID="chat-result-more" style={muted}>
-          {text(block?.type === 'pictures' ? 'chat.camera.more' : 'chat.result.more', {
-            count: more,
-          })}
+          {text(
+            block?.type === 'pictures' || block?.type === 'past-pictures'
+              ? 'chat.camera.more'
+              : 'chat.result.more',
+            {
+              count: more,
+            },
+          )}
         </Text>
       ) : null}
       {unread === null ? null : (
@@ -159,7 +200,7 @@ export function HomeResultView({ look }: { readonly look: HomeLook }): React.JSX
 
 /** A table and the pictures of the cameras stand above the words, the rest under them. */
 export const isAbove = ({ block }: HomeLook): boolean =>
-  block?.type === 'table' || block?.type === 'pictures'
+  block?.type === 'table' || block?.type === 'pictures' || block?.type === 'past-pictures'
 
 const styles = StyleSheet.create({
   result: {

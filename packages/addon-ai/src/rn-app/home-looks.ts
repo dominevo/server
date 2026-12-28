@@ -51,6 +51,8 @@ export type HomeResult =
       readonly rows: readonly (readonly HomeCell[])[]
     }
   | { readonly type: 'pictures'; readonly cameras: readonly CameraPicture[] }
+  /** Of a chat opened again: the hub shows only what a camera sees now, so none of these can be shown. */
+  | { readonly type: 'past-pictures'; readonly cameras: readonly CameraPicture[] }
   /** Of a hub newer than this app. */
   | { readonly type: 'unknown' }
 
@@ -90,12 +92,20 @@ export type HomeProposal =
   | { readonly kind: 'none'; readonly reason: Word; readonly about: string | null }
   /** Of a hub newer than this app: nothing to say yes to. */
   | { readonly kind: 'unknown' }
+  /** Of a chat opened again: it carries no token, so nothing can run it. `ending: null` = no answer was given. */
+  | { readonly kind: 'past'; readonly change: HomeChange; readonly ending: ChangeEnding | null }
 
 /** How a change ended, as the hub says it. */
 export interface ChangeResult {
   readonly end: HomeChangeEnd
   readonly atMs: number | null
   readonly failed: readonly { readonly name: string; readonly reason: Word }[]
+}
+
+/** `maybe`: the hub knows it no more, after an answer that may have reached it. */
+export interface ChangeEnding {
+  readonly result: ChangeResult
+  readonly maybe: boolean
 }
 
 export interface HomeLook {
@@ -132,17 +142,17 @@ export interface HomeLooks {
   readonly consent: HomeDestination | null
 }
 
-function field(value: unknown, name: string): unknown {
+export function field(value: unknown, name: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined
 }
-const textOf = (value: unknown): string | null => (typeof value === 'string' ? value : null)
-const numberOf = (value: unknown): number | null =>
+export const textOf = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+export const numberOf = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
 const isCell = (value: unknown): value is HomeCell =>
   value === null || typeof value === 'string' || numberOf(value) !== null
 
 /** Every item read, or `null` when one cannot be: half a list would be read as the whole of it. */
-function listOf<T>(value: unknown, read: (item: unknown) => T | null): readonly T[] | null {
+export function listOf<T>(value: unknown, read: (item: unknown) => T | null): readonly T[] | null {
   if (!Array.isArray(value)) return null
   const items: T[] = []
   for (const item of value) {
@@ -216,6 +226,18 @@ function readDoes(value: unknown): HomeChange['does'] | undefined {
   return steps === null || more === null ? undefined : { steps, more }
 }
 
+/** `null`: not read whole. */
+export function readChange(value: unknown): HomeChange | null {
+  const action = field(value, 'action')
+  const targets = listOf(field(value, 'targets'), readTarget)
+  const asked = field(value, 'value')
+  const amount = readReading(asked)
+  const does = readDoes(field(value, 'does'))
+  if (!isAction(action) || targets === null || targets.length === 0) return null
+  if ((amount === null && asked !== null) || does === undefined) return null
+  return { action, value: amount, targets, unseen: field(value, 'unseen') === true, does }
+}
+
 /** A card is drawn only from a change read whole: a yes to half of it would be a yes to something else. */
 function readProposal(value: unknown): HomeProposal | null {
   if (value === null || value === undefined) return null
@@ -227,22 +249,9 @@ function readProposal(value: unknown): HomeProposal | null {
   }
   const token = textOf(field(value, 'token'))
   const expiresInMs = numberOf(field(value, 'expiresInMs'))
-  const change = field(value, 'change')
-  const action = field(change, 'action')
-  const targets = listOf(field(change, 'targets'), readTarget)
-  const asked = field(change, 'value')
-  const amount = readReading(asked)
-  const whole = targets !== null && targets.length > 0 && (amount !== null || asked === null)
-  const does = readDoes(field(change, 'does'))
-  if (token === null || expiresInMs === null || !isAction(action) || !whole) return UNREADABLE
-  if (does === undefined) return UNREADABLE
-  const unseen = field(change, 'unseen') === true
-  return {
-    kind: 'change',
-    token,
-    expiresInMs,
-    change: { action, value: amount, targets, unseen, does },
-  }
+  const change = readChange(field(value, 'change'))
+  if (token === null || expiresInMs === null || change === null) return UNREADABLE
+  return { kind: 'change', token, expiresInMs, change }
 }
 
 /** `null`: the hub's word was not understood, so nothing is known of the change. */
@@ -304,6 +313,10 @@ function readBlock(value: unknown): HomeResult | null {
       const cameras = listOf(field(value, 'cameras'), readCamera)
       return cameras === null ? UNKNOWN : { type: 'pictures', cameras }
     }
+    case 'past-pictures': {
+      const cameras = listOf(field(value, 'cameras'), readCamera)
+      return cameras === null ? UNKNOWN : { type: 'past-pictures', cameras }
+    }
     default:
       return UNKNOWN
   }
@@ -331,7 +344,7 @@ function readUnread(value: unknown): Unread | null {
 const isState = (value: unknown): value is HomeLook['state'] =>
   value === 'looking' || value === 'done' || value === 'refused' || value === 'failed'
 
-function readLook(value: unknown): HomeLook | null {
+export function readLook(value: unknown): HomeLook | null {
   const id = textOf(field(value, 'id'))
   const name = textOf(field(value, 'function'))
   const state = field(value, 'state')

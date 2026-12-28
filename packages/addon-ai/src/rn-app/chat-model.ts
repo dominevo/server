@@ -19,7 +19,7 @@ import type {
   AiReach,
 } from '@dominevo/viewer-kit'
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
-import type { ChangeResult, HomeLook } from './home-looks.js'
+import type { ChangeEnding, ChangeResult, HomeLook } from './home-looks.js'
 
 /** An end that may come without a word. */
 export type KeptEnd =
@@ -75,13 +75,14 @@ export type CardState =
       readonly unheard: boolean
     }
   | { readonly kind: 'answering'; readonly confirm: boolean; readonly before: CardState }
-  /** `maybe`: the hub knows it no more, after an answer that may have reached it. */
-  | { readonly kind: 'ended'; readonly result: ChangeResult; readonly maybe: boolean }
+  | ({ readonly kind: 'ended' } & ChangeEnding)
 
 /** A message of the person and the answer to it. */
 export interface Exchange {
   readonly id: number
   readonly question: string
+  /** Epoch ms. */
+  readonly askedAt: number
   readonly answer: Answer
   /** The run its answer came from, or comes from. */
   readonly runId: number
@@ -89,6 +90,11 @@ export interface Exchange {
   readonly looks: readonly HomeLook[]
   /** The cards of the changes proposed in it, by their token. */
   readonly cards: Readonly<Record<string, CardState>>
+}
+
+/** An exchange of a chat opened again: ended, whatever it was. */
+export interface PastExchange extends Pick<Exchange, 'question' | 'askedAt' | 'looks'> {
+  readonly answer: Extract<Answer, { phase: 'ended' }>
 }
 
 /** Why a message is back in the field, or was not sent. */
@@ -159,6 +165,8 @@ export type ChatEvent =
   | { readonly type: 'resumed'; readonly runId: number; readonly now: number }
   | { readonly type: 'stopped' }
   | { readonly type: 'renewed' }
+  /** Another chat, one of those kept. */
+  | { readonly type: 'opened'; readonly exchanges: readonly PastExchange[] }
   | { readonly type: 'asking'; readonly asking: boolean }
   | { readonly type: 'noticed'; readonly notice: ChatNotice }
 
@@ -335,6 +343,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
       const exchange: Exchange = {
         id: state.nextId,
         question,
+        askedAt: event.now,
         answer: { phase: 'waiting', since: event.now },
         runId: state.nextId + 1,
         looks: [],
@@ -419,6 +428,20 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         chatId: state.chatId + 1,
         nextId: state.nextId,
         draft: state.draft,
+      }
+    case 'opened':
+      // One id for the exchange and one for its run, as when it was asked: no event of any run finds it.
+      return {
+        ...EMPTY_CHAT,
+        chatId: state.chatId + 1,
+        nextId: state.nextId + 2 * event.exchanges.length,
+        draft: state.draft,
+        exchanges: event.exchanges.map((exchange, index) => ({
+          ...exchange,
+          id: state.nextId + 2 * index,
+          runId: state.nextId + 2 * index + 1,
+          cards: {},
+        })),
       }
     case 'asking':
       return state.asking === event.asking ? state : { ...state, asking: event.asking }

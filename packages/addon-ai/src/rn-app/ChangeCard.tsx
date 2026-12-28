@@ -6,8 +6,8 @@ import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { CardState } from './chat-model.js'
-import type { HomeChange } from './home-looks.js'
-import { type CardTone, cardEnding, cardWords } from './home-words.js'
+import type { ChangeEnding, HomeChange } from './home-looks.js'
+import { type CardEnding, type CardTone, cardEnding, cardWords } from './home-words.js'
 import { Button, useDateLocale } from './kit-parts.js'
 import { SMALL_TEXT } from './markup/look.js'
 import { ICON, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
@@ -26,9 +26,15 @@ function useOver(until: number | null): boolean {
   return until !== null && over === until
 }
 
+/** Of a chat opened again: how it ended, `null` when nobody answered. It takes no answer. */
+export interface PastCard {
+  readonly kind: 'past'
+  readonly ending: ChangeEnding | null
+}
+
 export interface ChangeCardProps {
   readonly change: HomeChange
-  readonly card: CardState
+  readonly card: CardState | PastCard
   readonly onAnswer: (confirm: boolean) => void
 }
 
@@ -39,8 +45,13 @@ export function ChangeCard({ change, card, onAnswer }: ChangeCardProps): React.J
   // After a yes that was not heard the hub is asked how it went, however late.
   const over = useOver(card.kind === 'waiting' && !card.unheard ? card.until : null)
   const { icon, title, detail } = cardWords(text, change, locale)
-  const ended = card.kind === 'ended' ? card : over ? EXPIRED : null
-  const ending = ended === null ? null : cardEnding(text, ended, locale)
+  const ended =
+    card.kind === 'ended' ? card : card.kind === 'past' ? card.ending : over ? EXPIRED : null
+  const unanswered: CardEnding | null =
+    card.kind === 'past'
+      ? { tone: 'quiet', icon: 'clock', words: text('chat.change.end.past') }
+      : null
+  const ending = ended === null ? unanswered : cardEnding(text, ended, locale)
   const unheard = card.kind === 'waiting' && card.unheard
   const busy = card.kind === 'answering' ? card.confirm : null
   const tones: Readonly<Record<CardTone, string>> = {

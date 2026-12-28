@@ -27,6 +27,8 @@ import { useStable } from './use-stable.js'
 /** After this long without a word, say why it takes time. */
 const SLOW_MS = 3_000
 
+const takesNoAnswer = (): void => undefined
+
 export interface AnswerProps {
   readonly answer: ChatAnswer
   /** What was looked at in the home for it. */
@@ -187,6 +189,17 @@ export function Answer(props: AnswerProps): React.JSX.Element {
           <HomeResultView key={look.id} look={look} />
         ))}
       {proposed.map(({ id, proposal }) => {
+        if (proposal?.kind === 'past') {
+          const { change, ending } = proposal
+          return (
+            <ChangeCard
+              key={id}
+              change={change}
+              card={{ kind: 'past', ending }}
+              onAnswer={takesNoAnswer}
+            />
+          )
+        }
         if (proposal?.kind !== 'change')
           return (
             <Text
