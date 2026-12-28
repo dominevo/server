@@ -11,7 +11,7 @@ import {
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useSyncExternalStore } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
@@ -38,9 +38,13 @@ const caps = vi.hoisted((): { current: ReadonlyMap<number, readonly string[]> | 
 }))
 const stored = vi.hoisted((): { current: readonly unknown[] } => ({ current: [] }))
 /** The answer of the hub for every link there is; the page's own links are always read here. */
-const everyLink = vi.hoisted((): { status: 'success' | 'pending' | 'error' } => ({
-  status: 'success',
-}))
+const everyLink = vi.hoisted(
+  (): { status: 'success' | 'pending' | 'error'; readonly drawn: Set<() => void> } => ({
+    status: 'success',
+    drawn: new Set(),
+  }),
+)
+const refetch = vi.fn(async () => undefined)
 const create = vi.fn(async (_input: { block: { code: string } }) => ({}))
 const update = vi.fn(async (_input: { block: { code: string } }) => ({ block: { updatedAt: 9 } }))
 
@@ -51,15 +55,23 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceStateGetCapSlice: () => ({ status: 'pending', data: undefined }),
     useDeviceManagerListAreas: () => ({ data: [] }),
     useCoreBlocksGetTraces: () => ({ data: { traces: [], lastError: null }, error: null }),
-    useCoreBlocksListTemplateInstances: ({ deviceId }: { deviceId?: number }) => ({
-      status: deviceId === undefined ? everyLink.status : 'success',
-      error: deviceId === undefined && everyLink.status === 'error' ? { message: 'refused' } : null,
-      data:
-        deviceId === undefined && everyLink.status !== 'success'
-          ? undefined
-          : { instances: stored.current },
-      refetch: vi.fn(async () => undefined),
-    }),
+    useCoreBlocksListTemplateInstances: ({ deviceId }: { deviceId?: number }) => {
+      const every = useSyncExternalStore(
+        (draw) => {
+          everyLink.drawn.add(draw)
+          return () => everyLink.drawn.delete(draw)
+        },
+        () => everyLink.status,
+      )
+      const status = deviceId === undefined ? every : 'success'
+      return {
+        status,
+        error: status === 'error' ? { message: 'refused' } : null,
+        data: status === 'success' ? { instances: stored.current } : undefined,
+        isFetching: false,
+        refetch,
+      }
+    },
     useCoreBlocksCreate: () => ({ mutateAsync: create }),
     useCoreBlocksUpdate: () => ({ mutateAsync: update }),
     useCoreBlocksDelete: () => ({ mutateAsync: vi.fn() }),
@@ -355,5 +367,36 @@ describe('a link that starts from a two-state reading', () => {
       cleanup()
       window.history.replaceState(null, '', '/')
     }
+  })
+
+  it('after a failed read it can be tried again, and what was picked is kept', async () => {
+    everyLink.status = 'error'
+    show(device(LAMP, 'Lamp'))
+    addFrom(/Plug/)
+    fireEvent.click(screen.getByText('When Plug turns on'))
+    refetch.mockClear()
+    refetch.mockImplementationOnce(async () => {
+      everyLink.status = 'success'
+      for (const draw of everyLink.drawn) draw()
+    })
+    fireEvent.click(dialog().getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByTestId('trigger-unchecked')).toBeNull())
+    expect(dialog().getByRole('option', { selected: true }).textContent).toBe('When Plug turns on')
+    expect(save()).toHaveProperty('disabled', false)
+  })
+
+  it('says of a pair that toggles that the pause ends with nothing sent', () => {
+    stored.current = [
+      instance('back', {
+        targetDeviceId: PLUG,
+        action: { actionId: 'switch.toggle' },
+        sources: [becomes(LAMP, 'switch', 'on', true)],
+      }),
+    ]
+    show(device(LAMP, 'Lamp'))
+    addFrom(/Plug/)
+    fireEvent.click(screen.getByText('When Plug turns on'))
+    expect(screen.getByTestId('trigger-follow').textContent).toContain('does nothing when')
   })
 })

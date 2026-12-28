@@ -1,11 +1,13 @@
 import type { LinkedTriggerActionParams } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { endlessLoopOf, followEachOther } from '../link-loops'
+import { endlessLoopOf, followersOf } from '../link-loops'
 
 const PLUG = 1
 const LAMP = 2
 const FAN = 3
 
+const followEachOther = (...args: Parameters<typeof followersOf>): boolean =>
+  followersOf(...args).length > 0
 const link = (
   from: number,
   becomes: boolean,
@@ -108,5 +110,18 @@ describe('links that switch each other', () => {
       ],
     }
     expect(followEachOther(seen, [link(LAMP, true, PLUG, 'switch.on')])).toBe(false)
+  })
+
+  it('two devices that switch each other off do not follow each other', () => {
+    const interlock = [link(PLUG, true, LAMP, 'switch.off'), link(LAMP, true, PLUG, 'switch.off')]
+    const [first, second] = interlock
+    expect(first !== undefined && second !== undefined && followEachOther(first, [second])).toBe(
+      false,
+    )
+    expect(
+      followEachOther(link(PLUG, true, LAMP, 'switch.toggle'), [
+        link(LAMP, true, PLUG, 'switch.on'),
+      ]),
+    ).toBe(true)
   })
 })

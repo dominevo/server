@@ -157,19 +157,24 @@ export function canCloseCircle(link: LinkedTriggerActionParams): boolean {
   return link.sources.flatMap(sourceNode).length > 0 && causedBy(link).may.size > 0
 }
 
-/** Whether a change of one of these states, whichever way, can come from what `link` commands. */
+/** Whether what `link` commands can lead to one of these states. */
 function changes(
   link: LinkedTriggerActionParams,
   sources: readonly LinkedTriggerSource[],
 ): boolean {
   const { may } = causedBy(link)
-  return sources.flatMap(sourceNode).some((state) => may.has(state) || may.has(oppositeOf(state)))
+  return sources.flatMap(sourceNode).some((state) => may.has(state))
 }
 
-/** Whether `link` and another one each change the state that starts the other. */
-export function followEachOther(
+/** The links of `others` that lead to the state that starts `link`, and start from one it leads to. */
+export function followersOf(
   link: LinkedTriggerActionParams,
   others: readonly LinkedTriggerActionParams[],
-): boolean {
-  return others.some((other) => changes(link, other.sources) && changes(other, link.sources))
+): readonly LinkedTriggerActionParams[] {
+  return others.filter((other) => changes(link, other.sources) && changes(other, link.sources))
+}
+
+/** Whether `link` leads to no state of its own: the engine does not make up for it after a pause. */
+export function isToggle({ action }: LinkedTriggerActionParams): boolean {
+  return actionEffect(action.actionId, action.args) === null
 }

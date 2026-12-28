@@ -109,8 +109,8 @@ export interface TriggerDialogResult extends TriggerConditions {
 /** What a link does together with the links that exist already. */
 export type LinkTogether =
   | { readonly kind: 'apart' }
-  /** The two devices follow each other; the engine pauses the link if they start to swing. */
-  | { readonly kind: 'follow' }
+  /** The two devices start each other; the engine pauses the link if they start to swing. */
+  | { readonly kind: 'follow'; readonly toggles: boolean }
   /** These devices would switch each other for ever: such a link is not saved. */
   | { readonly kind: 'endless'; readonly names: readonly string[] }
   /** Whether it closes a circle is not known: the other links are not read, or could not be. Not saved. */
@@ -133,6 +133,8 @@ export interface TriggerDialogProps {
     result: TriggerDialogResult,
     opened: TemplateInstance | null,
   ) => LinkTogether
+  /** Read the other links again, after they could not be. */
+  readonly onReadLinksAgain: () => void
   /** Null: a new trigger. */
   readonly initial: TriggerDialogInitial | null
   readonly busy: boolean
@@ -155,6 +157,7 @@ export function TriggerDialog({
   kindsOf,
   targetOf,
   togetherOf,
+  onReadLinksAgain,
   initial,
   busy,
   onSave,
@@ -397,7 +400,9 @@ export function TriggerDialog({
                 )}
                 {together.kind === 'follow' && (
                   <p className="text-xs text-foreground-subtle" data-testid="trigger-follow">
-                    {t('customize.triggers.followEachOther')}
+                    {t(
+                      `customize.triggers.${together.toggles ? 'toggleEachOther' : 'followEachOther'}`,
+                    )}
                   </p>
                 )}
                 <p className="text-xs font-medium text-foreground">
@@ -436,13 +441,20 @@ export function TriggerDialog({
             </p>
           )}
           {together.kind === 'unchecked' && (
-            <p
-              role={together.failed ? 'alert' : 'status'}
-              className={`mr-auto text-xs ${together.failed ? 'text-danger' : 'text-foreground-subtle'}`}
-              data-testid="trigger-unchecked"
-            >
-              {t(`customize.triggers.circle${together.failed ? 'Failed' : 'Pending'}`)}
-            </p>
+            <div className="mr-auto flex min-w-0 flex-col items-start gap-2">
+              <p
+                role={together.failed ? 'alert' : 'status'}
+                className={`text-xs ${together.failed ? 'text-danger' : 'text-foreground-subtle'}`}
+                data-testid="trigger-unchecked"
+              >
+                {t(`customize.triggers.circle${together.failed ? 'Failed' : 'Pending'}`)}
+              </p>
+              {together.failed && (
+                <Button variant="outline" size="xs" type="button" onClick={onReadLinksAgain}>
+                  {t('customize.triggers.tryAgain')}
+                </Button>
+              )}
+            </div>
           )}
           <Button variant="ghost" type="button" onClick={onClose}>
             {t('common.cancel')}

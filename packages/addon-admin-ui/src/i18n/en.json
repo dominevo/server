@@ -3406,7 +3406,7 @@
       "stateLabel": "What starts this link",
       "stateNone": "This device reports nothing a link can start from.",
       "stateUnread": "Could not read what this device reports.",
-      "followEachOther": "These two devices follow each other, so they end in the same state. If they start switching each other back and forth, this link pauses for a minute and then follows the state its source has at that moment.",
+      "followEachOther": "These two devices start each other. If they begin to switch back and forth, this link pauses for a minute and then follows the state its source has at that moment.",
       "endlessLoop": "These links would switch each other on and off for ever: {{names}}. Change what one of them does.",
       "areasLabel": "Areas of the picture",
       "areasWhole": "None picked: the whole picture counts.",
@@ -3424,7 +3424,9 @@
       "areaEmpty": "Count the time from when the area is empty",
       "areaEmptyHint": "Stays on while what it detects is still in the area, and goes off this long after the area is empty. If the camera cannot tell for {{unread}}, it goes off anyway. It is never on for longer than {{max}}.",
       "circlePending": "Cannot be saved yet: the other links are still being read, to check that this one does not go round in a circle.",
-      "circleFailed": "Cannot be saved: the other links could not be read, so it is not known whether this one would go round in a circle."
+      "circleFailed": "Cannot be saved: the other links could not be read, so it is not known whether this one would go round in a circle.",
+      "toggleEachOther": "These two devices start each other. If they begin to switch back and forth, this link pauses for a minute. A link that toggles does nothing when the pause ends.",
+      "tryAgain": "Try again"
     },
     "usedBy": {
       "section": "Used by",

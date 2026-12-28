@@ -65,7 +65,7 @@ import {
   type TriggerDialogInitial,
   type TriggerDialogResult,
 } from './TriggerDialog'
-import { canCloseCircle, endlessLoopOf, followEachOther } from './link-loops'
+import { canCloseCircle, endlessLoopOf, followersOf, isToggle } from './link-loops'
 import { STATE_CAPS, stateOriginText } from './state-origin-model'
 import {
   EMPTY_DRAFT,
@@ -309,7 +309,9 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
         : editedParams(opened, edited.deviceId, rowSourceKindOf(edited.filter), result)
     if (params === null || !canCloseCircle(params)) return { kind: 'apart' }
     // the page reads its own links apart; a circle may close through a link of another device
-    if (all.status !== 'success') return { kind: 'unchecked', failed: all.status === 'error' }
+    if (all.status !== 'success') {
+      return { kind: 'unchecked', failed: all.status === 'error' && !all.isFetching }
+    }
     const others = working.flatMap((instance) => {
       const other =
         instance.blockId === edited?.blockId ? null : linkedTriggerActionParamsOf(instance.values)
@@ -317,7 +319,10 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     })
     const circle = endlessLoopOf(params, others)
     if (circle.length > 0) return { kind: 'endless', names: circle.map(linkNameOf) }
-    return { kind: followEachOther(params, others) ? 'follow' : 'apart' }
+    const followers = followersOf(params, others)
+    return followers.length === 0
+      ? { kind: 'apart' }
+      : { kind: 'follow', toggles: [params, ...followers].some(isToggle) }
   }
 
   const linkNameOf = (id: number): string => {
@@ -481,6 +486,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
         kindsOf={(id) => (id === device.id ? ownKinds : devices.kindsOf(id))}
         targetOf={targetOf}
         togetherOf={(result, opened) => togetherOf(edited, result, opened)}
+        onReadLinksAgain={() => void all.refetch()}
         initial={
           edited === undefined || editedInstance === undefined
             ? null
