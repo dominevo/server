@@ -6,7 +6,7 @@
  */
 import { getCatalogRegistry, SERVER_NAMESPACE } from '@dominevo/server/system'
 import { CATALOG_LANGS, DeviceType, normalizeSearchText } from '@dominevo/types'
-import { COVER_WORDS, coverWordsOf } from './cover-words.js'
+import { coverWordsOf } from './cover-words.js'
 
 export interface Named {
   readonly name: string
@@ -115,17 +115,6 @@ export const meansEverything = (asked: string): boolean =>
 /** The words that say which one, without "the", "all" and "home". */
 export const tellingWords = (asked: string): readonly string[] => withoutVague(askedWords(asked))
 
-/** The kinds of cover the words mean; `null` = they name none, or two that no cover is at once. */
-export function coverKindsSaid(asked: string): ReadonlySet<string> | null {
-  const said = tellingWords(asked)
-    .map((word) => [...COVER_WORDS].filter(([, known]) => fits(word, known, false) > 0))
-    .map((fitting) => fitting.map(([kind]) => kind))
-    .filter((kinds) => kinds.length > 0)
-  const [first, ...rest] = said
-  const all = (first ?? []).filter((kind) => rest.every((kinds) => kinds.includes(kind)))
-  return all.length > 0 ? new Set(all) : null
-}
-
 /** Without the ending that changes in a plural: "luci" and "luce", "lights" and "light". */
 function stemOf(word: string): string {
   const stem = word.replace(/(?:[aeo]s|en|er|s|n|[aeiou])$/, '')
@@ -152,6 +141,10 @@ function fits(word: string, known: readonly string[], parts: boolean): number {
   )
   return parts && isPart ? PART : 0
 }
+
+/** Whether a word is one of `known`, in one of its endings. */
+export const isWord = (word: string, known: readonly string[]): boolean =>
+  fits(word, known, false) > 0
 
 interface Fit {
   readonly matched: number

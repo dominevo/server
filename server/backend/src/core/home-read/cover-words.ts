@@ -5,7 +5,7 @@ const WINDOW_SHADE =
   'blind shutter roller venetian tapparella serranda persiana veneziana avvolgibile rollladen rollo jalousie'
 
 /** "Tenda" is a curtain and an awning; "tenda da sole" is an awning. */
-export const COVER_WORDS: ReadonlyMap<string, readonly string[]> = new Map(
+const COVER_WORDS: ReadonlyMap<string, readonly string[]> = new Map(
   [
     [DeviceRole.CoverBlind, WINDOW_SHADE] as const,
     [DeviceRole.CoverShutter, WINDOW_SHADE] as const,
@@ -21,6 +21,24 @@ export const COVER_WORDS: ReadonlyMap<string, readonly string[]> = new Map(
 /** For a cover of which nobody said the kind: any of them may be the word for it. */
 const ANY_COVER =
   `${WINDOW_SHADE} curtain awning gate garagedoor tenda portone cancello vorhang tor`.split(' ')
+
+/** What a kind is called to whoever is told about it. */
+const KIND_NAMES: ReadonlyMap<string, string> = new Map<string, string>([
+  [DeviceRole.CoverBlind, 'a blind'],
+  [DeviceRole.CoverShutter, 'a shutter'],
+  [DeviceRole.CoverCurtain, 'a curtain'],
+  [DeviceRole.CoverAwning, 'an awning'],
+  [DeviceRole.CoverGarage, 'a garage door'],
+  [DeviceRole.CoverGate, 'a gate'],
+  [DeviceRole.CoverDoor, 'a door'],
+  [DeviceRole.CoverWindow, 'a window'],
+])
+
+export const coverKindName = (role: string): string => KIND_NAMES.get(role) ?? 'a cover'
+
+/** The kinds that one of their words says. */
+export const coverKindsOf = (isOne: (words: readonly string[]) => boolean): readonly string[] =>
+  [...COVER_WORDS].filter(([, words]) => isOne(words)).map(([kind]) => kind)
 
 /** Whether the role says what kind of cover it is. */
 export const saysCoverKind = (role: string | null | undefined): role is string =>

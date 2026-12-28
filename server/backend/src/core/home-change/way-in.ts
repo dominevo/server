@@ -3,7 +3,6 @@
  * role that says what it moves: then its own name, that of what it belongs to and its room do. Pure.
  */
 import { normalizeSearchText } from '@dominevo/types'
-import { tellingWords } from '../home-read/home-names.js'
 
 const WORDS: ReadonlySet<string> = new Set(
   (
@@ -46,7 +45,3 @@ export const isWayIn = (text: string): boolean =>
 
 /** What a person asks for: "the shutter of the hall" is a shutter, and each device found is judged itself. */
 export const asksForWayIn = (text: string): boolean => wordsOf(text).some(isWayInWord)
-
-/** Nothing but a way in: "the garage doors", and not "the lamp at the door". */
-export const asksOnlyForWayIn = (text: string): boolean =>
-  asksForWayIn(text) && tellingWords(text).every((word) => isWayIn(word))

@@ -518,6 +518,132 @@ describe('a word for a kind of cover', () => {
     }
   })
 
+  it.each([
+    'tutte le tende e le tapparelle',
+    'all the shutters and curtains',
+    'tutte le tapparelle, le tende',
+  ])('%j is every one of both kinds, and names what it left out', async (name) => {
+    const answer = await close(name)
+    const both = ['Est', 'Nord', 'Tapparella studio', 'Tenda bagno', 'Tenda studio']
+    const moved = shown(answer)
+    expect(moved).toEqual(expect.arrayContaining(both))
+    for (const other of ['Motore 1', 'Portone', 'Ovest', 'Tapparella sud', 'cover_garage2']) {
+      expect(moved).not.toContain(other)
+    }
+    expect(answer).toMatchObject({
+      hint: expect.stringContaining('not known what kind of cover it is: Motore 1.'),
+    })
+  })
+
+  it('two kinds of one room are those of that room, on either side of the "and"', async () => {
+    const devices = [
+      cover(61, 'Est', DeviceRole.CoverBlind),
+      cover(63, 'Nord', DeviceRole.CoverCurtain),
+      cover(72, 'Lato', DeviceRole.CoverBlind, 'a-kitchen'),
+      cover(73, 'Alto', DeviceRole.CoverCurtain, 'a-kitchen'),
+    ]
+    for (const name of [
+      'tutte le tende e le tapparelle del soggiorno',
+      'tutte le tende del soggiorno e le tapparelle',
+    ]) {
+      expect(shown(await close(name, devices)).toSorted()).toEqual(['Est', 'Nord'])
+    }
+    const each = await close('le tende del soggiorno e le tapparelle della cucina', devices)
+    expect(shown(each).toSorted()).toEqual(['Lato', 'Nord'])
+  })
+
+  it('says which of two kinds is not there', async () => {
+    const answer = await close('tutte le tende e le tapparelle', [
+      cover(63, 'Nord', DeviceRole.CoverCurtain),
+    ])
+    expect(shown(answer)).toEqual(['Nord'])
+    expect(answer).toMatchObject({
+      hint: expect.stringContaining('Nothing there fits: tapparelle'),
+    })
+  })
+
+  it('an exact name goes before the kind, and is said to be of another one', async () => {
+    const devices = [
+      cover(74, 'Tenda', DeviceRole.CoverShutter),
+      cover(63, 'Nord', DeviceRole.CoverCurtain),
+    ]
+    for (const name of ['tenda', 'la tenda']) {
+      const answer = await close(name, devices)
+      expect(shown(answer)).toEqual(['Tenda'])
+      expect(answer).toMatchObject({
+        hint: expect.stringMatching(/Declared as a shutter: Tenda\..*meant as well: Nord\./),
+      })
+    }
+    expect(shown(await close('tutte le tende', devices))).toEqual(['Nord'])
+  })
+
+  it('a shutter with the exact name is proposed beside a garage door', async () => {
+    const devices = [
+      cover(75, 'Serranda garage', DeviceRole.CoverShutter, 'a-garage'),
+      cover(76, 'Basculante', DeviceRole.CoverGarage, 'a-garage'),
+    ]
+    for (const name of ['Serranda garage', 'la serranda del garage']) {
+      expect(shown(await close(name, devices))).toEqual(['Serranda garage'])
+    }
+  })
+
+  it.each([
+    [DeviceRole.CoverGarage, 'Serranda garage'],
+    [DeviceRole.CoverGate, 'Tenda'],
+    [DeviceRole.CoverDoor, 'Tapparella'],
+    [null, 'Serranda garage'],
+  ])('a way in (%s) stays by hand by its exact name %s', async (role, name) => {
+    const devices = [cover(77, name, role), cover(61, 'Est', DeviceRole.CoverBlind)]
+    expect(await close(name, devices)).toMatchObject({ reason: 'by_hand', about: name })
+  })
+
+  it('an exact name is judged again at the yes', async () => {
+    let role: DeviceRole = DeviceRole.CoverShutter
+    const w = world(
+      {},
+      {
+        ...only([]),
+        devices: async () => [cover(74, 'Tenda', role)],
+        devicesWith: async () => [74],
+      },
+    )
+    const card = cardOf(await w.ann.cover({ position: 100, name: 'tenda' }))
+    role = DeviceRole.CoverGarage
+    await w.ann.answer({ token: card.token, confirm: true })
+    expect(w.ports.made).toEqual([])
+  })
+
+  it('the word for a kind and the name of one that nobody declared mean that one', async () => {
+    const est = cover(78, 'Est', null)
+    const others = [cover(66, 'Motore 1', null), cover(63, 'Nord', DeviceRole.CoverCurtain)]
+    expect(shown(await close('tapparella est', [est, ...others]))).toEqual(['Est'])
+    // Two of that name, a room only, or a name that says another kind: it asks back.
+    const two = [est, cover(79, 'Est cucina', null)]
+    expect(why(await close('tapparella est', two))).toBe('which_one')
+    expect(why(await close('tapparella soggiorno', others))).toBe('which_one')
+    expect(why(await close('tapparella est', [cover(80, 'Tenda est', null)]))).toBe('which_one')
+  })
+
+  it('a match by name of another declared kind says what it is', async () => {
+    const answer = await close('la tenda', [cover(81, 'Tenda sala', DeviceRole.CoverShutter)])
+    expect(shown(answer)).toEqual(['Tenda sala'])
+    expect(answer).toMatchObject({
+      hint: expect.stringContaining('Declared as a shutter: Tenda sala.'),
+    })
+  })
+
+  it('a cover nobody declared is left out by every word for a kind, and named', async () => {
+    const devices = [
+      cover(66, 'Motore 1', null, 'a-kitchen'),
+      cover(61, 'Est', DeviceRole.CoverBlind),
+    ]
+    for (const name of ['tutte le tapparelle', 'le tapparelle', 'all blinds and curtains']) {
+      const answer = await close(name, devices)
+      expect(shown(answer)).toEqual(['Est'])
+      expect(answer).toMatchObject({ hint: expect.stringContaining('Motore 1') })
+    }
+  })
+
   it('a role this person is not told still decides', async () => {
     const told = COVERS.map(({ role: _, ...device }) => device)
     const roles = new Map(COVERS.map(({ id, role }) => [id, role ?? null]))
@@ -538,27 +664,64 @@ describe('a word for a kind of cover', () => {
   })
 })
 
-describe('a way in no device is called like', () => {
-  const none: Partial<HomeReads> = {
-    devices: async () => [device(1, 'Luce tavolo', DeviceType.Light, null)],
-  }
+describe('words for a way in', () => {
+  const lamp = device(1, 'Luce tavolo', DeviceType.Light, null)
+  const garage = (over: Partial<HomeDevice> = {}) =>
+    device(90, 'Basculante', DeviceType.Cover, null, { role: DeviceRole.CoverGarage, ...over })
 
   it.each([
     'garage doors',
     'all the garage doors',
     'le porte del garage',
-    'il cancello',
-  ])('%j is by hand, and not "not found"', async (name) => {
-    for (const reads of [none, {}]) {
+  ])('%j is by hand where there is one, and not "not found"', async (name) => {
+    for (const reads of [{}, { devices: async () => [lamp, garage()] }]) {
       expect(why(await world({}, reads).ann.cover({ position: 100, name }))).toBe('by_hand')
-      expect(why(await world({}, reads).ann.power({ on: true, name }))).toBe('by_hand')
     }
   })
 
-  it('a lamp nobody has is not found, also when a door is in its name', async () => {
-    const answer = await world({}, none).ann.power({ on: true, name: 'faro della porta' })
-    expect(why(answer)).toBe('not_found')
-    expect(answer).toMatchObject({ hint: expect.stringContaining('Luce tavolo') })
+  it('is by hand also for a person who is not told the role', async () => {
+    const told = [lamp, garage({ role: undefined })]
+    const { ports } = world({}, { devices: async () => told })
+    const { ann } = world(
+      {
+        facts: async (ids) =>
+          new Map(
+            [...(await ports.facts(ids))].map(([id, facts]) => [
+              id,
+              id === 90 ? { ...facts, role: DeviceRole.CoverGarage } : facts,
+            ]),
+          ),
+      },
+      { devices: async () => told },
+    )
+    expect(why(await ann.cover({ position: 100, name: 'garage doors' }))).toBe('by_hand')
+  })
+
+  it('is not found where there is none, and names what there is', async () => {
+    const answer = await world({}, { devices: async () => [lamp] }).ann.cover({
+      position: 100,
+      name: 'garage doors',
+    })
+    expect(answer).toMatchObject({
+      reason: 'not_found',
+      hint: expect.stringContaining('Luce tavolo'),
+    })
+  })
+
+  it('a lamp or a temperature asked for so is by hand only when it is one', async () => {
+    const near = [
+      device(9, 'Camera garage', DeviceType.Camera, null),
+      device(91, 'Lato', DeviceType.Cover, 'a-garage', { role: DeviceRole.CoverShutter }),
+    ]
+    for (const devices of [near.slice(0, 1), near.slice(1)]) {
+      const { ann } = world({}, { devices: async () => devices })
+      expect(why(await ann.power({ on: true, name: 'garage' }))).toBe('cannot')
+      expect(why(await ann.temperature({ degrees: 20, name: 'garage' }))).toBe('cannot')
+    }
+    const { ann } = world({}, { devices: async () => [lamp] })
+    expect(why(await ann.power({ on: true, name: 'garage' }))).toBe('not_found')
+    expect(why(await ann.temperature({ degrees: 20, name: 'garage' }))).toBe('not_found')
+    expect(why(await world().ann.power({ on: true, name: 'garage doors' }))).toBe('by_hand')
   })
 })
 

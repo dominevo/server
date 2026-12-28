@@ -1,9 +1,12 @@
 /** Which devices a proposed change means, and why it means none. Reads only what this person sees. */
 import {
+  DeviceType,
   HOME_CHANGE_MAX_TARGETS,
   type HomeNoChangeReason,
   type HomeProposal,
 } from '@dominevo/types'
+import { saysCoverKind } from '../home-read/cover-words.js'
+import { coversSaid, isCalled } from '../home-read/covers-said.js'
 import { sentences } from '../home-read/home-answer.js'
 import {
   devicesFor,
@@ -11,11 +14,17 @@ import {
   knownDevices,
   knownNames,
 } from '../home-read/home-devices.js'
-import { findNamed, saysAll } from '../home-read/home-names.js'
+import { saysAll } from '../home-read/home-names.js'
 import { isByHand } from './change-guards.js'
-import { type CoversMeant, coversMeant } from './covers-meant.js'
+import {
+  byOwnName,
+  type CoversMeant,
+  coversMeant,
+  declaredOtherwise,
+  NONE_BESIDE,
+} from './covers-meant.js'
 import type { ChangeCall, ChangePorts, DeviceFacts, FactsOf } from './ports.js'
-import { asksForWayIn, asksOnlyForWayIn } from './way-in.js'
+import { asksForWayIn } from './way-in.js'
 
 export type NotProposed = Extract<HomeProposal, { status: 'not_proposed' }>
 
@@ -65,16 +74,6 @@ const onlyName = (devices: readonly KnownDevice[]): string | null =>
 const names = (devices: readonly KnownDevice[]): string =>
   knownNames(devices.map(({ name }) => name))
 
-/** The ones that carry the words in their own name; `null` = none does, the words are of its kind or its room. */
-function byOwnName(devices: readonly KnownDevice[], name: string): readonly KnownDevice[] | null {
-  const { best } = findNamed(devices, name, (device) => ({
-    name: device.name,
-    room: null,
-    kindWords: [],
-  }))
-  return best.length > 0 ? best : null
-}
-
 function noneOf(
   asked: readonly KnownDevice[],
   facts: FactsOf,
@@ -88,27 +87,25 @@ function noneOf(
       `There is no ${what} to change there.${byHand.length > 0 ? ` ${BY_HAND}` : ''}`,
     )
   }
-  return byHand.length > 0 || asksOnlyForWayIn(wanted.name)
+  return byHand.length > 0
     ? notProposed('by_hand', BY_HAND, onlyName(byHand))
     : notProposed('cannot', `What has that name is no ${what}: ${names(asked)}.`, onlyName(asked))
 }
 
-const NONE_ASIDE = { unsure: [], otherKind: [], more: [] } as const
-
 /** The devices the words mean, and the ones beside them; a word for a way in alone means none. */
 function meantBy(
-  asked: readonly KnownDevice[],
+  { devices, asks }: Looked,
   facts: FactsOf,
   name: string | undefined,
   of: ChangeOf,
-  every: boolean,
 ): CoversMeant | NotProposed {
-  if (name === undefined || of.wordMeansAll) return { ...NONE_ASIDE, meant: asked }
-  const own = byOwnName(asked, name)
+  if (name === undefined || of.wordMeansAll) return { ...NONE_BESIDE, meant: devices }
+  const named = new Set(asks.flatMap((ask) => byOwnName(devices, ask)))
+  const own = devices.filter((device) => named.has(device))
+  if (!of.covers) return { ...NONE_BESIDE, meant: own.length > 0 ? own : devices }
   // A word for a way in, with no device of that name, means no shutter.
-  if (own === null && asksForWayIn(name)) return notProposed('by_hand', BY_HAND)
-  if (!of.covers) return { ...NONE_ASIDE, meant: own ?? asked }
-  const covers = coversMeant(asked, own ?? [], facts, name, every)
+  if (own.length === 0 && asksForWayIn(name)) return notProposed('by_hand', BY_HAND)
+  const covers = coversMeant(devices, own, facts, name, saysAll(name))
   if (covers.meant.length > 0) return covers
   const aside = [...covers.unsure, ...covers.otherKind]
   const open = aside.filter(({ id }) => !isByHand(facts.get(id)))
@@ -121,21 +118,72 @@ function meantBy(
   )
 }
 
+interface Looked {
+  readonly devices: readonly KnownDevice[]
+  /** The words each of them was looked for with. */
+  readonly asks: readonly string[]
+  readonly hint: string | null
+}
+
+/** Two kinds of cover in one sentence are looked for one by one, unless something is called so. */
+function lookedFor(
+  all: readonly KnownDevice[],
+  { name, room }: DeviceWanted,
+  of: ChangeOf,
+): Looked {
+  if (name === undefined || !of.covers) {
+    return { ...devicesFor(all, { name, room }), asks: name === undefined ? [] : [name] }
+  }
+  const every = saysAll(name)
+  const whole = devicesFor(all, { name, room, every })
+  const asks = coversSaid(name)?.asks ?? [name]
+  if (asks.length === 1 || whole.devices.some((device) => isCalled(device.name, name))) {
+    return { ...whole, asks: [name] }
+  }
+  const found = asks.map((ask) => ({ ask, ...devicesFor(all, { name: ask, room, every }) }))
+  const ids = new Set(found.flatMap(({ devices }) => devices.map(({ id }) => id)))
+  if (ids.size === 0) return { ...whole, devices: [], asks }
+  const missed = found.filter(({ devices }) => devices.length === 0).map(({ ask }) => ask)
+  return {
+    devices: all.filter(({ id }) => ids.has(id)),
+    asks,
+    hint: missed.length > 0 ? `Nothing there fits: ${missed.join(', ')}. Say so.` : null,
+  }
+}
+
+/** A cover that is only moved by hand and that the words mean, also when this person is not told its role. */
+async function wayInMeant(
+  ports: ChangePorts,
+  all: readonly KnownDevice[],
+  name: string,
+): Promise<readonly KnownDevice[]> {
+  if (!asksForWayIn(name)) return []
+  const covers = all.filter(({ type }) => type === DeviceType.Cover)
+  const facts = await ports.facts(covers.map(({ id }) => id))
+  const kinds = coversSaid(name)?.kinds
+  return covers.filter(({ id }) => {
+    const role = facts.get(id)?.role
+    return (
+      isByHand(facts.get(id)) && (kinds === undefined || !saysCoverKind(role) || kinds.has(role))
+    )
+  })
+}
+
 export async function pickDevices(
   ports: ChangePorts,
   wanted: DeviceWanted,
   of: ChangeOf,
 ): Promise<PickedDevices | NotProposed> {
   const { name, room } = wanted
-  const every = of.covers === true && name !== undefined && saysAll(name)
-  const asked = devicesFor(await knownDevices(ports.reads), { name, room, every })
+  const all = await knownDevices(ports.reads)
+  const asked = lookedFor(all, wanted, of)
   if (asked.devices.length === 0) {
-    const isWayIn = of.covers ? asksForWayIn(name ?? '') : asksOnlyForWayIn(name ?? '')
-    if (isWayIn) return notProposed('by_hand', BY_HAND)
+    const byHand = of.covers ? await wayInMeant(ports, all, name ?? '') : []
+    if (byHand.length > 0) return notProposed('by_hand', BY_HAND, onlyName(byHand))
     return notProposed('not_found', asked.hint ?? `There is no ${of.what}.`)
   }
   const facts = await ports.facts(asked.devices.map(({ id }) => id))
-  const which = meantBy(asked.devices, facts, name, of, every)
+  const which = meantBy(asked, facts, name, of)
   if ('status' in which) return which
   const { meant, unsure, otherKind, more } = which
   const { ofRoom } = of
@@ -183,6 +231,7 @@ export async function pickDevices(
       asked.hint,
       offline.length > 0 && `Left out, not reachable: ${names(offline)}.`,
       forbidden.length > 0 && `Left out, this person may not: ${names(forbidden)}.`,
+      ...(of.covers ? declaredOtherwise(able, facts, name ?? '') : []),
       byHand.length > 0 && `Left out, only by hand: ${names(byHand)}.`,
       besides(unsure).length > 0 &&
         `Left out, it is not known what kind of cover it is: ${names(besides(unsure))}. Say so.`,

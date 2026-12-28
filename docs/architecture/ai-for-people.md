@@ -558,13 +558,17 @@ clear what is meant, or there is nothing to do, it proposes nothing and says why
 asks back. A device's own name decides for covers and thermostats; the word of a
 kind alone means all of them only for lights and switches.
 
-**A word for a kind of cover** (`covers-meant.ts`). "Tutte le tapparelle" is every
-blind and shutter, whatever its name, and "tutte le tende" moves no shutter, not
-even one that is called so. A cover without a role is taken when its own name says
-the kind; otherwise the answer names it as left out, and with no other to move it
-asks back (`which_one`). Without a word for all, the cover that has the name is
-meant and the others of the kind are named beside it. Words for a garage door, a
-gate or a door that fit no device are `by_hand`, never `not_found`.
+**A word for a kind of cover** (`covers-said.ts`, `covers-meant.ts`). "Tutte le
+tapparelle" is every blind and shutter, whatever its name, and "tutte le tende" moves
+no shutter, not even one that is called so. Two kinds in one sentence are both meant,
+and a room said once is said of both. A cover without a role is taken when its own
+name says the kind, or when it is the only one of the name said beside the kind
+("tapparella est"); otherwise the answer names it as left out, and with no other to
+move it asks back (`which_one`). Without a word for all, a cover called exactly so goes
+first, and the others of the kind are named beside it; one that was declared as another
+kind than the one said is told as such. Every target passes the same guard whatever
+words found it. Words for a garage door, a gate or a door are `by_hand` when such a
+cover is there, and `not_found` when there is none.
 
 **The answer.** `homeChange.answer({ token, confirm })` is taken from the person's
 own signed-in session. The token is used up before the first call, so two taps make
