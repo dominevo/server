@@ -70,6 +70,19 @@ describe('setIntegrationDevicesOnline', () => {
     expect(c.online).toBe(false) // untouched
   })
 
+  it('counts only what changed: not a device that is online, nor one that refuses', () => {
+    const confirmed: boolean[] = []
+    const online: OfflineTarget = {
+      ...makeFake('int-1', true),
+      markOnline: (value) => void confirmed.push(value),
+    }
+    const refuses: OfflineTarget = { ...makeFake('int-1', false), markOnline: () => undefined }
+    const back = makeFake('int-1', false)
+
+    expect(setIntegrationDevicesOnline([online, refuses, back], 'int-1', true)).toBe(1)
+    expect(confirmed).toEqual([true])
+  })
+
   it('returns 0 and changes nothing when no device matches integrationId', () => {
     const a = makeFake('int-2', true)
     const b = makeFake('hm_003', true)

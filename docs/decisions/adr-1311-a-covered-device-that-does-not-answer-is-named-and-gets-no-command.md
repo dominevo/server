@@ -57,11 +57,12 @@ the same device all along.
 - The list is the one read at arming. The message at the end of the exit delay repeats it, and a
   device that came back in those seconds is still named.
 - For up to two minutes after a restart devices not heard yet are named (the bound of D1099).
-- A driver that says online only when the value changes never ends a presumption, and most providers
-  report no `lastSeenAt`. Such a device, offline before a restart, stays named and its lock is not
-  commanded until its driver says offline and online again.
-- A muted device that does not answer is named as not answering, not as excluded: the mute is not
-  the person's answer to this arm.
+- A device still presumed online does not refuse the arm when its last state is open, and is not
+  secured either: an open window or cover of it is only named. So a driver must confirm the online
+  its devices are seeded with, once it has their answer; one that speaks only when the value changes
+  leaves them presumed until it says offline and online again.
+- A mute silences the notifications of a device, not its part in the arm: a muted device is checked
+  like any other, and one that does not answer is named as that and not as excluded.
 - A provider that knows only that its own link is up cannot tell that one device is out of reach.
   That device is believed, as before.
 - The live view of the alarm lists such a device as unknown, like the arm check. The sensor table

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock, cover, switch or sensor that changed while the addon or the hub restarted is reported when it is back, once; one that did not change keeps its time
+- After a restart every device is confirmed online as soon as the CCU answers; a window or lock no longer counts as not answering for the alarm when it is fine
 
 ## [0.1.29] - 2026-12-28
 

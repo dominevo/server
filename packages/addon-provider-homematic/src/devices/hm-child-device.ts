@@ -1,6 +1,12 @@
-import { BaseDevice, type DeviceContext, type DeviceFeature } from '@dominevo/types'
+import {
+  BaseDevice,
+  type DeviceContext,
+  type DeviceFeature,
+  type DeviceStatus,
+} from '@dominevo/types'
 import type { HmChannel, HmDevice, Homematic } from 'nodehomematic'
 import { z } from 'zod'
+import { readReachability } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import { isBatteryDatapoint } from './hm-battery.js'
 import { migrateBatteryConfig } from './hm-battery-migration.js'
@@ -99,6 +105,42 @@ export abstract class HmChildDevice<
   /** Narrow the optional facade to a present one or throw a clear error. */
   protected requireFacade(): Homematic {
     return this.feed.requireFacade()
+  }
+
+  /**
+   * A child restored after the CCU connected missed the sweep of that connection
+   * (`setIntegrationDevicesOnline`): it takes its word here.
+   */
+  override async onActivate(): Promise<void> {
+    await super.onActivate()
+    if (this.integrationId === undefined) return
+    const session = homematicFacades.getSession(this.integrationId)
+    if (session?.getInfo().status === 'connected') this.markOnline(true)
+  }
+
+  /**
+   * The connection of the CCU does not confirm a device the CCU itself says is out of reach: the
+   * online a child is seeded with then stays `unknown`.
+   */
+  override markOnline(online: boolean): void {
+    if (online && this.isSeededOnline() && this.isOutOfReach()) {
+      this.ctx.logger.info('homematic child: online not confirmed, the CCU cannot reach it', {
+        tags: { deviceId: this.id },
+        meta: { address: this.address },
+      })
+      return
+    }
+    super.markOnline(online)
+  }
+
+  private isSeededOnline(): boolean {
+    const status = this.runtimeState.getCapState<DeviceStatus>('device-status')
+    return status?.online === true && status.unknown === true
+  }
+
+  private isOutOfReach(): boolean {
+    const device = this.resolveHmDevice()
+    return device !== null && readReachability(device)?.unreach === true
   }
 
   /** Reject an operation the underlying HmIP hardware does not support. */

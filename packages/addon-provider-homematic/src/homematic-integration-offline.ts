@@ -23,10 +23,12 @@ export interface OfflineTarget {
  * (the CCU box, a Container, and each accessory child) carries it in its config
  * blob.
  *
- * The helper is churn-free: it skips any device already in the target state,
- * so reconnect storms do not produce spurious `markOnline` events.
+ * A device that already reads online is told so all the same: after a restart it
+ * is only seeded online (`unknown`), and this is the word that confirms it.
+ * `markOnline` ignores a value that is confirmed already, so reconnect storms
+ * write nothing.
  *
- * Returns the count of devices whose state was actually changed.
+ * Returns the count of devices whose `online` actually changed.
  */
 export function setIntegrationDevicesOnline(
   devices: ReadonlyArray<OfflineTarget>,
@@ -36,9 +38,10 @@ export function setIntegrationDevicesOnline(
   let count = 0
   for (const dev of devices) {
     if (dev.config.get('integrationId') !== integrationId) continue
-    if (dev.online === online) continue
+    const before = dev.online
+    if (!online && !before) continue
     dev.markOnline(online)
-    count += 1
+    if (dev.online !== before) count += 1
   }
   return count
 }
