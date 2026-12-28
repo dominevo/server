@@ -560,8 +560,11 @@ kind alone means all of them only for lights and switches.
 
 **A word for a kind of cover** (`covers-said.ts`, `covers-meant.ts`). "Tutte le
 tapparelle" is every blind and shutter, whatever its name, and "tutte le tende" moves
-no shutter, not even one that is called so. Two kinds in one sentence are both meant,
-and a room said once is said of both. A cover without a role is taken when its own
+no shutter, not even one that is called so. Two kinds joined by an "and" are both
+meant (`covers-looked.ts`), each only in the room that was said, and the one that is not
+there is told; a way in among them is told as by hand. An "and" in the name of a room or
+a device joins nothing. Two kinds side by side are asked back, unless the second is the
+name or the room of a cover. A cover without a role is taken when its own
 name says the kind, or when it is the only one of the name said beside the kind
 ("tapparella est"); otherwise the answer names it as left out, and with no other to
 move it asks back (`which_one`). Without a word for all, a cover called exactly so goes

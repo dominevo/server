@@ -644,6 +644,96 @@ describe('a word for a kind of cover', () => {
     }
   })
 
+  describe('two kinds at once', () => {
+    const BOTH = [
+      cover(63, 'Nord', DeviceRole.CoverCurtain, 'a-kitchen'),
+      cover(61, 'Est', DeviceRole.CoverBlind),
+      cover(82, 'Ovest', DeviceRole.CoverShutter),
+    ]
+
+    it('in a room, moves none of another room and says which kind is not there', async () => {
+      for (const name of ['le tende e le tapparelle', 'tutte le tende e le tapparelle']) {
+        const answer = await close(name, BOTH, 'Cucina')
+        expect(shown(answer)).toEqual(['Nord'])
+        expect(answer).toMatchObject({ hint: expect.stringContaining('Not in Cucina: tapparelle') })
+      }
+      const inName = await close('le tende e le tapparelle della cucina', BOTH)
+      expect(shown(inName)).toEqual(['Nord'])
+      expect(inName).toMatchObject({ hint: expect.stringContaining('tapparelle cucina') })
+      const none = await close('le tende e le tapparelle', BOTH, 'Garage')
+      expect(why(none)).toBe('not_found')
+    })
+
+    it('in a room without either, proposes nothing and names what is where', async () => {
+      const lamp = device(1, 'Luce tavolo', DeviceType.Light, 'a-garage')
+      expect(await close('le tende e le tapparelle', [...BOTH, lamp], 'Garage')).toMatchObject({
+        reason: 'not_found',
+        hint: expect.stringMatching(/Not in Garage: tende, tapparelle.*Nord, Est, Ovest/),
+      })
+    })
+
+    it('an "e" inside the name of a room or of a device joins no kinds', async () => {
+      const devices = [
+        cover(63, 'Nord', DeviceRole.CoverCurtain, 'a-both'),
+        cover(61, 'Est', DeviceRole.CoverBlind, 'a-both'),
+        cover(82, 'Ovest', DeviceRole.CoverShutter),
+        cover(83, 'Tapparella e tenda', DeviceRole.CoverShutter, 'a-both'),
+      ]
+      const areas = async () => [
+        { id: 'a-both', name: 'Sala e cucina' },
+        { id: 'a-living', name: 'Soggiorno' },
+      ]
+      const { ann } = world({}, { ...only(devices), areas })
+      const answer = await ann.cover({
+        position: 0,
+        name: 'tutte le tende e le tapparelle di sala e cucina',
+      })
+      expect(shown(answer).toSorted()).toEqual(['Est', 'Nord', 'Tapparella e tenda'])
+      const one = await ann.cover({ position: 0, name: 'tapparella e tenda' })
+      expect(shown(one)).toEqual(['Tapparella e tenda'])
+    })
+
+    it('without an "and" asks back with what there is, and guesses none', async () => {
+      const rollo = cover(84, 'Rollo camera', null)
+      for (const name of ['tende tapparelle', 'tutte le tende tapparelle']) {
+        expect(await close(name, [...BOTH, rollo])).toMatchObject({
+          reason: 'which_one',
+          hint: expect.stringMatching(/Nord.*Est.*Ovest/),
+        })
+      }
+    })
+
+    it('a second kind that is the name or the room of one cover says which', async () => {
+      const devices = [
+        ...BOTH,
+        cover(85, 'Finestra cucina', DeviceRole.CoverShutter, 'a-kitchen'),
+        cover(86, 'Finestra', DeviceRole.CoverBlind),
+      ]
+      expect(shown(await close('tapparella finestra cucina', devices))).toEqual(['Finestra cucina'])
+      expect(shown(await close('la tapparella della finestra del soggiorno', devices))).toEqual([
+        'Finestra',
+      ])
+    })
+
+    it('with a way in, proposes the others and says the way in is by hand', async () => {
+      const gate = cover(87, 'Cancello', DeviceRole.CoverGate, 'a-garden')
+      for (const name of ['le tapparelle e i cancelli', 'tutti i cancelli e le tapparelle']) {
+        for (const way of [gate, { ...gate, name: 'Sud' }]) {
+          const answer = await close(name, [...BOTH, way])
+          expect(shown(answer).toSorted()).toEqual(['Est', 'Ovest'])
+          expect(answer).toMatchObject({
+            hint: expect.stringContaining(`only by hand: ${way.name}.`),
+          })
+          expect(answer).not.toMatchObject({ hint: expect.stringContaining('meant as well') })
+        }
+      }
+      const without = await close('le tapparelle e i cancelli', BOTH)
+      expect(shown(without).toSorted()).toEqual(['Est', 'Ovest'])
+      expect(without).toMatchObject({ hint: expect.stringContaining('fits: cancelli') })
+      expect(why(await close('le tapparelle e i cancelli', [gate]))).toBe('by_hand')
+    })
+  })
+
   it('a role this person is not told still decides', async () => {
     const told = COVERS.map(({ role: _, ...device }) => device)
     const roles = new Map(COVERS.map(({ id, role }) => [id, role ?? null]))

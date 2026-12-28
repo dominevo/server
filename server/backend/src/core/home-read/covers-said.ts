@@ -10,6 +10,8 @@ export interface CoversSaid {
   readonly asks: readonly string[]
   /** The words that name no kind: "est" of "tapparella est". */
   readonly rest: readonly string[]
+  /** Two kinds with no "and" between them: the words beside the first. `null` = they are not. */
+  readonly apart: readonly string[] | null
 }
 
 interface Part {
@@ -46,11 +48,21 @@ function partOf(words: readonly string[]): Part {
   }, start)
 }
 
-/** `null` = the words name no kind of cover. */
-export function coversSaid(asked: string): CoversSaid | null {
+/** The "and" in the name of a room or a device joins no kinds. */
+const withoutAndOf = (asked: string, names: readonly string[]): string =>
+  names
+    .map(normalizeSearchText)
+    .filter((name) => AND.test(name))
+    .reduce(
+      (text, name) => text.replaceAll(name, name.split(AND).join(' ')),
+      normalizeSearchText(asked),
+    )
+
+/** `null` = the words name no kind of cover. `names`: what the rooms and the devices are called. */
+export function coversSaid(asked: string, names: readonly string[] = []): CoversSaid | null {
   const words = tellingWords(asked)
   const rest = words.filter((word) => kindsOf(word).length === 0)
-  const parts = asked
+  const parts = withoutAndOf(asked, names)
     .split(AND)
     .map(tellingWords)
     .filter((part) => part.length > 0)
@@ -58,7 +70,11 @@ export function coversSaid(asked: string): CoversSaid | null {
   const named = parts.filter(({ kind }) => kind.length > 0)
   if (named.length === 0) return null
   const kinds = new Set(named.flatMap((one) => one.kinds))
-  if (named.length === 1 || named.length < parts.length) return { kinds, asks: [asked], rest }
+  if (named.length === 1 || named.length < parts.length) {
+    const { others } = partOf(words)
+    const apart = others.some((word) => kindsOf(word).length > 0) ? others : null
+    return { kinds, asks: [asked], rest, apart }
+  }
   // "Of the living room" said once is said of both: never of the whole home for one of them.
   const placed = named.find(({ others }) => others.length > 0)?.others ?? []
   return {
@@ -67,6 +83,7 @@ export function coversSaid(asked: string): CoversSaid | null {
       [...kind, ...(others.length > 0 ? others : placed)].join(' '),
     ),
     rest,
+    apart: null,
   }
 }
 
