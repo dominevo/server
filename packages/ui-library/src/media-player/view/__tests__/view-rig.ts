@@ -23,6 +23,8 @@ export interface RigOptions {
   readonly mint?: () => Promise<Ticket>
   readonly dials?: boolean
   readonly answers?: () => boolean
+  /** The hub is so far away. By default it answers at once, which hides what a race does. */
+  readonly roundTripMs?: number
 }
 
 export const served = (stream: number, more: Partial<Opened> = {}): Opened => ({
@@ -76,11 +78,16 @@ export function rig(options: RigOptions = {}): Rig {
       accepts(open, socket)
       delivers(socket, open.stream)
     })
-  const hub: FakeHub = fakeHub((message, socket) => {
+  const answer = (message: PageMessage, socket: FakeSocket): void => {
     if (options.answers?.() === false) return
     if (message.t === 'hello') socket.say({ t: 'welcome', limits: { streams } })
     if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
     if (message.t === 'open') onOpen(message, socket)
+  }
+  const { roundTripMs } = options
+  const hub: FakeHub = fakeHub((message, socket) => {
+    if (roundTripMs === undefined) answer(message, socket)
+    else setTimeout(() => answer(message, socket), roundTripMs)
   })
   const mintTicket = options.mint ?? (async (): Promise<Ticket> => ({ ok: true, ticket: 't' }))
   const link = new HubLink(

@@ -115,14 +115,35 @@ describe('the media connection', () => {
     expect(ended).toHaveBeenCalledWith('link')
   })
 
+  it('knows how far the hub is, from the start and again with each answer', async () => {
+    let roundTripMs = 400
+    const hub = fakeHub((message, socket) => {
+      setTimeout(() => {
+        if (message.t === 'hello') socket.say({ t: 'welcome', limits: { streams: 8 } })
+        if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
+      }, roundTripMs)
+    })
+    const connection = await connected(hub)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(connection.roundTripMs).toBeNull()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(connection.roundTripMs).toBe(400)
+    roundTripMs = 30
+    connection.ping()
+    await vi.advanceTimersByTimeAsync(30)
+    expect(connection.roundTripMs).toBe(30)
+  })
+
   it('keeps the line open with a ping, and stops with the connection', async () => {
     const hub = fakeHub()
     const connection = await connected(hub)
-    await vi.advanceTimersByTimeAsync(PING_EVERY_MS)
+    // The first one measures how far the hub is.
     expect(hub.last().said('ping')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(PING_EVERY_MS)
+    expect(hub.last().said('ping')).toHaveLength(2)
     connection.close()
     await vi.advanceTimersByTimeAsync(PING_EVERY_MS * 2)
-    expect(hub.last().said('ping')).toHaveLength(1)
+    expect(hub.last().said('ping')).toHaveLength(2)
     expect(vi.getTimerCount()).toBe(0)
   })
 

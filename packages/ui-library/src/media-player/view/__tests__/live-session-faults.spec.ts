@@ -510,3 +510,121 @@ describe('a socket that cannot be made', () => {
     expect(events.fallback.mock.calls.map(([reason]) => reason)).toEqual(['no-connection'])
   })
 })
+
+describe('a camera that sleeps on its battery, on a hub 400 ms away', () => {
+  const FAR = 400
+  const intentOf = ({ start }: Open): string | null => ('intent' in start ? start.intent : null)
+  const intents = (view: Rig): readonly unknown[] => view.opens().map(intentOf)
+  const refusesAsleep = ({ stream }: Open, socket: FakeSocket): void =>
+    socket.say({ t: 'refused', stream, command: 'open', reason: 'battery-asleep', fallback: false })
+  /** Only a person wakes it. */
+  const asleep = (open: Open, socket: FakeSocket): void => {
+    if (intentOf(open) === 'glance') return refusesAsleep(open, socket)
+    socket.say({ t: 'state', stream: open.stream, state: 'waking' })
+    setTimeout(() => {
+      accepts(open, socket)
+      delivers(socket, open.stream)
+    }, 3_000)
+  }
+  const states = (view: Rig): readonly string[] =>
+    view.events.state.mock.calls.map(([{ state }]) => state)
+  async function wokenUp(view: Rig): Promise<void> {
+    await flush(5 * FAR + 3_000)
+    await view.drawn()
+    expect(states(view)).not.toContain('error')
+    expect(view.events.fallback).not.toHaveBeenCalled()
+    expect(view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
+  }
+
+  it('is woken for the person who tapped, also when the connection broke before the picture', async () => {
+    const view = rig({ roundTripMs: FAR, onOpen: asleep })
+    view.session.start()
+    await flush(FAR + 100)
+    expect(intents(view)).toEqual(['play'])
+    view.hub.last().drop(1006)
+    await wokenUp(view)
+    expect(intents(view)).toEqual(['play', 'play'])
+  })
+
+  it('and when the page was away meanwhile', async () => {
+    const view = rig({ roundTripMs: FAR, onOpen: asleep })
+    view.session.start()
+    await flush(FAR + 100)
+    view.session.hidden()
+    view.hub.last().drop(1006)
+    await flush(5_000)
+    view.session.visible()
+    await wokenUp(view)
+    expect(intents(view)).toEqual(['play', 'play'])
+  })
+
+  it('and when the person asked again for a picture that was there before', async () => {
+    const view = rig({ roundTripMs: FAR, onOpen: asleep })
+    view.session.start()
+    await wokenUp(view)
+    view.session.reconnect()
+    await flush(100)
+    view.hub.last().drop(1006)
+    await wokenUp(view)
+    expect(intents(view)).toEqual(['play', 'play', 'play'])
+  })
+
+  it('is not woken by a connection that broke under its picture', async () => {
+    const view = rig({ roundTripMs: FAR, onOpen: asleep })
+    view.session.start()
+    await wokenUp(view)
+    view.hub.last().drop(1006)
+    await flush(4 * FAR)
+    expect(intents(view)).toEqual(['play', 'glance'])
+    expect(view.events.state).toHaveBeenLastCalledWith({ state: 'error', reason: 'battery-asleep' })
+    expect(view.events.fallback).not.toHaveBeenCalled()
+  })
+
+  it('goes to WebRTC when it fell asleep under a picture that froze', async () => {
+    const view = rig({ roundTripMs: FAR, onOpen: asleep })
+    view.session.start()
+    await wokenUp(view)
+    await flush(WATCHDOG_MS)
+    expect(intents(view)).toEqual(['play', 'glance'])
+    expect(fallbacks(view)).toEqual([['stalls', 'battery-asleep']])
+    expect(states(view)).not.toContain('error')
+  })
+
+  it('goes there also when the connection breaks on the step back from a larger picture', async () => {
+    let awakeOn: FakeSocket | null = null
+    const view = await shown({
+      quality: 'auto',
+      mbps: 60,
+      onOpen: (open, socket) => {
+        awakeOn ??= socket
+        if (socket !== awakeOn) return refusesAsleep(open, socket)
+        if (open.stream === 3) return socket.drop(1006)
+        accepts(open, socket)
+        delivers(socket, open.stream)
+      },
+    })
+    await view.drawn()
+    expect(view.openStreams()).toEqual([2])
+    await flush(WATCHDOG_MS)
+    expect(profiles(view)).toEqual(['low', 'high', 'low', 'low'])
+    expect(fallbacks(view)).toEqual([['stalls', 'battery-asleep']])
+    expect(states(view)).not.toContain('error')
+  })
+})
+
+describe('a warm connection to a hub that is far away', () => {
+  it.each([200, 400, 700])('is kept for a tap: %s ms', async (roundTripMs) => {
+    const view = rig({ roundTripMs })
+    view.link.warmUp()
+    // Also right after it was made, when the way there was not measured yet.
+    for (const waitMs of [roundTripMs + 1, 5_000]) {
+      await flush(waitMs)
+      const session = view.make()
+      session.start()
+      await flush(2_000)
+      session.close()
+    }
+    expect(view.hub.sockets).toHaveLength(1)
+    expect(view.opens()).toHaveLength(2)
+  })
+})

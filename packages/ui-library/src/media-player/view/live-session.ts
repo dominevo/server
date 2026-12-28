@@ -105,6 +105,13 @@ const NOTHING_YET: OpeningReport = {
 }
 /** A tap on a connection that may be dead: no sign of life by then, and another one is made. */
 export const SIGN_OF_LIFE_MS = 300
+/** The most a dead connection may cost a tap, however far away the hub is. */
+export const SIGN_OF_LIFE_MAX_MS = 1_500
+/** Twice the way there and back. A way that was not measured yet may be a long one. */
+export const signOfLifeWithin = (roundTripMs: number | null): number =>
+  roundTripMs === null
+    ? SIGN_OF_LIFE_MAX_MS
+    : Math.min(SIGN_OF_LIFE_MAX_MS, Math.max(SIGN_OF_LIFE_MS, 2 * roundTripMs))
 const SOURCE_AGAIN_MS = [1_000, 2_000, 4_000, 8_000] as const
 
 const startOf = (quality: MediaQuality): CamProfile =>
@@ -138,6 +145,10 @@ export class LiveSession {
   private isExplained = false
   private sourceLost = 0
   private wasDrawn = false
+  /** A person asked, and no picture was drawn since: a camera that sleeps is woken for them. */
+  private isAwaited = true
+  /** The stream is opened again because its picture froze. */
+  private isThawing = false
   private askedAgain = false
   private isHidden = false
   private attachWhenVisible = false
@@ -198,7 +209,7 @@ export class LiveSession {
     this.climb = 'none'
     if (this.main?.isShown !== true) {
       this.profile = startOf(quality)
-      if (this.main !== null) void this.attach(this.wasDrawn ? 'glance' : 'play')
+      if (this.main !== null) void this.attach(this.intent)
       return
     }
     if (quality !== 'auto') return this.change(quality, 'quality')
@@ -209,6 +220,7 @@ export class LiveSession {
   /** A person asked for the picture again. */
   reconnect(): void {
     if (this.isOver) return
+    this.isAwaited = true
     this.sink?.excuseStall()
     this.input.events.state({ state: 'connecting', waitingFor: null })
     void this.attach('play')
@@ -224,7 +236,7 @@ export class LiveSession {
     this.sink?.resume()
     if (!this.attachWhenVisible) return
     this.attachWhenVisible = false
-    void this.attach('glance')
+    void this.attach(this.intent)
   }
 
   /** The owner needs what only the other transport has. */
@@ -287,6 +299,11 @@ export class LiveSession {
     this.againTimer = null
   }
 
+  /** Of a stream that is opened again without anybody asking. */
+  private get intent(): 'play' | 'glance' {
+    return this.isAwaited ? 'play' : 'glance'
+  }
+
   /** The stream of the view, new. The last picture stays until its first one is here. */
   private async attach(intent: 'play' | 'glance'): Promise<void> {
     this.attempt += 1
@@ -320,7 +337,7 @@ export class LiveSession {
   private wantsSignOfLife(connection: MediaConnection): void {
     const askedAt = this.now()
     connection.ping()
-    this.after(SIGN_OF_LIFE_MS, () => {
+    this.after(signOfLifeWithin(connection.roundTripMs), () => {
       if (connection.isOpen && connection.heardAt < askedAt) this.input.link.giveUp(connection)
     })
   }
@@ -377,11 +394,17 @@ export class LiveSession {
     if (next?.stream.feed.id === feed) return this.changed(next.stream, next.cause)
     if (main?.feed.id !== feed) return
     main.nowShown()
-    this.isExplained = false
+    this.isShowing()
     this.sourceLost = 0
     this.input.events.state({ state: 'playing' })
     if (!this.wasDrawn) this.firstDrawn(main)
     this.climbFrom(main)
+  }
+
+  private isShowing(): void {
+    this.isExplained = false
+    this.isAwaited = false
+    this.isThawing = false
   }
 
   private climbFrom(shown: ViewStream): void {
@@ -413,7 +436,7 @@ export class LiveSession {
     this.main = stream
     this.profile = stream.profile
     stream.nowShown()
-    this.isExplained = false
+    this.isShowing()
     if (stream.picture !== null) this.input.events.served(stream.picture)
     if (cause !== 'climb') return this.climbFrom(stream)
     this.climbOver(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
@@ -447,7 +470,7 @@ export class LiveSession {
     if (attempt !== this.attempt || this.isOver || !taken.ok || this.main === null) return
     if (taken.connection === this.main.connection) return
     if (this.main.isShown) return this.openBeside(taken.connection, profile, 'new-address')
-    void this.attach(this.wasDrawn ? 'glance' : 'play')
+    void this.attach(this.intent)
   }
 
   private openBeside(connection: MediaConnection, profile: CamProfile, cause: ChangeCause): void {
@@ -539,6 +562,7 @@ export class LiveSession {
     if (this.freezes.strike(this.now())) return this.fallBack('stalls', 'frozen')
     if (next?.cause === 'climb') this.climbOver('did-not-start', 'frozen')
     else if (this.climb === 'trying') this.climb = 'over'
+    this.isThawing = true
     this.input.events.state({ state: 'connecting', waitingFor: null })
     void this.attach('glance')
   }
@@ -551,6 +575,7 @@ export class LiveSession {
     if (this.climb === 'up') {
       this.climbOver('stalled', null, main)
       this.freezes.strike(this.now())
+      this.isThawing = true
       return this.change(START_PROFILE, 'step-back')
     }
     if (this.stalls.strike(this.now())) this.fallBack('stalls')
@@ -579,6 +604,8 @@ export class LiveSession {
   ): void {
     const { reason, fallback, retryAfterS } = refusal
     if (fallback) return this.fallBack('hub-asked', reason)
+    // It fell asleep under somebody who looks at it. The other transport wakes it.
+    if (this.isThawing && reason === 'battery-asleep') return this.fallBack('stalls', reason)
     if (!this.askedAgain && isStaleAnswer(reason, this.now() - connection.since)) {
       this.askedAgain = true
       this.input.link.giveUp(connection)
@@ -603,7 +630,7 @@ export class LiveSession {
       return this.fallBack('connection-lost', end)
     }
     if (!isQuietEnd(end)) this.input.events.state({ state: 'connecting', waitingFor: null })
-    void this.attach('glance')
+    void this.attach(this.intent)
   }
 
   /** The camera went away. The other transport has the same camera, so it is waited for here. */
@@ -614,7 +641,7 @@ export class LiveSession {
     this.isExplained = true
     this.askAgainIn(ms, () => {
       if (this.isHidden) this.attachWhenVisible = true
-      else void this.attach('glance')
+      else void this.attach(this.intent)
     })
   }
 

@@ -124,6 +124,43 @@ describe('the link to the hub', () => {
     expect(await changed.link.acquire()).toMatchObject({ ok: true })
   })
 
+  it('does not hold it against the hub when the device slept meanwhile', async () => {
+    const { hub, fake, link } = silentHub()
+    const asked = link.acquire()
+    await vi.advanceTimersByTimeAsync(1_000)
+    // The timer of a device that sleeps stands still, the time of day does not.
+    vi.setSystemTime(Date.now() + 60_000)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await asked).toMatchObject({ ok: false, failure: 'no-connection' })
+    const again = link.acquire()
+    await flush()
+    vi.setSystemTime(Date.now() + 60_000)
+    fake.last().drop(1006)
+    expect(await again).toMatchObject({ ok: false, detail: 'link' })
+    hub.silent = false
+    expect(await link.acquire()).toMatchObject({ ok: true })
+  })
+
+  it.each([
+    0, 1,
+  ])('follows an address that went there and back while the ticket was on its way (%s views)', async (views) => {
+    const hub = fakeHub()
+    const { link, dialerOf } = linkTo(
+      hub,
+      () => new Promise((done) => setTimeout(() => done({ ok: true, ticket: 'one' }), 500)),
+    )
+    if (views > 0) link.onMoved(() => undefined)
+    const asked = link.acquire()
+    await vi.advanceTimersByTimeAsync(100)
+    link.moveTo('https://other.example')
+    await vi.advanceTimersByTimeAsync(100)
+    link.moveTo(HUB)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await asked).toMatchObject({ ok: true })
+    expect(hub.sockets).toHaveLength(1)
+    expect(dialerOf).toHaveBeenLastCalledWith(HUB, 'one')
+  })
+
   it('answers "no connection" when the socket cannot even be made', async () => {
     const link = new HubLink(
       {

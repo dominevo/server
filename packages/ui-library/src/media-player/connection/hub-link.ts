@@ -31,6 +31,8 @@ export type Acquired =
 
 export const TICKET_MAX_MS = 1_500
 export const CONNECT_MAX_MS = 3_000
+/** So much later than that by the time of day: the device slept, and the hub is not to blame. */
+const SLEPT_MS = 1_000
 /** Long enough to look at another app and come back, short enough to cost no battery. */
 export const HIDDEN_CLOSE_MS = 20_000
 /** A page that comes back asks whether the hub is still there, and waits this long. */
@@ -42,6 +44,8 @@ interface Attempt {
   readonly hubUrl: string
   readonly result: Promise<Acquired>
   connection: MediaConnection | null
+  /** The address changed since, maybe back to the same one. */
+  isLeft: boolean
 }
 
 const failed = (failure: LinkFailure, detail: string): Acquired => ({
@@ -89,8 +93,9 @@ export class HubLink {
     const isReady = known?.connection?.isOpen === true && known.connection.limits !== null
     const attempt = known ?? this.attempt('open')
     const taken = await attempt.result
-    // The address changed on the way: what counts is the hub at the new one.
-    if (!taken.ok && attempt.hubUrl !== this.hubUrl) return this.acquire()
+    // The address changed on the way, or another attempt took the place of this one: that one counts.
+    const isReplaced = attempt.isLeft || (this.current !== null && this.current !== attempt)
+    if (!taken.ok && isReplaced) return this.acquire()
     return taken.ok ? { ...taken, warm: isReady } : taken
   }
 
@@ -110,6 +115,7 @@ export class HubLink {
     this.silentUntil = null
     const old = this.current
     if (old === null) return
+    old.isLeft = true
     this.current = null
     const connection = old.connection
     if (this.movedTold.size === 0) {
@@ -165,8 +171,11 @@ export class HubLink {
   }
 
   /** A page that is away is slow, and an address that was left counts for nothing. */
-  private didNotAnswer(attempt: Attempt): void {
-    if (!this.isAway && this.current === attempt) this.silentUntil = this.now() + SILENT_FOR_MS
+  private didNotAnswer(attempt: Attempt, dialledAt: number): void {
+    // The clock of a page may stand still in its sleep, like its timers. The time of day does not.
+    const hasSlept = Date.now() - dialledAt > CONNECT_MAX_MS + SLEPT_MS
+    if (this.isAway || hasSlept || this.current !== attempt) return
+    this.silentUntil = this.now() + SILENT_FOR_MS
   }
 
   private stopClosing(): void {
@@ -179,6 +188,7 @@ export class HubLink {
     const attempt: Attempt = {
       hubUrl,
       connection: null,
+      isLeft: false,
       result: Promise.resolve()
         .then(() => this.connect(attempt, reason))
         .then((taken) => {
@@ -206,19 +216,20 @@ export class HubLink {
     const dial = dialerOf(attempt.hubUrl, minted.ticket)
     if (dial === null) return failed('insecure-address', '')
     // A browser refuses some sockets while they are being made.
-    return this.dialled(attempt, dial).catch(() => {
-      this.didNotAnswer(attempt)
+    const dialledAt = Date.now()
+    return this.dialled(attempt, dial, dialledAt).catch(() => {
+      this.didNotAnswer(attempt, dialledAt)
       return failed('no-connection', 'cannot dial')
     })
   }
 
-  private dialled(attempt: Attempt, dial: DialCarrier): Promise<Acquired> {
+  private dialled(attempt: Attempt, dial: DialCarrier, dialledAt: number): Promise<Acquired> {
     return new Promise((resolve) => {
       let isReady = false
       const ended = (end: ConnectionEnd): void => {
         clearTimeout(timer)
         this.leaving.delete(connection)
-        if (!isReady && end === 'link') this.didNotAnswer(attempt)
+        if (!isReady && end === 'link') this.didNotAnswer(attempt, dialledAt)
         if (this.current === attempt) this.current = null
         resolve(failed('no-connection', end))
       }
@@ -235,7 +246,7 @@ export class HubLink {
         this.now,
       )
       const timer = setTimeout(() => {
-        this.didNotAnswer(attempt)
+        this.didNotAnswer(attempt, dialledAt)
         resolve(failed('no-connection', 'late'))
         connection.close()
       }, CONNECT_MAX_MS)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type ClimbInput, climbTarget } from '../climb'
 import { isQuietEnd, isStaleAnswer, Strikes } from '../fallback'
+import { signOfLifeWithin } from '../live-session'
 
 describe('the climb of "Automatic"', () => {
   const home: ClimbInput = {
@@ -81,5 +82,14 @@ describe('what is borne, and what is not', () => {
   it('doubts "not found" only from an old connection', () => {
     expect(isStaleAnswer('not-found', 31_000)).toBe(true)
     expect(isStaleAnswer('not-found', 1_000) || isStaleAnswer('scope', 31_000)).toBe(false)
+  })
+  it.each([
+    [0, 300],
+    [150, 300],
+    [400, 800],
+    [5_000, 1_500],
+    [null, 1_500],
+  ])('waits for a sign of life as the hub is far: %s ms away, %s ms', (roundTripMs, waitMs) => {
+    expect(signOfLifeWithin(roundTripMs)).toBe(waitMs)
   })
 })

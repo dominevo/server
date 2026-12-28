@@ -62,6 +62,11 @@ export const PING_EVERY_MS = 25_000
 export const PONG_MAX_MS = 5_000
 const MAX_STREAM_ID = 0xffff
 
+interface Ping {
+  readonly askedAt: number
+  readonly onPong: (() => void) | undefined
+}
+
 export class MediaConnection {
   readonly carrierKind: CarrierKind
   readonly since: number
@@ -71,10 +76,11 @@ export class MediaConnection {
   private readonly reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
   private readonly streams = new Map<number, OpenStream>()
   private readonly pings: ReturnType<typeof setInterval>
-  private readonly pongs = new Map<number, () => void>()
+  private readonly pinged = new Map<number, Ping>()
   private pongTimer: ReturnType<typeof setTimeout> | null = null
   private isLeaving = false
   private limitsNow: MediaLimits | null = null
+  private roundTripNow: number | null = null
   private lastStream = 0
   private lastPing = 0
   private saidBye: MediaByeReason | null = null
@@ -100,6 +106,11 @@ export class MediaConnection {
   /** `null` until the hub said them. */
   get limits(): MediaLimits | null {
     return this.limitsNow
+  }
+
+  /** Of the last ping that was answered. `null`: none was yet. */
+  get roundTripMs(): number | null {
+    return this.roundTripNow
   }
 
   get isOpen(): boolean {
@@ -137,7 +148,7 @@ export class MediaConnection {
   /** Answers whether the hub is still there. */
   ping(onPong?: () => void): void {
     this.lastPing += 1
-    if (onPong !== undefined) this.pongs.set(this.lastPing, onPong)
+    this.pinged.set(this.lastPing, { askedAt: this.now(), onPong })
     this.say({ t: 'ping', id: this.lastPing })
   }
 
@@ -194,14 +205,23 @@ export class MediaConnection {
       if (this.limitsNow !== null) return
       this.limitsNow = message.limits
       this.events.ready(message.limits)
+      // How far the hub is, before anybody has to judge its silence.
+      this.ping()
     } else if (message.t === 'pong') {
-      this.pongs.get(message.id)?.()
-      this.pongs.delete(message.id)
+      this.takePong(message.id)
     } else if (message.t === 'bye') {
       this.saidBye = message.reason
       this.carrier.close(MEDIA_CLOSE_CODES.normal)
       this.finish(message.reason)
     } else this.streams.get(message.stream)?.events.message(message)
+  }
+
+  private takePong(id: number): void {
+    const ping = this.pinged.get(id)
+    if (ping === undefined) return
+    this.pinged.delete(id)
+    this.roundTripNow = this.now() - ping.askedAt
+    ping.onPong?.()
   }
 
   private takeBinary(data: Uint8Array): void {
@@ -231,7 +251,7 @@ export class MediaConnection {
     if (this.pongTimer !== null) clearTimeout(this.pongTimer)
     const streams = [...this.streams.values()]
     this.streams.clear()
-    this.pongs.clear()
+    this.pinged.clear()
     this.events.ended(end)
     for (const stream of streams) stream.events.lost(end)
   }
