@@ -677,7 +677,26 @@ describe('adding', () => {
       widgetId: 'room-lights',
       devices: [],
       config: { roomId: 'hall' },
+      look: { style: 'control' },
     })
+  })
+
+  it.each([
+    ['Camera', 'camera', 'image'],
+    ['Chart', 'sensor-chart', 'chart'],
+    ['Large reading', 'sensor-chart', 'chart'],
+    ['Battery', 'battery', 'chart'],
+  ])('%s is on the page in its style from the start', async (offer, widgetId, style) => {
+    const { port } = await openEditor()
+    press(new RegExp(`^${offer}`))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+    await screen.findByRole('button', { name: /^Delete .*103/ })
+    press('Save')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+    const read = await port.get('dash1')
+    const widgets =
+      read.status === 'ok' ? read.dashboard.content.pages[0]?.sections[0]?.widgets : undefined
+    expect(widgets?.at(-1)).toMatchObject({ widgetId, devices: [103], look: { style } })
   })
 
   it('what is of no device is added at once', async () => {

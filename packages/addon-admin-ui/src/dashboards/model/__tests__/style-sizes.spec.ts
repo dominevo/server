@@ -1,6 +1,8 @@
 /** The styles and the sizes of planning#1695. */
+import type { CoreWidgetId } from '@dominevo/types/client'
 import { describe, expect, it } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
+import { CORE_WIDGETS } from '../../widgets/registry'
 import {
   type DrawnStyle,
   drawnStyleOf,
@@ -9,6 +11,7 @@ import {
   offeredStyles,
   scaleOf,
   sizesOfStyle,
+  startStyleOf,
   type StyleSubject,
   stylesOf,
 } from '../style-sizes'
@@ -137,4 +140,26 @@ it('knows the sizes of a style before any device is read', () => {
   expect(of('simple', 'weather')).toBe('1x1 2x1 3x1 4x1')
   expect(of('control', 'room')).toBe('4x1 2x2 4x2 6x2')
   expect(of('control', 'room-lights')).toBe('1x1 2x1 4x1 2x2 4x2 6x2')
+})
+
+describe('the style a widget of the catalogue is added with', () => {
+  it.each<readonly [CoreWidgetId, DrawnStyle | null]>([
+    ['camera', 'image'],
+    ['sensor-chart', 'chart'],
+    ['battery', 'chart'],
+    ['energy', 'chart'],
+    ['weather', 'chart'],
+    ['room', 'control'],
+    ['room-lights', 'control'],
+    ['media-player', 'control'],
+    ['clock', null],
+    ['note', null],
+    ['device-card', null],
+  ])('%s: %s, at a size of that style', (widgetId, style) => {
+    const one = widget('added001', widgetId, [1])
+    expect(startStyleOf(one)).toBe(style)
+    if (style === null) return
+    const { defaultSize } = CORE_WIDGETS[widgetId]
+    expect(sizesOfStyle({ ...one, look: { style } })).toContainEqual(defaultSize)
+  })
 })

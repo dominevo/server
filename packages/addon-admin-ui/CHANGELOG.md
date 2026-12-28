@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a cover in two by two cells has Stop while it moves
 - Dashboards: a player that plays is "In riproduzione" in Italian, the lights of a room say how many are on in the same words at every size, and a state nobody knows is no longer cut in a small chart
 - Dashboards: the numbers of a chart have the decimal comma in Italian, also at the point under the pointer
+- Dashboards: a widget added from the catalogue has a style from the start, and a camera of "Create from a room" its picture
 
 ## [0.1.204] - 2026-12-28
 

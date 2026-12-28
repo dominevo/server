@@ -12,6 +12,7 @@ import type { DropPlace } from '../model/draft'
 import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { sectionFromRoom } from '../model/room-section'
+import { startStyleOf } from '../model/style-sizes'
 import { CORE_WIDGETS } from '../widgets/registry'
 import {
   needsDevice,
@@ -73,13 +74,18 @@ const widgetOf = (
   offer: WidgetOffer,
   devices: readonly number[],
   config: DashboardWidget['config'] = {},
-): DashboardWidget => ({
-  id: newId(),
-  source: offer.source,
-  widgetId: widgetIdOf(offer),
-  devices: [...devices],
-  config,
-})
+): DashboardWidget => {
+  const widget: DashboardWidget = {
+    id: newId(),
+    source: offer.source,
+    widgetId: widgetIdOf(offer),
+    devices: [...devices],
+    config,
+  }
+  // A device is asked for its style.
+  const style = needsStyle(offer) ? null : startStyleOf(widget)
+  return style === null ? widget : { ...widget, look: { style } }
+}
 
 /** `sectionInView` is asked when a person adds without saying where, and no widget is selected. */
 export function useAdditions(

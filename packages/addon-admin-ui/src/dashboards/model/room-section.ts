@@ -4,7 +4,8 @@ import type { DashboardSection, DashboardWidget, DashboardWidgetLook } from '@do
 import { newId } from './new-id'
 
 /** Its name, its state and its buttons, or no buttons where the device has none. */
-const ROOM_LOOK = { style: 'control' } as const satisfies DashboardWidgetLook
+const DEVICE_LOOK = { style: 'control' } as const satisfies DashboardWidgetLook
+const CAMERA_LOOK = { style: 'image' } as const satisfies DashboardWidgetLook
 
 /** One widget for each device; a container is listed in place of its children, so it gets one too. */
 export function sectionFromRoom(
@@ -12,14 +13,17 @@ export function sectionFromRoom(
   { cameras, containers }: Pick<TileSections, 'cameras' | 'containers'>,
 ): DashboardSection {
   const folded = new Set(containers.flatMap((container) => container.childIds))
-  const widgetOf = (deviceId: number): DashboardWidget => ({
-    id: newId(),
-    source: 'core',
-    widgetId: cameras.includes(deviceId) ? 'camera' : 'device-tile',
-    devices: [deviceId],
-    config: {},
-    ...(!cameras.includes(deviceId) && { look: ROOM_LOOK }),
-  })
+  const widgetOf = (deviceId: number): DashboardWidget => {
+    const isCamera = cameras.includes(deviceId)
+    return {
+      id: newId(),
+      source: 'core',
+      widgetId: isCamera ? 'camera' : 'device-tile',
+      devices: [deviceId],
+      config: {},
+      look: isCamera ? CAMERA_LOOK : DEVICE_LOOK,
+    }
+  }
   return {
     id: newId(),
     title: room.name,

@@ -28,9 +28,9 @@ describe('a section made from a room', () => {
     expect(DashboardSectionSchema.safeParse(section).success).toBe(true)
   })
 
-  it('draws its devices in the style with their buttons, and leaves a camera as it is', () => {
+  it('draws its devices in the style with their buttons, and a camera with its picture', () => {
     const looks = sectionFromRoom(KITCHEN, HOME).widgets.map(({ look }) => look?.style)
-    expect(looks).toEqual(['control', undefined, 'control'])
+    expect(looks).toEqual(['control', 'image', 'control'])
   })
 
   it('has one widget for a container, also if its children are listed with it', () => {

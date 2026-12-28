@@ -259,6 +259,16 @@ const OWN_SUBJECT: Readonly<Partial<Record<string, StyleSubject>>> = {
 export const ownSubjectOf = ({ widgetId }: DashboardWidget): StyleSubject | null =>
   OWN_SUBJECT[widgetId] ?? null
 
+/**
+ * The style a widget of the catalogue starts with, `null` for one that has none. What only its device
+ * can say (a player) starts with its commands: `fittingStyle` draws what the device has.
+ */
+export function startStyleOf(widget: DashboardWidget): DrawnStyle | null {
+  if (!canHaveStyle(widget)) return null
+  const own = ownSubjectOf(widget)
+  return own === null ? 'control' : firstOf(stylesOf(own))
+}
+
 const NO_SIZES: readonly GridSize[] = []
 
 const allOf = (scales: readonly StyleScale[]): readonly GridSize[] =>

@@ -2195,7 +2195,9 @@ is no style to choose and nothing to add; one that cannot be reached says so and
 What a device is comes from its kind (`style-subject.ts`, every kind has a place there), never from what it
 offers at the moment: one that is away, moving or finished offers nothing, and its styles and sizes stay.
 A cell that is a button never acts on a long press, which opens the card whatever the tap was set to do.
-"Create from a room" gives every device but a camera the control style.
+"Create from a room" gives a camera the image style and every other device the control one.
+What the catalogue adds without asking for a style starts with the one of `startStyleOf`: the commands,
+else the chart, else the picture of what it is.
 **The chart style** is for a thermostat, a sensor and a battery (`ChartForm.tsx`, `BatteryForms.tsx`). The first
 two draw the value and the line of its day with the hooks of `sensor-chart`; a thermostat the temperature it
 measures, never the one asked of it. From six by three the line is the library's `TimeSeriesChart`, with values
