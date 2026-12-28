@@ -45,6 +45,7 @@
     "design:setup": "tsx scripts/design/setup.ts",
     "design:doctor": "tsx scripts/design/doctor.ts",
     "design:inventory": "tsx scripts/design/inventory/cli.ts",
+    "design:catalogue": "tsx scripts/design/catalogue/cli.ts",
     "docs:subsystems": "tsx scripts/check-subsystem-map.ts",
     "docs:public-stale": "tsx scripts/check-public-docs-staleness.ts",
     "app-tracks": "tsx scripts/app-tracks.ts",

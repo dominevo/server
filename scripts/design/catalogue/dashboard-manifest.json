@@ -1,0 +1,323 @@
+{
+  "about": "Written from the code by `npm run design:catalogue -- --update-manifest`; checked by scripts/check-design-catalogue.ts.",
+  "widgets": [
+    {
+      "id": "device-tile",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": "simple",
+          "kind": "light",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "light",
+          "sizes": ["1x1", "2x1", "4x1", "2x2", "2x3", "4x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "lamp",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "lamp",
+          "sizes": ["1x1", "2x1", "4x1", "2x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "fan",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "fan",
+          "sizes": ["1x1", "2x1", "4x1", "2x2", "2x3", "4x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "cover",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "cover",
+          "sizes": ["2x1", "4x1", "2x2", "2x3", "4x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "climate",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "climate",
+          "sizes": ["2x1", "4x1", "2x2", "2x3", "4x2", "4x3"]
+        },
+        {
+          "style": "simple",
+          "kind": "lock",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "lock",
+          "sizes": ["1x1", "2x1", "2x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "buttons",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "buttons",
+          "sizes": ["2x1", "4x1", "2x2"]
+        },
+        {
+          "style": "control",
+          "kind": "scene",
+          "sizes": ["1x1", "2x1", "2x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "alarm",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "alarm",
+          "sizes": ["4x1", "2x2", "4x2"]
+        },
+        {
+          "style": "control",
+          "kind": "alarm-many-modes",
+          "sizes": ["2x3", "4x2", "4x3"]
+        },
+        {
+          "style": "simple",
+          "kind": "player",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "player",
+          "sizes": ["2x1", "4x1", "2x2", "4x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "other",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1", "4x2"]
+        }
+      ]
+    },
+    {
+      "id": "camera",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["2x1", "4x2", "6x3"]
+        }
+      ]
+    },
+    {
+      "id": "sensor-chart",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x1", "6x1", "2x2", "4x2", "6x2"]
+        }
+      ]
+    },
+    {
+      "id": "scene-button",
+      "placedOnly": true,
+      "variants": [
+        {
+          "style": "control",
+          "kind": "scene",
+          "sizes": ["1x1", "2x1", "2x2"]
+        },
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["2x1", "3x1"]
+        }
+      ]
+    },
+    {
+      "id": "media-player",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": "simple",
+          "kind": "player",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": "player",
+          "sizes": ["2x1", "4x1", "2x2", "4x2"]
+        },
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["3x1", "4x1", "4x2", "4x3"]
+        }
+      ]
+    },
+    {
+      "id": "device-card",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x3", "4x4", "4x5", "4x6", "6x4", "6x11"]
+        }
+      ]
+    },
+    {
+      "id": "camera-events",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "4x3", "6x3", "4x4"]
+        }
+      ]
+    },
+    {
+      "id": "agenda",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "4x3", "6x3", "4x4"]
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["2x1", "4x1", "6x1"]
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["2x1", "4x1", "4x2", "6x1"]
+        }
+      ]
+    },
+    {
+      "id": "auto-list",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "4x3", "4x4", "4x5", "6x3", "6x4"]
+        }
+      ]
+    },
+    {
+      "id": "computed-value",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["2x1", "3x1", "4x1"]
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["2x1", "2x2", "4x2"]
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "6x2"]
+        }
+      ]
+    },
+    {
+      "id": "energy",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "6x2"]
+        }
+      ]
+    },
+    {
+      "id": "room",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "6x2"]
+        }
+      ]
+    },
+    {
+      "id": "room-lights",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x2", "6x2"]
+        }
+      ]
+    },
+    {
+      "id": "people",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["4x1", "6x1"]
+        }
+      ]
+    }
+  ]
+}
