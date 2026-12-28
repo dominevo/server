@@ -295,6 +295,28 @@ export function alarmCoverageGap(coverage: NcAlarmModeCoverage): NcAlarmCoverage
   return 'all-skipped'
 }
 
+/**
+ * The coverage without the devices the message names as not answering (D1311): each device is told
+ * under one heading, in the text and in the drawing alike.
+ */
+export function coverageApartFrom(
+  coverage: NcAlarmModeCoverage,
+  notAnswering: readonly number[],
+): NcAlarmModeCoverage {
+  if (notAnswering.length === 0) return coverage
+  const silent = new Set(notAnswering)
+  return {
+    ...coverage,
+    deviceIds: coverage.deviceIds.filter((id) => !silent.has(id)),
+    skippedDevices: coverage.skippedDevices.filter((d) => !silent.has(d.deviceId)),
+  }
+}
+
+/** Every device the mode covers is one that does not answer: no rule excludes them. */
+export function coversOnlySilent(all: NcAlarmModeCoverage, said: NcAlarmModeCoverage): boolean {
+  return !all.allDevices && all.deviceIds.length > 0 && said.deviceIds.length === 0
+}
+
 /** Device names as a lock-screen bullet list (one name per line). */
 function bulletDeviceNames(names: readonly string[]): string {
   return names.map((n) => `• ${n}`).join('\n')
@@ -305,7 +327,7 @@ function bulletDeviceNames(names: readonly string[]): string {
  * `•` line. The mode is in the title; the body answers "which ones".
  */
 export function buildArmAnnouncement(
-  coverage: NcAlarmModeCoverage,
+  covered: NcAlarmModeCoverage,
   deviceName: NcDeviceNameLookup,
   /**
    * Sensors this arm is deliberately IGNORING because they were open when the
@@ -318,10 +340,15 @@ export function buildArmAnnouncement(
    * one describes what the operator agreed to give up.
    */
   bypassed: readonly number[] = [],
+  /** Named beside this body as not answering, and so not in it: {@link coverageApartFrom}. */
+  notAnswering: readonly number[] = [],
 ): NcArmAnnouncementText {
+  const coverage = coverageApartFrom(covered, notAnswering)
   const rules = `${coverage.ruleCount}`
   const mode = coverage.mode
-  if (bypassed.length > 0) return armedWithBypass(coverage, bypassed, deviceName)
+  if (bypassed.length > 0) {
+    return armedWithBypass(coverage, bypassed, deviceName, notAnswering.length > 0)
+  }
   const gap = alarmCoverageGap(coverage)
   if (gap === 'uncovered') {
     return {
@@ -368,7 +395,9 @@ export function buildArmAnnouncement(
     // Every gated rule names devices and excludes all of them (a rule that names
     // none covers every device, above). Nothing is active, and the body says so.
     return {
-      bodyKey: 'alarm.arm.body.noDevices',
+      bodyKey: coversOnlySilent(covered, coverage)
+        ? 'alarm.arm.body.noneActive'
+        : 'alarm.arm.body.noDevices',
       textParams: { rules, mode, active: '0', skipped: '0' },
       textCount: coverage.ruleCount,
     }
@@ -415,6 +444,8 @@ function armedWithBypass(
   coverage: NcAlarmModeCoverage,
   bypassed: readonly number[],
   deviceName: NcDeviceNameLookup,
+  /** Devices that do not answer are named beside this body. */
+  someSilent: boolean,
 ): NcArmAnnouncementText {
   const skipped = new Set(coverage.skippedDevices.map((s) => s.deviceId))
   const excluded = new Set(bypassed)
@@ -435,7 +466,11 @@ function armedWithBypass(
   const names = bulletDeviceNames(armedIds.map(deviceName))
   const counts = armCountParams(coverage, bypassed)
   return {
-    bodyKey: 'alarm.arm.body.bypassed',
+    // Nothing but silent devices was left to list: no empty "Active:" line.
+    bodyKey:
+      someSilent && armedIds.length === 0
+        ? 'alarm.arm.body.bypassedOnly'
+        : 'alarm.arm.body.bypassed',
     textParams: {
       rules: `${coverage.ruleCount}`,
       mode: coverage.mode,
@@ -501,12 +536,15 @@ export function buildArmRefusedAnnouncement(
  * countdown it was written for.
  */
 export function buildArmingAnnouncement(
-  coverage: NcAlarmModeCoverage,
+  covered: NcAlarmModeCoverage,
   seconds: number,
   deviceName: NcDeviceNameLookup,
   /** Sensors the confirmed bypass is excluding — see {@link buildArmAnnouncement}. */
   bypassed: readonly number[] = [],
+  /** Named beside this body as not answering — see {@link buildArmAnnouncement}. */
+  notAnswering: readonly number[] = [],
 ): NcArmAnnouncementText {
+  const coverage = coverageApartFrom(covered, notAnswering)
   const mode = coverage.mode
   const rules = `${coverage.ruleCount}`
   const textParams: Record<string, string> = { mode, seconds: `${seconds}` }
@@ -563,7 +601,9 @@ export function buildArmingAnnouncement(
   }
   if (coverage.deviceIds.length === 0) {
     return {
-      bodyKey: 'alarm.arming.body.noDevices',
+      bodyKey: coversOnlySilent(covered, coverage)
+        ? 'alarm.arming.body.noneActive'
+        : 'alarm.arming.body.noDevices',
       textParams: { ...textParams, rules, active: '0', skipped: '0' },
       textCount: seconds,
     }

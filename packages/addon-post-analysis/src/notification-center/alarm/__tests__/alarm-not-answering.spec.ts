@@ -12,6 +12,9 @@ const LOCKED_AT = 1_800_000_000_000
 const LOCKED = { state: 'locked', lastChangedAt: LOCKED_AT }
 const OFFLINE = { online: false, lastChangedAt: LOCKED_AT + 60_000 }
 
+/** What the hub keeps after a restart over a stored offline, until the device itself speaks. */
+const PRESUMED = { online: true, lastChangedAt: LOCKED_AT + 60_000, presumed: true }
+
 const verdict = (runtime: Readonly<Record<string, unknown>>): unknown =>
   classifyCoveredOpening(alarmOpeningFrom(runtime))
 
@@ -20,6 +23,7 @@ describe('a covered device that does not answer', () => {
     ['known offline', OFFLINE],
     ['not heard since the start, last known online', { ...OFFLINE, online: true, unknown: true }],
     ['not heard since the start, last known offline', { ...OFFLINE, unknown: true }],
+    ['last known offline, and only its integration answered since', PRESUMED],
   ])('%s: neither secure nor open, with its last state and time', (_name, status) => {
     expect(verdict({ 'lock-control': LOCKED, 'device-status': status })).toEqual({
       kind: 'unknown',
@@ -72,8 +76,8 @@ describe('what answers', () => {
       { online: true, lastChangedAt: 5, lastSeenAt: LOCKED_AT - 3 * 86_400_000 },
     ],
     [
-      'one its integration answered for, before its own word',
-      { online: true, lastChangedAt: 5, presumed: true },
+      'one heard from after the restart: the hub drops the presumption then',
+      { online: true, lastChangedAt: 5, lastSeenAt: LOCKED_AT },
     ],
   ])('%s', (_name, status) => {
     expect(verdict({ contact, 'device-status': status })).toEqual({ kind: 'skip' })
@@ -108,6 +112,9 @@ describe('the same device elsewhere', () => {
     const runtime = { 'lock-control': { ...LOCKED, state: 'unlocked' } }
     expect(alarmLockReadingFrom({ ...runtime, 'device-status': OFFLINE })).toMatchObject({
       state: 'unlocked',
+      silent: true,
+    })
+    expect(alarmLockReadingFrom({ ...runtime, 'device-status': PRESUMED })).toMatchObject({
       silent: true,
     })
     expect(alarmLockReadingFrom(runtime)).not.toHaveProperty('silent')

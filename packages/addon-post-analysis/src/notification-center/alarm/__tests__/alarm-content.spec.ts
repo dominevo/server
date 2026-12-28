@@ -489,6 +489,30 @@ describe('what does not answer (D1311)', () => {
     expect(section(content, 'active')[0]).toBe('Active 1')
   })
 
+  it.each([
+    ['muted', { skippedDevices: [{ deviceId: 2, reason: 'muted' as const }] }],
+    ['unknown to the coverage', {}],
+  ])('one that is %s is under no other heading either', (_name, overrides) => {
+    const content = draw({
+      transition: { ...ARMED, at, notAnswering: [FRONT_LOCK] },
+      coverage: coverage({ deviceIds: [1, 2], ...overrides }),
+    })
+    expect(section(content, 'silent')[0]).toBe('Not answering 1')
+    expect(section(content, 'skipped')).toEqual([])
+    expect(section(content, 'active')).toEqual(['Active 1', expect.stringContaining('Device 1')])
+  })
+
+  it('when nothing else is covered, no rule is blamed for it', () => {
+    const drawing = JSON.stringify(
+      draw({
+        transition: { ...ARMED, at, notAnswering: [FRONT_LOCK] },
+        coverage: coverage({ deviceIds: [2] }),
+      }),
+    )
+    expect(drawing).toContain('Active: none')
+    expect(drawing).not.toContain('the rules exclude')
+  })
+
   it('without a time or a state says what is known', () => {
     const content = draw({
       transition: {

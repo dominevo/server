@@ -32,9 +32,21 @@ the same device all along.
    through `deviceLivenessVerdict`: known offline, or `unknown` (not heard since the process
    started, D1099). The hold-off of that verdict is not applied: it keeps a restart from being
    announced as an outage, and here the question is whether a command would arrive now.
-4. **A provider that never says counts as answering**: no slice, an unreadable one, or `presumed`.
-   How long ago a device was heard is not looked at, so a battery sensor that sleeps is not named
-   while its provider keeps it online.
+4. **`presumed` does not answer.** The hub writes it after a restart when the last confirmed reading
+   was offline and only the integration spoke since. A lock with a flat battery reads so, with its
+   last state still `unlocked`: it is named, and it gets no command at arming nor at an interval.
+   The hub removes the mark on the device's own word: its driver says online, or a `lastSeenAt`
+   newer than the presumption. The change time of a state is not taken as proof: it may be the
+   provider reading its own copy again, or the echo of a command.
+5. **A provider that never says counts as answering**: no slice, or an unreadable one. How long ago
+   a device was heard is not looked at, so a battery sensor that sleeps is not named while its
+   provider keeps it online.
+6. **Each device is told under one heading**, in the push text, the history, the group summary and
+   the drawing. One named as not answering is neither under Excluded nor under Active, nor in the
+   counts of the title. One the person left out with Arm anyway is only among the bypassed ones,
+   and one that refuses the arm is only among the open ones.
+7. **An old state changes nothing that was kept.** It does not move the exclusion of a device left
+   out of the arm, and an old `locked` does not clear the failure of a lock that did not lock.
 
 ## Consequences
 
@@ -45,6 +57,11 @@ the same device all along.
 - The list is the one read at arming. The message at the end of the exit delay repeats it, and a
   device that came back in those seconds is still named.
 - For up to two minutes after a restart devices not heard yet are named (the bound of D1099).
+- A driver that says online only when the value changes never ends a presumption, and most providers
+  report no `lastSeenAt`. Such a device, offline before a restart, stays named and its lock is not
+  commanded until its driver says offline and online again.
+- A muted device that does not answer is named as not answering, not as excluded: the mute is not
+  the person's answer to this arm.
 - A provider that knows only that its own link is up cannot tell that one device is out of reach.
   That device is believed, as before.
 - The live view of the alarm lists such a device as unknown, like the arm check. The sensor table
@@ -53,5 +70,7 @@ the same device all along.
 ## Enforcement
 
 `alarm-not-answering.spec.ts` (who counts), `alarm-lock-keeper.spec.ts` (no command, no late one),
-`alarm-arm-refusal.spec.ts` (nothing held back), `alarm-locks-end-to-end.spec.ts` (message, log and
-commands through the real centre and panel).
+`alarm-arm-refusal.spec.ts` (nothing held back), `alarm-mode-coverage.spec.ts` and
+`alarm-content.spec.ts` (one heading per device), `alarm-notifications.heavy.spec.ts` (exclusions),
+`alarm-locks-end-to-end.spec.ts` (message, log and commands through the real centre and panel).
+`device-presumed-online.spec.ts` holds what ends a presumption.

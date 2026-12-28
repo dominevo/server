@@ -320,6 +320,18 @@ describe('a lock that reads locked has no current failure', () => {
     await w.keeper.reconcile()
     expect(w.seenLocked).toContain(BACK)
   })
+
+  it('the old `locked` of one that does not answer says nothing about it (D1311)', async () => {
+    w.arm()
+    await seconds(0)
+    w.reads.set(FRONT, silent('locked'))
+    await seconds(120)
+    await w.keeper.reconcile()
+    expect(w.seenLocked).not.toContain(FRONT)
+    w.reads.set(FRONT, reading('locked'))
+    await w.keeper.reconcile()
+    expect(w.seenLocked).toContain(FRONT)
+  })
 })
 
 describe('on arm', () => {

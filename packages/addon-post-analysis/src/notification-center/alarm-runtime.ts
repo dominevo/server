@@ -500,10 +500,11 @@ export function alarmAnnouncementText(
   // night says "Casa attivato" and nothing about the open window they
   // confirmed thirty seconds earlier.
   const bypassed = panel.excludedDevices()
+  const silent = (transition.notAnswering ?? []).map((d) => d.deviceId)
   const text =
     kind === 'alarm-arming'
-      ? buildArmingAnnouncement(coverage, transition.seconds ?? 0, name, bypassed)
-      : buildArmAnnouncement(coverage, name, bypassed)
+      ? buildArmingAnnouncement(coverage, transition.seconds ?? 0, name, bypassed, silent)
+      : buildArmAnnouncement(coverage, name, bypassed, silent)
   const gap = alarmCoverageGap(coverage)
   if (gap !== null) {
     // The notification SAYS this, so the line is no longer the only record

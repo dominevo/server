@@ -74,6 +74,8 @@ interface WorldOptions {
   readonly open?: readonly NcAlarmOpenDevice[]
   /** The devices' runtime slices: the arm check and the lock keeper then read these, as in production. */
   readonly slices?: ReadonlyMap<number, Readonly<Record<string, unknown>>>
+  /** Devices the directory says are offline. */
+  readonly offline?: readonly number[]
   /** false = the centre has not lent the panel its lock ports. */
   readonly keeps?: boolean
   /** The household's rule only works while armed for the night: an alarm rule. */
@@ -181,6 +183,9 @@ async function world(options: WorldOptions = {}): Promise<World> {
           type,
           name: NAMES[Number(id)] ?? id,
           isCamera: false,
+          ...(options.offline !== undefined
+            ? { online: !options.offline.includes(Number(id)) }
+            : {}),
         })),
     readAlarmLock: async (deviceId) =>
       options.slices !== undefined
@@ -959,5 +964,92 @@ describe('covered devices that do not answer (D1311)', () => {
     await w.run(30)
     const lines = w.lines.filter((l) => l.msg.includes('device does not answer'))
     expect(lines.map((l) => l.tags['deviceId'])).toEqual([FRONT])
+  })
+
+  /** Its last word before the restart was "unlocked", and nobody heard it since. */
+  const presumed = { online: true, lastChangedAt: T0 - 60_000, presumed: true }
+  const armedBody = (w: World): string =>
+    w.sends.map((s) => s.notification.body ?? '').find((b) => b.includes('answering')) ?? ''
+  const timesNamed = (text: string, name: string): number => text.split(name).length - 1
+
+  it('a flat battery and a restart: named, and no command at arm nor at any interval', async () => {
+    const w = await world({
+      hears: ['alarm-armed'],
+      config: {
+        exitDelaySec: 0,
+        relockEvery: [{ mode: 'night', deviceId: FRONT, minutes: 15 }],
+      },
+      slices: new Map([
+        [FRONT, { 'lock-control': unlocked, 'device-status': presumed }],
+        [BACK, { 'lock-control': unlocked, 'device-status': online }],
+      ]),
+    })
+    await w.panel.armWith('night')
+    await w.run(46 * 60)
+    expect(locksSent(w)).not.toContain(FRONT)
+    expect(locksSent(w)).toContain(BACK)
+    expect(armedBody(w)).toMatch(/^Not answering:\n• Front lock — last seen unlocked /)
+  })
+
+  it('each is named once: one the coverage sees offline, one not heard since the start', async () => {
+    const w = await world({
+      hears: ['alarm-armed'],
+      offline: [FRONT],
+      slices: new Map([
+        [FRONT, { 'lock-control': unlocked, 'device-status': offline }],
+        [BACK, { 'lock-control': unlocked, 'device-status': { ...online, unknown: true } }],
+        [WINDOW, { contact: closed, 'device-status': online }],
+        [SHUTTER, { cover: { state: 'closed', lastChangedAt: 1 } }],
+      ]),
+    })
+    await w.panel.armWith('night')
+    await w.run(5)
+    const { entries } = await w.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 50 } })
+    const past = entries
+      .map((e) => e.subject.systemEvent?.body ?? '')
+      .find((b) => b.includes('answering'))
+    for (const text of [armedBody(w), past ?? '']) {
+      expect(['Front lock', 'Back lock'].map((name) => timesNamed(text, name))).toEqual([1, 1])
+      expect(text).not.toContain('Excluded')
+      expect(text).toMatch(/Active:\n• Hall window\n• Hall shutter$/)
+    }
+    expect(w.told()[0]).toContain('2 active, 0 skipped')
+  })
+
+  it('one the person armed around stays there, and only there', async () => {
+    const slices = new Map<number, Readonly<Record<string, unknown>>>([
+      [FRONT, { 'lock-control': unlocked, 'device-status': offline }],
+      [BACK, { 'lock-control': { ...unlocked, state: 'locked' }, 'device-status': online }],
+      [WINDOW, { contact: { ...closed, entryOpen: true }, 'device-status': online }],
+    ])
+    const w = await world({ hears: ['alarm-armed'], slices })
+    const refused = await w.panel.armWith('night')
+    if (refused.outcome !== 'refused') throw new Error(`expected a refusal: ${refused.outcome}`)
+    slices.set(WINDOW, { contact: { ...closed, entryOpen: true }, 'device-status': offline })
+    const outcome = await w.panel.armAnyway(refused.refusalId)
+    await w.run(5)
+    expect(outcome).toMatchObject({ outcome: 'armed', notAnswering: [{ deviceId: FRONT }] })
+    const text = armedBody(w)
+    expect(timesNamed(text, 'Hall window')).toBe(1)
+    expect(text).toMatch(/\nBypassed:\n• Hall window\n/)
+  })
+
+  it('one already shown open is still told once when the second read refuses again', async () => {
+    const open = { contact: { ...closed, entryOpen: true } }
+    const slices = new Map<number, Readonly<Record<string, unknown>>>([
+      [WINDOW, { ...open, 'device-status': online }],
+      [SHUTTER, { contact: closed }],
+    ])
+    const w = await world({ hears: ['alarm-arm-refused'], slices })
+    const refused = await w.panel.armWith('night')
+    if (refused.outcome !== 'refused') throw new Error(`expected a refusal: ${refused.outcome}`)
+    slices.set(WINDOW, { ...open, 'device-status': offline })
+    slices.set(SHUTTER, open)
+    expect(await w.panel.armAnyway(refused.refusalId)).toMatchObject({ outcome: 'refused' })
+    await w.run(5)
+    const text = w.sends.at(-1)?.notification.body ?? ''
+    expect(['Hall window', 'Hall shutter'].map((name) => timesNamed(text, name))).toEqual([1, 1])
   })
 })

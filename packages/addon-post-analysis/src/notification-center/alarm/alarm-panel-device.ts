@@ -94,7 +94,11 @@ import {
 import type { NcAlarmLockChange } from './alarm-lock-reading.js'
 import { armModeOf, armedStateFor } from './alarm-mode-coverage.js'
 import { modeDelaysFromPersisted } from './alarm-mode-delays.js'
-import { type NcAlarmSilentDevice, silentDevicesFromPersisted } from './alarm-not-answering.js'
+import {
+  type NcAlarmSilentDevice,
+  silentApartFrom,
+  silentDevicesFromPersisted,
+} from './alarm-not-answering.js'
 import { relockEveryAfterPatch, relockEveryFromPersisted } from './alarm-relock-settings.js'
 import {
   type AlarmDelays,
@@ -2037,7 +2041,9 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     notAnswering: readonly NcAlarmSilentDevice[] = [],
   ): NcAlarmArmOutcome {
     const excluded = (exclusions ?? []).map((e) => e.device)
-    this.notAnswering = notAnswering
+    // Left out by the person: told as that, and only as that.
+    const silent = silentApartFrom(notAnswering, excluded)
+    this.notAnswering = silent
     if (exclusions !== null) {
       if (excluded.length > 0) {
         this.exclusions.exclude(
@@ -2084,7 +2090,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     return {
       outcome: state === 'arming' ? 'arming' : 'armed',
       excluded,
-      ...(notAnswering.length > 0 ? { notAnswering } : {}),
+      ...(silent.length > 0 ? { notAnswering: silent } : {}),
     }
   }
 
@@ -2100,7 +2106,8 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     now: number,
     notAnswering: readonly NcAlarmSilentDevice[] = [],
   ): NcAlarmArmOutcome {
-    const silent = notAnswering.length > 0 ? { notAnswering } : {}
+    const apart = silentApartFrom(notAnswering, blocking)
+    const silent = apart.length > 0 ? { notAnswering: apart } : {}
     this.refusalSeq += 1
     const refusal: NcAlarmRefusal = {
       id: `refusal:${String(this.id)}:${mode}:${String(now)}:${String(this.refusalSeq)}`,

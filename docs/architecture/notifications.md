@@ -5673,10 +5673,15 @@ switch was off now receives everything. No target ⇒ one
 **What does not answer is named, and nothing waits for it** ([D1311](../decisions/adr-1311-a-covered-device-that-does-not-answer-is-named-and-gets-no-command.md)).
 A covered opening that is known offline, or was not heard since the process started, is neither
 open nor secure for the arm check: only the last state it told is known. `isNotAnswering`
-(`alarm/alarm-not-answering.ts`) decides it from the `device-status` slice; a provider that never
-says counts as answering, and a sleeping battery sensor its provider keeps online is not named.
+(`alarm/alarm-not-answering.ts`) decides it from the `device-status` slice. `presumed` (offline
+before the restart, and only its integration spoke since) does not answer either, until the hub
+removes it on the device's own word. A provider that never says counts as answering, and a sleeping
+battery sensor its provider keeps online is not named.
 
 - It never refuses an arm, is not left out of it and gets no secure-on-arm command.
+- It is under that heading only: not under Excluded or Active, nor in the counts of the title. One
+  left out with Arm anyway is only under Bypassed, one that refuses the arm only under Open.
+- Its old state moves no exclusion and clears no "did not lock" failure.
 - `alarm-arming`, `alarm-armed` and `alarm-arm-refused` say "Not answering:" with one line per
   device: the last state and its time, no time when nobody knows it. The part is added to the body
   at delivery (`withNotAnswering`), so a body the operator worded has it too. The drawing has its

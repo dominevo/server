@@ -550,3 +550,51 @@ describe('armModeOf', () => {
     expect(armModeOf('pending', MODES)).toBeNull()
   })
 })
+
+describe('what does not answer has a part of its own (D1311)', () => {
+  const name = (id: number): string => `D${id}`
+  const both = (input: {
+    readonly coverage: NcAlarmModeCoverage
+    readonly bypassed?: readonly number[]
+    readonly silent: readonly number[]
+  }): readonly (string | null)[] => {
+    const { coverage: covered, bypassed = [], silent } = input
+    return [
+      render(EN, buildArmAnnouncement(covered, name, bypassed, silent)),
+      render(EN, buildArmingAnnouncement(covered, 30, name, bypassed, silent)),
+    ]
+  }
+
+  it('is neither excluded nor active, whatever the coverage knows of it', () => {
+    const covered = coverage({
+      mode: 'night',
+      ruleCount: 1,
+      deviceIds: [1, 2, 3, 4],
+      skippedDevices: [
+        { deviceId: 2, reason: 'offline' },
+        { deviceId: 4, reason: 'muted' },
+      ],
+    })
+    expect(both({ coverage: covered, silent: [2, 3] })).toEqual([
+      'Excluded:\n• D4\nActive:\n• D1',
+      'Excluded:\n• D4\nActive:\n• D1',
+    ])
+    expect(buildArmAnnouncement(covered, name, [], [2, 3]).textParams).toMatchObject({
+      active: '1',
+      skipped: '1',
+    })
+  })
+
+  it('alone, leaves "Active: none" and blames no rule', () => {
+    const covered = coverage({ mode: 'night', ruleCount: 1, deviceIds: [2] })
+    expect(both({ coverage: covered, silent: [2] })).toEqual(['Active: none', 'Active: none'])
+  })
+
+  it('beside a bypassed one, leaves no empty Active', () => {
+    const covered = coverage({ mode: 'night', ruleCount: 1, deviceIds: [1, 2] })
+    expect(both({ coverage: covered, bypassed: [1], silent: [2] })).toEqual([
+      'Bypassed:\n• D1',
+      'Bypassed:\n• D1',
+    ])
+  })
+})

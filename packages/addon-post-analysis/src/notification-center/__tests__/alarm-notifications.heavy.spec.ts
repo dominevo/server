@@ -1215,6 +1215,28 @@ describe('arm blocking on open contacts', () => {
     )
   })
 
+  it('the old state of a device that does not answer moves no exclusion (D1311)', async () => {
+    const openings = new Map<number, NcAlarmOpening>([
+      [PORCH, silent('secure', 'closed', null)],
+      [RETRO, secure('closed')],
+    ])
+    const h = await makeHarness(openings, { reloadMs: 10 })
+    await makeContactRule(h.center, [PORCH, RETRO])
+    h.panel.exclusions.exclude([PORCH, RETRO], 0)
+    const phases = (): unknown => h.panel.exclusions.snapshot().map((e) => [e.deviceId, e.phase])
+    // Both are read by the same tick: the one that answers proves that it ran.
+    await vi.waitFor(() => {
+      expect(phases()).toContainEqual([RETRO, 'closed'])
+    })
+    expect(phases()).toContainEqual([PORCH, 'open'])
+    openings.set(PORCH, open('open'))
+    openings.set(RETRO, open('open'))
+    await vi.waitFor(() => {
+      expect(h.panel.excludedDevices()).not.toContain(RETRO)
+    })
+    expect(h.panel.excludedDevices()).toEqual([PORCH])
+  })
+
   const COVER = 5001
   const LOCK = 5002
   function sensorEvent(

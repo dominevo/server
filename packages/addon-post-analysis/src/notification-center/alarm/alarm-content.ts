@@ -44,7 +44,11 @@ import { closedMoreWords, type NcDrawnMessage } from '../drawn-content.js'
 import type { NcRuleFireRef } from '../rule-engine.js'
 import { localizedSensorState } from '../sensor-state-label.js'
 import type { NcTextCatalog } from '../text-catalog.js'
-import type { NcAlarmModeCoverage, NcDeviceNameLookup } from './alarm-mode-coverage.js'
+import {
+  coverageApartFrom,
+  type NcAlarmModeCoverage,
+  type NcDeviceNameLookup,
+} from './alarm-mode-coverage.js'
 import { notAnsweringValue } from './alarm-not-answering-text.js'
 import {
   NC_ALARM_INCIDENT_MAX_FOLLOWERS,
@@ -229,9 +233,11 @@ function openingWord(texts: NcTextCatalog, state: string): string {
   )
 }
 
-/** What is not watched, each device once with why, then what is. */
-function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCoverage): AlarmDrawing {
-  const { name, texts } = input
+/** What does not answer, then what is not watched with why, then what is: each device once. */
+function coverageDrawing(input: NcAlarmContentInput, covered: NcAlarmModeCoverage): AlarmDrawing {
+  const { name, texts, transition } = input
+  const silent = (transition.notAnswering ?? []).map((d) => d.deviceId)
+  const coverage = coverageApartFrom(covered, silent)
   const skipped = new Map<number, NotificationListRow>()
   const skip = (deviceId: number, tone: NotificationListTone, key: string): void => {
     if (skipped.has(deviceId)) return
@@ -246,24 +252,17 @@ function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCovera
   const active = coverage.allDevices
     ? []
     : coverage.deviceIds.filter((deviceId) => !skipped.has(deviceId))
-  // Skipped because it is offline, and drawn as not answering with its last state: once is enough.
-  const drawnSilent = new Set((input.transition.notAnswering ?? []).map((d) => d.deviceId))
-  const offline = new Set(
-    coverage.skippedDevices.filter((d) => d.reason === 'offline').map((d) => d.deviceId),
-  )
-  const bypassed = new Set(input.bypassed())
-  const drawnSkipped = [...skipped].flatMap(([deviceId, row]) =>
-    drawnSilent.has(deviceId) && offline.has(deviceId) && !bypassed.has(deviceId) ? [] : [row],
-  )
   const sentence =
-    active.length > 0 ? undefined : coverageSentence(coverage, skipped.size > 0, texts)
+    active.length > 0
+      ? undefined
+      : coverageSentence(covered, skipped.size + silent.length > 0, texts)
   return {
     sections: [
       silentSection(input),
       {
         head: 'skipped',
         title: texts.text({ key: 'alarm.content.skipped' }),
-        rows: drawnSkipped,
+        rows: [...skipped.values()],
       },
       {
         head: 'active',

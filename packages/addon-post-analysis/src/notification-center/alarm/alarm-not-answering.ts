@@ -2,14 +2,17 @@
  * A covered device that does not answer (D1311): its state here is only the last one it told.
  *
  * It is known offline, or was not heard since this process started. Read from the `device-status`
- * slice through `deviceLivenessVerdict`, the reading every other surface uses, with two things of
- * its own:
+ * slice through `deviceLivenessVerdict`, the reading every other surface uses, with three things
+ * of its own:
  *
  *  - no hold-off. That one keeps a restart from being announced as an outage; here the question is
  *    whether the state can be believed now, and whether a command would arrive.
- *  - "never says" ANSWERS: no slice, or one nobody can read, or `presumed` (its integration
- *    answered, the device itself was not heard yet). A provider with nothing to say about its
- *    devices must not produce a warning at every arming.
+ *  - `presumed` does NOT answer: its last confirmed reading is offline, and since the restart only
+ *    its integration spoke. The hub removes the mark on the device's own word: its driver says
+ *    online, or a `lastSeenAt` newer than the presumption. No other proof is looked for: the change
+ *    time of a state may be the provider reading its own copy again, or the echo of a command.
+ *  - "never says" ANSWERS: no slice, or one nobody can read. A provider with nothing to say about
+ *    its devices must not produce a warning at every arming.
  *
  * A battery sensor that sleeps is not offline: its provider keeps it online, and how long ago it
  * was heard is not looked at here.
@@ -48,7 +51,7 @@ export type NcAlarmSilentDevice = z.infer<typeof NcAlarmSilentDeviceSchema>
 export function isNotAnswering(runtime: NcRuntimeSlices): boolean {
   const status = LivenessSchema.safeParse(runtime['device-status'])
   if (!status.success) return false
-  if (status.data.unknown === true) return true
+  if (status.data.unknown === true || status.data.presumed === true) return true
   // At the end of time every hold-off is over.
   return deviceLivenessVerdict(status.data, Number.POSITIVE_INFINITY) === 'offline'
 }
@@ -65,6 +68,15 @@ export function lastHeardAt(runtime: NcRuntimeSlices, cap: string): number | nul
     ...(changed.success ? [changed.data.lastChangedAt] : []),
   ].filter((at) => isKnownChangeTime(at))
   return known.length === 0 ? null : Math.max(...known)
+}
+
+/** Without the devices the same message already names as open or left out: each is told once. */
+export function silentApartFrom(
+  silent: readonly NcAlarmSilentDevice[],
+  told: readonly { readonly deviceId: number }[],
+): readonly NcAlarmSilentDevice[] {
+  const named = new Set(told.map((device) => device.deviceId))
+  return silent.filter((device) => !named.has(device.deviceId))
 }
 
 /** The persisted list; entries this release cannot read are dropped. */

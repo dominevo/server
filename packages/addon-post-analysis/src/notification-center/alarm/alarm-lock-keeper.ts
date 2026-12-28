@@ -508,17 +508,20 @@ export class NcAlarmLockKeeper {
     })
     const read = await Promise.race([this.ports.read(id).catch(() => null), timeout])
     clearTimeout(timer)
-    if (read !== null && read !== 'not-a-lock') this.apply(id, read, Date.now())
+    if (read !== null && read !== 'not-a-lock') {
+      this.apply(id, read, Date.now(), read.silent === true)
+    }
     return read
   }
 
-  private apply(id: number, change: NcAlarmLockChange, at: number): void {
+  /** `silent`: only the last state of a lock that does not answer, which clears no failure (D1311). */
+  private apply(id: number, change: NcAlarmLockChange, at: number, silent = false): void {
     this.checkClock()
     const before = this.records.get(id)
     if (before === undefined) return
     const { record, note } = observeLock(before, change, at)
     this.records.set(id, record)
-    if (change.state === 'locked' && record.state === 'locked' && !isSettling(record)) {
+    if (!silent && change.state === 'locked' && record.state === 'locked' && !isSettling(record)) {
       this.ports.readsLocked(id)
     }
     if (note === null) return

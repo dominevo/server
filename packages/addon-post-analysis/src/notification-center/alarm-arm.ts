@@ -404,7 +404,8 @@ export async function observeAlarmOpenings(host: AlarmArmHost): Promise<void> {
   const now = host.now()
   for (const deviceId of excluded) {
     const opening = openings.get(deviceId)
-    if (opening?.kind !== 'reading') continue
+    // The old state of a device that does not answer (D1311) is not its next one.
+    if (opening?.kind !== 'reading' || opening.silent !== undefined) continue
     panel.observeOpening(deviceId, opening.reading, now)
   }
 }
