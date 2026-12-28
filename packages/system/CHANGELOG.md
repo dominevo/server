@@ -361,6 +361,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A weather forecast read for a place is never shown as older than the place itself
 - Who is asking is stated by the signed-in session
 - The interactions of a device show a command sent by an add-on as failed when it failed
+- After a start of the hub, the links between two devices work first: they start eight at a time, before every other automation, and a link whose template changed with an update is started only once
 
 ### Removed
 
@@ -417,6 +418,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In a group, the app no longer repeats as text the debug data it already draws
 - The stale data list no longer offers the hub's own records, or settings that may still be in use, for removal.
 - Each node now reports how full its disk is.
+- An automation saved, switched off or deleted in the moment its status was being written no longer goes back to what it was before
 
 ## [1.2.537] - 2026-11-01
 

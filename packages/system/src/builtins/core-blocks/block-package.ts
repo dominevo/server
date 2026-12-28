@@ -129,10 +129,11 @@ export default class CoreBlockAddon extends BaseAddon {
     }
     const result = await blockMain(this.ctx)
     this.disposer = typeof result === 'function' ? result : null
+    // servingMs: from the start of THIS process to a block that is listening.
     // One line, always. A block that started and does nothing visible is
     // indistinguishable from one that never loaded without it.
     this.ctx.logger.info('core block started', {
-      meta: { blockId: BLOCK_ID, name: BLOCK_NAME, hasDisposer: this.disposer !== null },
+      meta: { blockId: BLOCK_ID, name: BLOCK_NAME, hasDisposer: this.disposer !== null, servingMs: Math.round(process.uptime() * 1000) },
     })
     return []
   }

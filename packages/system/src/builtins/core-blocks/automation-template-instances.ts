@@ -36,6 +36,7 @@ import {
   type TemplateAutomationUser,
   type UnitResolver,
 } from '@dominevo/types'
+import { inLanes, LINK_LAUNCH_LANES } from './block-launch-queue.js'
 
 export interface AutomationTemplateInstances {
   /** The automations whose recipe links to the template. */
@@ -78,6 +79,21 @@ const EDITED_BY_HAND_DETAIL =
 export function isGeneratedCode(code: string, recipe: AutomationRecipe): boolean {
   const stamped = recipe.template?.codeHash
   return stamped !== undefined && instanceCodeHash(code) === stamped
+}
+
+/**
+ * A link made from the built-in template whose code is still what the generator wrote: declared by
+ * the recipe it carries and its fingerprint, never guessed from the code.
+ */
+export function isUntouchedLink(block: Pick<CoreBlock, 'code' | 'files'>): boolean {
+  // The fingerprint covers `code` only: a second file is somebody's own code.
+  if (block.files !== undefined && Object.keys(block.files).length > 1) return false
+  const read = readRecipeLiteral(block.code)
+  return (
+    read.status === 'recipe' &&
+    read.recipe.template?.templateId === LINKED_TRIGGER_TEMPLATE_ID &&
+    isGeneratedCode(block.code, read.recipe)
+  )
 }
 
 /** The hand-edited block, flagged in its literal and otherwise byte for byte; null when already flagged. */
@@ -165,11 +181,16 @@ export function listTemplateInstances(
   })
 }
 
+interface InstanceBlock {
+  readonly block: CoreBlock
+  readonly recipe: AutomationRecipe
+}
+
 export function automationTemplateInstancesOver(
   deps: AutomationTemplateInstancesDeps,
 ): AutomationTemplateInstances {
   const units = deps.units ?? capUnitResolver(ALL_CAPABILITY_DEFINITIONS)
-  const instancesOf = (templateId: string) =>
+  const instancesOf = (templateId: string): readonly InstanceBlock[] =>
     deps.blocks().flatMap((block) => {
       const read = readRecipeLiteral(block.code)
       if (read.status !== 'recipe' || read.recipe.template?.templateId !== templateId) return []
@@ -227,7 +248,7 @@ export function automationTemplateInstancesOver(
       let flagged = 0
       let failed = 0
       let migrated = 0
-      for (const { block, recipe: stored } of instancesOf(templateId)) {
+      const one = async ({ block, recipe: stored }: InstanceBlock): Promise<void> => {
         const moved = withMigratedValues(stored)
         const deviceId = targetDeviceOf(stored)
         const tags = deviceId === undefined ? {} : { tags: { deviceId } }
@@ -237,12 +258,12 @@ export function automationTemplateInstancesOver(
             'automation template: a linked trigger has legacy limits that do not parse, left as it was',
             { ...tags, meta: { templateId, blockId: block.id } },
           )
-          continue
+          return
         }
         const recipe = moved.recipe
         if (!isGeneratedCode(block.code, stored)) {
           const flaggedCode = flaggedAsEdited(block.code, stored)
-          if (flaggedCode === null) continue
+          if (flaggedCode === null) return
           try {
             await deps.saveCode(block.id, flaggedCode)
           } catch (error: unknown) {
@@ -254,7 +275,7 @@ export function automationTemplateInstancesOver(
                 error: errorText(error),
               },
             })
-            continue
+            return
           }
           flagged += 1
           deps.logger.warn(
@@ -267,7 +288,7 @@ export function automationTemplateInstancesOver(
               { ...tags, meta: { templateId, blockId: block.id } },
             )
           }
-          continue
+          return
         }
         const next = reexpandAutomationInstance(payload, recipe)
         if (moved.migrated && !next.flagged) {
@@ -285,13 +306,13 @@ export function automationTemplateInstancesOver(
               meta: { templateId, blockId: block.id, error: prepared.error },
             },
           )
-          continue
+          return
         }
         const code = generateAutomationBlock({
           name: block.name,
           recipe: prepared.recipe,
         })
-        if (code === block.code) continue
+        if (code === block.code) return
         try {
           await deps.saveCode(block.id, code)
         } catch (error: unknown) {
@@ -299,7 +320,7 @@ export function automationTemplateInstancesOver(
           deps.logger.warn('automation template: an instance could not be saved, left as it was', {
             meta: { templateId, blockId: block.id, error: errorText(error) },
           })
-          continue
+          return
         }
         if (next.flagged) {
           flagged += 1
@@ -318,6 +339,8 @@ export function automationTemplateInstancesOver(
           if (moved.migrated) migrated += 1
         }
       }
+      // Each save compiles: several at a time, and at the hub's start the first launches wait for them.
+      await inLanes(instancesOf(templateId), LINK_LAUNCH_LANES, one)
       deps.logger.info('automation template: instances re-expanded', {
         meta: { templateId, updated, flagged, failed, migrated },
       })

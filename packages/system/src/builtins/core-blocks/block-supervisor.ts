@@ -34,12 +34,20 @@ import {
   resolveCoreBlockFiles,
   type UnreleasedClaim,
 } from '@dominevo/types'
+import { isUntouchedLink } from './automation-template-instances.js'
 import {
   type BuildStamp,
   blockSourceHash,
   readBuildStamp,
   readBuiltJs,
 } from './block-build-stamp.js'
+import {
+  inLanes,
+  LINK_LAUNCH_LANES,
+  type LaunchOutcome,
+  type LaunchRecord,
+  summarizeLaunches,
+} from './block-launch-queue.js'
 import {
   blockAddonId,
   blockIdFromAddonId,
@@ -148,6 +156,14 @@ const RUNNER_STATE_TO_STATUS: Readonly<Record<BlockRunnerState, CoreBlock['statu
   stopped: null,
 }
 
+/** A block a pass found without a process, or with one that runs older code. */
+interface QueuedLaunch {
+  readonly blockId: string
+  readonly link: boolean
+  /** Its process runs the code of an earlier save: it is stopped first. */
+  readonly restart: boolean
+}
+
 export class BlockSupervisor {
   private readonly deps: BlockSupervisorDeps
   /**
@@ -181,20 +197,36 @@ export class BlockSupervisor {
   private retiredBlockIds: ReadonlySet<string> = new Set()
   /** What the last composition apply said about claim releases. */
   private releaseReport: ClaimReleaseReport = { error: null, unreleased: [] }
+  /** Set by {@link stop}: the queue in progress starts nothing more. */
+  private halted = false
+  /** True until the queue of the hub's start has emptied and said so once. */
+  private startQueuePending = true
 
   constructor(deps: BlockSupervisorDeps) {
     this.deps = deps
   }
 
-  /** Start the reconcile timer. The first pass runs immediately. */
-  start(intervalMs: number): void {
+  /**
+   * Start the reconcile timer. The first pass runs once `before` has settled, however it settled:
+   * the boot brings the shipped templates to their instances there, and a block started before its
+   * code is regenerated would be stopped and started again.
+   */
+  start(intervalMs: number, before: Promise<void> = Promise.resolve()): void {
     if (this.timer !== null) return
+    this.halted = false
+    const settled = before.catch(() => undefined)
+    this.inFlight = this.inFlight.then(
+      () => settled,
+      () => settled,
+    )
     void this.converge()
     this.timer = setInterval(() => void this.converge(), intervalMs)
     this.timer.unref?.()
   }
 
+  /** Stops the timer, and the queue in progress after the launches already under way. */
   stop(): void {
+    this.halted = true
     if (this.timer === null) return
     clearInterval(this.timer)
     this.timer = null
@@ -342,28 +374,99 @@ export class BlockSupervisor {
       }
     }
 
-    // 3. Bring every wanted block to a live runner, and read back the state of
-    //    the ones that already are.
+    // 3. Read back the state of the runners that are up, and bring every other
+    //    wanted block to one.
+    const queued: QueuedLaunch[] = []
     for (const block of mine) {
       const runner = runners.get(block.id)
       const stale = runner !== undefined && this.materialized.get(block.id) !== block.updatedAt
       if (runner !== undefined && !stale) {
-        await this.reportRunnerState(block, runner)
+        // A status that cannot be written must not cost the other blocks their start.
+        await this.reportRunnerState(block, runner).catch((err: unknown) =>
+          this.deps.logger.warn('core block status not written, the next pass tries again', {
+            meta: { blockId: block.id, error: errMsg(err) },
+          }),
+        )
         continue
       }
-      if (stale) {
-        this.deps.logger.info('core block code changed — restarting its runner', {
-          meta: { blockId: block.id, name: block.name },
-        })
-        await this.deps.host.stop(blockAddonId(block.id))
-        this.materialized.delete(block.id)
-        this.fallbackNote.delete(block.id)
-      }
-      await this.launch(block)
+      queued.push({ blockId: block.id, link: isUntouchedLink(block), restart: stale })
     }
+    await this.runQueue(queued)
 
     // 4. Compositions: the whole set, every pass (idempotent), to the composer.
     await this.convergeCompositions(snapshots)
+  }
+
+  /** The links first, {@link LINK_LAUNCH_LANES} at a time; then the rest, one after another. */
+  private async runQueue(queued: readonly QueuedLaunch[]): Promise<void> {
+    const startedAt = performance.now()
+    const records: LaunchRecord[] = []
+    const work = async (one: QueuedLaunch): Promise<void> => {
+      const outcome = await this.launchQueued(one)
+      records.push({ link: one.link, outcome, endedMs: elapsedMs(startedAt) })
+    }
+    await inLanes(
+      queued.filter((q) => q.link),
+      LINK_LAUNCH_LANES,
+      work,
+    )
+    await inLanes(
+      queued.filter((q) => !q.link),
+      1,
+      work,
+    )
+    // A store that has not been read yet shows no blocks: that is not the queue of the start.
+    if (!this.startQueuePending || this.halted || !this.deps.storeLoaded()) return
+    this.startQueuePending = false
+    this.deps.logger.info('core blocks start queue is empty', {
+      meta: {
+        ...summarizeLaunches(records),
+        lanes: LINK_LAUNCH_LANES,
+        hubUptimeMs: Math.round(process.uptime() * 1000),
+      },
+    })
+  }
+
+  /** One turn of the queue. Never throws: whatever happens to a block, the next one has its turn. */
+  private async launchQueued({ blockId, link, restart }: QueuedLaunch): Promise<LaunchOutcome> {
+    try {
+      // Read again: the block may have been saved, switched off or deleted while it waited.
+      const block = this.wantedNow(blockId)
+      if (block === null) return await this.dropLaunch(blockId)
+      if (restart) {
+        this.deps.logger.info('core block code changed — restarting its runner', {
+          meta: { blockId, name: block.name },
+        })
+        await this.deps.host.stop(blockAddonId(blockId))
+        this.materialized.delete(blockId)
+        this.fallbackNote.delete(blockId)
+      }
+      return await this.launch(block, link, restart)
+    } catch (err: unknown) {
+      this.deps.logger.error('core block launch failed, the queue goes on', {
+        meta: { blockId, error: errMsg(err) },
+      })
+      return 'failed'
+    }
+  }
+
+  /** The block as stored now, or null when nothing should start it any more. */
+  private wantedNow(blockId: string): CoreBlock | null {
+    if (this.halted) return null
+    const block = this.deps.store.get(blockId)
+    return block !== null && block.enabled && coreBlockSourceKind(block) === 'code' ? block : null
+  }
+
+  /** A block that is no longer wanted when its turn comes is left as a stopped one is. */
+  private async dropLaunch(blockId: string): Promise<LaunchOutcome> {
+    const reason = this.halted ? 'the hub is stopping' : this.stopReason(blockId)
+    this.deps.logger.info('core block not started, it is no longer wanted', {
+      meta: { blockId, reason },
+    })
+    if (this.halted) return 'dropped'
+    if (this.deps.store.get(blockId) === null) await removeBlockPackage(this.deps.root, blockId)
+    else await this.report(blockId, 'stopped')
+    return 'dropped'
   }
 
   /**
@@ -553,7 +656,12 @@ export class BlockSupervisor {
   /** Compile, write the package, spawn. Each failure is reported ON the block
    *  — the author asked for this to run, so they are owed the reason it does
    *  not. */
-  private async launch(block: CoreBlock): Promise<void> {
+  private async launch(
+    block: CoreBlock,
+    link: boolean,
+    restarted: boolean,
+  ): Promise<LaunchOutcome> {
+    const startedAt = performance.now()
     const { files, entry } = resolveCoreBlockFiles(block)
     const source = { code: block.code, files, entry }
     const addonDir = path.join(this.deps.root, block.id)
@@ -565,6 +673,8 @@ export class BlockSupervisor {
     let js: string | undefined
     let stamp: BuildStamp | undefined
     let fallback: string | null = null
+    let compile: 'skipped' | 'compiled' | 'last-good-build' = 'compiled'
+    let compileMs: number | null = null
     this.fallbackNote.delete(block.id)
 
     // Built from this very source by this very compiler: nothing to compile.
@@ -575,11 +685,14 @@ export class BlockSupervisor {
     if (cached !== null && diskStamp !== null) {
       js = cached
       stamp = diskStamp
+      compile = 'skipped'
       this.deps.logger.info('core block build is current, compile skipped', {
         meta: { blockId: block.id, name: block.name },
       })
     } else {
+      const compileAt = performance.now()
       const compiled = await this.deps.compile(source)
+      compileMs = elapsedMs(compileAt)
       if (compiled.ok && compiled.js !== undefined) {
         js = compiled.js
         stamp = compiler !== null ? { source: sourceHash, compiler } : undefined
@@ -592,9 +705,10 @@ export class BlockSupervisor {
         const last = sameSource ? await readBuiltJs(addonDir) : null
         if (last === null || diskStamp === null) {
           await this.report(block.id, 'failed', reason)
-          return
+          return 'failed'
         }
         js = last
+        compile = 'last-good-build'
         stamp = diskStamp
         fallback = `${reason} — running the last good build of this source`
         this.deps.logger.warn('core block compile failed, running the last good build', {
@@ -602,8 +716,11 @@ export class BlockSupervisor {
         })
       }
     }
+    // Switched off or deleted while it was compiling, or the hub is stopping.
+    if (this.wantedNow(block.id) === null) return this.dropLaunch(block.id)
     if (fallback !== null) this.fallbackNote.set(block.id, fallback)
     try {
+      const writeAt = performance.now()
       const pkg = await materializeBlock({
         root: this.deps.root,
         blockId: block.id,
@@ -613,6 +730,8 @@ export class BlockSupervisor {
         settingsSchema: block.settingsSchema,
         stamp,
       })
+      const writeMs = elapsedMs(writeAt)
+      const spawnAt = performance.now()
       await this.deps.host.spawn({
         runnerId: pkg.addonId,
         addonId: pkg.addonId,
@@ -620,9 +739,21 @@ export class BlockSupervisor {
       })
       this.materialized.set(block.id, block.updatedAt)
       this.deps.logger.info('core block runner spawned', {
-        meta: { blockId: block.id, name: block.name, runnerId: pkg.addonId },
+        meta: {
+          blockId: block.id,
+          name: block.name,
+          runnerId: pkg.addonId,
+          link,
+          restarted,
+          compile,
+          compileMs,
+          writeMs,
+          spawnMs: elapsedMs(spawnAt),
+          launchMs: elapsedMs(startedAt),
+        },
       })
       await this.report(block.id, 'starting', fallback ?? undefined)
+      return 'spawned'
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       // A runner that is already up is the outcome we wanted, reached by
@@ -632,12 +763,13 @@ export class BlockSupervisor {
       if (/already running/i.test(message)) {
         this.materialized.set(block.id, block.updatedAt)
         await this.report(block.id, 'starting', fallback ?? undefined)
-        return
+        return 'spawned'
       }
       this.deps.logger.error('core block failed to start', {
         meta: { blockId: block.id, name: block.name, error: message },
       })
       await this.report(block.id, 'failed', `could not start the block: ${message}`)
+      return 'failed'
     }
   }
 
@@ -694,4 +826,8 @@ export class BlockSupervisor {
     if (!block.enabled) return 'disabled'
     return 'not a code block'
   }
+}
+
+function elapsedMs(since: number): number {
+  return Math.round(performance.now() - since)
 }

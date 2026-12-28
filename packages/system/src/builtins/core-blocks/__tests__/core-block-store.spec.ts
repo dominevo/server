@@ -12,7 +12,7 @@ import {
   ROOM_OCCUPANCY_WINDOW_MS,
   roomCompositionExample,
 } from '@dominevo/types'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CORE_BLOCKS_LOAD_LIMIT, CoreBlockStore } from '../core-block-store.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
 import { coreBlockRecordsHarness, coreBlockStoreHarness, recordingLogger } from './fixtures.js'
@@ -58,6 +58,58 @@ describe('setStatus', () => {
   it('ignores an unknown block instead of inventing a row', async () => {
     await store.setStatus('nope', 'running')
     expect(store.get('nope')).toBeNull()
+  })
+})
+
+describe('a status written while the block is saved or deleted', () => {
+  /** A store whose row writes wait until the spec lets them go. */
+  async function heldStore() {
+    const { records } = await coreBlockRecordsHarness(logger)
+    const rows = records.kind(coreBlocksRecordKinds.blocks)
+    let letGo = (): void => {}
+    let gate = Promise.resolve()
+    const put = rows.put.bind(rows)
+    vi.spyOn(rows, 'put').mockImplementation(async (record) => {
+      await gate
+      return put(record)
+    })
+    const held = new CoreBlockStore({ blocks: rows, logger, newId: () => 'b1' })
+    await held.load()
+    await held.create({ name: 'One', code: 'export default () => 1', enabled: true }, 'u1')
+    gate = new Promise((resolve) => {
+      letGo = resolve
+    })
+    return { held, rows, letGo: () => letGo() }
+  }
+
+  it('does not bring the old code back', async () => {
+    const { held, rows, letGo } = await heldStore()
+    const status = held.setStatus('b1', 'starting')
+    const save = held.update('b1', { code: 'export default () => 2' })
+    letGo()
+    await Promise.all([status, save])
+    expect(held.get('b1')).toMatchObject({ code: 'export default () => 2', status: 'starting' })
+    expect((await rows.get('b1'))?.data.block).toMatchObject({ code: 'export default () => 2' })
+  })
+
+  it('does not lose the status when the save came first', async () => {
+    const { held, rows, letGo } = await heldStore()
+    const save = held.update('b1', { enabled: false })
+    const status = held.setStatus('b1', 'running')
+    letGo()
+    await Promise.all([save, status])
+    expect(held.get('b1')).toMatchObject({ enabled: false, status: 'running' })
+    expect((await rows.get('b1'))?.data.block).toMatchObject({ enabled: false, status: 'running' })
+  })
+
+  it('does not bring a deleted block back', async () => {
+    const { held, rows, letGo } = await heldStore()
+    const status = held.setStatus('b1', 'starting')
+    const gone = held.delete('b1')
+    letGo()
+    await Promise.all([status, gone])
+    expect(held.get('b1')).toBeNull()
+    expect(await rows.get('b1')).toBeNull()
   })
 })
 

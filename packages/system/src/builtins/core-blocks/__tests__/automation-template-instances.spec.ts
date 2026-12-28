@@ -11,9 +11,10 @@ import {
   type AutomationTemplatePayload,
   type CoreBlock,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { automationTemplateInstancesOver } from '../automation-template-instances.js'
+import { LINK_LAUNCH_LANES } from '../block-launch-queue.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
 import { TemplatesService } from '../templates-service.js'
 import { recordingLogger } from './fixtures.js'
@@ -132,6 +133,39 @@ function savedRecipe(code: string | undefined) {
 }
 
 describe('automation template instances', () => {
+  it('saves several instances at a time, never more than the lanes, and a failing one stops none', async () => {
+    const blocks = Array.from({ length: LINK_LAUNCH_LANES + 2 }, (_, i) =>
+      instanceBlock(`i${i}`, 't1', { sensor: 7, lights: [i + 1] }),
+    )
+    const saving = new Map<string, (error?: Error) => void>()
+    const automations = automationTemplateInstancesOver({
+      blocks: () => blocks,
+      saveCode: (blockId) =>
+        new Promise((resolve, reject) => {
+          saving.set(blockId, (error) => (error === undefined ? resolve() : reject(error)))
+        }),
+      logger: recordingLogger().logger,
+    })
+    const done = automations.reexpand('t1', {
+      ...MOTION,
+      body: {
+        ...MOTION.body,
+        actions: [
+          { kind: 'command', actionId: 'switch.on' },
+          { kind: 'wait', seconds: 300 },
+          { kind: 'wait', seconds: 5 },
+        ],
+      },
+    })
+    await vi.waitFor(() => expect(saving.size).toBe(LINK_LAUNCH_LANES), { interval: 1 })
+    saving.get('i3')?.(new Error('does not compile'))
+    await vi.waitFor(() => expect(saving.size).toBe(LINK_LAUNCH_LANES + 1), { interval: 1 })
+    saving.get('i0')?.()
+    await vi.waitFor(() => expect(saving.size).toBe(LINK_LAUNCH_LANES + 2), { interval: 1 })
+    for (const finish of saving.values()) finish()
+    expect(await done).toMatchObject({ updated: LINK_LAUNCH_LANES + 1, failed: 1 })
+  })
+
   it('re-expands every instance of a template when the template is saved, and only those', async () => {
     const blocks = [
       instanceBlock('a', 't1', { sensor: 7, lights: [3] }),

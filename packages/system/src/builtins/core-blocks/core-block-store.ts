@@ -36,6 +36,7 @@ import {
 } from '@dominevo/types'
 import { coreBlocksRecordKinds, type CoreBlockRowBodySchema } from './record-kinds.js'
 import { generatedHashOf } from './recipe-device-refs.js'
+import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import type { z } from 'zod'
 
 type CoreBlockRowBody = z.infer<typeof CoreBlockRowBodySchema>
@@ -120,6 +121,12 @@ export interface CoreBlockStoreDeps {
 
 export class CoreBlockStore {
   private readonly byId = new Map<string, CoreBlock>()
+  /**
+   * The writes of ONE block run one after another, each from the row the last one left. The runner's
+   * status lands while the author saves (always so while the blocks start), and a write built on the
+   * row before the other's would put the old code back, or a deleted block.
+   */
+  private readonly writes = new KeyedSerialiser()
   /** Rows that exist but do not parse and may be compositions — held for the composer, never dropped (D49). */
   private unreadable: readonly ComposerUnreadableBlock[] = []
   /** Every row the last load could not parse, a composition or not. */
@@ -312,56 +319,58 @@ export class CoreBlockStore {
   }
 
   /** Apply a partial patch. Immutable: returns the NEW block. */
-  async update(blockId: string, patch: Partial<CoreBlockInput>): Promise<CoreBlock> {
-    const existing = this.byId.get(blockId)
-    if (!existing) throw new Error(`core block not found: ${blockId}`)
-    const sourcePatch = this.normalizeSourcePatch(existing, patch)
-    const nextCode = sourcePatch?.code ?? existing.code
-    const nextFiles = sourcePatch !== null ? sourcePatch.files : existing.files
-    const nextEntry = sourcePatch !== null ? sourcePatch.entry : existing.entry
-    const codeChanged = nextCode !== existing.code
-    const filesChanged =
-      JSON.stringify(nextFiles ?? null) !== JSON.stringify(existing.files ?? null)
-    const entryChanged = (nextEntry ?? undefined) !== (existing.entry ?? undefined)
-    const fixed =
-      codeChanged ||
-      filesChanged ||
-      entryChanged ||
-      (patch.integrationId !== undefined && patch.integrationId !== existing.integrationId)
-    if (fixed && coreBlockSourceKind(existing) !== 'code') {
-      // Moving a composition off the hub would drop it from the composer's set
-      // and withdraw its device; moving it back would mint a new id.
-      throw new Error(
-        `core block "${existing.name}" is a composition — its code and integration are fixed; edit it with updateComposition`,
-      )
-    }
-    if (
-      patch.name !== undefined &&
-      patch.name !== existing.name &&
-      coreBlockSourceKind(existing) !== 'code'
-    ) {
-      // A second writer of the name, without the `expectedUpdatedAt` check
-      // `updateComposition` enforces. `enabled` stays here: it is the switch (D62).
-      throw new Error(
-        `core block "${existing.name}" is a composition — rename it with updateComposition, which checks expectedUpdatedAt`,
-      )
-    }
-    const updated = CoreBlockSchema.parse({
-      ...existing,
-      ...patch,
-      ...(sourcePatch !== null ? { code: nextCode, files: nextFiles, entry: nextEntry } : {}),
-      ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
-      ...(codeChanged || patch.name !== undefined
-        ? this.generatedStamp(patch.name ?? existing.name, nextCode, existing.generatedHash)
-        : {}),
-      id: existing.id,
-      createdBy: existing.createdBy,
-      createdAt: existing.createdAt,
-      updatedAt: Math.max(this.now(), existing.updatedAt + 1),
+  update(blockId: string, patch: Partial<CoreBlockInput>): Promise<CoreBlock> {
+    return this.writes.run(blockId, async () => {
+      const existing = this.byId.get(blockId)
+      if (!existing) throw new Error(`core block not found: ${blockId}`)
+      const sourcePatch = this.normalizeSourcePatch(existing, patch)
+      const nextCode = sourcePatch?.code ?? existing.code
+      const nextFiles = sourcePatch !== null ? sourcePatch.files : existing.files
+      const nextEntry = sourcePatch !== null ? sourcePatch.entry : existing.entry
+      const codeChanged = nextCode !== existing.code
+      const filesChanged =
+        JSON.stringify(nextFiles ?? null) !== JSON.stringify(existing.files ?? null)
+      const entryChanged = (nextEntry ?? undefined) !== (existing.entry ?? undefined)
+      const fixed =
+        codeChanged ||
+        filesChanged ||
+        entryChanged ||
+        (patch.integrationId !== undefined && patch.integrationId !== existing.integrationId)
+      if (fixed && coreBlockSourceKind(existing) !== 'code') {
+        // Moving a composition off the hub would drop it from the composer's set
+        // and withdraw its device; moving it back would mint a new id.
+        throw new Error(
+          `core block "${existing.name}" is a composition — its code and integration are fixed; edit it with updateComposition`,
+        )
+      }
+      if (
+        patch.name !== undefined &&
+        patch.name !== existing.name &&
+        coreBlockSourceKind(existing) !== 'code'
+      ) {
+        // A second writer of the name, without the `expectedUpdatedAt` check
+        // `updateComposition` enforces. `enabled` stays here: it is the switch (D62).
+        throw new Error(
+          `core block "${existing.name}" is a composition — rename it with updateComposition, which checks expectedUpdatedAt`,
+        )
+      }
+      const updated = CoreBlockSchema.parse({
+        ...existing,
+        ...patch,
+        ...(sourcePatch !== null ? { code: nextCode, files: nextFiles, entry: nextEntry } : {}),
+        ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
+        ...(codeChanged || patch.name !== undefined
+          ? this.generatedStamp(patch.name ?? existing.name, nextCode, existing.generatedHash)
+          : {}),
+        id: existing.id,
+        createdBy: existing.createdBy,
+        createdAt: existing.createdAt,
+        updatedAt: Math.max(this.now(), existing.updatedAt + 1),
+      })
+      await this.persist(updated)
+      this.byId.set(updated.id, updated)
+      return updated
     })
-    await this.persist(updated)
-    this.byId.set(updated.id, updated)
-    return updated
   }
 
   /**
@@ -369,29 +378,33 @@ export class CoreBlockStore {
    * `updatedAt`: that stamp is the version an open composition editor holds as
    * `expectedUpdatedAt`, and a tag rename must not make its next save stale.
    */
-  async setTags(blockId: string, tags: readonly string[]): Promise<void> {
-    const existing = this.byId.get(blockId)
-    if (!existing) throw new Error(`core block not found: ${blockId}`)
-    const { tags: _previous, ...rest } = existing
-    const normalized = normalizeTags(tags)
-    const next: CoreBlock = CoreBlockSchema.parse(
-      normalized.length === 0 ? rest : { ...rest, tags: normalized },
-    )
-    await this.persist(next)
-    this.byId.set(next.id, next)
+  setTags(blockId: string, tags: readonly string[]): Promise<void> {
+    return this.writes.run(blockId, async () => {
+      const existing = this.byId.get(blockId)
+      if (!existing) throw new Error(`core block not found: ${blockId}`)
+      const { tags: _previous, ...rest } = existing
+      const normalized = normalizeTags(tags)
+      const next: CoreBlock = CoreBlockSchema.parse(
+        normalized.length === 0 ? rest : { ...rest, tags: normalized },
+      )
+      await this.persist(next)
+      this.byId.set(next.id, next)
+    })
   }
 
   /** Replace the tag ids of a block (D1089); everything else is left as it is. */
-  async setTagIds(blockId: string, tagIds: readonly string[]): Promise<void> {
-    const existing = this.byId.get(blockId)
-    if (!existing) throw new Error(`core block not found: ${blockId}`)
-    const { tagIds: _previous, ...rest } = existing
-    const unique = [...new Set(tagIds)]
-    const next: CoreBlock = CoreBlockSchema.parse(
-      unique.length === 0 ? rest : { ...rest, tagIds: unique },
-    )
-    await this.persist(next)
-    this.byId.set(next.id, next)
+  setTagIds(blockId: string, tagIds: readonly string[]): Promise<void> {
+    return this.writes.run(blockId, async () => {
+      const existing = this.byId.get(blockId)
+      if (!existing) throw new Error(`core block not found: ${blockId}`)
+      const { tagIds: _previous, ...rest } = existing
+      const unique = [...new Set(tagIds)]
+      const next: CoreBlock = CoreBlockSchema.parse(
+        unique.length === 0 ? rest : { ...rest, tagIds: unique },
+      )
+      await this.persist(next)
+      this.byId.set(next.id, next)
+    })
   }
 
   /**
@@ -419,27 +432,29 @@ export class CoreBlockStore {
   }
 
   /** Patch a composition block. Immutable: returns the NEW block. Refuses a code block by name. */
-  async updateComposition(blockId: string, patch: CompositionBlockPatch): Promise<CoreBlock> {
-    const existing = this.byId.get(blockId)
-    if (!existing) throw new Error(`core block not found: ${blockId}`)
-    if (coreBlockSourceKind(existing) !== 'composition') {
-      throw new Error(`core block "${existing.name}" is a code block — edit it with update`)
-    }
-    const updated = CoreBlockSchema.parse({
-      ...existing,
-      ...(patch.name === undefined ? {} : { name: patch.name }),
-      ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
-      ...(patch.composition === undefined
-        ? {}
-        : { source: { kind: 'composition', composition: patch.composition } }),
-      // Strictly increasing: `updatedAt` is the version an update's
-      // `expectedUpdatedAt` is checked against, so two saves in one
-      // millisecond must not share one.
-      updatedAt: Math.max(this.now(), existing.updatedAt + 1),
+  updateComposition(blockId: string, patch: CompositionBlockPatch): Promise<CoreBlock> {
+    return this.writes.run(blockId, async () => {
+      const existing = this.byId.get(blockId)
+      if (!existing) throw new Error(`core block not found: ${blockId}`)
+      if (coreBlockSourceKind(existing) !== 'composition') {
+        throw new Error(`core block "${existing.name}" is a code block — edit it with update`)
+      }
+      const updated = CoreBlockSchema.parse({
+        ...existing,
+        ...(patch.name === undefined ? {} : { name: patch.name }),
+        ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
+        ...(patch.composition === undefined
+          ? {}
+          : { source: { kind: 'composition', composition: patch.composition } }),
+        // Strictly increasing: `updatedAt` is the version an update's
+        // `expectedUpdatedAt` is checked against, so two saves in one
+        // millisecond must not share one.
+        updatedAt: Math.max(this.now(), existing.updatedAt + 1),
+      })
+      await this.persist(updated)
+      this.byId.set(updated.id, updated)
+      return updated
     })
-    await this.persist(updated)
-    this.byId.set(updated.id, updated)
-    return updated
   }
 
   /**
@@ -449,24 +464,26 @@ export class CoreBlockStore {
    * and the author's to read, and letting an edit set it would let the UI claim
    * a block is running because somebody renamed it.
    */
-  async setStatus(blockId: string, status: CoreBlock['status'], error?: string): Promise<void> {
-    const existing = this.byId.get(blockId)
-    if (!existing) return
-    const next: CoreBlock = {
-      ...existing,
-      status,
-      lastChangedAt: this.now(),
-      ...(error !== undefined ? { lastError: error } : {}),
-    }
-    // A block whose caller reports no error HAS no error. Keeping the previous
-    // one would leave a block the operator has since fixed and stopped showing
-    // the failure it recovered from — the same trap as a leftover doc comment
-    // that describes the design instead of the code.
-    if (error === undefined && next.lastError !== undefined) {
-      delete (next as { lastError?: string }).lastError
-    }
-    await this.persist(next)
-    this.byId.set(blockId, next)
+  setStatus(blockId: string, status: CoreBlock['status'], error?: string): Promise<void> {
+    return this.writes.run(blockId, async () => {
+      const existing = this.byId.get(blockId)
+      if (!existing) return
+      const next: CoreBlock = {
+        ...existing,
+        status,
+        lastChangedAt: this.now(),
+        ...(error !== undefined ? { lastError: error } : {}),
+      }
+      // A block whose caller reports no error HAS no error. Keeping the previous
+      // one would leave a block the operator has since fixed and stopped showing
+      // the failure it recovered from — the same trap as a leftover doc comment
+      // that describes the design instead of the code.
+      if (error === undefined && next.lastError !== undefined) {
+        delete (next as { lastError?: string }).lastError
+      }
+      await this.persist(next)
+      this.byId.set(blockId, next)
+    })
   }
 
   /**
@@ -482,11 +499,13 @@ export class CoreBlockStore {
   }
 
   /** Idempotent delete — an unknown id is a no-op. */
-  async delete(blockId: string): Promise<void> {
-    this.byId.delete(blockId)
-    this.unreadable = this.unreadable.filter((u) => u.id !== blockId)
-    this.skippedIds = new Set([...this.skippedIds].filter((id) => id !== blockId))
-    await this.blocks.delete(blockId)
+  delete(blockId: string): Promise<void> {
+    return this.writes.run(blockId, async () => {
+      this.byId.delete(blockId)
+      this.unreadable = this.unreadable.filter((u) => u.id !== blockId)
+      this.skippedIds = new Set([...this.skippedIds].filter((id) => id !== blockId))
+      await this.blocks.delete(blockId)
+    })
   }
 
   private async persist(block: CoreBlock): Promise<void> {

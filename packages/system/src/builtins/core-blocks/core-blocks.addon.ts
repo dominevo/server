@@ -302,13 +302,15 @@ export class CoreBlocksAddon extends BaseAddon {
     // failure to load it must degrade the compile gate rather than the node.
     this.transpiler = await loadTranspiler(this.ctx.logger)
     // After the compile gate exists: a release may have changed a shipped template.
-    void this.remoteRuntime?.templates.reexpandBuiltinInstances().catch((error: unknown) =>
-      this.ctx.logger.warn('automation templates: built-in instances were not re-expanded', {
-        meta: {
-          error: error instanceof Error ? error.message : String(error),
-        },
-      }),
-    )
+    const reexpanded = this.remoteRuntime?.templates
+      .reexpandBuiltinInstances()
+      .catch((error: unknown) =>
+        this.ctx.logger.warn('automation templates: built-in instances were not re-expanded', {
+          meta: {
+            error: error instanceof Error ? error.message : String(error),
+          },
+        }),
+      )
 
     // The integration blocks' devices hang from — owned HERE, because a block
     // cannot own one (see `blocks-integration.ts`). ARMED, never awaited: it
@@ -326,7 +328,8 @@ export class CoreBlocksAddon extends BaseAddon {
     })
 
     this.supervisor = this.buildSupervisor()
-    this.supervisor?.start(CONVERGE_INTERVAL_MS)
+    // Not awaited here: only the first pass waits, so that a link whose code moved starts once.
+    this.supervisor?.start(CONVERGE_INTERVAL_MS, reexpanded)
     this.armLinkContributions()
     const removalHook = this.armDeviceRemoval()
 

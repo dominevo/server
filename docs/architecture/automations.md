@@ -1,12 +1,13 @@
 ---
 title: Automations — conditions and stored code
-last-verified: 2026-12-27
+last-verified: 2026-12-28
 applies-to:
   - packages/types/src/automation/condition-eval.ts
   - packages/types/src/automation/step-condition.ts
   - packages/types/src/automation/codegen.ts
   - packages/system/src/builtins/core-blocks/compile-block.ts
   - packages/system/src/builtins/core-blocks/block-supervisor.ts
+  - packages/system/src/builtins/core-blocks/block-launch-queue.ts
 ---
 
 # Automations
@@ -94,3 +95,35 @@ automation takes a change of the evaluator when its node starts on the new versi
   generator on the evaluator of today (`stored-block-before-d1287.txt`).
 - When the compile fails, the last good build of the same source runs, with the old
   behaviour, and the block says so.
+
+## In what order they start with the hub
+
+Every enabled block that is not a composition runs in a process of its own, and the hub starts them
+all again after each of its own starts. Until its process listens, an automation does nothing: a
+press in that time is lost and is never replayed.
+
+- **The links first.** An untouched link is a block made from the built-in template
+  `builtin:linked-trigger` whose code still carries the generator's fingerprint
+  (`isUntouchedLink`). Links are compiled and spawned `LINK_LAUNCH_LANES` (8) at a time.
+- **Then everything else**, one after another by name.
+- **After the shipped templates.** A release may change a built-in template, and its instances are
+  then regenerated at the start. The first pass waits for that, so a link is not started, stopped
+  and started again.
+- **Each turn reads the block again.** A block switched off or deleted while it waited, or while it
+  compiled, is not started; one saved while it waited starts on the saved code. One saved while it
+  is being started is restarted by the next pass.
+- A launch that fails is logged and does not stop the queue. A hub that shuts down starts nothing
+  more. Crashes and their limit stay with the process service (D6).
+- The writes of one block's row run one after another (`CoreBlockStore`), so the status of a
+  starting block cannot undo a save made in the same moment.
+
+The log says how it went, with no value of any block:
+
+| Line | Says |
+| --- | --- |
+| `core block runner spawned` | `link`, `restarted` (its code had changed), `compile` (`skipped`, `compiled` or `last-good-build`), `compileMs`, `writeMs`, `spawnMs`, `launchMs` |
+| `core block started` | from the block itself, when it listens: `servingMs` since its process started |
+| `core blocks start queue is empty` | once per start of the hub: `count`, `links`, `others`, `failed`, `dropped`, `firstMs`, `p50Ms`, `lastMs` (from the start of the queue to a process that was spawned, not to one that listens), `hubUptimeMs` |
+
+`scripts/hub/link-start-times.ts` measures it on a dev hub with links that never fire, and removes
+them. It prints the restart command and never restarts a hub.
