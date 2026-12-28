@@ -19,7 +19,14 @@ import type {
   WidgetOptions,
   WidgetTarget,
 } from './draft'
-import { insertWidget, moveSection, moveWidget, resizeSection, resizeWidget } from './edit-layout'
+import {
+  insertWidget,
+  moveSection,
+  moveWidget,
+  refitWidget,
+  resizeSection,
+  resizeWidget,
+} from './edit-layout'
 import type { GridPoint, GridRect, GridSize } from './layout'
 import { differingLayouts, sameLayout, sameWidgets } from './same-content'
 
@@ -243,18 +250,37 @@ function withOptions(widget: DashboardWidget, options: WidgetOptions): Dashboard
   return { ...others, ...(look && { look }), ...(tap && { tap }), ...(visible && { visible }) }
 }
 
+/** Each layout this changes was arranged by the person: nothing puts the saved one back over it. */
+function refit(
+  draft: DashboardDraft,
+  widgetId: string,
+  sizes: readonly GridSize[],
+): DashboardDraft {
+  const before = draft.content.pages.find(hasWidget(widgetId))
+  const after = before && refitWidget(before, widgetId, sizes)
+  if (!before || !after || after === before) return draft
+  const original = draft.baseline.pages.find(({ id }) => id === after.id)
+  if (!original) return withPage(draft, after)
+  const arranged = new Set(draft.arranged)
+  for (const breakpoint of differingLayouts(after, before)) {
+    arranged.add(layoutKey(after.id, breakpoint))
+  }
+  return withPage({ ...draft, arranged }, after)
+}
+
 type Configure = Extract<DraftEdit, { readonly type: 'configure' }>
 
 function configure(draft: DashboardDraft, edit: Configure): DashboardDraft {
-  const { widgetId, config, devices, options } = edit
+  const { widgetId, config, devices, options, sizes } = edit
   const set = (widget: DashboardWidget): DashboardWidget => {
     if (widget.id !== widgetId) return widget
     const configured = { ...widget, config, devices: [...(devices ?? widget.devices)] }
     return options ? withOptions(configured, options) : configured
   }
-  return editPage(draft, hasWidget(widgetId), (page) =>
+  const configured = editPage(draft, hasWidget(widgetId), (page) =>
     editWidgets(page, (widgets) => widgets.map(set)),
   )
+  return sizes ? refit(configured, widgetId, sizes) : configured
 }
 
 function move(

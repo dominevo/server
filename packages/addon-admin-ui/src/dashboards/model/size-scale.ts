@@ -35,10 +35,10 @@ export function refitSize(sizes: readonly GridSize[], size: GridSize, columns: n
   return smallest ? { w: columns, h: smallest.h } : size
 }
 
-/** One step to a side: `w` or `h`, up or down. */
+/** One step to a side: 1 or -1 in `w` or in `h`, 0 in the other. */
 export interface SizeStep {
-  readonly w: -1 | 0 | 1
-  readonly h: -1 | 0 | 1
+  readonly w: number
+  readonly h: number
 }
 
 /** The next size in a direction, or `null` past the last: the nearest there, changing the other side least. */

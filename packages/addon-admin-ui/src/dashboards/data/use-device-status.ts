@@ -23,12 +23,19 @@ export interface DeviceStatusOptions<T> {
   readonly enabled?: boolean
 }
 
+/** Whoever asks the same of a device shares one answer. */
+export const deviceStatusKey = (
+  callerId: string | undefined,
+  cap: string,
+  deviceId: number,
+): readonly unknown[] => ['dashboards', callerId, 'status', cap, deviceId]
+
 /** `null` = the hub answered, and the device has reported nothing. */
 export function useDeviceStatus<T>(options: DeviceStatusOptions<T>): WidgetRead<T | null> {
   const { cap, deviceId, read, schema, enabled = true } = options
   const callerId = useAuth().user?.id
   const queryKey = useMemo(
-    () => ['dashboards', callerId, 'status', cap, deviceId],
+    () => deviceStatusKey(callerId, cap, deviceId),
     [callerId, cap, deviceId],
   )
   const query = useQuery({

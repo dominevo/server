@@ -24,9 +24,10 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type GridRect, readingOrder } from '../model/layout'
+import { type GridRect, type GridSize, readingOrder } from '../model/layout'
 import {
   type ArrowHandler,
   FreePlace,
@@ -57,9 +58,11 @@ import {
   NEW_WIDGET_ID,
   type NewWidgetGrab,
   samePlaces,
+  type SizesOf,
   type WidthsOf,
 } from './gestures'
 import { newSectionBox, roomBox, roomRows } from './placeholders'
+import { heldSizes, SizeMarks, sizeMarks } from './SizeMarks'
 import { type GridDrag, useGridDrag } from './use-grid-drag'
 
 export type NewWidgetOffer = Pick<NewWidgetGrab, 'offer' | 'label' | 'size'>
@@ -99,12 +102,15 @@ export interface GridCanvasProps {
   readonly widgetName: (widgetId: string) => string
   /** Empty when the section has no title: its number is read then. */
   readonly sectionTitle: (sectionId: string) => string
-  readonly renderWidget: (widgetId: string) => ReactNode
+  /** `size` while it is being given another one than it is stored with. */
+  readonly renderWidget: (widgetId: string, size?: GridSize) => ReactNode
   readonly renderSectionHeader: (sectionId: string) => ReactNode
   readonly renderWidgetActions?: (widgetId: string) => ReactNode
   readonly additions?: GridAdditions
   /** The widths a widget can be resized to; without an answer, any. */
   readonly widthsOf?: WidthsOf
+  /** The only sizes a widget can be resized to; without an answer, any. */
+  readonly sizesOf?: SizesOf
 }
 
 const boxOf = ({ left, top, width, height }: PxRect): Box => ({
@@ -210,7 +216,7 @@ function NewGhost({ drag, ghost }: { readonly drag: GridDrag; readonly ghost: Px
 }
 
 export function GridCanvas(props: GridCanvasProps): ReactNode {
-  const { ref, breakpoint, editing, selectedId, onSelect, additions, widthsOf } = props
+  const { ref, breakpoint, editing, selectedId, onSelect, additions, widthsOf, sizesOf } = props
   const { onMoveWidget, onResizeWidget, onMoveSection, onResizeSection } = props
   const { t } = useTranslation()
   const hintId = useId()
@@ -223,8 +229,9 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
       breakpoint,
       ...(hasRoom && { minRows: roomRows(props.sections, breakpoint) }),
       ...(widthsOf && { widthsOf }),
+      ...(sizesOf && { sizesOf }),
     }),
-    [props.sections, breakpoint, hasRoom, widthsOf],
+    [props.sections, breakpoint, hasRoom, widthsOf, sizesOf],
   )
 
   const report = useCallback(
@@ -247,10 +254,14 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
     },
     [layout, additions, onMoveWidget, onResizeWidget, onMoveSection, onResizeSection],
   )
+  // Read out: a widget with only some sizes does not grow by one cell.
+  const [resized, setResized] = useState<GridSize | null>(null)
   const onArrow = useCallback<ArrowHandler>(
     (grab, key, resize) => {
       const edit = arrowEdit(layout, grab, key, resize)
-      if (edit) report(edit)
+      if (!edit) return
+      if (edit.kind === 'resize-widget') setResized(edit.rect)
+      report(edit)
     },
     [layout, report],
   )
@@ -276,7 +287,15 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
     [layout, breakpoint],
   )
   const held = drag?.pull.grab
-  const landing = held && landingOf(drawing, held)
+  // One that has only some sizes is drawn at them, not under the pointer.
+  const sizes = heldSizes(held, sizesOf)
+  const free = sizes ? undefined : held
+  const given = sizes && drag?.edit?.kind === 'resize-widget' ? drag.edit : undefined
+  const landing = free && landingOf(drawing, free)
+  const marks =
+    sizes && held?.corner
+      ? sizeMarks(layout.sections, drawing.boxes, sizes, { id: held.id, corner: held.corner })
+      : []
   // In the order of the stored layout: a gesture never reorders the elements it is moving.
   const order = layout.sections
   useImperativeHandle(
@@ -310,9 +329,13 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
         <div className="sr-only">
           <p id={hintId}>{t('dashboards.grid.hint')}</p>
           <p id={sectionHintId}>{t('dashboards.grid.sectionHint')}</p>
+          <p role="status">
+            {resized && t('dashboards.grid.size', { w: resized.w, h: resized.h })}
+          </p>
         </div>
       )}
       {landing && <Landing {...placeOf(landing)} />}
+      {marks.length > 0 && given && <SizeMarks marks={marks} current={given.rect} />}
       {drag && drawing.ghost && <NewGhost drag={drag} ghost={drawing.ghost} />}
       {editing && additions && !drag && (
         <FreePlaces
@@ -343,13 +366,14 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
             />
           ),
           ...pos.widgets.toSorted(readingOrder).map(({ id }) => {
-            const place = drawnWidget(drawing, id, held)
+            const place = drawnWidget(drawing, id, free)
             return (
               place && (
                 <WidgetFrame
                   key={`widget:${id}`}
                   id={id}
                   name={props.widgetName(id)}
+                  size={given?.id === id ? given.rect : undefined}
                   {...placeOf(place)}
                   editing={editing}
                   selected={editing && id === selectedId}

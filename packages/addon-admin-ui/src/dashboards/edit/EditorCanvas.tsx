@@ -7,14 +7,15 @@ import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
 import { GridCanvas, type GridCanvasHandle } from '../grid/GridCanvas'
 import { STILL } from '../grid/GridParts'
-import type { WidthsOf } from '../grid/gestures'
+import type { SizesOf, WidthsOf } from '../grid/gestures'
 import { layoutFor } from '../model/derive'
-import type { GridRect } from '../model/layout'
+import type { GridRect, GridSize } from '../model/layout'
 import { newId } from '../model/new-id'
 import { usePageParts, useWidgetSizes } from '../view/page-parts'
 import { addonWidths } from '../widgets/addon-widths'
 import { coreWidgetOf } from '../widgets/registry'
 import { SectionTitle } from '../widgets/SectionHeader'
+import { useSizesOfWidget } from '../widgets/style/use-widget-scale'
 import { ControlsHidden, PictureOnly } from '../widgets/TileCard'
 import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
@@ -129,9 +130,9 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
     [confirm, t, select, edit],
   )
   const renderWidget = useCallback(
-    (id: string): ReactNode => {
+    (id: string, given?: GridSize): ReactNode => {
       const widget = widgets.get(id)
-      const size = sizes.get(id)
+      const size = given ?? sizes.get(id)
       return (
         widget &&
         size && (
@@ -196,6 +197,11 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
     },
     [widgets, registry],
   )
+  const sizesOfWidget = useSizesOfWidget([...widgets.values()], tiles.tileOf)
+  const sizesOf: SizesOf = (id) => {
+    const widget = widgets.get(id)
+    return widget && sizesOfWidget(widget)
+  }
   const resize = (kind: 'widget' | 'section') => (id: string, rect: GridRect) =>
     edit({ type: 'resize', breakpoint, target: { kind, id }, rect })
   const gridAdditions = useMemo(
@@ -236,6 +242,7 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
           renderWidgetActions={renderWidgetActions}
           additions={gridAdditions}
           widthsOf={widthsOf}
+          sizesOf={sizesOf}
         />
       </HiddenNow.Provider>
     </SelectedWidget.Provider>

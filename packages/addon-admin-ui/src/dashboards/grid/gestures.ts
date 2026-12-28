@@ -3,6 +3,7 @@
  * of the very functions the page is edited with, so nothing moves again when the edit is stored.
  */
 import {
+  DASHBOARD_BOUNDS,
   DASHBOARD_COLUMNS,
   type DashboardBreakpoint,
   type DashboardPage,
@@ -27,6 +28,7 @@ import {
   readingOrder,
   type WidthLimits,
 } from '../model/layout'
+import { nearestSize, nextSize, sameSize } from '../model/size-scale'
 import {
   type MinRows,
   newWidgetRect,
@@ -60,6 +62,8 @@ export type GridEdit =
     }
 
 export type WidthsOf = (widgetId: string) => WidthLimits | undefined
+/** None while they are not known: the widget keeps the size it has. */
+export type SizesOf = (widgetId: string) => readonly GridSize[] | undefined
 
 export interface GridLayout {
   readonly sections: readonly SectionPos[]
@@ -67,6 +71,8 @@ export interface GridLayout {
   readonly minRows?: MinRows
   /** How wide a widget may be made; without an answer, any width. */
   readonly widthsOf?: WidthsOf
+  /** The only sizes a widget may be made; without an answer, any size. */
+  readonly sizesOf?: SizesOf
 }
 
 /** What the grid calls a widget that is being dragged in, until the page has it. */
@@ -141,6 +147,9 @@ export const samePlaces = (a: readonly SectionPos[], b: readonly SectionPos[]): 
 
 export type Corner = 'nw' | 'ne' | 'sw' | 'se'
 
+export const isWest = (corner: Corner): boolean => corner === 'nw' || corner === 'sw'
+export const isNorth = (corner: Corner): boolean => corner === 'nw' || corner === 'ne'
+
 /** An item of the page, or a corner of it. */
 export interface ItemGrab {
   readonly target: 'widget' | 'section'
@@ -170,7 +179,7 @@ export interface Pull {
   readonly canvasWidth: number
 }
 
-interface PlacedWidget {
+export interface PlacedWidget {
   readonly section: SectionPos
   readonly item: GridItem
 }
@@ -189,8 +198,8 @@ const MIN_PX = 40
 export function pullCorner(rect: PxRect, corner: Corner, dx: number, dy: number): PxRect {
   const right = rect.left + rect.width
   const bottom = rect.top + rect.height
-  const west = corner === 'nw' || corner === 'sw'
-  const north = corner === 'nw' || corner === 'ne'
+  const west = isWest(corner)
+  const north = isNorth(corner)
   const left = west ? Math.min(rect.left + dx, right - MIN_PX) : rect.left
   const top = north ? Math.min(rect.top + dy, bottom - MIN_PX) : rect.top
   return {
@@ -356,15 +365,40 @@ function withinWidths(
   return { ...rect, w, x: rect.x === item.x ? rect.x : rect.x + rect.w - w }
 }
 
+/** The cells a widget can grow into from the corner that is held; the opposite one stays. */
+export const roomFrom = ({ item, section }: PlacedWidget, corner: Corner): GridSize => ({
+  w: isWest(corner) ? item.x + item.w : section.w - item.x,
+  h: isNorth(corner) ? item.y + item.h : DASHBOARD_BOUNDS.itemRows,
+})
+
+/** `item` made `size` by the corner that is held. */
+export const sizedFrom = (item: GridRect, corner: Corner, { w, h }: GridSize): GridRect => ({
+  x: isWest(corner) ? item.x + item.w - w : item.x,
+  y: isNorth(corner) ? item.y + item.h - h : item.y,
+  w,
+  h,
+})
+
+/** The size it has stays one of them until another is nearer, also when it is no size of its own. */
+const withOwnSize = (sizes: readonly GridSize[], item: GridItem): readonly GridSize[] =>
+  sizes.some((one) => sameSize(one, item)) ? sizes : [...sizes, { w: item.w, h: item.h }]
+
 function resizeWidgetEdit(layout: GridLayout, pull: Pull): GridEdit | undefined {
-  const { id } = pull.grab
+  const { id, corner } = pull.grab
   const placed = findWidget(layout.sections, id)
   const ghost = ghostRect(layout, pull)
-  if (!placed || !ghost) return undefined
+  if (!placed || !ghost || !corner) return undefined
   const boxes = editBoxes(layout)
   const box = boxes.get(placed.section.id)
   if (!box) return undefined
-  const rect = wholeCells(widgetCells(box, ghost, placed.section.w, pull.canvasWidth))
+  const cells = widgetCells(box, ghost, placed.section.w, pull.canvasWidth)
+  const sizes = layout.sizesOf?.(id)
+  if (sizes) {
+    const { item } = placed
+    const size = nearestSize(withOwnSize(sizes, item), cells, roomFrom(placed, corner))
+    return size ? { kind: 'resize-widget', id, rect: sizedFrom(item, corner, size) } : undefined
+  }
+  const rect = wholeCells(cells)
   return { kind: 'resize-widget', id, rect: withinWidths(layout, placed, rect) }
 }
 
@@ -444,6 +478,24 @@ function widgetArrow(layout: GridLayout, id: string, by: GridPoint): GridEdit | 
   return firstChange(layout, [...inside, ...outside])
 }
 
+/**
+ * The next size of a widget that has only some. It grows to the right and down like any other, and
+ * to the left where there is no room on the right: most of its sizes are far apart.
+ */
+function sizeArrow(
+  placed: PlacedWidget,
+  sizes: readonly GridSize[],
+  by: GridPoint,
+): GridEdit | undefined {
+  const { item } = placed
+  const step = { w: Math.sign(by.x), h: Math.sign(by.y) }
+  for (const corner of ['se', 'sw'] as const) {
+    const size = nextSize(sizes, item, step, roomFrom(placed, corner))
+    if (size) return { kind: 'resize-widget', id: item.id, rect: sizedFrom(item, corner, size) }
+  }
+  return undefined
+}
+
 /** The edit an arrow key asks for; `resize` moves the bottom right corner. */
 export function arrowEdit(
   layout: GridLayout,
@@ -474,6 +526,8 @@ export function arrowEdit(
   const placed = findWidget(layout.sections, id)
   if (!placed) return undefined
   const { item } = placed
+  const sizes = layout.sizesOf?.(id)
+  if (sizes) return sizeArrow(placed, sizes, by)
   const pulled = { x: item.x, y: item.y, w: item.w + by.x, h: item.h + by.y }
   const rect = withinWidths(layout, placed, pulled)
   return firstChange(layout, [{ kind: 'resize-widget', id, rect }])

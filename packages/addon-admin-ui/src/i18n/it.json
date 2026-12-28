@@ -16324,7 +16324,10 @@
       "hint": "Trascina per spostare. Premi Invio o Spazio per selezionarlo: poi le frecce lo spostano, e Maiusc con le frecce lo ridimensiona.",
       "moveSection": "Sposta la sezione {{title}}",
       "sectionHint": "Le frecce spostano la sezione. Maiusc con la freccia sinistra o destra ne cambia la larghezza.",
-      "moveSectionNumber": "Sposta la sezione {{number}}"
+      "moveSectionNumber": "Sposta la sezione {{number}}",
+      "sizes": "Le misure che può avere",
+      "size": "Larga {{w}}, alta {{h}}",
+      "cells": "{{w}}×{{h}}"
     },
     "back": "Indietro",
     "loading": "Caricamento delle dashboard",

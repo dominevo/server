@@ -29,6 +29,8 @@ import {
   separate,
   stack,
 } from './layout'
+import { refitSize } from './size-scale'
+import { sizesOfStyle } from './style-sizes'
 
 export interface PageLayoutView {
   readonly layout: PageLayout
@@ -80,13 +82,32 @@ export function settleSections(
   return atItems(sections, stack(items, columns))
 }
 
-function deriveSection(pos: SectionPos, columns: number): SectionPos {
-  if (pos.w <= columns) return pos
-  return { ...pos, w: columns, widgets: [...reflow(pos.widgets, columns)] }
+/** The sizes a widget may have, by its id; none for one that may have any. */
+type ScaleOf = (widgetId: string) => readonly GridSize[]
+
+function scalesOf(page: DashboardPage): ScaleOf {
+  const widgets = page.sections.flatMap((section) => section.widgets)
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]))
+  return (id) => {
+    const widget = byId.get(id)
+    return widget ? sizesOfStyle(widget) : []
+  }
 }
 
-function deriveLayout(source: PageLayout, columns: number): PageLayout {
-  const sections = source.sections.map((pos) => deriveSection(pos, columns))
+/** A widget that has to be narrower takes a size of its style; the others keep their height. */
+function narrowed(item: GridItem, columns: number, scaleOf: ScaleOf): GridItem {
+  if (item.w <= columns) return item
+  return { ...item, ...refitSize(scaleOf(item.id), { w: columns, h: item.h }, columns) }
+}
+
+function deriveSection(pos: SectionPos, columns: number, scaleOf: ScaleOf): SectionPos {
+  if (pos.w <= columns) return pos
+  const widgets = pos.widgets.map((item) => narrowed(item, columns, scaleOf))
+  return { ...pos, w: columns, widgets: [...reflow(widgets, columns)] }
+}
+
+function deriveLayout(source: PageLayout, columns: number, scaleOf: ScaleOf): PageLayout {
+  const sections = source.sections.map((pos) => deriveSection(pos, columns, scaleOf))
   return { sections: [...atItems(sections, flow(sections.map(sectionItem), columns))] }
 }
 
@@ -173,7 +194,7 @@ function completeLayout(
     .reduce<readonly SectionPos[]>((done, { id }) => {
       const lent = others.flatMap((other) => other.sections).find((pos) => pos.id === id)
       const start = lent ?? { id, x: 0, y: 0, w: newSectionWidth(columns), widgets: [] }
-      const added = settle(deriveSection(start, columns))
+      const added = settle(deriveSection(start, columns, scalesOf(page)))
       const taken = done.map(sectionItem)
       return [
         ...done,
@@ -196,7 +217,7 @@ export function layoutFor(page: DashboardPage, breakpoint: DashboardBreakpoint):
   const columns = DASHBOARD_COLUMNS[breakpoint]
   const sources = sourcesOf(page, breakpoint)
   const [source] = sources
-  const start = source ? deriveLayout(source, columns) : { sections: [] }
+  const start = source ? deriveLayout(source, columns, scalesOf(page)) : { sections: [] }
   return { layout: completeLayout(page, start, sources, columns, NO_SEEDS), derived: true }
 }
 

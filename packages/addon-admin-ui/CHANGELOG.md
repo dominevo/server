@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The model for apps is the first of the Automatic list; the switch for pictures left the model editor, since abilities are tested
+### Changed
+
+- Dashboards: a widget with a display style is resized only to the sizes that style has, shown while a corner is held; Shift with an arrow key goes to the next one
 
 ## [0.1.201] - 2026-12-28
 

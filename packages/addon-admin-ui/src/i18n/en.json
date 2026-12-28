@@ -16302,7 +16302,10 @@
       "hint": "Drag to move. Press Enter or Space to select it: then the arrow keys move it, and Shift with the arrow keys resizes it.",
       "moveSection": "Move the section {{title}}",
       "sectionHint": "The arrow keys move the section. Shift with the left or right arrow changes its width.",
-      "moveSectionNumber": "Move section {{number}}"
+      "moveSectionNumber": "Move section {{number}}",
+      "sizes": "The sizes it can have",
+      "size": "{{w}} wide, {{h}} high",
+      "cells": "{{w}}×{{h}}"
     },
     "back": "Back",
     "loading": "Loading the dashboards",

@@ -172,6 +172,17 @@ export function resizeItem(
   return raise(separate(replace(items, { ...item, x, y, w, h }), columns, id), id)
 }
 
+/** Another size at the place the item has, moved left where that is too wide; the others make room. */
+export function refitItem(
+  items: readonly GridItem[],
+  id: string,
+  size: GridSize,
+  columns: number,
+): readonly GridItem[] {
+  const refitted = items.map((item) => (item.id === id ? { ...item, w: size.w, h: size.h } : item))
+  return raise(separate(refitted, columns, id), id)
+}
+
 /** The first free place in reading order at or after `from`, clamped to the columns. */
 function firstFree(
   items: readonly GridRect[],

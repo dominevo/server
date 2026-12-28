@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type Box, HEADER_PX, toCss } from './geometry'
+import type { GridSize } from '../model/layout'
 import { type Arrow, type Corner, type Grab, type ItemGrab, isArrow } from './gestures'
 
 export type PressHandler = (event: PointerEvent<HTMLElement>, grab: Grab) => void
@@ -95,7 +96,9 @@ export interface WidgetFrameProps extends Place {
   readonly selected: boolean
   readonly held: boolean
   readonly hintId: string
-  readonly render: (widgetId: string) => ReactNode
+  readonly render: (widgetId: string, size?: GridSize) => ReactNode
+  /** The size it is being given, while that is another than the one it is stored with. */
+  readonly size?: GridSize | undefined
   /** What can be done with the widget, drawn over it while it is selected. */
   readonly renderActions?: ((widgetId: string) => ReactNode) | undefined
   readonly onPress: PressHandler
@@ -104,7 +107,7 @@ export interface WidgetFrameProps extends Place {
 }
 
 export const WidgetFrame = memo(function WidgetFrame(props: WidgetFrameProps): ReactNode {
-  const { id, editing, selected, held, hintId, render, renderActions } = props
+  const { id, size, editing, selected, held, hintId, render, renderActions } = props
   const { onPress, onSelect, onArrow } = props
   const grab: ItemGrab = { target: 'widget', id }
   const handlers: DOMAttributes<HTMLElement> = {
@@ -145,7 +148,7 @@ export const WidgetFrame = memo(function WidgetFrame(props: WidgetFrameProps): R
     >
       {/* While editing a widget is a picture of itself: its buttons would act on the home. */}
       <div className="h-full overflow-hidden rounded-2xl" inert={editing}>
-        {render(id)}
+        {render(id, size)}
       </div>
       {editing && selected && <Corners id={id} onPress={onPress} />}
       {editing && selected && !held && renderActions && (

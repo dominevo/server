@@ -110,6 +110,8 @@ export type DraftEdit =
       readonly devices?: readonly number[]
       /** All of them, not a patch: one left out is taken off. */
       readonly options?: WidgetOptions
+      /** The sizes its style may have, when that is chosen: it is refitted in every stored layout. */
+      readonly sizes?: readonly GridSize[]
     }
 
 export type DraftAction =

@@ -2,6 +2,7 @@
 import {
   DASHBOARD_COLUMNS,
   type DashboardBreakpoint,
+  DashboardBreakpointSchema,
   type DashboardPage,
   type DashboardSection,
   type DashboardWidget,
@@ -17,9 +18,11 @@ import {
   moveItem,
   pack,
   readingOrder,
+  refitItem,
   resizeItem,
   stack,
 } from './layout'
+import { refitSize, sameSize } from './size-scale'
 
 function store(
   page: DashboardPage,
@@ -115,6 +118,29 @@ export function resizeWidget(
       : pos,
   )
   return store(page, breakpoint, layout, sections)
+}
+
+/**
+ * A widget that may have only `sizes` from now on, in every stored layout: the style is one for all
+ * of them and the size is of each. The page itself when it already has one everywhere.
+ */
+export function refitWidget(
+  page: DashboardPage,
+  widgetId: string,
+  sizes: readonly GridSize[],
+): DashboardPage {
+  const refitted = DashboardBreakpointSchema.options.reduce((done, breakpoint) => {
+    const layout = done.layouts[breakpoint]
+    const pos = layout?.sections.find(({ widgets }) => widgets.some(({ id }) => id === widgetId))
+    const item = pos?.widgets.find(({ id }) => id === widgetId)
+    if (!layout || !pos || !item) return done
+    const size = refitSize(sizes, item, pos.w)
+    if (sameSize(size, item)) return done
+    const widgets = [...refitItem(pos.widgets, widgetId, size, pos.w)]
+    const sections = layout.sections.map((other) => (other === pos ? { ...pos, widgets } : other))
+    return withLayout(done, breakpoint, { ...layout, sections })
+  }, page)
+  return refitted === page ? page : reconcile(refitted)
 }
 
 /** The list with the moved section after those above it and the one read before it; no other moves. */
