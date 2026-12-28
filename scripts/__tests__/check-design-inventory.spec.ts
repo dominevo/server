@@ -170,13 +170,16 @@ describe('the destinations', () => {
 })
 
 describe('the pages to read', () => {
-  const pages = exportPages([HOME, { ...SAVE, name: 'Save', destructive: 'asks' }], {
-    strict: [],
-    groups: [
-      { to: 'todo', entries: [HOME.id] },
-      { to: 'merged', place: 'Settings', entries: [SAVE.id] },
-    ],
-  })
+  const pages = exportPages(
+    [HOME, { ...SAVE, name: 'Save', destructive: 'asks', question: 'Sure?' }],
+    {
+      strict: [],
+      groups: [
+        { to: 'todo', entries: [HOME.id] },
+        { to: 'merged', place: 'Settings', entries: [SAVE.id] },
+      ],
+    },
+  )
 
   it('has a page for each area and one that leads to them', () => {
     expect(pages.map(({ file }) => file)).toEqual(['index.md', 'home.md'])
@@ -188,7 +191,7 @@ describe('the pages to read', () => {
     expect(text).toContain('- [ ] **page:/home**')
     expect(text).toContain('- [x] **Save**')
     expect(text).toContain('goes into: Settings')
-    expect(text).toContain('asks before it does it')
+    expect(text).toContain('(asks first: "Sure?")')
     expect(text).not.toContain('a.tsx')
   })
 

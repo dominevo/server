@@ -28,9 +28,11 @@ describe('what a page asks the API', () => {
           const gone = trpc.things.remove.useMutation()
           return <Button onClick={async () => { ${press} }}>Remove</Button>
         }`,
-      }).get('page:/things::action:things.remove')?.destructive
-    expect(page(`if (await ask({ title: 'Sure?' })) gone.mutate({})`)).toBe('asks')
-    expect(page(`gone.mutate({})`)).toBe('no-question')
+      }).get('page:/things::action:things.remove')
+    const asked = page(`if (await ask({ title: 'Sure?' })) gone.mutate({})`)
+    expect(asked?.destructive).toBe('asks')
+    expect(asked?.question).toBe('Sure?')
+    expect(page(`gone.mutate({})`)?.destructive).toBe('no-question')
   })
 
   it('reads the generated hooks by their short name', () => {
@@ -179,6 +181,17 @@ describe('what a page is made of', () => {
       'Find a thing',
       'Type',
     ])
+  })
+
+  it('names the columns a function makes, and the button a table is only given the words of', () => {
+    const page = readPage({
+      'page.tsx': `export function Page() {
+        const extra = extraColumns({ size: t('size', 'Capacity') })
+        return <InstancesTable addLabel={t('add', 'Add location')} extraColumns={extra} />
+      }`,
+    }).get('page:/things')
+    expect(page?.columns).toEqual(['Capacity'])
+    expect(page?.controls).toEqual(['Add location'])
   })
 
   it('has one entry for the source of a settings form, not one for each field', () => {

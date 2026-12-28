@@ -24,7 +24,7 @@ export class ObjectReader {
     this.keyed(node, surface)
     const header = this.said(node, 'header')
     if (header !== null) surface.columns.add(header.text)
-    if (isNamed(node, /headers$/i)) this.headers(node, surface)
+    if (holdsHeaders(node)) this.headers(node, surface)
     // `{ id: 'type', label: 'Type', facets }`: one filter of a table.
     const filter = propertyOf(node, 'facets') === null ? null : this.said(node, 'label')
     if (filter !== null) addField(surface, filter.text, node)
@@ -59,6 +59,9 @@ export class ObjectReader {
   }
 }
 
-const isNamed = (node: ts.ObjectLiteralExpression, names: RegExp): boolean =>
-  (ts.isVariableDeclaration(node.parent) || ts.isPropertyAssignment(node.parent)) &&
-  names.test(node.parent.name.getText())
+/** The value of `headers`, of a property of that name, or what a function that makes columns is given. */
+function holdsHeaders({ parent }: ts.ObjectLiteralExpression): boolean {
+  if (ts.isCallExpression(parent)) return /columns$/i.test(parent.expression.getText())
+  const isValue = ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)
+  return isValue && /headers$/i.test(parent.name.getText())
+}

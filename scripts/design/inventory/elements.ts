@@ -4,6 +4,7 @@ import type { OwnDialog, Title } from './dialogs.js'
 import { humanize } from './model.js'
 import { addField, SEARCH_LABELS } from './objects.js'
 import {
+  BUTTON_LABELS,
   CONFIRM_TAGS,
   isFieldTag,
   isHeadingTag,
@@ -119,6 +120,11 @@ export class ElementReader {
     ) {
       const shown = this.walker.input.words.said(label)
       if (shown !== null) context.surface.shows.add(shown.text)
+    }
+    for (const name of BUTTON_LABELS) {
+      const words = attributeValue(node, name)
+      const button = words === null ? null : this.walker.input.words.said(words)
+      if (button !== null) context.surface.controls.add(button.text)
     }
     for (const name of SEARCH_LABELS) {
       const search = attributeValue(node, name)

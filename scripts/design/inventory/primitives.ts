@@ -106,6 +106,9 @@ export const isPress = (attribute: string): boolean => PRESS.test(attribute)
 /** Where the text of a control is, first to last. */
 export const LABEL_ATTRIBUTES = ['label', 'title', 'aria-label', 'placeholder', 'tooltip'] as const
 
+/** The words of a button that the component draws itself. */
+export const BUTTON_LABELS = ['addLabel', 'newLabel', 'createLabel', 'saveLabel'] as const
+
 /** Asked by the interface for itself, to know what to draw: nothing a person sees. */
 export const SILENT_READS: ReadonlySet<string> = new Set([
   'capabilities.getCapability',

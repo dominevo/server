@@ -119,7 +119,10 @@ function areaPage(
   const line = (entry: InventoryEntry): string => {
     const group = placeOf(entry)
     const box = SETTLED.has(group?.to ?? '') ? '[x]' : '[ ]'
-    const asks = entry.destructive === 'asks' ? ' (asks before it does it)' : ''
+    const asks =
+      entry.destructive === 'asks'
+        ? ` (asks first${entry.question === undefined ? '' : `: "${entry.question}"`})`
+        : ''
     const removes = entry.destructive === 'no-question' ? ' (removes something)' : ''
     const said = entry.can === entry.name ? '' : `: ${inPlainWords(entry.can)}`
     return `- ${box} **${nameOf(entry)}**${said}${asks}${removes}${decided(group)}`

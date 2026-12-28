@@ -132,6 +132,7 @@ function contents(
       where: fact.where,
       api: [fact.method],
       ...(destructive !== null && { destructive }),
+      ...(fact.question && { question: fact.question }),
     })
   })
   const live = [...surface.live.values()].map(({ type, owner, where }) =>

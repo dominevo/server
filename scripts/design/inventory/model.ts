@@ -60,6 +60,8 @@ export interface InventoryEntry {
   /** When it is shown. Absent = always. */
   readonly shownWhen?: readonly string[]
   readonly destructive?: Destructive
+  /** The title of the question that comes first. */
+  readonly question?: string
   /** The other surfaces that open or contain the same thing. */
   readonly alsoIn?: readonly string[]
   /** Labels of the fields of a form. */
