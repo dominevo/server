@@ -1,4 +1,4 @@
-/** NewChat — a chat without a message yet: empty, except that nothing of it is kept. */
+/** NewChat — a chat without a message yet: empty, except that nothing of it is kept, where nothing is. */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'

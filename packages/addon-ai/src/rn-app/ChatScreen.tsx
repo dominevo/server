@@ -12,6 +12,7 @@ import { noticeNote } from './chat-notes.js'
 import { useDateLocale } from './kit-parts.js'
 import { MarkupActionsContext } from './markup/markup-actions.js'
 import { NewChat } from './NewChat.js'
+import { unsavedNote } from './past/chat-words.js'
 import { SpokenStatus } from './SpokenStatus.js'
 import { TablePage } from './TablePage.js'
 import { Transcript } from './Transcript.js'
@@ -25,6 +26,7 @@ import { useFollow } from './use-follow.js'
 import { HomeSwitchesContext, useHomeSwitches } from './use-home-switches.js'
 import { useKeyboardOverlap } from './use-keyboard-overlap.js'
 import { useLooksSheet } from './use-looks-sheet.js'
+import { usePastPage } from './use-past-page.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
 import { useWhoSheet } from './use-who-sheet.js'
@@ -71,17 +73,8 @@ export function ChatScreen(): React.JSX.Element {
   const copy = useStable(menu.copy)
   const openSettings = useStable(view.openSettings)
   const who = useWhoSheet(view.homeConsent, openSettings)
-  const renew = async (): Promise<void> => {
-    if (session.state().run !== null) {
-      const sure = await confirm({
-        title: text('chat.newConfirm.title'),
-        message: text('chat.newConfirm.message'),
-        confirmLabel: text('chat.newConfirm.confirm'),
-      })
-      if (!sure) return
-    }
-    session.renew()
-  }
+  const past = usePastPage(session, view.past, follow.resume)
+  const { show } = past
   const send = (): void => {
     follow.resume()
     session.send()
@@ -89,8 +82,9 @@ export function ChatScreen(): React.JSX.Element {
 
   const said = state.notice
   usePassed(said?.kind === 'kept' && said.end.kind === 'failed' ? said.end.limit : null)
+  const unsaved = past.problem === null ? null : unsavedNote(past.problem)
   const notice =
-    said === null ? null : noticeNote(said, answerer, Date.now(), locale, Platform.OS === 'web')
+    said === null ? unsaved : noticeNote(said, answerer, Date.now(), locale, Platform.OS === 'web')
   const fresh = state.exchanges.length === 0
   const nobody = answerer.kind === 'none' || view.late
   const canSend = answerer.kind === 'ready' && !state.asking && state.draft.trim() !== ''
@@ -102,14 +96,24 @@ export function ChatScreen(): React.JSX.Element {
       testID="chat"
       style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
     >
-      {pages.table === null ? (
+      {past.page !== null ? null : pages.table === null ? (
         <ScreenToolbar
           title={text('chat.title')}
-          actions={
-            fresh
+          actions={[
+            ...(show === null
               ? []
-              : [{ id: 'new', icon: 'plus', label: text('chat.new'), onPress: () => void renew() }]
-          }
+              : [{ id: 'list', icon: 'list', label: text('chat.past.list'), onPress: show }]),
+            ...(fresh
+              ? []
+              : [
+                  {
+                    id: 'new',
+                    icon: 'plus',
+                    label: text('chat.new'),
+                    onPress: () => void past.renew(),
+                  },
+                ]),
+          ]}
         />
       ) : (
         <ScreenToolbar
@@ -125,7 +129,8 @@ export function ChatScreen(): React.JSX.Element {
           ]}
         />
       )}
-      <View style={styles.body}>
+      {/* Under the list of the chats this one keeps its place, and is not read. */}
+      <View aria-hidden={past.page !== null} style={styles.body}>
         {/* Under an opened table the chat keeps its place, and is not read. */}
         <View aria-hidden={pages.table !== null} style={styles.body}>
           <WhoAnswers view={view} onHome={who.open} />
@@ -160,7 +165,7 @@ export function ChatScreen(): React.JSX.Element {
                 </HomeSwitchesContext>
               </MarkupActionsContext>
             )}
-            {fresh && !nobody ? <NewChat /> : null}
+            {fresh && !nobody && view.past.kind === 'none' ? <NewChat /> : null}
           </KitScreenScroll>
           <View style={styles.composer}>
             <Composer
@@ -181,6 +186,7 @@ export function ChatScreen(): React.JSX.Element {
         )}
       </View>
       <SpokenStatus state={state} notice={notice} />
+      {past.page}
       {menu.sheet}
       {pages.linkSheet}
       {looked.sheet}

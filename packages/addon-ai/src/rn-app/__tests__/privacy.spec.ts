@@ -1,4 +1,4 @@
-/** Nothing of a chat is written down: the app's sources name no store, no file and no log, and one alone reaches the hub. */
+/** A chat is written down in one place only, the files of its person: no other source names a store, a file or a log. */
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -40,8 +40,24 @@ describe('what an answer can make the app do', () => {
 })
 
 describe('what the app keeps', () => {
-  it('nothing: no source reaches a store or a log', () => {
-    const sources = SOURCES
+  it('its chats, in the files of the person, where the viewer deletes those with them', () => {
+    const naming = (word: string): string[] =>
+      SOURCES.filter((name) => readFileSync(`${DIR}/${name}`, 'utf8').includes(word)).toSorted()
+    expect(naming('useKitFiles')).toEqual(['kit-parts.ts', 'use-past-chats.ts'])
+    expect(naming('logger')).toEqual(['use-past-chats.ts'])
+    const keeping = readFileSync(`${DIR}/use-past-chats.ts`, 'utf8')
+    // A file's name and a reason (`StoreTrouble`), and nothing else.
+    expect(keeping.match(/logger\b.*/g)).toEqual([
+      "logger } from '@dominevo/viewer-kit'",
+      "logger.warn('chat', 'a kept chat', trouble),",
+    ])
+    expect(keeping).toContain('PAST?.useKitFiles')
+  })
+
+  it('nothing else: no other source reaches a store or a log', () => {
+    const sources = SOURCES.filter(
+      (name) => name !== 'use-past-chats.ts' && name !== 'kit-parts.ts',
+    )
     expect(sources.length).toBeGreaterThan(10)
     for (const name of sources)
       expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(FORBIDDEN)

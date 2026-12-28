@@ -1,6 +1,6 @@
 /**
  * use-chat-session — the conversation of this mount, and who answers it. Leaving the app unmounts this, and
- * signing out or another person empties it: the run stops and the conversation is gone, nothing is kept anywhere.
+ * signing out or another person empties it: the run stops. What is kept of it is `use-past-chats`' to say.
  */
 import { useKitLanguage } from '@dominevo/viewer-kit'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -16,6 +16,7 @@ import {
 import { useKitAi } from './kit-parts.js'
 import { type HomeConsentView, useHomeConsent } from './use-home-consent.js'
 import { type HomeReader, useHomeReader } from './use-home-reader.js'
+import { type Past, usePastChats } from './use-past-chats.js'
 import { usePersonGone } from './use-person-gone.js'
 
 /** How long "nobody has said yet" is drawn as loading before it becomes a question with a button. */
@@ -24,6 +25,7 @@ const CHECKING_MS = 8_000
 export interface ChatView {
   readonly state: ChatState
   readonly session: ChatSession
+  readonly past: Past
   readonly answerer: Answerer
   /** The service online that answers for the hub, and the person's word on the data of the home. */
   readonly homeConsent: HomeConsentView
@@ -64,7 +66,8 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   )
   const state = useSyncExternalStore(session.subscribe, session.state, session.state)
   useEffect(() => () => session.leave(), [session])
-  usePersonGone(session.leave)
+  const { past, forget } = usePastChats(session)
+  usePersonGone(forget)
 
   // Asked in every render, as the kit wants it.
   const [asked, setAsked] = useState(0)
@@ -100,6 +103,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   return {
     state,
     session,
+    past,
     answerer,
     homeConsent,
     late: checking && lateFor === asked,

@@ -3,7 +3,7 @@
  * boxes, and an assistant a spec steers (`host.engine`). It keeps what the specs read: what a press does, that a
  * disabled control does not answer, what is announced, and the key events of the field.
  */
-import type { KitTextVars } from '@dominevo/viewer-kit'
+import type { KitFiles, KitTextVars } from '@dominevo/viewer-kit'
 import type { ReactNode, Ref } from 'react'
 import {
   createElement,
@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { FakeEngine } from './fake-engine.js'
+import { FakeFiles } from './fake-files.js'
 
 interface Common {
   readonly children?: ReactNode
@@ -69,6 +70,10 @@ export interface FakeHost {
   top: (view: Element) => number
   /** Who is signed in; `null` = nobody, or not known yet. */
   person: string | null
+  /** The files of each person. */
+  files: (person: string) => FakeFiles
+  /** What was written in the log. */
+  logged: unknown[][]
   /** When a closing sheet is gone. */
   settled: Promise<void>
   /** How often each piece with a testID was drawn. */
@@ -87,6 +92,15 @@ interface ScrollCalls {
   readonly onScroll?: (event: unknown) => void
   readonly onContentSizeChange?: () => void
   readonly onLayout?: () => void
+}
+
+function filesOfEach(): (person: string) => FakeFiles {
+  const all = new Map<string, FakeFiles>()
+  return (person) => {
+    const files = all.get(person) ?? new FakeFiles()
+    all.set(person, files)
+    return files
+  }
 }
 
 const blank = (): FakeHost => ({
@@ -117,6 +131,8 @@ const blank = (): FakeHost => ({
   onScrollTo: () => undefined,
   top: () => 0,
   person: 'anna',
+  files: filesOfEach(),
+  logged: [],
   settled: Promise.resolve(),
   drawn: {},
   scroll: {},
@@ -351,6 +367,34 @@ function hear(call: string, input: object | undefined, said: object | null): Pro
   return host.hubFails ? Promise.reject(new Error('not connected')) : Promise.resolve(said)
 }
 
+const NOBODY = { ok: false, reason: 'unavailable', why: 'no-scope' } as const
+const nobodysFiles: KitFiles = {
+  availability: { available: false, why: 'no-scope' },
+  write: async () => NOBODY,
+  read: async () => NOBODY,
+  remove: async () => NOBODY,
+  list: async () => NOBODY,
+  usage: async () => NOBODY,
+}
+
+interface PickRowProps {
+  readonly title: string
+  readonly subtitle?: string
+  readonly testID?: string
+  readonly selection?: { readonly checked: boolean; readonly onToggle: () => void }
+}
+interface FormProps {
+  readonly visible: boolean
+  readonly values: Readonly<Record<string, string>>
+  readonly onChange: (id: string, value: string) => void
+  readonly onSubmit: () => void
+  readonly testID?: string
+}
+interface BarProps extends Common {
+  readonly visible?: boolean
+  readonly actions: readonly (Action & { readonly disabled?: boolean })[]
+}
+
 interface TileProps {
   readonly label: string
   readonly value: string | null
@@ -399,6 +443,9 @@ const button = ({ id, label, onPress }: Action): ReactNode =>
     { key: id, type: 'button', 'data-testid': `action-${id}`, onClick: onPress },
     label,
   )
+
+/** Of a viewer that deletes an app's files with their person: only there is a chat kept. */
+export const KEEPS = { KIT_FILES_END_WITH_PERSON: true }
 
 export const kit = {
   useKitTheme: () => ({ mode: 'dark', colors }),
@@ -462,6 +509,68 @@ export const kit = {
     const { person } = host
     return useMemo(() => ({ ready: person !== null }), [person])
   },
+  useKitFiles: () => {
+    const { person } = host
+    return useMemo(() => (person === null ? nobodysFiles : host.files(person)), [person])
+  },
+  logger: { warn: (...said: unknown[]) => void host.logged.push(said) },
+  withAlpha: (color: string) => color,
+  Section: ({ title, testID, children }: Common & { readonly title?: string }): ReactNode =>
+    createElement('section', { 'data-testid': testID }, createElement('h3', null, title), children),
+  MenuRow: ({ label, testID, onPress }: LabelledProps): ReactNode =>
+    createElement('button', { type: 'button', 'data-testid': testID, onClick: onPress }, label),
+  DataListRow: ({ title, subtitle, testID, selection }: PickRowProps): ReactNode =>
+    createElement(
+      'button',
+      {
+        type: 'button',
+        'data-testid': testID,
+        'aria-checked': selection?.checked,
+        onClick: selection?.onToggle,
+      },
+      `${title}|${subtitle ?? ''}`,
+    ),
+  FormSheet: (props: FormProps): ReactNode =>
+    props.visible
+      ? createElement(
+          'form',
+          { 'data-testid': props.testID },
+          Object.entries(props.values).map(([id, value]) =>
+            createElement('input', {
+              key: id,
+              'data-testid': `field-${id}`,
+              value,
+              onChange: (event: { readonly target: { readonly value: string } }) =>
+                props.onChange(id, event.target.value),
+            }),
+          ),
+          createElement(
+            'button',
+            { type: 'button', 'data-testid': 'form-save', onClick: props.onSubmit },
+            'ok',
+          ),
+        )
+      : null,
+  ErrorState: (props: { readonly title: string; readonly onRetry?: () => void }): ReactNode =>
+    createElement(
+      'button',
+      { type: 'button', 'data-testid': 'chat-past-retry', onClick: props.onRetry },
+      props.title,
+    ),
+  SelectionBar: ({ visible, actions, children }: BarProps): ReactNode =>
+    createElement(
+      'div',
+      null,
+      children,
+      visible === false
+        ? null
+        : actions.map((action) =>
+            button({
+              ...action,
+              onPress: action.disabled === true ? () => undefined : action.onPress,
+            }),
+          ),
+    ),
   waitMs: () => host.settled,
   MODAL_DISMISS_SETTLE_MS: 450,
   SCREEN_GUTTER: 16,

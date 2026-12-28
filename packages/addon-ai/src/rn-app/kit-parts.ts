@@ -32,3 +32,30 @@ const noOpenDevice = (): null => null
 /** Host API 34. `null` on an older viewer, which cannot open a device. Decided once, as every hook has to be. */
 export const useOpenDevice: () => kit.KitOpenDevice | null =
   typeof kit.useKitOpenDevice === 'function' ? kit.useKitOpenDevice : noOpenDevice
+
+/** The pieces the list of past chats is drawn and kept with, all of host API 33 or older. */
+export interface PastParts {
+  readonly useKitFiles: (namespace: string) => kit.KitFiles
+  readonly SelectionBar: NonNullable<typeof kit.SelectionBar>
+  readonly ErrorState: NonNullable<typeof kit.ErrorState>
+  readonly withAlpha: NonNullable<typeof kit.withAlpha>
+}
+
+/**
+ * Whether the viewer deletes an app's files when another person signs in or the hub is removed: only there may a chat
+ * be kept. Newer than the kit's typings, so looked for by its name.
+ */
+const FILES_END_WITH_PERSON = 'KIT_FILES_END_WITH_PERSON'
+
+function pastParts(): PastParts | null {
+  if (!(FILES_END_WITH_PERSON in kit) || Reflect.get(kit, FILES_END_WITH_PERSON) !== true)
+    return null
+  return {
+    useKitFiles: part(kit.useKitFiles, 'useKitFiles'),
+    SelectionBar: part(kit.SelectionBar, 'SelectionBar'),
+    ErrorState: part(kit.ErrorState, 'ErrorState'),
+    withAlpha: part(kit.withAlpha, 'withAlpha'),
+  }
+}
+/** `null`: no chat is kept, and the app says so. Decided once, as every hook has to be. */
+export const PAST: PastParts | null = pastParts()
