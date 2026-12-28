@@ -123,10 +123,10 @@ describe('what is being looked at', () => {
   it('is read while the answer is written, and once more after it', async () => {
     say('piove?')
     hub = readLooks(said([look({ state: 'looking' })]))
-    expect(asked).toEqual([])
+    expect(asked).toEqual(['piove?'])
     tick()
     await heard()
-    expect(asked).toEqual(['piove?'])
+    expect(asked).toHaveLength(2)
     expect(looks()).toEqual(['looking'])
     hub = readLooks(said([WEATHER]))
     engine.finish('Si.')
@@ -134,7 +134,7 @@ describe('what is being looked at', () => {
     expect(looks()).toEqual(['done'])
     tick()
     await heard()
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(3)
   })
 
   it('an earlier run of the same words is not this one', async () => {
@@ -158,6 +158,19 @@ describe('what is being looked at', () => {
     expect(engine.runs).toHaveLength(0)
     await heard()
     expect(engine.runs).toHaveLength(1)
+  })
+
+  it('a model at home: the hub is told before the question goes, and the question does not wait', () => {
+    engine.answer = engine.ready({}, 'hub-local')
+    const chat = engine.chat
+    let toldBefore: readonly string[] = []
+    engine.chat = (input) => {
+      toldBefore = [...asked]
+      return chat(input)
+    }
+    say('piove?')
+    expect(engine.runs).toHaveLength(1)
+    expect(toldBefore).toEqual(['piove?'])
   })
 
   it('stopped before the hub heard it: nothing is sent', async () => {

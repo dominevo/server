@@ -135,9 +135,11 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
 
   /** One run of the engine. `asked`: the person has already been asked about the home for this message. */
   const converse = async (runId: number, reach: AiReach, asked: boolean): Promise<void> => {
-    if (reach === 'hub-cloud') {
+    if (reach !== 'device') {
       // The hub reads the home for a service online only for an app that can ask the person: asking first says so.
-      await deps.home().looks(turnsToAsk(state).at(-1)?.text ?? '')
+      const told = deps.home().looks(turnsToAsk(state).at(-1)?.text ?? '')
+      // A model at home does not wait for it: it is sent before the question, for a service online that takes over.
+      if (reach === 'hub-cloud') await told
       if (!isGoing(runId)) return
     }
     const lastLook = reach === 'device' ? null : watchHome(runId)

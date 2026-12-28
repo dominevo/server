@@ -44,6 +44,8 @@ const answered = async (looks: readonly object[], words = 'Ecco.'): Promise<void
   host.looks = said(looks)
   await settle(() => host.engine.finish(words))
 }
+/** What the person said about the home, as the hub heard it. */
+const consentAnswers = () => host.hub.filter(({ call }) => call === 'aiAssist.answerHomeConsent')
 /** Whether one piece stands before another. */
 const before = (first: string, second: string): boolean => {
   const page = view.container.textContent ?? ''
@@ -72,12 +74,12 @@ describe('while the home is looked at', () => {
       look({ id: 'y', state: 'looking' }),
     ])
     await settle(() => vi.advanceTimersByTime(600))
-    expect(host.hub).toEqual([
-      {
-        call: 'aiAssist.getChatLooks',
-        input: { question: chatQuestionKey('Chi è passato? E domani piove?') },
-      },
-    ])
+    const read = {
+      call: 'aiAssist.getChatLooks',
+      input: { question: chatQuestionKey('Chi è passato? E domani piove?') },
+    }
+    // Once before the question goes, and once while it is answered.
+    expect(host.hub).toEqual([read, read])
     expect(textOf('chat-look-done')).toBe('Telecamere: Giardino')
     expect(textOf('chat-look-refused')).toBe('Dispositivi: non hai il permesso')
     expect(textOf('chat-look-looking')).toBe('Guardo il meteo...')
@@ -242,7 +244,7 @@ describe('the data of the home and a service online', () => {
         cancelLabel: 'Non inviare',
       },
     ])
-    expect(host.hub.at(-1)).toEqual({
+    expect(consentAnswers().at(-1)).toEqual({
       call: 'aiAssist.answerHomeConsent',
       input: {
         destinations: [{ destinationId: 'd1', usesYourData: false }],
@@ -265,7 +267,7 @@ describe('the data of the home and a service online', () => {
     expect(asked).toContain('invia a OpenAI, Groq quello che serve')
     expect(asked).toContain('Groq può usare ciò che riceve')
     expect(asked).not.toContain('Ollama')
-    expect(host.hub.at(-1)?.input).toEqual({
+    expect(consentAnswers().at(-1)?.input).toEqual({
       destinations: [
         { destinationId: 'd1', usesYourData: false },
         { destinationId: 'd2', usesYourData: true },
@@ -315,7 +317,7 @@ describe('the data of the home and a service online', () => {
     ])
       expect(sheet).toContain(word)
     await settle(() => press('chat-who-take-back'))
-    expect(host.hub.filter(({ call }) => call === 'aiAssist.answerHomeConsent')).toEqual([
+    expect(consentAnswers()).toEqual([
       {
         call: 'aiAssist.answerHomeConsent',
         input: { destinations: [], answer: 'ask-again' },
