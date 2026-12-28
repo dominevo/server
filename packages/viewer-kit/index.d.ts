@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 35`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Host API 31 adds no module id: `KitPdfView`, the plain mode of `LogView` with `plainLogLines` / `appendLogText` / `prependLogText`, `shareTemporary` and `canShare` on `useKitShareMedia`, and the props `imageCache`, `fitStage` and `zoomImage` of `MediaViewer`, `maxBarActions` of `ScreenToolbar` and `onSubmit` of `SearchField`; the exports and the two methods are detected by presence, the props are ignored by an older host. Host API 32 adds no module id: the bar of `AppSections` holds six entries, Settings included, and `useAppSectionsSettingsPlacement` says where Settings is. Host API 33 adds no module id: a forgiving search (`fuzzySearch`, `fuzzyScore`), the bar of a choice (`SelectionBar`) and a row that is swiped (`SwipeRow`, `swipeAccessibility`), each detected by presence, and the props `selection` and `swipeActions` of `DataListRow`, `leading` of the chips, `busy` and `inline` of `ActionButton`, ignored by an older host. Host API 34 adds no module id: `useKitOpenDevice`, detected by presence. Host API 35 adds no module id: `useKitPlace`, detected by presence. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
-export type HOST_API = 35
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 36`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Host API 31 adds no module id: `KitPdfView`, the plain mode of `LogView` with `plainLogLines` / `appendLogText` / `prependLogText`, `shareTemporary` and `canShare` on `useKitShareMedia`, and the props `imageCache`, `fitStage` and `zoomImage` of `MediaViewer`, `maxBarActions` of `ScreenToolbar` and `onSubmit` of `SearchField`; the exports and the two methods are detected by presence, the props are ignored by an older host. Host API 32 adds no module id: the bar of `AppSections` holds six entries, Settings included, and `useAppSectionsSettingsPlacement` says where Settings is. Host API 33 adds no module id: a forgiving search (`fuzzySearch`, `fuzzyScore`), the bar of a choice (`SelectionBar`) and a row that is swiped (`SwipeRow`, `swipeAccessibility`), each detected by presence, and the props `selection` and `swipeActions` of `DataListRow`, `leading` of the chips, `busy` and `inline` of `ActionButton`, ignored by an older host. Host API 34 adds no module id: `useKitOpenDevice`, detected by presence. Host API 35 adds no module id: `useKitPlace`, detected by presence. Host API 36 adds no module id: `KIT_FILES_END_WITH_PERSON`, the files of an app follow the person, and `chatChoices` of `useKitAi` with `choice`, `conversation`, `ext` and `onLine` of a chat, each detected by presence. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
+export type HOST_API = 36
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -1794,6 +1794,8 @@ export declare const KIT_FILES_MAX_TOTAL_BYTES: number | undefined
 export declare const KIT_FILES_MAX_COUNT: number | undefined
 /** Host API 22: a file name's cap, in UTF-8 bytes (80). Absent on an older viewer. */
 export declare const KIT_FILE_NAME_MAX_BYTES: number | undefined
+/** Host API 36: `true` when this viewer deletes the files of `useKitFiles` once another person signs in on that hub, and everybody's when the hub is removed; the same person signing out and in keeps them. Absent on an older viewer, which never deletes them: keep nothing personal there without it. */
+export declare const KIT_FILES_END_WITH_PERSON: true | undefined
 
 // --- host API 23: a voice and ears for an app ----------------------------------------------------
 // Speech needs a native release: a viewer on API 23 can still lack it. Check the export exists, keep declaring the
@@ -2183,6 +2185,8 @@ export type AiUnavailableReason =
   | 'hub-unreachable'
   /** The chat has a photo and no engine that may answer it can look at photos. Without the photo it could run. */
   | 'images-not-supported'
+  /** Host API 36. The model picked for this conversation (`choice`) is not one the hub offers this person now. Another is never used in its place. */
+  | 'model-not-available'
   /** The person's engine choice and the app's reach limit leave nothing. */
   | 'excluded-by-choice'
   /** The person switched the assistant off. */
@@ -2224,17 +2228,76 @@ export type AiAvailability =
   | { readonly state: 'unavailable'; readonly reason: AiUnavailableReason }
   | { readonly state: 'unknown' }
 
+/** What a chat needs of who answers it. */
+export interface AiChatRequirement {
+  readonly task: 'chat'
+  readonly languages: readonly string[]
+  /** `true` when ANY turn of the conversation has a photo, however old: the whole conversation is sent. */
+  readonly images?: boolean
+  readonly reach?: AiReachLimit
+  /** Host API 36: the app's own name for the conversation, as in `AiChatInput`. */
+  readonly conversation?: string
+  /** Host API 36: the turns the chat will have. They say which photos are asked about, and whether there are earlier messages; `images` is then not needed. No text of them is sent or kept. */
+  readonly turns?: readonly AiChatTurn[]
+  /** Host API 36: who answers. Absent: automatic. It never goes past what the person set on the Assistant page. An older viewer ignores it: check `typeof ai.chatChoices === 'function'`. */
+  readonly choice?: AiAbilityPicks
+}
+
+/** Host API 36: what a model may be used for. More may come: skip one you do not know. */
+export type AiAbility = 'chat' | 'pictures' | 'talk' | 'read'
+/** Host API 36: what a person picked, `auto`, or the id of an `AiChatChoice` (what the hub's `getChoices` answers for `chat` is handed over as it is). Absent is `auto`. A pick for anything else than `chat` is refused. */
+export interface AiAbilityPicks {
+  readonly chat?: string
+}
+/** Host API 36: whose account a model is used with: the house's, or the person's own. */
+export type AiOwner = 'house' | 'mine'
+/** Host API 36: who a person may pick for one ability. */
+export interface AiAbilityChoices {
+  readonly ability: AiAbility
+  readonly choices: readonly AiChatChoice[]
+}
+
+/** Host API 36: one who may answer a conversation. */
+export interface AiChatChoice {
+  /** Opaque: keep it with the conversation and hand it back in `choice`. `device`, or the hub's own id of the model, the same as in the hub's `getChoices` and `setChoice`. One that is gone may be handed back too: it is `model-not-available`, and nobody answers in its place. */
+  readonly id: string
+  /** What the person reads, in their language or in the hub's words. */
+  readonly label: string
+  /** Where the text goes. `null`: the hub has not said. */
+  readonly reach: AiReach | null
+  /** The kind of provider behind it, in the hub's words. */
+  readonly provider: string | null
+  /** `null`: this device. */
+  readonly owner: AiOwner | null
+  /** Its provider may use what is sent to improve its models. */
+  readonly usesYourData: boolean
+  /** `null`: it cannot look at photos, or has not said that it can. The hub's own model for photos answers those of its conversations. */
+  readonly images: AiImageAbility | null
+  /** What it may be used for; one the hub does not name is off. */
+  readonly abilities: readonly AiAbility[]
+  /** What else the hub lets this model do, in the hub's own words; the shell acts on none of them. */
+  readonly features: readonly string[]
+  readonly contextTokens: number | null
+  /** Whether `ext` of a chat reaches it. */
+  readonly takesExt: boolean
+  /** What `availability` answers to the same requirement with this one picked. It says why it cannot be used, or what it needs first. */
+  readonly availability: AiAvailability
+}
+
+export type AiJsonValue = string | number | boolean | null | readonly AiJsonValue[] | AiJsonObject
+export interface AiJsonObject {
+  readonly [key: string]: AiJsonValue
+}
+/** Host API 36: a line of the hub's answer whose type the shell does not know. Data of the hub: read it field by field. */
+export interface AiChatLine extends AiJsonObject {
+  readonly type: string
+}
+
 /** `languages`: BCP 47 tags of every language of the text and of the wanted answer. */
 export type AiRequirement =
   | { readonly task: 'generate'; readonly languages: readonly string[]; readonly reach?: AiReachLimit }
   | { readonly task: 'translate'; readonly from: string; readonly to: string; readonly reach?: AiReachLimit }
-  | {
-      readonly task: 'chat'
-      readonly languages: readonly string[]
-      /** `true` when ANY turn of the conversation has a photo, however old: the whole conversation is sent. */
-      readonly images?: boolean
-      readonly reach?: AiReachLimit
-    }
+  | AiChatRequirement
 
 export interface AiGenerateInput {
   readonly instructions?: string
@@ -2281,16 +2344,28 @@ export interface AiChatInput {
   /** Reduced to the engine's own limit before the run. */
   readonly maxOutputChars?: number
   readonly reach?: AiReachLimit
+  /** Host API 36: who answers: that one, or the chat fails with the reason. A photo it cannot look at is answered by the hub's own model for photos, and never leaves this device when this device was picked. Absent: automatic. */
+  readonly choice?: AiAbilityPicks
+  /** Host API 36: the app's own name for the conversation, 1 to 200 characters, the same as long as it lasts and never reused. What was agreed to under it stays on this device; a hub that answers the chat is told the name, never the app's id. Without it a photo cannot go online, and the person is not told that the earlier messages of a conversation go too. */
+  readonly conversation?: string
+  /** Host API 36: for the hub, untouched: a plain JSON object of at most 64 KiB (`error` otherwise). The result says whether it was sent. */
+  readonly ext?: AiJsonObject
+  /** Host API 36: every line of the hub's answer whose type the shell does not know, in its place among the others. */
+  readonly onLine?: (line: AiChatLine) => void
   readonly onProgress: (progress: AiChatProgress) => void
 }
 
+/** Host API 36: a limit of one person on the hub. */
+export type AiPersonLimit = 'runs-per-minute' | 'tokens-per-day'
 export type AiFailure =
   /** `invalid-output`: a structured answer that does not fit its schema. `busy`: another run holds the one model. */
   | { readonly status: 'cancelled' | 'busy' | 'error' | 'invalid-output' }
   | { readonly status: 'refused'; readonly by: 'guardrail' | 'model' }
   | { readonly status: 'too-long'; readonly limits: AiLimits }
-  | { readonly status: 'limit-reached'; readonly retryAfterMs: number | null }
-  | { readonly status: 'consent-needed'; readonly reach: AiReach }
+  /** Host API 36: `reason` and `retryAt` are there only when every free account the hub may use rests. `retryAt`: when the first is back, in ms since 1970; `null` when nobody knows. `limit` is there only when the hub says which limit of the person it is. */
+  | { readonly status: 'limit-reached'; readonly retryAfterMs: number | null; readonly reason?: 'quotas-resting'; readonly retryAt?: number | null; readonly limit?: AiPersonLimit }
+  /** Host API 36: `for` is there only for a chat. `home`: the data of the house. The shell asks about it and a no goes on without that data; this status comes only when nobody answered. */
+  | { readonly status: 'consent-needed'; readonly reach: AiReach; readonly for?: 'text' | 'images' | 'home' }
   | { readonly status: 'unavailable'; readonly reason: AiUnavailableReason }
 
 export interface AiTextResult {
@@ -2311,10 +2386,20 @@ export interface AiTranslateResult {
 export interface AiChatResult extends AiTextResult {
   /** How many of the oldest turns the engine did not get, because the conversation did not fit. */
   readonly droppedTurns: number
+  /** Host API 36. There only when the chat had an `ext`. `not-taken`: this device answered, or a hub that does not read one. */
+  readonly ext?: 'sent' | 'not-taken'
+  /** Host API 36. The model wanted the data of the house and answered without a part of it. Absent: nothing was left out. Not a failure: say it softly, if at all. */
+  readonly homeLeftOut?: AiHomeLeftOut
 }
+/** Host API 36. `declined`: the person said no. `nobody-asked`: there was nobody to ask. `other`: a later hub has a reason of its own. */
+export type AiHomeLeftOut = 'declined' | 'nobody-asked' | 'other'
 
-/** `reach`: where the text really went. */
-export type AiDone<T> = { readonly status: 'done'; readonly reach: AiReach } & T
+/** `reach`: where the text really went. Host API 36: `answeredBy` is the model of the hub that answered, when the hub names it. `id` is the one of its `AiChatChoice`. */
+export type AiDone<T> = { readonly status: 'done'; readonly reach: AiReach; readonly answeredBy?: AiAnsweredBy } & T
+export interface AiAnsweredBy {
+  readonly id: string
+  readonly label: string
+}
 /** One run: its result, and the way to stop it. `cancel` after the end does nothing. */
 export interface AiRun<T> {
   readonly result: Promise<AiDone<T> | AiFailure>
@@ -2359,6 +2444,8 @@ export interface KitAi<TSchema> {
   translate(input: AiTranslateInput): AiRun<AiTranslateResult>
   /** One answer to a whole conversation. When it does not fit, the oldest exchanges are left out, never the last turn. Added after host API 28 without a number of its own: always there from 29, on 27 and 28 check `typeof ai.chat === 'function'`. */
   chat(input: AiChatInput): AiRun<AiChatResult>
+  /** Host API 36: who may be picked, per ability (today `chat`); this device first. An ability is listed only while one of its choices can be used: no group, no setting. Never sends text. Read it again when `revision` rises. Absent on an older viewer: guard with `typeof ai.chatChoices === 'function'`, which also stands for `choice`, `conversation`, `ext` and `onLine`. */
+  readonly chatChoices?: (requirement: AiChatRequirement) => readonly AiAbilityChoices[]
   /** The shell's page where the person changes the assistant. Opens nothing while the shell does not offer that page: build no flow on it. */
   openSettings(): void
 }

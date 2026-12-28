@@ -121,9 +121,8 @@ main checkout, not next to the worktree.
 ## The public docs are elsewhere
 
 User-facing documentation lives in **<https://github.com/dominevo/docs>** (local
-clone: `../docs/`), a Next.js + fumadocs site that also bundles the
-`@dominevo/ui-library` Storybook under `/storybook/`. This directory is for
-people working **on** the server.
+clone: `../docs/`), a Next.js + fumadocs site. This directory is for people
+working **on** the server.
 
 Each public page can name the server code it describes in its frontmatter
 (`applies-to:` / `covers:` / `last-verified:`, the same keys as here, globs

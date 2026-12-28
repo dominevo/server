@@ -18,6 +18,7 @@ const REASONS: Readonly<Record<AiUnavailableReason, true>> = {
   'hub-session-renewing': true,
   'hub-unreachable': true,
   'images-not-supported': true,
+  'model-not-available': true,
   'excluded-by-choice': true,
   'switched-off': true,
 }

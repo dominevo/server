@@ -207,6 +207,8 @@
   "chat.none.hub-unreachable.next": "Check the connection and try again.",
   "chat.none.hub-session-renewing": "Your sign-in to the hub is being renewed.",
   "chat.none.hub-session-renewing.next": "Try again in a moment.",
+  "chat.none.model-not-available": "The model chosen for this chat is not available now.",
+  "chat.none.model-not-available.next": "Another one is never used in its place. In the settings you can choose who answers.",
   "chat.none.excluded-by-choice": "With the choice you made nobody can answer.",
   "chat.none.excluded-by-choice.next": "In the settings you can choose who answers.",
   "chat.none.switched-off": "The assistant is switched off.",

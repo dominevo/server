@@ -36,6 +36,7 @@ const BY_SETTINGS: ReadonlySet<AiUnavailableReason> = new Set([
   'device-not-eligible',
   'language-not-supported',
   'excluded-by-choice',
+  'model-not-available',
   'switched-off',
   'not-supported',
 ])
