@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ConditionMirror, collectWhenMirrorSources, evaluateWhenTree } from '../condition-eval.js'
-import { generateAutomationBlock } from '../codegen.js'
 import { FaultRaisedWatch, readFault } from '../device-fault.js'
 import { AutomationWhenSchema, isEventLeaf, type AutomationWhen } from '../when.js'
 
@@ -170,18 +169,5 @@ describe('the fault leaves in a recipe', () => {
   it('a code outside any catalog still parses and round-trips', () => {
     const odd: AutomationWhen = isFault(['vendor-specific-9'])
     expect(AutomationWhenSchema.parse(odd)).toEqual(odd)
-  })
-
-  it('the generated block watches the whole fault list through FaultRaisedWatch', () => {
-    const code = generateAutomationBlock({
-      name: 'Gateway recovery',
-      recipe: {
-        when: raised,
-        actions: [{ kind: 'wait', seconds: 1 }],
-        runMode: { mode: 'cooldown', minutes: 60 },
-      },
-    })
-    expect(code).toContain('new FaultRaisedWatch(["unreachable"])')
-    expect(code).toContain("readCapSlice(7, 'error')")
   })
 })

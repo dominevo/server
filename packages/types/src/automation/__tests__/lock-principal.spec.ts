@@ -1,12 +1,11 @@
 /**
  * Who operated the lock, as an automation trigger (planning#1234 P4): the `principal` filter of
- * a `device-becomes` leaf, the bounded read of a lock operation that lands after its edge, the
- * variables the run sees, and the generated block that wires them.
+ * a `device-becomes` leaf, the bounded read of a lock operation that lands after its edge, and the
+ * variables the run sees. A run that uses them: `automation-behaviour.spec.ts`.
  */
 import { describe, expect, it } from 'vitest'
 import { NcRuleInputSchema } from '../../capabilities/notification-rules.cap.js'
 import { collectMirrorSources, ConditionMirror, evaluateConditionTree } from '../condition-eval.js'
-import { generateAutomationBlock } from '../codegen.js'
 import {
   AWAIT_LOCK_PRINCIPAL_BOUND_MS,
   awaitLockPrincipal,
@@ -14,7 +13,6 @@ import {
   lockPrincipalVarsOf,
 } from '../lock-principal.js'
 import type { LegacyCondition } from '../legacy-recipe.js'
-import type { AutomationRecipe } from '../recipe.js'
 import { triggerVariablesOf } from '../trigger-variables.js'
 import { AutomationWhenSchema } from '../when.js'
 
@@ -159,27 +157,6 @@ describe('the variables the run sees', () => {
       principalMethod: '',
       principalUserRef: '',
     })
-  })
-})
-
-describe('the generated block', () => {
-  const recipeWith = (extra: Record<string, unknown>): AutomationRecipe => ({
-    when: AutomationWhenSchema.parse(leaf(extra)),
-    actions: [{ kind: 'wait', seconds: 1 }],
-  })
-
-  it('reads the principal only for a leaf that carries the filter', () => {
-    const withFilter = generateAutomationBlock({
-      name: 'Door',
-      recipe: recipeWith({ principal: { users: [{ name: 'Alice' }] } }),
-    })
-    const without = generateAutomationBlock({ name: 'Door', recipe: recipeWith({}) })
-    expect(withFilter).toContain('await awaitLockPrincipal(')
-    expect(withFilter).toContain('lockPrincipalPasses(')
-    expect(without).not.toContain('await awaitLockPrincipal(')
-    // a rejected read or run is caught and logged on the device, never left floating
-    expect(withFilter).toContain('})().catch((error) => {')
-    expect(withFilter).toContain('lock trigger failed')
   })
 })
 

@@ -79,7 +79,7 @@ describe('http-request step schema', () => {
 })
 
 describe('a recipe holding the two steps', () => {
-  it('parses inside a choose branch and compiles to a block that runs them', () => {
+  it('parses inside a choose branch and compiles to a block', () => {
     const recipe = AutomationRecipeSchema.parse({
       when: { kind: 'device-event', category: 'x.y' },
       actions: [
@@ -90,9 +90,6 @@ describe('a recipe holding the two steps', () => {
         },
       ],
     })
-    const source = generateAutomationBlock({ name: 'CCU', recipe })
-    expect(source).toContain('runProbeBody')
-    expect(source).toContain('runHttpBody')
-    expect(source).toContain('"kind":"http-request"')
+    expect(generateAutomationBlock({ name: 'CCU', recipe })).toContain('"kind": "http-request"')
   })
 })

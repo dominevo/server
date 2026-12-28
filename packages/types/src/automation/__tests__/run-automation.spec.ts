@@ -7,127 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type AutomationRecipe, AutomationRecipeSchema } from '../recipe.js'
 import type { AutomationCodeSteps } from '../run/code-steps.js'
-import type { AutomationClock } from '../run/host.js'
 import { runAutomation } from '../run/run-automation.js'
-
-type Host = Parameters<typeof runAutomation>[0]
-type Handler = (event: { category: string; data: Record<string, unknown> }) => void
-
-/** A host on fakes: its own clock, bus, log and ledger. */
-class FakeHost {
-  readonly calls: { readonly what: string; readonly input: unknown }[] = []
-  readonly timers = new Set<unknown>()
-  readonly subscriptions = new Map<Handler, string>()
-  private readonly manual: { requestId: string; evaluateConditions: boolean }[] = []
-
-  constructor(
-    readonly blockId: string,
-    private readonly startsAt: number,
-  ) {}
-
-  private readonly clock: AutomationClock = {
-    now: () => this.startsAt + performance.now(),
-    setTimeout: (fn, ms) => {
-      const handle = setTimeout(() => {
-        this.timers.delete(handle)
-        fn()
-      }, ms)
-      this.timers.add(handle)
-      return handle
-    },
-    clearTimeout: (handle) => {
-      this.timers.delete(handle)
-      clearTimeout(handle)
-    },
-    setInterval: (fn, ms) => {
-      const handle = setInterval(fn, ms)
-      this.timers.add(handle)
-      return handle
-    },
-    clearInterval: (handle) => {
-      this.timers.delete(handle)
-      clearInterval(handle)
-    },
-  }
-
-  host(): Host {
-    const log = (level: string) => (message: string) => void this.note(`${level}: ${message}`, null)
-    const procedure = (what: string) => {
-      const call = async (input: unknown): Promise<unknown> => {
-        this.note(what, input)
-        if (what === 'coreBlocks.claimManualRuns') return { runs: this.manual.splice(0) }
-        if (what === 'coreBlocks.getAutomationRunState') {
-          return { lastRunStartedAt: null, traces: [] }
-        }
-        return undefined
-      }
-      return { query: call, mutate: call }
-    }
-    const api = new Proxy(
-      {},
-      {
-        get: (_api, cap) =>
-          new Proxy({}, { get: (_cap, name) => procedure(`${String(cap)}.${String(name)}`) }),
-      },
-    )
-    const fake: unknown = {
-      blockId: this.blockId,
-      ownerId: this.blockId,
-      api,
-      eventBus: {
-        subscribe: ({ category }: { category: string }, handler: Handler) => {
-          this.subscriptions.set(handler, category)
-          return () => void this.subscriptions.delete(handler)
-        },
-      },
-      logger: { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') },
-      clock: this.clock,
-      fetch: () => Promise.reject(new Error('no network here')),
-      connect: () => Promise.reject(new Error('no network here')),
-    }
-    if (!isHost(fake)) throw new Error('not a host')
-    return fake
-  }
-
-  emit(category: string, data: Record<string, unknown>): void {
-    for (const [handler, wanted] of this.subscriptions) {
-      if (wanted === category) handler({ category, data })
-    }
-  }
-
-  runByHand(...evaluateConditions: boolean[]): void {
-    this.manual.push(
-      ...evaluateConditions.map((evaluate, at) => ({
-        requestId: `q${at}`,
-        evaluateConditions: evaluate,
-      })),
-    )
-    this.emit('automation.run-requested', { blockId: this.blockId })
-  }
-
-  outcomes(): readonly unknown[] {
-    return this.calls.flatMap(({ what, input }) => {
-      if (what !== 'coreBlocks.reportAutomationRun') return []
-      const trace: unknown = Object(input)['trace']
-      return trace === undefined ? [] : [Object(trace)['outcome']]
-    })
-  }
-
-  presses(): readonly unknown[] {
-    return this.calls.flatMap(({ what, input }) =>
-      what === 'button.press' ? [Object(input)['label']] : [],
-    )
-  }
-
-  private note(what: string, input: unknown): void {
-    this.calls.push({ what, input })
-  }
-}
-
-/** The documented boundary of this spec: the fake answers only the procedures the recipes below call. */
-function isHost(value: unknown): value is Host {
-  return typeof value === 'object' && value !== null && 'blockId' in value && 'clock' in value
-}
+import { FakeHost, turn } from './fake-host.js'
 
 const press = (label: string) => ({
   kind: 'command' as const,
@@ -138,8 +19,6 @@ const press = (label: string) => ({
 
 const recipeOf = (actions: readonly unknown[], when: unknown = { kind: 'manual' }) =>
   AutomationRecipeSchema.parse({ when, actions })
-
-const turn = (ms = 0): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
 
 describe('runAutomation', () => {
   beforeEach(() => void vi.useFakeTimers({ now: 0 }))

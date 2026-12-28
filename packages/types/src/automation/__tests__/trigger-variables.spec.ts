@@ -1,10 +1,9 @@
 /**
- * One list of trigger variables: what a trigger's decision really carries, what
- * the generated block puts in the run's bag, and what `triggerVariablesOf` names
- * (which the editor reads) are the same set.
+ * One list of trigger variables: what a trigger's decision really carries and what
+ * `triggerVariablesOf` names (which the editor reads) are the same set; that the run's
+ * bag holds it too is in `automation-behaviour.spec.ts`.
  */
 import { describe, expect, it } from 'vitest'
-import { generateAutomationBlock } from '../codegen.js'
 import {
   type AutomationWhen,
   DetectionTriggerFilter,
@@ -102,24 +101,6 @@ describe('triggerVariablesOf', () => {
     ).toEqual([])
   })
 
-  it('the generated block puts exactly those names in the run bag', () => {
-    for (const when of [detection, stationary]) {
-      const source = generateAutomationBlock({
-        name: 'x',
-        recipe: {
-          when,
-          actions: [
-            { kind: 'command', target: { kind: 'devices', ids: [616] }, actionId: 'button.press' },
-          ],
-        },
-      })
-      for (const v of triggerVariablesOf(when)) {
-        expect(source).toContain(`${v.name}: decision.vars.${v.name}`)
-      }
-      expect(source).not.toContain('...decision.vars')
-    }
-  })
-
   it('a fault row offers its device and the fired code, and does not hide the other rows', () => {
     const fault: AutomationWhen = { kind: 'device-fault-raised', deviceId: 9, codes: [] }
     expect(names(fault)).toEqual(['deviceId', 'faultCode'])
@@ -133,21 +114,5 @@ describe('triggerVariablesOf', () => {
         children: [fault, { kind: 'device-fault-is', deviceId: 9, codes: [] }],
       }),
     ).toEqual(['deviceId', 'faultCode'])
-  })
-
-  it('the generated fault block puts the fired code in the run bag and logs the raise with the device tag', () => {
-    const source = generateAutomationBlock({
-      name: 'x',
-      recipe: {
-        when: { kind: 'device-fault-raised', deviceId: 9, codes: ['unreachable'] },
-        actions: [
-          { kind: 'command', target: { kind: 'devices', ids: [616] }, actionId: 'button.press' },
-        ],
-      },
-    })
-    expect(source).toContain('faultCode: raised.code')
-    expect(source).toMatch(
-      /ctx\.logger\.info\(\s*'device fault raised[\s\S]*?tags: \{ deviceId: 9 \}/,
-    )
   })
 })
