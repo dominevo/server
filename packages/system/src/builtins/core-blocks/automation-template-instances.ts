@@ -62,8 +62,11 @@ export interface ReexpandReport {
 
 export interface AutomationTemplateInstancesDeps {
   readonly blocks: () => readonly CoreBlock[]
-  /** The ordinary block update: compile gate, store, converge. */
-  readonly saveCode: (blockId: string, code: string) => Promise<void>
+  /**
+   * The ordinary block update: compile gate, store, converge. `readAt` is the `updatedAt` of the
+   * block the code was generated from: a block saved since is refused, never written over.
+   */
+  readonly saveCode: (blockId: string, code: string, readAt: number) => Promise<void>
   readonly logger: IScopedLogger
   /** The cap unit knowledge the editor stamps a recipe with before codegen. */
   readonly units?: UnitResolver
@@ -222,7 +225,7 @@ export function automationTemplateInstancesOver(
         })
         if (code === null) continue
         try {
-          await deps.saveCode(block.id, code)
+          await deps.saveCode(block.id, code, block.updatedAt)
           flagged += 1
           deps.logger.warn(
             'automation template: an instance of a retired built-in was flagged, it keeps running',
@@ -265,7 +268,7 @@ export function automationTemplateInstancesOver(
           const flaggedCode = flaggedAsEdited(block.code, stored)
           if (flaggedCode === null) return
           try {
-            await deps.saveCode(block.id, flaggedCode)
+            await deps.saveCode(block.id, flaggedCode, block.updatedAt)
           } catch (error: unknown) {
             failed += 1
             deps.logger.warn('automation template: a hand-edited instance could not be flagged', {
@@ -314,7 +317,7 @@ export function automationTemplateInstancesOver(
         })
         if (code === block.code) return
         try {
-          await deps.saveCode(block.id, code)
+          await deps.saveCode(block.id, code, block.updatedAt)
         } catch (error: unknown) {
           failed += 1
           deps.logger.warn('automation template: an instance could not be saved, left as it was', {

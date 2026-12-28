@@ -4,7 +4,7 @@ import {
   generateAutomationBlock,
   readRecipeLiteral,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CoreBlockStore } from '../core-block-store.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
 import { coreBlockRecordsHarness, recordingLogger } from './fixtures.js'
@@ -62,5 +62,36 @@ describe('core block generatedHash', () => {
     expect(readRecipeLiteral(CODE).status).toBe('recipe')
     // `Old` was saved under another name: its code is not what today's generator writes for "Old".
     expect(byName.get('Old')?.generatedHash).toBeUndefined()
+  })
+
+  it('does not undo a save made while it is written', async () => {
+    const log = recordingLogger()
+    const { store, records } = await coreBlockRecordsHarness(log.logger, { newId: () => 'b1' })
+    await store.load()
+    await store.create({ name: 'Lamp', code: CODE, enabled: true }, 'u')
+    const kind = records.kind(coreBlocksRecordKinds.blocks)
+    const row = await kind.get('b1')
+    if (row === null) throw new Error('setup: no row')
+    const { generatedHash: _drop, ...block } = row.data.block
+    await kind.put({ id: 'b1', data: { ...row.data, block } })
+
+    const put = kind.put.bind(kind)
+    let letGo = (): void => {}
+    const gate = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    const puts = vi.spyOn(kind, 'put').mockImplementation(async (record) => {
+      await gate
+      return put(record)
+    })
+    const reloaded = new CoreBlockStore({ blocks: kind, logger: log.logger })
+    const load = reloaded.load()
+    await vi.waitFor(() => expect(puts).toHaveBeenCalled(), { interval: 1 })
+    const save = reloaded.update('b1', { enabled: false })
+    letGo()
+    await Promise.all([load, save])
+    const both = { enabled: false, generatedHash: codeFingerprint(CODE) }
+    expect(reloaded.get('b1')).toMatchObject(both)
+    expect((await kind.get('b1'))?.data.block).toMatchObject(both)
   })
 })

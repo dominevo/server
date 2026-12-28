@@ -267,20 +267,25 @@ export class CoreBlockStore {
    */
   private async backfillGeneratedHashes(): Promise<void> {
     let stamped = 0
-    for (const block of [...this.byId.values()]) {
-      if (block.generatedHash !== undefined || coreBlockSourceKind(block) !== 'code') continue
-      const hash = generatedHashOf(block.name, block.code, this.units)
-      if (hash === null) continue
-      const next = { ...block, generatedHash: hash }
-      try {
-        await this.persist(next)
-        this.byId.set(block.id, next)
-        stamped += 1
-      } catch (err) {
-        this.logger.warn('core block generated-code stamp not written, retried at the next load', {
-          meta: { blockId: block.id, error: String(err) },
-        })
-      }
+    for (const blockId of [...this.byId.keys()]) {
+      await this.writes.run(blockId, async () => {
+        const block = this.byId.get(blockId)
+        if (block === undefined || block.generatedHash !== undefined) return
+        if (coreBlockSourceKind(block) !== 'code') return
+        const hash = generatedHashOf(block.name, block.code, this.units)
+        if (hash === null) return
+        const next = { ...block, generatedHash: hash }
+        try {
+          await this.persist(next)
+          this.byId.set(blockId, next)
+          stamped += 1
+        } catch (err) {
+          this.logger.warn(
+            'core block generated-code stamp not written, retried at the next load',
+            { meta: { blockId, error: String(err) } },
+          )
+        }
+      })
     }
     if (stamped > 0) {
       this.logger.info('core blocks stamped as generated', { meta: { stamped } })

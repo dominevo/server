@@ -6,8 +6,9 @@
  */
 
 /**
- * How many links are compiled and spawned at a time. The bound protects the hub's event loop while
- * the children connect: the same number the addon runners use at boot (D171).
+ * How many links are compiled and spawned at a time. It bounds the compiles, the file
+ * writes and the forks, not what follows: a child that was forked connects in its own time, outside
+ * its lane. The number is the one the addon runners use at boot (D171), not a measured one.
  */
 export const LINK_LAUNCH_LANES = 8
 

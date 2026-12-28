@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { isUntouchedLink } from '../../packages/system/src/builtins/core-blocks/automation-template-instances.js'
 import type { HubCall } from '../hub/hub-call.js'
 import {
+  ALL_RUNS,
   type Args,
+  clean,
   type Ports,
   readArgs,
-  removeTestLinks,
   run,
   TEST_LINK_PREFIX,
   testLink,
@@ -15,6 +16,7 @@ import {
 interface StoredBlock {
   readonly id: string
   readonly name: string
+  readonly code: string
   readonly updatedAt: number
 }
 interface StoredLine {
@@ -29,12 +31,15 @@ const fieldOf = (value: unknown, key: string): unknown => Reflect.get(Object(val
 class FakeHub implements HubCall {
   clock = 1_000
   readonly blocks = new Map<string, StoredBlock>([
-    ['own', { id: 'own', name: 'My own automation', updatedAt: 1 }],
+    ['own', { id: 'own', name: 'My own automation', code: '', updatedAt: 1 }],
   ])
   readonly calls: string[] = []
   readonly log: StoredLine[] = []
   failOn: string | null = null
   down = false
+  /** The one creation, by its number, that fails; the others take a while. */
+  failingCreate: number | null = null
+  private creates = 0
 
   line(message: string, meta: Readonly<Record<string, unknown>> = {}, at = this.clock): void {
     this.log.push({ timestamp: new Date(at).toISOString(), message, meta })
@@ -70,8 +75,16 @@ class FakeHub implements HubCall {
     if (route === 'coreBlocks.create') {
       const asked = fieldOf(input, 'block')
       expect(fieldOf(asked, 'enabled')).toBe(false)
+      this.creates += 1
+      if (this.creates === this.failingCreate) throw new Error('one creation failed')
+      if (this.failingCreate !== null) await new Promise((resolve) => setImmediate(resolve))
       const id = `b${this.blocks.size}`
-      const block = { id, name: String(fieldOf(asked, 'name')), updatedAt: this.clock }
+      const block = {
+        id,
+        name: String(fieldOf(asked, 'name')),
+        code: String(fieldOf(asked, 'code')),
+        updatedAt: this.clock,
+      }
       this.blocks.set(id, block)
       return { block }
     }
@@ -104,8 +117,9 @@ function portsOver(hub: FakeHub, over: Partial<Ports> = {}): Ports & { readonly 
 }
 
 function measuring(...more: readonly string[]): Extract<Args, { mode: 'measure' }> {
-  const base = ['--server', 'dev-hub', '--source', '1', '--target', '2', '--links', '3']
-  const args = readArgs([...base, ...more])
+  const base = ['--server', 'dev-hub', '--source', '1', '--target', '2']
+  const links = more.includes('--links') ? [] : ['--links', '3']
+  const args = readArgs([...base, ...links, ...more])
   if (args.mode !== 'measure') throw new Error('setup: not a measuring run')
   return args
 }
@@ -118,7 +132,20 @@ describe('the arguments', () => {
     expect(() => readArgs(['--server', 'a', '--server', 'b', '--clean'])).toThrow('given twice')
     expect(() => readArgs(['--server', '--clean'])).toThrow('needs a value')
     expect(() => readArgs(['--server', 'a', '--clean', '--force'])).toThrow('unknown argument')
-    expect(readArgs(['--server', 'a', '--clean'])).toEqual({ mode: 'clean', server: 'a' })
+    expect(readArgs(['--server', 'a', '--clean'])).toEqual({
+      mode: 'clean',
+      server: 'a',
+      runs: null,
+    })
+  })
+
+  it('removes only the runs that are named', () => {
+    const cleaning = ['--server', 'a', '--clean']
+    expect(readArgs([...cleaning, '--run', 'x1'])).toMatchObject({ runs: 'x1' })
+    expect(readArgs([...cleaning, '--all-runs'])).toMatchObject({ runs: ALL_RUNS })
+    expect(() => readArgs([...cleaning, '--run', 'x1', '--all-runs'])).toThrow('exclude')
+    expect(() => readArgs([...cleaning, '--run', '*'])).toThrow('usage')
+    expect(() => readArgs(['--server', 'a', '--all-runs'])).toThrow('only --clean')
   })
 
   it('needs the two devices to measure', () => {
@@ -210,12 +237,57 @@ describe('a run', () => {
     onlyTheOwn(hub)
   })
 
-  it('starts nothing while links of an earlier run are there; --clean removes them', async () => {
+  it('after one failed creation creates no more, and removes what was under way', async () => {
     const hub = new FakeHub()
-    hub.blocks.set('old', { id: 'old', name: `${TEST_LINK_PREFIX}x 001`, updatedAt: 1 })
+    hub.failingCreate = 2
+    await expect(run(measuring('--links', '12'), portsOver(hub))).rejects.toThrow('one creation')
+    const creates = hub.calls.filter((c) => c === 'coreBlocks.create')
+    expect(creates.length).toBeLessThanOrEqual(4)
+    expect(hub.calls.lastIndexOf('coreBlocks.create')).toBeLessThan(
+      hub.calls.indexOf('coreBlocks.delete'),
+    )
+    onlyTheOwn(hub)
+  })
+})
+
+describe('what earlier runs left', () => {
+  function hubWithLeftovers(): FakeHub {
+    const hub = new FakeHub()
+    const add = (id: string, name: string, code: string): void => {
+      hub.blocks.set(id, { id, name, code, updatedAt: 1 })
+    }
+    const { code } = testLink('t', 1, 2)
+    add('x', `${TEST_LINK_PREFIX}x 001`, code)
+    add('y', `${TEST_LINK_PREFIX}y 001`, code)
+    // Somebody's own: one by its content, one by its name.
+    add('named', `${TEST_LINK_PREFIX}x 002`, 'export default () => {}')
+    add('copied', 'My copy of a test link', code)
+    return hub
+  }
+
+  it('stops a new run before it creates anything', async () => {
+    const hub = hubWithLeftovers()
     await expect(run(measuring(), portsOver(hub))).rejects.toThrow('--clean')
     expect(hub.calls).toEqual([])
-    await removeTestLinks(portsOver(hub), TEST_LINK_PREFIX)
-    onlyTheOwn(hub)
+  })
+
+  it('is only listed when no run is named', async () => {
+    const hub = hubWithLeftovers()
+    const ports = portsOver(hub)
+    await clean(ports, null)
+    expect(hub.calls).toEqual([])
+    expect(ports.said).toEqual([
+      `x  ${TEST_LINK_PREFIX}x 001`,
+      `y  ${TEST_LINK_PREFIX}y 001`,
+      expect.stringContaining('nothing removed'),
+    ])
+  })
+
+  it('goes run by run, or all of it, and never a block this script did not make', async () => {
+    const hub = hubWithLeftovers()
+    await clean(portsOver(hub), 'x')
+    expect([...hub.blocks.keys()]).toEqual(['own', 'y', 'named', 'copied'])
+    await clean(portsOver(hub), ALL_RUNS)
+    expect([...hub.blocks.keys()]).toEqual(['own', 'named', 'copied'])
   })
 })

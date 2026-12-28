@@ -25,6 +25,7 @@ import {
   type BlockRunnerSnapshot,
   type BlockStoreView,
   BlockSupervisor,
+  TEMPLATES_WAIT_MS,
 } from '../block-supervisor.js'
 import { recordingLogger, type RecordingLogger } from './fixtures.js'
 
@@ -179,6 +180,8 @@ async function letAllGo(pass: Promise<void>): Promise<void> {
   )
   await ended
 }
+
+const CUT_SHORT = 'core blocks start before the templates reached their instances'
 
 const linesOf = (message: string) => log.lines.filter((l) => l.message === message)
 
@@ -396,6 +399,28 @@ describe('the first pass', () => {
     await letAllGo(sup.converge())
     sup.stop()
     expect(host.asked).toEqual(['l'])
+    expect(linesOf(CUT_SHORT)[0]?.extras?.meta).toEqual({ reason: 'no templates' })
+  })
+
+  it('runs also when that work never ends, and says so', async () => {
+    store.set([link('l')])
+    const reads = vi.spyOn(store, 'list')
+    const sup = makeSupervisor()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      sup.start(60_000, new Promise<void>(() => {}))
+      await vi.advanceTimersByTimeAsync(TEMPLATES_WAIT_MS - 1)
+      expect(reads).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(reads).toHaveBeenCalled()
+    await letAllGo(sup.converge())
+    sup.stop()
+    expect(host.asked).toEqual(['l'])
+    expect(linesOf(CUT_SHORT)).toHaveLength(1)
+    expect(String(linesOf(CUT_SHORT)[0]?.extras?.meta?.['reason'])).toContain('not finished')
   })
 })
 

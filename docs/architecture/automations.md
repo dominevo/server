@@ -102,13 +102,17 @@ Every enabled block that is not a composition runs in a process of its own, and 
 all again after each of its own starts. Until its process listens, an automation does nothing: a
 press in that time is lost and is never replayed.
 
-- **The links first.** An untouched link is a block made from the built-in template
+- **The links are launched first.** An untouched link is a block made from the built-in template
   `builtin:linked-trigger` whose code still carries the generator's fingerprint
-  (`isUntouchedLink`). Links are compiled and spawned `LINK_LAUNCH_LANES` (8) at a time.
+  (`isUntouchedLink`). Links are compiled, written and forked `LINK_LAUNCH_LANES` (8) at a time.
+  The lanes do not bound the children: each connects and starts to listen in its own time.
 - **Then everything else**, one after another by name.
 - **After the shipped templates.** A release may change a built-in template, and its instances are
   then regenerated at the start. The first pass waits for that, so a link is not started, stopped
-  and started again.
+  and started again. It waits `TEMPLATES_WAIT_MS` (20 s) at most: then it logs why and starts the
+  blocks, and a link regenerated later is restarted.
+- **An operator's save wins.** The regeneration goes through the same stamped write as every save
+  (D1098): a block saved since it was read is left as saved, and the log says so.
 - **Each turn reads the block again.** A block switched off or deleted while it waited, or while it
   compiled, is not started; one saved while it waited starts on the saved code. One saved while it
   is being started is restarted by the next pass.

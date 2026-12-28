@@ -631,7 +631,7 @@ export class CoreBlocksAddon extends BaseAddon {
       perform: (deviceId, action) => this.performOwnKey(deviceId, action),
       automationInstances: automationTemplateInstancesOver({
         blocks: () => this.requireStore().list(),
-        saveCode: (blockId, code) => this.saveGeneratedCode(blockId, code),
+        saveCode: (blockId, code, readAt) => this.saveGeneratedCode(blockId, code, readAt),
         logger: this.ctx.logger.child('automation-templates'),
       }),
     })
@@ -665,7 +665,7 @@ export class CoreBlocksAddon extends BaseAddon {
    * one step, the compile included, so two saves that read the same stamp cannot both pass.
    */
   private guardedBlockWrite<T>(
-    method: 'update' | 'delete' | 'setEnabled',
+    method: 'update' | 'delete' | 'setEnabled' | 'regenerate',
     blockId: string,
     expectedUpdatedAt: number | undefined,
     by: string | undefined,
@@ -707,26 +707,29 @@ export class CoreBlocksAddon extends BaseAddon {
   /**
    * A regenerated automation (a template instance re-expanded, #527) saved the
    * way an operator's edit is: through the compile gate, then the store, then a
-   * converge that restarts its runner.
+   * converge that restarts its runner. One step with the other writes of the
+   * block (D1098): with `readAt`, a block saved since is refused and logged.
    */
-  private async saveGeneratedCode(blockId: string, code: string): Promise<void> {
-    const existing = this.requireStore().get(blockId)
-    if (existing === null) throw new Error(`core-blocks: no block "${blockId}"`)
-    // A multi-file block reads its entry file, so the new code goes THERE.
-    const write: Pick<CoreBlockInput, 'code' | 'files' | 'entry'> =
-      existing.files === undefined
-        ? { code }
-        : {
-            code,
-            files: {
-              ...existing.files,
-              [resolveCoreBlockEntry(existing.entry)]: code,
-            },
-            entry: resolveCoreBlockEntry(existing.entry),
-          }
-    await this.gate(write)
-    await this.requireStore().update(blockId, write)
-    this.convergeSoon()
+  private saveGeneratedCode(blockId: string, code: string, readAt?: number): Promise<void> {
+    return this.guardedBlockWrite('regenerate', blockId, readAt, undefined, async () => {
+      const existing = this.requireStore().get(blockId)
+      if (existing === null) throw new Error(`core-blocks: no block "${blockId}"`)
+      // A multi-file block reads its entry file, so the new code goes THERE.
+      const write: Pick<CoreBlockInput, 'code' | 'files' | 'entry'> =
+        existing.files === undefined
+          ? { code }
+          : {
+              code,
+              files: {
+                ...existing.files,
+                [resolveCoreBlockEntry(existing.entry)]: code,
+              },
+              entry: resolveCoreBlockEntry(existing.entry),
+            }
+      await this.gate(write)
+      await this.requireStore().update(blockId, write)
+      this.convergeSoon()
+    })
   }
 
   /** A driver's native media-player cap reads the device; the composer's own native holds no reading. */

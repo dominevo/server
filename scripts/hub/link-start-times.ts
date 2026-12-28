@@ -7,7 +7,8 @@
  *   (optional) --links <n>   how many test links (20)
  *              --restart     also measure a start of the hub: it PRINTS the command and waits
  *              --wait <s>    how long to wait for that start (300)
- *              --clean       only remove what an earlier run left behind
+ *   … --server <host> --clean                 list what earlier runs left behind, remove nothing
+ *   … --server <host> --clean --run <id>      remove what that run left (or --all-runs: every run)
  *
  * For a DEV hub. `--server` is REQUIRED and is the only hub it talks to: no environment variable, no
  * saved address. It never restarts a hub: somebody runs the printed command.
@@ -48,11 +49,19 @@ const QUEUE_EMPTY = 'core blocks start queue is empty'
 
 const USAGE =
   'usage: link-start-times.ts --server <host> --source <deviceId> --target <deviceId> [--links n] [--restart] [--wait s]\n' +
-  '       link-start-times.ts --server <host> --clean'
+  '       link-start-times.ts --server <host> --clean [--run <id> | --all-runs]'
 
 const DeviceIdSchema = z.coerce.number().int().positive()
+/** Also what a run id is in the name of a link: see {@link OWN_NAME}. */
+const RunIdSchema = z.string().regex(/^[a-z0-9]+$/)
+export const ALL_RUNS = '*'
 const ArgsSchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('clean'), server: z.string().min(1) }),
+  z.object({
+    mode: z.literal('clean'),
+    server: z.string().min(1),
+    /** Whose links go. `null`: nobody's, they are only listed. */
+    runs: z.union([RunIdSchema, z.literal(ALL_RUNS), z.null()]),
+  }),
   z.object({
     mode: z.literal('measure'),
     server: z.string().min(1),
@@ -70,8 +79,8 @@ const ArgsSchema = z.discriminatedUnion('mode', [
 export type Args = z.infer<typeof ArgsSchema>
 type MeasureArgs = Extract<Args, { mode: 'measure' }>
 
-const VALUE_FLAGS = ['--server', '--source', '--target', '--links', '--wait'] as const
-const SWITCHES = ['--restart', '--clean'] as const
+const VALUE_FLAGS = ['--server', '--source', '--target', '--links', '--wait', '--run'] as const
+const SWITCHES = ['--restart', '--clean', '--all-runs'] as const
 
 /** Refuses anything it does not know, and a hub that is not named exactly once. */
 export function readArgs(argv: readonly string[]): Args {
@@ -93,6 +102,15 @@ export function readArgs(argv: readonly string[]): Args {
   if (!values.has('--server')) {
     throw new Error(`--server is required: this script never picks a hub\n${USAGE}`)
   }
+  const picksRuns = values.has('--run') || switches.has('--all-runs')
+  if (picksRuns && !switches.has('--clean')) throw new Error(`only --clean takes a run\n${USAGE}`)
+  if (values.has('--run') && switches.has('--all-runs')) {
+    throw new Error('--run and --all-runs exclude each other')
+  }
+  const named = values.get('--run')
+  if (named !== undefined && !RunIdSchema.safeParse(named).success) {
+    throw new Error(`"${named}" is not a run id\n${USAGE}`)
+  }
   const parsed = ArgsSchema.safeParse({
     mode: switches.has('--clean') ? 'clean' : 'measure',
     server: values.get('--server'),
@@ -101,6 +119,7 @@ export function readArgs(argv: readonly string[]): Args {
     links: values.get('--links') ?? 20,
     restart: switches.has('--restart'),
     waitMs: values.get('--wait') ?? 300,
+    runs: switches.has('--all-runs') ? ALL_RUNS : (values.get('--run') ?? null),
   })
   if (!parsed.success) throw new Error(USAGE)
   return parsed.data
@@ -123,7 +142,12 @@ export function testLink(name: string, source: number, target: number): CoreBloc
   return { name, code: generateAutomationBlock({ name, recipe: made.recipe }), enabled: false }
 }
 
-const BlockSchema = z.looseObject({ id: z.string(), name: z.string(), updatedAt: z.number() })
+const BlockSchema = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  code: z.string(),
+  updatedAt: z.number(),
+})
 const OneBlockSchema = z.looseObject({ block: BlockSchema })
 const BlocksSchema = z.looseObject({ blocks: z.array(BlockSchema) })
 type Block = z.infer<typeof BlockSchema>
@@ -252,28 +276,61 @@ async function until<T>(
   throw new Error(`${what} did not come within ${Math.round(maxMs / 1_000)} s${last}`)
 }
 
-async function testLinksOn(hub: HubCall, prefix: string): Promise<readonly Block[]> {
-  const { blocks } = BlocksSchema.parse(await hub.query('coreBlocks.list', undefined))
-  return blocks.filter((b) => b.name.startsWith(prefix))
+/** The name of a test link: the prefix, the run, the number. */
+const OWN_NAME = new RegExp(`^${TEST_LINK_PREFIX}([a-z0-9]+) \\d{3}$`)
+
+/** The run a block belongs to, or `null` when this script did not make it: name AND content say so. */
+function runOf(block: Block): string | null {
+  return block.code.includes(NEVER_SENT) ? (OWN_NAME.exec(block.name)?.[1] ?? null) : null
 }
 
-/** Removes every block of that name prefix, and asks again until the hub lists none. */
+async function testLinksOn(hub: HubCall, runs: string): Promise<readonly Block[]> {
+  const { blocks } = BlocksSchema.parse(await hub.query('coreBlocks.list', undefined))
+  return blocks.filter((block) => {
+    const madeBy = runOf(block)
+    return madeBy !== null && (runs === ALL_RUNS || madeBy === runs)
+  })
+}
+
+/**
+ * `work` over every item, some at a time. The first failure, or a signal, starts no further item;
+ * what is under way is waited for, so nothing is still being written when this one rejects.
+ */
+async function allOrStop<T>(
+  items: readonly T[],
+  signal: AbortSignal | null,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
+  const failures: unknown[] = []
+  await inLanes(items, CALLS_AT_A_TIME, async (item) => {
+    if (failures.length > 0 || signal?.aborted === true) return
+    try {
+      await work(item)
+    } catch (error: unknown) {
+      failures.push(error)
+    }
+  })
+  if (failures.length > 0) throw failures[0]
+  signal?.throwIfAborted()
+}
+
+/** Removes the links of that run (or {@link ALL_RUNS}), and asks again until the hub lists none. */
 export async function removeTestLinks(
   { hub, pause: wait, say }: Pick<Ports, 'hub' | 'pause' | 'say'>,
-  prefix: string,
+  runs: string,
 ): Promise<void> {
   let problem = ''
   let seen = 0
   for (let attempt = 0; attempt < CLEAN_TRIES; attempt += 1) {
     if (attempt > 0) await wait(POLL_MS)
     try {
-      const left = await testLinksOn(hub, prefix)
+      const left = await testLinksOn(hub, runs)
       // Twice: a creation that was cut short on this side can still land on the hub.
       if (left.length === 0 && attempt > 0) {
         say(`removed ${seen} test links`)
         return
       }
-      await inLanes(left, CALLS_AT_A_TIME, async ({ id }) => {
+      await allOrStop(left, null, async ({ id }) => {
         await hub.mutate('coreBlocks.delete', { blockId: id })
         seen += 1
       })
@@ -281,9 +338,24 @@ export async function removeTestLinks(
       problem = errMsg(error)
     }
   }
+  const pick = runs === ALL_RUNS ? '--all-runs' : `--run ${runs}`
   throw new Error(
-    `test links may be left on the hub: run it again with --clean${problem === '' ? '' : ` (${problem})`}`,
+    `test links may be left on the hub: run it again with --clean ${pick}${problem === '' ? '' : ` (${problem})`}`,
   )
+}
+
+/** Lists the test links, and removes those of the runs that were named. */
+export async function clean(
+  ports: Pick<Ports, 'hub' | 'pause' | 'say'>,
+  runs: string | null,
+): Promise<void> {
+  const links = await testLinksOn(ports.hub, runs ?? ALL_RUNS)
+  for (const link of links) ports.say(`${link.id}  ${link.name}`)
+  if (links.length === 0) return ports.say('no such test links on this hub')
+  if (runs === null) {
+    return ports.say('nothing removed: name the run with --run <id>, or give --all-runs')
+  }
+  await removeTestLinks(ports, runs)
 }
 
 /** `scripts/hub/hub.mjs` as somebody would type it. */
@@ -300,24 +372,22 @@ export interface Report {
   } | null
 }
 
-async function measure(args: MeasureArgs, ports: Ports, prefix: string): Promise<Report> {
+async function measure(args: MeasureArgs, ports: Ports): Promise<Report> {
   const { hub, say, signal } = ports
   const names = Array.from(
     { length: args.links },
-    (_, i) => `${prefix}${String(i + 1).padStart(3, '0')}`,
+    (_, i) => `${TEST_LINK_PREFIX}${ports.runId} ${String(i + 1).padStart(3, '0')}`,
   )
   const created: Block[] = []
-  await inLanes(names, CALLS_AT_A_TIME, async (name) => {
-    signal.throwIfAborted()
+  await allOrStop(names, signal, async (name) => {
     const block = testLink(name, args.source, args.target)
     created.push(OneBlockSchema.parse(await hub.mutate('coreBlocks.create', { block })).block)
   })
   const ids = created.map((b) => b.id)
-  say(`created ${ids.length} test links on ${args.server}, switched off`)
+  say(`run ${ports.runId}: created ${ids.length} test links on ${args.server}, switched off`)
 
   const on: number[] = []
-  await inLanes(ids, CALLS_AT_A_TIME, async (blockId) => {
-    signal.throwIfAborted()
+  await allOrStop(ids, signal, async (blockId) => {
     const { block } = OneBlockSchema.parse(
       await hub.mutate('coreBlocks.setEnabled', { blockId, enabled: true }),
     )
@@ -352,21 +422,20 @@ async function measure(args: MeasureArgs, ports: Ports, prefix: string): Promise
 
 /** Measures, and removes this run's links however that ended. */
 export async function run(args: MeasureArgs, ports: Ports): Promise<Report> {
-  const left = await testLinksOn(ports.hub, TEST_LINK_PREFIX)
+  const left = await testLinksOn(ports.hub, ALL_RUNS)
   if (left.length > 0) {
     throw new Error(
-      `${left.length} test links of an earlier run are on this hub: remove them with --clean`,
+      `${left.length} test links of an earlier run are on this hub: --clean lists them`,
     )
   }
-  const prefix = `${TEST_LINK_PREFIX}${ports.runId} `
   let failure: unknown = null
   try {
-    return await measure(args, ports, prefix)
+    return await measure(args, ports)
   } catch (error: unknown) {
     failure = error
     throw error
   } finally {
-    await removeTestLinks(ports, prefix).catch((error: unknown) => {
+    await removeTestLinks(ports, ports.runId).catch((error: unknown) => {
       if (failure === null) throw error
       // The first failure is the one to report; this one is said beside it.
       ports.say(errMsg(error))
@@ -389,7 +458,7 @@ async function main(): Promise<void> {
     signal: ending.signal,
     runId: Date.now().toString(36),
   }
-  if (args.mode === 'clean') return removeTestLinks(ports, TEST_LINK_PREFIX)
+  if (args.mode === 'clean') return clean(ports, args.runs)
   process.stdout.write(`${JSON.stringify(await run(args, ports), null, 2)}\n`)
 }
 

@@ -156,6 +156,15 @@ const RUNNER_STATE_TO_STATUS: Readonly<Record<BlockRunnerState, CoreBlock['statu
   stopped: null,
 }
 
+/**
+ * How long the first pass waits for the shipped templates to reach their instances. The wait saves
+ * one restart of a link; a wait that never ended would start no block at all. After an update each
+ * regenerated link compiles once: about 2.2 s was measured on a hub that is starting, eight at a
+ * time, so some 50 links need about 14 s. Past 20 s starting the blocks is worth more: a link that
+ * is regenerated later is restarted by its save.
+ */
+export const TEMPLATES_WAIT_MS = 20_000
+
 /** A block a pass found without a process, or with one that runs older code. */
 interface QueuedLaunch {
   readonly blockId: string
@@ -207,14 +216,14 @@ export class BlockSupervisor {
   }
 
   /**
-   * Start the reconcile timer. The first pass runs once `before` has settled, however it settled:
-   * the boot brings the shipped templates to their instances there, and a block started before its
-   * code is regenerated would be stopped and started again.
+   * Start the reconcile timer. The first pass runs once `before` has settled, however it settled,
+   * or after {@link TEMPLATES_WAIT_MS}: the boot brings the shipped templates to their instances
+   * there, and a block started before its code is regenerated would be stopped and started again.
    */
   start(intervalMs: number, before: Promise<void> = Promise.resolve()): void {
     if (this.timer !== null) return
     this.halted = false
-    const settled = before.catch(() => undefined)
+    const settled = this.settledInTime(before)
     this.inFlight = this.inFlight.then(
       () => settled,
       () => settled,
@@ -222,6 +231,33 @@ export class BlockSupervisor {
     void this.converge()
     this.timer = setInterval(() => void this.converge(), intervalMs)
     this.timer.unref?.()
+  }
+
+  /** Resolves when `before` has settled or the wait is over, whichever is first. Says why it was cut. */
+  private settledInTime(before: Promise<void>): Promise<void> {
+    return new Promise((resolve) => {
+      const goOn = (reason: string): void => {
+        this.deps.logger.warn('core blocks start before the templates reached their instances', {
+          meta: { reason },
+        })
+        resolve()
+      }
+      const limit = setTimeout(
+        () => goOn(`not finished after ${TEMPLATES_WAIT_MS} ms`),
+        TEMPLATES_WAIT_MS,
+      )
+      limit.unref?.()
+      before.then(
+        () => {
+          clearTimeout(limit)
+          resolve()
+        },
+        (error: unknown) => {
+          clearTimeout(limit)
+          goOn(errMsg(error))
+        },
+      )
+    })
   }
 
   /** Stops the timer, and the queue in progress after the launches already under way. */
