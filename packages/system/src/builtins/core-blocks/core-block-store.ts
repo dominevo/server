@@ -35,7 +35,7 @@ import {
   resolveCoreBlockEntry,
 } from '@dominevo/types'
 import { coreBlocksRecordKinds, type CoreBlockRowBodySchema } from './record-kinds.js'
-import { generatedHashOf } from './recipe-device-refs.js'
+import { fingerprintAtStart, generatedHashOf } from './recipe-device-refs.js'
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import type { z } from 'zod'
 
@@ -263,7 +263,7 @@ export class CoreBlockStore {
   /**
    * Boot backfill: a recipe block saved before the stamp existed whose code IS what today's
    * generator writes gets its fingerprint. Rows that differ are left alone: they cannot be told
-   * from a hand edit. `updatedAt` does not move (an open editor holds it as its version).
+   * from a hand edit, and the log says which and why. `updatedAt` does not move (an open editor holds it as its version).
    */
   private async backfillGeneratedHashes(): Promise<void> {
     let stamped = 0
@@ -272,9 +272,14 @@ export class CoreBlockStore {
         const block = this.byId.get(blockId)
         if (block === undefined || block.generatedHash !== undefined) return
         if (coreBlockSourceKind(block) !== 'code') return
-        const hash = generatedHashOf(block.name, block.code, this.units)
-        if (hash === null) return
-        const next = { ...block, generatedHash: hash }
+        const found = fingerprintAtStart(block.name, block.code, this.units)
+        if (found.kind === 'left') {
+          this.logger.info('core block left without a generated-code stamp', {
+            meta: { blockId, reason: found.reason },
+          })
+        }
+        if (found.kind !== 'stamp') return
+        const next = { ...block, generatedHash: found.hash }
         try {
           await this.persist(next)
           this.byId.set(blockId, next)

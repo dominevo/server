@@ -37,6 +37,7 @@ import {
   type UnitResolver,
 } from '@dominevo/types'
 import { inLanes, LINK_LAUNCH_LANES } from './block-launch-queue.js'
+import { lostNamesReason } from './recipe-device-refs.js'
 
 export interface AutomationTemplateInstances {
   /** The automations whose recipe links to the template. */
@@ -312,12 +313,13 @@ export function automationTemplateInstancesOver(
           return
         }
         try {
-          // it throws, too, when a step of the recipe cannot be written any more (D1305)
           const code = generateAutomationBlock({
             name: block.name,
             recipe: prepared.recipe,
           })
           if (code === block.code) return
+          const lost = lostNamesReason(prepared.recipe)
+          if (lost !== null) throw new Error(lost)
           await deps.saveCode(block.id, code, block.updatedAt)
         } catch (error: unknown) {
           failed += 1

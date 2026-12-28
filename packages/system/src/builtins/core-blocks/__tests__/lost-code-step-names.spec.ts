@@ -3,19 +3,22 @@ import {
   AutomationTemplatePayloadSchema,
   capUnitResolver,
   codeFingerprint,
+  generateAutomationBlock,
   ALL_CAPABILITY_DEFINITIONS,
   type CoreBlock,
   instanceCodeHash,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { automationTemplateInstancesOver } from '../automation-template-instances.js'
-import { generatedHashOf, recipeWithoutDevice } from '../recipe-device-refs.js'
-import { recordingLogger } from './fixtures.js'
+import { CoreBlockStore } from '../core-block-store.js'
+import { recipeWithoutDevice } from '../recipe-device-refs.js'
+import { coreBlocksRecordKinds } from '../record-kinds.js'
+import { coreBlockRecordsHarness, recordingLogger } from './fixtures.js'
 
 /**
  * A stored block may hold a "Run code" step that names a part of the engine its own old text still
- * has: it runs. The generator refuses to write that step again (D1305), and what regenerates blocks
- * with nobody watching must leave such a block as it is and go on.
+ * has: it runs, and written again it would not (D1305). A person who saves it is warned; what
+ * rewrites blocks with nobody watching leaves such a block as it is, says why, and goes on.
  */
 const units = capUnitResolver(ALL_CAPABILITY_DEFINITIONS)
 const LOST = 'await readField(1)'
@@ -51,8 +54,43 @@ describe('a stored block whose code step names what a new one cannot reach', () 
     actions: [command, { kind: 'code', code: LOST }],
   }
 
-  it('gets no fingerprint at start, and does not stop the start', () => {
-    expect(generatedHashOf('old', stored(recipe).code, units)).toBeNull()
+  it('gets no fingerprint at start, even written as today, and the log names it with the reason', async () => {
+    const log = recordingLogger()
+    let n = 0
+    const { store, records } = await coreBlockRecordsHarness(log.logger, {
+      newId: () => `b${(n += 1)}`,
+    })
+    await store.load()
+    const plain: AutomationRecipe = { when: { kind: 'manual' }, actions: [command] }
+    const of = (name: string, written: AutomationRecipe) =>
+      store.create(
+        { name, code: generateAutomationBlock({ name, recipe: written }), enabled: true },
+        'u',
+      )
+    // a person may save it: it is what the generator writes, and it has its fingerprint
+    expect((await of('suspected', recipe)).generatedHash).toBeDefined()
+    await of('fine', plain)
+    const renamed = generateAutomationBlock({ name: 'other', recipe: plain })
+    await store.create({ name: 'edited', code: renamed, enabled: true }, 'u')
+    await store.create({ name: 'script', code: 'export default () => {}', enabled: true }, 'u')
+    const kind = records.kind(coreBlocksRecordKinds.blocks)
+    for (const row of (await kind.query({ limit: 10 })).records) {
+      const { generatedHash: _drop, ...block } = row.data.block
+      await kind.put({ id: row.id, data: { ...row.data, block } })
+    }
+    const reloaded = new CoreBlockStore({ blocks: kind, logger: log.logger })
+    await reloaded.load()
+
+    const stamped = reloaded.list().filter((b) => b.generatedHash !== undefined)
+    expect(stamped.map((b) => b.name)).toEqual(['fine'])
+    const said = log.lines.filter((l) => l.message.startsWith('core block left without'))
+    expect(said.map((l) => l.extras?.meta)).toEqual([
+      {
+        blockId: 'b1',
+        reason: expect.stringContaining('step 2 ("Run code") seems to use "readField"'),
+      },
+      { blockId: 'b3', reason: expect.stringContaining('not what the generator writes') },
+    ])
   })
 
   it('is kept when a device it commands is deleted, with the reason', () => {
