@@ -159,7 +159,7 @@ vi.mock('@dominevo/ui-library', async () => {
 })
 
 const { AiDefaultsCard } = await import('../AiDefaultsCard')
-const { nextAppsPolicy } = await import('../ai-apps-model.helpers')
+const { appsModelLine, nextAppsPolicy } = await import('../ai-apps-model.helpers')
 
 function profile(id: string, name: string, enabled = true): LinkableInstance {
   return {
@@ -204,6 +204,8 @@ function provider(baseUrl: string): LlmProvider {
     hasKey: false,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   }
 }
 
@@ -624,6 +626,22 @@ describe('nextAppsPolicy', () => {
 
   it('never turns the switch on for an online profile with no destination', () => {
     expect(nextAppsPolicy(view('p-cloud', CLOUD_NOWHERE), { allowOnline: true })).toBeNull()
+  })
+
+  it('leaves out a model further down whose free quota is not declared, and says why of the first', () => {
+    const NO_QUOTA: Told = { ...CLOUD_SERVED, blockedBy: 'quota-not-declared' }
+    const read = view(
+      'p-local',
+      LOCAL,
+      false,
+      [told('p-cloud', NO_QUOTA, true), told('p-kept', LOCAL), told('p-new', LOCAL)],
+      ['p-cloud', 'p-kept'],
+    )
+    expect(nextAppsPolicy(read, { model: 'ai:p-new' })?.automatic.chat).toEqual([
+      'ai:p-new',
+      'ai:p-kept',
+    ])
+    expect(appsModelLine(view('p-cloud', NO_QUOTA), {}).key).toBe('ai.appsQuotaNotDeclared')
   })
 
   it('switched off, the model leaves the list', () => {

@@ -9,6 +9,7 @@ import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
 
@@ -39,6 +40,7 @@ async function setup(answer: Answer) {
     })
   }
   const { provider } = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),

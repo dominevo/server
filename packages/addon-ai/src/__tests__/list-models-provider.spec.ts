@@ -15,6 +15,7 @@ import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { makeProfile } from './support/profile.js'
@@ -75,6 +76,7 @@ async function setup(rows: readonly LlmProfile[] = []) {
   }
   const { runtime } = fakeRuntimeClient()
   const { provider, profiles } = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),

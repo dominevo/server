@@ -20,6 +20,7 @@ import { aiRecordKinds } from '../record-kinds.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import { type TestChatEvent, TestChatRequestSchema } from '../test-chat/contract.js'
 import { runTestChatStream } from '../test-chat/run-stream.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
 import { TEXT_ONLY } from './support/profile.js'
@@ -57,6 +58,7 @@ async function setup(world?: FakeRecords) {
     return new Response(JSON.stringify({ data: [{ id: 'm' }] }), { status: 200 })
   }
   const { provider, profiles } = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(records.records),
@@ -195,6 +197,7 @@ describe('no answer carries a header value', () => {
   it('nor a model listing the endpoint refused by repeating it', async () => {
     const world = await makeAiRecords()
     const { provider } = buildLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store: ProfileStore.of(world.records),
       defaults: DefaultsStore.of(world.records),

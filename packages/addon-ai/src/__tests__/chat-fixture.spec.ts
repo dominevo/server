@@ -220,7 +220,8 @@ describe('the chat fixture for the app', () => {
     }
     await run('unavailable: the model named is not offered', {}, { request: ask({ model: 'm-0' }) })
     const accounts = (restingUntil: number | null) => ({
-      of: async () => ({ usesYourData: true, resting: true, restingUntil }),
+      of: async () => ({ usesYourData: true, resting: true, restingUntil, quotaMissing: false }),
+      quotaMissing: async () => false,
     })
     for (const until of [T0 + 3_600_000, null]) {
       await run(

@@ -377,6 +377,7 @@ export const AiAssistProfileVerdictSchema = z.object({
    * `secret-unavailable`: a stored secret of the profile's provider (an extra header value) cannot
    * be read right now, so where the text would go is UNKNOWN: it is never "allowed", and a stored
    * permission is left as it is. `ability-off`: it stands in a list of an ability it does not have.
+   * `quota-not-declared`: its account is for its free quota only, and no quota is declared for it.
    */
   blockedBy: z
     .enum([
@@ -385,6 +386,7 @@ export const AiAssistProfileVerdictSchema = z.object({
       'cloud-not-allowed',
       'secret-unavailable',
       'ability-off',
+      'quota-not-declared',
     ])
     .nullable(),
 })
@@ -426,7 +428,13 @@ export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('saved') }),
   z.object({
     status: z.literal('refused'),
-    reason: z.enum(['destination-changed', 'online-not-shown', 'ability-off', 'profile-missing']),
+    reason: z.enum([
+      'destination-changed',
+      'online-not-shown',
+      'ability-off',
+      'profile-missing',
+      'quota-not-declared',
+    ]),
     models: z.array(AiModelRefSchema),
   }),
 ])

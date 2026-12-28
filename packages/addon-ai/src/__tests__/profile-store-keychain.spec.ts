@@ -19,6 +19,7 @@ import { ProviderKeyStorageUnavailableError } from '../provider-store.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { makeProfile, TEXT_ONLY } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
@@ -184,6 +185,7 @@ function providerOver(store: ProfileStore, world: FakeRecords) {
     openStream: async () => ({ kind: 'unsupported' }),
   }
   const { provider, profiles } = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),

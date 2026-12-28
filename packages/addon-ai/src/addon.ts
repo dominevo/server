@@ -25,7 +25,6 @@ import { assembleAi } from './assembly.js'
 import { CHAT_PREFIX } from './assist/chat-contract.js'
 import { chatPlaneOptions } from './assist/chat-plane.js'
 import type { AssistRunner } from './assist/run.js'
-import { createLlmClient } from './client/llm-client.js'
 import { managedRuntimeOf } from './kinds/provider-config.js'
 import { aiRecordKinds } from './record-kinds.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
@@ -307,13 +306,18 @@ export class AiAddon extends BaseAddon<AiConfig> {
   ): Promise<void> {
     const store = assembly.store
     const provider = assembly.llmProvider
-    const usage = assembly.usage
-    if (store === undefined || provider === undefined || usage === undefined || api === undefined) {
+    const { usage, client } = assembly
+    if (
+      store === undefined ||
+      provider === undefined ||
+      usage === undefined ||
+      client === undefined ||
+      api === undefined
+    ) {
       this.ctx.logger.warn('addon-ai: test-chat plane not served — no llm provider on this node')
       return
     }
     const logger = this.ctx.logger.child('llm-test-chat')
-    const client = createLlmClient()
 
     const stream: TestChatStreamDeps = {
       getProfile: (profileId) => store.getById(profileId),

@@ -13,6 +13,7 @@ import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
 import { resolveProfile } from '../resolve-profile.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
 
@@ -45,6 +46,7 @@ async function world(
     openStream: async () => ({ kind: 'unsupported' }),
   }
   const { profiles } = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(w.records),

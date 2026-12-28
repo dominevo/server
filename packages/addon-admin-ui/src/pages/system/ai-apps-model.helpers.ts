@@ -81,10 +81,14 @@ export function verdictInputsKey(inputs: readonly unknown[] | undefined): string
   return inputs === undefined ? undefined : JSON.stringify(inputs)
 }
 
-/** A model further down that serves nobody (gone, or not allowed online) would refuse the save. */
+/** A model further down that the hub would refuse the save for: the rest of the list is kept. */
 function staysListed(read: AiAssistPolicyView, model: AiModelRef): boolean {
   const blockedBy = verdictOf(read, model)?.blockedBy
-  return blockedBy !== 'profile-missing' && blockedBy !== 'cloud-not-allowed'
+  return (
+    blockedBy !== 'profile-missing' &&
+    blockedBy !== 'cloud-not-allowed' &&
+    blockedBy !== 'quota-not-declared'
+  )
 }
 
 /** The chat list a Save writes, or `null` when this card has nothing to say. */
@@ -202,6 +206,14 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
     return {
       key: 'ai.appsChatOff',
       fallback: 'Answering is switched off for this profile: apps are not served with it.',
+      tone: 'warning',
+    }
+  }
+  if (blockedBy === 'quota-not-declared') {
+    return {
+      key: 'ai.appsQuotaNotDeclared',
+      fallback:
+        'This account is for its free quota only and none is declared: apps are not served with it.',
       tone: 'warning',
     }
   }

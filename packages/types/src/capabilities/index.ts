@@ -5285,6 +5285,20 @@ export {
   withAbility,
 } from './ai-abilities.js'
 export {
+  type AccountQuota,
+  AccountQuotaSchema,
+  type AccountQuotaState,
+  AccountQuotaStateSchema,
+  type ObservedQuota,
+  ObservedQuotaSchema,
+  type QuotaCounts,
+  QuotaCountsSchema,
+  type QuotaReset,
+  QuotaResetSchema,
+  type QuotaWindow,
+  QuotaWindowSchema,
+} from './account-quota.js'
+export {
   AI_SCHEMA_MAX_ITEMS,
   AI_SCHEMA_MAX_PROPERTIES,
   AI_SCHEMA_MAX_STRING,

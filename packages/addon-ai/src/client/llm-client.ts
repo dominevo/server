@@ -71,6 +71,7 @@ import {
   scrub,
   secretValuesOf,
 } from '../kinds/http-connection.js'
+import { AccountQuotaError } from '../quota/quota-book.js'
 import type { LlmFunctionCall, OpenStreamOutcome, StreamChunk } from '../stream/model-stream.js'
 import {
   type ConnectImpl,
@@ -80,6 +81,7 @@ import {
   tcpEndpointOf,
 } from './connect-probe.js'
 import { OPENAI_DEFAULT_BASE_URL } from './list-models.js'
+import { type ModelMeter, meteredModel, type WrappableModel } from './metered-model.js'
 import { type ProviderOptions, reasoningProviderOptions } from './reasoning-options.js'
 
 /**
@@ -154,6 +156,8 @@ export interface LlmCallRequest {
    * a 3xx from it would carry the body to a host nobody judged.
    */
   readonly noRedirect?: boolean
+  /** Counts every request this makes against an account, and may refuse one. Absent = not counted. */
+  readonly meter?: ModelMeter
   /** Mandatory. See property 2 in the header. */
   readonly signal: AbortSignal
 }
@@ -240,7 +244,7 @@ function probeEndpointFor(profile: LlmProfile): TcpEndpoint | null {
 export function languageModelFor(
   profile: LlmProfile,
   deps: LlmClientDeps = {},
-): LanguageModel | null {
+): WrappableModel | null {
   const conn = httpConnectionOf(profile)
   const headers = extraHeadersOf(conn)
   const apiKey = apiKeyOf(conn) ?? ''
@@ -479,6 +483,9 @@ export function mapLibraryError(
 
   if (isAbortLike(error)) return { code: 'timeout', message: 'the call was cancelled' }
 
+  // Nothing was sent. For whoever asked it is the same as the service turning it away.
+  if (error instanceof AccountQuotaError) return { code: 'rate-limited', message: error.message }
+
   if (APICallError.isInstance(error)) {
     const status = error.statusCode
     // Scrubbed BEFORE the cut: a value that straddles it would leave a prefix no later scrub finds.
@@ -540,8 +547,10 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
     ...deps,
     fetchImpl: (input, init) => baseFetch(input, { ...init, redirect: 'error' }),
   }
-  const modelFor = (profile: LlmProfile, noRedirect = false): LanguageModel | null =>
-    languageModelFor(profile, noRedirect ? noRedirectDeps : deps)
+  const modelFor = ({ profile, noRedirect, meter }: LlmCallRequest): LanguageModel | null => {
+    const model = languageModelFor(profile, noRedirect === true ? noRedirectDeps : deps)
+    return model === null || meter === undefined ? model : meteredModel(model, meter)
+  }
 
   return {
     supports: (kind) => SUPPORTED_KINDS.has(kind),
@@ -556,7 +565,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           message: `no client wire for kind ${request.profile.kind}`,
         }
       }
-      const model = modelFor(request.profile, request.noRedirect === true)
+      const model = modelFor(request)
       if (model === null) {
         return {
           ok: false,
@@ -631,7 +640,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
     async openStream(request, opts) {
       if (!SUPPORTED_KINDS.has(request.profile.kind)) return { kind: 'unsupported' }
       const secrets = secretValuesOf(httpConnectionOf(request.profile))
-      const model = modelFor(request.profile, request.noRedirect === true)
+      const model = modelFor(request)
       if (model === null) return { kind: 'unsupported' }
 
       // ── 1. the SOCKET, under the connect bound ──────────────────────

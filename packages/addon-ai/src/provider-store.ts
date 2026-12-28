@@ -13,6 +13,7 @@
  * `lockedReason`, so a call fails explicitly instead of going out unauthenticated.
  */
 import {
+  type AccountQuota,
   type IScopedLogger,
   type LlmProviderConfig,
   type RecordKindHandle,
@@ -45,6 +46,7 @@ export class ProviderKeyStorageUnavailableError extends Error {
 export interface AccountTerms {
   /** `null` = nothing was said. */
   readonly usesYourData: boolean | null
+  readonly quota: AccountQuota | null
 }
 
 /** One provider, with its key resolved when the keychain served it. */
@@ -100,13 +102,19 @@ function kindOfType(providerType: string): string {
   return spec.kind
 }
 
-function termsOfRow({ usesYourData }: LlmProviderBody): AccountTerms {
-  return { usesYourData: usesYourData ?? null }
+function termsOfRow({ usesYourData, quota }: LlmProviderBody): AccountTerms {
+  return { usesYourData: usesYourData ?? null, quota: quota ?? null }
 }
 
 /** The fields a row holds for the terms: what nobody said is not written. */
-function rowOfTerms({ usesYourData }: AccountTerms): Pick<LlmProviderBody, 'usesYourData'> {
-  return usesYourData === null ? {} : { usesYourData }
+function rowOfTerms({
+  usesYourData,
+  quota,
+}: AccountTerms): Pick<LlmProviderBody, 'usesYourData' | 'quota'> {
+  return {
+    ...(usesYourData === null ? {} : { usesYourData }),
+    ...(quota === null ? {} : { quota }),
+  }
 }
 
 function toRecord(read: ProviderRead): ProviderRecord | null {

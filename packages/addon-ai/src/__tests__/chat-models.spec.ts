@@ -4,7 +4,7 @@
  */
 import type { AiAssistChat } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AccountState } from '../assist/served.js'
+import type { AccountState, AccountStates } from '../assist/served.js'
 import type { OpenStreamOutcome } from '../stream/model-stream.js'
 import {
   ALICE,
@@ -35,6 +35,16 @@ async function world(options: AssistWorldOptions = {}): Promise<ChatWorld> {
 }
 
 const SECOND = { id: 'q', name: 'Second', baseUrl: 'https://second.example.com/v1' }
+const PLAIN: AccountState = {
+  usesYourData: false,
+  resting: false,
+  restingUntil: null,
+  quotaMissing: false,
+}
+const accountsThat = (of: AccountStates['of']): AccountStates => ({
+  of,
+  quotaMissing: async () => false,
+})
 const HOME_SECOND = { id: 'h', name: 'At home', baseUrl: 'http://box.lan:11434/v1' }
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
 const ask = (over: Record<string, unknown> = {}) => ({
@@ -161,13 +171,12 @@ describe('Automatic', () => {
   })
 
   it('an account that rests is passed over, and the offer says it does', async () => {
-    const resting: AccountState = { usesYourData: false, resting: true, restingUntil: T0 + 60_000 }
-    const plain: AccountState = { usesYourData: false, resting: false, restingUntil: null }
+    const resting: AccountState = { ...PLAIN, resting: true, restingUntil: T0 + 60_000 }
     const c = await world({
       profile: CLOUD_PROFILE,
       online: true,
       more: [SECOND],
-      accounts: { of: async ({ id }) => (id === 'p' ? resting : plain) },
+      accounts: accountsThat(async ({ id }) => (id === 'p' ? resting : PLAIN)),
     })
     expect((await offerOf(c)).text).toMatchObject([
       { resting: true, restingUntil: T0 + 60_000 },
@@ -181,11 +190,9 @@ describe('Automatic', () => {
 
   it('an account that cannot be read is unknown, not available', async () => {
     const c = await world({
-      accounts: {
-        of: async () => {
-          throw new Error('store is closed')
-        },
-      },
+      accounts: accountsThat(async () => {
+        throw new Error('store is closed')
+      }),
     })
     expect(await c.w.provider.getAvailability({ caller: ALICE })).toEqual({ state: 'unknown' })
     expect(await last(c, ask())).toMatchObject({ failure: 'error' })
@@ -290,13 +297,12 @@ describe('a photo', () => {
 describe('a photo whose yes came with it: the person said none to a text online', () => {
   /** The first model online reads text only; the photo goes to the second, also online. */
   async function photoWorld() {
-    const plain: AccountState = { usesYourData: false, resting: false, restingUntil: null }
-    let photoAccount = plain
+    let photoAccount = PLAIN
     const c = await world({
       profile: CLOUD_PROFILE,
       online: true,
       more: [{ ...SECOND, abilities: SEES }],
-      accounts: { of: async ({ id }) => (id === 'q' ? photoAccount : plain) },
+      accounts: accountsThat(async ({ id }) => (id === 'q' ? photoAccount : PLAIN)),
     })
     const eye = (await offerOf(c)).images
     if (eye === null || eye === undefined) throw new Error('nobody looks at pictures')
@@ -304,7 +310,7 @@ describe('a photo whose yes came with it: the person said none to a text online'
       c,
       photo: markOf(eye),
       mayUseData: () => {
-        photoAccount = { ...plain, usesYourData: true }
+        photoAccount = { ...PLAIN, usesYourData: true }
       },
     }
   }

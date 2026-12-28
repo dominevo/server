@@ -16,6 +16,7 @@ import { DefaultsStore } from '../defaults-store.js'
 import { createLlmInstances } from '../instances.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { createTestLogger, type TestLoggerHandle } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
@@ -55,6 +56,7 @@ async function world(
     },
   })
   const parts = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     store,
     defaults,
     watch,

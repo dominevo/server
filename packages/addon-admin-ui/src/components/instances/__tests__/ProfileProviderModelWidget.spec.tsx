@@ -30,6 +30,8 @@ const PROVIDERS: LlmProvider[] = [
     hasKey: false,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
 ]
 const CATALOG: LlmProviderCatalogEntry[] = [
@@ -61,6 +63,8 @@ const EXTRA_PROVIDERS: LlmProvider[] = [
     hasKey: false,
     online: false,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
   {
     id: 'prov-o',
@@ -71,6 +75,8 @@ const EXTRA_PROVIDERS: LlmProvider[] = [
     hasKey: false,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
 ]
 const [BASE_ENTRY] = CATALOG as [LlmProviderCatalogEntry]

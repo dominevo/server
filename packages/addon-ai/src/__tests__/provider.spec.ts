@@ -12,6 +12,7 @@ import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider, createLlmProvider, type RuntimeClient } from '../provider.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeProfile, SEES } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
@@ -81,6 +82,7 @@ describe('createLlmProvider.generate', () => {
     const usage = new FakeUsage()
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -109,6 +111,7 @@ describe('createLlmProvider.generate', () => {
     const usage = new FakeUsage()
     const { client } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -130,6 +133,7 @@ describe('createLlmProvider.generate', () => {
       message: 'timed out after 60000ms',
     })
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -148,6 +152,7 @@ describe('createLlmProvider.generate', () => {
     const usage = new FakeUsage()
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -169,6 +174,7 @@ describe('createLlmProvider retry policy', () => {
     await defaults.set({ purpose: 'text' }, 'a')
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -187,6 +193,7 @@ describe('createLlmProvider retry policy', () => {
     await defaults.set({ purpose: 'text' }, 'a')
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -206,6 +213,7 @@ describe('createLlmProvider retry policy', () => {
     await defaults.set({ purpose: 'text' }, 'a')
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -223,6 +231,7 @@ describe('createLlmProvider.generateVision', () => {
     const usage = new FakeUsage()
     const { client, calls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -248,6 +257,7 @@ describe('profile save and the kind descriptors', () => {
     ])
     const { client } = fakeClient()
     const { provider, profiles } = buildLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -408,6 +418,7 @@ describe('createLlmProvider managed-local', () => {
     const { runtimeClient, calls, nodes } = fakeRuntime()
     const { client, calls: clientCalls } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -437,6 +448,7 @@ describe('createLlmProvider managed-local', () => {
       },
     }
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -463,6 +475,7 @@ describe('createLlmProvider managed-local', () => {
       },
     }
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -526,6 +539,7 @@ describe('createLlmProvider cancellation', () => {
     const { store, defaults } = await seededStores([profile('a')], 'a')
     const { client, signals, finish } = cancellableClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -555,6 +569,7 @@ describe('createLlmProvider cancellation', () => {
     const { store, defaults } = await seededStores([profile('a')], 'a')
     const { client } = fakeClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,
@@ -573,6 +588,7 @@ describe('createLlmProvider cancellation', () => {
     const { store, defaults } = await seededStores([profile('a')], 'a')
     const { client, signals, finish } = cancellableClient()
     const provider = createLlmProvider({
+      accounts: NO_ACCOUNTS,
       watch: QUIET_WATCH,
       store,
       defaults,

@@ -16,6 +16,7 @@ import { DefaultsStore } from '../defaults-store.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { fakeRuntimeClient, OK_RESULT } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
@@ -101,6 +102,7 @@ async function setup(opts: {
   // What the background refresh would have produced by now.
   if (opts.prime !== false) await appleNodes.refresh()
   const { provider, profiles } = buildLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults,

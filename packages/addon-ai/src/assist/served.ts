@@ -44,14 +44,23 @@ export interface AccountState {
   readonly resting: boolean
   /** `null` = available, or nobody said until when. */
   readonly restingUntil: number | null
+  /** For its free quota only, and none is declared for this model: it is not used. */
+  readonly quotaMissing: boolean
 }
 
 export interface AccountStates {
   /** Throws when it cannot be read: an account nobody could look at is not an available one. */
   of(profile: LlmProfile): Promise<AccountState>
+  /** The part an administrator can change; it does not need the account's count. */
+  quotaMissing(profile: LlmProfile): Promise<boolean>
 }
 
-const PLAIN_ACCOUNT: AccountState = { usesYourData: false, resting: false, restingUntil: null }
+const PLAIN_ACCOUNT: AccountState = {
+  usesYourData: false,
+  resting: false,
+  restingUntil: null,
+  quotaMissing: false,
+}
 
 export interface ServedDeps {
   /** Written to withdraw an online permission whose destination no longer matches, and to mint the fingerprint salt. */
@@ -117,7 +126,7 @@ function modelFacts(
 function verdictFor(
   stored: StoredAssistPolicy,
   ref: AiModelRef,
-  profile: LlmProfile | null,
+  { profile, quotaMissing }: { profile: LlmProfile | null; quotaMissing: boolean },
   salt: string,
 ): AiAssistProfileVerdict {
   const none = { model: ref, reach: null, destination: null, onlinePermitted: false }
@@ -133,6 +142,7 @@ function verdictFor(
     if (!read.known) return 'secret-unavailable'
     // One that is in no list is not blocked: it was never asked for.
     if (reach === 'hub-cloud' && lists.length > 0 && !onlinePermitted) return 'cloud-not-allowed'
+    if (lists.length > 0 && quotaMissing) return 'quota-not-declared'
     return null
   }
   return { model: ref, reach, destination, onlinePermitted, blockedBy: blockedBy() }
@@ -169,12 +179,14 @@ export async function resolveServed(deps: ServedDeps): Promise<Served> {
   const blocked: BlockedBy[] = []
   for (const ref of stored.automatic.chat ?? []) {
     const profile = profiles.get(ref) ?? null
-    const verdict = verdictFor(stored, ref, profile, salt)
+    const account =
+      profile === null ? PLAIN_ACCOUNT : ((await deps.accounts?.of(profile)) ?? PLAIN_ACCOUNT)
+    const { quotaMissing } = account
+    const verdict = verdictFor(stored, ref, { profile, quotaMissing }, salt)
     if (profile === null || verdict.blockedBy !== null || verdict.reach === null) {
       blocked.push(verdict.blockedBy ?? 'profile-missing')
       continue
     }
-    const account = (await deps.accounts?.of(profile)) ?? PLAIN_ACCOUNT
     models.push(modelOf(deps, stored, { profile, account, salt, verdict }))
   }
   if (models.length === 0 && blocked.includes('secret-unavailable')) {
@@ -260,8 +272,13 @@ export async function resolvePolicyView(deps: ServedDeps): Promise<AiAssistPolic
   )
   const stored = await withdrawStaleConsents(deps, read, profiles, salt)
   const listed = Object.values(stored.automatic).flat()
-  const verdicts = [...new Set([...listed, ...profiles.keys()])].map((ref) =>
-    verdictFor(stored, ref, profiles.get(ref) ?? null, salt),
+  const verdicts = await Promise.all(
+    [...new Set([...listed, ...profiles.keys()])].map(async (ref) => {
+      const profile = profiles.get(ref) ?? null
+      const quotaMissing =
+        profile !== null && ((await deps.accounts?.quotaMissing(profile)) ?? false)
+      return verdictFor(stored, ref, { profile, quotaMissing }, salt)
+    }),
   )
   const usable = new Set(verdicts.flatMap((v) => (v.blockedBy === null ? [v.model] : [])))
   return {

@@ -13,6 +13,7 @@
  * stored key NEVER round-trips to a client.
  */
 import { z } from 'zod'
+import { AccountQuotaSchema, AccountQuotaStateSchema } from './account-quota.js'
 import { AiAbilityStateSchema, AiProfileAbilitySchema } from './ai-abilities.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
@@ -323,6 +324,13 @@ export const LlmProviderSchema = z.object({
    * shown it, and are asked again when it changes. Always `false` for one at home.
    */
   usesYourData: z.boolean(),
+  /** What an administrator declared of the account; `null` = nothing, and always for one at home. */
+  quota: AccountQuotaSchema.nullable(),
+  /**
+   * What the account used and whether it rests. `null` = nothing to count (at home), or the count
+   * cannot be read now, which is never "nothing used".
+   */
+  quotaState: AccountQuotaStateSchema.nullable(),
 })
 export type LlmProvider = z.infer<typeof LlmProviderSchema>
 
@@ -342,6 +350,8 @@ export const LlmSaveProviderInputSchema = z.object({
   providerConfig: LlmProviderConfigSchema.default({}),
   /** Absent keeps what is stored. Refused as `true` for a provider at home. */
   usesYourData: z.boolean().optional(),
+  /** Absent keeps what is stored, `null` clears it. Refused for a provider at home. */
+  quota: AccountQuotaSchema.nullable().optional(),
 })
 export type LlmSaveProviderInput = z.infer<typeof LlmSaveProviderInputSchema>
 

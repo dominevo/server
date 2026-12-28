@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { DefaultsStore } from '../defaults-store.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
-import { ProviderAccounts } from '../provider-accounts.js'
 import { aiRecordKinds } from '../record-kinds.js'
+import { accountsOver } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile } from './support/put-profile.js'
@@ -16,7 +16,9 @@ import { QUIET_WATCH } from './support/quiet-watch.js'
 async function setup() {
   const world = await makeAiRecords()
   const store = ProfileStore.of(world.records)
+  const accounts = accountsOver(world.records, store.providers)
   const { provider } = buildLlmProvider({
+    accounts,
     watch: QUIET_WATCH,
     store,
     defaults: DefaultsStore.of(world.records),
@@ -31,7 +33,7 @@ async function setup() {
   })
   const row = async (id: string) =>
     (await world.records.kind(aiRecordKinds['llm-providers']).get(id))?.data
-  return { provider, store, row, accounts: new ProviderAccounts(store.providers) }
+  return { provider, store, row, accounts, records: world.records }
 }
 
 const ONLINE = {
@@ -90,7 +92,7 @@ describe('the account behind a profile', () => {
     const provider = await store.providers.getById(read.providerId ?? '')
     if (provider === null) throw new Error('no provider')
     const { lock: _lock, kind: _kind, hasKey: _hasKey, ...draft } = provider
-    await store.providers.upsert({ ...draft, terms: { usesYourData: true } })
+    await store.providers.upsert({ ...draft, terms: { usesYourData: true, quota: null } })
     // A writer that knows nothing of the mark leaves it as it is.
     const { terms: _terms, ...without } = draft
     await store.providers.upsert(without)
@@ -100,7 +102,8 @@ describe('the account behind a profile', () => {
   })
 
   it('that cannot be read is an error, never "no mark"', async () => {
-    const accounts = new ProviderAccounts({
+    const { records } = await setup()
+    const accounts = accountsOver(records, {
       termsOf: async () => {
         throw new Error('store is closed')
       },

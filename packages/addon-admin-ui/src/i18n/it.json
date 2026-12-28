@@ -2559,7 +2559,8 @@
     "usedAsDefaultUnknown": "Predefinito per: non noto",
     "deleteDefaultsUnknown": "Non si sa se è un predefinito: i predefiniti non sono stati letti. Ciò che lo usa non riceverebbe risposta.",
     "appsChatOff": "Questo profilo ha la conversazione spenta: le app non sono servite.",
-    "appsModelRefused": "Non è stato salvato nulla: un modello della lista non esiste più o non risponde più. Scegli di nuovo."
+    "appsModelRefused": "Non è stato salvato nulla: un modello della lista non esiste più o non risponde più. Scegli di nuovo.",
+    "appsQuotaNotDeclared": "Questo account è solo per la sua quota gratuita e non ne è indicata nessuna: le app non sono servite con lui."
   },
   "logging": {
     "levels": {

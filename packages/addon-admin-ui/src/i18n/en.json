@@ -2480,7 +2480,8 @@
     "usedAsDefaultUnknown": "Default for: not known",
     "deleteDefaultsUnknown": "Whether it is a default is not known: the defaults were not read. What relies on it would get no answer.",
     "appsChatOff": "Answering is switched off for this profile: apps are not served with it.",
-    "appsModelRefused": "Nothing was saved: a model of the list is gone or does not answer any more. Choose again."
+    "appsModelRefused": "Nothing was saved: a model of the list is gone or does not answer any more. Choose again.",
+    "appsQuotaNotDeclared": "This account is for its free quota only and none is declared: apps are not served with it."
   },
   "logging": {
     "levels": {

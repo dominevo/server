@@ -6,6 +6,7 @@
  */
 
 import {
+  AccountQuotaSchema,
   AiAssistReachSchema,
   defineRecordKinds,
   LlmDefaultSchema,
@@ -19,6 +20,7 @@ import {
 import { z } from 'zod'
 import { StoredChoicesSchema } from './assist/choices-schema.js'
 import { StoredAssistPolicySchema } from './assist/cloud-consent.js'
+import { StoredQuotaSchema } from './quota/quota-schema.js'
 import { StoredConversationSchema } from './test-chat/chat-schema.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -50,6 +52,8 @@ export const LlmProviderBodySchema = z.object({
     .optional(),
   /** The administrator's word on whether the provider may use what it is sent. Absent = none given. */
   usesYourData: z.boolean().optional(),
+  /** The limits an administrator declared for the account. What it used is `account-quotas`. */
+  quota: AccountQuotaSchema.optional(),
 })
 export type LlmProviderBody = z.infer<typeof LlmProviderBodySchema>
 
@@ -190,6 +194,17 @@ export const aiRecordKinds = defineRecordKinds({
     at: 'none',
     retention: {
       none: 'one small row per person who ever picked something, bounded by the people of the hub; nothing tells this addon that a person was removed, so their row stays, and nobody reads it',
+    },
+  },
+  'account-quotas': {
+    schema: StoredQuotaSchema,
+    class: 'ledger',
+    writeTrigger:
+      'a request to a service online whose account has a declared limit (counted before it is sent, corrected by its answer), and a provider that says its quota is used up; one row per account, replaced',
+    device: 'none',
+    at: 'none',
+    retention: {
+      none: 'one row per provider online, deleted with the provider or when its key or address changes; a row holds only the current windows, in slices',
     },
   },
   usage: {

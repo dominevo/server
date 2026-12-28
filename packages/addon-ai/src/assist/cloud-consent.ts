@@ -166,6 +166,9 @@ export function policyOf(stored: StoredAssistPolicy): AiAssistPolicy {
   return AiAssistPolicySchema.parse(stored)
 }
 
+/** Whether a profile's account is for its free quota only without one declared. Throws when unread. */
+export type QuotaMissing = (profile: LlmProfile) => Promise<boolean>
+
 export interface ProfileById {
   getById(id: string): Promise<LlmProfile | null>
 }
@@ -193,6 +196,7 @@ type Refusal = Extract<BoundPolicy, { ok: false }>['reason']
 const REFUSALS = [
   'profile-missing',
   'ability-off',
+  'quota-not-declared',
   'online-not-shown',
   'destination-changed',
 ] as const satisfies readonly Refusal[]
@@ -247,6 +251,7 @@ export async function bindOnlineConsents(
   current: StoredAssistPolicy,
   profiles: ProfileById,
   salt: string,
+  quotaMissing: QuotaMissing,
 ): Promise<BoundPolicy> {
   const listed = [
     ...new Set(AI_CHOICE_ABILITIES.flatMap((ability) => policy.automatic[ability] ?? [])),
@@ -259,13 +264,17 @@ export async function bindOnlineConsents(
     ),
   )
   for (const id of listed) {
-    const { refusal, consent } = bindOne(
-      await profileOfRef(profiles, id),
-      listsOf(policy.automatic, id),
-      shown[id],
-      current.onlineConsents[id] ?? null,
-      salt,
-    )
+    const profile = await profileOfRef(profiles, id)
+    const { refusal, consent } =
+      profile !== null && (await quotaMissing(profile))
+        ? { refusal: 'quota-not-declared' as const, consent: null }
+        : bindOne(
+            profile,
+            listsOf(policy.automatic, id),
+            shown[id],
+            current.onlineConsents[id] ?? null,
+            salt,
+          )
     if (refusal !== null) refused.set(refusal, [...(refused.get(refusal) ?? []), id])
     if (consent !== null) consents[id] = consent
   }

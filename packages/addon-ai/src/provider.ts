@@ -68,7 +68,7 @@ import {
   validateProviderRecordConfig,
 } from './kinds/provider-config.js'
 import { type ProfileDraft, ProfileStore } from './profile-store.js'
-import { shownAccount } from './provider-accounts.js'
+import type { ProviderAccount, ProviderAccounts } from './provider-accounts.js'
 import type { AccountTerms, ProviderRecord } from './provider-store.js'
 import { type LlmPurpose, nextFallbackProfile, resolveProfile } from './resolve-profile.js'
 import { CancelRegistry } from './runtime/cancel-registry.js'
@@ -113,6 +113,8 @@ export interface LlmProviderDeps {
   readonly watch: DefaultGuard
   /** The transport. There is no second one — every kind goes through it. */
   readonly client: LlmClient
+  /** What was declared of each provider account and what it used. `client` is already metered. */
+  readonly accounts: Pick<ProviderAccounts, 'shown' | 'forget'>
   readonly usage: UsageRecorder
   readonly budget?: BudgetGate
   readonly runtime?: RuntimeClient
@@ -201,7 +203,11 @@ function redactForWire<T extends SecretHolder>(holder: T, hasKey: boolean): T {
 }
 
 /** A provider as the cap serves it: no secret travels, `hasKey` and the markers say what is set. */
-function providerForWire(record: ProviderRecord, addonId: string): LlmProvider {
+function providerForWire(
+  record: ProviderRecord,
+  addonId: string,
+  account: ProviderAccount,
+): LlmProvider {
   return {
     id: record.id,
     addonId,
@@ -210,7 +216,7 @@ function providerForWire(record: ProviderRecord, addonId: string): LlmProvider {
     providerConfig: redactForWire(record, record.hasKey).providerConfig,
     hasKey: record.hasKey,
     ...(record.lock !== undefined ? { keyLocked: record.lock } : {}),
-    ...shownAccount(record),
+    ...account,
   }
 }
 
@@ -227,9 +233,22 @@ function termsForSave(
     if (input.usesYourData === true) {
       throw new Error(`provider "${input.name}" is at home: nothing it is sent leaves the house`)
     }
-    return { usesYourData: null }
+    if (input.quota !== undefined && input.quota !== null) {
+      throw new Error(`provider "${input.name}" is at home: it has no quota to keep to`)
+    }
+    return { usesYourData: null, quota: null }
   }
-  return { usesYourData: input.usesYourData ?? stored?.usesYourData ?? null }
+  return {
+    usesYourData: input.usesYourData ?? stored?.usesYourData ?? null,
+    quota: input.quota === undefined ? (stored?.quota ?? null) : input.quota,
+  }
+}
+
+/** What makes a provider the account it is, without what is only set on it. */
+function accountKeyOf(kind: string, config: LlmProviderConfig): string {
+  const { baseUrl, extraHeaders } = httpConnectionFrom(config)
+  const headers = (extraHeaders ?? []).map(({ name, value }) => [name, value ?? null])
+  return JSON.stringify([baseUrl ?? null, config[secretFieldOf(kind) ?? ''] ?? null, headers])
 }
 
 const SECRET_LOCKED_MESSAGE =
@@ -775,7 +794,11 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     listProviderCatalog: async () => providerCatalog(),
 
     listProviders: async () =>
-      (await deps.store.providers.list()).map((p) => providerForWire(p, addonId)),
+      Promise.all(
+        (await deps.store.providers.list()).map(async (p) =>
+          providerForWire(p, addonId, await deps.accounts.shown(p)),
+        ),
+      ),
 
     saveProvider: async (input) => {
       const spec = providerTypeOf(input.providerType)
@@ -805,9 +828,16 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         },
         { keepStoredKey },
       )
+      // Another key or address is another account: the count of the one before says nothing of it.
+      if (
+        existing !== null &&
+        accountKeyOf(spec.kind, existing.providerConfig) !== accountKeyOf(spec.kind, checked.config)
+      ) {
+        await deps.accounts.forget(id)
+      }
       const saved = await deps.store.providers.getById(id)
       if (saved === null) throw new Error(`provider "${id}" vanished after it was saved`)
-      return providerForWire(saved, addonId)
+      return providerForWire(saved, addonId, await deps.accounts.shown(saved))
     },
 
     deleteProvider: async ({ id }) => {
@@ -818,6 +848,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         )
       }
       await deps.store.providers.delete(id)
+      await deps.accounts.forget(id)
     },
 
     /** The connection test: the same listing, but a failure is never papered over by the fallback. */

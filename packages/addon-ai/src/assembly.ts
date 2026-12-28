@@ -35,6 +35,8 @@ import { createNodeRemovalHook } from './node-removal.js'
 import { ProfileStore } from './profile-store.js'
 import { buildLlmProvider } from './provider.js'
 import { ProviderAccounts } from './provider-accounts.js'
+import { QuotaBook } from './quota/quota-book.js'
+import { aiRecordKinds } from './record-kinds.js'
 import type { AppleFmBackend } from './runtime/apple/afm-backend.js'
 import type { LlamaSupervisor } from './runtime/llama-supervisor.js'
 import { LLM_MODEL_CATALOG } from './runtime/llm-model-catalog.js'
@@ -75,6 +77,8 @@ export interface AiAssembly {
    *  because a streamed generation never passes through `llmProvider.generate`
    *  and the usage row is the one durable trace a test call leaves. */
   readonly usage?: UsageRecorder
+  /** Hub only: the transport that counts against the provider accounts. The test chat asks through it. */
+  readonly client?: LlmClient
   readonly chats?: ChatStore
   /** Hub only: what people ask of the model. The `chat` data-plane runs its conversations on it. */
   readonly assist?: AssistRunner
@@ -116,6 +120,18 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   await store.relinkOrphans()
   await migrateToAbilities({ records, logger: deps.logger.child('llm-abilities') })
 
+  // Everything the hub sends to a service online is counted, whoever asked for it. What a node runs
+  // for itself is no account's.
+  const accounts = new ProviderAccounts({
+    providers: store.providers,
+    book: new QuotaBook({
+      kind: records.kind(aiRecordKinds['account-quotas']),
+      logger: deps.logger.child('account-quotas'),
+      now: Date.now,
+    }),
+  })
+  const hubClient = accounts.metered(client)
+
   const runtimeClient =
     deps.runtimeApi !== undefined ? createRuntimeClient(deps.runtimeApi) : undefined
   // Read synchronously by dispatch; refreshed in the background by its own
@@ -146,7 +162,8 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     defaults,
     watch,
     usage,
-    client,
+    accounts,
+    client: hubClient,
     ...(runtimeClient !== undefined ? { runtime: runtimeClient } : {}),
     ...(appleNodes !== undefined ? { appleNodes } : {}),
     ...(deps.distributeModel !== undefined ? { distributeModel: deps.distributeModel } : {}),
@@ -161,7 +178,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const served = {
     policy: assistPolicy,
     profiles: store,
-    accounts: new ProviderAccounts(store.providers),
+    accounts,
     logger: assistLogger,
     ...(appleNodes !== undefined ? { appleNodes } : {}),
   }
@@ -214,6 +231,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     llmProvider,
     store,
     usage,
+    client: hubClient,
     chats,
     assist,
   }

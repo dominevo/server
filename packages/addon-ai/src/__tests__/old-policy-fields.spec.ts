@@ -10,7 +10,7 @@ const SRC = join(__dirname, '..')
 /** `provider-catalog.ts` reads the built-in table's own field, which the table's schema names. */
 const ALLOWED = ['abilities/migrate.ts', 'catalog/provider-catalog.ts']
 const OLD =
-  /\b(allowCloud|cloudConsent|cloudDestination|acceptedDestinationId|answerHomeConsent)\b|(?<!defaultsForModel\(spec, model\))\.supportsVision\b|\bpolicy\.profileId\b/
+  /\b(allowCloud|cloudConsent|cloudDestination|acceptedDestinationId)\b|(?<!defaultsForModel\(spec, model\))\.supportsVision\b|\bpolicy\.profileId\b/
 
 const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
   .map((name) => relative('.', name))

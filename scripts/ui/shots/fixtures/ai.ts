@@ -37,6 +37,8 @@ const PROVIDERS = [
     hasKey: true,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
   {
     id: 'prov-openai',
@@ -53,6 +55,8 @@ const PROVIDERS = [
     hasKey: true,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
   {
     id: 'prov-lmstudio',
@@ -63,6 +67,8 @@ const PROVIDERS = [
     hasKey: false,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
   {
     id: 'prov-managed',
@@ -73,6 +79,8 @@ const PROVIDERS = [
     hasKey: false,
     online: false,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
 ]
 

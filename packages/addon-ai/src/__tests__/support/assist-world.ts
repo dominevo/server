@@ -36,7 +36,7 @@ import type { AccountStates } from '../../assist/served.js'
 import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
 import { ProfileStore } from '../../profile-store.js'
-import { ProviderAccounts } from '../../provider-accounts.js'
+import { accountsOver } from './accounts.js'
 import { buildLlmProvider, type RuntimeClient } from '../../provider.js'
 import type { OpenStreamOutcome } from '../../stream/model-stream.js'
 import type { PeopleUsageReader, UsageRecorder } from '../../usage/usage-port.js'
@@ -194,6 +194,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   }
   let nowMs = T0
   const now = (): number => nowMs
+  const accounts = accountsOver(world.records, store.providers, now)
 
   const store_put = async (overrides: Record<string, unknown>): Promise<LlmProfile> => {
     const profile = makeProfile(overrides)
@@ -223,7 +224,14 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
         return destination === null ? [] : [[refOf(profile.id), destination]]
       }),
     )
-    const bound = await bindOnlineConsents(initial, shown, await policy.read(), store, salt)
+    const bound = await bindOnlineConsents(
+      initial,
+      shown,
+      await policy.read(),
+      store,
+      salt,
+      (profile) => accounts.quotaMissing(profile),
+    )
     if (!bound.ok) throw new Error(`the world could not bind its own policy: ${bound.reason}`)
     await policy.update(async () => bound.stored)
   } else {
@@ -241,7 +249,8 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     watch: QUIET_WATCH,
     store,
     defaults,
-    client,
+    accounts,
+    client: accounts.metered(client),
     ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     usage: llmUsage,
     logger,
@@ -280,7 +289,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       policy: policyAccess,
       profiles,
       logger,
-      accounts: options.accounts ?? new ProviderAccounts(store.providers),
+      accounts: options.accounts ?? accounts,
       ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
     }
     let minted = 0

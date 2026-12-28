@@ -31,6 +31,8 @@ const PROVIDERS: LlmProvider[] = [
     hasKey: true,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
   {
     id: 'prov-l',
@@ -41,6 +43,8 @@ const PROVIDERS: LlmProvider[] = [
     hasKey: false,
     online: true,
     usesYourData: false,
+    quota: null,
+    quotaState: null,
   },
 ]
 

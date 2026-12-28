@@ -111,6 +111,7 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
           current,
           deps.profiles,
           salt,
+          async (profile) => (await deps.accounts?.quotaMissing(profile)) ?? false,
         )
         if (bound.ok) return bound.stored
         refusals.push(bound)

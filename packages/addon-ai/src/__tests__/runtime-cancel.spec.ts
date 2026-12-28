@@ -23,6 +23,7 @@ import {
   type RuntimeModelOps,
   type RuntimeSupervisor,
 } from '../runtime/runtime-provider.js'
+import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
@@ -164,6 +165,7 @@ async function hubWith(
   await putProfile(store, makeProfile({ id: 'm', kind: 'managed-local', runtime: runtimeCfg }))
   await defaults.set({ purpose: 'text' }, 'm')
   return createLlmProvider({
+    accounts: NO_ACCOUNTS,
     watch: QUIET_WATCH,
     store,
     defaults,

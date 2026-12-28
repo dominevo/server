@@ -12,12 +12,14 @@ import {
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assembleAi } from '../assembly.js'
+import type { LlmCallRequest, LlmClient } from '../client/llm-client.js'
 import { ProfileStore, SEED_PROFILE_ID } from '../profile-store.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { LlamaSupervisor } from '../runtime/llama-supervisor.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeTestLogger } from './support/logger.js'
-import { SEES, TEXT_ONLY } from './support/profile.js'
+import { makeProfile, SEES, TEXT_ONLY } from './support/profile.js'
+import { putProfile } from './support/put-profile.js'
 
 let modelsDir: string
 beforeEach(async () => {
@@ -184,6 +186,40 @@ describe('assembleAi', () => {
     expect(chat?.text).toHaveLength(2)
     expect(chat?.images?.destinationId).toBe(sees ? chat?.text[1]?.destinationId : undefined)
     expect(chat?.imagesUnavailable).toBe(sees ? undefined : 'no-vision-model')
+  })
+
+  it('everything the hub sends online is metered: its own calls and the test chat', async () => {
+    const world = await makeAiRecords()
+    const before = ProfileStore.of(world.records)
+    const online = makeProfile({ id: 'cloud', baseUrl: 'https://api.example.com/v1' })
+    await putProfile(before, online)
+    await putProfile(before, makeProfile({ id: 'home', baseUrl: 'http://llm.lan:1234/v1' }))
+    const metered: string[] = []
+    const note = ({ profile, meter }: LlmCallRequest): void => {
+      if (meter !== undefined) metered.push(profile.id)
+    }
+    const client: LlmClient = {
+      supports: () => true,
+      generate: async (request) => {
+        note(request)
+        return { ok: false, code: 'unavailable', message: 'off' }
+      },
+      openStream: async (request) => {
+        note(request)
+        return { kind: 'unsupported' }
+      },
+    }
+    const assembly = await assembleAi({ ...baseDeps(true), records: world.records, client })
+    for (const profileId of ['cloud', 'home']) {
+      await assembly.llmProvider?.generate({ consumer: 'x', prompt: 'hello', profileId })
+      const profile = await assembly.store?.getById(profileId)
+      if (profile === null || profile === undefined) throw new Error('not stored')
+      await assembly.client?.openStream(
+        { profile, prompt: 'hello', signal: new AbortController().signal },
+        { connectTimeoutMs: 1, firstTokenTimeoutMs: 1 },
+      )
+    }
+    expect(metered).toEqual(['cloud', 'cloud'])
   })
 
   it('the hub refuses to assemble without ctx.records', async () => {
