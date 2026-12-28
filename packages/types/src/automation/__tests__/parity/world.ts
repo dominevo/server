@@ -1,5 +1,4 @@
 /** The hub, the devices and the network as one block sees them, with everything it asked for written down in order. */
-import { syncBuiltinESMExports } from 'node:module'
 import { vi } from 'vitest'
 import { DeviceType } from '../../../device/device-type.js'
 import { appendTrace, AutomationRunTraceSchema, EMPTY_AUTOMATION_STATE } from '../../trace.js'
@@ -33,11 +32,6 @@ interface Broken {
 export interface PlayOptions {
   /** The run ledger cannot be read when the block starts. */
   readonly ledgerDownAtStart: boolean
-  /**
-   * Real turns of the event loop given to every step. The previous blocks import `node:net` at every
-   * dial, which takes many: a recipe that dials needs them, or the two are compared mid-dial.
-   */
-  readonly turns: number
 }
 
 export interface Played {
@@ -307,11 +301,12 @@ class World {
   }
 }
 
-/** Real turns of the event loop: a module import is not a fake timer and not a microtask. */
+/** Real turns of the event loop, for what neither a fake timer nor a microtask brings on. */
+const TURNS = 3
 const realSetImmediate = setImmediate
-async function settle(turns: number, ms = 0): Promise<void> {
+async function settle(ms = 0): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms)
-  for (let i = 0; i < turns; i += 1) {
+  for (let i = 0; i < TURNS; i += 1) {
     await new Promise<void>((resolve) => realSetImmediate(resolve))
     await vi.advanceTimersByTimeAsync(0)
   }
@@ -334,13 +329,10 @@ export async function play(
 ): Promise<Played> {
   vi.useFakeTimers({ now: START })
   vi.spyOn(Math, 'random').mockReturnValue(0.37)
-  const { turns } = options
   const world = new World(options)
   vi.stubGlobal('fetch', world.fetch)
   const connect = net.connect
   net.connect = world.connect
-  // the previous blocks dial through `import('node:net')`, whose exports are a copy
-  syncBuiltinESMExports()
   try {
     const log = (level: string) => (message: string, extras?: unknown) =>
       world.note(`log ${level}: ${message}`, withoutStepNumber(extras))
@@ -357,15 +349,15 @@ export async function play(
       },
       api: world.api(),
     })
-    await settle(turns)
+    await settle()
     for (const step of steps) {
       world.play(step)
-      await settle(turns, step.do === 'advance' ? step.ms : 0)
+      await settle(step.do === 'advance' ? step.ms : 0)
     }
-    await settle(turns, 20_000)
+    await settle(20_000)
     const deeds = [...world.deeds]
     stop()
-    await settle(turns)
+    await settle()
     return {
       deeds,
       timersLeft: vi.getTimerCount(),
@@ -373,7 +365,6 @@ export async function play(
     }
   } finally {
     net.connect = connect
-    syncBuiltinESMExports()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     vi.useRealTimers()

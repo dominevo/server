@@ -81,18 +81,23 @@ function disturbing({ file, from, to }: Disturbance): Plugin {
   }
 }
 
+/** The previous blocks dial through an import, which lands after as many turns of the event loop as
+ *  the machine needs; here the same module is there in one microtask, however loaded the machine is. */
+const NET_AT_ONCE = "Promise.resolve(process.getBuiltinModule('node:net'))"
+
 async function load(source: string, libraryUrl: string): Promise<BlockFn> {
   const { code } = await transform(source, { loader: 'ts', format: 'esm' })
-  const url = written(code.replaceAll(/(['"])@dominevo\/types\1/g, JSON.stringify(libraryUrl)))
+  const linked = code
+    .replaceAll(/(['"])@dominevo\/types\1/g, JSON.stringify(libraryUrl))
+    .replaceAll(/\bimport\((['"])node:net\1\)/g, NET_AT_ONCE)
+  const url = written(linked)
   const mod: { default: BlockFn } = await import(/* @vite-ignore */ url)
   return mod.default
 }
 
 function playSeed(block: BlockFn, recipe: AutomationRecipe, seed: number): Promise<Played> {
-  const dials = nodesOf(recipe).some((n) => n['kind'] === 'probe')
   return play(block, scenarioOf(recipe, seed), net, {
     ledgerDownAtStart: seed % 4 === 0,
-    turns: dials ? 20 : 3,
   })
 }
 
