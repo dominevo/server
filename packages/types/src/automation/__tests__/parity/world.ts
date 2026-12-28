@@ -83,7 +83,17 @@ class World {
   emit(category: string, data: object, deviceId?: number): void {
     for (const s of this.subscriptions.slice()) {
       if (s.category !== category || (s.deviceId !== undefined && s.deviceId !== deviceId)) continue
-      s.handler({ category, data, ...(deviceId === undefined ? {} : { deviceId }) })
+      // the bus names the device in `source`; the previous text read it beside `category`, where it
+      // never is: here it finds it, so the two are compared on everything else
+      s.handler({
+        category,
+        source:
+          deviceId === undefined
+            ? { type: 'addon', id: 'parity' }
+            : { type: 'device', id: deviceId },
+        data,
+        ...(deviceId === undefined ? {} : { deviceId }),
+      })
     }
   }
 

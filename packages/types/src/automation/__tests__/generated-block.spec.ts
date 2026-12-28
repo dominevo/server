@@ -30,6 +30,7 @@ import {
   type LegacyAutomationRecipe,
 } from '../recipe.js'
 import type { AutomationWhen } from '../when.js'
+import type { SystemEvent } from '../../interfaces/event-bus.js'
 
 /** What a fixture may be written as: the new tree, or the old shape the schema converts. */
 type RecipeInput = LegacyAutomationRecipe | AutomationRecipe
@@ -50,11 +51,20 @@ interface LogLine {
   readonly meta: Record<string, unknown> | undefined
 }
 
-type Handler = (event: {
-  category: string
-  deviceId?: number
-  data: Record<string, unknown>
-}) => void
+/** An event as the bus delivers it: the device is in `source`, never beside `category`. */
+type BusEvent = Pick<SystemEvent, 'category' | 'source' | 'data'>
+type Handler = (event: BusEvent) => void
+
+const eventOf = (
+  category: string,
+  data: Record<string, unknown>,
+  deviceId: number | undefined,
+): BusEvent => ({
+  category,
+  source:
+    deviceId === undefined ? { type: 'addon', id: 'test-addon' } : { type: 'device', id: deviceId },
+  data,
+})
 
 interface Harness {
   readonly logs: LogLine[]
@@ -362,7 +372,7 @@ function start(block: BlockFn, options: Options = {}): Harness {
     emit: (category, data, deviceId) => {
       for (const h of [...handlers]) {
         if (h.category === category && (h.deviceId === undefined || h.deviceId === deviceId))
-          h.handler({ category, deviceId, data })
+          h.handler(eventOf(category, data, deviceId))
       }
     },
     request: (evaluateConditions, requestOptions) => {
@@ -375,7 +385,7 @@ function start(block: BlockFn, options: Options = {}): Harness {
       if (requestOptions?.announce === false) return
       for (const h of [...handlers]) {
         if (h.category === 'automation.run-requested')
-          h.handler({ category: h.category, deviceId: undefined, data: { blockId: 'test-block' } })
+          h.handler(eventOf(h.category, { blockId: 'test-block' }, undefined))
       }
     },
     traces: () => ledger.doc.traces,
@@ -646,6 +656,53 @@ describe('interval trigger', () => {
     h.stop()
     await settle(10 * 60_000)
     expect(h.mutate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('device-event trigger', () => {
+  const PRESS_THE_SAME: AutomationRecipe['actions'] = [
+    { kind: 'command', target: { kind: 'var', name: 'deviceId' }, actionId: 'button.press' },
+  ]
+
+  it('runs on an event of its category and of its device, and on no other', async () => {
+    const h = start(
+      await load({
+        when: { kind: 'device-event', category: 'doorbell.on-pressed', deviceId: 101 },
+        actions: [SIREN],
+      }),
+    )
+    await settle()
+    h.emit('doorbell.on-pressed', {}, 102)
+    h.emit('motion.on-motion-changed', {}, 101)
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    h.emit('doorbell.on-pressed', {}, 101)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+    h.stop()
+  })
+
+  it('hands the steps the device the event is about: a target taken from it, and the trace', async () => {
+    const h = start(await load({ when: MOTION, actions: PRESS_THE_SAME }))
+    await settle()
+    h.emit('motion.on-motion-changed', { detected: true }, 7)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledWith({ deviceId: 7 })
+    expect(h.traces()[0]?.trigger).toMatchObject({
+      kind: 'device-event',
+      vars: { deviceId: 7 },
+    })
+    h.stop()
+  })
+
+  it('an event about no device offers none', async () => {
+    const h = start(await load({ when: MOTION, actions: PRESS_THE_SAME }))
+    await settle()
+    h.emit('motion.on-motion-changed', {})
+    await settle()
+    expect(h.mutate).not.toHaveBeenCalled()
+    expect(h.traces()[0]?.outcome).toBe('failed')
+    h.stop()
   })
 })
 

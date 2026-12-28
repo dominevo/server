@@ -152,6 +152,12 @@ function armInterval(
   })
 }
 
+/** The device an event is about, by the rule the bus filters on: `source.deviceId`, or the source itself. */
+function deviceOfEvent({ source }: SystemEvent): number | undefined {
+  const id = source.deviceId ?? (source.type === 'device' ? Number(source.id) : undefined)
+  return Number.isFinite(id) ? id : undefined
+}
+
 function armDeviceEvent(
   leaf: LeafOf<'device-event'>,
   path: string,
@@ -166,7 +172,7 @@ function armDeviceEvent(
           kind: 'device-event',
           leaf: path,
           at: host.clock.now(),
-          deviceId: Reflect.get(event, 'deviceId'),
+          deviceId: deviceOfEvent(event),
           category,
         })
       },

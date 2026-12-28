@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A dashboard widget can store how it shows its device: simple, control, chart, image or full.
 - The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
 
+### Fixed
+
+- An automation started by a device event now knows which device it was: a step aimed at "the device that triggered" runs, and the run record names it. An automation saved before this gets it when it is saved again
+
 ## [0.1.175] - 2026-12-28
 
 ### Added
