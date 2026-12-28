@@ -724,7 +724,9 @@ export function InstancesTable({
       )}
       {body}
       {data.state === 'ready' && data.rows.length > 0 && (
-        <ProviderActivity rows={data.rows} selected={activityAddon} onSelect={setActivityAddon} />
+        <div className="p-3">
+          <ProviderActivity rows={data.rows} selected={activityAddon} onSelect={setActivityAddon} />
+        </div>
       )}
       {lastTest !== null && (
         <div className="space-y-1 p-3">
@@ -783,7 +785,8 @@ export function InstancesTable({
   )
 }
 
-function ProviderActivity({
+/** The activity log of the addons behind these rows, one at a time. */
+export function ProviderActivity({
   rows,
   selected,
   onSelect,
@@ -799,37 +802,35 @@ function ProviderActivity({
   // A selection whose provider left the list falls back to the first row's provider.
   const current = chips.find((c) => c.addonId === selected) ?? first
   return (
-    <div className="p-3">
-      <IntegrationActivity
-        addonId={current.addonId}
-        switcher={
-          chips.length > 1 ? (
-            <div
-              role="group"
-              aria-label={t('providerInstances.activityProvider', 'Activity of')}
-              className="flex flex-wrap items-center gap-1"
-            >
-              {chips.map((chip) => (
-                <Button
-                  key={chip.addonId}
-                  variant="unstyled"
-                  type="button"
-                  aria-pressed={chip.addonId === current.addonId}
-                  onClick={() => onSelect(chip.addonId)}
-                  className={`rounded px-2 py-0.5 text-caption font-medium transition-colors ${
-                    chip.addonId === current.addonId
-                      ? 'bg-primary/10 text-primary-text'
-                      : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
-                  }`}
-                >
-                  {chip.name}
-                </Button>
-              ))}
-            </div>
-          ) : undefined
-        }
-      />
-    </div>
+    <IntegrationActivity
+      addonId={current.addonId}
+      switcher={
+        chips.length > 1 ? (
+          <div
+            role="group"
+            aria-label={t('providerInstances.activityProvider', 'Activity of')}
+            className="flex flex-wrap items-center gap-1"
+          >
+            {chips.map((chip) => (
+              <Button
+                key={chip.addonId}
+                variant="unstyled"
+                type="button"
+                aria-pressed={chip.addonId === current.addonId}
+                onClick={() => onSelect(chip.addonId)}
+                className={`rounded px-2 py-0.5 text-caption font-medium transition-colors ${
+                  chip.addonId === current.addonId
+                    ? 'bg-primary/10 text-primary-text'
+                    : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
+                }`}
+              >
+                {chip.name}
+              </Button>
+            ))}
+          </div>
+        ) : undefined
+      }
+    />
   )
 }
 

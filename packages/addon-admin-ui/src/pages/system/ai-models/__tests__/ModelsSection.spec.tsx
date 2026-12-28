@@ -15,6 +15,12 @@ vi.mock('@dominevo/ui-library', async () => ({
   ...(await import('./fake-hub')).hubHooks,
 }))
 
+vi.mock('../../../../components/integration-hub/IntegrationActivity', () => ({
+  IntegrationActivity: ({ addonId }: { readonly addonId: string }) => (
+    <div data-testid="activity">{addonId}</div>
+  ),
+}))
+
 const { ModelsSection } = await import('../ModelsSection')
 
 const show = (search = '?tab=profiles') => renderOnHub(<ModelsSection />, search)
@@ -39,6 +45,12 @@ describe('the models', () => {
     show()
     expect(await screen.findByText('No model')).toBeInTheDocument()
     expect(button('Go to Runtimes')).toBeInTheDocument()
+  })
+
+  it('ends with the activity log of what serves them', async () => {
+    show()
+    const log = await screen.findByTestId('activity')
+    expect(log.textContent).not.toBe('')
   })
 
   it('filters by what a model can do, and says where Automatic asks it', async () => {
@@ -272,7 +284,10 @@ describe('a model by hand', () => {
     const dialog = await open()
     read(dialog, 'sees')
     expect(await within(dialog).findByText('The server says so')).toBeVisible()
-    hub.records = [...hub.records, recordOf('new', 'Sees 7', 'home', [ability('chat'), ability('pictures')])]
+    hub.records = [
+      ...hub.records,
+      recordOf('new', 'Sees 7', 'home', [ability('chat'), ability('pictures')]),
+    ]
     save(dialog)
     await waitFor(() =>
       expect(calls.createInstance).toHaveBeenCalledWith({

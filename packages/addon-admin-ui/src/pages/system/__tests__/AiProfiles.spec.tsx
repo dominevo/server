@@ -32,6 +32,10 @@ interface ErrorBoxProps {
   readonly onRetry?: () => void
 }
 
+// The log reads the hub's stream; what it draws has its own spec.
+vi.mock('../../../components/integration-hub/IntegrationActivity', () => ({
+  IntegrationActivity: () => null,
+}))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, fallback?: unknown, vars?: Record<string, unknown>) => {
@@ -81,8 +85,7 @@ vi.mock('@dominevo/ui-library', async () => {
         )}
       </div>
     ),
-    useCapabilityPresence: (name: string) =>
-      name === 'ai-assist' ? hub.assistant : mockPresence,
+    useCapabilityPresence: (name: string) => (name === 'ai-assist' ? hub.assistant : mockPresence),
     useInstancesOfCap: () => ({
       data: mockProfiles,
       isLoading: false,

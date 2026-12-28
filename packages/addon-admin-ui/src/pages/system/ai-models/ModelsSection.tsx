@@ -1,7 +1,7 @@
 /**
  * AI -> Profiles: the models people can use, and for what. One list, the order Automatic asks them
- * in, what concerns the ones online, and the defaults of the hub's own features. The limits and the
- * defaults share one Save / Discard; every dialog saves its own piece.
+ * in, what concerns the ones online, the defaults of the hub's own features and the activity log of
+ * what serves them. The limits and the defaults share one Save / Discard; every dialog saves its own piece.
  */
 import {
   Button,
@@ -20,6 +20,7 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { InstanceEditorDialog } from '../../../components/instances/InstanceEditorDialog'
+import { ProviderActivity } from '../../../components/instances/InstancesTable'
 import { AiDefaultsCard, useDefaultsDraft } from '../AiDefaultsCard'
 import { defaultsReadOf, defaultsUsing, useAiDefaults } from '../ai-default-problem'
 import { AddModelDialog } from './AddModelDialog'
@@ -81,6 +82,7 @@ export function ModelsSection(): ReactElement {
   const [settings, setSettings] = useState<AiModel | null>(null)
   const [draft, setDraft] = useState<OnlineDraft>(NO_ONLINE_DRAFT)
   const [notice, setNotice] = useState<string | null>(null)
+  const [activityOf, setActivityOf] = useState<string | null>(null)
 
   const { models, policy } = data
   const view = policy.read.state === 'answered' ? policy.read.view : null
@@ -217,6 +219,11 @@ export function ModelsSection(): ReactElement {
         />
       )}
       <AiDefaultsCard defaults={defaults} />
+      <ProviderActivity
+        rows={models.map(({ row }) => row)}
+        selected={activityOf}
+        onSelect={setActivityOf}
+      />
       <FormSaveBar
         pendingCount={online + defaults.pendingCount}
         saving={policy.saving || defaults.saving}
