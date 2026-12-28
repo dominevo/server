@@ -24,9 +24,9 @@ import { useDeviceNoun } from '../use-device-noun.js'
 import { ChatRow } from './ChatRow.js'
 import type { ChatKeeper } from './chat-keeper.js'
 import type { FoundChat } from './chat-search.js'
-import type { ChatStore, ChatSummary } from './chat-store.js'
+import type { ChatStore, ChatSummary, Removal } from './chat-store.js'
 import { chatDetail, groupChats, type RowWords } from './chat-words.js'
-import { FullNotice } from './FullNotice.js'
+import { ListNotice, type ListNoticeProps } from './ListNotice.js'
 import { useChatList, usePastSearch } from './use-past-list.js'
 import { usePastMenu } from './use-past-menu.js'
 
@@ -60,18 +60,18 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
   const [deleting, setDeleting] = useState(false)
 
   const chats = list.phase === 'ready' ? list.chats : []
+  const unreadable = list.phase === 'ready' ? list.unreadable : 0
+  const unread = list.phase === 'ready' ? list.unread : 0
+  const notShown = unreadable + unread
   // One that was deleted meanwhile is not chosen any more.
   const picked = chats.filter(({ id }) => chosen?.has(id) === true).map(({ id }) => id)
   const words: RowWords = { text, device, nowMs: Date.now(), locale }
 
-  /** The chat on the screen goes with its file; one that was not saved may have room now. */
-  const settle = (gone: boolean): void => (gone ? keeper.drop() : keeper.retry())
-  const remove = async (ids: readonly string[]): Promise<void> => {
-    const current = keeper.current()
-    const gone = await store.remove(ids)
-    settle(current !== null && gone.includes(current) && keeper.current() === current)
-    if (gone.length < ids.length) notice({ title: text('chat.past.deleteFailed') })
+  const removing = async (how: () => Promise<Removal>): Promise<void> => {
+    const { all } = await keeper.deleting(how)
+    if (!all) notice({ title: text('chat.past.deleteFailed') })
   }
+  const remove = (ids: readonly string[]): Promise<void> => removing(() => store.remove(ids))
   const menu = usePastMenu(store, remove)
 
   const removeChosen = async (): Promise<void> => {
@@ -90,17 +90,20 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
   const removeAll = async (): Promise<void> => {
     const sure = await confirm({
       title: text('chat.past.deleteAll.title'),
-      message: text('chat.past.deleteSome.message'),
+      message:
+        notShown === 0
+          ? text('chat.past.deleteSome.message')
+          : text('chat.past.deleteAll.unreadable', { count: notShown }),
       confirmLabel: text('chat.past.deleteAll'),
       destructive: true,
     })
-    if (!sure) return
-    const current = keeper.current()
-    const all = await store.removeAll()
-    const left = store.list()
-    const kept = left.phase === 'ready' && left.chats.some(({ id }) => id === current)
-    settle(current !== null && !kept && keeper.current() === current)
-    if (!all) notice({ title: text('chat.past.deleteFailed') })
+    if (sure) await removing(store.removeAll)
+  }
+  const reload = async (): Promise<void> => {
+    await keeper.reload()
+    const now = store.list()
+    if (now.phase === 'ready' && now.unread > 0)
+      notice({ title: text('chat.past.unread', { count: now.unread }) })
   }
 
   const back = (): void => (chosen === null ? onClose() : setChosen(null))
@@ -111,6 +114,13 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
   const choose = (): void => {
     setTyped('')
     setChosen(new Set())
+  }
+  /** What there is to delete on a full phone. */
+  const makeRoom = (): ListNoticeProps['action'] => {
+    if (chats.length > 0) return { label: text('chat.past.choose'), onPress: choose }
+    return notShown === 0
+      ? null
+      : { label: text('chat.past.deleteAll'), onPress: () => void removeAll() }
   }
   const toggle = (id: string): void =>
     setChosen((now) => {
@@ -168,18 +178,48 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
           fill={false}
           title={text('chat.past.failed')}
           retryTestID="chat-past-retry"
-          onRetry={() => void store.load()}
+          onRetry={() => void keeper.reload()}
         />
       )
     if (search.found !== null) return foundRows(search.found)
     if (list.chats.length === 0)
-      return <EmptyState fill={false} icon="list" title={text('chat.past.empty')} />
+      return notShown > 0 ? null : (
+        <EmptyState fill={false} icon="list" title={text('chat.past.empty')} />
+      )
     return groupChats(list.chats.slice(0, drawn), words.nowMs).map(({ day, chats: of }) => (
       <Section key={day} testID={`chat-past-${day}`} title={text(`chat.past.${day}`)}>
         {of.map((chat, index) => row(chat, index, null))}
       </Section>
     ))
   }
+  const notices = (): React.JSX.Element => (
+    <>
+      {full ? (
+        <ListNotice
+          testID="chat-past-full"
+          title={text('chat.past.full.title')}
+          message={text('chat.past.full.message')}
+          action={makeRoom()}
+        />
+      ) : null}
+      {unreadable > 0 ? (
+        <ListNotice
+          testID="chat-past-unreadable"
+          title={text('chat.past.unreadable', { count: unreadable })}
+          message={text('chat.past.unreadable.message')}
+          action={null}
+        />
+      ) : null}
+      {unread > 0 ? (
+        <ListNotice
+          testID="chat-past-unread"
+          title={text('chat.past.unread', { count: unread })}
+          message={text('chat.past.unread.message')}
+          action={{ label: text('chat.retry'), onPress: () => void reload() }}
+        />
+      ) : null}
+    </>
+  )
   const total = search.found?.length ?? chats.length
   const full = list.phase === 'ready' && list.full
 
@@ -201,6 +241,10 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
                     overflow: true,
                     onPress: choose,
                   },
+                ]),
+            ...(chats.length + notShown === 0
+              ? []
+              : [
                   {
                     id: 'delete-all',
                     icon: 'trash',
@@ -239,7 +283,7 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          {full && chosen === null ? <FullNotice onChoose={choose} /> : null}
+          {chosen === null ? notices() : null}
           {chosen === null && chats.length > 0 ? (
             <SearchField
               testID="chat-past-search"

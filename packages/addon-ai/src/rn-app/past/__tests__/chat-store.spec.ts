@@ -95,6 +95,25 @@ describe('the app closed in the middle', () => {
     expect(chats).toMatchObject([{ messages: 2, updatedAt: T0 + 101 }])
   })
 
+  it.each([
+    ['once', ['Cane']],
+    ['twice, back to the size the index knows', ['Panetto', 'Cane']],
+  ])('after another name as long as the first, %s: the list has the new one', async (_n, names) => {
+    const files = new FakeFiles()
+    const { store } = open(files)
+    await store.save('a', chat('Pane'))
+    // The chats are written, the index is not any more.
+    const { write } = files
+    files.write = (name, text) =>
+      name === 'index.json'
+        ? Promise.resolve({ ok: false, reason: 'io-error', message: 'no' })
+        : write(name, text)
+    for (const name of names) await store.rename('a', name)
+    const later = open(files.reopened()).store
+    expect(await titles(later)).toEqual(['Cane'])
+    expect((await later.read('a'))?.title).toBe('Cane')
+  })
+
   it('a chat file that is gone leaves the list', async () => {
     const files = new FakeFiles()
     const { store } = open(files)
@@ -117,7 +136,7 @@ describe('a file that cannot be read', () => {
     expect(await titles(store)).toEqual(['Pane'])
     expect(troubles).toEqual([{ what: 'skipped', file: 'c-b.json', why }])
     await store.save('c', chat('Piante'))
-    expect(await store.remove(['a'])).toEqual(['a'])
+    expect(await store.remove(['a'])).toEqual({ gone: ['a'], all: true })
     const { store: last } = open(files)
     expect(await titles(last)).toEqual(['Pane'])
     expect(files.disk.get('c-b.json')).toBe(text)
@@ -146,6 +165,35 @@ describe('a file that cannot be read', () => {
     await ready(open(next).store)
     expect(next.reads).toBe(1)
     expect(next.written).toEqual([])
+  })
+
+  it('is counted: one that is damaged for good, one that was not read this time until it is', async () => {
+    const files = new FakeFiles()
+    await open(files).store.save('a', chat('Pane'))
+    await open(files, T0 + 100).store.save('b', chat('Piante'))
+    files.disk.set('c-c.json', '{')
+    files.disk.delete('index.json')
+    const { read } = files
+    files.read = (name) =>
+      name === 'c-b.json'
+        ? Promise.resolve({ ok: false, reason: 'io-error', message: 'no' })
+        : read(name)
+    const { store } = open(files)
+    expect(await ready(store)).toMatchObject({
+      chats: [{ title: 'Pane' }],
+      unreadable: 1,
+      unread: 1,
+    })
+    files.read = read
+    const { reads } = files
+    expect(await titles(store)).toEqual(['Piante', 'Pane'])
+    expect(await ready(store)).toMatchObject({ unreadable: 1, unread: 0 })
+    // Only what was not read is read again.
+    expect(files.reads).toBe(reads + 1)
+    const later = files.reopened()
+    await ready(open(later).store)
+    // The index, and the damaged one.
+    expect(later.reads).toBe(2)
   })
 
   it('a list that cannot be read is no empty list, and is read again when asked', async () => {
@@ -186,6 +234,9 @@ describe('no room', () => {
     expect(await store.save('a', chat('Pane', 'E poi?'))).toBe('full')
     expect((await ready(store)).full).toBe(true)
     files.refuses = null
+    // One that was never written makes no room.
+    expect(await store.remove(['c'])).toEqual({ gone: ['c'], all: true })
+    expect((await ready(store)).full).toBe(true)
     await store.remove(['b'])
     expect((await ready(store)).full).toBe(false)
     expect(await store.save('a', chat('Pane', 'E poi?'))).toBe('saved')
@@ -229,7 +280,7 @@ describe('deleting', () => {
     await store.save('a', chat('Pane'))
     const removing = store.remove(['a'])
     const late = store.save('a', chat('Pane', 'E poi?'))
-    expect(await removing).toEqual(['a'])
+    expect(await removing).toEqual({ gone: ['a'], all: true })
     expect(await late).toBe('closed')
     expect(files.chats()).toEqual([])
     expect(await titles(open(files).store)).toEqual([])
@@ -240,10 +291,10 @@ describe('deleting', () => {
     const { store } = open(files)
     await store.save('a', chat('Pane'))
     files.removeFails = true
-    expect(await store.remove(['a'])).toEqual([])
+    expect(await store.remove(['a'])).toEqual({ gone: [], all: false })
     expect(await titles(store)).toEqual(['Pane'])
     expect(await store.save('a', chat('Pane', 'E poi?'))).toBe('saved')
-    expect(await store.removeAll()).toBe(false)
+    expect(await store.removeAll()).toEqual({ gone: [], all: false })
   })
 
   it('all of them: also what this app cannot read', async () => {
@@ -253,7 +304,9 @@ describe('deleting', () => {
     files.disk.set('c-b.json', '{"v":2}')
     const { store: next } = open(files)
     await next.load()
-    expect(await next.removeAll()).toBe(true)
+    expect(next.list()).toMatchObject({ unreadable: 1 })
+    expect(await next.removeAll()).toEqual({ gone: ['a', 'b'], all: true })
     expect(files.chats()).toEqual([])
+    expect(next.list()).toMatchObject({ chats: [], unreadable: 0 })
   })
 })

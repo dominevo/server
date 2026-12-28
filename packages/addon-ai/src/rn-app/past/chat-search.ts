@@ -35,12 +35,25 @@ export interface FoundChat {
 const plainChar = (char: string): string =>
   char.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+/** As if each letter were folded alone, which most of them need not be. */
+const plainOf = (text: string): string =>
+  text.replace(/[\u0080-\u{10ffff}]/gu, plainChar).toLowerCase()
+const plainWords = (words: string): string => plainOf(words.replace(/\s+/g, ' ').trim())
+
+/** A line of a chat, folded once for every search. */
+export interface PlainLine {
+  readonly text: string
+  readonly plain: string
+}
+const plainLine = (text: string): PlainLine => ({ text, plain: plainOf(text) })
+
 /** The first place of `words` in `text`, or `null`. */
-export function findWords(text: string, words: string): Marked | null {
-  const wanted = Array.from(words.replace(/\s+/g, ' ').trim(), plainChar).join('')
-  if (wanted === '') return null
+export const findWords = (text: string, words: string): Marked | null =>
+  findPlain(plainLine(text), plainWords(words))
+
+function findPlain({ text, plain: whole }: PlainLine, wanted: string): Marked | null {
   // Most texts do not have them: looked at whole before each letter is given its place.
-  if (!Array.from(text, plainChar).join('').includes(wanted)) return null
+  if (wanted === '' || !whole.includes(wanted)) return null
   const places: number[] = []
   let plain = ''
   let at = 0
@@ -109,18 +122,23 @@ export const findTitles = (chats: readonly ChatSummary[], words: string): readon
 /** The lines of the chats read so far, for the next letters typed. */
 export interface TextReader {
   /** `null`: the chat cannot be read. */
-  readonly lines: (chat: ChatSummary) => Promise<readonly string[] | null>
+  readonly lines: (chat: ChatSummary) => Promise<readonly PlainLine[] | null>
+}
+
+interface KnownText {
+  readonly updatedAt: number
+  readonly lines: readonly PlainLine[]
 }
 
 export function createTextReader(read: (id: string) => Promise<PastChat | null>): TextReader {
-  const known = new Map<string, { readonly updatedAt: number; readonly lines: readonly string[] }>()
+  const known = new Map<string, KnownText>()
   return {
     lines: async ({ id, updatedAt }) => {
       const kept = known.get(id)
       if (kept?.updatedAt === updatedAt) return kept.lines
       const chat = await read(id)
       if (chat === null) return null
-      const lines = chat.exchanges.flatMap(readLines)
+      const lines = chat.exchanges.flatMap(readLines).map(plainLine)
       known.set(id, { updatedAt, lines })
       return lines
     },
@@ -136,18 +154,29 @@ export interface TextSearch {
   readonly onFound: (found: FoundChat) => void
 }
 
-/** `true`: every text was read; `false`: the older ones were left out. */
+/** The longest a search holds the app before letting it do what else it has to. */
+const TURN_MS = 8
+const nextTurn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+/** `true`: every text was read, or nobody waits any more; `false`: the older ones were left out. */
 export async function searchTexts(search: TextSearch): Promise<boolean> {
   const { chats, words, reader, wanted, onFound } = search
+  const plain = plainWords(words)
   let chars = 0
+  let turnAt = Date.now()
   for (const [index, chat] of chats.entries()) {
     if (index >= SEARCHED_CHATS || chars >= SEARCHED_CHARS) return false
+    if (Date.now() - turnAt >= TURN_MS) {
+      await nextTurn()
+      if (!wanted()) return true
+      turnAt = Date.now()
+    }
     const lines = await reader.lines(chat)
     if (!wanted()) return true
     if (lines === null) continue
-    chars += lines.reduce((sum, line) => sum + line.length, 0)
+    chars += lines.reduce((sum, line) => sum + line.text.length, 0)
     for (const line of lines) {
-      const found = findWords(line, words)
+      const found = findPlain(line, plain)
       if (found === null) continue
       onFound({ chat, title: null, passage: passageOf(found) })
       break

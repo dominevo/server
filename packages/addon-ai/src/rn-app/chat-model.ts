@@ -81,7 +81,7 @@ export type CardState =
 export interface Exchange {
   readonly id: number
   readonly question: string
-  /** Epoch ms. */
+  /** Epoch ms; of the last time, when it was asked again: what was looked at in the home is of then. */
   readonly askedAt: number
   readonly answer: Answer
   /** The run its answer came from, or comes from. */
@@ -370,6 +370,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
       const replaced = answerText(last.answer) === '' ? null : last
       const asked: Exchange = {
         ...last,
+        askedAt: event.now,
         answer: { phase: 'waiting', since: event.now },
         runId: state.nextId,
         looks: [],

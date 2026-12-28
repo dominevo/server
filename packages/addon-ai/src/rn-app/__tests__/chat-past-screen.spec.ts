@@ -76,6 +76,20 @@ describe('the chat', () => {
     expect(words('chat-past-kept')).toBe('Le chat restano su questo dispositivo e nel suo backup.')
   })
 
+  it('the app closed while an answer is written: what was asked is there, stopped', async () => {
+    await mount()
+    await ask('Pane?')
+    // As the phone has it at that moment: nothing more is written.
+    const left = files().reopened()
+    view.unmount()
+    host.files = () => left
+    await mount()
+    await press('action-list')
+    await press('chat-past-open')
+    expect(words('chat-scroll')).toContain('Pane?')
+    expect(view.getByTestId('chat-stopped')).toBeTruthy()
+  })
+
   it('left while an answer is written: it is there, stopped', async () => {
     await mount()
     await ask('Pane?')
@@ -106,13 +120,14 @@ describe('the chat', () => {
     await ask('Piante?')
     host.sure = false
     await press('action-list')
-    await press('chat-past-open')
+    // The first is the one on the screen.
+    await press('chat-past-open', 1)
     expect(host.questions.at(-1)).toMatchObject({
       message: 'La risposta in corso si ferma. Questa chat resta fra le tue chat.',
     })
     expect(host.engine.runs.at(-1)?.cancelled).toBe(false)
     host.sure = true
-    await press('chat-past-open')
+    await press('chat-past-open', 1)
     expect(words('chat-scroll')).toContain('Tre ore.')
     expect(files().chats()).toHaveLength(2)
   })
@@ -253,6 +268,34 @@ describe('the list', () => {
     expect(files().chats()).toEqual([])
   })
 
+  it('all deleted while an answer is written: it goes on, and is of no chat until gone on with', async () => {
+    await mount()
+    await ask('Pane?')
+    await press('action-list')
+    await press('action-delete-all')
+    host.engine.finish('Tre ore.')
+    await lands()
+    expect(words('chat-past-scroll')).toContain('Non hai ancora nessuna chat')
+    await press('action-back')
+    expect(words('chat-scroll')).toContain('Tre ore.')
+    expect(view.queryByTestId('chat-notice')).toBeNull()
+    expect(files().chats()).toEqual([])
+    await talk('E poi?', 'Cuoci.')
+    expect(files().chats()).toHaveLength(1)
+  })
+
+  it('a deleted chat left with its answer on the way: it is not said that it stays', async () => {
+    await mount()
+    await ask('Pane?')
+    await press('action-list')
+    await press('action-delete-all')
+    await press('action-new')
+    expect(host.questions.at(-1)).toMatchObject({
+      message: 'La risposta in corso si ferma e questa chat non viene conservata.',
+    })
+    expect(files().chats()).toEqual([])
+  })
+
   it('that cannot be read says so, and is read again', async () => {
     files().listFails = true
     await mount()
@@ -261,6 +304,70 @@ describe('the list', () => {
     files().listFails = false
     await press('chat-past-retry')
     expect(words('chat-past-scroll')).toContain('Non hai ancora nessuna chat')
+  })
+
+  it('that is read at last has the chat on the screen, which could not be saved until then', async () => {
+    files().listFails = true
+    await mount()
+    await talk('Pane?', 'Tre ore.')
+    expect(words('chat-notice')).toContain('Questa chat non è salvata')
+    files().listFails = false
+    await press('action-list')
+    expect(titles()).toEqual(['Pane?'])
+    await press('action-back')
+    expect(view.queryByTestId('chat-notice')).toBeNull()
+  })
+
+  it('chats that cannot be read are counted, and go with all of them', async () => {
+    await two()
+    files().disk.set('c-x.json', '{')
+    await again()
+    await press('action-list')
+    expect(words('chat-past-unreadable')).toContain('1 chat non si può leggere')
+    expect(titles()).toEqual(TITLES)
+    await press('action-delete-all')
+    expect(host.questions.at(-1)).toMatchObject({
+      message: 'Non si possono recuperare. È compresa 1 chat che non si può leggere.',
+    })
+    expect(files().chats()).toEqual([])
+    expect(view.queryByTestId('chat-past-unreadable')).toBeNull()
+  })
+
+  it('none but some that cannot be read, on a full phone: it is not empty, and they can be deleted', async () => {
+    files().disk.set('c-x.json', '{')
+    files().disk.set('c-y.json', '{"v":2}')
+    files().filler = MAX_TOTAL
+    await mount()
+    await press('action-list')
+    expect(words('chat-past-scroll')).not.toContain('Non hai ancora nessuna chat')
+    expect(words('chat-past-unreadable')).toContain('2 chat non si possono leggere')
+    expect(view.queryByTestId('action-choose')).toBeNull()
+    expect(view.getByTestId('action-delete-all')).toBeTruthy()
+    host.sure = false
+    await press('chat-past-full-action')
+    expect(files().chats()).toHaveLength(2)
+    host.sure = true
+    await press('chat-past-full-action')
+    expect(files().chats()).toEqual([])
+    expect(words('chat-past-scroll')).toContain('Non hai ancora nessuna chat')
+  })
+
+  it('a chat that was only not read this time is not called damaged, and is read again', async () => {
+    await two()
+    files().disk.delete('index.json')
+    const { read } = files()
+    files().read = async () => ({ ok: false, reason: 'io-error', message: 'no' })
+    await again()
+    await press('action-list')
+    expect(view.queryByTestId('chat-past-unreadable')).toBeNull()
+    expect(words('chat-past-unread')).toContain('2 chat non sono state lette')
+    await press('chat-past-unread-action')
+    expect(host.notices).toEqual(['2 chat non sono state lette'])
+    expect(files().chats()).toHaveLength(2)
+    files().read = read
+    await press('chat-past-unread-action')
+    expect(titles()).toEqual(TITLES)
+    expect(view.queryByTestId('chat-past-unread')).toBeNull()
   })
 
   it('a chat that is damaged is left out, and the log has no word of any', async () => {
@@ -293,7 +400,7 @@ describe('no room', () => {
     await press('action-list')
     expect(words('chat-past-full')).toContain('Lo spazio per le chat è pieno')
     expect(all('chat-past-open')).toHaveLength(1)
-    await press('chat-past-full-choose')
+    await press('chat-past-full-action')
     expect(all('chat-past-pick')).toHaveLength(1)
   })
 })

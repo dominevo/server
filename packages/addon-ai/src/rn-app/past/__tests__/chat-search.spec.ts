@@ -10,6 +10,7 @@ import {
   readLines,
   SEARCHED_CHATS,
   searchTexts,
+  type TextReader,
 } from '../chat-search.js'
 import type { ChatSummary } from '../chat-store.js'
 import { chatAsText, chatDetail, dayOf, groupChats } from '../chat-words.js'
@@ -43,6 +44,8 @@ describe('the words looked for', () => {
     ['🍞 pane', 'PANE', 'pane'],
     ['pane  e', ' pane ', 'pane'],
     ['Straße', 'strasse', null],
+    ['ΟΔΟΣ', 'οδοσ', 'ΟΔΟΣ'],
+    ['İstanbul è', 'istanbul e', 'İstanbul è'],
     ['pane', '   ', null],
     ['pane', 'pasta', null],
     ['a.b', '.', '.'],
@@ -76,7 +79,7 @@ describe('a search', () => {
     const reader = createTextReader(async (id) => {
       asked.push(id)
       if (id === 'broken') return null
-      const exchanges = [said('Ricetta', id === 'pane' ? 'Fai *lievitare*.' : 'Niente.')]
+      const exchanges = [said('Ricetta', id === 'pane' ? 'Fai *lievitare*.' : 'Perché no.')]
       return { title: id, createdAt: T0, updatedAt: T0, model: null, exchanges }
     })
     const search = { chats, words, reader, wanted, onFound: (one: FoundChat) => found.push(one) }
@@ -106,10 +109,34 @@ describe('a search', () => {
     expect(found).toEqual([])
   })
 
-  it('reads a text once for the next letters typed', async () => {
-    const { asked, search } = await run([summary('pane')], 'l')
-    await searchTexts({ ...search, words: 'lievit' })
-    expect(asked).toEqual(['pane'])
+  it('reads and folds a text once for the next letters typed', async () => {
+    const { asked, search } = await run([summary('altro')], 'l')
+    const folded = vi.spyOn(String.prototype, 'normalize')
+    await searchTexts({ ...search, words: 'liev' })
+    expect(asked).toEqual(['altro'])
+    expect(folded).not.toHaveBeenCalled()
+    folded.mockRestore()
+  })
+
+  it('lets the app go on between the chats, those read before included, and stops when it is told to', async () => {
+    const chats = Array.from({ length: 20 }, (_, index) => summary(`c${index}`))
+    const { search } = await run(chats, 'x')
+    let clock = 0
+    // Every look at the clock finds that much has passed.
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000))
+    let looked = 0
+    let wanted = true
+    const reader: TextReader = {
+      lines: (chat) => {
+        looked += 1
+        if (looked === 2) setTimeout(() => (wanted = false), 0)
+        return search.reader.lines(chat)
+      },
+    }
+    await searchTexts({ ...search, reader, wanted: () => wanted })
+    now.mockRestore()
+    expect(wanted).toBe(false)
+    expect(looked).toBe(2)
   })
 
   it('finds a title by itself', () => {

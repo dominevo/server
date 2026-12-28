@@ -1,6 +1,6 @@
 /** What of a chat is written on the phone, and what is made of a file that is read. */
 import { describe, expect, it } from 'vitest'
-import type { CardState, Exchange } from '../../chat-model.js'
+import { type CardState, EMPTY_CHAT, type Exchange, reduceChat } from '../../chat-model.js'
 import type { HomeProposal } from '../../home-looks.js'
 import {
   type PastChat,
@@ -24,6 +24,7 @@ const again = (exchange: Exchange) => {
   if (!read.ok) throw new Error(read.why)
   return read.chat.exchanges[0]
 }
+const reach = 'hub-local'
 const PROPOSED: HomeProposal = {
   kind: 'change',
   token: 'secret-token',
@@ -97,6 +98,27 @@ describe('written and read again', () => {
     expect(kept === undefined ? null : again({ ...live(''), ...kept })?.looks[0]?.block).toEqual(
       past,
     )
+  })
+
+  it('a picture of an answer asked again is of the day it was asked again', () => {
+    const nextDay = new Date(2026, 11, 29, 9, 0).getTime()
+    const ask = reduceChat({ ...EMPTY_CHAT, draft: 'giardino' }, { type: 'sent', now: T0, reach })
+    const again = reduceChat(reduceChat(ask, { type: 'stopped' }), {
+      type: 'redone',
+      now: nextDay,
+      reach,
+    })
+    const camera = { deviceId: 7, name: 'Giardino', picture: 'now' as const, why: null }
+    const cameras = [{ ...camera, takenAt: '08:59' }]
+    const { exchanges } = reduceChat(again, {
+      type: 'looked',
+      runId: again.run?.id ?? 0,
+      now: nextDay,
+      looks: [look({ block: { type: 'pictures', cameras } })],
+    })
+    expect(exchanges.map((one) => pastExchange(one).looks[0]?.block)).toEqual([
+      { type: 'past-pictures', cameras: [{ ...camera, takenAt: '2026-12-29 08:59' }] },
+    ])
   })
 
   it('an answer half written is a stopped one, and what was still being looked at is left out', () => {

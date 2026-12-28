@@ -66,6 +66,13 @@ export function usePastPage(session: ChatSession, past: Past, onOpened: () => vo
     }
   }
 
+  const leaveMessage = (): string =>
+    text(
+      kept === null || kept.keeper.deleted()
+        ? 'chat.newConfirm.message'
+        : 'chat.past.newConfirm.message',
+    )
+
   const renew = async (): Promise<void> => {
     if (kept === null && session.state().run === null) {
       session.renew()
@@ -75,7 +82,7 @@ export function usePastPage(session: ChatSession, past: Past, onOpened: () => vo
       const { chatId } = session.state()
       const sure = await mayLeave({
         title: text('chat.newConfirm.title'),
-        message: text(kept === null ? 'chat.newConfirm.message' : 'chat.past.newConfirm.message'),
+        message: leaveMessage(),
         confirmLabel: text('chat.newConfirm.confirm'),
       })
       // Meanwhile the chat may have gone with its person.
@@ -101,7 +108,7 @@ export function usePastPage(session: ChatSession, past: Past, onOpened: () => vo
       }
       const sure = await mayLeave({
         title: text('chat.past.openConfirm.title'),
-        message: text('chat.past.newConfirm.message'),
+        message: leaveMessage(),
         confirmLabel: text('chat.past.openConfirm.confirm'),
       })
       if (!sure || session.state().chatId !== chatId) return
@@ -113,8 +120,8 @@ export function usePastPage(session: ChatSession, past: Past, onOpened: () => vo
   const show = (): void => {
     if (kept === null) return
     setListed(kept.store)
-    // Again, if it could not be read.
-    void kept.store.load()
+    // Again, if it could not all be read.
+    void kept.keeper.reload()
   }
   return {
     problem,

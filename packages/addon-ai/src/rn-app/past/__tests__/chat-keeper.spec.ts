@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { FakeEngine } from '../../__tests__/host-stubs/fake-engine.js'
 import { FakeFiles, MAX_TOTAL } from '../../__tests__/host-stubs/fake-files.js'
-import { answerText } from '../../chat-model.js'
+import { type AnswerEnd, answerText } from '../../chat-model.js'
 import { type ChatSession, createChatSession } from '../../chat-session.js'
 import { type ChatKeeper, createChatKeeper } from '../chat-keeper.js'
-import { type ChatStore, createChatStore } from '../chat-store.js'
+import { type ChatStore, createChatStore, type Removal } from '../chat-store.js'
 import { T0 } from './fixtures.js'
 
 let engine: FakeEngine
@@ -38,6 +38,20 @@ const kept = async (of: FakeFiles = files): Promise<string[][]> => {
     (chat?.exchanges ?? []).flatMap(({ question, answer }) => [question, answerText(answer)]),
   )
 }
+const shown = (): string[][] => {
+  const words = session
+    .state()
+    .exchanges.flatMap(({ question, answer }) => [question, answerText(answer)])
+  return words.length === 0 ? [] : [words]
+}
+const written = (name: string): number => files.written.filter((one) => one === name).length
+const firstEnd = async (): Promise<AnswerEnd | undefined> =>
+  (await storeOf(files).read('n1'))?.exchanges[0]?.answer.end
+const deleteAll = (): Promise<Removal> => {
+  const from = store
+  if (from === null) throw new Error('no store')
+  return keeper.deleting(from.removeAll)
+}
 
 beforeEach(() => {
   engine = new FakeEngine()
@@ -57,11 +71,21 @@ beforeEach(() => {
 })
 
 describe('the chat on the screen is saved', () => {
-  it('after each answer, in the same chat; never while one is being written', async () => {
+  it('when a question is sent and when its answer ends, in the same chat; at no piece of text', async () => {
     await ask('Pane?')
-    expect(await kept()).toEqual([])
+    // The app may be closed from here on: what was asked is there, as a stopped one.
+    expect(await kept()).toEqual([['Pane?', '']])
+    expect(await firstEnd()).toEqual({ kind: 'stopped' })
+    const saves = written('c-n1.json')
+    expect(saves).toBe(1)
+    engine.write('Tre')
+    engine.write('Tre ore')
+    await turn()
+    expect(written('c-n1.json')).toBe(saves)
     engine.finish('Tre ore.')
     expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
+    expect(await firstEnd()).toMatchObject({ kind: 'done' })
+    expect(written('c-n1.json')).toBe(saves + 1)
     await talk('E poi?', 'Cuoci.')
     expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
     expect(keeper.current()).toBe('n1')
@@ -73,6 +97,26 @@ describe('the chat on the screen is saved', () => {
     session.leave()
     expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', '']])
     expect(session.state().exchanges).toEqual([])
+  })
+
+  it('an answer asked again does not take the one before from the disk until it comes', async () => {
+    await talk('Pane?', 'Tre ore.')
+    session.redo()
+    await turn()
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
+    engine.finish('Due ore.')
+    expect(await kept()).toEqual([['Pane?', 'Due ore.']])
+  })
+
+  it('a question no engine took is back in the field, and not among the chats', async () => {
+    await ask('Pane?')
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    expect(await kept()).toEqual([])
+    expect(session.state().draft).toBe('Pane?')
+    await talk('Pane?', 'Tre ore.')
+    await ask('E poi?')
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
   })
 
   it('another one begins another file', async () => {
@@ -119,6 +163,26 @@ describe('a save that fails', () => {
     expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
   })
 
+  it('is said when the question is sent, and not of a chat emptied since', async () => {
+    files.filler = MAX_TOTAL
+    await ask('Pane?')
+    expect(keeper.problem()).toBe('full')
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    await turn()
+    expect(keeper.problem()).toBeNull()
+  })
+
+  it('because the list could not be read is made good when the list is', async () => {
+    files.listFails = true
+    await talk('Pane?', 'Tre ore.')
+    expect(keeper.problem()).toBe('failed')
+    files.listFails = false
+    await keeper.reload()
+    await keeper.settled()
+    expect(keeper.problem()).toBeNull()
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
+  })
+
   it('says nothing of the next chat', async () => {
     let open = (): void => undefined
     files.gate = new Promise((resolve) => (open = resolve))
@@ -149,26 +213,84 @@ describe('what must not be written', () => {
     expect(files.written).toHaveLength(written)
   })
 
-  it('the open chat after it was deleted, an answer still being written included', async () => {
+  it('the open chat after it was deleted: the screen is emptied', async () => {
     await talk('Pane?', 'Tre ore.')
-    await ask('E poi?')
-    await store?.remove(['n1'])
-    keeper.drop()
+    await deleteAll()
     expect(await kept()).toEqual([])
     expect(session.state().exchanges).toEqual([])
     await talk('Piante?', 'Felci.')
     expect(await kept()).toEqual([['Piante?', 'Felci.']])
   })
 
+  it.each([
+    ['goes on after it', false],
+    ['ends during it', true],
+  ])('one deleted while its answer is written, which %s: that stays on the screen alone', async (_name, during) => {
+    await ask('Pane?')
+    const deleting = deleteAll()
+    if (during) engine.finish('Tre ore.')
+    await deleting
+    if (!during) engine.finish('Tre ore.')
+    await turn()
+    expect(shown()).toEqual([['Pane?', 'Tre ore.']])
+    expect(files.chats()).toEqual([])
+    expect(keeper.deleted()).toBe(true)
+    expect(keeper.problem()).toBeNull()
+    // Left like this it is gone; the person goes on with it, so it is one of theirs again.
+    await talk('E poi?', 'Cuoci.')
+    expect(keeper.deleted()).toBe(false)
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
+    expect(files.chats()).toEqual(['c-n2.json'])
+  })
+
+  it('one gone on with while it is being deleted is a new chat', async () => {
+    await talk('Pane?', 'Tre ore.')
+    let open = (): void => undefined
+    files.gate = new Promise((resolve) => (open = resolve))
+    const deleting = deleteAll()
+    await ask('E poi?')
+    open()
+    await deleting
+    engine.finish('Cuoci.')
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
+    expect(files.chats()).toEqual(['c-n2.json'])
+  })
+
+  it('one deleted while its answer is written, and then left', async () => {
+    await ask('Pane?')
+    await deleteAll()
+    session.renew()
+    await turn()
+    expect(files.chats()).toEqual([])
+  })
+
+  it.each([
+    ['ended', true],
+    ['still being written', false],
+  ])('a deletion of all does not take a chat that had no room, its answer %s: it is saved now', async (_name, ended) => {
+    files.disk.set('c-old.json', 'x'.repeat(MAX_TOTAL))
+    await ask('Pane?')
+    if (ended) engine.finish('Tre ore.')
+    await turn()
+    expect(keeper.problem()).toBe('full')
+    await deleteAll()
+    await keeper.settled()
+    expect(shown()).toEqual([['Pane?', ended ? 'Tre ore.' : '']])
+    expect(keeper.problem()).toBeNull()
+    expect(await kept()).toEqual([['Pane?', ended ? 'Tre ore.' : '']])
+    if (!ended) engine.finish('Tre ore.')
+    expect(await kept()).toEqual([['Pane?', 'Tre ore.']])
+  })
+
   it('a deletion that fails leaves the open chat saved, with what was said meanwhile', async () => {
     await talk('Pane?', 'Tre ore.')
     await ask('E poi?')
     files.removeFails = true
-    const removing = store?.remove(['n1'])
+    const removing = deleteAll()
     engine.finish('Cuoci.')
-    expect(await removing).toEqual([])
+    expect(await removing).toEqual({ gone: [], all: false })
     await turn()
-    keeper.retry()
+    expect(shown()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
     expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
   })
 })

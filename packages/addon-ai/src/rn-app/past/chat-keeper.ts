@@ -1,6 +1,7 @@
 /**
- * chat-keeper — writes down the conversation on the screen (planning#1665). It listens to the session and saves after
- * each ended answer, after what is known of it changes, and when a chat is left with an answer half written.
+ * chat-keeper — writes down the conversation on the screen (planning#1665). It listens to the session and saves when a
+ * question is sent, when its answer ends, and after what is known of an ended one changes. A question is written with
+ * its answer as a stopped one: the app may be closed before it ends, and then that is what it is.
  *
  * What it holds belongs to one chat. `forget` is for the conversation of a person who is gone: it is emptied and nothing
  * of it is written, whoever the store belongs to by now.
@@ -8,21 +9,28 @@
 import { type ChatState, type Exchange, reduceChat } from '../chat-model.js'
 import type { ChatSession } from '../chat-session.js'
 import { type PastChat, pastExchange } from './chat-format.js'
-import type { ChatStore, SaveProblem } from './chat-store.js'
+import type { ChatStore, Removal, SaveProblem } from './chat-store.js'
 
 export interface ChatKeeper {
   /** Why the chat on the screen is not saved as it is; `null` = it is, or there is nothing to save. */
   readonly problem: () => SaveProblem | null
   readonly subscribe: (listener: () => void) => () => void
-  /** The id of the chat on the screen; `null` = it was never saved. */
+  /** What the chat on the screen is called in the store, also while no save of it went well; `null` = no save was asked. */
   readonly current: () => string | null
+  /** The chat on the screen was deleted while its answer was being written: nothing of it is kept until it goes on. */
+  readonly deleted: () => boolean
   readonly open: (id: string, chat: PastChat) => void
   /** Saves what is not saved yet: a store is there now, or has room again. */
   readonly retry: () => void
+  /** Reads the list again, if it could not all be read, and saves what waited for it. */
+  readonly reload: () => Promise<void>
   /** Every save asked for so far has ended. */
   readonly settled: () => Promise<void>
-  /** The chat on the screen was deleted: it is emptied, and not written again. */
-  readonly drop: () => void
+  /**
+   * Runs a deletion. The chat on the screen goes with its file, unless its answer is being written: that one stays, and
+   * is written again, as a new chat, only when the person goes on with it. One that had no file is saved, if it can be.
+   */
+  readonly deleting: (removing: () => Promise<Removal>) => Promise<Removal>
   readonly forget: () => void
 }
 
@@ -41,7 +49,10 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
   let id: string | null = null
   /** As they were given to the store, or came from it. */
   let given: readonly Exchange[] = last.exchanges
+  /** The run whose question was given to it. */
+  let begun: number | null = null
   let problem: SaveProblem | null = null
+  let deleted = false
   let muted = false
   let used: ChatStore | null = null
   let pending: Promise<unknown> = Promise.resolve()
@@ -52,42 +63,58 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     problem = next
     for (const listener of [...listeners]) listener()
   }
+  const wait = (task: Promise<unknown>): void => {
+    pending = Promise.allSettled([pending, task])
+  }
 
-  const put = ({ chatId, exchanges }: ChatState): void => {
-    const to = store()
-    if (to === null || exchanges.length === 0) return
+  const put = (to: ChatStore, exchanges: readonly Exchange[]): void => {
     used = to
     const chat = id ?? newId()
     id = chat
-    given = exchanges
-    const saving = to.save(chat, { exchanges: exchanges.map(pastExchange) }).then((result) => {
-      // Of a chat left meanwhile there is nothing to say here.
-      if (session.state().chatId !== chatId) return
-      if (result === 'closed') {
-        // Barred by a deletion: if that fails, the next `retry` has it written.
-        if (given === exchanges) given = []
-        return
-      }
-      setProblem(result === 'saved' ? null : result)
-    })
-    pending = Promise.allSettled([pending, saving])
+    wait(
+      to.save(chat, { exchanges: exchanges.map(pastExchange) }).then((result) => {
+        // Of a chat left or deleted meanwhile there is nothing to say here.
+        if (id === chat && result !== 'closed') setProblem(result === 'saved' ? null : result)
+      }),
+    )
+  }
+  /** Its only question is back in the field: there is no chat any more. */
+  const discard = (to: ChatStore): void => {
+    if (id !== null) wait(to.remove([id]))
+    id = null
+    setProblem(null)
   }
 
-  const check = (force: boolean): void => {
-    if (last.run !== null || (!force && same(last.exchanges, given))) return
-    put(last)
+  const keep = (state: ChatState, force: boolean): void => {
+    const to = store()
+    if (to === null || deleted) return
+    const { run } = state
+    if (run !== null && run.id === begun && !force) return
+    begun = run?.id ?? null
+    // As it is if the app is closed now: an answer asked again has not lost the one before.
+    const { exchanges } = reduceChat(state, { type: 'stopped' })
+    if (!force && same(exchanges, given)) return
+    given = exchanges
+    if (exchanges.length === 0) discard(to)
+    else put(to, exchanges)
   }
+  const lastAsked = (): number | undefined => last.exchanges.at(-1)?.runId
+  const retry = (): void => keep(last, problem !== null)
 
   session.subscribe(() => {
     const before = last
     last = session.state()
     if (before.chatId === last.chatId) {
-      check(false)
+      // The person goes on with it.
+      if (last.run !== null && last.run.id !== before.run?.id) deleted = false
+      keep(last, false)
       return
     }
-    if (before.run !== null && !muted) put(reduceChat(before, { type: 'stopped' }))
+    if (before.run !== null && !muted) keep(reduceChat(before, { type: 'stopped' }), false)
     id = null
     given = last.exchanges
+    begun = null
+    deleted = false
     setProblem(null)
   })
 
@@ -105,14 +132,38 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
       return () => void listeners.delete(listener)
     },
     current: () => id,
+    deleted: () => deleted,
     open: (chat, { exchanges }) => {
       session.open(exchanges)
       used = store()
       id = chat
     },
-    retry: () => check(problem !== null),
+    retry,
+    reload: async () => {
+      await store()?.load()
+      retry()
+    },
     settled: async () => void (await pending),
-    drop: () => empty(session.renew),
+    deleting: async (removing) => {
+      // An answer that ends meanwhile was not seen yet either.
+      const writing = last.run !== null
+      const asked = lastAsked()
+      const removal = await removing()
+      if (id === null || !removal.gone.includes(id)) {
+        retry()
+        return removal
+      }
+      const goneOn = lastAsked() !== asked
+      if (!writing && !goneOn) {
+        empty(session.renew)
+        return removal
+      }
+      id = null
+      setProblem(null)
+      if (goneOn) keep(last, true)
+      else deleted = true
+      return removal
+    },
     forget: () => {
       used?.close()
       empty(session.leave)

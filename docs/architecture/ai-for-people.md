@@ -347,14 +347,20 @@ taken the last one.
 **Past chats** are the app's, never the hub's. The Chat app keeps them on the phone
 in the kit's text files, which belong to one person on one hub
 (`src/rn-app/past/chat-store.ts`): one file per chat, plus an index that is made
-again from them whenever the two disagree. It keeps them only where the viewer
+again from them whenever the two disagree. The size of a file tells it: a chat is
+never written at the size the index holds for it. A question is saved when it is
+sent, with its answer as a stopped one, and again when the answer ends, so an app
+closed meanwhile loses only the answer. It keeps them only where the viewer
 says that it deletes an app's files with their person
 (`KIT_FILES_END_WITH_PERSON`); anywhere else, the web included, a chat ends when
 it is left. A kept chat holds words and the hub's figures of then: no picture, no
 consent and no token of a proposed change, so a card read again cannot be
 answered (`src/rn-app/past/chat-format.ts`). A file that cannot be read is
-skipped, logged by its name and left where it is, and nothing is deleted to make
-room. A chat that is opened again and gone on with sends its earlier turns to
+counted in the list, logged by its name and left where it is until the person
+deletes all the chats; one the phone only failed to give is read again when asked.
+Nothing is deleted to make room. Deleting a chat whose answer is being written does
+not stop the answer: it stays on the screen, and is saved again, as a new chat,
+only if the person goes on with it. A chat that is opened again and gone on with sends its earlier turns to
 whoever answers now, as any chat does.
 
 ## What a model may ask of the home
