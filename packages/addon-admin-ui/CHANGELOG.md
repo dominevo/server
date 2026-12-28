@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.199] - 2026-12-28
-
-### Changed
-
-- Rebuilt against updated dependencies.
 ### Changed
 
 - The condition of an automation or a script can be a value of a service, such as the chance of rain: choose the service, the value and what to compare it with
@@ -19,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The test of a notification rule shows how its condition on a service value reads now
 - The condition on a service value is offered on a rule that speaks only on a schedule, and the preview of the summary shows how it reads now
 - The conditions tab of a notification rule is named in the language of the page
+
+## [0.1.199] - 2026-12-28
+
+### Changed
+
+- Rebuilt against updated dependencies.
 
 ## [0.1.198] - 2026-12-28
 
