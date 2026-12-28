@@ -230,7 +230,8 @@ export function subscribableFromPeer(
         bootstrapWithRead: !structureKnown,
         updated: async (update: unknown) => {
           // Asked before anything is awaited: the subscription is established right after.
-          const origin = isEstablished(result) ? {} : { origin: 'read' as const }
+          const pushed = isEstablished(result)
+          const origin = pushed ? {} : { origin: 'read' as const }
           // The result is a one-shot stream: read it once, split by kind.
           const records = await materialiseUpdate(update)
           const reports = await collectAttributeReports(nodeId, records)
@@ -239,6 +240,8 @@ export function subscribableFromPeer(
           // reader reacting to the state change already finds the operation (planning#1234).
           for (const event of events) handlers.onEvent({ ...event, ...origin })
           for (const report of reports) handlers.onReport({ ...report, ...origin })
+          // A stream that broke off has thrown above: here the answer is complete.
+          if (!pushed) handlers.onAnswered?.(nodeId)
         },
       }
       result = await Promise.resolve(Reflect.apply(subscribe, interaction, [request]))

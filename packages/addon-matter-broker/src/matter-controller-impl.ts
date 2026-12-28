@@ -142,8 +142,10 @@ export class MatterJsController implements MatterController {
   /** One commissioning at a time: a second one would race the ghost cleanup. */
   #commissioning = false
   #lastStepPhase: CommissionPhase | null = null
-  /** Last emitted value per `node:endpoint:cluster:attribute` (change detection). */
-  readonly #lastValues: Map<string, unknown> = new Map()
+  /** Last emitted report per `node:endpoint:cluster:attribute` (change detection). */
+  readonly #lastReports: Map<string, MatterAttributeReport> = new Map()
+  /** Nodes whose priming report came in: what matter.js holds of them is theirs. */
+  readonly #answered: Set<string> = new Set()
 
   constructor(options: MatterJsControllerOptions, logger: IScopedLogger) {
     this.#options = options
@@ -155,6 +157,7 @@ export class MatterJsController implements MatterController {
       resolveDeviceId: options.resolveDeviceId ?? (() => null),
       onReport: (report) => this.#emitIfChanged(report),
       onEvent: (event) => this.#emitEvent(event),
+      onAnswered: (nodeId) => this.#confirmKept(nodeId),
       onPresence: (nodeId, online) => {
         options.onNodePresence?.(nodeId, online)
       },
@@ -193,7 +196,8 @@ export class MatterJsController implements MatterController {
     this.#detachMatterLogger = null
     const server = this.#server
     this.#server = null
-    this.#lastValues.clear()
+    this.#lastReports.clear()
+    this.#answered.clear()
     if (server === null) return
     try {
       await server.close()
@@ -722,7 +726,7 @@ export class MatterJsController implements MatterController {
             clusterId: attr.clusterId,
             attributeId: attr.attributeId,
             value: toTransportSafe(attr.value),
-            origin: 'read',
+            origin: this.#answered.has(view.id) ? 'read' : 'cache',
           }
           this.#emitIfChanged(report)
         }
@@ -730,12 +734,23 @@ export class MatterJsController implements MatterController {
     }
   }
 
+  /** The priming report is in: the kept values it left out are its own, unchanged. */
+  #confirmKept(nodeId: string): void {
+    this.#answered.add(nodeId)
+    const kept = [...this.#lastReports.values()].filter(
+      (report) => report.nodeId === nodeId && report.origin === 'cache',
+    )
+    for (const report of kept) this.#emitIfChanged({ ...report, origin: 'read' })
+  }
+
   #emitIfChanged(report: MatterAttributeReport): void {
     if (report.value === undefined || report.value === null) return
     const key = `${report.nodeId}:${report.endpointId}:${report.clusterId}:${report.attributeId}`
-    const prev = this.#lastValues.get(key)
-    if (prev !== undefined && shallowEqual(prev, report.value)) return
-    this.#lastValues.set(key, report.value)
+    const prev = this.#lastReports.get(key)
+    // The same value passes once more when the node confirms one that was only kept on disk.
+    const confirms = prev?.origin === 'cache' && report.origin !== 'cache'
+    if (prev !== undefined && !confirms && shallowEqual(prev.value, report.value)) return
+    this.#lastReports.set(key, report)
     for (const handler of this.#handlers) {
       try {
         handler(report)

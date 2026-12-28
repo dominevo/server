@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A value read again at a restart or a reconnection keeps its change time: a lock or contact already open for hours is no longer reported as just opened
+- A lock, contact or other sensor that changed while its connection was lost is reported when it is back, once
 
 ## [0.1.24] - 2026-12-28
 

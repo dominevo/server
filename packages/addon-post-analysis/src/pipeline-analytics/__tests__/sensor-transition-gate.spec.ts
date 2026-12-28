@@ -514,6 +514,82 @@ describe('SensorTransitionGate — a lock transitions on its state word', () => 
 })
 
 /**
+ * The slices `addon-matter-broker` writes, in the order it writes them. Its own
+ * `matter-change-stamp.spec.ts` proves the stamps; here is what the gate makes of them.
+ */
+describe('SensorTransitionGate — a Matter level read again', () => {
+  const OLD = STARTED_AT - 3_600_000
+  const BACK = STARTED_AT + 50_000
+  const DEVICE = 77
+  const shapes = [
+    { cap: 'lock-control', slice: (open: boolean) => ({ state: open ? 'unlocked' : 'locked' }) },
+    { cap: 'contact', slice: (open: boolean) => ({ entryOpen: open }) },
+  ]
+  const cases: readonly [string, readonly (readonly [boolean, number])[], number][] = [
+    [
+      'opened while the link was lost',
+      [
+        [false, 0],
+        [false, OLD],
+        [true, BACK],
+      ],
+      1,
+    ],
+    [
+      'a refresh read, then the push of the same value',
+      [
+        [false, OLD],
+        [true, BACK],
+        [true, BACK],
+      ],
+      1,
+    ],
+    [
+      'a restart over an open one',
+      [
+        [false, 0],
+        [true, OLD],
+      ],
+      0,
+    ],
+    [
+      'a kept value, then the same one read',
+      [
+        [true, 0],
+        [true, OLD],
+      ],
+      0,
+    ],
+    [
+      'a kept value, then a different one read',
+      [
+        [false, 0],
+        [true, KNOWN_BUT_OLD],
+      ],
+      0,
+    ],
+    [
+      'a link lost and back with the same value',
+      [
+        [true, OLD],
+        [true, OLD],
+      ],
+      0,
+    ],
+  ]
+  describe.each(shapes)('$cap', ({ cap, slice }) => {
+    it.each(cases)('%s', (_name, steps, events) => {
+      const g = gate()
+      const changed = steps.filter(
+        ([open, lastChangedAt]) =>
+          g.observe(DEVICE, cap, { ...slice(open), lastChangedAt }).changed,
+      )
+      expect(changed).toHaveLength(events)
+    })
+  })
+})
+
+/**
  * An appliance cycle (`running-state`, D-appliance-cycle): the level is the
  * `running` boolean. The slice also carries `lastFetchedAt`, which ticks on
  * every provider refresh, so the kernel mirror emits on a refresh that moved

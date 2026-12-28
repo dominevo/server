@@ -277,14 +277,14 @@ export class MatterEndpointBehavior {
       this.registerCap(cap)
       this.registeredCaps.add(cap)
     }
-    this.reportUnsub = matterNodes.onAttributeReport((brokerId, report) => {
-      this.applyReport(brokerId, report)
+    this.reportUnsub = matterNodes.onAttributeReport((brokerId, _report, entry) => {
+      this.applyReport(brokerId, entry, false)
     })
     // Reports recorded BEFORE this device existed (the controller's initial
     // read at subscribe) are not re-emitted when unchanged: replay the gateway
     // cache through the same decode path so no slice stays at its COLD seed.
     for (const cached of matterNodes.cachedAttributesOf(this.brokerId, this.nodeId)) {
-      this.applyReport(this.brokerId, cached.report, cached)
+      this.applyReport(this.brokerId, cached, true)
     }
     this.eventUnsub = matterNodes.onEvent((brokerId, event) => {
       this.applyEvent(brokerId, event)
@@ -350,11 +350,8 @@ export class MatterEndpointBehavior {
   }
 
   /** Decode a live report into the owning cap's runtime-state slice. */
-  private applyReport(
-    brokerId: string,
-    report: MatterAttributeReport,
-    cached?: CachedAttribute,
-  ): void {
+  private applyReport(brokerId: string, entry: CachedAttribute, replayed: boolean): void {
+    const { report } = entry
     if (brokerId !== this.brokerId) return
     if (report.nodeId !== this.nodeId) return
     const fromFoldedPowerSource =
@@ -362,14 +359,14 @@ export class MatterEndpointBehavior {
       report.endpointId === this.powerSourceEndpointId &&
       report.clusterId === MatterClusterId.PowerSource
     if (report.endpointId !== this.endpointId && !fromFoldedPowerSource) return
-    // A replayed cache entry is not news: it logs at debug, not on every restart.
-    const replay = cached !== undefined
+    // Neither a replayed entry nor a value kept on disk is news: it logs at debug, not on every restart.
+    const replay = replayed || !entry.confirmed
     const decoded = decodeMatterAttribute({
       clusterId: report.clusterId,
       attributeId: report.attributeId,
       value: report.value,
       booleanState: this.booleanState,
-      ...(cached !== undefined ? { at: cached.recordedAt } : {}),
+      at: entry.recordedAt,
     })
     if (decoded === null) return
     if (decoded.detail === 'pin-required' || decoded.detail === 'pin-not-required') {
@@ -405,22 +402,22 @@ export class MatterEndpointBehavior {
     if (report.attributeId === MatterAttributeId.LockState) {
       this.notFullyLockedActive = decoded.detail === 'not-fully-locked'
     }
-    this.trackJamAndDoor(report, decoded, replay)
+    if (entry.confirmed) this.trackJamAndDoor(report, decoded, replay)
     if (!this.registeredCaps.has(decoded.cap)) return
     if (Object.keys(decoded.patch).length === 0) return
     // A jam the alarm reported outlives a NotFullyLocked report (a half-engaged bolt).
     if (decoded.detail === 'not-fully-locked' && this.jamLatched) return
     if (decoded.detail === 'battery-percent') this.batteryPercentSeen = true
     if (decoded.detail === 'battery-level-only' && this.batteryPercentSeen) return
-    const pushedAt = report.origin === 'read' ? null : Date.now()
-    this.runtimeState.patchCapState(
-      CAP_SLICE_NAME[decoded.cap],
-      this.stamps.stamp(
-        decoded.cap,
-        decoded.patch,
-        cached !== undefined ? cached.changedAt : pushedAt,
-      ),
-    )
+    const patch = this.stamps.stamp(decoded.cap, decoded.patch, entry)
+    if (patch === null) {
+      this.ctx.logger.debug('Matter value kept on disk not applied: not confirmed by the node', {
+        tags: { deviceId: this.host.id },
+        meta: { nodeId: this.nodeId, cap: decoded.cap },
+      })
+      return
+    }
+    this.runtimeState.patchCapState(CAP_SLICE_NAME[decoded.cap], patch)
     this.endLockPresumption(decoded.cap, decoded.patch)
   }
 
@@ -465,7 +462,7 @@ export class MatterEndpointBehavior {
       refresh: async () => {
         if (!this.lockReadSeen) {
           for (const cached of matterNodes.cachedAttributesOf(this.brokerId, this.nodeId)) {
-            this.applyReport(this.brokerId, cached.report, cached)
+            this.applyReport(this.brokerId, cached, true)
           }
         }
         if (!this.lockReadSeen) {
@@ -617,15 +614,22 @@ export class MatterEndpointBehavior {
     this.jamLatched = true
     if (!this.registeredCaps.has('lock-control')) return
     const now = Date.now()
-    const replayedAt = event.timestampMs === null ? null : Math.min(event.timestampMs, now)
-    this.runtimeState.patchCapState(
-      CAP_SLICE_NAME['lock-control'],
-      this.stamps.stamp(
-        'lock-control',
-        { state: 'jammed', lastChangedAt: now },
-        event.origin === 'read' ? replayedAt : now,
-      ),
+    // Replayed before this process read the lock, it may be old; after, it happened since then.
+    const replayed =
+      event.origin === 'read' &&
+      !matterNodes.hasRead(this.brokerId, {
+        nodeId: this.nodeId,
+        endpointId: this.endpointId,
+        clusterId: MatterClusterId.DoorLock,
+        attributeId: MatterAttributeId.LockState,
+      })
+    const ownTime = event.timestampMs === null ? null : Math.min(event.timestampMs, now)
+    const patch = this.stamps.stamp(
+      'lock-control',
+      { state: 'jammed', lastChangedAt: now },
+      { changedAt: replayed ? ownTime : now, confirmed: true },
     )
+    if (patch !== null) this.runtimeState.patchCapState(CAP_SLICE_NAME['lock-control'], patch)
   }
 
   private emitFire(

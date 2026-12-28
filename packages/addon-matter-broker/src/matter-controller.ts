@@ -54,11 +54,12 @@ export interface MatterEndpointSnapshot {
 /** A single attribute report pushed from a commissioned node. */
 export interface MatterAttributeReport {
   /**
-   * `read`: the value was READ (the priming report of a subscription, a refresh, a value kept
-   * from before a restart), so it says what the value is and not that it changed. Absent: the
-   * node pushed it on a live subscription, because it changed.
+   * `read`: the node answered with it (the priming report of a subscription, a refresh), so it
+   * says what the value is and not that it changed. `cache`: matter.js kept it on disk from
+   * before this process and the node has not confirmed it yet. Absent: the node pushed it on a
+   * live subscription, because it changed.
    */
-  readonly origin?: 'read'
+  readonly origin?: 'read' | 'cache'
   readonly nodeId: string
   readonly endpointId: number
   readonly clusterId: number

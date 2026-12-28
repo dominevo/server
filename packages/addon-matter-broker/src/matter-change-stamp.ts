@@ -1,11 +1,16 @@
 import { isReadChangeStamp, levelChangeStamp } from '@dominevo/types'
 import type { MatterEndpointCap } from './matter-cluster-mapping.js'
+import type { CachedAttribute } from './matter-gateway.js'
 
 /**
  * The change stamp of the level caps this addon writes. A Matter attribute carries no change
- * time, so a value that was READ (the priming report of a subscription, a refresh, the values
- * matter.js kept) keeps the stamp of an equal value and otherwise has an unknown one; only a
- * value the node PUSHED is a change that happens now. The rule itself is `levelChangeStamp`.
+ * time. The first value this process READS keeps the stamp of an equal restored one and
+ * otherwise has an unknown one. A different value after that is a change this process saw, pushed
+ * or read: its moment lies between two readings, and the stamp is the later one, so the alarm
+ * hears it. The gateway decides which it is (`changedAt`); the rule itself is `levelChangeStamp`.
+ *
+ * What matter.js kept on disk is not a reading: it is shown with the placeholder stamp `0`, which
+ * no consumer takes for a state, until the node confirms or replaces it.
  */
 
 interface LevelFields {
@@ -50,14 +55,15 @@ export class MatterChangeStamps {
     this.restored.set(cap, slice)
   }
 
-  /** The patch with its change stamp decided. `changedAt` is `null` for a value merely read. */
+  /** The patch with its change stamp decided, or `null` when the slice must not take it. */
   stamp(
     cap: MatterEndpointCap,
     patch: Readonly<Record<string, unknown>>,
-    changedAt: number | null,
-  ): Readonly<Record<string, unknown>> {
+    { changedAt, confirmed }: Pick<CachedAttribute, 'changedAt' | 'confirmed'>,
+  ): Readonly<Record<string, unknown>> | null {
     const fields = LEVEL_FIELDS.get(cap)
     if (fields === undefined || !(fields.level in patch)) return patch
+    if (!confirmed) return this.unconfirmed(cap, patch, fields)
     const prior = this.takePrior(cap, fields)
     if (!(fields.stamp in patch)) return patch
     const { at } = levelChangeStamp({
@@ -66,6 +72,13 @@ export class MatterChangeStamps {
       changedAt,
     })
     return { ...patch, [fields.stamp]: at }
+  }
+
+  private unconfirmed(cap: MatterEndpointCap, patch: Slice, fields: LevelFields): Slice | null {
+    // Motion's stamp is the last rise, not a sign that the level was read: it has no placeholder.
+    if (fields.stamp !== 'lastChangedAt') return null
+    if (stampOf(this.sliceOf(cap), fields) !== 0) return null
+    return { ...patch, [fields.stamp]: 0 }
   }
 
   private takePrior(cap: MatterEndpointCap, fields: LevelFields): Slice | undefined {

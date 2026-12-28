@@ -2061,10 +2061,19 @@ alarm read: `0` is a placeholder (nobody read the device), `1` a value that was
 read but whose change nobody saw, anything else the instant of the change. A
 value read again at a restart or a reconnection keeps its change time. The rule
 is one function, `levelChangeStamp` (`@dominevo/types`), used by the Home
-Assistant, Homematic and Matter providers. A lock or cover word that changed
-while the device was unreachable and comes back stamped `1` is therefore a new
-state for an arm check and no event for the gate; a boolean cap that this
-process saw at rest still rises.
+Assistant, Homematic and Matter providers. A lock or cover word that comes back
+stamped `1` is a new state for an arm check and no event for the gate; a boolean
+cap that this process saw at rest still rises.
+
+In the Matter provider `1` is only for the FIRST value a process reads. Once the
+process has a value from the node, a different one is a change it saw, whether it
+was pushed or read back after a lost link or by a refresh: the stamp is the
+moment it was learned, so an opening while the link was down reaches the gate
+and the alarm, once. What matter.js kept on disk from before the process
+(`origin: 'cache'`) is no reading: it carries the placeholder `0` and is no base
+for a change until the priming report of the subscription replaces it, or
+confirms it by leaving it out (the node omits every cluster whose data version
+did not change).
 
 `services/sensor-transition-gate.ts` is the gate, and it calls
 `evaluateSensorEdge` — **the** edge predicate, already used by the recorder's

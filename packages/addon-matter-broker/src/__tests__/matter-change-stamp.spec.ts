@@ -1,7 +1,8 @@
 /**
  * WHEN a level cap changed, through the real decode path: node report -> gateway -> device slice.
  * A value read again at a restart or a reconnection keeps its change time; one whose change
- * nobody saw has none (`1`); only a change the node pushed is stamped with the clock.
+ * nobody saw has none (`1`); a change this process can bound (it had read another value before, or
+ * the node pushed it) is stamped with the clock. What matter.js kept on disk is not a reading.
  */
 import { DeviceType, type IScopedLogger } from '@dominevo/types'
 import { Lifetime, RetrySchedule, Seconds } from '@matter/general'
@@ -30,7 +31,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-type Origin = 'read' | undefined
+type Origin = 'read' | 'cache' | undefined
 
 function report(clusterId: number, attributeId: number, value: unknown, origin?: Origin): void {
   matterNodes.recordAttribute('b1', {
@@ -174,12 +175,43 @@ describe.each(CASES)('the change time of $cap', (c) => {
     expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: UNKNOWN })
   })
 
-  it('a value that changed while nobody listened is known, with an unknown change time', async () => {
-    const fx = await endpoint()
-    live(c.otherRaw)
-    vi.setSystemTime(LATER)
+  it('a value that differs from the restored one at the first read has an unknown change time', async () => {
+    const other = await endpoint()
+    read(c.otherRaw)
+    const restored = { ...(await statusOf(other, c.cap)), [stamp]: HOURS_AGO }
+    matterNodes.clear()
+    const fx = await activeEndpoint({
+      type: DeviceType.Switch,
+      capabilities: [c.cap],
+      deviceTypeIds: c.deviceTypeIds ?? [],
+      restored: { [c.cap]: restored },
+    })
     read(c.raw)
     expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: UNKNOWN })
+  })
+
+  it('a value read different from one this process already read changed now; the push after it keeps the time', async () => {
+    const fx = await endpoint()
+    read(c.otherRaw)
+    vi.setSystemTime(LATER)
+    read(c.raw)
+    expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: LATER })
+    vi.setSystemTime(LATER + 1_000)
+    live(c.raw)
+    expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: LATER })
+  })
+
+  it.each([
+    'same',
+    'other',
+  ])('a value kept on disk (%s) is no reading and no base for a change', async (kept) => {
+    const fx = await endpoint(HOURS_AGO)
+    report(c.clusterId, c.attributeId, kept === 'same' ? c.raw : c.otherRaw, 'cache')
+    const before = await statusOf(fx, c.cap)
+    if (stamp === 'lastChangedAt') expect(before[stamp]).toBe(0)
+    else expect(before).toMatchObject({ detected: false, [stamp]: HOURS_AGO })
+    read(c.raw)
+    expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: HOURS_AGO })
   })
 
   it('a change pushed right after the read is stamped now, and a repeat keeps it', async () => {
@@ -251,7 +283,7 @@ describe('several attributes of one cap: the stamp follows the level', () => {
 })
 
 describe('a jam told by an event', () => {
-  const jam = (origin: Origin, timestampMs: number | null): MatterEventReport => ({
+  const jam = (origin: 'read' | undefined, timestampMs: number | null): MatterEventReport => ({
     nodeId: '1',
     endpointId: 1,
     clusterId: LOCK,
@@ -266,15 +298,31 @@ describe('a jam told by an event', () => {
     ['pushed', undefined, null, NOW],
     ['read back, with its own time', 'read', NOW - 5_000, NOW - 5_000],
     ['read back, with no time', 'read', null, UNKNOWN],
-  ] as const)('%s', async (_name, origin, timestampMs, expected) => {
+  ] as const)('%s, before the first reading', async (_name, origin, timestampMs, expected) => {
     const fx = await activeEndpoint({ type: DeviceType.Lock, capabilities: ['lock-control'] })
-    report(LOCK, LOCK_STATE, 1, 'read')
+    report(LOCK, LOCK_STATE, 1, 'cache')
     matterNodes.recordEvent('b1', jam(origin, timestampMs))
     expect(await statusOf(fx, 'lock-control')).toMatchObject({
       state: 'jammed',
       lastChangedAt: expected,
     })
   })
+})
+
+it('a jam read back after a lost link, on a lock already read, happened now', async () => {
+  const fx = await activeEndpoint({ type: DeviceType.Lock, capabilities: ['lock-control'] })
+  report(LOCK, LOCK_STATE, 1, 'read')
+  matterNodes.recordEvent('b1', {
+    nodeId: '1',
+    endpointId: 1,
+    clusterId: LOCK,
+    eventId: DoorLockEventId.DoorLockAlarm,
+    eventNumber: null,
+    timestampMs: null,
+    value: { alarmCode: 0 },
+    origin: 'read',
+  })
+  expect(await statusOf(fx, 'lock-control')).toMatchObject({ state: 'jammed', lastChangedAt: NOW })
 })
 
 const lockValue = (value: number): unknown[] => [
@@ -319,7 +367,7 @@ function createSilentLogger(): IScopedLogger {
 }
 
 /** The library's own sustained subscription over a scripted node. */
-function scriptedNode(): {
+function scriptedNode(kept?: number): {
   readonly peer: Record<string, unknown>
   holds: number
   readonly push: (value: number) => Promise<void>
@@ -328,9 +376,39 @@ function scriptedNode(): {
 } {
   let current: { updated?: (d: never) => unknown; closed?: () => void } | null = null
   let established = 0
+  /** What the library's store holds; an unchanged cluster is left out of an answer. */
+  let store = kept
+  const answer = (): unknown[] => {
+    const unchanged = store === node.holds
+    store = node.holds
+    return unchanged ? [] : lockValue(node.holds)
+  }
+  /** An answer takes a moment: the controller reports the kept values before it. */
+  async function* answerOverTheLink(): AsyncGenerator<unknown> {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    yield* answer()
+  }
+  const endpoint = {
+    number: 1,
+    behaviors: {
+      supported: {
+        doorLock: class {
+          static readonly cluster = { id: LOCK }
+        },
+      },
+    },
+    parts: [],
+    stateOf: (id: string) =>
+      id === 'descriptor' || store === undefined ? {} : { lockState: store },
+    commandsOf: () => ({}),
+  }
   const node = {
     holds: 2,
     peer: {
+      ...endpoint,
+      number: 0,
+      behaviors: { supported: {} },
+      parts: [endpoint],
       lifecycle: { isOnline: true },
       interaction: {
         subscribe: async (request: SustainedSubscription.Configuration['request']) =>
@@ -342,21 +420,22 @@ function scriptedNode(): {
             retries: new RetrySchedule(Object({ entropy: { randomUint32: 0 } }), {
               initialInterval: Seconds(1),
             }),
-            read: () => Object([]),
+            read: () => Object(answerOverTheLink()),
             probe: async () => true,
             subscribe: async (inner) => {
               current = Object(inner)
               // The priming report: every value the node holds, before the subscription exists.
-              await Reflect.apply(Object(inner).updated, inner, [lockValue(node.holds)])
+              await Reflect.apply(Object(inner).updated, inner, [answerOverTheLink()])
               established += 1
               return Object({ subscriptionId: established, close: () => undefined })
             },
           }),
-        read: () => lockValue(node.holds),
+        read: () => answer(),
       },
     },
     push: async (value: number) => {
       node.holds = value
+      store = value
       await Reflect.apply(Object(current).updated, current, [lockValue(value)])
     },
     lose: () => Object(current).closed(),
@@ -381,13 +460,14 @@ describe('telling a read from a push at the subscription', () => {
     node.lose()
     await vi.waitFor(() => expect(node.established()).toBe(2))
     await node.push(1)
+    node.holds = 2
     await refreshPeer(node.peer, '1', handlers)
     expect(seen.map((r) => [r.value, r.origin])).toEqual([
       [2, 'read'],
       [1, undefined],
       [2, 'read'],
       [1, undefined],
-      [1, 'read'],
+      [2, 'read'],
     ])
     await subscription?.close()
   })
@@ -417,27 +497,102 @@ describe('telling a read from a push at the subscription', () => {
   })
 })
 
-describe('values matter.js kept from before the restart', () => {
-  it('are read, not pushed', async () => {
-    const seen: MatterAttributeReport[] = []
-    const lock = {
-      number: 1,
-      behaviors: {
-        supported: {
-          doorLock: class {
-            static readonly cluster = { id: LOCK }
-          },
-        },
-      },
-      parts: [],
-      stateOf: (id: string) => (id === 'descriptor' ? {} : { lockState: 2 }),
-      commandsOf: () => ({}),
-    }
-    const root = { ...lock, number: 0, behaviors: { supported: {} }, parts: [lock] }
-    const controller = controllerOf(root)
-    controller.subscribe((r) => seen.push(r))
+describe('a lock on its controller, over restarts and lost links', () => {
+  /** A device and its fabric. `kept` is what matter.js has on disk, `holds` what the lock is at. */
+  async function running(input: {
+    readonly holds: number
+    readonly kept?: number
+    readonly restored?: string
+  }) {
+    const fx = await activeEndpoint({
+      type: DeviceType.Lock,
+      capabilities: ['lock-control'],
+      ...(input.restored !== undefined
+        ? {
+            restored: {
+              'lock-control': { state: input.restored, lastChangedAt: HOURS_AGO },
+            },
+          }
+        : {}),
+    })
+    const node = scriptedNode(input.kept)
+    node.holds = input.holds
+    const controller = controllerOf(node.peer)
+    controller.subscribe((r) => matterNodes.recordAttribute('b1', r))
     await controller.start()
-    expect(seen.map((r) => [r.attributeId, r.value, r.origin])).toEqual([[LOCK_STATE, 2, 'read']])
+    await vi.waitFor(() => expect(node.established()).toBe(1))
+    const at = async (): Promise<unknown[]> => {
+      const status = await statusOf(fx, 'lock-control')
+      return [status['state'], status['lastChangedAt']]
+    }
+    const reconnect = async (): Promise<void> => {
+      const before = node.established()
+      node.lose()
+      await vi.waitFor(() => expect(node.established()).toBe(before + 1))
+    }
+    return { node, controller, at, reconnect }
+  }
+
+  /** `vi.waitFor` moves the clock a little while it polls: what was seen after LATER is LATER. */
+  const sinceLater = ([state, at]: unknown[]): unknown[] => [
+    state,
+    typeof at === 'number' && at >= LATER && at < LATER + 5_000 ? LATER : at,
+  ]
+
+  it.each([
+    ['the lock resends it', undefined],
+    ['the lock leaves it out as unchanged since the kept one', 2],
+  ])('an open lock after a restart keeps its time (%s)', async (_name, kept) => {
+    const { controller, at } = await running({
+      holds: 2,
+      restored: 'unlocked',
+      ...(kept !== undefined ? { kept } : {}),
+    })
+    await vi.waitFor(async () => expect(await at()).toEqual(['unlocked', HOURS_AGO]))
     await controller.stop()
+  })
+
+  it('a kept value that is no longer true makes no event: the real one has no change time', async () => {
+    const { controller, at } = await running({ holds: 2, kept: 1, restored: 'locked' })
+    await vi.waitFor(async () => expect(await at()).toEqual(['unlocked', UNKNOWN]))
+    await controller.stop()
+  })
+
+  it.each([
+    ['resent at the start', undefined],
+    ['left out at the start as unchanged', 1],
+  ])('opened while the link was lost: now (%s)', async (_name, kept) => {
+    const { node, controller, at, reconnect } = await running({
+      holds: 1,
+      restored: 'locked',
+      ...(kept !== undefined ? { kept } : {}),
+    })
+    await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
+    vi.setSystemTime(LATER)
+    node.holds = 2
+    await reconnect()
+    await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
+    await controller.stop()
+  })
+
+  it('a link lost and back with the same value moves nothing', async () => {
+    const { controller, at, reconnect } = await running({ holds: 2, restored: 'unlocked' })
+    vi.setSystemTime(LATER)
+    await reconnect()
+    expect(await at()).toEqual(['unlocked', HOURS_AGO])
+    await controller.stop()
+  })
+
+  it('a fabric restarted in the same process still knows what it had read', async () => {
+    const { node, controller, at } = await running({ holds: 1, restored: 'locked' })
+    await controller.stop()
+    matterNodes.remove('b1')
+    vi.setSystemTime(LATER)
+    node.holds = 2
+    const next = controllerOf(node.peer)
+    next.subscribe((r) => matterNodes.recordAttribute('b1', r))
+    await next.start()
+    await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
+    await next.stop()
   })
 })

@@ -45,6 +45,13 @@ export interface MatterPeerSubscription {
 export interface MatterSubscriptionHandlers {
   onReport: (report: MatterAttributeReport) => void
   onEvent: (event: MatterEventReport) => void
+  /**
+   * The priming report of a subscription is complete and its reports were delivered. matter.js
+   * sends the data versions it holds, so the node leaves out every cluster that did not change
+   * since: a kept value the report left out is confirmed. A refresh does not say this: it asks
+   * for every cluster in full.
+   */
+  onAnswered?: (nodeId: string) => void
 }
 
 /** The structural peer surface the supervisor drives. Production adapts matter.js. */
@@ -76,6 +83,8 @@ export interface MatterSubscriptionSupervisorOptions {
   readonly onReport: (report: MatterAttributeReport) => void
   /** Matter events (lock operations, switch presses). Optional: a test may not care. */
   readonly onEvent?: (event: MatterEventReport) => void
+  /** See {@link MatterSubscriptionHandlers.onAnswered}. */
+  readonly onAnswered?: (nodeId: string) => void
   /** A node's peer went offline / came back (drives the per-device online flag). */
   readonly onPresence?: (nodeId: string, online: boolean) => void
   /** Gap between the boot-time first attempts of consecutive peers (default none). */
@@ -117,6 +126,7 @@ export class MatterSubscriptionSupervisor {
   readonly #resolveDeviceId: (nodeId: string) => number | null
   readonly #onReport: (report: MatterAttributeReport) => void
   readonly #onEvent: (event: MatterEventReport) => void
+  readonly #onAnswered: (nodeId: string) => void
   readonly #onPresence: (nodeId: string, online: boolean) => void
   readonly #slots: Map<string, Slot> = new Map()
   #stopped = false
@@ -140,6 +150,7 @@ export class MatterSubscriptionSupervisor {
     this.#resolveDeviceId = options.resolveDeviceId
     this.#onReport = options.onReport
     this.#onEvent = options.onEvent ?? (() => undefined)
+    this.#onAnswered = options.onAnswered ?? (() => undefined)
     this.#onPresence = options.onPresence ?? (() => undefined)
     this.#bootStaggerMs = options.bootStaggerMs ?? 0
     this.#closeTimeoutMs = options.closeTimeoutMs ?? SUBSCRIPTION_CLOSE_TIMEOUT_MS
@@ -354,6 +365,7 @@ export class MatterSubscriptionSupervisor {
       onEvent: (event) => {
         this.#onEvent(event)
       },
+      onAnswered: (nodeId) => this.#onAnswered(nodeId),
     }
   }
 

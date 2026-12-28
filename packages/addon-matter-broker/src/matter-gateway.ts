@@ -28,12 +28,26 @@ function attrKey(
 export interface CachedAttribute {
   readonly report: MatterAttributeReport
   readonly recordedAt: number
-  /** When the node pushed this value as a change; `null` = it was only ever read. */
+  /**
+   * When this process learned that the value changed: the node pushed it, or this process had
+   * read another value before. `null` = the first value of the process, whose age is unknown.
+   */
+  readonly changedAt: number | null
+  /** False while the value is only what matter.js kept on disk: no reading, no base for a change. */
+  readonly confirmed: boolean
+}
+
+type ConfirmedValue = {
+  readonly value: unknown
   readonly changedAt: number | null
 }
 
 /** A subscriber to live per-broker attribute reports. */
-export type AttributeReportListener = (brokerId: string, report: MatterAttributeReport) => void
+export type AttributeReportListener = (
+  brokerId: string,
+  report: MatterAttributeReport,
+  entry: CachedAttribute,
+) => void
 
 /** A subscriber to live per-broker Matter events. */
 export type EventListener = (brokerId: string, event: MatterEventReport) => void
@@ -51,6 +65,11 @@ export class MatterNodeResolver {
   readonly #nodes: Map<string, ReadonlyMap<string, MatterNodeSnapshot>> = new Map()
   /** Latest attribute value per broker → attrKey → value. */
   readonly #attrs: Map<string, Map<string, CachedAttribute>> = new Map()
+  /**
+   * Broker → attrKey → the last value the node itself gave this process. It outlives a fabric
+   * that is stopped and started again: what changed meanwhile is a change this process sees.
+   */
+  readonly #confirmed: Map<string, Map<string, ConfirmedValue>> = new Map()
   /** Live attribute-report subscribers (endpoint device classes). */
   readonly #listeners: Set<AttributeReportListener> = new Set()
   readonly #eventListeners: Set<EventListener> = new Set()
@@ -159,20 +178,46 @@ export class MatterNodeResolver {
       this.#attrs.set(brokerId, perBroker)
     }
     const now = Date.now()
-    const previous = perBroker.get(attrKey(report))
-    const pushedAt = report.origin === 'read' ? null : now
-    const changedAt =
-      previous !== undefined && Object.is(previous.report.value, report.value)
-        ? previous.changedAt
-        : pushedAt
-    perBroker.set(attrKey(report), { report, recordedAt: now, changedAt })
+    const entry: CachedAttribute = {
+      report,
+      recordedAt: now,
+      ...this.#confirm(brokerId, report, now),
+    }
+    perBroker.set(attrKey(report), entry)
     for (const listener of this.#listeners) {
       try {
-        listener(brokerId, report)
+        listener(brokerId, report, entry)
       } catch {
         // A faulty subscriber must not break the report path.
       }
     }
+  }
+
+  #confirm(
+    brokerId: string,
+    report: MatterAttributeReport,
+    now: number,
+  ): Pick<CachedAttribute, 'changedAt' | 'confirmed'> {
+    const known = this.#confirmed.get(brokerId)?.get(attrKey(report))
+    // With a value already confirmed, what matter.js holds came from the node in this process.
+    if (known === undefined && report.origin === 'cache') {
+      return { changedAt: null, confirmed: false }
+    }
+    const firstRead = known === undefined && report.origin !== undefined
+    const same = known !== undefined && Object.is(known.value, report.value)
+    const changedAt = same ? known.changedAt : firstRead ? null : now
+    const perBroker = this.#confirmed.get(brokerId) ?? new Map<string, ConfirmedValue>()
+    perBroker.set(attrKey(report), { value: report.value, changedAt })
+    this.#confirmed.set(brokerId, perBroker)
+    return { changedAt, confirmed: true }
+  }
+
+  /** True once the node itself gave this process a value for the attribute. */
+  hasRead(
+    brokerId: string,
+    at: Pick<MatterAttributeReport, 'nodeId' | 'endpointId' | 'clusterId' | 'attributeId'>,
+  ): boolean {
+    return this.#confirmed.get(brokerId)?.has(attrKey(at)) === true
   }
 
   /** Ids of every broker with a published inventory. */
@@ -225,6 +270,7 @@ export class MatterNodeResolver {
   clear(): void {
     this.#nodes.clear()
     this.#attrs.clear()
+    this.#confirmed.clear()
     this.#listeners.clear()
     this.#eventListeners.clear()
     this.#presenceListeners.clear()
