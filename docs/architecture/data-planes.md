@@ -543,6 +543,8 @@ cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds 
 address without TLS the same plane is reached over a data channel (below), under the same switch,
 the same limits and the same review.
 
+- **Is it offered?** A signed-in `GET` on the route answers 204, or 404 `{"reason":"switched-off"}`: a page cannot
+  read why a socket was refused, so it asks this first.
 - **The way in of a socket.** Only on the TLS listener; the plain one answers 426 `insecure-address` before the
   ticket is read. The hub picks the credential by origin and stamps three lists on the request:
   whose live picture, recordings and clips this person may watch. `mediaReach` on the plane asks

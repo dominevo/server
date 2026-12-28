@@ -55,6 +55,13 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
       expect(rig.counts?.().size).toBe(0)
     })
 
+    it('a plain request is told whether the plane is offered, and holds nothing', async () => {
+      expect(await rig.asked()).toEqual({ status: 204, body: '' })
+      rig.settings = { ...rig.settings, enabled: false }
+      expect(await rig.asked()).toEqual({ status: 404, body: '{"reason":"switched-off"}' })
+      expect(rig.sources.slots).not.toHaveBeenCalled()
+    })
+
     it('switching it off ends what is open', async () => {
       const client = await rig.dial()
       client.open(1, 101)

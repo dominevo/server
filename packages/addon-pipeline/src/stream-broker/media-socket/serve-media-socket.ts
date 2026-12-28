@@ -145,9 +145,11 @@ export async function serveMediaSocket(
     await dataPlane.serve({
       prefix: MEDIA_SOCKET_ROUTE.prefix,
       access: 'viewer',
-      // The plane is a socket: a plain request finds nothing here.
+      // A plain request asks whether the plane is offered: a page cannot read why a socket was refused.
       handler: (_req, res) => {
-        res.writeHead(404, { 'cache-control': 'no-store' }).end()
+        const headers = { 'cache-control': 'no-store', 'content-type': 'application/json' }
+        if (settings().enabled) res.writeHead(204, { 'cache-control': 'no-store' }).end()
+        else res.writeHead(404, headers).end(JSON.stringify({ reason: 'switched-off' }))
       },
       websocket: true,
       upgrade,

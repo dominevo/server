@@ -246,7 +246,10 @@ export class SocketRig {
       settings: () => this.settings,
       channel: { werift: realWerift, addresses: () => this.addresses() },
     })
-    this.server.on('request', (req, res) => void this.plane?.mediaReach?.offer?.(req, res))
+    this.server.on('request', (req, res) => {
+      if (req.method === 'POST') void this.plane?.mediaReach?.offer?.(req, res)
+      else void this.plane?.handler(req, res)
+    })
     this.server.on('upgrade', (req: IncomingMessage, socket, head) => {
       void this.plane?.upgrade?.(req, socket, head)
     })
@@ -318,6 +321,12 @@ export class SocketRig {
       'the channel',
     )
     return client
+  }
+
+  /** A plain request, as a page asks whether the plane is offered. */
+  async asked(): Promise<Refused> {
+    const res = await fetch(`http://127.0.0.1:${this.port}/`)
+    return { status: res.status, body: await res.text() }
   }
 
   /** The hub's request with a client's offer. Answers when the plane has. */
