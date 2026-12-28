@@ -37,7 +37,9 @@ thin file of its own.
 - A renderer never calls `useIsMobile` or `sheetPresentation` to open a
   selector; it calls the one function.
 - The core must stay free of the DOM and React Native, so a React Native
-  plugin bundles it as is (guarded by a spec).
+  plugin bundles it as is (guarded by a spec). Beside `react` and its own files
+  it imports only `@dominevo/types`, for the search every selection component
+  shares (planning#1713).
 - The viewer note of 2026-10-21 (per-OS sheet presentation) no longer applies
   to selectors; it stays valid for non-selector sheets until they are moved.
 

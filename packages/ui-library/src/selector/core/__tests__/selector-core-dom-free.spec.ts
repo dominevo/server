@@ -1,6 +1,7 @@
 /**
  * The selector core is bundled by a React Native plugin as is: no DOM, no
- * react-dom, no styling. Only `react` and sibling files may be imported.
+ * react-dom, no styling. Only `react`, sibling files and the shared search of
+ * `@dominevo/types` (DOM-free, and in those bundles already) may be imported.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const CORE = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const ALLOWED_BARE = new Set(['react'])
+const ALLOWED_BARE = new Set(['react', '@dominevo/types'])
 const DOM_GLOBALS = [
   /\bdocument\./,
   /\bwindow\./,
@@ -43,7 +44,7 @@ describe('selector core is DOM-free', () => {
   })
 
   for (const file of files) {
-    it(`${file} imports only react and relative modules, and touches no DOM global`, () => {
+    it(`${file} imports only react, the shared types and relative modules, and touches no DOM global`, () => {
       const source = strip(readFileSync(resolve(CORE, file), 'utf8'))
       const specs = [...source.matchAll(IMPORT_RE)].map((m) => m[1] ?? m[2] ?? '')
       for (const spec of specs) {
