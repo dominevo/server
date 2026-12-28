@@ -50,7 +50,7 @@ export function GeneratedCodePanel({
       ),
       message: t(
         'automation.generatedCodePanel.theRecipeIsRemovedFrom',
-        'The recipe is removed from the block and it becomes an ordinary script. The visual editor will no longer open it, and there is no way back to it except authoring a new automation from scratch. The code itself is kept exactly as it is now.',
+        'The block becomes an ordinary script. It goes on doing the same, and its recipe stays in the code as plain data. The visual editor will no longer open it, and there is no way back to it except authoring a new automation from scratch.',
       ),
       confirmLabel: t('automation.generatedCodePanel.ejectToCode', 'Eject to code'),
       cancelLabel: t('automation.generatedCodePanel.keepItVisual', 'Keep it visual'),

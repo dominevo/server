@@ -7453,7 +7453,7 @@
     },
     "generatedCodePanel": {
       "ejectToCodeThisCannot": "Converti in codice — l'operazione non può essere annullata",
-      "theRecipeIsRemovedFrom": "La ricetta viene rimossa dal blocco, che diventa un normale script. L'editor visuale non lo aprirà più e l'unico modo per tornare indietro è creare una nuova automazione da zero. Il codice resta esattamente com'è ora.",
+      "theRecipeIsRemovedFrom": "Il blocco diventa un normale script. Continua a fare le stesse cose e la sua ricetta resta nel codice come semplici dati. L'editor visuale non lo aprirà più e l'unico modo per tornare indietro è creare una nuova automazione da zero.",
       "ejectToCode": "Converti in codice",
       "keepItVisual": "Mantieni visuale",
       "generatedCode": "Codice generato",

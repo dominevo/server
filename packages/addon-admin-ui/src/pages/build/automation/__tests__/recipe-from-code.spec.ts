@@ -13,9 +13,14 @@
  * paid for before.
  */
 
-import { type AutomationRecipe, generateAutomationBlock, MAX_WHEN_LEAVES } from '@dominevo/types'
+import {
+  type AutomationRecipe,
+  ejectRecipeFromCode,
+  generateAutomationBlock,
+  MAX_WHEN_LEAVES,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { ejectRecipeFromCode, looksLikeAutomation, parseRecipeFromCode } from '../recipe-from-code'
+import { looksLikeAutomation, parseRecipeFromCode } from '../recipe-from-code'
 
 const MINIMAL: AutomationRecipe = {
   when: { kind: 'manual' },
@@ -254,9 +259,8 @@ describe('ejectRecipeFromCode', () => {
     const code = generateAutomationBlock({ name: 'Rich', recipe: RICH })
     const ejected = ejectRecipeFromCode(code)
 
-    // A dangling `as const` is a syntax error, and the block would then fail the
-    // server-side compile on the very save meant to hand it over intact.
-    // The recipe's `as const` goes; the block's own (RUN_MODE) stays.
+    // The recipe is typed data now, so its `as const` goes. That the block still compiles and
+    // runs is in `generated-block.spec.ts`.
     const asConstCount = (text: string): number => text.split('as const').length - 1
     expect(asConstCount(ejected)).toBe(asConstCount(code) - 1)
     expect(ejected).not.toMatch(/^\}\s*as const/m)

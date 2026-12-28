@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: adding a device opens one dialog with its style and the widget as it will look; the settings show the same preview, and the size of a widget with a style is changed only on the page
 - Dashboards: an alarm asks before it is armed and a lock before it is locked on every widget, also the ones already placed
 - Dashboards: a room added as a section draws its devices in the Control style; holding a widget always opens the device's card and never acts
+### Fixed
+
+- "Eject to code" on an automation gives a script that runs; its recipe stays in the code as plain data
 
 ## [0.1.203] - 2026-12-28
 

@@ -106,3 +106,23 @@ export function replaceRecipeLiteral(code: string, recipe: AutomationRecipe): st
   if (span === null) return null
   return `${code.slice(0, span.start)}${JSON.stringify(recipe, null, 2)}${code.slice(span.end)}`
 }
+
+/** What replaces the declaration of an ejected block: the next person to read it has to learn that it was generated. */
+const EJECTED_DECLARATION = `// EJECTED from the visual automation editor — this file is now hand-owned.
+// The recipe below is plain data the code uses: the editor no longer opens this
+// block and never overwrites it. Edit it here.
+const AUTOMATION_RECIPE: import('@dominevo/types').AutomationRecipe =`
+
+/**
+ * What "Eject to code" stores; code that carries no recipe is returned as it is. One way: with a
+ * type beside its name the constant is not {@link AUTOMATION_RECIPE_DECLARATION} any more, so no
+ * reader takes the block for an automation. It keeps its name because the code uses it: the call to
+ * `runAutomation`, and the whole engine in a block of an earlier generator.
+ */
+export function ejectRecipeFromCode(code: string): string {
+  const span = literalSpan(code)
+  if (span === null) return code
+  const declared = code.indexOf(AUTOMATION_RECIPE_DECLARATION)
+  const after = code.slice(span.end).replace(/^\s*as\s+const/, '')
+  return `${code.slice(0, declared)}${EJECTED_DECLARATION} ${code.slice(span.start, span.end)}${after}`
+}

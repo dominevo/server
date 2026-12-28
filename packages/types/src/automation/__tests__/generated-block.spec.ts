@@ -12,6 +12,7 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateAutomationBlock } from '../codegen.js'
+import { ejectRecipeFromCode, readRecipeLiteral } from '../recipe-literal.js'
 import { builtinAutomationTemplate } from '../../template/builtin-automation-templates.js'
 import { expandAutomationTemplate } from '../../template/automation-template.js'
 import {
@@ -702,6 +703,38 @@ describe('device-event trigger', () => {
     await settle()
     expect(h.mutate).not.toHaveBeenCalled()
     expect(h.traces()[0]?.outcome).toBe('failed')
+    h.stop()
+  })
+})
+
+describe('eject to code: the block becomes a script and goes on doing the same', () => {
+  const recipe = AutomationRecipeSchema.parse({
+    when: MOTION,
+    actions: [{ kind: 'code', code: 'vars.steps = AUTOMATION_RECIPE.actions.length' }, SIREN],
+  })
+
+  it.each([
+    ['generated now', generateAutomationBlock({ name: 'x', recipe })],
+    [
+      'of an earlier generator',
+      readFileSync(path.join(HERE, 'fixtures', 'stored-block-before-d1287.txt'), 'utf8'),
+    ],
+  ])('a block %s compiles and starts', async (_which, source) => {
+    const ejected = ejectRecipeFromCode(source)
+    expect(ejected).not.toBe(source)
+    expect(readRecipeLiteral(ejected).status).toBe('none')
+    const h = start(await loadSource(ejected))
+    await settle()
+    h.stop()
+  })
+
+  it('its trigger still runs its steps', async () => {
+    const source = generateAutomationBlock({ name: 'x', recipe })
+    const h = start(await loadSource(ejectRecipeFromCode(source)))
+    await settle()
+    h.emit('motion.on-motion-changed', {}, 7)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledWith({ deviceId: 616 })
     h.stop()
   })
 })

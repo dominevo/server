@@ -1,5 +1,5 @@
 /**
- * Reading the recipe back OUT of a saved block — and taking it away for good.
+ * Reading the recipe back OUT of a saved block.
  *
  * `generateAutomationBlock` embeds the recipe in the file it emits, as
  * `const AUTOMATION_RECIPE = {…} as const`. That literal is the only thing that
@@ -21,10 +21,10 @@
  *
  * The presence of the declaration is also what makes a block an automation at
  * all — {@link looksLikeAutomation} is the list filter — which is why
- * {@link ejectRecipeFromCode} removes it rather than merely flagging something.
- * Ejection is one-way BECAUSE the recipe is gone afterwards; if it left the
- * literal behind, the next save from the visual editor would overwrite the code
- * the operator just took ownership of.
+ * `ejectRecipeFromCode` (`@dominevo/types`) changes the declaration. Ejection is
+ * one-way BECAUSE no reader finds the recipe afterwards; if one did, the next
+ * save from the visual editor would overwrite the code the operator just took
+ * ownership of.
  */
 
 import {
@@ -38,12 +38,6 @@ import i18n from '../../../i18n/index'
 /** The declaration the generator emits. Matched as a whole so a mention of
  *  `AUTOMATION_RECIPE` in a comment or a string cannot pass for one. */
 const DECLARATION = 'const AUTOMATION_RECIPE ='
-
-/** What replaces the recipe when a block is ejected. Deliberately explicit: the
- *  next person to open this file has to learn that it used to be generated. */
-const EJECTED_NOTE = `// EJECTED from the visual automation editor — this file is now hand-owned.
-// The recipe that produced it was removed with it, on purpose: while it was
-// here the editor could re-open this block and overwrite everything below.`
 
 export function looksLikeAutomation(code: string): boolean {
   return code.includes(DECLARATION)
@@ -161,21 +155,4 @@ export function parseRecipeFromCode(code: string): RecipeParseResult {
     }
   }
   return { ok: true, recipe: parsed.data }
-}
-
-/**
- * The same code with the recipe removed — what "Eject to code" stores.
- *
- * Returns the input unchanged when there was nothing to eject, so calling it
- * twice is harmless. The trailing `as const` is consumed with the literal: left
- * dangling it is a syntax error, and the block would then fail to compile on the
- * very save that was supposed to hand it over intact.
- */
-export function ejectRecipeFromCode(code: string): string {
-  const span = findLiteral(code)
-  if (span === null) return code
-  const after = code.slice(span.literalEnd)
-  const asConst = /^\s*as\s+const/.exec(after)
-  const cut = span.literalEnd + (asConst === null ? 0 : asConst[0].length)
-  return `${code.slice(0, span.declStart)}${EJECTED_NOTE}${code.slice(cut)}`
 }

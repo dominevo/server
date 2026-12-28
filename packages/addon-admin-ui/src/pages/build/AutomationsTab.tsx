@@ -14,6 +14,7 @@ import {
   type AutomationTemplatePayload,
   type CoreBlock,
   type CoreBlockInput,
+  ejectRecipeFromCode,
 } from '@dominevo/types'
 import {
   ErrorBox,
@@ -42,11 +43,7 @@ import {
   AutomationSummary,
   AutomationTriggerCell,
 } from './automation/AutomationList'
-import {
-  ejectRecipeFromCode,
-  isListedAutomation,
-  parseRecipeFromCode,
-} from './automation/recipe-from-code'
+import { isListedAutomation, parseRecipeFromCode } from './automation/recipe-from-code'
 import { EMPTY_RECIPE } from './automation/recipe-parts'
 import { freshest, sortBlocksForDisplay, summariseBlocks } from './core-block-status'
 import { useTranslation } from 'react-i18next'
