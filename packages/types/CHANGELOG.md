@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.175] - 2026-12-28
+
 ### Added
 
 - Dashboards can list the widgets of add-ons for everyone who signs in, not only administrators (new read addonWidgets.getDashboardCatalog).

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.203] - 2026-12-28
+
 ### Added
 
 - The notification history says when a notification was not sent because its recipient stopped that camera, and which members of a notifier group were left out for it

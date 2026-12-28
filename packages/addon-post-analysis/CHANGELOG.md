@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.118] - 2026-12-28
+
 ### Added
 
 - A person can stop the notifications of one camera on their own phones, with no end time: shared destinations, the other members of a notifier group, alarm rules and dangers (smoke, gas, water) still get through, and the history says who was left out and why

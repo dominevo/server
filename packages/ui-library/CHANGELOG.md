@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.129] - 2026-12-28
+
 ### Added
 
 - New generated hook for the widget catalogue of a dashboard (addonWidgets.getDashboardCatalog).
