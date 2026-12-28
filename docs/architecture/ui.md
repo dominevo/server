@@ -2172,7 +2172,20 @@ Its sliders are the library's `ValueBar`: on a page that scrolls the first movem
 the finger decides, and a scroll that starts on a bar never changes the device.
 The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
 `camera` widget is made of, so both ask for a still, and open the live view, by the same rules.
-**Size is the form of a device tile** (planning#1675). There is no widget of its own for a large
+**A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple` or
+`control` today. A widget without one, or with a word this version does not draw, is drawn as before
+there were styles, and the word is kept. `model/style-sizes.ts` holds which sizes each style has for each
+kind of device and the one it is added with; an alarm has the ones its modes fit in. Nothing in a form
+sets a size: a corner of the widget, or Shift and an arrow, goes from one of those to the next, and
+while the corner is held the marks of `grid/SizeMarks.tsx` say which there are. A size stored before that
+is not one of them stays until somebody changes it. The forms are in `widgets/style/`.
+"Device" in the catalogue opens `AddDeviceDialog`, whose preview (`StylePreview.tsx`) is the widget
+itself over the real tile, `inert`, so nothing in it reaches the home. While the device is not read there
+is no style to choose and nothing to add; one that cannot be reached says so and can still be added.
+**In the control style a lock and an alarm never act on one press**: `askingFirst` (`widgets/asks-first.ts`)
+adds the question where the tile has none, because arming and locking have none in the tile. A widget
+without a style asks what the tile asks. `?dashboards=styles` of `ui:shots` draws every style at every size.
+**Size is the form of a device tile without a style** (planning#1675). There is no widget of its own for a large
 control: `device-tile` in one cell is an icon with one line under it (`CompactTile`, the setting
 `line` picks the value or the name, the other is read out), and from the size its device allows it
 is a large control (`dashboards/widgets/large/`). `formOf` in `large-form.ts` picks the form from
