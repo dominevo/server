@@ -196,6 +196,7 @@ describe('the profiles', () => {
       model,
       providerId: 'prov',
       pictures: { origin, sees: true },
+      answers: origin,
     })
     expect(saved).toEqual(await abilitiesOf(h))
     expect(abilityIsOn(saved, 'pictures')).toBe(false)

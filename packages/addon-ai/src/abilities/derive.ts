@@ -25,6 +25,8 @@ export interface AbilitiesInput {
   readonly providerId: string | undefined
   /** `null` = nobody knows. */
   readonly pictures: PicturesFact | null
+  /** Who knows the model, and so that it answers; `null` = nobody: its chat waits for a test. */
+  readonly answers: PicturesFact['origin'] | null
 }
 
 const fresh = (ability: AiAbility, origin: AiAbilityOrigin): AiAbilityState => ({
@@ -45,15 +47,28 @@ function carriedOver({ before, model, providerId }: AbilitiesInput): AiAbilitySt
   })
 }
 
+/** `states` once somebody who knows the model says it can: over nothing, or over a declaration. */
+function vouched(
+  states: AiAbilityState[],
+  ability: AiAbility,
+  origin: PicturesFact['origin'],
+): AiAbilityState[] {
+  const known = states.find((state) => state.ability === ability)
+  const decided =
+    known !== undefined && (known.origin !== 'declared' || known.test?.outcome === 'failed')
+  return decided ? states : withAbility(states, fresh(ability, origin))
+}
+
+const WAITING_CHAT: AiAbilityState = { ability: 'chat', origin: 'declared', on: false, test: null }
+
 export function abilitiesForSave(input: AbilitiesInput): AiAbilityState[] {
   const carried = carriedOver(input)
+  const { answers, pictures } = input
   const withChat = carried.some(({ ability }) => ability === 'chat')
     ? carried
-    : [fresh('chat', 'table'), ...carried]
-  const { pictures } = input
-  if (pictures === null || !pictures.sees) return withChat
-  const known = withChat.find(({ ability }) => ability === 'pictures')
-  if (known === undefined) return withAbility(withChat, fresh('pictures', pictures.origin))
-  if (known.origin !== 'declared' || known.test?.outcome === 'failed') return withChat
-  return withAbility(withChat, fresh('pictures', pictures.origin))
+    : [WAITING_CHAT, ...carried]
+  const answering = answers === null ? withChat : vouched(withChat, 'chat', answers)
+  return pictures === null || !pictures.sees
+    ? answering
+    : vouched(answering, 'pictures', pictures.origin)
 }

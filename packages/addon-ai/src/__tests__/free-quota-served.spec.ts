@@ -61,8 +61,10 @@ describe('an account for its free quota only', () => {
 
   it('cannot be put in a list before, and the save says which model', async () => {
     const { c, declare } = await world()
-    await declare({ freeOnly: true, windows: [] })
     const write = writeOf(await c.w.provider.getPolicy({}))
+    const out = { ...write, automatic: { chat: [] } }
+    expect(await c.w.provider.setPolicy(out)).toEqual({ status: 'saved' })
+    await declare({ freeOnly: true, windows: [] })
     expect(await c.w.provider.setPolicy(write)).toEqual({
       status: 'refused',
       reason: 'quota-not-declared',

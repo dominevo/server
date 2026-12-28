@@ -135,7 +135,7 @@ describe('the permission for an online service is bound to its destination', () 
 
   it('a destination that cannot be read stores no permission', async () => {
     const unplaced = { id: 'p', baseUrl: 'not an address' } as const
-    const w = await makeAssistWorld({ profile: unplaced })
+    const w = await makeAssistWorld({ profile: unplaced, policy: GONE })
     expect(verdictOf(await w.provider.getPolicy({})).destination).toBeNull()
     expect(await allow(w)).toEqual(NOT_SHOWN)
     expect(StoredAssistPolicySchema.parse(await storedRow(w)).onlineConsents).toEqual({})
@@ -258,8 +258,8 @@ describe('the administrator allows only the destination the read showed', () => 
     await expectNotInForce(w)
   })
 
-  it('refuses a permission that names no destination', async () => {
-    const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
+  it('refuses a model that enters a list with no destination named', async () => {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE, policy: GONE })
     const view = await w.provider.getPolicy({})
     const before = await storedRow(w)
     expect(
@@ -275,6 +275,52 @@ describe('the administrator allows only the destination the read showed', () => 
     expect(await w.provider.setPolicy(writeOf(view, LISTED))).toEqual({
       status: 'refused',
       reason: 'profile-missing',
+      models: [P],
+    })
+  })
+})
+
+describe('a save about something else leaves a listed model as it was', () => {
+  const other = (view: Awaited<ReturnType<AssistWorld['provider']['getPolicy']>>) =>
+    writeOf(view, { dailyTokensPerPerson: 5000, features: {}, onlineDestinations: {} })
+  const OFF = [{ ability: 'chat', origin: 'table', on: false, test: null }]
+
+  it('its permission stands without being named again', async () => {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
+    await allow(w)
+    expect(await w.provider.setPolicy(other(await w.provider.getPolicy({})))).toEqual(SAVED)
+    expect(verdictOf(await w.provider.getPolicy({})).onlinePermitted).toBe(true)
+  })
+
+  it('and one that has none gets none', async () => {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
+    expect(await w.provider.setPolicy(other(await w.provider.getPolicy({})))).toEqual(SAVED)
+    await expectNotInForce(w)
+  })
+
+  it('a permission is not moved to an address nobody was shown', async () => {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
+    await allow(w)
+    const write = other(await w.provider.getPolicy({}))
+    await w.putProfile(OTHER_CLOUD)
+    expect(await w.provider.setPolicy(write)).toEqual(SAVED)
+    await expectNotInForce(w)
+  })
+
+  it('takes the home away from a model whose chat is off', async () => {
+    const w = await makeAssistWorld({
+      profile: { ...LOCAL_PROFILE, abilities: OFF },
+      policy: { ...LISTED, features: { [P]: ['home-questions', 'home-changes'] } },
+    })
+    expect(await w.provider.setPolicy(other(await w.provider.getPolicy({})))).toEqual(SAVED)
+    expect((await w.provider.getPolicy({})).policy.features).toEqual({})
+  })
+
+  it('a model whose chat is off cannot enter the list', async () => {
+    const w = await makeAssistWorld({ profile: { ...LOCAL_PROFILE, abilities: OFF }, policy: GONE })
+    expect(await w.provider.setPolicy(writeOf(await w.provider.getPolicy({}), LISTED))).toEqual({
+      status: 'refused',
+      reason: 'ability-off',
       models: [P],
     })
   })

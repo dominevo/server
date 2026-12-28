@@ -10,10 +10,12 @@ const input = (over: Partial<AbilitiesInput> = {}): AbilitiesInput => ({
   model: 'm',
   providerId: 'prov',
   pictures: null,
+  answers: null,
   ...over,
 })
 const passed = { outcome: 'passed' as const, at: 1, ms: 1, model: 'm' }
 const tested: AiAbilityState = { ability: 'pictures', origin: 'tested', on: true, test: passed }
+const WAITING: AiAbilityState = { ability: 'chat', origin: 'declared', on: false, test: null }
 const before = (...abilities: readonly AiAbilityState[]) => ({
   model: 'm',
   providerId: 'prov',
@@ -23,12 +25,23 @@ const picturesOf = (states: readonly AiAbilityState[]) =>
   states.find(({ ability }) => ability === 'pictures')
 
 describe('at a save', () => {
-  it('a new profile answers, and looks at pictures only when its server or the table says so', () => {
-    expect(abilitiesForSave(input())).toEqual(TEXT_ONLY)
-    expect(abilitiesForSave(input({ pictures: { origin: 'table', sees: true } }))).toEqual(SEES)
-    expect(abilitiesForSave(input({ pictures: { origin: 'server', sees: false } }))).toEqual(
-      TEXT_ONLY,
-    )
+  const known = { answers: 'table', pictures: { origin: 'table', sees: true } } as const
+
+  it('a model its server or the table knows answers, and looks at pictures when they say so', () => {
+    expect(abilitiesForSave(input(known))).toEqual(SEES)
+    expect(
+      abilitiesForSave(input({ ...known, pictures: { origin: 'table', sees: false } })),
+    ).toEqual(TEXT_ONLY)
+  })
+
+  it('a model nobody knows does nothing until a test proves it, chat included', () => {
+    const states = abilitiesForSave(input())
+    expect(states).toEqual([WAITING])
+    expect(abilitiesForSave(input({ before: before(...states), ...known }))).toEqual(SEES)
+  })
+
+  it('what a table knows of the first model is not said of another one', () => {
+    expect(abilitiesForSave(input({ before: before(...TEXT_ONLY), model: 'n' }))).toEqual([WAITING])
   })
 
   it('the same model keeps what was tested, and what was switched off', () => {
@@ -106,6 +119,11 @@ describe('an administrator', () => {
       servedToPeople: false,
       profiles: [{ blockedBy: 'ability-off' }],
     })
+  })
+
+  it('cannot switch on the chat of a model nobody knows: it waits for a test', async () => {
+    const w = await makeAssistWorld({ profile: { id: 'p', abilities: [WAITING] } })
+    expect(await say(w, true, 'chat')).toEqual({ status: 'refused', reason: 'test-needed' })
   })
 
   it('is told of a profile that is gone', async () => {

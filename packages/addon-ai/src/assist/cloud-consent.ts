@@ -214,18 +214,28 @@ interface Bound {
   readonly consent: AiAssistDestination | null
 }
 
-function bindOne(
-  profile: LlmProfile | null,
-  lists: readonly AiChoiceAbility[],
-  shown: AiAssistDestination | undefined,
-  before: AiAssistDestination | null,
-  salt: string,
-): Bound {
+/** One listed model, as the save has it and as it stood. */
+interface Entry {
+  readonly profile: LlmProfile | null
+  /** The lists it was not in before. None = the save leaves it where it was. */
+  readonly entering: readonly AiChoiceAbility[]
+  readonly shown: AiAssistDestination | undefined
+  readonly before: AiAssistDestination | null
+  readonly quotaMissing: boolean
+}
+
+function bindOne(entry: Entry, salt: string): Bound {
+  const { profile, entering, shown, before, quotaMissing } = entry
   const refused = (refusal: Refusal): Bound => ({ refusal, consent: null })
   if (profile === null) return refused('profile-missing')
-  if (lists.some((ability) => !abilityIsOn(profile.abilities, ability)))
+  // Both keep a model OUT of a list. One that is in already is passed over when people ask, and must
+  // not stand in the way of a save that takes a permission back.
+  if (entering.some((ability) => !abilityIsOn(profile.abilities, ability)))
     return refused('ability-off')
+  if (entering.length > 0 && quotaMissing) return refused('quota-not-declared')
   if (reachOfProfile(profile) !== 'hub-cloud') return { refusal: null, consent: null }
+  // Not named and not entering: what was allowed stays exactly that, and is compared on every use.
+  if (entering.length === 0 && shown === undefined) return { refusal: null, consent: before }
   const now = readDestinationOf(profile, salt)
   if (!now.known) {
     // Nobody could be shown a destination nobody can compute. What was allowed stays as it was:
@@ -242,7 +252,8 @@ function bindOne(
 /**
  * What to store for a policy an administrator saved, or a refusal of the whole of it. An online
  * profile enters a list only with the destination the administrator was SHOWN, while everything its
- * fingerprint covers is still the same. A list under a word this build does not know is kept as it
+ * fingerprint covers is still the same. One that was in the list already and is not named keeps the
+ * permission it had, or none: a save about something else allows nothing new. A list under a word this build does not know is kept as it
  * is, with what was allowed for it: nothing here could check it. Throws when a profile cannot be read: nothing is stored then.
  */
 export async function bindOnlineConsents(
@@ -265,16 +276,15 @@ export async function bindOnlineConsents(
   )
   for (const id of listed) {
     const profile = await profileOfRef(profiles, id)
-    const { refusal, consent } =
-      profile !== null && (await quotaMissing(profile))
-        ? { refusal: 'quota-not-declared' as const, consent: null }
-        : bindOne(
-            profile,
-            listsOf(policy.automatic, id),
-            shown[id],
-            current.onlineConsents[id] ?? null,
-            salt,
-          )
+    const already = listsOf(current.automatic, id)
+    const entry: Entry = {
+      profile,
+      entering: listsOf(policy.automatic, id).filter((ability) => !already.includes(ability)),
+      shown: shown[id],
+      before: current.onlineConsents[id] ?? null,
+      quotaMissing: profile !== null && (await quotaMissing(profile)),
+    }
+    const { refusal, consent } = bindOne(entry, salt)
     if (refusal !== null) refused.set(refusal, [...(refused.get(refusal) ?? []), id])
     if (consent !== null) consents[id] = consent
   }

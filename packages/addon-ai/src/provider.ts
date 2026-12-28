@@ -674,6 +674,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       const checked = validateProviderConfig(composed.kind, composed.providerConfig)
       if (!checked.ok) throw new Error(`profile "${draft.name}": ${checked.message}`)
       const before = await deps.store.getById(draft.id)
+      const pictures = picturesFactOf(provider, composed.model)
       const validated = {
         ...composed,
         providerConfig: checked.config,
@@ -681,7 +682,9 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
           before,
           model: composed.model,
           providerId: draft.providerId,
-          pictures: picturesFactOf(provider, composed.model),
+          pictures,
+          // The model a node carries itself is known by that node.
+          answers: composed.kind === 'apple-foundation' ? 'server' : (pictures?.origin ?? null),
         }),
       }
       const stamped =

@@ -217,6 +217,8 @@ export class ProfileStore {
         model: 'llama3.2:3b',
         providerId: SEED_PROVIDER_ID,
         pictures: null,
+        // The hub's own example, on a model it knows.
+        answers: 'table',
       }),
       providerId: SEED_PROVIDER_ID,
     })

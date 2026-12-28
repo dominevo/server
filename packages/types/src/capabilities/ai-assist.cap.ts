@@ -423,8 +423,9 @@ export const AiAssistPolicyViewSchema = z.object({
 export type AiAssistPolicyView = z.infer<typeof AiAssistPolicyViewSchema>
 
 /**
- * What an administrator saves: the policy, and for every ONLINE profile in a list the destination
- * they were SHOWN (its `destination` in the verdict of the read the page drew).
+ * What an administrator saves: the policy, and for every ONLINE profile whose destination was on
+ * their screen that destination (from the verdict of the read the page drew). Naming it is the yes to
+ * it. An online profile that was in the list already and is not named stays as it was, allowed or not.
  */
 export const AiAssistPolicyWriteSchema = AiAssistPolicySchema.extend({
   onlineDestinations: z.record(AiModelRefSchema, AiAssistDestinationSchema),
@@ -434,7 +435,8 @@ export type AiAssistPolicyWrite = z.infer<typeof AiAssistPolicyWriteSchema>
 /**
  * A save is a value, and a refused one wrote NOTHING. `destination-changed`: a profile goes
  * somewhere else than was shown (its address, provider type or extra headers moved); read the policy
- * again. `online-not-shown`: an online profile is in a list without its destination.
+ * again. `online-not-shown`: an online profile enters a list without its destination. `ability-off`
+ * and `quota-not-declared` too are about a profile that ENTERS a list, never one that stands in it.
  */
 export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('saved') }),
