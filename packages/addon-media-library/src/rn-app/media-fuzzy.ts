@@ -5,17 +5,6 @@
  */
 import * as ViewerKit from '@dominevo/viewer-kit'
 
-declare module '@dominevo/viewer-kit' {
-  /** Absent before host API 33. An empty query answers every item, in order. */
-  export const fuzzySearch:
-    | (<T>(
-        items: readonly T[],
-        query: string,
-        textOf: (item: T) => string | readonly (string | null | undefined)[],
-      ) => readonly T[])
-    | undefined
-}
-
 export function matching<T>(
   items: readonly T[],
   query: string,
