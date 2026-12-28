@@ -814,6 +814,8 @@
   "request.copy-left-out": "La richiesta rimanda a un valore che non scrive per intero. Invia ogni copia.",
   "request.unreadable": "Impossibile leggere la richiesta",
   "home-change.all-lights": "tutte le luci",
+  "home-read.words.all": "tutte tutti tutto tutta ogni ciascuna ciascuno entrambe entrambi",
+  "home-read.words.home": "casa",
   "home-change.notifies": "Invia una notifica",
   "weather-forecast.service.name": "Meteo",
   "weather-forecast.service.place": "Luogo",

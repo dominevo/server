@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The questions about cameras (home_camera, home_events) mean all of them when no camera is given
+
 ## [0.1.171] - 2026-12-28
 
 ### Changed

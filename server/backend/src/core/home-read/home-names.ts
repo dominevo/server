@@ -2,9 +2,10 @@
  * What a person calls a thing, matched with what the home calls it (planning#1665). A person says
  * "the kitchen light" or "porta d'ingresso", not the name in the registry: the words may be in the
  * name, in the room or in the kind of thing, articles and prepositions do not count, and a word
- * matches its plural. Pure.
+ * matches its plural.
  */
-import { DeviceType, normalizeSearchText } from '@dominevo/types'
+import { getCatalogRegistry, SERVER_NAMESPACE } from '@dominevo/server/system'
+import { CATALOG_LANGS, DeviceType, normalizeSearchText } from '@dominevo/types'
 
 export interface Named {
   readonly name: string
@@ -86,9 +87,31 @@ function askedWords(asked: string): readonly string[] {
   return telling.length > 0 ? telling : all
 }
 
+/** The words of the catalogs, every language together: a person may ask in another one than theirs. */
+const catalogWords = (key: string): readonly string[] =>
+  CATALOG_LANGS.flatMap((lang) =>
+    wordsIn(getCatalogRegistry().lookup(lang, SERVER_NAMESPACE, key) ?? ''),
+  )
+
+/** "All the cameras", "ogni telecamera": every one that fits, never a question back. */
+export function saysAll(asked: string): boolean {
+  const all = catalogWords('home-read.words.all')
+  return wordsIn(asked).some((word) => all.includes(word))
+}
+
+/** Words that never say which one: "all" and "the home". */
+const withoutVague = (words: readonly string[]): readonly string[] => {
+  const vague = [...catalogWords('home-read.words.all'), ...catalogWords('home-read.words.home')]
+  return words.filter((word) => !vague.includes(word))
+}
+
+/** Nothing in it says which one is meant: "tutte", "all of them", "*". */
+export const meansEverything = (asked: string): boolean =>
+  withoutVague(wordsIn(asked)).every((word) => SMALL_WORDS.has(word))
+
 /** Without the ending that changes in a plural: "luci" and "luce", "lights" and "light". */
 function stemOf(word: string): string {
-  const stem = word.replace(/(?:es|en|er|s|n|[aeiou])$/, '')
+  const stem = word.replace(/(?:[aeo]s|en|er|s|n|[aeiou])$/, '')
   return stem.length >= 3 ? stem : word
 }
 
@@ -134,13 +157,27 @@ function fitOf(thing: Named, asked: readonly string[]): Fit {
   }
 }
 
-/** Every thing that all the words fit, the best first. */
+/**
+ * Every thing that all the words fit, the best first. "All the lights" is "the lights" when nothing
+ * is called so; a word for all of them alone finds nothing, or a change could mean the whole home.
+ */
 export function findNamed<T>(
   things: readonly T[],
   asked: string,
   namedOf: (thing: T) => Named,
 ): Found<T> {
   const words = askedWords(asked)
+  const found = fittingAll(things, words, namedOf)
+  if (found.best.length > 0 || meansEverything(asked)) return found
+  const telling = withoutVague(words)
+  return telling.length < words.length ? fittingAll(things, telling, namedOf) : found
+}
+
+function fittingAll<T>(
+  things: readonly T[],
+  words: readonly string[],
+  namedOf: (thing: T) => Named,
+): Found<T> {
   const fitting = things
     .map((thing) => ({ thing, fit: fitOf(namedOf(thing), words) }))
     .filter(({ fit }) => words.length > 0 && fit.matched === words.length)

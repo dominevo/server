@@ -2,15 +2,18 @@
  * `home_camera` (planning#1691): which cameras are meant, and what is said of the picture of each.
  *
  * Disarm checks: a camera the hub refuses kept in the answer; a sleeping camera asked again until it
- * wakes; a picture of an hour ago answered as one of now; the ones over the limit not counted.
+ * wakes; a picture of an hour ago answered as one of now; the ones over the limit not counted; a word
+ * for all of them read as the name of one; a name nobody has answered as a count of zero.
  */
 import {
   DeviceType,
   HOME_READ_MAX_PICTURES,
   type HomeAnswer,
   HomeAnswerSchema,
+  HomeCameraInputSchema,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { withoutBlanks } from '../../../api/core/blank-arguments.js'
 import { createHomeReadProvider } from '../home-read.provider.js'
 import type { HomeDevice, HomeReads } from '../ports.js'
 import { at, device, madeUpHome, NOW, pictureOf } from './made-up-home.js'
@@ -91,16 +94,65 @@ describe('which camera is meant', () => {
     expect(pictures()).toEqual([1])
   })
 
-  it('without a name shows the only one there is, and asks when there are more', async () => {
-    expect(names(await ask(fleet(cam(1, 'Sola'))).provider.camera({}))).toEqual(['Sola'])
-    expect((await ask().provider.camera({})).hint).toContain('Ask which camera is meant.')
+  const six = () => [1, 2, 3, 4, 5, 6].map((id) => cam(id, `Posto ${id}`))
+  const FIRST = ['Posto 1', 'Posto 2', 'Posto 3', 'Posto 4']
+
+  it.each([
+    [undefined],
+    [''],
+    ['*'],
+    ['tutte'],
+    ['tutte le telecamere'],
+    ['Tutte le telecamere di casa'],
+    ['telecamere'],
+    ['le telecamere'],
+    ['ogni telecamera'],
+    ['all'],
+    ['all cameras'],
+    ['all the cameras'],
+    ['every camera'],
+    ['cameras'],
+    ['alle Kameras'],
+  ])('all of them are meant by %j', async (said) => {
+    const question = HomeCameraInputSchema.parse(withoutBlanks({ camera: said }, null))
+    const answer = await ask(fleet(...six())).provider.camera(question)
+    expect(names(answer)).toEqual(FIRST)
+    expect(answer).toMatchObject({ about: { count: 6 }, more: 2 })
   })
 
-  it('says the nearest names for one nobody has, and that there is no camera at all', async () => {
-    const unknown = await ask().provider.camera({ camera: 'gardino' })
-    expect(unknown.block).toBeNull()
-    expect(unknown.hint).toContain('No camera with that name. Closest: Camera giardino')
-    expect((await ask(fleet()).provider.camera({ camera: 'x' })).hint).toBe('There is no camera.')
+  it('all of a place are the ones there, not a question back', async () => {
+    const { provider } = ask(
+      fleet(cam(1, 'Camera giardino sud'), cam(2, 'Camera giardino nord'), cam(3, 'Cancello')),
+    )
+    const answer = await provider.camera({ camera: 'tutte le telecamere del giardino' })
+    expect(names(answer)).toEqual(['Camera giardino sud', 'Camera giardino nord'])
+    const some = await provider.camera({ camera: 'tutte giardino' })
+    expect(names(some)).toEqual(['Camera giardino sud', 'Camera giardino nord'])
+  })
+
+  it('a camera with such a word in its name is still found by it', async () => {
+    const { provider } = ask(fleet(cam(1, 'Vista tutta casa'), cam(2, 'Cancello')))
+    expect(names(await provider.camera({ camera: 'vista tutta casa' }))).toEqual([
+      'Vista tutta casa',
+    ])
+  })
+
+  it.each([
+    'piscina',
+    'tutte le telecamere in piscina',
+    'gardino',
+  ])('a place nobody has names the cameras there are, and counts nothing: %s', async (said) => {
+    const answer = await ask().provider.camera({ camera: said })
+    expect(answer).toMatchObject({ about: { count: null }, block: null })
+    expect(answer.hint).toContain('No camera has that name or place.')
+    expect(answer.hint).toContain('Camera giardino')
+    expect(answer.hint).toContain('Camera garage')
+    expect(answer.hint).toContain('Never say that no camera is on')
+  })
+
+  it('says that there is no camera at all', async () => {
+    const answer = await ask(fleet()).provider.camera({ camera: 'x' })
+    expect(answer).toMatchObject({ about: { count: 0 }, hint: 'There is no camera.' })
   })
 
   it('shows four of all of them, and says how many it left out', async () => {
@@ -202,6 +254,11 @@ describe('a camera this person may not see', () => {
     )
     // Nobody is asked twice for it.
     expect(new Set(refused.pictures()).size).toBe(refused.pictures().length)
+  })
+
+  it('leaves nothing behind when it is the only one', async () => {
+    const refused = ask({ ...fleet(cam(1, 'Sola')), picture: async () => null })
+    expect(await refused.provider.camera({})).toEqual(await ask(fleet()).provider.camera({}))
   })
 
   it('does not take the place of one that can be shown', async () => {

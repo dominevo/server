@@ -245,6 +245,36 @@
     ]
   },
   {
+    "id": "it-show-all-cameras",
+    "lang": "it",
+    "question": "Fammi uno snapshot di tutte le telecamere",
+    "expect": [
+      {
+        "tool": "home_camera",
+        "arguments": {},
+        "may": {
+          "camera": ["tutte", "tutte le telecamere", "telecamere", "le telecamere", "all", "*"]
+        },
+        "finds": ["Camera garage", "Camera giardino"]
+      }
+    ]
+  },
+  {
+    "id": "en-show-all-cameras",
+    "lang": "en",
+    "question": "Take a snapshot of all the cameras",
+    "expect": [
+      {
+        "tool": "home_camera",
+        "arguments": {},
+        "may": {
+          "camera": ["all", "all cameras", "all the cameras", "cameras", "*"]
+        },
+        "finds": ["Camera garage", "Camera giardino"]
+      }
+    ]
+  },
+  {
     "id": "en-show-camera",
     "lang": "en",
     "question": "Show me the garage camera right now",

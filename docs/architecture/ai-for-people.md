@@ -408,6 +408,14 @@ woken. The model reads the name, when the picture was taken and why it is not of
 now (`asleep`, `offline`, `switched_off`, `no_picture`). It gets no picture, no
 address and the rule not to describe what is in it.
 
+**All of them.** Without a camera both functions mean all the cameras, and so does a
+name that says no more than that ("tutte", "all cameras", "*"). The words are in the
+catalogs (`home-read.words.all`, `home-read.words.home`), every language read together.
+`findNamed` leaves them out when nothing is called so, which holds for every function
+that takes a name ("tutte le luci"); alone they find nothing there, so a change never
+means the whole home. A name no camera has is answered with the cameras there are and
+without a count: a zero read as "no camera is on".
+
 The answer holds no address either. The Chat app asks the hub for the signed link
 of each camera itself, one call a camera, on the person's session
 (`use-camera-pictures.ts`), so the permission is checked again when the picture is

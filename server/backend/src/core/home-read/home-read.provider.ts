@@ -24,10 +24,11 @@ import {
 import { homeCamera, type Wait } from './home-camera.js'
 import { answer, dayText, type NotRead, notRead, timeText, unreadOf } from './home-answer.js'
 import {
+  allCamerasMeant,
   devicesFor,
   knownDevices,
   namedOf,
-  noSuch,
+  noSuchCamera,
   type PlacedDevice,
   placedDevices,
   type ReadRow,
@@ -266,10 +267,11 @@ export function createHomeReadProvider(
       const all = (await placedDevices(reads)).filter((device) => device.isCamera)
       if (all.length === 0) return answer({ count: 0, hint: 'There is no camera.' })
       const asked = question.camera
-      const cameras = asked === undefined ? all : findNamed(all, asked, namedOf).best
-      if (cameras.length === 0) {
-        return answer({ count: 0, hint: noSuch('camera', all.map(namedOf), asked ?? '') })
-      }
+      const cameras =
+        asked === undefined || allCamerasMeant(all, asked)
+          ? all
+          : findNamed(all, asked, namedOf).best
+      if (cameras.length === 0) return answer({ hint: noSuchCamera(all, asked ?? '') })
       const seen = await reads.sightings({
         cameraIds: cameras.map((camera) => camera.id),
         what: question.what ?? null,

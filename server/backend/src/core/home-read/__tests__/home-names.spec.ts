@@ -6,7 +6,7 @@
  */
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { closestNames, findNamed, kindWordsOf, type Named } from '../home-names.js'
+import { closestNames, findNamed, kindWordsOf, meansEverything, type Named } from '../home-names.js'
 
 const thing = (name: string, room: string | null, type: DeviceType, contact = false): Named => ({
   name,
@@ -40,6 +40,10 @@ describe('what a person calls a thing', () => {
     ['Rollladen in der Küche', ['Rollo links']],
     ['INGRESSO porta', ['Porta ingresso']],
     ['finestre', ['Finestra cucina']],
+    ['tutte le finestre', ['Finestra cucina']],
+    ['all cameras', ['Camera garage', 'Camera giardino']],
+    ['every light in the study', ['Desk lamp']],
+    ['tutte le telecamere di casa', ['Camera garage', 'Camera giardino']],
   ])('finds "%s"', (asked, names) => {
     expect(best(asked)).toEqual(names)
   })
@@ -47,6 +51,17 @@ describe('what a person calls a thing', () => {
   it('does not find a thing for a word that fits nowhere', () => {
     expect(best('luce mansarda')).toEqual([])
     expect(best('portone cucina')).toEqual([])
+  })
+
+  it('a word for all of them alone finds nothing here: a change never means the whole home', () => {
+    expect(best('tutte')).toEqual([])
+    expect(best('everything')).toEqual([])
+    expect(best('luce mansarda di casa')).toEqual([])
+  })
+
+  it('knows when nothing says which', () => {
+    const vague = ['', '*', 'tutte', 'all of them', 'le telecamere', 'casa', 'tutte in giardino']
+    expect(vague.map(meansEverything)).toEqual([true, true, true, true, false, true, false])
   })
 
   it('takes the ones said by their name, and names the others beside them', () => {

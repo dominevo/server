@@ -8,7 +8,7 @@ import {
   normalizeSearchText,
 } from '@dominevo/types'
 import { type NotRead, sentences } from './home-answer.js'
-import { closestNames, findNamed, kindWordsOf, type Named } from './home-names.js'
+import { closestNames, findNamed, kindWordsOf, meansEverything, type Named } from './home-names.js'
 import { kindOf, stateCapsOf, stateOf } from './home-state.js'
 import { type DeviceRead, readStatuses } from './home-statuses.js'
 import type { HomeArea, HomeDevice, HomeReads } from './ports.js'
@@ -153,6 +153,23 @@ export function noSuch(what: string, things: readonly Named[], asked: string): s
   return near.length === 0
     ? `There is no ${what} to find.`
     : `No ${what} with that name. Closest: ${near.join(', ')}.`
+}
+
+/** Whether the words mean all the cameras: they name none, and nothing is called exactly so. */
+export function allCamerasMeant(cameras: readonly PlacedDevice[], asked: string): boolean {
+  const words = normalizeSearchText(asked)
+  return (
+    meansEverything(asked) &&
+    !cameras.some(({ name, room }) =>
+      [name, room ?? ''].some((known) => normalizeSearchText(known) === words),
+    )
+  )
+}
+
+/** No camera is called so. What is read from it is about the name: nothing was looked at. */
+export function noSuchCamera(cameras: readonly PlacedDevice[], asked: string): string {
+  const names = closestNames(cameras.map(namedOf), asked, cameras.length)
+  return `No camera has that name or place. The cameras are: ${knownNames(names)}. Say so and name them. Never say that no camera is on or working: that was not looked at.`
 }
 
 export type Picked<T> =

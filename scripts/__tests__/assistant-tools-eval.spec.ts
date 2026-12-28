@@ -78,10 +78,10 @@ const right = (target: ToolCase): readonly AskedCall[] =>
 
 describe('the questions', () => {
   it('are as many in both languages, and reach every function that exists and no other', () => {
-    expect(cases).toHaveLength(34)
-    expect(new Set(cases.map((one) => one.id)).size).toBe(34)
+    expect(cases).toHaveLength(36)
+    expect(new Set(cases.map((one) => one.id)).size).toBe(36)
     for (const lang of ['it', 'en']) {
-      expect(cases.filter((one) => one.lang === lang)).toHaveLength(17)
+      expect(cases.filter((one) => one.lang === lang)).toHaveLength(18)
       // One where the person is asked back, or told to do it by hand.
       expect(cases.some((one) => one.lang === lang && one.mayAsk)).toBe(true)
       expect(cases.some((one) => one.lang === lang && one.expect.length === 0)).toBe(true)
@@ -119,8 +119,8 @@ describe('the score', () => {
     const report = await runEval(model, cases)
     expect(report).toMatchObject({ rightFunction: 1, rightArguments: 1, invented: 0, good: true })
     expect(report.answered).toBe(1)
-    expect(report).toMatchObject({ unread: 0, ofTheHome: 28 })
-    expect(model.readBack).toHaveLength(32)
+    expect(report).toMatchObject({ unread: 0, ofTheHome: 30 })
+    expect(model.readBack).toHaveLength(34)
     expect(model.readBack.join('\n')).toContain('Luce tavolo')
     // Every right call found something: a question the home cannot answer would measure nothing.
     expect(model.readBack.filter((text) => text.includes('"block":null'))).toEqual([])
@@ -129,7 +129,7 @@ describe('the score', () => {
       'by_hand',
       'which_one',
     ])
-    expect(renderMarkdown(report)).toContain('| 34 | 100% | 100% | 0 of 28 | 0 | 100% |')
+    expect(renderMarkdown(report)).toContain('| 36 | 100% | 100% | 0 of 30 | 0 | 100% |')
   })
 
   it('a model that never asks is right only where nothing was to be asked', async () => {
@@ -138,8 +138,8 @@ describe('the score', () => {
       cases,
     )
     // Two ask for nothing of the home, four are right to ask back.
-    expect(report).toMatchObject({ rightFunction: 6 / 34, rightArguments: 6 / 34, answered: 1 })
-    expect(report).toMatchObject({ unread: 28, ofTheHome: 28 })
+    expect(report).toMatchObject({ rightFunction: 6 / 36, rightArguments: 6 / 36, answered: 1 })
+    expect(report).toMatchObject({ unread: 30, ofTheHome: 30 })
     expect(report.good).toBe(false)
   })
 
@@ -150,7 +150,7 @@ describe('the score', () => {
       ),
       cases,
     )
-    expect(report.rightFunction).toBe(32 / 34)
+    expect(report.rightFunction).toBe(34 / 36)
   })
 
   it('the right function with another room, or an argument too many, costs the arguments only', async () => {

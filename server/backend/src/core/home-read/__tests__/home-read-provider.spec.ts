@@ -195,6 +195,20 @@ describe('events', () => {
     expect(answer).toMatchObject({ about: { count: 8, atLeast: true }, more: 7 })
   })
 
+  it.each([
+    '*',
+    'tutte',
+    'tutte le telecamere',
+    'all cameras',
+    'cameras',
+    'ogni telecamera',
+  ])('all the cameras are meant by %j', async (camera) => {
+    const { provider, home } = ask()
+    await provider.events({ camera })
+    const [read] = home.asked.filter((one) => one.read === 'sightings')
+    expect(read?.input).toMatchObject({ cameraIds: [9, 10] })
+  })
+
   it('fails when the events cannot be read, and names the cameras for an unknown one', async () => {
     const down = ask({
       sightings: async ({ cameraIds }) => ({
@@ -206,7 +220,8 @@ describe('events', () => {
     })
     await expect(down.provider.events({})).rejects.toThrow()
     const answer = await ask().provider.events({ camera: 'tetto' })
-    expect(answer.hint).toContain('Closest: Camera ')
+    expect(answer).toMatchObject({ about: { count: null }, block: null })
+    expect(answer.hint).toContain('No camera has that name or place. The cameras are: Camera ')
   })
 })
 

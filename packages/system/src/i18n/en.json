@@ -814,6 +814,8 @@
   "request.copy-left-out": "The request refers to a value it does not write in full. Send every copy.",
   "request.unreadable": "The request could not be read",
   "home-change.all-lights": "all lights",
+  "home-read.words.all": "all every each everything both them",
+  "home-read.words.home": "home house",
   "home-change.notifies": "Send a notification",
   "weather-forecast.service.name": "Weather",
   "weather-forecast.service.place": "Place",

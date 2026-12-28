@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The names of the apps follow the language the app is shown in, also when the profile of the person has another one
+- The assistant shows the first four cameras when all of them are asked for, and for a place no camera has it names the ones there are
 
 ## [0.1.241] - 2026-12-28
 

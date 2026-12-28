@@ -723,7 +723,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "homeRead.active": "List only what is on, open, unlocked, playing or running right now. For one kind of thing give its kind.",
   "homeRead.batteries": "List low batteries and the parts or supplies to replace, refill or empty.",
   "homeRead.calendar": "List the calendar events of today or of the next days.",
-  "homeRead.camera": "Show the person the picture of a camera as it is now. You get when it was taken, not what is in it.",
+  "homeRead.camera": "Show the person the picture of a camera, or of all of them, as it is now. You get when it was taken, not what is in it.",
   "homeRead.devices": "Find devices by name, room or kind and read the state of each one, like how warm a room is.",
   "homeRead.energy": "Read the energy used, produced and exchanged with the grid today.",
   "homeRead.events": "List what the cameras saw today: people, vehicles, animals, packages, everywhere or in one place.",

@@ -211,7 +211,7 @@ export type HomeActiveInput = z.infer<typeof HomeActiveInputSchema>
 
 export const HomeEventsInputSchema = z.object({
   camera: HomeNameSchema.optional().describe(
-    'Name of a camera, or of the room or place it looks at, like the garden. Give it whenever a place is said',
+    'Name of a camera, or of the room or place it looks at, like the garden. Give it whenever a place is said, leave it out for all the cameras',
   ),
   what: z
     .enum(['person', 'vehicle', 'animal', 'package'])
@@ -222,7 +222,7 @@ export type HomeEventsInput = z.infer<typeof HomeEventsInputSchema>
 
 export const HomeCameraInputSchema = z.object({
   camera: HomeNameSchema.optional().describe(
-    'Name of a camera, or of the room or place it looks at, like the garden; the word for cameras means all of them',
+    'Name of a camera, or of the room or place it looks at, like the garden. Leave it out for all the cameras',
   ),
 })
 export type HomeCameraInput = z.infer<typeof HomeCameraInputSchema>
@@ -288,7 +288,7 @@ export const homeReadCapability = {
       role: 'baseline',
       mcp: { tool: 'home_events', effect: 'read', toolset: 'ops', data: 'home' },
     }),
-    /** Show the person the picture of a camera as it is now. You get when it was taken, not what is in it. */
+    /** Show the person the picture of a camera, or of all of them, as it is now. You get when it was taken, not what is in it. */
     camera: method(HomeCameraInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',

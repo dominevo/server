@@ -12,13 +12,14 @@ import {
 } from '@dominevo/types'
 import { answer, momentText, sentences, unreadOf } from './home-answer.js'
 import {
+  allCamerasMeant,
   everyPlacedDevice,
   knownNames,
   namedOf,
-  noSuch,
+  noSuchCamera,
   type PlacedDevice,
 } from './home-devices.js'
-import { findNamed, type Named } from './home-names.js'
+import { findNamed, type Named, saysAll } from './home-names.js'
 import type { HomePictureRead, HomeReads } from './ports.js'
 
 /** The hub takes a new picture past 15 s of age, and answers a moment later. */
@@ -31,6 +32,8 @@ const NOT_SEEN =
   'The person sees the picture on their screen. You do not see the picture: never say what is in it, only when it was taken or why there is none.'
 
 export type Wait = (ms: number) => Promise<void>
+
+const NO_CAMERA = 'There is no camera.'
 
 interface Meant {
   readonly cameras: readonly PlacedDevice[]
@@ -47,12 +50,13 @@ function whichOne(cameras: readonly PlacedDevice[]): Meant {
 }
 
 /**
- * The word for cameras means all, unless a camera or a room is called exactly so ("camera" is a
- * bedroom as well); a room, all of its own; a name is one, or it is asked back.
+ * Without a name all of them are meant. The word for cameras means all as well, unless a camera or a
+ * room is called exactly so ("camera" is a bedroom too); a room, all of its own; a name is one, or it
+ * is asked back.
  */
 function camerasMeant(all: readonly PlacedDevice[], asked: string | undefined): Meant {
-  if (all.length === 0) return { cameras: [], hint: 'There is no camera.' }
-  if (asked === undefined) return all.length === 1 ? { cameras: all, hint: null } : whichOne(all)
+  if (all.length === 0) return { cameras: [], hint: NO_CAMERA }
+  if (asked === undefined || allCamerasMeant(all, asked)) return { cameras: all, hint: null }
   const words = normalizeSearchText(asked)
   const isAsked = (name: string | null): boolean =>
     name !== null && normalizeSearchText(name) === words
@@ -66,11 +70,11 @@ function camerasMeant(all: readonly PlacedDevice[], asked: string | undefined): 
     const { best } = findNamed(all, asked, namedOf)
     return {
       cameras: best,
-      hint: best.length > 0 ? null : noSuch('camera', all.map(namedOf), asked),
+      hint: best.length > 0 ? null : noSuchCamera(all, asked),
     }
   }
   const meant = exact.length > 0 ? exact : named
-  return meant.length === 1 ? { cameras: meant, hint: null } : whichOne(named)
+  return meant.length === 1 || saysAll(asked) ? { cameras: meant, hint: null } : whichOne(named)
 }
 
 const isOld = ({ ageMs }: HomePictureRead): boolean => ageMs === null || ageMs > NOW_MS
@@ -186,7 +190,8 @@ export async function homeCamera(
       return { kind: 'silent' }
     }
   })
-  if (cameras.length === 0) return answer({ count: 0, hint })
+  // Not "0": a name that fits none, or more than one, says nothing of how many there are.
+  if (cameras.length === 0) return answer({ count: hint === NO_CAMERA ? 0 : null, hint })
   const nowMs = now()
   const pictures = asked.flatMap(({ camera, end }) =>
     end.kind === 'read' ? [pictureOf(camera, end.read, nowMs)] : [],
