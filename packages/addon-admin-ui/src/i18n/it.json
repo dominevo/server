@@ -17136,7 +17136,17 @@
       "climate": "Clima",
       "covers": "Coperture",
       "noControls": "Nessuna luce, clima o copertura da mostrare",
-      "loading": "La stanza si sta caricando"
+      "loading": "La stanza si sta caricando",
+      "outOf": "{{count}} di {{total}}",
+      "lightsLit_one": "{{count}} luce accesa",
+      "lightsLit_other": "{{count}} luci accese",
+      "lightsFew_one": "{{count}} luce",
+      "lightsFew_other": "{{count}} luci",
+      "lightsOff": "Luci spente",
+      "lit": "Accese",
+      "unlit": "Spente",
+      "openList": "Apri l'elenco: {{name}}",
+      "oneByOne": "Una per una"
     },
     "style": {
       "tapToRun": "{{kind}}, tocca",
@@ -17159,7 +17169,9 @@
         "cameraImage": "Toccandola si apre dal vivo.",
         "energyChart": "Da dove viene e dove va.",
         "weatherChart": "Le prossime ore.",
-        "weatherSimple": "Il tempo adesso."
+        "weatherSimple": "Il tempo adesso.",
+        "roomSimple": "Com'è la stanza. Toccandola si aprono i suoi dispositivi.",
+        "lampsSimple": "Quante sono accese. Toccando si aprono una per una."
       },
       "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
       "dragCorner": "Per la misura trascina un angolo sulla pagina.",

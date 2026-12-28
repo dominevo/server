@@ -95,7 +95,7 @@ export interface SimpleViewProps extends Pick<SimpleTileProps, 'name' | 'size' |
   readonly trailing?: ReactNode
   /** Under all the words, at every size. */
   readonly credit?: ReactNode
-  /** A long line takes two rows. */
+  /** A long line takes the rows there are: three, or two over a credit. */
   readonly wrap?: boolean
 }
 
@@ -156,7 +156,11 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
               nameHidden
                 ? 'text-sm font-semibold leading-4.5 text-foreground'
                 : 'text-xs leading-4 text-foreground-muted',
-              known && !wrap ? 'truncate' : 'line-clamp-2',
+              wrap && credit === undefined
+                ? 'line-clamp-3'
+                : known && !wrap
+                  ? 'truncate'
+                  : 'line-clamp-2',
             )}
           >
             {line}

@@ -222,11 +222,13 @@ const READINGS = [
   watts(163, 'Dishwasher', 'Kitchen', '520'),
   watts(164, 'Boiler', 'Hall', '80'),
 ]
-/** The page of the styles is of devices of its own. */
-const STYLE_DEVICES =
+const isStyles = (): boolean =>
   new URLSearchParams(window.location.search).get('dashboards') === 'styles'
-    ? STYLE_TILES.map(({ authority, name, kind }) => device(authority, name, kind, 'Hall'))
-    : []
+
+/** The page of the styles is of devices of its own. */
+const STYLE_DEVICES = isStyles()
+  ? STYLE_TILES.map(({ authority, name, kind }) => device(authority, name, kind, 'Hall'))
+  : []
 const ALL_DEVICES = [...DEVICES, ...READINGS, ...STYLE_DEVICES]
 
 function search({ ids, types, requires }: SearchInput) {
@@ -276,7 +278,7 @@ const household = (): object | null =>
       })))
     : null
 
-const sectionsOf = (): object => (isRooms() ? ROOM_SECTIONS : ROOMS)
+const sectionsOf = (): object => (isRooms() || isStyles() ? ROOM_SECTIONS : ROOMS)
 
 /**
  * `?rooms=late`: the rooms are not read the first time. Once somebody asks again they are, and the

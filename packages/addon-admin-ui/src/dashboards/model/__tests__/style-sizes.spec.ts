@@ -126,6 +126,8 @@ it('knows the sizes of a style before any device is read', () => {
   expect(of('hologram')).toBe('')
   expect(of('simple')).toBe('1x1 2x1 3x1 4x1')
   expect(of('control')).toContain('4x3')
+  // Those of a room are of no device.
+  expect(of('control')).not.toContain('6x2')
   expect(of('chart')).toBe('2x1 4x1 2x2 4x2 6x2 6x3')
   expect(of('chart', 'battery')).toBe('2x1 4x1 2x2')
   expect(of('image')).toBe('2x2 2x3 4x3 4x4')
@@ -133,4 +135,6 @@ it('knows the sizes of a style before any device is read', () => {
   expect(of('chart', 'energy')).toBe('4x1 2x2 4x2 6x2')
   expect(of('chart', 'weather')).toBe('2x2 4x2 6x2')
   expect(of('simple', 'weather')).toBe('1x1 2x1 3x1 4x1')
+  expect(of('control', 'room')).toBe('4x1 2x2 4x2 6x2')
+  expect(of('control', 'room-lights')).toBe('1x1 2x1 4x1 2x2 4x2 6x2')
 })

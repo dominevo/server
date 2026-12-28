@@ -24,7 +24,8 @@ function aboutOf(choice: StyleChoice, subject: StyleSubject | null): string {
     (subject === 'battery' || subject === 'energy' || subject === 'weather')
   )
     return `${subject}Chart`
-  if (choice === 'simple' && subject === 'weather') return 'weatherSimple'
+  if (choice === 'simple' && (subject === 'weather' || subject === 'room' || subject === 'lamps'))
+    return `${subject}Simple`
   return choice === 'image' && subject === 'camera' ? 'cameraImage' : choice
 }
 

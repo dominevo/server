@@ -2215,6 +2215,10 @@ too small for a finger.
 knows their styles and sizes without a tile; the weather has no device at all. Their chart is of what is so now,
 offered to everybody. They read as the widgets without a style do (`energy-read.ts`, `weather-parts.tsx`): a part
 nobody knows is a dash, an old forecast says its age, and the credit of its source is there at every size.
+**A room and its lights** (`RoomForm.tsx`, `RoomLightsForm.tsx`) are of no device either: they read what the
+widgets without a style read (`widgets/room/`). They have no card, so what a press, or a long one on a cell that
+is a button, opens is `RoomList`, the devices they are of (`RoomPress.tsx`). Each row there keeps its own command
+and its question. The chips of a room only open their list; the lights take one command for all.
 **A lock and an alarm never act on one press, with a style or without**: `askingFirst`
 (`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
 the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.

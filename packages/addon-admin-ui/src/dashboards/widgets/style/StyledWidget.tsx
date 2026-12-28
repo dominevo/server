@@ -8,6 +8,7 @@ import {
   type DrawnStyle,
   drawnStyleOf,
   fittingStyle,
+  ownSubjectOf,
   type StyleSubject,
 } from '../../model/style-sizes'
 import { pressesOf } from '../large/large-form'
@@ -25,6 +26,7 @@ import { AlarmForm } from './AlarmForm'
 import { CoverForm, FanForm, LightForm } from './BarForms'
 import { BatteryForm } from './BatteryForms'
 import { ButtonsForm } from './ButtonsForm'
+import { CellFace } from './CellFace'
 import { ChartForm } from './ChartForm'
 import { ClimateForm } from './ClimateForm'
 import { EnergyForm } from './EnergyForm'
@@ -32,6 +34,8 @@ import type { ControlProps } from './control-props'
 import { Header } from './parts'
 import { PictureForm } from './PictureForm'
 import { PlayerForm } from './PlayerForm'
+import { RoomForm } from './RoomForm'
+import { RoomLightsForm } from './RoomLightsForm'
 import { SimpleTile, UNKNOWN_WORD } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
 import { drawnSubjectOf, widgetSubjectOf } from './style-subject'
@@ -71,13 +75,7 @@ function CellForm({ subject, tile, commands, name, value, problem }: FormProps):
       onPress={() => askAction(commands, tile, action)}
       className="flex-col items-center justify-center gap-1.5 p-1.5"
     >
-      <Icon className="size-6.5 shrink-0" aria-hidden />
-      <span
-        role={problem === null ? undefined : 'status'}
-        className="line-clamp-2 max-w-full break-words text-center text-label font-semibold leading-4"
-      >
-        {problem ?? words}
-      </span>
+      <CellFace icon={Icon} words={words} problem={problem} />
     </WholeButton>
   )
 }
@@ -277,9 +275,22 @@ export const isCameraView = (widget: DashboardWidget): boolean =>
   widget.widgetId === 'camera' && drawnStyleOf(widget) === 'image'
 
 /** The widgets of no device. */
-function OfNoDevice({ widget, size }: SizedWidgetProps): ReactNode {
-  const style = fittingStyle('weather', drawnStyleOf(widget) ?? 'simple')
-  return <WeatherForm widget={widget} size={size} drawnIn={style === 'chart' ? style : 'simple'} />
+type HouseSubject = Extract<StyleSubject, 'weather' | 'room' | 'lamps'>
+const isOfHouse = (subject: StyleSubject | null): subject is HouseSubject =>
+  subject === 'weather' || subject === 'room' || subject === 'lamps'
+
+interface OfHouseProps extends SizedWidgetProps {
+  readonly subject: HouseSubject
+}
+
+function OfHouse({ subject, widget, size }: OfHouseProps): ReactNode {
+  const style = fittingStyle(subject, drawnStyleOf(widget) ?? 'simple')
+  if (subject === 'weather')
+    return (
+      <WeatherForm widget={widget} size={size} drawnIn={style === 'chart' ? style : 'simple'} />
+    )
+  const Form = subject === 'room' ? RoomForm : RoomLightsForm
+  return <Form widget={widget} size={size} drawnIn={style === 'control' ? style : 'simple'} />
 }
 
 export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
@@ -287,10 +298,11 @@ export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
   const style = drawnStyleOf(widget) ?? 'simple'
   // The still, the live view and what a press does are those of a camera without a style.
   if (isCameraView(widget)) return <CameraWidget widget={widget} />
-  if (widget.widgetId === 'weather') {
+  const own = ownSubjectOf(widget)
+  if (isOfHouse(own)) {
     return (
       <WideLinks.Provider value={true}>
-        <OfNoDevice widget={widget} size={size} />
+        <OfHouse subject={own} widget={widget} size={size} />
       </WideLinks.Provider>
     )
   }

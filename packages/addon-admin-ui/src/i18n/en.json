@@ -17114,7 +17114,17 @@
       "climate": "Climate",
       "covers": "Covers",
       "noControls": "No lights, climate or covers to show",
-      "loading": "The room is loading"
+      "loading": "The room is loading",
+      "outOf": "{{count}} of {{total}}",
+      "lightsLit_one": "{{count}} light on",
+      "lightsLit_other": "{{count}} lights on",
+      "lightsFew_one": "{{count}} light",
+      "lightsFew_other": "{{count}} lights",
+      "lightsOff": "Lights off",
+      "lit": "On",
+      "unlit": "Off",
+      "openList": "Open the list: {{name}}",
+      "oneByOne": "One by one"
     },
     "style": {
       "tapToRun": "{{kind}}, tap",
@@ -17137,7 +17147,9 @@
         "cameraImage": "Tap it to see it live.",
         "energyChart": "Where it comes from and where it goes.",
         "weatherChart": "The next hours.",
-        "weatherSimple": "The weather now."
+        "weatherSimple": "The weather now.",
+        "roomSimple": "How the room is. A tap opens its devices.",
+        "lampsSimple": "How many are on. A tap opens them one by one."
       },
       "becomes": "From <strong>{{from}}</strong> it becomes <strong>{{to}}</strong>, the nearest size of this style.",
       "dragCorner": "For the size, drag a corner on the page.",

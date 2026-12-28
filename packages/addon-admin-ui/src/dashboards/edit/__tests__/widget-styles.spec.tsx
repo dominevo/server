@@ -426,6 +426,25 @@ describe('the settings', () => {
     expect(done()).toMatchObject({ size: { w: 4, h: 1 }, options: { look: { style: 'simple' } } })
   })
 
+  it('of a room and of its lights offer their controls, and keep which room it is', () => {
+    for (const [kind, words] of [
+      ['room', 'How the room is.'],
+      ['room-lights', 'How many are on.'],
+    ] as const) {
+      const one = widget('tile0001', kind, [], { roomId: 'living' })
+      const { done } = open({ ...one, look: { style: 'control' } }, { w: 4, h: 2 })
+      expect(styles()).toEqual(['Simple', 'Control'])
+      pick('Simple')
+      expect(screen.getByRole('dialog').textContent).toContain(words)
+      expect(done()).toMatchObject({
+        config: { roomId: 'living' },
+        size: { w: 4, h: 1 },
+        options: { look: { style: 'simple' } },
+      })
+      cleanup()
+    }
+  })
+
   it('keep a style of a later version', () => {
     const { done } = open({ ...NEW, look: { style: 'hologram' } }, { w: 2, h: 1 })
     expect(screen.getByRole('radio', { name: 'As now' })).toBeChecked()

@@ -15,18 +15,25 @@ interface Said {
 
 interface WordsProps extends Said {
   readonly small?: boolean
+  readonly tight?: boolean | undefined
+  readonly about?: string | undefined
 }
 
-function Words({ icon: Icon, words, small = false }: WordsProps): ReactNode {
+function Words(props: WordsProps): ReactNode {
+  const { icon: Icon, words, small = false, tight = false, about } = props
   return (
     <span
       className={cn(
         'flex max-w-full items-center justify-center font-semibold tabular-nums',
-        small ? 'h-6 shrink-0 gap-1.5 text-xs' : 'flex-col gap-1.5 text-sm',
+        small ? 'h-6 shrink-0 gap-1.5 text-xs' : 'flex-col',
+        !small && (tight ? 'gap-1 text-xs' : 'gap-1.5 text-sm'),
       )}
     >
       <Icon className={cn('shrink-0', small ? 'size-4' : 'size-5')} aria-hidden />
       <span className="max-w-full truncate">{words}</span>
+      {about !== undefined && (
+        <span className="-mt-1 max-w-full truncate text-xs font-normal">{about}</span>
+      )}
     </span>
   )
 }
@@ -36,17 +43,24 @@ export interface ChipProps extends Said {
   readonly label: string
   readonly fill?: string | undefined
   readonly unknown?: boolean
+  /** Its words whole, for a screen reader, where they are written short. */
+  readonly spoken?: string | undefined
+  /** What it is of, under its words. */
+  readonly about?: string | undefined
+  /** In a narrow place. */
+  readonly tight?: boolean | undefined
   readonly disabled?: boolean
   readonly onPress: () => void
 }
 
 export function Chip(props: ChipProps): ReactNode {
   const { icon, words, label, fill, unknown = false, disabled, onPress } = props
+  const { spoken = words, about, tight } = props
   return (
     <Button
       type="button"
       variant="unstyled"
-      aria-label={`${label}, ${words}`}
+      aria-label={`${label}, ${spoken}`}
       disabled={disabled}
       onClick={onPress}
       className={cn(
@@ -55,7 +69,7 @@ export function Chip(props: ChipProps): ReactNode {
         unknown ? UNKNOWN : (fill ?? cn(PLAIN, 'hover:bg-border')),
       )}
     >
-      <Words icon={icon} words={words} />
+      <Words icon={icon} words={words} about={about} tight={tight} />
     </Button>
   )
 }

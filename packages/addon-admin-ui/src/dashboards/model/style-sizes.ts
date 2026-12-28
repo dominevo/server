@@ -29,6 +29,8 @@ const STYLED_WIDGETS: ReadonlySet<string> = new Set([
   'camera',
   'energy',
   'weather',
+  'room',
+  'room-lights',
 ])
 
 export const canHaveStyle = ({ source, widgetId }: DashboardWidget): boolean =>
@@ -64,6 +66,9 @@ export type StyleSubject =
   /** The energy of the house, and the weather of a place: widgets of their own, not tiles. */
   | 'energy'
   | 'weather'
+  /** What is in a room, and its lights taken together. */
+  | 'room'
+  | 'lamps'
   /** Nothing to command, or nothing that fits a tile. */
   | 'other'
 
@@ -88,7 +93,19 @@ const DIMMED: StyleScale = {
 
 /** What has nothing to command. */
 type Watched = 'reading' | 'battery' | 'camera' | 'playing' | 'energy' | 'weather' | 'other'
-const CONTROL: Readonly<Record<Exclude<StyleSubject, 'alarm' | Watched>, StyleScale>> = {
+
+const ROOM: StyleScale = {
+  sizes: [size(4, 1), size(2, 2), size(4, 2), size(6, 2)],
+  start: size(4, 2),
+}
+const LAMPS: StyleScale = {
+  sizes: [size(1, 1), size(2, 1), size(4, 1), size(2, 2), size(4, 2), size(6, 2)],
+  start: size(4, 2),
+}
+
+const OF_DEVICE: Readonly<
+  Record<Exclude<StyleSubject, 'alarm' | 'room' | 'lamps' | Watched>, StyleScale>
+> = {
   light: DIMMED,
   fan: DIMMED,
   // The sizes of a light where one button has something to fill.
@@ -106,6 +123,8 @@ const CONTROL: Readonly<Record<Exclude<StyleSubject, 'alarm' | Watched>, StyleSc
   scene: { sizes: [size(1, 1), size(2, 1), size(2, 2)], start: size(2, 1) },
   player: { sizes: [size(2, 1), size(4, 1), size(2, 2), size(4, 2)], start: size(4, 1) },
 }
+
+const CONTROL = { ...OF_DEVICE, room: ROOM, lamps: LAMPS }
 
 const FEW_MODES: StyleScale = {
   sizes: [size(4, 1), size(2, 2), size(4, 2)],
@@ -231,6 +250,8 @@ const OWN_SUBJECT: Readonly<Partial<Record<string, StyleSubject>>> = {
   camera: 'camera',
   energy: 'energy',
   weather: 'weather',
+  room: 'room',
+  'room-lights': 'lamps',
 }
 
 /** `null` = what its device is says it. */
@@ -246,7 +267,7 @@ const allOf = (scales: readonly StyleScale[]): readonly GridSize[] =>
 
 const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
   simple: SIMPLE.sizes,
-  control: allOf([...Object.values(CONTROL), FEW_MODES, MANY_MODES]),
+  control: allOf([...Object.values(OF_DEVICE), FEW_MODES, MANY_MODES]),
   chart: allOf(Object.values(CHART)),
   image: COVER.sizes,
 }

@@ -1,12 +1,14 @@
 /** What a widget of a room draws while there is no room to draw. */
 import type { DashboardWidget } from '@dominevo/types/client'
-import { ArrowUpCircle, RefreshCw } from 'lucide-react'
+import { ArrowUpCircle, type LucideIcon, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFollowed } from '../../data/followed'
 import { usePageTilesContext } from '../../data/page-tiles'
 import { type Room, roomIdOf } from '../../data/rooms'
-import { MissingTile, NotReadLink, Waiting } from '../TileCard'
+import type { GridSize } from '../../model/layout'
+import { MissingForm } from '../style/MissingForm'
+import { Waiting } from '../TileCard'
 import { textSetting } from '../widget-props'
 import { type RoomDevice, roomDevicesOf } from './room-tiles'
 
@@ -19,10 +21,15 @@ export interface ReadRoom {
 
 export interface OfRoomProps {
   readonly widget: DashboardWidget
+  /** Of one with a style: it may be one cell. */
+  readonly size?: GridSize
   readonly children: (read: ReadRoom) => ReactNode
 }
 
-export function OfRoom({ widget, children }: OfRoomProps): ReactNode {
+/** Without a style no widget of a room is narrower. */
+const USUAL: GridSize = { w: 4, h: 2 }
+
+export function OfRoom({ widget, size = USUAL, children }: OfRoomProps): ReactNode {
   const { t } = useTranslation()
   const { rooms } = useFollowed()
   const { tileOf, reload } = usePageTilesContext()
@@ -30,7 +37,22 @@ export function OfRoom({ widget, children }: OfRoomProps): ReactNode {
   const title = textSetting(widget, 'title')
   const ownName = title ?? t(`dashboards.widget.${widget.widgetId}`)
   const notRead = (name: string, retry: () => void): ReactNode => (
-    <MissingTile icon={RefreshCw} name={name} line={<NotReadLink onPress={retry} />} />
+    <MissingForm
+      icon={RefreshCw}
+      name={name}
+      size={size}
+      words={t('dashboards.tile.notRead')}
+      onRetry={retry}
+    />
+  )
+  // In one cell the reason is only read out.
+  const missing = (words: string, icon?: LucideIcon): ReactNode => (
+    <MissingForm
+      {...(icon && { icon })}
+      name={size.w === 1 ? `${ownName}, ${words}` : ownName}
+      size={size}
+      words={size.w === 1 ? t('dashboards.tile.unavailable') : words}
+    />
   )
   switch (read.status) {
     case 'pending':
@@ -38,16 +60,10 @@ export function OfRoom({ widget, children }: OfRoomProps): ReactNode {
     case 'failed':
       return notRead(ownName, rooms.reload)
     case 'needs-update':
-      return (
-        <MissingTile
-          icon={ArrowUpCircle}
-          name={ownName}
-          line={t('dashboards.auto.hubNeedsUpdate')}
-        />
-      )
+      return missing(t('dashboards.auto.hubNeedsUpdate'), ArrowUpCircle)
     // Removed, empty or not for this person: the hub does not say which, and neither does this.
     case 'nothing':
-      return <MissingTile name={ownName} line={t('dashboards.room.nothing')} />
+      return missing(t('dashboards.room.nothing'))
     case 'ok': {
       const { room } = read
       const found = roomDevicesOf(room.deviceIds, tileOf)

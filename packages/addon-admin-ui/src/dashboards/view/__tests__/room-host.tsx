@@ -4,6 +4,7 @@ import type { DashboardContent, DashboardWidget } from '@dominevo/types/client'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { at, pos } from '../../__fixtures__/documents'
 import { createFakePort } from '../../data/fake-port'
+import type { GridSize } from '../../model/layout'
 import { openAt } from './view-host'
 
 export const roomsWith = (deviceIds: number[], over: Partial<TileSections> = {}): TileSections => ({
@@ -15,8 +16,15 @@ export const roomsWith = (deviceIds: number[], over: Partial<TileSections> = {})
 })
 
 /** Opens the page as somebody who is not an administrator and may only look at the dashboard. */
-export async function openWidget(...widgets: DashboardWidget[]): Promise<void> {
-  const places = widgets.map(({ id }, i) => at(id, 0, i * 2, 4, 2))
+export const openWidget = (...widgets: DashboardWidget[]): Promise<void> =>
+  openInCells({ w: 4, h: 2 }, ...widgets)
+
+/** The same, each widget of that size. */
+export async function openInCells(
+  { w, h }: GridSize,
+  ...widgets: DashboardWidget[]
+): Promise<void> {
+  const places = widgets.map(({ id }, i) => at(id, 0, i * h, w, h))
   const content: DashboardContent = {
     title: 'Our home',
     pages: [

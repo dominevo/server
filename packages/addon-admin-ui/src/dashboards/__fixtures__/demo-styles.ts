@@ -84,6 +84,7 @@ interface Family {
   readonly modes?: number
   /** A tile of the device, unless it is of one side of it. */
   readonly widgetId?: string
+  readonly config?: DashboardWidget['config']
 }
 
 const FAMILIES: readonly Family[] = [
@@ -106,6 +107,20 @@ const FAMILIES: readonly Family[] = [
 const HOUSE: readonly Family[] = [
   { title: 'Energy', deviceId: 173, subject: 'energy', widgetId: 'energy' },
   { title: 'Weather', deviceId: null, subject: 'weather', widgetId: 'weather' },
+  {
+    title: 'Room',
+    deviceId: null,
+    subject: 'room',
+    widgetId: 'room',
+    config: { roomId: 'bedroom' },
+  },
+  {
+    title: 'Lights of a room',
+    deviceId: null,
+    subject: 'lamps',
+    widgetId: 'room-lights',
+    config: { roomId: 'living' },
+  },
 ]
 
 /** The device, the style, the size, the widget it is where that is not a tile, and what it is set to. */
@@ -115,6 +130,29 @@ type Wanted = readonly [
   size: GridSize,
   widgetId?: string | undefined,
   config?: DashboardWidget['config'],
+]
+
+/** Many devices, lights only, one that is no dimmer, none that answers, nothing, and no such room. */
+const ROOM_OTHERS: readonly Wanted[] = [
+  ...['living', 'studio', 'cellar', 'garage', 'attic'].flatMap((roomId): readonly Wanted[] => [
+    [null, 'simple', { w: 1, h: 1 }, 'room', { roomId }],
+    [null, 'simple', { w: 3, h: 1 }, 'room', { roomId }],
+    [null, 'control', { w: 2, h: 2 }, 'room', { roomId }],
+    [null, 'simple', { w: 2, h: 1 }, 'room', { roomId }],
+    [null, 'simple', { w: 4, h: 1 }, 'room', { roomId }],
+    [null, 'control', { w: 4, h: 1 }, 'room', { roomId }],
+    [null, 'control', { w: 4, h: 2 }, 'room', { roomId }],
+  ]),
+  ...['studio', 'porch', 'cellar', 'garage'].flatMap((roomId): readonly Wanted[] => [
+    [null, 'control', { w: 1, h: 1 }, 'room-lights', { roomId }],
+    [null, 'control', { w: 2, h: 1 }, 'room-lights', { roomId }],
+    [null, 'simple', { w: 1, h: 1 }, 'room-lights', { roomId }],
+    [null, 'control', { w: 2, h: 2 }, 'room-lights', { roomId }],
+    [null, 'simple', { w: 2, h: 1 }, 'room-lights', { roomId }],
+    [null, 'simple', { w: 4, h: 1 }, 'room-lights', { roomId }],
+    [null, 'control', { w: 4, h: 1 }, 'room-lights', { roomId }],
+    [null, 'control', { w: 4, h: 2 }, 'room-lights', { roomId }],
+  ]),
 ]
 
 /** More parts, an old forecast, and places nobody can say the weather of. */
@@ -200,7 +238,7 @@ interface PlacedSection {
 
 /** Each family in all its styles, at every size of them. `mark` tells the ids of a page apart. */
 const inEveryStyle = (mark: string, families: readonly Family[]): readonly PlacedSection[] =>
-  families.map(({ title, deviceId, subject, modes, widgetId }, at) => ({
+  families.map(({ title, deviceId, subject, modes, widgetId, config }, at) => ({
     id: `styles${mark}${String(at).padStart(2, '0')}`,
     title,
     placed: packed(
@@ -208,7 +246,7 @@ const inEveryStyle = (mark: string, families: readonly Family[]): readonly Place
       stylesOf(subject).flatMap((style) =>
         (scaleOf(subject, style, modes ?? null)?.sizes ?? [])
           .filter(({ w }) => w <= COLUMNS)
-          .map((size): Wanted => [deviceId, style, size, widgetId]),
+          .map((size): Wanted => [deviceId, style, size, widgetId, config]),
       ),
     ),
   }))
@@ -220,6 +258,7 @@ const SECTIONS: readonly PlacedSection[] = [
 const HOUSE_SECTIONS: readonly PlacedSection[] = [
   ...inEveryStyle('h', HOUSE),
   { id: 'stylesh99', title: 'Other houses', placed: packed('sth99', HOUSE_OTHERS) },
+  { id: 'stylesh97', title: 'Other rooms', placed: packed('sth97', ROOM_OTHERS) },
 ]
 
 /** What is wider than a phone, side by side; there each is as wide as the page. */
@@ -240,6 +279,9 @@ const HOUSE_WIDE = packed(
     [173, 'chart', { w: 6, h: 2 }, 'energy'],
     [177, 'chart', { w: 6, h: 2 }, 'energy'],
     [null, 'chart', { w: 6, h: 2 }, 'weather'],
+    [null, 'control', { w: 6, h: 2 }, 'room', { roomId: 'bedroom' }],
+    [null, 'control', { w: 6, h: 2 }, 'room', { roomId: 'living' }],
+    [null, 'control', { w: 6, h: 2 }, 'room-lights', { roomId: 'living' }],
   ],
   COLUMNS * ACROSS,
 )

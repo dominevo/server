@@ -24,7 +24,7 @@ export function Strip({ control, value, children }: StripProps): ReactNode {
   // In the editor the actions of a selected widget take their place.
   const hidden = useContext(ControlsHidden)
   return (
-    <div data-look={look} className="flex h-full flex-col gap-2 bg-surface p-3">
+    <div data-look={look} className="flex h-full flex-col gap-1.5 bg-surface p-3">
       {problem !== null ? (
         <p role="status" className="truncate text-xs font-semibold leading-4 text-danger">
           {problem}
@@ -102,11 +102,11 @@ export interface BlockProps extends HeaderProps {
 }
 
 /** Two cells high or more: the header of a tile, and the controls in all the room under it. */
-export function Block({ control, look, children }: BlockProps): ReactNode {
+export function Block({ look, children, ...header }: BlockProps): ReactNode {
   const hidden = useContext(ControlsHidden)
   return (
     <div data-look={look} className="flex h-full flex-col gap-3 bg-surface p-3">
-      <Header control={control} />
+      <Header {...header} />
       <div className="flex min-h-0 flex-1 flex-col gap-2">{hidden ? null : children}</div>
     </div>
   )
