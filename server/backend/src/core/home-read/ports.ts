@@ -8,6 +8,7 @@ import type {
   CalendarsReadCheckedResult,
   DeviceInfo,
   EventSearchResult,
+  ISnapshotOrchestrator,
   WeatherForecastAnswer,
   WeatherPlace,
 } from '@dominevo/types'
@@ -48,6 +49,13 @@ export interface HomeSightings {
   readonly mayBeMore: boolean | null
 }
 
+type SnapshotLink = Awaited<ReturnType<ISnapshotOrchestrator['getSnapshotLinks']>>[number]
+
+/** What the hub says of the picture of one camera. Its address is not among it: that is for an app alone. */
+export interface HomePictureRead extends Pick<SnapshotLink, 'capturedAt' | 'ageMs' | 'battery'> {
+  readonly state: SnapshotLink['stateReason']
+}
+
 export interface HomeReads {
   /** `deviceManager.listAll`: the devices this person sees. */
   devices(): Promise<readonly HomeDevice[]>
@@ -65,6 +73,11 @@ export interface HomeReads {
     readonly what: string | null
     readonly minutes: number
   }): Promise<HomeSightings>
+  /**
+   * `snapshot.getSnapshotLinks` for one camera, as the pages of the cameras ask it: it takes a new
+   * picture where they would, and wakes nothing. `null` = this person may not see it.
+   */
+  picture(cameraId: number): Promise<HomePictureRead | null>
   /** `weatherForecast.listPlaces`: the home, the places of the house and the person's own. */
   weatherPlaces(): Promise<readonly WeatherPlace[]>
   /** `weatherForecast.getForecast`, today and tomorrow; `null` = the home. */

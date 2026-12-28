@@ -53,6 +53,7 @@ export const REVIEWED_METHODS: Readonly<Record<string, string>> = {
   'homeRead.active': OWN_CALLS,
   'homeRead.batteries': OWN_CALLS,
   'homeRead.events': OWN_CALLS,
+  'homeRead.camera': OWN_CALLS,
   'homeRead.weather': OWN_CALLS,
   'homeRead.calendar': OWN_CALLS,
   'homeRead.energy': OWN_CALLS,

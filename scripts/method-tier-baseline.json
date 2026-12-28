@@ -668,6 +668,7 @@
   "homeChange.temperature": "protected",
   "homeRead.active": "protected",
   "homeRead.batteries": "protected",
+  "homeRead.camera": "protected",
   "homeRead.calendar": "protected",
   "homeRead.devices": "protected",
   "homeRead.energy": "protected",

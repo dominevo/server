@@ -7,10 +7,18 @@ import type {
   CalendarsReadCheckedResult,
   EventSearchInput,
   EventSearchResult,
+  ISnapshotOrchestrator,
   WeatherForecastAnswer,
   WeatherPlace,
 } from '@dominevo/types'
-import type { HomeArea, HomeDevice, HomeReads, HomeStatuses } from '../../core/home-read/ports.js'
+import { TRPCError } from '@trpc/server'
+import type {
+  HomeArea,
+  HomeDevice,
+  HomePictureRead,
+  HomeReads,
+  HomeStatuses,
+} from '../../core/home-read/ports.js'
 import { type ChangeCaps, changeCallerThrough, switchableBy } from './home-changes.js'
 import type { mountAllCaps } from './generated-cap-mounts.js'
 import type { TrpcContext } from './trpc.context.js'
@@ -18,7 +26,7 @@ import { createCallerFactory, trpcRouter } from './trpc.middleware.js'
 
 type HomeReadCaps = Pick<
   ReturnType<typeof mountAllCaps>,
-  'deviceManager' | 'pipelineAnalytics' | 'calendarsRead' | 'weatherForecast'
+  'deviceManager' | 'pipelineAnalytics' | 'calendarsRead' | 'weatherForecast' | 'snapshot'
 >
 
 /** The methods asked, on a caller that already IS the person: nothing here says who asks. */
@@ -33,6 +41,11 @@ export interface HomeCaller {
     }): Promise<HomeStatuses>
   }
   readonly pipelineAnalytics: { searchEvents(input: EventSearchInput): Promise<EventSearchResult> }
+  readonly snapshot: {
+    getSnapshotLinks(input: {
+      targets: { deviceId: number }[]
+    }): ReturnType<ISnapshotOrchestrator['getSnapshotLinks']>
+  }
   readonly weatherForecast: {
     listPlaces(input: Record<string, never>): Promise<readonly WeatherPlace[]>
     getForecast(input: {
@@ -54,6 +67,24 @@ const SEARCH_CAMERAS = 50
 const SEARCH_LIMIT = 50
 /** The origins of a track no camera saw: a device that switched, a sound. */
 const NOT_SEEN = ['sensor', 'audio'] as const
+
+const REFUSED: ReadonlySet<string> = new Set(['FORBIDDEN', 'UNAUTHORIZED'])
+
+/** The gate of the pages of the cameras, for this person and this camera. Its signed address stays here. */
+async function pictureThrough(
+  { snapshot }: Pick<HomeCaller, 'snapshot'>,
+  deviceId: number,
+): Promise<HomePictureRead | null> {
+  try {
+    const [link] = await snapshot.getSnapshotLinks({ targets: [{ deviceId }] })
+    if (link === undefined) throw new Error('The hub said nothing of the camera')
+    const { capturedAt, ageMs, battery, stateReason: state } = link
+    return { capturedAt, ageMs, battery, state }
+  } catch (error) {
+    if (error instanceof TRPCError && REFUSED.has(error.code)) return null
+    throw error
+  }
+}
 
 function chunksOf<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
@@ -99,6 +130,7 @@ export function homeReadsFrom(caller: HomeCaller, switchable: HomeReads['switcha
         mayBeMore: more.includes(true) ? true : more.includes(null) ? null : false,
       }
     },
+    picture: (cameraId) => pictureThrough(caller, cameraId),
     weatherPlaces: () => caller.weatherForecast.listPlaces({}),
     forecast: (placeId) =>
       caller.weatherForecast.getForecast({
@@ -113,8 +145,14 @@ export function homeReadsFrom(caller: HomeCaller, switchable: HomeReads['switcha
 
 /** The same over the caps the hub mounts, as whoever `ctx` is. */
 export function homeReadsThrough(caps: HomeReadCaps & ChangeCaps, ctx: TrpcContext): HomeReads {
-  const { deviceManager, pipelineAnalytics, calendarsRead, weatherForecast } = caps
-  const asked = trpcRouter({ deviceManager, pipelineAnalytics, calendarsRead, weatherForecast })
+  const { deviceManager, pipelineAnalytics, calendarsRead, weatherForecast, snapshot } = caps
+  const asked = trpcRouter({
+    deviceManager,
+    pipelineAnalytics,
+    calendarsRead,
+    weatherForecast,
+    snapshot,
+  })
   return homeReadsFrom(createCallerFactory(asked)(ctx), (deviceIds) =>
     switchableBy(ctx, (as) => changeCallerThrough(caps, as), deviceIds),
   )

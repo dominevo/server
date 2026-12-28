@@ -16,10 +16,12 @@ import {
   EventSearchResultSchema,
   type GrantItem,
   type HomeAnswer,
+  snapshotCapability,
   WeatherForecastAnswerSchema,
   WeatherPlaceSchema,
 } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { TRPCError } from '@trpc/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { type HomeCaller, homeReadsFrom } from '../../api/trpc/home-reads.js'
@@ -100,6 +102,26 @@ function world() {
     listEventsChecked: async () => ({ events: [EVENT], unread: [] }),
   }))
 
+  const photographed: number[] = []
+  const snapshot = buildMountedCapRouterForTest('snapshot', () => ({
+    getSnapshotLinks: async ({ targets }: { targets: { deviceId: number }[] }) =>
+      targets.map(({ deviceId }) => {
+        photographed.push(deviceId)
+        return {
+          deviceId,
+          url: `/addon/snapshot/link/${deviceId}.jpg?exp=1&sig=SIGNED`,
+          capturedAt: NOW,
+          ageMs: 0,
+          expiresAt: NOW + 120_000,
+          width: null,
+          neverCaptured: false,
+          sleeping: false,
+          stateReason: null,
+          battery: false,
+        }
+      }),
+  }))
+
   const askedBy: unknown[] = []
   const weatherForecast = buildMountedCapRouterForTest('weather-forecast', () => ({
     listPlaces: async () => [HOME_PLACE],
@@ -117,7 +139,10 @@ function world() {
       input?: unknown,
     ): Promise<z.infer<S>> => {
       const result = await invokeProcedure(router, method, ctx, input)
-      if (!result.ok) throw new Error(result.code)
+      if (!result.ok) {
+        if (result.code === 'FORBIDDEN') throw new TRPCError({ code: 'FORBIDDEN' })
+        throw new Error(result.code)
+      }
       return output.parse(result.value)
     }
     return {
@@ -141,6 +166,15 @@ function world() {
         searchEvents: (input) =>
           ask(pipelineAnalytics, 'searchEvents', EventSearchResultSchema, input),
       },
+      snapshot: {
+        getSnapshotLinks: (input) =>
+          ask(
+            snapshot,
+            'getSnapshotLinks',
+            snapshotCapability.methods.getSnapshotLinks.output,
+            input,
+          ),
+      },
       weatherForecast: {
         listPlaces: (input) =>
           ask(weatherForecast, 'listPlaces', z.array(WeatherPlaceSchema), input),
@@ -153,22 +187,22 @@ function world() {
       },
     }
   }
+  const readsOf = (items: GrantItem[]) =>
+    homeReadsFrom(
+      callerOf({
+        ...makeCtx('user', { scopes: [{ type: 'grants', items }] }),
+        deviceScopeLookup: lookup,
+        deviceFleet: () => FLEET,
+      }),
+      async () => new Set(),
+    )
   return {
+    photographed,
+    readsAs: (...items: GrantItem[]) => readsOf(items),
     searched,
     listed,
     askedBy,
-    as: (...items: GrantItem[]) =>
-      createHomeReadProvider(
-        homeReadsFrom(
-          callerOf({
-            ...makeCtx('user', { scopes: [{ type: 'grants', items }] }),
-            deviceScopeLookup: lookup,
-            deviceFleet: () => FLEET,
-          }),
-          async () => new Set(),
-        ),
-        () => NOW,
-      ),
+    as: (...items: GrantItem[]) => createHomeReadProvider(readsOf(items), () => NOW),
   }
 }
 
@@ -202,6 +236,31 @@ describe('home-read for a person who holds one camera', () => {
     expect(searched.map((input) => input.deviceIds)).toEqual([[HERS]])
     // What was heard or switched was not seen: it is left out where the counting is done.
     expect(searched[0]?.excludeSources).toEqual(['sensor', 'audio'])
+  })
+
+  it('answers for that camera only, and carries no address of its picture', async () => {
+    const { as, photographed } = world()
+    const mine = await as(HER_CAMERA).camera({ camera: 'telecamere' })
+    expect(mine.block).toMatchObject({ type: 'pictures', cameras: [{ deviceId: HERS }] })
+    expect(photographed).toEqual([HERS])
+    expect(JSON.stringify(mine)).not.toMatch(/SIGNED|\/addon\/|url/)
+    const other = await as(HER_CAMERA).camera({ camera: 'altrui' })
+    expect(other.block).toBeNull()
+    expect(JSON.stringify(other)).not.toContain('altrui')
+    expect(photographed).toEqual([HERS])
+  })
+
+  it('is refused by the gate of the picture itself, not only by the list', async () => {
+    const { readsAs, photographed } = world()
+    const reads = readsAs(HER_CAMERA)
+    expect(await reads.picture(OTHER)).toBeNull()
+    expect(photographed).toEqual([])
+    expect(await reads.picture(HERS)).toEqual({
+      capturedAt: NOW,
+      ageMs: 0,
+      battery: false,
+      state: null,
+    })
   })
 
   it('reads the calendars with the feature, and is refused without it', async () => {

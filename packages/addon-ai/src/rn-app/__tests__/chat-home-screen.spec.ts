@@ -369,6 +369,7 @@ describe('the words', () => {
       'devices',
       'values',
       'table',
+      'pictures',
     ])
   })
 })

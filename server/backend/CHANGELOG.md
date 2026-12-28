@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The values of a service are read through the services of the hub, with the access of the signed-in person
 - The API reads and sets the name Dominevo keeps for a lock's user.
+- The assistant can show the current picture of a camera to the person who asks, with that person's own permissions
 
 ## [0.1.239] - 2026-12-27
 

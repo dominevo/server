@@ -684,6 +684,7 @@
   "homeChange.temperature": "baseline",
   "homeRead.active": "baseline",
   "homeRead.batteries": "baseline",
+  "homeRead.camera": "baseline",
   "homeRead.calendar": "feature:calendars.view",
   "homeRead.devices": "baseline",
   "homeRead.energy": "baseline",

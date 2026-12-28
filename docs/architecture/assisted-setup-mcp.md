@@ -62,7 +62,8 @@ tools and prints one line saying which and why; update the hub or sign in again.
 
 A tool that also declares `data` is of the light set: a read with a plain name,
 at most three flat arguments and a short answer (`home_devices`, `home_active`,
-`home_batteries`, `home_events`, `home_weather`, `home_calendar`, `home_energy`).
+`home_batteries`, `home_events`, `home_camera`, `home_weather`, `home_calendar`,
+`home_energy`).
 MCP clients see them among the `ops` tools; the Chat app offers the same ones to
 the model a person talks to (`docs/architecture/ai-for-people.md`).
 The light tools with the effect `propose` (`home_switch`, `home_cover`,

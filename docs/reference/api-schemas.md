@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1843 shared schemas.**
+**1845 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4635,10 +4635,15 @@ Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unava
 - `{ type: "devices"; rows: HomeDeviceRowSchema[] }`
 - `{ type: "values"; values: ({ label: HomeLabelSchema; value: string \| number \| null; unit: string \| null })[] }`
 - `{ type: "table"; columns: ({ label: HomeLabelSchema; unit: string \| null })[]; rows: ((string \| number \| null)[])[] }`
+- `{ type: "pictures"; cameras: HomePictureSchema[] }`
 
 ### `HomeCalendarInputSchema`
 
 - `days?`: `number`
+
+### `HomeCameraInputSchema`
+
+- `camera?`: `string`
 
 ### `HomeChangeActionSchema`
 
@@ -4719,6 +4724,15 @@ Enum: `"condition" \| "temperature" \| "humidity" \| "wind" \| "pressure" \| "te
 ### `HomeNoChangeReasonSchema`
 
 Enum: `"not_found" \| "which_one" \| "already" \| "by_hand" \| "not_allowed" \| "offline" \| "out_of_range" \| "cannot" \| "too_many"`
+
+### `HomePictureSchema`
+
+- `deviceId`: `number`
+- `name`: `string`
+- `room`: `string \| null`
+- `picture`: `"now" \| "kept" \| "none"`
+- `takenAt`: `string \| null`
+- `why`: `"switched_off" \| "asleep" \| "offline" \| "no_picture" \| null`
 
 ### `HomeProposalSchema`
 

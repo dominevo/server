@@ -76,8 +76,8 @@ export function roomsOf(
   }
 }
 
-/** Every enabled device this person sees. */
-export async function placedDevices(reads: HomeReads): Promise<readonly PlacedDevice[]> {
+/** Every device this person sees, the ones that are switched off as well. */
+export async function everyPlacedDevice(reads: HomeReads): Promise<readonly PlacedDevice[]> {
   const [devices, areas, live] = await Promise.all([
     reads.devices(),
     reads.areas(),
@@ -85,13 +85,16 @@ export async function placedDevices(reads: HomeReads): Promise<readonly PlacedDe
   ])
   const known = new Set(live)
   const roomOf = roomsOf(devices, areas)
-  return devices
-    .filter((device) => !device.disabled)
-    .map((device) => ({
-      ...device,
-      room: roomOf(device),
-      capsKnown: device.hasFunctionCap !== undefined || known.has(device.id),
-    }))
+  return devices.map((device) => ({
+    ...device,
+    room: roomOf(device),
+    capsKnown: device.hasFunctionCap !== undefined || known.has(device.id),
+  }))
+}
+
+/** Every enabled device this person sees. */
+export async function placedDevices(reads: HomeReads): Promise<readonly PlacedDevice[]> {
+  return (await everyPlacedDevice(reads)).filter((device) => !device.disabled)
 }
 
 export async function knownDevices(reads: HomeReads): Promise<readonly KnownDevice[]> {

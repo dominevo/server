@@ -17,13 +17,25 @@ const LOADING =
   /\b(Image|ImageBackground|MediaViewer|KitRichText|WebView|XMLHttpRequest|dangerouslySetInnerHTML)\b/
 
 describe('what an answer can make the app do', () => {
-  it('nothing by itself: no source draws a picture or a page, and one alone opens an address', () => {
-    for (const name of SOURCES)
-      expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(LOADING)
+  it('nothing by itself: no source draws a page or a picture an answer names, and one alone opens an address', () => {
+    const drawing = SOURCES.filter((name) => LOADING.test(readFileSync(`${DIR}/${name}`, 'utf8')))
+    expect(drawing.toSorted()).toEqual(['CameraPictures.tsx', 'host-modules-ambient.ts'])
     const opening = SOURCES.filter((name) =>
       readFileSync(`${DIR}/${name}`, 'utf8').includes('openURL'),
     )
     expect(opening.toSorted()).toEqual(['host-modules-ambient.ts', 'use-answer-pages.tsx'])
+  })
+
+  it('the pictures of the cameras are the hub’s own links, never an address of an answer', () => {
+    const drawn = readFileSync(`${DIR}/CameraPictures.tsx`, 'utf8')
+    expect(drawn.match(/<Image\b/g)).toHaveLength(1)
+    expect(drawn).toContain('source={{ uri: url }}')
+    expect(drawn).toContain("const url = state?.kind === 'ready' ? state.link.url : null")
+    expect(drawn).not.toMatch(/<(ImageBackground|MediaViewer|KitRichText|WebView)\b/)
+    const using = SOURCES.filter((name) =>
+      readFileSync(`${DIR}/${name}`, 'utf8').includes('CameraPictures.js'),
+    )
+    expect(using).toEqual(['HomeResults.tsx'])
   })
 })
 
@@ -35,11 +47,18 @@ describe('what the app keeps', () => {
       expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(FORBIDDEN)
   })
 
-  it('two sources ask the hub something themselves: the words of the chat, and the switches of its cards', () => {
+  it('three sources ask the hub something themselves: the words of the chat, the switches of its cards and the links to the pictures', () => {
     const asking = SOURCES.filter((name) =>
       readFileSync(`${DIR}/${name}`, 'utf8').includes('useCapClient'),
     )
-    expect(asking.toSorted()).toEqual(['use-home-reader.ts', 'use-home-switches.ts'])
+    expect(asking.toSorted()).toEqual([
+      'use-camera-pictures.ts',
+      'use-home-reader.ts',
+      'use-home-switches.ts',
+    ])
+    const pictures = readFileSync(`${DIR}/use-camera-pictures.ts`, 'utf8')
+    expect(pictures.match(/hub\./g)).toHaveLength(1)
+    expect(pictures).toMatch(/hub\.query\(\s*'snapshot',\s*'getSnapshotLinks',/)
     const source = readFileSync(`${DIR}/use-home-reader.ts`, 'utf8')
     const calls = [...source.matchAll(/hub\.\w+\(\s*\w+,\s*'(\w+)'/g)].map(([, method]) => method)
     expect(calls).toEqual(['answerHomeConsent', 'getChatLooks', 'getHomeConsent', 'answer'])

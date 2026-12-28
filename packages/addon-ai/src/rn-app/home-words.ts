@@ -33,6 +33,7 @@ const FUNCTION_ICONS: Readonly<Record<string, string>> = {
   home_active: 'lightbulb',
   home_batteries: 'battery-low',
   home_events: 'cctv',
+  home_camera: 'cctv',
   home_weather: 'cloud-rain',
   home_calendar: 'calendar',
   home_energy: 'zap',
@@ -199,6 +200,32 @@ function moment(since: string, locale: string): string {
   const day = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))
   return `${day.toLocaleDateString(locale, { day: 'numeric', month: 'short' })}, ${parts[4]}`
 }
+
+/** When a picture was taken: "21:14", or "26 dic, 09:10" of another day. */
+export function takenTime(atMs: number, nowMs: number, locale: string): string {
+  const at = new Date(atMs)
+  const time = at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  if (at.toDateString() === new Date(nowMs).toDateString()) return time
+  return `${at.toLocaleDateString(locale, { day: 'numeric', month: 'short' })}, ${time}`
+}
+/** The same, as the hub wrote it in its answer. */
+export const takenText = (takenAt: string, locale: string): string => moment(takenAt, locale)
+
+/** Why there is no picture. */
+export const noPictureWords = (text: ChatText, why: string | null): string =>
+  text(
+    why !== null && KNOWN.has(`chat.camera.none.${why}`)
+      ? `chat.camera.none.${why}`
+      : 'chat.camera.none.no_picture',
+  )
+
+/** That a picture is not of now, and why. */
+export const keptPictureWords = (text: ChatText, why: string | null): string =>
+  text(
+    why !== null && KNOWN.has(`chat.camera.kept.${why}`)
+      ? `chat.camera.kept.${why}`
+      : 'chat.camera.kept',
+  )
 
 /** Named in one line; the rest is counted. */
 const UNREAD_NAMED = 3

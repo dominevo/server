@@ -119,8 +119,28 @@ const OWNERS: Readonly<Record<string, unknown>> = {
   },
   'calendars-read.listEventsChecked': { events: [EVENT], unread: [] },
   'weather-forecast.getForecast': forecastOf(HOME_PLACE),
+  'snapshot.getSnapshotLinks': [
+    {
+      deviceId: HERS,
+      url: '/snapshot/1?sig=signed-for-her',
+      capturedAt: Date.now(),
+      ageMs: 0,
+      expiresAt: Date.now() + 120_000,
+      width: null,
+      neverCaptured: false,
+      sleeping: false,
+      stateReason: null,
+      battery: false,
+    },
+  ],
 }
-const OWNER_CAPS = ['device-manager', 'pipeline-analytics', 'calendars-read', 'weather-forecast']
+const OWNER_CAPS = [
+  'device-manager',
+  'pipeline-analytics',
+  'calendars-read',
+  'weather-forecast',
+  'snapshot',
+]
 
 const person = (id: string, items: GrantItem[], over: Partial<AuthenticatedAgent> = {}) => ({
   id,
@@ -227,6 +247,7 @@ describe('the chat reads the home over the runner -> hub route', () => {
       'home_active',
       'home_batteries',
       'home_calendar',
+      'home_camera',
       'home_cover',
       'home_devices',
       'home_energy',
@@ -255,6 +276,9 @@ describe('the chat reads the home over the runner -> hub route', () => {
     expect(said).toContain('Her camera')
     expect(said).toContain('Dentist')
     expect(said).not.toContain('Another camera')
+    // The model's answer says that there is a picture, never where it is.
+    expect(said).toContain('"type":"pictures"')
+    expect(said).not.toContain('signed-for-her')
   })
 
   it('proposes a change over the same route, and the runner cannot answer its card', async () => {

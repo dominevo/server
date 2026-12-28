@@ -9,7 +9,13 @@ import type {
   WeatherPlace,
 } from '@dominevo/types'
 import { DeviceRole, DeviceType } from '@dominevo/types'
-import type { HomeDevice, HomeReads, HomeSighting, HomeStatuses } from '../ports.js'
+import type {
+  HomeDevice,
+  HomePictureRead,
+  HomeReads,
+  HomeSighting,
+  HomeStatuses,
+} from '../ports.js'
 
 /** Sunday 27 December 2026, 14:30 where the process runs. */
 export const NOW = new Date(2026, 11, 27, 14, 30).getTime()
@@ -249,6 +255,15 @@ export function forecastOf(
   }
 }
 
+/** What the hub says of a camera that has just been looked at. */
+export const pictureOf = (over: Partial<HomePictureRead> = {}): HomePictureRead => ({
+  capturedAt: NOW,
+  ageMs: 0,
+  state: null,
+  battery: false,
+  ...over,
+})
+
 export interface MadeUpHome extends HomeReads {
   readonly asked: { read: string; input: unknown }[]
 }
@@ -273,6 +288,7 @@ export function madeUpHome(over: Partial<HomeReads> = {}): MadeUpHome {
       leftOut: 0,
       mayBeMore: false,
     }),
+    picture: async () => pictureOf(),
     weatherPlaces: async () => PLACES,
     forecast: async (placeId) => {
       const found = PLACES.find((one) => one.id === (placeId ?? 'home'))
@@ -299,6 +315,10 @@ export function madeUpHome(over: Partial<HomeReads> = {}): MadeUpHome {
       return reads.sightings(input)
     },
     switchable: (deviceIds) => reads.switchable(deviceIds),
+    picture: (cameraId) => {
+      asked.push({ read: 'picture', input: cameraId })
+      return reads.picture(cameraId)
+    },
     weatherPlaces: () => reads.weatherPlaces(),
     forecast: (placeId) => {
       asked.push({ read: 'forecast', input: placeId })

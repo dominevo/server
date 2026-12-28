@@ -231,6 +231,34 @@
     ]
   },
   {
+    "id": "it-show-camera",
+    "lang": "it",
+    "question": "Fammi vedere la telecamera del garage",
+    "expect": [
+      {
+        "tool": "home_camera",
+        "arguments": {
+          "camera": ["garage", "camera garage", "telecamera garage", "telecamera del garage"]
+        },
+        "finds": ["Camera garage"]
+      }
+    ]
+  },
+  {
+    "id": "en-show-camera",
+    "lang": "en",
+    "question": "Show me the garage camera right now",
+    "expect": [
+      {
+        "tool": "home_camera",
+        "arguments": {
+          "camera": ["garage", "camera garage", "garage camera"]
+        },
+        "finds": ["Camera garage"]
+      }
+    ]
+  },
+  {
     "id": "it-weather",
     "lang": "it",
     "question": "Che tempo fa?",

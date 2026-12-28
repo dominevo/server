@@ -250,7 +250,8 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
 - **What it asks the hub itself.** In `use-home-reader.ts`: `ai-assist.getChatLooks`, what was looked at in
   the home for an answer, `getHomeConsent`, which service online answers and whether the person's yes stands, and
   `answerHomeConsent`, that yes, a no, or taking the yes back, and `home-change.answer`, the yes or no to one card. In
-  `use-home-switches.ts`: the state of the switches it draws, and `switch.setState` for a tap on one.
+  `use-home-switches.ts`: the state of the switches it draws, and `switch.setState` for a tap on one. In
+  `use-camera-pictures.ts`: `snapshot.getSnapshotLinks`, the signed link to the picture of one camera.
   `__tests__/privacy.spec.ts` fails on any other call, and on a store, a file or a log.
 - **The model is apart from the screens.** `chat-model.ts` is a pure reducer (one run at a time, every event carries
   its run's id, a late one changes nothing); `chat-session.ts` joins it to the assistant and keeps its state outside
@@ -264,14 +265,17 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
     hub this app can ask for the yes. It asks again while the hub's model writes, and once more after it. A run that
     began before this one (`ageMs`) has the same words and is not shown. A hub that says nothing changes nothing.
   - **Drawn from the hub's figures**, never from the model's words: `home-looks.ts` reads the answer field by field,
-    `home-words.ts` says it in the person's language, `HomeResults.tsx` draws the three kinds of result (devices,
-    values, table). A kind of a newer hub becomes "update the app". A name of the home is escaped before it enters a
+    `home-words.ts` says it in the person's language, `HomeResults.tsx` draws the four kinds of result (devices,
+    values, table, pictures). A kind of a newer hub becomes "update the app". A name of the home is escaped before it enters a
     table, so it is never read as a link. What the hub could not read stands under the result, with the reason, also
     when there is nothing else to draw.
   - **A proposed change** ([D1294](../../docs/decisions/adr-1294-an-assistant-proposes-a-change-and-the-persons-answer-to-the-card-makes-it.md)) is a
     card under a finished answer (`ChangeCard.tsx`), made of the hub's data. Where it stands is in the conversation's
     state by its token (`CardState`). "Done" is said only after the hub said it. When a yes was not heard the card says
     that it may have been done and asks again: the hub answers a used token with how it ended.
+  - **The pictures of the cameras** (`CameraPictures.tsx`) stand above the words. The answer names the cameras only; the
+    app asks the hub for each link as the person, accepts nothing but a path of that hub, and holds it in memory while
+    the chat is open. No link is asked for a second time by itself: a picture that failed offers "Load again".
   - **The switches of the devices card** act at once. Their state is read again every 10 seconds, in one call for the
     whole conversation, only while there is a switch in it.
   - **The question about the home.** The kit has no word for it and answers `error`; the app then asks the hub why, asks

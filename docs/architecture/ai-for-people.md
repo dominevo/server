@@ -354,6 +354,7 @@ propose a change of it (next section). The decision record of the first is [D129
 | `home_active` | what is on, open or unlocked now |
 | `home_batteries` | batteries and consumables that are low |
 | `home_events` | what the cameras saw today, by camera or class |
+| `home_camera` | the picture of a camera now, for the person's screen |
 | `home_weather` | the weather now, and the forecast of today or tomorrow, for the home or a saved place |
 | `home_calendar` | the calendars of the home, for a person who may see the calendar |
 | `home_energy` | the energy of today |
@@ -397,6 +398,23 @@ can be started within 2 seconds, each with 4 seconds.
 
 **`home_events`** counts what a camera saw. Events that came from a sensor or
 from sound are left out.
+
+**`home_camera`** shows the picture of a camera, or of up to four when all are
+meant; the answer says how many are left out. More than one with a similar name
+are asked back. The hub asks the cameras as the pages of the cameras do, with the
+person's own permissions (`snapshot.getSnapshotLinks`): a camera they may not see
+is answered like one that does not exist, and a sleeping battery camera is not
+woken. The model reads the name, when the picture was taken and why it is not of
+now (`asleep`, `offline`, `switched_off`, `no_picture`). It gets no picture, no
+address and the rule not to describe what is in it.
+
+The answer holds no address either. The Chat app asks the hub for the signed link
+of each camera itself, one call a camera, on the person's session
+(`use-camera-pictures.ts`), so the permission is checked again when the picture is
+fetched. A link lasts two minutes. A picture already drawn stays; one that does not
+load, or is drawn again after that, is replaced by the name, the time and "Load
+again". A camera that is switched off shows no picture, not even an older one. The
+masks of a camera are part of the picture it sends.
 
 **A count that stopped at its limit** is told to the model as "200 or more",
 never as a figure alone.

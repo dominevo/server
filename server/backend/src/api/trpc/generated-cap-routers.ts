@@ -8538,6 +8538,15 @@ export function createCapRouter_homeRead(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.events(methodInput as any)
       }),
+    camera: protectedProcedure
+      .input(homeReadCapability.methods.camera.input.loose())
+      .output(homeReadCapability.methods.camera.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('home-read', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.camera(methodInput as any)
+      }),
     weather: protectedProcedure
       .input(homeReadCapability.methods.weather.input.loose())
       .output(homeReadCapability.methods.weather.output)

@@ -32,6 +32,8 @@ export interface FakeHost {
   changeSays: object | null
   /** What the switches of the home are, by device; what a tap does to them is written here. */
   switches: Record<string, boolean>
+  /** The link to the picture of a camera, as the hub signs it; `null`: it refuses. */
+  pictureLink: (deviceId: number) => object | null
   /** Each thing asked of the hub itself. */
   hub: { readonly call: string; readonly input: object | undefined }[]
   /** The words of each question put to the person. */
@@ -90,6 +92,7 @@ const blank = (): FakeHost => ({
   hubFails: false,
   changeSays: null,
   switches: {},
+  pictureLink: () => null,
   hub: [],
   questions: [],
   settingsOpened: 0,
@@ -304,6 +307,9 @@ interface Mutated {
   readonly deviceId?: number
   readonly on?: boolean
 }
+interface Asked {
+  readonly targets?: readonly { readonly deviceId: number }[]
+}
 function readOf(method: string): object | null {
   if (method === 'getHomeConsent') return host.consent
   if (method !== 'getDeviceStatusAggregateBatch') return host.looks
@@ -314,8 +320,14 @@ function readOf(method: string): object | null {
 
 /** One client for the life of the app, as the kit's. */
 const client = {
-  query: (cap: string, method: string, input?: object) =>
-    hear(`${cap}.${method}`, input, readOf(method)),
+  query: (cap: string, method: string, input?: Asked) => {
+    const call = `${cap}.${method}`
+    if (call !== 'snapshot.getSnapshotLinks') return hear(call, input, readOf(method))
+    const links = (input?.targets ?? []).map(({ deviceId }) => host.pictureLink(deviceId))
+    if (!links.includes(null)) return hear(call, input, links)
+    host.hub.push({ call, input })
+    return Promise.reject(new Error('FORBIDDEN'))
+  },
   mutate: (cap: string, method: string, input?: Mutated) => {
     if (cap === 'homeChange') return hear(`${cap}.${method}`, input, host.changeSays)
     if (cap === 'switch') {
@@ -416,6 +428,7 @@ export const kit = {
     })
   },
   useCapClient: () => client,
+  useHubUrl: () => (path: string) => `https://hub.example${path}`,
   StatTile: ({ label, value, unit, testID }: TileProps): ReactNode =>
     createElement('p', { 'data-testid': testID }, [label, value ?? '—', unit].join('|')),
   useKitAi: () => {

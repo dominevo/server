@@ -14,6 +14,8 @@ import * as React from 'react'
 import * as JsxRuntime from 'react/jsx-runtime'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIXTURE } from '../markup/__tests__/fixture.js'
+import * as ExpoImage from './host-stubs/expo-image.js'
+import * as LinearGradient from './host-stubs/expo-linear-gradient.js'
 import { host, kit, reactNative, resetHost } from './host-stubs/fake-host.js'
 import * as SafeArea from './host-stubs/safe-area-context.js'
 
@@ -67,6 +69,8 @@ function evaluate(source: string, read: Set<string>): React.ComponentType {
     'react-native': watched('react-native', reactNative, read),
     'react-native-safe-area-context': watched('safe-area', SafeArea, read),
     '@dominevo/viewer-kit': watched('kit', kit, read),
+    'expo-image': watched('expo-image', ExpoImage, read),
+    'expo-linear-gradient': watched('expo-linear-gradient', LinearGradient, read),
   }
   const hostRequire = (id: string): unknown => {
     if (!(id in modules)) throw new Error(`module ${id} is not provided by this app`)

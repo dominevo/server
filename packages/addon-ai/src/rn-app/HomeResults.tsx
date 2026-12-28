@@ -9,6 +9,7 @@ import { safeHref } from './markup/href.js'
 import { SMALL_TEXT } from './markup/look.js'
 import { useMarkupActions } from './markup/markup-actions.js'
 import { TableBox } from './markup/TableBox.js'
+import { CameraPictures } from './CameraPictures.js'
 import { type CardRow, RowCard } from './RowCard.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
@@ -97,6 +98,8 @@ function Block({ block }: { readonly block: HomeResult }): React.JSX.Element {
       return <Figures values={block.values} />
     case 'table':
       return <Table block={block} />
+    case 'pictures':
+      return <CameraPictures block={block} />
     case 'unknown':
       return (
         <Text
@@ -124,7 +127,9 @@ export function HomeResultView({ look }: { readonly look: HomeLook }): React.JSX
       {block === null ? null : <Block block={block} />}
       {more > 0 ? (
         <Text testID="chat-result-more" style={muted}>
-          {text('chat.result.more', { count: more })}
+          {text(block?.type === 'pictures' ? 'chat.camera.more' : 'chat.result.more', {
+            count: more,
+          })}
         </Text>
       ) : null}
       {unread === null ? null : (
@@ -152,8 +157,9 @@ export function HomeResultView({ look }: { readonly look: HomeLook }): React.JSX
   )
 }
 
-/** A table stands above the words, the rest under them. */
-export const isAbove = ({ block }: HomeLook): boolean => block?.type === 'table'
+/** A table and the pictures of the cameras stand above the words, the rest under them. */
+export const isAbove = ({ block }: HomeLook): boolean =>
+  block?.type === 'table' || block?.type === 'pictures'
 
 const styles = StyleSheet.create({
   result: {

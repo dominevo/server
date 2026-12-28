@@ -103,6 +103,26 @@ export const HomeDeviceRowSchema = z.object({
 })
 export type HomeDeviceRow = z.infer<typeof HomeDeviceRowSchema>
 
+/** The most cameras one answer shows; `more` counts the ones left out. */
+export const HOME_READ_MAX_PICTURES = 4
+
+/**
+ * The picture of one camera, never the picture itself: an app loads it with its own request
+ * (`snapshot.getSnapshotLinks`), so whoever looks at it is checked again then.
+ */
+export const HomePictureSchema = z.object({
+  deviceId: z.number().int(),
+  name: z.string(),
+  room: z.string().nullable(),
+  /** `now`: of this moment. `kept`: the last one there is. `none`: nothing to show. */
+  picture: z.enum(['now', 'kept', 'none']),
+  /** When it was taken, as a person reads it where the hub is: `09:10`, or `2026-12-26 09:10`. */
+  takenAt: z.string().nullable(),
+  /** Why it is not of now; `null` = it is, or nothing says why. */
+  why: z.enum(['switched_off', 'asleep', 'offline', 'no_picture']).nullable(),
+})
+export type HomePicture = z.infer<typeof HomePictureSchema>
+
 /** `null`: not reported. Never a zero. */
 const HomeCellSchema = z.union([z.string(), z.number()]).nullable()
 export type HomeCell = z.infer<typeof HomeCellSchema>
@@ -124,6 +144,7 @@ export const HomeBlockSchema = z.discriminatedUnion('type', [
     columns: z.array(z.object({ label: HomeLabelSchema, unit: z.string().nullable() })),
     rows: z.array(z.array(HomeCellSchema)),
   }),
+  z.object({ type: z.literal('pictures'), cameras: z.array(HomePictureSchema) }),
 ])
 export type HomeBlock = z.infer<typeof HomeBlockSchema>
 
@@ -199,6 +220,13 @@ export const HomeEventsInputSchema = z.object({
 })
 export type HomeEventsInput = z.infer<typeof HomeEventsInputSchema>
 
+export const HomeCameraInputSchema = z.object({
+  camera: HomeNameSchema.optional().describe(
+    'Name of a camera, or of the room or place it looks at, like the garden; the word for cameras means all of them',
+  ),
+})
+export type HomeCameraInput = z.infer<typeof HomeCameraInputSchema>
+
 export const HomeWeatherInputSchema = z.object({
   day: z
     .enum(['today', 'tomorrow'])
@@ -222,7 +250,7 @@ export const HomeCalendarInputSchema = z.object({
 export type HomeCalendarInput = z.infer<typeof HomeCalendarInputSchema>
 
 /**
- * `home-read` (planning#1665) — the short questions about a home: seven reads with plain names, few
+ * `home-read` (planning#1665) — the short questions about a home: eight reads with plain names, few
  * flat arguments and short answers, for an assistant. They are light tools of the MCP
  * catalog and the functions the Chat app offers a model: one declaration for both.
  *
@@ -259,6 +287,12 @@ export const homeReadCapability = {
       auth: 'protected',
       role: 'baseline',
       mcp: { tool: 'home_events', effect: 'read', toolset: 'ops', data: 'home' },
+    }),
+    /** Show the person the picture of a camera as it is now. You get when it was taken, not what is in it. */
+    camera: method(HomeCameraInputSchema, HomeAnswerSchema, {
+      auth: 'protected',
+      role: 'baseline',
+      mcp: { tool: 'home_camera', effect: 'read', toolset: 'ops', data: 'home' },
     }),
     /** Read the weather outdoors, now and the forecast of today or tomorrow. Never of a room of the house. */
     weather: method(HomeWeatherInputSchema, HomeAnswerSchema, {

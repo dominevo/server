@@ -166,7 +166,7 @@ export interface SystemProxy {
   readonly geocoder: Pick<InferProvider<typeof geocoderCapability>, 'getStatus' | 'search'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getTiles' | 'resolveTileCall' | 'getLayout'>
   readonly homeChange: Pick<InferProvider<typeof homeChangeCapability>, 'power' | 'cover' | 'temperature' | 'run' | 'answer'>
-  readonly homeRead: Pick<InferProvider<typeof homeReadCapability>, 'devices' | 'active' | 'batteries' | 'events' | 'weather' | 'calendar' | 'energy'>
+  readonly homeRead: Pick<InferProvider<typeof homeReadCapability>, 'devices' | 'active' | 'batteries' | 'events' | 'camera' | 'weather' | 'calendar' | 'energy'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'listRegistered' | 'adoptInstanceRows' | 'update' | 'delete' | 'listExportInstanceKinds' | 'previewExportInstance' | 'createExportInstance' | 'getAvailableTypes'>
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
@@ -805,6 +805,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     active: (input?: unknown) => dispatch('homeRead', 'active', 'query', input),
     batteries: (input?: unknown) => dispatch('homeRead', 'batteries', 'query', input),
     events: (input?: unknown) => dispatch('homeRead', 'events', 'query', input),
+    camera: (input?: unknown) => dispatch('homeRead', 'camera', 'query', input),
     weather: (input?: unknown) => dispatch('homeRead', 'weather', 'query', input),
     calendar: (input?: unknown) => dispatch('homeRead', 'calendar', 'query', input),
     energy: (input?: unknown) => dispatch('homeRead', 'energy', 'query', input),

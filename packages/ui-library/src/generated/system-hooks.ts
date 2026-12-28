@@ -2009,6 +2009,9 @@ export const useHomeReadBatteries: typeof trpc.homeRead.batteries.useQuery = /*#
 /** Generated alias around `trpc.homeRead.events.useQuery`. */
 export const useHomeReadEvents: typeof trpc.homeRead.events.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.events.useQuery)
 
+/** Generated alias around `trpc.homeRead.camera.useQuery`. */
+export const useHomeReadCamera: typeof trpc.homeRead.camera.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.camera.useQuery)
+
 /** Generated alias around `trpc.homeRead.weather.useQuery`. */
 export const useHomeReadWeather: typeof trpc.homeRead.weather.useQuery = /*#__PURE__*/ alias(() => trpc.homeRead.weather.useQuery)
 

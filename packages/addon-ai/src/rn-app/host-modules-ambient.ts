@@ -51,6 +51,7 @@ declare module 'react-native' {
     readonly right?: Size
     readonly bottom?: Size
     readonly opacity?: number
+    readonly aspectRatio?: number
     readonly outlineWidth?: number
   }
   export interface TextStyle extends ViewStyle {
@@ -214,6 +215,33 @@ declare module 'react-native' {
     /** How much larger the person has the letters. */
     readonly fontScale: number
   }
+}
+
+declare module 'expo-image' {
+  import type { ComponentType } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+  export interface ImageProps {
+    readonly source: { readonly uri: string }
+    readonly style?: StyleProp<ViewStyle>
+    readonly contentFit?: 'cover' | 'contain'
+    readonly cachePolicy?: 'memory' | 'none'
+    readonly recyclingKey?: string
+    readonly accessibilityIgnoresInvertColors?: boolean
+    /** The picture could not be loaded. */
+    readonly onError?: () => void
+  }
+  export const Image: ComponentType<ImageProps>
+}
+
+declare module 'expo-linear-gradient' {
+  import type { ComponentType } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+  export interface LinearGradientProps {
+    /** Top to bottom. */
+    readonly colors: readonly [string, string, ...string[]]
+    readonly style?: StyleProp<ViewStyle>
+  }
+  export const LinearGradient: ComponentType<LinearGradientProps>
 }
 
 declare module 'react-native-safe-area-context' {

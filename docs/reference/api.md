@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2058 methods.**
+**272 capabilities · 2059 methods.**
 
 ## Method index
 
@@ -732,6 +732,7 @@
 | `homeRead.active` | query | protected | home-read |
 | `homeRead.batteries` | query | protected | home-read |
 | `homeRead.events` | query | protected | home-read |
+| `homeRead.camera` | query | protected | home-read |
 | `homeRead.weather` | query | protected | home-read |
 | `homeRead.calendar` | query | protected | home-read |
 | `homeRead.energy` | query | protected | home-read |
@@ -3950,7 +3951,7 @@
 
 ### `home-read` → `homeRead.*`
 
-- **Source:** `packages/types/src/capabilities/home-read.cap.ts:233`
+- **Source:** `packages/types/src/capabilities/home-read.cap.ts:261`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `IHomeReadProvider`
@@ -3961,6 +3962,7 @@
 | active | `homeRead.active` | query | protected | `HomeActiveInputSchema` | `HomeAnswerSchema` |
 | batteries | `homeRead.batteries` | query | protected | `{}` | `HomeAnswerSchema` |
 | events | `homeRead.events` | query | protected | `HomeEventsInputSchema` | `HomeAnswerSchema` |
+| camera | `homeRead.camera` | query | protected | `HomeCameraInputSchema` | `HomeAnswerSchema` |
 | weather | `homeRead.weather` | query | protected | `HomeWeatherInputSchema` | `HomeAnswerSchema` |
 | calendar | `homeRead.calendar` | query | protected | `HomeCalendarInputSchema` | `HomeAnswerSchema` |
 | energy | `homeRead.energy` | query | protected | `{}` | `HomeAnswerSchema` |

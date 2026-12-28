@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Chat: ask to see a camera and its picture is shown in the answer, with when it was taken, or why there is none; up to four at once, only cameras the person may see
+
 ## [0.1.12] - 2026-12-27
 
 ### Added

@@ -5350,6 +5350,7 @@ export {
 } from './weather-forecast-admin.cap.js'
 export {
   HOME_READ_MAX_DAYS,
+  HOME_READ_MAX_PICTURES,
   HOME_READ_MAX_ROWS,
   HOME_READ_MAX_UNREAD,
   type HomeActiveInput,
@@ -5357,6 +5358,8 @@ export {
   type HomeAnswer,
   HomeAnswerSchema,
   type HomeBlock,
+  type HomeCameraInput,
+  HomeCameraInputSchema,
   HomeBlockSchema,
   type HomeCalendarInput,
   HomeCalendarInputSchema,
@@ -5374,6 +5377,8 @@ export {
   type HomeReading,
   HomeReadingSchema,
   type HomeUnread,
+  type HomePicture,
+  HomePictureSchema,
   type HomeUnreadItem,
   HomeUnreadItemSchema,
   type HomeUnreadReason,

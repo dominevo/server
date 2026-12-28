@@ -13,6 +13,8 @@ export default defineConfig({
       'react-native': stub('react-native'),
       '@dominevo/viewer-kit': stub('viewer-kit'),
       'react-native-safe-area-context': stub('safe-area-context'),
+      'expo-image': stub('expo-image'),
+      'expo-linear-gradient': stub('expo-linear-gradient'),
     },
   },
   test: {

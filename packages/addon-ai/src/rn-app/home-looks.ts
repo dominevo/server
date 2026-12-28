@@ -12,6 +12,7 @@ import type {
   HomeChangeAction,
   HomeChangeEnd,
   HomeDeviceRow,
+  HomePicture,
   HomeReading,
   HomeUnreadItem,
 } from '@dominevo/types'
@@ -35,6 +36,12 @@ export interface Column extends Omit<Table['columns'][number], 'label'> {
   readonly label: Word
 }
 
+/** One camera of an answer. The picture is not here: the app asks the hub for it, as the person. */
+export interface CameraPicture extends Pick<HomePicture, 'deviceId' | 'name' | 'takenAt'> {
+  readonly picture: HomePicture['picture']
+  readonly why: Word | null
+}
+
 export type HomeResult =
   | { readonly type: 'devices'; readonly rows: readonly DeviceRow[] }
   | { readonly type: 'values'; readonly values: readonly Figure[] }
@@ -43,6 +50,7 @@ export type HomeResult =
       readonly columns: readonly Column[]
       readonly rows: readonly (readonly HomeCell[])[]
     }
+  | { readonly type: 'pictures'; readonly cameras: readonly CameraPicture[] }
   /** Of a hub newer than this app. */
   | { readonly type: 'unknown' }
 
@@ -259,6 +267,18 @@ function readFigure(value: unknown): Figure | null {
   return column === null || !isCell(figure) ? null : { ...column, value: figure }
 }
 
+const isPicture = (value: unknown): value is HomePicture['picture'] =>
+  value === 'now' || value === 'kept' || value === 'none'
+
+function readCamera(value: unknown): CameraPicture | null {
+  const deviceId = numberOf(field(value, 'deviceId'))
+  const name = textOf(field(value, 'name'))
+  const picture = field(value, 'picture')
+  if (deviceId === null || name === null || !isPicture(picture)) return null
+  const takenAt = textOf(field(value, 'takenAt'))
+  return { deviceId, name, picture, takenAt, why: textOf(field(value, 'why')) }
+}
+
 const UNKNOWN: HomeResult = { type: 'unknown' }
 
 function readBlock(value: unknown): HomeResult | null {
@@ -279,6 +299,10 @@ function readBlock(value: unknown): HomeResult | null {
         return cells.length === columns?.length && cells.every(isCell) ? cells : null
       })
       return columns === null || rows === null ? UNKNOWN : { type: 'table', columns, rows }
+    }
+    case 'pictures': {
+      const cameras = listOf(field(value, 'cameras'), readCamera)
+      return cameras === null ? UNKNOWN : { type: 'pictures', cameras }
     }
     default:
       return UNKNOWN

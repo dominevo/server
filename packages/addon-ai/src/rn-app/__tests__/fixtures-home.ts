@@ -121,3 +121,20 @@ export const notProposed = (reason: string, about: string | null): object =>
     function: 'home_cover',
     proposal: { status: 'not_proposed', reason, about, hint: 'Ask the person.' },
   })
+export const camera = (over: object = {}): object => ({
+  deviceId: 7,
+  name: 'Giardino',
+  room: null,
+  picture: 'now',
+  takenAt: '21:14',
+  why: null,
+  ...over,
+})
+export const pictures = (cameras: readonly object[], over: object = {}): object =>
+  look({
+    id: 'p',
+    function: 'home_camera',
+    about: { place: 'Giardino', count: cameras.length, atLeast: false },
+    block: { type: 'pictures', cameras },
+    ...over,
+  })

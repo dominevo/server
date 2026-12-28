@@ -1,5 +1,5 @@
 /**
- * The provider of `home-read` (planning#1665): seven short questions about a home, each answered
+ * The provider of `home-read` (planning#1665): eight short questions about a home, each answered
  * from the CALLER's own reads. It decides nothing about who may see what: a device, a camera or a
  * calendar the caller cannot read never reaches it.
  */
@@ -21,6 +21,7 @@ import {
   isGroupingDeviceType,
   NC_CONSUMABLE_LOW_PERCENT_DEFAULT,
 } from '@dominevo/types'
+import { homeCamera, type Wait } from './home-camera.js'
 import { answer, dayText, type NotRead, notRead, timeText, unreadOf } from './home-answer.js'
 import {
   devicesFor,
@@ -42,6 +43,7 @@ import type { HomeReads, HomeSightings } from './ports.js'
 const MINUTE_MS = 60_000
 /** What a person would not call on or open: they report a state all the time. */
 const NEVER_ACTIVE: ReadonlySet<string> = new Set(['camera', 'sensor', 'other'])
+const pause: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const CARE_CAPS = ['battery', 'consumables']
 
 type Table = Extract<HomeBlock, { type: 'table' }>
@@ -176,6 +178,7 @@ function careOf(read: DeviceRead): { rows: readonly HomeCell[][]; unread: NotRea
 export function createHomeReadProvider(
   reads: HomeReads,
   now: () => number = Date.now,
+  wait: Wait = pause,
 ): IHomeReadProvider {
   return {
     async devices(question) {
@@ -276,6 +279,8 @@ export function createHomeReadProvider(
       })
       return eventsAnswer(cameras, question, seen, now())
     },
+
+    camera: (question) => homeCamera(reads, question, now, wait),
 
     weather: (question) => homeWeather(reads, question, now()),
 

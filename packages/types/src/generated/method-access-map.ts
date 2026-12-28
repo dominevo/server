@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2058 method paths across 272 capabilities.
+ * Coverage: 2059 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -748,6 +748,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'homeRead.active': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.batteries': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.calendar': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
+  'homeRead.camera': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.devices': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.energy': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'homeRead.events': { capName: "home-read", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,

@@ -68,21 +68,22 @@ export function oldReading(name: string, readAtMs: number, nowMs: number): NotRe
   return { name, reason: 'old', sinceMs: readAtMs > 0 ? readAtMs : null }
 }
 
+/** `09:10` of today, `2026-12-26 09:10` of another day. */
+export function momentText(ms: number, nowMs: number): string {
+  const day = dayText(new Date(ms))
+  return day === dayText(new Date(nowMs)) ? timeText(ms) : `${day} ${timeText(ms)}`
+}
+
 /** Counted and named, one item for each thing; `null` when everything was read. */
 export function unreadOf(items: readonly (NotRead | null)[], nowMs: number): HomeUnread | null {
   const left = items.filter((item) => item !== null)
   if (left.length === 0) return null
-  const today = dayText(new Date(nowMs))
-  const sinceOf = (ms: number): string => {
-    const day = dayText(new Date(ms))
-    return day === today ? timeText(ms) : `${day} ${timeText(ms)}`
-  }
   return {
     count: left.length,
     items: left.slice(0, HOME_READ_MAX_UNREAD).map(({ name, reason, sinceMs }) => ({
       name,
       reason,
-      since: sinceMs === null ? null : sinceOf(sinceMs),
+      since: sinceMs === null ? null : momentText(sinceMs, nowMs),
     })),
   }
 }
