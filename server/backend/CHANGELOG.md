@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- API routes for AI abilities, ability tests and personal model choices
+
 ## [0.1.245] - 2026-12-28
 
 ### Added
@@ -22,9 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- API routes for AI abilities, ability tests and personal model choices
 
 ## [0.1.243] - 2026-12-28
 

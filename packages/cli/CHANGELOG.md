@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- API catalogue updated for the AI abilities, choices and quotas
+
 ## [0.1.110] - 2026-12-28
 
 ### Changed
 
 - The API catalogue has the read of the widgets a dashboard may place (addonWidgets.getDashboardCatalog)
 - The history of notifications also lists the members of a notifier group that were left out because their person stopped the camera
-### Changed
-
-- API catalogue updated for the AI abilities, choices and quotas
 
 ## [0.1.109] - 2026-12-28
 

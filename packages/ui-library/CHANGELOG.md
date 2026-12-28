@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Lock, valve, alarm, humidifier and water heater cards show no age when the time of the last change is unknown
+- Hooks for the new AI methods
+- ViewSwitch has a large size, 44 px high on a phone
+- A key held down on the button that opens a question no longer answers the question
+- New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, changes quality without going black, and hands over to WebRTC by itself when it cannot go on. Used by the app behind a switch of the Cameras app.
 
 ## [0.1.129] - 2026-12-28
 
@@ -17,16 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New generated hook for the widget catalogue of a dashboard (addonWidgets.getDashboardCatalog).
 - The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
-### Changed
-
-- Hooks for the new AI methods
-### Changed
-
-- ViewSwitch has a large size, 44 px high on a phone
-- A key held down on the button that opens a question no longer answers the question
-### Changed
-
-- New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, changes quality without going black, and hands over to WebRTC by itself when it cannot go on. Used by the app behind a switch of the Cameras app.
 
 ## [0.1.128] - 2026-12-28
 

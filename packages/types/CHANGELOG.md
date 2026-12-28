@@ -10,10 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The text an app build is signed over has one shared definition, with test vectors, so that whoever signs a build and whoever checks it agree
+
 ### Changed
 
 - One shared rule decides when a value last changed, for providers that read it again after a restart
 - A value whose change time is unknown no longer counts as having changed in 1970: no age is shown and no deadline starts from it
+- The load of a node's detection is compared with the same cameras active, no longer with as many; it can be judged on short readings, where lost frames decide
+- AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
+- A dashboard widget can store how it shows its device: simple, control, chart, image or full.
 
 ## [0.1.175] - 2026-12-28
 
@@ -26,19 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The outcome of a notifier group can say that a member was left out because its person stopped the camera
 - A lock with a linked door contact also serves what its own bolt reports, and a lock can say that its bolt is not fully home
-### Changed
-
-- The load of a node's detection is compared with the same cameras active, no longer with as many; it can be judged on short readings, where lost frames decide
 
 ## [0.1.174] - 2026-12-28
 
 ### Changed
 
 - An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
-- AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
-### Changed
-
-- A dashboard widget can store how it shows its device: simple, control, chart, image or full.
 
 ## [0.1.173] - 2026-12-28
 
