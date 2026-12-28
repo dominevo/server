@@ -176,7 +176,7 @@ export function bindWerift(module: WeriftModule): void {
   _werift = module
 }
 
-async function loadWerift(): Promise<WeriftModule> {
+export async function loadWerift(): Promise<WeriftModule> {
   if (_werift) return _werift
   // werift carries patches/werift+0.22.9.patch: under iceTransportPolicy:'relay' it emits a
   // relay-only SDP (forceTurn candidate-leak fix) so remote/NAT viewers don't nominate a dead

@@ -49,7 +49,7 @@ export function mediaSocketFields(): ConfigField[] {
       label: 'Live video over a secure WebSocket',
       labelKey: 'pipeline:clusterSettings.s_live-ws.liveWsEnabled.label',
       description:
-        'Offers live video on one encrypted connection per person, beside WebRTC. Only on an https address. Off by default; switching it off ends the open connections.',
+        'Offers live video on one encrypted connection per person, beside WebRTC: a secure WebSocket on an https address, a direct channel on an http address at home or on the mesh network. Off by default; switching it off ends the open connections.',
       descriptionKey: 'pipeline:clusterSettings.s_live-ws.liveWsEnabled.description',
       default: false,
     },

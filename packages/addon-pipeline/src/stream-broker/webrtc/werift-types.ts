@@ -275,10 +275,15 @@ export interface WeriftCandidatePair {
 export interface WeriftDataChannel {
   label: string
   readyState: string
+  readonly ordered?: boolean
+  readonly maxRetransmits?: number
+  readonly maxPacketLifeTime?: number
   send(data: Buffer | string): void
   /** werift surfaces inbound data-channel payloads via `onMessage`
    *  (Event<[string | Buffer]>), NOT a `message` field. */
   onMessage: { subscribe(cb: (msg: string | Buffer) => void): void }
+  readonly stateChanged: { subscribe(cb: (state: string) => void): void }
+  close(): void
 }
 
 export interface WeriftSessionDescription {

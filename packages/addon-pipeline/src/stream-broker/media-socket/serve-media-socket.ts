@@ -1,6 +1,7 @@
 /**
- * The web socket plane of the live and playback protocol (planning#1368, D1292): one connection per
- * person and hub, many cameras on it.
+ * The media plane of the live and playback protocol (planning#1368, D1292): one connection per person
+ * and hub, many cameras on it. It is a web socket, or a data channel where the address has no TLS
+ * (D1310, `media-channel/`): both take their place here and speak to the same session.
  *
  * The hub admits the upgrade (TLS only, origin, ticket or credential) and writes who it is and which
  * cameras they may watch. This plane takes a place for the connection, does the handshake and gives
@@ -18,11 +19,15 @@ import {
   mediaConnectionStampOf,
 } from '@dominevo/types'
 import { WebSocketServer } from 'ws'
+import { type ChannelDoorDeps, createChannelDoor } from '../media-channel/channel-door.js'
+import { ownAddresses } from '../media-channel/own-addresses.js'
+import { loadWerift } from '../webrtc/session.js'
 import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { type MediaSocketSettings, SOCKET_MESSAGE_MAX_BYTES } from './limits.js'
 import { createLiveOpener } from './live-opener.js'
 import type { MediaLiveSources } from './live-sources.js'
 import { type MediaConnectionCaller, MediaConnections } from './media-connections.js'
+import { WebSocketCarrier } from './web-socket-carrier.js'
 
 export interface MediaSocketManagerPort {
   mediaLiveSources(): MediaLiveSources
@@ -35,6 +40,8 @@ export interface ServeMediaSocketInput {
   readonly manager: MediaSocketManagerPort
   /** Read for every connection: a changed setting holds for the next one. */
   readonly settings: () => MediaSocketSettings
+  /** What a data channel is made with. Absent: the WebRTC stack and the addresses of this host. */
+  readonly channel?: Pick<ChannelDoorDeps, 'werift' | 'addresses'>
 }
 
 export interface MediaSocketServed {
@@ -93,6 +100,13 @@ export async function serveMediaSocket(
         },
       }),
   })
+  const door = createChannelDoor({
+    ...(input.channel ?? { werift: loadWerift, addresses: ownAddresses }),
+    connections,
+    settings,
+    callerOf,
+    logger,
+  })
   const server = new WebSocketServer({
     noServer: true,
     clientTracking: false,
@@ -121,7 +135,10 @@ export async function serveMediaSocket(
     }
     socket.once('close', () => connections.free(caller.connectionId))
     if (socket.destroyed) return connections.free(caller.connectionId)
-    server.handleUpgrade(req, socket, head, (ws) => connections.start(caller, ws))
+    server.handleUpgrade(req, socket, head, (ws) => {
+      const carrier = connections.start(caller, (events) => new WebSocketCarrier(ws, events))
+      if (carrier === null) ws.terminate()
+    })
   }
 
   try {
@@ -134,7 +151,10 @@ export async function serveMediaSocket(
       },
       websocket: true,
       upgrade,
-      mediaReach: { end: (connectionId, reason) => connections.end(connectionId, reason) },
+      mediaReach: {
+        end: (connectionId, reason) => connections.end(connectionId, reason),
+        offer: door.offer,
+      },
     })
   } catch (err: unknown) {
     logger.warn('media socket: the plane was not served', {
@@ -147,11 +167,14 @@ export async function serveMediaSocket(
   )
   return {
     settingsChanged: () => {
-      if (!settings().enabled) connections.endAll('hub-stopping', 'switched off')
+      if (settings().enabled) return
+      door.endSetups('switched off')
+      connections.endAll('hub-stopping', 'switched off')
     },
     // Waits for no client: the time to stop is shared by the whole process, and it ends the sockets.
     dispose: async () => {
       manager.setSessionViewerCounts(VIEWER_PLANE, null)
+      door.endSetups('the hub stops')
       connections.stop()
     },
   }

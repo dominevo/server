@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - While detection loses frames, a live conversion that starts now begins reduced within seconds; before, short slow stretches were missed. Slower detection that loses nothing no longer reduces it, and it lasts five minutes at most
 - A sensor recording recovered after a missed event starts now when the time of the change is unknown
+- Live video over one connection (off by default) also works on plain http addresses at home and on the mesh network, over an encrypted data channel of its own
 
 ## [0.1.43] - 2026-12-27
 

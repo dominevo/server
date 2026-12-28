@@ -138,7 +138,7 @@
   "widget.ffmpeg-params.description": "Modifica i parametri di codifica FFmpeg di una telecamera.",
   "clusterSettings.s_live-ws.title": "Live via WebSocket",
   "clusterSettings.s_live-ws.liveWsEnabled.label": "Video live su WebSocket sicuro",
-  "clusterSettings.s_live-ws.liveWsEnabled.description": "Offre il video live su una connessione cifrata per persona, accanto a WebRTC. Solo su un indirizzo https. Spento di default; spegnendolo le connessioni aperte finiscono.",
+  "clusterSettings.s_live-ws.liveWsEnabled.description": "Offre il video live su una connessione cifrata per persona, accanto a WebRTC: un WebSocket sicuro su un indirizzo https, un canale diretto su un indirizzo http di casa o della rete mesh. Spento di default; spegnendolo le connessioni aperte finiscono.",
   "clusterSettings.s_live-ws.liveWsStreamsPerConnection.label": "Flussi per connessione",
   "clusterSettings.s_live-ws.liveWsStreamsPerConnection.description": "Quante telecamere può mostrare insieme una connessione.",
   "clusterSettings.s_live-ws.liveWsConnectionsPerPerson.label": "Connessioni per persona",

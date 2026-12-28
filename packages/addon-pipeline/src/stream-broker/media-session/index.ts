@@ -3,7 +3,7 @@
  * channel builds one {@link MediaSession} per connection and feeds it what its {@link MediaCarrier}
  * receives.
  */
-export type { MediaCarrier, MediaCarrierKind } from './carrier.js'
+export type { MediaCarrier, MediaCarrierEvents, MediaCarrierKind } from './carrier.js'
 export { PIECE_BYTES } from './limits.js'
 export type {
   FullPictureLater,

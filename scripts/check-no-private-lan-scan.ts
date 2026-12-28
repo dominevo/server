@@ -42,6 +42,8 @@ export const ALLOWLIST: Readonly<Record<string, string>> = {
     'HomeKit SRTP media sockets and the hub address advertised to the Home app; no device is searched for',
   'packages/addon-pipeline/src/stream-broker/rtsp/udp-audio-rtp-receiver.ts':
     'receives the RTP audio a camera was told to send; binds one port, scans nothing',
+  'packages/addon-pipeline/src/stream-broker/media-channel/own-addresses.ts':
+    "the data channel answers with the hub's own home and mesh addresses; nothing is searched",
   'packages/addon-pipeline/src/stream-broker/webrtc/session.ts':
     'lists the hub own addresses as WebRTC ICE candidates; no device is searched for',
   'packages/addon-provider-homematic/src/callback-host.ts':

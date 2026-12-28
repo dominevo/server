@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage } from 'node:http'
+import { createServer, type IncomingMessage, request } from 'node:http'
 import {
   type AddonDataPlaneServeOptions,
   CALLER_IS_ADMIN_HEADER,
@@ -14,6 +14,13 @@ import { vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
 import type { ViewerCounts } from '../../../live-viewers.js'
+import {
+  ChannelCaller,
+  type ChannelOptions,
+  realWerift,
+} from '../../../media-channel/__tests__/fixtures/channel-client.js'
+import { ownAddresses } from '../../../media-channel/own-addresses.js'
+import type { MediaCarrierKind } from '../../../media-session/index.js'
 import { FakeClock } from '../../../media-session/__tests__/fixtures/fake-clock.js'
 import { PageModel } from '../../../media-session/__tests__/fixtures/page-model.js'
 import {
@@ -45,6 +52,9 @@ export interface DialOptions {
   readonly headers?: Readonly<Record<string, string | undefined>>
   readonly protocols?: readonly string[]
   readonly hello?: boolean
+  /** Of a data channel: how the client makes it, and what it sends in place of its offer. */
+  readonly channel?: ChannelOptions
+  readonly offer?: string
 }
 
 export interface Refused {
@@ -52,21 +62,50 @@ export interface Refused {
   readonly body: string
 }
 
-/** One client on a real socket, with the protocol's own reader. */
-export class SocketClient {
-  readonly page: PageModel
-  closed: { readonly code: number; readonly reason: string } | null = null
+export interface Posted extends Refused {
+  readonly connectionId: string
+  /** `null` when it was refused. */
+  readonly answer: string | null
+  readonly line: ChannelClient['line']
+}
 
-  constructor(
-    readonly ws: WebSocket,
-    readonly connectionId: string,
-  ) {
+/** The goodbye and the code. A data channel has no code: `null`, and the reason is the `bye`. */
+export interface Closed {
+  readonly code: number | null
+  readonly reason: string
+}
+
+/** One client on a real connection, with the protocol's own reader. */
+export abstract class MediaClient {
+  readonly page: PageModel
+  closed: Closed | null = null
+
+  constructor(readonly connectionId: string) {
     this.page = new PageModel(
       () => performance.now(),
-      (text) => {
-        if (ws.readyState === ws.OPEN) ws.send(text)
-      },
+      (text) => this.send(text),
     )
+  }
+
+  abstract send(data: string | Buffer): void
+  /** What it sent is out of its hands. */
+  abstract drained(): Promise<void>
+  /** Closes as a page does. */
+  abstract leave(): void
+  /** Stays there and takes nothing. */
+  abstract stopReading(): void
+
+  open(stream: number, camera: number): void {
+    this.page.say(openLive(stream, camera))
+  }
+}
+
+export class SocketClient extends MediaClient {
+  constructor(
+    readonly ws: WebSocket,
+    connectionId: string,
+  ) {
+    super(connectionId)
     ws.on('message', (data: Buffer, binary: boolean) => {
       this.page.receive(binary ? data : data.toString('utf8'))
     })
@@ -76,9 +115,66 @@ export class SocketClient {
     ws.on('error', () => {})
   }
 
-  open(stream: number, camera: number): void {
-    this.page.say(openLive(stream, camera))
+  send(data: string | Buffer): void {
+    if (this.ws.readyState === this.ws.OPEN) this.ws.send(data)
   }
+
+  async drained(): Promise<void> {}
+
+  leave(): void {
+    this.ws.close()
+  }
+
+  stopReading(): void {
+    this.ws.pause()
+  }
+}
+
+export class ChannelClient extends MediaClient {
+  constructor(
+    readonly caller: ChannelCaller,
+    /** The hub's own request, which stays open as long as the connection. */
+    readonly line: { ended: boolean; hangUp(): void },
+    connectionId: string,
+  ) {
+    super(connectionId)
+    caller.channel.onMessage.subscribe((data) => this.page.receive(data))
+    caller.channel.stateChanged.subscribe((state) => {
+      if (state === 'closed') {
+        this.closed ??= { code: null, reason: this.page.said('bye')[0]?.reason ?? '' }
+      }
+    })
+  }
+
+  send(data: string | Buffer): void {
+    if (this.caller.channel.readyState === 'open') this.caller.channel.send(data)
+  }
+
+  async drained(): Promise<void> {
+    await until(() => this.caller.channel.bufferedAmount <= 0, 'the messages to leave')
+  }
+
+  leave(): void {
+    this.caller.leave()
+  }
+
+  stopReading(): void {
+    this.caller.stopReading()
+  }
+}
+
+const realTimeout = setTimeout
+
+/** Waits on real sockets. A time that the spec faked moves along, as fast as the real one. */
+async function until(done: () => boolean, what: string): Promise<void> {
+  for (const end = Date.now() + 10_000; Date.now() < end; ) {
+    if (done()) return
+    if (vi.isFakeTimers()) {
+      await new Promise((next) => realTimeout(next, 5))
+      await vi.advanceTimersByTimeAsync(5)
+    } else await new Promise((next) => setImmediate(next))
+  }
+  throw new Error(`waited too long for ${what}`)
 }
 
 /**
@@ -92,16 +188,17 @@ export class SocketRig {
   readonly sources: MediaLiveSources
   settings: MediaSocketSettings = { ...MEDIA_SOCKET_DEFAULTS, enabled: true }
   counts: (() => ViewerCounts) | null = null
+  addresses: () => readonly string[] = ownAddresses
   shape: CameraShape = LOW
   plane: AddonDataPlaneServeOptions | null = null
   served: MediaSocketServed | null = null
   private readonly cameraClock = new FakeClock()
   private readonly server = createServer()
-  private readonly clients: SocketClient[] = []
+  private readonly clients: MediaClient[] = []
   private ticker: ReturnType<typeof setInterval> | null = null
   private dials = 0
 
-  constructor() {
+  constructor(readonly carrier: MediaCarrierKind = 'web-socket') {
     this.sources = {
       slots: vi.fn<MediaLiveSources['slots']>(async (deviceId) => [
         {
@@ -147,7 +244,9 @@ export class SocketRig {
         },
       },
       settings: () => this.settings,
+      channel: { werift: realWerift, addresses: () => this.addresses() },
     })
+    this.server.on('request', (req, res) => void this.plane?.mediaReach?.offer?.(req, res))
     this.server.on('upgrade', (req: IncomingMessage, socket, head) => {
       void this.plane?.upgrade?.(req, socket, head)
     })
@@ -162,7 +261,8 @@ export class SocketRig {
     return address.port
   }
 
-  private socket(options: DialOptions, connectionId: string): WebSocket {
+  /** What the hub writes on the request, for either way in. */
+  private stamp(options: DialOptions, connectionId: string): Readonly<Record<string, string>> {
     const user = options.user ?? 'ann'
     const written: Readonly<Record<string, string | undefined>> = {
       [CALLER_USER_ID_HEADER]: user,
@@ -172,14 +272,27 @@ export class SocketRig {
       [MEDIA_REACH_HEADER]: encodeMediaReach(options.reach ?? reachOf(101, 102)) ?? '',
       ...options.headers,
     }
-    const headers = Object.fromEntries(
+    return Object.fromEntries(
       Object.entries(written).filter((entry): entry is [string, string] => entry[1] !== undefined),
     )
+  }
+
+  private socket(options: DialOptions, connectionId: string): WebSocket {
     const protocols = [...(options.protocols ?? [MEDIA_SUBPROTOCOL])]
+    const headers = this.stamp(options, connectionId)
     return new WebSocket(`ws://127.0.0.1:${this.port}/`, protocols, { headers })
   }
 
-  async dial(options: DialOptions = {}): Promise<SocketClient> {
+  async dial(options: DialOptions = {}): Promise<MediaClient> {
+    const client =
+      this.carrier === 'web-socket'
+        ? await this.dialSocket(options)
+        : await this.dialChannel(options)
+    if (options.hello !== false) client.page.say({ t: 'hello', caps: [] })
+    return client
+  }
+
+  async dialSocket(options: DialOptions = {}): Promise<SocketClient> {
     const connectionId = `c-${(this.dials += 1)}`
     const client = new SocketClient(this.socket(options, connectionId), connectionId)
     this.clients.push(client)
@@ -187,12 +300,64 @@ export class SocketRig {
       client.ws.once('open', () => done())
       client.ws.once('error', failed)
     })
-    if (options.hello !== false) client.page.say({ t: 'hello', caps: [] })
     return client
   }
 
-  /** A dial that is refused before the handshake. */
-  refused(options: DialOptions = {}): Promise<Refused> {
+  async dialChannel(options: DialOptions = {}): Promise<ChannelClient> {
+    const caller = new ChannelCaller(options.channel)
+    const offered = await this.post(options, await caller.offer())
+    if (offered.answer === null) {
+      await caller.close()
+      throw new Error(`refused: ${String(offered.status)} ${offered.body}`)
+    }
+    const client = new ChannelClient(caller, offered.line, offered.connectionId)
+    this.clients.push(client)
+    await caller.take(offered.answer)
+    await until(
+      () => caller.channel.readyState !== 'connecting' || offered.line.ended,
+      'the channel',
+    )
+    return client
+  }
+
+  /** The hub's request with a client's offer. Answers when the plane has. */
+  async post(options: DialOptions, offer: string): Promise<Posted> {
+    const connectionId = `c-${(this.dials += 1)}`
+    const headers = this.stamp(options, connectionId)
+    return new Promise((done, failed) => {
+      const line = { ended: false, hangUp: () => void req.destroy() }
+      const req = request({ port: this.port, method: 'POST', headers }, (res) => {
+        const status = res.statusCode ?? 0
+        let body = ''
+        const settle = (): void => {
+          const answer: unknown = status === 200 ? JSON.parse(body) : null
+          const sdp = typeof answer === 'object' && answer !== null && 'answer' in answer
+          done({ connectionId, status, body, line, answer: sdp ? String(answer.answer) : null })
+        }
+        res.on('data', (chunk: Buffer) => {
+          body += chunk.toString()
+          if (status === 200 && body.endsWith('\n')) settle()
+        })
+        res.on('error', () => {})
+        res.on('close', () => {
+          line.ended = true
+          if (status !== 200) settle()
+        })
+      })
+      req.on('error', failed)
+      req.end(offer)
+    })
+  }
+
+  /** A dial that is refused before there is a connection. */
+  async refused(options: DialOptions = {}): Promise<Refused> {
+    if (this.carrier === 'data-channel') {
+      const caller = new ChannelCaller(options.channel)
+      const posted = await this.post(options, options.offer ?? (await caller.offer()))
+      await caller.close()
+      if (posted.answer !== null) throw new Error('it was let in')
+      return { status: posted.status, body: posted.body }
+    }
     const ws = this.socket(options, `c-${(this.dials += 1)}`)
     return new Promise((done, failed) => {
       ws.once('open', () => failed(new Error('it was let in')))
@@ -217,7 +382,10 @@ export class SocketRig {
 
   async stop(): Promise<void> {
     if (this.ticker !== null) clearInterval(this.ticker)
-    for (const { ws } of this.clients) ws.terminate()
+    for (const client of this.clients) {
+      if (client instanceof SocketClient) client.ws.terminate()
+      else if (client instanceof ChannelClient) void client.caller.close()
+    }
     await this.served?.dispose()
     this.server.closeAllConnections()
     await new Promise<void>((done) => this.server.close(() => done()))

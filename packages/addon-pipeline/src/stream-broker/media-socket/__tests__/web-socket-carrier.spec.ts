@@ -40,6 +40,8 @@ async function pair(autoPong = true): Promise<Pair> {
   const carrier = new WebSocketCarrier(hubSide, {
     confirmed: (total) => confirmed.push(total),
     lost: (detail) => lost.push(detail),
+    text: () => {},
+    binary: () => {},
   })
   cleanups.push(() => {
     client.terminate()

@@ -2,6 +2,18 @@ import type { MediaByeReason } from '@dominevo/types'
 
 export type MediaCarrierKind = 'web-socket' | 'data-channel'
 
+/** What comes back on a connection, for whoever owns it. */
+export interface MediaCarrierEvents {
+  /** Bytes of everything sent that reached the client, as a running total. */
+  confirmed(total: number): void
+  text(message: string): void
+  binary(message: Buffer): void
+  /** The client makes the hub work without a message: a ping. */
+  asked?(): void
+  /** The connection is gone, or was cut here because the client did not hold its side. */
+  lost(detail: string): void
+}
+
 /**
  * One connection to one page, as the session needs it: ordered, nothing lost, one message at a time.
  *

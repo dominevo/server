@@ -1,13 +1,17 @@
-import type { RawData, WebSocket } from 'ws'
 import type { HubConnectionEnd, IScopedLogger, MediaByeReason, MediaReach } from '@dominevo/types'
-import { type LiveOpener, MediaSession, NotRewrittenLog } from '../media-session/index.js'
+import {
+  type LiveOpener,
+  type MediaCarrier,
+  type MediaCarrierEvents,
+  MediaSession,
+  NotRewrittenLog,
+} from '../media-session/index.js'
 import {
   type MediaSocketSettings,
   SOCKET_MESSAGES_AT_ONCE,
   SOCKET_MESSAGES_PER_SECOND,
 } from './limits.js'
 import { CameraPlaces, createReachGate } from './reach-gate.js'
-import { WebSocketCarrier } from './web-socket-carrier.js'
 
 /** Who opened a connection, as the hub wrote it. */
 export interface MediaConnectionCaller {
@@ -50,12 +54,10 @@ class MessageBudget {
   }
 }
 
-function bytesOf(data: RawData): Buffer {
-  if (Array.isArray(data)) return Buffer.concat(data)
-  return data instanceof ArrayBuffer ? Buffer.from(data) : data
-}
+/** Makes the carrier of a connection that is open, whichever of the two it is. */
+export type CarrierOf<T extends MediaCarrier = MediaCarrier> = (events: MediaCarrierEvents) => T
 
-/** Every open connection of the media socket plane, and the places they take. */
+/** Every open connection of the media plane, on a socket or on a data channel, and their places. */
 export class MediaConnections {
   private readonly open = new Map<string, Connection>()
   private readonly places: CameraPlaces
@@ -89,15 +91,30 @@ export class MediaConnections {
     this.open.delete(connectionId)
   }
 
-  /** The handshake is done: a session speaks on the socket from here. */
-  start(caller: MediaConnectionCaller, ws: WebSocket): void {
+  /**
+   * The connection is open: a session speaks on it from here. `null` when its place was given back
+   * meanwhile, and then the caller closes it.
+   */
+  start<T extends MediaCarrier>(caller: MediaConnectionCaller, carrierOf: CarrierOf<T>): T | null {
     const connection = this.open.get(caller.connectionId)
-    if (connection === undefined) return ws.terminate()
+    if (connection === undefined) return null
     const budget = new MessageBudget()
+    const tooMany = (): boolean => {
+      if (budget.take()) return false
+      connection.session?.close('protocol-error', 'too many messages')
+      return true
+    }
     const { logger, settings, openerFor } = this.deps
-    const carrier = new WebSocketCarrier(ws, {
+    const carrier = carrierOf({
       confirmed: (total) => connection.session?.confirmed(total),
       lost: (detail) => connection.session?.carrierLost(detail),
+      asked: () => void tooMany(),
+      text: (message) => {
+        if (!tooMany()) connection.session?.receiveText(message)
+      },
+      binary: (message) => {
+        if (!tooMany()) connection.session?.receiveBinary(message)
+      },
     })
     const session = new MediaSession({
       carrier,
@@ -108,18 +125,16 @@ export class MediaConnections {
       notRewritten: this.notRewritten,
     })
     connection.session = session
-    const tooMany = (): boolean => {
-      if (budget.take()) return false
-      session.close('protocol-error', 'too many messages')
-      return true
-    }
-    ws.on('ping', () => void tooMany())
-    ws.on('message', (data: RawData, binary: boolean) => {
-      if (tooMany()) return
-      if (binary) session.receiveBinary(bytesOf(data))
-      else session.receiveText(bytesOf(data).toString('utf8'))
+    logger.info('media connection opened', {
+      meta: {
+        carrier: carrier.kind,
+        connectionId: caller.connectionId,
+        userId: caller.userId,
+        connections: this.open.size,
+      },
     })
     if (this.stopped) session.close(...STOPPED)
+    return carrier
   }
 
   /** Ends every connection, and every one that is let in from now on. */

@@ -1,24 +1,22 @@
 import type { RawData, WebSocket } from 'ws'
 import { MEDIA_CLOSE_CODES, type MediaByeReason } from '@dominevo/types'
-import { type MediaCarrier, PIECE_BYTES } from '../media-session/index.js'
+import { type MediaCarrier, type MediaCarrierEvents, PIECE_BYTES } from '../media-session/index.js'
 import {
   SOCKET_BUFFER_MAX_BYTES,
   SOCKET_CLOSE_GRACE_MS,
   SOCKET_SILENCE_CHECK_MS,
 } from './limits.js'
 
-export interface WebSocketCarrierEvents {
-  /** Bytes of everything sent that reached the client, as a running total. */
-  confirmed(total: number): void
-  /** The connection is gone, or was cut here because the client did not hold its side. */
-  lost(detail: string): void
-}
-
 const TOTAL_BYTES = 8
 
 function totalIn(data: Buffer): number | null {
   if (data.byteLength !== TOTAL_BYTES) return null
   return Number(data.readBigUInt64BE(0))
+}
+
+function bytesOf(data: RawData): Buffer {
+  if (Array.isArray(data)) return Buffer.concat(data)
+  return data instanceof ArrayBuffer ? Buffer.from(data) : data
 }
 
 const isKnown = (reason: string): reason is keyof typeof MEDIA_CLOSE_CODES =>
@@ -44,16 +42,21 @@ export class WebSocketCarrier implements MediaCarrier {
 
   constructor(
     private readonly ws: WebSocket,
-    private readonly events: WebSocketCarrierEvents,
+    private readonly events: MediaCarrierEvents,
   ) {
     ws.on('pong', (data: Buffer) => {
       this.heard = true
       const total = totalIn(data)
       if (total !== null) this.events.confirmed(total)
     })
-    ws.on('ping', (data: Buffer) => this.answerPing(data))
-    ws.on('message', (_data: RawData) => {
+    ws.on('ping', (data: Buffer) => {
+      this.answerPing(data)
+      this.events.asked?.()
+    })
+    ws.on('message', (data: RawData, binary: boolean) => {
       this.heard = true
+      if (binary) this.events.binary(bytesOf(data))
+      else this.events.text(bytesOf(data).toString('utf8'))
     })
     ws.on('error', (err: Error) => this.cut(err.message))
     ws.on('close', (code: number) => this.lost(`closed ${String(code)}`))
