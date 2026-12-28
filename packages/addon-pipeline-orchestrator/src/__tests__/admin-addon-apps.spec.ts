@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AppDeclarationSchema, type IAppSourceProvider } from '@dominevo/types'
+import { AppDeclarationSchema, type AppPluginEntry, type IAppSourceProvider } from '@dominevo/types'
 import { buildHomematicApps } from '../../../addon-provider-homematic/src/app-source'
 import {
   aggregateApps,
@@ -8,8 +8,15 @@ import {
 
 // planning#734 / #909: the Homematic CCU is an admin-only app in the shell drawer, now the addon's own
 // React Native plugin. These are the real declarations behind the aggregator.
+const ENTRY: AppPluginEntry = {
+  kind: 'rn-plugin',
+  native: 'dist/rn-app/index.native.js',
+  web: 'dist/rn-app/index.web.js',
+  version: '0.0.0+test',
+  hostApi: 13,
+}
 const sources: readonly AppSourceEntry[] = [
-  { id: 'provider-homematic', listApps: async () => buildHomematicApps('0.0.0+test') },
+  { id: 'provider-homematic', listApps: async () => buildHomematicApps(ENTRY) },
 ]
 const logger = { warn: vi.fn() }
 
