@@ -20,7 +20,8 @@ import {
   TEST_PANEL_ID,
 } from '../alarm/__tests__/panel-test-context.js'
 import type { NcAlarmOpenDevice } from '../alarm/alarm-arm-guard.js'
-import type { NcAlarmLockReading } from '../alarm/alarm-lock-reading.js'
+import { alarmLockReadingFrom, type NcAlarmLockReading } from '../alarm/alarm-lock-reading.js'
+import { readAlarmOpenings } from '../alarm/alarm-openings.js'
 import { NcAlarmPanelDevice } from '../alarm/alarm-panel-device.js'
 import { ncAlarmPanelPort } from '../alarm/alarm-panel-port.js'
 import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
@@ -71,6 +72,8 @@ interface WorldOptions {
   readonly template?: string
   readonly config?: Record<string, unknown>
   readonly open?: readonly NcAlarmOpenDevice[]
+  /** The devices' runtime slices: the arm check and the lock keeper then read these, as in production. */
+  readonly slices?: ReadonlyMap<number, Readonly<Record<string, unknown>>>
   /** false = the centre has not lent the panel its lock ports. */
   readonly keeps?: boolean
   /** The household's rule only works while armed for the night: an alarm rule. */
@@ -179,7 +182,16 @@ async function world(options: WorldOptions = {}): Promise<World> {
           name: NAMES[Number(id)] ?? id,
           isCamera: false,
         })),
-    readAlarmLock: async (deviceId) => state.get(deviceId) ?? 'not-a-lock',
+    readAlarmLock: async (deviceId) =>
+      options.slices !== undefined
+        ? (alarmLockReadingFrom(options.slices.get(deviceId) ?? {}) ?? 'not-a-lock')
+        : (state.get(deviceId) ?? 'not-a-lock'),
+    ...(options.slices !== undefined
+      ? {
+          readDeviceOpenings: (ids: readonly number[]) =>
+            readAlarmOpenings(ids, async (id) => options.slices?.get(id) ?? {}, recording.logger),
+        }
+      : {}),
     actuate: async (input) => {
       commands.push({ deviceId: input.deviceId, cap: input.cap, method: input.method })
     },
@@ -197,7 +209,10 @@ async function world(options: WorldOptions = {}): Promise<World> {
   panel.setPublishHook((report) => center.onAlarmPublish(report))
   const guard = center.alarmArmGuard()
   panel.setArmGuard({
-    openings: async () => ({ open: options.open ?? [], unknown: [] }),
+    openings: async (mode) =>
+      options.slices !== undefined
+        ? guard.openings(mode)
+        : { open: options.open ?? [], unknown: [] },
     secureOnArm: (devices) => {
       secured.push(...devices)
       return guard.secureOnArm(devices)
@@ -898,5 +913,51 @@ describe('an open door is an opening for the alarm, whatever the bolt says (plan
     expect(await pushedByDoor()).toBe(0)
     await w.run(DEFAULT_RULE_RELOAD_INTERVAL_MS / 1_000)
     expect(await pushedByDoor()).toBe(1)
+  })
+})
+
+describe('covered devices that do not answer (D1311)', () => {
+  const HOUR = 3_600_000
+  const offline = { online: false, lastChangedAt: T0 - HOUR }
+  const online = { online: true, lastChangedAt: T0 - 72 * HOUR }
+  const unlocked = { state: 'unlocked', lastChangedAt: T0 - 2 * HOUR }
+  const closed = { entryOpen: false, lastChangedAt: T0 - 2 * HOUR }
+
+  const night = (): Promise<World> =>
+    world({
+      hears: ['alarm-armed', 'alarm-arm-refused'],
+      slices: new Map([
+        [FRONT, { 'lock-control': unlocked, 'device-status': offline }],
+        [BACK, { 'lock-control': unlocked, 'device-status': online }],
+        // Asleep for two hours, and online.
+        [WINDOW, { contact: closed, 'device-status': online }],
+        // Its provider never says whether it is there.
+        [SHUTTER, { cover: { state: 'closed', lastChangedAt: 1 } }],
+      ]),
+    })
+
+  it('arms, tells which one with its last state, and commands only the lock that answers', async () => {
+    const w = await night()
+    const outcome = await w.panel.armWith('night')
+    await w.run(30)
+    expect(outcome).toMatchObject({
+      outcome: 'armed',
+      notAnswering: [{ deviceId: FRONT, name: 'Front lock', state: 'unlocked' }],
+    })
+    expect(w.commands).toEqual([{ deviceId: BACK, cap: 'lock-control', method: 'lock' }])
+    const said = w.sends
+      .map((s) => s.notification.body ?? '')
+      .filter((b) => b.includes('answering'))
+    expect(said).toHaveLength(1)
+    expect(said[0]).toMatch(/^Not answering:\n• Front lock — last seen unlocked [^\n]*at [^\n]+\n/)
+    expect(said[0]?.match(/ — /g)).toHaveLength(1)
+  })
+
+  it('says it in the log, once per device and with its id', async () => {
+    const w = await night()
+    await w.panel.armWith('night')
+    await w.run(30)
+    const lines = w.lines.filter((l) => l.msg.includes('device does not answer'))
+    expect(lines.map((l) => l.tags['deviceId'])).toEqual([FRONT])
   })
 })

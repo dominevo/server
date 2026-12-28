@@ -66,6 +66,7 @@ import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { type NcAddonUpdateReport } from './addon-update-apply.js'
 import { type NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
+import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import { type NcPanelGateWords, panelAwareLookup } from './alarm/alarm-gate-words.js'
 import { type NcAlarmLive } from './alarm/alarm-live.js'
 import { NcAlarmLiveReadLog } from './alarm/alarm-live-read-log.js'
@@ -3517,6 +3518,7 @@ export class NotificationCenter implements NcEventConsumer {
   private announceArmRefused(input: {
     readonly refusal: NcAlarmRefusal
     readonly blocking: readonly NcAlarmOpenDevice[]
+    readonly notAnswering?: readonly NcAlarmSilentDevice[]
     readonly state: AlarmState
     readonly at: number
   }): void {

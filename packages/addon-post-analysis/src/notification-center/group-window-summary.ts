@@ -25,6 +25,7 @@ import {
   type NcDeviceNameResolver,
 } from './device-directory.js'
 import { audienceConcernsOf } from './audience/concerns.js'
+import { withNotAnswering } from './alarm/alarm-not-answering-text.js'
 import type { NcOutboxEntry } from './outbox.js'
 import {
   NC_SYSTEM_DEVICE_ID,
@@ -287,7 +288,13 @@ function itemsOf(input: GroupWindowSummaryInput): {
                 input.resolveName?.(system.deviceId),
               ),
             }
-      const line = input.texts.text({ key: lineKey, vars: { ...params, ...label } })
+      const line = withNotAnswering({
+        texts: input.texts,
+        body: input.texts.text({ key: lineKey, vars: { ...params, ...label } }),
+        kind: system.kind,
+        devices: system.notAnswering,
+        atMs: entry.payload.subject.timestamp,
+      })
       const name =
         system.deviceId === undefined
           ? undefined

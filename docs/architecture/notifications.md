@@ -3514,8 +3514,9 @@ the viewer). It is a SEPARATE read from `getAlarmConfig` on purpose: that one is
 polled every 2–15 s and the household set needs a whole-fleet bindings pass,
 while the client already holds the ids (60 s staleness) and asks for exactly the
 ids it draws. The hub classifies each id in `alarm/alarm-sensors.ts` through the
-same classifier as the arm check (`classifyCoveredOpening`), so the table and the
-arm cannot disagree about open, closed or unknown. Its cost is one runtime-state
+classifier the arm check is built on (`classifyToldOpening`), so the table and the
+arm cannot disagree about a state. The arm check adds one thing: a device that does
+not answer is not believed (D1311), while the table shows its last state beside "offline". Its cost is one runtime-state
 read per id, 8 in flight (`readAlarmOpenings`); the client splits the ids into
 calls of at most `NC_ALARM_SENSORS_MAX` (500), in sequence, and polls every 15 s
 (every 5 s only while a countdown or the siren runs). There is no log line per
@@ -5669,6 +5670,22 @@ switch was off now receives everything. No target ⇒ one
 | `alarm-lock-failed` | a lock the alarm told to lock is not locked (`jammed`, `not-locked`, `no-answer`, `command-failed`); the row is the panel's and names the LOCK | — |
 | `alarm-disarmed` | from any state; carries `previous` | one Arma per mode |
 
+**What does not answer is named, and nothing waits for it** ([D1311](../decisions/adr-1311-a-covered-device-that-does-not-answer-is-named-and-gets-no-command.md)).
+A covered opening that is known offline, or was not heard since the process started, is neither
+open nor secure for the arm check: only the last state it told is known. `isNotAnswering`
+(`alarm/alarm-not-answering.ts`) decides it from the `device-status` slice; a provider that never
+says counts as answering, and a sleeping battery sensor its provider keeps online is not named.
+
+- It never refuses an arm, is not left out of it and gets no secure-on-arm command.
+- `alarm-arming`, `alarm-armed` and `alarm-arm-refused` say "Not answering:" with one line per
+  device: the last state and its time, no time when nobody knows it. The part is added to the body
+  at delivery (`withNotAnswering`), so a body the operator worded has it too. The drawing has its
+  own section. The facts are frozen on the row (`systemEvent.notAnswering`) and the history reads them.
+- The arm outcome of the `nc.*` bridge carries `notAnswering` beside `excluded` / `blocking`; absent = none.
+- One INFO line per device, under its id: `alarm arm check: device does not answer — named, and it blocks nothing`.
+- The list is read when the alarm arms and kept with the panel until it is disarmed: the message at
+  the end of the exit delay repeats it.
+
 **The locks are locked, and kept locked** ([D1296](../decisions/adr-1296-the-alarm-locks-every-lock-it-secures-and-says-when-one-did-not-lock.md)).
 `NcAlarmLockKeeper` (`alarm/alarm-lock-keeper.ts`; the decisions are pure, in
 `alarm-lock-record.ts`) sends `lock` to the locks the mode secures, and
@@ -5677,9 +5694,9 @@ leaves the door open. The state is read right before each command.
 
 | When | Sent | Not sent (one INFO line per lock, `reason`) |
 | --- | --- | --- |
-| every arm | to one that reads `unlocked`, `unlocking` or `jammed`; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown` (a read that failed is tried once more after 5 s), `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
-| 10 s after its door closed again | once, however many openings; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown` (same second read), `jammed` |
-| every `relockEvery` minutes, when set | only to one that reads `unlocked`; counted from the last command, skip or unlock by a person | `locked`, `state-unknown`, `moving`, `door-open`, `jammed` |
+| every arm | to one that reads `unlocked`, `unlocking` or `jammed`; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown` (a read that failed is tried once more after 5 s), `not-answering` (same second read; not owed when it returns), `door-open` (owed until it closes), `secure-on-arm-off`, `command-already-running` |
+| 10 s after its door closed again | once, however many openings; one seen `locking` is waited for up to 45 s | `locked`, `state-unknown` and `not-answering` (same second read), `jammed` |
+| every `relockEvery` minutes, when set | only to one that reads `unlocked`; counted from the last command, skip or unlock by a person | `locked`, `state-unknown`, `not-answering`, `moving`, `door-open`, `jammed` |
 
 - Nothing is sent during an entry delay or a siren, nor once disarmed (`disarmed`).
 - The outcome is judged within 45 s, or at 55 s for a lock that says `locked` and never showed its

@@ -30,6 +30,7 @@ import {
   type NcAlarmPublishReport,
   type NcAlarmRefusal,
 } from '../alarm-panel-device.js'
+import type { NcAlarmSilentDevice } from '../alarm-not-answering.js'
 import { makePanelContext, type NcTestLogLine, type NcTestPanelCap } from './panel-test-context.js'
 
 const PANEL_ID = 1023
@@ -43,6 +44,7 @@ interface NcRefusalAnnounced {
   readonly refusal: NcAlarmRefusal
   readonly blocking: readonly NcAlarmOpenDevice[]
   readonly state: string
+  readonly notAnswering?: readonly NcAlarmSilentDevice[]
 }
 
 type NcLogLine = NcTestLogLine
@@ -59,6 +61,8 @@ interface Harness {
   open: NcAlarmOpenDevice[]
   /** …and the covered devices it could not read. */
   unknown: number[]
+  /** …and those that do not answer. */
+  silent: NcAlarmSilentDevice[]
   /** Devices handed to secure-on-arm on a successful arm. */
   secured: NcAlarmOpenDevice[]
   /** Locks the arm sent a lock command to (D1296). */
@@ -96,17 +100,27 @@ function buildPanel(persisted: Record<string, unknown> = {}): Harness {
   const logs: NcLogLine[] = []
   const open: NcAlarmOpenDevice[] = []
   const unknown: number[] = []
+  const silent: NcAlarmSilentDevice[] = []
   const secured: NcAlarmOpenDevice[] = []
   const { ctx, cap } = makePanelContext(config, logs)
 
   const panel = new NcAlarmPanelDevice(ctx)
   const guard: NcAlarmArmGuardHook = {
-    openings: async () => ({ open: [...open], unknown: [...unknown] }),
+    openings: async () => ({
+      open: [...open],
+      unknown: [...unknown],
+      notAnswering: [...silent],
+    }),
     secureOnArm: (devices) => {
       secured.push(...devices)
     },
     announceRefusal: (input) =>
-      refusals.push({ refusal: input.refusal, blocking: input.blocking, state: input.state }),
+      refusals.push({
+        refusal: input.refusal,
+        blocking: input.blocking,
+        state: input.state,
+        ...(input.notAnswering !== undefined ? { notAnswering: input.notAnswering } : {}),
+      }),
     announceCheckFailed: (input) => checkFailures.push({ mode: input.mode, error: input.error }),
   }
   panel.setArmGuard(guard)
@@ -127,6 +141,7 @@ function buildPanel(persisted: Record<string, unknown> = {}): Harness {
     logs,
     open,
     unknown,
+    silent,
     secured,
     locked,
     restart: () => buildPanel(config),
@@ -1039,5 +1054,81 @@ describe('an arm whose openings read was overtaken', () => {
     expect((await h.device.armWith('home')).outcome).toBe('arming')
     expect(h.device.currentTarget()).toBe('armed_home')
     h.device.stopCountdown()
+  })
+})
+
+describe('a covered device that does not answer (D1311)', () => {
+  const FRONT_LOCK: NcAlarmSilentDevice = {
+    deviceId: RETRO,
+    name: 'Front lock',
+    state: 'unlocked',
+    lastSeenAt: 1_000,
+    cap: 'lock-control',
+  }
+  const silence = (h: Harness): void => {
+    h.silent.push(FRONT_LOCK)
+    h.unknown.push(FRONT_LOCK.deviceId)
+  }
+  /** What each arm or exit-delay message was given to name. */
+  const named = (h: Harness): readonly unknown[] =>
+    h.reports.flatMap(({ transition }) =>
+      transition === null ? [] : [[transition.kind, transition.notAnswering?.map((d) => d.name)]],
+    )
+
+  it('does not hold the arm: it arms, excludes nothing and names it', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    await h.device.disarm()
+    silence(h)
+    const outcome = await h.device.armWith('away')
+    expect(outcome).toEqual({ outcome: 'armed', excluded: [], notAnswering: [FRONT_LOCK] })
+    expect(h.refusals).toEqual([])
+    expect(h.device.excludedDevices()).toEqual([])
+    expect(named(h).at(-1)).toEqual(['alarm-armed', ['Front lock']])
+  })
+
+  it('is named at the start and at the end of the exit delay, a restart between them included', async () => {
+    vi.useFakeTimers()
+    try {
+      const h = buildPanel({ exitDelaySec: 30 })
+      await h.device.disarm()
+      silence(h)
+      expect((await h.device.armWith('away')).outcome).toBe('arming')
+      expect(named(h).at(-1)).toEqual(['alarm-arming', ['Front lock']])
+      expect(h.config['notAnswering']).toEqual([FRONT_LOCK])
+      h.device.stopCountdown()
+      const again = h.restart()
+      again.device.currentState()
+      await vi.advanceTimersByTimeAsync(32_000)
+      expect(named(again).at(-1)).toEqual(['alarm-armed', ['Front lock']])
+      again.device.stopCountdown()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stands beside what is open in a refusal, and is not what refuses it', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    silence(h)
+    h.open.push(PORCH_OPEN)
+    const outcome = await h.device.armWith('away')
+    expect(outcome).toMatchObject({
+      outcome: 'refused',
+      blocking: [PORCH_OPEN],
+      notAnswering: [FRONT_LOCK],
+    })
+    expect(h.refusals[0]).toMatchObject({ blocking: [PORCH_OPEN], notAnswering: [FRONT_LOCK] })
+  })
+
+  it('is not named by the next arm once it answers', async () => {
+    const h = buildPanel({ exitDelaySec: 0 })
+    await h.device.disarm()
+    silence(h)
+    await h.device.armWith('away')
+    await h.device.disarm()
+    expect(h.config['notAnswering']).toEqual([])
+    h.silent.length = 0
+    h.unknown.length = 0
+    expect(await h.device.armWith('away')).toEqual({ outcome: 'armed', excluded: [] })
+    expect(named(h).at(-1)).toEqual(['alarm-armed', undefined])
   })
 })

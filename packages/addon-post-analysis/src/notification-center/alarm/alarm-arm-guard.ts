@@ -22,6 +22,7 @@
 import { ALARM_OPEN_DEVICES_CODE, type AlarmArmMode, type NcConditions } from '@dominevo/types'
 import { z } from 'zod'
 import { armedStateFor } from './alarm-mode-coverage.js'
+import { NcAlarmSilentDeviceSchema } from './alarm-not-answering.js'
 
 /**
  * How long an Arm anyway stays pressable — the panel's refusal and the
@@ -72,6 +73,9 @@ export const NcAlarmArmAnywayRejectionSchema = z.enum([
 ])
 export type NcAlarmArmAnywayRejection = z.infer<typeof NcAlarmArmAnywayRejectionSchema>
 
+/** Covered devices that do not answer (D1311): told, never a reason. Absent = none. */
+const notAnswering = z.array(NcAlarmSilentDeviceSchema).readonly().optional()
+
 /**
  * What one arm attempt — plain or Arm anyway — came to.
  *
@@ -89,6 +93,7 @@ export const NcAlarmArmOutcomeSchema = z.discriminatedUnion('outcome', [
     .object({
       outcome: z.enum(['armed', 'arming']),
       excluded: z.array(NcAlarmOpenDeviceSchema).readonly(),
+      notAnswering,
     })
     .readonly(),
   z
@@ -96,6 +101,7 @@ export const NcAlarmArmOutcomeSchema = z.discriminatedUnion('outcome', [
       outcome: z.literal('refused'),
       refusalId: z.string(),
       blocking: z.array(NcAlarmOpenDeviceSchema).readonly(),
+      notAnswering,
     })
     .readonly(),
   z.object({ outcome: z.literal('rejected'), reason: NcAlarmArmAnywayRejectionSchema }).readonly(),

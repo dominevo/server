@@ -18,6 +18,9 @@
  *  - `reading` — open or secure, with the state word a person will read and the
  *    cap that produced it (so secure-on-arm knows what to actuate).
  *
+ * A device that does not answer (D1311) keeps what it last told and carries `silent`: whoever
+ * decides from it ({@link classifyCoveredOpening}) must not believe it.
+ *
  * A read that FAILED never reaches {@link alarmOpeningFrom}: the caller leaves
  * that id out of its answer (see {@link readAlarmOpenings}).
  *
@@ -38,20 +41,33 @@ import {
   LockStateSchema,
   type NcAlarmOpeningEventKind,
 } from '@dominevo/types'
+import { isNotAnswering, lastHeardAt } from './alarm-not-answering.js'
 
 export type NcAlarmOpeningReading = 'open' | 'secure'
 
 /** The caps whose slice makes a device an opening, in precedence order. */
 export type NcAlarmOpeningCap = 'contact' | 'cover' | 'lock-control' | 'switch'
 
+/** The device does not answer: what the opening says is only what it last told. */
+export interface NcAlarmSilence {
+  /** When it was last known to say so; `null` = nobody knows. */
+  readonly lastSeenAt: number | null
+}
+
 export type NcAlarmOpening =
   | { readonly kind: 'not-opening' }
-  | { readonly kind: 'unknown'; readonly cap: NcAlarmOpeningCap; readonly raw: unknown }
+  | {
+      readonly kind: 'unknown'
+      readonly cap: NcAlarmOpeningCap
+      readonly raw: unknown
+      readonly silent?: NcAlarmSilence
+    }
   | {
       readonly kind: 'reading'
       readonly reading: NcAlarmOpeningReading
       readonly state: string
       readonly cap: NcAlarmOpeningCap
+      readonly silent?: NcAlarmSilence
     }
 
 type NcAlarmSliceRead =
@@ -137,6 +153,12 @@ function readSwitch(runtime: NcRuntimeSlices): NcAlarmSliceRead {
 
 /** D630's table over one device's runtime slices — see the header for the three answers. */
 export function alarmOpeningFrom(runtime: NcRuntimeSlices): NcAlarmOpening {
+  const told = lastToldOpening(runtime)
+  if (told.kind === 'not-opening' || !isNotAnswering(runtime)) return told
+  return { ...told, silent: { lastSeenAt: lastHeardAt(runtime, told.cap) } }
+}
+
+function lastToldOpening(runtime: NcRuntimeSlices): NcAlarmOpening {
   let openControllable: Extract<NcAlarmOpening, { kind: 'reading' }> | null = null
   let openAny: Extract<NcAlarmOpening, { kind: 'reading' }> | null = null
   let secureContact: Extract<NcAlarmOpening, { kind: 'reading' }> | null = null
@@ -208,12 +230,25 @@ export function alarmOpeningFromSensorEvent(
  * What ONE covered device contributes to an alarm decision or view, from its
  * {@link NcAlarmOpening} (or its absence). The one classifier the arm check
  * and the live view share, so the two cannot drift (D49):
- *  - absent (the read failed) or `unknown` (a word its cap does not define)
+ *  - absent (the read failed), `unknown` (a word its cap does not define) or
+ *    an opening whose device does not answer (D1311)
  *    ⇒ `unknown` — never open, never secure;
  *  - `not-opening`, or a secure reading ⇒ `skip`;
  *  - an open reading ⇒ `open`, with the state word and whether it is controllable.
  */
 export type NcCoveredOpening =
+  | NcToldOpening
+  | {
+      readonly kind: 'unknown'
+      readonly why: 'not-answering'
+      readonly cap: NcAlarmOpeningCap
+      /** The last state word it told; `null` when none is known. */
+      readonly state: string | null
+      readonly lastSeenAt: number | null
+    }
+
+/** {@link NcCoveredOpening} of what the device last told, whether it answers now or not. */
+export type NcToldOpening =
   | { readonly kind: 'unknown'; readonly why: 'read-failed' }
   | {
       readonly kind: 'unknown'
@@ -230,6 +265,20 @@ export type NcCoveredOpening =
     }
 
 export function classifyCoveredOpening(opening: NcAlarmOpening | undefined): NcCoveredOpening {
+  if (opening === undefined || opening.kind === 'not-opening' || opening.silent === undefined) {
+    return classifyToldOpening(opening)
+  }
+  return {
+    kind: 'unknown',
+    why: 'not-answering',
+    cap: opening.cap,
+    state: opening.kind === 'reading' ? opening.state : null,
+    lastSeenAt: opening.silent.lastSeenAt,
+  }
+}
+
+/** The last thing the device told: for a view that says beside it that the device is offline. */
+export function classifyToldOpening(opening: NcAlarmOpening | undefined): NcToldOpening {
   if (opening === undefined) return { kind: 'unknown', why: 'read-failed' }
   if (opening.kind === 'unknown') {
     return { kind: 'unknown', why: 'unknown-word', cap: opening.cap, raw: opening.raw }

@@ -5,6 +5,8 @@
  *    thrown it can end in a jam that leaves the door open. The state is read right before the send;
  *  - on every arm, one `lock` per lock the mode secures that reads anything else. Never when its
  *    door is KNOWN to be open, nor when its state is unknown (a read that failed twice included).
+ *    Never to a lock that does not answer (D1311): its state is an old one, and nothing says the
+ *    command would arrive. Nothing is owed to it: once it answers, only the rules below apply;
  *    One that reads `locking` is waited for first: it may end locked by itself;
  *  - while armed, again after every opening, and at the lock's own interval when it has one: the
  *    interval only to a lock that reads `unlocked`;
@@ -17,7 +19,7 @@ import type { AlarmArmMode, IScopedLogger } from '@dominevo/types'
 import type {
   NcAlarmLockChange,
   NcAlarmLockRead,
-  NcAlarmLockReading,
+  NcAlarmLockSighting,
 } from './alarm-lock-reading.js'
 import {
   afterClockSetBack,
@@ -343,8 +345,8 @@ export class NcAlarmLockKeeper {
   }
 
   /**
-   * Read the lock once more, then send, unless what was read says no. A read that failed is tried
-   * again once, for an arm or an opening; then it says no.
+   * Read the lock once more, then send, unless what was read says no. A read that failed, or found
+   * a lock that does not answer, is tried again once, for an arm or an opening; then it says no.
    */
   private async dispatch(id: number, why: NcAlarmLockWhy): Promise<void> {
     this.dispatching.add(id)
@@ -356,7 +358,8 @@ export class NcAlarmLockKeeper {
     // Read again after the wait: what the mode secures may have changed (the pump then says so).
     const governed = phase.mode !== null && this.isGoverned(id, phase.mode)
     const running = governed && !phase.hold && record?.watch === null
-    const again = running && read === null ? rereadLock(record, now) : null
+    const heard = read !== null && (read === 'not-a-lock' || read.silent !== true)
+    const again = running && !heard ? rereadLock(record, now) : null
     if (again !== null && !this.stopped) {
       this.records.set(id, again)
       this.ports.logger.info('alarm lock not read — tried once more before its command', {
@@ -379,7 +382,7 @@ export class NcAlarmLockKeeper {
   private decide(
     record: NcAlarmLockRecord,
     why: NcAlarmLockWhy,
-    read: NcAlarmLockReading | null,
+    read: NcAlarmLockSighting | null,
     now: number,
   ): void {
     const id = record.deviceId
@@ -387,6 +390,11 @@ export class NcAlarmLockKeeper {
     if (record.doorOpen) {
       this.records.set(id, skipLock(record, 'door-open', now))
       this.logSkip(id, why, 'door-open')
+      return
+    }
+    if (read?.silent === true) {
+      this.records.set(id, skipLock(record, 'not-answering', now))
+      this.logSkip(id, why, 'not-answering')
       return
     }
     // Without this read, or when it cannot tell, the state kept here is an older copy: unknown. A

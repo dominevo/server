@@ -39,6 +39,7 @@ import type { AlarmArmMode, AlarmState, NcSystemEventKind } from '@dominevo/type
 import type { NcRuleFireRef } from '../rule-engine.js'
 import type { NcAlarmLockFailure } from './alarm-lock-words.js'
 import { armModeOf, shouldAnnounceArm } from './alarm-mode-coverage.js'
+import type { NcAlarmSilentDevice } from './alarm-not-answering.js'
 import type { AlarmEntryDelay, AlarmExitDelay } from './alarm-state-machine.js'
 
 /** The alarm members of `NcSystemEventKindSchema`, narrowed. */
@@ -124,6 +125,11 @@ export interface NcAlarmTransition {
   readonly refusalId?: string
   /** Set only on `alarm-arm-refused`: the devices that refused it, as shown. */
   readonly blocking?: readonly NcAlarmBlockingDevice[]
+  /**
+   * Set on `alarm-arming`, `alarm-armed` and `alarm-arm-refused`: the covered devices that did not
+   * answer when the openings were read (D1311). Absent when there were none.
+   */
+  readonly notAnswering?: readonly NcAlarmSilentDevice[]
   /** Set only on `alarm-sensor-bypass`. */
   readonly sensor?: NcAlarmBypassedSensor
   /** Set only on `alarm-lock-failed`: the lock, and why it is not locked. */
@@ -266,6 +272,14 @@ export interface NcAlarmTransitionInput {
   readonly autoCleared?: boolean
   /** Who pressed disarm, when the bridge knows. Ignored on an automatic settle. */
   readonly actorLabel?: string
+  /** The covered devices the current arm found not answering: said by an arm and an exit delay. */
+  readonly notAnswering?: readonly NcAlarmSilentDevice[]
+}
+
+type NcNotAnsweringPart = Pick<NcAlarmTransition, 'notAnswering'>
+
+function notAnsweringPart({ notAnswering = [] }: NcAlarmTransitionInput): NcNotAnsweringPart {
+  return notAnswering.length > 0 ? { notAnswering } : {}
 }
 
 /**
@@ -312,7 +326,14 @@ export function alarmTransition(input: NcAlarmTransitionInput): NcAlarmTransitio
     // A mode the panel does not offer is not an arm this hub can describe —
     // reporting it would name a mode with no coverage, no label and no rules.
     if (mode === null) return null
-    return { kind: 'alarm-armed', state: next, previous, mode, at }
+    return {
+      kind: 'alarm-armed',
+      state: next,
+      previous,
+      mode,
+      at,
+      ...notAnsweringPart(input),
+    }
   }
   if (next === 'disarmed') {
     const actor = input.actorLabel?.trim() ?? ''
@@ -352,6 +373,7 @@ function armingTransition(
     mode,
     seconds: Math.max(0, Math.ceil((arming.armedAt - input.at) / 1000)),
     at: input.at,
+    ...notAnsweringPart(input),
   }
 }
 

@@ -100,6 +100,7 @@ import {
   ruleCycleFloorReason,
 } from './appliance-cycle.js'
 import { artifactKindForMediaType, type NcArtifactPublishMeta } from './artifact-index.js'
+import { withNotAnswering } from './alarm/alarm-not-answering-text.js'
 import { ncClockText } from './clock-text.js'
 import {
   confirmQuestion,
@@ -3428,13 +3429,23 @@ export class NcDispatcher {
      * built twice from one recipe or built once from two. One recipe.
      */
     const renderBody = (aiText: string): string => {
-      const rendered = this.renderText({
+      const worded = this.renderText({
         template: authoredBody,
         key: bodyKeyFor(this.texts, entry),
         vars: { ...vars, ai: aiText },
         ...systemCount,
         ...(systemEvent?.body !== undefined ? { frozen: systemEvent.body } : {}),
       })
+      const rendered =
+        systemEvent === undefined
+          ? worded
+          : withNotAnswering({
+              texts: this.texts,
+              body: worded,
+              kind: systemEvent.kind,
+              devices: systemEvent.notAnswering,
+              atMs: subject.timestamp,
+            })
       // THE TEST MARKER, in the body and only in the body.
       //
       // A test notification is byte-for-byte an ordinary one — that is what

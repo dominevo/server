@@ -33,6 +33,7 @@
 import type { OccupancyChange, OccupancyWitness } from './occupancy-watcher.js'
 import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
+import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import type { NcLockOpener } from './lock-opener.js'
 import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
 import { loggedOccurrenceKey } from './raise/logged-key.js'
@@ -881,6 +882,8 @@ export interface NcOutboxPayload {
       readonly alarmSource?: NcRuleFireRef
       /** The incident's other subjects (D705) — see `NcSystemEventSubject`. */
       readonly alarmFollowers?: readonly NcRuleFireRef[]
+      /** The covered devices that do not answer (D1311) — see `NcSystemEventSubject`. */
+      readonly notAnswering?: readonly NcAlarmSilentDevice[]
       /**
        * An alert's own action (`Alert.action`), frozen on a RAISED alert episode so
        * the notification can offer it (`alert-action-buttons.ts`). Absent on every

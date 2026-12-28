@@ -4,6 +4,7 @@
  */
 
 import { systemBodyKey } from './body-over-content.js'
+import { withNotAnswering } from './alarm/alarm-not-answering-text.js'
 import { requireCapCaller, requireSignedInPerson } from './cap-caller.js'
 import { buildClipRetentionPlan } from './clip-retention-ask.js'
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
@@ -152,7 +153,13 @@ export function historySystemEvent(
     subject: systemEvent.subject,
     // The title exactly as it was SENT: authored template, catalog key, frozen.
     title: renderRowTitle(texts, entry, vars),
-    body: resolve(systemBodyKey(texts, systemEvent), systemEvent.body),
+    body: withNotAnswering({
+      texts,
+      body: resolve(systemBodyKey(texts, systemEvent), systemEvent.body),
+      kind: systemEvent.kind,
+      devices: systemEvent.notAnswering,
+      atMs: entry.payload.subject.timestamp,
+    }),
     data: { ...systemEvent.data },
   }
 }

@@ -472,7 +472,13 @@ export function startLock(
   }
 }
 
-export type NcAlarmLockSkip = 'door-open' | 'locked' | 'state-unknown' | 'jammed' | 'moving'
+export type NcAlarmLockSkip =
+  | 'door-open'
+  | 'not-answering'
+  | 'locked'
+  | 'state-unknown'
+  | 'jammed'
+  | 'moving'
 
 export type NcAlarmLockStep =
   | { readonly kind: 'wait'; readonly until: number | null }

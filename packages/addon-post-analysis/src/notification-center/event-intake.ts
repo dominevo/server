@@ -61,6 +61,7 @@ import {
   type SystemEvent,
   type Track,
 } from '@dominevo/types'
+import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
 import { consumableSubject, legacyConsumableSubject } from './alerts/consumable-subject.js'
 import {
@@ -869,6 +870,8 @@ export function systemSubject(input: {
   readonly alarmSource?: NcRuleFireRef
   /** Set only beside `alarmSource` on `alarm-triggered` (D705). */
   readonly alarmFollowers?: readonly NcRuleFireRef[]
+  /** An arm, an exit delay or a refusal: the covered devices that do not answer (D1311). */
+  readonly notAnswering?: readonly NcAlarmSilentDevice[]
   /** Set only on a RAISED alert episode that has an action. */
   readonly alertAction?: AlertEpisodeAction
   /** Set only on a consumable band: the threshold it was judged at (D642). */
@@ -921,6 +924,9 @@ export function systemSubject(input: {
         ...(input.alarmSource !== undefined ? { alarmSource: input.alarmSource } : {}),
         ...(input.alarmFollowers !== undefined && input.alarmFollowers.length > 0
           ? { alarmFollowers: input.alarmFollowers }
+          : {}),
+        ...(input.notAnswering !== undefined && input.notAnswering.length > 0
+          ? { notAnswering: input.notAnswering }
           : {}),
         ...(input.alertAction !== undefined ? { alertAction: input.alertAction } : {}),
         ...(input.consumableLowPercent !== undefined
@@ -2750,6 +2756,7 @@ export function incomingFromAlarmTransition(input: {
     ...(input.body !== undefined ? { textCount: input.body.textCount } : {}),
     ...(alarmSource !== undefined ? { alarmSource } : {}),
     ...(alarmFollowers !== undefined ? { alarmFollowers } : {}),
+    ...(transition.notAnswering !== undefined ? { notAnswering: transition.notAnswering } : {}),
   })
   return lock === undefined ? incoming : asLockFailure(incoming)
 }

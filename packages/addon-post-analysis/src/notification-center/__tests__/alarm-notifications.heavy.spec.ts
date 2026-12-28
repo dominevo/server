@@ -1011,6 +1011,17 @@ describe('arm blocking on open contacts', () => {
     state,
     cap: 'contact',
   })
+  const silent = (
+    reading: 'open' | 'secure',
+    state: string,
+    lastSeenAt: number | null,
+  ): NcAlarmOpening => ({
+    kind: 'reading',
+    reading,
+    state,
+    cap: 'contact',
+    silent: { lastSeenAt },
+  })
   const GARAGE = 4001
 
   it('reports the covered devices that read OPEN — covers and locks too', async () => {
@@ -1044,6 +1055,52 @@ describe('arm blocking on open contacts', () => {
     const result = await h.center.alarmArmGuard().openings('home')
     expect(result.open.map((d) => d.deviceId)).toEqual([PORCH])
     expect(result.unknown).toEqual([RETRO, GARAGE])
+  })
+
+  it('a device that does not answer is named with its last state, never open (D1311)', async () => {
+    const lastSeenAt = 1_700_000_000_000
+    const h = await makeHarness(
+      new Map<number, NcAlarmOpening>([
+        [PORCH, silent('open', 'open', lastSeenAt)],
+        [RETRO, silent('secure', 'closed', null)],
+        [GARAGE, secure('closed')],
+      ]),
+    )
+    await makeContactRule(h.center, [PORCH, RETRO, GARAGE])
+    const result = await h.center.alarmArmGuard().openings('home')
+    expect(result.open).toEqual([])
+    expect(result.unknown).toEqual([PORCH, RETRO])
+    expect(result.notAnswering).toMatchObject([
+      { deviceId: PORCH, state: 'open', lastSeenAt, cap: 'contact' },
+      { deviceId: RETRO, state: 'closed', lastSeenAt: null, cap: 'contact' },
+    ])
+  })
+
+  it('the arm message names it, on the row and in the history (D1311)', async () => {
+    const h = await makeHarness()
+    await makeContactRule(h.center)
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-armed'])
+    const notAnswering = [
+      { deviceId: RETRO, name: 'Back door', state: 'closed', lastSeenAt: null, cap: 'contact' },
+    ] as const
+    publish(h.center, {
+      kind: 'alarm-armed',
+      state: 'armed_home',
+      previous: 'arming',
+      mode: 'home',
+      at: 5_000,
+      notAnswering,
+    })
+    await vi.waitFor(() => {
+      expect(h.rows()).toHaveLength(1)
+    })
+    expect(h.rows()[0]?.payload.subject.systemEvent?.notAnswering).toEqual(notAnswering)
+    const { entries } = await h.center
+      .buildProvider()
+      .getHistory({ caller: { userId: 'admin', isAdmin: true }, filter: { limit: 10 } })
+    expect(entries[0]?.subject.systemEvent?.body).toMatch(
+      /^Not answering:\n• Back door — last seen closed\nActive:/,
+    )
   })
 
   it('blocks nothing for a mode no rule is gated on', async () => {

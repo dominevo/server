@@ -4,8 +4,8 @@
  *
  * | Message | Drawn |
  * | --- | --- |
- * | arm refused | what is open |
- * | arming, armed | what is skipped and why, then what is active |
+ * | arm refused | what is open, then what does not answer |
+ * | arming, armed | what does not answer, what is skipped and why, then what is active |
  * | entry delay, triggered | what set it off and when, then what followed |
  *
  * Every other alarm message, and one with nothing to list (a trigger pressed by hand), has no
@@ -45,6 +45,7 @@ import type { NcRuleFireRef } from '../rule-engine.js'
 import { localizedSensorState } from '../sensor-state-label.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { NcAlarmModeCoverage, NcDeviceNameLookup } from './alarm-mode-coverage.js'
+import { notAnsweringValue } from './alarm-not-answering-text.js'
 import {
   NC_ALARM_INCIDENT_MAX_FOLLOWERS,
   type NcAlarmBlockingDevice,
@@ -170,7 +171,7 @@ function drawingOf(input: NcAlarmContentInput): AlarmDrawing | null {
   switch (transition.kind) {
     case 'alarm-arm-refused':
       return {
-        sections: [openSection(transition.blocking ?? [], texts)],
+        sections: [openSection(transition.blocking ?? [], texts), silentSection(input)],
         ...(transition.refusalId === undefined
           ? {}
           : { sentence: { text: texts.text({ key: 'alarm.content.armAnyway' }), ink: 'muted' } }),
@@ -206,6 +207,19 @@ function openSection(
   }
 }
 
+/** What does not answer (D1311), with its last known state. */
+function silentSection({ transition, texts, timeZone }: NcAlarmContentInput): AlarmSection {
+  return {
+    head: 'silent',
+    title: texts.text({ key: 'alarm.content.notAnswering' }),
+    rows: (transition.notAnswering ?? []).map((device) => ({
+      title: device.name,
+      tone: 'warning' as const,
+      value: notAnsweringValue({ texts, atMs: transition.at, timeZone }, device),
+    })),
+  }
+}
+
 /** The word of an opening that refused an arm. One without a word of its own is still open. */
 function openingWord(texts: NcTextCatalog, state: string): string {
   return (
@@ -232,14 +246,24 @@ function coverageDrawing(input: NcAlarmContentInput, coverage: NcAlarmModeCovera
   const active = coverage.allDevices
     ? []
     : coverage.deviceIds.filter((deviceId) => !skipped.has(deviceId))
+  // Skipped because it is offline, and drawn as not answering with its last state: once is enough.
+  const drawnSilent = new Set((input.transition.notAnswering ?? []).map((d) => d.deviceId))
+  const offline = new Set(
+    coverage.skippedDevices.filter((d) => d.reason === 'offline').map((d) => d.deviceId),
+  )
+  const bypassed = new Set(input.bypassed())
+  const drawnSkipped = [...skipped].flatMap(([deviceId, row]) =>
+    drawnSilent.has(deviceId) && offline.has(deviceId) && !bypassed.has(deviceId) ? [] : [row],
+  )
   const sentence =
     active.length > 0 ? undefined : coverageSentence(coverage, skipped.size > 0, texts)
   return {
     sections: [
+      silentSection(input),
       {
         head: 'skipped',
         title: texts.text({ key: 'alarm.content.skipped' }),
-        rows: [...skipped.values()],
+        rows: drawnSkipped,
       },
       {
         head: 'active',

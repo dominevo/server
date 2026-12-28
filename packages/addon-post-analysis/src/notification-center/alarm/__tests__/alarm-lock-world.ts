@@ -6,7 +6,11 @@ import {
   NcAlarmLockKeeper,
   type NcAlarmLockPhase,
 } from '../alarm-lock-keeper.js'
-import type { NcAlarmLockRead, NcAlarmLockReading } from '../alarm-lock-reading.js'
+import type {
+  NcAlarmLockRead,
+  NcAlarmLockReading,
+  NcAlarmLockSighting,
+} from '../alarm-lock-reading.js'
 import type { NcAlarmLockFailure, NcAlarmLockVerdict } from '../alarm-lock-words.js'
 
 export interface LockWorldLine {
@@ -54,6 +58,12 @@ export function reading(
 ): NcAlarmLockReading {
   return { state, contactOpen: null, changedAt: 1, operation: null, ...extra }
 }
+
+/** The last known state of a lock that does not answer. */
+export const silent = (state: LockState): NcAlarmLockSighting => ({
+  ...reading(state),
+  silent: true,
+})
 
 export const seconds = (n: number): Promise<unknown> => vi.advanceTimersByTimeAsync(n * 1000)
 

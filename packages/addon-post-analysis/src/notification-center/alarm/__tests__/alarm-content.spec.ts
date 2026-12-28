@@ -462,3 +462,63 @@ describe('language and refusals', () => {
     })
   })
 })
+
+describe('what does not answer (D1311)', () => {
+  const FRONT_LOCK = {
+    deviceId: 2,
+    name: 'Front lock',
+    state: 'locked',
+    lastSeenAt: Date.UTC(2026, 0, 1, 18, 10),
+    cap: 'lock-control' as const,
+  }
+  const at = Date.UTC(2026, 0, 1, 20, 0)
+
+  it('is drawn first on an arm, and in no other section', () => {
+    const content = draw({
+      transition: { ...ARMED, at, notAnswering: [FRONT_LOCK] },
+      coverage: coverage({
+        deviceIds: [1, 2],
+        skippedDevices: [{ deviceId: 2, reason: 'offline' }],
+      }),
+    })
+    expect(section(content, 'silent')).toEqual([
+      'Not answering 1',
+      expect.stringMatching(/^Front lock \| .+ \| locked · 06:10 PM$/),
+    ])
+    expect(section(content, 'skipped')).toEqual([])
+    expect(section(content, 'active')[0]).toBe('Active 1')
+  })
+
+  it('without a time or a state says what is known', () => {
+    const content = draw({
+      transition: {
+        ...ARMED,
+        at,
+        notAnswering: [
+          { ...FRONT_LOCK, lastSeenAt: null },
+          { ...FRONT_LOCK, deviceId: 3, name: 'Hall', state: null },
+        ],
+      },
+    })
+    const rows = section(content, 'silent')
+    expect(rows[1]).toMatch(/ \| locked$/)
+    expect(rows[2]).toMatch(/ \| state not known$/)
+  })
+
+  it('is drawn under what is open in a refusal', () => {
+    const content = draw({
+      transition: {
+        kind: 'alarm-arm-refused',
+        state: 'disarmed',
+        previous: 'disarmed',
+        mode: 'away',
+        at,
+        refusalId: 'r1',
+        blocking: [{ deviceId: 1, name: 'Hall window', state: 'open' }],
+        notAnswering: [FRONT_LOCK],
+      },
+    })
+    expect(section(content, 'open')[0]).toBe('Open 1')
+    expect(section(content, 'silent')[0]).toBe('Not answering 1')
+  })
+})

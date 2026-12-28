@@ -8,6 +8,7 @@ import type { NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
 import type { NcAlarmLive } from './alarm/alarm-live.js'
 import type { NcAlarmModeCoverage } from './alarm/alarm-mode-coverage.js'
 import { alarmModeCoverage } from './alarm/alarm-mode-coverage.js'
+import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import type { NcAlarmOpening } from './alarm/alarm-openings.js'
 import type { NcAlarmRefusal } from './alarm/alarm-panel-device.js'
 import {
@@ -135,6 +136,7 @@ export function announceArmRefused(
   input: {
     readonly refusal: NcAlarmRefusal
     readonly blocking: readonly NcAlarmOpenDevice[]
+    readonly notAnswering?: readonly NcAlarmSilentDevice[]
     readonly state: AlarmState
     readonly at: number
   },
@@ -153,6 +155,7 @@ export function announceArmRefused(
     at: input.at,
     refusalId: input.refusal.id,
     blocking: input.blocking.map((d) => ({ deviceId: d.deviceId, name: d.name, state: d.state })),
+    ...(input.notAnswering !== undefined ? { notAnswering: input.notAnswering } : {}),
   })
 }
 /**

@@ -94,6 +94,7 @@ import {
 import type { NcAlarmLockChange } from './alarm-lock-reading.js'
 import { armModeOf, armedStateFor } from './alarm-mode-coverage.js'
 import { modeDelaysFromPersisted } from './alarm-mode-delays.js'
+import { type NcAlarmSilentDevice, silentDevicesFromPersisted } from './alarm-not-answering.js'
 import { relockEveryAfterPatch, relockEveryFromPersisted } from './alarm-relock-settings.js'
 import {
   type AlarmDelays,
@@ -226,6 +227,12 @@ const ncAlarmPanelSchema = z.object({
    * back through a guard, never a cast — see `NcAlarmExclusions.restore`.
    */
   exclusions: z.array(z.unknown()).default([]),
+  /**
+   * The covered devices that did not answer when the current arm read the
+   * openings (D1311), named again when its exit delay ends. Persisted because a
+   * restart may fall inside that delay; read back through a guard.
+   */
+  notAnswering: z.array(z.unknown()).default([]),
   /**
    * The (rule, input) pairs the operator bypassed for the rest of THIS arm
    * session (`alarm-input-bypasses.ts`). Persisted for the exclusions' reason;
@@ -415,8 +422,13 @@ export type NcAlarmLockPorts = Pick<NcAlarmLockKeeperPorts, 'covered' | 'read' |
 export interface NcAlarmOpenings {
   /** Covered devices that read OPEN now. */
   readonly open: readonly NcAlarmOpenDevice[]
-  /** Covered openings whose state could not be read — they never block. */
+  /** Covered openings whose state could not be read, or is only an old one — they never block. */
   readonly unknown: readonly number[]
+  /**
+   * Those of `unknown` that do not answer (D1311), with what they last told. Named to the operator
+   * and nothing else: the arm goes on as it would without them. Absent = none.
+   */
+  readonly notAnswering?: readonly NcAlarmSilentDevice[]
 }
 
 /**
@@ -683,6 +695,8 @@ export interface NcAlarmArmGuardHook {
   announceRefusal(input: {
     readonly refusal: NcAlarmRefusal
     readonly blocking: readonly NcAlarmOpenDevice[]
+    /** The covered devices that do not answer: said, not what refused it. */
+    readonly notAnswering?: readonly NcAlarmSilentDevice[]
     readonly state: AlarmState
     readonly at: number
   }): void
@@ -768,6 +782,8 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
   private readonly attribution = new NcAlarmAttribution()
   /** Sensors this arm is ignoring — see {@link NcAlarmExclusions}. */
   private readonly exclusions = new NcAlarmExclusions()
+  /** The covered devices the current arm found not answering (D1311). */
+  private notAnswering: readonly NcAlarmSilentDevice[] = []
   /** The inputs this arm session ignores — see {@link NcAlarmInputBypasses}. */
   private readonly bypasses = new NcAlarmInputBypasses()
   /** Who answers "is anything open" — null until the centre wires itself in. */
@@ -1530,7 +1546,10 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       this.announceUncheckedArm(mode, read.error, now)
       return outcome
     }
-    if (read.verdict.kind === 'refused') return this.refuse(mode, read.verdict.blocking, now)
+    const { notAnswering } = read.openings
+    if (read.verdict.kind === 'refused') {
+      return this.refuse(mode, read.verdict.blocking, now, notAnswering)
+    }
     this.secureOpenings(mode, read.openings)
     return this.settleArm(
       mode,
@@ -1541,6 +1560,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       now,
       request,
       openLockIds(read.openings),
+      read.openings.notAnswering,
     )
   }
 
@@ -1649,7 +1669,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
         ...blockingNow,
         ...held.blocking.filter((d) => unknown.has(d.deviceId) && !shownIds.has(d.deviceId)),
       ]
-      return this.refuse(held.mode, blocking, now)
+      return this.refuse(held.mode, blocking, now, read.openings.notAnswering)
     }
     this.secureOpenings(held.mode, read.openings)
     return this.settleArm(
@@ -1668,6 +1688,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       now,
       request,
       openLockIds(read.openings),
+      read.openings.notAnswering,
     )
   }
 
@@ -1701,6 +1722,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     this.landedMove = this.nextMove()
     this.attribution.clear()
     this.exclusions.clear()
+    this.notAnswering = []
     // The bypasses are ended by `publish`, which sees EVERY disarm — this one
     // and the `disableAfter` auto-disarm alike.
     this.publish()
@@ -2012,8 +2034,10 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     now: number,
     request: number,
     openLocks: readonly number[] = [],
+    notAnswering: readonly NcAlarmSilentDevice[] = [],
   ): NcAlarmArmOutcome {
     const excluded = (exclusions ?? []).map((e) => e.device)
+    this.notAnswering = notAnswering
     if (exclusions !== null) {
       if (excluded.length > 0) {
         this.exclusions.exclude(
@@ -2057,7 +2081,11 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     // Last, and it only starts work: the arm has landed and waits for no lock.
     this.lockKeeper?.arm(mode, openLocks, Date.now())
     const state = stateAt(this.machine, now)
-    return { outcome: state === 'arming' ? 'arming' : 'armed', excluded }
+    return {
+      outcome: state === 'arming' ? 'arming' : 'armed',
+      excluded,
+      ...(notAnswering.length > 0 ? { notAnswering } : {}),
+    }
   }
 
   /**
@@ -2070,7 +2098,9 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     mode: AlarmArmMode,
     blocking: readonly NcAlarmOpenDevice[],
     now: number,
+    notAnswering: readonly NcAlarmSilentDevice[] = [],
   ): NcAlarmArmOutcome {
+    const silent = notAnswering.length > 0 ? { notAnswering } : {}
     this.refusalSeq += 1
     const refusal: NcAlarmRefusal = {
       id: `refusal:${String(this.id)}:${mode}:${String(now)}:${String(this.refusalSeq)}`,
@@ -2092,10 +2122,11 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
     this.armGuard?.announceRefusal({
       refusal,
       blocking,
+      ...silent,
       state: stateAt(this.machine, now),
       at: now,
     })
-    return { outcome: 'refused', refusalId: refusal.id, blocking }
+    return { outcome: 'refused', refusalId: refusal.id, blocking, ...silent }
   }
 
   /** A pressed Arm anyway that did nothing — refused work, so it says so. */
@@ -2362,6 +2393,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
       ...(pending !== undefined ? { pending } : {}),
       ...(autoCleared ? { autoCleared: true } : {}),
       ...(actor !== null ? { actorLabel: actor } : {}),
+      notAnswering: this.notAnswering,
     })
     // Consumed once. The next `triggered` must not re-use this rule's subject,
     // and a bounded siren that re-arms and fires again is a NEW incident.
@@ -2565,6 +2597,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
   private persist(): void {
     void this.config.set('machine', { ...this.machine })
     void this.config.set('exclusions', [...this.exclusions.snapshot()])
+    void this.config.set('notAnswering', [...this.notAnswering])
     void this.config.set('inputBypasses', [...this.bypasses.snapshot()])
   }
 
@@ -2589,6 +2622,7 @@ export class NcAlarmPanelDevice extends BaseDevice<typeof ncAlarmPanelSchema> {
 
   private restore(): void {
     this.exclusions.restore(this.config.get('exclusions'))
+    this.notAnswering = silentDevicesFromPersisted(this.config.get('notAnswering'))
     const unreadable = this.bypasses.restore(this.config.get('inputBypasses'))
     if (unreadable > 0) {
       this.ctx.logger.info(

@@ -85,6 +85,7 @@ import {
   type AudioWindowSpec,
   audioSpecFromCondition,
 } from './audio-rule-matcher.js'
+import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import type { NcAlarmZoneRefusal } from './alarm/alarm-zone-gate.js'
 import type { NcLinkedStills } from './linked-stills.js'
 import type { OccupancyChange, OccupancyEdge, OccupancyWitness } from './occupancy-watcher.js'
@@ -313,6 +314,11 @@ export interface NcSystemEventSubject {
    * one mosaic (`alarm/alarm-incident-group.ts`). Absent when there were none.
    */
   readonly alarmFollowers?: readonly NcRuleFireRef[]
+  /**
+   * An arm, an exit delay or a refused arm: the covered devices that do not answer (D1311), as
+   * facts; the words are made at delivery (`alarm/alarm-not-answering-text.ts`).
+   */
+  readonly notAnswering?: readonly NcAlarmSilentDevice[]
   /**
    * An alert's own action (`Alert.action`), frozen on a RAISED alert episode so
    * the notification can offer it (`alert-action-buttons.ts`). Absent on every

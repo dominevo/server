@@ -24,6 +24,7 @@ import {
   buildArmRefusedAnnouncement,
   buildArmingAnnouncement,
 } from './alarm/alarm-mode-coverage.js'
+import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import type { NcAlarmOpening } from './alarm/alarm-openings.js'
 import { classifyCoveredOpening, rawForLog } from './alarm/alarm-openings.js'
 import type { NcAlarmOpenings } from './alarm/alarm-panel-device.js'
@@ -216,6 +217,8 @@ export function alarmActions(host: AlarmRuntimeHost): NcAlarmActionDeps {
  *  - a device the read could not answer for (absent), or whose opening slice
  *    carries a word its cap does not define (`unknown`), is UNKNOWN — it
  *    never blocks, is never counted secure, and says so in one line each;
+ *  - a device that does not answer (D1311) is one of those, whatever it last
+ *    told, and is also named in `notAnswering` with that state and its time;
  *  - a mode whose rules name no devices blocks nothing — an unscoped rule
  *    covers every device on the hub, and a refusal naming devices the
  *    operator never associated with the alarm is one they cannot act on;
@@ -240,9 +243,20 @@ export async function alarmOpenings(
   const name = host.deviceNameFromDirectory()
   const open: NcAlarmOpenDevice[] = []
   const unknown: number[] = []
+  const notAnswering: NcAlarmSilentDevice[] = []
   for (const deviceId of candidates) {
     // The SAME classifier the live view uses (`classifyCoveredOpening`).
     const verdict = classifyCoveredOpening(openings.get(deviceId))
+    if (verdict.kind === 'unknown' && verdict.why === 'not-answering') {
+      const { cap, state, lastSeenAt } = verdict
+      unknown.push(deviceId)
+      notAnswering.push({ deviceId, name: name(deviceId), state, lastSeenAt, cap })
+      host.logger.info('alarm arm check: device does not answer — named, and it blocks nothing', {
+        tags: { deviceId },
+        meta: { panelDeviceId: panel.deviceId, mode, cap, state, lastSeenAt },
+      })
+      continue
+    }
     if (verdict.kind === 'unknown') {
       unknown.push(deviceId)
       // A branch that drops work says so: this device could not take part
@@ -277,10 +291,11 @@ export async function alarmOpenings(
       candidates: candidates.length,
       open: open.length,
       unknown: unknown.length,
+      notAnswering: notAnswering.length,
       openIds: open.map((d) => d.deviceId).join(','),
     },
   })
-  return { open, unknown }
+  return { open, unknown, ...(notAnswering.length > 0 ? { notAnswering } : {}) }
 }
 /**
  * The panel as it is NOW — see `alarm-live.ts`.

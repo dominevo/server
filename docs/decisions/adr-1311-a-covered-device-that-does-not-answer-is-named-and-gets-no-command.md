@@ -1,0 +1,57 @@
+---
+id: D1311
+title: A covered device that does not answer is named when the alarm arms, holds nothing back, and gets no command
+status: accepted
+date: 2026-12-28
+supersedes:
+applies-to:
+  - packages/addon-post-analysis/src/notification-center/alarm/alarm-not-answering.ts
+  - packages/addon-post-analysis/src/notification-center/alarm/alarm-not-answering-text.ts
+  - packages/addon-post-analysis/src/notification-center/alarm/alarm-openings.ts
+  - packages/addon-post-analysis/src/notification-center/alarm/alarm-lock-keeper.ts
+---
+
+## Context
+
+The arm check (D630) and the lock keeper (D1296) read the last state a device told, and neither
+looked at whether the device still answers. A lock out of reach whose last word was `locked` counted
+as secure and nobody was told. One whose last word was `unlocked` counted as open, and the alarm
+could send it a command on the strength of an old state. The sensor table showed "offline" beside
+the same device all along.
+
+## Decision
+
+1. **A covered opening that does not answer is neither secure nor open.** Every arm that reads the
+   openings names it beside the open ones, with the last state it told and when, or without a time
+   nobody knows. It never blocks, never asks for a confirmation and is not left out of the arm: the
+   alarm arms as it would without it. The alarm watches it again as soon as it answers.
+2. **No command goes to a lock that does not answer.** Such a read is a failed read of D1296: tried
+   once more after 5 s, then the command is dropped, not owed. Once the lock answers, only the rules
+   of D1296 apply, from what it says then.
+3. **"Does not answer" is read in one place**, `isNotAnswering`, from the `device-status` slice
+   through `deviceLivenessVerdict`: known offline, or `unknown` (not heard since the process
+   started, D1099). The hold-off of that verdict is not applied: it keeps a restart from being
+   announced as an outage, and here the question is whether a command would arrive now.
+4. **A provider that never says counts as answering**: no slice, an unreadable one, or `presumed`.
+   How long ago a device was heard is not looked at, so a battery sensor that sleeps is not named
+   while its provider keeps it online.
+
+## Consequences
+
+- An offline device that last told "open" no longer refuses the arm. It is named instead.
+- A device confirmed with Arm anyway that stops answering before the second read stays left out, as
+  any device that read cannot vouch for (D630).
+- Secure on arm sends nothing to a cover or a switch that does not answer either: it is not open.
+- The list is the one read at arming. The message at the end of the exit delay repeats it, and a
+  device that came back in those seconds is still named.
+- For up to two minutes after a restart devices not heard yet are named (the bound of D1099).
+- A provider that knows only that its own link is up cannot tell that one device is out of reach.
+  That device is believed, as before.
+- The live view of the alarm lists such a device as unknown, like the arm check. The sensor table
+  keeps the last state beside "offline".
+
+## Enforcement
+
+`alarm-not-answering.spec.ts` (who counts), `alarm-lock-keeper.spec.ts` (no command, no late one),
+`alarm-arm-refusal.spec.ts` (nothing held back), `alarm-locks-end-to-end.spec.ts` (message, log and
+commands through the real centre and panel).

@@ -18,6 +18,7 @@ import {
   LockStateSchema,
 } from '@dominevo/types'
 import { LOCK_OWN_EVENT_KIND } from './alarm-lock-words.js'
+import { isNotAnswering } from './alarm-not-answering.js'
 
 export interface NcAlarmLockReading {
   /** The lock's word, or `null` when it cannot be told. */
@@ -27,6 +28,11 @@ export interface NcAlarmLockReading {
   /** The slice's own change time; 0 = unknown. */
   readonly changedAt: number
   readonly operation: LockOperation | null
+}
+
+/** One read of a lock. `silent`: it does not answer (D1311), and this is only what it last told. */
+export interface NcAlarmLockSighting extends NcAlarmLockReading {
+  readonly silent?: true
 }
 
 /** What one sensor event says about a lock: only the half its kind carries. */
@@ -63,10 +69,14 @@ function contactHalf(slice: unknown): boolean | null {
 }
 
 /** One device's runtime slices as a lock, or `null` when it has no lock slice: it is not a lock. */
-export function alarmLockReadingFrom(runtime: NcRuntimeSlices): NcAlarmLockReading | null {
+export function alarmLockReadingFrom(runtime: NcRuntimeSlices): NcAlarmLockSighting | null {
   const lock = runtime['lock-control']
   if (lock === undefined) return null
-  return { ...lockHalf(lock), contactOpen: contactHalf(runtime['contact']) }
+  return {
+    ...lockHalf(lock),
+    contactOpen: contactHalf(runtime['contact']),
+    ...(isNotAnswering(runtime) ? { silent: true } : {}),
+  }
 }
 
 /** What a lock did, by the token of the event it sent. The unlatch is part of an unlock. */
@@ -114,7 +124,7 @@ export function doorKnownOpen(reading: NcAlarmLockReading): boolean {
 }
 
 /** `not-a-lock`: read, and it has no lock slice. */
-export type NcAlarmLockRead = NcAlarmLockReading | 'not-a-lock'
+export type NcAlarmLockRead = NcAlarmLockSighting | 'not-a-lock'
 
 /** Read one device. A failed read is `null`, said once at debug under its id. */
 export async function readAlarmLock(

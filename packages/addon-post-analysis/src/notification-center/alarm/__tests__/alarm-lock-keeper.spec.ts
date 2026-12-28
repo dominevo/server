@@ -1,6 +1,6 @@
 import type { LockOperation, LockState } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type LockWorld, lockWorld, reading, seconds } from './alarm-lock-world.js'
+import { type LockWorld, lockWorld, reading, seconds, silent } from './alarm-lock-world.js'
 
 const FRONT = 11
 const BACK = 12
@@ -1134,5 +1134,56 @@ describe('mode change and restart', () => {
     await seconds(60 * MINUTE)
     expect(w.sentTo(FRONT)).toBe(1)
     expect(w.verdicts.map((v) => v.deviceId)).not.toContain(FRONT)
+  })
+})
+
+describe('a lock that does not answer gets no command (D1311)', () => {
+  it.each([
+    'unlocked',
+    'jammed',
+    'locking',
+    'locked',
+  ] as const)('on arm, last known %s: read twice, nothing sent, one line with the reason', async (state) => {
+    w.reads.set(FRONT, silent(state))
+    w.reads.set(BACK, reading('locked'))
+    w.arm()
+    await seconds(120)
+    expect(w.sentTo(FRONT)).toBe(0)
+    expect(w.told).toEqual([])
+    expect(skips(FRONT)).toEqual(['not-answering'])
+  })
+
+  it('one that answers at the second read is judged on what it says then', async () => {
+    w.reads.set(FRONT, silent('locked'))
+    w.reads.set(BACK, silent('unlocked'))
+    w.arm()
+    await seconds(1)
+    w.reads.set(FRONT, reading('unlocked'))
+    w.reads.set(BACK, reading('locked'))
+    await seconds(10)
+    expect(w.sentTo(FRONT)).toBe(1)
+    expect(w.sentTo(BACK)).toBe(0)
+  })
+
+  it('one that answers later gets no late command for the arm', async () => {
+    w.reads.set(FRONT, silent('unlocked'))
+    w.arm()
+    await seconds(30)
+    w.reads.set(FRONT, reading('unlocked'))
+    w.keeper.observe(FRONT, { state: 'unlocked', changedAt: Date.now() }, Date.now())
+    await w.keeper.reconcile()
+    await seconds(10 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+  })
+
+  it('at its interval: nothing while silent, the usual command once it answers', async () => {
+    w.minutes.set(FRONT, 15)
+    w.reads.set(FRONT, silent('unlocked'))
+    w.arm()
+    await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(0)
+    w.reads.set(FRONT, reading('unlocked'))
+    await seconds(16 * MINUTE)
+    expect(w.sentTo(FRONT)).toBe(1)
   })
 })

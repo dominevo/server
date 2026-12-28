@@ -1,13 +1,15 @@
 import { isAlarmControllableCap, type NcAlarmSensorState } from '@dominevo/types'
-import { classifyCoveredOpening, type NcAlarmOpening } from './alarm-openings.js'
+import { classifyToldOpening, type NcAlarmOpening } from './alarm-openings.js'
 
 /**
  * One id's state as the table shows it — spec §3.4's hub table, nothing else.
  *
- * Built ON `classifyCoveredOpening`, the arm check's classifier: what is
- * unknown, open or skipped is decided there, and this only splits a skip into
- * `closed` / `not-opening` for the table. A later change to the classifier
- * therefore moves the table with the arm.
+ * Built ON `classifyToldOpening`, the part of the arm check's classifier that
+ * reads a state: what is unknown, open or skipped is decided there, and this
+ * only splits a skip into `closed` / `not-opening` for the table. A later
+ * change to it therefore moves the table with the arm. The one difference: a
+ * device that does not answer (D1311) keeps its last state here, because
+ * `online` stands beside it.
  */
 export function alarmSensorStateOf(
   deviceId: number,
@@ -15,7 +17,7 @@ export function alarmSensorStateOf(
   online: boolean | null,
 ): NcAlarmSensorState {
   const controllable = opening?.kind === 'reading' ? isAlarmControllableCap(opening.cap) : false
-  const verdict = classifyCoveredOpening(opening)
+  const verdict = classifyToldOpening(opening)
   switch (verdict.kind) {
     // `undefined` is a read that THREW for this id — unknown, never closed (D49).
     case 'unknown':
