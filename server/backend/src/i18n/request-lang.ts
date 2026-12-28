@@ -6,6 +6,9 @@
  * `lang` query/connection param), else the first supported tag of
  * `Accept-Language`, else English. Anything outside the allow-list is ignored,
  * never echoed.
+ *
+ * What the app asked for is kept beside it (`askedLang`), for the few answers that put it before the
+ * profile (`localized-schema-paths.ts`).
  */
 import type { IncomingHttpHeaders } from 'node:http'
 import { CatalogLangSchema, DEFAULT_CATALOG_LANG, type CatalogLang } from '@dominevo/types'
@@ -31,6 +34,18 @@ export function resolveRequestLang(input: RequestLangInput): CatalogLang {
     langFromAcceptLanguage(input.acceptLanguage) ??
     DEFAULT_CATALOG_LANG
   )
+}
+
+export interface RequestLanguages {
+  readonly lang: CatalogLang
+  /** The app's explicit `lang`. Absent when it sent none, or one the hub does not have. */
+  readonly askedLang?: CatalogLang
+}
+
+/** The two languages a request context carries, over HTTP and at the handshake of a socket. */
+export function requestLanguages(input: RequestLangInput): RequestLanguages {
+  const askedLang = parseLang(input.explicitLang)
+  return { lang: resolveRequestLang(input), ...(askedLang !== undefined ? { askedLang } : {}) }
 }
 
 function firstHeader(value: string | string[] | undefined): string | undefined {

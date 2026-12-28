@@ -57,6 +57,9 @@ data into a response, and **the English text always travels beside the key**.
   user's profile language when one exists (none does yet), else the app's
   `lang` (`x-dominevo-lang` header, `lang` query or connection param), else
   `Accept-Language`, else `en`. It is on the tRPC context as `ctx.lang`.
+  Amended 2026-12-28: a path declared `asked-first` in `localized-schema-paths.ts`
+  (`apps.listApps`) puts the app's `lang` before the profile, because its texts
+  are drawn inside the app and follow the language the app is drawn in.
 
 ## Consequences
 

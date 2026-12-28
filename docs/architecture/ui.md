@@ -793,10 +793,12 @@ and only on the methods listed in
 key, a field without keys and a method not on that list all keep the English
 text, so a half-migrated addon is valid and no client changes.
 
-- **Request language**: profile language (none exists yet) > the app's `lang`
+- **Request language**: profile language > the app's `lang`
   (the SDK's `getLanguage` option: the admin UI passes its i18n language)
   (`x-dominevo-lang` header, `lang` query / connection param) > `Accept-Language`
   > `en`; on the context as `ctx.lang` (`server/backend/src/i18n/request-lang.ts`).
+  A path declared `asked-first` in the list above (`apps.listApps`: names drawn inside the app)
+  puts the app's `lang` before the profile; every other one is `profile-first`.
 - **Catalogs**: flat `key -> text` JSON. Core namespace `server` =
   `packages/system/src/i18n/{en,it}.json` (errors and core labels). An addon
   package ships `<package>/i18n/{en,it}.json` (add `"i18n"` to `files`); its

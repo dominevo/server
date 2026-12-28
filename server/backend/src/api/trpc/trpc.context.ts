@@ -28,7 +28,11 @@ import type { AddonRegistryService } from '../../core/addon/addon-registry.servi
 import type { AuthService } from '../../core/auth/auth.service'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { profileLanguageOf } from '../../i18n/profile-language.js'
-import { requestLangInputFrom, resolveRequestLang } from '../../i18n/request-lang.js'
+import {
+  requestLangInputFrom,
+  requestLanguages,
+  resolveRequestLang,
+} from '../../i18n/request-lang.js'
 
 /**
  * The request principal (D892): who the credential acts for and the
@@ -183,6 +187,8 @@ export interface TrpcContext {
    * else English. Absent (mesh / test contexts) means English.
    */
   lang?: CatalogLang
+  /** The `lang` the app sent, when the hub has it: first on the paths declared `asked-first`. */
+  askedLang?: CatalogLang
   /**
    * The person confirmed this in a card of the assistant (D1294). Set by `home-changes.ts` alone, from
    * nothing a request carries; the audit names it.
@@ -446,7 +452,7 @@ export async function createTrpcContext(
   return {
     user,
     req,
-    lang: resolveRequestLang({
+    ...requestLanguages({
       ...requestLangInputFrom(req.headers, readQuery(req)),
       profileLanguage,
     }),
@@ -456,15 +462,25 @@ export async function createTrpcContext(
   }
 }
 
+/** What the socket context reads of the handshake. */
+export interface WsContextOptions {
+  readonly req: CreateWSSContextFnOptions['req']
+  readonly info: Pick<CreateWSSContextFnOptions['info'], 'connectionParams'>
+}
+
+/** The verifier of a request, and the check that a socket's session still lives. */
+export type WsContextAuth = HubCredentialVerifierDeps['authService'] &
+  Pick<AuthService, 'checkSession'>
+
 /**
  * Context factory for WebSocket tRPC connections (applyWSSHandler).
  * Token is sent via tRPC connectionParams (a JSON message sent right after
  * the WS handshake), which is more reliable than query params through proxies.
  */
 export async function createWsTrpcContext(
-  opts: CreateWSSContextFnOptions,
-  authService: AuthService,
-  addonRegistry: AddonRegistryService,
+  opts: WsContextOptions,
+  authService: WsContextAuth,
+  addonRegistry: ContextAddonRegistry,
   logger: TrpcContextLogger | null = null,
   tokenRows: VerifierTokenRows | null = null,
 ): Promise<TrpcContext> {
@@ -486,7 +502,7 @@ export async function createWsTrpcContext(
   return {
     user,
     req: opts.req,
-    lang: resolveRequestLang({
+    ...requestLanguages({
       ...requestLangInputFrom(
         opts.req.headers,
         readQuery(opts.req),

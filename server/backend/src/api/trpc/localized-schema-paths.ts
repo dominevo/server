@@ -8,31 +8,36 @@
  *
  * A new cap method that returns a schema is added HERE (and nowhere else): a
  * schema served from a path not listed simply stays English.
+ *
+ * Each path names whose language goes first. `asked-first` is for texts drawn inside the app: they
+ * follow the language the app is drawn in, which it sends with the request.
  */
-export const LOCALIZED_SCHEMA_PATHS: ReadonlySet<string> = new Set([
-  'addonSettings.getScopedSettings',
-  'integrationInstances.instanceFormSchema',
-  'addonSettings.getDeviceSettings',
+export type LanguageOrder = 'profile-first' | 'asked-first'
+
+export const LOCALIZED_SCHEMA_PATHS: ReadonlyMap<string, LanguageOrder> = new Map([
+  ['addonSettings.getScopedSettings', 'profile-first'],
+  ['integrationInstances.instanceFormSchema', 'profile-first'],
+  ['addonSettings.getDeviceSettings', 'profile-first'],
   // The settings search index: label / description / section title keys (planning#810).
-  'addonSettings.listSettingsIndex',
-  'deviceManager.getDeviceSettingsAggregate',
-  'deviceManager.getDeviceLiveInfoAggregate',
-  'deviceManager.getSettingsSchema',
-  'deviceManager.getConfigSchema',
-  'deviceManager.getCreationSchema',
-  'deviceManager.providerDiscoveryParamsSchema',
-  'storage.listProviders',
-  'notificationOutput.listTargetKinds',
-  'terminalSession.listProfiles',
-  'streamParams.getConfigSchema',
-  'pipelineExecutor.getOrchestratorConfigSchema',
-  'pipelineExecutor.getDetectionConfigSchema',
+  ['addonSettings.listSettingsIndex', 'profile-first'],
+  ['deviceManager.getDeviceSettingsAggregate', 'profile-first'],
+  ['deviceManager.getDeviceLiveInfoAggregate', 'profile-first'],
+  ['deviceManager.getSettingsSchema', 'profile-first'],
+  ['deviceManager.getConfigSchema', 'profile-first'],
+  ['deviceManager.getCreationSchema', 'profile-first'],
+  ['deviceManager.providerDiscoveryParamsSchema', 'profile-first'],
+  ['storage.listProviders', 'profile-first'],
+  ['notificationOutput.listTargetKinds', 'profile-first'],
+  ['terminalSession.listProfiles', 'profile-first'],
+  ['streamParams.getConfigSchema', 'profile-first'],
+  ['pipelineExecutor.getOrchestratorConfigSchema', 'profile-first'],
+  ['pipelineExecutor.getDetectionConfigSchema', 'profile-first'],
   // The addon roster: each row's manifest carries `nameKey` / `descriptionKey`.
-  'addons.list',
+  ['addons.list', 'profile-first'],
   // The widgets of addons: their names, and the settings schema of each.
-  'addonWidgets.listWidgets',
+  ['addonWidgets.listWidgets', 'profile-first'],
   // The apps the shell offers: the phrases of each app, its sections and groups.
-  'apps.listApps',
+  ['apps.listApps', 'asked-first'],
   // The permissions: an app root is named as its app.
-  'permissions.getCatalog',
+  ['permissions.getCatalog', 'profile-first'],
 ])

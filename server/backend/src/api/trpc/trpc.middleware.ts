@@ -94,8 +94,11 @@ export async function* iterableInterval<T>(
  */
 const localizeSchemaOutput = t.middleware(async ({ ctx, path, next }) => {
   const out = await next()
-  const lang = ctx.lang ?? DEFAULT_CATALOG_LANG
-  if (!out.ok || lang === DEFAULT_CATALOG_LANG || !LOCALIZED_SCHEMA_PATHS.has(path)) return out
+  const order = LOCALIZED_SCHEMA_PATHS.get(path)
+  if (!out.ok || order === undefined) return out
+  const asked = order === 'asked-first' ? ctx.askedLang : undefined
+  const lang = asked ?? ctx.lang ?? DEFAULT_CATALOG_LANG
+  if (lang === DEFAULT_CATALOG_LANG) return out
   return {
     ...out,
     data: localizeConfigTree(out.data, getCatalogRegistry().lookupFor(lang)),

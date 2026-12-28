@@ -335,7 +335,9 @@ The declaration carries the English text in `label.fallback`. `apps.listApps` an
 caller's language, for the app, its sections and its groups, from the catalogs the hub has loaded:
 the shape stays `{ key, fallback }`, and a text the language does not have stays English. A text
 with a placeholder is not used, a phrase carries no value for it. An answer is in the language of
-its own request: another language needs a new request.
+its own request: another language needs a new request. The language the app asks for
+(`x-dominevo-lang`, or `lang` at the handshake of a socket) goes before the one of the profile here,
+because the names are drawn inside the app; one the hub does not have falls back to the profile.
 
 Navigation: sections are `AppSections`; a pushed screen (a detail, an editor) is either component
 state or the app's own `@react-navigation/native-stack`. A pushed screen calls
