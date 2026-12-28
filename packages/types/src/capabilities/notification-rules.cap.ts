@@ -3309,6 +3309,16 @@ export const NcHistoryEntrySchema = z.object({
    * covered it (planning#1481). The name is the winner's, frozen at the time.
    */
   replacedBy: z.object({ ruleId: z.string(), ruleName: z.string() }).optional(),
+  /**
+   * Set on a row that was NOT sent because its recipient stopped the notifications of the camera
+   * it is about, for themselves (`setMyDeviceStop`, planning#1504).
+   */
+  stoppedByRecipient: z.literal(true).optional(),
+  /**
+   * On a row sent to a notifier group: the members left out because their own person stopped the
+   * notifications of its camera (`setMyDeviceStop`). The others got it.
+   */
+  stoppedTargetIds: z.array(z.string()).readonly().optional(),
   /** The rule asked for a live view and this delivery went without it: why. */
   liveOmitted: NcLiveOmittedReasonSchema.optional(),
   /**
@@ -4391,6 +4401,40 @@ export const notificationRulesCapability = {
       z.object({ deviceId: z.number().int(), muted: z.boolean() }),
       z.object({ success: z.literal(true) }),
       { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /**
+     * What is silent for the CALLER: the cameras whose notifications they stopped
+     * for themselves, and the ones an administrator muted for the whole house, so an app can tell
+     * the two apart. Only devices the caller may see, in both lists. Throws when the stops were
+     * never read: an empty list means "none", never "not known".
+     */
+    listMyDeviceStops: method(
+      z.object({}),
+      z.object({
+        stoppedDeviceIds: z.array(z.number().int()).readonly(),
+        mutedForAllDeviceIds: z.array(z.number().int()).readonly(),
+      }),
+      { auth: 'protected', role: 'baseline', caller: 'required', callerReach: 'events' },
+    ),
+    /**
+     * Stop, or start again, the notifications of one camera on the CALLER's own phones.
+     * Not a snooze: it has no end and owes no digest. It never reaches a shared
+     * destination, another person's phone, an alarm rule or a danger (smoke, water, gas), and it is
+     * not the house-wide `setDeviceMuted`. In a notifier group only the caller's own phones are left
+     * out. Idempotent. Refused for a device the caller may not see or that does not exist, and for
+     * a credential that is not a signed-in person.
+     */
+    setMyDeviceStop: method(
+      z.object({ deviceId: z.number().int(), stopped: z.boolean() }),
+      z.object({ success: z.literal(true) }),
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        role: 'baseline',
+        caller: 'required',
+        callerReach: 'events',
+      },
     ),
     /**
      * Dry-run a rule against recently persisted records (object events for

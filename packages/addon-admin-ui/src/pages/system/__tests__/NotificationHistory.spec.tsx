@@ -7,7 +7,7 @@
 import { selectOption, waitForSelectRows } from '@dominevo/ui-library/testing'
 import type { NcHistoryEntry, NcRuleLastRuns } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -48,6 +48,10 @@ const listAllHook = vi.fn(
   (_input?: FleetListInput, _options?: FleetListOptions): FleetListResult =>
     fleetListResult(FLEET_ROWS),
 )
+
+vi.mock('../use-notification-targets', () => ({
+  useNotificationTargets: () => ({ data: [{ id: 'phone-ann', name: 'Ann’s phone' }] }),
+}))
 
 vi.mock('@dominevo/ui-library', async () => {
   const real = await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
@@ -192,6 +196,17 @@ describe('NotificationHistory page', () => {
     expect(screen.getByText('sent')).toBeTruthy()
     expect(screen.getByText('dead')).toBeTruthy()
     expect(screen.getByText('target rejected')).toBeTruthy()
+  })
+
+  it('the detail names the group members left out because their person stopped the camera', async () => {
+    mockHistoryImpl = () =>
+      Promise.resolve({
+        entries: [entry({ stoppedTargetIds: ['phone-ann', 'phone-gone'] })],
+      })
+    renderPage()
+    fireEvent.click(await screen.findByText('sent'))
+    const detail = await screen.findByTestId('history-delivery-detail')
+    expect(detail.textContent).toContain('Ann’s phone, phone-gone')
   })
 
   it('shows an external group post by its group, text and no camera', async () => {

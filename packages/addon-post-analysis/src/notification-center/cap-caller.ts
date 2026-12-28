@@ -21,7 +21,7 @@
  * is the honest consequence. It only makes the refusal legible, so the next
  * reader sees a contract being enforced instead of a null-pointer crash.
  */
-import type { CapCaller } from '@dominevo/types'
+import { type CapCaller, forbiddenError } from '@dominevo/types'
 
 export function requireCapCaller(method: string, caller: CapCaller | undefined): CapCaller {
   if (caller === undefined || typeof caller.userId !== 'string' || caller.userId.length === 0) {
@@ -31,4 +31,24 @@ export function requireCapCaller(method: string, caller: CapCaller | undefined):
     )
   }
   return caller
+}
+
+/**
+ * The caller of a method about a person's OWN choices: somebody who signed in themselves, on the web
+ * or in the phone app. A device credential, a share link and a token act for a person without being
+ * them, and are refused (the test `core-notifier/own-person.ts` applies to own notifiers).
+ */
+export function requireSignedInPerson(method: string, caller: CapCaller | undefined): CapCaller {
+  const who = requireCapCaller(method, caller)
+  // The hub stamps an administrator who signed in, and gives everybody else who did a feature list.
+  const signedIn = who.isAdmin ? who.interactive === true : who.features !== undefined
+  if (
+    !signedIn ||
+    who.deviceBinding !== undefined ||
+    who.shareView === true ||
+    who.viaToken === true
+  ) {
+    throw forbiddenError('only a signed-in person has notification stops of their own')
+  }
+  return who
 }

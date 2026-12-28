@@ -24,6 +24,7 @@ import type { NcSnoozeCaller } from './rules-provider.js'
 import { buildSnoozeDigest, digestTargets } from './snooze-digest.js'
 import { canSetGlobal } from './snooze-policy.js'
 import { NcSnoozeStore } from './snooze-store.js'
+import type { NcMyDeviceStopStore } from './my-device-stop-store.js'
 import type { NcSnoozeVerdict, NcSnoozeVerdictSuppressed } from './snooze-verdict.js'
 import { assertGateOwner } from './service-value-privacy.js'
 import { snoozeCoverage, snoozeVerdict } from './snooze-verdict.js'
@@ -172,6 +173,7 @@ export interface DrainSnoozeHost {
   readonly actionStepsOf: ActionStepsOf
   snoozeDecision(input: NcSnoozeGateInput): NcSnoozeVerdict
   readonly snoozes: NcSnoozeStore
+  readonly myDeviceStops: NcMyDeviceStopStore
   readonly texts: NcTextCatalog
   watermarkAt(now: number): number
 }
@@ -273,6 +275,7 @@ export async function drainTick(host: DrainSnoozeHost): Promise<void> {
   // notifications arriving after the operator pressed "snooze 1h" is the
   // feature visibly not working. One tick (2 s) is the bound.
   await host.snoozes.load()
+  await host.myDeviceStops.load()
   // D692: the grouped windows' deadlines and floors. APPENDED to the chain, never run
   // inline (C13): a close racing an admission off the chain could deliver twice. ONE
   // sweep waits on the chain at a time (review T8 L-3): a stalled chain must not collect

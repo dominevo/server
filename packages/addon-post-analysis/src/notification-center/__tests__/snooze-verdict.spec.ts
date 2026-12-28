@@ -28,7 +28,12 @@ const ALARM: SnoozeExemptRule = {
   actions: { onTrigger: ['internal:panel'] },
 }
 
-function ask(className: string, ownerUserId: string | undefined, rule: SnoozeExemptRule | null) {
+function ask(
+  className: string,
+  ownerUserId: string | undefined,
+  rule: SnoozeExemptRule | null,
+  alarmIntrusion?: true,
+) {
   return snoozeVerdict(
     {
       ruleId: 'r1',
@@ -37,6 +42,7 @@ function ask(className: string, ownerUserId: string | undefined, rule: SnoozeExe
       deviceId: 104,
       ...(ownerUserId !== undefined ? { ownerUserId } : {}),
       className,
+      ...(alarmIntrusion === true ? { alarmIntrusion } : {}),
       at: 1_000,
     },
     {
@@ -70,5 +76,7 @@ describe('snoozeVerdict (D692 C4)', () => {
   it('exempt for an alarm rule (D697), suppressed for a rule that is gone', () => {
     expect(ask('dog', 'u-1', ALARM)).toEqual({ kind: 'exempt', snooze: WINDOW })
     expect(ask('dog', 'u-1', null)).toEqual({ kind: 'suppressed', snooze: WINDOW })
+    // A row that announces an intrusion is an alarm by itself.
+    expect(ask('dog', 'u-1', null, true)).toEqual({ kind: 'exempt', snooze: WINDOW })
   })
 })

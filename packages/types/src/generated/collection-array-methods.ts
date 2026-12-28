@@ -178,7 +178,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 26 caps, 214 methods.
+ * Coverage: 26 caps, 216 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -200,7 +200,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-groups": ["clearImage", "createOwn", "createOwnNotifier", "deleteOwn", "deleteOwnNotifier", "importImageUrl", "listOwn", "listOwnNotifiers", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop", "testOwnNotifier", "updateOwn", "updateOwnNotifier"],
   "notification-own-history": ["deleteOwn", "getOwnEntry", "getOwnHistory", "getOwnTrackTexts", "getOwnUnread", "markOwnRead"],
-  "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
+  "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listMyDeviceStops", "listSnoozes", "setMyDeviceStop", "updateRule"],
   "personal-device-app": ["adopt", "cancelWatchPairing", "createWatchPairing", "getMovement", "listMine", "listMyGroups", "listStays", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],
   "personal-device-self": ["answerCall", "declineCall", "setWalkieDnd", "walkieRelease", "walkieStart", "walkieTargets"],
   "services": ["run"],

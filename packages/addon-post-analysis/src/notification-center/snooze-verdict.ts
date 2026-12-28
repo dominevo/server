@@ -64,6 +64,7 @@ export function snoozeVerdict(
   })
   if (active === null) return { kind: 'clear' }
   const rule = deps.ruleFor(input.ruleId)
+  if (input.alarmIntrusion === true) return { kind: 'exempt', snooze: active }
   if (rule !== null && isSnoozeExempt(rule, deps.actionStepsOf)) {
     return { kind: 'exempt', snooze: active }
   }

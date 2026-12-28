@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An ordinary person may place a chart on a dashboard for the devices they may view, and reads the widgets add-ons bring to dashboards. A device that is not theirs is refused like one that does not exist.
+### Added
+
+- The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
 
 ## [0.1.243] - 2026-12-28
 

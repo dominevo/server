@@ -325,6 +325,14 @@ export function buildEntries(
       // the record read it; the dispatcher treats a group of one as a plain row.
       ...(groupV2 !== undefined ? { group: groupV2 } : {}),
       ...(extras?.alarmIntrusion !== undefined ? { alarmIntrusion: extras.alarmIntrusion } : {}),
+      ...(subject.linkedSensorId !== undefined
+        ? {
+            linkedSet: {
+              sensorId: subject.linkedSensorId,
+              rowCameraIds: [...(subject.rowCameraIds ?? [])],
+            },
+          }
+        : {}),
       ...(extras?.alarmMatch === true ? { alarmMatch: true as const } : {}),
       ...drawn,
       ...(own.params !== undefined ? { params: own.params } : {}),

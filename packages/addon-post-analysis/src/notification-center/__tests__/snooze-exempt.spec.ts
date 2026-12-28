@@ -48,6 +48,16 @@ const SWITCH_STEP: ActionStep = {
 const STEPS_OF: ActionStepsOf = (id) =>
   id === 'internal:panel' ? [PANEL_STEP] : id === 'internal:switch' ? [SWITCH_STEP] : undefined
 
+describe('a rule that sets off the alarm through a condition on an armed state is exempt', () => {
+  it('exempts a gate on an armed state, and no other device state', () => {
+    const gated = (states: readonly string[]) =>
+      isSnoozeExempt(rule({ conditions: { deviceState: { deviceId: 9, states: [...states] } } }))
+    expect(gated(['armed_night', 'triggered'])).toBe(true)
+    expect(gated(['disarmed'])).toBe(false)
+    expect(gated(['on'])).toBe(false)
+  })
+})
+
 describe('a rule that RUNS an Action actuating the panel is exempt', () => {
   it('exempts a hook that runs an Action calling alarm-panel', () => {
     expect(isSnoozeExempt(rule({ actions: { onTrigger: ['internal:panel'] } }), STEPS_OF)).toBe(

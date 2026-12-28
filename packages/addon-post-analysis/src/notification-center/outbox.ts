@@ -401,6 +401,14 @@ export interface NcMemberRetry {
   readonly reached: boolean
   /** Every member outside `members` got it (or needed no send): a finished retry then covers. */
   readonly clean: boolean
+  /** The members an earlier pass left out for their person's own stop (planning#1504). */
+  readonly stopped?: readonly NcStoppedMember[]
+}
+
+/** A group member left out because its person stopped the cameras of the row (planning#1504). */
+export interface NcStoppedMember {
+  readonly targetId: string
+  readonly userId: string
 }
 
 /**
@@ -669,6 +677,20 @@ export interface NcOutboxPayload {
    * replaced only when every one of them is covered. Absent = one fire, `createdAt` on `deviceId`.
    */
   readonly coverFires?: readonly NcCoverFire[]
+  /**
+   * The cameras a message about several of them speaks for (planning#1504); its own `deviceId` is
+   * only where it is filed. Absent = one camera, `deviceId`.
+   */
+  readonly coveredDeviceIds?: readonly number[]
+  /**
+   * A sensor linked to several cameras (`linkedSensorId`): the row is filed under the first camera,
+   * and it is this sensor, or all the cameras that took its row, a person stops (planning#1504).
+   */
+  readonly linkedSet?: { readonly sensorId: number; readonly rowCameraIds: readonly number[] }
+  /** This row was not sent: its recipient stopped every camera it speaks for (planning#1504). */
+  readonly stoppedByRecipient?: true
+  /** The group went out without these members: their people stopped those cameras (planning#1504). */
+  readonly stoppedMembers?: readonly NcStoppedMember[]
   /** This row was not sent: the winner named here reached the same recipient (planning#1481). */
   readonly replacedBy?: {
     readonly ruleId: string
@@ -845,6 +867,8 @@ export interface NcOutboxPayload {
       readonly updates?: readonly NcUpdateFact[]
       /** The released images the message names (`state-summary/said-images.ts`). */
       readonly releasedImages?: readonly NcReleasedImage[]
+      /** A state summary only about devices: which ones (planning#1504). */
+      readonly coveredDeviceIds?: readonly number[]
       /** Delivered without a sound; read back by a burst built from this row. */
       readonly silent?: true
       /** It names a failure: worded by the catalogue, never by the rule's template. */
@@ -1042,6 +1066,10 @@ export type NcDeliverResult =
       readonly unreached?: string
       /** A raised row a gate silenced: nothing left, and the inbox must not show it. */
       readonly suppressed?: NcRaiseSuppressed
+      /** Nothing left: the recipient stopped the camera. {@link NcOutboxPayload.stoppedByRecipient}. */
+      readonly stoppedByRecipient?: true
+      /** {@link NcOutboxPayload.stoppedMembers}. */
+      readonly stoppedMembers?: readonly NcStoppedMember[]
       readonly liveOmitted?: NcLiveOmittedReason
       /** Who the addon behind the row allowed: written to {@link NcOutboxPayload.audience}. */
       readonly audience?: readonly string[]
@@ -3149,6 +3177,7 @@ export class NcOutbox {
         ok: true,
         unreached: result.error,
         ...(result.audience !== undefined ? { audience: result.audience } : {}),
+        ...(result.retry?.stopped !== undefined ? { stoppedMembers: result.retry.stopped } : {}),
       }
       this.logger.warn('outbox entry sent with group members unreached', {
         tags: { deviceId: entry.deviceId },
@@ -3182,6 +3211,8 @@ export class NcOutbox {
         ...(result.renderedTitle !== undefined ? { renderedTitle: result.renderedTitle } : {}),
         ...(result.renderedBody !== undefined ? { renderedBody: result.renderedBody } : {}),
         ...(result.liveOmitted !== undefined ? { liveOmitted: result.liveOmitted } : {}),
+        ...(result.stoppedByRecipient === true ? { stoppedByRecipient: true as const } : {}),
+        ...(result.stoppedMembers !== undefined ? { stoppedMembers: result.stoppedMembers } : {}),
         ...(result.audience !== undefined ? { audience: result.audience } : {}),
         ...(result.suppressed !== undefined && raise !== undefined
           ? { suppressed: result.suppressed }

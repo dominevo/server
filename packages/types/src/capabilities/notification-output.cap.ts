@@ -669,6 +669,11 @@ export const GroupSkipReasonSchema = z.enum([
   'member-not-owned',
   /** The member's person may not see what the notification is about (`notification-audience`). */
   'subject-not-allowed',
+  /**
+   * The member's person stopped the notifications of the camera for themselves (planning#1504). It
+   * counts as settled: no fallback is sent in its place and no retry is owed.
+   */
+  'stopped',
 ])
 export type GroupSkipReason = z.infer<typeof GroupSkipReasonSchema>
 

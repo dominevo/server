@@ -61,6 +61,13 @@ export const ncDurableRecordKinds = defineRecordKinds({
     none: 'one fixed key (watermark), overwritten in place, never deleted',
   }),
   snoozes: ledger('operator opens or closes a snooze window (write-through)'),
+  'my-device-stops': ledger(
+    'a person stops the notifications of one camera for themselves, or starts them again (row deleted); write-through',
+    'settings',
+    {
+      none: 'one row per (person, camera) set by hand; rows drop on restart of the notifications or via the device-removal hook',
+    },
+  ),
   'detection-verdicts': ledger(
     'operator taps Correct or Wrong on a detection notification; one row per track',
   ),

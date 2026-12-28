@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - New generated hook for the widget catalogue of a dashboard (addonWidgets.getDashboardCatalog).
+- The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
 
 ## [0.1.128] - 2026-12-28
 

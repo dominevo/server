@@ -113,6 +113,23 @@ function namedImages(
   return releasedImages.length === 0 ? {} : { releasedImages }
 }
 
+/**
+ * The devices a row is about, when it is about devices ALONE (planning#1504): the send gate ends it
+ * for a recipient who stopped them all. A row that also says something of a node, or that a section
+ * could not be read, names none and is never ended.
+ */
+function coveredDevices(
+  summary: NcStateSummary,
+  only?: NcStateSectionId,
+): Pick<NcSystemEventSubject, 'coveredDeviceIds'> {
+  const sections = summary.sections.filter(({ id }) => only === undefined || id === only)
+  const deviceIds = sections.flatMap(({ items }) => items.map(({ subject }) => subject.deviceId))
+  const known = deviceIds.flatMap((id) => id ?? [])
+  const allRead = sections.every(({ status }) => status === 'read')
+  if (!allRead || known.length === 0 || known.length < deviceIds.length) return {}
+  return { coveredDeviceIds: [...new Set(known)] }
+}
+
 /** `null` when the rule has no system-event condition (the guard refuses that). */
 export function stateSummarySubject(input: NcStateSummarySubjectInput): NcRuleSubject | null {
   const kind = input.rule.conditions.systemEvent?.kinds[0]
@@ -145,6 +162,7 @@ export function stateSummarySubject(input: NcStateSummarySubjectInput): NcRuleSu
       },
       textCount: input.text.count,
       ...namedImages(input.summary),
+      ...coveredDevices(input.summary),
       data: {
         stateSummary: true,
         windowStartMs: input.window.startMs,
@@ -234,6 +252,7 @@ function sectionSubject(
       },
       textCount: section.count,
       ...namedImages(input.summary, section.id),
+      ...coveredDevices(input.summary, section.id),
       data: {
         stateSummary: true,
         section: section.id,

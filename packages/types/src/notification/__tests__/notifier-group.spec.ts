@@ -248,6 +248,21 @@ describe('escalationNeeded', () => {
     ).toBe(false)
   })
 
+  it('is not needed when the person of the primary stopped the camera (planning#1504)', () => {
+    expect(
+      escalationNeeded(fallback, [{ targetId: 'a', status: 'skipped', reason: 'stopped' }]),
+    ).toBe(false)
+  })
+
+  it('a stopped primary is no delivery: the others it stands beside still decide (planning#1504)', () => {
+    const bob = { targetId: 'bob', onlyIfUndelivered: ['alice', 'carol'] }
+    const alice = { targetId: 'alice', status: 'skipped', reason: 'stopped' } as const
+    const carol = { targetId: 'carol', status: 'failed', error: 'x' } as const
+    expect(escalationNeeded(bob, [alice, carol])).toBe(true)
+    expect(escalationNeeded(bob, [alice, { targetId: 'carol', status: 'sent' }])).toBe(false)
+    expect(escalationNeeded(bob, [alice, { ...alice, targetId: 'carol' }])).toBe(false)
+  })
+
   it('is not needed while the primary is pending: it has not failed (planning#1177)', () => {
     expect(escalationNeeded(fallback, [{ targetId: 'a', status: 'pending' }])).toBe(false)
   })

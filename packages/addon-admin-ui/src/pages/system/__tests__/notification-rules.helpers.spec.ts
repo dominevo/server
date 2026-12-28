@@ -259,6 +259,13 @@ describe('which rules a snooze can never silence', () => {
     }
   })
 
+  it('exempts a rule that sets off the alarm through a condition on an armed state', () => {
+    const gated = (states: readonly string[]) =>
+      isRuleSnoozeExempt({ deviceState: { deviceId: 9, states: [...states] } }, [])
+    expect(gated(['armed_away', 'triggered'])).toBe(true)
+    expect(gated(['disarmed'])).toBe(false)
+  })
+
   it('exempts a rule that ACTUATES the panel (including button-only steps)', () => {
     expect(
       isRuleSnoozeExempt({}, [

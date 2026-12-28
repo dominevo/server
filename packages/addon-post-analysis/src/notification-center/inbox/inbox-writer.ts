@@ -36,6 +36,7 @@ export function isReallySent(entry: NcOutboxEntry): boolean {
     entry.status === 'sent' &&
     entry.payload.groupedInto === undefined &&
     entry.payload.replacedBy === undefined &&
+    entry.payload.stoppedByRecipient === undefined &&
     // A raised row a snooze or a muted target silenced ended `sent` with nothing leaving.
     entry.payload.suppressed === undefined
   )
@@ -132,8 +133,10 @@ export class NcInboxWriter {
   ): Promise<number> {
     if (!isReallySent(entry)) return 0
     const catalog = options?.catalog ?? (await this.catalog())
-    const persons = personsOfTarget(entry.targetId, catalog.targets).filter((person) =>
-      mayReadRow(entry, person.userId),
+    // A group member left out for its person's own stop got nothing (planning#1504).
+    const leftOut = new Set((entry.payload.stoppedMembers ?? []).map(({ userId }) => userId))
+    const persons = personsOfTarget(entry.targetId, catalog.targets).filter(
+      (person) => !leftOut.has(person.userId) && mayReadRow(entry, person.userId),
     )
     if (persons.length === 0) {
       // An unowned target (a webhook, a channel) is normal; a partial catalog is not: that one is a warning.

@@ -325,7 +325,9 @@
       "priority": "Priority",
       "group": "Group",
       "replacedByRule": "Replaced by {{rule}}",
-      "ruleCouldNotBeRead": "The deliveries of this rule could not be read."
+      "ruleCouldNotBeRead": "The deliveries of this rule could not be read.",
+      "stoppedByRecipient": "Not sent: stopped by the recipient",
+      "stoppedMembers": "Stopped by their person"
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Could not delete the rule",
@@ -906,7 +908,8 @@
         "escalationNotNeeded": "Not needed: the member it backs up received it",
         "recipientMuted": "The person muted this group",
         "memberNotOwned": "Skipped: this notifier no longer belongs to the group owner",
-        "subjectNotAllowed": "Skipped: this person may not see what it is about"
+        "subjectNotAllowed": "Skipped: this person may not see what it is about",
+        "stopped": "The person stopped this camera’s notifications"
       },
       "memberPending": "Still delivering: the outcome is not known yet",
       "attachmentsRelativeHint": "A path starting with / is resolved against the hub's Public endpoint. Use a full URL if the receiving end cannot reach it."

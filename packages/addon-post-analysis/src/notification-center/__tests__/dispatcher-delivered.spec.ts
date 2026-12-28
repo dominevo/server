@@ -131,6 +131,17 @@ describe('deliveredEverywhere', () => {
       }),
     ).toBe(true)
   })
+  it('counts a member whose person stopped the camera: the replaced rule would send twice', () => {
+    expect(
+      deliveredEverywhere({
+        success: true,
+        members: [
+          { targetId: 'a', status: 'sent' },
+          { targetId: 'b', status: 'skipped', reason: 'stopped' },
+        ],
+      }),
+    ).toBe(true)
+  })
   it('refuses failed, pending and empty member lists', () => {
     expect(
       deliveredEverywhere({ success: true, members: [{ targetId: 'a', status: 'pending' }] }),

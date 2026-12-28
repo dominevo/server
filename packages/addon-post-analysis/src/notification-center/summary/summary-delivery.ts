@@ -65,6 +65,8 @@ export interface SummaryDeliveryInput {
   readonly window: ClosedWindow
   /** Every camera the RULE covers — not only the ones that produced a tile. */
   readonly deviceIds: readonly number[]
+  /** The cameras this digest speaks for: a recipient who stopped them all gets none (planning#1504). */
+  readonly coveredDeviceIds?: readonly number[]
   /**
    * The camera the outbox row is filed under.
    *
@@ -308,6 +310,7 @@ export function buildSummaryOutboxInputs(
       // delivery — a real signal turned into noise.
       media: 'none',
       ...(artifacts.length > 0 ? { artifacts } : {}),
+      ...(input.coveredDeviceIds !== undefined ? { coveredDeviceIds: input.coveredDeviceIds } : {}),
       ...(params !== undefined ? { params } : {}),
       subject: {
         deviceId: input.primaryDeviceId,

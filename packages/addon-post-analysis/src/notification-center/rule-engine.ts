@@ -287,6 +287,8 @@ export interface NcSystemEventSubject {
   readonly updates?: readonly NcUpdateFact[]
   /** The released images this message names: once it is queued, no summary of its rule says them. */
   readonly releasedImages?: readonly NcReleasedImage[]
+  /** A state summary only about devices: which ones. A recipient who stopped them all gets none. */
+  readonly coveredDeviceIds?: readonly number[]
   /**
    * `alarm-triggered` only, and only when a RULE's action sequence pressed the
    * button: the rule and the subject that did it.

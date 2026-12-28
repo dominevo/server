@@ -108,6 +108,15 @@ describe('listTrackNotifications', () => {
     expect(out.notifications.map((n) => n.ruleName)).toEqual(['Person at gate'])
   })
 
+  it('neither is one whose recipient stopped the camera; the other recipients stay (planning#1504)', async () => {
+    const { deps: d } = deps({
+      entries: [entry({ targetId: 'mine', stoppedByRecipient: true }), entry({ targetId: 'hers' })],
+    })
+    const out = await listTrackNotifications(d, { deviceId: 7, trackId: 'piece-a' })
+    if (out.outcome !== 'ok') throw new Error('expected ok')
+    expect(out.notifications.flatMap((n) => n.targets.map((t) => t.targetId))).toEqual(['hers'])
+  })
+
   it('a notification centre that cannot answer is unavailable, not an empty list', async () => {
     const { deps: d } = deps({ getHistoryError: new Error('nc down') })
     expect(await listTrackNotifications(d, { deviceId: 7, trackId: 'x' })).toEqual({

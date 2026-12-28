@@ -54,6 +54,7 @@ import {
   titleKeysOf,
 } from './state-summary/state-summary-delivery.js'
 import { isSafetyRow } from './safety-notification.js'
+import { camerasOfRow } from './my-device-stop-verdict.js'
 
 export interface GroupWindowSummaryInput {
   readonly rule: NcRule
@@ -79,6 +80,11 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   const safety = input.entries.some(isSafetyRow)
   // Its words are every member's: only who may see them all may read it (planning#1589).
   const concerns = input.entries.flatMap((entry) => audienceConcernsOf(entry))
+  // Whose cameras it speaks for (planning#1504); one that is about none keeps it from being stopped.
+  const cameras = input.entries.map((entry) => camerasOfRow(entry))
+  const coveredDeviceIds = cameras.some((ids) => ids.length === 0)
+    ? undefined
+    : [...new Set(cameras.flat())]
   return {
     kind: 'system-event',
     recordId: groupWindowRecordId(input.rule.id, input.targetId, input.openedAt),
@@ -92,6 +98,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
       ...(failure ? { failure: true as const } : {}),
       ...(safety ? { safety: true as const } : {}),
       ...(concerns.length > 0 ? { concerns } : {}),
+      ...(coveredDeviceIds !== undefined ? { coveredDeviceIds } : {}),
       subject: `group-window:${input.rule.id}:${input.targetId}`,
       ...titleKeysOf(title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY, built.updateTitle),
       bodyKey: NC_STATE_SUMMARY_BODY_KEY,

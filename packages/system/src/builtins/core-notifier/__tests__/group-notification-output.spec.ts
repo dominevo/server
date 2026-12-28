@@ -1081,6 +1081,75 @@ describe('a member whose push never left is retried alone (planning#1406)', () =
     ])
   })
 
+  it('a member left out by its person is skipped as stopped, and its fallback does not fire', async () => {
+    const r = rig()
+    const { provider } = r.build(targets, [
+      group([{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }]),
+    ])
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { stoppedMembers: ['a'] } },
+    })
+    expect(r.sent).toEqual([])
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'skipped', reason: 'stopped' },
+      { targetId: 'b', status: 'skipped', reason: 'escalation-not-needed' },
+    ])
+  })
+
+  it('the fallback of a member left out AND of one whose push failed gets it', async () => {
+    const r = rig()
+    r.neverLeft.add('b')
+    const { provider } = r.build(
+      [ref('a', 'app'), ref('b', 'app'), ref('c', 'app')],
+      [
+        group([
+          { targetId: 'a' },
+          { targetId: 'b' },
+          { targetId: 'c', onlyIfUndelivered: ['a', 'b'] },
+        ]),
+      ],
+    )
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { stoppedMembers: ['a'] } },
+    })
+    expect(result.members?.map((m) => [m.targetId, m.status])).toEqual([
+      ['a', 'skipped'],
+      ['b', 'failed'],
+      ['c', 'sent'],
+    ])
+    // Reached through its fallback: nothing is left to retry.
+    expect(result.members?.[1]).not.toHaveProperty('neverLeft')
+  })
+
+  it('the others get it without the list; a retry names the stop, not an earlier delivery', async () => {
+    const r = rig()
+    const { provider } = r.build(targets, [group(members)])
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { stoppedMembers: ['a'], retryMembers: ['b'] } },
+    })
+    expect(r.sent.map((s) => s.targetId)).toEqual(['b'])
+    expect(r.sent[0]?.notification.metadata).not.toHaveProperty('stoppedMembers')
+    expect(result.success).toBe(true)
+    expect(result.members?.[0]).toEqual({ targetId: 'a', status: 'skipped', reason: 'stopped' })
+  })
+
+  it('a member its own settings leave out keeps that reason, and its fallback fires', async () => {
+    const r = rig()
+    const { provider } = r.build(
+      [ref('a', 'app', { enabled: false }), ref('b', 'app')],
+      [group([{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }])],
+    )
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { stoppedMembers: ['a'] } },
+    })
+    expect(r.sent.map((s) => s.targetId)).toEqual(['b'])
+    expect(result.members?.[0]).toMatchObject({ reason: 'target-disabled' })
+  })
+
   it('a member named for the retry is judged again: a disabled one is skipped, not pushed', async () => {
     const r = rig()
     const { provider } = r.build(

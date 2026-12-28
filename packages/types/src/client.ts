@@ -194,6 +194,7 @@ export {
   retrainRevisionConflictMessage,
   ruleDeviceCompatCapNames,
   ruleEditorSectionsForKind,
+  ruleGatedOnArmedState,
   ruleGroupingApplies,
   ruleKindOf,
   ruleKindHasPictures,

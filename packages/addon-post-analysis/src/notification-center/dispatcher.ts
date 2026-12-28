@@ -27,6 +27,7 @@
 
 import {
   NOTIFICATION_META_BARRED_MEMBERS,
+  NOTIFICATION_META_STOPPED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
   type SendResult,
   type DeliveryParam,
@@ -57,6 +58,8 @@ import {
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
 import { audienceAtSend } from './audience/audience-at-send.js'
+import { endedByStops, stopAtSend, withStoppedMembers } from './my-device-stop-at-send.js'
+import type { NcMyDeviceStopRules, NcStopRecipients } from './my-device-stop-verdict.js'
 import { judgeAudience, type NcAudienceGate } from './audience/audience-gate.js'
 import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
@@ -233,6 +236,7 @@ import {
   TRAIL_MATCH_MAX_MS,
 } from './trigger-zone-still.js'
 import { isSafetyRow } from './safety-notification.js'
+import { isAlarmIntrusionRow } from './snooze-exempt.js'
 
 /**
  * Re-exported so every existing importer keeps its import path. The function
@@ -340,6 +344,8 @@ export interface NcTargetRef {
   readonly memberIds?: readonly string[]
   /** Set only by the audience check of one send: the members whose person may not see the subject. */
   readonly barredMemberIds?: readonly string[]
+  /** The members of a group left out of THIS send: their people stopped its cameras (planning#1504). */
+  readonly stoppedMemberIds?: readonly string[]
 }
 
 /**
@@ -1022,6 +1028,8 @@ export interface NcDispatcherDeps {
    * function. Optional: an older wiring simply has no snoozes.
    */
   readonly snoozeGate?: (input: NcSnoozeGateInput) => Promise<string | null>
+  /** Who stopped which camera for themselves (planning#1504). Absent = nobody stops anything. */
+  readonly deviceStops?: NcMyDeviceStopRules
   /**
    * The category of the row (alarm, detections, media, system), judged per event
    * (planning#1042). Absent = the notification carries none, which readers take as `system`.
@@ -1168,6 +1176,8 @@ export interface NcSnoozeGateInput {
    * addon event has no device (its `deviceId` is the system sentinel, not a camera).
    */
   readonly addonEventPayload?: Readonly<Record<string, string>>
+  /** The row announces an intrusion: no window silences it, whatever its rule says by now. */
+  readonly alarmIntrusion?: true
   readonly at: number
 }
 
@@ -1447,9 +1457,22 @@ export class NcDispatcher {
       target,
     )
     if (judged.kind === 'end') return judged.result
-    const result = await this.deliverTo(judged.entry, judged.target)
     const { audience } = judged.entry.payload
-    return audience === undefined ? result : { ...result, audience }
+    const withAudience = (result: NcDeliverResult): NcDeliverResult =>
+      audience === undefined ? result : { ...result, audience }
+    // Each person's own stop, BEFORE the snooze: a stopped camera owes no digest line.
+    const { deviceStops } = this.deps
+    if (deviceStops === undefined) {
+      return withAudience(await this.deliverTo(judged.entry, judged.target))
+    }
+    const heard = await stopAtSend(
+      { host: deviceStops, resolveTarget: (id) => this.resolveTarget(id) },
+      judged.entry,
+      judged.target,
+    )
+    if (heard.kind === 'end') return withAudience(heard.result)
+    const result = await this.deliverTo(judged.entry, heard.target)
+    return withAudience(withStoppedMembers(result, heard.stopped))
   }
 
   /** A row whose target is allowed it: `entry.payload.audience` and the members are judged. */
@@ -1476,6 +1499,7 @@ export class NcDispatcher {
         // person+dog message (D692 C4, review T9a M-2).
         ...(memberClasses.length >= 2 ? { classNames: memberClasses } : {}),
         ...(addonPayload !== undefined ? { addonEventPayload: addonPayload } : {}),
+        ...(isAlarmIntrusionRow(entry) ? { alarmIntrusion: true as const } : {}),
         at: this.now(),
       })
       if (snoozeId !== null) {
@@ -1662,12 +1686,17 @@ export class NcDispatcher {
           ...(withContent && deliveryRef !== undefined
             ? { content: contentPathOf(deliveryRef) }
             : {}),
-          ...(onlyMembers === undefined
+          ...(onlyMembers === undefined && target.stoppedMemberIds === undefined
             ? {}
             : {
                 metadata: {
                   ...named.metadata,
-                  [NOTIFICATION_META_RETRY_MEMBERS]: [...onlyMembers],
+                  ...(onlyMembers !== undefined
+                    ? { [NOTIFICATION_META_RETRY_MEMBERS]: [...onlyMembers] }
+                    : {}),
+                  ...(target.stoppedMemberIds !== undefined
+                    ? { [NOTIFICATION_META_STOPPED_MEMBERS]: [...target.stoppedMemberIds] }
+                    : {}),
                   ...(target.barredMemberIds !== undefined
                     ? { [NOTIFICATION_META_BARRED_MEMBERS]: [...target.barredMemberIds] }
                     : {}),
@@ -1675,6 +1704,10 @@ export class NcDispatcher {
               }),
         },
       })
+      // Everybody it would have reached stopped the camera: it ends like a stopped row.
+      if (earlier === undefined && endedByStops(result.members)) {
+        return { ok: true, stoppedByRecipient: true }
+      }
       // Members whose push never left are retried alone, whatever the group answered (planning#1406).
       const retry = memberRetryOf(result.members, earlier)
       if (retry !== undefined) {
@@ -2407,6 +2440,24 @@ export class NcDispatcher {
         known: true,
         ...(target.ownerUserId !== undefined ? { ownerUserId: target.ownerUserId } : {}),
       }
+    } catch (err) {
+      return { known: false, reason: String(err) }
+    }
+  }
+
+  /**
+   * Whose phones a target rings, for a person's own stop (planning#1504): the owner, or each
+   * member's owner. A member that cannot be read, or a group that lists none, is a phone nobody owns.
+   */
+  async stopRecipientsOf(targetId: string): Promise<NcStopRecipients> {
+    try {
+      const target = await this.resolveTarget(targetId)
+      if (target === null) return { known: false, reason: 'target-not-found' }
+      if (target.kind !== NOTIFIER_GROUP_KIND) return { known: true, owners: [target.ownerUserId] }
+      const members = await Promise.all(
+        (target.memberIds ?? []).map((id) => this.resolveTarget(id)),
+      )
+      return { known: true, owners: members.map((member) => member?.ownerUserId) }
     } catch (err) {
       return { known: false, reason: String(err) }
     }

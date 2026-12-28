@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 767 methods carry a device reference, of which
- * 279 are on SYSTEM-scope caps.
+ * Coverage: 768 methods carry a device reference, of which
+ * 280 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -423,6 +423,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'notificationRules.getAlarmSensors': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'notificationRules.mintDeviceCommandButtons': [{ name: "buttons", form: "object-array", optional: false, itemField: "deviceId" }] as const,
   'notificationRules.setDeviceMuted': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'notificationRules.setMyDeviceStop': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notifier.cancel': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notifier.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notifier.send': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -950,6 +951,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "notificationRules.getAlarmSensors",
   "notificationRules.mintDeviceCommandButtons",
   "notificationRules.setDeviceMuted",
+  "notificationRules.setMyDeviceStop",
   "osdManager.clearSlotBinding",
   "osdManager.copyDeviceConfiguration",
   "osdManager.getDeviceOsd",

@@ -1278,3 +1278,59 @@ describe('NcSummaryProducer — a place description is found by the FOLDED name'
     expect(seen[0]?.frames[0]?.locationDescription).toBe('Selciato e tre posti auto.')
   })
 })
+
+describe('NcSummaryProducer — a camera a recipient stopped for themselves (planning#1504)', () => {
+  const TARGET_IDS = ['whole', 'partial', 'silent', 'out']
+  const STOPS: Readonly<Record<string, readonly number[]>> = { partial: [636], silent: [636, 637] }
+
+  async function produced(
+    over: Partial<NcSummaryProducerDeps> = {},
+    targetIds: readonly string[] = TARGET_IDS,
+  ): Promise<{ readonly h: Harness; readonly rows: readonly NcOutboxEnqueueInput[] }> {
+    const h = await makeHarness({
+      stoppedDevicesOf: async ({ targetId, deviceIds }) =>
+        new Set(deviceIds.filter((id) => STOPS[targetId]?.includes(id) === true)),
+      disabledTargetIds: () => ['out'],
+      ...over,
+    })
+    await h.store.create(
+      motionRuleInput({ targets: targetIds.map((targetId) => ({ targetId })) }),
+      'admin',
+    )
+    h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
+    h.setTracks([
+      candidate({ trackId: 'a', deviceId: 636, firstSeen: 200_000, lastSeen: 210_000 }),
+      candidate({ trackId: 'b', deviceId: 637, firstSeen: 220_000, lastSeen: 230_000 }),
+    ])
+    h.setNow(700_000)
+    expect(await h.producer.tick()).toMatchObject({ produced: 1 })
+    return { h, rows: h.enqueued.flat() }
+  }
+
+  it('leaves only that camera out of their digest, and keeps the whole one for the others', async () => {
+    const { h, rows } = await produced()
+    const covered = Object.fromEntries(rows.map((r) => [r.targetId, r.payload.coveredDeviceIds]))
+    expect(covered).toEqual({ whole: [636, 637], partial: [637], silent: [636, 637] })
+    // One window: one record, one enqueue, whatever the number of digests.
+    expect(new Set(rows.map((r) => r.recordId)).size).toBe(1)
+    expect(h.enqueued).toHaveLength(1)
+    // The tiles follow: each mosaic holds the cameras its readers get.
+    expect(h.publishedMeta.map((m) => m.deviceIds)).toEqual([[636, 637], [637]])
+    expect(h.publishedMeta.map((m) => m.targetIds)).toEqual([['whole', 'out'], ['partial']])
+    expect(h.publishedMeta[1]?.deviceId).toBe(637)
+    expect(h.filed).toHaveLength(1)
+  })
+
+  it('reads no media for a person who stopped every camera of the window: the gate ends the row', async () => {
+    const { h, rows } = await produced({}, ['silent'])
+    expect(rows.map((r) => r.payload.coveredDeviceIds)).toEqual([[636, 637]])
+    expect(h.readMediaCalls()).toBe(0)
+    expect(h.published).toEqual([])
+  })
+
+  it('builds one digest when nobody stopped anything', async () => {
+    const { h, rows } = await produced({ stoppedDevicesOf: async () => new Set() })
+    expect(h.published).toHaveLength(1)
+    expect(rows.map((r) => r.targetId).toSorted()).toEqual(['partial', 'silent', 'whole'])
+  })
+})

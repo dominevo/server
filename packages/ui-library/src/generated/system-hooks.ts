@@ -3176,6 +3176,12 @@ export const useNotificationRulesListDeviceMutes: typeof trpc.notificationRules.
 /** Generated alias around `trpc.notificationRules.setDeviceMuted.useMutation`. */
 export const useNotificationRulesSetDeviceMuted: typeof trpc.notificationRules.setDeviceMuted.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.setDeviceMuted.useMutation)
 
+/** Generated alias around `trpc.notificationRules.listMyDeviceStops.useQuery`. */
+export const useNotificationRulesListMyDeviceStops: typeof trpc.notificationRules.listMyDeviceStops.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listMyDeviceStops.useQuery)
+
+/** Generated alias around `trpc.notificationRules.setMyDeviceStop.useMutation`. */
+export const useNotificationRulesSetMyDeviceStop: typeof trpc.notificationRules.setMyDeviceStop.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.setMyDeviceStop.useMutation)
+
 /** Generated alias around `trpc.notificationRules.testRule.useMutation`. */
 export const useNotificationRulesTestRule: typeof trpc.notificationRules.testRule.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.testRule.useMutation)
 

@@ -499,6 +499,18 @@ export class NcDeviceDirectory {
     return this.loadedOnce
   }
 
+  /**
+   * Is this a device of the hub? One it does not know may be new, so the directory is read again
+   * before the answer is no; `null` = that read brought no devices, so nobody can say.
+   */
+  async isDevice(deviceId: number): Promise<boolean | null> {
+    if (this.devices.has(deviceId)) return true
+    const generation = this.answered
+    await this.refresh()
+    if (this.devices.has(deviceId)) return true
+    return this.answered > generation ? false : null
+  }
+
   /** A bound {@link NcDeviceLookup} that always sees the CURRENT snapshot. */
   lookup(): NcDeviceLookup {
     return (deviceId: number) => this.get(deviceId)

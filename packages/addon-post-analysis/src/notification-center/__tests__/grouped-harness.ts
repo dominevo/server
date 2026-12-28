@@ -20,6 +20,7 @@ import {
   type FakeSettingsStore,
   makeFakeSettingsStore,
 } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import type { NcDeviceIdentity } from '../device-directory.js'
 import type { NcDispatcherDeps, NcSendInput, NcTargetRef } from '../dispatcher.js'
 import type { NcRecognitionOutlook } from '../grouped/grouped-inputs.js'
 import { NotificationCenter, type NotificationCenterDeps } from '../index.js'
@@ -163,6 +164,20 @@ export interface HarnessOptions {
   readonly confirmGate?: NcDispatcherDeps['confirmGate']
   /** The media store read (default: empty). */
   readonly getMediaForOwner?: NcDispatcherDeps['getMediaForOwner']
+  /** The notifier output's answer to a send (default: delivered). */
+  readonly answer?: NcDispatcherDeps['send']
+  /** The devices of the hub (default: none is known). */
+  readonly listDeviceIdentities?: NotificationCenterDeps['listDeviceIdentities']
+}
+
+/** Cameras as the device directory lists them, for `listDeviceIdentities`. */
+export function cameraIdentities(...ids: readonly number[]): readonly NcDeviceIdentity[] {
+  return ids.map((deviceId) => ({
+    deviceId,
+    type: 'camera',
+    name: `Camera ${deviceId}`,
+    isCamera: true,
+  }))
 }
 
 export function makeHarness(options: HarnessOptions = {}): Harness {
@@ -193,13 +208,16 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
         : {}),
       send: async (input) => {
         sends.push(input)
-        return { success: true }
+        return options.answer?.(input) ?? { success: true }
       },
       getMediaForOwner: options.getMediaForOwner ?? (async () => []),
       getDeviceName: async () => 'Front door',
       ...(options.confirmGate !== undefined ? { confirmGate: options.confirmGate } : {}),
     },
     listObjectEventsSince: options.listObjectEventsSince ?? (async () => []),
+    ...(options.listDeviceIdentities !== undefined
+      ? { listDeviceIdentities: options.listDeviceIdentities }
+      : {}),
     listRecentTracks: options.listRecentTracks ?? (async () => []),
     ...(options.resolveTrackAlias !== undefined
       ? { resolveTrackAlias: options.resolveTrackAlias }

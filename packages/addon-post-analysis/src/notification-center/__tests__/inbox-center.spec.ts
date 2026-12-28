@@ -222,6 +222,15 @@ describe('inbox write: who and when', () => {
     expect(bob.entries[0]?.group?.id).toBe(GROUP)
   })
 
+  it('a member left out for their own stop is not told of it; the others are (planning#1504)', async () => {
+    const w = await world()
+    const stoppedMembers = [{ targetId: appTargetId(ALICE_PHONE), userId: ALICE }]
+    w.outcomes.set('ev1', { ok: true, renderedTitle: 'T', renderedBody: 'B', stoppedMembers })
+    await w.deliver('ev1', GROUP, T0 + 1)
+    expect((await w.list(ALICE)).entries).toEqual([])
+    expect((await w.list(BOB)).entries).toHaveLength(1)
+  })
+
   it('a dead row is never listed', async () => {
     const w = await world()
     w.outcomes.set('bad', { ok: false, error: 'nope', permanent: true })
@@ -264,6 +273,10 @@ describe('inbox write: who and when', () => {
         },
       }),
     ).toBe(false)
+    // Its person stopped the camera (planning#1504): nothing reached them.
+    expect(isReallySent({ ...base, payload: { ...base.payload, stoppedByRecipient: true } })).toBe(
+      false,
+    )
     // Rendered words are NOT required: the row reads as the History always read it.
     expect(isReallySent({ ...base, payload: { ...base.payload, renderedBody: undefined } })).toBe(
       true,

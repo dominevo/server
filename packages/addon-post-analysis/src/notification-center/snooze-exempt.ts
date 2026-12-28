@@ -9,8 +9,8 @@
  *
  * The exemption is DERIVED from the rule the operator already wrote, for the
  * same reason a per-camera switch stores nothing (D62): a second knob that can
- * disagree with the first is worse than no knob. Two facts make a rule an alarm
- * rule, and both are already in the rule:
+ * disagree with the first is worse than no knob. Three facts make a rule an alarm
+ * rule, and all are already in the rule:
  *
  *  - it is ABOUT the panel — `conditions.systemEvent.kinds` names one of the
  *    panel's three transitions ({@link NC_ALARM_SYSTEM_EVENT_KINDS});
@@ -18,14 +18,20 @@
  *    button) has a command step whose vocabulary action belongs to the `alarm-panel` cap (arm, disarm,
  *    trigger). That rule is what makes the alarm go off, and silencing its
  *    notification silences the escalation itself. Button-bound Actions count
- *    too — a tap arming the panel is exactly the case this protects.
+ *    too — a tap arming the panel is exactly the case this protects;
+ *  - or it SETS OFF the alarm through a condition on an armed state: its device-state
+ *    gate names an `armed_*` state (`ruleAutoTriggersAlarm`).
+ *
+ * A row that announces an intrusion is an alarm by itself, whatever its rule says
+ * by the time it leaves ({@link isAlarmIntrusionRow}).
  *
  * A rule may still say "no snooze buttons on me" by authoring
  * `snoozeOptions: []`. That is an explicit override of the button surface and
  * NOT an exemption — an operator's empty list never widens what a window may
  * silence.
  *
- * Used in exactly two places, and it has to be both:
+ * Used first of all in two places, and it has to be both (a person's own stop of a camera,
+ * `my-device-stop-verdict.ts`, asks it too):
  *
  *  1. **Minting** — an exempt rule carries no snooze button, so the surface
  *     never offers a silence it would refuse.
@@ -40,7 +46,12 @@ import {
   type AutomationBodyStep,
   type NcRule,
 } from '@dominevo/types'
-import { NC_ALARM_SYSTEM_EVENT_KINDS, findVocabAction } from '@dominevo/types'
+import {
+  NC_ALARM_SYSTEM_EVENT_KINDS,
+  findVocabAction,
+  ruleAutoTriggersAlarm,
+} from '@dominevo/types'
+import type { NcOutboxEntry } from './outbox.js'
 
 /** The cap whose presence in an Action makes the rule the alarm's trigger. */
 const ALARM_PANEL_CAP = 'alarm-panel'
@@ -102,5 +113,10 @@ export function isSnoozeExempt(rule: SnoozeExemptRule, actionStepsOf?: ActionSte
   for (const kind of kinds) {
     if (ALARM_KINDS.has(kind)) return true
   }
-  return actionsActuateAlarm(rule, actionStepsOf)
+  return ruleAutoTriggersAlarm(rule) || actionsActuateAlarm(rule, actionStepsOf)
+}
+
+/** Does this row announce an intrusion? Frozen when it was queued, so an edited rule cannot undo it. */
+export function isAlarmIntrusionRow(row: Pick<NcOutboxEntry, 'payload'>): boolean {
+  return row.payload.alarmIntrusion !== undefined
 }

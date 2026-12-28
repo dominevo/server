@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue has the read of the widgets a dashboard may place (addonWidgets.getDashboardCatalog)
+- The history of notifications also lists the members of a notifier group that were left out because their person stopped the camera
 
 ## [0.1.109] - 2026-12-28
 

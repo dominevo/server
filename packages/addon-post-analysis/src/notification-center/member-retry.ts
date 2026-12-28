@@ -12,6 +12,8 @@ function settledElsewhere(member: GroupMemberOutcome, isRetry: boolean): boolean
   return (
     member.status === 'skipped' &&
     (member.reason === 'escalation-not-needed' ||
+      // Their person stopped the camera: nothing is owed to them (planning#1504).
+      member.reason === 'stopped' ||
       (isRetry && member.reason === 'already-delivered'))
   )
 }
@@ -47,6 +49,7 @@ export function describeUnreached(
   for (const id of ids) {
     const outcome = members.find((member) => member.targetId === id)
     if (outcome?.status === 'sent' || outcome?.status === 'pending') continue
+    if (outcome?.status === 'skipped' && outcome.reason === 'stopped') continue
     if (outcome === undefined) lines.push(`${id}: no outcome`)
     else if (outcome.status === 'failed') lines.push(`${id}: ${outcome.error}`)
     else if (outcome.status === 'skipped') lines.push(`${id}: skipped (${outcome.reason})`)
@@ -67,9 +70,12 @@ export function settledRetry(
   earlier: NcMemberRetry,
 ): SettledRetry {
   const text = describeUnreached(members, earlier.members)
-  const allSent = earlier.members.every(
-    (id) => members.find((member) => member.targetId === id)?.status === 'sent',
-  )
+  const allSent = earlier.members.every((id) => {
+    const outcome = members.find((member) => member.targetId === id)
+    return (
+      outcome?.status === 'sent' || (outcome?.status === 'skipped' && outcome.reason === 'stopped')
+    )
+  })
   return {
     delivered: allSent && earlier.clean,
     ...(text === '' ? {} : { unreached: text }),

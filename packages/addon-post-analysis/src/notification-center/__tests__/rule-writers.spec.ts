@@ -86,6 +86,9 @@ const METHODS = {
   listDeviceMutes: 'no rule',
   // of a camera, whichever rule would speak of it
   setDeviceMuted: 'another kind',
+  listMyDeviceStops: 'no rule',
+  // of a camera, on the phones of the person who asks
+  setMyDeviceStop: 'another kind',
   testRule: 'no rule',
   previewStateSummary: 'no rule',
   getStandingState: 'no rule',

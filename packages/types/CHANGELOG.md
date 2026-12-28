@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Dashboards can list the widgets of add-ons for everyone who signs in, not only administrators (new read addonWidgets.getDashboardCatalog).
+### Added
+
+- The notification rules capability lets a signed-in person list and set the cameras whose notifications they stopped for themselves
+
+### Changed
+
+- The outcome of a notifier group can say that a member was left out because its person stopped the camera
 
 ## [0.1.173] - 2026-12-28
 

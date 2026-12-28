@@ -96,8 +96,12 @@ export async function listTrackNotifications(
     }
   }
   const notifications: TrackNotification[] = []
-  // A row another rule replaced reached nobody (planning#1481): not a notification of the track.
-  for (const group of groupDeliveries(entries.filter((e) => e.replacedBy === undefined))) {
+  // A row another rule replaced (planning#1481), or whose recipient stopped the camera
+  // (planning#1504), reached nobody: not a notification of the track.
+  const reached = entries.filter(
+    (e) => e.replacedBy === undefined && e.stoppedByRecipient === undefined,
+  )
+  for (const group of groupDeliveries(reached)) {
     const first = group[0]
     if (first === undefined) continue
     const artifactIds = [...new Set(group.flatMap((e) => e.artifactIds ?? []))]

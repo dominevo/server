@@ -102,6 +102,12 @@ export const NOTIFICATION_META_RETRY_MEMBERS = 'retryMembers'
  */
 export const NOTIFICATION_META_BARRED_MEMBERS = 'barredMembers'
 
+/**
+ * The `metadata` key naming the members whose person stopped what the message is about for
+ * themselves (planning#1504): each is skipped as `stopped`, and only if it would have been sent.
+ */
+export const NOTIFICATION_META_STOPPED_MEMBERS = 'stoppedMembers'
+
 function idsUnder(
   metadata: Readonly<Record<string, unknown>> | undefined,
   key: string,
@@ -117,6 +123,13 @@ export function barredMembersOf(
   metadata: Readonly<Record<string, unknown>> | undefined,
 ): ReadonlySet<string> {
   return idsUnder(metadata, NOTIFICATION_META_BARRED_MEMBERS) ?? new Set()
+}
+
+/** The members left out for their person's own stop; empty when the send names none. */
+export function stoppedMembersOf(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): ReadonlySet<string> {
+  return idsUnder(metadata, NOTIFICATION_META_STOPPED_MEMBERS) ?? new Set()
 }
 
 /** The members a retry names, or `undefined` for a first pass. */
@@ -261,6 +274,8 @@ export interface MemberDecisionInput {
  * Whether a fallback member is needed: none of the members it backs up was delivered. A member
  * skipped as `already-delivered` got this notification on an earlier attempt, so it counts as
  * delivered; one with no outcome yet (listed later, or not in the group) counts as not delivered.
+ * One skipped as `stopped` is neither: its person asked for that silence, so the others decide, and
+ * a fallback of stopped members only is not needed.
  */
 export function escalationNeeded(
   member: GroupMember,
@@ -278,7 +293,14 @@ export function escalationNeeded(
       )
       .map((outcome) => outcome.targetId),
   )
-  return !member.onlyIfUndelivered.some((targetId) => delivered.has(targetId))
+  const stopped = new Set(
+    outcomes
+      .filter((outcome) => outcome.status === 'skipped' && outcome.reason === 'stopped')
+      .map((outcome) => outcome.targetId),
+  )
+  const primaries = member.onlyIfUndelivered.filter((targetId) => !stopped.has(targetId))
+  if (primaries.length === 0 && member.onlyIfUndelivered.length > 0) return false
+  return !primaries.some((targetId) => delivered.has(targetId))
 }
 
 /** The policy of one member that needs no state of the group: enabled, priority, schedule, alarm. */

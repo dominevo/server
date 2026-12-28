@@ -51,6 +51,10 @@ const SKIP_REASON_LABELS: Readonly<Record<GroupSkipReason, SkipReasonLabel>> = {
     key: 'system.notificationTestPanel.skipReason.subjectNotAllowed',
     fallback: 'Skipped: this person may not see what it is about',
   },
+  stopped: {
+    key: 'system.notificationTestPanel.skipReason.stopped',
+    fallback: 'The person stopped this camera’s notifications',
+  },
   'unknown-target': {
     key: 'system.notificationTestPanel.skipReason.unknownTarget',
     fallback: 'The notifier no longer exists',

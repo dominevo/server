@@ -34,6 +34,7 @@ import {
   type IScopedLogger,
   NOTIFICATION_META_GROUP_ID,
   NOTIFICATION_META_BARRED_MEMBERS,
+  NOTIFICATION_META_STOPPED_MEMBERS,
   NOTIFICATION_META_RETRY_MEMBERS,
   NOTIFIER_GROUP_KIND,
   type Notification,
@@ -41,6 +42,7 @@ import {
   type NotificationTargetRef,
   type NotificationTargetStore,
   barredMembersOf,
+  stoppedMembersOf,
   retryMembersOf,
   type SendResult,
   type SiteModesReading,
@@ -184,6 +186,7 @@ function notificationForMember(
   const {
     [NOTIFICATION_META_RETRY_MEMBERS]: _retry,
     [NOTIFICATION_META_BARRED_MEMBERS]: _barred,
+    [NOTIFICATION_META_STOPPED_MEMBERS]: _stopped,
     ...kept
   } = metadata ?? {}
   const own = memberAttachments?.[member.targetId]
@@ -413,7 +416,10 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     }
     // A retry names the members to send again; the others were handled by the pass before it.
     const named = isTest ? undefined : retryMembersOf(notification.metadata)
-    if (named !== undefined && !named.has(member.targetId)) return skip('already-delivered')
+    const stopped = !isTest && stoppedMembersOf(notification.metadata).has(member.targetId)
+    if (named !== undefined && !named.has(member.targetId) && !stopped) {
+      return skip('already-delivered')
+    }
     const alarm =
       member.when?.kind === 'alarm' ? await deps.readAlarmState(member.when.deviceId) : undefined
     const site = await modesSiteOf(member, tags)
@@ -429,6 +435,8 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     if (deps.ledger.isThrottled(group.id, member.targetId, member.throttleSec)) {
       return skip('throttled')
     }
+    // Last: a member its own policy leaves out keeps that reason, and its fallback.
+    if (stopped) return skip('stopped')
     const ownCaps = byKind.get(target.kind)
     const { face, miss } = faceForMember(group, target.kind, ownCaps)
     if (miss !== undefined) {

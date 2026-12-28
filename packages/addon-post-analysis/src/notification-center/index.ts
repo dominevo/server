@@ -392,6 +392,13 @@ import { SensorDwellStore } from './sensor-dwell-store.js'
 import { NcSensorDwellWatch } from './sensor-dwell-watch.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { NcSnoozeStore } from './snooze-store.js'
+import { NcMyDeviceStopStore } from './my-device-stop-store.js'
+import {
+  type NcMyDeviceStopHost,
+  type NcMyDeviceStopQuery,
+  isRowStoppedForTarget,
+  stoppedDevicesOfTarget,
+} from './my-device-stop-verdict.js'
 import { type NcSnoozeVerdict, type NcSnoozeVerdictSuppressed } from './snooze-verdict.js'
 import { withSummaryBody } from './state-summary/state-summary-delivery.js'
 import {
@@ -630,6 +637,7 @@ export class NotificationCenter implements NcEventConsumer {
   private readonly actionCatalog: NcActionCatalog
   /** The durable episode rows behind the sustained-state alerts. */
   private readonly alertStore: NcAlertStore
+  private readonly myDeviceStops: NcMyDeviceStopStore
   /** Battery band → notification, and the reminder sweep. */
   private readonly deviceAlerts: NcDeviceAlerts
   /** The scheduled STATE SUMMARY of system rules (D647): its ledgers and its tick. */
@@ -1533,6 +1541,11 @@ export class NotificationCenter implements NcEventConsumer {
       logger: this.logger.child('snooze'),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
+    this.myDeviceStops = new NcMyDeviceStopStore({
+      ...durableStore,
+      logger: this.logger.child('my-device-stops'),
+      ...(deps.now !== undefined ? { now: deps.now } : {}),
+    })
     this.deviceMutes = new NcDeviceMuteStore({
       settings: deps.deviceSettings,
       logger: this.logger.child('device-mute'),
@@ -1602,11 +1615,12 @@ export class NotificationCenter implements NcEventConsumer {
         this.enqueueStateSummary(rule, subject, origin, only),
       saidImages: {
         readRow: (rowId) => this.outbox.readRowState(rowId),
-        recipients: async (rule) => {
-          const users = await this.resolveUserTargets(rule, NC_SYSTEM_DEVICE_ID)
-          const all = new Set([...rule.targets, ...users].map(({ targetId }) => targetId))
-          return [...all].filter((targetId) => !rule.disabledTargetIds.includes(targetId))
-        },
+        recipients: (rule) => this.summaryRecipients(rule),
+      },
+      deviceStops: {
+        isStoppedByAnyone: (deviceId) => this.myDeviceStops.isStoppedByAnyone(deviceId),
+        stoppedDevicesOf: (query) => this.stoppedDevicesOf(query),
+        recipients: (rule) => this.summaryRecipients(rule),
       },
     })
     this.confirmGate =
@@ -1732,6 +1746,7 @@ export class NotificationCenter implements NcEventConsumer {
       isRuleTargetDisabled: (ruleId, targetId) => this.rules.isRuleTargetDisabled(ruleId, targetId),
       ruleOwnerOf: async (ruleId) => (await this.rules.get(ruleId))?.ownerUserId,
       snoozeGate: (input) => this.snoozeGate(input),
+      deviceStops: this.myDeviceStopHost(),
       categoryOf: (entry) =>
         categoryOf(entry, {
           ruleFor: (ruleId) => this.rules.get(ruleId),
@@ -1854,6 +1869,7 @@ export class NotificationCenter implements NcEventConsumer {
       texts: this.texts,
       isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
       summaryEntries: (rule, subject, targetId) => this.summaryEntries(rule, subject, targetId),
+      isRowStopped: (row) => isRowStoppedForTarget(this.myDeviceStopHost(), row),
       deliverReady: () => this.deliverGroupWindow(),
       renderMember: (entry) => this.dispatcher.renderMemberTexts(entry),
       resolveName: (deviceId) => this.deviceDirectory.displayName(deviceId),
@@ -1958,6 +1974,7 @@ export class NotificationCenter implements NcEventConsumer {
         texts: this.texts,
         store: this.summaryRules,
         collector: this.summaryCollector,
+        stoppedDevicesOf: (query) => this.stoppedDevicesOf(query),
         ...(summaryAi !== null ? { analyseAi: (input) => summaryAi.analyse(input) } : {}),
         // The SAME durable queue a detection rule uses — the operator's
         // constraint, and the reason there is no summary send path.
@@ -2275,6 +2292,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get snoozes() {
         return self.snoozes
+      },
+      get myDeviceStops() {
+        return self.myDeviceStops
       },
       get stateSummary() {
         return self.stateSummary
@@ -3263,6 +3283,10 @@ export class NotificationCenter implements NcEventConsumer {
       get snoozes() {
         return self.snoozes
       },
+      get myDeviceStops() {
+        return self.myDeviceStops
+      },
+      isDevice: (deviceId) => self.deviceDirectory.isDevice(deviceId),
       batteryLowPercent: () => self.deviceAlertSettings().batteryLowPercent,
       get stateSummary() {
         return self.stateSummary
@@ -3547,6 +3571,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get alertStore() {
         return self.alertStore
+      },
+      get myDeviceStops() {
+        return self.myDeviceStops
       },
       buildEntries: (rule, subject, kind, matchedOn, userTargets, origin, cooldown, extras) =>
         self.buildEntries(rule, subject, kind, matchedOn, userTargets, origin, cooldown, extras),
@@ -3935,6 +3962,7 @@ export class NotificationCenter implements NcEventConsumer {
       },
       sealGroupedWindow: (window, reason, result) => self.sealGroupedWindow(window, reason, result),
       snoozeDecision: (input) => self.snoozeDecision(input),
+      isRowStopped: (row) => isRowStoppedForTarget(self.myDeviceStopHost(), row),
       snoozedAtClose: (rule, windowKey, entries, classes, at) =>
         self.snoozedAtClose(rule, windowKey, entries, classes, at),
     }
@@ -4434,6 +4462,9 @@ export class NotificationCenter implements NcEventConsumer {
       get snoozes() {
         return self.snoozes
       },
+      get myDeviceStops() {
+        return self.myDeviceStops
+      },
       get texts() {
         return self.texts
       },
@@ -4694,6 +4725,7 @@ export class NotificationCenter implements NcEventConsumer {
   /** A timer flushed a window between drain ticks: snoozes, then the rows that are ready. */
   private async deliverGroupWindow(): Promise<void> {
     await this.snoozes.load()
+    await this.myDeviceStops.load()
     await this.outbox.drainOnce()
   }
 
@@ -4717,6 +4749,27 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   // ── Snooze ──────────────────────────────────────────────────────────
+
+  private myDeviceStopHost(): NcMyDeviceStopHost {
+    return {
+      stops: this.myDeviceStops,
+      ruleFor: (ruleId) => this.rules.get(ruleId),
+      actionStepsOf: this.actionStepsOf,
+      recipientsOf: (targetId) => this.dispatcher.stopRecipientsOf(targetId),
+      logger: this.logger,
+    }
+  }
+
+  /** The cameras every person of a target stopped for themselves (planning#1504). */
+  private stoppedDevicesOf(query: NcMyDeviceStopQuery): Promise<ReadonlySet<number>> {
+    return stoppedDevicesOfTarget(this.myDeviceStopHost(), query)
+  }
+
+  private async summaryRecipients(rule: NcRule): Promise<readonly string[]> {
+    const users = await this.resolveUserTargets(rule, NC_SYSTEM_DEVICE_ID)
+    const all = new Set([...rule.targets, ...users].map(({ targetId }) => targetId))
+    return [...all].filter((targetId) => !rule.disabledTargetIds.includes(targetId))
+  }
 
   private snoozeGate(input: NcSnoozeGateInput): Promise<string | null> {
     return runSnoozeGate(this.drainSnoozeHost(), input)

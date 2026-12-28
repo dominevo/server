@@ -46,6 +46,8 @@ export const NC_DEVICE_ROW_KINDS: readonly NcDeviceRowKind[] = [
   { key: 'nc-artifacts', kind: ncDurableRecordKinds.artifacts },
   { key: 'nc-detection-verdicts', kind: ncDurableRecordKinds['detection-verdicts'] },
   { key: 'nc-count-verdicts', kind: ncDurableRecordKinds['count-verdicts'] },
+  // A person's own stop of the camera (planning#1504).
+  { key: 'nc-my-device-stops', kind: ncDurableRecordKinds['my-device-stops'] },
   { key: 'nc-delivery-index', kind: ncDurableRecordKinds['delivery-index'] },
   // A person's inbox row carries the camera it was about (planning#1426).
   { key: 'nc-inbox', kind: ncDurableRecordKinds.inbox },

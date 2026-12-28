@@ -10,6 +10,7 @@ import { alarmGateWords } from './alarm/alarm-gate-words.js'
 import type { NcAlarmPublishReport } from './alarm/alarm-panel-device.js'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
 import { NcAlertStore } from './alerts/alert-store.js'
+import type { NcMyDeviceStopStore } from './my-device-stop-store.js'
 import type { NcAlarmPanelPort } from './center-deps.js'
 import { NcDeviceDirectory } from './device-directory.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
@@ -41,6 +42,7 @@ import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget } from '@dominev
 export interface BootHydrationHost {
   readonly alarmPanel: NcAlarmPanelPort | null
   readonly alertStore: NcAlertStore
+  readonly myDeviceStops: NcMyDeviceStopStore
   buildEntries(
     rule: NcRule,
     subject: NcRuleSubject,
@@ -276,6 +278,7 @@ export async function removeDeviceData(
         host.livenessHoldoff.forget(`device:${id}`)
         host.streamLivenessHoldoff.forget(`stream:${id}`)
         host.alertStore.evictDevice(id)
+        host.myDeviceStops.evictDevice(id)
         host.stateSummary.evictDevice(id)
         host.occupancyStore.evictDevice(id)
         host.sensorDwell.evictDevice(id)

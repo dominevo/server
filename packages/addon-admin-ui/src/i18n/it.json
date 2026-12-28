@@ -325,7 +325,9 @@
       "priority": "Priorità",
       "group": "Gruppo",
       "replacedByRule": "Sostituita da {{rule}}",
-      "ruleCouldNotBeRead": "Impossibile leggere gli invii di questa regola."
+      "ruleCouldNotBeRead": "Impossibile leggere gli invii di questa regola.",
+      "stoppedByRecipient": "Non inviata: fermata dal destinatario",
+      "stoppedMembers": "Fermate dalla persona"
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Impossibile eliminare la regola",
@@ -906,7 +908,8 @@
         "escalationNotNeeded": "Non necessario: il membro di cui è riserva l'ha ricevuta",
         "recipientMuted": "La persona ha silenziato questo gruppo",
         "memberNotOwned": "Saltato: questo notificatore non appartiene più al proprietario del gruppo",
-        "subjectNotAllowed": "Saltato: questa persona non può vedere di cosa si tratta"
+        "subjectNotAllowed": "Saltato: questa persona non può vedere di cosa si tratta",
+        "stopped": "La persona ha fermato le notifiche di questa telecamera"
       },
       "memberPending": "Consegna in corso: esito non ancora noto",
       "attachmentsRelativeHint": "Un percorso che inizia con / viene risolto rispetto al Public endpoint dell'hub. Usa un URL completo se chi riceve non lo raggiunge."

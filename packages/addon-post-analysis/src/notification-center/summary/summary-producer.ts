@@ -34,12 +34,13 @@
  * would make it answer the per-camera question wrongly.
  */
 
-import type { IScopedLogger, Locale, NcRuleTarget, TimeSite } from '@dominevo/types'
+import type { IScopedLogger, Locale, TimeSite } from '@dominevo/types'
 import { keepInFrontMinOf } from '@dominevo/types'
 import { deviceDisplayLabel, type NcDeviceIdentity } from '../device-directory.js'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import { artifactDownloadPath } from '../artifact-index.js'
 import type { NcArtifactPublication } from '../hub-artifact-plane.js'
+import type { NcStoppedDevicesOf } from '../my-device-stop-verdict.js'
 import type { NcOutboxEnqueueInput } from '../outbox.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import { countDetections, type DetectionCounts } from '../timelapse/detection-counts.js'
@@ -48,6 +49,7 @@ import type { NcZoneOwnerLookup } from '../zone-ownership.js'
 import { mosaicTextPlan, renderMosaic, summaryTileCaption } from './mosaic-renderer.js'
 import { renderSubjectView } from './summary-ai-subject-view.js'
 import type { NcSummaryAiInput, NcSummaryAiOutcome, SummaryAiFrame } from './summary-ai.js'
+import { type NcSummaryAudience, summaryAudiences } from './summary-audiences.js'
 import type { NcSummaryCollector } from './summary-collector.js'
 import {
   buildSummaryOutboxInputs,
@@ -244,6 +246,8 @@ export interface NcSummaryProducerDeps extends NcSummaryPorts {
   /** `NcOutbox.enqueue` — the SAME durable queue a detection rule uses. */
   readonly enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<NcEnqueueResult>
   readonly disabledTargetIds?: (ruleId: string) => readonly string[]
+  /** The cameras a target's owner stopped for themselves (planning#1504). Absent = none. */
+  readonly stoppedDevicesOf?: NcStoppedDevicesOf
   readonly settleMs?: number
   readonly lookbackMs?: number
   readonly tickMs?: number
@@ -320,6 +324,28 @@ interface MutableReport {
   idle: number
   empty: number
   skippedByAi: number
+}
+
+interface PublishedMosaic {
+  readonly ref: SummaryArtifactRef | null
+  readonly bytes: number
+}
+
+/** The AI pass: whether the digest may leave, and its sentence. */
+interface DigestSentence {
+  readonly deliver: boolean
+  readonly aiText?: string
+  readonly aiFailure?: string
+  readonly aiImages?: number
+}
+
+/** One digest of a window, built for one audience. Its rows are not enqueued yet. */
+interface BuiltDigest {
+  readonly selection: ReturnType<typeof selectSummaryTiles>
+  readonly tileLoad: LoadTilesOutcome
+  readonly mosaic: PublishedMosaic
+  readonly ai: DigestSentence
+  readonly rows: readonly NcOutboxEnqueueInput[]
 }
 
 interface LoadTilesInput {
@@ -635,12 +661,7 @@ export class NcSummaryProducer {
       if (opts.stamp) this.retry.forget(rule.id)
       const candidates = await this.collectCandidates(rule, window)
       const filtered = filterSummaryCandidates(candidates, rule.filters, this.deps.zoneOwner)
-      const selection = selectSummaryTiles(filtered.kept, {
-        maxTiles: rule.maxTiles,
-        rank: rule.rank,
-      })
-
-      if (selection.tiles.length === 0 && !opts.deliverEmpty) {
+      if (filtered.kept.length === 0 && !opts.deliverEmpty) {
         this.deps.logger.info('summary window held nothing — not delivered', {
           meta: {
             ...meta,
@@ -671,39 +692,40 @@ export class NcSummaryProducer {
         }
       }
 
-      const tileLoad = await this.loadTiles({
-        rule,
-        preferred: selection.tiles,
-        // Refill from the FILTERED list, never the raw subjects: a refill must
-        // not bring back what the filter dropped.
-        refill: remainingSummaryCandidates(filtered.kept, selection.tiles, rule.rank),
-        maxTiles: rule.maxTiles,
+      const audiences = await summaryAudiences({
+        ruleId: rule.id,
+        targets: rule.targets,
+        optedOut: this.deps.disabledTargetIds?.(rule.id) ?? [],
+        cameras: [...new Set(filtered.kept.map((candidate) => candidate.deviceId))],
+        stoppedDevicesOf: this.deps.stoppedDevicesOf,
       })
+      const digests: BuiltDigest[] = []
+      for (const audience of audiences) {
+        digests.push(
+          await this.buildDigest(rule, window, filtered.kept, audience, digests.length === 0),
+        )
+      }
+      const sent = digests.filter((digest) => digest.ai.deliver)
+      // What the run reports is the first digest that leaves: the whole one, when there is one.
+      const lead = sent[0] ?? digests[0]
+      if (lead === undefined) throw new Error('the summary has no recipient')
+      const { selection, tileLoad, mosaic, ai } = lead
       const loaded = tileLoad.tiles
-      const detections: DetectionCounts = countDetections({
-        tracks: selection.tiles.map((t) => ({
-          firstSeen: t.firstSeen,
-          lastSeen: t.lastSeen,
-          className: t.className,
-        })),
-      })
-
-      const names = await this.resolveDeviceNames(loaded.map((t) => t.candidate.deviceId))
-      const mosaic = await this.renderAndPublish(rule, window, loaded, names)
-
-      // THE AI PASS, and its position is deliberate: after the artefact is
-      // rendered, filed and published, before anything is enqueued. The model
-      // call is the only step here measured in minutes, and putting it last
-      // means a hub that dies mid-generation still leaves the mosaic on the
-      // retained shelf.
-      const ai = await this.analyse(rule, window, loaded, names)
-      if (!ai.deliver) {
+      if (sent.length < digests.length) {
         this.deps.logger.warn(
           'summary WITHHELD — the AI pass gave no answer and the rule says skip',
           {
-            meta: { ...meta, tiles: loaded.length, cause: ai.aiFailure },
+            meta: {
+              ...meta,
+              tiles: loaded.length,
+              cause: digests.find((digest) => !digest.ai.deliver)?.ai.aiFailure,
+              withheld: digests.length - sent.length,
+              digests: digests.length,
+            },
           },
         )
+      }
+      if (sent.length === 0) {
         // Stamped. `skip` is a policy the operator chose, not a failure of
         // production: leaving the window eligible would re-render and re-ask
         // every minute for as long as the model stays down.
@@ -718,32 +740,7 @@ export class NcSummaryProducer {
           ...(ai.aiImages !== undefined ? { aiImages: ai.aiImages } : {}),
         }
       }
-
-      const rows = buildSummaryOutboxInputs({
-        texts: this.texts,
-        ruleId: rule.id,
-        ruleName: rule.name,
-        window,
-        deviceIds: rule.deviceIds,
-        primaryDeviceId: rule.deviceIds[0] ?? 0,
-        targets: rule.targets as readonly NcRuleTarget[],
-        ...(this.deps.disabledTargetIds !== undefined
-          ? { disabledTargetIds: this.deps.disabledTargetIds(rule.id) }
-          : {}),
-        priority: rule.priority,
-        keepInFrontMin: keepInFrontMinOf(SUMMARY_RULE_KIND, rule.keepInFrontMin),
-        ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
-        logger: this.deps.logger,
-        site: this.deps.scheduleSite?.(),
-        tileCount: loaded.length,
-        cameraCount: new Set(loaded.map((t) => t.candidate.deviceId)).size,
-        matchedCount: filtered.kept.length,
-        detections,
-        ...(mosaic.ref !== null ? { mosaic: mosaic.ref } : {}),
-        generatedAt: this.deps.now(),
-        ...(rule.template !== undefined ? { template: rule.template } : {}),
-        ...(ai.aiText !== undefined ? { aiText: ai.aiText } : {}),
-      })
+      const rows = sent.flatMap((digest) => digest.rows)
       const enqueued = await this.enqueueRows(rule, window, rows, meta, opts.stamp)
       if (enqueued === 'refused') return { produced: 0, window, error: ENQUEUE_REFUSED }
       if (opts.stamp) await this.deps.store.markGenerated(rule.id, window.endMs)
@@ -801,6 +798,87 @@ export class NcSummaryProducer {
         error: err instanceof Error ? err.message : String(err),
       }
     }
+  }
+
+  /**
+   * One digest: the window's subjects without the cameras its recipients stopped, selected, read,
+   * rendered, published and described on their own. `primary` files the mosaic on the retained
+   * shelf, once per window.
+   */
+  private async buildDigest(
+    rule: NcSummaryRule,
+    window: ClosedWindow,
+    matched: readonly SummaryCandidate[],
+    audience: NcSummaryAudience,
+    primary: boolean,
+  ): Promise<BuiltDigest> {
+    const kept = matched.filter((candidate) => !audience.without.has(candidate.deviceId))
+    const covered = [...new Set(kept.map((candidate) => candidate.deviceId))]
+    for (const deviceId of audience.without) {
+      this.deps.logger.info('summary: a camera is left out for recipients who stopped it', {
+        tags: { deviceId },
+        meta: { ruleId: rule.id, targetIds: audience.targets.map((target) => target.targetId) },
+      })
+    }
+    const selection = selectSummaryTiles(kept, { maxTiles: rule.maxTiles, rank: rule.rank })
+
+    // Nobody will read it: no media, no model. Its words count what the window held.
+    const unheard = audience.unheard === true
+    const tileLoad = await this.loadTiles({
+      rule,
+      preferred: unheard ? [] : selection.tiles,
+      // Refill from the FILTERED list, never the raw subjects: a refill must
+      // not bring back what the filter dropped.
+      refill: unheard ? [] : remainingSummaryCandidates(kept, selection.tiles, rule.rank),
+      maxTiles: rule.maxTiles,
+    })
+    const loaded = tileLoad.tiles
+    const shown = unheard ? selection.tiles : loaded.map((tile) => tile.candidate)
+    const detections: DetectionCounts = countDetections({
+      tracks: selection.tiles.map((t) => ({
+        firstSeen: t.firstSeen,
+        lastSeen: t.lastSeen,
+        className: t.className,
+      })),
+    })
+
+    const names = await this.resolveDeviceNames(loaded.map((t) => t.candidate.deviceId))
+    const mosaic = await this.renderAndPublish(rule, window, loaded, names, audience, primary)
+
+    // THE AI PASS, and its position is deliberate: after the artefact is
+    // rendered, filed and published, before anything is enqueued. The model
+    // call is the only step here measured in minutes, and putting it last
+    // means a hub that dies mid-generation still leaves the mosaic on the
+    // retained shelf.
+    const ai = await this.analyse(rule, window, loaded, names)
+    if (!ai.deliver) return { selection, tileLoad, mosaic, ai, rows: [] }
+    const rows = buildSummaryOutboxInputs({
+      texts: this.texts,
+      ruleId: rule.id,
+      ruleName: rule.name,
+      window,
+      deviceIds: rule.deviceIds,
+      primaryDeviceId: rule.deviceIds[0] ?? 0,
+      targets: audience.targets,
+      coveredDeviceIds: covered.length > 0 ? covered : rule.deviceIds,
+      ...(this.deps.disabledTargetIds !== undefined
+        ? { disabledTargetIds: this.deps.disabledTargetIds(rule.id) }
+        : {}),
+      priority: rule.priority,
+      keepInFrontMin: keepInFrontMinOf(SUMMARY_RULE_KIND, rule.keepInFrontMin),
+      ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
+      logger: this.deps.logger,
+      site: this.deps.scheduleSite?.(),
+      tileCount: shown.length,
+      cameraCount: new Set(shown.map((candidate) => candidate.deviceId)).size,
+      matchedCount: kept.length,
+      detections,
+      ...(mosaic.ref !== null ? { mosaic: mosaic.ref } : {}),
+      generatedAt: this.deps.now(),
+      ...(rule.template !== undefined ? { template: rule.template } : {}),
+      ...(ai.aiText !== undefined ? { aiText: ai.aiText } : {}),
+    })
+    return { selection, tileLoad, mosaic, ai, rows }
   }
 
   /**
@@ -1002,10 +1080,10 @@ export class NcSummaryProducer {
       readonly jpeg: Buffer
     }[],
     names: ReadonlyMap<number, string>,
-  ): Promise<{
-    readonly ref: SummaryArtifactRef | null
-    readonly bytes: number
-  }> {
+    audience: NcSummaryAudience,
+    primary: boolean,
+  ): Promise<PublishedMosaic> {
+    const filedUnder = rule.deviceIds.find((deviceId) => !audience.without.has(deviceId))
     if (tiles.length === 0) return { ref: null, bytes: 0 }
     let rendered: Awaited<ReturnType<typeof renderMosaic>>
     try {
@@ -1055,10 +1133,10 @@ export class NcSummaryProducer {
     // Filed where EVENT MEDIA lives — same structure, same location, no second
     // retained store (operator directive). Best-effort by construction.
     const file = this.deps.storeMosaic
-    if (file !== undefined) {
+    if (file !== undefined && primary) {
       try {
         await file({
-          deviceId: rule.deviceIds[0] ?? 0,
+          deviceId: filedUnder ?? 0,
           ruleId: rule.id,
           timestamp: window.endMs,
           jpeg: rendered.jpeg,
@@ -1082,13 +1160,13 @@ export class NcSummaryProducer {
     // was busiest that night would scatter a rule's history.
     const { artifactId } = await this.deps.publish(bytes, 'image/jpeg', {
       kind: 'summary-mosaic',
-      deviceId: rule.deviceIds[0] ?? null,
+      deviceId: filedUnder ?? null,
       deviceIds: [...new Set(tiles.map((t) => t.candidate.deviceId))],
       capturedAt: window.endMs,
       ruleId: rule.id,
       ruleName: rule.name,
       ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
-      targetIds: rule.targets.map((t) => t.targetId),
+      targetIds: audience.targets.map((t) => t.targetId),
     })
     if (artifactId === null) {
       this.deps.logger.warn('summary mosaic not published: the hub store did not take it', {
@@ -1167,12 +1245,7 @@ export class NcSummaryProducer {
     window: ClosedWindow,
     tiles: readonly { readonly candidate: SummaryCandidate; readonly jpeg: Buffer }[],
     names: ReadonlyMap<number, string>,
-  ): Promise<{
-    readonly deliver: boolean
-    readonly aiText?: string
-    readonly aiFailure?: string
-    readonly aiImages?: number
-  }> {
+  ): Promise<DigestSentence> {
     const analyse = this.deps.analyseAi
     if (analyse === undefined || rule.ai?.enabled !== true || tiles.length === 0) {
       return { deliver: true }

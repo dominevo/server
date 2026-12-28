@@ -4,7 +4,7 @@
  */
 
 import { systemBodyKey } from './body-over-content.js'
-import { requireCapCaller } from './cap-caller.js'
+import { requireCapCaller, requireSignedInPerson } from './cap-caller.js'
 import { buildClipRetentionPlan } from './clip-retention-ask.js'
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
 import { guardPatchPackageDelivery, guardRulePackageDelivery } from './package-delivery-guard.js'
@@ -48,6 +48,7 @@ import type { ActionStepsOf } from './snooze-exempt.js'
 import { guardPatchSensorDwell, guardRuleSensorDwell } from './sensor-dwell-guard.js'
 import { guardPatchSensorTransition, guardRuleSensorTransition } from './sensor-transition-guard.js'
 import { NcSnoozeStore } from './snooze-store.js'
+import type { NcMyDeviceStopStore } from './my-device-stop-store.js'
 import { NcStateSummaryService } from './state-summary/state-summary-service.js'
 import { servedTemplateDefaults } from './template-defaults.js'
 import { previewTemplate } from './template-preview.js'
@@ -76,6 +77,7 @@ import type {
   NcTaggedRuleKind,
 } from '@dominevo/types'
 import {
+  callerMayView,
   forbiddenError,
   isStampedAs,
   NC_CONDITION_CATALOG,
@@ -238,6 +240,10 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
           },
         }
       : {}),
+    ...(entry.payload.stoppedByRecipient === true ? { stoppedByRecipient: true } : {}),
+    ...(entry.payload.stoppedMembers !== undefined
+      ? { stoppedTargetIds: entry.payload.stoppedMembers.map(({ targetId }) => targetId) }
+      : {}),
     ...(entry.payload.liveOmitted !== undefined ? { liveOmitted: entry.payload.liveOmitted } : {}),
   }
 }
@@ -266,6 +272,9 @@ export interface RulesProviderHost {
   readonly serviceValues: NcServiceValueCache
   deviceIdForRuleActions(rule: NcRule): number
   readonly deviceMutes: NcDeviceMuteStore
+  readonly myDeviceStops: NcMyDeviceStopStore
+  /** Is this a device of the hub? `null` = the devices could not be read. */
+  isDevice(deviceId: number): Promise<boolean | null>
   dryRun(rule: NcRuleInput, lookbackMinutes: number): Promise<readonly NcTestResult[]>
   readonly logger: IScopedLogger
   mutateAlarmProfile(
@@ -713,6 +722,32 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         tags: { deviceId },
         meta: { mutedCameras: host.deviceMutes.listMuted().length },
       })
+      return { success: true as const }
+    },
+
+    listMyDeviceStops: async ({ caller }) => {
+      const who = requireSignedInPerson('listMyDeviceStops', caller)
+      const visible = (ids: readonly number[]): readonly number[] =>
+        ids.filter((deviceId) => callerMayView(who, deviceId))
+      return {
+        stoppedDeviceIds: visible(await host.myDeviceStops.listFor(who.userId)),
+        mutedForAllDeviceIds: visible(host.deviceMutes.listMuted()),
+      }
+    },
+    setMyDeviceStop: async ({ deviceId, stopped, caller }) => {
+      const who = requireSignedInPerson('setMyDeviceStop', caller)
+      if (!callerMayView(who, deviceId)) throw forbiddenError(`device ${deviceId} is not available`)
+      // Ending a stop is always allowed; a stop of what is not a device would only look like one.
+      const known = stopped ? await host.isDevice(deviceId) : true
+      if (known === null) throw new Error('the devices could not be read: try again in a moment')
+      if (!known) throw forbiddenError(`device ${deviceId} is not available`)
+      await host.myDeviceStops.set(who.userId, deviceId, stopped)
+      host.logger.info(
+        stopped
+          ? 'a person stopped the notifications of a camera for themselves'
+          : 'a person started the notifications of a camera again for themselves',
+        { tags: { deviceId }, meta: { userId: who.userId } },
+      )
       return { success: true as const }
     },
 

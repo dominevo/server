@@ -40,10 +40,12 @@ import {
   type NcLevelSeries,
 } from './consumable-history.js'
 import { type NcStateItem, type NcStateSources, pinnedToOneConsumable } from './state-model.js'
+import type { NcStoppedDevicesOf } from '../my-device-stop-verdict.js'
 import { standingStateOf } from './standing-state.js'
 import { type NcNodeView, stateSources } from './state-sources.js'
 import {
   collectStateSummary,
+  devicesOfSummary,
   singleConsumableOf,
   isEmptyStateSummary,
   isHeldByServiceValue,
@@ -51,6 +53,7 @@ import {
   type NcStateSummaryText,
   releasedImagesOf,
   stateSummaryText,
+  withoutDevices,
   withoutImages,
 } from './state-summary.js'
 import { type NcReadOutboxRow, saidVerdict } from './said-images.js'
@@ -134,6 +137,15 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
   readonly serviceValues?: Pick<NcServiceValueCache, 'gateOf' | 'readFresh'>
   /** Who a rule speaks to, and what became of a message (planning#1678). Absent = no image was said. */
   readonly saidImages?: NcSaidImagesReads
+  /** Who stopped which camera for themselves (planning#1504). Absent = nobody. */
+  readonly deviceStops?: NcSummaryDeviceStops
+}
+
+export interface NcSummaryDeviceStops {
+  readonly isStoppedByAnyone: (deviceId: number) => boolean
+  readonly stoppedDevicesOf: NcStoppedDevicesOf
+  /** The target ids a summary of the rule addresses. */
+  readonly recipients: (rule: NcRule) => Promise<readonly string[]>
 }
 
 export interface NcSaidImagesReads {
@@ -595,23 +607,61 @@ export class NcStateSummaryService {
     return { recipients, had: (targetId, image) => had.has(key(targetId, image)) }
   }
 
-  /** A recipient who has had an image gets the summary without it; one with nothing left, none. */
+  /**
+   * The cameras each recipient of the rule stopped for themselves, among the ones the summary
+   * names; `null` = nobody stopped any. A failed read leaves the summary as it is (D49).
+   */
+  private async stoppedBy(
+    rule: NcRule,
+    summary: NcStateSummary,
+  ): Promise<ReadonlyMap<string, ReadonlySet<number>> | null> {
+    const stops = this.deps.deviceStops
+    const deviceIds = devicesOfSummary(summary).filter((id) => stops?.isStoppedByAnyone(id))
+    if (stops === undefined || deviceIds.length === 0) return null
+    try {
+      const out = new Map<string, ReadonlySet<number>>()
+      for (const targetId of await stops.recipients(rule)) {
+        out.set(targetId, await stops.stoppedDevicesOf({ ruleId: rule.id, targetId, deviceIds }))
+      }
+      return [...out.values()].some((stopped) => stopped.size > 0) ? out : null
+    } catch (err) {
+      for (const deviceId of deviceIds) {
+        this.deps.logger.warn('state summary: who stopped a camera could not be read, it stays', {
+          tags: { deviceId },
+          meta: { ruleId: rule.id, error: String(err) },
+        })
+      }
+      return null
+    }
+  }
+
+  /**
+   * A recipient who has had an image gets the summary without it, and one who stopped a camera gets
+   * it without that camera; one with nothing new left, none.
+   */
   private async wordedFor(rule: NcRule, summary: NcStateSummary): Promise<readonly NcWordedFor[]> {
     const images = summary.sections.flatMap(({ items }) => releasedImagesOf(items))
     const known = images.length === 0 ? null : await this.imagesHad(rule)
-    if (known === null) return [{ summary }]
+    const stopped = await this.stoppedBy(rule, summary)
+    if (known === null && stopped === null) return [{ summary }]
     const groups = new Map<string, { readonly first: string; readonly only: Set<string> }>()
-    for (const targetId of known.recipients) {
-      const key = images.map((image) => (known.had(targetId, image) ? '1' : '0')).join('')
+    for (const targetId of known?.recipients ?? stopped?.keys() ?? []) {
+      const had = images.map((image) => (known?.had(targetId, image) === true ? '1' : '0'))
+      const silent = [...(stopped?.get(targetId) ?? [])].toSorted((a, b) => a - b)
+      const key = `${had.join('')}|${silent.join(',')}`
       const group = groups.get(key) ?? { first: targetId, only: new Set<string>() }
       group.only.add(targetId)
       groups.set(key, group)
     }
     return [...groups.values()]
-      .map(({ first, only }) => ({
-        summary: withoutImages(summary, (image) => known.had(first, image)),
-        only,
-      }))
+      .map(({ first, only }) => {
+        const unsaid =
+          known === null ? summary : withoutImages(summary, (image) => known.had(first, image))
+        const heard = withoutDevices(unsaid, stopped?.get(first) ?? new Set())
+        // Nothing but stopped cameras: it is queued whole, and the send gate ends the row, so the
+        // history says why this person got nothing.
+        return { summary: isEmptyStateSummary(heard) ? unsaid : heard, only }
+      })
       .filter(({ summary: left, only }) => {
         if (!isEmptyStateSummary(left)) return true
         this.deps.logger.info('state summary: nothing new for some recipients', {

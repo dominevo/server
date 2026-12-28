@@ -35,6 +35,7 @@ import {
   NC_GROUP_WITHIN_MAX_SEC,
   resolveNcMediaImage,
   ruleGroupingApplies,
+  ruleGatedOnArmedState,
   ruleKindOf,
   describeSystemEventDeliveryProblem,
   NC_SYSTEM_EVENT_SUMMARY_FAMILIES,
@@ -308,7 +309,8 @@ const NC_ALARM_KINDS: ReadonlySet<string> = new Set([
 /**
  * Is this rule one a snooze can never silence?
  *
- * True when the rule is ABOUT the panel (a system-event kind) or ACTUATES it
+ * True when the rule is ABOUT the panel (a system-event kind), SETS OFF the alarm
+ * through a condition on an armed state (its device-state gate names an `armed_*` state) or ACTUATES it
  * (an Action it runs has a step on the `alarm-panel` cap). Derived from what
  * the operator already wrote — nothing is stored, so the editor cannot
  * disagree with the engine.
@@ -320,6 +322,7 @@ export function isRuleSnoozeExempt(
   for (const kind of conditions.systemEvent?.kinds ?? []) {
     if (NC_ALARM_KINDS.has(kind)) return true
   }
+  if (ruleGatedOnArmedState({ conditions })) return true
   for (const step of flattenActionSteps(steps)) {
     if (stepActuatesAlarmPanel(step)) return true
   }

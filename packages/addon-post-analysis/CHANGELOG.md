@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Notifications app reopens on the rule or the Settings page you had open; a rule not saved yet is not reopened
 - A link that reaches the open Notifications app asks before it drops unsaved changes to a rule or to the alarm settings
 - The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
+### Added
+
+- A person can stop the notifications of one camera on their own phones, with no end time: shared destinations, the other members of a notifier group, alarm rules and dangers (smoke, gas, water) still get through, and the history says who was left out and why
+
+### Changed
+
+- A rule that sets off the alarm through a condition on an armed state is an alarm rule: no snooze silences it, it carries no snooze buttons, and no other rule replaces it. Its notifications are in the alarm category
 
 ## [0.1.116] - 2026-12-28
 

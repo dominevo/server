@@ -117,6 +117,13 @@ describe('isSnoozeExempt — the admin’s isRuleSnoozeExempt, on the viewer for
     expect(isSnoozeExempt({}, [])).toBe(false)
   })
 
+  it('a rule that sets off the alarm through a condition on an armed state is exempt', () => {
+    const gated = (states: readonly string[]) =>
+      isSnoozeExempt({ deviceState: { deviceId: 9, states: [...states] } }, [])
+    expect(gated(['armed_away', 'triggered'])).toBe(true)
+    expect(gated(['disarmed'])).toBe(false)
+  })
+
   it('a rule that ACTUATES the panel is exempt — any step its bindings or buttons run', () => {
     expect(isSnoozeExempt({}, steps(['switch.on', 'alarm.arm.away']))).toBe(true)
     expect(isSnoozeExempt({}, steps(['switch.on', 'siren.turnOn']))).toBe(false)

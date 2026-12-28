@@ -51,6 +51,7 @@ import i18n from '../../i18n/index'
 import { isRuleWithheld, ruleWithheldPhrase } from './notification-rule-last-run'
 import { useRuleLastRuns } from './NotificationRuleLastRun'
 import { SNOOZES_QUERY_KEY } from './NotificationRuleSnoozeControl'
+import { useNotificationTargets } from './use-notification-targets'
 import { snoozablePayload } from './notification-snooze-payload.helpers'
 import {
   type HistoryFilterState,
@@ -180,10 +181,12 @@ function SilencePayloadActions({ entry }: { readonly entry: NcHistoryEntry }) {
 function HistoryDeliveryDialog({
   entry,
   cameraName,
+  targetName,
   onClose,
 }: {
   readonly entry: NcHistoryEntry
   readonly cameraName: string
+  readonly targetName: (targetId: string) => string
   readonly onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -226,9 +229,24 @@ function HistoryDeliveryDialog({
                     ? t('system.notificationHistory.replacedByRule', 'Replaced by {{rule}}', {
                         rule: entry.replacedBy.ruleName,
                       })
-                    : entry.status}
+                    : entry.stoppedByRecipient === true
+                      ? t(
+                          'system.notificationHistory.stoppedByRecipient',
+                          'Not sent: stopped by the recipient',
+                        )
+                      : entry.status}
                 </dd>
               </div>
+              {entry.stoppedTargetIds !== undefined ? (
+                <div>
+                  <dt className="font-medium text-foreground-subtle">
+                    {t('system.notificationHistory.stoppedMembers', 'Stopped by their person')}
+                  </dt>
+                  <dd className="text-foreground">
+                    {entry.stoppedTargetIds.map(targetName).join(', ')}
+                  </dd>
+                </div>
+              ) : null}
               <div>
                 <dt className="font-medium text-foreground-subtle">
                   {entry.groupPost !== undefined
@@ -316,6 +334,8 @@ export function NotificationHistoryPage() {
   // those are different questions (`isCamera` is "has getStreamSources()" for a
   // hub-live device), and swapping them would change which rows appear.
   const devicesQuery = useDeviceManagerListAll({ projection: 'slim' })
+
+  const targetsQuery = useNotificationTargets()
 
   const nowMs = Date.now()
   const historyQuery = useQuery({
@@ -510,6 +530,7 @@ export function NotificationHistoryPage() {
         <HistoryDeliveryDialog
           entry={selected}
           cameraName={cameraName(selected.deviceId)}
+          targetName={(id) => targetsQuery.data?.find((x) => x.id === id)?.name ?? id}
           onClose={() => setSelected(null)}
         />
       )}
@@ -588,6 +609,13 @@ function historyColumns(
               {i18n.t('system.notificationHistory.replacedByRule', 'Replaced by {{rule}}', {
                 rule: e.replacedBy.ruleName,
               })}
+            </Badge>
+          ) : e.stoppedByRecipient === true ? (
+            <Badge variant="neutral">
+              {i18n.t(
+                'system.notificationHistory.stoppedByRecipient',
+                'Not sent: stopped by the recipient',
+              )}
             </Badge>
           ) : (
             <Badge variant={statusVariant(e.status)}>{e.status}</Badge>

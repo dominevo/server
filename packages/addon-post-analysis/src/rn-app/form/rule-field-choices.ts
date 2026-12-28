@@ -9,6 +9,7 @@ import {
   NC_ALARM_SYSTEM_EVENT_KINDS,
   NC_GROUPING_MAX_SEC,
   NC_GROUPING_MIN_SEC,
+  ruleGatedOnArmedState,
   stepActuatesAlarmPanel,
 } from '@dominevo/types/client'
 import type { ActionStep, NcRuleKind } from '@dominevo/types'
@@ -70,14 +71,15 @@ const ALARM_KINDS: ReadonlySet<string> = new Set<string>(NC_ALARM_SYSTEM_EVENT_K
 /**
  * Is this rule one a snooze can never silence? The admin's
  * `isRuleSnoozeExempt`: true when the rule is ABOUT the panel (a system-event
- * alarm kind — the PUBLISHED list) or ACTUATES it (a command step whose
+ * alarm kind — the PUBLISHED list), SETS OFF the alarm through a condition on an armed
+ * state (a gate on an `armed_*` state) or ACTUATES it (a command step whose
  * vocabulary action is on the alarm panel, among the steps of the Actions its
  * hooks and buttons name — `formActionSteps` / `storedActionSteps`). Derived,
  * never stored — the hub's `snooze-exempt` is the authority, and this exists
  * so the editor does not offer what the hub ignores.
  */
 export function isSnoozeExempt(conditions: NcConditions, steps: readonly ActionStep[]): boolean {
-  if (isAboutAlarm(conditions)) return true
+  if (isAboutAlarm(conditions) || ruleGatedOnArmedState({ conditions })) return true
   return steps.some(stepActuatesAlarmPanel)
 }
 

@@ -201,7 +201,8 @@ export function commonWinners(
  * accepted the notification and deliberately sent nothing (`skipped`), or a group where a
  * member was skipped, failed or still pending, also answers `success: true`. A row only
  * covers another when the whole send arrived, so the stamp is withheld unless every member
- * did (a fallback member that was not needed does not count against it).
+ * did (a fallback member that was not needed does not count against it, nor does one whose person
+ * stopped the camera: the replaced row would send to everybody else twice).
  */
 export function deliveredEverywhere(result: SendResult): boolean {
   if (!result.success || result.skipped !== undefined) return false
@@ -211,7 +212,9 @@ export function deliveredEverywhere(result: SendResult): boolean {
     members.length > 0 &&
     members.every(
       (m) =>
-        m.status === 'sent' || (m.status === 'skipped' && m.reason === 'escalation-not-needed'),
+        m.status === 'sent' ||
+        (m.status === 'skipped' &&
+          (m.reason === 'escalation-not-needed' || m.reason === 'stopped')),
     )
   )
 }

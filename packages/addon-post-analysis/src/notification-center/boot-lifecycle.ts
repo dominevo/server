@@ -26,6 +26,7 @@ import type { NcServiceValueCache } from './service-value-cache.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcSnoozeStore } from './snooze-store.js'
+import type { NcMyDeviceStopStore } from './my-device-stop-store.js'
 import { NcStateSummaryService } from './state-summary/state-summary-service.js'
 import { NcStillShelf } from './still-shelf.js'
 import { NcSummaryAiAnalyst } from './summary/summary-ai.js'
@@ -99,6 +100,7 @@ export interface BootLifecycleHost {
   seedCooldowns(rows: readonly NcOutboxEntry[] | null): void
   readonly actionCatalog: NcActionCatalog
   readonly snoozes: NcSnoozeStore
+  readonly myDeviceStops: NcMyDeviceStopStore
   readonly stateSummary: NcStateSummaryService
   readonly stills: NcStillShelf | null
   readonly summaryAi: NcSummaryAiAnalyst | null
@@ -183,6 +185,7 @@ export async function start(
     timed('texts', () => host.reloadTexts()),
     timed('rules', () => host.rules.load()),
     timed('snoozes', () => host.snoozes.load()),
+    timed('myDeviceStops', () => host.myDeviceStops.load()),
     timed('detectionVerdicts', () => host.verdicts.load()),
     timed('deviceMutes', () => host.deviceMutes.load()),
     timed('timelapseRules', () => host.timelapseRules.load()),

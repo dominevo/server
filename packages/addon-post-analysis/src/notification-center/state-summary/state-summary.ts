@@ -175,6 +175,24 @@ export function withoutImages(
   return { ...summary, sections, itemCount: itemCountOf(sections) }
 }
 
+/** The summary for a recipient who stopped these cameras for themselves (planning#1504). */
+export function withoutDevices(
+  summary: NcStateSummary,
+  stopped: ReadonlySet<number>,
+): NcStateSummary {
+  const sections = summary.sections.map((section) => ({
+    ...section,
+    items: section.items.filter(({ subject }) => !stopped.has(subject.deviceId ?? -1)),
+  }))
+  return { ...summary, sections, itemCount: itemCountOf(sections) }
+}
+
+/** The devices the items of a summary are about. */
+export function devicesOfSummary(summary: NcStateSummary): readonly number[] {
+  const items = summary.sections.flatMap((section) => section.items)
+  return [...new Set(items.flatMap(({ subject }) => subject.deviceId ?? []))]
+}
+
 /** The released images these items name: each is said once, and stands on the page of its node. */
 export function releasedImagesOf(items: readonly NcStateItem[]): readonly NcReleasedImage[] {
   return items.flatMap(({ subject, params }) => {

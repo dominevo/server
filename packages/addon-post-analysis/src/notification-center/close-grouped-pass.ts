@@ -6,6 +6,7 @@
 import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-policy.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
 import type { NcSnoozeGateInput } from './dispatcher.js'
+import type { NcIsRowStopped } from './my-device-stop-verdict.js'
 import { NcDispatcher } from './dispatcher.js'
 import type { NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
 import type { NcEventOrigin } from './event-intake.js'
@@ -37,6 +38,7 @@ import { NcOutbox } from './outbox.js'
 import { gateOwnerOf, isPersonallyGated, loggedDrop } from './service-value-privacy.js'
 import type { NcEvaluation, NcRuleSubject, NcSubjectKind } from './rule-engine.js'
 import { cooldownKey } from './rule-engine.js'
+import { isAlarmIntrusionRow } from './snooze-exempt.js'
 import { NcRuleStore } from './rule-store.js'
 import type { NcSnoozeVerdict, NcSnoozeVerdictSuppressed } from './snooze-verdict.js'
 import { snoozeCoverage } from './snooze-verdict.js'
@@ -150,6 +152,8 @@ export interface CloseGroupedPassHost {
     classes: readonly string[],
     at: number,
   ): Promise<ReadonlyMap<string, NcGroupedSnoozeCover>>
+  /** Did every person of the row's target stop its cameras for themselves (planning#1504)? */
+  readonly isRowStopped: NcIsRowStopped
 }
 
 export async function closeGroupedPass(
@@ -486,6 +490,9 @@ export async function snoozedAtClose(
 ): Promise<ReadonlyMap<string, NcGroupedSnoozeCover>> {
   const covered = new Map<string, NcGroupedSnoozeCover>()
   for (const entry of entries) {
+    // A person who stopped the camera owes no digest: the row goes to the send gate, which ends it
+    // with its own reason in the history.
+    if (await host.isRowStopped(entry)) continue
     const owner = await host.dispatcher.snoozeOwnerOf(entry.targetId)
     if (!owner.known) {
       // Unknown owner: only a GLOBAL window can be judged here; the send gate re-asks
@@ -515,6 +522,7 @@ export async function snoozedAtClose(
         deviceId: entry.deviceId,
         ...(ownerUserId !== undefined ? { ownerUserId } : {}),
         classNames: classes,
+        ...(isAlarmIntrusionRow(entry) ? { alarmIntrusion: true as const } : {}),
         at,
       },
       (single) => host.snoozeDecision(single),

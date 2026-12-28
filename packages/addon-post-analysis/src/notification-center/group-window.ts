@@ -26,6 +26,7 @@ import {
   groupWindowSubject,
 } from './group-window-summary.js'
 import type { NcDeviceNameResolver } from './device-directory.js'
+import type { NcIsRowStopped } from './my-device-stop-verdict.js'
 import type {
   NcOutbox,
   NcOutboxEnqueueInput,
@@ -51,6 +52,8 @@ export interface NcDeliveryGroupWindowDeps {
   readonly rules: NcRuleStore
   readonly texts: NcTextCatalog
   readonly isMuted: (deviceId: number) => boolean
+  /** Did every person of the row's target stop its camera (planning#1504)? Absent = nobody did. */
+  readonly isRowStopped?: NcIsRowStopped
   /** The summary rows to commit. Does not write them — {@link NcOutbox.commitGrouped} does. */
   readonly summaryEntries: (
     rule: NcRule,
@@ -211,6 +214,15 @@ export class NcDeliveryGroupWindow {
           meta: { ruleId: entry.ruleId, targetId: entry.targetId, recordId: entry.recordId, key },
         })
         await this.deps.outbox.dropHeld(entry.id, 'muted')
+        continue
+      }
+      if ((await this.deps.isRowStopped?.(entry)) === true) {
+        // Released alone: the send gate ends it, and the history says why.
+        this.deps.logger.info('group window left a stopped camera out for its recipient', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ruleId: entry.ruleId, targetId: entry.targetId, recordId: entry.recordId, key },
+        })
+        await this.deps.outbox.releaseGroupHold(entry.id)
         continue
       }
       audible.push(entry)

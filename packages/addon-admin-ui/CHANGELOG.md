@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Added
+
+- The notification history says when a notification was not sent because its recipient stopped that camera, and which members of a notifier group were left out for it
+
+### Changed
+
+- The rule editor offers no snooze on a rule that sets off the alarm through a condition on an armed state
 
 ## [0.1.201] - 2026-12-28
 
