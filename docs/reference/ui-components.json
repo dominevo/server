@@ -22008,6 +22008,12 @@
           "doc": "Display preference for a base-unit sample in the point tooltip. Default metric."
         },
         {
+          "name": "formatValue",
+          "type": "(v: number, unit: string | null) => string",
+          "optional": true,
+          "doc": "How the point tooltip writes a value; default: by its quantity and the preference."
+        },
+        {
           "name": "xIsTime",
           "type": "boolean",
           "optional": true,
@@ -24098,7 +24104,7 @@
           "name": "formatValue",
           "type": "(v: number, unit: string | null) => string",
           "optional": true,
-          "doc": "Value formatter per unit; default: bytes binary, `%` glued, unit after a space."
+          "doc": "Value formatter per unit, in the point tooltip too; default: bytes binary, `%` glued, unit after a space."
         },
         {
           "name": "displayPreference",
