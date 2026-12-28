@@ -47,9 +47,9 @@ It keeps nothing outside the call, and what it returns ends every timer and subs
 of behaviour goes there, never in `codegen.ts`. A step has no timeout of its own: a call to the hub
 ends after 60 s, unless the method declares its own time.
 
-A "Run code" step has `ctx` and `vars`. `generateAutomationBlock` throws, so the save is refused, when
-one names a part of the engine that the blocks of an earlier generator had in scope
-(`code-step-names.ts`). "Eject to code" (`ejectRecipeFromCode`) leaves the recipe in the code as
+A "Run code" step has `ctx` and `vars`. When one seems to name a part of the engine that the blocks
+of an earlier generator had in scope (`code-step-names.ts`), the editor warns and saves all the
+same; a rewrite nobody watches, and a rename, leave the stored text as it is and say why. "Eject to code" (`ejectRecipeFromCode`) leaves the recipe in the code as
 data and changes its declaration, which is what every reader looks for.
 
 ## How a condition is judged

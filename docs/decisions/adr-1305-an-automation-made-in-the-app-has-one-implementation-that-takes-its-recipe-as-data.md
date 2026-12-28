@@ -35,11 +35,15 @@ recipe, one function per "Run code" step, and that one call.**
   the refusal: a second trigger of that instant is judged, not dropped as an overlap.
 - A "Run code" step is found by its path in the recipe. It is given `vars`, `scope`, `env` and
   `sleep`, and `ctx` from the block around it. The names that the old text happened to have in
-  scope (the engine's own functions and state, and what it imported) are not part of that, and a
-  step that uses one is **refused when it is saved**, with the step and the name
-  (`run/code-step-names.ts`). Handing them over was the other way: it would have tied the engine's
-  inner state to texts nobody can see. What regenerates a block with nobody watching leaves such a
-  block on the text it has, which still runs, and says why.
+  scope (the engine's own functions and state, and what it imported) are not part of that. A step
+  that seems to use one gets a **warning in the editor**, with the step and the name
+  (`run/code-step-names.ts`), and can be saved and ejected all the same: the reading is a guess
+  that does not follow scopes, and a guess never locks anybody out. If the name is really missing,
+  the step fails when it runs, and the log and the trace say which step and which name. Handing the
+  names over was the other way: it would have tied the engine's inner state to texts nobody can
+  see. What rewrites a block with nobody watching (the pass at the hub's start, a template's
+  re-expansion, a device's removal) leaves such a block on the text it has, which still runs, and
+  says why; so does a rename.
 - "Eject to code" keeps the recipe in the block as plain data, under a declaration that no reader
   takes for an automation: the code uses it, so a block without it does not start.
 - **No timeout per step.** Every call to the hub already ends: a process waits 60 s for an answer
@@ -82,8 +86,11 @@ get an engine"). Its reason stands: there is one store, one recipe and one imple
 - `run-automation.spec.ts`: two automations in one process, nothing left after a stop, the refusal
   in the same turn, a code step that is missing. `automation-behaviour.spec.ts`: what a run asks of
   the hub, where the old specs read it in the text.
-- `code-step-names.spec.ts`: what counts as a use of a lost name. While the previous text is here, a
-  second spec reads from it that the list is exact.
+- `code-step-names.spec.ts`: what counts as a use of a lost name, and that the list is exact, read
+  from a stored block of the previous generator that is kept as a fixture.
+- `AutomationEditor.notices.spec.tsx`: the warning stands beside Save and stops nothing; a recipe
+  that no code can be generated for says why there too. `lost-code-step-names.spec.ts`: the passes
+  nobody watches leave such a block as it is and log the reason.
 - At the move, a harness played the previous text and the new one against the same scripted events
   and clock, and compared every call, log line and trace. It is deleted with the previous text.
 - Nothing checks that behaviour is not written into `codegen.ts` again: review only.
