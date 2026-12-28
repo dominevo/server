@@ -10,6 +10,11 @@
  *  - unknown: the read failed, the camera is offline, the snapshot is older than what started the
  *    hold, or it names none of the areas any more. Unknown is not empty: the wait stands still.
  *
+ * After its provider restarted, a camera answers with a count rebuilt from the parked objects alone,
+ * until it reads a frame: a zero there says nothing about who walks by. The answer does not say
+ * which of the two it is, so a zero that looks rebuilt is unknown until a count made from a frame
+ * was seen, and a failed read starts that over.
+ *
  * Unknown does not last for ever either. After {@link AREA_UNREAD_LIMIT_MS} with nothing known the
  * hold ends: a camera that stopped working must not leave a light on. A snapshot that says
  * "occupied" and is never written again counts as nothing known: the camera stopped looking. Over
@@ -36,8 +41,7 @@ export interface WatchedArea {
 }
 
 export type AreaReading =
-  | { readonly kind: 'occupied'; readonly ts: number }
-  | { readonly kind: 'empty'; readonly ts: number }
+  | { readonly kind: 'occupied' | 'empty'; readonly ts: number; readonly mayBeRebuilt: boolean }
   | { readonly kind: 'unknown' }
 
 const UNKNOWN: AreaReading = { kind: 'unknown' }
@@ -53,10 +57,26 @@ export function areasOfLeaf(leaf: DetectionLeaf, deviceIds = leaf.deviceIds): Wa
   return deviceIds.map((deviceId) => ({ deviceId, zones, classes: subjects.map(classOf) }))
 }
 
+type AreaSnapshot = Pick<CameraOccupancySnapshot, 'ts' | 'zones' | 'frame' | 'stationaryObjects'>
+
+/**
+ * Whether a snapshot may be the one built from the parked objects alone: nothing in it moves, and
+ * it is exactly as old as the last look at one of them. A frame that confirmed a parked object and
+ * saw nothing else looks the same.
+ */
+function mayBeRebuilt({ ts, frame, stationaryObjects = [] }: AreaSnapshot): boolean {
+  return (
+    stationaryObjects.length > 0 &&
+    frame.transientObjects === 0 &&
+    stationaryObjects.every((o) => o.lastConfirmedAt <= ts) &&
+    stationaryObjects.some((o) => o.lastConfirmedAt === ts)
+  )
+}
+
 /** What a snapshot says about an area. An area the camera no longer has is left out; none left is unknown. */
 export function areaReadingOf(
   area: WatchedArea,
-  snapshot: Pick<CameraOccupancySnapshot, 'ts' | 'zones'> | null | undefined,
+  snapshot: AreaSnapshot | null | undefined,
 ): AreaReading {
   if (snapshot === null || snapshot === undefined) return UNKNOWN
   const zones = snapshot.zones.filter((zone) => area.zones.includes(zone.zoneId))
@@ -66,7 +86,11 @@ export function areaReadingOf(
       ([name, count]) => count > 0 && area.classes.some((c) => detectionClassMatches(c, name)),
     ),
   )
-  return { kind: occupied ? 'occupied' : 'empty', ts: snapshot.ts }
+  return {
+    kind: occupied ? 'occupied' : 'empty',
+    ts: snapshot.ts,
+    mayBeRebuilt: mayBeRebuilt(snapshot),
+  }
 }
 
 /** Why a hold ended: its areas were empty for the wait, or nothing was known for too long. */
@@ -86,6 +110,8 @@ interface AreaState {
   /** When this area last started the hold: an older "empty" says nothing about it. */
   readonly since: number
   lastTs: number | null
+  /** A count made from a frame was seen since the last failed read: a zero can be believed. */
+  live: boolean
 }
 
 interface Entry {
@@ -121,7 +147,7 @@ export class AreaPresence<H> {
   watch(deviceId: number, areas: readonly WatchedArea[], waitMs: number): void {
     if (this.disposed) return
     const now = this.deps.timers.now()
-    const added = areas.map((area): AreaState => ({ area, since: now, lastTs: null }))
+    const added = areas.map((area): AreaState => ({ area, since: now, lastTs: null, live: false }))
     const names = new Set(added.map(({ area }) => keyOf(area)))
     const kept = (this.entries.get(deviceId)?.areas ?? []).filter((a) => !names.has(keyOf(a.area)))
     this.entries.set(deviceId, {
@@ -197,10 +223,18 @@ export class AreaPresence<H> {
     state: AreaState,
   ): Promise<'occupied' | 'occupied-stale' | 'empty' | 'unknown'> {
     const reading = await this.deps.read(state.area).catch(() => UNKNOWN)
-    if (reading.kind === 'unknown') return 'unknown'
+    if (reading.kind === 'unknown') {
+      // the provider may be restarting: what it says next may be rebuilt
+      state.lastTs = null
+      state.live = false
+      return 'unknown'
+    }
     const written = reading.ts !== state.lastTs
+    // a rebuilt count is never written again: one that moves on is made from frames
+    const movedOn = state.lastTs !== null && reading.ts > state.lastTs
+    state.live = state.live || !reading.mayBeRebuilt || movedOn
     state.lastTs = reading.ts
     if (reading.kind === 'occupied') return written ? 'occupied' : 'occupied-stale'
-    return reading.ts < state.since - AREA_CLOCK_SLACK_MS ? 'unknown' : 'empty'
+    return !state.live || reading.ts < state.since - AREA_CLOCK_SLACK_MS ? 'unknown' : 'empty'
   }
 }

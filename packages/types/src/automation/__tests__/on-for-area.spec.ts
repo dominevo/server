@@ -63,7 +63,11 @@ describe('on for, until the area is empty', () => {
         `zoneAnalytics.getCurrentSnapshot|${CAMERA}`,
         inside === null
           ? null
-          : { ts: now(), zones: [{ zoneId: 'gate', byClass: { person: inside } }] },
+          : {
+              ts: now(),
+              zones: [{ zoneId: 'gate', byClass: { person: inside } }],
+              frame: { totalObjects: inside, transientObjects: inside, standingObjects: 0 },
+            },
       )
     }, 1_000)
     const sent = (): readonly unknown[] =>
