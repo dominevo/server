@@ -7,10 +7,11 @@ import { type ConnectionEnd, MediaConnection } from './media-connection'
 import { RetryPace, STEADY_MS } from './retry-pace'
 
 /**
- * `not-offered`: this hub has no such tickets, so it does not serve this protocol. `forbidden`: this
- * person may not have one. `failed`: anything else, and worth another try.
+ * `switched-off`: the hub said that its operator switched this protocol off. `forbidden`: this person
+ * may not have one. `failed`: anything else, also a hub that restarts and does not know the tickets
+ * yet; it is worth another try.
  */
-export type TicketRefusal = 'not-offered' | 'forbidden' | 'failed'
+export type TicketRefusal = 'switched-off' | 'forbidden' | 'failed'
 
 export type Ticket =
   | { readonly ok: true /** `null`: this page needs none. */; readonly ticket: string | null }
@@ -21,6 +22,7 @@ export type Ticket =
       readonly detail: string
     }
 
+/** `reconnect`: the last try failed, or the connection ended. It is worth asking the hub why. */
 export type TicketReason = 'warm-up' | 'open' | 'reconnect' | 'new-address'
 
 export interface HubLinkDeps {
@@ -33,8 +35,8 @@ export interface HubLinkDeps {
 }
 
 /** What another attempt does not change. */
-export type LinkLimit = 'insecure-address' | 'hub-cannot'
-export type LinkFailure = 'ticket-late' | 'ticket-refused' | 'no-connection'
+export type LinkLimit = 'insecure-address'
+export type LinkFailure = 'ticket-late' | 'ticket-refused' | 'no-connection' | 'switched-off'
 
 export type Acquired =
   | {
@@ -67,6 +69,8 @@ export const CONNECT_MAX_MS = 3_000
 export const HIDDEN_CLOSE_MS = 20_000
 /** A page that comes back asks whether the hub is still there, and waits this long. */
 export const ALIVE_ANSWER_MS = 1_000
+/** A switch is moved by a person: no use in asking after it every second. */
+export const SWITCHED_OFF_LEAST_MS = 30_000
 
 interface Attempt {
   readonly hubUrl: string
@@ -102,8 +106,8 @@ export class HubLink {
   private notBefore = 0
   private pauseTimer: ReturnType<typeof setTimeout> | null = null
   private readonly waiting = new Set<() => void>()
-  /** A hub that served this protocol once is only restarting when it does not know the tickets. */
-  private hasConnected = false
+  /** The last try failed, or the connection ended by itself. */
+  private hasFailed = false
   private closeTimer: ReturnType<typeof setTimeout> | null = null
   private readonly movedTold = new Set<() => void>()
   private readonly now: () => number
@@ -117,7 +121,7 @@ export class HubLink {
     this.pace = new RetryPace(deps.random)
   }
 
-  /** What keeps any view at this address from this protocol. Whoever gives the tickets remembers a hub without them. */
+  /** What keeps any view at this address from this protocol. */
   get limit(): LinkLimit | null {
     return this.deps.dialerOf(this.hubUrl, null) === null ? 'insecure-address' : null
   }
@@ -178,7 +182,7 @@ export class HubLink {
   moveTo(hubUrl: string): void {
     if (hubUrl === this.hubUrl) return
     this.hubUrl = hubUrl
-    this.hasConnected = false
+    this.hasFailed = false
     this.pace.reset()
     this.notBefore = 0
     this.endPause()
@@ -227,8 +231,9 @@ export class HubLink {
     for (const connection of [...this.leaving]) connection.close()
   }
 
-  private failedOnce(): void {
-    this.notBefore = this.now() + this.pace.next()
+  private failedOnce(leastMs = 0): void {
+    this.hasFailed = true
+    this.notBefore = this.now() + this.pace.next(leastMs)
   }
 
   private pauseIsOver(signal: AbortSignal | undefined): Promise<void> {
@@ -261,8 +266,9 @@ export class HubLink {
     this.closeTimer = null
   }
 
-  private attempt(reason: TicketReason): Attempt {
+  private attempt(first: TicketReason): Attempt {
     const { hubUrl } = this
+    const reason = this.hasFailed ? 'reconnect' : first
     const attempt: Attempt = {
       hubUrl,
       connection: null,
@@ -281,7 +287,9 @@ export class HubLink {
     if (taken.ok) return taken
     if (this.current === attempt) {
       this.current = null
-      if (taken.kind === 'failed') this.failedOnce()
+      if (taken.kind === 'failed') {
+        this.failedOnce(taken.failure === 'switched-off' ? SWITCHED_OFF_LEAST_MS : 0)
+      }
     }
     return taken.kind === 'failed' ? { ...taken, againInMs: this.pauseMs } : taken
   }
@@ -295,7 +303,7 @@ export class HubLink {
       () => late,
     )
     if (!minted.ok) {
-      if (minted.why === 'not-offered' && !this.hasConnected) return cannot('hub-cannot')
+      if (minted.why === 'switched-off') return failed('switched-off', minted.detail)
       if (minted.why === 'forbidden') return { ok: false, kind: 'forbidden', detail: minted.detail }
       return failed(minted === late ? 'ticket-late' : 'ticket-refused', minted.detail)
     }
@@ -324,7 +332,7 @@ export class HubLink {
         {
           ready: () => {
             isReady = true
-            if (this.current === attempt) this.hasConnected = true
+            if (this.current === attempt) this.hasFailed = false
             clearTimeout(timer)
             resolve({ ok: true, connection, warm: false })
           },

@@ -24,6 +24,9 @@ export interface TryingAgain {
 /** Without a picture for so long, whatever the reason. */
 export const LONG_MS = 30_000
 
+/** The next attempt does not mend these. */
+const SAID_AT_ONCE: ReadonlySet<FailureReason> = new Set(['busy', 'switched-off'])
+
 export class TroubleLog {
   private readonly pace: RetryPace
   private failures = 0
@@ -85,7 +88,7 @@ export class TroubleLog {
     const { last: reason, withoutSince } = this
     if (reason === null) return null
     const isLong = withoutSince !== null && this.now() - withoutSince >= LONG_MS
-    if (this.failures < 2 && reason !== 'busy' && !isLong) return null
+    if (this.failures < 2 && !SAID_AT_ONCE.has(reason) && !isLong) return null
     return { state: 'trying-again', reason, isLong }
   }
 

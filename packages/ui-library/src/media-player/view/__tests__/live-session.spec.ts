@@ -351,12 +351,6 @@ describe('to the other transport', () => {
     ['no-media-source', 'a browser without one', { noMediaSource: true }, async () => undefined],
     ['insecure-address', 'an address a page cannot reach', { dials: false }, async () => undefined],
     [
-      'hub-cannot',
-      'a hub without this protocol',
-      { mint: async () => ({ ok: false, why: 'not-offered', detail: 'no' }) },
-      async () => undefined,
-    ],
-    [
       'command',
       'a hub that does not serve the command',
       {

@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Acquired, HIDDEN_CLOSE_MS, HubLink, type HubLinkDeps, type Ticket } from '../hub-link'
+import {
+  type Acquired,
+  HIDDEN_CLOSE_MS,
+  HubLink,
+  type HubLinkDeps,
+  SWITCHED_OFF_LEAST_MS,
+  type Ticket,
+} from '../hub-link'
 import { PAUSE_MAX_MS, RetryPace, STEADY_MS } from '../retry-pace'
 import { type FakeHub, fakeHub } from './fake-hub'
 
@@ -187,30 +194,59 @@ describe('the link to the hub', () => {
     expect(fake.sockets).toHaveLength(2)
   })
 
-  it('says that a hub has no such tickets, and asks it again the next time', async () => {
-    const { link, mintTicket } = linkTo(fakeHub(), async () => ({
-      ok: false,
-      why: 'not-offered',
-      detail: 'x',
-    }))
-    const no = { ok: false, kind: 'cannot', limit: 'hub-cannot' }
-    expect(await link.acquire()).toEqual(no)
-    expect(link.limit).toBeNull()
-    expect(await link.acquire()).toEqual(no)
-    expect(mintTicket).toHaveBeenCalledTimes(2)
-  })
-
-  it('takes a hub that served before and knows no tickets now for one that restarts', async () => {
-    let isUp = true
-    const hub = fakeHub()
-    const { link } = linkTo(hub, async () =>
-      isUp ? { ok: true, ticket: 'one' } : { ok: false, why: 'not-offered', detail: 'x' },
+  it('asks a hub that does not know the tickets yet again, like after any failure', async () => {
+    let isUp = false
+    const { link } = linkTo(fakeHub(), async () =>
+      isUp ? { ok: true, ticket: 'one' } : { ok: false, why: 'failed', detail: 'not there yet' },
     )
-    await link.acquire()
-    isUp = false
-    hub.last().drop(1006)
     expect(await link.acquire()).toMatchObject({ kind: 'failed', failure: 'ticket-refused' })
     expect(link.limit).toBeNull()
+    isUp = true
+    expect(await link.acquire()).toMatchObject({ ok: true })
+  })
+
+  it('asks a hub where this is switched off seldom, and a person at once', async () => {
+    const { link, mintTicket } = linkTo(fakeHub(), async () => ({
+      ok: false,
+      why: 'switched-off',
+      detail: 'x',
+    }))
+    expect(await link.acquire()).toEqual({
+      ok: false,
+      kind: 'failed',
+      failure: 'switched-off',
+      detail: 'x',
+      againInMs: SWITCHED_OFF_LEAST_MS,
+    })
+    void Promise.all([link.acquire(), link.acquire()])
+    await vi.advanceTimersByTimeAsync(SWITCHED_OFF_LEAST_MS - 1)
+    expect(mintTicket).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mintTicket).toHaveBeenCalledTimes(2)
+    await link.acquire({ atOnce: true })
+    expect(mintTicket).toHaveBeenCalledTimes(3)
+  })
+
+  it('says with each ticket whether it is for another try, so that the hub can be asked why', async () => {
+    const hub = fakeHub()
+    let isUp = true
+    const { link, mintTicket } = linkTo(hub, async () =>
+      isUp ? { ok: true, ticket: 'one' } : { ok: false, why: 'failed', detail: 'x' },
+    )
+    const reasons = (): readonly unknown[] => mintTicket.mock.calls.map(([reason]) => reason)
+    link.warmUp()
+    await flush()
+    hub.last().drop(1006)
+    await link.acquire()
+    expect(reasons()).toEqual(['warm-up', 'reconnect'])
+    link.close()
+    await link.acquire()
+    expect(reasons()).toEqual(['warm-up', 'reconnect', 'open'])
+    isUp = false
+    link.close()
+    await link.acquire()
+    await link.acquire({ atOnce: true })
+    expect(reasons().slice(3)).toEqual(['open', 'reconnect'])
   })
 
   it.each([
