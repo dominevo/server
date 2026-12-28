@@ -16,6 +16,7 @@
 
 import { type AutomationAction, type AutomationRecipe, validateRecipeBounds } from './recipe.js'
 import { instanceCodeHash } from './recipe-literal.js'
+import { namesCodeStepLost } from './run/code-step-names.js'
 
 export interface GenerateAutomationBlockInput {
   /** The block's name — the ONE name for the artefact (§2.1). */
@@ -26,14 +27,26 @@ export interface GenerateAutomationBlockInput {
 /** A "Run code" step and where it sits in the recipe. */
 interface CodeStepSite {
   readonly path: string
+  /** Its place in the list, from 1, as the editor numbers it. */
+  readonly place: number
   readonly code: string
 }
 
 /** The code steps of the recipe: the schema allows them only in the automation's own list. */
 function codeStepsOf(actions: readonly AutomationAction[]): readonly CodeStepSite[] {
   return actions.flatMap((action, at) =>
-    action.kind === 'code' ? [{ path: `actions.${at}`, code: action.code }] : [],
+    action.kind === 'code' ? [{ path: `actions.${at}`, place: at + 1, code: action.code }] : [],
   )
+}
+
+/** Why a code step cannot run in a block, or `null`: it names a part of the engine it was once pasted beside. */
+function lostNamesProblem(steps: readonly CodeStepSite[]): string | null {
+  for (const { place, code } of steps) {
+    const names = namesCodeStepLost(code)
+    if (names.length === 0) continue
+    return `step ${place} ("Run code") uses ${names.map((name) => `"${name}"`).join(', ')}, which a step can no longer reach: use what \`ctx\` and \`vars\` offer, or declare it in the step`
+  }
+  return null
 }
 
 /** The step's text is the body of a function of its own, so what it declares cannot clash with what it is given. */
@@ -53,7 +66,8 @@ ${body}
  *
  * Throws when the recipe is out of bounds — generation is not the place to
  * discover that, but it is the last place it can still be caught before code
- * that the operator did not author starts running.
+ * that the operator did not author starts running. It throws, too, when a "Run
+ * code" step names something it can no longer reach (`run/code-step-names.ts`).
  *
  * An instance of an automation template (#527) also carries the fingerprint of
  * the code it was generated as (`template.codeHash`), so the hub can tell a
@@ -86,6 +100,8 @@ function renderAutomationBlock({ name, recipe }: GenerateAutomationBlockInput): 
     throw new Error(`cannot generate an automation from an invalid recipe: ${boundsError}`)
   }
   const codeSteps = codeStepsOf(recipe.actions)
+  const lostNames = lostNamesProblem(codeSteps)
+  if (lostNames !== null) throw new Error(lostNames)
   const declared =
     codeSteps.length === 0
       ? ''

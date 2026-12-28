@@ -311,12 +311,13 @@ export function automationTemplateInstancesOver(
           )
           return
         }
-        const code = generateAutomationBlock({
-          name: block.name,
-          recipe: prepared.recipe,
-        })
-        if (code === block.code) return
         try {
+          // it throws, too, when a step of the recipe cannot be written any more (D1305)
+          const code = generateAutomationBlock({
+            name: block.name,
+            recipe: prepared.recipe,
+          })
+          if (code === block.code) return
           await deps.saveCode(block.id, code, block.updatedAt)
         } catch (error: unknown) {
           failed += 1

@@ -26,10 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
 - A dashboard widget can store how it shows its device: simple, control, chart, image or full.
 - The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
+- A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
 
 ### Fixed
 
 - An automation started by a device event now knows which device it was: a step aimed at "the device that triggered" runs, and the run record names it. An automation saved before this gets it when it is saved again
+- "Eject to code" gives a script that starts and goes on doing what the automation did; before, it stopped at the start with an error
 
 ## [0.1.175] - 2026-12-28
 

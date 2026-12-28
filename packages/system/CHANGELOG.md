@@ -368,6 +368,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A lock with a linked door contact also serves what its own bolt reports while the door is open
 - A value whose change time is unknown is no longer dated 1970 in the device history and on the home page
 - Every automation, link and script is compiled again once at the first start of this version; one that does not compile keeps running its last good build
+- An automation with a "Run code" step that can no longer be written again is left as it is, with the reason, when a device is deleted or its template changes
 
 ### Removed
 

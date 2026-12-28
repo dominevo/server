@@ -24,6 +24,7 @@ import {
   codeFingerprint,
   coreBlockComposition,
   deviceIdsNamedIn,
+  errMsg,
   generateAutomationBlock,
   LINKED_TRIGGER_TEMPLATE_ID,
   mapTemplateValueDevices,
@@ -283,11 +284,19 @@ export async function recipeDeviceIds(
 
 // ── regenerating ───────────────────────────────────────────────────────────
 
-/** The code the editor would save for this recipe; null when the units do not prepare. */
-function generated(name: string, recipe: AutomationRecipe, units: UnitResolver): string | null {
+type GeneratedCode =
+  | { readonly ok: true; readonly code: string }
+  | { readonly ok: false; readonly why: string }
+
+/** The code the editor would save for this recipe, or why it would refuse to. */
+function generated(name: string, recipe: AutomationRecipe, units: UnitResolver): GeneratedCode {
   const prepared = prepareRecipeUnits(recipe, units)
-  if (!prepared.ok) return null
-  return generateAutomationBlock({ name, recipe: prepared.recipe })
+  if (!prepared.ok) return { ok: false, why: prepared.error }
+  try {
+    return { ok: true, code: generateAutomationBlock({ name, recipe: prepared.recipe }) }
+  } catch (error: unknown) {
+    return { ok: false, why: errMsg(error) }
+  }
 }
 
 /**
@@ -297,7 +306,8 @@ function generated(name: string, recipe: AutomationRecipe, units: UnitResolver):
 export function generatedHashOf(name: string, code: string, units: UnitResolver): string | null {
   const read = readRecipeLiteral(code)
   if (read.status !== 'recipe') return null
-  return generated(name, read.recipe, units) === code ? codeFingerprint(code) : null
+  const now = generated(name, read.recipe, units)
+  return now.ok && now.code === code ? codeFingerprint(code) : null
 }
 
 /**
@@ -314,7 +324,8 @@ export function isRegenerable(
     return true
   }
   if (isGeneratedCode(block.code, read.recipe)) return true
-  return generated(block.name, read.recipe, units) === block.code
+  const now = generated(block.name, read.recipe, units)
+  return now.ok && now.code === block.code
 }
 
 export type RecipeRewrite =
@@ -329,11 +340,15 @@ async function regenerate(
   next: AutomationRecipe,
   units: UnitResolver,
 ): Promise<RecipeRewrite> {
-  const code = generated(read.block.name, next, units)
-  if (code === null) {
-    return { kind: 'cannot', why: 'unreadable', detail: 'the rewritten recipe does not prepare' }
+  const now = generated(read.block.name, next, units)
+  if (!now.ok) {
+    return {
+      kind: 'cannot',
+      why: 'unreadable',
+      detail: `the rewritten recipe does not prepare: ${now.why}`,
+    }
   }
-  return { kind: 'rewrite', code }
+  return { kind: 'rewrite', code: now.code }
 }
 
 /** `from` replaced by `to` in a recipe block that names it. */
@@ -459,17 +474,17 @@ export function recipeWithoutDevice(
       detail: 'the device is the only thing the automation acts on: kept, nothing left to do',
     }
   }
-  const code = generated(read.block.name, actions.data, units)
-  if (code === null) {
+  const now = generated(read.block.name, actions.data, units)
+  if (!now.ok) {
     return {
       kind: 'kept',
       why: 'unreadable',
-      detail: 'the recipe without the device does not prepare',
+      detail: `the recipe without the device does not prepare: ${now.why}`,
     }
   }
   return {
     kind: 'rewrite',
-    code,
+    code: now.code,
     stillNames: deviceIdsNamedIn(actions.data).includes(deviceId),
   }
 }
