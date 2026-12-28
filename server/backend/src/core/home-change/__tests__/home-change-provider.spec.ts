@@ -369,6 +369,9 @@ describe('what stays in the hands of the person', () => {
       about: 'Porta ingresso',
     })
     expect(why(await ann.power({ on: true, name: 'sirena' }))).toBe('by_hand')
+    expect(await ann.power({ on: true, name: 'sirena' })).toMatchObject({
+      hint: expect.stringContaining('do not offer to do it'),
+    })
     for (const position of [0, 50, 100]) {
       expect(why(await ann.cover({ position, name: 'portone' }))).toBe('by_hand')
     }

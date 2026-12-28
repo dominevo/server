@@ -28,6 +28,7 @@ import {
 import type { LlmFunction } from '../client/llm-client.js'
 import type { LlmFunctionCall } from '../stream/model-stream.js'
 import type { FunctionsRefused } from './chat-run.js'
+import { NOT_COVERED_FUNCTION, notCoveredKind, notCoveredText } from './not-covered.js'
 
 /** Functions run for one answer. */
 export const HOME_MAX_CALLS = 5
@@ -223,13 +224,22 @@ export class HomeFunctions {
     let proposed = 0
     return {
       changes,
-      functions: tools.map((tool) => ({
-        name: tool.tool,
-        description: tool.description ?? tool.tool,
-        inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
-      })),
+      functions: [
+        ...tools.map((tool) => ({
+          name: tool.tool,
+          description: tool.description ?? tool.tool,
+          inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
+        })),
+        NOT_COVERED_FUNCTION,
+      ],
       readsHome: (name) => byName.has(name) && byName.get(name)?.data !== 'public',
       run: async (call, signal, look) => {
+        if (call.name === NOT_COVERED_FUNCTION.name) {
+          const kind = notCoveredKind(call.input)
+          ran({ function: NOT_COVERED_FUNCTION.name, outcome: kind })
+          logger.info('ai chat: not covered', { meta: { kind } })
+          return { kind: 'answered', text: notCoveredText(kind) }
+        }
         // A name the model made up is its words: it is neither shown nor logged.
         const known = byName.has(call.name)
         const startedAt = now()

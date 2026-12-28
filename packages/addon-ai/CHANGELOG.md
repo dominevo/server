@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Chat: ask to see a camera and its picture is shown in the answer, with when it was taken, or why there is none; up to four at once, only cameras the person may see
+- Chat: what it cannot do is said plainly, with where in the app it is done; it no longer offers to do what is only done by hand, such as a siren or a lock
 
 ## [0.1.12] - 2026-12-27
 

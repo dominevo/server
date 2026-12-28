@@ -25,7 +25,7 @@ export const notProposed = (
 ): NotProposed => ({ status: 'not_proposed', reason, about, hint })
 
 const BY_HAND =
-  'Locks, alarms, sirens, doors, gates, garage doors, valves and water heaters are only changed by hand in the app.'
+  'Locks, alarms, sirens, doors, gates, garage doors, valves and water heaters are only changed by hand in the app. Say so, and do not offer to do it.'
 
 export interface DeviceWanted {
   readonly name?: string | undefined

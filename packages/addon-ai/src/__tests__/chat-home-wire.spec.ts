@@ -106,6 +106,7 @@ describe('functions on the wire', () => {
       'home_devices',
       'home_switch',
       'public_facts',
+      'not_covered',
     ])
     expect(bodies[0]?.tool_choice).toBe('auto')
     const [system, person, asked, answered] = bodies[1]?.messages ?? []

@@ -416,6 +416,14 @@ load, or is drawn again after that, is replaced by the name, the time and "Load
 again". A camera that is switched off shows no picture, not even an older one. The
 masks of a camera are part of the picture it sends.
 
+**What no function covers.** The model has one more function, `not_covered`, which
+the addon answers itself (`not-covered.ts`): nothing is read and the hub is not
+asked. It takes a `kind` from a closed list and is told where in the app that is
+done, so that the answer says both. One log line, `ai chat: not covered`, holds
+the kind and nothing else; a kind the model made up is counted as `other`. What is
+only done by hand (sirens, locks, alarms, valves, water heaters, garage doors, gates
+and doors) is never proposed, and the model is told not to offer it either.
+
 **A count that stopped at its limit** is told to the model as "200 or more",
 never as a figure alone.
 
