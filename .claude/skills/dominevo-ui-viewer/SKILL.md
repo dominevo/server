@@ -82,5 +82,10 @@ Search before building: `npm run ui:find -- "<need>"` in the viewer repo.
   Playwright measurement could drive the viewer's web build (`npm run web`
   in the viewer repo) with a fixture-backed hub client; not built yet — until
   then measure the web build by hand at ≈390 px and desktop.
+- A native widget, complication, Live Activity or expanded notification that is
+  new, changed or gone: its render test in `modules/push-kit/ios` draws it, and
+  its entry in dominevo-server's `scripts/design/catalogue/native-*.ts` names the
+  picture. Check with `npx tsx scripts/check-design-catalogue.ts --native <dir>`
+  over the pictures of the run (`docs/ui/design-workflow.md`, "The design catalogue").
 - Do NOT ship as part of a UI change: no `release:ota:*` (OTA), no store
   build, no `build:orchestrator` — shipping is the operator's call.

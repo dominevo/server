@@ -1,12 +1,13 @@
 ---
 title: Design workflow (Figma, tokens, snapshots)
-last-verified: 2026-12-13
+last-verified: 2026-12-28
 covers:
   - scripts/ui/lib/figma-tokens.ts
   - scripts/ui/gen-figma-tokens.ts
   - scripts/ui/shots-issue.ts
   - scripts/ui/lib/shots-issue.ts
   - scripts/design/**
+  - scripts/check-design-catalogue.ts
   - tools/figma-plugin/**
   - docs/design/figma-tokens.json
 ---
@@ -55,9 +56,71 @@ when it is missing:
 | Analysis | baseline snapshots of the screens as they are: `--label baseline` |
 | Proposal | Figma frame links and exported PNGs of the proposal |
 | Awaiting operator | nothing new; the operator reads the Proposal |
-| Approved | the frames the build follows are marked approved in Figma |
+| Approved | the frames the build follows are marked approved in Figma, and the drawing is filed in the design catalogue |
 | In build | the implementer reads the approved frames through the Figma MCP |
-| Shipped | final snapshots of the built screens: `--label final` |
+| Shipped | final snapshots of the built screens: `--label final`; the drawing leaves the catalogue, the entry of what was built takes its place |
+
+## The design catalogue
+
+One static site with every widget Dominevo draws, on every system (dashboard,
+iPhone, Watch, Android, expanded notification), with its variants, in dark and
+light. The code draws every picture with invented data, so the catalogue shows
+what the app does today; what is approved and not built yet stands beside it,
+labelled, with its issue and date.
+
+```bash
+npm run design:catalogue -- --out <dir>              # draws everything, then writes the site
+npm run design:catalogue -- --out <dir> --native <dir> --dashboard <dir>   # reuses pictures
+npm run design:catalogue -- --update-manifest        # after a change to the dashboard widgets
+npx tsx scripts/check-design-catalogue.ts [--native <dir>]
+```
+
+| Flag | Default |
+| --- | --- |
+| `--viewer <dir>` | `viewer/`: its render tests (`WidgetRenderTests`, on a Mac) draw the native pictures |
+| `--native <dir>` | none: pictures those tests already wrote |
+| `--dashboard <dir>` | none: dashboard pictures of an earlier run |
+| `--approved <dir>` | `design/` of `planningDir` |
+
+The site and its pictures are generated output and are never committed. A run that
+lacks a picture still writes the site, says so in its place and on the terminal, and
+fails: do not publish that one. The command publishes nothing.
+
+What a change needs, in the same commit:
+
+| Change | Where |
+| --- | --- |
+| A dashboard widget, style or size | `--update-manifest`; then its name in `dashboard-names.ts` and its sample in `dashboard-samples.ts` |
+| A limit case of one (no value, offline) | `LIMIT_CASES` in `dashboard-names.ts`, and its sample |
+| A native widget, style, size or state | a render test in the viewer, and its entry in `native-phone.ts`, `native-watch.ts` or `native-notification.ts` |
+
+All of them are in `scripts/design/catalogue/`. `check-design-catalogue` names
+every dashboard variant the manifest lacks and every one the code no longer has;
+the native ones it can only compare with the pictures of a run.
+
+**An approved drawing** is filed in the planning clone, `design/<issue>/approved/`:
+its PNGs, at two pixels for one, and a JSON beside them.
+
+```json
+{
+  "system": "dashboard",
+  "widget": "Battery",
+  "name": "Ring, 2 × 2",
+  "approved": "2026-12-28",
+  "pictures": [
+    { "look": "dark", "file": "ring-dark.png" },
+    { "look": "light", "file": "ring-light.png" }
+  ],
+  "note": "Optional: one line on what is not in the picture.",
+  "becomes": "dashboard_battery_ring_2x2"
+}
+```
+
+`system` is `dashboard`, `iphone`, `watch`, `android` or `notification`; `widget`
+is the name the catalogue uses, or a new one; `look` is `dark`, `light` or `any`.
+`becomes` is optional: the id of the entry it will be, and once the code has that
+entry the command refuses the drawing until it is removed. Whoever builds a drawing
+removes it in the same piece of work.
 
 ## Snapshots on an issue
 
@@ -145,10 +208,8 @@ either of them.
   the component alone. The Tokens block holds colour, radius, spacing and type.
 - Coverage: the gallery reads `docs/reference/ui-components.json`. Components
   not yet drawn are listed in
-  `packages/addon-admin-ui/src/pages/system/design-gallery/gallery-pending.json` <!-- drift-ok: the gallery lands from feat/1208-design-gallery -->,
+  `packages/addon-admin-ui/src/pages/system/design-gallery/gallery-pending.json`,
   a baseline that must only shrink. Menus and popovers show only their trigger.
-- Status: the gallery lands on `main` shortly, from branch
-  `feat/1208-design-gallery`. Until it does, the route does not exist on `main`.
 
 ### Viewer gallery (Expo)
 

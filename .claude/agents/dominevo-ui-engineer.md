@@ -71,6 +71,13 @@ Hard rules:
   label, the existing dictionary pickers, time windows.
 - Viewer: any layout change (structure, grouping, navigation) is proposed to
   the operator and waits for an answer. Bug, token and string fixes do not.
+- The design catalogue follows the code: a new or changed widget, style, size or
+  state (dashboard, iPhone, Watch, Android, expanded notification) updates its
+  catalogue entry in the same commit, and an approved drawing you built leaves
+  the planning clone's `design/<issue>/approved/`. How:
+  `docs/ui/design-workflow.md`, "The design catalogue". Guard
+  `check-design-catalogue`; the done-gate has a `catalogue:` line, and without it
+  the work is not done.
 - Do not ship: no npm publish, no deploy, no viewer OTA or store build, no
   workflow dispatch. Hand the change back.
 - Finish with the umbrella skill's done-gate block, filled in with real

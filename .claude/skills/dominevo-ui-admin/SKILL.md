@@ -142,5 +142,9 @@ keeps its `commit-on-blur` rule.
   for admin-ui; a machine-wide test slot); the package's whole suite only when
   the brief asks. Typecheck with tsgo: `npm run typecheck:pkg -- <dir>`.
 - A new page package: `npx tsx scripts/check-addon-page-css.ts`.
+- A dashboard widget, style or size that is new, changed or gone:
+  `npm run design:catalogue -- --update-manifest`, its name and sample in
+  `scripts/design/catalogue/`, then `npx tsx scripts/check-design-catalogue.ts`
+  (`docs/ui/design-workflow.md`, "The design catalogue"). Same commit.
 - Screenshots per the umbrella's done-gate against `npm run dev:admin` (or the
   addon's own page dev server for layout only — its CSS is not the host's).

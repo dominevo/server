@@ -138,12 +138,19 @@ measure:      `npm run ui:shots` after --compare before: <report table> — regr
               (viewer: device/simulator + web ≈390 px and desktop)
 tests:        <spec + typecheck commands and result>
 pre-push:     <server `verify:push` GREEN | viewer `viewer/` `npm run verify:push` GREEN | n/a>
+catalogue:    <entries regenerated | "nothing drawn changed: reason">
 docs:         <files touched | "none needed: reason">
 viewer rule:  <"no viewer layout change" | "layout agreed with the operator on <date>">
 ```
 
 A coordinator reviewing a UI task checks this block, not the summary. No
 block, or a `ui:check` you did not run, means not done.
+
+`catalogue:` is the design catalogue (`docs/ui/design-workflow.md`, "The design
+catalogue"): a widget, style, size or state that is new, changed or gone, on any
+system, changes its entry in the same commit, and an approved drawing the code now
+draws leaves `design/<issue>/approved/` of the planning clone. Name the entries, and
+paste the line of `npx tsx scripts/check-design-catalogue.ts`. No line, not done.
 
 ## 6. Tools without the MCP
 

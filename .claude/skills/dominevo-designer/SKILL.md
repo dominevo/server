@@ -69,7 +69,11 @@ sign-ins are your own:
    `tools/figma-plugin/manifest.json` in Figma desktop and run it). One frame
    per state × variant. Put the frame links in the issue, move Stage to
    "Proposal", then to "Awaiting operator", and wait for the operator.
-4. **After approval and build,** take the final snapshots and post them to the
+4. **File what is approved.** A drawing the operator approved goes in the
+   planning clone, `design/<issue>/approved/`: its pictures and a small JSON
+   beside them (`docs/ui/design-workflow.md`, "The design catalogue"). The
+   catalogue shows it as "Approved, not built yet" until the code draws it.
+5. **After approval and build,** take the final snapshots and post them to the
    issue with `ui:shots:issue`:
    `npm run ui:shots:issue -- <issue> --label final --route <route> --live`.
    Writes are opt-in: `--commit` commits in the planning clone, `--push`
@@ -90,4 +94,5 @@ issue and ask first; do not ship a viewer layout the operator has not seen.
 - Skip a state, or a variant the template lists as designed.
 - Put a credential or a session token in the issue, the snapshots or
   `~/.dominevo/design.json`.
-- Move the issue to "Shipped" before the final snapshots are on it.
+- Move the issue to "Shipped" before the final snapshots are on it, or while its
+  drawing is still in `design/<issue>/approved/`.
