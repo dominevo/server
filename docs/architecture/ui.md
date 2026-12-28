@@ -2182,9 +2182,13 @@ is not one of them stays until somebody changes it. The forms are in `widgets/st
 "Device" in the catalogue opens `AddDeviceDialog`, whose preview (`StylePreview.tsx`) is the widget
 itself over the real tile, `inert`, so nothing in it reaches the home. While the device is not read there
 is no style to choose and nothing to add; one that cannot be reached says so and can still be added.
-**In the control style a lock and an alarm never act on one press**: `askingFirst` (`widgets/asks-first.ts`)
-adds the question where the tile has none, because arming and locking have none in the tile. A widget
-without a style asks what the tile asks. `?dashboards=styles` of `ui:shots` draws every style at every size.
+What a device is comes from its kind (`style-subject.ts`, every kind has a place there), never from what it
+offers at the moment: one that is away, moving or finished offers nothing, and its styles and sizes stay.
+A cell that is a button never acts on a long press, which opens the card whatever the tap was set to do.
+"Create from a room" gives every device but a camera the control style.
+**A lock and an alarm never act on one press, with a style or without**: `askingFirst`
+(`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
+the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.
 **Size is the form of a device tile without a style** (planning#1675). There is no widget of its own for a large
 control: `device-tile` in one cell is an icon with one line under it (`CompactTile`, the setting
 `line` picks the value or the name, the other is read out), and from the size its device allows it
