@@ -121,6 +121,8 @@ import { ADAPTIVE_DELIVERY_CONFIG } from './adaptive-config.js'
 import type { PliReading } from '../recorded/recorded-feeder.js'
 import { RembWatch } from './climb-capacity.js'
 import { InboundStunProbe } from './inbound-stun-probe.js'
+import { guardPeer, type PeerGuard } from './peer-identity/guard-peer.js'
+import type { PeerRefusal } from './peer-identity/handshake-gate.js'
 import {
   EgressDiagnostics,
   NackResendTotals,
@@ -991,6 +993,8 @@ export class AdaptiveSession {
   private closed = false
   /** Armed by `handleOffer`; counts the peer's inbound ICE checks. */
   private inboundStun: InboundStunProbe | null = null
+  /** Set with the peer connection: who may be at its other end. */
+  private peerGuard: PeerGuard | null = null
   /** The request facts the hub injected; `null` for a mesh-originated offer. */
   private clientNetwork: WebrtcClientNetwork | null = null
   /** Every candidate the peer offered or trickled (diagnosis only). */
@@ -1774,6 +1778,7 @@ export class AdaptiveSession {
     const { werift, pcOptions } = await this.buildPcOptions()
 
     this.pc = new werift.RTCPeerConnection(pcOptions)
+    this.peerGuard = guardPeer(this.pc, (reason) => this.refusePeer(reason))
     this.wireControlChannel()
 
     // ICE state monitoring — promoted to info so the full lifecycle
@@ -2049,6 +2054,7 @@ export class AdaptiveSession {
     pcOptions.iceFilterStunResponse = this.inboundStun.filter
 
     this.pc = new werift.RTCPeerConnection(pcOptions)
+    this.peerGuard = guardPeer(this.pc, (reason) => this.refusePeer(reason))
     const pcSetupMs = Date.now() - negotiateStart
     this.wireControlChannel()
 
@@ -2474,6 +2480,16 @@ export class AdaptiveSession {
     }
   }
 
+  /** The other end is not the client of the description: it got nothing, and nothing was taken from it. */
+  private refusePeer(reason: PeerRefusal): void {
+    if (this.closed) return
+    this.logger.warn('WebRTC peer refused — closing session', {
+      tags: { deviceId: this.deviceId },
+      meta: { phase: 'session', sessionId: this.sessionId, reason },
+    })
+    void this.close()
+  }
+
   /** Add a remote (client) ICE candidate — trickle ICE client→server. */
   async addIceCandidate(candidate: unknown): Promise<void> {
     if (!this.pc) throw new Error('Call createOffer() first')
@@ -2598,6 +2614,14 @@ export class AdaptiveSession {
           iceConnectionState: this.pc?.iceConnectionState ?? 'unknown',
           ...this.inboundStun.summary(),
         },
+      })
+    }
+
+    const unsigned = this.peerGuard?.unsigned ?? 0
+    if (unsigned > 0) {
+      this.logger.info('ICE checks without our password were not answered', {
+        tags: { deviceId: this.deviceId },
+        meta: { phase: 'session', sessionId: this.sessionId, count: unsigned },
       })
     }
 

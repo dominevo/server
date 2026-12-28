@@ -5,7 +5,7 @@
  *
  * Disarm: the client's text given to the stack -> "names none" with `end-of-candidates`; `stunServer`
  * left alone, or all addresses of the host -> "only its own addresses"; no `isBusy` -> "set-ups"; no
- * `isClientOfOffer` -> "another certificate"; no open timer -> "not open in time"; no `isOurs` -> "is
+ * `guardPeer` -> "another certificate"; no open timer -> "not open in time"; no `isOurs` -> "is
  * not taken"; no `holdsTooMuch` -> "leaves parts"; no `res.once('close')` -> "the hub hangs up".
  */
 import { MEDIA_CHANNEL_OPEN_MAX_MS } from '@dominevo/types'

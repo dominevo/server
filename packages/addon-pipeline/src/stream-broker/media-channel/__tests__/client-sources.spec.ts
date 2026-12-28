@@ -1,7 +1,7 @@
 /**
  * Who is heard on the sockets of a connection (planning#1368).
  *
- * Disarm: `isSignedFor` always true -> "another password", "not signed"; no `isHomeOrMesh` -> "from the
+ * Disarm: `hasIntegrity` always true -> "another password", "not signed"; no `isHomeOrMesh` -> "from the
  * internet"; no `known` for other data -> "anything else".
  */
 import { createHmac } from 'node:crypto'

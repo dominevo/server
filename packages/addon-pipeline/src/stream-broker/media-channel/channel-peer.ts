@@ -7,18 +7,13 @@
  */
 import { MEDIA_CHANNEL_OPEN_MAX_MS, MEDIA_SUBPROTOCOL } from '@dominevo/types'
 import { SOCKET_MESSAGE_MAX_BYTES } from '../media-socket/limits.js'
+import { guardPeer } from '../webrtc/peer-identity/guard-peer.js'
 import type { WeriftDataChannel, WeriftModule } from '../webrtc/werift-types.js'
 import { type ChannelOffer, describeChannelOffer } from './channel-offer.js'
-import { isClientOfOffer } from './client-certificate.js'
 import { ClientSources } from './client-sources.js'
 import { PARTS_MAX_BYTES, PARTS_MAX_COUNT, STREAMS_MAX } from './limits.js'
 import type { ChannelEvents, ReliableChannel } from './reliable-channel.js'
-import {
-  handshakeOf,
-  type PeerInternals,
-  peerInternalsOf,
-  type SctpAssociation,
-} from './werift-internals.js'
+import { type PeerInternals, peerInternalsOf, type SctpAssociation } from './werift-internals.js'
 
 export interface AnswerChannelInput {
   readonly werift: WeriftModule
@@ -77,6 +72,7 @@ class ChannelPeer {
       iceUseIpv6: false,
       iceAdditionalHostAddresses: [...input.addresses],
     })
+    guardPeer(this.peer, () => this.close('not the client of the offer'))
     this.openTimer = setTimeout(() => this.close('not open in time'), MEDIA_CHANNEL_OPEN_MAX_MS)
     this.peer.onDataChannel.subscribe((channel) => this.offered(channel))
   }
@@ -90,7 +86,7 @@ class ChannelPeer {
     const { ice, sctp, dtls } = internals
     ice.stunServer = undefined
     sctp.advertisedRwnd = PARTS_MAX_BYTES
-    dtls.onStateChange.subscribe((state) => this.secured(state))
+    dtls.onStateChange.subscribe((state) => this.changed(state))
     dtls.dataReceiver = (data) => this.receive(sctp, data)
     const flushed = sctp.onSackReceived
     sctp.onSackReceived = async () => {
@@ -135,15 +131,8 @@ class ChannelPeer {
       .catch(() => {})
   }
 
-  /** The handshake is done, and nothing was taken from the client yet. */
-  private secured(state: string): void {
-    if (this.over || this.internals === null) return
-    if (state === 'closed' || state === 'failed') return this.close(`the connection is ${state}`)
-    if (state !== 'connected') return
-    const handshake = handshakeOf(this.internals.dtls)
-    if (handshake === null || !isClientOfOffer(handshake, this.input.offer.fingerprint)) {
-      this.close('not the client of the offer')
-    }
+  private changed(state: string): void {
+    if (state === 'closed' || state === 'failed') this.close(`the connection is ${state}`)
   }
 
   private receive(sctp: SctpAssociation, data: Buffer): void {
