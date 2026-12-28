@@ -2,7 +2,7 @@
  * Which models may answer one request of a conversation (planning#1665), before the walk picks one:
  * the one the person named, the one that looks at pictures, or the Automatic list.
  */
-import type { AiAssistDestinationMark, AiAssistLimits } from '@dominevo/types'
+import type { AiAssistDestinationMark, AiAssistLimits, AiModelRef } from '@dominevo/types'
 import type { Accepted } from './automatic.js'
 import type { ChatPictures } from './chat-body.js'
 import {
@@ -41,6 +41,7 @@ export function chatMembersFor(
   request: ChatRequest,
   pictures: ChatPictures,
   served: Served,
+  current?: AiModelRef,
 ): Offered<ChatModel> | ChatFailure {
   const models = chatModelsOf(served.models)
   const [first] = models
@@ -62,7 +63,11 @@ export function chatMembersFor(
     return { members: named === undefined ? models : [named], accepted, images: null }
   }
   // One that was named and cannot look leaves the picture to the one the offer says looks at them.
-  const looking = named !== undefined && seesPictures(named) ? named : picturesModelOf(models)
+  // An answer under way stays with the model it began on: its account may rest since, and the offer
+  // names another one now, which the person was not asked about.
+  const under = models.find((model) => model.ref === current && seesPictures(model))
+  const looking =
+    named !== undefined && seesPictures(named) ? named : (under ?? picturesModelOf(models))
   if (looking === null) return { status: 'images-not-supported' }
   return (
     picturesRefused(pictures, limits) ?? {

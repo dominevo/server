@@ -25,6 +25,8 @@ export interface LiveRun {
   attempt: Attempt
   /** The person has read a word, or was asked about a change: nobody else answers from here. */
   settled: boolean
+  /** The destination online it was sent to first: a yes that named none covers no other. */
+  onlineAsked: string | null
 }
 
 export function newAttempt(): Attempt {

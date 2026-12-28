@@ -1,14 +1,15 @@
 /**
  * The accounts behind the providers (planning#1665): what an administrator said of each one, and how
  * its quota stands. A provider is an account (its type, its key), so profiles that use the same one
- * share its count. Only a service online is an account: a machine of the house has no quota and
- * uses nothing of what it is sent.
+ * share its count. Only what goes online is an account's: a machine of the house has no quota and
+ * uses nothing of what it is sent, unless it only forwards a model of a service online.
  */
 import type { AccountQuota, AccountQuotaState, LlmProfile } from '@dominevo/types'
 import type { AccountState, AccountStates } from './assist/served.js'
-import { isOnlineProvider, reachOfProfile } from './assist/reach.js'
+import { hasAccountOnline, reachOfProfile } from './assist/reach.js'
 import type { LlmClient } from './client/llm-client.js'
 import type { ModelMeter } from './client/metered-model.js'
+import type { ProfileStore } from './profile-store.js'
 import type { AccountTerms, ProviderRecord, ProviderStore } from './provider-store.js'
 import { hasDeclaredLimit, type QuotaBook } from './quota/quota-book.js'
 
@@ -35,6 +36,7 @@ export interface ProviderAccount {
 
 export interface ProviderAccountsDeps {
   readonly providers: Pick<ProviderStore, 'termsOf'>
+  readonly profiles: Pick<ProfileStore, 'modelsOf'>
   readonly book: QuotaBook
 }
 
@@ -62,7 +64,7 @@ export class ProviderAccounts implements AccountStates {
 
   /** For the administrator's list. A count that cannot be read is told as unknown, never as zero. */
   async shown(provider: ProviderRecord): Promise<ProviderAccount> {
-    if (!isOnlineProvider(provider)) {
+    if (!hasAccountOnline(provider, await this.deps.profiles.modelsOf(provider.id))) {
       return { online: false, usesYourData: false, quota: null, quotaState: null }
     }
     const quotaState = await this.deps.book

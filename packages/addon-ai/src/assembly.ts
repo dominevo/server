@@ -118,12 +118,14 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   // Before anything serves a provider: a header value an older version stored in plain text.
   await store.providers.sealPlainHeaders()
   await store.relinkOrphans()
-  await migrateToAbilities({ records, logger: deps.logger.child('llm-abilities') })
+  const catalog = LLM_MODEL_CATALOG.map((m) => m.meta)
+  await migrateToAbilities({ records, logger: deps.logger.child('llm-abilities'), catalog })
 
   // Everything the hub sends to a service online is counted, whoever asked for it. What a node runs
   // for itself is no account's.
   const accounts = new ProviderAccounts({
     providers: store.providers,
+    profiles: store,
     book: new QuotaBook({
       kind: records.kind(aiRecordKinds['account-quotas']),
       logger: deps.logger.child('account-quotas'),
@@ -167,7 +169,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     ...(runtimeClient !== undefined ? { runtime: runtimeClient } : {}),
     ...(appleNodes !== undefined ? { appleNodes } : {}),
     ...(deps.distributeModel !== undefined ? { distributeModel: deps.distributeModel } : {}),
-    catalog: LLM_MODEL_CATALOG.map((m) => m.meta),
+    catalog,
     logger: deps.logger.child('llm'),
   })
   registrations.push({ capability: llmCapability, provider: llmProvider })

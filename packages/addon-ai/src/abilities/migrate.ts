@@ -20,15 +20,14 @@ import { StoredAssistPolicySchema } from '../assist/cloud-consent.js'
 import { refOf } from '../assist/model-ids.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { readAllRows } from '../record-pages.js'
+import { type PicturesCatalog, serverMaySayPictures, tableSaysPictures } from './pictures-table.js'
 
 const POLICY_ROW_ID = 'policy'
 
-const on = (ability: AiAbilityState['ability']): AiAbilityState => ({
-  ability,
-  origin: 'table',
-  on: true,
-  test: null,
-})
+const stateOf = (
+  ability: AiAbilityState['ability'],
+  over: Partial<Pick<AiAbilityState, 'origin' | 'on'>> = {},
+): AiAbilityState => ({ ability, origin: 'table', on: true, test: null, ...over })
 
 /** A profile row that still says whether it sees pictures with a switch. */
 const OldProfileSchema = z.object({ supportsVision: z.boolean() })
@@ -54,19 +53,53 @@ function consentsOf({
 export interface MigrationDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
   readonly logger: IScopedLogger
+  /** The models a node of the house runs. */
+  readonly catalog: PicturesCatalog
 }
 
-async function migrateProfiles({ records, logger }: MigrationDeps): Promise<void> {
+/**
+ * What the picture switch of before becomes. One that was OFF where somebody would say the model
+ * sees pictures is kept as off: with no entry the next save would switch it on. Where nobody says
+ * so it is no entry, as for any model nobody knows.
+ */
+function picturesOf(
+  supportsVision: boolean,
+  model: string,
+  providerType: string | null,
+  catalog: PicturesCatalog,
+): AiAbilityState[] {
+  if (supportsVision) return [stateOf('pictures')]
+  if (providerType === null) return []
+  const table = tableSaysPictures(providerType, model, catalog)
+  if (table === true) return [stateOf('pictures', { on: false })]
+  // Its server is not asked here, and may still say so later: also over a table that says no.
+  return serverMaySayPictures(providerType)
+    ? [stateOf('pictures', { origin: 'server', on: false })]
+    : []
+}
+
+async function migrateProfiles({ records, logger, catalog }: MigrationDeps): Promise<void> {
   const kind = records.kind(aiRecordKinds['llm-profiles'])
+  const providers = records.kind(aiRecordKinds['llm-providers'])
   for (const row of await readAllRows(kind)) {
     const old = OldProfileSchema.safeParse(row.data)
     if (!old.success) continue
-    const { supportsVision, ...data }: typeof row.data & { supportsVision?: unknown } = row.data
-    const abilities = supportsVision === true ? [on('chat'), on('pictures')] : [on('chat')]
+    const { supportsVision: _switch, ...data }: typeof row.data & { supportsVision?: unknown } =
+      row.data
+    const { providerId, model } = row.data
+    const provider = providerId === undefined ? null : await providers.get(providerId)
+    const type = provider?.data.providerType ?? null
+    const abilities = [
+      stateOf('chat'),
+      ...picturesOf(old.data.supportsVision, model, type, catalog),
+    ]
     await kind.put({ id: row.id, data: { ...data, abilities } }, { ifRev: row.rev })
     logger.info('an LLM profile now carries its abilities', {
       tags: { profileId: row.id },
-      meta: { profileId: row.id, abilities: abilities.map(({ ability }) => ability).join(' ') },
+      meta: {
+        profileId: row.id,
+        abilities: abilities.map(({ ability, on }) => (on ? ability : `${ability}:off`)).join(' '),
+      },
     })
   }
 }

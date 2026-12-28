@@ -134,6 +134,18 @@ export function isOnlineProvider(
   return baseUrl === null || !isLocalBaseUrl(baseUrl)
 }
 
+/**
+ * Whether a provider has an account online: it is one, or it is a server at home and one of the
+ * `models` it is used for is only forwarded. What that model is sent leaves the house.
+ */
+export function hasAccountOnline(
+  provider: Pick<LlmProfile, 'providerConfig'> & { readonly providerType: string },
+  models: readonly string[],
+): boolean {
+  if (isOnlineProvider(provider)) return true
+  return providerTypeOf(provider.providerType)?.wire !== 'node' && models.some(isForwardedModel)
+}
+
 /** The reach of a profile; `null` (no profile, or its provider is gone) is `hub-cloud`. */
 export function reachOfProfile(profile: LlmProfile | null): AiAssistReach {
   if (profile === null) return 'hub-cloud'

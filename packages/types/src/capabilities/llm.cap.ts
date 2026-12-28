@@ -321,17 +321,20 @@ export const LlmProviderSchema = z.object({
   providerConfig: LlmProviderConfigSchema,
   hasKey: z.boolean(),
   keyLocked: z.string().optional(),
-  /** What it is sent leaves the house: a vendor's service, or an address outside it. */
+  /**
+   * It has an account online: a vendor's service, an address outside the house, or a server at home
+   * that a profile uses for a model it only forwards.
+   */
   online: z.boolean(),
   /**
    * The provider may use what it is sent for ends of its own, by an administrator's word. People are
-   * shown it, and are asked again when it changes. Always `false` for one at home.
+   * shown it, and are asked again when it changes. Always `false` when it is not `online`.
    */
   usesYourData: z.boolean(),
-  /** What an administrator declared of the account; `null` = nothing, and always for one at home. */
+  /** What an administrator declared of the account; `null` = nothing, and always when it is not `online`. */
   quota: AccountQuotaSchema.nullable(),
   /**
-   * What the account used and whether it rests. `null` = nothing to count (at home), or the count
+   * What the account used and whether it rests. `null` = nothing to count (not `online`), or the count
    * cannot be read now, which is never "nothing used".
    */
   quotaState: AccountQuotaStateSchema.nullable(),
@@ -352,9 +355,9 @@ export const LlmSaveProviderInputSchema = z.object({
   providerType: LlmProfileKindSchema,
   name: z.string().min(1),
   providerConfig: LlmProviderConfigSchema.default({}),
-  /** Absent keeps what is stored. Refused as `true` for a provider at home. */
+  /** Absent keeps what is stored. Refused as `true` for one that is not `online`. */
   usesYourData: z.boolean().optional(),
-  /** Absent keeps what is stored, `null` clears it. Refused for a provider at home. */
+  /** Absent keeps what is stored, `null` clears it. Refused for one that is not `online`. */
   quota: AccountQuotaSchema.nullable().optional(),
 })
 export type LlmSaveProviderInput = z.infer<typeof LlmSaveProviderInputSchema>
@@ -484,7 +487,9 @@ export type LlmDeclareAbilityResult = z.infer<typeof LlmDeclareAbilityResultSche
 /**
  * A refusal says nothing of the model and leaves the ability as it was. `confirm-needed`: the model
  * is online and the administrator did not say that this test may ask it. `busy`: a test of this
- * model is running, or its account takes no more requests now.
+ * model is running, or its account takes no more requests now. From `unreachable` on the model was
+ * asked and gave no answer to judge: `model-refused` in its own words, `not-supported` = its service
+ * turned the question away as it stood, `no-answer` = nothing, or cut before it came to the point.
  */
 export const LlmRunAbilityTestResultSchema = z.discriminatedUnion('status', [
   z.object({
@@ -501,6 +506,12 @@ export const LlmRunAbilityTestResultSchema = z.discriminatedUnion('status', [
       'secret-unavailable',
       'model-changed',
       'node-reports-it',
+      'unreachable',
+      'timeout',
+      'model-refused',
+      'not-supported',
+      'no-answer',
+      'error',
     ]),
   }),
 ])

@@ -390,11 +390,6 @@ function readServices(value: unknown): readonly HomeDestination[] | null {
   return services.length === 0 ? null : services
 }
 
-/** Every service online the chat may go to, from what the hub offers; `null` when it does not say. */
-export function readOffered(value: unknown): readonly HomeDestination[] | null {
-  return readServices(field(field(value, 'chat'), 'text'))
-}
-
 /** `null`: no service online answers, or the hub does not say it in a way this build reads. */
 export function readConsent(value: unknown): HomeConsent | null {
   const at = field(value, 'destination')

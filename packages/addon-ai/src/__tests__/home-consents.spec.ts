@@ -43,16 +43,16 @@ describe('the yes for what is read in the home', () => {
   it('stands for the destinations it was given for, and for that person', () => {
     const home = new HomeConsents()
     expect(told(home, [HOME, A, B])).toEqual(['allowed', 'ask', 'ask'])
-    home.answer('ann', { destinations: [mark('a')], answer: 'allow' })
+    home.allow('ann', [mark('a')])
     expect(told(home, [HOME, A, B])).toEqual(['allowed', 'allowed', 'ask'])
-    home.answer('ann', { destinations: [mark('b')], answer: 'allow' })
+    home.allow('ann', [mark('b')])
     expect(told(home, [A, B])).toEqual(['allowed', 'allowed'])
     expect(told(home, [A], 'bob')).toEqual(['ask'])
   })
 
   it('is asked again when the provider may use what it is sent since then', () => {
     const home = new HomeConsents()
-    home.answer('ann', { destinations: [mark('a')], answer: 'allow' })
+    home.allow('ann', [mark('a')])
     const marked = online('a', true)
     const word = home.forRun('ann', [marked])(marked)
     expect(word).toMatchObject({
@@ -62,22 +62,25 @@ describe('the yes for what is read in the home', () => {
         destinations: [{ destinationId: 'a', usesYourData: true, isNew: true }],
       },
     })
-    home.answer('ann', { destinations: [mark('a', true)], answer: 'allow' })
+    home.allow('ann', [mark('a', true)])
     expect(told(home, [marked])).toEqual(['allowed'])
   })
 
   it('a no is for one question, about the models of that question', () => {
     const home = new HomeConsents()
-    home.answer('ann', { destinations: [mark('a'), mark('b')], answer: 'not-this-time' })
+    home.notThisTime('ann', [mark('a'), mark('b')])
     expect(told(home, [A])).toEqual(['declined'])
     expect(told(home, [A, B])).toEqual(['ask', 'declined'])
     expect(told(home, [B])).toEqual(['ask'])
   })
 
-  it('taken back for one, it still stands for the other', () => {
+  it('taken back, none of the person stands, and those of others do', () => {
     const home = new HomeConsents()
-    home.answer('ann', { destinations: [mark('a'), mark('b')], answer: 'allow' })
-    home.answer('ann', { destinations: [mark('a')], answer: 'ask-again' })
-    expect(told(home, [A, B])).toEqual(['ask', 'allowed'])
+    for (const who of ['ann', 'bob']) {
+      home.allow(who, [mark('a'), mark('b')])
+    }
+    home.takeBackAll('ann')
+    expect(told(home, [A, B])).toEqual(['ask', 'ask'])
+    expect(told(home, [A, B], 'bob')).toEqual(['allowed', 'allowed'])
   })
 })

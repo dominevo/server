@@ -77,14 +77,8 @@ describe('what the app keeps', () => {
     expect(pictures).toMatch(/hub\.query\(\s*'snapshot',\s*'getSnapshotLinks',/)
     const source = readFileSync(`${DIR}/use-home-reader.ts`, 'utf8')
     const calls = [...source.matchAll(/hub\.\w+\(\s*\w+,\s*'(\w+)'/g)].map(([, method]) => method)
-    expect(calls).toEqual([
-      'answerHomeConsent',
-      'getChatLooks',
-      'getHomeConsent',
-      'answer',
-      'getAvailability',
-    ])
-    expect(source.match(/hub\./g)).toHaveLength(5)
+    expect(calls).toEqual(['answerHomeConsent', 'getChatLooks', 'getHomeConsent', 'answer'])
+    expect(source.match(/hub\./g)).toHaveLength(4)
     expect(source).toContain("const CAP = 'aiAssist'")
     expect(source).toContain("const CHANGE_CAP = 'homeChange'")
     const switches = readFileSync(`${DIR}/use-home-switches.ts`, 'utf8')

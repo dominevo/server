@@ -20,17 +20,19 @@ export function isChoiceAbility(word: AiAbilityWord): word is AiChoiceAbility {
   return AI_CHOICE_ABILITIES.some((ability) => ability === word)
 }
 
-/** What a person reads: a model that is not offered any more is Automatic. */
+/**
+ * What a person reads: what they picked, also when it is not offered now. Another model answers only
+ * when they choose it, so one that is gone is said and never replaced.
+ */
 export function choicesFor(stored: StoredChoices, offered: ReadonlySet<string>): AiAssistChoices {
-  const of = (ability: AiChoiceAbility): AiAssistChoice => {
-    const choice = stored.choices[ability] ?? 'auto'
-    return offered.has(choice) ? choice : 'auto'
-  }
+  const of = (ability: AiChoiceAbility): AiAssistChoice => stored.choices[ability] ?? 'auto'
+  const isGone = (choice: AiAssistChoice): boolean => choice !== 'auto' && !offered.has(choice)
   return {
     chat: of('chat'),
     talk: of('talk'),
     read: of('read'),
     'make-pictures': of('make-pictures'),
+    notAvailable: AI_CHOICE_ABILITIES.filter((ability) => isGone(of(ability))),
     ownFirst: stored.ownFirst,
   }
 }

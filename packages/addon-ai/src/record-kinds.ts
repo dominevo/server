@@ -193,7 +193,7 @@ export const aiRecordKinds = defineRecordKinds({
     device: 'none',
     at: 'none',
     retention: {
-      none: 'one small row per person who ever picked something, bounded by the people of the hub; nothing tells this addon that a person was removed, so their row stays, and nobody reads it',
+      none: 'one small row per person who picked something',
     },
   },
   'account-quotas': {

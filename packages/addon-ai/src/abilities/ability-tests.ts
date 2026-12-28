@@ -9,6 +9,7 @@ import type {
   LlmErrorCode,
   LlmImage,
   LlmProfile,
+  LlmRunAbilityTestResult,
 } from '@dominevo/types'
 import type { SpentTokens } from '../assist/bounds.js'
 import { PICTURE_OF_A_SEVEN } from './fixtures/picture-of-a-seven.js'
@@ -51,36 +52,51 @@ const FLOWS: Readonly<Record<AiProfileAbility, Flow>> = {
 
 /** What asking came to. */
 export type AbilityAnswer = { readonly tokens: SpentTokens } & (
-  | { readonly ok: true; readonly text: string }
+  | { readonly ok: true; readonly text: string; readonly truncated: boolean }
   | { readonly ok: false; readonly code: LlmErrorCode }
 )
 
 export type AskModel = (profile: LlmProfile, question: AbilityQuestion) => Promise<AbilityAnswer>
 
-function reasonOf(code: LlmErrorCode): NonNullable<AiAbilityTest['reason']> {
-  if (code === 'timeout') return 'timeout'
-  if (code === 'refusal') return 'refused'
-  if (code === 'unavailable') return 'unreachable'
-  // The service knew the model and turned the question away as it stood.
-  return code === 'bad-request' ? 'not-supported' : 'error'
+/** Why a test has no result: the model gave no answer, which says nothing about the ability. */
+export type NoAnswer = Extract<LlmRunAbilityTestResult, { status: 'refused' }>
+
+function noAnswer(code: LlmErrorCode): NoAnswer {
+  const reasonOf = (): NoAnswer['reason'] => {
+    switch (code) {
+      case 'rate-limited':
+        return 'busy'
+      case 'timeout':
+        return 'timeout'
+      case 'refusal':
+        return 'model-refused'
+      case 'unavailable':
+        return 'unreachable'
+      case 'bad-request':
+        return 'not-supported'
+      default:
+        return 'error'
+    }
+  }
+  return { status: 'refused', reason: reasonOf() }
 }
 
-/** `null` = the service took no more requests, which says nothing about the ability. */
+/** Only an answer that is wrong is a failure. */
 export async function testAbility(
   profile: LlmProfile,
   ability: AiProfileAbility,
   ask: AskModel,
   now: () => number,
-): Promise<AiAbilityTest | null> {
+): Promise<AiAbilityTest | NoAnswer> {
   const flow = FLOWS[ability]
   const at = now()
   const answer = await ask(profile, flow.question)
   const ran = { at, ms: Math.max(0, now() - at), model: profile.model }
-  if (answer.ok) {
-    return flow.passes(answer.text)
-      ? { outcome: 'passed', ...ran }
-      : { outcome: 'failed', ...ran, reason: 'wrong-answer' }
+  if (!answer.ok) return noAnswer(answer.code)
+  if (flow.passes(answer.text)) return { outcome: 'passed', ...ran }
+  // It said nothing, or was cut before it came to the point: that is no wrong answer.
+  if (answer.truncated || answer.text.trim() === '') {
+    return { status: 'refused', reason: 'no-answer' }
   }
-  if (answer.code === 'rate-limited') return null
-  return { outcome: 'failed', ...ran, reason: reasonOf(answer.code) }
+  return { outcome: 'failed', ...ran, reason: 'wrong-answer' }
 }

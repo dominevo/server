@@ -318,10 +318,7 @@ describe('the data of the home and a service online', () => {
     expect(host.hub.filter(({ call }) => call === 'aiAssist.answerHomeConsent')).toEqual([
       {
         call: 'aiAssist.answerHomeConsent',
-        input: {
-          destinations: [{ destinationId: 'd1', usesYourData: false }],
-          answer: 'ask-again',
-        },
+        input: { destinations: [], answer: 'ask-again' },
       },
     ])
     expect(view.queryByTestId('chat-who-sheet')).toBeNull()

@@ -116,7 +116,14 @@ function recordingProvider(seen: Seen[]): IAiAssistProvider {
     },
     getChoices: async (input) => {
       seen.push({ method: 'getChoices', input })
-      return { chat: 'auto', talk: 'auto', read: 'auto', 'make-pictures': 'auto', ownFirst: true }
+      return {
+        chat: 'auto',
+        talk: 'auto',
+        read: 'auto',
+        'make-pictures': 'auto',
+        notAvailable: [],
+        ownFirst: true,
+      }
     },
     setChoice: async (input) => {
       seen.push({ method: 'setChoice', input })
@@ -243,6 +250,20 @@ describe('ai-assist: what the router hands the provider', () => {
       for (const call of seen) expect(callerOf([call])?.userId).toBe('user-user')
       for (const call of seen) expect(callerOf([call])?.isAdmin).toBe(false)
     }
+  })
+
+  it('all yeses are taken back without a name, and nothing else is said without one', async () => {
+    const heard = async (answer: string): Promise<boolean> => {
+      const seen: Seen[] = []
+      const router = buildCapRouterForTest('ai-assist', () => recordingProvider(seen))
+      const input = { destinations: [], answer }
+      const outcome = await invokeProcedure(router, 'answerHomeConsent', makeCtx('user'), input)
+      expect(seen).toHaveLength(outcome.ok ? 1 : 0)
+      return outcome.ok
+    }
+    expect(await heard('ask-again')).toBe(true)
+    expect(await heard('allow')).toBe(false)
+    expect(await heard('not-this-time')).toBe(false)
   })
 
   it('no anonymous call reaches the provider', async () => {

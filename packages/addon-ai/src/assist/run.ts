@@ -16,6 +16,7 @@ import {
   type AiAssistHomeConsent,
   type AiAssistHomeConsentAnswer,
   type AiAssistHomeLeftOut,
+  type AiAssistModelName,
   type AiAssistTranslateInput,
   type AiAssistTranslateResult,
   type CapCaller,
@@ -177,6 +178,7 @@ export class AssistRunner {
           return {
             status: 'done',
             reach: model.reach,
+            model: nameOf(model),
             result: { kind: 'text', text, truncated: answer.truncated || text !== answer.text },
           }
         }
@@ -191,10 +193,15 @@ export class AssistRunner {
               ? { value: checked.value, reason: null }
               : { value: null, reason: { violation: checked.violation, path: checked.path } }
           },
-          () => this.gates.stillServed(frame, choose, model),
+          () => this.gates.stillServed(frame, choose, model, run),
         )
         if ('status' in value) return value
-        return { status: 'done', reach: model.reach, result: { kind: 'value', value: value.value } }
+        return {
+          status: 'done',
+          reach: model.reach,
+          model: nameOf(model),
+          result: { kind: 'value', value: value.value },
+        }
       },
     )
   }
@@ -236,13 +243,19 @@ export class AssistRunner {
           prompt,
           maxTokens,
           (text) => parseTranslations(text, input.texts.length),
-          () => this.gates.stillServed(frame, choose, model),
+          () => this.gates.stillServed(frame, choose, model, run),
         )
         if ('status' in value) return value
         if (charsOf(value.value) > limits.maxOutputChars) {
           return { status: 'too-long', limits }
         }
-        return { status: 'done', reach: model.reach, texts: [...value.value], engine: 'model' }
+        return {
+          status: 'done',
+          reach: model.reach,
+          model: nameOf(model),
+          texts: [...value.value],
+          engine: 'model',
+        }
       },
     )
   }
@@ -270,8 +283,8 @@ export class AssistRunner {
       requestedOutputChars: request.maxOutputChars ?? null,
       pictures: pictures.size,
     }
-    const choose: Choose<ChatModel, ChatFailure> = (served) =>
-      chatMembersFor(request, pictures, served)
+    const choose: Choose<ChatModel, ChatFailure> = (served, current) =>
+      chatMembersFor(request, pictures, served, current)
     /** Once for the run, whichever of its models answers. */
     let begun: ChatBegun | null = null
     const begin = (members: readonly ChatModel[]): ChatBegun => {
@@ -303,8 +316,7 @@ export class AssistRunner {
       }
       if (outcome.status !== 'done') return outcome
       if (outcome.homeLeftOut !== undefined) seen.leftOut(outcome.homeLeftOut)
-      const { id, label } = turn.model
-      return { ...outcome, reach: turn.model.reach, model: { id, label } }
+      return { ...outcome, reach: turn.model.reach, model: nameOf(turn.model) }
     })
   }
 
@@ -363,7 +375,7 @@ export class AssistRunner {
       resend: async () => {
         const over = this.gates.dayIsOver(userId, turn, run)
         if (over !== null) return over
-        const still = await this.gates.stillServed(frame, choose, model)
+        const still = await this.gates.stillServed(frame, choose, model, run)
         if ('status' in still) return still
         const { profile } = still
         if (home.kind !== 'allowed' || this.homeConsents.stands(userId, still)) {
@@ -404,13 +416,18 @@ export class AssistRunner {
   }
 
   /**
-   * A person's own word on sending what is read in the home to models online. Only the online
-   * destinations they are offered now are heard: a model at home needs no word. Throws when those cannot be read.
+   * A person's own word on sending what is read in the home to models online. What is taken back is
+   * heard for every destination, offered now or not, and before anything is read. The rest is heard
+   * only for the online destinations they are offered now: a model at home needs no word. Throws when
+   * those cannot be read.
    */
   async answerHomeConsent(
     input: AiAssistHomeConsentAnswer & { readonly caller: CapCaller },
   ): Promise<void> {
     if (!isPersonHere(input.caller)) return
+    const { userId } = input.caller
+    if (input.answer === 'ask-again') return this.homeConsents.takeBackAll(userId)
+    if (input.answer === 'not-this-time') this.homeConsents.withdraw(userId, input.destinations)
     const { models } = await resolveServed(this.deps)
     const offered = new Set(
       chatModelsOf(models).flatMap(({ reach, candidate }) =>
@@ -425,7 +442,8 @@ export class AssistRunner {
           usesYourData,
         }),
       )
-    this.homeConsents.answer(input.caller.userId, { destinations, answer: input.answer })
+    if (input.answer === 'allow') this.homeConsents.allow(userId, destinations)
+    else this.homeConsents.notThisTime(userId, destinations)
   }
 
   /** One destination of this person's chats, and whether their yes for it stands. Throws when unread. */
@@ -549,6 +567,11 @@ function automaticFor(
     accepted: { reach: input.acceptedReach, pairs: input.accepted ?? null },
     images: null,
   })
+}
+
+/** Who answered, as a person is told. */
+function nameOf({ id, label }: ServedModel): AiAssistModelName {
+  return { id, label }
 }
 
 /** What the administrator lets a model do in the home. */

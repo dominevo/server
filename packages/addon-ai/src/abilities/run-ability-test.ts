@@ -102,7 +102,7 @@ export class AbilityTests {
   ): Promise<LlmRunAbilityTestResult> {
     const ask = (asked: LlmProfile, question: AbilityQuestion) => this.ask(asked, question)
     const test = await testAbility(profile, ability, ask, this.deps.now)
-    if (test === null) return { status: 'refused', reason: 'busy' }
+    if ('status' in test) return test
     const now = await this.deps.store.getById(profile.id)
     if (now === null) return { status: 'refused', reason: 'profile-missing' }
     // The administrator chose another model meanwhile: this says nothing of that one.
@@ -167,8 +167,8 @@ export class AbilityTests {
       AbortSignal.timeout(profile.timeoutMs),
     )
     if (end.kind === 'done') {
-      const { inputTokens, outputTokens } = end
-      return { ok: true, text, tokens: { inputTokens, outputTokens } }
+      const { inputTokens, outputTokens, truncated } = end
+      return { ok: true, text, truncated, tokens: { inputTokens, outputTokens } }
     }
     if (end.kind !== 'unsupported') return { ok: false, code: codeOf(end), tokens: NOTHING_SPENT }
     const result = await this.deps.generate(profile, question)
@@ -176,6 +176,7 @@ export class AbilityTests {
       ? {
           ok: true,
           text: result.text,
+          truncated: result.truncated,
           tokens: {
             inputTokens: result.usage.inputTokens,
             outputTokens: result.usage.outputTokens,

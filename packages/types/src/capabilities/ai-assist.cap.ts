@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AiAbilityWordSchema, AiModelRefSchema } from './ai-abilities.js'
+import { AI_CHOICE_ABILITIES, AiAbilityWordSchema, AiModelRefSchema } from './ai-abilities.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import { AiJsonValueSchema, AiSchema } from './ai-assist-schema.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
@@ -182,8 +182,9 @@ const RunBaseShape = {
   /** The reach the person accepted. `hub-cloud` also accepts `hub-local`. */
   acceptedReach: AiAssistReachSchema,
   /**
-   * The online destinations they said yes to. Absent = whoever is online under `hub-cloud`, except
-   * a provider that may use what it is sent: that one is only ever accepted by name.
+   * The online destinations they said yes to. Absent = one destination under `hub-cloud`: the first
+   * online of the list, and no other when it rests. Never a provider that may use what it is sent:
+   * that one is only ever accepted by name.
    */
   accepted: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS).optional(),
   /** The app that asked. A claim written to the usage row; no gate reads it. */
@@ -276,9 +277,18 @@ const FAILURE_MEMBERS = [
 export const AiAssistFailureSchema = z.discriminatedUnion('status', [...FAILURE_MEMBERS])
 export type AiAssistFailure = z.infer<typeof AiAssistFailureSchema>
 
+/** The model that answered, as a person is told of it. */
+export const AiAssistModelNameSchema = z.object({
+  id: AiAssistModelIdSchema,
+  label: z.string().min(1).max(60),
+})
+export type AiAssistModelName = z.infer<typeof AiAssistModelNameSchema>
+
 export const AiAssistGenerateDoneSchema = z.object({
   status: z.literal('done'),
   reach: AiAssistReachSchema,
+  /** Who answered. Absent = a hub from before it was told. */
+  model: AiAssistModelNameSchema.optional(),
   result: z.discriminatedUnion('kind', [
     /** `truncated`: the answer was cut, by the model's own bound or at `maxOutputChars`. */
     z.object({ kind: z.literal('text'), text: z.string(), truncated: z.boolean() }),
@@ -297,6 +307,8 @@ export type AiAssistGenerateResult = z.infer<typeof AiAssistGenerateResultSchema
 export const AiAssistTranslateDoneSchema = z.object({
   status: z.literal('done'),
   reach: AiAssistReachSchema,
+  /** Who answered. Absent = a hub from before it was told. */
+  model: AiAssistModelNameSchema.optional(),
   /** Same count and order as the input. All or nothing. */
   texts: z.array(z.string()),
   /** What translated: a general model, not a dedicated translator. */
@@ -517,17 +529,23 @@ export const AiAssistHomeConsentAnswerSchema = z
   .object({
     /**
      * The online destinations they were shown, with their marks. A yes for one is no yes for another.
-     * A model at home needs none and is never what the question is about.
+     * A model at home needs none and is never what the question is about. `ask-again` needs none
+     * named: it is about every yes of the person.
      */
-    destinations: z.array(AiAssistDestinationMarkSchema).min(1).max(AI_ASSIST_MAX_DESTINATIONS),
+    destinations: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS),
     /**
      * `allow` stands until it is taken back, the hub restarts or the destination moves.
      * `not-this-time`: the next run is without the home, and the one after asks again.
-     * `ask-again` takes back what was said: the next run that needs it asks.
+     * `ask-again` takes back all the person said, also for a destination that is not offered now:
+     * the next run that needs a yes asks.
      */
     answer: z.enum(['allow', 'not-this-time', 'ask-again']),
   })
   .strict()
+  .refine(({ destinations, answer }) => answer === 'ask-again' || destinations.length > 0, {
+    message: 'name the destinations this answer is about',
+    path: ['destinations'],
+  })
 export type AiAssistHomeConsentAnswer = z.infer<typeof AiAssistHomeConsentAnswerSchema>
 
 /** One destination of the caller's chats, and whether what is read in the home may go there. */
@@ -543,15 +561,18 @@ export const AiAssistChoiceSchema = z.union([z.literal('auto'), AiAssistModelIdS
 export type AiAssistChoice = z.infer<typeof AiAssistChoiceSchema>
 
 /**
- * The person's own choices, for the abilities the hub knows. A model that is no longer offered reads
- * as `auto`. The app sends the one it follows with each request: a request without a model is
- * Automatic.
+ * The person's own choices, for the abilities the hub knows, as they picked them. A model that is not
+ * offered now is still their choice, and named in `notAvailable`: the app says so and lets them
+ * choose again. The app sends the one it follows with each request: a request without a model is
+ * Automatic, and one that names a model not offered is refused (`model-not-available`).
  */
 export const AiAssistChoicesSchema = z.object({
   chat: AiAssistChoiceSchema,
   talk: AiAssistChoiceSchema,
   read: AiAssistChoiceSchema,
   'make-pictures': AiAssistChoiceSchema,
+  /** The abilities whose chosen model is not offered now: gone, or switched off. `auto` never is. */
+  notAvailable: z.array(z.enum(AI_CHOICE_ABILITIES)),
   /** Accounts of their own come before the administrator's list; `false` = not in Automatic. */
   ownFirst: z.boolean(),
 })

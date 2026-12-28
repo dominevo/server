@@ -8,6 +8,7 @@ const NOTHING: AiAssistChoices = {
   talk: 'auto',
   read: 'auto',
   'make-pictures': 'auto',
+  notAvailable: [],
   ownFirst: true,
 }
 const REFUSED = { status: 'refused', reason: 'model-not-available' }
@@ -41,7 +42,7 @@ describe('the choices of a person', () => {
     expect(await choicesOf(w)).toMatchObject({ chat: model, ownFirst: false })
   })
 
-  it('a model that is not offered cannot be picked, and one that is gone reads as Automatic', async () => {
+  it('a model that is not offered cannot be picked, and one that is gone stays what they chose, marked', async () => {
     const w = await makeAssistWorld()
     const model = await idOf(w)
     const pick = (ability: string, choice: string) =>
@@ -52,9 +53,13 @@ describe('the choices of a person', () => {
     expect(await pick('talk', 'auto')).toEqual({ status: 'saved' })
     await pick('chat', model)
     await w.putProfile({ id: 'p', enabled: false })
-    expect(await choicesOf(w)).toEqual(NOTHING)
+    expect(await choicesOf(w)).toEqual({ ...NOTHING, chat: model, notAvailable: ['chat'] })
     await w.putProfile({ id: 'p' })
-    expect(await choicesOf(w)).toMatchObject({ chat: model })
+    expect(await choicesOf(w)).toEqual({ ...NOTHING, chat: model })
+    await w.store.delete('p')
+    expect(await choicesOf(w)).toEqual({ ...NOTHING, chat: model, notAvailable: ['chat'] })
+    expect(await pick('chat', 'auto')).toEqual({ status: 'saved' })
+    expect(await choicesOf(w)).toEqual(NOTHING)
   })
 
   it('a word this build does not know is refused, and one that is stored is kept and ignored', async () => {

@@ -79,6 +79,8 @@ const REFINED: ReadonlySet<string> = new Set([
   // The grid preset id is a `grp_` pattern; an empty string does not pass it.
   'device-tiles.getGridPreset',
   'device-tiles.deleteGridPreset',
+  // Only `ask-again` may name no destination (a refine); the seed names none for another answer.
+  'ai-assist.answerHomeConsent',
   // Exactly one of groupId / magicCode names the group (a refine); the seed names neither.
   'notification-groups.post',
   // At least one device to link or to unlink (a refine); the seed names none.

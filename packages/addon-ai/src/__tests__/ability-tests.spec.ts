@@ -21,11 +21,15 @@ import { QUIET_WATCH } from './support/quiet-watch.js'
 const HOME = 'http://box.lan:1234/v1'
 const ONLINE = 'https://api.example.com/v1'
 
-type Reply = string | { readonly code: LlmErrorCode }
+interface Said {
+  readonly text: string
+  readonly truncated: boolean
+}
+type Reply = string | Said | { readonly code: LlmErrorCode }
 
-async function* chunksOf(text: string): AsyncIterable<StreamChunk> {
+async function* chunksOf({ text, truncated }: Said): AsyncIterable<StreamChunk> {
   yield { kind: 'token', text }
-  yield { kind: 'end', inputTokens: 9, outputTokens: 2, truncated: false }
+  yield { kind: 'end', inputTokens: 9, outputTokens: 2, truncated }
 }
 
 async function setup(reply: Reply | (() => Promise<Reply>), baseUrl = HOME) {
@@ -43,9 +47,11 @@ async function setup(reply: Reply | (() => Promise<Reply>), baseUrl = HOME) {
     openStream: async (request) => {
       asked.push(request)
       const said = typeof reply === 'function' ? await reply() : reply
-      return typeof said === 'string'
-        ? { kind: 'open', chunks: chunksOf(said) }
-        : { kind: 'provider-error', code: said.code, message: 'SAID-BY-THE-SERVICE' }
+      if (typeof said === 'object' && 'code' in said) {
+        return { kind: 'provider-error', code: said.code, message: 'SAID-BY-THE-SERVICE' }
+      }
+      const whole = typeof said === 'string' ? { text: said, truncated: false } : said
+      return { kind: 'open', chunks: chunksOf(whole) }
     },
   }
   const { provider } = buildLlmProvider({
@@ -131,9 +137,7 @@ describe('the test of an ability', () => {
       { consumer: 'ability-test', profileId: 'p', ok: true, inputTokens: 9, outputTokens: 2 },
     ])
     const refused = await setup({ code: 'bad-request' })
-    expect(await refused.test('pictures')).toMatchObject({
-      test: { outcome: 'failed', reason: 'not-supported' },
-    })
+    expect(await refused.test('pictures')).toEqual({ status: 'refused', reason: 'not-supported' })
     expect(JSON.stringify([refused.rows, refused.entries])).not.toContain('SAID-BY')
   })
 })
@@ -147,9 +151,27 @@ describe('a test that is refused', () => {
     expect(await s.test('chat', true)).toMatchObject({ status: 'done' })
   })
 
-  it('an account that takes no more requests says nothing of the ability', async () => {
-    const s = await setup({ code: 'rate-limited' })
-    expect(await s.test('chat')).toEqual({ status: 'refused', reason: 'busy' })
+  const NO_ANSWER: readonly (readonly [LlmErrorCode, string])[] = [
+    ['rate-limited', 'busy'],
+    ['unavailable', 'unreachable'],
+    ['timeout', 'timeout'],
+    ['refusal', 'model-refused'],
+    ['bad-request', 'not-supported'],
+    ['auth', 'error'],
+    ['adapter-error', 'error'],
+  ]
+  it.each(NO_ANSWER)('no answer (%s) says nothing of the ability', async (code, reason) => {
+    const s = await setup({ code })
+    expect(await s.test('chat')).toEqual({ status: 'refused', reason })
+    expect(await s.state('chat')).toMatchObject({ on: true, test: null })
+  })
+
+  it.each([
+    ['nothing', '', false],
+    ['one that was cut before it came to the point', 'Let me think about', true],
+  ])('neither does an answer of %s', async (_name, text, truncated) => {
+    const s = await setup(async () => ({ text, truncated }))
+    expect(await s.test('chat')).toEqual({ status: 'refused', reason: 'no-answer' })
     expect(await s.state('chat')).toMatchObject({ on: true, test: null })
   })
 

@@ -6,6 +6,7 @@
  * language of the run, that was tried already, or that is online for a person whose day is over is
  * passed over. A model ONLINE that the person did not say yes to is not passed over: the walk stops
  * there and says so, because going on would answer from somewhere else without telling them why.
+ * Whoever named no destination is served by one online, the first of the list, and by the house.
  */
 import type {
   AiAssistCandidate,
@@ -33,8 +34,9 @@ export interface AutomaticMember {
 export interface Accepted {
   readonly reach: AiAssistReach
   /**
-   * The destinations by name. `null` = only the reach was accepted: it covers whoever is online
-   * except a provider that may use what it is sent, which is only ever accepted by name.
+   * The destinations by name. `null` = only the reach was accepted: it covers ONE destination
+   * online for the whole run (`WalkAsk.onlineAsked`), and never a provider that may use what it is
+   * sent, which is only ever accepted by name.
    */
   readonly pairs: readonly AiAssistDestinationMark[] | null
 }
@@ -90,6 +92,8 @@ export interface WalkAsk {
   readonly languages: readonly string[]
   /** The models this run already asked, without an answer. */
   readonly tried: ReadonlySet<string>
+  /** The destination online this run was sent to first; `null` = none so far. */
+  readonly onlineAsked: string | null
   /** How long until the person's day turns; `null` = it has room, or no limit. */
   readonly dayOverMs: number | null
   readonly now: number
@@ -101,11 +105,22 @@ export type WalkStep<M extends AutomaticMember> =
   /** Nobody is left. `failure` = why; `null` = everyone was tried. */
   | { readonly kind: 'none'; readonly failure: AiAssistFailure | null }
 
+/** The one destination online that a yes without a name is for. */
+function soleOnlineOf(members: readonly AutomaticMember[], ask: WalkAsk): string | null {
+  if (ask.onlineAsked !== null) return ask.onlineAsked
+  const first = members.find(
+    ({ reach, languages }) =>
+      reach === 'hub-cloud' && firstUnsupportedLanguage(languages, ask.languages) === null,
+  )
+  return first?.candidate?.destinationId ?? null
+}
+
 export function nextOf<M extends AutomaticMember>(
   members: readonly M[],
   ask: WalkAsk,
 ): WalkStep<M> {
   const resting: AiAssistCandidate[] = []
+  const sole = ask.accepted.pairs === null ? soleOnlineOf(members, ask) : null
   let dayOver = false
   let language = false
   for (const member of members) {
@@ -114,6 +129,8 @@ export function nextOf<M extends AutomaticMember>(
       language = true
       continue
     }
+    // It rests or it failed: a yes that named nobody opens the way to no other one online.
+    if (sole !== null && member.reach === 'hub-cloud' && candidate?.destinationId !== sole) continue
     if (member.reach === 'hub-cloud' && ask.dayOverMs !== null) {
       dayOver = true
       continue
@@ -131,11 +148,10 @@ export function nextOf<M extends AutomaticMember>(
     }
     return { kind: 'take', member }
   }
-  return { kind: 'none', failure: whyNobody(members, resting, { dayOver, language }, ask) }
+  return { kind: 'none', failure: whyNobody(resting, { dayOver, language }, ask) }
 }
 
 function whyNobody(
-  members: readonly AutomaticMember[],
   resting: readonly AiAssistCandidate[],
   passed: { readonly dayOver: boolean; readonly language: boolean },
   ask: WalkAsk,
@@ -155,7 +171,7 @@ function whyNobody(
   if (passed.dayOver) {
     return { status: 'limit-reached', retryAfterMs: ask.dayOverMs, limit: 'tokens-per-day' }
   }
-  if (members.some(({ ref }) => ask.tried.has(ref))) return null
+  if (ask.tried.size > 0) return null
   return {
     status: 'unavailable',
     reason: passed.language ? 'language-not-supported' : 'hub-not-configured',

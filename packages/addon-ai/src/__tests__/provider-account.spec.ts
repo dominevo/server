@@ -10,7 +10,7 @@ import { aiRecordKinds } from '../record-kinds.js'
 import { accountsOver } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeProfile } from './support/profile.js'
-import { putProfile } from './support/put-profile.js'
+import { profileDraftOf, putProfile } from './support/put-profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
 
 async function setup() {
@@ -77,6 +77,44 @@ describe('saveProvider: may the provider use what it is sent', () => {
     expect(await provider.saveProvider({ ...HOME, id })).toMatchObject({ usesYourData: false })
     expect(await row(id)).not.toHaveProperty('usesYourData')
     expect(await provider.saveProvider({ ...ONLINE, id })).toMatchObject({ usesYourData: false })
+  })
+})
+
+describe('a server at home that forwards a model to a service online', () => {
+  const QUOTA = { windows: [], freeOnly: true }
+  async function forwarding() {
+    const w = await setup()
+    const { id } = await w.provider.saveProvider(HOME)
+    const save = (model: string) => {
+      const draft = profileDraftOf(makeProfile({ id: 'p', model }))
+      return w.store.upsert({ ...draft, providerId: id })
+    }
+    await save('big:cloud')
+    return { ...w, id, save }
+  }
+
+  it('is an account: it takes the mark and a quota, and shows them', async () => {
+    const { provider, store, accounts, id } = await forwarding()
+    expect(await provider.listProviders({})).toMatchObject([{ online: true, usesYourData: false }])
+    const said = { usesYourData: true, quota: QUOTA }
+    expect(await provider.saveProvider({ ...HOME, id, ...said })).toMatchObject({
+      online: true,
+      ...said,
+    })
+    expect(await provider.listProviders({})).toMatchObject([{ online: true, ...said }])
+    const profile = await store.getById('p')
+    if (profile === null) throw new Error('not stored')
+    expect(await accounts.of(profile)).toMatchObject({ usesYourData: true, quotaMissing: true })
+  })
+
+  it('is at home again when no model of it is forwarded, and says nothing of an account', async () => {
+    const { provider, id, save } = await forwarding()
+    await provider.saveProvider({ ...HOME, id, usesYourData: true })
+    await save('small')
+    expect(await provider.listProviders({})).toMatchObject([
+      { online: false, usesYourData: false, quota: null },
+    ])
+    await expect(provider.saveProvider({ ...HOME, id, quota: QUOTA })).rejects.toThrow('at home')
   })
 })
 

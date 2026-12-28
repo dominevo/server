@@ -8,6 +8,7 @@ import {
   type AiAssistChat,
   type AiAssistChatDestination,
   type AiAssistChatImageLimits,
+  type AiAssistChatModel,
   type AiAssistDestination,
   type AiAssistPolicy,
   type AiAssistReach,
@@ -78,6 +79,24 @@ export interface ChatOfferInput {
   readonly policy: Pick<AiAssistPolicy, 'maxInputChars' | 'maxOutputChars'>
 }
 
+function offeredModelOf(model: ChatModel): AiAssistChatModel {
+  const { reach, destinationId, provider, usesYourData, owner } = model.candidate
+  const words = [...model.features]
+  return {
+    reach,
+    destinationId,
+    provider,
+    usesYourData,
+    owner,
+    id: model.id,
+    label: model.label,
+    images: seesPictures(model) ? imageLimits() : null,
+    abilities: AI_ABILITIES.filter((ability) => abilityIsOn(model.profile.abilities, ability)),
+    features: words,
+    contextTokens: model.contextTokens,
+  }
+}
+
 export function chatOfferOf({ models, policy }: ChatOfferInput): AiAssistChat {
   const pictures = picturesModelOf(models)
   return {
@@ -87,19 +106,7 @@ export function chatOfferOf({ models, policy }: ChatOfferInput): AiAssistChat {
     text: models.map(({ candidate }) => candidate),
     images: pictures === null ? null : { ...pictures.candidate, ...imageLimits() },
     ...(pictures === null ? { imagesUnavailable: 'no-vision-model' } : {}),
-    models: models.map((model) => ({
-      reach: model.candidate.reach,
-      destinationId: model.candidate.destinationId,
-      provider: model.candidate.provider,
-      usesYourData: model.candidate.usesYourData,
-      owner: model.candidate.owner,
-      id: model.id,
-      label: model.label,
-      images: seesPictures(model) ? imageLimits() : null,
-      abilities: AI_ABILITIES.filter((ability) => abilityIsOn(model.profile.abilities, ability)),
-      features: [...model.features],
-      contextTokens: model.contextTokens,
-    })),
+    models: models.map(offeredModelOf),
     tools: [],
   }
 }

@@ -126,6 +126,13 @@ export class ProfileStore {
     return (await this.rows()).filter((r) => r.data.providerId === providerId).map((r) => r.id)
   }
 
+  /** The models of the profiles that use one provider. */
+  async modelsOf(providerId: string): Promise<string[]> {
+    return (await this.rows()).flatMap(({ data }) =>
+      data.providerId === providerId ? [data.model] : [],
+    )
+  }
+
   async upsert(draft: ProfileDraft): Promise<void> {
     const { id, enabled, ...rest } = draft
     recordInstanceSwitch(id, enabled)

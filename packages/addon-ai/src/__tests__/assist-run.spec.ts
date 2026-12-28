@@ -74,6 +74,7 @@ describe('ai-assist generate: what reaches the model', () => {
     expect(result).toEqual({
       status: 'done',
       reach: 'hub-local',
+      model: { id: expect.any(String), label: 'test profile' },
       result: { kind: 'text', text: 'answer', truncated: false },
     })
     expect(w.calls).toHaveLength(1)
@@ -751,6 +752,7 @@ describe('ai-assist generate: a value of a shape', () => {
     expect(await w.provider.generate(gen({ schema: SCHEMA }))).toEqual({
       status: 'done',
       reach: 'hub-local',
+      model: { id: expect.any(String), label: 'test profile' },
       result: { kind: 'value', value: { title: 'Hi', score: 7 } },
     })
     expect(w.calls[0]?.jsonSchema).toMatchObject({ type: 'object', additionalProperties: false })
@@ -897,6 +899,7 @@ describe('ai-assist translate', () => {
     expect(await w.provider.translate(tr({ context: 'a greeting card', appId: 'cards' }))).toEqual({
       status: 'done',
       reach: 'hub-local',
+      model: { id: expect.any(String), label: 'test profile' },
       texts: ['Buongiorno', 'Buonanotte'],
       engine: 'model',
     })

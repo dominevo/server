@@ -7,6 +7,7 @@
  * redacted on read and merged on write; a stored key never round-trips.
  */
 
+import { tableSaysPictures } from './abilities/pictures-table.js'
 import { randomUUID } from 'node:crypto'
 import type {
   AppleFmAvailability,
@@ -39,13 +40,8 @@ import {
   stampAppleProfile,
   withAppleVision,
 } from './apple-profile.js'
-import { isOnlineProvider } from './assist/reach.js'
-import {
-  defaultsForModel,
-  modelInfoOfSpec,
-  providerCatalog,
-  withModelDefaults,
-} from './catalog/provider-catalog.js'
+import { hasAccountOnline } from './assist/reach.js'
+import { modelInfoOfSpec, providerCatalog, withModelDefaults } from './catalog/provider-catalog.js'
 import { type ProviderTypeSpec, providerTypeOf } from './catalog/provider-types.js'
 import { listHttpModels } from './client/list-models.js'
 import type { LlmClient, LlmFunction, LlmFunctionStep, LlmTurn } from './client/llm-client.js'
@@ -227,15 +223,16 @@ function providerForWire(
 }
 
 /**
- * What is stored of the account after a save. A provider at home has no such terms: they are
- * refused when sent, and dropped when its address moved into the house.
+ * What is stored of the account after a save. A provider at home has no such terms, unless a model
+ * of it is forwarded online: they are refused when sent, and dropped when its address moved into
+ * the house.
  */
 function termsForSave(
   input: LlmSaveProviderInput,
   stored: AccountTerms | null,
-  config: LlmProviderConfig,
+  online: boolean,
 ): AccountTerms {
-  if (!isOnlineProvider({ providerType: input.providerType, providerConfig: config })) {
+  if (!online) {
     if (input.usesYourData === true) {
       throw new Error(`provider "${input.name}" is at home: nothing it is sent leaves the house`)
     }
@@ -652,13 +649,8 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
   function picturesFactOf(provider: ProviderRecord, model: string): PicturesFact | null {
     const said = reported.get(reportedKey(provider.id, model))
     if (said !== undefined) return { origin: 'server', sees: said }
-    const spec = providerTypeOf(provider.providerType)
-    if (spec === null) return null
-    const managed = spec.kind === 'managed-local' ? deps.catalog : undefined
-    const entry = managed?.find(({ id }) => id === model)
-    if (entry !== undefined) return { origin: 'table', sees: entry.purpose === 'vision' }
-    const known = defaultsForModel(spec, model).supportsVision
-    return known === undefined ? null : { origin: 'table', sees: known }
+    const sees = tableSaysPictures(provider.providerType, model, deps.catalog ?? [])
+    return sees === null ? null : { origin: 'table', sees }
   }
 
   const profileOps: ProfileOps = {
@@ -843,7 +835,11 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       const merged = mergeProfileSecrets(existing, { ...holder, providerConfig: headers.config })
       const checked = validateProviderRecordConfig(input.providerType, merged.providerConfig)
       if (!checked.ok) throw new Error(`provider "${input.name}": ${checked.message}`)
-      const terms = termsForSave(input, existing?.terms ?? null, checked.config)
+      const online = hasAccountOnline(
+        { providerType: input.providerType, providerConfig: checked.config },
+        await deps.store.modelsOf(id),
+      )
+      const terms = termsForSave(input, existing?.terms ?? null, online)
       await deps.store.providers.upsert(
         {
           id,

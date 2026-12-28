@@ -584,6 +584,66 @@ describe('what a conversation carries to a model online', () => {
   })
 })
 
+describe('a yes taken back', () => {
+  const SECOND = { id: 'q', name: 'Second', baseUrl: 'https://second.example.com/v1' }
+  /** A person who said yes to two services online, of which the second is switched off since. */
+  async function yesToBoth(over: Partial<AssistWorldOptions> = {}) {
+    const c = await world({
+      ...over,
+      profile: CLOUD_PROFILE,
+      online: true,
+      more: [SECOND],
+      home: homePort(),
+      stream: rounds('Hi.'),
+    })
+    const offered = await c.w.provider.getAvailability({ caller: ALICE })
+    const marks = (offered.state === 'available' ? (offered.chat?.text ?? []) : []).map(
+      ({ destinationId, usesYourData }) => ({ destinationId, usesYourData }),
+    )
+    const [first, second] = marks
+    if (first === undefined || second === undefined) throw new Error('two services expected')
+    const answer = (destinations: typeof marks, word: 'allow' | 'not-this-time' | 'ask-again') =>
+      c.w.provider.answerHomeConsent({ destinations, answer: word, caller: ALICE })
+    const allowed = async ({ destinationId }: { readonly destinationId: string }) =>
+      (await c.w.provider.getHomeConsent({ destinationId, caller: ALICE }))?.allowed
+    await answer(marks, 'allow')
+    expect([await allowed(first), await allowed(second)]).toEqual([true, true])
+    await c.w.putProfile({ ...SECOND, enabled: false })
+    expect(await allowed(second)).toBeUndefined()
+    const secondBack = () => c.w.putProfile(SECOND)
+    return { first, second, answer, allowed, secondBack }
+  }
+
+  it.each([
+    'with the one still offered',
+    'with none named',
+  ])('is every yes of the person, also for a service not offered now: %s', async (how) => {
+    const { first, second, answer, allowed, secondBack } = await yesToBoth()
+    await answer(how === 'with none named' ? [] : [first], 'ask-again')
+    await secondBack()
+    expect([await allowed(first), await allowed(second)]).toEqual([false, false])
+  })
+
+  it('is taken back also when what is offered cannot be read', async () => {
+    let failing = false
+    const { first, second, answer, allowed, secondBack } = await yesToBoth({
+      failProfileRead: () => failing,
+    })
+    failing = true
+    await answer([], 'ask-again')
+    failing = false
+    await secondBack()
+    expect([await allowed(first), await allowed(second)]).toEqual([false, false])
+  })
+
+  it('a no takes back the yes for a service that is not offered now', async () => {
+    const { first, second, answer, allowed, secondBack } = await yesToBoth()
+    await answer([second], 'not-this-time')
+    await secondBack()
+    expect([await allowed(first), await allowed(second)]).toEqual([true, false])
+  })
+})
+
 describe('who may ask about it', () => {
   it('only a person who signed in: not a token, a share link or a device', async () => {
     const c = await world({

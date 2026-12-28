@@ -55,10 +55,8 @@ export const AiAbilityTestSchema = z.object({
   ms: z.number().int().nonnegative(),
   /** The model the test ran on: another one makes the test stale. */
   model: z.string(),
-  /** A code, never the model's words. */
-  reason: z
-    .enum(['timeout', 'refused', 'wrong-answer', 'not-supported', 'unreachable', 'error'])
-    .optional(),
+  /** A code, never the model's words. Without an answer there is no outcome. */
+  reason: z.enum(['wrong-answer']).optional(),
 })
 export type AiAbilityTest = z.infer<typeof AiAbilityTestSchema>
 
@@ -103,7 +101,7 @@ export function withAbility(
     : [...abilities, state]
 }
 
-/** What a test makes of an ability: a pass proves a declared one, a failure switches any off. */
+/** What a test makes of an ability: a pass proves a declared one, a wrong answer switches any off. */
 export function afterTest(state: AiAbilityState, test: AiAbilityTest): AiAbilityState {
   const passed = test.outcome === 'passed'
   const origin = passed && state.origin === 'declared' ? 'tested' : state.origin

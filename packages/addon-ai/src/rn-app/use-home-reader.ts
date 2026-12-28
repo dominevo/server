@@ -14,7 +14,6 @@ import {
   readChangeResult,
   readConsent,
   readLooks,
-  readOffered,
 } from './home-looks.js'
 
 const CAP = 'aiAssist'
@@ -79,17 +78,8 @@ export function useHomeReader(): HomeReader {
         }
       },
       answer: (services, allow) => say(services, allow ? 'allow' : 'not-this-time'),
-      takeBack: async () => {
-        try {
-          // One yes covered every service the chat may go to, so all of them are taken back.
-          const offered = readOffered(
-            await hub.query(CAP, 'getAvailability', {}, { deadlineMs: DEADLINE_MS }),
-          )
-          return offered !== null && (await say(offered, 'ask-again'))
-        } catch {
-          return false
-        }
-      },
+      // No service is named: the hub takes back all of them, also those it does not offer now.
+      takeBack: () => say([], 'ask-again'),
     }
   }, [hub])
 }

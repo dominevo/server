@@ -20,12 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic is an ordered list of models: when one takes no more requests, or a model at home does not answer, the next one answers
 - A provider account says whether it may use what it is sent; people are asked again when that changes
 - A provider account can have a quota, or be used for its free quota only: it then stops at the declared limit
+- A server at home that forwards a model to an online service can carry the mark and the quota of an account
 
 ### Changed
 
 - The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
 - The daily limit of tokens per person now counts online models only; a limit already set is kept
 - One yes covers all the online models a question may use; a new or changed one is asked for again
+- An app that does not name the online models a person accepted is answered by one of them at most, and every answer says which model gave it
 
 ## [0.1.14] - 2026-12-28
 

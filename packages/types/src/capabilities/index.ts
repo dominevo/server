@@ -5236,6 +5236,8 @@ export {
   AiAssistLanguageSchema,
   type AiAssistLimits,
   AiAssistLimitsSchema,
+  type AiAssistModelName,
+  AiAssistModelNameSchema,
   type AiAssistPeopleUsageRow,
   AiAssistPeopleUsageRowSchema,
   type AiAssistPolicy,

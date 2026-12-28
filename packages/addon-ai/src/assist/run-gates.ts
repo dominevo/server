@@ -38,14 +38,23 @@ export interface RunFrame {
 /** What a log line says beside the ids: codes and stages. */
 type Detail = Readonly<Record<string, string>>
 
-/** What a verb may run on, or its own refusal. Asked again whenever something is about to be sent. */
-export type Choose<M, TFailure> = (served: Served) => Offered<M> | TFailure
+/**
+ * What a verb may run on, or its own refusal. Asked again whenever something is about to be sent:
+ * `current` = the model of the answer under way, which keeps it while it is served.
+ */
+export type Choose<M, TFailure> = (served: Served, current?: AiModelRef) => Offered<M> | TFailure
 
 /** The model a run is on, among the ones it may use. */
 export interface Turn<M> {
   readonly model: M
   readonly members: readonly M[]
   readonly policy: AiAssistPolicy
+}
+
+/** Where this run has been. */
+interface Asked {
+  readonly tried: ReadonlySet<AiModelRef>
+  readonly onlineAsked: string | null
 }
 
 type OfferRead<M, TFailure> =
@@ -112,13 +121,14 @@ export class RunGates {
     frame: RunFrame,
     { members, accepted, images }: Offered<M>,
     policy: AiAssistPolicy,
-    tried: ReadonlySet<AiModelRef>,
+    { tried, onlineAsked }: Asked,
   ): WalkStep<M> {
     const ask = {
       accepted,
       what: 'text' as const,
       languages: frame.languages,
       tried,
+      onlineAsked,
       dayOverMs: this.deps.bounds.dayIsOver(frame.caller.userId, policy, 0),
       now: this.deps.now(),
     }
@@ -183,8 +193,7 @@ export class RunGates {
       this.logRefused(frame, read.failure, detail)
       return read.failure
     }
-    const tried = new Set<AiModelRef>()
-    const step = this.next(frame, read.offered, policy, tried)
+    const step = this.next(frame, read.offered, policy, { tried: new Set(), onlineAsked: null })
     if (step.kind !== 'take') {
       return this.refused(frame, step.failure ?? { status: 'error' }, detail)
     }
@@ -218,6 +227,7 @@ export class RunGates {
       stop: null,
       attempt: newAttempt(),
       settled: false,
+      onlineAsked: null,
     }
     this.live.set(key, run)
     try {
@@ -255,7 +265,14 @@ export class RunGates {
       if (read.kind === 'unread') return { status: 'error' }
       if (read.kind === 'refused') return read.failure
       const { policy } = read.served
-      const step = this.next(frame, read.offered, policy, tried)
+      const { onlineAsked } = run
+      const asked: Asked = { tried, onlineAsked }
+      const own = this.ownOf(frame, choose(read.served, model.ref), run)
+      const ahead = this.next(frame, read.offered, policy, asked)
+      const step =
+        own !== null && ahead.kind === 'consent-needed'
+          ? this.next(frame, own, policy, asked)
+          : ahead
       if (step.kind === 'take') {
         this.deps.logger.info('ai-assist run goes to the next model of the list', {
           meta: {
@@ -273,6 +290,19 @@ export class RunGates {
     }
   }
 
+  /**
+   * The model of an answer about pictures that already used the home, alone: the person was asked
+   * about this one, and another needs a yes that nobody asks for half way. `null` = it is not one.
+   */
+  private ownOf<M, TFailure>(
+    frame: RunFrame,
+    offered: Offered<M> | TFailure,
+    { attempt }: LiveRun,
+  ): Offered<M> | null {
+    const underWay = frame.pictures > 0 && attempt.functions.length > 0
+    return underWay && isOffered(offered) ? offered : null
+  }
+
   /** One model is asked, and what that used is written down. */
   private async attempt<M extends ServedModel, TResult extends { readonly status: string }>(
     frame: RunFrame,
@@ -281,6 +311,9 @@ export class RunGates {
     execute: (turn: Turn<M>, run: LiveRun) => Promise<TResult | AiAssistFailure>,
   ): Promise<TResult | AiAssistFailure> {
     run.attempt = newAttempt()
+    if (turn.model.reach === 'hub-cloud') {
+      run.onlineAsked ??= turn.model.candidate?.destinationId ?? null
+    }
     const startedAt = this.deps.now()
     let result: TResult | AiAssistFailure
     try {
@@ -374,6 +407,7 @@ export class RunGates {
     frame: RunFrame,
     choose: Choose<M, TFailure>,
     model: M,
+    run: Pick<LiveRun, 'onlineAsked'>,
   ): Promise<M | TFailure | AiAssistFailure> {
     const stopped = <F extends { readonly status: string }>(detail: Detail, failure: F): F => {
       this.deps.logger.info('ai-assist run not sent again', {
@@ -394,7 +428,7 @@ export class RunGates {
       const failure: AiAssistFailure = { status: 'error' }
       return stopped({ stage: 'policy-read', error: nameOf(err) }, failure)
     }
-    const offered = choose(now)
+    const offered = choose(now, model.ref)
     const detail: Detail = now.blockedBy !== null ? { blockedBy: now.blockedBy } : {}
     if (!isOffered(offered)) return stopped(detail, offered)
     const { members, accepted, images } = offered
@@ -406,7 +440,12 @@ export class RunGates {
     if (images !== null && !accepts(still, { reach: accepted.reach, pairs: images })) {
       return stopped({}, consentNeeded('images', members, images))
     }
-    if (!accepts(still, accepted)) {
+    const elsewhere =
+      accepted.pairs === null &&
+      still.reach === 'hub-cloud' &&
+      run.onlineAsked !== null &&
+      still.candidate?.destinationId !== run.onlineAsked
+    if (elsewhere || !accepts(still, accepted)) {
       return stopped({}, consentNeeded('text', members, accepted.pairs ?? []))
     }
     return still

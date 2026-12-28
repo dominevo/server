@@ -36,6 +36,7 @@ const asked = (over: Partial<WalkAsk> = {}): WalkAsk => ({
   what: 'text',
   languages: ['en'],
   tried: new Set(),
+  onlineAsked: null,
   dayOverMs: null,
   now: NOW,
   ...over,
@@ -88,6 +89,37 @@ describe('the walk over an Automatic list', () => {
     expect(taken([online('b', { usesYourData: true })], { accepted })).toMatchObject({
       kind: 'consent-needed',
       failure: { destinations: [{ destinationId: 'b', isNew: true }] },
+    })
+  })
+
+  describe('a yes for the reach alone', () => {
+    const accepted: Accepted = { reach: 'hub-cloud', pairs: null }
+    const tired = online('b', { resting: true, restingUntil: NOW + 5 })
+
+    it('is for one service online: the first of the list, and nobody else when it rests', () => {
+      expect(taken([online('b'), online('c')], { accepted })).toBe('ai:b')
+      expect(taken([tired, online('c')], { accepted })).toMatchObject({
+        kind: 'none',
+        failure: { status: 'limit-reached', reason: 'quotas-resting', retryAt: NOW + 5 },
+      })
+      expect(taken([tired, online('c'), atHome('a')], { accepted })).toBe('ai:a')
+    })
+
+    it('stays with the one this run asked, whatever the list says since', () => {
+      const run = { accepted, tried: new Set(['ai:b']), onlineAsked: 'b' }
+      expect(taken([online('b'), online('c')], run)).toEqual({ kind: 'none', failure: null })
+      expect(taken([online('c'), atHome('a')], run)).toBe('ai:a')
+      expect(taken([online('c')], run)).toEqual({ kind: 'none', failure: null })
+    })
+
+    it('covers another model of that same service', () => {
+      const other: AutomaticMember = { ...online('b'), ref: 'ai:b2' }
+      expect(taken([online('b'), other], { accepted, tried: new Set(['ai:b']) })).toBe('ai:b2')
+    })
+
+    it('is for the first that knows the languages of the run', () => {
+      const german: AutomaticMember = { ...online('b'), languages: ['de'] }
+      expect(taken([german, online('c')], { accepted })).toBe('ai:c')
     })
   })
 

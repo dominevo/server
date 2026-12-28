@@ -3,7 +3,9 @@
  * people were served with stays what they are served with, and nothing online is allowed that an
  * administrator had not allowed.
  */
+import { type AiAbilityState, abilityIsOn } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { abilitiesForSave } from '../abilities/derive.js'
 import { migrateToAbilities } from '../abilities/migrate.js'
 import { AssistPolicyStore } from '../assist/policy-store.js'
 import { ProfileStore } from '../profile-store.js'
@@ -11,6 +13,8 @@ import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
 import { SEES, TEXT_ONLY } from './support/profile.js'
 
+const BASE = 'http://llm.lan:1234/v1'
+const CATALOG = [{ id: 'sees', purpose: 'vision' as const }]
 const CONSENT = {
   providerType: 'openai-compatible',
   address: 'https://llm.example.com/v1',
@@ -36,7 +40,7 @@ async function hub(policy: Record<string, unknown> | null) {
   return {
     world,
     policy: AssistPolicyStore.of(world.records, logger),
-    start: () => migrateToAbilities({ records: world.records, logger }),
+    start: () => migrateToAbilities({ records: world.records, logger, catalog: CATALOG }),
   }
 }
 const rowOf = (world: FakeRecords, kind: string, id: string) => world.tables.get(kind)?.get(id)
@@ -123,27 +127,75 @@ describe('the words of the policy are open', () => {
 })
 
 describe('the profiles', () => {
-  it.each([
-    [true, SEES],
-    [false, TEXT_ONLY],
-  ])('one with the picture switch at %s', async (supportsVision, abilities) => {
+  const off = (origin: 'server' | 'table'): readonly AiAbilityState[] => [
+    ...TEXT_ONLY,
+    { ability: 'pictures', origin, on: false, test: null },
+  ]
+  /** One stored profile of before, on a provider of `providerType`. */
+  async function profileOf(providerType: string, model: string, supportsVision: boolean) {
     const h = await hub(null)
-    h.world.seed('llm-providers', {
-      id: 'prov',
-      data: {
-        providerType: 'lmstudio',
-        name: 'Desk',
-        providerConfig: { baseUrl: 'http://llm.lan:1234/v1' },
-      },
-    })
-    const old = { name: 'Desk', addonId: 'ai', model: 'm', providerId: 'prov', temperature: 0.42 }
+    const providerConfig = providerType === 'managed-local' ? { nodeId: 'hub' } : { baseUrl: BASE }
+    h.world.seed('llm-providers', { id: 'prov', data: { providerType, name: 'P', providerConfig } })
+    const old = { name: 'Desk', addonId: 'ai', model, providerId: 'prov', temperature: 0.42 }
     h.world.seed('llm-profiles', { id: 'x', data: { ...old, supportsVision } })
+    return h
+  }
+  const abilitiesOf = async ({ world }: Awaited<ReturnType<typeof hub>>) =>
+    (await ProfileStore.of(world.records).getById('x'))?.abilities
+
+  it.each([
+    ['switched on', 'lmstudio', 'm', true, SEES],
+    [
+      'switched off, where the table says it sees',
+      'mistral',
+      'pixtral-large-latest',
+      false,
+      off('table'),
+    ],
+    [
+      'switched off, where the table says it does not',
+      'mistral',
+      'magistral-medium-latest',
+      false,
+      TEXT_ONLY,
+    ],
+    [
+      'switched off, where the table says nothing and no server does',
+      'mistral',
+      'm',
+      false,
+      TEXT_ONLY,
+    ],
+    ['switched off, where its server may say it sees', 'ollama', 'm', false, off('server')],
+    ['switched off, on a runtime of a node', 'managed-local', 'sees', false, off('table')],
+  ] as const)('one %s', async (_name, type, model, supportsVision, abilities) => {
+    const h = await profileOf(type, model, supportsVision)
     await h.start()
     const [profile] = await ProfileStore.of(h.world.records).list()
-    expect(profile).toMatchObject({ id: 'x', temperature: 0.42, abilities })
+    expect(profile).toMatchObject({ id: 'x', temperature: 0.42 })
+    expect(profile?.abilities).toEqual(abilities)
     expect(rowOf(h.world, 'llm-profiles', 'x')?.data).not.toHaveProperty('supportsVision')
     const rev = rowOf(h.world, 'llm-profiles', 'x')?.rev
     await h.start()
     expect(rowOf(h.world, 'llm-profiles', 'x')?.rev).toBe(rev)
+  })
+
+  it.each([
+    'server',
+    'table',
+  ] as const)('one switched off stays off at the next save, when the %s says it sees pictures', async (origin) => {
+    const [type, model] = origin === 'table' ? ['mistral', 'pixtral-large-latest'] : ['ollama', 'm']
+    const h = await profileOf(type, model, false)
+    await h.start()
+    const before = await ProfileStore.of(h.world.records).getById('x')
+    if (before === null) throw new Error('not stored')
+    const saved = abilitiesForSave({
+      before,
+      model,
+      providerId: 'prov',
+      pictures: { origin, sees: true },
+    })
+    expect(saved).toEqual(await abilitiesOf(h))
+    expect(abilityIsOn(saved, 'pictures')).toBe(false)
   })
 })
