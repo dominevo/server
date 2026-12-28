@@ -142,6 +142,15 @@ interface MethodRule {
   readonly reason: string
 }
 
+const REASON_ACTUATION = 'it actuates a physical device, which an assistant must not do'
+const REASON_CREDENTIALS = 'it handles credentials, sessions, accounts or permissions'
+const REASON_CODE = 'it runs code or a shell on a node'
+const REASON_STORAGE = 'it writes, moves or evicts stored data'
+const REASON_LIFECYCLE = 'it installs, updates, restarts or rolls back software or the cluster'
+const REASON_MESH = 'it changes the mesh membership or a node certificate'
+const REASON_POSITION = "it handles a person's or a home's position"
+const REASON_VOICE = "it opens, answers or steers a voice call on a person's own device"
+
 /** Blocked by method name inside a router that is otherwise operator-only. */
 const BLOCKED_METHOD_RULES: readonly MethodRule[] = [
   {
@@ -179,14 +188,16 @@ const BLOCKED_METHOD_RULES: readonly MethodRule[] = [
     name: /^runDeviceAction$/,
     reason: 'it actuates a device without a typed preview',
   },
+  { router: 'deviceTiles', name: /^run/, reason: REASON_ACTUATION },
+  { router: 'artifacts', name: /^mintLink$/, reason: REASON_CREDENTIALS },
+  {
+    router: 'personalDeviceApp',
+    name: /^(adopt|register|registerPush|updatePush|createWatchPairing|cancelWatchPairing)$/,
+    reason: REASON_CREDENTIALS,
+  },
+  { router: 'personalDeviceApp', name: /^report$/, reason: REASON_POSITION },
+  { router: 'personalDeviceApp', name: /Call$/, reason: REASON_VOICE },
 ]
-
-const REASON_ACTUATION = 'it actuates a physical device, which an assistant must not do'
-const REASON_CREDENTIALS = 'it handles credentials, sessions, accounts or permissions'
-const REASON_CODE = 'it runs code or a shell on a node'
-const REASON_STORAGE = 'it writes, moves or evicts stored data'
-const REASON_LIFECYCLE = 'it installs, updates, restarts or rolls back software or the cluster'
-const REASON_MESH = 'it changes the mesh membership or a node certificate'
 
 /** Router-level `blocked`, grouped by why. */
 const BLOCKED_ROUTERS: ReadonlyMap<string, string> = new Map([
@@ -225,6 +236,9 @@ const BLOCKED_ROUTERS: ReadonlyMap<string, string> = new Map([
     'actionSource',
     'actions',
     'alarmPanel',
+    'cameraControls',
+    'homeChange',
+    'mediaCast',
   ].map((router): [string, string] => [router, REASON_ACTUATION]),
   ...['terminalSession', 'scriptRunner'].map((router): [string, string] => [router, REASON_CODE]),
   ...[
@@ -237,7 +251,12 @@ const BLOCKED_ROUTERS: ReadonlyMap<string, string> = new Map([
     'authProvider',
     'sharing',
     'deviceCredentials',
+    'liveViewLink',
+    'lockCredentials',
+    'lockGuestAccess',
   ].map((router): [string, string] => [router, REASON_CREDENTIALS]),
+  ['mapProvider', REASON_POSITION],
+  ['personalDeviceSelf', REASON_VOICE],
   ...['nodeCertificates', 'meshNetwork'].map((router): [string, string] => [router, REASON_MESH]),
   ...[
     'backup',
@@ -265,12 +284,15 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'aiAssist',
   'alerts',
   'appRules',
+  'artifacts',
   'audioAnalysis',
   'audioAnalyzer',
   'audioCodec',
   'automationControl',
   'broker',
+  'calendarSource',
   'calendars',
+  'calendarsEdit',
   'cameraGridLayout',
   'cameraPipelineConfig',
   'climateWindow',
@@ -282,6 +304,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'databaseSnapshot',
   'dayNight',
   'daylightPhase',
+  'dashboards',
   'decoder',
   'detectionPipeline',
   'deviceAdoption',
@@ -293,12 +316,15 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'deviceRemovalHook',
   'deviceState',
   'deviceStateRefresh',
+  'deviceTiles',
   'deviceTransitions',
   'displayPalette',
   'doNotDisturb',
+  'doorbellCall',
   'egressRoutes',
   'embeddingEncoder',
   'error',
+  'eventEmitter',
   'faceGallery',
   'filesystemBrowse',
   'imageSettings',
@@ -313,6 +339,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'logDestination',
   'lowPowerSleep',
   'mediaLibrary',
+  'mediaTranscode',
   'migrations',
   'modelConvert',
   'modelDistributor',
@@ -327,6 +354,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'networkAccess',
   'networkQuality',
   'nodeRemovalHook',
+  'nodeStreams',
   'nodes',
   'calendarDigestAdoption',
   'notificationAnswers',
@@ -340,6 +368,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'notifier',
   'osd',
   'osdManager',
+  'personalDeviceApp',
   'pipelineAnalytics',
   'pipelineExecutor',
   'pipelineOrchestrator',
@@ -359,6 +388,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'schedulers',
   'serviceSource',
   'services',
+  'siteModes',
   'smtpProvider',
   'snapshot',
   'streamBroker',

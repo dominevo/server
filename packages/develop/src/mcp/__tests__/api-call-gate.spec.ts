@@ -163,6 +163,83 @@ describe('classifyMutation', () => {
     expect(classifyMutation('somethingNew.run').kind).toBe('unclassified')
   })
 
+  it('blocks what moves a device, handles a credential, a position or a voice, and says why', () => {
+    const reasons: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
+      [
+        /actuates/,
+        [
+          'cameraControls.run',
+          'deviceTiles.run',
+          'deviceTiles.runControl',
+          'homeChange.answer',
+          'homeChange.cover',
+          'homeChange.power',
+          'homeChange.run',
+          'homeChange.temperature',
+          'mediaCast.control',
+          'mediaCast.start',
+          'mediaCast.stop',
+        ],
+      ],
+      [
+        /credential/,
+        [
+          'artifacts.mintLink',
+          'liveViewLink.mint',
+          'liveViewLink.mintDeviceToken',
+          'liveViewLink.revokeDeviceTokens',
+          'lockCredentials.setCredential',
+          'lockCredentials.refreshUsers',
+          'lockGuestAccess.createGuestAccess',
+          'personalDeviceApp.adopt',
+          'personalDeviceApp.createWatchPairing',
+          'personalDeviceApp.register',
+          'personalDeviceApp.registerPush',
+          'personalDeviceApp.updatePush',
+        ],
+      ],
+      [/position/, ['mapProvider.renderStaticMap', 'personalDeviceApp.report']],
+      [
+        /voice/,
+        [
+          'personalDeviceApp.sendSelfTestCall',
+          'personalDeviceSelf.answerCall',
+          'personalDeviceSelf.declineCall',
+          'personalDeviceSelf.setWalkieDnd',
+          'personalDeviceSelf.walkieRelease',
+          'personalDeviceSelf.walkieStart',
+        ],
+      ],
+    ]
+    for (const [reason, paths] of reasons) {
+      for (const path of paths) {
+        expect(classifyMutation(path), path).toEqual({
+          kind: 'blocked',
+          reason: expect.stringMatching(reason),
+        })
+      }
+    }
+  })
+
+  it('leaves the rest of those routers to the operator', () => {
+    for (const path of [
+      'artifacts.derive',
+      'calendarSource.createEvent',
+      'calendarsEdit.moveEvent',
+      'dashboards.delete',
+      'deviceTiles.setTileChoice',
+      'doorbellCall.setSettings',
+      'eventEmitter.setSettings',
+      'mediaTranscode.start',
+      'nodeStreams.open',
+      'personalDeviceApp.sendTestPush',
+      'personalDeviceApp.setGroupMute',
+      'siteModes.setOverride',
+    ]) {
+      expect(classifyMutation(path), path).toEqual({ kind: 'operator-only' })
+    }
+  })
+
   it('has no callable entry that reads as destructive', () => {
     expect(callableThatLookDestructive()).toEqual([])
   })
