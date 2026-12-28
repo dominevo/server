@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
+- If the files of one app cannot be read, the other one is still offered and the log says which is missing.
 
 ## [0.1.6] - 2026-12-27
 

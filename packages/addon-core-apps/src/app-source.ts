@@ -8,17 +8,27 @@ import type { CoreAppSpec } from './core-apps.js'
 
 /**
  * The declarations of the apps that are `ready` AND with a build in the package (`entryOf`
- * answers `null` for one without): everything else is not declared, so a checkout, or a release, that has no real
- * screens yet shows the viewer nothing.
+ * answers `null` for one without): everything else is not declared, so a checkout, or a release, that
+ * has no real screens yet shows the viewer nothing. An app whose build cannot be read (`entryOf`
+ * throws) goes to `unreadable` and the others are declared.
  */
 export function buildCoreApps(
   specs: readonly CoreAppSpec[],
   entryOf: (spec: CoreAppSpec) => AppPluginEntry | null,
+  unreadable: (appId: string, error: unknown) => void,
 ): readonly AppDeclaration[] {
+  const readEntry = (spec: CoreAppSpec): AppPluginEntry | null => {
+    try {
+      return entryOf(spec)
+    } catch (error) {
+      unreadable(spec.id, error)
+      return null
+    }
+  }
   const apps: AppDeclaration[] = []
   for (const spec of specs) {
     if (!spec.ready) continue
-    const entry = entryOf(spec)
+    const entry = readEntry(spec)
     if (entry === null) continue
     apps.push({
       id: spec.id,

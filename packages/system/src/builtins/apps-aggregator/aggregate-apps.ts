@@ -144,6 +144,8 @@ export async function aggregateApps(
       const key = `${sourceId}::${app.id}`
       if (seen.has(key)) continue
       seen.add(key)
+      if (app.nav === undefined)
+        logger.warn('app declared without nav', { meta: { sourceId, appId: app.id } })
       const addonVersion = versionOf(sourceId)
       const info: AppInfo = {
         addonId: sourceId,

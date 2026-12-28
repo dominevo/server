@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { AppDeclarationSchema, type AppPluginEntry } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildCoreApps } from '../app-source.js'
 import { CORE_APPS, type CoreAppSpec } from '../core-apps.js'
 
@@ -10,6 +10,16 @@ const INTERCOM = CORE_APPS.find((app) => app.id === 'intercom')
 
 function entryOf({ id, hostApi }: CoreAppSpec): AppPluginEntry {
   return { kind: 'rn-plugin', native: `${id}.js`, web: 'w.js', hostApi, version: `1.0.0+${id}` }
+}
+
+/** For the cases where every build can be read: a failure here is a failure of the spec. */
+function declared(
+  specs: readonly CoreAppSpec[],
+  entryOfSpec: (spec: CoreAppSpec) => AppPluginEntry | null,
+) {
+  return buildCoreApps(specs, entryOfSpec, (appId, error) => {
+    throw new Error(`${appId} cannot be read`, { cause: error })
+  })
 }
 
 function ready(spec: CoreAppSpec): CoreAppSpec {
@@ -22,12 +32,12 @@ describe('the core apps declarations', () => {
   })
 
   it('declares both apps once every bundle is built, Intercom first', () => {
-    expect(buildCoreApps(CORE_APPS, entryOf).map((app) => app.id)).toEqual(['intercom', 'calendar'])
+    expect(declared(CORE_APPS, entryOf).map((app) => app.id)).toEqual(['intercom', 'calendar'])
   })
 
   it('declares nothing for an app that is not ready, even with its bundle built', () => {
     expect(
-      buildCoreApps(
+      declared(
         CORE_APPS.map((spec) => ({ ...spec, ready: false })),
         entryOf,
       ),
@@ -35,12 +45,27 @@ describe('the core apps declarations', () => {
   })
 
   it('declares nothing for a ready app whose bundle is not built', () => {
-    expect(buildCoreApps(CORE_APPS.map(ready), () => null)).toEqual([])
+    expect(declared(CORE_APPS.map(ready), () => null)).toEqual([])
+  })
+
+  it('declares the other app when the description of one cannot be read, and says which', () => {
+    const unreadable = vi.fn()
+    const broken = new Error('build.json is not the description of an app build')
+    const apps = buildCoreApps(
+      CORE_APPS.map(ready),
+      (spec) => {
+        if (spec.id === 'calendar') throw broken
+        return entryOf(spec)
+      },
+      unreadable,
+    )
+    expect(apps.map((app) => app.id)).toEqual(['intercom'])
+    expect(unreadable.mock.calls).toEqual([['calendar', broken]])
   })
 
   it('declares only the app that is ready and built', () => {
     if (CALENDAR === undefined) throw new Error('calendar spec missing')
-    const apps = buildCoreApps(
+    const apps = declared(
       [
         ready(CALENDAR),
         ...CORE_APPS.filter((a) => a !== CALENDAR).map((spec) => ({ ...spec, ready: false })),
@@ -51,7 +76,7 @@ describe('the core apps declarations', () => {
   })
 
   it('keeps the order, the targets and the required feature the builtin declarations had', () => {
-    const apps = buildCoreApps(CORE_APPS.map(ready), entryOf)
+    const apps = declared(CORE_APPS.map(ready), entryOf)
     const calendar = apps.find((app) => app.id === 'calendar')
     const intercom = apps.find((app) => app.id === 'intercom')
     expect(intercom).toMatchObject({ order: 18, adminOnly: false, nav: [] })
@@ -66,7 +91,7 @@ describe('the core apps declarations', () => {
   })
 
   it('declares each app with the builds of its own directory, valid for the schema', () => {
-    const apps = buildCoreApps(CORE_APPS.map(ready), entryOf)
+    const apps = declared(CORE_APPS.map(ready), entryOf)
     for (const app of apps) {
       expect(() => AppDeclarationSchema.parse(app)).not.toThrow()
       expect(app.entry).toMatchObject({ native: `${app.id}.js` })

@@ -169,6 +169,16 @@ describe('aggregateApps', () => {
     })
   })
 
+  it('says which app came without a nav, and nothing about one whose nav is empty', async () => {
+    const { nav: _nav, ...rest } = makeApp('calendar')
+    const logger = makeLogger()
+    const bare: AppDeclaration = JSON.parse(JSON.stringify(rest))
+    await aggregateApps([source('a', [bare, makeApp('chat')])], { isAdmin: true }, logger)
+    expect(logger.warn.mock.calls).toEqual([
+      ['app declared without nav', { meta: { sourceId: 'a', appId: 'calendar' } }],
+    ])
+  })
+
   it('a declaration without entry or nav costs no other app its place', async () => {
     const { entry: _entry, nav: _nav, ...rest } = makeApp('calendar')
     const broken: AppDeclaration = Object.assign(JSON.parse('{}'), rest)

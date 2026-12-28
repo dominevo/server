@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import {
   appSourceCapability,
   BaseAddon,
+  errMsg,
   type IAppSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
@@ -26,8 +27,13 @@ export class CoreAppsAddon extends BaseAddon<CoreAppsConfig> {
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IAppSourceProvider = {
       listApps: async () =>
-        buildCoreApps(CORE_APPS, ({ id, hostApi }) =>
-          readAppEntry(PACKAGE_DIR, `dist/rn-app/${id}`, hostApi),
+        buildCoreApps(
+          CORE_APPS,
+          ({ id, hostApi }) => readAppEntry(PACKAGE_DIR, `dist/rn-app/${id}`, hostApi),
+          (appId, error) =>
+            this.ctx.logger.warn('app left out: its build cannot be read', {
+              meta: { appId, error: errMsg(error) },
+            }),
         ),
     }
     return [{ capability: appSourceCapability, provider }]
