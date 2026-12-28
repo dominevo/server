@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.109] - 2026-12-28
+
 ### Changed
 
 - The API catalogue says that the assistant's camera question also answers how a place looks now

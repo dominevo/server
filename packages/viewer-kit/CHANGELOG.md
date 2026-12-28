@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-28
+
 ### Changed
 
 - Apps can bring back the page a person had open (`useKitPlace`, host API 35).

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.243] - 2026-12-28
+
 ### Changed
 
 - The assistant tells blinds and shutters, curtains, awnings, gates and garage doors apart: all the curtains moves no shutter, and a cover of unknown kind is left out and named
