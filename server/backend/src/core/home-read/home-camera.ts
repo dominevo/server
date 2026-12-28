@@ -46,11 +46,21 @@ function whichOne(cameras: readonly PlacedDevice[]): Meant {
   return { cameras: [], hint: `Ask which camera is meant. There are: ${names}.` }
 }
 
-/** The word for cameras means all; a room, all of its own; a name is one, or it is asked back. */
+/**
+ * The word for cameras means all, unless a camera or a room is called exactly so ("camera" is a
+ * bedroom as well); a room, all of its own; a name is one, or it is asked back.
+ */
 function camerasMeant(all: readonly PlacedDevice[], asked: string | undefined): Meant {
   if (all.length === 0) return { cameras: [], hint: 'There is no camera.' }
   if (asked === undefined) return all.length === 1 ? { cameras: all, hint: null } : whichOne(all)
-  if (findNamed(all, asked, byKind).best.length > 0) return { cameras: all, hint: null }
+  const words = normalizeSearchText(asked)
+  const isAsked = (name: string | null): boolean =>
+    name !== null && normalizeSearchText(name) === words
+  const exact = all.filter(({ name }) => isAsked(name))
+  if (exact.length === 0 && findNamed(all, asked, byKind).best.length > 0) {
+    const inRoom = all.filter(({ room }) => isAsked(room))
+    return { cameras: inRoom.length > 0 ? inRoom : all, hint: null }
+  }
   const named = findNamed(all, asked, byName).best
   if (named.length === 0) {
     const { best } = findNamed(all, asked, namedOf)
@@ -59,8 +69,6 @@ function camerasMeant(all: readonly PlacedDevice[], asked: string | undefined): 
       hint: best.length > 0 ? null : noSuch('camera', all.map(namedOf), asked),
     }
   }
-  const words = normalizeSearchText(asked)
-  const exact = named.filter(({ name }) => normalizeSearchText(name) === words)
   const meant = exact.length > 0 ? exact : named
   return meant.length === 1 ? { cameras: meant, hint: null } : whichOne(named)
 }

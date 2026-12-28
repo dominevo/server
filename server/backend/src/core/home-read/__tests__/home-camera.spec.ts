@@ -66,6 +66,20 @@ describe('which camera is meant', () => {
     expect(names(await provider.camera({ camera: 'soggiorno' }))).toEqual(['Uno', 'Due'])
   })
 
+  it('a room or a camera of exactly that name comes before the word for all of them', async () => {
+    const home: Partial<HomeReads> = {
+      areas: async () => [{ id: 'a-bed', name: 'Camera' }],
+      devices: async () => [cam(1, 'Letto', { areaId: 'a-bed' }), cam(2, 'Telecamera cancello')],
+    }
+    expect(names(await ask(home).provider.camera({ camera: 'camera' }))).toEqual(['Letto'])
+    expect(names(await ask(home).provider.camera({ camera: 'telecamere' }))).toHaveLength(2)
+    const named = ask(fleet(cam(1, 'Camera'), cam(2, 'Cancello')))
+    expect(names(await named.provider.camera({ camera: 'Camera' }))).toEqual(['Camera'])
+    // With neither, the word means all of them.
+    const plain = ask(fleet(cam(1, 'Letto'), cam(2, 'Cancello')))
+    expect(names(await plain.provider.camera({ camera: 'camera' }))).toHaveLength(2)
+  })
+
   it('asks which one when a name fits several, and takes the one that has exactly that name', async () => {
     const { provider, pictures } = ask(fleet(cam(1, 'Giardino'), cam(2, 'Giardino nord')))
     expect(names(await provider.camera({ camera: 'giardino' }))).toEqual(['Giardino'])
