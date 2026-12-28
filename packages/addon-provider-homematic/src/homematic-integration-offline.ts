@@ -16,7 +16,8 @@ export interface OfflineTarget {
  * - **offline** (`online: false`): when the CCU connection drops — devices
  *   that have lost their physical link should not appear reachable in the UI.
  * - **online** (`online: true`): when the CCU reconnects — restores liveness
- *   for the devices whose session is back.
+ *   for the devices whose session is back. A device the CCU itself cannot reach
+ *   refuses it (`HmReachWatch`) and stays offline.
  *
  * `devices` is the addon-scoped device list (`deviceRegistry.getAllForAddon`),
  * so the only remaining filter is the integration id. Every Homematic device

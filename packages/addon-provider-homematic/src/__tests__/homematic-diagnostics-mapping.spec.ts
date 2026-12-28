@@ -284,30 +284,27 @@ describe('mapFirmwareUpdate', () => {
 })
 
 describe('readReachability', () => {
-  it('reads UNREACH true', () => {
-    const device = hmDevice({ maintenance: [{ parameter: 'UNREACH', type: 'BOOL', value: true }] })
-    expect(readReachability(device)).toEqual({ unreach: true })
+  const withFlags = (...maintenance: DataPointSeed[]) => readReachability(hmDevice({ maintenance }))
+
+  it('reads UNREACH', () => {
+    expect(withFlags({ parameter: 'UNREACH', type: 'BOOL', value: true })).toBe('unreachable')
+    expect(withFlags({ parameter: 'UNREACH', type: 'BOOL', value: false })).toBe('reachable')
   })
 
-  it('reads UNREACH false', () => {
-    const device = hmDevice({ maintenance: [{ parameter: 'UNREACH', type: 'BOOL', value: false }] })
-    expect(readReachability(device)).toEqual({ unreach: false })
+  it('a flag without a value was not read yet, which is not "reachable"', () => {
+    expect(withFlags({ parameter: 'UNREACH', type: 'BOOL', value: null })).toBe('not-read')
   })
 
-  it('falls back to STICKY_UNREACH when UNREACH is absent', () => {
-    const device = hmDevice({
-      maintenance: [{ parameter: 'STICKY_UNREACH', type: 'BOOL', value: true }],
-    })
-    expect(readReachability(device)).toEqual({ unreach: true })
+  it('STICKY_UNREACH is history: it never says the device is out of reach now', () => {
+    const sticky = { parameter: 'STICKY_UNREACH', type: 'BOOL', value: true }
+    expect(withFlags(sticky)).toBe('not-reported')
+    expect(withFlags(sticky, { parameter: 'UNREACH', type: 'BOOL', value: false })).toBe(
+      'reachable',
+    )
   })
 
-  it('returns null when no reachability datapoint is present', () => {
-    expect(
-      readReachability(hmDevice({ maintenance: [{ parameter: 'LOW_BAT', value: false }] })),
-    ).toBeNull()
-  })
-
-  it('returns null when there is no MAINTENANCE channel', () => {
-    expect(readReachability(hmDevice({ withoutMaintenanceChannel: true }))).toBeNull()
+  it('a device that has no such flag does not report it', () => {
+    expect(withFlags({ parameter: 'LOW_BAT', value: false })).toBe('not-reported')
+    expect(readReachability(hmDevice({ withoutMaintenanceChannel: true }))).toBe('not-reported')
   })
 })

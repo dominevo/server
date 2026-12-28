@@ -15,6 +15,7 @@ import {
   kindFixture,
   makeDeviceCtx,
   makeFacade,
+  setSessionStatus,
   twoSwitchesFixture,
   valueEvent,
 } from './hm-container-fold-harness.js'
@@ -211,6 +212,7 @@ describe('a folded device restored before the CCU library is connected', () => {
     const device = track(new HmContainerDevice(harness.ctx))
     await device.onActivate()
     const handle = makeFacade(fixture.device, fixture.entities)
+    setSessionStatus('connected')
     homematicFacades.set(INTEGRATION_ID, handle.facade)
     homematicFacades.emitSnapshot(INTEGRATION_ID)
     handle.emit(valueEvent(`${ADDRESS}:0`, 'UNREACH', true))

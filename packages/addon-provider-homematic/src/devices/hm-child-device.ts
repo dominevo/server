@@ -1,15 +1,10 @@
-import {
-  BaseDevice,
-  type DeviceContext,
-  type DeviceFeature,
-  type DeviceStatus,
-} from '@dominevo/types'
+import { BaseDevice, type DeviceContext, type DeviceFeature } from '@dominevo/types'
 import type { HmChannel, HmDevice, Homematic } from 'nodehomematic'
 import { z } from 'zod'
-import { readReachability } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import { isBatteryDatapoint } from './hm-battery.js'
 import { migrateBatteryConfig } from './hm-battery-migration.js'
+import { HmReachWatch } from './hm-reach-watch.js'
 import { HmValueFeed, type HmValueHandler } from './hm-value-feed.js'
 
 /**
@@ -63,6 +58,8 @@ export abstract class HmChildDevice<
   /** The facade/device resolution and the channel-scoped value listener (shared with a folded container). */
   protected readonly feed: HmValueFeed
 
+  private readonly reach: HmReachWatch
+
   protected constructor(ctx: DeviceContext, schema: S) {
     const persisted = (ctx.persistedConfig ?? {}) as Partial<HmChildConfig>
     const address = persisted.address
@@ -89,6 +86,7 @@ export abstract class HmChildDevice<
       channel: this.channel,
       readsForeignDatapoint: (channel, parameter) => this.readsForeignDatapoint(channel, parameter),
     })
+    this.reach = new HmReachWatch(this, this.address, this.integrationId)
     void this.updateSourceInfo({ id: this.address, system: 'homematic' })
   }
 
@@ -107,40 +105,16 @@ export abstract class HmChildDevice<
     return this.feed.requireFacade()
   }
 
-  /**
-   * A child restored after the CCU connected missed the sweep of that connection
-   * (`setIntegrationDevicesOnline`): it takes its word here.
-   */
+  /** From here on the child follows the CCU connection and the reachability of its device. */
   override async onActivate(): Promise<void> {
     await super.onActivate()
-    if (this.integrationId === undefined) return
-    const session = homematicFacades.getSession(this.integrationId)
-    if (session?.getInfo().status === 'connected') this.markOnline(true)
+    this.reach.start()
   }
 
-  /**
-   * The connection of the CCU does not confirm a device the CCU itself says is out of reach: the
-   * online a child is seeded with then stays `unknown`.
-   */
+  /** An "online" holds only for a device the CCU can reach ({@link HmReachWatch}). */
   override markOnline(online: boolean): void {
-    if (online && this.isSeededOnline() && this.isOutOfReach()) {
-      this.ctx.logger.info('homematic child: online not confirmed, the CCU cannot reach it', {
-        tags: { deviceId: this.id },
-        meta: { address: this.address },
-      })
-      return
-    }
-    super.markOnline(online)
-  }
-
-  private isSeededOnline(): boolean {
-    const status = this.runtimeState.getCapState<DeviceStatus>('device-status')
-    return status?.online === true && status.unknown === true
-  }
-
-  private isOutOfReach(): boolean {
-    const device = this.resolveHmDevice()
-    return device !== null && readReachability(device)?.unreach === true
+    const answers = online ? this.reach.verdict() : false
+    if (answers !== null) super.markOnline(answers)
   }
 
   /** Reject an operation the underlying HmIP hardware does not support. */
@@ -218,6 +192,7 @@ export abstract class HmChildDevice<
   }
 
   override async removeDevice(): Promise<void> {
+    this.reach.stop()
     this.batteryWatchUnsub?.()
     this.batteryWatchUnsub = null
     this.feed.detach()

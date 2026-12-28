@@ -16,6 +16,7 @@ import {
   kindFixture,
   makeDeviceCtx,
   makeFacade,
+  setSessionStatus,
   twoSwitchesFixture,
   valueEvent,
 } from './hm-container-fold-harness.js'
@@ -191,6 +192,7 @@ describe('a folded device restored while the library was down', () => {
     await device.onActivate()
     expect(device.online).toBe(false)
     const handle = makeFacade(fixture.device, fixture.entities)
+    setSessionStatus('connected')
     homematicFacades.set(INTEGRATION_ID, handle.facade)
     homematicFacades.emitSnapshot(INTEGRATION_ID)
     expect(device.online).toBe(true)

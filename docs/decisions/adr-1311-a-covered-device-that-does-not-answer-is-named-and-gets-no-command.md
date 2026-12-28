@@ -65,6 +65,9 @@ the same device all along.
   like any other, and one that does not answer is named as that and not as excluded.
 - A provider that knows only that its own link is up cannot tell that one device is out of reach.
   That device is believed, as before.
+- The Homematic provider knows both: a device answers when the CCU is connected and can reach it
+  (`UNREACH`; `STICKY_UNREACH` is history). Its container and all its children say the same, so a
+  lock behind a CCU that stays connected is named too (`HmReachWatch`).
 - The live view of the alarm lists such a device as unknown, like the arm check. The sensor table
   keeps the last state beside "offline".
 

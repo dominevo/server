@@ -22,8 +22,8 @@ import type { HmChannel, HmDataPoint, HmDevice } from 'nodehomematic'
  *   - temperature (°C)          → Sensor / TemperatureSensor / ['temperature-sensor']
  *
  * Reachability datapoints (UNREACH / STICKY_UNREACH / CONFIG_PENDING) are
- * deliberately NOT children — reachability drives the parent Container's
- * `online` flag instead (see {@link readReachability}).
+ * deliberately NOT children — UNREACH drives the `online` flag of the container
+ * and of its children instead (see {@link readReachability}).
  *
  * The MAINTENANCE parameter vocabulary below is taken from live CCU3 /
  * RaspberryMatic devices (HmIP-* `MAINTENANCE:0` channels) — not guessed.
@@ -49,8 +49,14 @@ export interface HmDerivedEntity {
 
 const MAINTENANCE_CHANNEL_TYPE = 'MAINTENANCE'
 
-/** Reachability parameters that drive the Container's `online`, not a child. */
-const REACHABILITY_PARAMS = ['UNREACH', 'STICKY_UNREACH'] as const
+/** The CCU cannot reach the device NOW. `STICKY_UNREACH` only says it once could not. */
+export const REACHABILITY_PARAM = 'UNREACH'
+
+/**
+ * Whether the CCU reaches a device: `not-read` while the flag has no value yet, `not-reported` when
+ * the device has no such flag, so only the connection to the CCU speaks for it.
+ */
+export type HmReachability = 'reachable' | 'unreachable' | 'not-read' | 'not-reported'
 
 function findMaintenanceChannel(device: Pick<HmDevice, 'channels'>): HmChannel | undefined {
   return device.channels.find((channel) => channel.type?.toUpperCase() === MAINTENANCE_CHANNEL_TYPE)
@@ -222,19 +228,11 @@ export function mapFirmwareUpdate(
   }
 }
 
-/**
- * Read the device's reachability from its MAINTENANCE channel. Returns
- * `{ unreach }` when an UNREACH (or STICKY_UNREACH) datapoint is present, or
- * `null` when reachability is unknown. The Container task derives
- * `online = !unreach` from this.
- */
-export function readReachability(device: Pick<HmDevice, 'channels'>): { unreach: boolean } | null {
+/** Read the device's reachability from its MAINTENANCE channel. */
+export function readReachability(device: Pick<HmDevice, 'channels'>): HmReachability {
   const channel = findMaintenanceChannel(device)
-  if (!channel) return null
-
-  for (const param of REACHABILITY_PARAMS) {
-    const dp = findParam(channel, param)
-    if (dp) return { unreach: Boolean(dp.value) }
-  }
-  return null
+  const point = channel === undefined ? undefined : findParam(channel, REACHABILITY_PARAM)
+  if (point === undefined) return 'not-reported'
+  if (point.value === null) return 'not-read'
+  return point.value ? 'unreachable' : 'reachable'
 }

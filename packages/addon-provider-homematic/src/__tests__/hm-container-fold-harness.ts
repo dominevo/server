@@ -9,7 +9,15 @@ import {
   DeviceType,
   type IDeviceRuntimeState,
 } from '@dominevo/types'
-import type { HmCustomEntity, HmDevice, Homematic, ValueChangedEvent } from 'nodehomematic'
+import type {
+  HmCustomEntity,
+  HmDataPoint,
+  HmDevice,
+  Homematic,
+  ValueChangedEvent,
+} from 'nodehomematic'
+import { homematicFacades } from '../homematic-facade-resolver.js'
+import type { HmSessionStatus } from '../homematic-integration-manager.js'
 import { hmClimateEntity, hmDataPoint, hmDevice, hmSwitchEntity } from './hm-test-fixtures.js'
 
 export const INTEGRATION_ID = 'hm_fold'
@@ -139,8 +147,56 @@ export interface FacadeHandle {
 
 type Listener = (event: ValueChangedEvent) => void
 
+/** The state of the CCU session, as the devices read it. */
+export function setSessionStatus(status: HmSessionStatus): void {
+  homematicFacades.setSession(INTEGRATION_ID, {
+    getInfo: () => ({
+      id: INTEGRATION_ID,
+      name: 'CCU',
+      kind: 'homematic',
+      status,
+      info: {},
+      lastCheckedAt: null,
+      error: null,
+    }),
+    getConnection: () => {
+      throw new Error('not read here')
+    },
+  })
+}
+
+/** The device after a push: the library stores the value BEFORE it emits `valueChanged`. */
+function withPushedValue(device: HmDevice, event: ValueChangedEvent): HmDevice {
+  if (event.device !== device.address) return device
+  const point = hmDataPoint({ parameter: event.parameter, type: 'BOOL', value: event.value })
+  const known = device.channels.some((channel) => channel.address === event.channel)
+  if (!known) {
+    const maintenance = { address: event.channel, index: 0, type: 'MAINTENANCE', name: null }
+    return { ...device, channels: [...device.channels, { ...maintenance, dataPoints: [point] }] }
+  }
+  return {
+    ...device,
+    channels: device.channels.map((channel) =>
+      channel.address !== event.channel
+        ? channel
+        : {
+            ...channel,
+            dataPoints: [
+              ...channel.dataPoints.filter((dp) => dp.parameter !== event.parameter),
+              { ...point, type: typeOf(channel.dataPoints, event.parameter) ?? point.type },
+            ],
+          },
+    ),
+  }
+}
+
+function typeOf(points: readonly HmDataPoint[], parameter: string): string | undefined {
+  return points.find((dp) => dp.parameter === parameter)?.type
+}
+
 export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]): FacadeHandle {
   const calls: FacadeCall[] = []
+  let current = device
   const listeners = new Map<string, Listener[]>()
   const record =
     (method: string) =>
@@ -148,7 +204,7 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
       calls.push([method, address, channel])
     }
   const stub = {
-    devices: () => [device],
+    devices: () => [current],
     customEntities: () => [...entities],
     on: (name: string, listener: Listener) => {
       const list = listeners.get(name) ?? []
@@ -174,6 +230,7 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
     facade: stub as unknown as Homematic,
     calls,
     emit: (event) => {
+      current = withPushedValue(current, event)
       for (const listener of listeners.get('valueChanged') ?? []) listener(event)
     },
     listenerCount: (name) => listeners.get(name)?.length ?? 0,

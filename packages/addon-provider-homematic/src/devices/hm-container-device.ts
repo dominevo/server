@@ -14,7 +14,7 @@ import {
 import type { HmDevice, HmValue, Homematic, ValueChangedEvent } from 'nodehomematic'
 import { z } from 'zod'
 import { acknowledgeDeviceMessages } from '../ccu/ccu-fault-writes.js'
-import { mapMaintenanceChannel, readReachability } from '../homematic-diagnostics-mapping.js'
+import { mapMaintenanceChannel } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import {
   BATTERY_FAULT_KEYS,
@@ -40,6 +40,7 @@ import { deriveHmEntitySpecs, type HmEntitySpec } from './hm-entity-spec.js'
 import { publishKeyLinkStates, storedKeyLinkStates } from './hm-key-link-states.js'
 import { hmName } from './hm-name.js'
 import { hmPrimaryChildKeys, preferenceToStamp } from './hm-primary-child.js'
+import { HmReachWatch } from './hm-reach-watch.js'
 import { HmValueFeed } from './hm-value-feed.js'
 
 /**
@@ -80,9 +81,6 @@ type ActuatorFactsPatch = {
   readonly actuatorsConfirmed?: boolean
 }
 
-/** Reachability MAINTENANCE params the container watches to derive `online`. */
-const REACHABILITY_PARAMS: ReadonlySet<string> = new Set(['UNREACH', 'STICKY_UNREACH'])
-
 /**
  * Parent Container device for a single Homematic physical device. Owns no
  * control caps itself — it declares `getAccessoryChildren()` so the kernel
@@ -106,7 +104,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   private readonly actuatorFeed: HmValueFeed | null
   /** The fold was applied but the actuator it absorbed is no longer in the persisted facts. */
   private readonly absorbedGone: boolean
-  private reachabilityFacade: Homematic | null = null
+  private readonly reach: HmReachWatch
   /** Set by `removeDevice`: the kernel replaced or removed this instance; nothing may run on it. */
   private disposed = false
   private staleAbsorbedPreferenceCleared = false
@@ -116,8 +114,6 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   private readonly maintenanceValues = new Map<string, HmValue>()
   private batteryFaultDropLogged = false
 
-  /** Unsubscribe for the facade `valueChanged` reachability listener. */
-  private valueChangedUnsub: (() => void) | null = null
   /** Unsubscribe for the session fan-out that re-stamps names once the CCU answers. */
   private reconcileUnsub: (() => void) | null = null
 
@@ -171,11 +167,14 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       })
     }
 
-    // Cold start: derive online from the current reachability snapshot; if the
-    // device is present but reachability is unknown, default online=true.
-    this.online = this.absorbedGone ? false : this.deriveOnline(hmDevice)
+    this.reach = new HmReachWatch(this, this.address, this.integrationId, (event) =>
+      this.onMaintenanceEvent(event),
+    )
+    // A device the CCU does not list (or not yet) is offline; any other keeps the seed, which
+    // `reach` confirms or not once the device is active.
+    if (this.absorbedGone || hmDevice === null) this.markOnline(false)
     this.actuator?.start()
-    this.attachReachabilityListener()
+    this.reach.bind()
     this.attachErrorCap(hmDevice)
     void this.refreshButtonEvents()
 
@@ -205,17 +204,6 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     const facade = this.facade
     if (!facade) return null
     return facade.devices().find((d) => d.address === this.address) ?? null
-  }
-
-  // ── online (derived from reachability) ──────────────────────────────────
-
-  /** `online = !unreach`; when reachability is unknown but the device is
-   *  present, default to true. */
-  private deriveOnline(hmDevice: HmDevice | null): boolean {
-    if (!hmDevice) return false
-    const reach = readReachability(hmDevice)
-    if (reach === null) return true
-    return !reach.unreach
   }
 
   // ── faults (the MAINTENANCE service flags) ────────────────────────────────
@@ -313,24 +301,13 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     })
   }
 
-  /** A folded actuator whose absorbed fact is gone never reports online (the integration sweep included). */
+  /**
+   * An "online" holds only for a device the CCU can reach ({@link HmReachWatch}). A folded actuator
+   * whose absorbed fact is gone never reports online (the integration sweep included).
+   */
   override markOnline(online: boolean): void {
-    super.markOnline(this.absorbedGone ? false : online)
-  }
-
-  private attachReachabilityListener(): void {
-    const facade = this.facade
-    if (this.disposed || !facade || this.reachabilityFacade === facade) return
-    this.valueChangedUnsub?.()
-    this.reachabilityFacade = facade
-    this.valueChangedUnsub = facade.on('valueChanged', (event: ValueChangedEvent) => {
-      if (event.device !== this.address) return
-      this.onMaintenanceEvent(event)
-      if (!REACHABILITY_PARAMS.has(event.parameter.toUpperCase())) return
-      const next = !event.value
-      if (this.absorbedGone) return
-      if (this.online !== next) this.markOnline(next)
-    })
+    const answers = online && !this.absorbedGone ? this.reach.verdict() : false
+    if (answers !== null) super.markOnline(answers)
   }
 
   /** The device page: the CCU panel, then Button events when this device has keys. */
@@ -363,15 +340,13 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   override async onActivate(): Promise<void> {
     await super.onActivate()
     if (this.disposed) return
+    this.reach.start()
     // Subscribed BEFORE the reconcile: a reconcile that rebuilds this instance runs
     // `removeDevice`, which then finds and drops the subscription.
     this.reconcileUnsub = homematicFacades.onSnapshot(this.integrationId, () => {
       if (this.disposed) return
       // A restore with the library not yet connected built the device without a facade: bind now.
-      const firstBind = this.reachabilityFacade === null
-      this.attachReachabilityListener()
       this.actuatorFeed?.reattach()
-      if (firstBind) this.markOnline(this.deriveOnline(this.resolveHmDevice()))
       void this.reconcileDerived()
       void this.refreshButtonEvents()
     })
@@ -380,17 +355,9 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
 
   override async removeDevice(): Promise<void> {
     this.disposed = true
+    this.reach.stop()
     this.reconcileUnsub?.()
     this.reconcileUnsub = null
-    if (this.valueChangedUnsub) {
-      try {
-        this.valueChangedUnsub()
-      } catch {
-        // best-effort
-      }
-      this.valueChangedUnsub = null
-      this.reachabilityFacade = null
-    }
     this.actuatorFeed?.detach()
   }
 
