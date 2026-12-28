@@ -7,16 +7,16 @@ import { z } from 'zod'
 import { AppBuildSignatureSchema } from '../../capabilities/app-source.cap.js'
 import * as client from '../../client.js'
 import * as root from '../../index.js'
-import { AppBuildManifestSchema } from '../app-builds.js'
 import { appBuildSigningText } from '../app-build-signing.js'
+import { AppBuildManifestSchema } from '../app-builds.js'
 
 const InputSchema = z.strictObject({
   addonId: z.string(),
   appId: z.string(),
   version: z.string(),
   hostApi: z.number(),
-  nativeSha256: z.string().nullable(),
-  webSha256: z.string().nullable(),
+  nativeSha256: z.string().nullish(),
+  webSha256: z.string().nullish(),
 })
 
 /** Strict all the way down: a private key, or any other field, does not get into this file unseen. */
@@ -53,9 +53,10 @@ const { publicKeys, texts, signatures } = VectorsSchema.parse(
   ),
 )
 
-function publicKeyOf(keyId: string): KeyObject {
+/** `null`: a key nobody named, whose signature is good for nothing. */
+function publicKeyOf(keyId: string): KeyObject | null {
   const raw = publicKeys[keyId]
-  if (raw === undefined) throw new Error(`the vectors name no key ${keyId}`)
+  if (raw === undefined) return null
   const x = Buffer.from(raw, 'base64').toString('base64url')
   return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x }, format: 'jwk' })
 }
@@ -81,6 +82,27 @@ describe('appBuildSigningText', () => {
     ])
   })
 
+  it.each([
+    ['addonId', 'null'],
+    ['appId', '7'],
+    ['version', '["1.0.0"]'],
+    ['nativeSha256', `["${'a'.repeat(64)}"]`],
+    ['webSha256', '0'],
+  ])('refuses %s when the JSON holds %s', (field, json) => {
+    const [first] = texts
+    if (first === undefined) throw new Error('no vectors')
+    const input = { ...first.input, [field]: JSON.parse(json) }
+    expect(appBuildSigningText(input)).toEqual({ status: 'refused', field, reason: 'not-a-string' })
+  })
+
+  it('refuses an id that is not there', () => {
+    const [first] = texts
+    if (first === undefined) throw new Error('no vectors')
+    const input = { ...first.input, addonId: JSON.parse('{}').addonId }
+    const expected = { status: 'refused', field: 'addonId', reason: 'not-a-string' }
+    expect(appBuildSigningText(input)).toEqual(expected)
+  })
+
   it('is the same function for a client bundle and for the hub', () => {
     expect(client.appBuildSigningText).toBe(appBuildSigningText)
     expect(root.appBuildSigningText).toBe(appBuildSigningText)
@@ -91,12 +113,9 @@ describe('the signature over that text', () => {
   it.each(signatures)('$name', ({ input, signature, valid }) => {
     const result = appBuildSigningText(input)
     if (result.status !== 'ok') throw new Error(result.status)
-    const accepted = verify(
-      null,
-      Buffer.from(result.text, 'utf8'),
-      publicKeyOf(signature.keyId),
-      Buffer.from(signature.value, 'base64'),
-    )
+    const key = publicKeyOf(signature.keyId)
+    const text = Buffer.from(result.text, 'utf8')
+    const accepted = key !== null && verify(null, text, key, Buffer.from(signature.value, 'base64'))
     expect(accepted).toBe(valid)
   })
 

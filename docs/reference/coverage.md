@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**317 units · 12434 source files · 306 units claimed by at least one document (12393 files).**
+**317 units · 12435 source files · 306 units claimed by at least one document (12394 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -279,6 +279,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/system/src/process` | 2 | `kernel` | `decisions/adr-0452-a-process-tables-cost-is-the-forking-caller-not-the-scan-and-a-wal-checkpoint-runs-off-the-writers-thread.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | 2026-09-29 |
 | `packages/system/src/records` | 2 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
 | `packages/system/src/repl` | 2 | `api-surface` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
+| `packages/types/src/app-builds` | 2 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1304-a-promotion-repacks-the-published-addon-and-moves-one-app.md` | 2026-12-28 |
 | `packages/types/src/artifacts` | 2 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/artifacts.md` _(covers)_, `decisions/adr-1187-an-image-an-addon-keeps-is-an-immutable-artifact-read-through-one-signed-in-route.md` | 2026-12-16 |
 | `packages/types/src/audio` | 2 | `audio` | `architecture/data-planes.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0455-the-audio-plane-carries-the-source-bytes-and-only-to-a-consumer-that-declared-it-reads-them.md`, +2 more | 2026-11-26 |
 | `packages/types/src/brokers` | 2 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0999-inbound-camera-alarms-ride-existing-planes-smtp-is-a-broker-kind-http-is-the-addon-data-plane.md` | — |
@@ -315,7 +316,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/system/src/lifecycle` | 1 | `kernel` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
 | `packages/system/src/network` | 1 | `remote-access` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
 | `packages/system/src/python` | 1 | `detection-execution` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
-| `packages/types/src/app-builds` | 1 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1304-a-promotion-repacks-the-published-addon-and-moves-one-app.md` | 2026-12-28 |
 | `packages/types/src/camera` | 1 | `stream-broker` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md` | — |
 | `packages/types/src/clips` | 1 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0923-a-camera-recorded-clip-carries-our-detections-joined-by-its-provider-with-the-one-overlap-rule.md` | — |
 | `packages/types/src/desktop` | 1 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1140-the-desktop-shell-frames-hub-apps-in-a-hub-session-view.md` | — |

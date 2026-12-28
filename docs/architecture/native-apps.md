@@ -199,8 +199,7 @@ also carry:
 
 The hub passes the three fields through as the addon wrote them, and a client checks their shape itself.
 `signature` is optional. It belongs to a build: `signature` of that build in `app-tracks.json`, from
-there `build.json`, from there the entry. Neither the hub nor the viewer verifies a signature yet: one in
-the list proves nothing today.
+there `build.json`, from there the entry.
 
 #### The text a signature is over
 
@@ -222,11 +221,13 @@ The function never throws. It answers one of three things:
 | `status` | When |
 | --- | --- |
 | `ok`, with `text` | every field is there and well formed |
-| `refused`, with `field` and `reason` | an empty `addonId`, `appId` or `version`, or one with a control character, a line break (U+2028 and U+2029 included) or half a surrogate pair; a `hostApi` that is not a positive integer; a digest that is not 64 lowercase hex digits |
-| `unknown`, with `missing` | a digest is `null`: not known yet, which says nothing against the build |
+| `refused`, with `field` and `reason` | an empty `addonId`, `appId` or `version`, or one with a control character, a line break (U+2028 and U+2029 included) or half a surrogate pair; an id, a version or a digest that is not a string; a `hostApi` that is not a positive integer; a digest that is not 64 lowercase hex digits |
+| `unknown`, with `missing` | a digest is `null` or absent: not known yet, which says nothing against the build |
 
 - `addonId` is the id in the addon's manifest, as the hub stamps it on the app (`core-apps`), not the package name.
 - Nothing is trimmed, lowercased or normalised: a field is signed as it is written. A refusal wins over a missing digest.
+- `nativeModules` is not in the text. A changed list can make a phone skip a build it could run, or try one it cannot
+  start; it never changes the code that runs, which the two digests fix.
 - The track is not in the text, so a promotion, which moves the same bytes, keeps the signature.
 - `signature.value` is the base64 of the 64 bytes of an Ed25519 signature, `signature.keyId` the name of its key.
 - `@dominevo/types/app-build-signing-vectors.json` holds texts and signatures, good and bad, for both sides to

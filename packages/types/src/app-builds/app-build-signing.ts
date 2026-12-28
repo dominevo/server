@@ -14,15 +14,17 @@ export interface AppBuildSigningInput {
   readonly appId: string
   readonly version: string
   readonly hostApi: number
-  /** sha256 of the native bundle, 64 lowercase hex digits; `null` when nobody could say it. */
-  readonly nativeSha256: string | null
+  /** sha256 of the native bundle, 64 lowercase hex digits; `null` or absent when nobody could say it. */
+  readonly nativeSha256?: string | null | undefined
   /** The same of the web bundle. */
-  readonly webSha256: string | null
+  readonly webSha256?: string | null | undefined
 }
 
 export type AppBuildSigningDigest = 'nativeSha256' | 'webSha256'
 
 export type AppBuildSigningRefusal =
+  /** The values come from JSON that nobody has to have checked. */
+  | 'not-a-string'
   | 'empty'
   /** A control character or a line break: it could pass for a line of its own. */
   | 'control-character'
@@ -53,15 +55,23 @@ const isControl = (code: number): boolean =>
 /** Iterating a string joins every whole pair, so a surrogate still seen alone has no other half. */
 const isLoneSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdfff
 
-function textProblem(value: string): AppBuildSigningRefusal | null {
+function textProblem(value: unknown): AppBuildSigningRefusal | null {
+  if (typeof value !== 'string') return 'not-a-string'
   if (value === '') return 'empty'
   const codes = Array.from(value, (character) => character.codePointAt(0) ?? 0)
   if (codes.some(isControl)) return 'control-character'
   return codes.some(isLoneSurrogate) ? 'malformed-unicode' : null
 }
 
-const digestProblem = (value: string | null): AppBuildSigningRefusal | null =>
-  value === null || SHA256_HEX.test(value) ? null : 'not-a-sha256'
+const isMissing = (digest: unknown): digest is null | undefined =>
+  digest === null || digest === undefined
+
+/** `test` would turn a number or a list into text, so only a string is looked at. */
+function digestProblem(value: unknown): AppBuildSigningRefusal | null {
+  if (isMissing(value)) return null
+  if (typeof value !== 'string') return 'not-a-string'
+  return SHA256_HEX.test(value) ? null : 'not-a-sha256'
+}
 
 /** Seven lines joined with `\n`, none after the last; what is signed is their UTF-8 bytes. Never throws. */
 export function appBuildSigningText(input: AppBuildSigningInput): AppBuildSigningText {
@@ -79,9 +89,9 @@ export function appBuildSigningText(input: AppBuildSigningInput): AppBuildSignin
     const reason = problems[field]
     if (reason !== null) return { status: 'refused', field, reason }
   }
-  if (nativeSha256 === null || webSha256 === null) {
+  if (isMissing(nativeSha256) || isMissing(webSha256)) {
     const digests = ['nativeSha256', 'webSha256'] as const
-    return { status: 'unknown', missing: digests.filter((digest) => input[digest] === null) }
+    return { status: 'unknown', missing: digests.filter((digest) => isMissing(input[digest])) }
   }
   const lines = [
     APP_BUILD_SIGNING_HEADER,
