@@ -2,7 +2,7 @@
  * Who reads the widgets of addons (planning#1695), through the mounted router: any signed-in person
  * the catalogue of a dashboard, and administrators alone the full lists.
  */
-import type { GrantItem } from '@dominevo/types'
+import type { GrantItem, TokenScope } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { TrpcContext } from '../../api/trpc/trpc.context.js'
 import { buildMountedCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
@@ -41,6 +41,24 @@ describe('addon-widgets: who may read', () => {
     const result = await invokeProcedure(router, 'getDashboardCatalog', makeCtx('anonymous'))
     expect(result).toMatchObject({ ok: false, code: 'UNAUTHORIZED' })
     expect(getDashboardCatalog).not.toHaveBeenCalled()
+  })
+
+  it('a limited token reads it when it may view the system, and not with another scope', async () => {
+    const { router, getDashboardCatalog } = mounted()
+    const token = (scope: TokenScope) =>
+      invokeProcedure(router, 'getDashboardCatalog', makeCtx('user', { scopes: [scope] }))
+    const refused: readonly TokenScope[] = [
+      { type: 'device', selector: { kind: 'all' }, access: ['view'] },
+      { type: 'capability', target: 'stream-broker', access: ['view'] },
+    ]
+    for (const scope of refused) {
+      expect(await token(scope), scope.type).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    }
+    expect(getDashboardCatalog).not.toHaveBeenCalled()
+    expect(await token({ type: 'category', target: 'system', access: ['view'] })).toMatchObject({
+      ok: true,
+      value: CATALOG,
+    })
   })
 
   it('a share link does not read it', async () => {

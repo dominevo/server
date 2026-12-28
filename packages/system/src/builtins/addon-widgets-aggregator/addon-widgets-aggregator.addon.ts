@@ -34,6 +34,7 @@ import {
 } from '@dominevo/types'
 import { resolveAddonDistDir } from '../../kernel/addon-package-dir.js'
 import { type AddonRosterRow, catalogAddons, catalogWidgets } from './dashboard-catalog.js'
+import { keepAnswer } from './kept-answer.js'
 import { readableWidgets } from './readable-widgets.js'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 
@@ -71,6 +72,9 @@ const RETRY_BACKOFF_MS: readonly number[] = [500, 1500, 4000]
  */
 const PER_SOURCE_TIMEOUT_MS = 2_500
 
+/** How long the catalogue of a dashboard is kept: an addon added or removed shows after this at the latest. */
+const CATALOG_KEEP_MS = 5_000
+
 export class AddonWidgetsAggregatorAddon extends BaseAddon {
   readonly id = 'addon-widgets-aggregator'
 
@@ -91,6 +95,13 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
   /** In-flight retry guards keyed by sourceAddonId. Avoids double-scheduling. */
   private readonly retryTimers = new Map<string, NodeJS.Timeout>()
 
+  /** The same for every caller: the language is put in after this addon answers. */
+  private readonly dashboardCatalog = keepAnswer(
+    () => this.buildDashboardCatalog(),
+    CATALOG_KEEP_MS,
+  )
+  private unsubscribeReady: (() => void) | null = null
+
   constructor() {
     super({})
   }
@@ -100,11 +111,14 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
 
     const provider: IAddonWidgetsAggregatorProvider = {
       listWidgets: async (): Promise<readonly EnrichedWidget[]> => this.aggregate(),
-      getDashboardCatalog: async (): Promise<DashboardCatalog> => {
-        const [widgets, roster] = await Promise.all([this.aggregate(), this.roster()])
-        return { widgets: catalogWidgets(widgets), addons: catalogAddons(roster) }
-      },
+      getDashboardCatalog: (): Promise<DashboardCatalog> => this.dashboardCatalog.read(),
     }
+    // A page reads again on this event, once: it must not get the answer from before it. An event
+    // that is lost costs nothing, since the answer expires.
+    this.unsubscribeReady = this.ctx.eventBus.subscribe(
+      { category: EventCategory.AddonWidgetReady },
+      () => this.dashboardCatalog.drop(),
+    )
 
     this.ctx.logger.info('Initialized — aggregating addon-widgets-source providers')
     return [{ capability: addonWidgetsCapability, provider }]
@@ -114,6 +128,14 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
     for (const t of this.retryTimers.values()) clearTimeout(t)
     this.retryTimers.clear()
     this.lastGood.clear()
+    this.unsubscribeReady?.()
+    this.unsubscribeReady = null
+    this.dashboardCatalog.drop()
+  }
+
+  private async buildDashboardCatalog(): Promise<DashboardCatalog> {
+    const [widgets, roster] = await Promise.all([this.aggregate(), this.roster()])
+    return { widgets: catalogWidgets(widgets), addons: catalogAddons(roster) }
   }
 
   /**
@@ -160,10 +182,12 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
         meta: { sourceId, stableId, problem },
       }),
     )
+    // Once per source: finding the directory reads the package.json of the installed packages.
+    const distDir = this.resolveDistDir(addonId)
     return readable.map((widget) => ({
       ...widget,
       addonId,
-      bundleUrl: this.makeBundleUrl(addonId, widget.bundle),
+      bundleUrl: this.makeBundleUrl(addonId, distDir, widget.bundle),
     }))
   }
 
@@ -282,8 +306,8 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
    * with no local file, addon not yet on disk, etc.) — the browser
    * just gets a fresh URL on each call instead of cache-friendly mtime.
    */
-  private makeBundleUrl(addonId: string, bundle: string): string {
-    const bundlePath = this.resolveBundlePath(addonId, bundle)
+  private makeBundleUrl(addonId: string, distDir: string | null, bundle: string): string {
+    const bundlePath = distDir === null ? null : this.resolveBundlePath(distDir, bundle)
     // CONTENT-VERSIONED PATH, not a `?v=` query. Module-Federation bundles
     // import fixed-name siblings by RELATIVE url (`./_stub.js`,
     // `./remoteEntry`) which do NOT inherit a query on the entry, so a `?v=`
@@ -335,16 +359,18 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
     }
   }
 
-  private resolveBundlePath(addonId: string, bundle: string): string | null {
+  private resolveDistDir(addonId: string): string | null {
     const paths = this.resolvedPaths
     if (!paths) return null
-    const addonDistPath = resolveAddonDistDir(paths.addonsDir, addonId, (duplicate) =>
+    return resolveAddonDistDir(paths.addonsDir, addonId, (duplicate) =>
       this.ctx.logger.warn('Two installed packages declare the same addon id', {
         tags: { addonId },
         meta: { chosen: duplicate.chosen, ignored: duplicate.ignored },
       }),
     )
-    if (addonDistPath === null) return null
+  }
+
+  private resolveBundlePath(addonDistPath: string, bundle: string): string | null {
     const resolvedBase = path.resolve(addonDistPath)
     const resolvedFile = path.resolve(addonDistPath, bundle)
     if (!resolvedFile.startsWith(resolvedBase + path.sep) && resolvedFile !== resolvedBase) {

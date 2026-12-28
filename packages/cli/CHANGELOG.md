@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue has the read of the widgets a dashboard may place (addonWidgets.getDashboardCatalog)
+
 ## [0.1.109] - 2026-12-28
 
 ### Changed

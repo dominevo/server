@@ -2,15 +2,23 @@
 import {
   type AddonContext,
   DashboardCatalogSchema,
+  EventCategory,
   type IAddonWidgetsAggregatorProvider,
+  type IEventBus,
   type IScopedLogger,
 } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   makeAddonContext,
   registrationsOf,
 } from '../device-manager/__tests__/typed-addon-context.js'
+import { resolveAddonDistDir } from '../../kernel/addon-package-dir.js'
 import { AddonWidgetsAggregatorAddon } from './addon-widgets-aggregator.addon.js'
+
+vi.mock('../../kernel/addon-package-dir.js', async (original) => {
+  const real = await original<typeof import('../../kernel/addon-package-dir.js')>()
+  return { ...real, resolveAddonDistDir: vi.fn(real.resolveAddonDistDir) }
+})
 
 const FULL_WIDGET = {
   tab: 'dashboard',
@@ -92,7 +100,20 @@ async function boot(
     child: () => logger,
     withTags: () => logger,
   }
+  const readSource = vi.fn(async (id: string) => sources[id] ?? [])
+  const onReady = new Set<() => void>()
+  const eventBus: IEventBus = {
+    emit: () => undefined,
+    subscribe: (filter: { category?: unknown }, handler: (event: never) => void) => {
+      if (filter.category !== EventCategory.AddonWidgetReady) return () => undefined
+      const call = () => Reflect.apply(handler, undefined, [])
+      onReady.add(call)
+      return () => onReady.delete(call)
+    },
+    getRecent: () => [],
+  }
   const base = makeAddonContext({
+    eventBus,
     id: 'addon-widgets-aggregator',
     logger,
     settings: {
@@ -115,14 +136,17 @@ async function boot(
     capabilities: {
       getCollection: () => [],
       getCollectionEntries: () =>
-        Object.entries(sources).map(([id, widgets]) => [id, { listWidgets: async () => widgets }]),
+        Object.keys(sources).map((id) => [id, { listWidgets: () => readSource(id) }]),
     },
   })
   const provider = registrationsOf(await new AddonWidgetsAggregatorAddon().initialize(ctx))
     .map((one) => one.provider)
     .find(isWidgetsProvider)
   if (provider === undefined) throw new Error('addon-widgets provider not registered')
-  return { provider, warn }
+  const widgetReady = () => {
+    for (const call of onReady) call()
+  }
+  return { provider, warn, readSource, widgetReady }
 }
 
 describe('the widget catalogue of a dashboard', () => {
@@ -227,5 +251,71 @@ describe('the widget catalogue of a dashboard', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('roster'), {
       meta: { error: expect.stringContaining('ENOENT') },
     })
+  })
+})
+
+describe('the widget catalogue, asked more than once', () => {
+  afterEach(() => vi.useRealTimers())
+
+  const roster = () => vi.fn(async (): Promise<unknown> => [row('demo', {}, 'running')])
+  const both = { demo: [FULL_WIDGET], 'demo@agent-a': [FULL_WIDGET] }
+
+  it('is read once for the callers that ask together, and for those that ask soon after', async () => {
+    const list = roster()
+    const { provider, readSource } = await boot(both, list)
+    const answers = await Promise.all(
+      Array.from({ length: 5 }, () => provider.getDashboardCatalog()),
+    )
+    expect(new Set(answers.map((one) => JSON.stringify(one))).size).toBe(1)
+    await provider.getDashboardCatalog()
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(readSource.mock.calls).toEqual([['demo'], ['demo@agent-a']])
+  })
+
+  it('is read again after a few seconds, with the addons of that moment', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000 })
+    const list = roster()
+    const { provider } = await boot(both, list)
+    await provider.getDashboardCatalog()
+    list.mockResolvedValue([])
+    vi.setSystemTime(5_999)
+    expect((await provider.getDashboardCatalog()).addons).toHaveLength(1)
+    vi.setSystemTime(6_000)
+    expect((await provider.getDashboardCatalog()).addons).toEqual([])
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('is read again by the next call when it failed', async () => {
+    const list = roster().mockRejectedValueOnce(new Error('not yet'))
+    const { provider } = await boot(both, list)
+    const together = await Promise.allSettled([
+      provider.getDashboardCatalog(),
+      provider.getDashboardCatalog(),
+    ])
+    expect(together.map(({ status }) => status)).toEqual(['rejected', 'rejected'])
+    expect(list).toHaveBeenCalledTimes(1)
+    expect((await provider.getDashboardCatalog()).addons).toHaveLength(1)
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('is read again when an addon says that its widgets are ready, also during a read', async () => {
+    const list = roster()
+    const { provider, widgetReady } = await boot(both, list)
+    const before = provider.getDashboardCatalog()
+    widgetReady()
+    list.mockResolvedValue([])
+    const after = provider.getDashboardCatalog()
+    expect((await before).addons).toHaveLength(1)
+    expect((await after).addons).toEqual([])
+    expect((await provider.getDashboardCatalog()).addons).toEqual([])
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('finds the directory of an addon once for all its widgets', async () => {
+    const more = ['a', 'b', 'c'].map((stableId) => ({ ...FULL_WIDGET, stableId }))
+    const { provider } = await boot({ demo: more })
+    vi.mocked(resolveAddonDistDir).mockClear()
+    expect((await provider.getDashboardCatalog()).widgets).toHaveLength(3)
+    expect(resolveAddonDistDir).toHaveBeenCalledTimes(1)
   })
 })

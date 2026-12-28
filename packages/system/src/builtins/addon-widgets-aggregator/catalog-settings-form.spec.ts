@@ -120,6 +120,33 @@ describe('the settings form of a widget, as anybody signed in reads it', () => {
     }
   })
 
+  it('keeps of an option its value, its label and its description', () => {
+    const option = { value: 'a', label: 'A', labelKey: 'demo:a', description: 'The first' }
+    const select = { type: 'select', key: 'a', label: 'A' }
+    expect(
+      fieldsOf({
+        ...select,
+        options: [
+          { ...option, address: PRIVATE },
+          { value: 'b', label: 'B', description: { who: PRIVATE } },
+        ],
+      }),
+    ).toEqual([{ ...select, options: [option, { value: 'b', label: 'B' }] }])
+  })
+
+  it('keeps a default that is a plain value or a list of them', () => {
+    const field = { type: 'tags', key: 'a', label: 'A' }
+    for (const plain of ['x', 0, false, null, [], ['x', 1]]) {
+      expect(fieldsOf({ ...field, default: plain })).toEqual([{ ...field, default: plain }])
+    }
+    for (const other of [{ who: PRIVATE }, [{ who: PRIVATE }], [[PRIVATE]]]) {
+      expect(fieldsOf({ ...field, default: other })).toEqual([field])
+      expect(fieldsOf({ ...field, defaultByCountry: { IT: 1, FR: other } })).toEqual([
+        { ...field, defaultByCountry: { IT: 1 } },
+      ])
+    }
+  })
+
   it('leaves out a key no field type declares', () => {
     const field = { type: 'text', key: 'a', label: 'A' }
     expect(fieldsOf({ ...field, current: PRIVATE })).toEqual([field])

@@ -203,8 +203,11 @@ widgets, the id, the name and a state (`starting`, `running`, `stopped`, `unknow
 by field (`packages/system/src/builtins/addon-widgets-aggregator/dashboard-catalog.ts`), so a field added
 to a declaration or to `addons.list` stays with administrators until it is written there. Its
 `configSchema` is built again as well (`catalog-settings-form.ts`): no `value`, no list that stored
-settings fill (`optionsFrom`, `suggestionsFrom`), and of a secret field, or of a type a dashboard does
-not draw, only the type, the key and the label. A type the page learns to draw is added in both places.
+settings fill (`optionsFrom`, `suggestionsFrom`), of an option only its value, label and description, a
+`default` only when it is a plain value or a list of them (so not the window of a `time-window`), and of
+a secret field, or of a type a dashboard does not draw, only the type, the key and the label. A type the
+page learns to draw is added in both places. The answer is the same for every caller and is kept for five
+seconds (`kept-answer.ts`), or until an addon says that its widgets are ready.
 
 The editor lists the widgets by addon under "From installed addons" (`edit/AddonCatalogue.tsx`). One
 that asks for a newer host is listed and cannot be added. The declared sizes are widths, 2, 4, 6, 8
@@ -2192,7 +2195,7 @@ detail calls a method only an administrator may: `deviceState.getCapSlice`, `cap
 `__fixtures__/person-client.ts`, which refuses those by `METHOD_ACCESS_MAP` and writes them down;
 `ui:shots` with `?as=person` answers them with 403. The exception today is the widgets of addons:
 the page reads `addonWidgets.listWidgets` and `addons.list`, which the hub gives to administrators
-only. `addonWidgets.getDashboardCatalog` is the read for everybody (see below).
+only. `addonWidgets.getDashboardCatalog` is the read for everybody (described above).
 A large button asks what the main action of the tile asks (`askAction` in `Pad.tsx`), and a garage, a
 gate or a door shows its position without a bar to move. The dial is a drawing: only its two buttons
 change the target.
