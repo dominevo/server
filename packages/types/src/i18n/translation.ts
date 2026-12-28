@@ -59,10 +59,27 @@ const KEYED_TEXTS: readonly KeyedText[] = [
   { keyField: 'messageKey', textField: 'message' },
 ]
 
+/** A value a phrase cannot fill: it carries none. */
+const PLACEHOLDER = /\{\w+\}/
+
+/**
+ * The text of a phrase `{ key: "<ns>:<key>", fallback }` (`AppLabelSchema`), which has these two
+ * fields and no other: a form field has a `key` as well. `undefined` = not a phrase, or no text.
+ */
+function phraseText(value: Record<string, unknown>, lookup: CatalogLookup): string | undefined {
+  const { key, fallback } = value
+  if (typeof key !== 'string' || typeof fallback !== 'string') return undefined
+  if (Object.keys(value).length !== 2) return undefined
+  const parts = splitTranslationRef(key)
+  const text = parts === null ? undefined : lookup(parts.ns, parts.key)
+  return text === undefined || PLACEHOLDER.test(text) ? undefined : text
+}
+
 /**
  * Returns `value` with every `labelKey` / `nameKey` / `descriptionKey` / `titleKey` /
  * `contentKey` / `messageKey` that the catalog can resolve replaced into `label` / `name` /
- * `description` / `title` / `content` / `message`.
+ * `description` / `title` / `content` / `message`, and the text of every phrase
+ * `{ key, fallback }` into its `fallback`.
  * Pure: the input is never mutated; a subtree with nothing to change is
  * returned as the SAME object. A key the catalog does not hold keeps the
  * English text that sits next to it.
@@ -78,6 +95,8 @@ export function localizeConfigTree(value: unknown, lookup: CatalogLookup): unkno
     return changed ? next : value
   }
   if (!isRecord(value)) return value
+  const phrase = phraseText(value, lookup)
+  if (phrase !== undefined) return { ...value, fallback: phrase }
   const patch: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(value)) {
     const out = localizeConfigTree(v, lookup)

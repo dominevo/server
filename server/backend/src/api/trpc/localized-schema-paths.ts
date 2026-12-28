@@ -1,8 +1,8 @@
 /**
  * The tRPC methods whose answer carries a settings schema (`ConfigUISchema`
- * or `ConfigUISchemaWithValues`), or addon and widget rows with
- * keyed names - the ONLY places the hub swaps a `labelKey`
- * for the catalog text (D863). Walking every answer would charge every call
+ * or `ConfigUISchemaWithValues`), addon and widget rows with
+ * keyed names, or phrases `{ key, fallback }` - the ONLY places the hub swaps a `labelKey`
+ * or a phrase for the catalog text (D863). Walking every answer would charge every call
  * for a feature one in a hundred uses; an explicit list keeps the cost where
  * the schemas are.
  *
@@ -31,4 +31,8 @@ export const LOCALIZED_SCHEMA_PATHS: ReadonlySet<string> = new Set([
   'addons.list',
   // The widgets of addons: their names, and the settings schema of each.
   'addonWidgets.listWidgets',
+  // The apps the shell offers: the phrases of each app, its sections and groups.
+  'apps.listApps',
+  // The permissions: an app root is named as its app.
+  'permissions.getCatalog',
 ])

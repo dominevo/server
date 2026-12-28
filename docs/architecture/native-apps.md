@@ -331,6 +331,12 @@ Strings: the app ships its own catalog with the bundle and picks it from `useKit
 `useT()` is for keys the viewer's catalog already has. The app label the shell shows is a different
 catalog: the addon's `i18n/<lang>.json`, referenced by `label.key` in `app-source` (`<addonId>:<key>`).
 
+The declaration carries the English text in `label.fallback`. `apps.listApps` answers it in the
+caller's language, for the app, its sections and its groups, from the catalogs the hub has loaded:
+the shape stays `{ key, fallback }`, and a text the language does not have stays English. A text
+with a placeholder is not used, a phrase carries no value for it. An answer is in the language of
+its own request: another language needs a new request.
+
 Navigation: sections are `AppSections`; a pushed screen (a detail, an editor) is either component
 state or the app's own `@react-navigation/native-stack`. A pushed screen calls
 `useAppSectionsHidden(true)` and answers the shell's Back with `useHostBack` (handlers run most recent

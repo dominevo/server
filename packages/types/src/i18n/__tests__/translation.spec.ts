@@ -153,3 +153,38 @@ describe('DominevoError', () => {
     expect(readErrorI18n(null)).toBeNull()
   })
 })
+
+describe('localizeConfigTree: a phrase', () => {
+  const lookup: CatalogLookup = (ns, key) =>
+    ns === 'demo' ? { name: 'Interfono', count: '{{count}} luci', one: '{n} luce' }[key] : undefined
+  const phrase = (key: string) => ({ key, fallback: 'English' })
+
+  it('reads its text in the language, and is not changed itself', () => {
+    const app = Object.freeze({ id: 'a', label: Object.freeze(phrase('demo:name')) })
+    expect(localizeConfigTree(app, lookup)).toEqual({
+      id: 'a',
+      label: { key: 'demo:name', fallback: 'Interfono' },
+    })
+    expect(app.label.fallback).toBe('English')
+  })
+
+  it.each([
+    'demo:gone',
+    'other:name',
+    'name',
+    // Its text needs a value that a phrase does not carry.
+    'demo:count',
+    'demo:one',
+  ])('keeps the English of %s', (key) => {
+    const said = phrase(key)
+    expect(localizeConfigTree(said, lookup)).toBe(said)
+  })
+
+  it.each([
+    { key: 'demo:name', fallback: 'x', type: 'text' },
+    { key: 'demo:name', fallback: 3 },
+    { key: 'demo:name' },
+  ])('leaves alone what is no phrase: %j', (value) => {
+    expect(localizeConfigTree(value, lookup)).toBe(value)
+  })
+})

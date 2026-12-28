@@ -10,7 +10,10 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * shell (D1096).
  */
 
-/** An i18n key with its English fallback, translated by the shell per app bundle. */
+/**
+ * An i18n key with its English text. An addon declares it in English; in an answer of the hub that
+ * is served per language (`apps.listApps`) `fallback` is the text in the caller's language.
+ */
 export const AppLabelSchema = z.object({ key: NonEmptyString, fallback: z.string() })
 export type AppLabel = z.infer<typeof AppLabelSchema>
 

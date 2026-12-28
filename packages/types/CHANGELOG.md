@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The assistant can show the current picture of a camera (home_camera)
+- An app name with a translation key is answered in the language of the caller
 
 ## [0.1.170] - 2026-12-28
 

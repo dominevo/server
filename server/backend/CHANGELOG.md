@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The assistant can show the current picture of a camera to the person who asks, with that person's own permissions
+- The names of the apps in the menu, with their sections and groups, are in the language of the person who asks
 
 ## [0.1.240] - 2026-12-28
 

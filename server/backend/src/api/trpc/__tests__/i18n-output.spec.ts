@@ -4,9 +4,10 @@
  * catalog text in the request language, English otherwise).
  */
 import { getCatalogRegistry, resetCatalogRegistryForTests } from '@dominevo/server/system'
-import { addonWidgetsCapability, userError } from '@dominevo/types'
+import { type AppInfo, addonWidgetsCapability, appsCapability, userError } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { resolveRequestLang } from '../../../i18n/request-lang.js'
 import { formatTrpcError } from '../cap-route-error-formatter.js'
 import { createCallerFactory, protectedProcedure, trpcRouter } from '../trpc.middleware.js'
 import type { TrpcContext } from '../trpc.context.js'
@@ -268,5 +269,116 @@ describe('the widgets of addons', () => {
     resetCatalogRegistryForTests()
     const [widget] = await read('it')
     expect(widget?.label).toBe('Clock')
+  })
+})
+
+describe('the apps the shell offers', () => {
+  beforeEach(() => resetCatalogRegistryForTests())
+  afterEach(() => resetCatalogRegistryForTests())
+
+  /** One list for everybody, as a provider that keeps it would answer. */
+  const kept: readonly AppInfo[] = [
+    {
+      addonId: 'demo-addon',
+      app: {
+        id: 'demo',
+        label: { key: 'server:apps.intercom', fallback: 'Intercom' },
+        icon: { kind: 'glyph', name: 'phone' },
+        entry: { kind: 'native', route: '/demo' },
+        reach: { kind: 'hub' },
+        adminOnly: false,
+        nav: [
+          {
+            id: 'group',
+            label: { key: 'demo:nav.group', fallback: 'Group' },
+            items: [
+              {
+                id: 'one',
+                label: { key: 'demo:nav.one', fallback: 'One' },
+                icon: 'phone',
+                path: '/one',
+              },
+            ],
+          },
+          { id: 'plain', label: null, items: [] },
+        ],
+        takesSharedSearch: false,
+        settings: { label: { key: 'demo:gone', fallback: 'Settings' }, path: '/settings' },
+      },
+    },
+  ]
+  const router = trpcRouter({
+    apps: trpcRouter({
+      listApps: protectedProcedure.output(appsCapability.methods.listApps.output).query(() => kept),
+    }),
+  })
+  const texts = async (language?: string) => {
+    const [info] = await createCallerFactory(router)({
+      user: {
+        id: 'u',
+        username: 'u',
+        isAdmin: false,
+        isApiKey: false,
+        permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+        scopes: ['*'],
+      },
+      // As the header of a request reads: a language the hub does not have is English.
+      lang: resolveRequestLang(language === undefined ? {} : { explicitLang: language }),
+    }).apps.listApps()
+    const app = info?.app
+    const [group, plain] = app?.nav ?? []
+    return [
+      app?.label.fallback,
+      group?.label?.fallback,
+      group?.items[0]?.label.fallback,
+      plain?.label,
+      app?.settings?.label?.fallback,
+    ]
+  }
+  const ENGLISH = ['Intercom', 'Group', 'One', null, 'Settings']
+  const demo = (): boolean =>
+    getCatalogRegistry().set('demo', 'it', { 'nav.group': 'Gruppo', 'nav.one': 'Uno' }, 'spec')
+
+  it('are named in the language of each caller, one after the other', async () => {
+    demo()
+    const italian = ['Interfono', 'Gruppo', 'Uno', null, 'Settings']
+    expect(await texts('it')).toEqual(italian)
+    expect(await texts('en')).toEqual(ENGLISH)
+    expect(await texts('it')).toEqual(italian)
+    expect(await texts()).toEqual(ENGLISH)
+    expect(kept[0]?.app.label.fallback).toBe('Intercom')
+  })
+
+  it('are named the same among the permissions, where a feature has a key of the page', async () => {
+    const entries = [
+      { id: 'app:demo', label: { key: 'server:apps.intercom', fallback: 'Intercom' } },
+      { id: 'demo.see', label: { key: 'feature.demo.see', fallback: 'See' } },
+    ]
+    const catalog = createCallerFactory(
+      trpcRouter({
+        permissions: trpcRouter({ getCatalog: protectedProcedure.query(() => ({ entries })) }),
+      }),
+    )
+    const user = {
+      id: 'u',
+      username: 'u',
+      isAdmin: true,
+      isApiKey: false,
+      permissions: { isAdmin: true, allowedProviders: '*' as const, allowedDevices: {} },
+      scopes: ['*' as const],
+    }
+    const answer = await catalog({ user, lang: 'it' }).permissions.getCatalog()
+    expect(answer.entries.map(({ label }) => label.fallback)).toEqual(['Interfono', 'See'])
+  })
+
+  it('are in English for a language the hub does not have', async () => {
+    demo()
+    expect(await texts('xx')).toEqual(ENGLISH)
+  })
+
+  it('take the texts of an addon as soon as its catalog is there', async () => {
+    expect(await texts('it')).toEqual(['Interfono', 'Group', 'One', null, 'Settings'])
+    demo()
+    expect((await texts('it'))[1]).toBe('Gruppo')
   })
 })
