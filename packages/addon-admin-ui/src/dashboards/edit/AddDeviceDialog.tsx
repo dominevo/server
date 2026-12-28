@@ -36,13 +36,13 @@ const HELD: GridSize = { w: 2, h: 3 }
 interface NotesProps {
   readonly read: TileRead
   readonly scale: StyleScale | null
-  readonly style: DrawnStyle | null
+  readonly drawnIn: DrawnStyle | null
   readonly size: GridSize
   readonly columns: number
   readonly onRetry: () => void
 }
 
-function Notes({ read, scale, style, size, columns, onRetry }: NotesProps): ReactNode {
+function Notes({ read, scale, drawnIn, size, columns, onRetry }: NotesProps): ReactNode {
   const { t } = useTranslation()
   if (read.status === 'failed') {
     return (
@@ -59,7 +59,7 @@ function Notes({ read, scale, style, size, columns, onRetry }: NotesProps): Reac
   if (read.tile.state === 'offline')
     return (
       <p>
-        {t(style === 'control' ? 'dashboards.style.offline' : 'dashboards.style.offlineSimple')}
+        {t(drawnIn === 'control' ? 'dashboards.style.offline' : 'dashboards.style.offlineSimple')}
       </p>
     )
   const cells = ({ w, h }: GridSize): string => t('dashboards.grid.cells', { w, h })
@@ -138,7 +138,7 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
               <Notes
                 read={read}
                 scale={scale}
-                style={style}
+                drawnIn={style}
                 size={size}
                 columns={columns}
                 onRetry={reload}
