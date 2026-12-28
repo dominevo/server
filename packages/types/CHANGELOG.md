@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An app can carry a beta build next to its stable one, or only a beta; readAppEntry reads both from the package.
+- AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
 
 ## [0.1.173] - 2026-12-28
 

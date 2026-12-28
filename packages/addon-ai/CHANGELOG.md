@@ -14,10 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chat: your chats stay on the phone, with a list to search, rename, copy and delete them, and any of them can be opened again; only with a version of the viewer app that deletes them when another person signs in or the hub is removed
 
 ## [0.1.15] - 2026-12-28
+### Added
+
+- Models have abilities (chat, pictures): each says whether it was declared, read from a list or tested, and can be tested from the API
+- Automatic is an ordered list of models: when one takes no more requests, or a model at home does not answer, the next one answers
+- A provider account says whether it may use what it is sent; people are asked again when that changes
+- A provider account can have a quota, or be used for its free quota only: it then stops at the declared limit
 
 ### Changed
 
 - The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
+- The daily limit of tokens per person now counts online models only; a limit already set is kept
+- One yes covers all the online models a question may use; a new or changed one is asked for again
 
 ## [0.1.14] - 2026-12-28
 

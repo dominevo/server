@@ -13,6 +13,10 @@ applies-to:
   - packages/addon-ai/src/assist/bounds.ts
 ---
 
+> Amended by [D1307](adr-1307-models-are-chosen-by-ability-automatic-is-an-ordered-list-and-consent-is-asked-for-a-group.md):
+> an ordered list of models takes the place of the one profile, the online permission
+> is per model and the person's consent is a list of destinations.
+
 ## Context
 
 Apps people run on their phones want a model: rewrite this note, translate these

@@ -106,7 +106,7 @@ in the profile's editor repairs it.
   `deviceId` or a `trackId`; bytes never enter through tRPC. The admin already
   paid for the other design once (`useDeviceSnapshotImage`).
 - **Ask the cheap question first (D54).** Resolve and validate the profile —
-  including `supportsVision` — *before* reading any media. Dialling a camera to
+  including its `pictures` ability — *before* reading any media. Dialling a camera to
   produce a frame a text-only profile will refuse is pure waste, and on a battery
   camera it is worse than waste.
 - **`snapshot.getSnapshot` is called WITHOUT `force`.** `force` is contractually
@@ -210,8 +210,18 @@ The hub half also provides `ai-assist`, the surface an app a person runs uses
 named profile once, with no redirect followed, no default chain, no guardrail fallback and
 no retry, under a request id the hub mints.
 
-- `assist-policy` is one config row: the profile for people, the online-service
-  switch, the bounds. Absent means the defaults, and the default has no profile.
+- `assist-policy` is one config row: the ordered lists of Automatic, what each model may do in the
+  home, what was allowed online, the bounds. Absent means the defaults, and the default lists no model.
+- A row of before abilities (one profile, one online switch, `supportsVision` on the profile) is
+  migrated by `abilities/migrate.ts`, the only place that reads the old fields
+  (`old-policy-fields.spec.ts`).
+- `assist-choices` is one row per person: the models they chose. Nothing removes it when the person
+  is removed; it is then read by nobody.
+- `provider-accounts.ts` holds what is true of a provider and its key: the mark and the quota
+  (`quota/`, free of any model type). Every call goes through `accounts.metered(client)`, so a new
+  path to a model uses the assembly's client, never one of its own.
+- Who may be asked, in which order, what a yes covers and what a quota does:
+  `docs/architecture/ai-for-people.md`.
 - A run writes one usage row with consumer `ai-assist` plus the person, the app
   id the app claimed and the verb. No text.
 - `reach.ts` places every catalog type; adding a type without placing it fails
@@ -248,8 +258,8 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
 - **The conversation goes through the shell's assistant** (`useKitAi`). Who answers, consent, limits and the choice
   of engine are the shell's; the app draws what the kit answers. It has no store, file or log.
 - **What it asks the hub itself.** In `use-home-reader.ts`: `ai-assist.getChatLooks`, what was looked at in
-  the home for an answer, `getHomeConsent`, which service online answers and whether the person's yes stands, and
-  `answerHomeConsent`, that yes, a no, or taking the yes back, and `home-change.answer`, the yes or no to one card. In
+  the home for an answer, `getHomeConsent`, whether the person's yes stands for one destination, and
+  `answerHomeConsent`, that yes for the online destinations shown, a no, or taking the yes back, and `home-change.answer`, the yes or no to one card. In
   `use-home-switches.ts`: the state of the switches it draws, and `switch.setState` for a tap on one. In
   `use-camera-pictures.ts`: `snapshot.getSnapshotLinks`, the signed link to the picture of one camera.
   `__tests__/privacy.spec.ts` fails on any other call, and on a store, a file or a log.
@@ -361,7 +371,7 @@ contract and change together.
   refusal, never a silent re-send to a cloud default. Apple refuses
   surveillance-framed prompts in 0.1 s; describe events, not cameras.
 - **Text only.** Images are refused (`unavailable`) until a helper built with a
-  macOS 27 SDK reports `imageInput: true`; `supportsVision` on the row is what
+  macOS 27 SDK reports `imageInput: true`; the `pictures` ability is what
   the node last reported — never taken from the form. Intel Macs are
   `unsupported-platform`.
 - **The hub never awaits a node's Apple state on a dispatch or read path.**

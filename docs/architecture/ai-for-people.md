@@ -1,6 +1,6 @@
 ---
 title: AI for people — a person asks the hub's model
-last-verified: 2026-12-27
+last-verified: 2026-12-28
 applies-to:
   - packages/types/src/capabilities/ai-assist.cap.ts
   - packages/types/src/capabilities/ai-assist-schema.ts
@@ -22,6 +22,22 @@ applies-to:
   - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
   - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
 covers:
+  - packages/addon-ai/src/abilities/derive.ts
+  - packages/addon-ai/src/abilities/migrate.ts
+  - packages/addon-ai/src/abilities/ability-tests.ts
+  - packages/addon-ai/src/abilities/run-ability-test.ts
+  - packages/addon-ai/src/assist/automatic.ts
+  - packages/addon-ai/src/assist/run-gates.ts
+  - packages/addon-ai/src/assist/chat-members.ts
+  - packages/addon-ai/src/assist/choices-store.ts
+  - packages/addon-ai/src/assist/model-ids.ts
+  - packages/addon-ai/src/provider-accounts.ts
+  - packages/addon-ai/src/client/metered-model.ts
+  - packages/addon-ai/src/quota/windows.ts
+  - packages/addon-ai/src/quota/answer-headers.ts
+  - packages/addon-ai/src/quota/quota-book.ts
+  - packages/types/src/capabilities/ai-abilities.ts
+  - packages/types/src/capabilities/account-quota.ts
   - packages/addon-ai/src/assist/chat-body.ts
   - packages/addon-ai/src/assist/line-writer.ts
   - packages/addon-ai/src/stream/model-stream.ts
@@ -39,6 +55,8 @@ An app a person runs (a viewer app, a plugin screen) can ask the hub's model to
 write, rewrite, translate or fill a small structure. The surface is the
 `ai-assist` capability; the decision record is
 [D1233](../decisions/adr-1233-a-person-asks-the-hubs-model-through-ai-assist-one-chosen-profile-a-stated-reach-and-no-text-kept.md).
+Models by ability, Automatic, consent for a group and quotas are
+[D1307](../decisions/adr-1307-models-are-chosen-by-ability-automatic-is-an-ordered-list-and-consent-is-asked-for-a-group.md).
 It is not `llm.generate`: that one is the administrator's and the hub's own.
 
 ## The capability
@@ -53,7 +71,8 @@ stamped; nothing a client sends says who it is.
 | `generate` | `ai.assist` feature | text, or a value that fits a schema the app sends |
 | `translate` | `ai.assist` feature | a batch of strings into one language |
 | `cancel` | `ai.assist` feature | stops the caller's own run |
-| `getPolicy` / `setPolicy` | administrator | the profile for people, the online-service switch, the bounds |
+| `getChoices` / `setChoice` / `setOwnFirst` | `ai.assist` feature | the caller's own choice of a model per ability |
+| `getPolicy` / `setPolicy` | administrator | the ordered lists, what each model may do in the home, the bounds |
 | `getPeopleUsage` | administrator | calls and tokens per day, person and app |
 
 `getAvailability` is deliberately outside the feature gate: a person without the
@@ -67,145 +86,184 @@ or its addon, so the provider checks the caller itself on `generate`,
 
 In this order, and nothing reaches the model before the last one passes:
 
-1. The policy and the profile are read. A read that fails is `error` on a run
+1. The policy and its models are read. A read that fails is `error` on a run
    and `unknown` on availability, never "not configured".
-2. No profile chosen, the profile disabled, or an online-service profile
-   without a permission in force: `hub-not-configured`.
-3. The reach is wider than the `acceptedReach` the app sent: `consent-needed`.
-4. The profile declares its languages and the one asked for is not among them:
-   `language-not-supported`.
+2. No model of the list can serve (none listed, all switched off, online ones
+   without a permission in force, or on an account used for its free quota with
+   none declared): `hub-not-configured`.
+3. A model declares its languages and the one asked for is not among them: it
+   is passed over. When that leaves none: `language-not-supported`.
+4. The model whose turn it is goes somewhere the person did not accept:
+   `consent-needed`, with the whole group (below).
 5. What the caller sends, the batch or the requested output is over the policy:
    `too-long`. The count is everything of the caller's that reaches the model:
    the text, the instructions or context, the language tags and the schema as
    JSON. A translation whose strings together exceed the output cap is
    `too-long` as well, after the call.
-6. The person's day count cannot be read: `error`.
-7. The person's bounds: `limit-reached` (with the time to wait) or `busy`.
+6. The person's bounds: `limit-reached` (with the time to wait) or `busy`. The
+   day of tokens is looked at only for a model online; when it cannot be read:
+   `error`.
 
 `hub-not-configured` and `language-not-supported` travel as the `reason` of
 an `unavailable` answer; the others are statuses of their own. Every one is a
 value, never a throw.
 
-The profile for people is used as it is: no default chain, no fallback on a
-refusal, no retry, no redirect followed, and the hub's own instruction frame.
+A model of the list is used as it is: no default chain, no retry, no redirect
+followed, and the hub's own instruction frame.
 The engine's generate path has no tool calling, for anyone.
+
+### Automatic, an ordered list
+
+`policy.automatic` holds one ordered list per ability, `chat` and `pictures`.
+A model stands there by its reference (`<addon>:<profile>`). `policy.features`
+says, per model, whether it may answer questions about the home and whether it
+may propose changes there. The words are open where they are stored: one this
+build does not know is kept and ignored.
+
+The list is walked in order (`run-gates.ts`). A run goes on to the next model
+when the account of this one takes no more requests, or, for a model at home,
+when it does not answer. It never goes on:
+
+- after the first word reached the person, nor after a change of the home was
+  proposed: a second model would write a second answer or a second card;
+- because a service online is down or refuses: that is told;
+- to a destination the person did not accept: it stops there and asks.
+
+Each model called has its own usage row. When every model that could answer
+waits for its account the run ends `limit-reached` with
+`reason: 'quotas-resting'` and `retryAt`, the first one back (`null`: nobody
+said). A model at home that is merely busy wins over that: the answer is `busy`.
+
+A person may name a model of their offer in a chat, by an opaque id
+(`model-ids.ts`), and then nobody else answers. `getChoices` and `setChoice`
+keep their choice for them; the hub never applies it by itself, the app sends
+the model it means. When a chat carries pictures and the model cannot see
+them, the run goes to the pictures list.
+
+### Abilities
+
+A profile carries `chat` and `pictures`, each with its `origin`: `server` and
+`table` come from the provider's answer and from the built-in list, `declared`
+is somebody's word, `tested` is a passed test. A declaration alone is never on:
+`declareAbility` refuses with `test-needed`. `llm.runAbilityTest` asks the model
+one fixed question, with a drawn digit for pictures, keeps an outcome and a
+code, and switches the ability on or off by it. Nothing of the home is sent, no
+function is offered and no redirect is followed. An online model is asked only
+with `confirmOnline`; its calls are on the usage page as `ability-test`. A
+missing secret, an account that takes no more requests and a model changed
+meanwhile are refusals and leave the ability as it was. What a model on the
+operating system's own runtime sees is its node's word, never a test.
 
 ### Where the administrator chooses it
 
-System → AI → Profiles → Defaults has a third picker, "Model for apps", saved
-by the card's own Save / Discard. "None" is a stored choice: apps are then not
-served. The sentence under the picker is the verdict of `getPolicy` in words:
-the text stays on the operator's machines, goes to an online service, or why
-nobody is served (the profile is gone, switched off, or online and not allowed).
-For an online profile the sentence sits under the switch and says in both
-positions what ON does, naming the address: the text leaves the home for
-`verdict.destination.address` ("an online service" when the hub has no address
-for the provider type). An online profile with no `verdict.destination` at all
-is one the hub cannot name a destination for (a base URL with no scheme, a
-provider type it does not know, a node profile with no node): the switch cannot
-be turned on, only off, and the one line says that where the model sends text
-cannot be determined and points at the model's settings.
+System → AI → Profiles → Defaults has a third picker, "Model for apps". It shows
+and writes the FIRST model of the chat list; the rest of the list is kept as it
+stands, without models the hub would refuse. "None" empties the list: apps are
+then not served. The sentence under the picker is that model's entry in
+`getPolicy`'s `verdict.profiles` in words. An online model has a switch, and the
+sentence says in both positions what ON does, naming the address.
 
-The page never classifies a profile itself. Whether a profile is an online
-service is the hub's verdict on the profile it stored, so:
+The page never classifies a profile itself: the verdict has an entry for every
+profile of the hub, in a list or not, so where a model sends text is shown
+before it enters a list.
 
-- the "Allow an online service" switch is drawn only for the stored profile and
-  only when the verdict's reach is `hub-cloud`. A profile picked and not saved
-  yet shows "Save to see where the text goes" and no switch;
-- a Save that changes the profile writes `allowCloud: false`. Allowing one
-  online service is not allowing the next, so an online profile takes two saves:
-  the choice, then the switch;
-- a Save with the switch on sends `cloudDestination`: the `verdict.destination`
-  of the read the page drew. The hub refuses the save (`destination-changed`,
-  nothing written) when the destination's fingerprint is not the profile's by
-  then; the page reads the policy again, drops its draft so the switch is off
-  in front of the new address, and says in one line that the model's address
-  has changed (never when the new read names no destination at all: that
-  state has its own line). The fingerprint is echoed, never drawn;
-- the page withdraws nothing on its own, and there is nothing dormant for it to
-  withdraw: the hub removes a permission whose destination no longer matches
-  (below), so the switch reads off with the "not served" line, and nothing is
-  pending until the operator changes something;
-- the verdict is computed per read and announces nothing, so the page reads
-  the policy again whenever the profile list or the provider list it shows
-  changes (a profile edited, switched off or deleted, a provider's address
-  changed), whoever changed it;
-- `setPolicy` replaces the whole policy, so a Save sends the bounds exactly as
-  `getPolicy` returned them. The page has no fields for them;
-- the picker is drawn only from a read that answered. A pending read is a
+- `setPolicy` replaces the whole policy. For every online model in a list it
+  carries `onlineDestinations`, the destination the page showed. The hub refuses
+  and writes nothing when one is missing (`online-not-shown`), goes elsewhere by
+  now (`destination-changed`), lacks the ability of its list (`ability-off`), is
+  gone (`profile-missing`) or has an account for its free quota only with none
+  declared (`quota-not-declared`). The refusal names the models.
+- After `destination-changed` the page reads the policy again and drops its
+  draft. The fingerprint is echoed, never drawn.
+- The verdict is computed per read and announces nothing, so the page reads the
+  policy again whenever the profile or provider list it shows changes.
+- The picker is drawn only from a read that answered. A pending read is a
   placeholder and a failed one an error with no picker and nothing to save: an
-  empty picker would read as "None" and the next Save would write it. A read
-  that fails after an earlier success withdraws the picker too.
+  empty picker would read as "None" and the next Save would write it.
 
 ### The permission is for one destination
 
-The administrator's switch is turned on in front of one profile, and where a
-profile sends text is a property of its provider's address, which can be edited
-afterwards. So `setPolicy` stores, next to `allowCloud`, the destination the
-permission was given for (`assist/cloud-consent.ts`): the provider type, the
-address the client dials (scheme, host, port and path; no credentials, no
-query, no key) and a **fingerprint**. The fingerprint is what is compared, and
-it is computed in one function (`fingerprintOf`): an HMAC-SHA-256 over the
-profile id, the provider type, the base URL exactly as it is dialed and the
-profile's extra headers, names and values in any order, because a gateway may
-choose its upstream by a header, by a query parameter or by the user in the
-URL. The dialed URL goes into the digest and nowhere else: two base URLs that
-differ only in their query or user show the same address and are two
-destinations. Its key is a random salt the hub mints once and keeps in the policy row
-(`fingerprintSalt`); the salt is never sent, so someone shown a fingerprint
-cannot test a guess of a header value against it. No header value is stored in
-the policy row, shown or logged, and neither the dialed URL, the shown address
-nor the fingerprint is in a log line. A provider type with a fixed endpoint is bound to that endpoint
-when the catalog names it, else to its type alone.
+Where a profile sends text is a property of its provider's address, which can be
+edited after the administrator allowed it. So the policy row stores, per online
+model, the destination the permission was given for (`assist/cloud-consent.ts`):
+the provider type, the address the client dials (scheme, host, port and path; no
+credentials, no query, no key) and a **fingerprint**. The fingerprint is what is
+compared, and it is computed in one function (`fingerprintOf`): an HMAC-SHA-256
+over the profile id, the provider type, the base URL exactly as it is dialed and
+the profile's extra headers, names and values in any order, because a gateway
+may choose its upstream by a header, by a query parameter or by the user in the
+URL. Its key is a random salt the hub mints once and keeps in the policy row;
+the salt is never sent, so someone shown a fingerprint cannot test a guess of a
+header value against it. No header value is stored in the policy row, shown or
+logged, and neither the dialed URL, the shown address nor the fingerprint is in
+a log line.
 
-- **Shown, then allowed.** `getPolicy` answers `verdict.destination`: the
-  provider type, the address and the fingerprint (`null` when no profile is
-  chosen or the hub cannot name where it goes). `setPolicy` takes the policy
-  plus `cloudDestination`, the destination the administrator was shown, and
-  answers `{ status: 'saved' }` or
-  `{ status: 'refused', reason: 'destination-changed' }`. The hub compares the
-  echoed fingerprint with the profile's fingerprint now, and nothing else of
-  the echo. With `allowCloud: true` it is refused, and nothing at all is
-  written, when the profile is gone, anything the fingerprint covers differs by
-  now (the headers included: one administrator reads, another changes a header,
-  the first saves, refused), or no destination was sent.
 - **One writer at a time.** The policy row is written only through the store's
   `update`, which runs one change at a time and hands each the row as it stands
-  at its turn. A save and a withdrawal therefore never overwrite each other: a
-  `setPolicy` that answered `saved` is in the row.
-- On every read and every run the permission counts only if the profile's
-  destination NOW is the stored one. A local profile pointed at an online
-  address, an online profile pointed at another address, moved to another
-  provider type, or given another header: `cloud-not-allowed`, people are not
-  served, and `getPolicy` answers `allowCloud: false`.
-- **Gone, not dormant.** The read that finds the profile going elsewhere
-  removes the permission from the stored row (`withdrawStaleConsent`), whoever
-  reads: the administrator's page, an app's availability read or a run. Going
-  back to the old address asks again. A permission is work an administrator
-  did, so one reading never destroys it: a read that fails changes nothing, a
-  profile that reads as absent changes nothing, and a profile that reads as
-  going elsewhere must read so twice, against the same permission. Until then
-  the permission is only not in force. A profile moved away and back with no
-  read in between was never seen elsewhere and keeps its permission.
+  at its turn. A change that throws, or does not settle within 30 s, fails for
+  its caller, writes nothing and gives the turn to the next one.
+- On every read and every run a permission counts only if the profile's
+  destination NOW is the stored one. Otherwise the model is not served
+  (`cloud-not-allowed`), and the others of the list still are.
+- **Gone, not dormant.** The read that finds a profile going elsewhere removes
+  the permission and takes the profile out of the lists, whoever reads. Going
+  back to the old address asks again. A permission is work an administrator did,
+  so one reading never destroys it: a read that fails changes nothing, a profile
+  that reads as absent changes nothing, a secret that cannot be read leaves the
+  destination unknown, and one that reads as going elsewhere must read so twice.
 - Another model at the same address needs no new permission.
-- A destination that is local stores no permission: `allowCloud: true` sent
-  for it is saved as off. When the profile cannot be read the call fails and
-  nothing is stored: unknown is never "allowed".
-- A policy row saved before destinations were stored carries none: its switch
-  reads off until it is turned on again. A stored permission of a shape the
-  hub cannot read (a row older than fingerprints) is no permission either: the
-  rest of the policy still reads, the hub logs it once, and the next save
-  replaces it.
-- Every write of the policy row is one change at a time
-  (`AssistPolicyStore.update`). A change that throws, or does not settle
-  within 30 s, fails for its caller, writes nothing and gives the turn to the
-  next one.
 - A run that asks the model a second time (the repair of a structured answer)
   reads what is served again before sending: when the permission was withdrawn
   or the profile changed since the gates it ends `unavailable`, and when the
-  reach is no longer one the person accepted it ends `consent-needed`. Nothing
-  more is sent, the first call stays accounted, and the log says
-  `ai-assist repair call not sent`.
+  destination is no longer one the person accepted it ends `consent-needed`. The
+  first call stays accounted, and the log says `ai-assist repair call not sent`.
+
+### The person's yes is for a group
+
+The offer names every destination a run may use: its opaque `destinationId`, the
+provider, the `reach`, `usesYourData` and whether its account rests. The app asks
+once for all of the online ones and sends them back in `accepted`, pairs of
+`destinationId` and `usesYourData`. A pair the hub does not find is a new one:
+another address, provider type or header, or a mark that changed. The run then
+ends `consent-needed` with the whole group, each entry with `isNew`, and `for`,
+what the yes is about:
+
+| `for` | Given with | Kept by the hub |
+| --- | --- | --- |
+| `text` | `accepted` of the request | no |
+| `images` | `acceptedImages` of the request | no |
+| `home` | `answerHomeConsent` | in memory, per person, until a restart |
+
+A model at home needs no yes, and a group of such models never asks. `generate`
+and `translate` without `accepted` accept any online destination under
+`hub-cloud` except one that is marked `usesYourData`; a chat without it accepts
+none.
+
+**The mark** is on the provider account, set by the administrator in
+`saveProvider`. It cannot be set for a provider at home. The hub does not verify
+it. An account for its free quota only counts as marked until the administrator
+says otherwise.
+
+### Quotas of an account
+
+An account is a provider and its key, and every profile of that provider spends
+the same quota. The windows (requests or tokens; a rolling period, or a day that
+resets at a fixed hour of a named time zone) are declared by the administrator,
+or read from the headers of the provider's own answers by header name
+(`quota/answer-headers.ts`). The code holds no figure of any provider.
+`quota/` knows nothing of language models, so another kind of account can use it.
+
+A call is reserved before it is sent and settled after. An answer "too many
+requests", or a header that says nothing is left, makes the account rest until
+the time it names; without a time, until the declared window ends, and with none
+the account is tried again after 5 minutes. The count and the rest are in the
+`account-quotas` record and survive a restart; a count that cannot be read is an
+error, never "nothing used". Another key, address or header is another account
+and starts at zero.
+
+`freeOnly` stops every call of the account, those of the hub included, at the
+declared limit, while it rests, and when no limit is declared. Any other account
+goes on past a declared limit, and the provider decides.
 
 ## Reach
 
@@ -236,7 +294,7 @@ catalog type must be placed: the reach spec fails until it is.
 Per person, in the hub's memory, with the day seeded from the usage rows:
 runs per minute, runs in flight, tokens per UTC day. Plus the sizes: characters
 in, characters out, strings per batch. Defaults: 6 a minute, 1 in flight,
-50,000 tokens a day, 6,000 characters in, 4,000 out, 20 strings. A whole
+no limit of tokens a day, 6,000 characters in, 4,000 out, 20 strings. A whole
 answer of a service that reports no token count is charged a quarter of the
 characters. A run that reached the model and was stopped, cut or failed with no
 count is charged what was sent, by the same weight, plus the most output tokens
@@ -254,11 +312,11 @@ prompt that crashes the model mid-run is therefore free. When a `generate` or a
 `translate` is cancelled the hub cannot tell whether it had connected either,
 and charges it. The bounds apply to administrators too on this capability.
 
-The day of tokens counts for every model, one on the hub's own network
-included: it protects the machine the model runs on, not only a bill. With the
-defaults a stopped run costs about 4,250 to 5,750 tokens (4,000 the call allowed,
-plus what was sent), so nine to twelve stopped runs end a person's day until
-midnight UTC. `limit-reached` says which bound it was in `limit`:
+The day of tokens counts online models only: it protects a bill. A model at home
+is bounded by the runs of a minute and by those in flight. The default is no
+limit; a number stored before stays. A stopped run costs what was sent plus what
+the call allowed.
+`limit-reached` says which bound it was in `limit`:
 `runs-per-minute` or `tokens-per-day`; an addon older than the field says
 nothing. The viewer's kit does not hand `limit` on to an app, only the wait. The
 Chat app tells the two apart by it (`src/rn-app/chat-limit.ts`): the limit of a
@@ -279,12 +337,12 @@ the same code.
 plane, not a method, because a method answers whole. The decision record is
 [D1269](../decisions/adr-1269-a-chat-with-the-hubs-model-is-a-data-plane-behind-the-ai-feature-and-only-for-models-the-hub-itself-streams.md).
 
-**What is offered.** `getAvailability` carries `chat` when the profile for people
-can hold one: the most turns, the characters in and out, where the text goes
-(`reach`, `destinationId`, `provider`) and `images`. It is absent for a model
-that runs on a node: that path is one call with one prompt and a whole answer.
-`images` is `null` for now; `imagesUnavailable` is `no-vision-model` only when
-no enabled profile sees pictures, and absent otherwise.
+**What is offered.** `getAvailability` carries `chat` when a model of the list can
+hold one: the bounds, `text`, the ordered list of what Automatic may use, those
+at home included, `images`, the model for pictures with its own bounds (four
+JPEG pictures, 2 MiB each and 8 MiB together), and `models`, the ones a person
+may name. It is absent when every model runs on a node: that path is one call
+with one prompt and a whole answer.
 
 **The request** is `multipart/form-data` with a part `request` (JSON, strict)
 and one part per picture. The hub keeps no conversation: the app sends every
@@ -300,8 +358,8 @@ JavaScript string length, and nothing else.
 | `phase` | `thinking` until the first token, then `writing` |
 | `text` | the next piece, never cut inside a character |
 | `ping` | nothing else was written for 10 seconds |
-| `done` | the end: `truncated`, `reach`, `usage` when the service reported it |
-| `error` | the end: `failure` and its fields, the statuses of the table above plus `images-not-supported` and `home-consent-needed`. The last one carries `reach`, `destinationId` and `provider`, and goes only to an app that can ask the person: see "What a model may ask of the home" |
+| `done` | the end: `truncated`, `reach`, `model` (who answered), `usage` when the service reported it, and `homeLeftOut` when the answer is without the home |
+| `error` | the end: `failure` and its fields, the statuses of the table above plus `images-not-supported`. `consent-needed` with `for: 'home'` goes only to an app that can ask the person: see "What a model may ask of the home" |
 
 A refusal before the first line is the same `error` object: with 401 or 403
 (who asks), 413 (a body over 10 MiB, unread) and 429 (`limit-reached`) as the body, otherwise as
@@ -327,9 +385,8 @@ credential, with 403 `hub-not-permitted`. It knows them by
 that holds the feature; a client's copy is dropped. An administrator needs no
 feature.
 
-And a chat with an online model also needs `acceptedDestinationId` to be the id
-offered now: it is derived from the destination's fingerprint, so another
-address, type or header asks the person again. The refusal names the new one.
+And a chat always needs the yes by name: without `accepted` every online
+destination is new.
 
 Turns of one role that follow each other reach the model as one message, joined
 by a blank line. After an answer that was stopped, failed or was `busy` the app
@@ -495,14 +552,14 @@ node can reach none.
 
 **A model online** gets the person's home data only after a yes of its own,
 apart from the one for the text. Until then the run reads nothing and ends with
-the failure `home-consent-needed`. `ai-assist.answerHomeConsent` records the
-answer: a yes holds for that destination until the person takes it back, the hub
-restarts or the destination changes; a no is for the next question, which is then
+`consent-needed`, `for: 'home'`, with the group. `ai-assist.answerHomeConsent` records the
+answer for the online ones, each with the mark that was shown: a yes holds for that destination until the person takes it back, the hub
+restarts, or the destination or its mark changes; a no is for the next question, which is then
 answered without the home. An answer for another destination than the one offered
 now counts for nothing. Before every request that would carry something of the home, the first and a
 repeated one included, the hub looks again at the destination, at its reach and
-at the yes. `ai-assist.getHomeConsent` says where the chats go
-and whether the yes stands. These methods and `getChatLooks` answer a signed-in
+at the yes. `ai-assist.getHomeConsent` answers for one destination
+whether the yes stands. These methods and `getChatLooks` answer a signed-in
 person, never a token.
 
 **Only an app that can ask is told to ask.** An app shows that it can by calling
@@ -510,6 +567,14 @@ person, never a token.
 that for 60 seconds. Any other app, such as one loaded before an update of the
 hub, gets its answer without the home, and the earlier answers that may hold
 something of it are left out. The log says how many, never what they said.
+
+**An answer without the home says so.** When the model could have looked and the
+yes was missing, the `done` line and `getChatLooks` carry `homeLeftOut`:
+`declined` (the person said no for this question) or `nobody-asked` (the app did
+not read `getChatLooks`, so nobody could be asked). It is absent, or `null` in
+`getChatLooks`, when nothing was left out. A reader that does not know a word
+says only that the home was left out. It says what the model was not offered,
+not that the question needed it.
 
 **Earlier answers** travel with a question, and may say what was read in the
 home. The hub keeps no conversation: for each person it remembers a digest of
@@ -639,6 +704,9 @@ across scripts (`zh-Hans` / `zh-Hant`).
 No prompt, instruction, answer or vendor message is logged or stored on this
 path. A usage row carries the person, the app id the app claimed, the verb, the
 profile and the counts. The app id is a claim: nothing gates on it.
+
+An ability test keeps an outcome, a code and the time, and an account's quota
+keeps counts and times.
 
 A call of a function is logged with the person, the function, how it ended, the
 time and the length, never its arguments or its answer. What was looked at stays
