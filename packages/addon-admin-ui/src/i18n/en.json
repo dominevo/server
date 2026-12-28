@@ -17164,7 +17164,8 @@
       "batteryAt": "Battery at {{value}}",
       "playing": "Playing",
       "online": "Online",
-      "tapToSee": "Tap to see it live"
+      "tapToSee": "Tap to see it live",
+      "playingCell": "Playing"
     }
   },
   "apps": {

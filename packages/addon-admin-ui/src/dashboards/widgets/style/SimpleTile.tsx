@@ -45,6 +45,7 @@ function useFacts(tile: DeviceTile): TileFacts {
     language: i18n.language,
     now: (value) => t('dashboards.large.now', { value }),
     playing: t('dashboards.style.playing'),
+    playingCell: t('dashboards.style.playingCell'),
     online: t('dashboards.style.online'),
   })
   return { look: isLit(tile) ? 'lit' : 'plain', texts }

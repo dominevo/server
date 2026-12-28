@@ -295,6 +295,11 @@ describe('simple, as it was drawn', () => {
         const { cell } = await words(playerPlaying(1), size)
         expect(cell.textContent).toContain('In riproduzione')
         expect(cell.textContent).not.toContain('Suona')
+        // The whole words are cut in one cell: there they are only read out.
+        if (size.w === 1) {
+          expect(screen.getByText('Acceso')).toHaveAttribute('aria-hidden', 'true')
+          expect(cell.querySelector('.sr-only')?.textContent).toBe('TV, In riproduzione')
+        }
         cleanup()
       }
     } finally {

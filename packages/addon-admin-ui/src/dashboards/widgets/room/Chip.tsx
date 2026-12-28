@@ -26,7 +26,8 @@ function Words(props: WordsProps): ReactNode {
       className={cn(
         'flex max-w-full items-center justify-center font-semibold tabular-nums',
         small ? 'h-6 shrink-0 gap-1.5 text-xs' : 'flex-col',
-        !small && (tight ? 'gap-1 text-xs' : 'gap-1.5 text-sm'),
+        // The words of a lit light are as wide as a third of two cells.
+        !small && (tight ? 'gap-1 text-caption' : 'gap-1.5 text-sm'),
       )}
     >
       <Icon className={cn('shrink-0', small ? 'size-4' : 'size-5')} aria-hidden />
@@ -34,7 +35,7 @@ function Words(props: WordsProps): ReactNode {
         className={cn(
           'max-w-full',
           // "2 on" goes in two rows before it is cut.
-          tight ? 'line-clamp-2 text-center leading-4' : 'truncate',
+          tight ? 'line-clamp-2 text-center leading-3.75' : 'truncate',
         )}
       >
         {words}
@@ -73,7 +74,8 @@ export function Chip(props: ChipProps): ReactNode {
       onClick={onPress}
       className={cn(
         BOX,
-        'cursor-pointer px-1 transition-colors disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        'cursor-pointer transition-colors disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        tight ? 'px-0.5' : 'px-1',
         unknown ? UNKNOWN : (fill ?? cn(PLAIN, 'hover:bg-border')),
       )}
     >

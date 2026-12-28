@@ -17186,7 +17186,8 @@
       "batteryAt": "Batteria al {{value}}",
       "playing": "In riproduzione",
       "online": "In linea",
-      "tapToSee": "Tocca per vederla dal vivo"
+      "tapToSee": "Tocca per vederla dal vivo",
+      "playingCell": "Acceso"
     }
   },
   "apps": {

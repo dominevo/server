@@ -19,6 +19,8 @@ export interface SimpleTextOptions {
   readonly now: (value: string) => string
   /** The word for a player that plays: the hub has the same one for all that runs. */
   readonly playing: string
+  /** The same in one cell, where that is too long in some languages. */
+  readonly playingCell: string
   /** The word for a camera that is there and sees nothing. */
   readonly online: string
 }
@@ -43,8 +45,11 @@ export const READING_WORDS: Readonly<Partial<Record<string, string>>> = {
   'air-quality': 'airQualitySensor',
 }
 
-function stateOf({ kind, state, stateText }: DeviceTile, options: SimpleTextOptions): string {
-  if (kind === 'media' && state === 'playing') return options.playing
+const isPlaying = ({ kind, state }: DeviceTile): boolean => kind === 'media' && state === 'playing'
+
+function stateOf(tile: DeviceTile, options: SimpleTextOptions): string {
+  const { kind, state, stateText } = tile
+  if (isPlaying(tile)) return options.playing
   return kind === 'camera' && state === 'idle' ? options.online : stateText.text
 }
 
@@ -72,5 +77,10 @@ export function simpleTextsOf(tile: DeviceTile, options: SimpleTextOptions): Sim
   const state = stateOf(tile, options)
   const value = tile.value?.text ?? ''
   const short = isSaid(value) ? value : state
-  return { short, line: joined(state, value), rest: state === short ? '' : joined(state) }
+  return {
+    short,
+    line: joined(state, value),
+    rest: state === short ? '' : joined(state),
+    ...(isPlaying(tile) && short === state && { cell: options.playingCell }),
+  }
 }

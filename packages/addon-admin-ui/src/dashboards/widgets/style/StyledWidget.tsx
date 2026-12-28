@@ -162,6 +162,7 @@ function ControlTile(props: ControlTileProps): ReactNode {
     language: i18n.language,
     now: (value) => value,
     playing: t('dashboards.style.playing'),
+    playingCell: t('dashboards.style.playingCell'),
     online: t('dashboards.style.online'),
   })
   const isScene = subject === 'scene'
