@@ -48,6 +48,9 @@ export function obstacleLine(obstacle: Obstacle, t: Translate): string {
       'Its key cannot be read: unlock it in System → Secrets.',
     )
   }
+  if (obstacle === 'reach-unknown') {
+    return t('aiModels.reachUnknown', 'Not known yet whether its text leaves your home.')
+  }
   return obstacle === 'quota-not-declared'
     ? t(
         'aiModels.quotaNotDeclared',

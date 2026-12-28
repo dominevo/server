@@ -173,8 +173,8 @@ export function AiDefaultsCard({ defaults }: AiDefaultsCardProps): ReactElement 
       return t('ai.defaultConsumer', 'Default for {{consumer}}', { consumer: selector.consumer })
     }
     return selector.purpose === 'vision'
-      ? t('ai.defaultVision', 'Default vision profile')
-      : t('ai.defaultText', 'Default text profile')
+      ? t('ai.defaultVision', 'Default model for photos')
+      : t('ai.defaultText', 'Default model for text')
   }
 
   return (

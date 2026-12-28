@@ -50,20 +50,26 @@ export function readingOf(
 export type Choices = Readonly<Record<PageAbility, boolean>>
 
 export interface AfterCreate {
-  /** Said to the hub in order; an ability nobody knows becomes a declaration, off until tested. */
+  /** Said to the hub in order. An ability nobody knows is a declaration, off until its test passes. */
   readonly declare: readonly { readonly ability: 'chat' | 'pictures'; readonly on: boolean }[]
   readonly home: readonly HomeAbility[]
 }
 
+/** What the hub knows of the new model, from the record it wrote: the functions it switched on. */
+export interface KnownToHub {
+  readonly chat: boolean
+  readonly pictures: boolean
+}
+
 /**
- * What is left to say once the record exists. The hub starts chat on, and pictures on where the
- * server or its own table says so (`knowsPictures`); only the difference is told.
+ * What is left to say once the record exists: only the difference. The hub writes a chat nobody
+ * vouches for as a declaration already, so ticking it says nothing new.
  */
-export function afterCreate(choices: Choices, knowsPictures: boolean): AfterCreate {
-  const picturesDiffer = choices.pictures !== knowsPictures
+export function afterCreate(choices: Choices, known: KnownToHub): AfterCreate {
+  const picturesDiffer = choices.pictures !== known.pictures
   return {
     declare: [
-      ...(choices.chat ? [] : [{ ability: 'chat' as const, on: false }]),
+      ...(known.chat && !choices.chat ? [{ ability: 'chat' as const, on: false }] : []),
       ...(picturesDiffer ? [{ ability: 'pictures' as const, on: choices.pictures }] : []),
     ],
     home: choices['home-questions']

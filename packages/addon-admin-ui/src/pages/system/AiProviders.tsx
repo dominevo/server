@@ -203,7 +203,7 @@ export function AiProvidersSection(): ReactElement {
                   }),
                   message: t(
                     'ai.deleteProviderMessage',
-                    'The provider and its stored key are removed. A provider that profiles still use is refused.',
+                    'The provider and its stored key are removed. One that models still use is refused.',
                   ),
                   confirmLabel: t('common.delete', 'Delete'),
                   run: async () => {
@@ -257,7 +257,7 @@ export function AiProvidersSection(): ReactElement {
             title={t('ai.noProvidersTitle', 'No providers yet')}
             description={t(
               'ai.noProvidersDescription',
-              'Add the account or the machine your models run on, then create profiles from it.',
+              'Add the account or the machine your models run on, then add its models.',
             )}
           />
         ) : (

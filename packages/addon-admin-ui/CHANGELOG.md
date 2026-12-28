@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt against updated dependencies.
 - System → AI → Profiles is one list of models with filters by function; Automatic orders the models that answer in Chat, and an online model is in only if you add it. A daily limit for online models can be set and is off by default.
 - System → AI → Test runs one fixed test per function of a model and turns on the functions that passed; it replaces the test chat. A model can be added by hand, and an online account shows its quota, its free quota and until when it rests.
+- The AI page tells whether a model is online from the model itself: one that a server at home forwards online is shown as online, with its address, before it can enter Automatic
+- Gone from System → AI → Test: free test prompts, pictures from the cameras in a test, and opening saved test chats again
+- A model added to Automatic no longer gets Home and Changes by itself: switch them on in the model
+- The window of an AI model shows the node it runs on and what its set-up lacks, checks the connection, and restarts what serves a model at home
 
 ## [0.1.201] - 2026-12-28
 

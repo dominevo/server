@@ -37,7 +37,7 @@ export function isHomeAbility(ability: PageAbility): ability is HomeAbility {
  */
 export type Standing = 'on' | 'off' | 'untested' | 'failed' | 'absent' | 'unknown'
 
-/** What an online account costs, as far as the page can say. `null` = at home, or not known. */
+/** What a model costs, as far as the page can say. `null` = it is at home, or not known. */
 export type AccountCost = 'paid' | 'free-only' | null
 
 export interface AiModel {
@@ -48,7 +48,7 @@ export interface AiModel {
   readonly modelId: string
   readonly enabled: boolean
   readonly provider: LlmProvider | undefined
-  /** `null` = neither the provider nor the hub's verdict was read. */
+  /** Where the hub says it sends the text; `null` = no verdict on it: neither at home nor paid. */
   readonly online: boolean | null
   readonly cost: AccountCost
   /** The provider's name; '' = not known. */
@@ -75,18 +75,18 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-function onlineOf(
-  provider: LlmProvider | undefined,
-  verdict: AiAssistProfileVerdict | undefined,
-): boolean | null {
-  if (provider !== undefined) return provider.online
+/**
+ * The hub's verdict on this model, and nothing else. A provider is `online` when ANY model of it is
+ * forwarded, so it says nothing of one of them.
+ */
+function onlineOf(verdict: AiAssistProfileVerdict | undefined): boolean | null {
   if (verdict === undefined || verdict.reach === null) return null
   return verdict.reach === 'hub-cloud'
 }
 
 export function costOf(provider: LlmProvider | undefined, online: boolean | null): AccountCost {
-  if (online !== true) return null
-  return provider?.quota?.freeOnly === true ? 'free-only' : 'paid'
+  if (online !== true || provider === undefined) return null
+  return provider.quota?.freeOnly === true ? 'free-only' : 'paid'
 }
 
 export function modelsOf(sources: ModelSources): readonly AiModel[] {
@@ -96,7 +96,7 @@ export function modelsOf(sources: ModelSources): readonly AiModel[] {
     const form = values.get(ref) ?? {}
     const provider = providers?.find(({ id }) => id === form['providerId'])
     const verdict = policy?.verdict.profiles.find(({ model }) => model === ref)
-    const online = onlineOf(provider, verdict)
+    const online = onlineOf(verdict)
     const entry = catalog?.find(({ type }) => type === provider?.providerType)
     return {
       ref,
@@ -179,12 +179,23 @@ export function placeOf(
   return at < 0 ? { kind: 'out' } : { kind: 'at', position: at + 1 }
 }
 
-export type Obstacle = 'secret-unavailable' | 'quota-not-declared' | 'address-unknown'
+/** `reach-unknown`: no verdict on it yet, so nobody can say whether its text leaves the house. */
+export type Obstacle =
+  | 'secret-unavailable'
+  | 'quota-not-declared'
+  | 'address-unknown'
+  | 'reach-unknown'
+
+/** The address an online model sends to, for the screen; `null` = at home, or none to show. */
+export function onlineAddressOf({ verdict }: AiModel): string | null {
+  return verdict?.reach === 'hub-cloud' ? (verdict.destination?.address ?? null) : null
+}
 
 /** Why the hub would not take the model in the chat list, whatever the administrator chooses. */
 export function obstacleOf(model: AiModel): Obstacle | null {
   const blockedBy = model.verdict?.blockedBy
   if (blockedBy === 'secret-unavailable' || blockedBy === 'quota-not-declared') return blockedBy
-  const nameless = model.verdict?.reach === 'hub-cloud' && model.verdict.destination === null
-  return nameless ? 'address-unknown' : null
+  const reach = model.verdict?.reach ?? null
+  if (reach === null) return 'reach-unknown'
+  return reach === 'hub-cloud' && onlineAddressOf(model) === null ? 'address-unknown' : null
 }

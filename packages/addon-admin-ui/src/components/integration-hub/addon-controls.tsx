@@ -85,9 +85,12 @@ export function RestartButton({
   displayName,
   iconOnly = false,
   description,
+  className,
 }: {
   readonly addonId: string
   readonly displayName: string
+  /** The text button's, for a surface that needs a taller one. */
+  readonly className?: string
   /** A row action: an icon button labelled "Restart <name>" instead of the text button. */
   readonly iconOnly?: boolean
   /** Replaces the default confirm text — a list row names the runner-group effect. */
@@ -117,6 +120,7 @@ export function RestartButton({
       triggerVariant="ghost"
       confirmVariant="danger"
       disabled={restartAddon.isPending}
+      {...(className !== undefined ? { className } : {})}
       action={() => restartAddon.mutateAsync({ addonId })}
     />
   )

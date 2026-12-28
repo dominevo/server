@@ -10,22 +10,25 @@ import {
   useInstancesData,
 } from '../../../components/instances/use-instances-data'
 import type { InstancesData } from '../../../components/instances/use-instances-data'
-import { useProviderCatalog, useProviders } from '../ai-provider-queries'
+import { PROVIDERS_KEY, useProviderCatalog, useProviders } from '../ai-provider-queries'
 import { modelsOf } from './model-facts'
 import type { AiModel } from './model-facts'
 import { verdictInputsKey } from './policy-write'
 import { useAiPolicy } from './use-ai-policy'
 import type { AiPolicy } from './use-ai-policy'
+import { reachInputsOf } from './verdict-age'
 
 export const LLM_CAPABILITY = 'llm'
 
-/** Refreshes every list of the records, after a write the hub does not announce. */
+/** Refreshes the records and their providers, after a write the hub does not announce. */
 export function useRefreshModels(): () => Promise<void> {
   const queryClient = useQueryClient()
   return useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: [HOLDER_QUERY_KEY] }),
       queryClient.invalidateQueries({ queryKey: [CAP_INSTANCES_QUERY_KEY] }),
+      // Whether an account is online, and what it rests on, follows the models it serves.
+      queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY }),
     ])
   }, [queryClient])
 }
@@ -57,12 +60,14 @@ export function useAiModels(): AiModelsData {
     () => rows.flatMap((row): readonly InstanceRow[] => (row.kind === 'instance' ? [row] : [])),
     [rows],
   )
+  const reachInputs = useMemo(() => reachInputsOf(values, providers), [values, providers])
   const policy = useAiPolicy(
     verdictInputsKey(
       state === 'ready' ? records.map((r) => [r.key, r.enabled, values.get(r.key)]) : undefined,
     ),
     // A model's address is its provider's: the same list the Providers tab edits.
     verdictInputsKey(providers),
+    reachInputs,
   )
   const view = policy.read.state === 'answered' ? policy.read.view : undefined
   const models = useMemo(

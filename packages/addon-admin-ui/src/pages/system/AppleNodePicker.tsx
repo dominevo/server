@@ -61,7 +61,7 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
       <p className="mt-1.5 text-caption leading-relaxed text-foreground-subtle">
         {t(
           'ai.appleHint',
-          'Text only for now — notification titles and summaries. Apple refuses prompts framed as surveillance; when it does, the next profile in the chain answers instead.',
+          'Text only for now — notification titles and summaries. Apple refuses prompts framed as surveillance; when it does, the next model in the chain answers instead.',
         )}
       </p>
     </div>

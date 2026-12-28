@@ -4,6 +4,7 @@
  * stays off until its test passes.
  */
 import type { AiModelRef, LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
+import { ManagedModelRefSchema } from '@dominevo/types'
 import {
   Button,
   Checkbox,
@@ -27,7 +28,7 @@ import { providerWidget } from '../ai-provider-widgets'
 import type { ModelSelection } from '../ai-provider-widgets'
 import { readingOf } from './add-model'
 import type { Choices, Reading } from './add-model'
-import { costOf, HOME_ABILITIES } from './model-facts'
+import { costOf, HOME_ABILITIES, isHomeAbility } from './model-facts'
 import type { PageAbility } from './model-facts'
 import { AbilityRow, abilityLabel, abilityMeaning, costLabel, ROWS, TAP } from './model-parts'
 import type { Translate } from './model-parts'
@@ -43,6 +44,8 @@ export interface AddModelDialogProps {
 
 export interface AddOutcome {
   readonly complete: boolean
+  /** Home was asked for, and waits: the model turned out to be online. */
+  readonly homeWaits: boolean
   readonly test: boolean
 }
 
@@ -54,8 +57,13 @@ const NOTHING_CHOSEN: Choices = {
 }
 const NO_FUNCTIONS: Choices = { ...NOTHING_CHOSEN, chat: false }
 
-function providerLabel(provider: LlmProvider, t: Translate): string {
-  const cost = costOf(provider, provider.online)
+/** Only a vendor's account is known to be online before its model exists. */
+function providerLabel(
+  provider: LlmProvider,
+  entry: LlmProviderCatalogEntry | undefined,
+  t: Translate,
+): string {
+  const cost = costOf(provider, entry?.cloud === true ? true : null)
   return cost === null ? provider.name : `${provider.name} (${costLabel(cost, t).toLowerCase()})`
 }
 
@@ -91,9 +99,9 @@ function Functions({ told, asked, choices, onChoose }: FunctionsProps): ReactEle
   const { t } = useTranslation()
   const noteOf = (ability: PageAbility): string => {
     if (!choices[ability]) return abilityMeaning(ability, t)
-    return ability === 'pictures'
-      ? t('aiModels.onAfterTest', 'Goes on when its test passes')
-      : t('aiModels.onAtOnce', 'On as soon as you save')
+    return isHomeAbility(ability)
+      ? t('aiModels.onAtHome', 'On as soon as you save, if the model runs at home')
+      : t('aiModels.onAfterTest', 'Goes on when its test passes')
   }
   return (
     <>
@@ -203,7 +211,7 @@ export function AddModelDialog({
           variant="warning"
           message={t(
             'ai.noProviderForProfile',
-            'Add a provider first (Providers tab): a profile runs on one.',
+            'Add a provider first (Providers tab): a model runs on one.',
           )}
         />
       </ItemFormDialog>
@@ -266,11 +274,21 @@ function AddModelForm({
       : readingOf(answer, name, entry?.modelCatalog === 'static')
 
   const sees = Widget !== null ? picked.supportsVision : reading?.kind === 'told' && reading.sees
-  const told: readonly PageAbility[] =
-    Widget !== null || reading?.kind === 'told' ? (sees ? ['chat', 'pictures'] : ['chat']) : []
-  const homeAsked = !provider.online && policy.read.state === 'answered' ? HOME_ABILITIES : []
+  // A model carried by the machine itself: the machine says what it can do.
+  const nodeSays = entry?.visionEditable === false
+  // Of the models a machine runs, the hub knows the ones of its own list.
+  const pickedRef = ManagedModelRefSchema.safeParse(modelRef)
+  const known =
+    nodeSays ||
+    (Widget !== null
+      ? pickedRef.success && pickedRef.data.kind === 'catalog'
+      : reading?.kind === 'told')
+  const told: readonly PageAbility[] = known ? (sees ? ['chat', 'pictures'] : ['chat']) : []
+  // A vendor's model is online for sure: its home is decided where the page says where it goes.
+  const vendor = entry?.cloud === true
+  const homeAsked = !vendor && policy.read.state === 'answered' ? HOME_ABILITIES : []
   const asked: readonly PageAbility[] = [
-    ...(told.length > 0 ? [] : (['chat', 'pictures'] as const)),
+    ...(known ? [] : (['chat', 'pictures'] as const)),
     ...homeAsked,
   ]
   const choices: Choices = { ...NOTHING_CHOSEN, pictures: sees, ...edits }
@@ -294,7 +312,10 @@ function AddModelForm({
     })
     setSaving(false)
     if (outcome.status === 'failed') setProblem(outcome.message)
-    else onCreated(outcome.ref, { complete: outcome.complete, test })
+    else {
+      const { ref, complete, homeWaits } = outcome
+      onCreated(ref, { complete, homeWaits, test })
+    }
   }
 
   const pickProvider = (id: string): void => {
@@ -353,7 +374,10 @@ function AddModelForm({
           className="max-sm:h-10"
           value={provider.id}
           onChange={(e) => pickProvider(e.target.value)}
-          options={providers.map((one) => ({ value: one.id, label: providerLabel(one, t) }))}
+          options={providers.map((one) => ({
+            value: one.id,
+            label: providerLabel(one, entryOfType(catalog, one.providerType), t),
+          }))}
         />
       </FormField>
       {Widget !== null ? (
@@ -459,7 +483,7 @@ function AddModelForm({
           }
         />
       )}
-      {ready && !failed && provider.online && (
+      {ready && !failed && vendor && (
         <p className="text-xs text-foreground-muted">
           {t(
             'aiModels.homeLater',

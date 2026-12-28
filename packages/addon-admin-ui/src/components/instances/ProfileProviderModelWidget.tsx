@@ -127,7 +127,7 @@ export function ProfileProviderModelWidget({
         variant="warning"
         message={t(
           'ai.noProviderForProfile',
-          'Add a provider first (Providers tab): a profile runs on one.',
+          'Add a provider first (Providers tab): a model runs on one.',
         )}
       />
     )

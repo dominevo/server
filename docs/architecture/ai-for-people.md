@@ -157,7 +157,9 @@ them, the run goes to the pictures list.
 
 A profile carries `chat` and `pictures`, each with its `origin`: `server` and
 `table` come from the provider's answer and from the built-in list, `declared`
-is somebody's word, `tested` is a passed test. A declaration alone is never on:
+is somebody's word, `tested` is a passed test. A new model that neither its
+server nor the table knows starts with a `declared` chat, off until its test
+passes. A declaration alone is never on:
 `declareAbility` refuses with `test-needed`, and so it does for pictures that are
 off on a model the table calls text-only, unless its server says otherwise. `llm.runAbilityTest` asks the model
 one fixed question, with a drawn digit for pictures, keeps an outcome and a
@@ -179,16 +181,21 @@ under it what decides who answers:
   with the address it sends the text to, and saving the dialog is the yes to
   those addresses. A model that is off, resting or without Chat may stay in the
   list and is passed over; one the hub would refuse (key not readable, free quota
-  not declared, no address) cannot be added. Photos has no order of its own: the
+  not declared, no address), or has no verdict on yet, cannot be added. Photos has no order of its own: the
   page only says which model of the chat list looks at them.
 - **Online models** holds the daily limit per person (off = `null`) and, per
   online model, whether what is in the home may go to it.
 - **A model's dialog** switches its abilities (`llm.declareAbility`) and, for a
   model at home, its home permissions. An ability that was never proved, or whose
-  last test failed, has a button to its test and no switch.
+  last test failed, has a button to its test and no switch. Below them: the node or
+  address it runs on, what its set-up lacks, Restart for a model at home, and a
+  connection check that shows the answer of its service
+  (`integrationInstances.testInstance`).
 - **Add model** asks the server for its list (`llm.listModels`) and declares only
-  what the server does not say. The record is created first: when a later step
-  fails the page says the model was saved in part.
+  what the server does not say. An ability nobody vouches for, Chat included, is
+  stored as `declared` and goes on when its test passes. The record is created
+  first: when a later step fails the page says the model was saved in part. Home is
+  given only after the hub's verdict on the new record says it runs at home.
 
 System → AI → Test runs the fixed tests one after the other
 (`llm.runAbilityTest`) and never shows the model's words. A test without an answer
@@ -196,22 +203,27 @@ leaves the ability as it was. The hub cannot stop a test it started, so Stop onl
 keeps the next one from starting. The terms of an online account (uses what it is
 sent, free quota only, limits) and how it stands are in its provider's dialog.
 
-The page never decides itself whether a model is online: that is the provider's
-`online`, or the verdict's reach while the providers are not read. The verdict has
-an entry for every profile of the hub, in a list or not, so where a model sends
-text is shown before it enters a list.
+The page never decides itself whether a model is online: only the verdict's reach
+says it. A provider's `online` means that ANY model of it is forwarded, so it says
+nothing of one of them. Without a verdict, or with one given before the model or
+its provider changed (`ai-models/verdict-age.ts`), a model is drawn neither at home
+nor paid. The verdict has an entry for every profile of the hub, in a list or not,
+so where a model sends text is shown before it enters a list.
 
 - `setPolicy` replaces the whole policy, so each part of the page writes its own
   piece over the read in hand (`policyWrite`); models that are gone are left out.
-  For every online model in a list it carries `onlineDestinations`, the
-  destination the page showed. The hub refuses and writes nothing when one is
-  missing (`online-not-shown`), goes elsewhere by now (`destination-changed`),
-  lacks the ability of its list (`ability-off`), is gone (`profile-missing`) or
-  has an account for its free quota only with none declared
+  `onlineDestinations` carries only the destinations DRAWN as it saves: naming one
+  is the yes to it. The hub refuses and writes nothing when a named one goes
+  elsewhere by now (`destination-changed`), a listed model is gone
+  (`profile-missing`), or a model ENTERS a list while online without its
+  destination (`online-not-shown`), without the ability of the list
+  (`ability-off`) or on a free-quota-only account with none declared
   (`quota-not-declared`). The refusal names the models, and so does the page.
-- A model whose permission no longer holds is sent back only from the dialog that
-  shows its address: a change of the limit or of the home never renews a yes. The
-  hub refuses it then, and the page says to open Automatic.
+- A model that is in a list already and is not named stays as it was: allowed, or
+  not. So a change of the limit or of the home never gives or renews a yes, and
+  taking a permission away works whatever the state of the model.
+- The hub checks what the client names; it cannot know what was on the screen. That
+  only drawn addresses are named is the page's duty.
 - After any save the page reads the policy again. The fingerprint is echoed,
   never drawn.
 - The verdict is computed per read and announces nothing, so the page reads the

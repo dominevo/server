@@ -107,6 +107,7 @@ export function AiProviderDialog({
   const [values, setDraft] = useState<Values>(() =>
     entry === undefined ? {} : initialValues(entry, provider),
   )
+  const [storedValues] = useState(values)
   const setValues = (next: Values): void => setDraft(withHeaderRows(next))
   const needValue = headersNeedingValue(
     values['extraHeaders'],
@@ -115,6 +116,9 @@ export function AiProviderDialog({
   const [verdict, setVerdict] = useState<TestVerdict | null>(null)
   // The hub says whether a saved one is online; a new one is for sure only when it is a vendor's.
   const online = provider === null ? entry?.cloud === true : provider.online
+  // A vendor's service stays online wherever it is dialed. Another server may be at home at its new
+  // address, where the hub refuses such terms: there only what was changed is said.
+  const moved = entry?.cloud === true && values !== storedValues
   const [storedTerms] = useState(() => termsOf(provider, browserTimeZone()))
   const [terms, setTerms] = useState(storedTerms)
 
@@ -146,7 +150,7 @@ export function AiProviderDialog({
         providerType: type,
         name: name.trim(),
         providerConfig,
-        ...(online ? termsPatch(storedTerms, terms) : {}),
+        ...(online ? termsPatch(storedTerms, terms, moved) : {}),
       })
     },
     onSuccess: async () => {

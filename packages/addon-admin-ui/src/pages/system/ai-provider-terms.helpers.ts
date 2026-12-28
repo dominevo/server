@@ -2,8 +2,10 @@
  * What an administrator says of an online account: whether its service uses what it is sent, and
  * the quota it keeps to. Pure.
  *
- * Only what was CHANGED here is sent. The hub keeps what a save leaves out, so a form that never
- * showed the terms (or showed ones moved by somebody else meanwhile) does not write over them.
+ * A save that touches neither the terms nor the account says nothing of them: the hub keeps what is
+ * left out, so ones moved by somebody else meanwhile are not written over. A save that touches
+ * either says whether the data is used exactly as the screen shows it: left out, the hub would work
+ * it out from the rest.
  */
 import type { AccountQuota, LlmProvider, LlmSaveProviderInput, QuotaWindow } from '@dominevo/types'
 
@@ -98,15 +100,19 @@ export function termsAreWrong(draft: TermsDraft): boolean {
   return quotaOf(draft) === undefined
 }
 
-/** The part of a save that says the terms: only what `now` changed over `before`. */
+/**
+ * The part of a save that says the terms. `moved` = the address or the key was edited: the hub may
+ * take it for another account, and keeps nothing of the terms of the one before.
+ */
 export function termsPatch(
   before: TermsDraft,
   now: TermsDraft,
+  moved = false,
 ): Pick<LlmSaveProviderInput, 'usesYourData' | 'quota'> {
   const quota = quotaOf(now)
-  const same = JSON.stringify(quota) === JSON.stringify(quotaOf(before))
-  return {
-    ...(now.usesYourData === before.usesYourData ? {} : { usesYourData: now.usesYourData }),
-    ...(same || quota === undefined ? {} : { quota }),
-  }
+  // Not a number yet: the form does not save it.
+  if (quota === undefined) return {}
+  const quotaSame = JSON.stringify(quota) === JSON.stringify(quotaOf(before))
+  if (quotaSame && !moved && now.usesYourData === before.usesYourData) return {}
+  return { usesYourData: now.usesYourData, ...(quotaSame && !moved ? {} : { quota }) }
 }

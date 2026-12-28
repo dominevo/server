@@ -2,9 +2,9 @@
  * What a save of the hub's assistant policy writes. Pure.
  *
  * The hub replaces the policy whole, so everything the page does not edit goes back exactly as it
- * was read. Every ONLINE model of a list travels with the destination the administrator was shown,
- * fingerprint included: the hub refuses the save when it goes somewhere else by then, so nobody
- * allows a destination they did not see.
+ * was read. Naming the destination of an online model, fingerprint included, is the administrator's
+ * yes to it: only the ones DRAWN as this is saved are named, and the hub refuses the save when one
+ * moved. A listed model that is not named stays allowed, or not, as it was.
  */
 import type {
   AiAssistDestination,
@@ -21,7 +21,7 @@ export interface PolicyPatch {
   readonly dailyTokensPerPerson?: number | null
   /** The home permissions of the models named, whole. */
   readonly home?: Readonly<Record<AiModelRef, readonly HomeAbility[]>>
-  /** The online models whose address is on screen as this is saved: saving is the yes to it. */
+  /** The online models whose address is drawn as this is saved. Leave it out where none is. */
   readonly shown?: readonly AiModelRef[]
 }
 
@@ -53,11 +53,11 @@ function shownDestinations(
   shown: readonly AiModelRef[],
 ): Record<AiModelRef, AiAssistDestination> {
   return Object.fromEntries(
-    view.verdict.profiles.flatMap(({ model, reach, destination, onlinePermitted }) =>
+    view.verdict.profiles.flatMap(({ model, reach, destination }) =>
       reach === 'hub-cloud' &&
       destination !== null &&
       listed.has(model) &&
-      (onlinePermitted || shown.includes(model))
+      shown.includes(model)
         ? [[model, destination]]
         : [],
     ),

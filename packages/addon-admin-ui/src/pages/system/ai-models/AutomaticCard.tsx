@@ -17,7 +17,9 @@ import type { PolicyRead } from './use-ai-policy'
 
 export interface AutomaticCardProps {
   readonly read: PolicyRead
-  readonly models: readonly AiModel[]
+  /** `null` = not read: their names are not known, and none is said to be gone. */
+  readonly models: readonly AiModel[] | null
+  readonly modelsFailed: boolean
   readonly ability: PageAbility | null
   readonly onChoose: () => void
   readonly onRetry: () => void
@@ -31,7 +33,8 @@ function rowsFor(ability: PageAbility | null): readonly ModelAbility[] {
 
 export function AutomaticCard({
   read,
-  models,
+  models: listed,
+  modelsFailed,
   ability,
   onChoose,
   onRetry,
@@ -39,6 +42,7 @@ export function AutomaticCard({
   const { t } = useTranslation()
   if (read.state === 'absent') return null
 
+  const models = listed ?? []
   const chat = read.state === 'answered' ? chatListOf(read.view) : []
   const orderOf = (row: ModelAbility): ReactElement => {
     if (row === 'pictures') {
@@ -98,7 +102,13 @@ export function AutomaticCard({
       notSortableReason: t('ai.actionsNotSortable', 'Row actions'),
       render: (row) =>
         row === 'chat' ? (
-          <Button size="xs" variant="outline" className={TAP} onClick={onChoose}>
+          <Button
+            size="xs"
+            variant="outline"
+            className={TAP}
+            disabled={models.length === 0}
+            onClick={onChoose}
+          >
             {t('aiModels.choose', 'Choose')}
           </Button>
         ) : null,
@@ -114,7 +124,8 @@ export function AutomaticCard({
             'The first available of the list answers. Photos, home and changes follow the Chat model.',
           )}
         </p>
-        {read.state === 'pending' && (
+        {(read.state === 'pending' ||
+          (read.state === 'answered' && listed === null && !modelsFailed)) && (
           <Skeleton className="h-24 w-full" data-testid="ai-policy-pending" />
         )}
         {read.state === 'failed' && (
@@ -126,7 +137,12 @@ export function AutomaticCard({
             onRetry={onRetry}
           />
         )}
-        {read.state === 'answered' && (
+        {read.state === 'answered' && listed === null && modelsFailed && (
+          <p className="text-sm text-foreground-muted">
+            {t('aiModels.orderUnread', 'The order shows once the models are read.')}
+          </p>
+        )}
+        {read.state === 'answered' && listed !== null && (
           <DataTable
             rows={rowsFor(ability)}
             rowKey={(row) => row}

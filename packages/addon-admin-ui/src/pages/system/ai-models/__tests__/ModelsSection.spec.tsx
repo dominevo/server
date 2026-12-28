@@ -5,8 +5,9 @@
  */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { selectOption } from '@dominevo/ui-library/testing'
 import { calls, hub, recordOf, resetHub } from './fake-hub'
-import { ability, failedTest, localVerdict, onlineVerdict, viewOf } from './fixtures'
+import { ability, failedTest, localVerdict, onlineVerdict, providerOf, viewOf } from './fixtures'
 import { renderOnHub } from './render-on-hub'
 
 vi.mock('react-i18next', async () => (await import('./fake-hub')).translation)
@@ -47,6 +48,26 @@ describe('the models', () => {
     expect(button('Go to Runtimes')).toBeInTheDocument()
   })
 
+  it('keeps the defaults, Automatic and the limit when there is no model', async () => {
+    hub.records = []
+    hub.policy = viewOf([])
+    show()
+    expect(await screen.findByText('No model')).toBeInTheDocument()
+    expect(await screen.findByText('Automatic')).toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: 'Daily limit per person' })).toBeEnabled()
+    expect(await screen.findByLabelText('Default model for text')).toBeInTheDocument()
+  })
+
+  it('keeps them when the list failed, and calls no model gone', async () => {
+    hub.recordsFail = true
+    show()
+    expect(await screen.findByText('The models could not be read')).toBeInTheDocument()
+    expect(await screen.findByText('The order shows once the models are read.')).toBeVisible()
+    expect(screen.queryByText(/a model that is gone/)).toBeNull()
+    expect(screen.getByRole('switch', { name: 'Daily limit per person' })).toBeEnabled()
+    expect(await screen.findByLabelText('Default model for text')).toBeInTheDocument()
+  })
+
   it('ends with the activity log of what serves them', async () => {
     show()
     const log = await screen.findByTestId('activity')
@@ -73,7 +94,7 @@ describe('Automatic', () => {
   it('leaves an online model out until it is added, with the address it sends to', async () => {
     const dialog = await open()
     expect(within(dialog).queryByTestId('automatic-row-wide')).toBeNull()
-    expect(within(dialog).getByText('Sends the text to https://wide.example.com/v1')).toBeVisible()
+    expect(within(dialog).getByText('Sends the text online, through https://wide.example.com/v1')).toBeVisible()
     const add = within(dialog).getAllByRole('button', { name: 'Add' }).at(-1)
     if (add === undefined) throw new Error('no Add button')
     fireEvent.click(add)
@@ -87,6 +108,52 @@ describe('Automatic', () => {
       runsPerMinute: 7,
     })
     await waitFor(() => expect(screen.queryByTestId('ai-automatic-dialog')).toBeNull())
+  })
+
+  it('names no address of a model it took no yes for', async () => {
+    hub.policy = viewOf([localVerdict('oak'), onlineVerdict('birch'), onlineVerdict('wide')], {
+      automatic: { chat: ['ai:oak'] },
+    })
+    const dialog = await open()
+    save(dialog)
+    await waitFor(() => expect(calls.setPolicy).toHaveBeenCalledTimes(1))
+    expect(written()?.onlineDestinations).toEqual({})
+  })
+
+  it('shows where a forwarded model of a home server sends the text, before it is added', async () => {
+    hub.policy = viewOf([localVerdict('oak'), onlineVerdict('birch'), onlineVerdict('wide')], {
+      automatic: { chat: ['ai:oak'] },
+    })
+    const dialog = await open()
+    expect(within(dialog).getByText('Sends the text online, through https://birch.example.com/v1')).toBeVisible()
+    expect(within(dialog).getAllByText('Paid')).toHaveLength(2)
+  })
+
+  it('cannot take in a model before the hub said where it runs', async () => {
+    hub.policy = viewOf([localVerdict('oak'), onlineVerdict('wide')], {
+      automatic: { chat: ['ai:oak'] },
+    })
+    const dialog = await open()
+    const [birch] = within(dialog).getAllByRole('button', { name: 'Add' })
+    expect(birch).toBeDisabled()
+    expect(within(dialog).getByText(/Not known yet whether its text leaves/)).toBeVisible()
+  })
+
+  it('keeps an unsaved order through a poll that failed', async () => {
+    const client = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose' }))
+    const dialog = await screen.findByTestId('ai-automatic-dialog')
+    const [add] = within(dialog).getAllByRole('button', { name: 'Add' })
+    if (add === undefined) throw new Error('no Add button')
+    fireEvent.click(add)
+    hub.recordsFail = true
+    hub.policy = 'failed'
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    expect(await screen.findByText('The models could not be read')).toBeInTheDocument()
+    expect(within(dialog).getByTestId('automatic-row-birch')).toBeInTheDocument()
+    expect(dialog).toBeInTheDocument()
   })
 
   it('never draws the fingerprint of an address', async () => {
@@ -235,6 +302,66 @@ describe('one model', () => {
     await waitFor(() => expect(screen.queryByTestId('ai-model-dialog')).toBeNull())
   })
 
+  it('takes chat and home away together from a model of the list, the home first', async () => {
+    const dialog = await open('oak')
+    fireEvent.click(await within(dialog).findByRole('switch', { name: 'Home' }))
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Chat' }))
+    // As the hub: once chat is off the record says so.
+    calls.declareAbility.mockImplementationOnce(async (i) => {
+      hub.records = hub.records.map((one) =>
+        one.id === 'oak' ? recordOf('oak', 'Oak 30', 'home', [ability('chat', { on: i.on })]) : one,
+      )
+      return { status: 'saved', state: ability('chat', { on: i.on }) }
+    })
+    save(dialog)
+    await waitFor(() => expect(screen.queryByTestId('ai-model-dialog')).toBeNull())
+    expect(written()?.features['ai:oak']).toEqual([])
+    const [policyAt] = calls.setPolicy.mock.invocationCallOrder
+    const [chatAt] = calls.declareAbility.mock.invocationCallOrder
+    expect(policyAt).toBeLessThan(chatAt ?? 0)
+  })
+
+  it('says where it runs, what is missing, and what its service answers', async () => {
+    hub.providers = [providerOf('home', { providerConfig: { nodeId: 'node-1' } })]
+    hub.records = [{ ...recordOf('oak', 'Oak 30', 'home'), configured: false }]
+    calls.testInstance.mockResolvedValueOnce({
+      success: false,
+      status: 'rejected',
+      error: 'model oak-30 not found',
+    })
+    const dialog = await open('oak')
+    expect(await within(dialog).findByText('Attic box')).toBeVisible()
+    expect(within(dialog).getByText(/Missing: a complete provider/)).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Check connection' }))
+    expect(await within(dialog).findByText(/model oak-30 not found/)).toBeVisible()
+    expect(calls.testInstance).toHaveBeenCalledWith({ addonId: 'ai', id: 'oak', values: {} })
+  })
+
+  it('restarts what serves a model at home, after a question, and offers it for no online one', async () => {
+    const dialog = await open('oak')
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Restart' }))
+    expect(calls.restart).not.toHaveBeenCalled()
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Restart' })).at(-1) ?? dialog)
+    await waitFor(() => expect(calls.restart).toHaveBeenCalledWith({ addonId: 'ai' }))
+  })
+
+  it('offers no restart for an online model', async () => {
+    const dialog = await open('wide')
+    await within(dialog).findByText('https://wide.example.com/v1')
+    expect(within(dialog).queryByRole('button', { name: 'Restart' })).toBeNull()
+  })
+
+  it('reads the providers again with the models: what one rests on follows them', async () => {
+    const dialog = await open('wide')
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Photos' }))
+    hub.providers = hub.providers.map((one) => ({
+      ...one,
+      quotaState: { resting: one.id === 'cloud', restingUntil: null, observed: [], windows: [] },
+    }))
+    save(dialog)
+    expect(await screen.findByText('Resting: quota used up')).toBeVisible()
+  })
+
   it('stays open with the reason when the hub wants a test first', async () => {
     calls.declareAbility.mockResolvedValueOnce({ status: 'refused', reason: 'test-needed' })
     const dialog = await open('wide')
@@ -305,7 +432,8 @@ describe('a model by hand', () => {
     const dialog = await open()
     read(dialog, 'quiet')
     fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'Photos: it can' }))
-    expect(within(dialog).getByText('Goes on when its test passes')).toBeVisible()
+    // Chat too: nobody vouches for it.
+    expect(within(dialog).getAllByText('Goes on when its test passes')).toHaveLength(2)
     save(dialog)
     await waitFor(() =>
       expect(calls.declareAbility).toHaveBeenCalledWith({
@@ -323,12 +451,59 @@ describe('a model by hand', () => {
     read(dialog, 'quiet')
     expect(await within(dialog).findByText('The server does not answer')).toBeVisible()
     expect(dialog.textContent).not.toContain('ETIMEDOUT')
+    // As the hub: the table knows this one, and switches its chat on.
+    hub.records = [...hub.records, recordOf('new', 'quiet', 'home')]
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save without functions' }))
     await waitFor(() =>
       expect(calls.declareAbility).toHaveBeenCalledWith(
         expect.objectContaining({ ability: 'chat', on: false }),
       ),
     )
+  })
+
+  const askHome = async (reach: 'home' | 'online'): Promise<void> => {
+    const dialog = await open()
+    read(dialog, 'sees')
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'Home: it can' }))
+    hub.records = [...hub.records, recordOf('new', 'Sees 7', 'home')]
+    const verdict = reach === 'home' ? localVerdict('new') : onlineVerdict('new')
+    hub.policy = viewOf([localVerdict('oak'), verdict], { automatic: { chat: ['ai:oak'] } })
+    save(dialog)
+    await waitFor(() => expect(screen.queryByTestId('ai-add-model-dialog')).toBeNull())
+  }
+
+  it('is given the home once the hub said that it runs at home', async () => {
+    await askHome('home')
+    expect(written()?.features).toMatchObject({ 'ai:new': ['home-questions'] })
+  })
+
+  it('is not given the home when the hub says that this one is online', async () => {
+    await askHome('online')
+    expect(calls.setPolicy).not.toHaveBeenCalled()
+  })
+
+  it('offers the home for a server that also has an online model, not for a vendor', async () => {
+    hub.providers = [providerOf('home', { online: true }), ...hub.providers.slice(1)]
+    const dialog = await open()
+    read(dialog, 'sees')
+    expect(await within(dialog).findByRole('checkbox', { name: 'Home: it can' })).toBeVisible()
+    selectOption(within(dialog).getByRole('combobox', { name: 'Where it runs' }), 'cloud')
+    read(dialog, 'sees')
+    await within(dialog).findByText('The server says so')
+    expect(within(dialog).queryByRole('checkbox', { name: 'Home: it can' })).toBeNull()
+  })
+
+  it('keeps what was typed when the first model of the hub appears', async () => {
+    hub.records = []
+    const client = show('?tab=profiles&instance-new=1')
+    const dialog = await screen.findByTestId('ai-add-model-dialog')
+    fireEvent.change(await within(dialog).findByLabelText(NAME), { target: { value: 'half-ty' } })
+    hub.records = [recordOf('oak', 'Oak 30', 'home')]
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    await screen.findByText('Oak 30', { selector: 'span' })
+    expect(screen.getByLabelText(NAME)).toHaveValue('half-ty')
   })
 
   it('stays open with the reason when the hub refuses the record', async () => {

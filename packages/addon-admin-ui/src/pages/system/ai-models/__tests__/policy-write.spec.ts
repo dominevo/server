@@ -22,14 +22,13 @@ describe('what a save of the policy writes', () => {
     })
   })
 
-  it('carries the destination of an online model only when it was shown or already allowed', () => {
+  it('names the destination of an online model only when it was drawn, allowed before or not', () => {
     const sky = onlineVerdict('sky')
     const sea = onlineVerdict('sea', { onlinePermitted: true, blockedBy: null })
     const view = viewOf([sky, sea], { automatic: { chat: ['ai:sky', 'ai:sea'] } })
-    expect(policyWrite(view, {}).onlineDestinations).toEqual({ 'ai:sea': sea.destination })
+    expect(policyWrite(view, {}).onlineDestinations).toEqual({})
     expect(policyWrite(view, { shown: ['ai:sky'] }).onlineDestinations).toEqual({
       'ai:sky': sky.destination,
-      'ai:sea': sea.destination,
     })
   })
 
@@ -46,7 +45,7 @@ describe('what a save of the policy writes', () => {
     expect(policyWrite(view, {}).automatic).toEqual({ chat: ['ai:oak'] })
   })
 
-  it('an address that moved stays in the list: the hub refuses the save, and the page says so', () => {
+  it('a model that was never allowed stays in the list, and a save about something else allows nothing', () => {
     const view = viewOf([onlineVerdict('sky')], { automatic: { chat: ['ai:sky'] } })
     const write = policyWrite(view, { dailyTokensPerPerson: 2000 })
     expect(write.automatic).toEqual({ chat: ['ai:sky'] })

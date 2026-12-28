@@ -4,6 +4,7 @@
  * Imports nothing of the library: the mock factories load it before the library is there.
  */
 import type {
+  IntegrationTestConnectionResult,
   AiAbilityState,
   AiAssistPolicyView,
   AiAssistPolicyWrite,
@@ -14,8 +15,9 @@ import type {
   LlmProvider,
   LlmRunAbilityTestResult,
 } from '@dominevo/types'
+import { abilitiesOf, abilityIsOn } from '@dominevo/types'
 import { vi } from 'vitest'
-import { ability, onlineVerdict, localVerdict, providerOf, viewOf } from './fixtures'
+import { ability, entryOf, onlineVerdict, localVerdict, providerOf, viewOf } from './fixtures'
 
 export interface FakeRecord {
   readonly id: string
@@ -54,7 +56,39 @@ export interface HubState {
   policy: AiAssistPolicyView | 'pending' | 'failed'
 }
 
-const cloud = providerOf('cloud', { name: 'Example Cloud', online: true, hasKey: true })
+/** Refuses what the hub refuses of a model that ENTERS a list; what stands in one is left alone. */
+function answerOf(write: AiAssistPolicyWrite): AiAssistPolicyWriteResult {
+  if (typeof hub.policy === 'string') throw new Error('no answer')
+  const { policy, verdict } = hub.policy
+  const before = policy.automatic['chat'] ?? []
+  const refused = (
+    reason: Extract<AiAssistPolicyWriteResult, { status: 'refused' }>['reason'],
+    model: string,
+  ): AiAssistPolicyWriteResult => ({ status: 'refused', reason, models: [model] })
+  for (const model of write.automatic['chat'] ?? []) {
+    const record = hub.records.find(({ id }) => model === `ai:${id}`)
+    const judged = verdict.profiles.find((one) => one.model === model)
+    const shown = write.onlineDestinations[model]
+    if (record === undefined) return refused('profile-missing', model)
+    const entering = !before.includes(model)
+    if (entering && !abilityIsOn(abilitiesOf(record.formValues['abilities']), 'chat')) {
+      return refused('ability-off', model)
+    }
+    if (judged?.reach !== 'hub-cloud') continue
+    if (shown === undefined && entering) return refused('online-not-shown', model)
+    if (shown !== undefined && shown.fingerprint !== judged.destination?.fingerprint) {
+      return refused('destination-changed', model)
+    }
+  }
+  return { status: 'saved' }
+}
+
+const cloud = providerOf('cloud', {
+  providerType: 'vendor',
+  name: 'Example Cloud',
+  online: true,
+  hasKey: true,
+})
 const home = providerOf('home', { name: 'Home box' })
 
 const initial = (): HubState => ({
@@ -90,9 +124,14 @@ export const calls = {
     if (hub.policy === 'failed') throw new Error('no answer')
     return hub.policy
   }),
-  setPolicy: vi.fn(
-    async (_i: AiAssistPolicyWrite): Promise<AiAssistPolicyWriteResult> => ({ status: 'saved' }),
+  setPolicy: vi.fn(async (i: AiAssistPolicyWrite) => answerOf(i)),
+  testInstance: vi.fn(
+    async (_i: { readonly id: string }): Promise<IntegrationTestConnectionResult> => ({
+      success: true,
+      status: 'validated',
+    }),
   ),
+  restart: vi.fn(async (_i: { readonly addonId: string }): Promise<void> => {}),
   getDefaults: vi.fn(async (): Promise<readonly LlmDefaultStatus[]> => []),
   setDefault: vi.fn(async (): Promise<void> => {}),
   declareAbility: vi.fn(
@@ -127,6 +166,9 @@ export function resetHub(): void {
   for (const call of Object.values(calls)) call.mockReset()
 }
 
+const CATALOG = [entryOf('openai-compatible'), entryOf('vendor', { cloud: true })]
+const NODES = [{ id: 'node-1', name: 'Attic box' }]
+
 const system = {
   trpcClient: {
     llm: {
@@ -136,7 +178,7 @@ const system = {
       runAbilityTest: { mutate: calls.runAbilityTest },
       listModels: { mutate: calls.listModels },
       listProviders: { query: async () => hub.providers },
-      listProviderCatalog: { query: async () => [] },
+      listProviderCatalog: { query: async () => CATALOG },
     },
     aiAssist: { getPolicy: { query: calls.getPolicy }, setPolicy: { mutate: calls.setPolicy } },
     integrationInstances: {
@@ -160,6 +202,7 @@ const system = {
       },
       createInstance: { mutate: calls.createInstance },
       deleteInstance: { mutate: calls.deleteInstance },
+      testInstance: { mutate: calls.testInstance },
     },
   },
 }
@@ -174,6 +217,8 @@ export const hubHooks = {
     name === 'ai-assist' ? hub.assistant : hub.presence,
   useAddonsListCapabilityProviders: () => PROVIDES,
   useAddonsList: () => ADDONS,
+  useClusterNodes: () => ({ nodes: NODES }),
+  useAddonsRestartAddon: () => ({ mutateAsync: calls.restart, isPending: false }),
   useEventInvalidation: () => undefined,
   useIntegrationInstancesSetInstanceEnabled: () => ({ mutate: calls.setEnabled, isPending: false }),
   useInstancesOfCap: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),

@@ -26,12 +26,28 @@ describe('the terms of an account', () => {
 
   it('sends the quota whole when a part of it changed, and keeps the rest as it was', () => {
     expect(termsPatch(before, { ...before, freeOnly: false })).toEqual({
+      usesYourData: true,
       quota: { ...STORED.quota, freeOnly: false },
     })
   })
 
+  it('says whether the data is used as the screen shows it, when it was never said before', () => {
+    const unset = termsOf({ usesYourData: false, quota: null }, 'UTC')
+    expect(termsPatch(unset, { ...unset, freeOnly: true })).toEqual({
+      usesYourData: false,
+      quota: { freeOnly: true, windows: [] },
+    })
+  })
+
+  it('says all of it again when the account may be another one', () => {
+    expect(termsPatch(before, before, true)).toEqual(STORED)
+  })
+
   it('clears it with null, never with an empty declaration', () => {
-    expect(termsPatch(before, { ...before, freeOnly: false, windows: [] })).toEqual({ quota: null })
+    expect(termsPatch(before, { ...before, freeOnly: false, windows: [] })).toEqual({
+      usesYourData: true,
+      quota: null,
+    })
   })
 
   it('a minute is rolling, whatever was chosen for another period', () => {

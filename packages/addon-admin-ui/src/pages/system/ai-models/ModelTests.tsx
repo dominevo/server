@@ -97,10 +97,11 @@ export function ModelTests(): ReactElement {
   const navigate = useNavigate()
   const { state, error, models, refetch } = useAiModels()
 
-  if (state === 'pending') {
+  if (state === 'pending' && models.length === 0) {
     return <Skeleton className="h-40 w-full" data-testid="ai-tests-pending" />
   }
-  if (state === 'error') {
+  // A list read before stays under a run: one read that failed takes nothing away.
+  if (state === 'error' && models.length === 0) {
     return (
       <ErrorBox
         title={t('aiModels.listFailed', 'The models could not be read')}

@@ -4,6 +4,7 @@ import type {
   AiAssistPolicyView,
   AiAssistProfileVerdict,
   LlmProvider,
+  LlmProviderCatalogEntry,
 } from '@dominevo/types'
 import type { InstanceRow } from '../../../../components/instances/instances-model'
 import type { AiModel } from '../model-facts'
@@ -55,6 +56,30 @@ export function providerOf(id: string, over: Partial<LlmProvider> = {}): LlmProv
   }
 }
 
+export function entryOf(
+  type: string,
+  over: Partial<LlmProviderCatalogEntry> = {},
+): LlmProviderCatalogEntry {
+  return {
+    type,
+    label: type,
+    iconUrl: '',
+    wire: 'openai',
+    kind: 'openai-compatible',
+    cloud: false,
+    baseUrlEditable: true,
+    keyRequired: false,
+    nodeHosted: false,
+    connectionSchema: { sections: [] },
+    features: { vision: true, tools: true, streaming: true },
+    visionEditable: true,
+    modelCatalog: 'fetch',
+    profileFields: [],
+    fallbackModels: [],
+    ...over,
+  }
+}
+
 export function modelOf(id: string, over: Partial<AiModel> = {}): AiModel {
   const name = over.name ?? id
   return {
@@ -69,7 +94,7 @@ export function modelOf(id: string, over: Partial<AiModel> = {}): AiModel {
     where: 'Hub',
     abilities: [ability('chat')],
     features: [],
-    verdict: undefined,
+    verdict: localVerdict(id),
     nodeSaysPictures: false,
     ...over,
   }

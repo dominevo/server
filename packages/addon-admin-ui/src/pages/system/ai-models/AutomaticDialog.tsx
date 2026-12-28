@@ -15,7 +15,7 @@ import { ListOrdered, X } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { obstacleOf, standingOf } from './model-facts'
+import { obstacleOf, onlineAddressOf, standingOf } from './model-facts'
 import type { AiModel } from './model-facts'
 import { Cost, obstacleLine, restingLine, ROW, ROWS, TAP, TAP_SQUARE, Where } from './model-parts'
 import type { Translate } from './model-parts'
@@ -43,17 +43,20 @@ function passedOver(model: AiModel, t: Translate): string | null {
 
 function About({ model }: { readonly model: AiModel }): ReactElement {
   const { t } = useTranslation()
-  const address = model.verdict?.destination?.address
+  const address = onlineAddressOf(model)
   const why = passedOver(model, t)
   return (
     <span className="min-w-0 flex-1 py-1 text-sm">
-      {model.name}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        {model.name}
+        <Cost cost={model.cost} />
+      </span>
       <span className="block text-xs">
         <Where model={model} />
       </span>
-      {model.online === true && address !== null && address !== undefined && (
+      {address !== null && (
         <span className="block break-words text-xs text-foreground-muted">
-          {t('aiModels.sendsTo', 'Sends the text to {{address}}', { address })}
+          {t('aiModels.sendsTo', 'Sends the text online, through {{address}}', { address })}
         </span>
       )}
       {why !== null && <span className="block text-xs text-warning">{why}</span>}
@@ -81,7 +84,9 @@ export function AutomaticDialog({
   const full = ids.length >= AI_ASSIST_MAX_DESTINATIONS
 
   const save = async (): Promise<void> => {
-    const outcome = await policy.save({ chat: ids, shown: ids })
+    // Exactly the addresses drawn below, by the same rule.
+    const shown = listed.filter((model) => onlineAddressOf(model) !== null).map(({ ref }) => ref)
+    const outcome = await policy.save({ chat: ids, shown })
     const line = policySaveLine(outcome, models, t)
     if (line === null) onClose()
     else setProblem(line)
@@ -131,7 +136,6 @@ export function AutomaticDialog({
               )}
               <span className="w-5 text-xs tabular-nums text-foreground-muted">{index + 1}.</span>
               <About model={model} />
-              <Cost cost={model.cost} />
               <IconButton
                 variant="ghost"
                 icon={X}
@@ -153,7 +157,6 @@ export function AutomaticDialog({
             {others.map((model) => (
               <div key={model.ref} className={`${ROW} gap-2 px-3`}>
                 <About model={model} />
-                <Cost cost={model.cost} />
                 <Button
                   size="xs"
                   variant="outline"

@@ -154,7 +154,7 @@ export function OnlineModelsCard({
                 title={title}
                 text={
                   model.enabled
-                    ? t('aiModels.homeDataGoes', 'Goes to {{where}} with each person’s yes', {
+                    ? t('aiModels.homeDataGoes', 'Goes online through {{where}}, with each person’s yes', {
                         where: model.where,
                       })
                     : t('aiModels.homeDataFirst', 'Switch the model on first')

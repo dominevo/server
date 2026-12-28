@@ -20,12 +20,18 @@ export interface NewModel {
 }
 
 export type CreateOutcome =
-  | { readonly status: 'created'; readonly ref: AiModelRef; readonly complete: boolean }
+  | {
+      readonly status: 'created'
+      readonly ref: AiModelRef
+      readonly complete: boolean
+      /** Home was asked for and not given: the hub says that the model is online. */
+      readonly homeWaits: boolean
+    }
   | { readonly status: 'failed'; readonly message: string }
 
 export function useCreateModel(policy: AiPolicy): (model: NewModel) => Promise<CreateOutcome> {
   const system = useSystem()
-  const { save } = policy
+  const { save, verdictOf } = policy
   return useCallback(
     async ({ name, values, choices }: NewModel): Promise<CreateOutcome> => {
       const { integrationInstances, llm } = system.trpcClient
@@ -43,21 +49,29 @@ export function useCreateModel(policy: AiPolicy): (model: NewModel) => Promise<C
         return { status: 'failed', message: err instanceof Error ? err.message : String(err) }
       }
       const ref = modelRefOf(addonId, id)
+      const partly = { status: 'created', ref, complete: false, homeWaits: false } as const
       try {
         const record = await integrationInstances.getInstance.query({ addonId, id })
-        const known = abilityIsOn(abilitiesOf(record?.formValues.abilities), 'pictures')
-        const rest = afterCreate(choices, known)
+        const abilities = abilitiesOf(record?.formValues.abilities)
+        const rest = afterCreate(choices, {
+          chat: abilityIsOn(abilities, 'chat'),
+          pictures: abilityIsOn(abilities, 'pictures'),
+        })
         for (const { ability, on } of rest.declare) {
           const answer = await llm.declareAbility.mutate({ addonId, profileId: id, ability, on })
-          if (answer.status === 'refused') return { status: 'created', ref, complete: false }
+          if (answer.status === 'refused') return partly
         }
-        const home =
-          rest.home.length === 0 || (await save({ home: { [ref]: rest.home } })).status === 'saved'
-        return { status: 'created', ref, complete: home }
+        if (rest.home.length === 0) return { ...partly, complete: true }
+        // Only the hub can tell where this one model runs, and only now that it exists.
+        const reach = (await verdictOf(ref))?.reach
+        if (reach === 'hub-cloud') return { ...partly, complete: true, homeWaits: true }
+        if (reach !== 'hub-local') return partly
+        const saved = await save({ home: { [ref]: rest.home } })
+        return { ...partly, complete: saved.status === 'saved' }
       } catch {
-        return { status: 'created', ref, complete: false }
+        return partly
       }
     },
-    [save, system],
+    [save, system, verdictOf],
   )
 }

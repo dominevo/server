@@ -60,7 +60,7 @@ export function AiProfilesPage() {
     ),
     providers: t(
       'ai.providersSubtitle',
-      'The accounts and the machines your models run on. A profile is created from one of them.',
+      'The accounts and the machines your models run on.',
     ),
     runtimes: t(
       'ai.runtimesSubtitle',
@@ -68,7 +68,7 @@ export function AiProfilesPage() {
     ),
     usage: t(
       'ai.usageSubtitle',
-      'Server-side rollup per day, consumer and profile — never raw call rows. Errors are counted, so a profile that always fails is visible here before a feature reports it.',
+      'What each feature asked, per day and model: totals only, never the text. Errors are counted, so a model that always fails shows here first.',
     ),
     test: t(
       'ai.testSubtitle',
@@ -148,7 +148,7 @@ function AiPresenceState({ presence }: AiPresenceStateProps) {
       title={t('ai.absentTitle', 'AI is not installed')}
       description={t(
         'ai.absentDescription',
-        'Install the AI addon from System → Addons to add model profiles.',
+        'Install the AI addon from System → Addons to add models.',
       )}
     />
   )

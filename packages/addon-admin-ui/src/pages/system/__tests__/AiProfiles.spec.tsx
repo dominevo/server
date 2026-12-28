@@ -163,7 +163,7 @@ describe('AiProfilesPage — default profiles', () => {
 
   it('offers a vision default picker listing only vision-capable profiles', async () => {
     renderPage()
-    const picker = await screen.findByLabelText('Default vision profile')
+    const picker = await screen.findByLabelText('Default model for photos')
     await waitForSelectRows(picker, (rows) => rows.length === 2)
     const options = selectOptionValues(picker)
     expect(options).toContain('p-vision')
@@ -172,7 +172,7 @@ describe('AiProfilesPage — default profiles', () => {
 
   it('sets the vision default through llm.setDefault', async () => {
     renderPage()
-    const picker = await screen.findByLabelText('Default vision profile')
+    const picker = await screen.findByLabelText('Default model for photos')
     await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-vision'))
     selectOption(picker, 'p-vision')
     // A draft until Save (planning#675).
@@ -189,7 +189,7 @@ describe('AiProfilesPage — default profiles', () => {
   it('clears a default by choosing none (profileId null, never the empty string)', async () => {
     mockDefaults = [{ selector: { purpose: 'text' }, profileId: 'p-text' }]
     renderPage()
-    const picker = await screen.findByLabelText('Default text profile')
+    const picker = await screen.findByLabelText('Default model for text')
     await waitFor(() => expect(picker).toHaveValue('p-text'))
     selectOption(picker, '')
     expect(mockSetDefault).not.toHaveBeenCalled()
@@ -222,7 +222,7 @@ describe('AiProfilesPage — default profiles', () => {
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
     renderPage()
     await waitFor(async () =>
-      expect(await screen.findByLabelText('Default vision profile')).toHaveValue('p-vision'),
+      expect(await screen.findByLabelText('Default model for photos')).toHaveValue('p-vision'),
     )
     expect(screen.queryByTestId('llm-default-problem-vision')).toBeNull()
   })
@@ -230,7 +230,7 @@ describe('AiProfilesPage — default profiles', () => {
   it('judges a pick before it is saved', async () => {
     mockProfiles = [profile({ enabled: false })]
     renderPage()
-    const picker = await screen.findByLabelText('Default vision profile')
+    const picker = await screen.findByLabelText('Default model for photos')
     await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-vision'))
     selectOption(picker, 'p-vision')
     expect(await screen.findByTestId('llm-default-problem-vision')).toHaveTextContent(
@@ -260,7 +260,7 @@ describe('AiProfilesPage — default profiles', () => {
   it('says why the hub refused a save, and keeps the pick', async () => {
     mockSetDefault.mockRejectedValueOnce(new Error('profile "x" cannot be a default'))
     renderPage()
-    const picker = await screen.findByLabelText('Default vision profile')
+    const picker = await screen.findByLabelText('Default model for photos')
     await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-vision'))
     selectOption(picker, 'p-vision')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -273,7 +273,7 @@ describe('AiProfilesPage — default profiles', () => {
     mockGetDefaults.mockImplementationOnce(() => new Promise<never>(() => {}))
     renderPage()
     expect(await screen.findAllByTestId('llm-default-pending')).toHaveLength(2)
-    expect(screen.queryByLabelText('Default text profile')).toBeNull()
+    expect(screen.queryByLabelText('Default model for text')).toBeNull()
   })
 
   it('defaults that could not be read are an error with a way to ask again', async () => {
@@ -281,9 +281,9 @@ describe('AiProfilesPage — default profiles', () => {
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
     renderPage()
     expect(await screen.findByText(/Could not read the defaults/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('Default text profile')).toBeNull()
+    expect(screen.queryByLabelText('Default model for text')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByLabelText('Default vision profile')).toHaveValue('p-vision')
+    expect(await screen.findByLabelText('Default model for photos')).toHaveValue('p-vision')
     expect(screen.queryByText(/Could not read the defaults/)).toBeNull()
   })
 
@@ -292,7 +292,7 @@ describe('AiProfilesPage — default profiles', () => {
     mockProfiles = [profile()]
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
     const rerender = renderPage()
-    await screen.findByLabelText('Default vision profile')
+    await screen.findByLabelText('Default model for photos')
     expect(mockGetDefaults).toHaveBeenCalledTimes(1)
     mockProfiles = []
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision', problem: 'missing' }]
@@ -315,7 +315,7 @@ describe('AiProfilesPage — default profiles', () => {
     mockProfiles = [profile({ formValues: { abilities: [] } })]
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
     renderPage()
-    await screen.findByLabelText('Default vision profile')
+    await screen.findByLabelText('Default model for photos')
     expect(screen.queryByTestId('llm-default-problem-vision')).toBeNull()
   })
 })
@@ -332,7 +332,7 @@ describe('AiProfilesPage — the common admin page structure', () => {
   it('opens the tab named in the URL, not always the first one', async () => {
     renderPage('/system/ai?tab=usage')
     expect(await screen.findByText('No AI calls in this window.')).toBeTruthy()
-    expect(screen.queryByLabelText('Default vision profile')).toBeNull()
+    expect(screen.queryByLabelText('Default model for photos')).toBeNull()
   })
 
   /** D315: an unanswered registry read must never read as "not installed". */

@@ -77,7 +77,7 @@ export function AiUsagePage() {
       {
         mobile: 'detail',
         key: 'profile',
-        header: t('ai.colProfile', 'Profile'),
+        header: t('ai.colProfile', 'Model'),
         render: (r) => (
           <span className="text-foreground">{nameById.get(r.profileId) ?? r.profileId}</span>
         ),

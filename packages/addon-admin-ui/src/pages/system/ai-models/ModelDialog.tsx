@@ -14,6 +14,7 @@ import { Settings2, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ModelConnection } from './ModelConnection'
 import { HOME_ABILITIES, isHomeAbility, MODEL_ABILITIES, standingOf } from './model-facts'
 import type { AiModel, HomeAbility, ModelAbility, PageAbility, Standing } from './model-facts'
 import { AbilityRow, abilityLabel, abilityMeaning, Cost, Resting, ROWS, TAP, Where } from './model-parts'
@@ -127,13 +128,17 @@ export function ModelDialog({
     setSaving(true)
     setProblem(null)
     const wrong: string[] = []
-    for (const ability of MODEL_ABILITIES.filter((one) => changed.includes(one))) {
-      const line = await declare(ability)
-      if (line !== null) wrong.push(line)
-    }
+    // The home first: a permission taken away is gone whatever becomes of the rest.
     if (changed.some(isHomeAbility)) {
       const words: readonly HomeAbility[] = HOME_ABILITIES.filter((one) => isOn(model, draft, one))
       const line = policySaveLine(await policy.save({ home: { [model.ref]: words } }), models, t)
+      if (line !== null) wrong.push(line)
+    } else if (model.features === null && HOME_ABILITIES.some((one) => one in draft)) {
+      // Edited, and then the permissions could not be read any more: the edit stays in hand.
+      wrong.push(t('aiModels.homeUnread', 'What it may do in the home could not be read.'))
+    }
+    for (const ability of MODEL_ABILITIES.filter((one) => changed.includes(one))) {
+      const line = await declare(ability)
       if (line !== null) wrong.push(line)
     }
     await onChanged()
@@ -258,6 +263,7 @@ export function ModelDialog({
           </AbilityRow>
         ))}
       </div>
+      <ModelConnection model={model} />
       {policy.read.state === 'failed' && (
         <p className="text-xs text-warning">
           {t('aiModels.homeUnread', 'What it may do in the home could not be read.')}

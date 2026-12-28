@@ -30,19 +30,26 @@ describe('what the server says of a typed model', () => {
 
 describe('what is said to the hub after the record exists', () => {
   const none = { chat: true, pictures: false, 'home-questions': false, 'home-changes': false }
+  const all = { chat: true, pictures: true }
+  const chatOnly = { chat: true, pictures: false }
   it('nothing, when the hub already knows it all', () => {
-    expect(afterCreate({ ...none, pictures: true }, true)).toEqual({ declare: [], home: [] })
+    expect(afterCreate({ ...none, pictures: true }, all)).toEqual({ declare: [], home: [] })
   })
   it('a declaration for what nobody knows, and off for what was switched off', () => {
-    expect(afterCreate({ ...none, pictures: true }, false).declare).toEqual([
+    expect(afterCreate({ ...none, pictures: true }, chatOnly).declare).toEqual([
       { ability: 'pictures', on: true },
     ])
-    expect(afterCreate({ ...none, chat: false }, true).declare).toEqual([
+    expect(afterCreate({ ...none, chat: false }, all).declare).toEqual([
       { ability: 'chat', on: false },
       { ability: 'pictures', on: false },
     ])
   })
+  it('nothing of a chat the hub holds back until its test', () => {
+    const nobody = { chat: false, pictures: false }
+    expect(afterCreate(none, nobody).declare).toEqual([])
+    expect(afterCreate({ ...none, chat: false }, nobody).declare).toEqual([])
+  })
   it('no changes in a home it may not read', () => {
-    expect(afterCreate({ ...none, 'home-changes': true }, false).home).toEqual([])
+    expect(afterCreate({ ...none, 'home-changes': true }, chatOnly).home).toEqual([])
   })
 })

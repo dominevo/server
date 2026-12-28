@@ -3,6 +3,7 @@
  * in, what concerns the ones online, the defaults of the hub's own features and the activity log of
  * what serves them. The limits and the defaults share one Save / Discard; every dialog saves its own piece.
  */
+import type { AiModelRef } from '@dominevo/types'
 import {
   Button,
   EmptyState,
@@ -62,8 +63,8 @@ function useDeleteNote(): (model: AiModel) => string | null {
     return names.length === 0
       ? null
       : t(
-          'ai.deleteUsedBy',
-          'It is the default for: {{names}}. What relies on it gets no answer until you choose another profile.',
+          'aiModels.deleteUsedBy',
+          'It is the default for: {{names}}. What relies on it gets no answer until you choose another model.',
           { names: names.join(', ') },
         )
   }
@@ -78,7 +79,8 @@ export function ModelsSection(): ReactElement {
   const defaults = useDefaultsDraft()
   const form = useItemFormUrl({ editKey: MODEL_PARAMS[0], newKey: MODEL_PARAMS[1], push: true })
   const [ability, setAbility] = useState<PageAbility | null>(null)
-  const [ordering, setOrdering] = useState(false)
+  /** The chat list as it was when its dialog was opened; `null` = closed. */
+  const [ordering, setOrdering] = useState<readonly AiModelRef[] | null>(null)
   const [settings, setSettings] = useState<AiModel | null>(null)
   const [draft, setDraft] = useState<OnlineDraft>(NO_ONLINE_DRAFT)
   const [notice, setNotice] = useState<string | null>(null)
@@ -92,7 +94,7 @@ export function ModelsSection(): ReactElement {
     // The dialog is a history entry of its own: Back returns to the list, not to it.
     void navigate(testUrl(ref), { state, replace: true })
   }
-  const created = (ref: string, { complete, test }: AddOutcome): void => {
+  const created = (ref: string, { complete, homeWaits, test }: AddOutcome): void => {
     void refresh()
     if (!complete) {
       pushToast({
@@ -104,70 +106,22 @@ export function ModelsSection(): ReactElement {
         severity: 'critical',
       })
     }
+    if (homeWaits) {
+      pushToast({
+        title: t('aiModels.add', 'Add model'),
+        message: t(
+          'aiModels.homeWaits',
+          'This model is online, so Home is off for it. Allow it under "Online models".',
+        ),
+        severity: 'warning',
+      })
+    }
     if (test) startTests(ref, ['chat', 'pictures'])
     else form.close()
   }
 
-  const dialogs = (
-    <>
-      {form.state.mode === 'new' && (
-        <AddModelDialog policy={policy} onClose={form.close} onCreated={created} />
-      )}
-      <PageHeaderActions>
-        <Button size="sm" className={TAP} onClick={form.openNew}>
-          <Plus className="h-3.5 w-3.5" />
-          {t('aiModels.add', 'Add model')}
-        </Button>
-      </PageHeaderActions>
-    </>
-  )
-
-  if (data.state === 'pending') {
-    return (
-      <>
-        {dialogs}
-        <Skeleton className="h-60 w-full" data-testid="ai-models-pending" />
-      </>
-    )
-  }
-  if (data.state === 'error') {
-    return (
-      <>
-        {dialogs}
-        <ErrorBox
-          title={t('aiModels.listFailed', 'The models could not be read')}
-          message={data.error ?? t('aiModels.noAnswer', 'The hub did not answer.')}
-          onRetry={data.refetch}
-        />
-      </>
-    )
-  }
-  if (models.length === 0) {
-    return (
-      <>
-        {dialogs}
-        <EmptyState
-          icon={Sparkles}
-          title={t('aiModels.none', 'No model')}
-          description={t(
-            'aiModels.noneHint',
-            'Add one, or install one on a machine of yours from Runtimes. Until then the chat does not answer.',
-          )}
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              className={TAP}
-              onClick={() => void navigate('/system/ai?tab=runtimes')}
-            >
-              {t('aiModels.goToRuntimes', 'Go to Runtimes')}
-            </Button>
-          }
-        />
-      </>
-    )
-  }
-
+  // What was read stays on the page when a later read fails: a dialog open over it keeps its edits.
+  const modelsRead = data.state === 'ready' || models.length > 0
   const state = form.state
   const open = state.mode === 'edit' ? models.find(({ ref }) => ref === state.id) : undefined
   const chat = view === null ? null : chatListOf(view)
@@ -190,21 +144,59 @@ export function ModelsSection(): ReactElement {
 
   return (
     <div className={STACK_GAP}>
-      {dialogs}
-      <ModelsCard
-        models={models}
-        chat={chat}
-        ability={ability}
-        onAbility={setAbility}
-        onOpen={(model) => form.openEdit(model.ref)}
-        onAdd={form.openNew}
-        onSwitched={() => void refresh()}
-      />
+      <PageHeaderActions>
+        <Button size="sm" className={TAP} onClick={form.openNew}>
+          <Plus className="h-3.5 w-3.5" />
+          {t('aiModels.add', 'Add model')}
+        </Button>
+      </PageHeaderActions>
+      {data.state === 'error' && (
+        <ErrorBox
+          title={t('aiModels.listFailed', 'The models could not be read')}
+          message={data.error ?? t('aiModels.noAnswer', 'The hub did not answer.')}
+          onRetry={data.refetch}
+        />
+      )}
+      {data.state === 'pending' && !modelsRead && (
+        <Skeleton className="h-60 w-full" data-testid="ai-models-pending" />
+      )}
+      {data.state === 'ready' && models.length === 0 && (
+        <EmptyState
+          icon={Sparkles}
+          title={t('aiModels.none', 'No model')}
+          description={t(
+            'aiModels.noneHint',
+            'Add one, or install one on a machine of yours from Runtimes. Until then the chat does not answer.',
+          )}
+          action={
+            <Button
+              size="sm"
+              variant="outline"
+              className={TAP}
+              onClick={() => void navigate('/system/ai?tab=runtimes')}
+            >
+              {t('aiModels.goToRuntimes', 'Go to Runtimes')}
+            </Button>
+          }
+        />
+      )}
+      {models.length > 0 && (
+        <ModelsCard
+          models={models}
+          chat={chat}
+          ability={ability}
+          onAbility={setAbility}
+          onOpen={(model) => form.openEdit(model.ref)}
+          onAdd={form.openNew}
+          onSwitched={() => void refresh()}
+        />
+      )}
       <AutomaticCard
         read={policy.read}
-        models={models}
+        models={modelsRead ? models : null}
+        modelsFailed={data.state === 'error'}
         ability={ability}
-        onChoose={() => setOrdering(true)}
+        onChoose={() => setOrdering(chat)}
         onRetry={policy.refetch}
       />
       {view !== null && (
@@ -242,12 +234,15 @@ export function ModelsSection(): ReactElement {
         {...(notice !== null ? { notice } : {})}
       />
 
-      {ordering && chat !== null && (
+      {form.state.mode === 'new' && (
+        <AddModelDialog policy={policy} onClose={form.close} onCreated={created} />
+      )}
+      {ordering !== null && (
         <AutomaticDialog
           models={models}
-          chat={chat}
+          chat={ordering}
           policy={policy}
-          onClose={() => setOrdering(false)}
+          onClose={() => setOrdering(null)}
         />
       )}
       {open !== undefined && settings === null && (
