@@ -36,6 +36,8 @@ export const LINK_BRAKE_WINDOW_MS = 30_000
 export const LINK_BRAKE_PAUSE_MS = 60_000
 /** How much longer a link towards a lower device number waits. */
 export const LINK_BRAKE_STAGGER_MS = 10_000
+/** A pause that ended longer than this before the start is not followed: nobody expects it any more. */
+export const LINK_PAUSE_STALE_MS = 10 * 60_000
 
 /** Whether some command changes this field: only then can a circle of links pass through it. */
 function isCommanded(cap: string, field: string): boolean {
@@ -185,11 +187,15 @@ export class LinkPauses {
     this.replace(this.pauses.filter((p) => !sameOrigin(p, origin)))
   }
 
-  /** What the hub kept. A pause of a state no link starts from any more is forgotten there too. */
-  restore(stored: readonly LinkPause[]): void {
+  /**
+   * What the hub kept, for a run that started at `startedAt`. A pause of a state no link starts from
+   * any more, or one that ended too long before the start, is forgotten there too.
+   */
+  restore(stored: readonly LinkPause[], startedAt: number): void {
     if (stored.length === 0) return
     const owed = stored.filter(
       (pause) =>
+        startedAt - pause.until <= LINK_PAUSE_STALE_MS &&
         this.brakes.some(({ origin }) => sameOrigin(origin, pause)) &&
         !this.pauses.some((p) => sameOrigin(p, pause)),
     )

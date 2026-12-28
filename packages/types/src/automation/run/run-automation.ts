@@ -98,6 +98,7 @@ class RunningAutomation {
   private stampUnknown = false
   private runCounter = 0
   private stopped = false
+  private readonly startedAt: number
 
   constructor(
     private readonly host: AutomationHost,
@@ -105,6 +106,7 @@ class RunningAutomation {
     private readonly codeSteps: AutomationCodeSteps,
   ) {
     this.log = host.logger
+    this.startedAt = host.clock.now()
     this.facts = recipeFactsOf(recipe)
     this.gate = new RunGate(this.facts.runMode)
     this.pauses = new Pauses(host.clock, RECONCILE_MS)
@@ -199,7 +201,7 @@ class RunningAutomation {
   private restore(state: AutomationStateDoc): void {
     if (this.stopped) return
     this.commands.restoreHolds(state.onForHolds ?? [])
-    this.linkPauses.restore(state.linkPauses ?? [])
+    this.linkPauses.restore(state.linkPauses ?? [], this.startedAt)
   }
 
   /** What was stored could not be read at start: asked again until the hub answers. */

@@ -16,6 +16,7 @@ import {
   LINK_BRAKE_MAX_STARTS,
   LINK_BRAKE_PAUSE_MS,
   LINK_BRAKE_STAGGER_MS,
+  LINK_PAUSE_STALE_MS,
 } from '../run/link-brake.js'
 import { runAutomation } from '../run/run-automation.js'
 import { FakeHost, turn } from './fake-host.js'
@@ -280,6 +281,23 @@ describe('links that follow each other', () => {
     expect(h.state.get(LAMP)).toBe(false)
     expect(h.sent()).toBe(1)
     h.end()
+  })
+
+  it('a pause that ended long before the start is dropped: enabling a link switches nothing', async () => {
+    const origin = { deviceId: PLUG, cap: 'switch', fieldPath: 'on', becomes: false }
+    const startWith = async (until: number) => {
+      const h = home([link(PLUG, false, LAMP)], 50, [LAMP], [[{ ...origin, until }]])
+      await turn(2 * LINK_BRAKE_PAUSE_MS)
+      h.end()
+      return { sent: h.sent(), stored: h.hosts.map(storedIn) }
+    }
+    const now = performance.now()
+    expect(await startWith(now - LINK_PAUSE_STALE_MS - 1)).toEqual({ sent: 0, stored: [[]] })
+    // a restart or an update is well inside it; the clock of each host starts at the same zero
+    expect(await startWith(performance.now() - LINK_PAUSE_STALE_MS + 1_000)).toEqual({
+      sent: 1,
+      stored: [[]],
+    })
   })
 
   it('a pause of a link that was edited to start from something else is dropped', async () => {

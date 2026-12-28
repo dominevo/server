@@ -37,6 +37,9 @@ moment; a state that is not known is asked for again.
 The pause is kept in the run ledger of the automation, as the holds of "on for"
 are. A restart, an edit or a disable in the middle does not lose the follow: the
 new run waits for what is left of the pause, or follows at once when it is over.
+A pause that ended more than 10 minutes before the new run starts is dropped with
+no follow: a restart or an update is well inside that, and a link enabled days
+later must not switch a lamp by surprise.
 A pause names the state the link starts from, so a link edited to start from
 another one drops it.
 
@@ -55,8 +58,9 @@ door or a motion sensor cannot be part of a circle of commands.
 
 - A person who switches a light more than 6 times to the same state in half a
   minute sees the other device wait up to 70 seconds, then follow.
-- A link that was disabled during a pause follows its origin when it is enabled
-  again, however long after.
+- A link that was disabled during a pause and enabled again more than 10 minutes
+  after its end does nothing until its origin changes: the target may stay as the
+  swing left it.
 - A toggle that was held back is lost: the target may stay in the state the swing
   left it in.
 - A hub older than this field ignores it, and the follow is then lost at a stop.
