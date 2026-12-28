@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A value read again at a restart or a reconnection keeps its change time: a lock or contact already open for hours is no longer reported as just opened
+
 ## [0.1.24] - 2026-12-28
 
 ### Changed

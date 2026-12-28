@@ -149,7 +149,10 @@ export function decodeMatterAttribute(input: {
    * alone does not.
    */
   readonly booleanState?: 'contact' | 'flood'
-  /** Ms epoch stamped on every timestamp the patch carries; default now (live), a replay passes the recorded time. */
+  /**
+   * Ms epoch stamped on every timestamp the patch carries; default now (live), a replay passes
+   * the recorded time. A level's CHANGE stamp is decided after this, in `matter-change-stamp.ts`.
+   */
   readonly at?: number
 }): DecodedAttribute | null {
   const { clusterId, attributeId, value } = input
@@ -327,8 +330,9 @@ function decodeValve(attributeId: number, value: unknown, at: number): DecodedAt
     return { cap: 'valve', patch: {}, detail: 'valve-transitioning' }
   }
   if (attributeId === MatterAttributeId.ValveCurrentLevel) {
+    // Not the level: how far the valve is open moves no change time.
     const position = Math.max(0, Math.min(100, raw))
-    return { cap: 'valve', patch: { position, lastChangedAt: at } }
+    return { cap: 'valve', patch: { position } }
   }
   return null
 }

@@ -722,6 +722,7 @@ export class MatterJsController implements MatterController {
             clusterId: attr.clusterId,
             attributeId: attr.attributeId,
             value: toTransportSafe(attr.value),
+            origin: 'read',
           }
           this.#emitIfChanged(report)
         }

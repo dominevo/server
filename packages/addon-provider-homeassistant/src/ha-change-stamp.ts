@@ -1,3 +1,5 @@
+import { isReadChangeStamp, levelChangeStamp, UNKNOWN_CHANGE_TIME } from '@dominevo/types'
+
 /**
  * WHEN did this entity's value last change — the `lastChangedAt` a slice carries.
  *
@@ -25,12 +27,12 @@
  */
 
 /** "A known value whose change time is unknown" — the same convention Homematic writes. */
-export const HA_SEEDED_CHANGED_AT = 1
+export const HA_SEEDED_CHANGED_AT = UNKNOWN_CHANGE_TIME
 
-export type HaChangeStamp =
-  | { readonly kind: 'kept'; readonly at: number }
-  | { readonly kind: 'seeded'; readonly at: number }
-  | { readonly kind: 'ha'; readonly at: number }
+export interface HaChangeStamp {
+  readonly kind: 'kept' | 'seeded' | 'ha'
+  readonly at: number
+}
 
 export interface HaChangeStampInput {
   /** The value just pushed equals the value the slice already holds. */
@@ -43,12 +45,17 @@ export interface HaChangeStampInput {
   readonly afterOutage: boolean
 }
 
+const HA_KIND = { kept: 'kept', changed: 'ha', unknown: 'seeded' } as const
+
 export function haChangeStamp(input: HaChangeStampInput): HaChangeStamp {
-  const prior = input.priorChangedAt
-  const priorKnown = prior !== undefined && Number.isFinite(prior) && prior > 0
-  if (priorKnown && input.sameValue) return { kind: 'kept', at: prior }
-  if (!priorKnown && input.afterOutage) return { kind: 'seeded', at: HA_SEEDED_CHANGED_AT }
-  return { kind: 'ha', at: input.haChangedAt }
+  // After an outage with nothing known before it, HA's own time is the recovery's.
+  const timeUnknown = input.afterOutage && !isReadChangeStamp(input.priorChangedAt)
+  const stamp = levelChangeStamp({
+    sameLevel: input.sameValue,
+    priorChangedAt: input.priorChangedAt,
+    changedAt: timeUnknown ? null : input.haChangedAt,
+  })
+  return { kind: HA_KIND[stamp.kind], at: stamp.at }
 }
 
 /** What the push handler is told beside the state. */

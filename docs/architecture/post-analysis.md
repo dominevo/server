@@ -2056,6 +2056,16 @@ contact events were non-events, in two families.
 | availability recovery | HA drops the `unavailable` push (`ha-binary-sensor-device.ts:65`) and writes the `unavailable → off` restore | `entryOpen: false`, `lastChangedAt` FRESH |
 | cold-slice rebuild | `HaBinarySensorDevice`'s constructor writes a cold slice on every device rebuild, real state lands seconds later | `lastChangedAt: 0`, then `lastChangedAt` HOURS old |
 
+The stamp is a three-way convention every provider writes and the gate and the
+alarm read: `0` is a placeholder (nobody read the device), `1` a value that was
+read but whose change nobody saw, anything else the instant of the change. A
+value read again at a restart or a reconnection keeps its change time. The rule
+is one function, `levelChangeStamp` (`@dominevo/types`), used by the Home
+Assistant, Homematic and Matter providers. A lock or cover word that changed
+while the device was unreachable and comes back stamped `1` is therefore a new
+state for an arm check and no event for the gate; a boolean cap that this
+process saw at rest still rises.
+
 `services/sensor-transition-gate.ts` is the gate, and it calls
 `evaluateSensorEdge` — **the** edge predicate, already used by the recorder's
 sensor trigger (`addon-pipeline` `recorder/sensor-trigger.ts`) and by the

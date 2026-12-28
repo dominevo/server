@@ -214,6 +214,7 @@ export function subscribableFromPeer(
       await disableAutoSubscribe(peer, nodeId, logger, resolveDeviceId())
       // `Subscribe()` builds the `attributeRequests` / `eventRequests` lists the
       // library counts; the raw `attributes` / `events` options are not read.
+      let result: unknown = null
       const request = {
         ...Subscribe({
           attributes: [{}],
@@ -228,22 +229,34 @@ export function subscribableFromPeer(
         // interview, needed only while the node's structure is not persisted yet.
         bootstrapWithRead: !structureKnown,
         updated: async (update: unknown) => {
+          // Asked before anything is awaited: the subscription is established right after.
+          const origin = isEstablished(result) ? {} : { origin: 'read' as const }
           // The result is a one-shot stream: read it once, split by kind.
           const records = await materialiseUpdate(update)
           const reports = await collectAttributeReports(nodeId, records)
           const events = await collectEventReports(nodeId, records)
           // Events first: a LockOperation says WHO, the LockState it caused follows, so a
           // reader reacting to the state change already finds the operation (planning#1234).
-          for (const event of events) handlers.onEvent(event)
-          for (const report of reports) handlers.onReport(report)
+          for (const event of events) handlers.onEvent({ ...event, ...origin })
+          for (const report of reports) handlers.onReport({ ...report, ...origin })
         },
       }
-      const result: unknown = await Promise.resolve(
-        Reflect.apply(subscribe, interaction, [request]),
-      )
+      result = await Promise.resolve(Reflect.apply(subscribe, interaction, [request]))
       return subscriptionFrom(result)
     },
   }
+}
+
+/**
+ * True while the node pushes changes on an established subscription. The library re-opens a
+ * sustained subscription by itself and hands its priming report (every value the node holds)
+ * to the same `updated` callback; its `active` flag is what tells the two apart. A result
+ * without the flag is a plain subscription: established once `subscribe` returned it.
+ */
+function isEstablished(result: unknown): boolean {
+  if (!isRecord(result)) return false
+  const active = result['active']
+  return isRecord(active) ? active['value'] === true : true
 }
 
 /** Re-export so the controller can forward a single report type. */

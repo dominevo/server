@@ -1,3 +1,5 @@
+import { levelChangeStamp, UNKNOWN_CHANGE_TIME } from '@dominevo/types'
+
 /**
  * What a Homematic slice's CHANGE timestamp (`lastChangedAt`, and `motion`'s
  * `lastDetectedAt`) may claim, per where the value came from.
@@ -50,7 +52,7 @@
  */
 
 /** A known value whose change time is unknown. See the module header. */
-export const HM_SEEDED_CHANGED_AT = 1
+export const HM_SEEDED_CHANGED_AT = UNKNOWN_CHANGE_TIME
 
 /** Where a value reached the child from: a live CCU event, or a replay of the cache. */
 export type HmValueOrigin = 'live' | 'seed'
@@ -69,10 +71,11 @@ export function changeStamp(
   levelUnchanged: boolean,
 ): number {
   if (origin === 'live') return now
-  if (levelUnchanged && previousChangedAt !== null && previousChangedAt > 0) {
-    return previousChangedAt
-  }
-  return HM_SEEDED_CHANGED_AT
+  return levelChangeStamp({
+    sameLevel: levelUnchanged,
+    priorChangedAt: previousChangedAt,
+    changedAt: null,
+  }).at
 }
 
 /** A slice whose change is stamped on `lastChangedAt`. */

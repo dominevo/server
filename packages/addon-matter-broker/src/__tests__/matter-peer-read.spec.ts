@@ -37,7 +37,7 @@ describe('readPeerAttributes', () => {
       { endpointId: 1, clusterId: 0x2f },
     ])
     expect(reports).toEqual([
-      { nodeId: '7', endpointId: 0, clusterId: 0x33, attributeId: 2, value: 3600 },
+      { nodeId: '7', endpointId: 0, clusterId: 0x33, attributeId: 2, value: 3600, origin: 'read' },
     ])
     const request = seen[0]
     expect(request).toMatchObject({
@@ -81,7 +81,7 @@ describe('readPeerAttributes', () => {
       { endpointId: 1, clusterId: 0x101 },
     ])
     expect(reports).toEqual([
-      { nodeId: '7', endpointId: 1, clusterId: 0x101, attributeId: 0, value: 1 },
+      { nodeId: '7', endpointId: 1, clusterId: 0x101, attributeId: 0, value: 1, origin: 'read' },
     ])
   })
 

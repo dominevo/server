@@ -53,6 +53,12 @@ export interface MatterEndpointSnapshot {
 
 /** A single attribute report pushed from a commissioned node. */
 export interface MatterAttributeReport {
+  /**
+   * `read`: the value was READ (the priming report of a subscription, a refresh, a value kept
+   * from before a restart), so it says what the value is and not that it changed. Absent: the
+   * node pushed it on a live subscription, because it changed.
+   */
+  readonly origin?: 'read'
   readonly nodeId: string
   readonly endpointId: number
   readonly clusterId: number
@@ -66,6 +72,8 @@ export interface MatterAttributeReport {
  * a state that can be re-read.
  */
 export interface MatterEventReport {
+  /** `read`: replayed by the node when a subscription was opened, not happening now. */
+  readonly origin?: 'read'
   readonly nodeId: string
   readonly endpointId: number
   readonly clusterId: number

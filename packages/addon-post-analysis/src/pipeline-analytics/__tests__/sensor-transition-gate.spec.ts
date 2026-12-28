@@ -489,6 +489,28 @@ describe('SensorTransitionGate — a lock transitions on its state word', () => 
       bolt: false,
     })
   })
+
+  // The slices `addon-matter-broker` writes over a restart (`matter-change-stamp.spec.ts`
+  // there proves them): its placeholder, the value read again, then what the lock pushes.
+  it.each([
+    ['its restored change time', STARTED_AT - 3_600_000],
+    ['an unknown change time', KNOWN_BUT_OLD],
+  ])('a lock already unlocked, read again at a restart with %s, is no opening', (_name, stamp) => {
+    const g = gate()
+    const slice = (state: string, lastChangedAt: number) => ({
+      state,
+      notFullyLocked: false,
+      codeRequired: false,
+      lastChangedAt,
+    })
+    const seen = [
+      slice('unlocked', 0),
+      slice('unlocked', stamp),
+      slice('locked', STARTED_AT + 50_000),
+      slice('unlocked', STARTED_AT + 55_000),
+    ].map((s) => g.observe(LOCK, 'lock-control', s).changed)
+    expect(seen).toEqual([false, false, true, true])
+  })
 })
 
 /**

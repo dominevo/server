@@ -1696,6 +1696,13 @@ export { isPositionCap, POSITION_CAPS } from './device/position-caps.js'
 export { deviceSleeps, sleepSliceOfBattery } from './device/low-power-sleep.js'
 // Which covers ask before they move (planning#1422).
 export { coverAsksBeforeMoving } from './device/cover-asks.js'
+export {
+  isReadChangeStamp,
+  levelChangeStamp,
+  UNKNOWN_CHANGE_TIME,
+  type LevelChangeInput,
+  type LevelChangeStamp,
+} from './device/level-change-stamp.js'
 
 // Whose past the positions of a device are, after a change of owner (D1250).
 export type { OwnedDeviceRow } from './device/position-owner-since.js'

@@ -21,7 +21,8 @@ import { CAP_SLICE_NAME, isKnownCap } from './matter-endpoint-cap-names.js'
 import { MatterCapRegistrar } from './matter-endpoint-caps.js'
 import { MatterLockRegistrar } from './matter-endpoint-lock.js'
 import type { MatterBehaviorFacts, MatterBehaviorHost } from './matter-endpoint-types.js'
-import { matterCommands, matterNodes } from '../matter-gateway.js'
+import { MatterChangeStamps } from '../matter-change-stamp.js'
+import { matterCommands, matterNodes, type CachedAttribute } from '../matter-gateway.js'
 import type { MatterAttributeReport, MatterEventReport } from '../matter-controller.js'
 import {
   decodeMatterEvent,
@@ -104,6 +105,9 @@ export class MatterEndpointBehavior {
   /** What BooleanState means here: a door contact or a leak/rain detector. */
   readonly runtimeState: IDeviceRuntimeState
   private readonly booleanState: 'contact' | 'flood'
+  private readonly stamps = new MatterChangeStamps((cap) =>
+    this.runtimeState.getCapState(CAP_SLICE_NAME[cap]),
+  )
   /** A real BatPercentRemaining was seen: the level-only enum must not overwrite it. */
   private batteryPercentSeen = false
   private eventSeq = 0
@@ -269,6 +273,7 @@ export class MatterEndpointBehavior {
 
   activate(): void {
     for (const cap of this.caps) {
+      this.stamps.remember(cap)
       this.registerCap(cap)
       this.registeredCaps.add(cap)
     }
@@ -279,7 +284,7 @@ export class MatterEndpointBehavior {
     // read at subscribe) are not re-emitted when unchanged: replay the gateway
     // cache through the same decode path so no slice stays at its COLD seed.
     for (const cached of matterNodes.cachedAttributesOf(this.brokerId, this.nodeId)) {
-      this.applyReport(this.brokerId, cached.report, cached.recordedAt)
+      this.applyReport(this.brokerId, cached.report, cached)
     }
     this.eventUnsub = matterNodes.onEvent((brokerId, event) => {
       this.applyEvent(brokerId, event)
@@ -345,7 +350,11 @@ export class MatterEndpointBehavior {
   }
 
   /** Decode a live report into the owning cap's runtime-state slice. */
-  private applyReport(brokerId: string, report: MatterAttributeReport, recordedAt?: number): void {
+  private applyReport(
+    brokerId: string,
+    report: MatterAttributeReport,
+    cached?: CachedAttribute,
+  ): void {
     if (brokerId !== this.brokerId) return
     if (report.nodeId !== this.nodeId) return
     const fromFoldedPowerSource =
@@ -354,13 +363,13 @@ export class MatterEndpointBehavior {
       report.clusterId === MatterClusterId.PowerSource
     if (report.endpointId !== this.endpointId && !fromFoldedPowerSource) return
     // A replayed cache entry is not news: it logs at debug, not on every restart.
-    const replay = recordedAt !== undefined
+    const replay = cached !== undefined
     const decoded = decodeMatterAttribute({
       clusterId: report.clusterId,
       attributeId: report.attributeId,
       value: report.value,
       booleanState: this.booleanState,
-      ...(recordedAt !== undefined ? { at: recordedAt } : {}),
+      ...(cached !== undefined ? { at: cached.recordedAt } : {}),
     })
     if (decoded === null) return
     if (decoded.detail === 'pin-required' || decoded.detail === 'pin-not-required') {
@@ -403,7 +412,15 @@ export class MatterEndpointBehavior {
     if (decoded.detail === 'not-fully-locked' && this.jamLatched) return
     if (decoded.detail === 'battery-percent') this.batteryPercentSeen = true
     if (decoded.detail === 'battery-level-only' && this.batteryPercentSeen) return
-    this.runtimeState.patchCapState(CAP_SLICE_NAME[decoded.cap], decoded.patch)
+    const pushedAt = report.origin === 'read' ? null : Date.now()
+    this.runtimeState.patchCapState(
+      CAP_SLICE_NAME[decoded.cap],
+      this.stamps.stamp(
+        decoded.cap,
+        decoded.patch,
+        cached !== undefined ? cached.changedAt : pushedAt,
+      ),
+    )
     this.endLockPresumption(decoded.cap, decoded.patch)
   }
 
@@ -448,7 +465,7 @@ export class MatterEndpointBehavior {
       refresh: async () => {
         if (!this.lockReadSeen) {
           for (const cached of matterNodes.cachedAttributesOf(this.brokerId, this.nodeId)) {
-            this.applyReport(this.brokerId, cached.report, cached.recordedAt)
+            this.applyReport(this.brokerId, cached.report, cached)
           }
         }
         if (!this.lockReadSeen) {
@@ -520,7 +537,8 @@ export class MatterEndpointBehavior {
       })
       return
     }
-    if (decoded.kind === 'event' && decoded.eventType === 'alarm-jammed') this.latchJamFromAlarm()
+    if (decoded.kind === 'event' && decoded.eventType === 'alarm-jammed')
+      this.latchJamFromAlarm(event)
     if (!this.registeredCaps.has('event-emitter')) {
       this.ctx.logger.debug('Matter event dropped: endpoint has no event-emitter', { tags, meta })
       return
@@ -595,13 +613,19 @@ export class MatterEndpointBehavior {
   }
 
   /** DoorLockAlarm LockJammed: the authoritative jam signal. Stays until a LockState clears it. */
-  private latchJamFromAlarm(): void {
+  private latchJamFromAlarm(event: MatterEventReport): void {
     this.jamLatched = true
     if (!this.registeredCaps.has('lock-control')) return
-    this.runtimeState.patchCapState(CAP_SLICE_NAME['lock-control'], {
-      state: 'jammed',
-      lastChangedAt: Date.now(),
-    })
+    const now = Date.now()
+    const replayedAt = event.timestampMs === null ? null : Math.min(event.timestampMs, now)
+    this.runtimeState.patchCapState(
+      CAP_SLICE_NAME['lock-control'],
+      this.stamps.stamp(
+        'lock-control',
+        { state: 'jammed', lastChangedAt: now },
+        event.origin === 'read' ? replayedAt : now,
+      ),
+    )
   }
 
   private emitFire(

@@ -28,6 +28,8 @@ function attrKey(
 export interface CachedAttribute {
   readonly report: MatterAttributeReport
   readonly recordedAt: number
+  /** When the node pushed this value as a change; `null` = it was only ever read. */
+  readonly changedAt: number | null
 }
 
 /** A subscriber to live per-broker attribute reports. */
@@ -156,7 +158,14 @@ export class MatterNodeResolver {
       perBroker = new Map<string, CachedAttribute>()
       this.#attrs.set(brokerId, perBroker)
     }
-    perBroker.set(attrKey(report), { report, recordedAt: Date.now() })
+    const now = Date.now()
+    const previous = perBroker.get(attrKey(report))
+    const pushedAt = report.origin === 'read' ? null : now
+    const changedAt =
+      previous !== undefined && Object.is(previous.report.value, report.value)
+        ? previous.changedAt
+        : pushedAt
+    perBroker.set(attrKey(report), { report, recordedAt: now, changedAt })
     for (const listener of this.#listeners) {
       try {
         listener(brokerId, report)

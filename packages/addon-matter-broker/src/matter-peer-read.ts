@@ -72,5 +72,6 @@ async function readWith(
   const request: ClientRead = { ...Read({ attributes: [...attributes] }), includeKnownVersions }
   const result: unknown = Reflect.apply(interaction['read'], interaction, [request])
   const records = await materialiseUpdate(result)
-  return collectAttributeReports(nodeId, records)
+  const reports = await collectAttributeReports(nodeId, records)
+  return reports.map((report) => ({ ...report, origin: 'read' }))
 }
