@@ -6,6 +6,9 @@ import { useCallback, useMemo, useState } from 'react'
 import * as kit from '@dominevo/viewer-kit'
 import type { KitPlace } from '@dominevo/viewer-kit'
 
+/** How long the table waits for what a remembered page needs. */
+export const ROOM_RECALL_TIMEOUT_MS = 1_000
+
 /** One room, or the heating no room holds. */
 export type RoomsScreen =
   | { readonly kind: 'room'; readonly id: string }

@@ -15,7 +15,8 @@ import { Pressable, Text, View } from 'react-native'
 import { useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import type { NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
 import { PushedFrame } from '../PushedFrame.js'
-import { ActionButton } from '../NcUi.js'
+import { ActionButton, NcTabGuardContext } from '../NcUi.js'
+import { useTabGuard } from '../nc-tab-guard.js'
 import { NcJumpContext } from '../nc-jump.js'
 import type { NcSettingsPageId } from '../nc-model.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../nc-tokens.js'
@@ -211,6 +212,8 @@ function EditorPages({
       destructive: true,
     })
   }
+  // A link that reaches the open app leaves this editor too, so it asks the same question.
+  useTabGuard(useContext(NcTabGuardContext), confirmLeave)
   const leave = async (): Promise<void> => {
     if (!(await confirmLeave())) return
     editor.discard()
@@ -333,7 +336,12 @@ function EditorPages({
   const banners = (
     <>
       {rule !== null ? (
-        <PruneBanner kind="rule" ruleId={rule.id} enabled={rule.enabled} updatedAt={rule.updatedAt} />
+        <PruneBanner
+          kind="rule"
+          ruleId={rule.id}
+          enabled={rule.enabled}
+          updatedAt={rule.updatedAt}
+        />
       ) : null}
       {editor.error !== null ? <RuleErrorBanner message={editor.error} /> : null}
       {problems.length > 0 ? (

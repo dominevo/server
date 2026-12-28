@@ -23,6 +23,10 @@ interface Picker {
 interface Pushed {
   readonly onBack: () => void
 }
+interface ToolbarAction {
+  readonly id: string
+  readonly onPress: () => void
+}
 interface Section {
   readonly id: string
   readonly render: () => React.ReactNode
@@ -42,6 +46,9 @@ const host = vi.hoisted(() => ({
   list: null as ListProps | null,
   picker: null as Picker | null,
   pushed: null as Pushed | null,
+  /** The heating strip above the table. */
+  strip: null as (() => void) | null,
+  reload: null as (() => void) | null,
 }))
 const cache = new Map<string, FakePlace>()
 const readPlace = (name: string): FakePlace => {
@@ -123,8 +130,14 @@ vi.mock('@dominevo/viewer-kit', () => {
     Section: (p: { readonly children?: React.ReactNode }) => p.children,
     KitScreenScroll: (p: { readonly children?: React.ReactNode }) => p.children,
     DataListRow: nothing,
-    MenuRow: nothing,
-    ScreenToolbar: nothing,
+    MenuRow: (p: { readonly onPress: () => void }) => {
+      host.strip = p.onPress
+      return null
+    },
+    ScreenToolbar: (p: { readonly actions?: readonly ToolbarAction[] }) => {
+      host.reload = p.actions?.find((a) => a.id === 'refresh')?.onPress ?? null
+      return null
+    },
     EmptyState: nothing,
     Icon: nothing,
     SkeletonBox: () => React.createElement('hr'),
@@ -225,6 +238,8 @@ beforeEach(() => {
     list: null,
     picker: null,
     pushed: null,
+    strip: null,
+    reload: null,
   })
   host.places.clear()
   host.watchers.clear()
@@ -304,6 +319,52 @@ describe('the room that was open', () => {
     expect(listState()).toBe('loading')
     await heating.give()
     expect(pushedPage()).toBe('outside')
+  })
+
+  describe('and is the heating outside the rooms, over a table the person can use', () => {
+    const outside = { integrationId: 'ccu-a', kind: 'outside' }
+    beforeEach(() => {
+      host.places.set('room', outside)
+    })
+    const opensOnlyWhenPressed = async (): Promise<void> => {
+      expect(pushedPage()).toBeNull()
+      expect(host.places.get('room')).toEqual(outside)
+      await act(async () => host.strip?.())
+      expect(pushedPage()).toBe('outside')
+      await act(async () => host.pushed?.onBack())
+      expect(pushedPage()).toBeNull()
+      expect(host.places.has('room')).toBe(false)
+    }
+
+    it('does not open by itself when a reload brings the heating that had failed', async () => {
+      host.answers.set('listHeatingGroups', () => Promise.reject(new Error('offline')))
+      await open()
+      expect(listState()).toBe('ready')
+      host.answers.set('listHeatingGroups', async () => HEATING)
+      await act(async () => {
+        host.reload?.()
+        await settle()
+      })
+      await opensOnlyWhenPressed()
+    })
+
+    it('is waited for no longer than a second', async () => {
+      const heating = later(HEATING)
+      host.answers.set('listHeatingGroups', heating.read)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      vi.resetModules()
+      App = (await import('../CcuPluginApp.js')).CcuPluginApp
+      view = render(<App />)
+      // The CCU list answers first: the section, and its wait, begin after it.
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      await act(() => vi.advanceTimersByTimeAsync(900))
+      expect(listState()).toBe('loading')
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(listState()).toBe('ready')
+      vi.useRealTimers()
+      await heating.give()
+      await opensOnlyWhenPressed()
+    })
   })
 
   it.each([

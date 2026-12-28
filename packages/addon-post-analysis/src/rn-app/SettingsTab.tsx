@@ -4,7 +4,7 @@
  * page's own toolbar (`NcTabsContext`) and is the navigation, so there is no drill-in and no Back. The open page
  * is the app's `settings-page` place (`useNcPlaces`): a link names it, and it comes back with the app.
  */
-import React, { useMemo, useRef } from 'react'
+import React, { useMemo } from 'react'
 import { SegmentedTabs } from '@dominevo/viewer-kit'
 import {
   settingsPagesFor,
@@ -16,7 +16,7 @@ import {
 } from './nc-model.js'
 import type { NcData } from './nc-api.js'
 import { NcBackContext, NcTabGuardContext, NcTabsContext } from './NcUi.js'
-import { changeTab, type TabGuardRef } from './nc-tab-guard.js'
+import { changeTab } from './nc-tab-guard.js'
 import { TargetsTab } from './TargetsTab.js'
 import { SnoozeTab } from './SnoozeTab.js'
 import type { NcPagePlace } from './use-nc-places.js'
@@ -45,8 +45,7 @@ export function SettingsTab({
   const pages = settingsPagesFor(roleOf(me), phone).filter(
     (p) => p.id === 'targets' || p.id === 'snooze' || extraPage?.(p.id) != null,
   )
-  const guard = useRef<TabGuardRef['current']>(null)
-  const { page: chosen, open: setChosen } = place
+  const { page: chosen, open: setChosen, guard } = place
   // A page that does not exist for this person or viewer falls back to the first one.
   const page = pages.find((p) => p.id === chosen)?.id ?? pages[0]?.id ?? null
   const tabs = useMemo(
@@ -60,7 +59,7 @@ export function SettingsTab({
     ),
     // `pages` is rebuilt every render from stable inputs: its ids and the language decide the strip.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages.map((p) => p.id).join(','), page, t, setChosen],
+    [pages.map((p) => p.id).join(','), page, t, setChosen, guard],
   )
   const content = page === null ? null : renderPage(page, { me, notifiers, cameras, extraPage })
   // The Alarm page's own Back (leaving its draft) returns to the first tab.

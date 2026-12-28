@@ -37,7 +37,7 @@ export function NcPluginApp(): React.JSX.Element {
   const notifiers = useNcNotifiers()
 
   const opened = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
-  const places = useNcPlaces(opened)
+  const places = useNcPlaces(opened, me.data !== undefined)
   const { launch } = places
 
   // The group page's "history" link: the History tab opens filtered by that group.
@@ -136,7 +136,7 @@ export function NcPluginApp(): React.JSX.Element {
       <AppSections
         sections={sections}
         initial={kitSectionId(groupJump > 0 ? 'history' : (launch.section ?? 'history'))}
-        stateKey={`${launchStateKey(launch)}|g${groupJump}`}
+        stateKey={`${launchStateKey(launch)}|${places.rule.landing}|g${groupJump}`}
       />
     </NcJumpContext.Provider>
   )

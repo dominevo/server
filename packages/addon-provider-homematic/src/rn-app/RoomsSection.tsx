@@ -34,7 +34,7 @@ import { RoomScreen } from './RoomScreen.js'
 import { ChannelsSheet, NameSheet } from './RoomSheets.js'
 import { useRoomActions } from './room-actions.js'
 import { useCcuT } from './use-ccu-t.js'
-import type { RoomPlace, RoomsScreen } from './use-room-place.js'
+import { ROOM_RECALL_TIMEOUT_MS, type RoomPlace, type RoomsScreen } from './use-room-place.js'
 
 type Form =
   | { readonly kind: 'create' }
@@ -88,13 +88,28 @@ export function RoomsSection({
   useEffect(() => {
     if (gone) setScreen(null)
   }, [gone, setScreen])
-  // The remembered page is on its way: the table does not show itself first.
-  const recalling =
-    !place.ready ||
-    (screen?.kind === 'outside' &&
-      placement === null &&
-      rooms.error === null &&
-      heating.error === null)
+  // The remembered page is on its way: the table does not show itself first, for a moment. Once the table has been
+  // usable, the heating outside the rooms opens only when the person asks.
+  const [late, setLate] = useState(false)
+  const [recalls, setRecalls] = useState(true)
+  const waiting =
+    recalls &&
+    !late &&
+    screen?.kind === 'outside' &&
+    placement === null &&
+    rooms.error === null &&
+    heating.error === null
+  useEffect(() => {
+    if (!waiting) return undefined
+    const timer = setTimeout(() => setLate(true), ROOM_RECALL_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [waiting])
+  const tableState =
+    rooms.error !== null
+      ? 'error'
+      : roomList === undefined || !place.ready || waiting
+        ? 'loading'
+        : 'ready'
   const groupsError = overview?.groupsError ?? null
   const canNewGroup = overview !== undefined && groupsError === null
 
@@ -184,7 +199,7 @@ export function RoomsSection({
   const pushed = ((): React.ReactNode => {
     if (screen === null) return null
     if (screen.kind === 'outside') {
-      if (overview === undefined || placement === null) return null
+      if (!recalls || overview === undefined || placement === null) return null
       return (
         <HeatingScreen
           heating={placement.outside}
@@ -214,6 +229,8 @@ export function RoomsSection({
     )
   })()
 
+  if (recalls && tableState === 'ready' && pushed === null) setRecalls(false)
+
   return (
     <View style={screenStyles.fill}>
       {pushed}
@@ -233,19 +250,16 @@ export function RoomsSection({
           <HeatingStrip
             error={heating.error}
             outside={placement?.outside}
-            onOpen={() => setScreen({ kind: 'outside' })}
+            onOpen={() => {
+              setRecalls(true)
+              setScreen({ kind: 'outside' })
+            }}
             onRetry={heating.reload}
           />
           <RoomsTable
             rows={roomList ?? []}
             placement={placement}
-            state={
-              rooms.error !== null
-                ? 'error'
-                : roomList === undefined || recalling
-                  ? 'loading'
-                  : 'ready'
-            }
+            state={tableState}
             error={rooms.error}
             onRetry={rooms.reload}
             onOpen={(room) => setScreen({ kind: 'room', id: room.id })}

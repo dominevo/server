@@ -31,7 +31,7 @@ import {
   type NcTargetInstance,
 } from './nc-model.js'
 import { callNcAction, useNcAction, type NcData } from './nc-api.js'
-import { Muted, SectionRoot } from './NcUi.js'
+import { Muted, NcTabGuardContext, SectionRoot } from './NcUi.js'
 import { PickerSheet } from './ui/PickerSheet.js'
 import { rulePlainColumns } from './plain-columns.js'
 import { RowMenuButton, RowMenuSheet } from './RowMenu.js'
@@ -70,7 +70,7 @@ import { relativeTimeOf } from './form/rule-history-reads.js'
 import { lastRunBadge, ruleLastRunLine } from './form/rule-last-run.js'
 import { useNow } from './use-now.js'
 import type { NcRulePlace } from './use-nc-places.js'
-import { ruleKey, rulePlaceStatus } from './rule-place.js'
+import { RULE_RECALL_TIMEOUT_MS, ruleKey, rulePlaceStatus } from './rule-place.js'
 
 const SCOPE_MANAGE = { scope: 'manage' } as const
 
@@ -96,13 +96,19 @@ export function RulesTab({
   const events = useNcAction('nc.listRules', SCOPE_MANAGE, NcRulesAnswerSchema)
   const timelapse = useNcTimelapseRules()
   const summary = useNcSummaryRules()
-  const { rule: placed, open: setEditing } = place
+  const { rule: placed, open: setEditing, landing } = place
   // A rule's delivery history (admin) takes the editor's place, the table staying mounted under it.
   const [history, setHistory] = useState<{
     readonly ruleId: string
     readonly name?: string
   } | null>(initialHistory === null || linkedRule !== null ? null : { ruleId: initialHistory })
   const [picking, setPicking] = useState(false)
+  const [shownLanding, setShownLanding] = useState(landing)
+  if (shownLanding !== landing) {
+    setShownLanding(landing)
+    setHistory(initialHistory === null || linkedRule !== null ? null : { ruleId: initialHistory })
+    setPicking(false)
+  }
 
   const reloadEvents = events.reload
   const reloadTimelapse = timelapse.reload
@@ -128,12 +134,16 @@ export function RulesTab({
   const reads = { event: events, timelapse, summary }
   // The rule whose editor has opened: a reload that drops its row does not close it.
   const [shownKey, setShownKey] = useState<string | null>(null)
+  const [late, setLate] = useState(false)
+  const [settled, setSettled] = useState(false)
   const status = rulePlaceStatus({
     rule: placed,
     linked: linkedRule,
     shownKey,
     rows,
     read: placed === null ? null : reads[placed.family],
+    late,
+    settled,
   })
   const placedKey = placed === null ? null : ruleKey(placed)
   const editing = status === 'open' ? placed : null
@@ -142,7 +152,21 @@ export function RulesTab({
   useEffect(() => {
     if (gone) setEditing(null)
   }, [gone, setEditing])
-  const loading = (events.data === undefined && events.error === null) || status === 'waiting'
+  const waiting = status === 'waiting'
+  useEffect(() => {
+    if (!waiting) return undefined
+    const timer = setTimeout(() => setLate(true), RULE_RECALL_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [waiting])
+  const loading = (events.data === undefined && events.error === null) || waiting
+  // The error screen of the rule's own list offers only its retry: the rule may still open after it.
+  const retrying = events.error !== null && placed?.family === 'event'
+  if (!settled && !loading && !retrying && editing === null) setSettled(true)
+  /** The person opens a rule: at once, whatever the lists say. */
+  const pickRule = (rule: EditingRule): void => {
+    setShownKey(ruleKey(rule))
+    setEditing(rule)
+  }
   // Events are the section's core: their failure is the screen's. A family that failed is a notice, never a blank.
   const partial = timelapse.error !== null || summary.error !== null
   const canCreateSummary = summary.data?.canAuthor === true
@@ -167,18 +191,21 @@ export function RulesTab({
   return (
     <View style={styles.fill}>
       {editing === null ? null : (
-        <RuleEditorHost
-          key={ruleKey(editing)}
-          editing={editing}
-          row={editingRow}
-          notifiers={notifiers.data ?? []}
-          onClose={() => setEditing(null)}
-          onChanged={reload}
-        />
+        <NcTabGuardContext.Provider value={place.guard}>
+          <RuleEditorHost
+            key={ruleKey(editing)}
+            editing={editing}
+            row={editingRow}
+            notifiers={notifiers.data ?? []}
+            onClose={() => setEditing(null)}
+            onChanged={reload}
+          />
+        </NcTabGuardContext.Provider>
       )}
       {/* The table stays mounted under the editor so its search, filters and sort come back as they were. */}
       {history === null || editing !== null ? null : (
         <RuleHistoryPage
+          key={history.ruleId}
           ruleId={history.ruleId}
           {...(history.name === undefined ? {} : { name: history.name })}
           cameras={cameras.data ?? []}
@@ -202,8 +229,11 @@ export function RulesTab({
             notifiers={notifiers.data ?? []}
             cameras={cameras.data ?? []}
             isAdmin={isAdmin}
-            onOpen={(row) => setEditing({ family: row.family, ruleId: row.ruleId })}
-            onHistory={(row) => setHistory({ ruleId: row.ruleId, name: row.name })}
+            onOpen={(row) => pickRule({ family: row.family, ruleId: row.ruleId })}
+            onHistory={(row) => {
+              setEditing(null)
+              setHistory({ ruleId: row.ruleId, name: row.name })
+            }}
             onChanged={reload}
             onCreate={() => setPicking(true)}
           />

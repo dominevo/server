@@ -1,7 +1,9 @@
 /**
  * nc-tab-guard — a page under the Settings tab strip may veto a tab switch (an unsaved draft). The page
- * registers one async check in the ref the strip owns; the strip awaits it before it changes tab.
+ * registers one async check in the ref the strip owns; the strip awaits it before it changes tab. The rule editor
+ * registers the same way, and a link that reaches the open app asks both (`useNcPlaces`).
  */
+import { useEffect } from 'react'
 
 /** Resolves `true` when the page may be left. */
 export type TabGuard = () => Promise<boolean>
@@ -19,6 +21,22 @@ export async function changeTab(guard: TabGuardRef, apply: () => void): Promise<
 }
 
 /** The guard of a page whose draft may be unsaved: asks `confirmLeave` only when there is something to lose. */
-export function draftGuard(needsConfirm: () => boolean, confirmLeave: () => Promise<boolean>): TabGuard {
+export function draftGuard(
+  needsConfirm: () => boolean,
+  confirmLeave: () => Promise<boolean>,
+): TabGuard {
   return async () => !needsConfirm() || (await confirmLeave())
+}
+
+/** Registers a page's guard on every render (it closes over the current draft) and clears it on unmount. */
+export function useTabGuard(ref: TabGuardRef | null, guard: TabGuard): void {
+  useEffect(() => {
+    if (ref !== null) ref.current = guard
+  })
+  useEffect(
+    () => () => {
+      if (ref !== null) ref.current = null
+    },
+    [ref],
+  )
 }

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Notifications app reopens on the rule or the Settings page you had open; a rule not saved yet is not reopened
+- A link that reaches the open Notifications app asks before it drops unsaved changes to a rule or to the alarm settings
 
 ## [0.1.116] - 2026-12-28
 

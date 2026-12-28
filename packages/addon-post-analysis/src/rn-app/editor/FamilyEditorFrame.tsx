@@ -6,10 +6,11 @@
  * drops it. A leave over unsaved edits asks first, with the rule editor's own words.
  */
 import { useConfirm, useKitTheme } from '@dominevo/viewer-kit'
-import React from 'react'
+import React, { useContext } from 'react'
 import { Text, View } from 'react-native'
 
-import { ActionButton } from '../NcUi.js'
+import { ActionButton, NcTabGuardContext } from '../NcUi.js'
+import { draftGuard, useTabGuard } from '../nc-tab-guard.js'
 import { PushedFrame } from '../PushedFrame.js'
 import { SPACING, TYPOGRAPHY } from '../nc-tokens.js'
 import { useNcT } from '../use-nc-t.js'
@@ -52,18 +53,21 @@ export function FamilyEditorFrame({
   const confirm = useConfirm()
   const { colors } = useKitTheme()
 
-  const leave = async (): Promise<void> => {
-    if (dirty) {
-      const ok = await confirm({
+  const mayLeave = draftGuard(
+    () => dirty,
+    () =>
+      confirm({
         title: t('v2.nc.rules.editor.unsaved.title'),
         message: t('v2.nc.rules.editor.unsaved.body'),
         confirmLabel: t('v2.nc.rules.editor.unsaved.discard'),
         cancelLabel: t('v2.nc.rules.editor.unsaved.keep'),
         destructive: true,
-      })
-      if (!ok) return
-    }
-    onClose()
+      }),
+  )
+  // A link that reaches the open app leaves this editor too, so it asks the same question.
+  useTabGuard(useContext(NcTabGuardContext), mayLeave)
+  const leave = async (): Promise<void> => {
+    if (await mayLeave()) onClose()
   }
 
   const footer = readOnly ? undefined : (

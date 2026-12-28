@@ -29,11 +29,7 @@ import {
   useSetAlarmConfig,
   type AlarmSwitchNotice,
 } from './alarm-api.js'
-import {
-  AlarmNote,
-  RetryNote,
-  SensorsFailedNote,
-} from './AlarmNotes.js'
+import { AlarmNote, RetryNote, SensorsFailedNote } from './AlarmNotes.js'
 import {
   DelaysSection,
   ModeCard,
@@ -42,20 +38,22 @@ import {
   type AlarmNameOf,
   type AlarmReadState,
 } from './AlarmSettingsSections.js'
-import { ActionButton, BlockSkeleton, NcBackContext, NcTabGuardContext, NcTabsContext } from './NcUi.js'
+import {
+  ActionButton,
+  BlockSkeleton,
+  NcBackContext,
+  NcTabGuardContext,
+  NcTabsContext,
+} from './NcUi.js'
 import { useNcMe } from './nc-api.js'
-import { draftGuard } from './nc-tab-guard.js'
+import { draftGuard, useTabGuard } from './nc-tab-guard.js'
 import { PushedFrame } from './PushedFrame.js'
 import { useAdminVerdict } from './editor/editor-data.js'
 import { SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 import { deviceListStateOf, resolveSelectedDevices } from './form/device-selection.js'
 import type { PickerDevice } from './form/device-picker-model.js'
-import {
-  NC_ALARM_FAST_POLL_MS,
-  ncAlarmPollMs,
-  type NcAlarmConfig,
-} from './form/alarm-wire.js'
+import { NC_ALARM_FAST_POLL_MS, ncAlarmPollMs, type NcAlarmConfig } from './form/alarm-wire.js'
 import {
   alarmSensorRows,
   alarmSensorsHubTooOld,
@@ -82,15 +80,14 @@ import {
   typeModeDelay,
   type AlarmSettingsEdits,
 } from './form/alarm-settings-model.js'
-import {
-  changedWhileEditing,
-  leaveNeedsConfirm,
-  planAlarmSave,
-} from './form/alarm-reads.js'
+import { changedWhileEditing, leaveNeedsConfirm, planAlarmSave } from './form/alarm-reads.js'
 
 const NO_IDS: readonly number[] = []
 
-function readStateOf(read: { readonly data: unknown; readonly error: string | null }): AlarmReadState {
+function readStateOf(read: {
+  readonly data: unknown
+  readonly error: string | null
+}): AlarmReadState {
   if (read.data !== undefined) return 'answered'
   return read.error !== null ? 'failed' : 'pending'
 }
@@ -103,7 +100,12 @@ export function AlarmSettingsPage(): React.JSX.Element {
   const me = useNcMe()
   const close = back ?? ((): void => undefined)
   const framed = (body: React.ReactNode): React.JSX.Element => (
-    <PushedFrame title={t('v2.nc.alarm.title')} testID="nc-alarm-page" onClose={close} header={tabs}>
+    <PushedFrame
+      title={t('v2.nc.alarm.title')}
+      testID="nc-alarm-page"
+      onClose={close}
+      header={tabs}
+    >
       {body}
     </PushedFrame>
   )
@@ -120,14 +122,22 @@ function AlarmSettingsBody({ onClose }: { readonly onClose: () => void }): React
   const tabs = useContext(NcTabsContext)
   const config = useAlarmConfig()
   const framed = (body: React.ReactNode): React.JSX.Element => (
-    <PushedFrame title={t('v2.nc.alarm.title')} testID="nc-alarm-page" onClose={onClose} header={tabs}>
+    <PushedFrame
+      title={t('v2.nc.alarm.title')}
+      testID="nc-alarm-page"
+      onClose={onClose}
+      header={tabs}
+    >
       {body}
     </PushedFrame>
   )
   if (config.data === undefined) {
     if (config.error === null) return framed(<BlockSkeleton />)
     return framed(
-      <RetryNote text={t('v2.nc.alarm.loadFailed', { error: config.error })} onRetry={config.reload} />,
+      <RetryNote
+        text={t('v2.nc.alarm.loadFailed', { error: config.error })}
+        onRetry={config.reload}
+      />,
     )
   }
   if (config.data.deviceId === null) return framed(<AlarmNote text={t('v2.nc.alarm.noPanel')} />)
@@ -201,7 +211,12 @@ interface AlarmSettingsFormProps {
   readonly onClose: () => void
 }
 
-function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsFormProps): React.JSX.Element {
+function AlarmSettingsForm({
+  config,
+  onLanded,
+  reload,
+  onClose,
+}: AlarmSettingsFormProps): React.JSX.Element {
   const t = useNcT()
   const tabs = useContext(NcTabsContext)
   const confirm = useConfirm()
@@ -229,7 +244,8 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
   const referenced = useMemo(() => referencedIds(config), [config])
   const household = useHouseholdOpenings()
   const openingIds = useMemo(
-    (): ReadonlySet<number> | null => (household.ids.data === undefined ? null : new Set(household.ids.data)),
+    (): ReadonlySet<number> | null =>
+      household.ids.data === undefined ? null : new Set(household.ids.data),
     [household.ids.data],
   )
   const openingsState = readStateOf(household.ids)
@@ -245,7 +261,8 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
       ).map((row) => [row.id, row]),
     )
     const openNames = new Map<number, string>()
-    for (const row of live?.openings ?? []) for (const d of row.devices) openNames.set(d.deviceId, d.name)
+    for (const row of live?.openings ?? [])
+      for (const d of row.devices) openNames.set(d.deviceId, d.name)
     return (id: number) => alarmDeviceLabel(id, rows, openNames)
   }, [live, names.data, names.error, referenced])
 
@@ -266,7 +283,11 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
       new Map(
         config.coverage.map((row) => [
           row.mode,
-          nonBlockingOptions({ live, listed: nonBlockingFor(latest.nonBlocking, row.mode), openingIds }),
+          nonBlockingOptions({
+            live,
+            listed: nonBlockingFor(latest.nonBlocking, row.mode),
+            openingIds,
+          }),
         ]),
       ),
     [config.coverage, live, latest.nonBlocking, openingIds],
@@ -288,10 +309,15 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
         ? { status: 'answered', sensors: sensors.data.sensors }
         : { status: 'pending' }
   const sensorsRetry =
-    sensorsRead.status === 'failed' && !alarmSensorsHubTooOld(sensorsRead.error) ? sensors.reload : null
+    sensorsRead.status === 'failed' && !alarmSensorsHubTooOld(sensorsRead.error)
+      ? sensors.reload
+      : null
   const alarmSwitch = useAlarmSwitch(onLanded, reload)
 
-  const rowsFor = (mode: AlarmArmMode, coverage: NcAlarmConfig['coverage'][number]): readonly AlarmSensorRow[] => {
+  const rowsFor = (
+    mode: AlarmArmMode,
+    coverage: NcAlarmConfig['coverage'][number],
+  ): readonly AlarmSensorRow[] => {
     const ids = optionsByMode.get(mode)?.ids ?? []
     const membership = alarmMembershipLists(latest)
     return alarmSensorRows({
@@ -383,16 +409,9 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
     onClose()
   }
   // Switching to another Settings tab leaves this page too: the strip asks the same question first.
-  const tabGuard = useContext(NcTabGuardContext)
-  // Registered on every render (it closes over the current draft) and cleared on unmount.
-  useEffect(() => {
-    if (tabGuard !== null) tabGuard.current = draftGuard(() => leaveNeedsConfirm(dirty), askLeave)
-  })
-  useEffect(
-    () => () => {
-      if (tabGuard !== null) tabGuard.current = null
-    },
-    [tabGuard],
+  useTabGuard(
+    useContext(NcTabGuardContext),
+    draftGuard(() => leaveNeedsConfirm(dirty), askLeave),
   )
 
   const activeRow =
@@ -407,7 +426,12 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
         disabled={footerState.discardDisabled}
         onPress={reset}
       />
-      <ActionButton label={t('v2.nc.alarm.save')} tone="primary" disabled={footerState.saveDisabled} onPress={onSave} />
+      <ActionButton
+        label={t('v2.nc.alarm.save')}
+        tone="primary"
+        disabled={footerState.saveDisabled}
+        onPress={onSave}
+      />
     </View>
   )
 
@@ -457,11 +481,22 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
             delays={{
               exitDelaySec: modeDelayView(latest, edits, activeRow.mode, 'exitDelaySec'),
               entryDelaySec: modeDelayView(latest, edits, activeRow.mode, 'entryDelaySec'),
-              triggeredDurationSec: modeDelayView(latest, edits, activeRow.mode, 'triggeredDurationSec'),
+              triggeredDurationSec: modeDelayView(
+                latest,
+                edits,
+                activeRow.mode,
+                'triggeredDurationSec',
+              ),
             }}
-            onDelayType={(field, raw) => edit((prev) => typeModeDelay(prev, activeRow.mode, field, raw))}
-            onDelayCommit={(field) => setEdits((prev) => commitModeDelay(prev, activeRow.mode, field))}
-            onDelayDefault={(field) => edit((prev) => setModeDelayDefault(prev, activeRow.mode, field))}
+            onDelayType={(field, raw) =>
+              edit((prev) => typeModeDelay(prev, activeRow.mode, field, raw))
+            }
+            onDelayCommit={(field) =>
+              setEdits((prev) => commitModeDelay(prev, activeRow.mode, field))
+            }
+            onDelayDefault={(field) =>
+              edit((prev) => setModeDelayDefault(prev, activeRow.mode, field))
+            }
             disabled={busy}
           />
         )}
@@ -480,13 +515,21 @@ function AlarmSettingsForm({ config, onLanded, reload, onClose }: AlarmSettingsF
           />
         ) : null}
         {changedElsewhere || mergedElsewhere ? (
-          <AlarmNote text={t('v2.nc.alarm.changedElsewhere')} tone="warning" testID="alarm-changed-elsewhere" />
+          <AlarmNote
+            text={t('v2.nc.alarm.changedElsewhere')}
+            tone="warning"
+            testID="alarm-changed-elsewhere"
+          />
         ) : null}
         {save.error !== null ? (
           <AlarmNote text={t('v2.nc.alarm.saveFailed', { error: save.error })} tone="danger" />
         ) : null}
         {notLanded ? (
-          <AlarmNote text={t('v2.nc.alarm.saveNotLanded')} tone="danger" testID="alarm-save-not-landed" />
+          <AlarmNote
+            text={t('v2.nc.alarm.saveNotLanded')}
+            tone="danger"
+            testID="alarm-save-not-landed"
+          />
         ) : null}
         {dirty ? <AlarmNote text={t('v2.nc.alarm.unsaved')} tone="warning" /> : null}
       </View>
