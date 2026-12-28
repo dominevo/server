@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.198] - 2026-12-28
+
 ### Changed
 
 - An automation with a condition on a service value shows the condition in its row

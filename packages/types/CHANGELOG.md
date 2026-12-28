@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.170] - 2026-12-28
+
 ### Changed
 
 - Automations, actions and schedulers can hold a condition on a service value, such as the chance of rain or whether a calendar has an event now

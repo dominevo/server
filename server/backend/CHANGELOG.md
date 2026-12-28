@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.240] - 2026-12-28
+
 ### Changed
 
 - The values of a service are read through the services of the hub, with the access of the signed-in person

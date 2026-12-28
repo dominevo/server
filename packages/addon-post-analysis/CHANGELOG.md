@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.115] - 2026-12-28
+
 ### Changed
 
 - A notification rule can apply only while a service value says so, such as rain expected, and says itself whether to notify when the value is not known (notify by default)
