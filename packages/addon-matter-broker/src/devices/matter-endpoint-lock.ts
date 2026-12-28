@@ -7,6 +7,7 @@ import {
   type LockControlStatus,
   type LockCredentialsStatus,
 } from '@dominevo/types'
+import { seedLevel } from '../matter-change-stamp.js'
 import { matterNodes } from '../matter-gateway.js'
 import { MatterAttributeId } from '../matter-attr-decode.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
@@ -122,7 +123,8 @@ export class MatterLockRegistrar {
     this.ctx.registerNativeCap(lockControlCapability, provider)
     this.registerLockCredentials()
     this.env.registerStateRefresh()
-    this.runtimeState.setCapState('lock-control', COLD)
+    seedLevel(this.runtimeState, 'lock-control', COLD)
+    this.runtimeState.patchCapState('lock-control', { codeRequired: COLD.codeRequired })
   }
 
   /**

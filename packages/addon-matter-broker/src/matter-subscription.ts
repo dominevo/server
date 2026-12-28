@@ -42,8 +42,20 @@ export interface MatterPeerSubscription {
   close(): Promise<void>
 }
 
+let lastOrder = 0
+
+/**
+ * The place of an answer or a push among the others, taken when it is ASKED for (a push: when it
+ * arrives). An answer can end long after that, and what it read is only as new as its question.
+ */
+export function nextAnswerOrder(): number {
+  lastOrder += 1
+  return lastOrder
+}
+
 export interface MatterSubscriptionHandlers {
-  onReport: (report: MatterAttributeReport) => void
+  /** `order`: see {@link nextAnswerOrder}. */
+  onReport: (report: MatterAttributeReport, order: number) => void
   onEvent: (event: MatterEventReport) => void
   /**
    * The node answered a request for all its values to the end (the priming report of a
@@ -52,7 +64,7 @@ export interface MatterSubscriptionHandlers {
    * an earlier, broken answer had already stored included: what matter.js holds NOW is the
    * node's, and only part of it was reported.
    */
-  onAnswered?: (nodeId: string) => void
+  onAnswered?: (nodeId: string, order: number) => void
   /** The node answered one attribute with an error or no value: what is held of it is not confirmed. */
   onRefused?: (path: MatterAttributePath) => void
 }
@@ -83,11 +95,11 @@ export interface MatterSubscriptionSupervisorOptions {
   readonly logger: IScopedLogger
   /** Dominevo device id for the node container, when the node has been adopted. */
   readonly resolveDeviceId: (nodeId: string) => number | null
-  readonly onReport: (report: MatterAttributeReport) => void
+  readonly onReport: (report: MatterAttributeReport, order: number) => void
   /** Matter events (lock operations, switch presses). Optional: a test may not care. */
   readonly onEvent?: (event: MatterEventReport) => void
   /** See {@link MatterSubscriptionHandlers.onAnswered}. */
-  readonly onAnswered?: (nodeId: string) => void
+  readonly onAnswered?: (nodeId: string, order: number) => void
   /** See {@link MatterSubscriptionHandlers.onRefused}. */
   readonly onRefused?: (path: MatterAttributePath) => void
   /** A node's peer went offline / came back (drives the per-device online flag). */
@@ -129,9 +141,9 @@ export class MatterSubscriptionSupervisor {
   readonly #brokerId: string
   readonly #logger: IScopedLogger
   readonly #resolveDeviceId: (nodeId: string) => number | null
-  readonly #onReport: (report: MatterAttributeReport) => void
+  readonly #onReport: (report: MatterAttributeReport, order: number) => void
   readonly #onEvent: (event: MatterEventReport) => void
-  readonly #onAnswered: (nodeId: string) => void
+  readonly #onAnswered: (nodeId: string, order: number) => void
   readonly #onRefused: (path: MatterAttributePath) => void
   readonly #onPresence: (nodeId: string, online: boolean) => void
   readonly #slots: Map<string, Slot> = new Map()
@@ -365,14 +377,14 @@ export class MatterSubscriptionSupervisor {
 
   #handlers(): MatterSubscriptionHandlers {
     return {
-      onReport: (report) => {
+      onReport: (report, order) => {
         if (report.value === undefined || report.value === null) return
-        this.#onReport(report)
+        this.#onReport(report, order)
       },
       onEvent: (event) => {
         this.#onEvent(event)
       },
-      onAnswered: (nodeId) => this.#onAnswered(nodeId),
+      onAnswered: (nodeId, order) => this.#onAnswered(nodeId, order),
       onRefused: (path) => this.#onRefused(path),
     }
   }

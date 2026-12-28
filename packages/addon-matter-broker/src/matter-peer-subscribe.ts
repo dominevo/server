@@ -17,6 +17,7 @@ import {
   collectAttributeReports,
   collectEventReports,
   materialiseAnswer,
+  nextAnswerOrder,
   type MatterPeerSubscription,
   type MatterSubscribablePeer,
   type MatterSubscriptionHandlers,
@@ -167,9 +168,10 @@ export async function refreshPeer(
   nodeId: string,
   handlers: MatterSubscriptionHandlers,
 ): Promise<void> {
+  const order = nextAnswerOrder()
   const reports = await readAllPeerAttributes(peer, nodeId, handlers.onRefused)
-  for (const report of reports) handlers.onReport(report)
-  handlers.onAnswered?.(nodeId)
+  for (const report of reports) handlers.onReport(report, order)
+  handlers.onAnswered?.(nodeId, order)
 }
 
 function subscriptionFrom(result: unknown): MatterPeerSubscription {
@@ -232,6 +234,7 @@ export function subscribableFromPeer(
         updated: async (update: unknown) => {
           // Asked before anything is awaited: the subscription is established right after.
           const pushed = isEstablished(result)
+          const order = nextAnswerOrder()
           const origin = pushed ? {} : { origin: 'read' as const }
           // The result is a one-shot stream: read it once, split by kind.
           const records = await materialiseAnswer(nodeId, update, handlers.onRefused)
@@ -240,9 +243,9 @@ export function subscribableFromPeer(
           // Events first: a LockOperation says WHO, the LockState it caused follows, so a
           // reader reacting to the state change already finds the operation (planning#1234).
           for (const event of events) handlers.onEvent({ ...event, ...origin })
-          for (const report of reports) handlers.onReport({ ...report, ...origin })
+          for (const report of reports) handlers.onReport({ ...report, ...origin }, order)
           // A stream that broke off has thrown above: here the answer is complete.
-          if (!pushed) handlers.onAnswered?.(nodeId)
+          if (!pushed) handlers.onAnswered?.(nodeId, order)
         },
       }
       result = await Promise.resolve(Reflect.apply(subscribe, interaction, [request]))

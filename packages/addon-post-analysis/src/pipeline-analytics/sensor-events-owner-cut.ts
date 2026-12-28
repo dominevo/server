@@ -15,10 +15,13 @@ import {
 /** `presence` is the only position cap that makes sensor rows. */
 const PRESENCE_KIND: string | undefined = EVENT_KIND_BY_CAP[presenceCapability.name]?.kind
 
-/** The earlier of the two clocks: a change that reached this addon late is as old as it says. */
+/**
+ * The earlier of the two clocks: a change that reached this addon late is as old as it says. One
+ * nobody can date may be the former owner's, so it is older than any change of owner.
+ */
 function writtenAt(row: SensorEvent): number {
   const changedAt = row.value?.['lastChangedAt']
-  return isKnownChangeTime(changedAt) ? Math.min(row.timestamp, changedAt) : row.timestamp
+  return isKnownChangeTime(changedAt) ? Math.min(row.timestamp, changedAt) : 0
 }
 
 /** An owner read that fails fails the query: the date is unknown, not absent. */

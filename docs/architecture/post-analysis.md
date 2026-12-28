@@ -2080,13 +2080,17 @@ silent, and so is a lock or cover word that comes back stamped `1`; a boolean ca
 this process saw at rest still rises.
 
 In the Matter provider what matter.js kept on disk from before the process
-(`origin: 'cache'`) is no reading: it carries the placeholder `0` and is no base
-for a change. After every answer a node COMPLETES (the priming report of a
+(`origin: 'cache'`) is no reading: it is no base for a change, and it is shown,
+with the placeholder `0`, only when no real level is known. Slices are persisted
+whole, so a placeholder is never written over a restored real level: that level
+stays with its time until the node answers, over any number of restarts. After every answer a node COMPLETES (the priming report of a
 subscription, a new one after a lost link, a refresh read) the provider takes the
 current matter.js state as the node's: an answer leaves out every cluster whose
 data version did not change, also one that matter.js stored from an earlier
 answer that broke off. An attribute the node answered with an error keeps its
-value and is not confirmed by it.
+value and is not confirmed, until matter.js holds another value for it. Answers
+and pushes are ordered by when they were asked for or arrived: a slow answer
+never replaces a value pushed after its question.
 
 The Homematic library reads every value at its start, so a change made during a
 restart is found. After a link lost and back it does not update its data points:

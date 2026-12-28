@@ -147,10 +147,15 @@ export class MatterJsController implements MatterController {
   #lastStepPhase: CommissionPhase | null = null
   /** Last emitted report per `node:endpoint:cluster:attribute` (change detection). */
   readonly #lastReports: Map<string, MatterAttributeReport> = new Map()
-  /** Nodes that answered to the end: what matter.js holds of them is theirs. */
-  readonly #answered: Set<string> = new Set()
+  /**
+   * Nodes that answered to the end, with the order of the last such answer: what matter.js holds
+   * of them is theirs, as of that answer.
+   */
+  readonly #answered: Map<string, number> = new Map()
+  /** The order of the answer or push each attribute was last heard in, by report key. */
+  readonly #heard: Map<string, HeardAttribute> = new Map()
   /** Attributes a node last answered with an error or no value, by report key: held, not confirmed. */
-  readonly #refused: Map<string, MatterAttributePath> = new Map()
+  readonly #refused: Map<string, RefusedAttribute> = new Map()
 
   constructor(options: MatterJsControllerOptions, logger: IScopedLogger) {
     this.#options = options
@@ -201,6 +206,7 @@ export class MatterJsController implements MatterController {
     this.#server = null
     this.#lastReports.clear()
     this.#answered.clear()
+    this.#heard.clear()
     this.#refused.clear()
     if (server === null) return
     try {
@@ -720,27 +726,51 @@ export class MatterJsController implements MatterController {
   /** What every request for a node's values delivers to: the subscription and a refresh alike. */
   #answers(): Required<MatterSubscriptionHandlers> {
     return {
-      onReport: (report) => {
-        this.#refused.delete(reportKey(report))
+      onReport: (report, order) => {
+        const key = reportKey(report)
+        const { nodeId, endpointId, clusterId, attributeId } = report
+        if ((this.#heard.get(key)?.order ?? 0) > order) {
+          this.#logger.debug('Matter value dropped: a newer one arrived after it was asked for', {
+            tags: this.#nodeTags(nodeId),
+            meta: { nodeId, endpointId, clusterId, attributeId },
+          })
+          return
+        }
+        this.#heard.set(key, { nodeId, order })
+        this.#refused.delete(key)
         this.#emitIfChanged(report)
       },
       onEvent: (event) => this.#emitEvent(event),
-      onAnswered: (nodeId) => {
-        this.#answered.add(nodeId)
+      onAnswered: (nodeId, order) => {
+        this.#answered.set(nodeId, order)
         this.#emitHeld(nodeId)
       },
       onRefused: (path) => {
-        const deviceId = this.#options.resolveDeviceId?.(path.nodeId) ?? null
-        this.#refused.set(reportKey(path), path)
+        this.#refused.set(reportKey(path), { ...path, held: this.#heldValue(path) })
         this.#logger.debug('Matter attribute answered without a value: the held one stands', {
-          tags: {
-            brokerId: this.#options.brokerId,
-            ...(deviceId === null ? {} : { deviceId }),
-          },
+          tags: this.#nodeTags(path.nodeId),
           meta: { ...path },
         })
       },
     }
+  }
+
+  #nodeTags(nodeId: string): { brokerId: string; deviceId?: number } {
+    const deviceId = this.#options.resolveDeviceId?.(nodeId) ?? null
+    return { brokerId: this.#options.brokerId, ...(deviceId === null ? {} : { deviceId }) }
+  }
+
+  /** What matter.js holds of one attribute now; `undefined` when it holds nothing. */
+  #heldValue(path: MatterAttributePath): unknown {
+    const server = this.#server
+    const view = this.#viewPeer(server === null ? null : this.#rawPeer(server, path.nodeId))
+    if (view === null) return undefined
+    const held = readNodeEndpoints(view.rootEndpoint)
+      .find((ep) => ep.number === path.endpointId)
+      ?.attributes.find(
+        (attr) => attr.clusterId === path.clusterId && attr.attributeId === path.attributeId,
+      )
+    return toTransportSafe(held?.value)
   }
 
   /** Emit what matter.js holds of every peer, where it differs from what was emitted. */
@@ -754,14 +784,17 @@ export class MatterJsController implements MatterController {
   /**
    * Emit the CURRENT matter.js state of one node. After an answer it is the only full account of
    * the node: the answer leaves out what matter.js already stored, also from an answer that broke
-   * off before anything of it was delivered here.
+   * off before anything of it was delivered here. Two kinds of value stay out: one heard in that
+   * answer or after it was asked for (a slow answer stores its older value over a push), and one
+   * the node refused to give, until matter.js holds another than at the refusal.
    */
   #emitHeld(nodeId: string): void {
     const server = this.#server
     const peer = server === null ? null : this.#rawPeer(server, nodeId)
     const view = this.#viewPeer(peer)
     if (view === null) return
-    const origin = this.#answered.has(nodeId) ? 'read' : 'cache'
+    const answered = this.#answered.get(nodeId)
+    const origin = answered === undefined ? 'cache' : 'read'
     for (const ep of readNodeEndpoints(view.rootEndpoint)) {
       for (const attr of ep.attributes) {
         const report: MatterAttributeReport = {
@@ -775,8 +808,12 @@ export class MatterJsController implements MatterController {
         const key = reportKey(report)
         const last = this.#lastReports.get(key)
         const told = last !== undefined && (last.origin !== 'cache' || origin === 'cache')
-        if (this.#refused.has(key) || (told && isDeepStrictEqual(last.value, report.value)))
-          continue
+        if (told && isDeepStrictEqual(last.value, report.value)) continue
+        const heard = this.#heard.get(key)
+        if (heard !== undefined && heard.order >= (answered ?? 0)) continue
+        const refused = this.#refused.get(key)
+        if (refused !== undefined && isDeepStrictEqual(refused.held, report.value)) continue
+        this.#refused.delete(key)
         this.#emitIfChanged(report)
       }
     }
@@ -784,8 +821,10 @@ export class MatterJsController implements MatterController {
 
   /** Release what is held for nodes that left the fabric. */
   #forgetNodesBut(present: ReadonlySet<string>): void {
-    for (const nodeId of this.#answered) if (!present.has(nodeId)) this.#answered.delete(nodeId)
-    for (const held of [this.#lastReports, this.#refused]) {
+    for (const nodeId of this.#answered.keys()) {
+      if (!present.has(nodeId)) this.#answered.delete(nodeId)
+    }
+    for (const held of [this.#lastReports, this.#refused, this.#heard]) {
       for (const [key, path] of held) if (!present.has(path.nodeId)) held.delete(key)
     }
   }
@@ -813,6 +852,16 @@ export class MatterJsController implements MatterController {
 /** True when `value` is iterable. */
 function isIterable(value: unknown): value is Iterable<unknown> {
   return isRecord(value) && typeof Reflect.get(value, Symbol.iterator) === 'function'
+}
+
+interface HeardAttribute {
+  readonly nodeId: string
+  readonly order: number
+}
+
+/** `held`: the value matter.js had at the refusal. Another one later came from the node. */
+interface RefusedAttribute extends MatterAttributePath {
+  readonly held: unknown
 }
 
 /** `node:endpoint:cluster:attribute`. */

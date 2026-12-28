@@ -207,11 +207,37 @@ describe.each(CASES)('the change time of $cap', (c) => {
   ])('a value kept on disk (%s) is no reading and no base for a change', async (kept) => {
     const fx = await endpoint(HOURS_AGO)
     report(c.clusterId, c.attributeId, kept === 'same' ? c.raw : c.otherRaw, 'cache')
-    const before = await statusOf(fx, c.cap)
-    if (stamp === 'lastChangedAt') expect(before[stamp]).toBe(0)
-    else expect(before).toMatchObject({ ...c.slice, [stamp]: HOURS_AGO })
+    expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: HOURS_AGO })
     read(c.raw)
     expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: HOURS_AGO })
+  })
+
+  it('two restarts, the node silent in the first: the last real level and its time are still the base', async () => {
+    const restarted = async (slice: unknown): Promise<DeviceFixture> => {
+      matterNodes.clear()
+      return activeEndpoint({
+        type: DeviceType.Switch,
+        capabilities: [c.cap],
+        deviceTypeIds: c.deviceTypeIds ?? [],
+        restored: { [c.cap]: slice },
+      })
+    }
+    const first = await restarted({ ...c.slice, [stamp]: HOURS_AGO })
+    report(c.clusterId, c.attributeId, c.otherRaw, 'cache')
+    const left = await statusOf(first, c.cap)
+    expect(left).toMatchObject({ ...c.slice, [stamp]: HOURS_AGO })
+
+    const second = await restarted(left)
+    vi.setSystemTime(LATER)
+    read(c.raw)
+    expect(await statusOf(second, c.cap)).toMatchObject({ ...c.slice, [stamp]: HOURS_AGO })
+
+    const third = await restarted(left)
+    read(c.otherRaw)
+    const changed = await statusOf(third, c.cap)
+    expect(changed).not.toMatchObject(c.slice)
+    // Motion's stamp is its last rise: a clear leaves it alone.
+    expect(changed[stamp]).toBe(stamp === 'lastChangedAt' ? LATER : HOURS_AGO)
   })
 
   it('a change pushed right after the read is stamped now, and a repeat keeps it', async () => {
@@ -223,6 +249,47 @@ describe.each(CASES)('the change time of $cap', (c) => {
     live(c.raw)
     read(c.raw)
     expect(await statusOf(fx, c.cap)).toMatchObject({ ...c.slice, [stamp]: NOW })
+  })
+})
+
+describe('the levels a node never reports survive a restart too', () => {
+  it.each([
+    ['cover', { state: 'open', position: 40, tiltPosition: null, lastChangedAt: HOURS_AGO }],
+    ['color', { mode: 'rgb', rgb: { r: 9, g: 8, b: 7 }, lastChangedAt: HOURS_AGO }],
+  ])('%s', async (cap, slice) => {
+    const fx = await activeEndpoint({
+      type: DeviceType.Switch,
+      capabilities: [cap],
+      restored: { [cap]: slice },
+    })
+    expect(await statusOf(fx, cap)).toEqual(slice)
+  })
+
+  it('a placeholder restored from an older run is no level: it is written again', async () => {
+    const fx = await activeEndpoint({
+      type: DeviceType.Lock,
+      capabilities: ['lock-control'],
+      restored: { 'lock-control': { state: 'locked', codeRequired: null, lastChangedAt: 0 } },
+    })
+    expect(await statusOf(fx, 'lock-control')).toMatchObject({
+      state: 'unlocked',
+      lastChangedAt: 0,
+    })
+  })
+
+  it('the PIN requirement of a lock is not kept: it is unknown until the node says it', async () => {
+    const fx = await activeEndpoint({
+      type: DeviceType.Lock,
+      capabilities: ['lock-control'],
+      restored: {
+        'lock-control': { state: 'locked', codeRequired: true, lastChangedAt: HOURS_AGO },
+      },
+    })
+    expect(await statusOf(fx, 'lock-control')).toEqual({
+      state: 'locked',
+      codeRequired: null,
+      lastChangedAt: HOURS_AGO,
+    })
   })
 })
 
@@ -561,13 +628,53 @@ describe('a lock on its controller, over restarts and lost links', () => {
   })
 
   it('a kept value the node answered with an error is not confirmed by the answer after it', async () => {
-    const { controller, at } = await running({
+    const { controller, at, reconnect } = await running({
+      holds: 1,
+      kept: 1,
+      breaks: 'after-refusal',
+    })
+    expect(await at()).toEqual(['locked', 0])
+    await reconnect()
+    expect(await at()).toEqual(['locked', 0])
+    await controller.stop()
+  })
+
+  it('a value newer than the refusal is told, though the answer that carried it broke off', async () => {
+    const { node, controller, at, reconnect } = await running({
       holds: 1,
       kept: 1,
       restored: 'locked',
       breaks: 'after-refusal',
     })
-    expect(await at()).toEqual(['locked', 0])
+    vi.setSystemTime(LATER)
+    node.holds = 2
+    node.breaks = 'after-cluster'
+    await reconnect()
+    await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
+    await controller.stop()
+  })
+
+  it('a slow refresh read never puts back the value a push replaced meanwhile', async () => {
+    const { node, controller, at, reconnect } = await running({ holds: 1, restored: 'locked' })
+    await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
+    const told: unknown[] = []
+    controller.subscribe((r) => told.push(r.value))
+    vi.setSystemTime(LATER)
+    let end = (): void => undefined
+    node.stalls = new Promise((resolve) => {
+      end = () => resolve()
+    })
+    const refreshed = controller.reinterviewNode('1')
+    await vi.waitFor(() => expect(node.stalls).toBeNull())
+    await node.push(2)
+    end()
+    await refreshed
+    expect(told).toEqual([2])
+    expect(sinceLater(await at())).toEqual(['unlocked', LATER])
+    // The answers after it are newer than the push again.
+    node.holds = 1
+    await reconnect()
+    await vi.waitFor(() => expect(told).toEqual([2, 1]))
     await controller.stop()
   })
 

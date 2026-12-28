@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A value read again at a restart or a reconnection keeps its change time: a lock or contact already open for hours is no longer reported as just opened
 - A lock, contact or other sensor that changed while its connection was lost, or while the addon or the hub restarted, is reported when it is back, once
+- After a restart a lock, contact, cover, valve or other sensor shows its last known state until the device answers, and a change made over several restarts is still reported
 
 ## [0.1.24] - 2026-12-28
 

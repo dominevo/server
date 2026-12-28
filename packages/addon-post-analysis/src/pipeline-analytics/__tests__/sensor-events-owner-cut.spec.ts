@@ -87,6 +87,12 @@ describe('getSensorEvents after a change of owner', () => {
     expect(rows.filter((r) => r.sourceDeviceId === DOOR)).toHaveLength(1)
   })
 
+  it('hides a place nobody can date from the new owner, not from an administrator', async () => {
+    await emit(PHONE, 'presence', { state: 'Some house' }, 1)
+    expect(placesOf(await read(ADMIN), PHONE)).toContain('Some house')
+    expect(placesOf(await read(OWNER), PHONE)).toEqual(['New house'])
+  })
+
   it.each([
     ['an administrator', ADMIN],
     ['an addon, which has no caller', undefined],

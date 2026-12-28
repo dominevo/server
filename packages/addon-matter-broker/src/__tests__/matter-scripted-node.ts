@@ -71,6 +71,11 @@ export interface ScriptedNode<V extends number | boolean> {
   readonly established: () => number
   /** The next answer stops here, with the lock's cluster already stored by the library. */
   breaks: 'after-cluster' | 'after-refusal' | null
+  /**
+   * The next answer gives its value, then waits for this before it ends; the library stores the
+   * cluster at that end, over whatever a push stored meanwhile. Taken (`null`) once it waits.
+   */
+  stalls: Promise<void> | null
 }
 
 /** The library's own sustained subscription over a node that is at `start`. */
@@ -91,6 +96,15 @@ export function scriptedNode<V extends number | boolean = number>(
   /** An answer takes a moment: the controller reports the kept values before it. */
   async function* answerOverTheLink(): AsyncGenerator<unknown> {
     await new Promise((resolve) => setTimeout(resolve, 20))
+    const stalled = node.stalls
+    if (stalled !== null) {
+      const value = node.holds
+      yield* attributeValue(of, value)
+      node.stalls = null
+      await stalled
+      store = value
+      return
+    }
     const broken = node.breaks
     node.breaks = null
     if (broken === null) return yield* answer()
@@ -124,6 +138,7 @@ export function scriptedNode<V extends number | boolean = number>(
   const node: ScriptedNode<V> = {
     holds: start,
     breaks: null,
+    stalls: null,
     peer: {
       ...endpoint,
       number: 0,

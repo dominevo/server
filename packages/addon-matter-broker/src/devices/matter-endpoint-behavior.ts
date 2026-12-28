@@ -275,7 +275,6 @@ export class MatterEndpointBehavior {
 
   activate(): void {
     for (const cap of this.caps) {
-      this.stamps.remember(cap)
       this.registerCap(cap)
       this.registeredCaps.add(cap)
     }

@@ -126,13 +126,16 @@ describe('MatterSubscriptionSupervisor', () => {
     const node = peer({
       nodeId: 'n1',
       onSubscribe: (handlers) => {
-        handlers.onReport({
-          nodeId: 'n1',
-          endpointId: 1,
-          clusterId: 0x0101,
-          attributeId: 0,
-          value: 2,
-        })
+        handlers.onReport(
+          {
+            nodeId: 'n1',
+            endpointId: 1,
+            clusterId: 0x0101,
+            attributeId: 0,
+            value: 2,
+          },
+          1,
+        )
       },
     })
     await supervisor.sync([node.peer])
@@ -152,13 +155,16 @@ describe('MatterSubscriptionSupervisor', () => {
     const node = peer({
       nodeId: 'n1',
       onSubscribe: (handlers) => {
-        handlers.onReport({
-          nodeId: 'n1',
-          endpointId: 1,
-          clusterId: 0x0101,
-          attributeId: 0,
-          value: null,
-        })
+        handlers.onReport(
+          {
+            nodeId: 'n1',
+            endpointId: 1,
+            clusterId: 0x0101,
+            attributeId: 0,
+            value: null,
+          },
+          1,
+        )
       },
     })
     await supervisor.sync([node.peer])

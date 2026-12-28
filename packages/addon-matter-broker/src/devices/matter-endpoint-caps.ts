@@ -30,6 +30,7 @@ import {
   type IDeviceRuntimeState,
   type PowerMeterStatus,
 } from '@dominevo/types'
+import { seedLevel } from '../matter-change-stamp.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
 
 /** Cold-start climate-control slice (no readings yet). */
@@ -95,7 +96,7 @@ export class MatterCapRegistrar {
       },
     }
     this.ctx.registerNativeCap(switchCapability, provider)
-    this.runtimeState.setCapState('switch', COLD)
+    seedLevel(this.runtimeState, 'switch', COLD)
   }
 
   registerBrightness(): void {
@@ -115,7 +116,7 @@ export class MatterCapRegistrar {
       },
     }
     this.ctx.registerNativeCap(brightnessCapability, provider)
-    this.runtimeState.setCapState('brightness', COLD)
+    seedLevel(this.runtimeState, 'brightness', COLD)
   }
 
   registerColor(): void {
@@ -139,7 +140,7 @@ export class MatterCapRegistrar {
       },
     }
     this.ctx.registerNativeCap(colorCapability, provider)
-    this.runtimeState.setCapState('color', COLD)
+    seedLevel(this.runtimeState, 'color', COLD)
   }
 
   registerCover(): void {
@@ -193,7 +194,7 @@ export class MatterCapRegistrar {
       },
     }
     this.ctx.registerNativeCap(coverCapability, provider)
-    this.runtimeState.setCapState('cover', COLD)
+    seedLevel(this.runtimeState, 'cover', COLD)
   }
 
   registerClimateControl(): void {
@@ -288,7 +289,7 @@ export class MatterCapRegistrar {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('flood') ?? COLD,
     }
     this.ctx.registerNativeCap(floodCapability, provider)
-    this.runtimeState.setCapState('flood', COLD)
+    seedLevel(this.runtimeState, 'flood', COLD)
   }
 
   registerSmoke(): void {
@@ -297,7 +298,7 @@ export class MatterCapRegistrar {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('smoke') ?? COLD,
     }
     this.ctx.registerNativeCap(smokeCapability, provider)
-    this.runtimeState.setCapState('smoke', COLD)
+    seedLevel(this.runtimeState, 'smoke', COLD)
   }
 
   registerCarbonMonoxide(): void {
@@ -306,7 +307,7 @@ export class MatterCapRegistrar {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('carbon-monoxide') ?? COLD,
     }
     this.ctx.registerNativeCap(carbonMonoxideCapability, provider)
-    this.runtimeState.setCapState('carbon-monoxide', COLD)
+    seedLevel(this.runtimeState, 'carbon-monoxide', COLD)
   }
 
   registerAirQuality(): void {
@@ -352,7 +353,7 @@ export class MatterCapRegistrar {
       },
     }
     this.ctx.registerNativeCap(valveCapability, provider)
-    this.runtimeState.setCapState('valve', COLD)
+    seedLevel(this.runtimeState, 'valve', COLD)
   }
 
   registerContact(): void {
@@ -361,7 +362,7 @@ export class MatterCapRegistrar {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('contact') ?? COLD,
     }
     this.ctx.registerNativeCap(contactCapability, provider)
-    this.runtimeState.setCapState('contact', COLD)
+    seedLevel(this.runtimeState, 'contact', COLD)
   }
 
   registerMotion(): void {
