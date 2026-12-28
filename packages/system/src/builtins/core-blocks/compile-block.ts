@@ -200,8 +200,9 @@ let typesLocation: TypesLocation | undefined
  * revision is recompiled at the next start, never reused.
  *
  * 2: conditions are true, false or not known (D1287).
+ * 3: an automation runs through `runAutomation` (D1305).
  */
-export const BLOCK_COMPILER_REVISION = 2
+export const BLOCK_COMPILER_REVISION = 3
 
 /**
  * What a compiled block depends on besides its own source: the bundling rules and

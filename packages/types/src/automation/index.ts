@@ -11,6 +11,7 @@
 
 export type { GenerateAutomationBlockInput } from './codegen.js'
 export { generateAutomationBlock } from './codegen.js'
+export * from './run/index.js'
 export type {
   ConditionEvaluation,
   ConditionReader,

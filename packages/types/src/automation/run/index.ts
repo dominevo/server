@@ -1,0 +1,8 @@
+export type {
+  AutomationCodeStep,
+  AutomationCodeStepInput,
+  AutomationCodeSteps,
+} from './code-steps.js'
+export type { AutomationClock, AutomationHost } from './host.js'
+export { automationHostOf, systemAutomationClock } from './host.js'
+export { runAutomation } from './run-automation.js'

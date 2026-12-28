@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The load of a node's detection is compared with the same cameras active, no longer with as many; it can be judged on short readings, where lost frames decide
 - AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
 - A dashboard widget can store how it shows its device: simple, control, chart, image or full.
+- The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
 
 ## [0.1.175] - 2026-12-28
 

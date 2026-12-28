@@ -2,7 +2,7 @@
  * What a plain step DOES when it runs — the semantics of probe, http-request,
  * wait-until, set, notify and action, in ONE place. Two consumers call them:
  * the runner of an Action (`buildActionSteps`) and the block an automation
- * compiles to (`emitStepBody` emits a call to the same function), so a step
+ * compiles to (`run/build-steps.ts` calls the same function), so a step
  * kind cannot behave one way in an Action and another in an automation.
  *
  * Pure: everything impure (clock, fetch, a TCP connect, the log) arrives in
