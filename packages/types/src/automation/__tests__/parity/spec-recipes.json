@@ -1,0 +1,3342 @@
+[
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "x.y"
+    },
+    "actions": [
+      {
+        "kind": "probe",
+        "host": "192.0.2.158",
+        "port": 80,
+        "timeoutSeconds": 3
+      },
+      {
+        "kind": "choose",
+        "branches": [
+          {
+            "if": {
+              "kind": "all",
+              "children": []
+            },
+            "steps": [
+              {
+                "kind": "http-request",
+                "method": "GET",
+                "url": "http://192.0.2.158/sysinfo.json",
+                "timeoutSeconds": 5
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-fault-raised",
+      "deviceId": 7,
+      "codes": ["unreachable"]
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 1
+      }
+    ],
+    "runMode": {
+      "mode": "cooldown",
+      "minutes": 60
+    }
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "schedule",
+          "cron": "30 23 * * *"
+        },
+        {
+          "kind": "not",
+          "child": {
+            "kind": "device-is",
+            "deviceId": 1023,
+            "cap": "alarm-panel",
+            "fieldPath": "state",
+            "operator": "eq",
+            "value": "armed-away"
+          }
+        },
+        {
+          "kind": "any",
+          "children": [
+            {
+              "kind": "device-is",
+              "deviceId": 1453,
+              "cap": "cover",
+              "fieldPath": "position",
+              "operator": "gt",
+              "value": 0
+            },
+            {
+              "kind": "expression",
+              "expr": "outdoor < 5",
+              "bindings": {
+                "outdoor": {
+                  "kind": "global",
+                  "sourceStableId": "ha:sensor.outdoor_temperature",
+                  "cap": "numeric-sensor",
+                  "fieldPath": "value"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 1027,
+          "cap": "device-status",
+          "fieldPath": "online",
+          "operator": "eq",
+          "value": true
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [1453]
+        },
+        "actionId": "cover.close"
+      },
+      {
+        "kind": "wait",
+        "seconds": 20
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [1023]
+        },
+        "actionId": "alarm.arm.night"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "lock-control",
+      "fieldPath": "state",
+      "becomes": "unlocked",
+      "principal": {
+        "users": [
+          {
+            "name": "Alice"
+          }
+        ]
+      }
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 1
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "lock-control",
+      "fieldPath": "state",
+      "becomes": "unlocked"
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 1
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "doorbell.on-pressed",
+      "deviceId": 101
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 1023,
+      "cap": "alarm-panel",
+      "fieldPath": "state",
+      "becomes": "armed-away",
+      "edge": true
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "var",
+          "name": "deviceId"
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "manual"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [7]
+        },
+        "actionId": "cover.renamed"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "manual"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [101, 102]
+        },
+        "actionId": "lock.lock",
+        "args": {}
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "manual"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [101]
+        },
+        "actionId": "lock.lock"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "detection",
+      "deviceIds": [7],
+      "subjects": [
+        {
+          "macro": "animal"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "var",
+          "name": "deviceId"
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "detection",
+      "deviceIds": [7],
+      "subjects": [
+        {
+          "macro": "person"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "schedule",
+      "at": {
+        "kind": "clock",
+        "hh": 7,
+        "mm": 30
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "schedule",
+      "at": {
+        "kind": "sun",
+        "event": "sunrise",
+        "offsetMin": 0
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "schedule",
+      "at": {
+        "kind": "sun",
+        "event": "sunrise",
+        "offsetMin": 10
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "schedule",
+      "at": {
+        "kind": "phase",
+        "phase": "night",
+        "offsetMin": 30
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "schedule",
+      "cron": "30 10 * * *"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "message": "Temp {{ states('sensor.x') }}"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "domain",
+          "areaId": "living"
+        },
+        "actionId": "cover.open"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "domain",
+          "areaId": "Attic"
+        },
+        "actionId": "cover.open"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "interval",
+      "minutes": 5
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-fault-raised",
+      "deviceId": 9,
+      "codes": ["unreachable"]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ],
+    "runMode": {
+      "mode": "cooldown",
+      "minutes": 30
+    }
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 10
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 10
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 1
+    }
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 10
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ],
+    "runMode": {
+      "mode": "restart"
+    }
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "wait",
+        "seconds": 10
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ],
+    "runMode": {
+      "mode": "parallel",
+      "max": 2
+    }
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "sensor",
+          "fieldPath": "bowl",
+          "operator": "gte",
+          "value": 5
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "not",
+          "child": {
+            "kind": "device-is",
+            "deviceId": 3,
+            "cap": "sensor",
+            "fieldPath": "bowl",
+            "operator": "gte",
+            "value": 5
+          }
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "cover.close"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "level": 3,
+          "mode": "night",
+          "password": "hunter2"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "set",
+        "vars": {
+          "room": "cam {{vars.deviceId}}",
+          "level": 4
+        }
+      },
+      {
+        "kind": "action",
+        "actionId": "internal:night",
+        "variables": {
+          "zone": "{{vars.room}}",
+          "level": "{{vars.level}}"
+        }
+      },
+      {
+        "kind": "stop",
+        "reason": "done for {{vars.room}}",
+        "outcome": "ok"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "stop",
+        "reason": "no",
+        "outcome": "failed"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "continueOnError": true
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "action",
+        "actionId": "internal:night",
+        "variables": {
+          "zone": "{{vars.deviceId}}",
+          "level": 3
+        }
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "stationary",
+      "deviceIds": [7],
+      "phase": "appeared",
+      "subjects": [
+        {
+          "macro": "vehicle"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "var",
+          "name": "deviceId"
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "stationary",
+      "deviceIds": [7],
+      "zones": ["garage"],
+      "phase": "appeared"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "audio",
+      "deviceId": 7,
+      "labels": ["scream"],
+      "loudDbfs": -20
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "var",
+          "name": "deviceId"
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "audio",
+      "deviceId": 7,
+      "labels": ["scream"],
+      "loudDbfs": -20
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "audio",
+      "deviceId": 7,
+      "loudDbfs": -20
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "stationary-present",
+          "deviceId": 7,
+          "subjects": [
+            {
+              "macro": "vehicle"
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-becomes",
+          "deviceId": 5,
+          "cap": "switch",
+          "fieldPath": "on",
+          "becomes": true
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "operator": "eq",
+          "value": true
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 5,
+      "cap": "switch",
+      "fieldPath": "on",
+      "becomes": true
+    },
+    "actions": [
+      {
+        "kind": "action",
+        "actionId": "internal:night",
+        "variables": {
+          "dev": "{{vars.deviceId}}",
+          "was": "{{vars.from}}",
+          "now": "{{vars.to}}"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "all",
+          "children": [
+            {
+              "kind": "device-becomes",
+              "deviceId": 5,
+              "cap": "switch",
+              "fieldPath": "on",
+              "becomes": true
+            },
+            {
+              "kind": "device-is",
+              "deviceId": 3,
+              "cap": "contact",
+              "fieldPath": "open",
+              "operator": "eq",
+              "value": true
+            }
+          ]
+        },
+        {
+          "kind": "all",
+          "children": [
+            {
+              "kind": "device-becomes",
+              "deviceId": 3,
+              "cap": "contact",
+              "fieldPath": "open",
+              "becomes": true
+            },
+            {
+              "kind": "device-is",
+              "deviceId": 5,
+              "cap": "switch",
+              "fieldPath": "on",
+              "operator": "eq",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-becomes",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "becomes": true
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 5,
+          "cap": "switch",
+          "fieldPath": "on",
+          "operator": "eq",
+          "value": true
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "operator": "eq",
+          "value": true
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 5,
+          "cap": "switch",
+          "fieldPath": "on",
+          "operator": "eq",
+          "value": true
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-is",
+          "deviceId": 5,
+          "cap": "switch",
+          "fieldPath": "on",
+          "operator": "eq",
+          "value": true
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "operator": "eq",
+          "value": true
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-is",
+      "deviceId": 7,
+      "cap": "media-player",
+      "fieldPath": "duration",
+      "operator": "gt",
+      "value": 600
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "not",
+      "child": {
+        "kind": "device-is",
+        "deviceId": 7,
+        "cap": "media-player",
+        "fieldPath": "duration",
+        "operator": "gt",
+        "value": 600
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-is",
+      "deviceId": 7,
+      "cap": "media-player",
+      "fieldPath": "duration",
+      "operator": "gt",
+      "value": 600,
+      "for": {
+        "ms": 600000,
+        "mode": "held"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-is",
+      "deviceId": 7,
+      "cap": "media-player",
+      "fieldPath": "duration",
+      "operator": "ne",
+      "value": 0
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-is",
+      "deviceId": 7,
+      "cap": "media-player",
+      "fieldPath": "duration",
+      "operator": "ne",
+      "value": 0,
+      "for": {
+        "ms": 600000,
+        "mode": "held"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "then"
+        },
+        "if": {
+          "kind": "device-is",
+          "deviceId": 5,
+          "cap": "switch",
+          "fieldPath": "on",
+          "operator": "eq",
+          "value": true
+        },
+        "else": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "else"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "then"
+        },
+        "if": {
+          "kind": "expression",
+          "expr": "outdoor < 5",
+          "bindings": {
+            "outdoor": {
+              "kind": "global",
+              "sourceStableId": "ha:out",
+              "addonId": "ha",
+              "cap": "sensor",
+              "fieldPath": "value"
+            }
+          }
+        },
+        "else": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "else"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "expression",
+          "expr": "outdoor < 5",
+          "bindings": {
+            "outdoor": {
+              "kind": "global",
+              "sourceStableId": "ha:out",
+              "addonId": "ha",
+              "cap": "sensor",
+              "fieldPath": "value"
+            }
+          }
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 5,
+      "cap": "switch",
+      "fieldPath": "on",
+      "forMs": 10000
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 5,
+      "cap": "switch",
+      "fieldPath": "on",
+      "becomes": true,
+      "edge": true,
+      "forMs": 10000
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 5,
+      "cap": "switch",
+      "fieldPath": "on",
+      "becomes": true,
+      "forMs": 10000
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 5,
+      "cap": "switch",
+      "fieldPath": "on",
+      "becomes": true
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 5,
+      "cap": "switch",
+      "fieldPath": "on",
+      "becomes": true,
+      "forMs": 3000
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "for": {
+        "ms": 30000,
+        "mode": "stable",
+        "tolerance": 0.5
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "gt",
+      "value": 3000,
+      "for": {
+        "ms": 300000,
+        "mode": "held"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "gt",
+      "value": 3000,
+      "for": {
+        "ms": 10000,
+        "mode": "held"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "gt",
+      "value": 3000
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "between",
+      "value": [18, 24]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "outside",
+      "value": [18, 24]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "gt",
+      "value": 3000,
+      "for": {
+        "ms": 30000,
+        "mode": "held"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "becomes": 5,
+      "edge": true,
+      "forMs": 4000
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-is",
+      "deviceId": 9,
+      "cap": "meter",
+      "fieldPath": "power",
+      "operator": "gt",
+      "value": 3000,
+      "for": {
+        "ms": 300000,
+        "mode": "held"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "if": {
+          "kind": "device-is",
+          "deviceId": 9,
+          "cap": "meter",
+          "fieldPath": "power",
+          "operator": "gt",
+          "value": 3000,
+          "for": {
+            "ms": 60000,
+            "mode": "held"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "between": {
+        "from": {
+          "kind": "clock",
+          "hh": 22,
+          "mm": 0
+        },
+        "to": {
+          "kind": "clock",
+          "hh": 6,
+          "mm": 0
+        }
+      },
+      "kind": "time-is"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "between": {
+        "from": {
+          "kind": "sun",
+          "event": "sunset",
+          "offsetMin": 0
+        },
+        "to": {
+          "kind": "clock",
+          "hh": 6,
+          "mm": 0
+        }
+      },
+      "kind": "time-is"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "wait-until",
+        "when": {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "operator": "eq",
+          "value": false
+        },
+        "timeoutS": 120,
+        "onTimeout": "stop"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "wait-until",
+        "when": {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "operator": "eq",
+          "value": false
+        },
+        "timeoutS": 120,
+        "onTimeout": "continue"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "wait-until",
+        "when": {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "contact",
+          "fieldPath": "open",
+          "operator": "eq",
+          "value": false
+        },
+        "timeoutS": 120,
+        "onTimeout": "stop"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ],
+    "runMode": {
+      "mode": "restart"
+    }
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "parallel",
+        "steps": [
+          {
+            "kind": "wait",
+            "seconds": 5
+          },
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "together"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "parallel",
+        "steps": [
+          {
+            "kind": "wait",
+            "seconds": 3000
+          },
+          {
+            "kind": "wait",
+            "seconds": 10
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ],
+    "runMode": {
+      "mode": "restart"
+    }
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "count",
+          "count": 3
+        },
+        "steps": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "beep"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "while",
+          "when": {
+            "kind": "device-is",
+            "deviceId": 3,
+            "cap": "contact",
+            "fieldPath": "open",
+            "operator": "eq",
+            "value": true
+          },
+          "maxIterations": 10,
+          "waitS": 60
+        },
+        "steps": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "door is open"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "until",
+          "when": {
+            "kind": "device-is",
+            "deviceId": 3,
+            "cap": "contact",
+            "fieldPath": "open",
+            "operator": "eq",
+            "value": true
+          },
+          "maxIterations": 3
+        },
+        "steps": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "knock"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "forEach",
+          "target": {
+            "kind": "devices",
+            "ids": [11, 12]
+          }
+        },
+        "steps": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "device {{vars.item}}"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "forEach",
+          "target": {
+            "kind": "devices",
+            "ids": [11, 12]
+          }
+        },
+        "steps": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "var",
+              "name": "item"
+            },
+            "actionId": "button.press"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "while",
+          "when": {
+            "kind": "device-is",
+            "deviceId": 3,
+            "cap": "contact",
+            "fieldPath": "open",
+            "operator": "eq",
+            "value": true
+          },
+          "maxIterations": 10,
+          "waitS": 3000
+        },
+        "steps": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "door is open"
+            }
+          }
+        ]
+      }
+    ],
+    "runMode": {
+      "mode": "restart"
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-event",
+          "id": "motion",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "device-event",
+          "id": "press",
+          "category": "button.pressed"
+        },
+        {
+          "kind": "manual"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "choose",
+        "branches": [
+          {
+            "if": {
+              "kind": "triggered-by",
+              "leafIds": ["motion"]
+            },
+            "steps": [
+              {
+                "kind": "set",
+                "vars": {
+                  "why": "motion"
+                }
+              },
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "saw {{vars.why}}"
+                }
+              }
+            ]
+          },
+          {
+            "if": {
+              "kind": "triggered-by",
+              "leafIds": ["press"]
+            },
+            "steps": [
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "pressed"
+                }
+              }
+            ]
+          }
+        ],
+        "else": [
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "neither"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "id": "press",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "choose",
+        "branches": [
+          {
+            "if": {
+              "kind": "triggered-by",
+              "leafIds": ["press"]
+            },
+            "steps": [
+              {
+                "kind": "stop",
+                "reason": "pressed",
+                "outcome": "ok"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-event",
+          "id": "motion",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "device-event",
+          "id": "press",
+          "category": "button.pressed"
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "on-motion"
+        },
+        "if": {
+          "kind": "triggered-by",
+          "leafIds": ["motion"]
+        }
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "on-press"
+        },
+        "if": {
+          "kind": "triggered-by",
+          "leafIds": ["press"]
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "count",
+          "count": 2
+        },
+        "steps": [
+          {
+            "kind": "choose",
+            "branches": [
+              {
+                "if": {
+                  "kind": "device-is",
+                  "deviceId": 3,
+                  "cap": "contact",
+                  "fieldPath": "open",
+                  "operator": "eq",
+                  "value": true
+                },
+                "steps": [
+                  {
+                    "kind": "command",
+                    "target": {
+                      "kind": "devices",
+                      "ids": [616]
+                    },
+                    "actionId": "button.press",
+                    "args": {
+                      "label": "open"
+                    }
+                  }
+                ]
+              }
+            ],
+            "else": [
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "closed"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "choose",
+        "branches": [
+          {
+            "if": {
+              "kind": "device-is",
+              "deviceId": 3,
+              "cap": "contact",
+              "fieldPath": "open",
+              "operator": "eq",
+              "value": true
+            },
+            "steps": [
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "never"
+                }
+              }
+            ]
+          }
+        ],
+        "else": [
+          {
+            "kind": "repeat",
+            "loop": {
+              "by": "count",
+              "count": 3
+            },
+            "steps": [
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "round"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "count",
+          "count": 1
+        },
+        "steps": [
+          {
+            "kind": "wait-until",
+            "when": {
+              "kind": "device-is",
+              "deviceId": 3,
+              "cap": "contact",
+              "fieldPath": "open",
+              "operator": "eq",
+              "value": false
+            },
+            "timeoutS": 120,
+            "onTimeout": "stop"
+          },
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "closed"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "forEach",
+          "target": {
+            "kind": "devices",
+            "ids": [11, 12]
+          }
+        },
+        "steps": [
+          {
+            "kind": "repeat",
+            "loop": {
+              "by": "forEach",
+              "target": {
+                "kind": "devices",
+                "ids": [21, 22]
+              }
+            },
+            "steps": [
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "in {{vars.item}}"
+                }
+              }
+            ]
+          },
+          {
+            "kind": "command",
+            "target": {
+              "kind": "devices",
+              "ids": [616]
+            },
+            "actionId": "button.press",
+            "args": {
+              "label": "out {{vars.item}}"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "args": {
+          "label": "after {{vars.item}}"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "button.pressed"
+    },
+    "actions": [
+      {
+        "kind": "repeat",
+        "loop": {
+          "by": "count",
+          "count": 2
+        },
+        "steps": [
+          {
+            "kind": "parallel",
+            "steps": [
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "a"
+                }
+              },
+              {
+                "kind": "command",
+                "target": {
+                  "kind": "devices",
+                  "ids": [616]
+                },
+                "actionId": "button.press",
+                "args": {
+                  "label": "b"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-fired",
+      "deviceId": 40,
+      "sourceIds": ["3"],
+      "kinds": ["long-press"]
+    },
+    "actions": [
+      {
+        "kind": "action",
+        "actionId": "notify",
+        "variables": {
+          "text": "button {{vars.sourceId}} {{vars.eventKind}} ch {{vars.data.channel}}"
+        }
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "notify",
+        "targetId": "zentik-admin",
+        "title": "bridge {{vars.deviceId}}",
+        "body": "the bridge is down"
+      },
+      {
+        "kind": "wait",
+        "seconds": 1
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "notify",
+        "targetId": "zentik-admin",
+        "body": "fault still active",
+        "buttons": [
+          {
+            "label": "Riavvia VM CCU",
+            "deviceId": 5856,
+            "actionId": "workload.restart"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "notify",
+        "enabled": false,
+        "targetId": "zentik-admin",
+        "title": "bridge {{vars.deviceId}}",
+        "body": "the bridge is down"
+      },
+      {
+        "kind": "wait",
+        "seconds": 1
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "probe",
+        "host": "127.0.0.1",
+        "port": 51212,
+        "timeoutSeconds": 2,
+        "saveAs": "ccu"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "probe",
+        "host": "127.0.0.1",
+        "port": 51214,
+        "timeoutSeconds": 2,
+        "continueOnError": true
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "http-request",
+        "method": "POST",
+        "url": "http://127.0.0.1:51211/sysinfo.json?d={{vars.deviceId}}",
+        "headers": {
+          "Authorization": "Bearer TOPSECRET"
+        },
+        "body": "payload-{{vars.deviceId}}",
+        "timeoutSeconds": 3,
+        "expect": {
+          "on": "json",
+          "fieldPath": "sysInfo.rawUartRemoteAddress",
+          "operator": "ne",
+          "value": ""
+        },
+        "saveAs": "sys"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "http-request",
+        "method": "GET",
+        "url": "http://127.0.0.1:51211/sysinfo.json?token=QSECRET&d=1",
+        "timeoutSeconds": 3
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "http-request",
+        "method": "GET",
+        "url": "http://svc:PASSWD99@127.0.0.1:51211/sysinfo.json",
+        "timeoutSeconds": 3,
+        "continueOnError": true
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "http-request",
+        "method": "GET",
+        "url": "http://127.0.0.1:51211/sysinfo.json",
+        "timeoutSeconds": 2,
+        "expect": {
+          "on": "json",
+          "fieldPath": "sysInfo.rawUartRemoteAddress",
+          "operator": "ne",
+          "value": ""
+        },
+        "retryUntilSeconds": 1
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-fired",
+          "deviceId": 5656,
+          "eventIds": ["PRESS_SHORT"],
+          "sourceIds": ["1", "2"],
+          "match": [
+            {
+              "path": "channel",
+              "equals": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [5767]
+        },
+        "actionId": "switch.toggle"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-fired",
+          "deviceId": 5656,
+          "eventIds": ["PRESS_SHORT"],
+          "sourceIds": ["1", "2"],
+          "match": [
+            {
+              "path": "channel",
+              "equals": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [5767]
+        },
+        "actionId": "switch.on"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-fired",
+          "deviceId": 5656,
+          "eventIds": ["PRESS_SHORT"],
+          "sourceIds": ["1", "2"],
+          "match": [
+            {
+              "path": "channel",
+              "equals": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [5767]
+        },
+        "actionId": "switch.off"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-fired",
+          "deviceId": 5656,
+          "eventIds": ["PRESS_SHORT"],
+          "sourceIds": ["1", "2"],
+          "match": [
+            {
+              "path": "channel",
+              "equals": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [5767]
+        },
+        "actionId": "button.press"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-fired",
+          "deviceId": 5656,
+          "eventIds": ["PRESS_SHORT"],
+          "sourceIds": ["1", "2"],
+          "match": [
+            {
+              "path": "channel",
+              "equals": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [5767]
+        },
+        "actionId": "fan.oscillateOn"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed",
+          "deviceId": 77
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [5767]
+        },
+        "actionId": "switch.on"
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [30]
+        },
+        "actionId": "switch.on",
+        "onFor": {
+          "seconds": 300
+        }
+      }
+    ],
+    "runMode": {
+      "mode": "queued",
+      "max": 5
+    }
+  },
+  {
+    "when": {
+      "kind": "any",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "sensor",
+          "fieldPath": "bowl",
+          "operator": "gte",
+          "value": 5
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "any",
+          "children": [
+            {
+              "kind": "device-event",
+              "category": "motion.on-motion-changed"
+            },
+            {
+              "kind": "interval",
+              "minutes": 5
+            }
+          ]
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "sensor",
+          "fieldPath": "bowl",
+          "operator": "gte",
+          "value": 5
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "kind": "device-is",
+          "deviceId": 3,
+          "cap": "sensor",
+          "fieldPath": "bowl",
+          "operator": "gte",
+          "value": 5
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      },
+      {
+        "kind": "wait",
+        "seconds": 30
+      }
+    ]
+  },
+  {
+    "when": {
+      "operator": "gte",
+      "value": 60,
+      "kind": "service-is",
+      "ref": {
+        "service": "weather",
+        "item": "home",
+        "value": "rain.chance"
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "not",
+      "child": {
+        "operator": "gte",
+        "value": 60,
+        "kind": "service-is",
+        "ref": {
+          "service": "weather",
+          "item": "home",
+          "value": "rain.chance"
+        }
+      }
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "all",
+      "children": [
+        {
+          "kind": "device-event",
+          "category": "motion.on-motion-changed"
+        },
+        {
+          "operator": "gte",
+          "value": 60,
+          "kind": "service-is",
+          "ref": {
+            "service": "weather",
+            "item": "home",
+            "value": "rain.chance"
+          }
+        }
+      ]
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "if": {
+          "kind": "not",
+          "child": {
+            "operator": "gte",
+            "value": 60,
+            "kind": "service-is",
+            "ref": {
+              "service": "weather",
+              "item": "home",
+              "value": "rain.chance"
+            }
+          }
+        }
+      },
+      {
+        "kind": "wait-until",
+        "when": {
+          "operator": "gte",
+          "value": 60,
+          "kind": "service-is",
+          "ref": {
+            "service": "weather",
+            "item": "home",
+            "value": "rain.chance"
+          }
+        },
+        "timeoutS": 600,
+        "onTimeout": "stop"
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-event",
+      "category": "motion.on-motion-changed"
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press",
+        "if": {
+          "operator": "gte",
+          "value": 60,
+          "kind": "service-is",
+          "ref": {
+            "service": "weather",
+            "item": "home",
+            "value": "rain.chance"
+          }
+        }
+      },
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [616]
+        },
+        "actionId": "button.press"
+      }
+    ]
+  },
+  {
+    "when": {
+      "kind": "device-becomes",
+      "deviceId": 7,
+      "cap": "motion",
+      "fieldPath": "detected",
+      "becomes": true
+    },
+    "actions": [
+      {
+        "kind": "command",
+        "target": {
+          "kind": "devices",
+          "ids": [3]
+        },
+        "actionId": "switch.on"
+      },
+      {
+        "kind": "wait",
+        "seconds": 300
+      }
+    ],
+    "template": {
+      "templateId": "t1",
+      "values": {
+        "sensor": 7,
+        "lights": [3]
+      }
+    }
+  }
+]
