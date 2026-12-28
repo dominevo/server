@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- While detection is slower than normal, a live conversion that starts now begins reduced within seconds instead of after half a minute; it used to miss short slow stretches
+
 ## [0.1.43] - 2026-12-27
 
 ### Added

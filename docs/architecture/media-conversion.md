@@ -58,7 +58,8 @@ conversions start again. A sleeping stream that is asked for meanwhile stays asl
 before changes nothing; five minutes of them end a hold. Nothing is read while conversion is switched
 off and no film is open. Without detection on the node, or with a pipeline too old to count, there is no guard.
 The judging is `DetectionLoadWatch` (`packages/types/src/pipeline/detection-load.ts`), shared with the brake of the
-[live conversions](data-planes.md) (D1293), which starts them reduced and refuses nobody.
+[live conversions](data-planes.md) (D1293), which starts them reduced and refuses nobody. That one reads
+every two seconds (D1309).
 
 ## Reading the logs
 

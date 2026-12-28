@@ -601,6 +601,8 @@ export class EgressTranscodeManager {
   private readonly jpegStarting = new Map<string, number>()
   /** LL-HLS remuxes being STARTED, key -> device: counted by the node budget before they are entries. */
   private readonly hlsStarting = new Map<string, number>()
+  /** Live conversions being STARTED: decoding takes the machine's time before the first packet is out. */
+  private readonly liveStarting = new Set<string>()
   private readonly releaseGraceMs: number
 
   /** Live egress transcodes (ffmpeg children), for the `[broker-mem]` probe. */
@@ -611,11 +613,13 @@ export class EgressTranscodeManager {
   /**
    * Children that encode a picture published on this node, as every live view asks for. Not the others:
    * a JPEG picture, a recording for another platform and a dialled export may run for ever.
+   * One that starts counts too, and for that moment also one that turns out to copy the picture.
    */
   liveConversionCount(): number {
-    return [...this.entries.values()].filter(
+    const running = [...this.entries.values()].filter(
       ({ handle }) => handle.transcoded && handle.camStreamId !== null,
-    ).length
+    )
+    return running.length + [...this.liveStarting].filter((key) => !this.entries.has(key)).length
   }
 
   /** What an {@link acquire} of `raw` would find. */
@@ -981,7 +985,15 @@ export class EgressTranscodeManager {
     const inflight = this.pending.get(key)
     if (inflight) return inflight
 
-    return this.entryForStart(key, () => this.startChild(key, request, delivery))
+    return this.entryForStart(key, async () => {
+      if (request.publishLocally === true && delivery.transport !== 'fragments')
+        this.liveStarting.add(key)
+      try {
+        return await this.startChild(key, request, delivery)
+      } finally {
+        this.liveStarting.delete(key)
+      }
+    })
   }
 
   /** The single-flight half of {@link entryFor}, shared by every transport. */

@@ -47,11 +47,12 @@ lower stream that fits, else 360 lines at 400 kbit/s. The full one follows by it
 socket says `conversion-failed` with the 360 lines, which stay until the stream is closed. Nobody is
 refused. A camera of 360 lines or fewer is not reduced: there is no smaller picture. What runs, who
 joins it, and the exports to voice assistants and to HomeKit are not touched.
-The signal and the thresholds are those of D1282, judged by the same code
-(`DetectionLoadWatch`): on after three readings over 1.5 times the normal, off after three at 1.2 or
-less. Two minutes of readings that are not slow also end it: between 1.2 and 1.5 times the normal the
-conversions that run are what one expects to see, and the normal is not learned while they do. So do
-five minutes without a judgement. A node without detection has no brake.
+The signal is that of D1282, judged by the same code (`DetectionLoadWatch`). How often it is read, and what
+turns the brake on and off, is
+[D1309](./adr-1309-the-brake-of-live-conversions-reads-detection-every-two-seconds-and-lets-go-slowly.md):
+with the ten seconds of the films it never acted. Two minutes that are not slow also end it: between 1.2
+and 1.5 times the normal the conversions that run are what one expects to see, and the normal is not
+learned while they do. A node without detection has no brake.
 
 **A conversion's broker keeps its current GOP,** although it has no pre-buffer: who joins over the
 socket starts at its keyframe (D1281) and does not wait for the next one. A WebRTC view that joins
@@ -72,9 +73,9 @@ Rejected:
 
 ## Consequences
 
-- Detection can be slow for half a minute before a new conversion starts reduced.
-- Films and live conversions react to the same readings. No order between them is enforced: three
-  readings hold back both, three more stop the newest film.
+- Detection can be slow for some seconds before a new conversion starts reduced (D1309).
+- Films and live conversions react to the same counters, the live ones sooner (D1309). No order between
+  them is enforced.
 - The normal is learned when no live conversion ran for a minute. A live conversion is one whose
   pictures are published on the node, as every view asks for. Films, JPEG pictures and
   recordings for other platforms are not: they may run for ever, and are part of the normal.

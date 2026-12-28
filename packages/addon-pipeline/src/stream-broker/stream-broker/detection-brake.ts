@@ -3,19 +3,23 @@ import {
   type CameraLoad,
   DETECTION_BLIND_MS,
   DETECTION_IN_A_ROW,
-  DETECTION_READ_EVERY_MS,
-  DETECTION_ROW_GAP_MS,
   DetectionLoadWatch,
-  type LoadJudgement,
+  type LoadReading,
 } from '@dominevo/types/node'
 
 /**
- * Not slow for this many readings in a row, two minutes: it is over, though not back to normal. This is
- * the release while conversions run, when the normal is not learned, and it needs readings under 1.5
- * times the normal. Detection that stays slower than that ends the brake only once no conversion has
- * run for a minute: what it does then is learned as its normal.
+ * How often it looks. The slow stretches that were measured last half a minute, and three readings in a
+ * row turn it on: six seconds when the cameras give enough frames.
  */
-export const NOT_SLOW_IN_A_ROW = 12
+export const BRAKE_READ_EVERY_MS = 2_000
+/** Nothing could be judged for so long: how detection does is not known, and that is no reason to brake. */
+export const BRAKE_BLIND_MS = 30_000
+/**
+ * What turned it on did not come back for so long: it is over, though not back to normal. This is the
+ * release while conversions run, when the normal is not learned. Detection that stays slower than that ends
+ * the brake only once no conversion has run for a minute: what it does then is learned as its normal.
+ */
+export const BRAKE_NOT_SLOW_MS = 120_000
 
 export interface DetectionBrakeDeps {
   /** The cameras whose detection runs on this node; it throws when that cannot be read. */
@@ -39,8 +43,9 @@ export class DetectionBrake {
   private held = false
   private slow = 0
   private calm = 0
-  private notSlow = 0
-  private lastJudgedAt: number | null = null
+  /** When there were last enough slow readings in a row to turn it on. */
+  private lastSlowAt = 0
+  private lastJudgedAt = 0
   /** Since when there is nothing to compare with, and whether that was said. */
   private noNormalSince: number | null = null
   private saidNoNormal = false
@@ -59,7 +64,7 @@ export class DetectionBrake {
 
   start(): void {
     if (this.stopped || this.timer !== null) return
-    this.timer = setInterval(() => void this.look(), DETECTION_READ_EVERY_MS)
+    this.timer = setInterval(() => void this.look(), BRAKE_READ_EVERY_MS)
     this.timer.unref()
     void this.look()
   }
@@ -93,44 +98,59 @@ export class DetectionBrake {
     if (this.reading) return
     this.reading = true
     try {
-      const { judgement, noNormal, running, at } = await this.watch.look()
-      if (judgement !== null) this.follow(judgement, running, at)
-      else if (this.held && at - (this.lastJudgedAt ?? at) >= DETECTION_BLIND_MS)
-        this.release({ why: 'nothing about the detection could be judged for minutes' })
-      if (noNormal) this.sayNoNormal(running, at)
+      const reading = await this.watch.look()
+      if (this.stopped) return
+      this.follow(reading)
+      if (reading.noNormal) this.sayNoNormal(reading)
     } finally {
       this.reading = false
     }
   }
 
-  private follow({ verdict, detail }: LoadJudgement, running: number, at: number): void {
-    if (this.lastJudgedAt !== null && at - this.lastJudgedAt > DETECTION_ROW_GAP_MS) {
+  /** On by short readings, off by long ones and by the clock: no single answer that is lost keeps it on. */
+  private follow({ judgement, longer, running, at }: LoadReading): void {
+    if (at - this.lastJudgedAt >= BRAKE_BLIND_MS) {
       this.slow = 0
       this.calm = 0
-      this.notSlow = 0
+      if (this.held && judgement === null && longer === null) {
+        this.release({ why: 'nothing about the detection can be judged', running })
+        return
+      }
     }
-    this.lastJudgedAt = at
-    this.noNormalSince = null
-    this.saidNoNormal = false
-    this.calm = verdict === 'calm' ? this.calm + 1 : 0
-    const slow = verdict === 'slow' || verdict === 'silent'
-    this.slow = slow ? this.slow + 1 : 0
-    this.notSlow = slow ? 0 : this.notSlow + 1
-    if (!this.held && this.slow >= DETECTION_IN_A_ROW) {
-      this.held = true
-      this.deps.logger.warn('live conversions start reduced: detection is slower than normal', {
-        meta: { ...detail, running },
-      })
-    } else if (
-      this.held &&
-      (this.calm >= DETECTION_IN_A_ROW || this.notSlow >= NOT_SLOW_IN_A_ROW)
-    ) {
-      this.release({ ...detail, running })
+    if (judgement !== null || longer !== null) {
+      this.lastJudgedAt = at
+      this.noNormalSince = null
+      this.saidNoNormal = false
     }
+    if (judgement !== null) {
+      const { verdict, detail } = judgement
+      const slow = verdict === 'slow' || verdict === 'strained' || verdict === 'silent'
+      this.slow = slow ? this.slow + 1 : 0
+      if (this.slow >= DETECTION_IN_A_ROW) {
+        this.lastSlowAt = at
+        this.calm = 0
+        if (!this.held) {
+          this.held = true
+          this.deps.logger.warn('live conversions start reduced: detection is slower than normal', {
+            meta: { ...detail, running },
+          })
+        }
+      }
+    }
+    if (longer !== null) this.calm = longer.verdict === 'calm' ? this.calm + 1 : 0
+    if (!this.held) return
+    if (this.calm >= DETECTION_IN_A_ROW) this.release({ ...longer?.detail, running })
+    else if (at - this.lastSlowAt >= BRAKE_NOT_SLOW_MS)
+      this.release({ why: 'not slow any more, though not back to normal', running })
   }
 
   /** A brake that cannot work must not look like one that has nothing to do. */
-  private sayNoNormal(running: number, at: number): void {
+  private sayNoNormal({ running, at }: LoadReading): void {
+    if (running === 0) {
+      // It is being learned.
+      this.noNormalSince = null
+      return
+    }
     this.noNormalSince ??= at
     if (this.saidNoNormal || at - this.noNormalSince < DETECTION_BLIND_MS) return
     this.saidNoNormal = true
@@ -142,6 +162,8 @@ export class DetectionBrake {
 
   private release(detail: Readonly<Record<string, unknown>>): void {
     this.held = false
+    this.slow = 0
+    this.calm = 0
     this.deps.logger.info('live conversions start in full again', { meta: detail })
     this.tell(true)
   }

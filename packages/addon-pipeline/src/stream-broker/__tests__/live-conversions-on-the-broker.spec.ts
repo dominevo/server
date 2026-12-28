@@ -4,16 +4,16 @@
  * Only ffmpeg, the RTSP server and the API of the hub are stand-ins.
  */
 import type { AddonApi, CamStreamDescriptor, EncodedPacket } from '@dominevo/types'
-import { DETECTION_IN_A_ROW, DETECTION_READ_EVERY_MS } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { linesOf } from '../media-session/__tests__/fixtures/session-rig.js'
 import { stringOf } from '../media-socket/__tests__/fixtures/fake-sources.js'
 import { convertedPictures, viewRequestsOf } from '../media-socket/converted-pictures.js'
 import { createLiveOpener } from '../media-socket/live-opener.js'
+import { BRAKE_READ_EVERY_MS } from '../stream-broker/detection-brake.js'
 import type { EgressChild, EgressChildSpec } from '../stream-broker/egress-transcode-manager.js'
 import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
 import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
 import { buildTranscodeEgressRequest } from '../webrtc/transcode-egress-leg.js'
-import { linesOf } from '../media-session/__tests__/fixtures/session-rig.js'
 import { cameraPictures, RecordingConsumer, specLogger, UNSTATED } from './fixtures/gop-stream.js'
 
 const DEVICE = 7
@@ -181,16 +181,20 @@ describe('live conversions on the broker', () => {
   })
 
   describe('while detection is slow', () => {
-    const readings = (count: number) => vi.advanceTimersByTimeAsync(count * DETECTION_READ_EVERY_MS)
+    /** Readings: enough to know what is normal, to be slow, and to be calm again. */
+    const QUIET = 6
+    const SLOW = 4
+    const CALM = 20
+    const readings = (count: number) => vi.advanceTimersByTimeAsync(count * BRAKE_READ_EVERY_MS)
 
     it('holds what would start, not what runs, and lets the full one come afterwards', async () => {
       // Whoever gets the conversions gets them with a brake that watches.
       conversions()
-      await readings(3)
+      await readings(QUIET)
       await conversions().open(socketRequests().small)
       expect(conversions().startsReduced(socketRequests().full)).toBe(false)
       detection.ms = 90
-      await readings(DETECTION_IN_A_ROW + 1)
+      await readings(SLOW)
       expect(conversions().startsReduced(socketRequests().small)).toBe(false)
       expect(conversions().isRunning(socketRequests().small)).toBe(true)
       expect(conversions().startsReduced(socketRequests().full)).toBe(true)
@@ -202,7 +206,7 @@ describe('live conversions on the broker', () => {
       await readings(1)
       expect(full).toBeNull()
       detection.ms = 50
-      await readings(DETECTION_IN_A_ROW + 1)
+      await readings(CALM)
       expect(full).toBe(true)
       expect(conversions().startsReduced(socketRequests().full)).toBe(false)
     })
@@ -219,10 +223,10 @@ describe('live conversions on the broker', () => {
 
     it('one that is starting is joined; one line for each start that is reduced', async () => {
       conversions()
-      await readings(3)
+      await readings(QUIET)
       await conversions().open(socketRequests().small)
       detection.ms = 90
-      await readings(DETECTION_IN_A_ROW + 1)
+      await readings(SLOW)
       expect(conversions().startsReduced(socketRequests().full)).toBe(true)
       let begins = (): void => {}
       begun = new Promise((resolve) => (begins = resolve))
@@ -240,10 +244,10 @@ describe('live conversions on the broker', () => {
 
     it('the end of the broker ends the wait, and detection is not read any more', async () => {
       conversions()
-      await readings(3)
+      await readings(QUIET)
       await conversions().open(socketRequests().small)
       detection.ms = 90
-      await readings(DETECTION_IN_A_ROW + 1)
+      await readings(SLOW)
       const waits = conversions().untilFull(new AbortController().signal)
       const ended = manager.destroyAll()
       await vi.advanceTimersByTimeAsync(RELEASED_MS)

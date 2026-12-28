@@ -928,6 +928,8 @@ describe('EgressTranscodeManager — the push child', () => {
     const acquire = h.manager.acquire(request({ publishLocally: true }))
     await vi.waitFor(() => expect(h.readers).toHaveLength(1))
     expect(h.manager.stateOf(request({ publishLocally: true }))).toBe('starting')
+    // It decodes already: what detection does meanwhile is not its normal.
+    expect(h.manager.liveConversionCount()).toBe(1)
     h.readers[0]!.callbacks.onEncodedPacket(PACKET)
     const { pipelineKey } = await acquire
     expect(h.manager.stateOf(request({ publishLocally: true }))).toBe('running')
