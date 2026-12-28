@@ -65,7 +65,7 @@ import {
   type TriggerDialogInitial,
   type TriggerDialogResult,
 } from './TriggerDialog'
-import { endlessLoopOf, followEachOther } from './link-loops'
+import { canCloseCircle, endlessLoopOf, followEachOther } from './link-loops'
 import { STATE_CAPS, stateOriginText } from './state-origin-model'
 import {
   EMPTY_DRAFT,
@@ -307,7 +307,9 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
           ? null
           : addedParams(fresh, result)
         : editedParams(opened, edited.deviceId, rowSourceKindOf(edited.filter), result)
-    if (params === null) return { kind: 'apart' }
+    if (params === null || !canCloseCircle(params)) return { kind: 'apart' }
+    // the page reads its own links apart; a circle may close through a link of another device
+    if (all.status !== 'success') return { kind: 'unchecked', failed: all.status === 'error' }
     const others = working.flatMap((instance) => {
       const other =
         instance.blockId === edited?.blockId ? null : linkedTriggerActionParamsOf(instance.values)

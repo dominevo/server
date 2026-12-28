@@ -150,17 +150,24 @@ export function endlessLoopOf(
   return [...new Set(circle.map(deviceOf))]
 }
 
-/** Whether the commanded device of `link` also commands one of its sources by its own state. */
+/** Whether `link` can be part of a circle: a state starts it, and it changes one. */
+export function canCloseCircle(link: LinkedTriggerActionParams): boolean {
+  return link.sources.flatMap(sourceNode).length > 0 && causedBy(link).may.size > 0
+}
+
+/** Whether a change of one of these states, whichever way, can come from what `link` commands. */
+function changes(
+  link: LinkedTriggerActionParams,
+  sources: readonly LinkedTriggerSource[],
+): boolean {
+  const { may } = causedBy(link)
+  return sources.flatMap(sourceNode).some((state) => may.has(state) || may.has(oppositeOf(state)))
+}
+
+/** Whether `link` and another one each change the state that starts the other. */
 export function followEachOther(
   link: LinkedTriggerActionParams,
   others: readonly LinkedTriggerActionParams[],
 ): boolean {
-  const from = new Set(
-    link.sources.flatMap((s) => (s.kind === 'device-becomes' ? [s.deviceId] : [])),
-  )
-  return others.some(
-    (other) =>
-      from.has(other.targetDeviceId) &&
-      other.sources.some((s) => s.kind === 'device-becomes' && s.deviceId === link.targetDeviceId),
-  )
+  return others.some((other) => changes(link, other.sources) && changes(other, link.sources))
 }

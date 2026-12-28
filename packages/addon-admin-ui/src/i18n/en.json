@@ -3422,7 +3422,9 @@
       "inAreas": "in {{areas}}",
       "heldForArea": "off again {{time}} after the area is empty",
       "areaEmpty": "Count the time from when the area is empty",
-      "areaEmptyHint": "Stays on while what it detects is still in the area, and goes off this long after the area is empty. If the camera cannot tell for {{unread}}, it goes off anyway. It is never on for longer than {{max}}."
+      "areaEmptyHint": "Stays on while what it detects is still in the area, and goes off this long after the area is empty. If the camera cannot tell for {{unread}}, it goes off anyway. It is never on for longer than {{max}}.",
+      "circlePending": "Cannot be saved yet: the other links are still being read, to check that this one does not go round in a circle.",
+      "circleFailed": "Cannot be saved: the other links could not be read, so it is not known whether this one would go round in a circle."
     },
     "usedBy": {
       "section": "Used by",

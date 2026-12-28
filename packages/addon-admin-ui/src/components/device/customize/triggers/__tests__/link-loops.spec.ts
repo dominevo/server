@@ -92,4 +92,21 @@ describe('links that switch each other', () => {
     }
     expect(endlessLoopOf(pressed, [link(LAMP, true, PLUG, 'switch.off')])).toEqual([])
   })
+
+  it('a floodlight with a motion sensor does not follow the lamp that switches its light', () => {
+    const seen: LinkedTriggerActionParams = {
+      targetDeviceId: LAMP,
+      action: { actionId: 'switch.on' },
+      sources: [
+        {
+          kind: 'device-becomes',
+          deviceId: PLUG,
+          cap: 'motion',
+          fieldPath: 'detected',
+          becomes: true,
+        },
+      ],
+    }
+    expect(followEachOther(seen, [link(LAMP, true, PLUG, 'switch.on')])).toBe(false)
+  })
 })

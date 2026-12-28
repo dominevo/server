@@ -10,7 +10,7 @@ import {
 } from '@dominevo/types'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,6 +37,10 @@ const caps = vi.hoisted((): { current: ReadonlyMap<number, readonly string[]> | 
   current: undefined,
 }))
 const stored = vi.hoisted((): { current: readonly unknown[] } => ({ current: [] }))
+/** The answer of the hub for every link there is; the page's own links are always read here. */
+const everyLink = vi.hoisted((): { status: 'success' | 'pending' | 'error' } => ({
+  status: 'success',
+}))
 const create = vi.fn(async (_input: { block: { code: string } }) => ({}))
 const update = vi.fn(async (_input: { block: { code: string } }) => ({ block: { updatedAt: 9 } }))
 
@@ -47,9 +51,13 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceStateGetCapSlice: () => ({ status: 'pending', data: undefined }),
     useDeviceManagerListAreas: () => ({ data: [] }),
     useCoreBlocksGetTraces: () => ({ data: { traces: [], lastError: null }, error: null }),
-    useCoreBlocksListTemplateInstances: () => ({
-      status: 'success',
-      data: { instances: stored.current },
+    useCoreBlocksListTemplateInstances: ({ deviceId }: { deviceId?: number }) => ({
+      status: deviceId === undefined ? everyLink.status : 'success',
+      error: deviceId === undefined && everyLink.status === 'error' ? { message: 'refused' } : null,
+      data:
+        deviceId === undefined && everyLink.status !== 'success'
+          ? undefined
+          : { instances: stored.current },
       refetch: vi.fn(async () => undefined),
     }),
     useCoreBlocksCreate: () => ({ mutateAsync: create }),
@@ -182,6 +190,7 @@ describe('a link that starts from a two-state reading', () => {
       [PLUG, ['switch']],
     ])
     stored.current = []
+    everyLink.status = 'success'
     create.mockClear()
     update.mockClear()
   })
@@ -286,5 +295,65 @@ describe('a link that starts from a two-state reading', () => {
     expect(said).toContain('Lamp')
     expect(said).toContain('Plug')
     expect(save()).toHaveProperty('disabled', true)
+  })
+
+  it('another device in an edit starts with no reading picked, and cannot be saved as it is', () => {
+    stored.current = [
+      instance('plug', {
+        targetDeviceId: LAMP,
+        action: { actionId: 'switch.on' },
+        sources: [becomes(PLUG, 'switch', 'on', true)],
+      }),
+    ]
+    show(device(LAMP, 'Lamp'))
+    fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Plug/ }))
+    expect(save()).toHaveProperty('disabled', false)
+    fireEvent.click(dialog().getByRole('radio', { name: /Front door/ }))
+    expect(
+      within(screen.getByTestId('trigger-state')).queryByRole('option', { selected: true }),
+    ).toBeNull()
+    expect(screen.getByTestId('trigger-missing').textContent).toContain('what starts the link')
+    expect(save()).toHaveProperty('disabled', true)
+  })
+
+  it('checks the circle too when a shared link is edited from the row of its button', () => {
+    stored.current = [
+      instance('back', {
+        targetDeviceId: PLUG,
+        action: { actionId: 'switch.on' },
+        onForSeconds: 60,
+        sources: [becomes(LAMP, 'switch', 'on', false)],
+      }),
+      instance('shared', {
+        targetDeviceId: LAMP,
+        action: { actionId: 'switch.on' },
+        sources: [{ kind: 'device-fired', deviceId: DOOR }, becomes(PLUG, 'switch', 'on', false)],
+      }),
+    ]
+    show(device(LAMP, 'Lamp'))
+    fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Front door/ }))
+    expect(screen.queryByTestId('trigger-endless')).toBeNull()
+    fireEvent.click(screen.getByTestId('trigger-hold'))
+    expect(screen.getByTestId('trigger-endless')).toBeTruthy()
+    expect(save()).toHaveProperty('disabled', true)
+  })
+
+  it('is not saved while the other links are not read: it cannot be checked yet', () => {
+    for (const status of ['pending', 'error'] as const) {
+      everyLink.status = status
+      show(device(LAMP, 'Lamp'))
+      addFrom(/Plug/)
+      expect(screen.queryByTestId('trigger-unchecked')).toBeNull()
+      fireEvent.click(screen.getByText('When Plug turns on'))
+      const said = screen.getByTestId('trigger-unchecked').textContent
+      expect(said).toBe(
+        status === 'pending'
+          ? 'Cannot be saved yet: the other links are still being read, to check that this one does not go round in a circle.'
+          : 'Cannot be saved: the other links could not be read, so it is not known whether this one would go round in a circle.',
+      )
+      expect(save()).toHaveProperty('disabled', true)
+      cleanup()
+      window.history.replaceState(null, '', '/')
+    }
   })
 })

@@ -113,6 +113,8 @@ export type LinkTogether =
   | { readonly kind: 'follow' }
   /** These devices would switch each other for ever: such a link is not saved. */
   | { readonly kind: 'endless'; readonly names: readonly string[] }
+  /** Whether it closes a circle is not known: the other links are not read, or could not be. Not saved. */
+  | { readonly kind: 'unchecked'; readonly failed: boolean }
 const APART: LinkTogether = { kind: 'apart' }
 
 export interface TriggerDialogProps {
@@ -203,10 +205,12 @@ export function TriggerDialog({
     audio ??
     (sameKind && initial.filter.kind === 'audio' ? initial.filter.match : DEFAULT_AUDIO_MATCH)
   const audioEmpty = kind === 'audio' && audioMatchProblem(audioShown) !== null
-  const storedOrigin = sameKind && initial.filter.kind === 'state' ? initial.filter.origin : null
+  // A reading belongs to its device: another one starts with none picked.
+  const storedOrigin =
+    ownRow && sameKind && initial.filter.kind === 'state' ? initial.filter.origin : null
   const originShown = origin ?? storedOrigin
   // A stored state this release has no words for is kept until a reading is picked.
-  const stateKept = sameKind && initial.filter.kind === 'custom' && origin === null
+  const stateKept = ownRow && sameKind && initial.filter.kind === 'custom' && origin === null
   const stateMissing = kind === 'state' && originShown === null && !stateKept
   const replaces = sameKind && fired === null && replacesFilter(initial.filter)
 
@@ -258,8 +262,8 @@ export function TriggerDialog({
           onForSeconds: link.holdable ? link.hold : null,
           onForAreaEmpty: link.areaEmpty,
         }
-  const together =
-    result === null || missing.length > 0 || kind !== 'state' ? APART : togetherOf(result, opened)
+  // Whatever the kind of this row: a shared link can start from a state in another one.
+  const together = result === null || missing.length > 0 ? APART : togetherOf(result, opened)
 
   const pick = (ids: readonly number[]): void => {
     setPicked(ids)
@@ -431,12 +435,26 @@ export function TriggerDialog({
               {t('customize.triggers.endlessLoop', { names: together.names.join(', ') })}
             </p>
           )}
+          {together.kind === 'unchecked' && (
+            <p
+              role={together.failed ? 'alert' : 'status'}
+              className={`mr-auto text-xs ${together.failed ? 'text-danger' : 'text-foreground-subtle'}`}
+              data-testid="trigger-unchecked"
+            >
+              {t(`customize.triggers.circle${together.failed ? 'Failed' : 'Pending'}`)}
+            </p>
+          )}
           <Button variant="ghost" type="button" onClick={onClose}>
             {t('common.cancel')}
           </Button>
           <Button
             type="button"
-            disabled={busy || missing.length > 0 || together.kind === 'endless'}
+            disabled={
+              busy ||
+              missing.length > 0 ||
+              together.kind === 'endless' ||
+              together.kind === 'unchecked'
+            }
             onClick={() => {
               if (result !== null) onSave(result, opened)
             }}
