@@ -9,8 +9,13 @@
  * accidental pick costs at most one row.
  */
 
-import type { AutomationLeaf, AutomationLeafContext } from '@dominevo/types'
-import { isEventLeaf } from '@dominevo/types'
+import type {
+  AutomationLeaf,
+  AutomationLeafContext,
+  HoldSpec,
+  ServiceIsLeaf,
+} from '@dominevo/types'
+import { isEventLeaf, isQuantityValue } from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -44,6 +49,10 @@ import { TriggeredByFields } from './TriggeredByFields'
 import { leafDeviceIds, leafWithDeviceRemoved, leafWithDeviceReplaced } from './missing-leaf-device'
 import { convertLeafKind } from './when-ops'
 import { ServiceIsLine } from './ServiceIsLine'
+import { useConditionLimits } from './condition-limits'
+import { HoldFields } from './HoldFields'
+import type { ServiceComparisonDraft } from './service-value-model'
+import { ServiceValueFields } from './ServiceValueFields'
 
 export interface WhenLeafRowProps {
   readonly leaf: AutomationLeaf
@@ -216,7 +225,7 @@ function LeafFields({ leaf, devices, onChange }: LeafFieldsProps) {
     case 'device-is':
       return <DeviceIsFields leaf={leaf} devices={devices} onChange={onChange} />
     case 'service-is':
-      return <ServiceIsLine leaf={leaf} />
+      return <ServiceIsFields leaf={leaf} onChange={onChange} />
     case 'stationary-present':
       return <StationaryPresentFields leaf={leaf} devices={devices} onChange={onChange} />
     case 'expression':
@@ -226,4 +235,48 @@ function LeafFields({ leaf, devices, onChange }: LeafFieldsProps) {
     case 'triggered-by':
       return <TriggeredByFields leaf={leaf} devices={devices} onChange={onChange} />
   }
+}
+
+interface ServiceIsFieldsProps {
+  readonly leaf: ServiceIsLeaf
+  readonly onChange: (next: ServiceIsLeaf) => void
+}
+
+/** An automation runs for the house, so it reads the house's items alone. */
+function ServiceIsFields({ leaf, onChange }: ServiceIsFieldsProps) {
+  const { t } = useTranslation()
+  const { holds } = useConditionLimits()
+  const { kind, value, for: hold, ...rest } = leaf
+  const withHold = (next: ServiceComparisonDraft, kept: HoldSpec | undefined): ServiceIsLeaf => ({
+    kind,
+    ...next,
+    ...(kept === undefined ? {} : { for: kept }),
+  })
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {isQuantityValue(value) ? (
+        // Written by hand with a unit: the hub converts it on save, until then it is only read.
+        <ServiceIsLine comparison={{ ...rest, ...value }} />
+      ) : (
+        <ServiceValueFields
+          draft={{ ...rest, value }}
+          readsAs="house"
+          onChange={(next) => {
+            // How long it held was asked of the value before it.
+            const same = next.ref.service === rest.ref.service && next.ref.value === rest.ref.value
+            onChange(withHold(next, same ? hold : undefined))
+          }}
+        >
+          {holds && (
+            <HoldFields
+              hold={hold}
+              modes={['held', 'stable']}
+              onChange={(next) => onChange(withHold({ ...rest, value }, next))}
+            />
+          )}
+        </ServiceValueFields>
+      )}
+      <p className="text-xs text-foreground-subtle">{t('automation.serviceIs.unknownHelp')}</p>
+    </div>
+  )
 }

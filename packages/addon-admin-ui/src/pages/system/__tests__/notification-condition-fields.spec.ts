@@ -25,6 +25,7 @@ import {
   isSceneKey,
   isSensorDwellKey,
   isDeviceReadingKey,
+  isServiceValueKey,
   isLockMethodsKey,
   isLockUsersKey,
   isSensorTransitionKey,
@@ -106,7 +107,8 @@ describe('condition key guards', () => {
       isApplianceCycleKey(d.id) ||
       isLockUsersKey(d.id) ||
       isLockMethodsKey(d.id) ||
-      isDeviceReadingKey(d.id)
+      isDeviceReadingKey(d.id) ||
+      isServiceValueKey(d.id)
     const unbound = NC_CONDITION_CATALOG.filter((d) => !bindable(d)).map((d) => d.id)
     expect(unbound).toEqual(['zones', 'zonesExclude', 'customZones', 'schedule'])
   })

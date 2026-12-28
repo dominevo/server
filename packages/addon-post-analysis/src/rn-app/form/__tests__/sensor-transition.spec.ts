@@ -104,6 +104,7 @@ describe('shown only when offered', () => {
   })
   it('every other condition is unaffected', () => {
     expect(conditionSupportedByRule('sensorKinds', {})).toBe(true)
+    expect(conditionSupportedByRule('serviceValue', {})).toBe(false)
   })
 })
 

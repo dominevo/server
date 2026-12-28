@@ -3609,7 +3609,8 @@
       "sensorDwell": "Stays in a state too long",
       "applianceCycle": "Cycle floor",
       "lockUsers": "Operated by",
-      "lockMethods": "Operated with"
+      "lockMethods": "Operated with",
+      "serviceValue": "Service value"
     },
     "crossing": {
       "enter": "Entering",
@@ -3812,6 +3813,15 @@
       "minutes_one": "{{count}} minute",
       "minutes_other": "{{count}} minutes",
       "hint": "For this time after it, other notifications reach the same phone without a sound. Alarms, dangers and urgent notifications still sound."
+    },
+    "serviceValue": {
+      "hint": "Only fire while a value of a service compares true: rain is expected, a calendar has an event now.",
+      "whenUnknown": "If the value cannot be read",
+      "notify": "Notify anyway",
+      "skip": "Do not notify",
+      "ownerChanges": "This rule belongs to a person: only they can change this condition. You can remove it.",
+      "ownerAdds": "This rule belongs to a person: only they can add this condition.",
+      "incomplete": "The condition on a service is not complete: choose the value and what it is compared to, or remove it."
     }
   },
   "ruleScope": {
@@ -7797,7 +7807,38 @@
       "missing": "No run appeared in the history. The request was accepted but the automation did not answer: it may be busy or restarting. Open its history and try again."
     },
     "serviceIs": {
-      "line": "{{source}} {{operator}} {{expected}}"
+      "line": "{{source}} {{operator}} {{expected}}",
+      "loading": "Asking the services…",
+      "service": "Service",
+      "chooseService": "Choose a service",
+      "value": "What",
+      "chooseValue": "Choose a value",
+      "choose": "Choose",
+      "allItems": "All together",
+      "argLeftOut": "Not set",
+      "comparison": "Comparison",
+      "expected": "Value",
+      "now": "Now: {{value}}",
+      "unknownHelp": "While the value cannot be read, this condition does not pass.",
+      "trouble": {
+        "catalog-failed": "The services could not be asked, so nothing can be chosen now. Reload to try again.",
+        "none": "There is no service on this hub yet.",
+        "service-silent": "The service is not answering now. The condition is kept as it is.",
+        "service-gone": "This service is not there any more, or it is off.",
+        "value-gone": "The service does not offer this value any more. Choose another one.",
+        "args-gone": "The service asks for this value in another way now. Choose it again.",
+        "items-failed": "The service could not say what there is to choose from.",
+        "items-none": "The service has nothing to choose from yet.",
+        "item-gone": "What this condition names is not there any more, or cannot be used here."
+      },
+      "unknown": {
+        "not-visible": "Now: not known, the service does not show this value.",
+        "no-binding": "Now: not known, the service cannot answer this question.",
+        "no-value": "Now: the service has no value.",
+        "read-failed": "Now: not known, the value could not be read.",
+        "item-removed": "Now: not known, it was removed from the service.",
+        "expired": "Now: not known, the last answer is too old."
+      }
     }
   },
   "accessDenied": {

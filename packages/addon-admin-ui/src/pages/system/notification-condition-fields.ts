@@ -150,6 +150,10 @@ const DEVICE_READING_KEYS = { deviceReading: true } as const
 export type DeviceReadingKey = keyof typeof DEVICE_READING_KEYS
 export const isDeviceReadingKey: ConditionKeyGuard<DeviceReadingKey> = keyGuard(DEVICE_READING_KEYS)
 
+const SERVICE_VALUE_KEYS = { serviceValue: true } as const
+export type ServiceValueKey = keyof typeof SERVICE_VALUE_KEYS
+export const isServiceValueKey: ConditionKeyGuard<ServiceValueKey> = keyGuard(SERVICE_VALUE_KEYS)
+
 const SCENE_KEYS = { scene: true } as const
 export type SceneKey = keyof typeof SCENE_KEYS
 export const isSceneKey: ConditionKeyGuard<SceneKey> = keyGuard(SCENE_KEYS)

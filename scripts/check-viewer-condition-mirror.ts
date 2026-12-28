@@ -144,7 +144,8 @@ function main(): void {
       // viewer rule editor mirrors it in its next OTA. planning#1234: so do the
       // lock user and method conditions - and the viewer must KEEP them on a save
       // (a plain z.object strips them, turning "only Alice" into "anyone").
-      aheadOfViewer: ['applianceCycle', 'lockUsers', 'lockMethods'],
+      // planning#1662: the app keeps a service condition on a save and has no editor for it yet.
+      aheadOfViewer: ['applianceCycle', 'lockUsers', 'lockMethods', 'serviceValue'],
     },
     {
       what: 'group',

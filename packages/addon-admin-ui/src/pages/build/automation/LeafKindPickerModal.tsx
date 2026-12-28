@@ -20,9 +20,6 @@ import { useInsideAutomation } from './trigger-rows-context'
 /** Kinds that read the run's trigger: meaningless where no trigger exists. */
 const NEEDS_A_TRIGGER: readonly AutomationLeafKind[] = ['triggered-by']
 
-/** Kinds this editor shows but cannot fill in yet: offered, they would only make a row the hub refuses. */
-const NOT_EDITED_HERE: readonly AutomationLeafKind[] = ['service-is']
-
 export interface LeafKindPickerModalProps {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
@@ -68,7 +65,6 @@ export function LeafKindPickerModal({
   const insideAutomation = useInsideAutomation()
   const { kinds, holds } = useConditionLimits()
   const hidden = [
-    ...NOT_EDITED_HERE,
     ...(insideAutomation ? [] : NEEDS_A_TRIGGER),
     ...(kinds ? LEAF_KINDS.filter((kind) => !kinds.includes(kind)) : []),
   ]

@@ -2600,6 +2600,8 @@ export const NcConditionDescriptorSchema = z.object({
     'deviceState',
     /** Device → numeric field → comparison → value in the field's unit (planning#1145). */
     'deviceReading',
+    /** Service → item → value → comparison, and what the rule does while it is not known (planning#1662). */
+    'serviceValue',
     /** Scene picker (live state beside each) + required state + which boolean. */
     'scene',
     /** System-event kind picker with optional device/node/package filters. */
@@ -2970,6 +2972,17 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
     phase: 'P2',
     description:
       "Only fire while another device's number compares true — the rain rate above a floor, a temperature outside a band. A reading that cannot be read, or is stale, does NOT fire.",
+  },
+  {
+    id: 'serviceValue',
+    group: 'scope',
+    label: 'Service value',
+    valueType: 'serviceValue',
+    operator: 'in',
+    appliesTo: ['immediate', 'track-end', 'device-event', 'package-event'],
+    phase: 'P3',
+    description:
+      'Only fire while a value of a service compares true: rain is expected, a calendar has an event now. The rule says what it does while the value is not known.',
   },
   {
     id: 'scene',

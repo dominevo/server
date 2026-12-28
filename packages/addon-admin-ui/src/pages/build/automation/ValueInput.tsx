@@ -177,6 +177,35 @@ export interface ListValueInputProps {
   readonly onChange: (next: readonly (string | number)[]) => void
 }
 
+export interface CommaListInputProps {
+  readonly value: readonly (string | number)[]
+  readonly numeric: boolean
+  readonly 'aria-label'?: string
+  readonly onChange: (next: readonly (string | number)[]) => void
+}
+
+/** A list as text. What is typed stays as it is until focus leaves: in "3," the comma is the way to a second one. */
+export function CommaListInput({ value, numeric, onChange, ...rest }: CommaListInputProps) {
+  const { t } = useTranslation()
+  const [typed, setTyped] = useState<string | null>(null)
+  return (
+    <Input
+      {...rest}
+      value={typed ?? value.join(', ')}
+      placeholder={t('automation.valueInput.oneTwoThree', 'one, two, three')}
+      onBlur={() => setTyped(null)}
+      onChange={(e) => {
+        setTyped(e.target.value)
+        const parts = e.target.value
+          .split(',')
+          .map((part) => part.trim())
+          .filter((part) => part !== '')
+        onChange(numeric ? parts.map(Number).filter((one) => !Number.isNaN(one)) : parts)
+      }}
+    />
+  )
+}
+
 /** `is one of` — a comma-separated list, parsed to the field's own type so a
  *  numeric field is not compared against strings that can never equal it. */
 export function ListValueInput({ value, field, deviceId, cap, onChange }: ListValueInputProps) {
@@ -187,23 +216,16 @@ export function ListValueInput({ value, field, deviceId, cap, onChange }: ListVa
     : value
   const declared = field?.kind === 'number' ? undefined : field?.enumValues
   const input = (
-    <Input
-      value={shown.join(', ')}
-      placeholder={t('automation.valueInput.oneTwoThree', 'one, two, three')}
-      onChange={(e) => {
-        const parts = e.target.value
-          .split(',')
-          .map((p) => p.trim())
-          .filter((p) => p !== '')
+    <CommaListInput
+      value={shown}
+      numeric={field?.kind === 'number'}
+      onChange={(next) =>
         onChange(
-          field?.kind === 'number'
-            ? parts
-                .map((p) => Number(p))
-                .filter((n) => !Number.isNaN(n))
-                .map((n) => (bridge ? bridge.fromDisplayValue(n) : n))
-            : parts,
+          bridge
+            ? next.map((one) => (typeof one === 'number' ? bridge.fromDisplayValue(one) : one))
+            : next,
         )
-      }}
+      }
     />
   )
   if (declared === undefined || declared.length === 0) return input

@@ -68,6 +68,7 @@ import {
   NC_DEFAULT_COOLDOWN_SEC,
 } from './rule-form-parsers'
 import i18n from '../../i18n/index'
+import { isWholeComparison } from '../build/automation/service-value-model'
 
 /**
  * Per-target passthrough params, keyed by `targetId`. D2 does not add a params
@@ -559,6 +560,10 @@ export function ruleFormProblems(
     problems.push(
       'This sound rule names neither a sound nor a level threshold, so it can never fire — every sample would count as a hit and the engine refuses it rather than notifying on silence. Pick at least one sound, or add a level.',
     )
+  }
+  const gate = form.conditions.serviceValue
+  if (gate !== undefined && !isWholeComparison(gate)) {
+    problems.push(i18n.t('notificationRules.serviceValue.incomplete'))
   }
   // The bound the removed `<Select>` used to provide for free. An input has no
   // option list, so the hub's own `int().min(0).max(86_400)` is stated here —

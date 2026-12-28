@@ -7,8 +7,7 @@ describe('ServiceIsLine', () => {
   it('says which value is compared with what', () => {
     render(
       <ServiceIsLine
-        leaf={{
-          kind: 'service-is',
+        comparison={{
           ref: { service: 'calendar', item: 'waste', value: 'event.now' },
           operator: 'gt',
           value: 60,

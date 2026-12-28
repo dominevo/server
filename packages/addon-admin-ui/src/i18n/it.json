@@ -3688,7 +3688,8 @@
       "sensorDwell": "Resta troppo a lungo in uno stato",
       "applianceCycle": "Soglia del ciclo",
       "lockUsers": "Aperto da",
-      "lockMethods": "Aperto con"
+      "lockMethods": "Aperto con",
+      "serviceValue": "Valore di un servizio"
     },
     "crossing": {
       "enter": "In entrata",
@@ -3891,6 +3892,15 @@
       "minutes_one": "{{count}} minuto",
       "minutes_other": "{{count}} minuti",
       "hint": "Per questo tempo dopo la notifica, le altre arrivano sullo stesso telefono senza suono. Allarmi, pericoli e notifiche urgenti suonano comunque."
+    },
+    "serviceValue": {
+      "hint": "Avvisa solo mentre il valore di un servizio soddisfa il confronto: è prevista pioggia, un calendario ha un evento in corso.",
+      "whenUnknown": "Se il valore non si può leggere",
+      "notify": "Avvisa comunque",
+      "skip": "Non avvisare",
+      "ownerChanges": "Questa regola è di una persona: solo lei può cambiare questa condizione. Tu puoi toglierla.",
+      "ownerAdds": "Questa regola è di una persona: solo lei può aggiungere questa condizione.",
+      "incomplete": "La condizione su un servizio non è completa: scegli il valore e con cosa confrontarlo, oppure toglila."
     }
   },
   "ruleScope": {
@@ -7876,7 +7886,38 @@
       "missing": "Nessuna esecuzione è comparsa nella cronologia. La richiesta è stata accettata ma l'automazione non ha risposto: potrebbe essere occupata o in riavvio. Apri la sua cronologia e riprova."
     },
     "serviceIs": {
-      "line": "{{source}} {{operator}} {{expected}}"
+      "line": "{{source}} {{operator}} {{expected}}",
+      "loading": "Chiedo ai servizi…",
+      "service": "Servizio",
+      "chooseService": "Scegli un servizio",
+      "value": "Cosa",
+      "chooseValue": "Scegli un valore",
+      "choose": "Scegli",
+      "allItems": "Tutti insieme",
+      "argLeftOut": "Non impostato",
+      "comparison": "Confronto",
+      "expected": "Valore",
+      "now": "Adesso: {{value}}",
+      "unknownHelp": "Finché il valore non si può leggere, questa condizione non passa.",
+      "trouble": {
+        "catalog-failed": "Non è stato possibile chiedere ai servizi, quindi ora non si può scegliere. Ricarica per riprovare.",
+        "none": "Su questo hub non c'è ancora nessun servizio.",
+        "service-silent": "Il servizio ora non risponde. La condizione resta com'è.",
+        "service-gone": "Questo servizio non c'è più, oppure è spento.",
+        "value-gone": "Il servizio non offre più questo valore. Scegline un altro.",
+        "args-gone": "Il servizio ora chiede questo valore in un altro modo. Sceglilo di nuovo.",
+        "items-failed": "Il servizio non è riuscito a dire tra cosa si può scegliere.",
+        "items-none": "Il servizio non ha ancora niente tra cui scegliere.",
+        "item-gone": "Quello che questa condizione indica non c'è più, oppure qui non si può usare."
+      },
+      "unknown": {
+        "not-visible": "Adesso: non si sa, il servizio non mostra questo valore.",
+        "no-binding": "Adesso: non si sa, il servizio non può rispondere a questa domanda.",
+        "no-value": "Adesso: il servizio non ha un valore.",
+        "read-failed": "Adesso: non si sa, il valore non è stato letto.",
+        "item-removed": "Adesso: non si sa, è stato rimosso dal servizio.",
+        "expired": "Adesso: non si sa, l'ultima risposta è troppo vecchia."
+      }
     }
   },
   "accessDenied": {

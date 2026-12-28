@@ -67,8 +67,8 @@ have no such choice: there, not known never acts.
 
 ## Consequences
 
-- The gate is not in the served condition catalog until an editor can draw it. It is stored, judged
-  and tested without one.
+- The gate is in the served condition catalog since the web admin draws it (planning#1662). An editor
+  without a field for it keeps it on a save.
 - The notification centre can read one person's values by their account id. It runs nothing that way.
 - An administrator who wants to change the targets or the timing of such a rule removes the gate first.
 - Its log lines are missing for whoever looks into why it did not notify: the owner asks the tester.

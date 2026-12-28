@@ -129,11 +129,12 @@ function keyedChoices(
 }
 
 /**
- * The one condition whose offer depends on ANOTHER condition of the same
- * rule: "Notify when" only when every chosen sensor kind raises and clears.
- * Hidden in the editor otherwise, on top of the kind/trigger visibility.
+ * What the editor hides on top of the kind/trigger visibility. "Notify when" is offered only when
+ * every chosen sensor kind raises and clears. A service condition has no field in the app: a save
+ * keeps it as it is, and it is not drawn as an empty row.
  */
 export function conditionSupportedByRule(conditionId: string, conditions: NcConditions): boolean {
+  if (conditionId === 'serviceValue') return false
   if (conditionId === 'sensorTransition') return sensorTransitionOffered(conditions.sensorKinds)
   return true
 }

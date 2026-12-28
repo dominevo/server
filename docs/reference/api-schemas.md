@@ -7203,7 +7203,7 @@ Enum: `"muted" \| "detection-off" \| "offline"`
 - `id`: `string`
 - `group`: `"scope" \| "class" \| "zones" \| "quality" \| "label" \| "schedule" \| "device" \| "package" \| "occupancy" \| "audio" \| "system"`
 - `label`: `string`
-- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "applianceCycle" \| "lockUsers" \| "lockMethods" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "deviceReading" \| "scene" \| "systemEvent"`
+- `valueType`: `"deviceIdList" \| "deviceIdExcludeList" \| "stringList" \| "number01" \| "number" \| "sourceSelect" \| "zoneSelection" \| "zoneIdList" \| "schedule" \| "plateMatcher" \| "packagePhase" \| "crossingSelect" \| "sensorTransition" \| "sensorDwell" \| "applianceCycle" \| "lockUsers" \| "lockMethods" \| "polygonDraw" \| "occupancy" \| "audio" \| "deviceState" \| "deviceReading" \| "serviceValue" \| "scene" \| "systemEvent"`
 - `operator`: `"in" \| "notIn" \| "anyOf" \| "allOf" \| "gte" \| "fuzzyIn" \| "withinSchedule"`
 - `appliesTo`: `NcDeliverySchema[]`
 - `phase`: `string`

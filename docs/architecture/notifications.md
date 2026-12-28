@@ -6408,7 +6408,10 @@ owner reads the house.
 - **Test.** `notificationRules.testRule` adds `serviceValue: { verdict, reason?, whenUnknown, passes }`
   to every row, and `nc.testRule` has a note in words. `verdict: null` is not known.
 
-It is not in `getConditionCatalog` yet: it gets its descriptor with its editor.
+Its descriptor is in `getConditionCatalog`, for the same triggers as `deviceReading`. The web admin
+draws it with the fields of an automation's row (`ServiceValueFields`), adds the choice for a value
+that cannot be read, and sends `null` when the condition was removed (`buildRulePatch`). In the rule of
+somebody else it only offers to remove it. The app has no field for it: it keeps it on a save.
 
 ## Live and linked-devices references of an app push
 

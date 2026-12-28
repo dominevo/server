@@ -121,6 +121,7 @@ import {
   alertActionApplies,
   applyDeliveryChoice,
   buildRuleClears,
+  buildRulePatch,
   buildRuleInput,
   changeSystemEventFamily,
   conditionTabLabel,
@@ -914,7 +915,7 @@ function RuleFormDialog({
         const clears = buildRuleClears(form, catalog)
         await system.trpcClient.notificationRules.updateRule.mutate({
           ruleId: rule.id,
-          patch: input,
+          patch: buildRulePatch(input, opened, catalog),
           ...(clears.length > 0 ? { clear: clears } : {}),
         })
       } else {
@@ -2100,6 +2101,9 @@ function RuleFormDialog({
                 onConditionsChange={(next) => patch({ conditions: next })}
                 onScheduleChange={(next) => patch({ schedule: next })}
                 scheduleOnly={isStateSummaryForm(form)}
+                {...(isExisting && rule.ownerUserId !== undefined
+                  ? { ownerUserId: rule.ownerUserId }
+                  : {})}
               />
             )}
           </div>

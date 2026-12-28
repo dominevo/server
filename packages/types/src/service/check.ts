@@ -40,7 +40,8 @@ export type ServiceCheck =
   | { readonly status: 'refused'; readonly problem: string }
   | { readonly status: 'unchecked'; readonly reason: string }
 
-const OPERATORS_OF: Readonly<
+/** The comparisons a value of each kind takes: what an editor offers, and what a save accepts. */
+export const SERVICE_OPERATORS: Readonly<
   Record<ServiceValueDescriptor['kind'], readonly AutomationConditionOperator[]>
 > = {
   number: ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in'],
@@ -57,7 +58,7 @@ function comparisonProblem(
     const unit = declared.quantity === null ? null : baseUnitOf(declared.quantity)
     return `"${declared.label}" is compared to a number in ${unit ?? 'no unit'}, and this one was not converted`
   }
-  if (!OPERATORS_OF[declared.kind].includes(operator)) {
+  if (!SERVICE_OPERATORS[declared.kind].includes(operator)) {
     return `"${declared.label}" cannot be compared with "${operator}"`
   }
   if ((operator === 'in') !== Array.isArray(value)) {

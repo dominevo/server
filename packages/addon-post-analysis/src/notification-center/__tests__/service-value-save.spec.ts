@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   buildRuleClears,
   buildRuleInput,
+  buildRulePatch,
   rulePreservedFields,
 } from '../../../../addon-admin-ui/src/pages/system/rule-form-save.js'
 import { ruleToForm } from '../../../../addon-admin-ui/src/pages/system/rule-form-state.js'
@@ -39,9 +40,14 @@ afterEach(() => opened.made.stop())
 const EDITORS = {
   'the admin UI': async (rule: NcRule, edit: Edit) => {
     const { catalog } = await opened.provider.getConditionCatalog({})
-    const form = { ...ruleToForm(rule), ...edit }
+    const held = ruleToForm(rule)
+    const form = { ...held, ...edit }
     return {
-      patch: buildRuleInput(form, rulePreservedFields(rule), catalog),
+      patch: buildRulePatch(
+        buildRuleInput(form, rulePreservedFields(rule), catalog),
+        held,
+        catalog,
+      ),
       clear: buildRuleClears(form, catalog),
     }
   },
@@ -192,6 +198,24 @@ describe('a personal rule with a service condition, saved by another administrat
     const isSame = (existing: NcRule) => doesTheSame(existing, { media: rule.media }, [])
     expect(isSame(rule)).toBe(true)
     expect(isSame(held)).toBe(false)
+  })
+
+  it('the admin UI removes the condition by name, and the hub lets it go', async () => {
+    const { rule } = await opened.viewer['nc.createRule']({ rule: ruleInput(COVE) }, ANNA)
+    const { catalog } = await opened.provider.getConditionCatalog({})
+    const held = ruleToForm(rule)
+    const { serviceValue: _gate, ...conditions } = held.conditions
+    const input = buildRuleInput({ ...held, conditions }, rulePreservedFields(rule), catalog)
+    const patch = NcRulePatchSchema.parse(
+      JSON.parse(JSON.stringify(buildRulePatch(input, held, catalog))),
+    )
+    const saved = await opened.provider.updateRule({
+      caller: ROOT,
+      ruleId: rule.id,
+      patch,
+      clear: [],
+    })
+    expect(saved.rule.conditions).toEqual({ classes: ['person'] })
   })
 
   it('a rule of the house is anybody’s to change who may edit it', async () => {

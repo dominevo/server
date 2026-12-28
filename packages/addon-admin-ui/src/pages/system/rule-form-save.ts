@@ -14,6 +14,7 @@ import type {
   NcRuleClearableKey,
   NcRuleInput,
   NcRuleKind,
+  NcRulePatch,
   NcSchedule,
   NcSystemEventFamily,
 } from '@dominevo/types'
@@ -112,7 +113,8 @@ const LOCAL_CONDITION_DESCRIPTORS: readonly NcConditionDescriptor[] = NC_CONDITI
     d.id === 'sensorDwell' ||
     d.id === 'applianceCycle' ||
     d.id === 'lockUsers' ||
-    d.id === 'lockMethods',
+    d.id === 'lockMethods' ||
+    d.id === 'serviceValue',
 )
 
 /**
@@ -444,6 +446,30 @@ export type NcAuthoredClearKey = Exclude<
   NcRuleClearableKey,
   (typeof NC_RULE_RETIRED_CLEAR_KEYS)[number]
 >
+
+/** Whether the editor drew the service condition of this rule: only then can it have been removed. */
+function hadServiceValue(
+  { delivery, conditions }: Pick<NcRuleFormState, 'delivery' | 'conditions'>,
+  catalog: readonly NcConditionDescriptor[],
+): boolean {
+  if (conditions.serviceValue === undefined) return false
+  const descriptor = catalog.find(({ id }) => id === 'serviceValue')
+  if (descriptor === undefined) return false
+  return conditionVisibleForKind(descriptor, delivery, ruleKindOf({ delivery, conditions }))
+}
+
+/**
+ * What saving an existing rule sends. The hub keeps a service condition the patch does not name, so
+ * one that was there when the rule was opened and is not any more is removed by name, with `null`.
+ */
+export function buildRulePatch(
+  input: NcRuleInput,
+  opened: Pick<NcRuleFormState, 'delivery' | 'conditions'>,
+  catalog: readonly NcConditionDescriptor[],
+): NcRulePatch {
+  if (input.conditions.serviceValue !== undefined || !hadServiceValue(opened, catalog)) return input
+  return { ...input, conditions: { ...input.conditions, serviceValue: null } }
+}
 
 /**
  * The optional fields this editor AUTHORS and the form leaves empty.

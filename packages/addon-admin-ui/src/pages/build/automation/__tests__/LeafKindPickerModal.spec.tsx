@@ -40,9 +40,9 @@ describe('LeafKindPickerModal', () => {
     expect(screen.getAllByText(leafKindLabel('device-is')).length).toBeGreaterThan(0)
   })
 
-  it('a service value cannot be filled in here yet, so it is not offered', () => {
+  it('a service value is offered', () => {
     render(<Modal />)
-    expect(screen.queryByText(leafKindLabel('service-is'))).toBeNull()
+    expect(screen.getAllByText(leafKindLabel('service-is')).length).toBeGreaterThan(0)
   })
 
   it('inside an automation: "started by" is offered', () => {

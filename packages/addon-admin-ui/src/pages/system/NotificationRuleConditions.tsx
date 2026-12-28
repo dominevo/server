@@ -99,6 +99,7 @@ import {
   isPlateMatcherKey,
   isSceneKey,
   isSensorDwellKey,
+  isServiceValueKey,
   isApplianceCycleKey,
   isLockMethodsKey,
   isLockUsersKey,
@@ -140,6 +141,7 @@ import { DeviceReadingField } from './notification-device-reading-field'
 import { LockMethodsPicker, LockUsersPicker } from '../../components/lock/LockPrincipalPickers'
 import { ApplianceCycleField } from './notification-appliance-cycle-field'
 import { SensorDwellField } from './notification-sensor-dwell-field'
+import { ServiceValueField } from './notification-service-value-field'
 import { ScheduleField } from './notification-schedule-field'
 import { IdentityScopeField, LabelScopeField, ZoneScopeField } from './notification-scope-fields'
 import { MixedSystemEventNote, SystemEventField } from './notification-system-event-field'
@@ -214,6 +216,8 @@ interface RuleConditionsEditorProps {
   readonly onScheduleChange: (next: NcSchedule | undefined) => void
   /** A system rule that speaks ONLY on its schedule (D647, D906, D1019). */
   readonly scheduleOnly?: boolean
+  /** The person the saved rule belongs to; absent for a rule of the house and for a new one. */
+  readonly ownerUserId?: string
 }
 
 export function RuleConditionsEditor({
@@ -237,6 +241,7 @@ export function RuleConditionsEditor({
   onConditionsChange,
   onScheduleChange,
   scheduleOnly,
+  ownerUserId,
 }: RuleConditionsEditorProps) {
   const { t } = useTranslation()
   const setField: ConditionFieldSetter = (key, value) => {
@@ -347,6 +352,7 @@ export function RuleConditionsEditor({
                     gateableScenes={gateableScenes}
                     onFieldChange={setField}
                     onScheduleChange={onScheduleChange}
+                    {...(ownerUserId !== undefined ? { ownerUserId } : {})}
                   />
                 )}
                 {conditionHint(descriptor, t) !== undefined && (
@@ -440,6 +446,7 @@ function conditionLabel(descriptor: NcConditionDescriptor, t: TFunction): string
   if (descriptor.id === 'lockUsers') return t('notificationRules.labels.lockUsers', 'Operated by')
   if (descriptor.id === 'lockMethods')
     return t('notificationRules.labels.lockMethods', 'Operated with')
+  if (descriptor.id === 'serviceValue') return t('notificationRules.labels.serviceValue')
   return descriptor.label
 }
 
@@ -460,6 +467,7 @@ function conditionHint(descriptor: NcConditionDescriptor, t: TFunction): string 
       'Only fire inside these weekly windows. Leave it empty to fire at any time.',
     )
   }
+  if (descriptor.id === 'serviceValue') return t('notificationRules.serviceValue.hint')
   return descriptor.description
 }
 
@@ -473,6 +481,8 @@ const OWN_HINT_IDS: ReadonlySet<string> = new Set([
 ])
 
 interface ConditionWidgetProps {
+  /** The person the saved rule belongs to; absent for a rule of the house and for a new one. */
+  readonly ownerUserId?: string
   readonly descriptor: NcConditionDescriptor
   /** Picker vocabulary for the list conditions that have one. */
   readonly taxonomy: NcTaxonomy | undefined
@@ -532,6 +542,7 @@ function ConditionWidget({
   onFieldChange,
   onScheduleChange,
   scheduleOnly,
+  ownerUserId,
 }: ConditionWidgetProps) {
   const { t } = useTranslation()
   switch (descriptor.valueType) {
@@ -654,6 +665,17 @@ function ConditionWidget({
       if (!isDeviceReadingKey(descriptor.id)) break
       const key = descriptor.id
       return <DeviceReadingField value={conditions[key]} onChange={(v) => onFieldChange(key, v)} />
+    }
+    case 'serviceValue': {
+      if (!isServiceValueKey(descriptor.id)) break
+      const key = descriptor.id
+      return (
+        <ServiceValueField
+          value={conditions[key]}
+          ownerUserId={ownerUserId}
+          onChange={(v) => onFieldChange(key, v)}
+        />
+      )
     }
     case 'scene': {
       if (!isSceneKey(descriptor.id)) break
