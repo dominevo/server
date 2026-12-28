@@ -48,6 +48,17 @@ describe('mcpToolProblems', () => {
     expect(problems.join('\n')).toContain('a write tool must be a mutation')
   })
 
+  it('refuses a tool for the app alone that the app is not offered', () => {
+    const appOnly = (data?: 'home') =>
+      mcpToolProblems([
+        row('a.get', 'a_get', 'read', 'query', {
+          decl: { appOnly: true, ...(data === undefined ? {} : { data }) },
+        }),
+      ])
+    expect(appOnly('home')).toEqual([])
+    expect(appOnly()).toEqual(['a.get: only a light tool (data) is for the app alone'])
+  })
+
   it('refuses a secret-bearing method', () => {
     expect(mcpToolProblems([row('keychain.get', 'k', 'read', 'query')])[0]).toContain(
       'secret-bearing',

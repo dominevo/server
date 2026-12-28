@@ -27,7 +27,7 @@ export const METHOD_MCP_TOOLS: Readonly<Record<string, McpToolDecl>> = Object.fr
   "homeRead.active": {"tool":"home_active","effect":"read","toolset":"ops","data":"home"},
   "homeRead.batteries": {"tool":"home_batteries","effect":"read","toolset":"ops","data":"home"},
   "homeRead.calendar": {"tool":"home_calendar","effect":"read","toolset":"ops","data":"personal"},
-  "homeRead.camera": {"tool":"home_camera","effect":"read","toolset":"ops","data":"home"},
+  "homeRead.camera": {"tool":"home_camera","effect":"read","toolset":"ops","data":"home","appOnly":true},
   "homeRead.devices": {"tool":"home_devices","effect":"read","toolset":"ops","data":"home"},
   "homeRead.energy": {"tool":"home_energy","effect":"read","toolset":"ops","data":"home"},
   "homeRead.events": {"tool":"home_events","effect":"read","toolset":"ops","data":"home"},

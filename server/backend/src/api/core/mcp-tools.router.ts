@@ -8,8 +8,8 @@
  *               zero client code.
  *   functionsFor, callFor   the light tools and their calls for an ADDON of the hub that is
  *               answering a person (planning#1665), as that person: reads, and proposals a person
- *               confirms in the app (D1294). A proposal is offered nowhere else: `listTools` leaves
- *               it out, because its clients have no card.
+ *               confirms in the app (D1294). A proposal, and a read declared `appOnly`, is offered
+ *               nowhere else: `listTools` leaves it out, because its clients have no card.
  *
  * `listTools` is open to any authenticated session on purpose: the filter is `callableBy`, the
  * same gate `apiCatalog.list` marks each method with, and the real call is
@@ -103,6 +103,8 @@ interface Declared {
   readonly tool: McpToolEntry
   /** What the caller must be able to call: the method, and its preview when it has one. */
   readonly needs: readonly Parameters<typeof callableBy>[1][]
+  /** Its answer is a card of the Chat app: a client outside it has nothing to show it with. */
+  readonly appOnly: boolean
 }
 
 function declaredTools(
@@ -123,6 +125,7 @@ function declaredTools(
     const schema = shape === null ? null : inputSchemaOf(shape).schema
     out.push({
       needs: previewEntry === undefined ? [entry] : [entry, previewEntry],
+      appOnly: decl.appOnly === true || decl.effect === 'propose',
       tool: {
         tool: decl.tool,
         path: entry.path,
@@ -157,20 +160,22 @@ export function createMcpToolsRouter(
   }
 
   /** The ones `user` may call now, sorted by name. Decided at every call, never kept. */
-  const toolsOf = (user: AuthenticatedAgent): McpToolEntry[] =>
-    declared()
-      // A write tool's dry run reads its preview as the same caller: one it cannot read is no tool.
-      .filter(({ needs }) => needs.every((entry) => callableBy(user, entry) !== 'no'))
-      .map(({ tool }) => tool)
+  const callableOf = (user: AuthenticatedAgent): readonly Declared[] =>
+    // A write tool's dry run reads its preview as the same caller: one it cannot read is no tool.
+    declared().filter(({ needs }) => needs.every((entry) => callableBy(user, entry) !== 'no'))
 
   /** What an assistant may use for a person: the light set only, and nothing that writes. */
   const functionsOf = (user: AuthenticatedAgent): McpToolEntry[] =>
-    toolsOf(user).filter((entry) => entry.data !== undefined && entry.effect !== 'write')
+    callableOf(user)
+      .map(({ tool }) => tool)
+      .filter((entry) => entry.data !== undefined && entry.effect !== 'write')
 
   return trpcRouter({
     listTools: protectedProcedure.query(
       ({ ctx }): McpToolListOutput => ({
-        tools: toolsOf(ctx.user).filter((entry) => entry.effect !== 'propose'),
+        tools: callableOf(ctx.user)
+          .filter(({ appOnly }) => !appOnly)
+          .map(({ tool }) => tool),
       }),
     ),
 

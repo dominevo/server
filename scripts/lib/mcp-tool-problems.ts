@@ -66,6 +66,8 @@ export function mcpToolProblems(rows: readonly McpToolRow[]): readonly string[] 
       problems.push(`${row.path}: a ${effect} tool must be a mutation, this is a ${row.kind}`)
     if (effect === 'propose' && decl.data === undefined)
       problems.push(`${row.path}: only a light tool (data) proposes`)
+    if (decl.appOnly === true && decl.data === undefined)
+      problems.push(`${row.path}: only a light tool (data) is for the app alone`)
   }
   const light = rows.filter((row) => row.decl.data !== undefined).length
   if (light > LIGHT_TOOLS_MAX)

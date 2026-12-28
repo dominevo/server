@@ -322,6 +322,11 @@ export interface McpToolDecl {
    * not know, and ignores a field it does not know.
    */
   readonly data?: McpToolData
+  /**
+   * The answer is a card only the Chat app draws, so only a person's assistant in that app is offered
+   * the tool; `mcp.listTools` leaves it out. Codegen refuses it without `data`.
+   */
+  readonly appOnly?: true
 }
 
 /** The read a write tool previews with, by method name on the same cap. */

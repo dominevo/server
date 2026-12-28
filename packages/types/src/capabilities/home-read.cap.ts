@@ -292,7 +292,14 @@ export const homeReadCapability = {
     camera: method(HomeCameraInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',
-      mcp: { tool: 'home_camera', effect: 'read', toolset: 'ops', data: 'home' },
+      mcp: {
+        tool: 'home_camera',
+        effect: 'read',
+        toolset: 'ops',
+        data: 'home',
+        // Only the Chat app has a card to show the picture on.
+        appOnly: true,
+      },
     }),
     /** Read the weather outdoors, now and the forecast of today or tomorrow. Never of a room of the house. */
     weather: method(HomeWeatherInputSchema, HomeAnswerSchema, {
