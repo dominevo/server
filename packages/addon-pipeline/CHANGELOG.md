@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-28
+
 ### Changed
 
 - Live view over WebRTC: the hub checks the certificate of the client that opened the view before video, talk or commands flow

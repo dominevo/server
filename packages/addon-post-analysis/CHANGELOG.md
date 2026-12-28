@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.120] - 2026-12-28
+
 ### Changed
 
 - When the alarm arms, it names the locks, doors and windows that do not answer, with the last state they told and when; it arms anyway, and sends no command to a lock that does not answer

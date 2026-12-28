@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-28
+
 ### Changed
 
 - Apps can say who answers a chat and where its data may go (`chatChoices`, `choice` and `conversation` of `useKitAi`), and know that a person's files end with them (host API 36).

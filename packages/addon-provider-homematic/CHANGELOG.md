@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-28
+
 ### Changed
 
 - A lock, cover, switch or sensor that changed while the link to the CCU was down is reported when the link is back, once

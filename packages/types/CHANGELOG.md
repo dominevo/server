@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.177] - 2026-12-28
+
 ### Changed
 
 - Whether an AI ability may be switched on without a test takes into account what the model list says

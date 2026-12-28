@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.205] - 2026-12-28
+
 ### Changed
 
 - System → AI → Profiles is one list of models with filters by function; Automatic orders the models that answer in Chat, and an online model is in only if you add it. A daily limit for online models can be set and is off by default.
