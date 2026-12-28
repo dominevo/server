@@ -5,7 +5,13 @@
  */
 import type { CamProfile } from '@dominevo/types'
 import type { MediaQuality } from '@dominevo/types/media-protocol'
-import type { Acquired, ConnectionEnd, HubLink, MediaConnection } from '../connection'
+import {
+  type Acquired,
+  type ConnectionEnd,
+  type HubLink,
+  type MediaConnection,
+  RetryPace,
+} from '../connection'
 import {
   DecoderAnswers,
   findMediaSource,
@@ -133,6 +139,8 @@ export class LiveSession {
   private readonly now: () => number
   private readonly startedAt: number
   private readonly trouble: TroubleLog
+  /** Of a quality the hub refuses. That the old picture plays meanwhile says nothing of it. */
+  private readonly qualityPace: RetryPace
   private readonly answers: DecoderAnswers
   private readonly choice: MediaSourceChoice | null
   private readonly stopMoving: () => void
@@ -173,6 +181,7 @@ export class LiveSession {
     this.answers =
       input.answers ?? new DecoderAnswers((mime) => this.choice?.canPlay(mime) === true)
     this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
+    this.qualityPace = new RetryPace(input.random)
     this.stopMoving = input.link.onMoved(() => this.change(this.profile, 'new-address'))
   }
 
@@ -218,6 +227,7 @@ export class LiveSession {
     if (this.isOver || quality === this.quality) return
     this.quality = quality
     this.climb = 'none'
+    this.qualityPace.reset()
     // It was for the quality before.
     if (this.main !== null) this.stopAsking()
     if (this.main?.isShown !== true) {
@@ -736,7 +746,7 @@ export class LiveSession {
     const wanted = this.profile
     this.profile = main.profile
     if (failed.kind === 'refused' && verdictOf(failed.refusal.reason) !== 'failure') return
-    const againInMs = this.trouble.pauseAfter(failure)
+    const againInMs = this.qualityPace.next(failure.leastMs)
     this.input.events.trouble({ reason, detail, failures: 1, againInMs })
     this.askAgainIn(againInMs, () => {
       if (this.main?.isShown === true) this.change(wanted, 'quality')
