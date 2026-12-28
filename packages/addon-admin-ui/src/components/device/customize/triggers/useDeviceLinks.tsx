@@ -60,10 +60,13 @@ import {
 } from './linked-triggers-model'
 import {
   type LinkTargetDevice,
+  type LinkTogether,
   TriggerDialog,
   type TriggerDialogInitial,
   type TriggerDialogResult,
 } from './TriggerDialog'
+import { endlessLoopOf, followEachOther } from './link-loops'
+import { STATE_CAPS, stateOriginText } from './state-origin-model'
 import {
   EMPTY_DRAFT,
   type LandedOp,
@@ -156,10 +159,26 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
       : sourceKindsOf(
           device.type,
           ownCaps.filter((cap) => SOURCE_CAPS.includes(cap)),
+          ownCaps.some((cap) => STATE_CAPS.includes(cap)),
         )
+  const locale = vocabLocale(i18n.language)
   const canBe: PerSide<boolean> = {
     target: offered !== null && offered.length > 0,
     source: ownKinds.length > 0,
+  }
+
+  /** A device as its words need it: name, type and role; null while the fleet has not answered with it. */
+  const targetOf = (id: number): LinkTargetDevice | null => {
+    const found = id === device.id ? device : devices.find(id)
+    return found === undefined
+      ? null
+      : {
+          id: found.id,
+          name: found.name,
+          stableId: found.stableId,
+          type: found.type,
+          role: found.role ?? null,
+        }
   }
 
   const instanceOf = (blockId: string): TemplateInstance | undefined =>
@@ -173,8 +192,17 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     const otherDeviceId =
       side === 'target' ? row.deviceId : (params?.targetDeviceId ?? row.deviceId)
     const known = devices.find(otherDeviceId)
+    const source = targetOf(row.deviceId)
     return {
       ...row,
+      stateText:
+        row.filter.kind !== 'state'
+          ? null
+          : stateOriginText(
+              row.filter.origin,
+              source ?? { name: `#${String(row.deviceId)}`, type: null, role: null },
+              locale,
+            ),
       otherDeviceId,
       name: known === undefined ? null : devices.labelOf(known),
       type: known?.type ?? null,
@@ -225,7 +253,76 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
   useDraftSection(SIDE_TEXT.target.section, draftSection('target'))
   useDraftSection(SIDE_TEXT.source.section, draftSection('source'))
 
-  /** A new link from the dialog: the source's defaults, then what the operator changed. */
+  /** What a new link from the dialog stores: the source's defaults, then what the operator changed. */
+  const addedParams = (
+    fresh: LinkedTriggerActionParams,
+    result: TriggerDialogResult,
+  ): LinkedTriggerActionParams | null => {
+    const values = linkedTriggerActionValues(fresh)
+    const base: TemplateInstance = {
+      blockId: '',
+      name: '',
+      enabled: true,
+      updatedAt: 0,
+      templateId: LINKED_TRIGGER_TEMPLATE_ID,
+      values,
+    }
+    const params = withConditions(base, result.deviceId, result)
+    return params === null ? null : withActionHold(params, result.action, result.onForSeconds)
+  }
+
+  /** What an edit stores: the device swapped when it changed, the conditions touched, the limits. */
+  const editedParams = (
+    instance: TemplateInstance,
+    from: number,
+    fromKind: TriggerSourceKind,
+    result: TriggerDialogResult,
+  ): LinkedTriggerActionParams | null => {
+    const moved = withRowSource(instance, from, result.deviceId, fromKind, result.kind)
+    if (moved === null) return null
+    const values = linkedTriggerActionValues(moved)
+    const params = withConditions({ ...instance, values }, result.deviceId, result)
+    if (params === null) return null
+    const held = withActionHold(params, result.action, result.onForSeconds)
+    return { ...held, targetDeviceId: result.targetDeviceId }
+  }
+
+  /** What the link in the dialog does with the links read so far, the drafted ones included. */
+  const togetherOf = (
+    edited: TriggerTableRow | undefined,
+    result: TriggerDialogResult,
+    opened: TemplateInstance | null,
+  ): LinkTogether => {
+    const fresh = newTriggerParams(
+      result.targetDeviceId,
+      result.deviceId,
+      result.action,
+      result.kind,
+    )
+    const params =
+      edited === undefined || opened === null
+        ? fresh === null
+          ? null
+          : addedParams(fresh, result)
+        : editedParams(opened, edited.deviceId, rowSourceKindOf(edited.filter), result)
+    if (params === null) return { kind: 'apart' }
+    const others = working.flatMap((instance) => {
+      const other =
+        instance.blockId === edited?.blockId ? null : linkedTriggerActionParamsOf(instance.values)
+      return other === null ? [] : [other]
+    })
+    const circle = endlessLoopOf(params, others)
+    if (circle.length > 0) return { kind: 'endless', names: circle.map(linkNameOf) }
+    return { kind: followEachOther(params, others) ? 'follow' : 'apart' }
+  }
+
+  const linkNameOf = (id: number): string => {
+    if (id === device.id) return device.name
+    const known = devices.find(id)
+    return known === undefined ? `#${String(id)}` : devices.labelOf(known)
+  }
+
+  /** A new link from the dialog. */
   const addLink = (side: LinkSide, result: TriggerDialogResult): void => {
     const { targetDeviceId, deviceId } = result
     const fresh = newTriggerParams(targetDeviceId, deviceId, result.action, result.kind)
@@ -233,12 +330,13 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
       setRefusal(side, t('customize.triggers.notCommandable'))
       return
     }
-    const linkNameOf = (id: number): string => {
-      if (id === device.id) return device.name
-      const known = devices.find(id)
-      return known === undefined ? `#${String(id)}` : devices.labelOf(known)
+    const params = addedParams(fresh, result)
+    if (params === null) {
+      setRefusal(side, t('customize.triggers.unreadableOne'))
+      return
     }
-    const base: Omit<TemplateInstance, 'blockId'> = {
+    setRefusal(side, null)
+    const added: Omit<TemplateInstance, 'blockId'> = {
       name: t('customize.triggers.blockName', {
         source: linkNameOf(deviceId),
         target: linkNameOf(targetDeviceId),
@@ -246,16 +344,9 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
       enabled: true,
       updatedAt: 0,
       templateId: LINKED_TRIGGER_TEMPLATE_ID,
-      values: linkedTriggerActionValues(fresh),
+      values: linkedTriggerActionValues(params),
     }
-    const params = withConditions({ ...base, blockId: '' }, deviceId, result)
-    if (params === null) {
-      setRefusal(side, t('customize.triggers.unreadableOne'))
-      return
-    }
-    setRefusal(side, null)
-    const held = withActionHold(params, result.action, result.onForSeconds)
-    setDraft((d) => withAdded(d, { ...base, values: linkedTriggerActionValues(held) }))
+    setDraft((d) => withAdded(d, added))
   }
 
   /** An edit: the device swapped when it changed, the conditions the operator touched, the limits. */
@@ -265,28 +356,13 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     instance: TemplateInstance,
     result: TriggerDialogResult,
   ): void => {
-    const moved = withRowSource(
-      instance,
-      row.deviceId,
-      result.deviceId,
-      rowSourceKindOf(row.filter),
-      result.kind,
-    )
-    const params =
-      moved === null
-        ? null
-        : withConditions(
-            { ...instance, values: linkedTriggerActionValues(moved) },
-            result.deviceId,
-            result,
-          )
+    const params = editedParams(instance, row.deviceId, rowSourceKindOf(row.filter), result)
     if (params === null) {
       setRefusal(side, t('customize.triggers.unreadableOne'))
       return
     }
     setRefusal(side, null)
-    const held = withActionHold(params, result.action, result.onForSeconds)
-    setDraft((d) => withParams(d, instance, { ...held, targetDeviceId: result.targetDeviceId }))
+    setDraft((d) => withParams(d, instance, params))
   }
 
   const unlink = (row: TriggerTableRow): void => {
@@ -297,7 +373,6 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     })
   }
 
-  const locale = vocabLocale(i18n.language)
   const actionLabelOf = (side: LinkSide, row: TriggerTableRow): string => {
     const { actionId } = row.action
     const cap = findVocabAction(actionId)?.cap
@@ -368,18 +443,6 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     action: row.action,
     onForSeconds: row.onForSeconds,
   })
-  const targetOf = (id: number): LinkTargetDevice | null => {
-    const found = id === device.id ? device : devices.find(id)
-    return found === undefined
-      ? null
-      : {
-          id: found.id,
-          name: found.name,
-          stableId: found.stableId,
-          type: found.type,
-          role: found.role ?? null,
-        }
-  }
 
   const busy = busyOf.target || busyOf.source
   const dialogOf = (side: LinkSide): ReactNode => {
@@ -391,8 +454,12 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     const editedInstance = edited === undefined ? undefined : instanceOf(edited.blockId)
     if (dialogKey.kind === 'edit' && editedInstance === undefined) return null
     // The devices already linked stay out, except the one being edited: it may keep itself.
+    // A source with a two-state reading may start several links to one device: one on each edge.
+    const several = side === 'source' && ownKinds.includes('state')
     const linked = new Set(
-      rowsOf[side].filter((row) => row.key !== edited?.key).map((row) => row.otherDeviceId),
+      several
+        ? []
+        : rowsOf[side].filter((row) => row.key !== edited?.key).map((row) => row.otherDeviceId),
     )
     return (
       <TriggerDialog
@@ -407,6 +474,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
         candidates={devices.candidatesFor(side, linked)}
         kindsOf={(id) => (id === device.id ? ownKinds : devices.kindsOf(id))}
         targetOf={targetOf}
+        togetherOf={(result, opened) => togetherOf(edited, result, opened)}
         initial={
           edited === undefined || editedInstance === undefined
             ? null

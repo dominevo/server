@@ -8,6 +8,7 @@ import { FaultRaisedWatch, readFault } from '../device-fault.js'
 import { DeviceFiredWatch } from '../fired-trigger.js'
 import {
   type BecomesEffect,
+  type BecomesRead,
   type BecomesSpec,
   BecomesWatch,
   describeHold,
@@ -303,7 +304,15 @@ function armBecomes(leaf: LeafOf<'device-becomes'>, path: string, parts: Trigger
   const log: AutomationLog = host.logger
   const { deviceId } = leaf
   const about = { tags: { deviceId }, leaf: path }
-  const read = () => reads.field(deviceId, leaf.cap, leaf.fieldPath)
+  /**
+   * A two-state field that holds `null` is one whose state is not known (a switch that has not
+   * reported yet): the same as not read, so "on, not known, on" is not a change (D49).
+   */
+  const read = async (): Promise<BecomesRead> => {
+    const answer = await reads.field(deviceId, leaf.cap, leaf.fieldPath)
+    const unknown = answer.ok && answer.value === null && typeof leaf.becomes === 'boolean'
+    return unknown ? { ok: false } : answer
+  }
 
   const land = (effect: BecomesEffect): void => {
     const occurrence = {

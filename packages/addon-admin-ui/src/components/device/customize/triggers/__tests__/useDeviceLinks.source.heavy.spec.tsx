@@ -212,6 +212,9 @@ vi.mock('../../../../device-do-action/use-device-bound-caps', () => ({
 vi.mock('../../assignments/use-cap-index', () => ({
   useCapIndex: () => ({ kind: 'known', value: CAPS }),
 }))
+vi.mock('../../assignments/use-devices-with-caps', () => ({
+  useDevicesWithCaps: () => ({ kind: 'known', value: new Set() }),
+}))
 vi.mock('../../assignments/use-commandable-devices', () => ({
   useCommandableDevices: () => ({ kind: 'known', value: new Set([2, 3]) }),
 }))
@@ -297,6 +300,7 @@ async function removeRow(name: string): Promise<void> {
 }
 
 beforeEach(() => {
+  CAPS.set(3, ['switch'])
   window.history.replaceState(null, '', '/')
   hub.stored = [REMOTE_STOVE, SHARED, DIMMER_STOVE]
   hub.refuse = null
@@ -333,7 +337,13 @@ describe('Controls: when it shows', () => {
     expect(side('source').getByRole('button', { name: 'add source' })).toBeTruthy()
   })
 
-  it('is absent on a device that fires nothing, which still lists what commands it', () => {
+  it('is there on a switch: turning on and off is something a link can start from', () => {
+    show(STOVE)
+    expect(side('source').getByRole('button', { name: 'add source' })).toBeTruthy()
+  })
+
+  it('is absent on a device with no event and no two-state reading, which still lists what commands it', () => {
+    CAPS.set(3, ['brightness'])
     show(STOVE)
     expect(side('source').queryAllByTestId('line')).toHaveLength(0)
     expect(side('target').getAllByTestId('line')).toHaveLength(3)

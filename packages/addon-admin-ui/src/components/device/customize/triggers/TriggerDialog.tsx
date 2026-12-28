@@ -59,6 +59,8 @@ import {
   type TriggerFilter,
   type TriggerSourceKind,
 } from './linked-triggers-model'
+import type { StateOrigin } from './state-origin-model'
+import { StateFields } from './StateFields'
 import { ClassFields, FiredFields } from './TriggerConditionFields'
 import { type LinkTargetDevice, useLinkAction } from './use-link-action'
 
@@ -97,6 +99,15 @@ export interface TriggerDialogResult extends TriggerConditions {
   readonly onForSeconds: number | null
 }
 
+/** What a link does together with the links that exist already. */
+export type LinkTogether =
+  | { readonly kind: 'apart' }
+  /** The two devices follow each other, and stop once both are in the same state. */
+  | { readonly kind: 'follow' }
+  /** These devices would switch each other for ever: such a link is not saved. */
+  | { readonly kind: 'endless'; readonly names: readonly string[] }
+const APART: LinkTogether = { kind: 'apart' }
+
 export interface TriggerDialogProps {
   readonly title: string
   /** Which end of the link the page's device is. */
@@ -108,6 +119,11 @@ export interface TriggerDialogProps {
   readonly kindsOf: (deviceId: number) => readonly TriggerSourceKind[]
   /** The commanded device; null while the fleet has not answered with it. */
   readonly targetOf: (deviceId: number) => LinkTargetDevice | null
+  /** What the link as it stands in the dialog does together with the other links. */
+  readonly togetherOf: (
+    result: TriggerDialogResult,
+    opened: TemplateInstance | null,
+  ) => LinkTogether
   /** Null: a new trigger. */
   readonly initial: TriggerDialogInitial | null
   readonly busy: boolean
@@ -118,7 +134,7 @@ export interface TriggerDialogProps {
 
 const NO_PICK: FiredPick = { events: [], parts: [] }
 /** The order the kinds are offered in. */
-const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera', 'audio']
+const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera', 'audio', 'state']
 const DEFAULT_CLASSES: readonly DetectionClass[] = ['person']
 
 export function TriggerDialog({
@@ -128,6 +144,7 @@ export function TriggerDialog({
   candidates,
   kindsOf,
   targetOf,
+  togetherOf,
   initial,
   busy,
   onSave,
@@ -144,6 +161,7 @@ export function TriggerDialog({
   const [kindPicked, setKindPicked] = useState<TriggerSourceKind | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
   const [audio, setAudio] = useState<AudioMatch | null>(null)
+  const [origin, setOrigin] = useState<StateOrigin | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
   const devices = useAutomationDevices()
   const [eventsDeclared, setEventsDeclared] = useState<readonly string[] | null>(null)
@@ -173,6 +191,11 @@ export function TriggerDialog({
     audio ??
     (sameKind && initial.filter.kind === 'audio' ? initial.filter.match : DEFAULT_AUDIO_MATCH)
   const audioEmpty = kind === 'audio' && audioMatchProblem(audioShown) !== null
+  const storedOrigin = sameKind && initial.filter.kind === 'state' ? initial.filter.origin : null
+  const originShown = origin ?? storedOrigin
+  // A stored state this release has no words for is kept until a reading is picked.
+  const stateKept = sameKind && initial.filter.kind === 'custom' && origin === null
+  const stateMissing = kind === 'state' && originShown === null && !stateKept
   const replaces = sameKind && fired === null && replacesFilter(initial.filter)
 
   // The events are the dialog's own pick on a new link, another kind, or once an event
@@ -200,10 +223,29 @@ export function TriggerDialog({
     eventsLoading,
     eventsTooMany,
     audioEmpty,
+    stateMissing,
     targetMissing: targetId === null,
     action,
     conditionBroken,
   })
+
+  const result: TriggerDialogResult | null =
+    deviceId === null || targetId === null || kind === null || action === null
+      ? null
+      : {
+          deviceId,
+          targetDeviceId: targetId,
+          kind,
+          fired: firedSaved,
+          classes,
+          audio,
+          state: kind === 'state' ? originShown : null,
+          condition: isEmptyCondition(condition) ? undefined : condition,
+          action,
+          onForSeconds: link.holdable ? link.hold : null,
+        }
+  const together =
+    result === null || missing.length > 0 || kind !== 'state' ? APART : togetherOf(result, opened)
 
   const pick = (ids: readonly number[]): void => {
     setPicked(ids)
@@ -213,6 +255,7 @@ export function TriggerDialog({
     setEventsTouched(false)
     setClasses(null)
     setAudio(null)
+    setOrigin(null)
   }
 
   return (
@@ -253,7 +296,7 @@ export function TriggerDialog({
                     options={kinds.map((id) => ({
                       id,
                       label: t(
-                        id === 'motion' && kinds.includes('camera')
+                        id === 'motion' && (kinds.includes('camera') || kinds.includes('state'))
                           ? 'customize.triggers.kind.cameraMotion'
                           : `customize.triggers.kind.${id}`,
                       ),
@@ -305,6 +348,29 @@ export function TriggerDialog({
                       : t('customize.triggers.motionDetected')}
                   </p>
                 )}
+                {kind === 'state' && (
+                  <>
+                    {stateKept && (
+                      <p className="text-xs text-foreground-subtle">
+                        {t('customize.triggers.stateKept')}
+                      </p>
+                    )}
+                    <StateFields
+                      key={deviceId}
+                      deviceId={deviceId}
+                      device={
+                        targetOf(deviceId) ?? { name: `#${deviceId}`, type: null, role: null }
+                      }
+                      value={originShown}
+                      onChange={setOrigin}
+                    />
+                  </>
+                )}
+                {together.kind === 'follow' && (
+                  <p className="text-xs text-foreground-subtle" data-testid="trigger-follow">
+                    {t('customize.triggers.followEachOther')}
+                  </p>
+                )}
                 <p className="text-xs font-medium text-foreground">
                   {t('customize.triggers.conditionLabel')}
                 </p>
@@ -334,28 +400,19 @@ export function TriggerDialog({
                   })}
             </p>
           )}
+          {together.kind === 'endless' && (
+            <p role="alert" className="mr-auto text-xs text-danger" data-testid="trigger-endless">
+              {t('customize.triggers.endlessLoop', { names: together.names.join(', ') })}
+            </p>
+          )}
           <Button variant="ghost" type="button" onClick={onClose}>
             {t('common.cancel')}
           </Button>
           <Button
             type="button"
-            disabled={busy || missing.length > 0}
+            disabled={busy || missing.length > 0 || together.kind === 'endless'}
             onClick={() => {
-              if (deviceId === null || targetId === null || kind === null || action === null) return
-              onSave(
-                {
-                  deviceId,
-                  targetDeviceId: targetId,
-                  kind,
-                  fired: firedSaved,
-                  classes,
-                  audio,
-                  condition: isEmptyCondition(condition) ? undefined : condition,
-                  action,
-                  onForSeconds: link.holdable ? link.hold : null,
-                },
-                opened,
-              )
+              if (result !== null) onSave(result, opened)
             }}
           >
             {t('common.save')}

@@ -1135,6 +1135,12 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   `useDeviceLinks` (`triggers/`): one draft, one dialog, and each automation
   written by one of the two sections
   ([D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
+  A link may start from any true/false field of the capability vocabulary, in
+  its own words (`triggers/state-origin-model.ts`, planning#1714): a cap that
+  gains such a field is offered with nothing to add. Motion stays a kind of its
+  own, and what every device says of itself (online, asleep) is left out. A link
+  that would close a circle of links switching each other for ever is refused in
+  the dialog (`triggers/link-loops.ts`).
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

@@ -8,30 +8,9 @@
  */
 import heaterArea from './customize-heater'
 import { defineFixtures } from './_define'
+import { linkedTriggerFixtureSource as source } from './_link-sources'
 
-const HM = 'provider-homematic'
 const base = heaterArea.handlers
-
-function source(id: number, type: string, name: string, location: string) {
-  return {
-    id,
-    stableId: `${type}-${id}`,
-    addonId: HM,
-    type,
-    name,
-    location,
-    disabled: false,
-    parentDeviceId: null,
-    role: null,
-    online: true,
-    probed: true,
-    features: [],
-    isCamera: type === 'camera',
-    config: {},
-    secretConfigPaths: [],
-    metadata: {},
-  }
-}
 
 const WALL = source(420, 'button', 'Wall button', 'Living room')
 const REMOTE = source(421, 'button', 'Six-key remote', 'Living room')

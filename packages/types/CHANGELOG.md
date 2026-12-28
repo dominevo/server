@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
 - A "Run code" step that uses a name the automation can no longer reach gets a warning in the editor, with the step and the name; it can still be saved, and if the name is really missing the step fails when it runs and the log says so
 - The log line of a failed or skipped step also has stepNumber, the number of the step as the editor shows it
+- A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
+- Automations: a switch whose state is not known for a moment no longer counts as turned on or off when it is known again
 
 ### Fixed
 

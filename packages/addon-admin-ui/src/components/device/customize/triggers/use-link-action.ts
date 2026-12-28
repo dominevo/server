@@ -74,7 +74,10 @@ export function useLinkAction({
   }
   const action =
     actionPicked !== undefined ? actionPicked : own !== null ? own.action : defaultAction()
-  const defaultHold = kind !== null && kind !== 'emitter' ? DEFAULT_ON_FOR_SECONDS : null
+  // What follows motion or a detection is light for a while. A two-state reading has its own
+  // way back, so what follows it is not taken back by a time unless the operator says so.
+  const passing = kind === 'motion' || kind === 'camera' || kind === 'audio'
+  const defaultHold = passing ? DEFAULT_ON_FOR_SECONDS : null
   const hold = holdPicked !== undefined ? holdPicked : own !== null ? own.onForSeconds : defaultHold
 
   return {

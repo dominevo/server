@@ -3464,14 +3464,16 @@
         "condition": "una condizione valida",
         "eventsTooMany": "meno eventi o parti",
         "audio": "un suono o un rumore forte",
-        "target": "un dispositivo da comandare"
+        "target": "un dispositivo da comandare",
+        "state": "che cosa fa partire il collegamento"
       },
       "kind": {
         "emitter": "Evento",
         "motion": "Stato",
         "camera": "Rilevamento",
         "cameraMotion": "Movimento",
-        "audio": "Suono"
+        "audio": "Suono",
+        "state": "Stato"
       },
       "kindLabel": "Tipo di attivazione",
       "eventsLoading": "Caricamento degli eventi del dispositivo…",
@@ -3479,7 +3481,12 @@
       "eventsMore": "{{shown}} +{{more}} altri",
       "allEvents": "Tutti gli eventi",
       "eventsTooMany": "Un collegamento memorizza al massimo {{max}} eventi o parti. Disattivane alcuni, oppure lasciali tutti attivi.",
-      "audioLoud": "rumore forte da {{value}} dBFS"
+      "audioLoud": "rumore forte da {{value}} dBFS",
+      "stateLabel": "Che cosa fa partire il collegamento",
+      "stateNone": "Questo dispositivo non segnala nulla da cui far partire un collegamento.",
+      "stateUnread": "Impossibile leggere che cosa segnala questo dispositivo.",
+      "followEachOther": "Questi due dispositivi si seguono a vicenda: si fermano appena sono nello stesso stato.",
+      "endlessLoop": "Questi collegamenti si accenderebbero e spegnerebbero a vicenda per sempre: {{names}}. Cambia che cosa fa uno di loro."
     },
     "usedBy": {
       "section": "Usato da",

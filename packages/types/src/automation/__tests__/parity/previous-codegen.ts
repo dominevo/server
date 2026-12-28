@@ -281,13 +281,19 @@ function emitLeaf(trigger: AutomationEventLeaf, path: string): string {
   // a timer armed when the transition happens and fired ONCE per episode.
   {
     let debounce: ReturnType<typeof setTimeout> | undefined
+    // not in the previous text: since planning#1714 a two-state field that holds null is not read
+    const readState = async () => {
+      const answer = await readField(${j(trigger.deviceId)}, ${j(trigger.cap)}, ${j(trigger.fieldPath)})
+      const unknown = answer.ok && answer.value === null && ${j(typeof trigger.becomes === 'boolean')}
+      return unknown ? { ok: false as const } : answer
+    }
     const watch = new BecomesWatch(${j(spec)}, {
       timers: {
         set: (fn, ms) => setTimeout(fn, ms),
         clear: (handle) => clearTimeout(handle),
         now: () => Date.now(),
       },
-      read: () => readField(${j(trigger.deviceId)}, ${j(trigger.cap)}, ${j(trigger.fieldPath)}),
+      read: readState,
       emit: (effect) => {
         const occurrence = {
           kind: 'device-becomes',
@@ -344,7 +350,7 @@ ${
     })
     disposers.push(() => watch.dispose())
     const check = async (): Promise<void> => {
-      const read = await readField(${j(trigger.deviceId)}, ${j(trigger.cap)}, ${j(trigger.fieldPath)})
+      const read = await readState()
       if (!read.ok) return // a failed read changes nothing, and never cancels a hold (D49)
       watch.observe(read.value)
     }

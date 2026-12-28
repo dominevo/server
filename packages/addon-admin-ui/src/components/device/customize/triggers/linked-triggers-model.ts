@@ -26,6 +26,7 @@ import {
   audioMatchStored,
   DEFAULT_AUDIO_MATCH,
 } from '../../../../pages/build/automation/audio-match-model'
+import { type StateOrigin, stateOriginOf, stateSourceOf } from './state-origin-model'
 
 /** The time a new "on for" starts with. */
 export const DEFAULT_ON_FOR_SECONDS = 300
@@ -35,7 +36,7 @@ export const DETECTION_CLASSES = ['person', 'vehicle', 'animal', 'package'] as c
 export type DetectionClass = (typeof DETECTION_CLASSES)[number]
 
 /** What kind of source a picked device is, from what it can report. */
-export type TriggerSourceKind = 'emitter' | 'motion' | 'camera' | 'audio'
+export type TriggerSourceKind = 'emitter' | 'motion' | 'camera' | 'audio' | 'state'
 export const MOTION_CAP = 'motion'
 const EVENT_EMITTER_CAP = 'event-emitter'
 const MOTION_FIELD = 'detected'
@@ -50,6 +51,8 @@ export type TriggerFilter =
   | { readonly kind: 'category'; readonly categories: readonly string[] }
   /** A motion sensor reporting motion. */
   | { readonly kind: 'motion' }
+  /** A two-state reading of a device turning on, off, open, closed (planning#1714). */
+  | { readonly kind: 'state'; readonly origin: StateOrigin }
   /** A camera detecting one of these classes. */
   | { readonly kind: 'detection'; readonly classes: readonly DetectionClass[] }
   /** A camera hearing one of the labels, or a loud noise. */
@@ -117,7 +120,10 @@ function stateFilterOf(sources: readonly LinkedTriggerSource[]): TriggerFilter |
   if (only.kind === 'device-becomes') {
     const motion =
       only.cap === MOTION_CAP && only.fieldPath === MOTION_FIELD && only.becomes === true
-    return motion ? { kind: 'motion' } : { kind: 'custom', of: 'motion' }
+    if (motion) return { kind: 'motion' }
+    const origin = stateOriginOf(only)
+    if (origin !== null) return { kind: 'state', origin }
+    return { kind: 'custom', of: only.cap === MOTION_CAP ? 'motion' : 'state' }
   }
   if (only.kind === 'audio') return { kind: 'audio', match: audioMatchOf(only) }
   if (only.kind === 'detection') {
@@ -178,6 +184,7 @@ export function rowSourceKindOf(filter: TriggerFilter): TriggerSourceKind {
   if (filter.kind === 'motion') return 'motion'
   if (filter.kind === 'detection') return 'camera'
   if (filter.kind === 'audio') return 'audio'
+  if (filter.kind === 'state') return 'state'
   return filter.kind === 'custom' && filter.of !== undefined ? filter.of : 'emitter'
 }
 
@@ -263,6 +270,30 @@ export function withRowAudio(
   return { ...params, sources }
 }
 
+/** The instance with one device's sources replaced by a single two-state reading. */
+export function withRowState(
+  instance: TemplateInstance,
+  deviceId: number,
+  origin: StateOrigin,
+): LinkedTriggerActionParams | null {
+  const params = linkedTriggerActionParamsOf(instance.values)
+  return params === null ? null : withSourceOf(params, deviceId, stateSourceOf(deviceId, origin))
+}
+
+/** The parameters with every source of one device replaced by `source`, in the place of the first. */
+function withSourceOf(
+  params: LinkedTriggerActionParams,
+  deviceId: number,
+  source: LinkedTriggerSource,
+): LinkedTriggerActionParams {
+  const at = params.sources.findIndex((s) => sourceDeviceIds(s).includes(deviceId))
+  const others = sourcesWithout(params.sources, deviceId)
+  return {
+    ...params,
+    sources: at < 0 ? [...others, source] : [...others.slice(0, at), source, ...others.slice(at)],
+  }
+}
+
 function audioSourceOf(deviceId: number, match: AudioMatch): LinkedTriggerSource {
   const stored = audioMatchStored(match)
   return {
@@ -300,11 +331,7 @@ export function withRowFilter(
     ...(pick.parts.length === 0 ? {} : { sourceIds: [...pick.parts] }),
     ...(pick.events.length === 0 ? {} : { eventIds: [...pick.events] }),
   }
-  const at = params.sources.findIndex((s) => sourceDeviceIds(s).includes(deviceId))
-  const others = sourcesWithout(params.sources, deviceId)
-  const sources =
-    at < 0 ? [...others, source] : [...others.slice(0, at), source, ...others.slice(at)]
-  return { ...params, sources }
+  return withSourceOf(params, deviceId, source)
 }
 
 /**
@@ -334,15 +361,12 @@ export function withRowSource(
     })
     return { ...params, sources }
   }
+  // A reading has no default: the device keeps its sources until `withRowState` names one.
+  if (toKind === 'state') return withSourceOf(params, from, { kind: 'device-fired', deviceId: to })
   const fresh = newTriggerParams(params.targetDeviceId, to, params.action, toKind)
   const [source] = fresh?.sources ?? []
   if (source === undefined) return null
-  const at = params.sources.findIndex((s) => sourceDeviceIds(s).includes(from))
-  const others = sourcesWithout(params.sources, from)
-  return {
-    ...params,
-    sources: at < 0 ? [...others, source] : [...others.slice(0, at), source, ...others.slice(at)],
-  }
+  return withSourceOf(params, from, source)
 }
 
 /** What the trigger dialog changed about a source's conditions; null = left as stored. */
@@ -351,6 +375,8 @@ export interface TriggerConditions {
   readonly classes: readonly DetectionClass[] | null
   /** What an audio source matches; absent or null: left as stored. */
   readonly audio?: AudioMatch | null
+  /** The two-state reading a "state" source starts from; absent or null: left as stored. */
+  readonly state?: StateOrigin | null
   /** The condition tree the dialog ended with; undefined: no limit. Always applied. */
   readonly condition: AutomationWhen | undefined
 }
@@ -374,6 +400,9 @@ export function withConditions(
   }
   if (params !== null && conditions.audio !== undefined && conditions.audio !== null) {
     params = withRowAudio(asInstance(params), deviceId, conditions.audio)
+  }
+  if (params !== null && conditions.state !== undefined && conditions.state !== null) {
+    params = withRowState(asInstance(params), deviceId, conditions.state)
   }
   return params === null ? null : withCondition(asInstance(params), conditions.condition)
 }
@@ -400,10 +429,13 @@ export function defaultKindOf(kinds: readonly TriggerSourceKind[]): TriggerSourc
  * camera, a PIR with a tamper event). A device with only other caps still fires events.
  * A camera HEARS only while audio analysis is bound and active on it: `caps` is the
  * binding index's answer, and a camera whose analysis is switched off has no such binding.
+ * `twoState`: the device has a two-state reading of the vocabulary; it is offered last, so
+ * it never becomes the kind a device with another one starts on.
  */
 export function sourceKindsOf(
   type: string | null,
   caps: readonly string[],
+  twoState = false,
 ): readonly TriggerSourceKind[] {
   const camera = type === 'camera'
   const state = caps.includes(MOTION_CAP)
@@ -415,6 +447,7 @@ export function sourceKindsOf(
     ...(state ? (['motion'] as const) : []),
     ...(camera ? (['camera'] as const) : []),
     ...(hears ? (['audio'] as const) : []),
+    ...(twoState ? (['state'] as const) : []),
   ]
 }
 
@@ -429,7 +462,8 @@ export function newTriggerParams(
   action: TemplateActionValue,
   sourceKind: TriggerSourceKind = 'emitter',
 ): LinkedTriggerActionParams | null {
-  if (sourceKind === 'emitter') {
+  // Which reading a "state" link starts from is the operator's pick (`withRowState`).
+  if (sourceKind === 'emitter' || sourceKind === 'state') {
     return {
       targetDeviceId,
       action,
@@ -572,6 +606,7 @@ export function filterSummary(filter: TriggerFilter): FilterSummary {
   if (
     filter.kind === 'custom' ||
     filter.kind === 'motion' ||
+    filter.kind === 'state' ||
     filter.kind === 'detection' ||
     filter.kind === 'audio'
   ) {
@@ -600,6 +635,7 @@ export type DialogMissing =
   | 'eventsLoading'
   | 'eventsTooMany'
   | 'audio'
+  | 'state'
   | 'target'
   | 'action'
   | 'condition'
@@ -615,6 +651,8 @@ export interface DialogMissingInput {
   readonly eventsTooMany?: boolean
   /** A sound link that asks for neither a label nor a loud noise. */
   readonly audioEmpty?: boolean
+  /** A state link with no reading picked. */
+  readonly stateMissing?: boolean
   /** The device the link commands is not picked yet. */
   readonly targetMissing?: boolean
   readonly action: TemplateActionValue | null
@@ -628,6 +666,7 @@ export function dialogMissing(input: DialogMissingInput): readonly DialogMissing
     ...(input.eventsLoading ? (['eventsLoading'] as const) : []),
     ...(input.eventsTooMany === true ? (['eventsTooMany'] as const) : []),
     ...(input.audioEmpty === true ? (['audio'] as const) : []),
+    ...(input.stateMissing === true ? (['state'] as const) : []),
     // Its action is asked for once the device is picked.
     ...(input.targetMissing === true ? (['target'] as const) : []),
     ...(input.action === null && input.targetMissing !== true ? (['action'] as const) : []),

@@ -814,9 +814,9 @@ describe('moving a row to another source device', () => {
       }),
     })
     const [row] = triggerRows([stored]).rows
-    expect(row?.filter).toEqual({ kind: 'custom', of: 'motion' })
-    expect(rowSourceKindOf(row?.filter ?? { kind: 'custom' })).toBe('motion')
-    expect(withRowSource(stored, 21, 22, 'motion', 'motion')?.sources).toEqual([
+    expect(row?.filter).toEqual({ kind: 'custom', of: 'state' })
+    expect(rowSourceKindOf(row?.filter ?? { kind: 'custom' })).toBe('state')
+    expect(withRowSource(stored, 21, 22, 'state', 'state')?.sources).toEqual([
       { ...contact, deviceId: 22 },
     ])
   })

@@ -20,10 +20,12 @@ import {
 } from '../assignments/assignment-candidates'
 import { useCapIndex } from '../assignments/use-cap-index'
 import { useCommandableDevices } from '../assignments/use-commandable-devices'
+import { useDevicesWithCaps } from '../assignments/use-devices-with-caps'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import type { Known } from '../known'
 import { MOTION_CAP, sourceKindsOf, type TriggerSourceKind } from './linked-triggers-model'
 import type { LinkSide } from './link-sides'
+import { STATE_CAPS } from './state-origin-model'
 
 /**
  * What a source device may carry: events it fires, motion it reports, or audio analysis
@@ -46,7 +48,10 @@ export interface LinkDevices {
   readonly labelOf: (device: CandidateDevice) => string
   /** Every kind of source a device is; empty while unanswered. */
   readonly kindsOf: (deviceId: number) => readonly TriggerSourceKind[]
-  /** The devices the open dialog offers, without this device and the ones already linked. */
+  /**
+   * The devices the open dialog offers, without this device and the ones already linked. A
+   * device with a two-state reading may start several links: a door opens one, and closes one.
+   */
   readonly candidatesFor: (
     side: LinkSide,
     linked: ReadonlySet<number>,
@@ -59,6 +64,8 @@ export function useLinkDevices({ deviceId, dialog, listed }: LinkDevicesInput): 
   const nameNouns = useDeviceNameNouns()
   const fleet = useCandidateDevices(dialog !== null || listed)
   const sourceCaps = useCapIndex(SOURCE_CAPS, dialog === 'target')
+  // Which reading a device has is asked once it is picked; here, only whether it has one.
+  const twoState = useDevicesWithCaps(STATE_CAPS, dialog === 'target')
   const commandable = useCommandableDevices(dialog === 'source')
   const byId = new Map<number, CandidateDevice>(
     fleet.kind === 'known' ? fleet.value.map((d) => [d.id, d]) : [],
@@ -84,6 +91,13 @@ export function useLinkDevices({ deviceId, dialog, listed }: LinkDevicesInput): 
   const capsOf = (id: number): readonly string[] =>
     sourceCaps.kind === 'known' ? (sourceCaps.value.get(id) ?? []) : []
 
+  const kindsOf = (id: number): readonly TriggerSourceKind[] =>
+    sourceKindsOf(
+      byId.get(id)?.type ?? null,
+      capsOf(id),
+      twoState.kind === 'known' && twoState.value.has(id),
+    )
+
   const candidatesFor = (
     side: LinkSide,
     linked: ReadonlySet<number>,
@@ -91,14 +105,17 @@ export function useLinkDevices({ deviceId, dialog, listed }: LinkDevicesInput): 
     if (fleet.kind !== 'known') return fleet
     const index = side === 'target' ? sourceCaps : commandable
     if (index.kind !== 'known') return index
+    if (side === 'target' && twoState.kind !== 'known') return twoState
+    const free = (d: CandidateDevice): boolean =>
+      !linked.has(d.id) || (side === 'target' && kindsOf(d.id).includes('state'))
     const offers = (d: CandidateDevice): boolean =>
       side === 'target'
-        ? sourceKindsOf(d.type, capsOf(d.id)).length > 0
+        ? kindsOf(d.id).length > 0
         : commandable.kind === 'known' && commandable.value.has(d.id)
     return {
       kind: 'known',
       value: fleet.value
-        .filter((d) => d.id !== deviceId && !linked.has(d.id) && offers(d))
+        .filter((d) => d.id !== deviceId && free(d) && offers(d))
         .map((d) => ({
           deviceId: d.id,
           ref: { addonId: d.addonId, stableId: d.stableId },
@@ -116,7 +133,7 @@ export function useLinkDevices({ deviceId, dialog, listed }: LinkDevicesInput): 
     fleet,
     find: (id) => byId.get(id),
     labelOf,
-    kindsOf: (id) => sourceKindsOf(byId.get(id)?.type ?? null, capsOf(id)),
+    kindsOf,
     candidatesFor,
   }
 }

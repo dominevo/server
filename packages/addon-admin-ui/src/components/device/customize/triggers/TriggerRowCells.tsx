@@ -158,10 +158,11 @@ function FiredText({ events, parts, unfiltered, declared }: FiredTextProps): Rea
 
 /**
  * The value column keeps one line on a phone. A sound summary (many labels and
- * a threshold) is the one that can outgrow every other row, so it alone wraps
- * inside a floor; the other rows are laid out as before.
+ * a threshold) and a two-state one (a sentence with the device's name) are the ones that
+ * can outgrow every other row, so they alone wrap inside a floor; the other rows are laid
+ * out as before.
  */
-const AUDIO_SUMMARY_PHONE_WRAP = 'max-sm:inline-block max-sm:min-w-40 max-sm:whitespace-normal'
+const LONG_SUMMARY_PHONE_WRAP = 'max-sm:inline-block max-sm:min-w-40 max-sm:whitespace-normal'
 
 /** The labels an audio source names, as the operator reads them; empty when it names none. */
 function audioLabelNames(match: AudioMatch, locale: VocabLocale): readonly string[] {
@@ -175,9 +176,11 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
   const declared = useDeclaredEvents(row.deviceId, row.filter.kind === 'fired')
   return (
     <span
-      className={`min-w-0 break-words text-xs text-foreground-subtle ${row.filter.kind === 'audio' ? AUDIO_SUMMARY_PHONE_WRAP : ''}`}
+      className={`min-w-0 break-words text-xs text-foreground-subtle ${row.filter.kind === 'audio' || row.stateText !== null ? LONG_SUMMARY_PHONE_WRAP : ''}`}
     >
-      {row.filter.kind === 'motion' ? (
+      {row.stateText !== null ? (
+        row.stateText
+      ) : row.filter.kind === 'motion' ? (
         t('customize.triggers.motionDetected')
       ) : row.filter.kind === 'detection' ? (
         row.filter.classes.map((c) => t(`customize.triggers.classes.${c}`)).join(', ')

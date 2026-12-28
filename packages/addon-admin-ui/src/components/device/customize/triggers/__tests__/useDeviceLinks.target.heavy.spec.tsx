@@ -133,6 +133,16 @@ vi.mock('../../../../device-do-action/use-device-bound-caps', () => ({
 vi.mock('../../assignments/use-cap-index', () => ({
   useCapIndex: () => ({ kind: 'known', value: capsOf.current }),
 }))
+vi.mock('../../assignments/use-devices-with-caps', () => ({
+  useDevicesWithCaps: (capNames: readonly string[]) => ({
+    kind: 'known',
+    value: new Set(
+      [...capsOf.current].flatMap(([id, caps]) =>
+        caps.some((cap) => capNames.includes(cap)) ? [id] : [],
+      ),
+    ),
+  }),
+}))
 vi.mock('../../assignments/use-commandable-devices', () => ({
   useCommandableDevices: () => ({ kind: 'pending' }),
 }))

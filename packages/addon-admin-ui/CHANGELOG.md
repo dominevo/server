@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The connection check asks before it calls an online model; Automatic says when home data goes online too, and a provider says when its models can cost money
 - The search of actions, providers, group members and catalogues forgives a typing mistake, and a list of group members that is cut says how many more there are
 - The search of actions, providers, group members and catalogues forgives one typing mistake in a word of five letters or more and two from eight, and a list of group members that is cut says how many more there are
+### Changed
+
+- Customize: a link can start from any device with a two-state reading (a door opens or closes, smoke, a leak, a plug turning on or off), and the row says which state starts it
+- Customize: a link that would make devices switch each other for ever is refused, and the message names them
 
 ### Fixed
 

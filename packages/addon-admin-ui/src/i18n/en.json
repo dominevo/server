@@ -3385,14 +3385,16 @@
         "condition": "a valid condition",
         "eventsTooMany": "fewer events or parts",
         "audio": "a sound or a loud noise",
-        "target": "a device to control"
+        "target": "a device to control",
+        "state": "what starts the link"
       },
       "kind": {
         "emitter": "Event",
         "motion": "State",
         "camera": "Detection",
         "cameraMotion": "Motion",
-        "audio": "Sound"
+        "audio": "Sound",
+        "state": "State"
       },
       "kindLabel": "Kind of trigger",
       "eventsLoading": "Loading the events of this device…",
@@ -3400,7 +3402,12 @@
       "eventsMore": "{{shown}} +{{more}} more",
       "allEvents": "All events",
       "eventsTooMany": "A link stores at most {{max}} events or parts. Switch some off, or leave them all on.",
-      "audioLoud": "loud noise from {{value}} dBFS"
+      "audioLoud": "loud noise from {{value}} dBFS",
+      "stateLabel": "What starts this link",
+      "stateNone": "This device reports nothing a link can start from.",
+      "stateUnread": "Could not read what this device reports.",
+      "followEachOther": "These two devices follow each other: they stop as soon as both are in the same state.",
+      "endlessLoop": "These links would switch each other on and off for ever: {{names}}. Change what one of them does."
     },
     "usedBy": {
       "section": "Used by",

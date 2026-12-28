@@ -10,6 +10,8 @@ export interface TriggerTableRow extends TriggerRow {
   readonly name: string | null
   readonly detail: string | null
   readonly type: string | null
+  /** What a two-state source does, in the vocabulary's words; null for any other source. */
+  readonly stateText: string | null
   /** The other devices that fire the same automation; shown under "Controls". */
   readonly otherSources: number
 }
