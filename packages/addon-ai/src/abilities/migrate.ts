@@ -20,7 +20,7 @@ import { StoredAssistPolicySchema } from '../assist/cloud-consent.js'
 import { refOf } from '../assist/model-ids.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { readAllRows } from '../record-pages.js'
-import { type PicturesCatalog, serverMaySayPictures, tableSaysPictures } from './pictures-table.js'
+import { type PicturesCatalog, tableSaysPictures } from './pictures-table.js'
 
 const POLICY_ROW_ID = 'policy'
 
@@ -58,24 +58,19 @@ export interface MigrationDeps {
 }
 
 /**
- * What the picture switch of before becomes. One that was OFF where somebody would say the model
- * sees pictures is kept as off: with no entry the next save would switch it on. Where nobody says
- * so it is no entry, as for any model nobody knows.
+ * What the picture switch of before becomes. One that was OFF is kept as off for every type: with no
+ * entry, the next save would switch it on as soon as the table or the server says the model sees
+ * pictures, and any server that lists its models may say so later.
  */
 function picturesOf(
   supportsVision: boolean,
   model: string,
   providerType: string | null,
   catalog: PicturesCatalog,
-): AiAbilityState[] {
-  if (supportsVision) return [stateOf('pictures')]
-  if (providerType === null) return []
-  const table = tableSaysPictures(providerType, model, catalog)
-  if (table === true) return [stateOf('pictures', { on: false })]
-  // Its server is not asked here, and may still say so later: also over a table that says no.
-  return serverMaySayPictures(providerType)
-    ? [stateOf('pictures', { origin: 'server', on: false })]
-    : []
+): AiAbilityState {
+  if (supportsVision) return stateOf('pictures')
+  const table = providerType !== null && tableSaysPictures(providerType, model, catalog) === true
+  return stateOf('pictures', { origin: table ? 'table' : 'server', on: false })
 }
 
 async function migrateProfiles({ records, logger, catalog }: MigrationDeps): Promise<void> {
@@ -89,10 +84,7 @@ async function migrateProfiles({ records, logger, catalog }: MigrationDeps): Pro
     const { providerId, model } = row.data
     const provider = providerId === undefined ? null : await providers.get(providerId)
     const type = provider?.data.providerType ?? null
-    const abilities = [
-      stateOf('chat'),
-      ...picturesOf(old.data.supportsVision, model, type, catalog),
-    ]
+    const abilities = [stateOf('chat'), picturesOf(old.data.supportsVision, model, type, catalog)]
     await kind.put({ id: row.id, data: { ...data, abilities } }, { ifRev: row.rev })
     logger.info('an LLM profile now carries its abilities', {
       tags: { profileId: row.id },

@@ -19,10 +19,3 @@ export function tableSaysPictures(
   if (entry !== undefined) return entry.purpose === 'vision'
   return defaultsForModel(spec, model).supportsVision ?? null
 }
-
-/** Whether servers of this type may say it themselves when they list their models. */
-export function serverMaySayPictures(providerType: string): boolean {
-  const spec = providerTypeOf(providerType)
-  if (spec === null) return false
-  return spec.kind === 'anthropic' || (spec.kind === 'openai-compatible' && !spec.cloud)
-}

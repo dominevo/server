@@ -130,3 +130,38 @@ it('a repair does not follow the model to another service online', async () => {
   expect(await generate(w, { schema })).toMatchObject({ status: 'consent-needed', for: 'text' })
   expect(w.calls).toHaveLength(1)
 })
+
+it('a repair sent online after the model left the house is the one online for the run', async () => {
+  let resting = true
+  let move: () => Promise<unknown> = async () => undefined
+  const w = await makeAssistWorld({
+    profile: { ...FIRST, baseUrl: HOME.baseUrl },
+    online: true,
+    more: [SECOND],
+    accounts: {
+      of: async ({ id }) => (id === 'q' ? { ...PLAIN, resting } : PLAIN),
+      quotaMissing: async () => false,
+    },
+    script: async ({ profile }) => {
+      if (profile.id === 'q') return okAnswer('{"title":"Never"}')
+      if (w.calls.length > 1) return TIRED
+      await move()
+      return okAnswer('not what was asked')
+    },
+  })
+  const listed = async () => {
+    const view = await w.provider.getPolicy({})
+    await w.provider.setPolicy(writeOf(view, { automatic: { chat: ['ai:q', 'ai:p'] } }))
+  }
+  await listed()
+  move = async () => {
+    await w.putProfile({ ...FIRST, baseUrl: 'https://third.example.com/v1' })
+    await listed()
+    // The other service takes requests again.
+    resting = false
+  }
+  const [, generate] = VERBS[0]
+  const schema = { type: 'object', properties: { title: { type: 'string', maxLength: 9 } } }
+  expect(await generate(w, { schema })).toMatchObject({ status: 'busy' })
+  expect(askedOf(w)).toEqual(['p', 'p'])
+})

@@ -89,15 +89,19 @@ provider's free quota.
   limit, never to another online one. The answer names the model. The chat
   always asks.
 - An answer about a picture that already read the home stays with its model. When
-  that one takes no more requests the run ends at the limit: another model needs
-  a yes of its own, which nobody asks for half way.
+  that one takes no more requests the run goes on only to a model that has a yes of
+  its own for the photo, for the text and for the home, and ends at the limit
+  otherwise: nobody is asked for one half way.
+- Of two answers about the home of one person the one that arrived later holds,
+  whichever is checked first.
 - A model a person chose stays their choice when it is not offered any more, and is
   marked. The hub puts no other in its place, because that is what they chose
   against.
 - A server at home that only forwards a model has an account online: it takes the
-  mark and a quota as soon as a profile uses such a model.
-- The picture switch of before, when it was off for a model the table or its
-  server says can see, is migrated as off.
+  mark and a quota as soon as a profile uses such a model. While no profile does,
+  they stay stored without effect, and are there again with the next such model.
+- The picture switch of before, when it was off, is migrated as off for every type
+  of provider: a later save never switches it on by itself.
 
 ## Enforcement
 

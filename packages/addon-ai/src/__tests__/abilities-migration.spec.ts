@@ -157,14 +157,14 @@ describe('the profiles', () => {
       'mistral',
       'magistral-medium-latest',
       false,
-      TEXT_ONLY,
+      off('server'),
     ],
     [
-      'switched off, where the table says nothing and no server does',
+      'switched off, where the table says nothing of a service online',
       'mistral',
       'm',
       false,
-      TEXT_ONLY,
+      off('server'),
     ],
     ['switched off, where its server may say it sees', 'ollama', 'm', false, off('server')],
     ['switched off, on a runtime of a node', 'managed-local', 'sees', false, off('table')],
@@ -181,10 +181,12 @@ describe('the profiles', () => {
   })
 
   it.each([
-    'server',
-    'table',
-  ] as const)('one switched off stays off at the next save, when the %s says it sees pictures', async (origin) => {
-    const [type, model] = origin === 'table' ? ['mistral', 'pixtral-large-latest'] : ['ollama', 'm']
+    ['ollama', 'm', 'server'],
+    ['mistral', 'm', 'server'],
+    ['mistral', 'magistral-medium-latest', 'server'],
+    ['mistral', 'pixtral-large-latest', 'table'],
+    ['anthropic', 'm', 'server'],
+  ] as const)('one switched off stays off at the next save: %s %s, seen by the %s', async (type, model, origin) => {
     const h = await profileOf(type, model, false)
     await h.start()
     const before = await ProfileStore.of(h.world.records).getById('x')

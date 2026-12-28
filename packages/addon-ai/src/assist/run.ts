@@ -50,7 +50,7 @@ import { streamsFromHub } from './chat-offer.js'
 import type { ChatSink } from './chat-run.js'
 import { joinedTurns } from './chat-turns.js'
 import { EarlyCancels } from './early-cancels.js'
-import { HomeConsents } from './home-consents.js'
+import { HomeConsents, type HomeWord } from './home-consents.js'
 import { HomeFreeAnswers } from './home-free-answers.js'
 import type { HomeAccess, HomeFunctions } from './home-functions.js'
 import { isPersonHere } from './may-use.js'
@@ -101,7 +101,7 @@ type CallOutcome =
 interface ChatBegun {
   readonly seen: RunLooks
   /** What the person said about their home, for each model the run comes to. */
-  readonly homeFor: (model: ChatModel) => HomeAnswerFor
+  readonly homeFor: HomeWord
 }
 
 interface ChatAnswer {
@@ -294,7 +294,8 @@ export class AssistRunner {
         homeFor: this.homeConsents.forRun(userId, members),
       }
     }
-    return this.gates.gated<ChatModel, ChatResult>(frame, choose, async (turn, run) => {
+    const mayTakeOver = (model: ChatModel): boolean => this.homeConsents.stands(userId, model)
+    const execute = async (turn: Turn<ChatModel>, run: LiveRun): Promise<ChatResult> => {
       const stopping = new AbortController()
       run.stop = () => stopping.abort()
       const signal = AbortSignal.any([input.signal, stopping.signal])
@@ -309,7 +310,7 @@ export class AssistRunner {
         run,
         seen,
         signal,
-        answered: homeFor(turn.model),
+        answered: homeFor(turn.model, turn.members),
       })
       if (outcome.status === 'consent-needed' && outcome.for === 'home') {
         seen.needsConsent(outcome.destinations)
@@ -317,7 +318,8 @@ export class AssistRunner {
       if (outcome.status !== 'done') return outcome
       if (outcome.homeLeftOut !== undefined) seen.leftOut(outcome.homeLeftOut)
       return { ...outcome, reach: turn.model.reach, model: nameOf(turn.model) }
-    })
+    }
+    return this.gates.gated<ChatModel, ChatResult>(frame, choose, execute, mayTakeOver)
   }
 
   /** One model answers a conversation, or says why it did not. */
@@ -417,7 +419,8 @@ export class AssistRunner {
 
   /**
    * A person's own word on sending what is read in the home to models online. What is taken back is
-   * heard for every destination, offered now or not, and before anything is read. The rest is heard
+   * heard for every destination, offered now or not, and before anything is read. Of two answers the
+   * one that arrived later holds, whichever is checked first. The rest is heard
    * only for the online destinations they are offered now: a model at home needs no word. Throws when
    * those cannot be read.
    */
@@ -428,22 +431,27 @@ export class AssistRunner {
     const { userId } = input.caller
     if (input.answer === 'ask-again') return this.homeConsents.takeBackAll(userId)
     if (input.answer === 'not-this-time') this.homeConsents.withdraw(userId, input.destinations)
-    const { models } = await resolveServed(this.deps)
-    const offered = new Set(
-      chatModelsOf(models).flatMap(({ reach, candidate }) =>
-        reach === 'hub-local' ? [] : [candidate.destinationId],
-      ),
-    )
-    const destinations = input.destinations
-      .filter(({ destinationId }) => offered.has(destinationId))
-      .map(
-        ({ destinationId, usesYourData }): AiAssistDestinationMark => ({
-          destinationId,
-          usesYourData,
-        }),
+    const heard = this.homeConsents.hear(userId, input.destinations)
+    try {
+      const { models } = await resolveServed(this.deps)
+      const offered = new Set(
+        chatModelsOf(models).flatMap(({ reach, candidate }) =>
+          reach === 'hub-local' ? [] : [candidate.destinationId],
+        ),
       )
-    if (input.answer === 'allow') this.homeConsents.allow(userId, destinations)
-    else this.homeConsents.notThisTime(userId, destinations)
+      const destinations = input.destinations
+        .filter(({ destinationId }) => offered.has(destinationId) && heard.open.has(destinationId))
+        .map(
+          ({ destinationId, usesYourData }): AiAssistDestinationMark => ({
+            destinationId,
+            usesYourData,
+          }),
+        )
+      if (input.answer === 'allow') this.homeConsents.allow(userId, destinations)
+      else this.homeConsents.notThisTime(userId, destinations)
+    } finally {
+      this.homeConsents.settle(userId, heard)
+    }
   }
 
   /** One destination of this person's chats, and whether their yes for it stands. Throws when unread. */

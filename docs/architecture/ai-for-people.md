@@ -132,7 +132,9 @@ when it does not answer. It never goes on:
 
 An answer about a picture that already used the home stays with the model it
 began on, although its account rests since. When that model takes no more, the
-run ends `limit-reached`; another one is asked only with its own yes.
+run goes on only to a model that already has a yes for the photo, for the text
+and for the home; otherwise it ends `limit-reached`, and nobody is asked half
+way.
 
 Each model called has its own usage row. When every model that could answer
 waits for its account the run ends `limit-reached` with
@@ -248,19 +250,25 @@ and `translate` without `accepted` accept ONE online destination under
 `hub-cloud`: the first of the list that knows the languages, and not when it is
 marked `usesYourData`. While its account rests the run goes to a model at home
 of the list, or ends `limit-reached`; it never goes on to another online one,
-nor follows the model there when its address changes under the run. Their answer
-names the `model` that gave it. A chat without `accepted` accepts none.
+nor follows the model there when its address changes under the run. A model at
+home that moves online under the run, and is asked once more there, is that one
+destination. Their answer names the `model` that gave it. A chat without `accepted` accepts none.
 
 `answerHomeConsent` with `ask-again` takes back every yes about the home of that
 person, whatever is offered at that moment and also when the offer cannot be
 read; it needs no destination. `allow` and `not-this-time` name theirs. A no also
-withdraws the yes for a destination that is not offered now.
+withdraws the yes for a destination that is not offered now. Of two answers of one
+person the one that arrived later holds, in the order they arrive and not in the
+order their checks end.
 
 **The mark** is on the provider account, set by the administrator in
 `saveProvider`. It cannot be set for a provider at home, unless one of its
 profiles uses a model that is only forwarded online: such a provider has an
-account like any other, with the mark, the quota and `freeOnly`. The hub does not verify
-it. An account for its free quota only counts as marked until the administrator
+account like any other, with the mark, the quota and `freeOnly`. While none of its
+profiles uses such a model they are hidden and without effect, but stay stored,
+and hold again with the next one. They go when the address moves from a service
+online into the house. The hub does not verify
+the mark. An account for its free quota only counts as marked until the administrator
 says otherwise.
 
 ### Quotas of an account
@@ -572,7 +580,7 @@ node can reach none.
 
 **A model online** gets the person's home data only after a yes of its own,
 apart from the one for the text. Until then the run reads nothing and ends with
-`consent-needed`, `for: 'home'`, with the group. `ai-assist.answerHomeConsent` records the
+`consent-needed`, `for: 'home'`, with the models the run may use at that moment. `ai-assist.answerHomeConsent` records the
 answer for the online ones, each with the mark that was shown: a yes holds for that destination until the person takes it back, the hub
 restarts, or the destination or its mark changes; a no is for the next question, which is then
 answered without the home. An answer for another destination than the one offered

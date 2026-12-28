@@ -172,11 +172,13 @@ export class RunGates {
   /**
    * The gates, then the models of the list one after the other until one answers, each with its own
    * accounting. The next one is asked only when the last ended before a word (`run-ledger.ts`).
+   * `mayTakeOver`: whether what is read in the home may go to a model, for an answer that used it.
    */
   async gated<M extends ServedModel, TResult extends { readonly status: string }>(
     frame: RunFrame,
     choose: Choose<M, TResult | AiAssistFailure>,
     execute: (turn: Turn<M>, run: LiveRun) => Promise<TResult | AiAssistFailure>,
+    mayTakeOver: (model: M) => boolean = () => true,
   ): Promise<TResult | AiAssistFailure> {
     const userId = frame.caller.userId
     // The router also admits a token scoped to this capability; the feature is a person's.
@@ -231,11 +233,8 @@ export class RunGates {
     }
     this.live.set(key, run)
     try {
-      return await this.walk(frame, choose, execute, run, {
-        model: step.member,
-        members: read.offered.members,
-        policy,
-      })
+      const first = { model: step.member, members: read.offered.members, policy }
+      return await this.walk(frame, choose, execute, run, first, mayTakeOver)
     } finally {
       this.live.delete(key)
       slot.release()
@@ -249,10 +248,12 @@ export class RunGates {
     execute: (turn: Turn<M>, run: LiveRun) => Promise<TResult | AiAssistFailure>,
     run: LiveRun,
     first: Turn<M>,
+    mayTakeOver: (model: M) => boolean,
   ): Promise<TResult | AiAssistFailure> {
     const tried = new Set<AiModelRef>()
     /** A machine of the house was only busy: that is over sooner than any account rests. */
     let busyAtHome = false
+    let homeWasRead = false
     let turn = first
     for (;;) {
       const result = await this.attempt(frame, turn, run, execute)
@@ -261,18 +262,22 @@ export class RunGates {
       const { model } = turn
       tried.add(model.ref)
       busyAtHome ||= model.reach === 'hub-local' && result.status === 'busy'
+      homeWasRead ||= run.attempt.functions.length > 0
       const read = await this.offer(choose)
       if (read.kind === 'unread') return { status: 'error' }
       if (read.kind === 'refused') return read.failure
       const { policy } = read.served
       const { onlineAsked } = run
       const asked: Asked = { tried, onlineAsked }
-      const own = this.ownOf(frame, choose(read.served, model.ref), run)
       const ahead = this.next(frame, read.offered, policy, asked)
-      const step =
-        own !== null && ahead.kind === 'consent-needed'
-          ? this.next(frame, own, policy, asked)
-          : ahead
+      // An answer about pictures that used the home goes on only to a model with a yes for each of
+      // them: nobody is asked for one half way. Without it the answer ends where it began.
+      const stays =
+        frame.pictures > 0 &&
+        homeWasRead &&
+        (ahead.kind === 'consent-needed' || (ahead.kind === 'take' && !mayTakeOver(ahead.member)))
+      const own = stays ? choose(read.served, model.ref) : null
+      const step = isOffered(own) ? this.next(frame, onlyOf(own, model.ref), policy, asked) : ahead
       if (step.kind === 'take') {
         this.deps.logger.info('ai-assist run goes to the next model of the list', {
           meta: {
@@ -288,19 +293,6 @@ export class RunGates {
       if (step.kind === 'none' && busyAtHome) return { status: 'busy' }
       return step.failure ?? result
     }
-  }
-
-  /**
-   * The model of an answer about pictures that already used the home, alone: the person was asked
-   * about this one, and another needs a yes that nobody asks for half way. `null` = it is not one.
-   */
-  private ownOf<M, TFailure>(
-    frame: RunFrame,
-    offered: Offered<M> | TFailure,
-    { attempt }: LiveRun,
-  ): Offered<M> | null {
-    const underWay = frame.pictures > 0 && attempt.functions.length > 0
-    return underWay && isOffered(offered) ? offered : null
   }
 
   /** One model is asked, and what that used is written down. */
@@ -407,7 +399,7 @@ export class RunGates {
     frame: RunFrame,
     choose: Choose<M, TFailure>,
     model: M,
-    run: Pick<LiveRun, 'onlineAsked'>,
+    run: LiveRun,
   ): Promise<M | TFailure | AiAssistFailure> {
     const stopped = <F extends { readonly status: string }>(detail: Detail, failure: F): F => {
       this.deps.logger.info('ai-assist run not sent again', {
@@ -448,8 +440,15 @@ export class RunGates {
     if (elsewhere || !accepts(still, accepted)) {
       return stopped({}, consentNeeded('text', members, accepted.pairs ?? []))
     }
+    // The model may have moved online since the run began: this sending is its one online then.
+    if (still.reach === 'hub-cloud') run.onlineAsked ??= still.candidate?.destinationId ?? null
     return still
   }
+}
+
+/** The same offer with the one model only: none, when it is served no more. */
+function onlyOf<M extends ServedModel>(offered: Offered<M>, ref: AiModelRef): Offered<M> {
+  return { ...offered, members: offered.members.filter((member) => member.ref === ref) }
 }
 
 function isOffered<M, TFailure>(value: Offered<M> | TFailure): value is Offered<M> {

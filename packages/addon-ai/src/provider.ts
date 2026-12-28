@@ -40,7 +40,7 @@ import {
   stampAppleProfile,
   withAppleVision,
 } from './apple-profile.js'
-import { hasAccountOnline } from './assist/reach.js'
+import { hasAccountOnline, isOnlineProvider } from './assist/reach.js'
 import { modelInfoOfSpec, providerCatalog, withModelDefaults } from './catalog/provider-catalog.js'
 import { type ProviderTypeSpec, providerTypeOf } from './catalog/provider-types.js'
 import { listHttpModels } from './client/list-models.js'
@@ -224,13 +224,14 @@ function providerForWire(
 
 /**
  * What is stored of the account after a save. A provider at home has no such terms, unless a model
- * of it is forwarded online: they are refused when sent, and dropped when its address moved into
- * the house.
+ * of it is forwarded online: they are refused when sent. What was said while one was stays stored
+ * while none is, hidden and without effect, for the next one: a save then cannot change it. Dropped
+ * when the address moves from a service online into the house (`leftTheVendor`).
  */
 function termsForSave(
   input: LlmSaveProviderInput,
   stored: AccountTerms | null,
-  online: boolean,
+  { online, leftTheVendor }: { readonly online: boolean; readonly leftTheVendor: boolean },
 ): AccountTerms {
   if (!online) {
     if (input.usesYourData === true) {
@@ -239,7 +240,7 @@ function termsForSave(
     if (input.quota !== undefined && input.quota !== null) {
       throw new Error(`provider "${input.name}" is at home: it has no quota to keep to`)
     }
-    return { usesYourData: null, quota: null }
+    return leftTheVendor || stored === null ? { usesYourData: null, quota: null } : stored
   }
   return {
     usesYourData: input.usesYourData ?? stored?.usesYourData ?? null,
@@ -839,7 +840,8 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         { providerType: input.providerType, providerConfig: checked.config },
         await deps.store.modelsOf(id),
       )
-      const terms = termsForSave(input, existing?.terms ?? null, online)
+      const leftTheVendor = existing !== null && isOnlineProvider(existing)
+      const terms = termsForSave(input, existing?.terms ?? null, { online, leftTheVendor })
       await deps.store.providers.upsert(
         {
           id,

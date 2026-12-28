@@ -116,6 +116,24 @@ describe('a server at home that forwards a model to a service online', () => {
     ])
     await expect(provider.saveProvider({ ...HOME, id, quota: QUOTA })).rejects.toThrow('at home')
   })
+
+  it.each([
+    ['names none of them', {}],
+    ['sends back what it was shown', { usesYourData: false, quota: null }],
+    ['moves it to another machine', { providerConfig: { baseUrl: 'http://other.lan:1234/v1' } }],
+  ])('its terms are there again with the next forwarded model, after a save that %s', async (_name, change) => {
+    const { provider, id, save } = await forwarding()
+    const said = { usesYourData: true, quota: QUOTA }
+    await provider.saveProvider({ ...HOME, id, ...said })
+    await save('small')
+    expect(await provider.saveProvider({ ...HOME, id, ...change })).toMatchObject({
+      online: false,
+      usesYourData: false,
+      quota: null,
+    })
+    await save('big:cloud')
+    expect(await provider.listProviders({})).toMatchObject([{ online: true, ...said }])
+  })
 })
 
 describe('the account behind a profile', () => {

@@ -644,6 +644,54 @@ describe('a yes taken back', () => {
   })
 })
 
+describe('two answers of one person that arrive together', () => {
+  type Word = 'allow' | 'not-this-time' | 'ask-again'
+  /** The first answer waits for what is offered; the second one is heard and done meanwhile. */
+  async function together(firstWord: Word, secondWord: Word, by: CapCaller = ALICE) {
+    let hold: Promise<void> | null = null
+    const c = await world({
+      profile: CLOUD_PROFILE,
+      online: true,
+      home: homePort(),
+      stream: rounds('Hi.'),
+      profileRead: async (read) => {
+        const waiting = hold
+        hold = null
+        await waiting
+        return read()
+      },
+    })
+    const id = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination.destinationId
+    const say = (answer: Word, caller: CapCaller) =>
+      c.w.provider.answerHomeConsent({ destinations: yes(id ?? ''), answer, caller })
+    let release = silent
+    // Taking back reads nothing, so there is nothing to hold it by.
+    if (firstWord !== 'ask-again') {
+      hold = new Promise((done) => {
+        release = done
+      })
+    }
+    const slow = say(firstWord, ALICE)
+    await say(secondWord, by)
+    release()
+    await slow
+    return (await c.w.provider.getHomeConsent({ caller: ALICE }))?.allowed
+  }
+
+  it.each([
+    ['a yes, then taken back', 'allow', 'ask-again', false],
+    ['a yes, then a no', 'allow', 'not-this-time', false],
+    ['taken back, then a yes', 'ask-again', 'allow', true],
+    ['a no, then a yes', 'not-this-time', 'allow', true],
+  ] as const)('the later one holds: %s', async (_name, one, two, stands) => {
+    expect(await together(one, two)).toBe(stands)
+  })
+
+  it('what another person says changes nothing', async () => {
+    expect(await together('allow', 'ask-again', BOB)).toBe(true)
+  })
+})
+
 describe('who may ask about it', () => {
   it('only a person who signed in: not a token, a share link or a device', async () => {
     const c = await world({
