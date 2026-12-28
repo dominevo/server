@@ -365,6 +365,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app list includes apps that only have a beta, and one incomplete app no longer makes the whole list fail.
 - The log names an app that arrives without its navigation list.
 - A notifier group skips a member whose person stopped the camera; a fallback fires only for the members who did not stop it
+- A lock with a linked door contact also serves what its own bolt reports while the door is open
 
 ### Removed
 

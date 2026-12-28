@@ -86,10 +86,12 @@ describe('sensorDwell in the engine', () => {
   })
 
   it('the live-capture gate never asks a camera for a picture on behalf of a dwell rule', () => {
-    expect(deviceEventRuleMayFireOnKind(rule(DWELL), 'contact', true)).toBe(false)
-    expect(deviceEventRuleMayFireOnKind(rule({ sensorKinds: ['contact'] }), 'contact', true)).toBe(
-      true,
-    )
+    expect(deviceEventRuleMayFireOnKind(rule(DWELL), 'contact', { sensorRaised: true })).toBe(false)
+    expect(
+      deviceEventRuleMayFireOnKind(rule({ sensorKinds: ['contact'] }), 'contact', {
+        sensorRaised: true,
+      }),
+    ).toBe(true)
   })
 })
 

@@ -67,6 +67,19 @@ export const LockControlStatusSchema = z.object({
    *  failure to reach the target — operator intervention required. */
   state: LockStateSchema,
   /**
+   * The bolt's own word, as the lock reports it, while a linked door contact replaces `state`
+   * (D984, D1308): `door-open` alone does not say whether the bolt is thrown. Written by the hub's
+   * merge, never by a provider. Absent = nothing replaces `state`, which is then the bolt's word.
+   * Read it through `lockBoltWordOf` (`notification/lock-bolt.ts`).
+   */
+  boltState: LockStateSchema.optional(),
+  /**
+   * `true` = the lock itself says its bolt is neither home nor withdrawn (`state` then reads
+   * `unlocked`: it is not secure). It is also what some locks say for a moment while they move.
+   * Absent = the provider cannot tell.
+   */
+  notFullyLocked: z.boolean().optional(),
+  /**
    * Whether lock / unlock need a PIN `code` (#459, replaces the
    * `lock-pin-required` device feature). `null` = the provider cannot tell
    * (D393) — never `false`. `.optional()` so a restored slice written before
@@ -88,7 +101,7 @@ export type LockControlStatus = z.infer<typeof LockControlStatusSchema>
  */
 const lockControlCustomize = {
   version: 1,
-  overridable: [{ path: 'state', by: 'door-contact' }],
+  overridable: [{ path: 'state', by: 'door-contact', nativeAs: 'boltState' }],
   targets: [
     {
       id: 'door-contact',

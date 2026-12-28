@@ -48,6 +48,7 @@ interface Harness {
   /** What a fresh read of the rule's gates answers; `wired: false` = no reader at all. */
   gate: boolean | null
   gateWired: boolean
+  alarmRule: boolean
   timers: Array<{ at: number; run: () => void; live: boolean }>
   boot(): NcSensorDwellWatch
 }
@@ -69,6 +70,7 @@ function harness(): Harness {
     stillsAsked: [],
     gate: true,
     gateWired: true,
+    alarmRule: false,
     timers: [],
     boot() {
       return new NcSensorDwellWatch({
@@ -84,6 +86,7 @@ function harness(): Harness {
           h.stillsAsked.push(request)
           return undefined
         },
+        hearsDoorAsAlarm: () => h.alarmRule,
         ...(h.gateWired ? { readGate: async () => h.gate } : {}),
         emit: async (event) => {
           h.emitted.push(event)
@@ -134,6 +137,23 @@ describe('NcSensorDwellWatch', () => {
       timestamp: T0 + 600 * SEC,
       sensorDwell: { phase: 'first', n: 0, sinceMs: T0, heldMs: 600 * SEC },
     })
+  })
+
+  it('a lock left open is its bolt; for a rule of the alarm it is the door too', async () => {
+    const heldFor = async (alarmRule: boolean, boltState: string): Promise<number> => {
+      h = harness()
+      h.alarmRule = alarmRule
+      h.rules = [makeRule({ state: 'raised', afterSec: 60 }, { sensorKinds: ['lock'] })]
+      h.slices.set(DOOR, { 'lock-control': { state: 'door-open', boltState, lastChangedAt: T0 } })
+      const watch = h.boot()
+      await watch.hydrate()
+      h.clock = T0 + 60 * SEC
+      await watch.tick()
+      return h.emitted.length
+    }
+    expect(await heldFor(false, 'locked')).toBe(0)
+    expect(await heldFor(false, 'unlocked')).toBe(1)
+    expect(await heldFor(true, 'locked')).toBe(1)
   })
 
   it('a timer deadline fires without waiting for the tick', async () => {

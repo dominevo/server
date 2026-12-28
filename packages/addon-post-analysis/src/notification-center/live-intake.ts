@@ -32,6 +32,7 @@ import {
   ruleShipsNoStill,
 } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
+import type { ActionStepsOf } from './snooze-exempt.js'
 import { NcStateSummaryService } from './state-summary/state-summary-service.js'
 import { NcStillShelf } from './still-shelf.js'
 import { NcSummaryCollector } from './summary/summary-collector.js'
@@ -79,6 +80,9 @@ export interface NcLinkedStillsRequest {
    * lets an unknown edge through, so the gate stays coarse the safe way.
    */
   readonly sensorRaised?: NcSensorRaised
+  /** A lock's edge the alarm's rules hear otherwise (`lock-door-edge.ts`). */
+  readonly sensorRaisedForAlarm?: NcSensorRaised
+  readonly behindOpenDoor?: true
   /**
    * A sensor DWELL notice (planning#1145): only this rule wants the picture, and the
    * edge gate is skipped — a dwell rule never fires on a live edge, so the ordinary
@@ -108,6 +112,7 @@ export interface NcSensorEventInput {
 }
 
 export interface LiveIntakeHost {
+  readonly actionStepsOf: ActionStepsOf
   readonly alarmPanel: NcAlarmPanelPort | null
   announceLiftAfterEvaluation(lifted: NcObserveOpeningResult, event: SensorEvent): void
   audioStillOwner(deviceId: number, atMs: number, mode: 'legacy' | 'condition'): string | undefined
@@ -191,7 +196,9 @@ function hearOvertakenLocking(
   edge: NcSensorEdgeFacts | undefined,
 ): boolean {
   if (edge?.overtaken !== true) return false
-  if (host.alarmPanel !== null) observeExcludedOpening(host.alarmPanel, event)
+  if (host.alarmPanel !== null && edge.behindOpenDoor !== true) {
+    observeExcludedOpening(host.alarmPanel, event)
+  }
   host.logger.info('lock locked and was opened again before this was handed over - not evaluated', {
     tags: { deviceId: event.sourceDeviceId },
     meta: { eventId: event.id },
@@ -228,7 +235,7 @@ export function onSensorEventPersisted(
   // fires on that same open reaches the panel through the evaluation below.
   // Lifting after it would leave the first real intrusion refused.
   if (hearOvertakenLocking(host, event, edge)) return
-  const lifted = host.observeOpeningEvent(event)
+  const lifted = openingForAlarm(host, event, edge)
   host.lockOpenerWait.note(event, edge?.lockCommandBy)
   host.consumeEvent(incomingFromSensorEvent(event, markerTrackId, undefined, [], edge))
   host.announceLiftAfterEvaluation(lifted, event)
@@ -254,7 +261,7 @@ export function onSensorEventPersisted(
 export function onSensorEvent(host: LiveIntakeHost, input: NcSensorEventInput): void {
   if (hearOvertakenLocking(host, input.event, input.edge)) return
   // BEFORE the evaluation, for the reason `onSensorEventPersisted` gives.
-  const lifted = host.observeOpeningEvent(input.event)
+  const lifted = openingForAlarm(host, input.event, input.edge)
   host.lockOpenerWait.note(input.event, input.edge?.lockCommandBy)
   const shown = host.unmutedCameras(input.linkedCameraIds)
   const muted = input.linkedCameraIds.filter((id) => !shown.includes(id))
@@ -328,6 +335,14 @@ export function observeOpeningEvent(
   observeLockEvent(panel, event)
   return observeExcludedOpening(panel, event)
 }
+/** The alarm hears a lock's word: a bolt that moved behind an open door did not change it. */
+function openingForAlarm(
+  host: LiveIntakeHost,
+  event: SensorEvent,
+  edge: NcSensorEdgeFacts | undefined,
+): NcObserveOpeningResult {
+  return edge?.behindOpenDoor === true ? 'unchanged' : host.observeOpeningEvent(event)
+}
 /** The half of it that decides when an excluded device is watched again. */
 function observeExcludedOpening(
   panel: Pick<NcAlarmPanelPort, 'observeOpening'>,
@@ -374,7 +389,7 @@ export function beginLinkedStills(
   host: LiveIntakeHost,
   request: NcLinkedStillsRequest,
 ): NcLinkedStills | undefined {
-  const { sensorId, sensorKind, cameraIds, atMs, rowCameraIds, sensorRaised, dwellRuleId } = request
+  const { sensorId, sensorKind, cameraIds, atMs, rowCameraIds, dwellRuleId } = request
   const shelf = host.linkedStills
   // One linked camera is enough for a still (link-alone media); zero is not.
   // Multi-camera mosaic is a mode of the shelf, not a gate on photographing.
@@ -396,7 +411,9 @@ export function beginLinkedStills(
     // Kind AND edge: a raise-only flood rule wants no mosaic of back-to-dry.
     if (dwellRuleId !== undefined) {
       if (rule.id !== dwellRuleId) return false
-    } else if (!deviceEventRuleMayFireOnKind(rule, sensorKind, sensorRaised)) return false
+    } else if (!deviceEventRuleMayFireOnKind(rule, sensorKind, request, host.actionStepsOf)) {
+      return false
+    }
     // The evaluation's own exclusion (D641), on the set it will judge: a rule
     // that excludes the sensor, or every row camera, can never use a mosaic.
     const excluded = rule.conditions.devicesExclude
@@ -521,7 +538,7 @@ export function onUnownedSensorEvent(
   edge?: NcSensorEdgeFacts,
 ): void {
   if (hearOvertakenLocking(host, event, edge)) return
-  const lifted = host.observeOpeningEvent(event)
+  const lifted = openingForAlarm(host, event, edge)
   host.lockOpenerWait.note(event, edge?.lockCommandBy)
   host.consumeEvent(incomingFromUnownedSensorEvent(event, linkedCameraIds, edge))
   host.announceLiftAfterEvaluation(lifted, event)

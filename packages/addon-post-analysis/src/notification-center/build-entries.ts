@@ -4,6 +4,7 @@
  */
 
 import { applianceCycleOf, sensorOf } from './appliance-cycle.js'
+import { sensorEdgeTold } from './lock-door-edge.js'
 import { frozenLockOpener } from './lock-opener.js'
 import { frozenLockPrincipal } from './lock-principal-vars.js'
 import { frozenSensorState } from './sensor-state-label.js'
@@ -34,6 +35,7 @@ import {
   effectiveMediaPolicyForRule,
   isLinkedSetSubject,
   notifiesOnlyAsStandIn,
+  ruleHearsDoorAsAlarm,
 } from './rule-engine.js'
 import { targetDelivery, targetsInSchedule } from './target-settings.js'
 import { NcRuleStore } from './rule-store.js'
@@ -298,6 +300,9 @@ export function buildEntries(
         : undefined
     // The centre's own drawing says what its body says: a body the operator wrote stands alone.
     const drawn = given.content === undefined && template?.body === undefined ? ours : given
+    const told = sensorEdgeTold(subject, rule.conditions.sensorTransition !== undefined, () =>
+      ruleHearsDoorAsAlarm(rule, host.actionStepsOf),
+    )
     const base: NcOutboxPayload = {
       ruleName: rule.name,
       delivery: rule.delivery,
@@ -428,9 +433,9 @@ export function buildEntries(
         // DEVICE-EVENT — the device's own token, for `{{eventType}}`.
         ...(subject.eventType !== undefined ? { eventType: subject.eventType } : {}),
         // DEVICE-EVENT — the state word (`unlocked`, `pressed`) for the title.
-        ...frozenSensorState(subject.sensorState, subject.eventType),
+        ...frozenSensorState(told.sensorState, subject.eventType),
         ...frozenLockPrincipal(subject.lockPrincipal),
-        ...frozenLockOpener(subject),
+        ...frozenLockOpener({ ...subject, ...told }),
         ...(subject.sensorDwell !== undefined ? { sensorDwell: subject.sensorDwell } : {}),
         ...applianceCycleOf(subject, rule.conditions.applianceCycle),
         ...sensorOf(subject, (id) => host.sensorName(id)),
@@ -800,6 +805,9 @@ export function reportRuleNonMatch(
       // Which way a boolean sensor moved — what a `sensorTransition`
       // refusal refused (D640).
       ...(subject.sensorRaised !== undefined ? { sensorRaised: subject.sensorRaised } : {}),
+      ...(subject.sensorRaisedForAlarm !== undefined
+        ? { sensorRaisedForAlarm: subject.sensorRaisedForAlarm }
+        : {}),
       // The OTHER device ids a device scope reads (D641): a sensor row is
       // included or excluded by the sensor as much as by its camera, and
       // `deviceId` alone cannot say which one a `devices`/`devicesExclude`

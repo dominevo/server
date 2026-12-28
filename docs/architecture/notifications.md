@@ -943,8 +943,8 @@ out from a forked addon, and every row was destroyed on the first attempt.
 
 ## "Tell me when a lock is opened" — a lock has an edge too (planning#1683)
 
-`sensorTransition` covers the `lock` kind: `'raised'` fires when it OPENS (`unlocked`, or the
-released latch `door-open`), `'cleared'` when it LOCKS (`locked`), absent on every word, as before.
+`sensorTransition` covers the `lock` kind: `'raised'` fires when its BOLT opens (`unlocked`),
+`'cleared'` when it LOCKS (`locked`), absent on every word, as before.
 The words live in `NC_SENSOR_RAISED_WORDS_BY_KIND` beside the boolean table of `sensor-raised.ts`,
 and both editors say "opens" / "locks" when the rule is about locks only.
 
@@ -952,11 +952,35 @@ and both editors say "opens" / "locks" when the rule is about locks only.
   slice are `'neither'`, refused by a rule that names an edge. The safety sensors keep the opposite
   stance (an unreadable flood still notifies): a missed flood is a flood, while "opened" sent for a
   bolt that jammed is a false statement about who came in.
-- **One opening, one notification.** A lock can report one opening as several words (`door-open`,
-  then `unlocked`). The transition gate remembers the side each lock last settled on
-  (`lock-opening-memory.ts`) and hands the later edges over as `repeated`, which the subject reads
-  as `'neither'`. The latch pulled more than 30 s after an unlock is somebody opening again. Rows,
-  and rules that name no edge, still get every word.
+- **The door is not the bolt** ([D1308](../decisions/adr-1308-a-replaced-native-value-is-served-beside-it-and-a-lock-has-two-readers.md),
+  planning#1702). A linked door contact replaces the lock's word with `door-open` (D984) and the hub
+  serves the bolt's own as `boltState`. `door-open` is no edge by itself. The transition gate keeps
+  the side each bolt was last seen on (`LockBoltMemory`) and an edge is the bolt changing side, so
+  one opening is told once, at the moment the bolt moved, also while the door reads open. "Left open
+  for" (`sensorDwell`) reads the bolt too.
+- **A lock that never read `locked` gives no notice to a "when it opens" rule.** Its bolt never
+  changed side: a lock left unlocked whose door opens and closes is told by a rule about the door's
+  contact, or by a "left open for" rule, not by this one.
+- **A rule of the alarm hears the door as well, and in doubt a rule is one** (`ruleHearsDoorAsAlarm`).
+  Judged as before D1308, so that `door-open` is an opening whatever the bolt says: a rule gated on a
+  panel that is `armed_*`, `arming`, `pending` or `triggered`; one whose on-match Action pulls the
+  panel, itself or through the Actions it runs; and one with an on-match Action whose steps are not
+  known (an addon's own, a list not read yet). The centre reads the Actions again every 30 s, so an
+  Action edited on its own page counts within that time. A closing keeps the older question
+  (`ruleBelongsToAlarm`), where an unknown Action is not the alarm's. One opening
+  told by several words is one (`LockOpeningMemory`, `repeated`), and an open door more than 30 s
+  after an unlock is a new one. `lock-door-edge.ts` picks which of the two readings a rule is judged
+  on. Rows, and rules that name no edge, still get every word.
+- **A bolt that moves behind an open door** changes no word, so it is an event of its own
+  (`behindOpenDoor`): a row with the bolt's word, heard only by the rules that name an edge. The
+  alarm is not told twice.
+- **A lock told to lock that is not fully locked** gives the notification of any opening, with other
+  words: "is not fully locked" (`not-fully-locked`). It is said when the lock was told to lock through
+  the hub in the 10 s before, reports its bolt as not fully locked (`notFullyLocked`), and still does
+  2 s later. The bolt may not have gone home, or a hand on the thumb-turn may have moved it: the
+  sentence is true of both, says nothing about who, and `{{openedBy}}` reads "unknown". It is never
+  said when the door read open, at the edge or in those 2 s: that is somebody at the door. Anything
+  else, or a person or an opening command that explains the edge, keeps the ordinary words.
 - **Actions.** The locking edge runs `onTrigger`, never `onTriggerOff`: that is what lock rules did
   before they had an edge.
 - **The alarm.** It hears a lock through the same hand-off as the rules, by its own readings

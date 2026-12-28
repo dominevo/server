@@ -1,3 +1,4 @@
+import type { NcSensorRaised } from '@dominevo/types'
 import type { NcLockCommandBy } from './lock-opener.js'
 
 /**
@@ -6,8 +7,15 @@ import type { NcLockCommandBy } from './lock-opener.js'
  * the device reported.
  */
 export interface NcSensorEdgeFacts {
-  /** The edge tells an opening (or a locking) already told: no `sensorTransition` rule fires on it. */
+  /**
+   * The edge tells an opening (or a locking) the alarm was already told: no alarm rule with a
+   * `sensorTransition` fires on it. Every other rule goes by `bolt`.
+   */
   readonly repeated?: boolean
+  /** A lock only: which way its bolt went, or `'neither'` (an open door moves no bolt). */
+  readonly bolt?: NcSensorRaised
+  /** A lock only: the bolt moved while the lock's word stayed `door-open` (`lock-door-edge.ts`). */
+  readonly behindOpenDoor?: true
   /**
    * A lock's locking, handed over AFTER an opening that followed it: the lock is open. No rule is
    * judged on it and the alarm does not take it for the state of the lock; its row stays.

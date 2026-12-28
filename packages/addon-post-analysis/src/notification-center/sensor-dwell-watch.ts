@@ -28,6 +28,8 @@ import type { NcIncomingEvent } from './event-intake.js'
 import type { NcLinkedStills } from './linked-stills.js'
 import type { NcLinkedStillsRequest } from './live-intake.js'
 import { isPersonallyGated } from './service-value-privacy.js'
+import { LOCK_DOOR_OPEN_WORD } from './lock-door-edge.js'
+import { LOCK_SENSOR_KIND } from './lock-principal.js'
 import { type NcRuleSubject, subjectFromSensorEvent } from './rule-engine.js'
 import { dwellRuleIsGated } from './sensor-dwell-gate.js'
 import type { SensorDwellStore } from './sensor-dwell-store.js'
@@ -73,6 +75,8 @@ export interface SensorDwellWatchDeps {
   readonly unmutedCameras?: (cameraIds: readonly number[]) => readonly number[]
   /** Start the live capture of the linked cameras (D1070); the shelf owners, or none. */
   readonly beginLinkedStills?: (request: NcLinkedStillsRequest) => NcLinkedStills | undefined
+  /** Does this rule hold a lock open while its DOOR is (`ruleHearsDoorAsAlarm`)? */
+  readonly hearsDoorAsAlarm?: (rule: NcRule) => boolean
   /** A cancellable one-shot timer; defaults to an unref'd `setTimeout`. */
   readonly schedule?: (run: () => void, delayMs: number) => () => void
 }
@@ -402,8 +406,15 @@ export class NcSensorDwellWatch {
     return out
   }
 
-  private readingOf(kind: string, slices: SensorSlices): DwellReading {
+  private readingOf(kind: string, slices: SensorSlices, rule?: NcRule): DwellReading {
     const slice = sliceFor(slices, kind)
+    const openForAlarm =
+      kind.trim().toLowerCase() === LOCK_SENSOR_KIND &&
+      slice?.['state'] === LOCK_DOOR_OPEN_WORD &&
+      slice['lastChangedAt'] !== 0 &&
+      rule !== undefined &&
+      this.deps.hearsDoorAsAlarm?.(rule) === true
+    if (openForAlarm) return { level: true, changedAt: sensorChangedAtOf(kind, slice) }
     return { level: sensorLevelOf(kind, slice), changedAt: sensorChangedAtOf(kind, slice) }
   }
 
@@ -417,7 +428,7 @@ export class NcSensorDwellWatch {
     const change = this.watcher.observe(
       entry.spec,
       sensor,
-      this.readingOf(sensor.kind, slices),
+      this.readingOf(sensor.kind, slices, entry.rule),
       now,
       source,
     )
@@ -573,7 +584,7 @@ export class NcSensorDwellWatch {
       })
       return
     }
-    const reading = this.readingOf(episode.kind, slices)
+    const reading = this.readingOf(episode.kind, slices, entry.rule)
     if (reading.level === undefined) {
       this.deps.logger.warn('sensor dwell fire skipped: the sensor has no level', {
         tags,

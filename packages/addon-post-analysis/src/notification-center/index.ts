@@ -365,6 +365,7 @@ import { NcRuleAiStore } from './rule-ai-store.js'
 import {
   isTriggerOffSubject,
   cooldownKey,
+  ruleHearsDoorAsAlarm,
   NC_SYSTEM_DEVICE_ID,
   isCoolingDown,
   type NcDeviceReadingLookup,
@@ -1285,6 +1286,7 @@ export class NotificationCenter implements NcEventConsumer {
       ...(deps.linkedCamerasOf !== undefined ? { linkedCamerasOf: deps.linkedCamerasOf } : {}),
       unmutedCameras: (cameraIds) => this.unmutedCameras(cameraIds),
       beginLinkedStills: (request) => this.beginLinkedStills(request),
+      hearsDoorAsAlarm: (rule) => ruleHearsDoorAsAlarm(rule, this.actionStepsOf),
     })
     this.alarmZones = new NcAlarmZoneGate({
       logger: this.logger.child('alarm-zones'),
@@ -2456,6 +2458,7 @@ export class NotificationCenter implements NcEventConsumer {
   private liveIntakeHost(): LiveIntakeHost {
     const self = this
     return {
+      actionStepsOf: self.actionStepsOf,
       get alarmPanel() {
         return self.alarmPanel
       },

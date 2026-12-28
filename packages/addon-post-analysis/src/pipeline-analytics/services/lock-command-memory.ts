@@ -73,6 +73,15 @@ export class LockCommandMemory {
     this.lockings.set(deviceId, [...recent, atMs])
   }
 
+  /** Was the last thing asked of the lock before `atMs`, and carried out, to LOCK? */
+  toldToLock(deviceId: number, atMs: number): boolean {
+    const last = (this.commands.get(deviceId) ?? [])
+      .filter((c) => c.at > atMs - LOCK_OPERATION_WINDOW_MS && c.at <= atMs)
+      .toSorted((a, b) => a.at - b.at)
+      .at(-1)
+    return last !== undefined && last.action === LOCKS && last.outcome === 'ok'
+  }
+
   /** Who asked for the opening seen at `atMs`. */
   causeOf(deviceId: number, atMs: number): LockCommandCause {
     const usedUpTo = Math.max(

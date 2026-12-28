@@ -14,10 +14,16 @@
  * (device, cap, reason) with `tags: { deviceId }` (D391).
  */
 import type { z } from 'zod'
-import type { ClaimOutcome, IScopedLogger } from '@dominevo/types'
-import { ALL_CAPABILITY_DEFINITIONS } from '@dominevo/types'
+import type { ClaimOutcome, CustomizeCatalog, IScopedLogger } from '@dominevo/types'
+import { ALL_CAPABILITY_DEFINITIONS, CAP_CUSTOMIZE_CATALOG } from '@dominevo/types'
 import { shallowEqual } from './device-projection.js'
-import { type MergedSlice, mergeOwned, type OwnedCap, type OwnedCaps } from './field-ownership.js'
+import {
+  type MergedSlice,
+  mergeOwned,
+  type NativeCopy,
+  type OwnedCap,
+  type OwnedCaps,
+} from './field-ownership.js'
 
 /** Resolves a cap's `runtimeState` schema by name; null when it declares none. */
 export type RuntimeStateSchemaLookup = (capName: string) => z.ZodType | null
@@ -52,6 +58,14 @@ export function defaultSchemaFor(capName: string): z.ZodType | null {
     }
   }
   return defaultSchemaTable.get(capName) ?? null
+}
+
+const CATALOG: CustomizeCatalog = CAP_CUSTOMIZE_CATALOG
+/** The native fields a cap serves beside the ones an extension replaces (`overridable.nativeAs`). */
+function nativeCopiesFor(capName: string): readonly NativeCopy[] {
+  return (CATALOG[capName]?.overridable ?? []).flatMap(({ path, nativeAs }) =>
+    nativeAs === undefined ? [] : [{ path, nativeAs }],
+  )
 }
 
 function sameStringList(a: readonly string[], b: readonly string[]): boolean {
@@ -207,6 +221,14 @@ export class ClaimViews {
     views.set(capName, this.derive(views.get(capName), capName, claim, native).view)
   }
 
+  private merge(
+    capName: string,
+    claim: OwnedCap,
+    native: Readonly<Record<string, unknown>> | null,
+  ): MergedSlice {
+    return mergeOwned(native, claim, this.sink.schemaFor(capName), nativeCopiesFor(capName))
+  }
+
   /** The one rule for what a claimed cap shows: the merge when it is a slice; on
    *  a bad overlay the last good slice stays readable; a value or native not yet
    *  arrived shows nothing. */
@@ -216,7 +238,7 @@ export class ClaimViews {
     claim: OwnedCap,
     native: Readonly<Record<string, unknown>> | null,
   ): DerivedView {
-    const merged = mergeOwned(native, claim, this.sink.schemaFor(capName))
+    const merged = this.merge(capName, claim, native)
     if (merged.kind === 'slice')
       return { view: { merged, visible: merged.slice }, badOverlay: false }
     const complete = claim.fields.every((f) => Object.hasOwn(claim.values, f))
@@ -236,7 +258,7 @@ export class ClaimViews {
   ): void {
     const views = this.viewsFor(deviceId)
     if (views.has(capName)) return
-    const merged = mergeOwned(native, claim, this.sink.schemaFor(capName))
+    const merged = this.merge(capName, claim, native)
     views.set(capName, { merged, visible: merged.kind === 'slice' ? merged.slice : null })
   }
 

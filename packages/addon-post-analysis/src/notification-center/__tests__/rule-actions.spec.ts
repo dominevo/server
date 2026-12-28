@@ -4,7 +4,10 @@
  */
 import type { ActionEntry, ActionRunResult, IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import {
+  makeLogRecorder,
+  makeSilentLogger,
+} from '../../pipeline-analytics/__tests__/test-helpers.js'
 import {
   NcActionCatalog,
   type NcActionsPort,
@@ -224,6 +227,27 @@ describe('NcActionCatalog', () => {
     await catalog.load()
     expect([...catalog.knownIds()]).toEqual(['internal:gate'])
     expect(catalog.stepsOf('internal:gate')).toBeUndefined()
+  })
+
+  it('a read that keeps failing is said once, and again after it worked', async () => {
+    let fail = true
+    const recording = makeLogRecorder()
+    const port = {
+      list: async (): Promise<readonly ActionEntry[]> => {
+        if (fail) throw new Error('timeout')
+        return [GATE]
+      },
+    }
+    const catalog = new NcActionCatalog(port, recording.logger)
+    const warned = () => recording.entries.filter((l) => l.level === 'warn').length
+    await catalog.load()
+    await catalog.load()
+    expect(warned()).toBe(1)
+    fail = false
+    await catalog.load()
+    fail = true
+    await catalog.load()
+    expect(warned()).toBe(2)
   })
 
   it('exposes the steps of an Action for the alarm-exemption lookup', async () => {

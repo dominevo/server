@@ -23,14 +23,18 @@
  * read came back unreadable (the same stance as the alarm's `sensorEdgeOf`).
  *
  * A LOCK RAISES ON A WORD (planning#1683). Its level is `state`, not a boolean,
- * so {@link NC_SENSOR_RAISED_WORDS_BY_KIND} names the words that are an opening
- * (`unlocked`, the released latch `door-open`) and the one that is a lock
- * (`locked`). Everything else a lock can say - `locking`, `unlocking`, `jammed`,
- * a word this build does not know, a slice nobody could read - is `'neither'`,
+ * so {@link NC_SENSOR_RAISED_WORDS_BY_KIND} names the word that is an opening
+ * (`unlocked`) and the one that is a lock (`locked`). Everything else a lock can
+ * say - `locking`, `unlocking`, `jammed`, `door-open`, a word this build does not
+ * know, a slice nobody could read - is `'neither'`,
  * and `'neither'` is REFUSED by a rule that names an edge. That is the opposite
  * of the stance above, on purpose: a missed flood is a flood, while "the door
  * was opened" sent for a bolt that jammed is a false statement about who came
  * in. A rule that names no edge still hears every word, as before.
+ *
+ * `door-open` is the DOOR's word, not the bolt's (D1308): a linked contact wrote it,
+ * and the bolt did not move because of it. Whether the bolt moved while the door
+ * reads open is `lockBoltWordOf`'s, and takes the slice before this one to tell.
  *
  * Pure, RN-safe: the viewer imports the support rule from here.
  */
@@ -71,7 +75,7 @@ export interface NcSensorRaisedWords {
 /** Event kind → the words that mean "raised" / "cleared", for a kind whose level is a word. */
 export const NC_SENSOR_RAISED_WORDS_BY_KIND: Readonly<Record<string, NcSensorRaisedWords>> =
   Object.freeze({
-    lock: { field: 'state', raised: ['unlocked', 'door-open'], cleared: ['locked'] },
+    lock: { field: 'state', raised: ['unlocked'], cleared: ['locked'] },
   })
 
 /** The sensor kinds `sensorTransition` means something for. */

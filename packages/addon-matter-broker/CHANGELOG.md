@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A lock says when its bolt did not go fully home
+
 ## [0.1.23] - 2026-12-28
 
 ### Changed

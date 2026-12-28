@@ -5794,6 +5794,8 @@ Enum: `"guardrail" \| "model"`
 ### `LockControlStatusSchema`
 
 - `state`: `LockStateSchema`
+- `boltState?`: `LockStateSchema`
+- `notFullyLocked?`: `boolean`
 - `codeRequired?`: `boolean \| null`
 - `lastOperation?`: `LockOperationSchema \| null`
 - `lastChangedAt`: `number`

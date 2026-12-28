@@ -165,10 +165,12 @@ import {
   DEFAULT_FIRST_SIGHTING_FRESHNESS_MS,
   evaluateSensorEdge,
   isSourceCap,
+  type NcSensorRaised,
   type SensorEdgeIgnoreReason,
 } from '@dominevo/types'
 import { CAP_ADVANCE_FIELDS } from '@dominevo/types/addon'
-import { LockOpeningMemory } from './lock-opening-memory.js'
+import { LOCK_DOOR_OPEN_WORD } from '../../notification-center/lock-door-edge.js'
+import { LockBoltMemory, LockOpeningMemory } from './lock-opening-memory.js'
 
 const LOCK_CAP = 'lock-control'
 
@@ -269,12 +271,19 @@ export interface SensorLevelSeed {
  *
  * `changed: true` carries no value on purpose: the caller already holds the
  * slice, and a second copy of the value here would be a field somebody
- * eventually branches on instead of reading the cap's own contract. The one
- * fact it does carry is the one no slice can tell: `repeated`, a lock edge of
- * an opening already told (`lock-opening-memory.ts`).
+ * eventually branches on instead of reading the cap's own contract. What it
+ * does carry is what no slice can tell, for a lock only
+ * (`lock-opening-memory.ts`): `repeated`, an edge of an opening the alarm was
+ * already told; `bolt`, which way the bolt went; `behindOpenDoor`, the bolt
+ * moved while the slice's word stayed `door-open`.
  */
 export type SensorTransitionVerdict =
-  | { readonly changed: true; readonly repeated?: true }
+  | {
+      readonly changed: true
+      readonly repeated?: true
+      readonly bolt?: NcSensorRaised
+      readonly behindOpenDoor?: true
+    }
   | { readonly changed: false; readonly reason: SensorTransitionIgnoreReason }
 
 /** One `(device, cap, reason)` bucket of the window's drops. */
@@ -320,8 +329,10 @@ export class SensorTransitionGate {
   private readonly lastValues = new Map<string, boolean>()
   /** Last observed word of a word-level cap, keyed by `${deviceId}:${capName}`. */
   private readonly lastWords = new Map<string, string>()
-  /** The side each lock last told: one opening can be several words. */
+  /** What each lock last told the alarm: one opening can be several words. */
   private readonly lockOpenings = new LockOpeningMemory()
+  /** The side each lock's bolt was last seen on. */
+  private readonly lockBolts = new LockBoltMemory()
   /** Highest stamp seen of an advance-derived cap, keyed by `${deviceId}:${capName}`. */
   private readonly lastStamps = new Map<string, number>()
   /** Drops since the window opened, keyed by `${deviceId}:${capName}:${reason}`. */
@@ -537,16 +548,29 @@ export class SensorTransitionGate {
     const key = `${deviceId}:${capName}`
     const prior = this.lastWords.get(key)
     this.lastWords.set(key, raw)
-    if (prior === raw) return this.drop(deviceId, capName, 'no-change')
+    // Asked of every slice: the bolt can move while the word stays `door-open`.
+    const bolt = capName === LOCK_CAP ? this.lockBolts.note(deviceId, slice) : undefined
+    if (prior === raw) {
+      const moved = raw === LOCK_DOOR_OPEN_WORD && typeof bolt === 'boolean'
+      if (!moved || stamp < this.startedAtMs) return this.drop(deviceId, capName, 'no-change')
+      return { changed: true, bolt, behindOpenDoor: true }
+    }
     // Noted for a seeded word too: an opening from before this process is an opening told.
     const repeated = capName === LOCK_CAP && this.lockOpenings.note(deviceId, raw, stamp)
-    if (prior === undefined) return this.firstWordSighting(deviceId, capName, slice, raw)
+    const told = {
+      ...(repeated ? { repeated } : {}),
+      ...(bolt !== undefined ? { bolt } : {}),
+    }
+    if (prior === undefined) {
+      const first = this.firstWordSighting(deviceId, capName, slice, raw)
+      return first.changed ? { ...first, ...told } : first
+    }
     // A change whose own stamp predates this gate is the real word arriving after a
     // guessed or stale one (unknown → real), never an event. A genuine edge is
     // stamped after the gate began watching (planning#396).
     if (stamp < this.startedAtMs)
       return this.drop(deviceId, capName, 'baseline-seeded-stale-active')
-    return repeated ? { changed: true, repeated: true } : { changed: true }
+    return { changed: true, ...told }
   }
 
   /** A word-level cap with no change stamp: only a DIFFERENT word is a transition. */

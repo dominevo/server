@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A rule that sets off the alarm through a condition on an armed state is an alarm rule: no snooze silences it, it carries no snooze buttons, and no other rule replaces it. Its notifications are in the alarm category
+### Changed
+
+- A rule for when a lock opens is about the bolt: with a linked door contact, opening and closing the door no longer gives an "opened" notification, and an unlock made while the door is open is notified at once. Alarm rules still hear the door
+- A notification says that a lock is not fully locked when it was told to lock and reports that its bolt is not home
 
 ## [0.1.117] - 2026-12-28
 

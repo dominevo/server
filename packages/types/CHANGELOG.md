@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The outcome of a notifier group can say that a member was left out because its person stopped the camera
+### Changed
+
+- A lock with a linked door contact also serves what its own bolt reports, and a lock can say that its bolt is not fully home
 
 ## [0.1.174] - 2026-12-28
 

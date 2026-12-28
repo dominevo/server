@@ -30,6 +30,23 @@ describe('field ownership (D663)', () => {
     })
   })
 
+  it('serves the native value it hides under the name the cap gave it (D1308)', () => {
+    const copies = [{ path: 'level', nativeAs: 'nativeLevel' }]
+    expect(mergeOwned(NATIVE, OWNED, null, copies)).toEqual({
+      kind: 'slice',
+      slice: { ...NATIVE, level: 90, nativeLevel: 40 },
+    })
+    // Nothing to serve: not the claimed field, an `add`, or a native that lacks it.
+    for (const [native, owned] of [
+      [NATIVE, { ...OWNED, fields: ['charging'], values: { charging: 'none' } }],
+      [NATIVE, { ...OWNED, mode: 'add' as const }],
+      [{ sleeping: false }, OWNED],
+    ] as const) {
+      const merged = mergeOwned(native, owned, null, copies)
+      expect(merged.kind === 'slice' && 'nativeLevel' in merged.slice).toBe(false)
+    }
+  })
+
   it('replace with no native slice is HELD — never a partial slice', () => {
     expect(mergeOwned(null, OWNED, BatteryStatusSchema).kind).toBe('held')
   })

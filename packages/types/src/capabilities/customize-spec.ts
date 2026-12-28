@@ -50,6 +50,12 @@ export interface CustomizeOverridable {
   readonly path: string
   /** The id of the scalar target allowed to replace it. */
   readonly by: string
+  /**
+   * The top-level field of the same slice under which the hub serves the NATIVE value while the
+   * extension replaces `path` (D1308). Optional in the cap's schema; absent = the native value is
+   * not served.
+   */
+  readonly nativeAs?: string
 }
 
 export interface CapabilityCustomizeSpec {

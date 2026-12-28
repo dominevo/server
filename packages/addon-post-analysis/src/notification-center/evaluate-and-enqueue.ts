@@ -25,6 +25,7 @@ import type { NcOutboxGroupV2 } from './grouped/grouped-payload.js'
 import { NcLinkedStillShelf } from './linked-stills.js'
 import type { NcCooldownStamp, NcOutboxAlarmIntrusion, NcOutboxEnqueueInput } from './outbox.js'
 import { NcOutbox } from './outbox.js'
+import { sensorRaisedForRule } from './lock-door-edge.js'
 import type {
   NcDeviceStateLookup,
   NcEvaluation,
@@ -39,6 +40,7 @@ import {
   isLinkedSetSubject,
   matchedSystemEventKind,
   notifiesOnlyAsStandIn,
+  ruleHearsDoorAsAlarm,
   ruleShipsNoStill,
   siteOption,
 } from './rule-engine.js'
@@ -530,7 +532,10 @@ export async function evaluateAndEnqueue(
         ...(rule.conditions.sensorTransition !== undefined
           ? {
               sensorTransition: rule.conditions.sensorTransition,
-              sensorRaised: subject.sensorRaised ?? null,
+              sensorRaised:
+                sensorRaisedForRule(subject, () =>
+                  ruleHearsDoorAsAlarm(rule, host.actionStepsOf),
+                ) ?? null,
             }
           : {}),
       },

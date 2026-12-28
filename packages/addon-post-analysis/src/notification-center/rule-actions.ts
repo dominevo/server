@@ -50,7 +50,8 @@ const CATALOG_MAX_AGE_MS = 60_000
  * A mirror of the Actions list, for the three questions the centre must answer
  * WITHOUT a call: does this Action exist (a button is minted only for one),
  * which variables does it declare (what a match may hand it), and does it
- * actuate the alarm panel (a snooze must not silence such a rule).
+ * actuate the alarm panel (a snooze must not silence such a rule, and an open
+ * door on a lock is an opening for it, D1308).
  *
  * The Actions surface is the authority (D3). A failed read changes nothing —
  * the mirror keeps what it has (D49) — and a stale answer is served while one
@@ -60,6 +61,8 @@ export class NcActionCatalog {
   private byId = new Map<string, ActionEntry>()
   private loadedAt = 0
   private inflight: Promise<void> | null = null
+  /** The last read failed; said once, until one succeeds. */
+  private failing = false
 
   constructor(
     private readonly port: Pick<NcActionsPort, 'list'>,
@@ -85,7 +88,10 @@ export class NcActionCatalog {
       const entries = await this.port.list()
       this.byId = new Map(entries.map((entry) => [entry.id, entry]))
       this.loadedAt = this.now()
+      this.failing = false
     } catch (err: unknown) {
+      if (this.failing) return
+      this.failing = true
       this.logger.warn('actions list failed — keeping the Actions already known', {
         meta: { known: this.byId.size, error: err instanceof Error ? err.message : String(err) },
       })

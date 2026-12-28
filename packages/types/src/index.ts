@@ -2997,6 +2997,7 @@ export {
   type NcAlarmOpeningEventKind,
   ruleAutoTriggersAlarm,
   ruleBelongsToAlarm,
+  ruleHearsDoorAsAlarm,
   ruleGatedOnArmedState,
   sensorTransitionNeverFires,
 } from './notification/alarm-membership.js'
@@ -3110,6 +3111,7 @@ export {
   sensorTransitionOffered,
   sensorTransitionReadsAsLock,
 } from './notification/sensor-raised.js'
+export { lockBoltWordOf } from './notification/lock-bolt.js'
 export {
   NC_SENSOR_LEVEL_KINDS,
   sensorChangedAtOf,

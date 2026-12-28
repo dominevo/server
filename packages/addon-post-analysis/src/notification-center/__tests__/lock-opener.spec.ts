@@ -5,6 +5,7 @@ import { buildTemplateVars, renderRowTitle } from '../dispatcher.js'
 import {
   frozenLockOpener,
   lockOpenerOf,
+  openedByText,
   type NcLockCommandBy,
   type NcLockOpener,
 } from '../lock-opener.js'
@@ -125,10 +126,22 @@ describe('the default title', () => {
       'Front door opened, not known by whom',
       'Front door aperta, non si sa da chi',
     ],
+    [
+      { kind: 'not-fully-locked' },
+      'Front door is not fully locked',
+      'Front door non è chiusa del tutto',
+    ],
     [undefined, 'Front door unlocked', 'Front door aperta'],
   ])('%o', (opener, en, it_) => {
     expect(title('en', opener)).toBe(en)
     expect(title('it', opener)).toBe(it_)
+  })
+
+  it('a lock that is not fully locked says nothing about who, in the title and in {{openedBy}}', () => {
+    for (const lang of ['en', 'it'] as const) {
+      const said = openedByText(shippedNcTextCatalog(lang), { kind: 'not-fully-locked' })
+      expect(said).toBe(openedByText(shippedNcTextCatalog(lang), { kind: 'unknown' }))
+    }
   })
 
   it('every method a lock can report has its sentence in both languages', () => {

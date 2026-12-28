@@ -158,10 +158,10 @@ import {
   notificationRulesCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
+  type NcSensorRaised,
   readMotionTriggeredBy,
   type StorageOccupancyReport,
   sceneMonitorCapability,
-  sensorRaisedOf,
   sleep,
   startMoverUnderClearance,
   storageOccupancyCapability,
@@ -181,6 +181,8 @@ import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-opera
  *  interface — never an inline object type on a signature. */
 type StorageOccupancyInput = Parameters<IStorageOccupancyProvider['getOccupancy']>[0]
 
+import { lockRaisedForAlarm } from '../notification-center/lock-door-edge.js'
+import { sensorEdgeReadingOf } from '../notification-center/rule-engine.js'
 import type { NcSensorEdgeFacts } from '../notification-center/sensor-edge-facts.js'
 import { NcActionPlane } from '../notification-center/action-plane.js'
 import { buildActionUrl } from '../notification-center/action-token.js'
@@ -1130,6 +1132,7 @@ import {
   NO_SENSOR_NOTIFICATION_CAMERAS,
   resolveSensorNotificationCameras,
   sensorSliceRecord,
+  withBoltWord,
 } from './services/event-kinds.js'
 import {
   type EmittableFromConfig,
@@ -1320,6 +1323,8 @@ interface LinkedSensorHandOff {
 interface SensorSliceTransition {
   readonly changed: boolean
   readonly repeated?: true
+  readonly bolt?: NcSensorRaised
+  readonly behindOpenDoor?: true
 }
 
 /** The marker one camera's projection landed for a state change. */
@@ -11952,13 +11957,12 @@ export default class PipelineAnalyticsAddon
     if (sensorKind === undefined) return undefined
     // The edge the evaluation will read off the same slice (D640) — absent
     // when it cannot say, which the gate reads as "capture".
-    const sensorRaised =
-      edge.repeated === true ? 'neither' : sensorRaisedOf(sensorKind, sensorSliceRecord(data.slice))
+    const reading = sensorEdgeReadingOf(sensorKind, sensorSliceRecord(data.slice), edge)
     try {
       return this.notificationCenter?.beginLinkedStills({
         sensorId: data.deviceId,
         sensorKind,
-        ...(sensorRaised !== undefined ? { sensorRaised } : {}),
+        ...reading,
         cameraIds: cameras.mediaCameraIds,
         rowCameraIds: cameras.rowCameraIds,
         atMs: timestamp,
@@ -12096,22 +12100,30 @@ export default class PipelineAnalyticsAddon
    * "which cameras" (`resolveSensorEventCameras`).
    */
   private async handleSensorStateChanged(
-    received: SensorStateChangedData,
+    changed: SensorStateChangedData,
     timestamp: number,
   ): Promise<void> {
     const store = this.sensorEventStore
     const cache = this.linkedCamerasCache
     if (store === null || cache === null) return
-    const transition = await this.sensorSliceTransition(received)
+    this.lockOpeners.onSlice(changed)
+    const transition = await this.sensorSliceTransition(changed)
     if (!transition.changed) return
+    // The bolt moved while the door reads open: the row and the text say what the BOLT did.
+    const received = transition.behindOpenDoor === true ? withBoltWord(changed) : changed
     this.lockOpeners.onEdge(received, timestamp)
-    const seen: NcSensorEdgeFacts = transition.repeated === true ? { repeated: true } : {}
+    const { repeated, bolt, behindOpenDoor } = transition
+    const seen: NcSensorEdgeFacts = {
+      ...(repeated === true ? { repeated } : {}),
+      ...(bolt !== undefined ? { bolt } : {}),
+      ...(behindOpenDoor === true ? { behindOpenDoor } : {}),
+    }
     // An opening is handed over at once; a locking waits for the openings before it (planning#1683).
     const place =
       received.capName === 'lock-control'
         ? this.lockEdges.enter(
             received.deviceId,
-            sensorRaisedOf('lock', sensorSliceRecord(received.slice)),
+            lockRaisedForAlarm(sensorSliceRecord(received.slice)),
           )
         : undefined
     try {
@@ -12295,9 +12307,14 @@ export default class PipelineAnalyticsAddon
     // started here and NOT awaited: this hand-off is the alarm's only way to hear the lock, and
     // only the text of a notification waits for the name (`lock-opener-wait.ts`).
     const lockCommandBy =
-      seen.repeated === true
+      seen.repeated === true && seen.bolt !== true
         ? undefined
-        : this.lockOpeners.whoOpened({ data, eventTs: timestamp, startedAt })
+        : this.lockOpeners.whoOpened({
+            data,
+            eventTs: timestamp,
+            startedAt,
+            behindOpenDoor: seen.behindOpenDoor === true,
+          })
     const edge: NcSensorEdgeFacts = {
       ...seen,
       ...(lockCommandBy !== undefined ? { lockCommandBy } : {}),
@@ -12415,6 +12432,8 @@ export default class PipelineAnalyticsAddon
           lastChangedAt: field('lastChangedAt') ?? null,
           verdict: 'changed',
           ...(verdict.repeated === true ? { repeated: true } : {}),
+          ...(verdict.bolt !== undefined ? { bolt: verdict.bolt } : {}),
+          ...(verdict.behindOpenDoor === true ? { behindOpenDoor: true } : {}),
         },
       })
     }

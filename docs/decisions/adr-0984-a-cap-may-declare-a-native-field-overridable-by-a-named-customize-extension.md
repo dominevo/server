@@ -69,3 +69,6 @@ locked. The gate does not know the door state of a lock until the first
 (precedence at the hub write), `lock-door-gate.spec.ts` (the gate).
 
 > **Amended by [D1034](adr-1034-a-fan-oscillation-axis-is-part-of-fan-control-linked-by-hand-and-judged-by-its-live-kind.md), 2026-11-11.** `fan-control` lists its eight oscillation-axis fields and `preset` as `overridable`; a write to a linked field follows the link through the same device-call redirect.
+
+Amended by [D1308](adr-1308-a-replaced-native-value-is-served-beside-it-and-a-lock-has-two-readers.md):
+`overridable` may name the field the replaced native value is served under (`nativeAs`).

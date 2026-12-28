@@ -333,6 +333,12 @@ describe('decodeMatterAttribute', () => {
     })
     expect(notFully?.patch['state']).toBe('unlocked')
     expect(notFully?.detail).toBe('not-fully-locked')
+    // Said in the slice too: that bolt was not withdrawn by anybody (planning#1702).
+    expect([locked, unlocked, notFully].map((d) => d?.patch['notFullyLocked'])).toEqual([
+      false,
+      false,
+      true,
+    ])
 
     const missing = decodeMatterAttribute({
       clusterId: MatterClusterId.DoorLock,

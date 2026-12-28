@@ -132,16 +132,38 @@ function setPath(
   return { ...record, [head]: setPath(isPlainRecord(child) ? child : {}, rest, value) }
 }
 
+/** A claimed field whose native value is served beside it, under a name of its own (D1308). */
+export interface NativeCopy {
+  readonly path: string
+  readonly nativeAs: string
+}
+
+/** The native values a `replace` hides, under the names the cap gave them. A value the native lacks is absent. */
+function nativeCopiesOf(
+  native: Readonly<Record<string, unknown>> | null,
+  owned: OwnedCap,
+  copies: readonly NativeCopy[],
+): Record<string, unknown> {
+  if (native === null || owned.mode !== 'replace') return {}
+  return Object.fromEntries(
+    copies
+      .filter(({ path }) => owned.fields.includes(path) && native[path] !== undefined)
+      .map(({ path, nativeAs }) => [nativeAs, native[path]]),
+  )
+}
+
 /**
  * The one merge. Held when a claimed field has no value yet (S5: never
  * answered from the native), when a `replace` has no native slice to overlay
  * (a partial slice is never emitted), or when the merged slice fails the cap's
  * `runtimeState` schema (the native value never leaks through a bad overlay).
+ * `copies` are the native fields the cap wants served beside the claimed ones.
  */
 export function mergeOwned(
   native: Readonly<Record<string, unknown>> | null,
   owned: OwnedCap,
   schema: z.ZodType | null,
+  copies: readonly NativeCopy[] = [],
 ): MergedSlice {
   const missing = owned.fields.filter((f) => !Object.hasOwn(owned.values, f))
   if (missing.length > 0) {
@@ -152,7 +174,7 @@ export function mergeOwned(
   }
   const merged = Object.entries(owned.values).reduce<Record<string, unknown>>(
     (acc, [path, value]) => setPath(acc, path.split('.'), value),
-    { ...native },
+    { ...native, ...nativeCopiesOf(native, owned, copies) },
   )
   if (schema === null) return { kind: 'slice', slice: merged }
   const parsed = schema.safeParse(merged)

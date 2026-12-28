@@ -16,7 +16,12 @@
  */
 import { randomUUID } from 'node:crypto'
 import type { EventKindDescriptor, EventKindsForDevice, SensorEvent } from '@dominevo/types'
-import { buildEventKindDescriptor, EVENT_KIND_BY_CAP, subKindsOf } from '@dominevo/types'
+import {
+  buildEventKindDescriptor,
+  EVENT_KIND_BY_CAP,
+  lockBoltWordOf,
+  subKindsOf,
+} from '@dominevo/types'
 
 // ── Thin client surfaces (subset of ctx.api the module consumes; tests mock these) ──
 
@@ -701,6 +706,13 @@ export async function resolveSensorNotificationCameras(
  */
 export function sensorSliceRecord(slice: unknown): Record<string, unknown> | null {
   return isSliceRecord(slice) ? slice : null
+}
+
+/** A lock's change with the BOLT's word in the place of `door-open` (D1308). */
+export function withBoltWord<T extends { readonly slice?: unknown }>(data: T): T {
+  const slice = sensorSliceRecord(data.slice)
+  const state = lockBoltWordOf(slice)
+  return slice === null || state === undefined ? data : { ...data, slice: { ...slice, state } }
 }
 
 function isSliceRecord(slice: unknown): slice is Record<string, unknown> {

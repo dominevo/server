@@ -134,9 +134,9 @@ describe('appliance cycle (running-state)', () => {
 describe('a lock: the raise is a WORD (planning#1683)', () => {
   const lock = (state: unknown) => sensorRaisedOf('lock', { state, lastChangedAt: 5 })
 
-  it('opens on unlocked and on the latch, locks on locked', () => {
+  it('opens on unlocked, locks on locked; an open door says nothing about the bolt', () => {
     expect(lock('unlocked')).toBe(true)
-    expect(lock('door-open')).toBe(true)
+    expect(lock('door-open')).toBe('neither')
     expect(lock('locked')).toBe(false)
   })
 

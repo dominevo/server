@@ -216,6 +216,8 @@ export async function start(
   }, host.deps.drainIntervalMs ?? DEFAULT_DRAIN_INTERVAL_MS)
   host.reloadTimer = setInterval(() => {
     void host.reloadRules()
+    // An Action edited on its own page changes which rules are the alarm's, and says nothing here.
+    void host.actionCatalog.load()
   }, host.deps.ruleReloadIntervalMs ?? DEFAULT_RULE_RELOAD_INTERVAL_MS)
   host.alertReconcileTimer = setInterval(() => {
     void host.reconcileAlertEpisodes()

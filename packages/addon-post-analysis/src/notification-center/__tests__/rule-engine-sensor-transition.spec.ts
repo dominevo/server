@@ -1,4 +1,4 @@
-import { NcRuleInputSchema, type SensorEvent } from '@dominevo/types'
+import { type ActionStep, NcRuleInputSchema, type SensorEvent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   deviceEventRuleMayFireOnKind,
@@ -7,6 +7,8 @@ import {
   presentConditionIds,
   subjectFromSensorEvent,
 } from '../rule-engine.js'
+import type { ActionStepsOf } from '../snooze-exempt.js'
+import { capAction, fakeActionStepsOf } from './fake-actions.js'
 
 // The live "Allagamento" rule (D640): flood sensors, water detected vs back to dry.
 const FLOOD_SENSOR = 3223
@@ -139,15 +141,126 @@ describe('a lock - "tell me when it is opened" (planning#1683)', () => {
   const locked = rule({ sensorKinds: ['lock'], sensorTransition: 'cleared' })
   const every = rule({ sensorKinds: ['lock'] })
 
-  it('opens on unlocked and on the latch, and refuses the lock by name', () => {
+  it('opens on unlocked, not on the open door, and refuses the lock by name', () => {
     expect(judge(opened, word('unlocked')).matched).toBe(true)
-    expect(judge(opened, word('door-open')).matched).toBe(true)
+    expect(judge(opened, word('door-open')).failedCondition).toBe('sensorTransition')
     expect(judge(opened, word('locked')).failedCondition).toBe('sensorTransition')
   })
 
   it('locks on locked only', () => {
     expect(judge(locked, word('locked')).matched).toBe(true)
     expect(judge(locked, word('unlocked')).failedCondition).toBe('sensorTransition')
+  })
+
+  it('an alarm rule still opens on the door: gated on an armed panel, or pulling it', () => {
+    const PANEL = 900
+    const armed = rule({
+      sensorKinds: ['lock'],
+      sensorTransition: 'raised',
+      deviceState: { deviceId: PANEL, states: ['armed_night'] },
+    })
+    const pulls = {
+      ...opened,
+      actions: { onTrigger: [capAction(PANEL, 'alarm.trigger')], onTriggerOff: [] },
+    }
+    const door = subjectFromSensorEvent(word('door-open'))
+    const whileArmed = () => ['armed_night']
+    expect(evaluateRule(armed, door, whileArmed).matched).toBe(true)
+    const catalog = { actionStepsOf: fakeActionStepsOf }
+    expect(evaluateRule(pulls, door, whileArmed, undefined, undefined, catalog).matched).toBe(true)
+    expect(evaluateRule(opened, door, whileArmed).failedCondition).toBe('sensorTransition')
+    expect(deviceEventRuleMayFireOnKind(armed, 'lock', door)).toBe(true)
+    expect(deviceEventRuleMayFireOnKind(opened, 'lock', door)).toBe(false)
+  })
+
+  describe('in doubt the door is heard: only a rule proven ordinary is silent', () => {
+    const command = (actionId: string): ActionStep => ({
+      kind: 'command',
+      target: { kind: 'devices', ids: [900] },
+      actionId,
+    })
+    const runs = (actionId: string): ActionStep => ({ kind: 'action', actionId })
+    const catalog: Readonly<Record<string, readonly ActionStep[]>> = {
+      light: [command('light.on')],
+      pull: [command('alarm.trigger')],
+      viaPull: [
+        {
+          kind: 'choose',
+          branches: [
+            { if: { kind: 'all', children: [] }, steps: [{ kind: 'action', actionId: 'pull' }] },
+          ],
+        },
+      ],
+      viaViaPull: [command('light.on'), runs('viaPull')],
+      viaLight: [runs('light')],
+      viaMissing: [runs('gone')],
+      loop: [runs('loopBack')],
+      loopBack: [runs('loop')],
+      loopPull: [runs('loop'), runs('loopPull'), runs('pull')],
+    }
+    const hearsDoor = (onTrigger: readonly string[], actionStepsOf?: ActionStepsOf): boolean =>
+      evaluateRule(
+        { ...opened, actions: { onTrigger: [...onTrigger] } },
+        subjectFromSensorEvent(word('door-open')),
+        undefined,
+        undefined,
+        undefined,
+        actionStepsOf === undefined ? {} : { actionStepsOf },
+      ).matched
+    const known: ActionStepsOf = (id) => catalog[id]
+
+    it('an Action that reaches the trigger through other Actions, at any depth', () => {
+      expect(hearsDoor(['viaPull'], known)).toBe(true)
+      expect(hearsDoor(['light', 'viaViaPull'], known)).toBe(true)
+      expect(hearsDoor(['loopPull'], known)).toBe(true)
+    })
+
+    it('an Action whose steps are not known, itself or one it runs', () => {
+      expect(hearsDoor(['gone'], known)).toBe(true)
+      expect(hearsDoor(['viaMissing'], known)).toBe(true)
+      expect(hearsDoor(['light'], () => undefined)).toBe(true)
+      expect(hearsDoor(['light'])).toBe(true)
+    })
+
+    it('an Action known to the end that pulls nothing leaves the rule ordinary', () => {
+      for (const ids of [['light'], ['viaLight'], ['loop'], []]) {
+        expect(hearsDoor(ids, known), ids.join()).toBe(false)
+      }
+    })
+
+    it.each([
+      'arming',
+      'pending',
+      'triggered',
+      'Armed_Away',
+    ])('a rule gated on a panel that reads %s', (state) => {
+      const gated = rule({
+        sensorKinds: ['lock'],
+        sensorTransition: 'raised',
+        deviceState: { deviceId: 900, states: [state] },
+      })
+      const door = subjectFromSensorEvent(word('door-open'))
+      expect(evaluateRule(gated, door, () => [state]).matched).toBe(true)
+    })
+
+    it('a gate on anything else does not make it one', () => {
+      for (const state of ['disarmed', 'on']) {
+        const gated = rule({
+          sensorKinds: ['lock'],
+          sensorTransition: 'raised',
+          deviceState: { deviceId: 900, states: [state] },
+        })
+        const door = subjectFromSensorEvent(word('door-open'))
+        expect(evaluateRule(gated, door, () => [state]).matched, state).toBe(false)
+      }
+    })
+  })
+
+  it('a bolt that moved behind the open door is heard only by the rules that name an edge', () => {
+    const edge = { bolt: true, behindOpenDoor: true, repeated: true } as const
+    const moved = subjectFromSensorEvent(word('unlocked'), undefined, undefined, edge)
+    expect(evaluateRule(opened, moved).matched).toBe(true)
+    expect(evaluateRule(every, moved).matched).toBe(false)
   })
 
   it('a word in motion, a fault or an unreadable slice is no edge for either choice', () => {
@@ -179,9 +292,10 @@ describe('a lock - "tell me when it is opened" (planning#1683)', () => {
   })
 
   it('the capture gate asks the same question', () => {
-    expect(deviceEventRuleMayFireOnKind(opened, 'lock', true)).toBe(true)
-    expect(deviceEventRuleMayFireOnKind(opened, 'lock', 'neither')).toBe(false)
-    expect(deviceEventRuleMayFireOnKind(every, 'lock', 'neither')).toBe(true)
+    expect(deviceEventRuleMayFireOnKind(opened, 'lock', { sensorRaised: true })).toBe(true)
+    const still = { sensorRaised: 'neither' } as const
+    expect(deviceEventRuleMayFireOnKind(opened, 'lock', still)).toBe(false)
+    expect(deviceEventRuleMayFireOnKind(every, 'lock', still)).toBe(true)
   })
 
   it('locking is an ordinary match for the rule actions, a sensor clearing is not', () => {

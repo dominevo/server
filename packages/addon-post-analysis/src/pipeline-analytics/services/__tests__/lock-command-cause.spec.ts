@@ -6,7 +6,12 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { type LogLine, makeRecordingLogger } from '../../__tests__/boot-analytics.js'
-import { LOCK_CAUSE_NAME_MS, LOCK_CAUSE_WAIT_MS, lockCommandCause } from '../lock-command-cause.js'
+import {
+  LOCK_CAUSE_NAME_MS,
+  LOCK_CAUSE_WAIT_MS,
+  LOCK_NOT_HOME_CONFIRM_MS,
+  lockCommandCause,
+} from '../lock-command-cause.js'
 import { LOCK_COMMAND_CLOCK_SKEW_MS, LockCommandMemory } from '../lock-command-memory.js'
 import { lockCommandBy, type LockCommandNamePorts } from '../lock-command-names.js'
 
@@ -136,13 +141,20 @@ describe('lockCommandBy', () => {
 })
 
 describe('lockCommandCause', () => {
-  function run(value: Record<string, unknown>, memory: LockCommandMemory, late?: () => void) {
+  function run(
+    value: Record<string, unknown>,
+    memory: LockCommandMemory,
+    late?: () => void,
+    stillNotHome = true,
+  ) {
     const logs: LogLine[] = []
     let clock = AT
     let sleeps = 0
     const by = lockCommandCause(
       {
         causeOf: () => memory.causeOf(LOCK, AT),
+        toldToLock: () => memory.toldToLock(LOCK, AT),
+        stillNotHome: () => stillNotHome,
         nameOf: (actor) => lockCommandBy(actor, names()),
         sleep: (ms) => {
           clock += ms
@@ -201,6 +213,8 @@ describe('lockCommandCause', () => {
     const answer = await lockCommandCause(
       {
         causeOf: () => memoryOf(command()).causeOf(LOCK, AT),
+        toldToLock: () => false,
+        stillNotHome: () => false,
         nameOf: () => new Promise(() => undefined),
         sleep: async (ms) => {
           clock += ms
@@ -219,5 +233,46 @@ describe('lockCommandCause', () => {
       const { by, logs } = await run({ state }, memoryOf(command()))
       expect([by, logs.length]).toEqual([null, 0])
     }
+  })
+
+  describe('a lock told to lock that reads not fully locked (planning#1702)', () => {
+    const notHome = (principal?: unknown) => ({ ...opened(principal), notFullyLocked: true })
+    const toLock = (over: Partial<DeviceCommandSettledEvent> = {}) =>
+      command({ action: 'lock.lock', at: AT - 4_000, ...over })
+    const NOT_FULLY = { kind: 'not-fully-locked' }
+
+    it('says so, with one tagged line, once the bolt had time to settle', async () => {
+      const { by, waited, logs } = await run(notHome(), memoryOf(toLock()))
+      expect(by).toEqual(NOT_FULLY)
+      expect(waited).toBe(LOCK_NOT_HOME_CONFIRM_MS)
+      expect(logs).toHaveLength(1)
+      expect(logs[0]?.extras).toEqual({ tags: { deviceId: LOCK } })
+    })
+
+    it('each missing fact leaves the ordinary answer', async () => {
+      // The lock reads plainly unlocked: somebody withdrew the bolt, whatever was asked before.
+      expect((await run(opened(), memoryOf(toLock()))).by).toBeNull()
+      // The bolt was only passing through: unlocked fully (or locked) a moment later.
+      expect((await run(notHome(), memoryOf(toLock()), undefined, false)).by).toBeNull()
+      // Nobody asked to lock, too long ago, or the command failed.
+      expect((await run(notHome(), new LockCommandMemory())).by).toBeNull()
+      const old = toLock({ at: AT - LOCK_OPERATION_WINDOW_MS - 1 })
+      expect((await run(notHome(), memoryOf(old))).by).toBeNull()
+      expect((await run(notHome(), memoryOf(toLock({ outcome: 'failed' })))).by).toBeNull()
+    })
+
+    it('an open door is somebody at the door: never the lock, whatever the bolt reads', async () => {
+      const door = { ...notHome(), state: 'door-open' }
+      expect((await run(door, memoryOf(toLock()))).by).toBeNull()
+    })
+
+    it('an opening somebody made keeps its name', async () => {
+      expect((await run(notHome(), memoryOf(toLock(), command()))).by).toEqual({
+        kind: 'named',
+        name: 'Anna B',
+      })
+      const byHand = { kind: 'lock-user', userRef: null, name: null, method: 'manual', source: 'x' }
+      expect((await run(notHome(byHand), memoryOf(toLock()))).by).toBeNull()
+    })
   })
 })

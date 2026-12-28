@@ -1,27 +1,26 @@
 /**
- * ONE OPENING, TOLD ONCE (planning#1683).
+ * WHAT A LOCK'S SLICE TELLS THAT WAS NOT TOLD YET (planning#1683, planning#1702).
  *
- * A lock can report one opening as several changes: a badge pulls the latch (`door-open`) and
- * the latch falls back (`unlocked`); a motor goes `unlocked → unlocking → unlocked`. Each is a
- * real change - it takes a timeline row and a rule that names no edge hears it - but a rule
- * that fires "when it opens" must hear the first one only. This remembers the side each lock
- * last SETTLED on, and says when an edge tells a side that was already told.
+ * A lock reports one opening as several changes, and a linked door contact replaces its word with
+ * `door-open` (D984). Two readers ask two questions of the same slices, so there are two memories:
  *
- * Which word is which side is `sensorRaisedOf`'s table, never a second one. A word that is no
- * side (`locking`, `jammed`…) moves nothing: jammed between two `unlocked` is still one opening.
+ * - {@link LockBoltMemory}, for "when it opens" / "when it locks": which side the BOLT was last
+ *   seen on. An edge is the bolt changing side, whatever the door does meanwhile.
+ * - {@link LockOpeningMemory}, for the rules of the ALARM: an open door is an opening too, and one
+ *   opening told by several words is one. This is what every lock rule heard before D1308.
  *
- * The exception is the latch: a lock left unlocked whose latch is pulled again is somebody
- * opening the door, so `door-open` long after the last opening word is a NEW opening.
- *
- * In memory only. After a restart the first word seeds it (the gate's own first sighting),
- * and a lock never seen has told nothing.
+ * A word that is no side (`locking`, `jammed`…) moves neither: jammed between two `unlocked` is
+ * still one opening. In memory only. After a restart the first word seeds them (the gate's own
+ * first sighting), and a lock never seen has told nothing.
  */
-import { sensorRaisedOf } from '@dominevo/types'
+import { lockBoltWordOf, type NcSensorRaised, sensorRaisedOf } from '@dominevo/types'
+import {
+  LOCK_DOOR_OPEN_WORD,
+  lockRaisedForAlarm,
+} from '../../notification-center/lock-door-edge.js'
 
-/** Within this of the last opening word, a pulled latch belongs to the same opening. */
+/** Within this of the last opening word, an open door belongs to the same opening. */
 export const LOCK_SAME_OPENING_MS = 30_000
-
-const LATCH_WORD = 'door-open'
 
 interface LockSide {
   readonly raised: boolean
@@ -29,18 +28,41 @@ interface LockSide {
   readonly atMs: number
 }
 
+/** The alarm's memory: is this word a second telling of the same opening (or locking)? */
 export class LockOpeningMemory {
   private readonly sides = new Map<number, LockSide>()
 
   /** Remember this word; `true` = the side it tells was already told. */
   note(deviceId: number, word: string, atMs: number): boolean {
-    const raised = sensorRaisedOf('lock', { state: word })
+    const raised = lockRaisedForAlarm({ state: word })
     if (typeof raised !== 'boolean') return false
     const prior = this.sides.get(deviceId)
     this.sides.set(deviceId, { raised, word, atMs })
     if (prior === undefined || prior.raised !== raised) return false
-    const pulledAgain =
-      word === LATCH_WORD && prior.word !== LATCH_WORD && atMs - prior.atMs > LOCK_SAME_OPENING_MS
-    return !pulledAgain
+    const openedAgain =
+      word === LOCK_DOOR_OPEN_WORD &&
+      prior.word !== LOCK_DOOR_OPEN_WORD &&
+      atMs - prior.atMs > LOCK_SAME_OPENING_MS
+    return !openedAgain
+  }
+}
+
+/** The bolt's memory: did this slice show the bolt changing side? */
+export class LockBoltMemory {
+  private readonly sides = new Map<number, boolean>()
+
+  /**
+   * `true` = the bolt opened, `false` = it locked, `'neither'` = it did not change side, or the
+   * slice does not say. An unknown bolt moves nothing: the next word that is known decides.
+   */
+  note(deviceId: number, slice: Readonly<Record<string, unknown>>): NcSensorRaised {
+    const word = lockBoltWordOf(slice)
+    const raised = word === undefined ? 'neither' : sensorRaisedOf('lock', { state: word })
+    if (typeof raised !== 'boolean') return 'neither'
+    const prior = this.sides.get(deviceId)
+    this.sides.set(deviceId, raised)
+    // A bolt first seen thrown behind an open door did not lock just now.
+    const foundLocked = prior === undefined && !raised && slice['state'] === LOCK_DOOR_OPEN_WORD
+    return prior === raised || foundLocked ? 'neither' : raised
   }
 }

@@ -950,6 +950,12 @@ composer's claim and merged at the hub. `lock()` is refused at dispatch while th
 door is open (the D963 redirect, composed with the media-player one in
 core-blocks); `unlock()` never is.
 
+What the lock itself reports stays readable: `overridable` names it (`nativeAs: 'boltState'`) and the
+hub's merge serves it beside the replaced `state` while a contact is linked
+([D1308](../decisions/adr-1308-a-replaced-native-value-is-served-beside-it-and-a-lock-has-two-readers.md)).
+A reader that asks about the bolt uses `lockBoltWordOf` (`@dominevo/types`), never `state`. A lock that
+can tell a bolt that did not go home from one that was withdrawn says so in `notFullyLocked`.
+
 ### A whole capability, linked as one (D1076)
 
 A cap may declare `customize.links` (`CustomizeCapLink`): `{ id, sourceCap, mode, slot?, map?, apply: 'add' }`. The operator links a device once; the customization stores ONE `capLink` feature (`cap`, `linkId`, `source`), never a field per value.

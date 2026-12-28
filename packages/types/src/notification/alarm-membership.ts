@@ -12,12 +12,20 @@
  *
  * Structural inputs (conditions + the ENABLED on-match Action ids), so the
  * admin's form state and the engine's rule both answer without a cast.
- * An Action id needs {@link NcAlarmMembershipSubject.actionStepsOf} —
- * without it an Action cannot prove membership (fail closed for the
- * opening-edge refusal: better a closing notification than a silent open).
+ *
+ * TWO QUESTIONS, TWO DEFAULTS. Both read an Action's steps through
+ * {@link NcAlarmMembershipSubject.actionStepsOf}, and they differ when the steps
+ * are not known:
+ *
+ *  - {@link ruleBelongsToAlarm} decides what an alarm rule does NOT hear (a
+ *    closing). An Action must PROVE membership with its own steps; unknown is
+ *    "not the alarm", and the cost is one closing notification too many.
+ *  - {@link ruleHearsDoorAsAlarm} decides whether an open door on a lock is told
+ *    (D1308). There the roles turn: "not the alarm" is the SILENT answer, so
+ *    that one must be proven, through every Action the rule's Actions run.
  */
 import type { ActionStep } from '../automation/recipe.js'
-import { flattenActionSteps } from '../automation/action-graph.js'
+import { actionIdsCalledBy, flattenActionSteps } from '../automation/action-graph.js'
 import { stepPullsAlarmTrigger } from './alarm-steps.js'
 import type { NcConditions, NcRuleActions } from '../capabilities/notification-rules.cap.js'
 
@@ -63,6 +71,28 @@ function actionPullsAlarmTrigger(
   return flattenActionSteps(steps).some(stepPullsAlarmTrigger)
 }
 
+/**
+ * May this Action, or one it runs, pull the panel's trigger? `true` unless every step is known
+ * and none does. An Action met again (a cycle) adds nothing to the answer already being found.
+ */
+function actionMayPullAlarm(
+  actionId: string,
+  actionStepsOf: NcAlarmMembershipSubject['actionStepsOf'],
+  met: Set<string>,
+): boolean {
+  if (met.has(actionId)) return false
+  met.add(actionId)
+  const steps = actionStepsOf?.(actionId)
+  if (steps === undefined) return true
+  return (
+    flattenActionSteps(steps).some(stepPullsAlarmTrigger) ||
+    actionIdsCalledBy(steps).some((called) => actionMayPullAlarm(called, actionStepsOf, met))
+  )
+}
+
+/** The panel's words, beside `armed_*`, that say the alarm is on its way or going off. */
+const ALARM_ACTIVE_WORDS: ReadonlySet<string> = new Set(['arming', 'pending', 'triggered'])
+
 /** True when the rule's deviceState gate names any `armed_*` word. */
 export function ruleGatedOnArmedState(rule: NcAlarmMembershipSubject): boolean {
   return (rule.conditions.deviceState?.states ?? []).some((s) =>
@@ -82,6 +112,22 @@ export function ruleBelongsToAlarm(rule: NcAlarmMembershipSubject): boolean {
     if (actionPullsAlarmTrigger(actionId, rule.actionStepsOf)) return true
   }
   return false
+}
+
+/**
+ * Is an open door an OPENING of the lock for this rule, whatever its bolt says (D1308)? In doubt
+ * it is: a rule gated on an active panel, one whose on-match Action reaches the panel's trigger at
+ * any depth, and one whose Actions cannot all be read. Only a rule proven ordinary is judged on
+ * the bolt alone.
+ */
+export function ruleHearsDoorAsAlarm(rule: NcAlarmMembershipSubject): boolean {
+  if (ruleGatedOnArmedState(rule)) return true
+  const gate = rule.conditions.deviceState?.states ?? []
+  if (gate.some((state) => ALARM_ACTIVE_WORDS.has(state.trim().toLowerCase()))) return true
+  const met = new Set<string>()
+  return (rule.actions?.onTrigger ?? []).some((id) =>
+    actionMayPullAlarm(id, rule.actionStepsOf, met),
+  )
 }
 
 /**

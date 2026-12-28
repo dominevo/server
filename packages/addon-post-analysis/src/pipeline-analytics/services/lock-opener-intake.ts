@@ -14,6 +14,10 @@ import {
   type SystemEvent,
 } from '@dominevo/types'
 import type { SensorStateChangedData } from '../runtime/wire-subscriptions.js'
+import {
+  LOCK_DOOR_OPEN_WORD,
+  lockRaisedForAlarm,
+} from '../../notification-center/lock-door-edge.js'
 import type { NcLockCommandBy } from '../../notification-center/lock-opener.js'
 import { sensorSliceRecord } from './event-kinds.js'
 import { lockCommandCause } from './lock-command-cause.js'
@@ -32,10 +36,16 @@ export interface LockChange {
   readonly data: SensorStateChangedData
   readonly eventTs: number
   readonly startedAt: number
+  /** The bolt moved while the lock's word was `door-open`; the slice carries the bolt's word. */
+  readonly behindOpenDoor?: boolean
 }
 
 export class LockOpenerIntake {
   private readonly commands = new LockCommandMemory()
+  /** The locks whose newest slice says that their bolt is not home. */
+  private readonly notHome = new Set<number>()
+  /** When each lock was last heard with its door open, on this clock. */
+  private readonly doorOpenAt = new Map<number, number>()
 
   constructor(private readonly ports: () => LockOpenerIntakePorts) {}
 
@@ -43,6 +53,17 @@ export class LockOpenerIntake {
     if (event.category !== EventCategory.DeviceCommandSettled) return
     const parsed = DeviceCommandSettledEventSchema.safeParse(event.data)
     if (parsed.success) this.commands.record(parsed.data)
+  }
+
+  /** Every slice of a lock, edge or not: a bolt can go home without its word changing. */
+  onSlice(data: SensorStateChangedData): void {
+    if (data.capName !== LOCK_CAP) return
+    const slice = sensorSliceRecord(data.slice)
+    if (slice?.['state'] === LOCK_DOOR_OPEN_WORD) {
+      this.doorOpenAt.set(data.deviceId, Date.now())
+    }
+    if (slice?.['notFullyLocked'] === true) this.notHome.add(data.deviceId)
+    else this.notHome.delete(data.deviceId)
   }
 
   /** Every lock edge, the moment it is seen: one that locks uses up the commands before it. */
@@ -60,7 +81,7 @@ export class LockOpenerIntake {
   whoOpened(change: LockChange): Promise<NcLockCommandBy | null> | undefined {
     const { deviceId, capName, slice } = change.data
     if (capName !== LOCK_CAP) return undefined
-    if (sensorRaisedOf('lock', sensorSliceRecord(slice)) !== true) return undefined
+    if (lockRaisedForAlarm(sensorSliceRecord(slice)) !== true) return undefined
     const { logger } = this.ports()
     return Promise.resolve()
       .then(() => this.commandBy(change))
@@ -76,19 +97,28 @@ export class LockOpenerIntake {
   /** The command behind this change, or `null`: not a lock's opening, or nothing certain. */
   async commandBy(change: LockChange): Promise<NcLockCommandBy | null> {
     const { deviceId, capName, slice } = change.data
-    const { eventTs, startedAt } = change
+    const { eventTs, startedAt, behindOpenDoor } = change
     const value = sensorSliceRecord(slice)
     if (capName !== LOCK_CAP || value === null) return null
     const { names, logger } = this.ports()
     return lockCommandCause(
       {
         causeOf: () => this.commands.causeOf(deviceId, eventTs),
+        toldToLock: () => this.commands.toldToLock(deviceId, eventTs),
+        stillNotHome: () =>
+          this.notHome.has(deviceId) && (this.doorOpenAt.get(deviceId) ?? 0) < startedAt,
         nameOf: (actor) => lockCommandBy(actor, names),
         sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
         now: () => Date.now(),
         logger,
       },
-      { deviceId, value, eventTs, startedAt },
+      {
+        deviceId,
+        value,
+        eventTs,
+        startedAt,
+        ...(behindOpenDoor === true ? { behindOpenDoor } : {}),
+      },
     )
   }
 }

@@ -47,7 +47,7 @@ import type {
 import { mayKnowGate } from './service-value-privacy.js'
 import { lockMethodMatches, lockUserMatches, serviceGateOf } from '@dominevo/types'
 import type { NcLockCommandBy } from './lock-opener.js'
-import { eventPrincipalOf, lockPrincipalOf } from './lock-principal.js'
+import { eventPrincipalOf, LOCK_SENSOR_KIND, lockPrincipalOf } from './lock-principal.js'
 import type { NcSensorEdgeFacts } from './sensor-edge-facts.js'
 import { parseConsumableSubject } from './alerts/consumable-subject.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
@@ -62,6 +62,7 @@ import {
   ruleKindOf,
   sensorRaisedOf,
   ruleBelongsToAlarm as sharedRuleBelongsToAlarm,
+  ruleHearsDoorAsAlarm as sharedRuleHearsDoorAsAlarm,
   subKindsOf,
   systemEventFilterApplies,
 } from '@dominevo/types'
@@ -73,6 +74,11 @@ import {
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { TrackLabelTiers } from '../pipeline-analytics/store/track-store.js'
 import { bboxPolygonOverlap } from '../pipeline-analytics/pipeline/zones/overlap.js'
+import {
+  lockRaisedForAlarm,
+  type NcSensorEdgeReading,
+  sensorRaisedForRule,
+} from './lock-door-edge.js'
 import { type NcSensorEdge, sensorEdgeOf, sensorStateWordOf } from './alarm/alarm-opening-edge.js'
 import {
   type AudioWindowHit,
@@ -608,8 +614,13 @@ export interface NcRuleSubject {
    *  `sensorTransition` condition then PASSES (never silence on a bad read).
    *  `'neither'` is a LOCK that did not open and did not lock (in motion, jammed,
    *  unreadable), or the second edge of an opening already told: a
-   *  `sensorTransition` condition REFUSES it (planning#1683). */
+   *  `sensorTransition` condition REFUSES it (planning#1683). For a lock it is the
+   *  BOLT's edge; an open door is `'neither'` (D1308). */
   readonly sensorRaised?: NcSensorRaised
+  /** DEVICE-EVENT, a lock's edge the alarm's rules hear otherwise, and one that only the bolt
+   *  told: see {@link NcSensorEdgeReading}. */
+  readonly sensorRaisedForAlarm?: NcSensorRaised
+  readonly behindOpenDoor?: true
   /** DEVICE-EVENT: the word the sensor moved to (`unlocked`, `open`, `raised`…) —
    *  what an alarm sentence tells beside the device's name. Absent when unreadable. */
   readonly sensorState?: string
@@ -847,7 +858,6 @@ export function subjectFromSensorEvent(
     ev.value,
     typeof moved === 'boolean' ? moved : undefined,
   )
-  const sensorRaised: NcSensorRaised | undefined = edge?.repeated === true ? 'neither' : moved
   const lockPrincipal = lockPrincipalOf(ev.kind, ev.value, ev.timestamp)
   const eventPrincipal = eventPrincipalOf(ev.value)
   return {
@@ -876,7 +886,7 @@ export function subjectFromSensorEvent(
     sensorKind: ev.kind,
     ...(eventType !== undefined ? { eventType } : {}),
     ...(sensorEdge !== undefined ? { sensorEdge } : {}),
-    ...(sensorRaised !== undefined ? { sensorRaised } : {}),
+    ...sensorEdgeReadingOf(ev.kind, ev.value, edge),
     ...(sensorState !== undefined ? { sensorState } : {}),
     ...(lockPrincipal !== undefined ? { lockPrincipal } : {}),
     ...(eventPrincipal !== null ? { eventPrincipal } : {}),
@@ -891,6 +901,26 @@ export function subjectFromSensorEvent(
         }
       : {}),
     ...(linked?.linkedStills !== undefined ? { linkedStills: linked.linkedStills } : {}),
+  }
+}
+
+/** The edge of a sensor row: one for most sensors, two for a lock (`lock-door-edge.ts`). */
+export function sensorEdgeReadingOf(
+  kind: string,
+  value: Readonly<Record<string, unknown>> | null,
+  edge: NcSensorEdgeFacts | undefined,
+): NcSensorEdgeReading {
+  const repeated = edge?.repeated === true
+  const moved = repeated ? 'neither' : sensorRaisedOf(kind, value)
+  if (kind.trim().toLowerCase() !== LOCK_SENSOR_KIND) {
+    return moved === undefined ? {} : { sensorRaised: moved }
+  }
+  const bolt = edge?.bolt ?? moved
+  const forAlarm = repeated || edge?.behindOpenDoor === true ? 'neither' : lockRaisedForAlarm(value)
+  return {
+    ...(bolt !== undefined ? { sensorRaised: bolt } : {}),
+    ...(forAlarm !== undefined && forAlarm !== bolt ? { sensorRaisedForAlarm: forAlarm } : {}),
+    ...(edge?.behindOpenDoor === true ? { behindOpenDoor: true } : {}),
   }
 }
 
@@ -1304,8 +1334,8 @@ export interface NcEvaluateOptions {
   readonly relax?: readonly NcRecognitionCondition[]
   /**
    * The steps of an Action by id. A rule is an alarm rule when an Action it runs presses the
-   * alarm panel, and the opening-edge filter asks exactly that — so the evaluation needs the
-   * same lookup the snooze exemption uses.
+   * alarm panel: the opening-edge filter asks it, and so does the choice between a lock's bolt and
+   * its door. Absent, the first lets a closing through and the second hears the door.
    */
   readonly actionStepsOf?: ActionStepsOf
   /**
@@ -1487,7 +1517,8 @@ function zonesVisitedBy(subject: NcRuleSubject): ReadonlySet<string> {
 export function deviceEventRuleMayFireOnKind(
   rule: NcEvaluableRule,
   sensorKind: string,
-  sensorRaised?: NcSensorRaised,
+  edge: NcSensorEdgeReading = {},
+  actionStepsOf?: ActionStepsOf,
 ): boolean {
   const c = rule.conditions
   if (c.occupancy !== undefined) return false
@@ -1495,7 +1526,7 @@ export function deviceEventRuleMayFireOnKind(
   if (c.sensorDwell !== undefined) return false
   // The chosen EDGE (D640), with the evaluation's own predicate: an unknown
   // edge (`undefined`) never refuses, so the gate stays coarse the safe way.
-  if (sensorTransitionRefuses(c.sensorTransition, sensorRaised)) return false
+  if (sensorEdgeRefused(rule, edge, actionStepsOf)) return false
   if (c.sensorKinds === undefined || c.sensorKinds.length === 0) return true
   return toLowerSet(c.sensorKinds).has(sensorKind.trim().toLowerCase())
 }
@@ -1513,6 +1544,20 @@ function sensorTransitionRefuses(
 ): boolean {
   if (transition === undefined || sensorRaised === undefined) return false
   return sensorRaised !== (transition === 'raised')
+}
+
+/** The edge as THIS rule hears it (`lock-door-edge.ts`), against the edge the rule names. */
+function sensorEdgeRefused(
+  rule: NcEvaluableRule,
+  edge: NcSensorEdgeReading,
+  actionStepsOf: ActionStepsOf | undefined,
+): boolean {
+  const { sensorTransition } = rule.conditions
+  const hearsDoor = (): boolean => ruleHearsDoorAsAlarm(rule, actionStepsOf)
+  if (edge.behindOpenDoor === true && (sensorTransition === undefined || hearsDoor())) {
+    return true
+  }
+  return sensorTransitionRefuses(sensorTransition, sensorRaisedForRule(edge, hearsDoor))
 }
 
 function toLowerSet(values: readonly string[]): ReadonlySet<string> {
@@ -1574,6 +1619,21 @@ export function ruleBelongsToAlarm(rule: NcEvaluableRule, actionStepsOf?: Action
   // The predicate itself lives in `@dominevo/types` (`alarm-membership.ts`) so
   // the editors' D640 warning asks the very same question.
   return sharedRuleBelongsToAlarm({
+    conditions: rule.conditions,
+    ...(rule.actions !== undefined ? { actions: rule.actions } : {}),
+    ...(actionStepsOf !== undefined ? { actionStepsOf } : {}),
+  })
+}
+
+/**
+ * Is an open door an opening of the lock for this rule (D1308)? Unlike {@link ruleBelongsToAlarm},
+ * an Action that cannot be read answers yes: the door is silent only for a rule proven ordinary.
+ */
+export function ruleHearsDoorAsAlarm(
+  rule: NcEvaluableRule,
+  actionStepsOf?: ActionStepsOf,
+): boolean {
+  return sharedRuleHearsDoorAsAlarm({
     conditions: rule.conditions,
     ...(rule.actions !== undefined ? { actions: rule.actions } : {}),
     ...(actionStepsOf !== undefined ? { actionStepsOf } : {}),
@@ -2245,7 +2305,8 @@ export function evaluateRule(
   // slice leave `sensorRaised` absent and PASS — a flood rule must not go
   // silent because one read failed (the `sensorEdge` stance). That pass is
   // visible: the intake's `rule matched` line carries `sensorRaised: null`.
-  if (sensorTransitionRefuses(c.sensorTransition, subject.sensorRaised)) {
+  // A lock's edge is the bolt's, except for the alarm (`lock-door-edge.ts`).
+  if (sensorEdgeRefused(rule, subject, options?.actionStepsOf)) {
     return fail('sensorTransition')
   }
   // WHO operated the lock (planning#1234). `lockUsers` fails CLOSED: a rule that names

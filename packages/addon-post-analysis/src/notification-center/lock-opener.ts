@@ -10,8 +10,13 @@ import type { DevicePrincipal, DevicePrincipalMethod } from '@dominevo/types'
 import { lockUserSlot, slotName } from './lock-principal-vars.js'
 import type { NcTextCatalog } from './text-catalog.js'
 
-/** The command behind an opening: a person, a service or an automation by name. */
+/**
+ * What the commands sent through the hub say of an opening: a person, a service or an automation
+ * by name; or `not-fully-locked`, a lock that was told to lock and reports that its bolt is not
+ * home. That one says nothing about who (`lock-command-cause.ts`).
+ */
 export type NcLockCommandBy =
+  | { readonly kind: 'not-fully-locked' }
   | { readonly kind: 'named'; readonly name: string }
   | { readonly kind: 'automation' }
 
@@ -67,13 +72,15 @@ export function openedByText(texts: NcTextCatalog, opener: NcLockOpener | undefi
       return texts.text({ key: 'lock.opener.automation', vars: {} }).trim()
     case 'method':
       return texts.text({ key: `lock.method.${opener.method}`, vars: {} }).trim()
+    case 'not-fully-locked':
     case 'unknown':
       return texts.text({ key: 'lock.opener.unknown', vars: {} }).trim()
   }
 }
 
-/** The default title: by whom, how, or that it is not known - each its own sentence. */
+/** The default title: by whom, how, that it is not known, or that it is not fully locked. */
 export function lockOpenedTitleKey(opener: NcLockOpener): string {
+  if (opener.kind === 'not-fully-locked') return 'lock.not-fully-locked.title'
   if (opener.kind === 'method') return `lock.opened.${opener.method}.title`
   return opener.kind === 'unknown' ? 'lock.opened.unknown.title' : 'lock.opened.by.title'
 }

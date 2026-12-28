@@ -7,7 +7,8 @@
  * slice read at an arbitrary moment: "is it raised NOW?". And it has to answer
  * it for the two controls whose raise is a WORD, not a boolean: a cover is
  * raised while it is anything but `closed`, a lock while it is anything but
- * `locked` (the same secure words as `alarm/alarm-openings.ts`).
+ * `locked` (the same secure words as `alarm/alarm-openings.ts`). A lock's word is
+ * its BOLT's: an open door on a thrown bolt is not a lock left open (D1308).
  *
  * `undefined` is never guessed (D49, D393): a missing field, a field of the
  * wrong type, a null slice, a kind with no level, or a provider's cold
@@ -19,6 +20,7 @@
 
 import { EVENT_KIND_BY_CAP } from '../capabilities/sensor-event-kinds.js'
 import { SOURCE_CAP_CHANGED_AT_FIELD } from '../catalogs/sensor-active-state.js'
+import { lockBoltWordOf } from './lock-bolt.js'
 import { NC_SENSOR_RAISED_FIELD_BY_KIND } from './sensor-raised.js'
 
 /** The word a state control rests at; any other word means "not at rest". */
@@ -89,7 +91,7 @@ export function sensorLevelOf(
   if (isPlaceholder(slice)) return undefined
   const secure = SECURE_WORD_BY_KIND[key]
   if (secure !== undefined) {
-    const word = fieldOf(slice, 'state')
+    const word = key === 'lock' ? lockBoltWordOf(slice) : fieldOf(slice, 'state')
     return typeof word === 'string' && word.length > 0 ? word !== secure : undefined
   }
   const field = NC_SENSOR_RAISED_FIELD_BY_KIND[key]

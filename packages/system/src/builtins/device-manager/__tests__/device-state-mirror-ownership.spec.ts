@@ -651,3 +651,34 @@ describe('DeviceStateMirror — per-field claims (D663)', () => {
     expect(h.logs.filter((l) => l.message.startsWith(REFUSAL))).toHaveLength(1) // once per transition
   })
 })
+
+describe('a lock whose door contact is linked serves its own word too (D1308)', () => {
+  const DOOR = {
+    owner: 'blk-1',
+    mode: 'replace' as const,
+    fields: ['state'],
+    values: { state: 'door-open' },
+  }
+  const lock = (state: string, at: number) => ({ state, lastChangedAt: at })
+
+  it('the bolt is readable while the word is the door, and its moves are emitted', async () => {
+    const h = harness(realPolicy)
+    h.mirror.seedMirror(7, { 'lock-control': lock('locked', 1) })
+    // A link saved before `boltState` existed: it claims `state` alone.
+    await h.mirror.claim(7, 'lock-control', DOOR, h.settings)
+    expect(h.mirror.capSlice(7, 'lock-control')).toMatchObject({
+      state: 'door-open',
+      boltState: 'locked',
+    })
+    h.events.length = 0
+    h.mirror.applySingleCapUpdate(7, 'lock-control', lock('unlocked', 2))
+    expect(h.events).toEqual([
+      {
+        capName: 'lock-control',
+        slice: expect.objectContaining({ state: 'door-open', boltState: 'unlocked' }),
+      },
+    ])
+    await h.mirror.release(7, 'lock-control', 'blk-1', h.settings)
+    expect(h.mirror.capSlice(7, 'lock-control')).not.toHaveProperty('boltState')
+  })
+})

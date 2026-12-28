@@ -11,6 +11,7 @@
   "sensor.state.door-open": "aperta",
   "lock.opener.automation": "un'automazione",
   "lock.opener.unknown": "non noto",
+  "lock.not-fully-locked.title": "{{sensor}} non è chiusa del tutto",
   "lock.opened.by.title": "{{sensor}} aperta da {{openedBy}}",
   "lock.opened.unknown.title": "{{sensor}} aperta, non si sa da chi",
   "lock.opened.pin.title": "{{sensor}} aperta con il codice PIN",

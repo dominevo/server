@@ -210,7 +210,8 @@ export function decodeMatterAttribute(input: {
 
 /**
  * LockState enum → cap state. NotFullyLocked is a bolt that did not fully engage
- * (or is in transit), so it reads as not locked; the jam signal is the
+ * (or is in transit), so it reads as not locked, and the slice says so in
+ * `notFullyLocked`: it is not a bolt somebody withdrew; the jam signal is the
  * DoorLockAlarm LockJammed event or DoorState DoorJammed, never this value.
  */
 const LOCK_STATE_TO_CAP: ReadonlyMap<number, { readonly state: string; readonly detail?: string }> =
@@ -247,7 +248,11 @@ function decodeDoorLock(attributeId: number, value: unknown, at: number): Decode
     if (mapped === undefined) return null
     const decoded: DecodedAttribute = {
       cap: 'lock-control',
-      patch: { state: mapped.state, lastChangedAt: at },
+      patch: {
+        state: mapped.state,
+        notFullyLocked: mapped.detail === 'not-fully-locked',
+        lastChangedAt: at,
+      },
       ...(mapped.detail !== undefined ? { detail: mapped.detail } : {}),
     }
     return decoded

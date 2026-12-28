@@ -419,6 +419,7 @@ describe('SensorTransitionGate — a lock transitions on its state word', () => 
     g.observe(LOCK, 'lock-control', lock('locked', STARTED_AT - 3_600_000))
     expect(g.observe(LOCK, 'lock-control', lock('unlocked', STARTED_AT + 50_000))).toEqual({
       changed: true,
+      bolt: true,
     })
     expect(g.observe(LOCK, 'lock-control', lock('unlocked', STARTED_AT + 55_000))).toEqual({
       changed: false,
@@ -426,6 +427,7 @@ describe('SensorTransitionGate — a lock transitions on its state word', () => 
     })
     expect(g.observe(LOCK, 'lock-control', lock('locked', STARTED_AT + 58_000))).toEqual({
       changed: true,
+      bolt: false,
     })
   })
 
@@ -466,6 +468,7 @@ describe('SensorTransitionGate — a lock transitions on its state word', () => 
     })
     expect(gate().observe(LOCK, 'lock-control', lock('unlocked', STARTED_AT + 50_000))).toEqual({
       changed: true,
+      bolt: true,
     })
   })
 
@@ -483,6 +486,7 @@ describe('SensorTransitionGate — a lock transitions on its state word', () => 
     // …and it IS a baseline: the real lock that follows is a transition.
     expect(g.observe(LOCK, 'lock-control', lock('locked', STARTED_AT + 50_000))).toEqual({
       changed: true,
+      bolt: false,
     })
   })
 })
@@ -597,15 +601,19 @@ describe('SensorTransitionGate — enum-sensor (planning#396)', () => {
 /**
  * One opening of a lock can arrive as several edges (planning#1683): a badge pulls the latch
  * (`door-open`) and the latch falls back (`unlocked`). Every edge is still a change - a row, a
- * rule that names no edge - but only the first one is THE opening.
+ * rule that names no edge - but only the first one is THE opening for the alarm's rules. What the
+ * BOLT did is told beside it, and has its own describe below.
  */
-describe('SensorTransitionGate - one opening of a lock is told once', () => {
+describe('SensorTransitionGate - one opening of a lock is told once to the alarm', () => {
   const LOCK = 902
   const at = (seconds: number) => STARTED_AT + seconds * 1000
   const walk = (g: SensorTransitionGate, steps: readonly (readonly [string, number])[]) =>
-    steps.map(([state, seconds]) =>
-      g.observe(LOCK, 'lock-control', { state, lastChangedAt: at(seconds) }),
-    )
+    steps.map(([state, seconds]) => {
+      const verdict = g.observe(LOCK, 'lock-control', { state, lastChangedAt: at(seconds) })
+      if (!verdict.changed) return verdict
+      const { bolt: _bolt, ...rest } = verdict
+      return rest
+    })
   /** A gate that has seen the lock locked, for hours. */
   const lockedGate = () => {
     const g = gate()
@@ -677,5 +685,60 @@ describe('SensorTransitionGate - one opening of a lock is told once', () => {
     const g = gate(STARTED_AT + 11_000)
     g.observe(LOCK, 'lock-control', { state: 'unlocked', lastChangedAt: 0 })
     expect(walk(g, [['unlocked', 10]])).toEqual([NEW])
+  })
+})
+
+/** A linked door contact replaces the word; the bolt's own is beside it (planning#1702). */
+describe('SensorTransitionGate - a lock edge is its bolt changing side', () => {
+  const LOCK = 903
+  const slice = (state: string, boltState: string, seconds: number) => ({
+    state,
+    boltState,
+    lastChangedAt: STARTED_AT + seconds * 1000,
+  })
+  const lockedGate = () => {
+    const g = gate()
+    g.observe(LOCK, 'lock-control', slice('locked', 'locked', -3600))
+    return g
+  }
+  const DROPPED = { changed: false, reason: 'no-change' }
+
+  it('the door on a thrown bolt is a change, and no edge of the bolt', () => {
+    const g = lockedGate()
+    const open = g.observe(LOCK, 'lock-control', slice('door-open', 'locked', 10))
+    expect(open).toEqual({ changed: true, bolt: 'neither' })
+    const shut = g.observe(LOCK, 'lock-control', slice('locked', 'locked', 10))
+    expect(shut).toEqual({ changed: true, bolt: 'neither' })
+  })
+
+  it('a bolt that moves behind the open door is an event of its own, once', () => {
+    const g = lockedGate()
+    g.observe(LOCK, 'lock-control', slice('door-open', 'locked', 10))
+    const moved = slice('door-open', 'unlocked', 20)
+    expect(g.observe(LOCK, 'lock-control', moved)).toEqual({
+      changed: true,
+      bolt: true,
+      behindOpenDoor: true,
+    })
+    expect(g.observe(LOCK, 'lock-control', moved)).toEqual(DROPPED)
+    expect(g.observe(LOCK, 'lock-control', slice('unlocked', 'unlocked', 20))).toMatchObject({
+      bolt: 'neither',
+    })
+  })
+
+  it('two words that disagree tell no edge; the slice after them does', () => {
+    const g = lockedGate()
+    g.observe(LOCK, 'lock-control', slice('door-open', 'locked', 10))
+    const torn = g.observe(LOCK, 'lock-control', slice('locked', 'unlocked', 20))
+    expect(torn).toEqual({ changed: true, bolt: 'neither' })
+    expect(g.observe(LOCK, 'lock-control', slice('unlocked', 'unlocked', 20))).toMatchObject({
+      changed: true,
+      bolt: true,
+    })
+  })
+
+  it('a bolt first seen thrown behind an open door did not lock just now', () => {
+    const first = gate().observe(LOCK, 'lock-control', slice('door-open', 'locked', 50))
+    expect(first).toEqual({ changed: true, bolt: 'neither' })
   })
 })

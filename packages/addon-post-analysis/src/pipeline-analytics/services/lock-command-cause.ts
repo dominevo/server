@@ -5,14 +5,21 @@
  * the lock (a badge, the thumb-turn), and that is the answer. A command can settle a moment after
  * the bolt moved, so the memory is asked again for a short while; the wait is counted from the
  * edge, and the caller has photographed the cameras meanwhile.
+ *
+ * A LOCK TOLD TO LOCK THAT IS NOT FULLY LOCKED (planning#1702) reads `unlocked`, and "opened" is
+ * then more than anybody knows: the bolt may not have gone home, or a hand on the thumb-turn may
+ * have moved it. The text says only what is true of both, "not fully locked", and never who. It is
+ * said when the lock itself reports its bolt so, STILL does {@link LOCK_NOT_HOME_CONFIRM_MS} after
+ * the edge (a bolt on its way out says the same for a moment), and the last command carried out
+ * before it was to lock. An open door, before or meanwhile, is somebody at the door: it is never
+ * said then. Anything less is the ordinary "not known by whom".
  */
-import {
-  type DevicePrincipal,
-  type IScopedLogger,
-  type TransitionActor,
-  sensorRaisedOf,
-} from '@dominevo/types'
+import { type DevicePrincipal, type IScopedLogger, type TransitionActor } from '@dominevo/types'
 import type { NcLockCommandBy } from '../../notification-center/lock-opener.js'
+import {
+  LOCK_DOOR_OPEN_WORD,
+  lockRaisedForAlarm,
+} from '../../notification-center/lock-door-edge.js'
 import { lockPrincipalOf } from '../../notification-center/lock-principal.js'
 import type { LockCommandCause } from './lock-command-memory.js'
 
@@ -20,10 +27,16 @@ import type { LockCommandCause } from './lock-command-memory.js'
 export const LOCK_CAUSE_WAIT_MS = 1_000
 /** The longest it then waits for the name. */
 export const LOCK_CAUSE_NAME_MS = 1_000
+/** How long after the edge the bolt must still be not home; inside the hold of the text (3 s). */
+export const LOCK_NOT_HOME_CONFIRM_MS = 2_000
 const POLL_MS = 100
 
 export interface LockCauseHost {
   readonly causeOf: () => LockCommandCause
+  /** The last thing the hub asked of the lock before the edge was to lock, and it was done. */
+  readonly toldToLock: () => boolean
+  /** The lock's newest slice still says that its bolt is not home, and no slice since the edge read the door open. */
+  readonly stillNotHome: () => boolean
   readonly nameOf: (actor: TransitionActor) => Promise<NcLockCommandBy | null>
   readonly sleep: (ms: number) => Promise<void>
   readonly now: () => number
@@ -36,6 +49,8 @@ export interface LockCauseInput {
   readonly eventTs: number
   /** When the handler began: the wait is counted from there. */
   readonly startedAt: number
+  /** The bolt moved while the lock's word was `door-open`. */
+  readonly behindOpenDoor?: boolean
 }
 
 /** The lock answered the question itself: a user, or a way only somebody at the door can use. */
@@ -45,18 +60,30 @@ function lockSays(principal: DevicePrincipal | null | undefined): boolean {
   return name !== null || userRef !== null || (method !== 'remote' && method !== 'unknown')
 }
 
+async function isNotFullyLocked(host: LockCauseHost, input: LockCauseInput): Promise<boolean> {
+  if (input.value['notFullyLocked'] !== true || host.causeOf().verdict === 'one') return false
+  if (input.behindOpenDoor === true || input.value['state'] === LOCK_DOOR_OPEN_WORD) return false
+  const left = LOCK_NOT_HOME_CONFIRM_MS - (host.now() - input.startedAt)
+  if (left > 0) await host.sleep(left)
+  return host.stillNotHome() && host.toldToLock()
+}
+
 export async function lockCommandCause(
   host: LockCauseHost,
   input: LockCauseInput,
 ): Promise<NcLockCommandBy | null> {
-  if (sensorRaisedOf('lock', input.value) !== true) return null
+  if (lockRaisedForAlarm(input.value) !== true) return null
   if (lockSays(lockPrincipalOf('lock', input.value, input.eventTs))) return null
+  const tags = { deviceId: input.deviceId }
+  if (await isNotFullyLocked(host, input)) {
+    host.logger.info('lock told to lock reads not fully locked', { tags })
+    return { kind: 'not-fully-locked' }
+  }
   let cause = host.causeOf()
   while (cause.verdict === 'none' && host.now() - input.startedAt < LOCK_CAUSE_WAIT_MS) {
     await host.sleep(POLL_MS)
     cause = host.causeOf()
   }
-  const tags = { deviceId: input.deviceId }
   if (cause.verdict !== 'one') {
     host.logger.info('lock opened - no one command explains it', {
       tags,

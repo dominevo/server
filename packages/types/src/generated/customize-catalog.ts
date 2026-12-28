@@ -837,6 +837,7 @@ export const CAP_CUSTOMIZE_CATALOG = {
       {
         path: 'state',
         by: 'door-contact',
+        nativeAs: 'boltState',
       },
     ],
   },

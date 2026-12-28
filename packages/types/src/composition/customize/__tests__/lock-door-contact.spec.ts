@@ -80,7 +80,9 @@ describe('door-open is a lock state', () => {
 describe('the lock declares state as overridable by door-contact', () => {
   it('projects the allow-list and a replace target', () => {
     const entry = CAP_CUSTOMIZE_CATALOG['lock-control']
-    expect(entry?.overridable).toEqual([{ path: 'state', by: 'door-contact' }])
+    expect(entry?.overridable).toEqual([
+      { path: 'state', by: 'door-contact', nativeAs: 'boltState' },
+    ])
     const target = entry?.targets.find((t) => t.id === 'door-contact')
     expect(target?.apply).toBe('replace')
     expect(target?.path).toBe('state')

@@ -72,6 +72,10 @@ interface WorldOptions {
   readonly unplaced?: readonly number[]
   /** The rule that watches the sensors names no kind: it matches every event of a device. */
   readonly everyKind?: boolean
+  /** That rule fires only on this edge of the sensor. */
+  readonly edge?: 'raised'
+  /** Counts the reads of the Actions list; the rules are read again every second. */
+  readonly onActionsRead?: () => void
 }
 
 interface World {
@@ -140,6 +144,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const { ctx } = makePanelContext(config, panelLines)
   const panel = new NcAlarmPanelDevice(ctx)
   panels.push(panel)
+  const fakeActions = makeFakeActions((actuation) => ruleActions.push(actuation))
   const center = new NotificationCenter({
     deviceSettings: makeFakeDeviceSettings(),
     records: makeNcRecords().records,
@@ -171,9 +176,15 @@ async function world(options: WorldOptions = {}): Promise<World> {
     actuate: async (input) => {
       commands.push({ deviceId: input.deviceId, cap: input.cap, method: input.method })
     },
-    actions: makeFakeActions((actuation) => ruleActions.push(actuation)),
+    actions: {
+      ...fakeActions,
+      list: () => {
+        options.onActionsRead?.()
+        return fakeActions.list()
+      },
+    },
     drainIntervalMs: 3_600_000,
-    ruleReloadIntervalMs: 3_600_000,
+    ruleReloadIntervalMs: options.onActionsRead === undefined ? 3_600_000 : 1_000,
   })
   centers.push(center)
   await center.start({ evaluation: true })
@@ -225,6 +236,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
           ? {}
           : { sensorKinds: ['lock', 'contact', 'cover', 'tamper'] }),
         deviceState: { deviceId: TEST_PANEL_ID, states: ['armed_night'] },
+        ...(options.edge !== undefined ? { sensorTransition: options.edge } : {}),
       },
       targets: [{ targetId: 'tgt-phone' }],
       throttle: { cooldownSec: 0, scope: 'rule-device' },
@@ -789,5 +801,55 @@ describe('the panel around the keeper', () => {
     second.contact(FRONT, false)
     await second.run(12)
     expect(locksSent(second)).toEqual([FRONT])
+  })
+})
+
+describe('an open door is an opening for the alarm, whatever the bolt says (planning#1702)', () => {
+  const nightWithLockedFront = async (): Promise<World> => {
+    const w = await world({ edge: 'raised', keeps: false })
+    w.lock(FRONT, 'locked')
+    await w.panel.armWith('night')
+    await w.run(3)
+    return w
+  }
+  const DOOR = { state: 'door-open', boltState: 'locked' }
+
+  it('the door opens on a thrown bolt: a rule about openings sets it off', async () => {
+    const w = await nightWithLockedFront()
+    w.emitAt(FRONT, 'lock', DOOR, Date.now())
+    await w.run(1)
+    expect(w.panel.currentState()).toBe('triggered')
+  })
+
+  it.each([
+    ['behind the open door: the alarm heard the door already', true, false],
+    ['with the word of the lock: an opening like any other', false, true],
+  ])('the bolt moves %s', async (_name, behindDoor, setsOff) => {
+    const w = await nightWithLockedFront()
+    const heard = vi.spyOn(w.panel, 'observeOpening')
+    const at = Date.now()
+    const event: SensorEvent = {
+      id: 'moved',
+      deviceId: FRONT,
+      sourceDeviceId: FRONT,
+      kind: 'lock',
+      value: { state: 'unlocked', boltState: 'unlocked', lastChangedAt: at },
+      timestamp: at,
+    }
+    w.center.onSensorEventPersisted(event, undefined, {
+      bolt: true,
+      ...(behindDoor ? { behindOpenDoor: true } : {}),
+    })
+    expect(heard).toHaveBeenCalledTimes(setsOff ? 1 : 0)
+    await w.run(1)
+    expect(w.panel.currentState()).toBe(setsOff ? 'triggered' : 'armed_night')
+  })
+
+  it('an Action edited on its own page is read again with the rules, not only when one runs', async () => {
+    let reads = 0
+    const w = await world({ onActionsRead: () => (reads += 1) })
+    const before = reads
+    await w.run(3)
+    expect(reads).toBeGreaterThanOrEqual(before + 2)
   })
 })
