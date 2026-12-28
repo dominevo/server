@@ -35,7 +35,13 @@ recipe, one function per "Run code" step, and that one call.**
   the refusal: a second trigger of that instant is judged, not dropped as an overlap.
 - A "Run code" step is found by its path in the recipe. It is given `vars`, `scope`, `env` and
   `sleep`, and `ctx` from the block around it. The names that the old text happened to have in
-  scope are not part of that.
+  scope (the engine's own functions and state, and what it imported) are not part of that, and a
+  step that uses one is **refused when it is saved**, with the step and the name
+  (`run/code-step-names.ts`). Handing them over was the other way: it would have tied the engine's
+  inner state to texts nobody can see. What regenerates a block with nobody watching leaves such a
+  block on the text it has, which still runs, and says why.
+- "Eject to code" keeps the recipe in the block as plain data, under a declaration that no reader
+  takes for an automation: the code uses it, so a block without it does not start.
 - **No timeout per step.** Every call to the hub already ends: a process waits 60 s for an answer
   (`DEFAULT_UDS_REQUEST_TIMEOUT_MS`, `socket-channel.ts`) unless the method declares its own time,
   and a call to another node 60 s (`REMOTE_CALL_TIMEOUT_MS`, `cap-route-resolver.ts`). Probes and
@@ -62,6 +68,9 @@ get an engine"). Its reason stands: there is one store, one recipe and one imple
   other automation when it is next saved. Until then that automation runs the glue it was saved
   with, on the library of today. So the library exports the old text imports must stay, and the
   second part must read the recipe of a block, never look for the call in its code.
+- The agreed next step, with the second part: a pass at the start writes the new text into the
+  blocks whose `generatedHash` is intact, never into one with a "Run code" step, and keeps the old
+  source until the new one has compiled.
 - A change of behaviour goes to `automation/run/`. From the next save on, an automation takes it by
   the compiler revision alone.
 - An error in this function reaches every automation at once, where a wrong text reached only the
@@ -71,7 +80,10 @@ get an engine"). Its reason stands: there is one store, one recipe and one imple
 
 - `generated-block.spec.ts` runs generated blocks end to end and passed unchanged over the move.
 - `run-automation.spec.ts`: two automations in one process, nothing left after a stop, the refusal
-  in the same turn, a code step that is missing.
+  in the same turn, a code step that is missing. `automation-behaviour.spec.ts`: what a run asks of
+  the hub, where the old specs read it in the text.
+- `code-step-names.spec.ts`: what counts as a use of a lost name. While the previous text is here, a
+  second spec reads from it that the list is exact.
 - At the move, a harness played the previous text and the new one against the same scripted events
   and clock, and compared every call, log line and trace. It is deleted with the previous text.
 - Nothing checks that behaviour is not written into `codegen.ts` again: review only.
