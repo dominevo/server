@@ -116,6 +116,7 @@ describe('block shared state modules', () => {
     'notification/system-event-classes.ts': 'lookup table filled at load from constants',
     'notification/system-event-families.ts': 'lookup table filled at load from constants',
     'schemas/notification-text-lines.ts': 'letter width cache, pure',
+    'search/device-kind-names.ts': 'lookup tables filled at load from constants',
     'time/clock-range.ts': 'host zone cache',
     'time/time-spec.ts': 'Intl formatter cache',
     'time/time-window-flip.ts': 'jump cache, pure',

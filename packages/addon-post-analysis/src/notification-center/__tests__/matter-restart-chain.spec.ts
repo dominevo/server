@@ -207,7 +207,7 @@ describe.each([
     expect(to.events).toEqual([])
     vi.setSystemTime(NOW + 60_000)
     node.holds = kind.open
-    node.breaks = 'after-cluster'
+    node.breaks = ['after-cluster']
     node.lose()
     await vi.waitFor(() => expect(to.events).toHaveLength(1), 5_000)
     expectOneOpening(to, kind, NOW + 60_000)
