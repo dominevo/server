@@ -851,7 +851,8 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       if (!checked.ok) throw new Error(`provider "${input.name}": ${checked.message}`)
       const next = { providerType: input.providerType, providerConfig: checked.config }
       const online = hasAccountOnline(next, await deps.store.modelsOf(id))
-      const anotherAccount = existing !== null && isOnlineProvider(existing) !== isOnlineProvider(next)
+      const anotherAccount =
+        existing !== null && isOnlineProvider(existing) !== isOnlineProvider(next)
       const terms = termsForSave(input, existing?.terms ?? null, { online, anotherAccount })
       await deps.store.providers.upsert(
         {
