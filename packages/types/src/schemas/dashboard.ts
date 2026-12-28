@@ -18,6 +18,7 @@ import {
   DashboardWidgetVisibilitySchema,
   type NamedReading,
   widgetOptionProblems,
+  widgetStyleOf,
 } from './dashboard-widget-options.js'
 import { type JsonWeightLimit, jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
 import type { KeepsUnknown } from './keeps-unknown.js'
@@ -465,11 +466,18 @@ export interface DashboardDeviceUse {
   readonly level: DashboardAccessLevel
   /** A camera widget names it: snapshots and live view open too. */
   readonly camera: boolean
-  /** A chart names it: its recent series opens too. */
+  /** A chart names it, or a tile drawn as one: its recent series opens too. */
   readonly chart: boolean
 }
 
 const VIEW_ONLY: DashboardDeviceUse = { level: 'view', camera: false, chart: false }
+
+/**
+ * A device drawn as the line of its day reads its history. What the device is, is not known here, so
+ * one that has no such line and carries the style counts too.
+ */
+const isChartOfDevice = (id: CoreWidgetId, { look }: DashboardWidget): boolean =>
+  id === 'device-tile' && widgetStyleOf(look) === 'chart'
 
 /** Addon, system and unknown core widgets state no access here, so they open the least. */
 function useOf(widget: DashboardWidget): DashboardDeviceUse {
@@ -479,7 +487,7 @@ function useOf(widget: DashboardWidget): DashboardDeviceUse {
   return {
     level: CORE_WIDGET_ACCESS[core.data],
     camera: core.data === 'camera',
-    chart: core.data === 'sensor-chart',
+    chart: core.data === 'sensor-chart' || isChartOfDevice(core.data, widget),
   }
 }
 

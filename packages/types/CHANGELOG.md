@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation started by a device event now knows which device it was: a step aimed at "the device that triggered" runs, and the run record names it. An automation saved before this gets it when it is saved again
 - "Eject to code" gives a script that starts and goes on doing what the automation did; before, it stopped at the start with an error
 - One shared search for lists one picks from: words in any order, one typing mistake forgiven in a word of five letters or more and two from eight, the translated type and role, best matches first
+### Changed
+
+- A dashboard tile in the Chart style counts as reading the history of its device, like the chart widget, when the hub judges who may save or share it
 
 ## [0.1.176] - 2026-12-28
 

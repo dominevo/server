@@ -50,6 +50,17 @@ describe('devicesOfDashboard', () => {
     expect(devicesOfDashboard(using(widget('widgbbbb'), chart)).get(7)).toEqual(expected)
   })
 
+  it('gives the chart mark to a tile drawn as its chart, and to no other style', () => {
+    const markOf = (over: Partial<DashboardWidget>): boolean | undefined =>
+      devicesOfDashboard(using(widget('widgaaaa', over))).get(7)?.chart
+    expect(markOf({ look: { style: 'chart' } })).toBe(true)
+    for (const style of ['simple', 'control', 'image', 'full', 'hologram'])
+      expect(markOf({ look: { style } })).toBe(false)
+    // The chart of a battery is a bar of what is left now.
+    expect(markOf({ widgetId: 'battery', look: { style: 'chart' } })).toBe(false)
+    expect(markOf({ source: 'addon', look: { style: 'chart' } })).toBe(false)
+  })
+
   it('gives view only to a core widget it does not know', () => {
     const uses = devicesOfDashboard(using(widget('widgaaaa', { widgetId: 'constructor' })))
     expect(uses.get(7)).toEqual({ level: 'view', camera: false, chart: false })
