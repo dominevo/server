@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**32 subsystems · 12385 source files · 2623 file(s) in no subsystem.**
+**32 subsystems · 12394 source files · 2624 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -50,11 +50,11 @@ commits. A generated page may not.
 | Services | 17 | `architecture/services.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1286-a-service-is-declared-as-data-by-its-addon-and-read-only-through-one-door.md`, +1 more | 2026-12-27 | ⚠️ |
 | Alerts, liveness and system health | 66 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +49 more | 2026-10-13 | ⚠️ |
 | Logging and log shipping | 40 | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +11 more, 1 ADR | 2026-11-26 | ⚠️ |
-| LLM runtimes and AI actions | 139 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +15 more, 1 ADR | 2026-12-27 | ⚠️ |
+| LLM runtimes and AI actions | 143 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +15 more, 1 ADR | 2026-12-27 | ⚠️ |
 | Admin UI and the shared component library | 2448 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +201 more, 15 ADRs | 2026-12-27 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 111 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1057-a-hosted-camera-row-is-the-composers-engines-serve-caps-on-it.md`, +26 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1189 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +218 more, 15 ADRs | 2026-12-27 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1193 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +218 more, 15 ADRs | 2026-12-27 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -307,7 +307,7 @@ Model-backed reasoning available to the rest of the system — runtimes, profile
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-ai/**`
-- **Files**: 139 (139 claimed by some document)
+- **Files**: 143 (143 claimed by some document)
 - **Uncovered**: —
 
 ### ✅ Admin UI and the shared component library
@@ -343,8 +343,8 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1189 (560 claimed by some document)
-- **Uncovered**: `scripts/ui/shots/fixtures` (249), `scripts` (226), `scripts/lib` (33), `scripts/ui/shots/harness` (28), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (11), +21 more directories
+- **Files**: 1193 (560 claimed by some document)
+- **Uncovered**: `scripts/ui/shots/fixtures` (249), `scripts` (227), `scripts/lib` (36), `scripts/ui/shots/harness` (28), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (11), +21 more directories
 
 ## Claimed by no subsystem
 
