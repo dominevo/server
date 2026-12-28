@@ -102,20 +102,20 @@ export class DeviceCommands {
   /**
    * The holds a previous life of this automation left. While a step waits for an empty area they
    * wait for every area of the tree (the ledger does not say which one started them), from now.
-   * Otherwise none lasts longer than this recipe holds a device: its stored deadline may be the far
-   * one of an area it no longer waits for.
+   * With no such step, or no area left in the tree, nobody would end them: none lasts longer than
+   * this recipe holds a device, because the stored deadline may be the far one of an area it no
+   * longer waits for.
    */
   restoreHolds(holds: readonly OnForHold[]): void {
     const { areaWaitMs, longestOnForMs, eventLeaves } = this.facts
-    if (areaWaitMs === null) {
+    const areas = eventLeaves.flatMap(({ leaf }) =>
+      leaf.kind === 'detection' ? areasOfLeaf(leaf) : [],
+    )
+    if (areaWaitMs === null || areas.length === 0) {
       this.holds.restore(holds, longestOnForMs ?? AREA_UNREAD_LIMIT_MS)
       return
     }
     this.holds.restore(holds)
-    const areas = eventLeaves.flatMap(({ leaf }) =>
-      leaf.kind === 'detection' ? areasOfLeaf(leaf) : [],
-    )
-    if (areas.length === 0) return
     for (const { deviceId } of this.holds.list()) this.areas.watch(deviceId, areas, areaWaitMs)
   }
 

@@ -12,6 +12,7 @@ import {
   triggerRows,
   withActionHold,
   withConditions,
+  withoutRow,
   withRowSource,
 } from '../linked-triggers-model'
 
@@ -52,6 +53,19 @@ describe('the areas of a link row', () => {
       [8, null, true],
       [7, null, true],
     ])
+  })
+
+  it('the last camera with an area leaves with "when the area is empty"; another one keeps it', () => {
+    const held = { onForAreaEmpty: true } as const
+    expect(withoutRow(instance(params([camera([9], ['gate']), button(7)], held)), 9)).toEqual({
+      kind: 'update',
+      params: params([button(7)]),
+    })
+    const two = [camera([9], ['gate']), camera([8], ['yard']), button(7)]
+    expect(withoutRow(instance(params(two, held)), 9)).toEqual({
+      kind: 'update',
+      params: params([camera([8], ['yard']), button(7)], held),
+    })
   })
 
   it('picking areas on one camera of a shared source leaves the others as they are', () => {

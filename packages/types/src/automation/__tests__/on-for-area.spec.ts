@@ -10,7 +10,7 @@ const CAMERA = 9
 const LAMP = 616
 const MIN = 60_000
 
-const recipe = (whenAreaEmpty: boolean, zones: readonly string[] | undefined = ['gate']) =>
+const recipe = (whenAreaEmpty: boolean, zones: readonly string[] | null = ['gate']) =>
   AutomationRecipeSchema.parse({
     when: {
       kind: 'any',
@@ -19,7 +19,7 @@ const recipe = (whenAreaEmpty: boolean, zones: readonly string[] | undefined = [
           kind: 'detection',
           deviceIds: [CAMERA],
           subjects: [{ macro: 'person' }],
-          ...(zones === undefined ? {} : { zones }),
+          ...(zones === null ? {} : { zones }),
         },
         {
           kind: 'device-becomes',
@@ -230,6 +230,22 @@ describe('on for, until the area is empty', () => {
     })
     r.people(1)
     const stop = runAutomation(r.host.host(), recipe(false))
+    await turn(3 * MIN)
+    expect(r.sent()).toEqual([false])
+    stop()
+    r.end()
+  })
+
+  it('a hold left when the last camera left the link ends within the fixed time', async () => {
+    const r = setup(true)
+    r.host.answers.set('coreBlocks.getAutomationRunState', {
+      lastRunStartedAt: null,
+      traces: [],
+      onForHolds: [{ deviceId: LAMP, cap: 'switch', deadline: 10_000_000 + 20 * 60 * MIN }],
+    })
+    r.people(1)
+    // the step still says "when the area is empty", and no source has an area
+    const stop = runAutomation(r.host.host(), recipe(true, null))
     await turn(3 * MIN)
     expect(r.sent()).toEqual([false])
     stop()

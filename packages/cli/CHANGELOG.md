@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - API catalogue updated for the AI abilities, choices and quotas
+### Changed
+
+- The API catalogue says that an automation can hold a device on until an area of a camera is empty
 
 ## [0.1.110] - 2026-12-28
 

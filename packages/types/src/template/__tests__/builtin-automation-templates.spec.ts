@@ -283,6 +283,23 @@ describe('built-in automation templates', () => {
     if (!out.ok) return
     expect(out.recipe.when).toMatchObject({ children: [{ deviceIds: [9], zones: ['gate'] }] })
     expect(out.recipe.actions[0]).toMatchObject({ onFor: { seconds: 60, whenAreaEmpty: true } })
+
+    // a link stored before areas existed: the same source with neither field
+    const stored = expandAutomationTemplate(
+      payloadOf('builtin:linked-trigger'),
+      linkedTriggerActionValues({
+        targetDeviceId: 4,
+        action: { actionId: 'switch.on' },
+        onForSeconds: 60,
+        sources: [{ kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] }],
+      }),
+    )
+    expect(stored.ok).toBe(true)
+    if (!stored.ok) return
+    expect(stored.recipe.when.kind === 'any' && stored.recipe.when.children[0]).not.toHaveProperty(
+      'zones',
+    )
+    expect(stored.recipe.actions[0]).toHaveProperty('onFor', { seconds: 60 })
   })
 
   it('the motion-light built-in is retired: its instances are flagged, never re-expanded', () => {

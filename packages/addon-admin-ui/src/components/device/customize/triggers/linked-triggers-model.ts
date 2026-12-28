@@ -426,9 +426,14 @@ export function withoutRow(instance: TemplateInstance, deviceId: number): RowRem
   const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return { kind: 'delete' }
   const sources = sourcesWithout(params.sources, deviceId)
-  return sources.length === 0
-    ? { kind: 'delete' }
-    : { kind: 'update', params: { ...params, sources } }
+  if (sources.length === 0) return { kind: 'delete' }
+  const { onForAreaEmpty, ...rest } = params
+  const next: LinkedTriggerActionParams = { ...rest, sources }
+  // "when the area is empty" leaves with the last camera that has an area: nothing would end it
+  return {
+    kind: 'update',
+    params: onForAreaEmpty === true && hasAreas(next) ? { ...next, onForAreaEmpty } : next,
+  }
 }
 
 /** The kind a new link starts on: a camera that reports motion starts there, any other device on its first. */
