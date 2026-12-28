@@ -246,6 +246,9 @@ figcaption {
   color: var(--color-primary-on);
   font-weight: 500;
 }
+time {
+  white-space: nowrap;
+}
 .folded {
   margin-top: 1.5rem;
   border-top: 1px solid var(--color-border);
