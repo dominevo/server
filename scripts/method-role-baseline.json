@@ -794,6 +794,7 @@
   "llm.listProviders": "admin",
   "llm.listRuntimeNodes": "admin",
   "llm.resolveModelRef": "admin",
+  "llm.runAbilityTest": "admin",
   "llm.saveProvider": "admin",
   "llm.setDefault": "admin",
   "llm.startRuntime": "admin",

@@ -773,6 +773,7 @@
   "llm.listProviders": "protected",
   "llm.listRuntimeNodes": "protected",
   "llm.resolveModelRef": "admin",
+  "llm.runAbilityTest": "admin",
   "llm.saveProvider": "admin",
   "llm.setDefault": "admin",
   "llm.startRuntime": "admin",

@@ -172,7 +172,7 @@ export interface SystemProxy {
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
-  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'declareAbility' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
+  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'declareAbility' | 'runAbilityTest' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
@@ -891,6 +891,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getDefaults: (input?: unknown) => dispatch('llm', 'getDefaults', 'query', input),
     setDefault: (input?: unknown) => dispatch('llm', 'setDefault', 'mutation', input),
     declareAbility: (input?: unknown) => dispatch('llm', 'declareAbility', 'mutation', input),
+    runAbilityTest: (input?: unknown) => dispatch('llm', 'runAbilityTest', 'mutation', input),
     getUsage: (input?: unknown) => dispatch('llm', 'getUsage', 'query', input),
     listModelCatalog: (input?: unknown) => dispatch('llm', 'listModelCatalog', 'query', input),
     listRuntimeNodes: (input?: unknown) => dispatch('llm', 'listRuntimeNodes', 'query', input),

@@ -14,7 +14,11 @@
  */
 import { z } from 'zod'
 import { AccountQuotaSchema, AccountQuotaStateSchema } from './account-quota.js'
-import { AiAbilityStateSchema, AiProfileAbilitySchema } from './ai-abilities.js'
+import {
+  AiAbilityStateSchema,
+  AiAbilityTestSchema,
+  AiProfileAbilitySchema,
+} from './ai-abilities.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -477,6 +481,31 @@ export const LlmDeclareAbilityResultSchema = z.discriminatedUnion('status', [
 ])
 export type LlmDeclareAbilityResult = z.infer<typeof LlmDeclareAbilityResultSchema>
 
+/**
+ * A refusal says nothing of the model and leaves the ability as it was. `confirm-needed`: the model
+ * is online and the administrator did not say that this test may ask it. `busy`: a test of this
+ * model is running, or its account takes no more requests now.
+ */
+export const LlmRunAbilityTestResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('done'),
+    test: AiAbilityTestSchema,
+    state: AiAbilityStateSchema,
+  }),
+  z.object({
+    status: z.literal('refused'),
+    reason: z.enum([
+      'confirm-needed',
+      'profile-missing',
+      'busy',
+      'secret-unavailable',
+      'model-changed',
+      'node-reports-it',
+    ]),
+  }),
+])
+export type LlmRunAbilityTestResult = z.infer<typeof LlmRunAbilityTestResultSchema>
+
 const ProfileRefInputSchema = z.object({
   addonId: z.string(),
   profileId: z.string(),
@@ -579,6 +608,21 @@ export const llmCapability = {
       }),
       LlmDeclareAbilityResultSchema,
       { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Ask a profile's model a fixed question about a fixture and keep whether it answered right: a
+     * pass proves the ability and switches it on, a failure switches it off. Nothing of the home is
+     * sent and no function runs. A model online is asked only with `confirmOnline`.
+     */
+    runAbilityTest: method(
+      z.object({
+        addonId: z.string(),
+        profileId: z.string(),
+        ability: AiProfileAbilitySchema,
+        confirmOnline: z.boolean().optional(),
+      }),
+      LlmRunAbilityTestResultSchema,
+      { kind: 'mutation', auth: 'admin', timeoutMs: AI_CAP_TRANSPORT_TIMEOUT_MS },
     ),
     /** Token usage rolled up per consumer and profile, optionally within a time window. */
     getUsage: method(

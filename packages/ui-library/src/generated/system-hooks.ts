@@ -2282,6 +2282,9 @@ export const useLlmSetDefault: typeof trpc.llm.setDefault.useMutation = /*#__PUR
 /** Generated alias around `trpc.llm.declareAbility.useMutation`. */
 export const useLlmDeclareAbility: typeof trpc.llm.declareAbility.useMutation = /*#__PURE__*/ alias(() => trpc.llm.declareAbility.useMutation)
 
+/** Generated alias around `trpc.llm.runAbilityTest.useMutation`. */
+export const useLlmRunAbilityTest: typeof trpc.llm.runAbilityTest.useMutation = /*#__PURE__*/ alias(() => trpc.llm.runAbilityTest.useMutation)
+
 /** Generated alias around `trpc.llm.getUsage.useQuery`. */
 export const useLlmGetUsage: typeof trpc.llm.getUsage.useQuery = /*#__PURE__*/ alias(() => trpc.llm.getUsage.useQuery)
 

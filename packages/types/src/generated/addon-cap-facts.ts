@@ -508,7 +508,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "device-provider": { "reloadDevice": 180000 },
   "geocoder": { "reverse": 30000, "search": 30000 },
   "integration-instances": { "redirectInstance": 90000 },
-  "llm": { "generate": 600000, "generateVision": 600000 },
+  "llm": { "generate": 600000, "generateVision": 600000, "runAbilityTest": 600000 },
   "llm-runtime": { "complete": 600000, "completeApple": 600000, "ensureStarted": 600000, "installModel": 3600000 },
   "local-network": { "scanNetwork": 90000 },
   "lock-credentials": { "refreshUsers": 120000 },

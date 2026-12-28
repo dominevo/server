@@ -9684,6 +9684,14 @@ export function createCapRouter_llm(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.declareAbility(input as any)
       }),
+    runAbilityTest: adminProcedure
+      .input(llmCapability.methods.runAbilityTest.input.loose())
+      .output(llmCapability.methods.runAbilityTest.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.runAbilityTest(input as any)
+      }),
     getUsage: protectedProcedure
       .input(llmCapability.methods.getUsage.input.loose())
       .output(llmCapability.methods.getUsage.output)

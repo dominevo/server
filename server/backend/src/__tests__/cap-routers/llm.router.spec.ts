@@ -46,6 +46,7 @@ function makeMockProvider(overrides: Partial<ILlmProvider> = {}): Partial<ILlmPr
     testProvider: async () => ({ ok: true, models: [{ id: 'llama3.2:3b' }], source: 'live' }),
     getDefaults: async () => [],
     setDefault: async () => undefined,
+    runAbilityTest: async () => ({ status: 'refused', reason: 'confirm-needed' }),
     getUsage: async () => [],
     listModelCatalog: async () => [],
     listRuntimeNodes: async () => [],

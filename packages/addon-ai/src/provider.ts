@@ -32,6 +32,7 @@ import type {
 } from '@dominevo/types'
 import { type AiAbilityState, mayBeSwitchedOn } from '@dominevo/types'
 import { abilitiesForSave, type PicturesFact } from './abilities/derive.js'
+import { ABILITY_TEST_CONSUMER, AbilityTests } from './abilities/run-ability-test.js'
 import {
   type AppleNodeView,
   isIdentityConsumer,
@@ -158,6 +159,11 @@ function withProfileDefaults(
     ...(maxTokens !== undefined ? { maxTokens } : {}),
     ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
   }
+}
+
+/** Such a model has no stream: it is asked through the runtime of its node. */
+function runsOnNode({ kind }: LlmProfile): boolean {
+  return kind === 'managed-local' || kind === 'apple-foundation'
 }
 
 function requireRuntime(runtime: RuntimeClient | undefined): RuntimeClient {
@@ -496,6 +502,26 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       if (requestId !== undefined) inFlight.delete(requestId)
     }
   }
+
+  const abilityTests = new AbilityTests({
+    store: deps.store,
+    lockOf: secretLockOf,
+    openStream: async (request, opts) =>
+      runsOnNode(request.profile) ? { kind: 'unsupported' } : deps.client.openStream(request, opts),
+    generate: (profile, { images, ...question }) =>
+      runOn(
+        profile,
+        {
+          ...question,
+          consumer: ABILITY_TEST_CONSUMER,
+          retry: { enabled: false, maxAttempts: 1 },
+        },
+        images,
+        true,
+      ),
+    usage: deps.usage,
+    now: () => Date.now(),
+  })
 
   /**
    * Resolve, run, and write ONE usage row per profile actually called.
@@ -914,6 +940,15 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       deps.watch.changed(profileId)
       return { status: 'saved', state }
     },
+    runAbilityTest: async ({ profileId, ability, confirmOnline }) => {
+      const result = await abilityTests.run({
+        profileId,
+        ability,
+        confirmOnline: confirmOnline === true,
+      })
+      if (result.status === 'done') deps.watch.changed(profileId)
+      return result
+    },
 
     getUsage: async (filter) => deps.usage.rollup(filter),
 
@@ -1075,9 +1110,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     cancel: (requestId) => provider.cancel({ requestId }),
     stream: async (request, opts) => {
       const { profile } = request
-      if (profile.kind === 'managed-local' || profile.kind === 'apple-foundation') {
-        return { kind: 'unsupported' }
-      }
+      if (runsOnNode(profile)) return { kind: 'unsupported' }
       const lock = secretLockOf(profile)
       if (lock !== null) {
         deps.logger?.warn('llm profile secret unavailable; stream not opened', {

@@ -1224,6 +1224,8 @@ export {
   ManagedModelCatalogEntrySchema,
   type LlmDeclareAbilityResult,
   LlmDeclareAbilityResultSchema,
+  type LlmRunAbilityTestResult,
+  LlmRunAbilityTestResultSchema,
 } from './llm.cap.js'
 export {
   type RawSecretMigrationInput,
