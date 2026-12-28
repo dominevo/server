@@ -27,3 +27,8 @@ export const useKitCatalog = part(kit.useKitCatalog, 'useKitCatalog')
 export const useKitClipboard = part(kit.useKitClipboard, 'useKitClipboard')
 export const useKitStorage = part(kit.useKitStorage, 'useKitStorage')
 export const waitMs = part(kit.waitMs, 'waitMs')
+
+const noOpenDevice = (): null => null
+/** Host API 34. `null` on an older viewer, which cannot open a device. Decided once, as every hook has to be. */
+export const useOpenDevice: () => kit.KitOpenDevice | null =
+  typeof kit.useKitOpenDevice === 'function' ? kit.useKitOpenDevice : noOpenDevice

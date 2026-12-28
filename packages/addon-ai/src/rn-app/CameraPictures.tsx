@@ -1,12 +1,12 @@
 /** CameraPictures — the pictures of the cameras in an answer: each with its name and when it was taken, never a broken one. */
-import { Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, SkeletonBox, useKitTheme, useNotice } from '@dominevo/viewer-kit'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import React, { useContext, useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import type { CameraPicture, HomeResult } from './home-looks.js'
 import { keptPictureWords, kindIcon, noPictureWords, takenText, takenTime } from './home-words.js'
-import { Button, useDateLocale } from './kit-parts.js'
+import { Button, useDateLocale, useOpenDevice } from './kit-parts.js'
 import { RowCard } from './RowCard.js'
 import { ICON, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { CameraPicturesContext, type PictureState } from './use-camera-pictures.js'
@@ -22,6 +22,26 @@ function timeOf(camera: CameraPicture, state: PictureState | undefined, locale: 
         : null
   if (atMs !== null) return takenTime(atMs, Date.now(), locale)
   return camera.takenAt === null ? '' : takenText(camera.takenAt, locale)
+}
+
+/** A press on the picture opens the camera: live, or at the moment a kept picture was taken. */
+function useOpenCamera(
+  { deviceId }: CameraPicture,
+  state: PictureState | undefined,
+): { readonly words: string; readonly open: () => void } | null {
+  const text = useChatText()
+  const notice = useNotice()
+  const openDevice = useOpenDevice()
+  if (openDevice === null || state?.kind !== 'ready' || state.link.url === null) return null
+  const { picture, capturedAt } = state.link
+  const atMs = picture === 'kept' ? capturedAt : null
+  return {
+    words: text(atMs === null ? 'chat.camera.open' : 'chat.camera.openThen'),
+    open: () => {
+      const said = atMs === null ? openDevice(deviceId) : openDevice(deviceId, { atMs })
+      if (said !== 'opened') notice({ title: text(`chat.camera.open.${said}`) })
+    },
+  }
 }
 
 function Frame({ camera }: { readonly camera: CameraPicture }): React.JSX.Element {
@@ -42,59 +62,77 @@ function Frame({ camera }: { readonly camera: CameraPicture }): React.JSX.Elemen
   const ink = { color: url === null ? colors.foregroundMuted : colors.onPicture }
   const kept = state?.kind === 'ready' && state.link.picture === 'kept'
   const why = kept ? keptPictureWords(text, state.link.why) : null
-  return (
-    <View style={styles.camera}>
-      <View
-        testID="chat-camera"
-        accessible={url !== null}
-        accessibilityLabel={why === null ? name : `${name}, ${why}`}
-        style={[
-          styles.frame,
-          { backgroundColor: colors.backgroundElevated, borderColor: colors.border },
-        ]}
-      >
-        {url === null ? null : (
-          <Image
-            source={{ uri: url }}
-            recyclingKey={url}
-            cachePolicy="memory"
-            contentFit="cover"
-            accessibilityIgnoresInvertColors
-            style={styles.fill}
-            onError={() => pictures.drop(camera)}
+  const label = why === null ? name : `${name}, ${why}`
+  const press = useOpenCamera(camera, state)
+  const frame = [
+    styles.frame,
+    { backgroundColor: colors.backgroundElevated, borderColor: colors.border },
+  ]
+  const inside = (
+    <>
+      {url === null ? null : (
+        <Image
+          source={{ uri: url }}
+          recyclingKey={url}
+          cachePolicy="memory"
+          contentFit="cover"
+          accessibilityIgnoresInvertColors
+          style={styles.fill}
+          onError={() => pictures.drop(camera)}
+        />
+      )}
+      {state?.kind === 'gone' ? (
+        <View style={styles.again}>
+          <Button
+            testID="chat-camera-again"
+            kind="secondary"
+            label={text('chat.camera.again')}
+            onPress={() => pictures.load(camera)}
           />
-        )}
-        {state?.kind === 'gone' ? (
-          <View style={styles.again}>
-            <Button
-              testID="chat-camera-again"
-              kind="secondary"
-              label={text('chat.camera.again')}
-              onPress={() => pictures.load(camera)}
-            />
-          </View>
+        </View>
+      ) : null}
+      {state === undefined || state.kind === 'loading' ? <SkeletonBox style={styles.fill} /> : null}
+      {url === null ? null : (
+        <LinearGradient colors={['transparent', colors.mediaBlack]} style={styles.shade} />
+      )}
+      <View testID="chat-camera-name" style={styles.caption}>
+        {url === null ? (
+          <Icon name={kindIcon('camera')} size={ICON.sm} color={colors.foregroundMuted} />
         ) : null}
-        {state === undefined || state.kind === 'loading' ? (
-          <SkeletonBox style={styles.fill} />
-        ) : null}
-        {url === null ? null : (
-          <LinearGradient colors={['transparent', colors.mediaBlack]} style={styles.shade} />
-        )}
-        <View testID="chat-camera-name" style={styles.caption}>
-          {url === null ? (
-            <Icon name={kindIcon('camera')} size={ICON.sm} color={colors.foregroundMuted} />
-          ) : null}
-          <View style={styles.words}>
-            <Text numberOfLines={1} style={[styles.name, ink]}>
-              {camera.name}
-            </Text>
-            {/* A long name gives way: when it was taken is always read whole. */}
-            {time === '' ? null : (
-              <Text numberOfLines={1} style={[styles.time, ink]}>{`\u00a0· ${time}`}</Text>
-            )}
-          </View>
+        <View style={styles.words}>
+          <Text numberOfLines={1} style={[styles.name, ink]}>
+            {camera.name}
+          </Text>
+          {/* A long name gives way: when it was taken is always read whole. */}
+          {time === '' ? null : (
+            <Text numberOfLines={1} style={[styles.time, ink]}>{`\u00a0· ${time}`}</Text>
+          )}
         </View>
       </View>
+    </>
+  )
+  return (
+    <View style={styles.camera}>
+      {press === null ? (
+        <View
+          testID="chat-camera"
+          accessible={url !== null}
+          accessibilityLabel={label}
+          style={frame}
+        >
+          {inside}
+        </View>
+      ) : (
+        <Pressable
+          testID="chat-camera"
+          accessibilityRole="button"
+          accessibilityLabel={`${label}${why === null ? '.' : ''} ${press.words}`}
+          style={({ pressed }) => [...frame, pressed ? styles.pressed : null]}
+          onPress={press.open}
+        >
+          {inside}
+        </Pressable>
+      )}
       {why === null ? null : (
         <Text testID="chat-camera-why" style={[styles.why, { color: colors.foregroundMuted }]}>
           {why}
@@ -152,6 +190,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', gap: SPACING.md },
   camera: { flex: 1, gap: SPACING.sm },
   frame: { aspectRatio: 16 / 9, borderRadius: RADIUS.xl, borderWidth: 1, overflow: 'hidden' },
+  pressed: { opacity: 0.7 },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 0 },
   shade: {
     position: 'absolute',

@@ -145,6 +145,48 @@ describe('the picture of a camera', () => {
   })
 })
 
+describe('a press on the picture', () => {
+  const frame = (): HTMLElement => view.getByTestId('chat-camera')
+
+  it('opens the camera live when the picture is of now', async () => {
+    await answered([camera()])
+    expect(frame().getAttribute('data-role')).toBe('button')
+    expect(frame().getAttribute('aria-label')).toBe('Giardino · 21:14. Apri la telecamera')
+    await press('chat-camera')
+    expect(host.opened).toEqual([{ deviceId: 7, options: undefined }])
+    expect(host.notices).toEqual([])
+  })
+
+  it('opens it at the moment a kept picture was taken', async () => {
+    const capturedAt = new Date(2026, 11, 26, 9, 10).getTime()
+    host.pictureLink = (id) => link(id, { capturedAt, ageMs: NOW - capturedAt })
+    await answered([camera({ picture: 'kept', takenAt: '2026-12-26 09:10' })])
+    expect(frame().getAttribute('aria-label')).toBe(
+      "Giardino · 26 dic, 09:10, Questa è l'ultima immagine. Apri la telecamera a quel momento",
+    )
+    await press('chat-camera')
+    expect(host.opened).toEqual([{ deviceId: 7, options: { atMs: capturedAt } }])
+  })
+
+  it.each([
+    ['pending', 'La telecamera non si può ancora aprire. Riprova tra un momento.'],
+    ['unavailable', 'Questa telecamera non si può aprire.'],
+  ] as const)('says in one line that it did not open: %s', async (said, words) => {
+    host.opens = said
+    await answered([camera()])
+    await press('chat-camera')
+    expect(host.notices).toEqual([words])
+  })
+
+  it('is not there without a picture: only the way to load it again is', async () => {
+    host.pictureLink = () => null
+    await answered([camera()])
+    expect(frame().getAttribute('data-role')).toBeNull()
+    await press('chat-camera')
+    expect(host.opened).toEqual([])
+  })
+})
+
 describe('a link that is no longer good', () => {
   it('a picture that does not load is never a broken one: name, time and a way to load it again', async () => {
     await answered([camera()])

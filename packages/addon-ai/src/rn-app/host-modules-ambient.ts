@@ -115,7 +115,9 @@ declare module 'react-native' {
     readonly children?: ReactNode
   }
   export interface PressableProps extends AccessibilityProps {
-    readonly style?: StyleProp<ViewStyle>
+    readonly style?:
+      | StyleProp<ViewStyle>
+      | ((state: { readonly pressed: boolean }) => StyleProp<ViewStyle>)
     readonly children?: ReactNode
     readonly disabled?: boolean
     readonly focusable?: boolean

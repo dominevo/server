@@ -424,6 +424,10 @@ load, or is drawn again after that, is replaced by the name, the time and "Load
 again". A camera that is switched off shows no picture, not even an older one. The
 masks of a camera are part of the picture it sends.
 
+A press on a picture opens the camera (`useKitOpenDevice`, host API 34): live for one of
+now, at the moment it was taken for a kept one. When the viewer answers `pending` or
+`unavailable`, one line says so. On an older viewer the picture is no button.
+
 **What no function covers.** The model has one more function, `not_covered`, which
 the addon answers itself (`not-covered.ts`): nothing is read and the hub is not
 asked. It takes a `kind` from a closed list and is told where in the app that is

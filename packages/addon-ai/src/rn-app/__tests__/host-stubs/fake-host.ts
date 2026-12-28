@@ -47,6 +47,10 @@ export interface FakeHost {
   /** Nothing on this device can open it. */
   openFails: boolean
   notices: string[]
+  /** Each device the app asked the viewer to open. */
+  opened: { readonly deviceId: number; readonly options: object | undefined }[]
+  /** What the viewer says to that. */
+  opens: 'opened' | 'pending' | 'unavailable'
   /** The Back of the shell, while a piece of the app answers it. */
   back: (() => boolean) | null
   /** What the person says when asked. */
@@ -101,6 +105,8 @@ const blank = (): FakeHost => ({
   addresses: [],
   openFails: false,
   notices: [],
+  opened: [],
+  opens: 'opened',
   back: null,
   sure: true,
   askLater: false,
@@ -421,6 +427,10 @@ export const kit = {
     () =>
     ({ title }: { readonly title: string }) =>
       void host.notices.push(title),
+  useKitOpenDevice: () => (deviceId: number, options?: object) => {
+    host.opened.push({ deviceId, options })
+    return host.opens
+  },
   useHostBack: (handler: () => boolean) => {
     useEffect(() => {
       host.back = handler

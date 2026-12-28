@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Chat: for what is only done by hand, such as a siren, it names the page of that device and no other place of the app
+- Chat: a press on the picture of a camera opens that camera, live or at the moment the picture was taken
 
 ## [0.1.13] - 2026-12-28
 
