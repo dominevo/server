@@ -77,4 +77,4 @@ export function notCoveredKind(input: unknown): NotCoveredKind {
 }
 
 export const notCoveredText = (kind: NotCoveredKind): string =>
-  `This cannot be done from the chat. The person does it ${NOT_COVERED[kind].where}. Say both plainly in one or two sentences. Do not offer to do it, and do not ask whether you should.`
+  `This cannot be done from the chat. The person does it ${NOT_COVERED[kind].where}. Say both plainly in one or two sentences. Name no other page, section or menu of the app. Do not offer to do it, and do not ask whether you should.`

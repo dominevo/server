@@ -77,6 +77,7 @@ describe('a request no function covers', () => {
     expect(told).toContain('cannot be done from the chat')
     expect(told).toContain(NOT_COVERED[kind].where)
     expect(told).toContain('Do not offer to do it')
+    expect(told).toContain('Name no other page, section or menu of the app')
   })
 })
 
@@ -97,6 +98,8 @@ describe('the rules of the model', () => {
     ])
       expect(system).toContain(thing)
     expect(system).toContain('never ask whether you should do it')
+    expect(system).toContain('by hand on the page of that device')
+    expect(system).toContain('never make up a page, section or menu')
     expect(system).toContain('You never see a picture')
   })
 })

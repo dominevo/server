@@ -430,7 +430,8 @@ asked. It takes a `kind` from a closed list and is told where in the app that is
 done, so that the answer says both. One log line, `ai chat: not covered`, holds
 the kind and nothing else; a kind the model made up is counted as `other`. What is
 only done by hand (sirens, locks, alarms, valves, water heaters, garage doors, gates
-and doors) is never proposed, and the model is told not to offer it either.
+and doors) is never proposed, and the model is told not to offer it either, and to name no
+page or section of the app but the one it was given.
 
 **A count that stopped at its limit** is told to the model as "200 or more",
 never as a figure alone.
