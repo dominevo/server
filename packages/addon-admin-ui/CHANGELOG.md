@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: a link can start from any device with a two-state reading (a door opens or closes, smoke, a leak, a plug turning on or off), and the row says which state starts it
 - Customize: a link that would make devices switch each other for ever is refused, and the message names them
 - A link that starts from a camera can be limited to areas drawn on that camera, and can switch off a while after the area is empty
+- Customize: a link that may close a circle is not saved until the other links are read, and changing the source device asks again which state starts it
 
 ### Fixed
 

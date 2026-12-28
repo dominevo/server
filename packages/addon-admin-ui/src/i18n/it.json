@@ -3485,7 +3485,7 @@
       "stateLabel": "Che cosa fa partire il collegamento",
       "stateNone": "Questo dispositivo non segnala nulla da cui far partire un collegamento.",
       "stateUnread": "Impossibile leggere che cosa segnala questo dispositivo.",
-      "followEachOther": "Questi due dispositivi si seguono a vicenda: si fermano appena sono nello stesso stato.",
+      "followEachOther": "Questi due dispositivi si seguono a vicenda, quindi finiscono nello stesso stato. Se iniziano ad accendersi e spegnersi a vicenda di continuo, questo collegamento si ferma per un minuto e poi segue lo stato che la sua origine ha in quel momento.",
       "endlessLoop": "Questi collegamenti si accenderebbero e spegnerebbero a vicenda per sempre: {{names}}. Cambia che cosa fa uno di loro.",
       "areasLabel": "Aree dell'immagine",
       "areasWhole": "Nessuna scelta: vale tutta l'immagine.",

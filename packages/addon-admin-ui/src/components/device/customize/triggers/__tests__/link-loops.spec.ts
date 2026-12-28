@@ -25,7 +25,7 @@ const loop = (...links: readonly LinkedTriggerActionParams[]): readonly number[]
 }
 
 describe('links that switch each other', () => {
-  it('two switches that follow each other stop by themselves', () => {
+  it('two switches that follow each other close no endless circle, and are said to follow', () => {
     const follow = [
       link(PLUG, true, LAMP, 'switch.on'),
       link(PLUG, false, LAMP, 'switch.off'),

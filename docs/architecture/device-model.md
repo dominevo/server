@@ -759,6 +759,11 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
   per area is read while the hold runs, unknown is not empty, and three bounds
   end it anyway
   ([D1312](../decisions/adr-1312-off-when-the-area-is-empty-is-read-from-the-zone-count-and-never-waits-for-ever.md)).
+- **A linked trigger that swings is paused by the engine** (`run/link-brake.ts`):
+  two devices that follow each other can chase each other when one answers late,
+  so a link from a commandable state that starts more than 6 times in 30 s sends
+  nothing for 60 s, then follows its origin once
+  ([D1313](../decisions/adr-1313-a-link-that-swings-is-paused-by-the-engine.md)).
 
 ## Composed devices: a device built from other devices' fields
 

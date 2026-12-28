@@ -1,8 +1,10 @@
 /**
  * Links that switch each other for ever (planning#1714). A device only starts a link when its
- * state CHANGES, so two switches that follow each other stop by themselves: the second one is
- * already in the state it is told to take. What never stops is a circle that brings a state back
- * AND its opposite: "A on turns B on, B on turns A off, A off turns B off, B off turns A on".
+ * state CHANGES, so two switches that follow each other come to rest once both are in the same
+ * state. They can still swing when one is switched back before the other has answered; the engine's
+ * brake ends that (`link-brake.ts` in `@dominevo/types`), so such a pair is saved, with a note.
+ * What has no state to rest in is a circle that brings a state back AND its opposite: "A on turns
+ * B on, B on turns A off, A off turns B off, B off turns A on". Such a link is refused.
  *
  * The links are read as a graph: a node is one state of one field, an edge says a change to it
  * causes a change to another. The states of an endless circle are the ones that can come back

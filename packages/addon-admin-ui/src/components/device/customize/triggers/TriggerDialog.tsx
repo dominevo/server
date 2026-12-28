@@ -109,7 +109,7 @@ export interface TriggerDialogResult extends TriggerConditions {
 /** What a link does together with the links that exist already. */
 export type LinkTogether =
   | { readonly kind: 'apart' }
-  /** The two devices follow each other, and stop once both are in the same state. */
+  /** The two devices follow each other; the engine pauses the link if they start to swing. */
   | { readonly kind: 'follow' }
   /** These devices would switch each other for ever: such a link is not saved. */
   | { readonly kind: 'endless'; readonly names: readonly string[] }

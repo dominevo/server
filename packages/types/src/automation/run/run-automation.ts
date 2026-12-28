@@ -24,6 +24,7 @@ import type { AutomationCodeSteps } from './code-steps.js'
 import { DeviceCommands } from './device-commands.js'
 import { type AutomationHost, type AutomationLog, errorText } from './host.js'
 import { HubReads } from './hub-reads.js'
+import { linkPauseMs } from './link-brake.js'
 import { recipeFactsOf, type RecipeFacts } from './recipe-facts.js'
 import { RuleTree } from './rule-tree.js'
 import { RunLedger } from './run-ledger.js'
@@ -142,6 +143,7 @@ class RunningAutomation {
             this.skipTrace(trigger, reason, 'skipped-trigger', undefined, accepted),
           ),
         sleep: (ms) => this.pauses.untilStopped(ms),
+        linkPauseMs: (of) => linkPauseMs(this.recipe, of),
         onStop: (dispose) => this.disposers.push(dispose),
       })
     }

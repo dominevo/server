@@ -262,7 +262,7 @@ describe('a link that starts from a two-state reading', () => {
     expect(dialog().getByRole('radio', { name: /Front door/ })).toBeTruthy()
   })
 
-  it('says that two switches that follow each other stop, and saves them', () => {
+  it('says what happens when two switches follow each other, and saves them', () => {
     stored.current = [
       instance('back', {
         targetDeviceId: PLUG,
