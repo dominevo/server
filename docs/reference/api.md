@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2062 methods.**
+**272 capabilities · 2067 methods.**
 
 ## Method index
 
@@ -89,6 +89,9 @@
 | `aiAssist.getChatLooks` | query | protected | ai-assist |
 | `aiAssist.getHomeConsent` | query | protected | ai-assist |
 | `aiAssist.answerHomeConsent` | mutation | protected | ai-assist |
+| `aiAssist.getChoices` | query | protected | ai-assist |
+| `aiAssist.setChoice` | mutation | protected | ai-assist |
+| `aiAssist.setOwnFirst` | mutation | protected | ai-assist |
 | `aiAssist.getPolicy` | query | admin | ai-assist |
 | `aiAssist.setPolicy` | mutation | admin | ai-assist |
 | `aiAssist.getPeopleUsage` | query | admin | ai-assist |
@@ -832,6 +835,8 @@
 | `llm.testProvider` | mutation | admin | llm |
 | `llm.getDefaults` | query | protected | llm |
 | `llm.setDefault` | mutation | admin | llm |
+| `llm.declareAbility` | mutation | admin | llm |
+| `llm.runAbilityTest` | mutation | admin | llm |
 | `llm.getUsage` | query | protected | llm |
 | `llm.listModelCatalog` | query | protected | llm |
 | `llm.listRuntimeNodes` | query | protected | llm |
@@ -2283,7 +2288,7 @@
 
 ### `ai-assist` → `aiAssist.*`
 
-- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:389`
+- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:587`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAiAssistProvider`
@@ -2295,10 +2300,13 @@
 | translate | `aiAssist.translate` | mutation | protected | `AiAssistTranslateInputSchema` | `AiAssistTranslateResultSchema` |
 | cancel | `aiAssist.cancel` | mutation | protected | `{ requestId: string }` | `void` |
 | getChatLooks | `aiAssist.getChatLooks` | query | protected | `{ question: string }` | `AiAssistChatLooksSchema \| null` |
-| getHomeConsent | `aiAssist.getHomeConsent` | query | protected | `{}` | `AiAssistHomeConsentSchema \| null` |
+| getHomeConsent | `aiAssist.getHomeConsent` | query | protected | `{ destinationId?: string }` | `AiAssistHomeConsentSchema \| null` |
 | answerHomeConsent | `aiAssist.answerHomeConsent` | mutation | protected | `AiAssistHomeConsentAnswerSchema` | `void` |
+| getChoices | `aiAssist.getChoices` | query | protected | `{}` | `AiAssistChoicesSchema` |
+| setChoice | `aiAssist.setChoice` | mutation | protected | `{ ability: string; choice: AiAssistChoiceSchema }` | `AiAssistSetChoiceResultSchema` |
+| setOwnFirst | `aiAssist.setOwnFirst` | mutation | protected | `{ ownFirst: boolean }` | `void` |
 | getPolicy | `aiAssist.getPolicy` | query | admin | `{}` | `AiAssistPolicyViewSchema` |
-| setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ profileId: string \| null; allowCloud: boolean; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number; maxInputChars: number; maxOutputChars: number; maxBatch: number; cloudDestination: AiAssistDestinationSchema \| null }` | `AiAssistPolicyWriteResultSchema` |
+| setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ automatic: AiAssistAutomaticSchema; features: Record<string, string[]>; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number \| null; maxInputChars: number; maxOutputChars: number; maxBatch: number; onlineDestinations: Record<string, AiAssistDestinationSchema> }` | `AiAssistPolicyWriteResultSchema` |
 | getPeopleUsage | `aiAssist.getPeopleUsage` | query | admin | `{ since?: number; until?: number }` | `AiAssistPeopleUsageRowSchema[]` |
 
 ### `air-quality-sensor` → `airQualitySensor.*`
@@ -4215,7 +4223,7 @@
 
 ### `llm` → `llm.*`
 
-- **Source:** `packages/types/src/capabilities/llm.cap.ts:452`
+- **Source:** `packages/types/src/capabilities/llm.cap.ts:525`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · nodeIdMode: `data` · providerKind: `ai`
 - **Archetypes:** —
 - **Provider interface:** `ILlmProvider`
@@ -4233,6 +4241,8 @@
 | testProvider | `llm.testProvider` | mutation | admin | `{ addonId: string; providerId: string }` | `LlmListModelsResultSchema` |
 | getDefaults | `llm.getDefaults` | query | protected | `{}` | `LlmDefaultStatusSchema[]` |
 | setDefault | `llm.setDefault` | mutation | admin | `{ selector: LlmDefaultSelectorSchema; profileId: string \| null }` | `void` |
+| declareAbility | `llm.declareAbility` | mutation | admin | `{ addonId: string; profileId: string; ability: AiProfileAbilitySchema; on: boolean }` | `LlmDeclareAbilityResultSchema` |
+| runAbilityTest | `llm.runAbilityTest` | mutation | admin | `{ addonId: string; profileId: string; ability: AiProfileAbilitySchema; confirmOnline?: boolean }` | `LlmRunAbilityTestResultSchema` |
 | getUsage | `llm.getUsage` | query | protected | `{ since?: number; until?: number; consumer?: string; profileId?: string }` | `LlmUsageRollupSchema[]` |
 | listModelCatalog | `llm.listModelCatalog` | query | protected | `{}` | `ManagedModelCatalogEntrySchema[]` |
 | listRuntimeNodes | `llm.listRuntimeNodes` | query | protected | `{}` | `LlmRuntimeNodeSchema[]` |

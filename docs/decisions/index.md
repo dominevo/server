@@ -4,7 +4,7 @@
 
 # Decisions
 
-1264 architecture decision records. One file per decision, never
+1266 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1278,7 +1278,9 @@ that rots.
 | D1303 | [A lock user's name is kept by the addon that owns the lock, and resolved once when the operation is recorded](adr-1303-a-lock-users-name-is-kept-by-the-addon-that-owns-the-lock.md) | ✅ accepted | 2026-12-27 |
 | D1304 | [A promotion repacks the published addon and moves the stable build of one app](adr-1304-a-promotion-repacks-the-published-addon-and-moves-one-app.md) | ✅ accepted | 2026-12-27 |
 | D1306 | [A person's stop of a camera is theirs alone, and never silences an alarm or a danger](adr-1306-a-persons-stop-of-a-camera-is-theirs-alone-and-never-silences-an-alarm.md) | ✅ accepted | 2026-12-28 |
+| D1307 | [Models are chosen by ability, Automatic is an ordered list, and consent is asked for a group](adr-1307-models-are-chosen-by-ability-automatic-is-an-ordered-list-and-consent-is-asked-for-a-group.md) | ✅ accepted | 2026-12-28 |
 | D1308 | [A replaced native value is served beside its replacement, and a lock has two readers](adr-1308-a-replaced-native-value-is-served-beside-it-and-a-lock-has-two-readers.md) | ✅ accepted | 2026-12-28 |
+| D1309 | [The brake of live conversions reads detection every two seconds, and lets go slowly](adr-1309-the-brake-of-live-conversions-reads-detection-every-two-seconds-and-lets-go-slowly.md) | ✅ accepted | 2026-12-28 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

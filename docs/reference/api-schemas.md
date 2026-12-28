@@ -4,12 +4,24 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1846 shared schemas.**
+**1869 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
 - `childDeviceIds`: `number[]`
 - `hiddenChildIds`: `number[]`
+
+### `AccountQuotaSchema`
+
+- `freeOnly`: `boolean`
+- `windows`: `QuotaWindowSchema[]`
+
+### `AccountQuotaStateSchema`
+
+- `windows`: `({ used: number; resetsAt: number \| null })[]`
+- `observed`: `ObservedQuotaSchema[]`
+- `resting`: `boolean`
+- `restingUntil`: `number \| null`
 
 ### `AcknowledgeFaultInputSchema`
 
@@ -233,6 +245,25 @@ Enum: `"manual" \| "auto"`
 - `score`: `number`
 - `decodeHwaccel`: `string \| null`
 
+### `AiAbilityOriginSchema`
+
+Enum: `"server" \| "table" \| "declared" \| "tested"`
+
+### `AiAbilityStateSchema`
+
+- `ability`: `string`
+- `origin`: `AiAbilityOriginSchema`
+- `on`: `boolean`
+- `test`: `AiAbilityTestSchema \| null`
+
+### `AiAbilityTestSchema`
+
+- `outcome`: `"passed" \| "failed"`
+- `at`: `number`
+- `ms`: `number`
+- `model`: `string`
+- `reason?`: `"wrong-answer"`
+
 ### `AiActionAvailabilitySchema`
 
 - `{ state: "available" }`
@@ -280,11 +311,25 @@ Enum: `"automation" \| "notification-rule"`
 
 Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 
+### `AiAssistAutomaticSchema`
+
+`Record<string, string[]>`
+
 ### `AiAssistAvailabilitySchema`
 
 - `{ state: "available"; reach: AiAssistReachSchema; limits: AiAssistLimitsSchema; capabilities: AiAssistCapabilitiesSchema; languages: string[] \| null; chat?: AiAssistChatSchema }`
 - `{ state: "unavailable"; reason: "hub-not-configured" \| "hub-not-permitted" }`
 - `{ state: "unknown" }`
+
+### `AiAssistCandidateSchema`
+
+- `reach`: `AiAssistReachSchema`
+- `destinationId`: `string`
+- `provider`: `string`
+- `usesYourData`: `boolean`
+- `owner`: `"house" \| "mine"`
+- `resting`: `boolean`
+- `restingUntil`: `number \| null`
 
 ### `AiAssistCapabilitiesSchema`
 
@@ -292,17 +337,22 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `incremental`: `false`
 - `offline`: `false`
 
-### `AiAssistChatDestinationSchema`
+### `AiAssistChatImageLimitsSchema`
 
-- `reach`: `AiAssistReachSchema`
-- `destinationId`: `string`
-- `provider`: `string`
+- `maxPerRun`: `number`
+- `maxBytes`: `number`
+- `maxTotalBytes`: `number`
+- `mimeTypes`: `string[]`
 
 ### `AiAssistChatImagesSchema`
 
 - `reach`: `AiAssistReachSchema`
 - `destinationId`: `string`
 - `provider`: `string`
+- `usesYourData`: `boolean`
+- `owner`: `"house" \| "mine"`
+- `resting`: `boolean`
+- `restingUntil`: `number \| null`
 - `maxPerRun`: `number`
 - `maxBytes`: `number`
 - `maxTotalBytes`: `number`
@@ -325,17 +375,72 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `runId`: `string`
 - `ageMs`: `number`
 - `looks`: `AiAssistChatLookSchema[]`
-- `homeConsent`: `AiAssistChatDestinationSchema \| null`
+- `homeConsent`: `AiAssistConsentDestinationSchema[] \| null`
+- `homeLeftOut`: `string \| null`
+
+### `AiAssistChatModelSchema`
+
+- `reach`: `AiAssistReachSchema`
+- `destinationId`: `string`
+- `provider`: `string`
+- `id`: `string`
+- `label`: `string`
+- `usesYourData`: `boolean`
+- `owner`: `"house" \| "mine"`
+- `images`: `AiAssistChatImageLimitsSchema \| null`
+- `abilities`: `string[]`
+- `features`: `string[]`
+- `contextTokens`: `number \| null`
+- `maxTotalChars?`: `number`
+- `maxOutputChars?`: `number`
 
 ### `AiAssistChatSchema`
 
 - `maxTurns`: `number`
 - `maxTotalChars`: `number`
 - `maxOutputChars`: `number`
-- `text`: `AiAssistChatDestinationSchema`
+- `text`: `AiAssistCandidateSchema[]`
 - `images`: `AiAssistChatImagesSchema \| null`
 - `imagesUnavailable?`: `"no-vision-model" \| "cloud-not-allowed"`
+- `models?`: `AiAssistChatModelSchema[]`
 - `tools`: `string[]`
+
+### `AiAssistChoiceSchema`
+
+- `"auto"`
+- `string`
+
+### `AiAssistChoicesSchema`
+
+- `chat`: `AiAssistChoiceSchema`
+- `talk`: `AiAssistChoiceSchema`
+- `read`: `AiAssistChoiceSchema`
+- `make-pictures`: `AiAssistChoiceSchema`
+- `notAvailable`: `("chat" \| "talk" \| "read" \| "make-pictures")[]`
+- `ownFirst`: `boolean`
+
+### `AiAssistConsentDestinationSchema`
+
+- `reach`: `AiAssistReachSchema`
+- `destinationId`: `string`
+- `provider`: `string`
+- `usesYourData`: `boolean`
+- `owner`: `"house" \| "mine"`
+- `resting`: `boolean`
+- `restingUntil`: `number \| null`
+- `isNew`: `boolean`
+
+### `AiAssistConsentNeededSchema`
+
+- `status`: `"consent-needed"`
+- `reach`: `AiAssistReachSchema`
+- `for`: `"text" \| "images" \| "home"`
+- `destinations`: `AiAssistConsentDestinationSchema[]`
+
+### `AiAssistDestinationMarkSchema`
+
+- `destinationId`: `string`
+- `usesYourData`: `boolean`
 
 ### `AiAssistDestinationSchema`
 
@@ -347,12 +452,14 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 
 - `status`: `"done"`
 - `reach`: `AiAssistReachSchema`
+- `model?`: `AiAssistModelNameSchema`
 - `result`: `{ kind: "text"; text: string; truncated: boolean } \| { kind: "value"; value: AiJsonValueSchema }`
 
 ### `AiAssistGenerateInputSchema`
 
 - `requestId`: `string`
 - `acceptedReach`: `AiAssistReachSchema`
+- `accepted?`: `AiAssistDestinationMarkSchema[]`
 - `appId?`: `string`
 - `instructions?`: `string`
 - `prompt`: `string`
@@ -369,18 +476,18 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `{ status: "invalid-output" }`
 - `{ status: "refused"; by: "guardrail" \| "model" }`
 - `{ status: "too-long"; limits: AiAssistLimitsSchema }`
-- `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day" }`
-- `{ status: "consent-needed"; reach: AiAssistReachSchema }`
-- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
+- `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day"; reason?: "quotas-resting"; retryAt?: number \| null }`
+- `AiAssistConsentNeededSchema`
+- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" \| "model-not-available" }`
 
 ### `AiAssistHomeConsentAnswerSchema`
 
-- `destinationId`: `string`
+- `destinations`: `AiAssistDestinationMarkSchema[]`
 - `answer`: `"allow" \| "not-this-time" \| "ask-again"`
 
 ### `AiAssistHomeConsentSchema`
 
-- `destination`: `AiAssistChatDestinationSchema`
+- `destination`: `AiAssistCandidateSchema`
 - `allowed`: `boolean`
 
 ### `AiAssistLimitsSchema`
@@ -389,6 +496,11 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `maxInputChars`: `number`
 - `maxOutputChars`: `number`
 - `maxBatch`: `number`
+
+### `AiAssistModelNameSchema`
+
+- `id`: `string`
+- `label`: `string`
 
 ### `AiAssistPeopleUsageRowSchema`
 
@@ -402,11 +514,11 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 
 ### `AiAssistPolicySchema`
 
-- `profileId`: `string \| null`
-- `allowCloud`: `boolean`
+- `automatic`: `AiAssistAutomaticSchema`
+- `features`: `Record<string, string[]>`
 - `runsPerMinute`: `number`
 - `concurrentPerPerson`: `number`
-- `dailyTokensPerPerson`: `number`
+- `dailyTokensPerPerson`: `number \| null`
 - `maxInputChars`: `number`
 - `maxOutputChars`: `number`
 - `maxBatch`: `number`
@@ -419,16 +531,30 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 ### `AiAssistPolicyWriteResultSchema`
 
 - `{ status: "saved" }`
-- `{ status: "refused"; reason: "destination-changed" }`
+- `{ status: "refused"; reason: "destination-changed" \| "online-not-shown" \| "ability-off" \| "profile-missing" \| "quota-not-declared"; models: string[] }`
+
+### `AiAssistProfileVerdictSchema`
+
+- `model`: `string`
+- `reach`: `AiAssistReachSchema \| null`
+- `destination`: `AiAssistDestinationSchema \| null`
+- `onlinePermitted`: `boolean`
+- `blockedBy`: `"profile-missing" \| "profile-disabled" \| "cloud-not-allowed" \| "secret-unavailable" \| "ability-off" \| "quota-not-declared" \| null`
 
 ### `AiAssistReachSchema`
 
 Enum: `"hub-local" \| "hub-cloud"`
 
+### `AiAssistSetChoiceResultSchema`
+
+- `{ status: "saved" }`
+- `{ status: "refused"; reason: "model-not-available" }`
+
 ### `AiAssistTranslateDoneSchema`
 
 - `status`: `"done"`
 - `reach`: `AiAssistReachSchema`
+- `model?`: `AiAssistModelNameSchema`
 - `texts`: `string[]`
 - `engine`: `"model"`
 
@@ -436,6 +562,7 @@ Enum: `"hub-local" \| "hub-cloud"`
 
 - `requestId`: `string`
 - `acceptedReach`: `AiAssistReachSchema`
+- `accepted?`: `AiAssistDestinationMarkSchema[]`
 - `appId?`: `string`
 - `texts`: `string[]`
 - `from`: `string`
@@ -451,20 +578,22 @@ Enum: `"hub-local" \| "hub-cloud"`
 - `{ status: "invalid-output" }`
 - `{ status: "refused"; by: "guardrail" \| "model" }`
 - `{ status: "too-long"; limits: AiAssistLimitsSchema }`
-- `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day" }`
-- `{ status: "consent-needed"; reach: AiAssistReachSchema }`
-- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
+- `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day"; reason?: "quotas-resting"; retryAt?: number \| null }`
+- `AiAssistConsentNeededSchema`
+- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" \| "model-not-available" }`
 
 ### `AiAssistVerdictSchema`
 
-- `reach`: `AiAssistReachSchema \| null`
-- `destination`: `AiAssistDestinationSchema \| null`
+- `profiles`: `AiAssistProfileVerdictSchema[]`
 - `servedToPeople`: `boolean`
-- `blockedBy`: `"no-profile" \| "profile-disabled" \| "cloud-not-allowed" \| "secret-unavailable" \| null`
 
 ### `AiJsonValueSchema`
 
 `Record<string, unknown>`
+
+### `AiProfileAbilitySchema`
+
+Enum: `"chat" \| "pictures"`
 
 ### `AirQualitySensorStatusSchema`
 
@@ -5480,6 +5609,11 @@ Enum: `"no-access" \| "mint-failed"`
 - `{ status: "ok"; token: string; expiresAt: number; talk: boolean }`
 - `{ status: "refused"; reason: LiveViewMintRefusalSchema }`
 
+### `LlmDeclareAbilityResultSchema`
+
+- `{ status: "saved"; state: AiAbilityStateSchema }`
+- `{ status: "refused"; reason: "test-needed" \| "profile-missing" \| "node-reports-it" }`
+
 ### `LlmDefaultProblemSchema`
 
 Enum: `"missing" \| "disabled" \| "not-served" \| "no-model" \| "no-vision"`
@@ -5639,6 +5773,8 @@ Enum: `"temperature" \| "topP" \| "topK" \| "maxTokens" \| "reasoningEffort" \| 
 - `keyLocked?`: `string`
 - `online`: `boolean`
 - `usesYourData`: `boolean`
+- `quota`: `AccountQuotaSchema \| null`
+- `quotaState`: `AccountQuotaStateSchema \| null`
 
 ### `LlmProviderWidgetSchema`
 
@@ -5662,6 +5798,11 @@ Enum: `"guardrail" \| "model"`
 
 - `enabled?`: `boolean = false`
 - `maxAttempts?`: `number = 1`
+
+### `LlmRunAbilityTestResultSchema`
+
+- `{ status: "done"; test: AiAbilityTestSchema; state: AiAbilityStateSchema }`
+- `{ status: "refused"; reason: "confirm-needed" \| "profile-missing" \| "busy" \| "secret-unavailable" \| "model-changed" \| "node-reports-it" \| "unreachable" \| "timeout" \| "model-refused" \| "not-supported" \| "no-answer" \| "error" }`
 
 ### `LlmRuntimeAppleCompleteInputSchema`
 
@@ -5742,6 +5883,7 @@ Enum: `"guardrail" \| "model"`
 - `name`: `string`
 - `providerConfig?`: `LlmProviderConfigSchema = {}`
 - `usesYourData?`: `boolean`
+- `quota?`: `AccountQuotaSchema \| null`
 
 ### `LlmUsageRollupSchema`
 
@@ -8859,6 +9001,15 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 - `packageSeen?`: `PackageSeenSchema`
 - `importance?`: `number`
 
+### `ObservedQuotaSchema`
+
+- `name`: `string`
+- `counts`: `QuotaCountsSchema`
+- `limit`: `number \| null`
+- `remaining`: `number \| null`
+- `resetsAt`: `number \| null`
+- `at`: `number`
+
 ### `OccupancyBurstRefusalSchema`
 
 Enum: `"not-attached" \| "battery-asleep" \| "not-watching" \| "already-bursting"`
@@ -9901,6 +10052,23 @@ Enum: `"SNOOZE" \| "POSTPONE" \| "DELETE" \| "MARK_AS_READ" \| "OPEN_NOTIFICATIO
 - `orderBy?`: `{ field: string; direction: "asc" \| "desc" }`
 - `limit?`: `number`
 - `offset?`: `number`
+
+### `QuotaCountsSchema`
+
+Enum: `"requests" \| "tokens"`
+
+### `QuotaResetSchema`
+
+- `{ kind: "rolling" }`
+- `{ kind: "fixed"; hour: number; timeZone: string }`
+
+### `QuotaWindowSchema`
+
+- `counts`: `QuotaCountsSchema`
+- `period`: `"minute" \| "day" \| "month"`
+- `limit`: `number`
+- `reset`: `QuotaResetSchema`
+- `scope?`: `string`
 
 ### `RawSecretMigrationInputSchema`
 
