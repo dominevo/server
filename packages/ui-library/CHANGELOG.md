@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every picker finds a row with the words in any order, without accents and with one typing mistake; the best match comes first
+
 ## [0.1.130] - 2026-12-28
 
 ### Changed

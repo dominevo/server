@@ -1,9 +1,8 @@
 /**
  * Pure table logic: search → filter → sort → page. No React.
  *
- * Reuses the functions `DataTable` already ran on (`fuzzyMatch`,
- * `filterDataTableRows`, `sortRowsByColumn`, `paginateRows`) — there is one
- * copy of each rule.
+ * Reuses the functions `DataTable` already ran on (`filterDataTableRows`,
+ * `sortRowsByColumn`, `paginateRows`) — there is one copy of each rule.
  */
 import {
   type DataTableFacetGroupConfig,

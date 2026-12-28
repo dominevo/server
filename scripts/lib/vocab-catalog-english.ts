@@ -20,6 +20,10 @@ import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
 import { HISTORY_FIELD_LABELS } from '../../packages/types/src/i18n/history-field-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
+import {
+  DEVICE_ROLE_NAMES,
+  DEVICE_TYPE_NAMES,
+} from '../../packages/types/src/search/device-kind-names.ts'
 import { PROVIDER_LABELS } from '../../packages/types/src/i18n/provider-labels.ts'
 import {
   NC_SENSOR_DWELL_MEANINGS,
@@ -58,6 +62,8 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
   ),
   DEVICE_TEMPLATE_CATALOGUE_TEXT,
   CLOCK_FIELD_LABELS,
+  DEVICE_TYPE_NAMES,
+  DEVICE_ROLE_NAMES,
   Object.fromEntries(
     Object.entries(EVENT_CATEGORY_CATALOG).map(([id, entry]) => [id, entry.label]),
   ),

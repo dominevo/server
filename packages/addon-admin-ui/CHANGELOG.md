@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A model added to Automatic no longer gets Home and Changes by itself: switch them on in the model
 - The window of an AI model shows the node it runs on and what its set-up lacks, checks the connection, and restarts what serves a model at home
 - The connection check asks before it calls an online model; Automatic says when home data goes online too, and a provider says when its models can cost money
+- The search of actions, providers, group members and catalogues forgives a typing mistake, and a list of group members that is cut says how many more there are
 
 ## [0.1.204] - 2026-12-28
 

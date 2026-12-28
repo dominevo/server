@@ -6,6 +6,7 @@ applies-to:
   - packages/ui-library/src/lib/tailwind-variants.ts
   - packages/ui-library/src/lib/responsive.ts
   - packages/ui-library/src/index.ts
+  - packages/types/src/search/tolerant-search.ts
   - packages/ui-library/src/composites/__tests__/export-panel-scales-down.spec.ts
   - packages/ui-library/src/primitives/dialog.tsx
   - packages/ui-library/src/primitives/floating-panel.tsx
@@ -37,6 +38,27 @@ Not everything shared-looking is in the library: `IntercomPanel` and
 `packages/addon-admin-ui/src/components/form-builder/TabbedSettingsForm.tsx`).
 Check the library's barrel (`packages/ui-library/src/index.ts`) before importing
 one by name.
+
+## One search for everything a person picks
+
+A list a person SELECTS from is searched with the shared search, never with its
+own `includes`: `tolerantSearch` (best first), `tolerantFilter` (keeps the order
+of the list) or `matchesTolerantly` (one row), all from `@dominevo/types`
+(`packages/types/src/search/tolerant-search.ts`). Accents and case do not count,
+the words come in any order, each word must match something, and a word of
+enough letters may hold one typing mistake. Say what a text IS:
+
+- `name` — what the row is called; a match here ranks first;
+- `details` — kind, role, room, integration (`deviceKindNames` gives the kind
+  and role in every language);
+- `codes` — a technical name, found by the exact letters inside it;
+- `ids` — a number, found only when it is typed whole.
+
+The rules are pinned by `packages/types/src/search/tolerant-search-vectors.json`;
+change a rule there first. The hub's `deviceManager.search` uses the same rules.
+
+Logs, events, ids and state values stay exact: there a near match is a wrong
+answer. A list that is cut says how many rows are not shown.
 
 ## Field-learned rendering facts
 

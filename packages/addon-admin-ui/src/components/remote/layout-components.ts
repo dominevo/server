@@ -10,6 +10,7 @@ import {
   insertComponent,
   type RemoteLayoutComponent,
   type RemoteLayoutPayload,
+  tolerantSearch,
 } from '@dominevo/types'
 
 export interface PlaceOptions {
@@ -51,20 +52,19 @@ export function componentPreview(component: RemoteLayoutComponent): RemoteLayout
   return placed.ok ? placed.layout : null
 }
 
-/** The components whose name or category contains `query` (case-insensitive); all of them when it is blank. */
+/** The components answering `query` by name or category, best first; all of them when it is blank. */
 export function filterComponents(
   components: readonly RemoteLayoutComponent[],
   query: string,
   language: string,
   categoryLabel: (category: string) => string,
 ): RemoteLayoutComponent[] {
-  const needle = query.trim().toLowerCase()
-  if (needle === '') return [...components]
-  return components.filter(
-    (c) =>
-      componentName(c, language).toLowerCase().includes(needle) ||
-      categoryLabel(c.category).toLowerCase().includes(needle),
-  )
+  return [
+    ...tolerantSearch(components, query, (c) => ({
+      name: componentName(c, language),
+      details: [categoryLabel(c.category)],
+    })),
+  ]
 }
 
 /** Whether "stretch to full width" does something for this component on this grid. */

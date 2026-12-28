@@ -16,6 +16,7 @@ import {
   type MediaRoleResolutionKind,
   type MediaSourceKind,
   type RemoteSource,
+  tolerantSearch,
 } from '@dominevo/types'
 import {
   type BadgeProps,
@@ -109,19 +110,16 @@ export function statusCounts(rows: readonly RoleRow[]): StatusCounts {
   return counts
 }
 
-/** The rows a filter and a search leave. The search matches the name and the role id, case-blind. */
+/** The rows a filter and a search leave, best first: by the name, then the role id. */
 export function filterRoleRows(
   rows: readonly RoleRow[],
   filter: StatusFilter,
   query: string,
 ): readonly RoleRow[] {
-  const needle = query.trim().toLowerCase()
-  return rows.filter(
-    (row) =>
-      (filter === 'all' || filterBucket(row.status) === filter) &&
-      (needle === '' ||
-        row.label.toLowerCase().includes(needle) ||
-        row.role.toLowerCase().includes(needle)),
+  return tolerantSearch(
+    rows.filter((row) => filter === 'all' || filterBucket(row.status) === filter),
+    query,
+    (row) => ({ name: row.label, codes: [row.role] }),
   )
 }
 

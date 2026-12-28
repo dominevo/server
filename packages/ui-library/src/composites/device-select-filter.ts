@@ -4,6 +4,7 @@ import {
   isGroupingDevice,
   isStructuralContainer,
   resolveStandInChild,
+  tolerantSearch,
 } from '@dominevo/types'
 
 /**
@@ -263,20 +264,21 @@ export function sameLocationSuggestions(
 }
 
 /**
- * Free-text option filter — case-insensitive AND over whitespace tokens, each
- * matched against the option's `value` + `label` (so a device is found by name,
- * id, or location). An empty query returns every option in order.
+ * Free-text option filter, best match first (the shared `tolerantSearch`): a
+ * device is found by its label (name, location), its description or its id. An
+ * empty query returns every option in order.
  */
 export function filterDeviceOptions<T extends ConfigOption>(
   options: readonly T[],
   query: string,
 ): T[] {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  if (tokens.length === 0) return [...options]
-  return options.filter((opt) => {
-    const hay = `${opt.value} ${opt.label} ${opt.description ?? ''}`.toLowerCase()
-    return tokens.every((t) => hay.includes(t))
-  })
+  return [
+    ...tolerantSearch(options, query, (opt) => ({
+      name: opt.label,
+      details: [opt.description],
+      codes: [opt.value],
+    })),
+  ]
 }
 
 /**

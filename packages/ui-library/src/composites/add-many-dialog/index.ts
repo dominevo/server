@@ -15,6 +15,5 @@ export {
   distinctValues,
   facetCounts,
   NO_FACET_SELECTION,
-  matchesSearch,
   setGroupPicked,
 } from './add-many-model'

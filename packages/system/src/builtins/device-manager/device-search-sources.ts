@@ -8,6 +8,8 @@
  * (`readStatus`, which makes no read at all when only wrapper caps remain).
  */
 import type { DeviceBindingEntry, ICapabilityRegistry } from '@dominevo/types'
+import { deviceKindNames, SUPPORTED_LOCALES } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { DeviceSearchDeps, SearchCapFields } from './device-search.js'
 
 export interface SearchCapSourcesDeps {
@@ -57,5 +59,25 @@ export function makeSearchCapSources(deps: SearchCapSourcesDeps): SearchCapSourc
       const readable = caps.filter((cap) => !isWrapper(cap))
       return readable.length === 0 ? {} : deps.readStatus(deviceIds, readable)
     },
+  }
+}
+
+/**
+ * What a kind is called, in every language the product ships: the hub does not know
+ * which one the asker types in. A fleet has few kinds, so each is worded once.
+ */
+export function shippedKindNames(): DeviceSearchDeps['kindNames'] {
+  const known = new Map<string, readonly string[]>()
+  return (type, role) => {
+    const key = `${type}/${role ?? ''}`
+    const names =
+      known.get(key) ??
+      deviceKindNames(
+        type,
+        role,
+        SUPPORTED_LOCALES.map((locale) => frameworkCatalogLookup(locale)),
+      )
+    known.set(key, names)
+    return names
   }
 }

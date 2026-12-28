@@ -34,6 +34,9 @@ describe('group member model', () => {
     const targets = [target('n', 'ntfy', 'Phone'), target('t', 'telegram', 'Ops')]
     expect(pickCandidates(targets, [], 'PHO').map((x) => x.id)).toEqual(['n'])
     expect(pickCandidates(targets, [], 'tele').map((x) => x.id)).toEqual(['t'])
+    // The kind as the form calls it, with a letter missing; a name comes before a kind.
+    const label = (x: Target) => (x.kind === 'ntfy' ? 'Push notification' : x.kind)
+    expect(pickCandidates(targets, [], 'notificaton', label).map((x) => x.id)).toEqual(['n'])
   })
 
   it('counts a row the schema cannot read instead of showing it', () => {

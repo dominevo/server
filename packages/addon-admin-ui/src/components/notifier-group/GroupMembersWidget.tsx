@@ -38,7 +38,11 @@ export function GroupMembersWidget({ values, onValuesChange }: KindWidgetProps):
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set())
   const { members, invalid } = readMembers(values)
   const byId = new Map<string, Target>((targets.data ?? []).map((target) => [target.id, target]))
-  const candidates = pickCandidates(targets.data ?? [], members, query).slice(0, MAX_CANDIDATES)
+  const matching = pickCandidates(targets.data ?? [], members, query, (target) =>
+    kindLabelOf(kinds.data, target),
+  )
+  const candidates = matching.slice(0, MAX_CANDIDATES)
+  const unlisted = matching.length - candidates.length
 
   const add = (target: Target): void => {
     onValuesChange(withMembers(values, [...members, { targetId: target.id }]))
@@ -123,7 +127,7 @@ export function GroupMembersWidget({ values, onValuesChange }: KindWidgetProps):
             )}
           </p>
         ) : (
-          <ul className="space-y-1">
+          <ul className="space-y-1" data-testid="group-member-candidates">
             {candidates.map((target) => (
               <li
                 key={target.id}
@@ -142,6 +146,11 @@ export function GroupMembersWidget({ values, onValuesChange }: KindWidgetProps):
               </li>
             ))}
           </ul>
+        )}
+        {unlisted > 0 && (
+          <p className="text-xs text-foreground-subtle" role="status">
+            {t('notifierGroup.moreCandidates', 'Other {{count}}: keep typing', { count: unlisted })}
+          </p>
         )}
       </div>
     </div>

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { clearVocabCatalogs, installVocabCatalog } from '../../../../../test-setup/vocab-catalog'
+import i18n from '../../../../../i18n/index'
 import {
   type CandidateDevice,
   capIndexOf,
@@ -153,6 +155,20 @@ describe('filterCandidates', () => {
     expect(filterCandidates(all, 'garden', null).map((c) => c.deviceId)).toEqual([3301])
     expect(filterCandidates(all, 'home porch', null).map((c) => c.deviceId)).toEqual([3299])
     expect(filterCandidates(all, 'nothing-like-this', null)).toEqual([])
+  })
+
+  describe('in Italian', () => {
+    const before = i18n.language
+    afterEach(async () => {
+      clearVocabCatalogs()
+      await i18n.changeLanguage(before)
+    })
+    it('finds a kind by the name the interface shows, with a typing mistake too', async () => {
+      installVocabCatalog('it')
+      await i18n.changeLanguage('it')
+      expect(filterCandidates(all, 'sensore porch', null).map((c) => c.deviceId)).toEqual([3299])
+      expect(filterCandidates(all, 'sensroe porch', null).map((c) => c.deviceId)).toEqual([3299])
+    })
   })
 })
 

@@ -4,6 +4,7 @@
  * the roster rules live in `lib/addon-roster`, updates in `useAddonUpdates`,
  * filters in `useAddonsFilters`, the pieces in `components/addons/`.
  */
+import { tolerantFilter } from '@dominevo/types'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2, Puzzle } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -123,7 +124,7 @@ export function AddonsInstalledPage({ nav }: AddonsInstalledPageProps = {}) {
   )
 
   const [search, setSearch] = useState('')
-  const deferredSearch = useDeferredValue(search).trim().toLowerCase()
+  const deferredSearch = useDeferredValue(search).trim()
   const [sortBy, setSortBy] = useState<RosterSort>('type')
 
   const addonList = useMemo(
@@ -133,7 +134,9 @@ export function AddonsInstalledPage({ nav }: AddonsInstalledPageProps = {}) {
 
   // Real addons for this node; framework packages are managed from Server management.
   const base = useMemo(() => {
-    let result = addonList.filter((a) => !isFrameworkPackage(a.manifest.packageName))
+    let result: readonly AddonListItem[] = addonList.filter(
+      (a) => !isFrameworkPackage(a.manifest.packageName),
+    )
     if (!selectedNode.isHub) {
       result = result.filter((a) => isAddonForNode(a.placement, selectedNode.isHub))
     }
@@ -141,12 +144,11 @@ export function AddonsInstalledPage({ nav }: AddonsInstalledPageProps = {}) {
       result = result.filter((a) => capabilitiesOf(a).includes(filters.capability ?? ''))
     }
     if (deferredSearch !== '') {
-      result = result.filter((a) =>
-        [a.manifest.name, a.manifest.packageName, a.manifest.description ?? '']
-          .join(' ')
-          .toLowerCase()
-          .includes(deferredSearch),
-      )
+      result = tolerantFilter(result, deferredSearch, (a) => ({
+        name: a.manifest.name,
+        details: [a.manifest.description],
+        codes: [a.manifest.packageName],
+      }))
     }
     return result
   }, [addonList, selectedNode.isHub, filters.capability, deferredSearch])

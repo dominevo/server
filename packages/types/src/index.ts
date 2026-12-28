@@ -3877,7 +3877,6 @@ export {
   DEVICE_ROLE_NAMES,
   DEVICE_TYPE_NAMES,
   deviceKindNames,
-  type KindName,
 } from './search/device-kind-names.js'
 // The command hold (D1061): commanded values shown at once, provider overrides.
 export {

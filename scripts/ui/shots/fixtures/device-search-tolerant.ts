@@ -4,7 +4,8 @@
  *   --route "/device-value-picker-preview?variant=popover" --fixtures device-search-tolerant
  */
 import type { DeviceInfo, DeviceSearchInput } from '@dominevo/types'
-import { DeviceRole, DeviceType } from '@dominevo/types'
+import { DeviceRole, DeviceType, deviceKindNames } from '@dominevo/types'
+import italian from '../../../../packages/types/i18n/vocab/it.json'
 import { searchDevices } from '../../../../packages/system/src/builtins/device-manager/device-search'
 import { defineFixtures } from './_define'
 
@@ -42,6 +43,8 @@ const FLEET: readonly DeviceInfo[] = [
   device(6, 'Telecamera giardino', DeviceType.Camera, 'Giardino'),
 ]
 
+const ITALIAN: ReadonlyMap<string, string> = new Map(Object.entries(italian))
+
 export default defineFixtures({
   area: 'device-search-tolerant',
   description: 'The device picker over an invented home, ranked by the real hub search',
@@ -55,6 +58,7 @@ export default defineFixtures({
           readStatus: async () => ({}),
           listAreas: async () => [],
           integrationLabels: async () => new Map([['demo', 'Demo hub']]),
+          kindNames: (type, role) => deviceKindNames(type, role, [(_ns, key) => ITALIAN.get(key)]),
           logger: { warn: () => undefined },
         },
         input,

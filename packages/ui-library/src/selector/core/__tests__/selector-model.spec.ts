@@ -34,6 +34,17 @@ describe('filterSelectorOptions', () => {
     expect(filterSelectorOptions(cams, 'front garage')).toEqual([])
     expect(filterSelectorOptions(cams, 'hikvision door').map((o) => o.value)).toEqual(['c1'])
   })
+  it('forgives a typing mistake and lists the best match first (planning#1713)', () => {
+    expect(filterSelectorOptions(cams, 'garaeg').map((o) => o.label)).toEqual(
+      filterSelectorOptions(cams, 'garage').map((o) => o.label),
+    )
+    const doors: readonly SelectorOption[] = [
+      { value: '1', label: 'Contact', detail: 'Porta' },
+      { value: '2', label: 'Seconda porta' },
+      { value: '3', label: 'Porta ingresso' },
+    ]
+    expect(filterSelectorOptions(doors, 'porta').map((o) => o.value)).toEqual(['3', '2', '1'])
+  })
   it('keeps a parent whose child matches, with only the matching children', () => {
     const tree: readonly SelectorOption[] = [
       {

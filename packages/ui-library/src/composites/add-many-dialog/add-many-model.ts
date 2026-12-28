@@ -2,6 +2,8 @@
  * The list `AddManyDialog` draws: search, the suggested run first, the rest
  * grouped. Pure, so the dialog and its spec agree on what is listed.
  */
+import { type TolerantSearchFields, tolerantSearch } from '@dominevo/types'
+
 export type AddManyId = number | string
 
 export interface AddManyItem<Id extends AddManyId = number> {
@@ -96,38 +98,12 @@ export interface AddManyGroup<Id extends AddManyId> {
   readonly items: readonly AddManyItem<Id>[]
 }
 
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
-/** `needle` appears in `word` in order, starting at its first letter ("lmp" in "lamp"). */
-function isFuzzyPrefixSubsequence(needle: string, word: string): boolean {
-  if (needle.length < 3 || needle[0] !== word[0]) return false
-  let at = 0
-  for (const ch of word) {
-    if (ch === needle[at]) at += 1
-    if (at === needle.length) return true
+/** What the search reads of an item: its name first, then every other word its row or a filter shows. */
+function searchFieldsOf(item: AddManyItem<AddManyId>): TolerantSearchFields {
+  return {
+    name: item.name,
+    details: [item.detail, item.group, item.integration, item.type, item.role, item.location],
   }
-  return false
-}
-
-/**
- * Fuzzy search over name, detail, area, integration, type, role and location:
- * every word typed must match somewhere, as a piece of a field or, from three
- * letters, as its letters in order within one word.
- */
-export function matchesSearch(item: AddManyItem<AddManyId>, query: string): boolean {
-  const tokens = fold(query).split(/\s+/).filter(Boolean)
-  if (tokens.length === 0) return true
-  const hay = fold(
-    [item.name, item.detail, item.group, item.integration, item.type, item.role, item.location]
-      .filter((part): part is string => part !== undefined && part !== '')
-      .join(' '),
-  )
-  const words = hay.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-  return tokens.every(
-    (token) => hay.includes(token) || words.some((word) => isFuzzyPrefixSubsequence(token, word)),
-  )
 }
 
 export interface AddManyListingInput<Id extends AddManyId> {
@@ -157,7 +133,12 @@ export function buildListing<Id extends AddManyId>(
       return value !== undefined && ticked.includes(value)
     })
   // The search runs INSIDE the ticked filters: it only ever looks at what they let through.
-  const visible = input.items.filter((item) => inFacets(item) && matchesSearch(item, input.query))
+  const admitted = input.items.filter(inFacets)
+  const searching = input.query.trim() !== ''
+  // A search ranks: the best match leads its group. Without one, each group reads by name.
+  const visible = searching
+    ? tolerantSearch(admitted.toSorted(byName), input.query, searchFieldsOf)
+    : admitted
   const groupBy = input.groupBy ?? 'area'
   const suggestedSet = new Set<Id>(input.suggestedIds)
   const suggested = visible.filter((item) => suggestedSet.has(item.id))
@@ -174,7 +155,7 @@ export function buildListing<Id extends AddManyId>(
     readonly items: AddManyItem<Id>[]
   }
   const byGroup = new Map<string, Bucket>()
-  for (const item of [...visible].sort(byName)) {
+  for (const item of searching ? visible : visible.toSorted(byName)) {
     if (suggestedSet.has(item.id)) continue
     // One flat run has no header: an empty title.
     const path: readonly string[] | null =

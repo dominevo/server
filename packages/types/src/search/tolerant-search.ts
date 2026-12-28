@@ -80,12 +80,24 @@ interface QueryWord {
   readonly text: string
   readonly hasLetter: boolean
   readonly forgiving: boolean
+  /** Numbers with signs between them (an address, a date, a version): read as written. */
+  readonly literal: boolean
   /** What a mistake costs against each word already met: one word returns in a thousand rows. */
   readonly mistakes: Map<string, number | null>
 }
 
 function queryWord(text: string, forgiving = true): QueryWord {
-  return { text, hasLetter: /\p{L}/u.test(text), forgiving, mistakes: new Map() }
+  return { text, hasLetter: /\p{L}/u.test(text), forgiving, literal: false, mistakes: new Map() }
+}
+
+function numbersAsWritten(text: string): QueryWord {
+  return { text, hasLetter: false, forgiving: false, literal: true, mistakes: new Map() }
+}
+
+/** "192.0.2.5" of "(192.0.2.5)", or `null` when the chunk is not numbers with signs between them. */
+function numbersOf(chunk: Text): string | null {
+  if (chunk.words.length < 2 || !chunk.words.every((word) => /^\p{N}+$/u.test(word))) return null
+  return /\p{N}.*\p{N}/u.exec(chunk.folded)?.[0] ?? null
 }
 
 /** `count` neighbouring words read as one ("wi-fi" for "Wifi"). */
@@ -100,7 +112,14 @@ interface QueryStep {
 }
 
 function stepsOf(query: string): readonly QueryStep[] {
-  const chunks = query.split(/\s+/u).map((chunk) => textOf(chunk).words)
+  const numbers = new Set<string>()
+  const chunks = query.split(/\s+/u).map((raw): readonly string[] => {
+    const chunk = textOf(raw)
+    const written = numbersOf(chunk)
+    if (written === null) return chunk.words
+    numbers.add(written)
+    return [written]
+  })
   const words = chunks.flat()
   const joinedAt = new Map<number, readonly string[]>()
   let at = 0
@@ -108,7 +127,8 @@ function stepsOf(query: string): readonly QueryStep[] {
     if (parts.length > 1) joinedAt.set(at, parts)
     at += parts.length
   }
-  return words.map((text, index) => {
+  return words.map((text, index): QueryStep => {
+    if (numbers.has(text)) return { word: numbersAsWritten(text), joined: [] }
     const chunk = joinedAt.get(index)
     const next = words[index + 1]
     return {
@@ -116,7 +136,7 @@ function stepsOf(query: string): readonly QueryStep[] {
       joined: [
         ...(chunk === undefined ? [] : [{ count: chunk.length, word: queryWord(chunk.join('')) }]),
         // Two words a space separates: only as they are, and "la m" is not "lam".
-        ...(next === undefined || text.length < MIN_INSIDE
+        ...(next === undefined || numbers.has(next) || text.length < MIN_INSIDE
           ? []
           : [{ count: 2, word: queryWord(text + next, false) }]),
       ],
@@ -141,8 +161,16 @@ function isInside(word: string, typed: QueryWord): boolean {
 
 type Place = 'name-start' | 'word-start' | 'inside'
 
+function writtenIn(text: Text, numbers: string): { place: Place; cost: number } | null {
+  const at = text.folded.indexOf(numbers)
+  if (at < 0 || isDigit(text.folded[at - 1])) return null
+  const cost = text.folded.length === numbers.length ? WHOLE_COST : START_COST
+  return { place: at === 0 ? 'name-start' : 'word-start', cost }
+}
+
 /** Where the typed word is in the text, letter by letter. */
 function exactIn(text: Text, typed: QueryWord): { place: Place; cost: number } | null {
+  if (typed.literal) return writtenIn(text, typed.text)
   const { joined, starts, words } = text
   if (!joined.includes(typed.text)) return null
   let started: { place: Place; cost: number } | null = null

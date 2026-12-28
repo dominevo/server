@@ -101,8 +101,6 @@ export interface PickerFieldRow {
   readonly source: CompositionFieldSource | null
 }
 
-export const PICKER_DEVICE_LIMIT = 20
-
 export function toPickerDevices(devices: readonly DeviceInfo[]): readonly PickerDevice[] {
   return devices.map((d) => ({
     id: d.id,
@@ -114,23 +112,6 @@ export function toPickerDevices(devices: readonly DeviceInfo[]): readonly Picker
     role: d.role ?? null,
     parentDeviceId: d.parentDeviceId,
   }))
-}
-
-export function searchPickerDevices(
-  devices: readonly PickerDevice[],
-  query: string,
-  excludeIds: readonly number[],
-): readonly PickerDevice[] {
-  const needle = query.trim().toLowerCase()
-  if (needle === '') return []
-  return devices
-    .filter(
-      (d) =>
-        !excludeIds.includes(d.id) &&
-        [d.name, d.stableId, d.location ?? ''].some((v) => v.toLowerCase().includes(needle)),
-    )
-    .toSorted((a, b) => a.name.localeCompare(b.name))
-    .slice(0, PICKER_DEVICE_LIMIT)
 }
 
 export function readPath(slice: unknown, path: string): unknown {

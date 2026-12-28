@@ -34,7 +34,7 @@ export type {
   DataTableController,
   UseDataTableOptions,
 } from './use-data-table'
-export { fuzzyMatch, normalizeForSearch } from '../composites/fuzzy-match'
+export { fuzzyMatch } from '../composites/fuzzy-match'
 export { paginateRows } from '../composites/data-table-pagination'
 export type { DataTablePage } from '../composites/data-table-pagination'
 export { nextTableSort, sortRowsByColumn } from '../composites/table-sort'

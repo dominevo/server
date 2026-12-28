@@ -15879,7 +15879,8 @@
     "previewSample": {
       "title": "Person at the front door",
       "body": "A person was seen on Front door"
-    }
+    },
+    "moreCandidates": "Other {{count}}: keep typing"
   },
   "retention": {
     "save": "Save",

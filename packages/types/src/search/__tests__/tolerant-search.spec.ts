@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { matchesTolerantly, tolerantFilter, tolerantSearch } from '../tolerant-search.js'
+import {
+  matchesTolerantly,
+  tolerantFilter,
+  tolerantSearch,
+  type TolerantSearchFields,
+} from '../tolerant-search.js'
 import vectors from '../tolerant-search-vectors.json'
 
 describe('tolerant search, the shared vectors', () => {
   it.each(vectors.cases)('$rule: "$query"', ({ query, items, finds }) => {
-    expect(tolerantSearch(items, query, (item) => item).map((item) => item.name)).toEqual(finds)
+    const rows: readonly TolerantSearchFields[] = items
+    expect(tolerantSearch(rows, query, (row) => row).map((row) => row.name)).toEqual(finds)
   })
 })
 

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import type { NewWidgetOffer } from '../grid/GridCanvas'
 import { IconTile } from '../widgets/TileFrame'
 import { CatalogueRow, RING } from './CatalogueRow'
-import { CatalogueSearch, useTextMatch } from './CatalogueSearch'
+import { CatalogueSearch, textMatch } from './CatalogueSearch'
 import { offersFor, sizeOf, type WidgetOffer } from './offers'
 import { useAddonOffers } from './use-addon-offers'
 
@@ -40,7 +40,7 @@ export function Catalogue(props: CatalogueProps): ReactNode {
   const { isAdmin, onPickOffer, onPickRoom, onAddSection, onOpenAddons, onGrab } = props
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const matches = useTextMatch(query)
+  const matches = textMatch(query)
 
   const room = [t('dashboards.edit.room.title'), t('dashboards.edit.room.description')] as const
   const heading = [

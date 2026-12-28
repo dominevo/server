@@ -7,6 +7,7 @@
  * `prefix.*`. The selection is a plain list of those entries; matching an
  * event against it is `matchesCategorySelection`.
  */
+import { tolerantSearch } from '@dominevo/types'
 import { Plus, X } from 'lucide-react'
 import { useMemo, useState, type JSX } from 'react'
 import { useUiText } from '../contexts/ui-text'
@@ -56,18 +57,18 @@ export function EventCategoryPicker({
   )
   const selected = useMemo(() => new Set(value), [value])
   const customEntries = value.filter((c) => !offered.has(c))
-  const needle = search.trim().toLowerCase()
   const visible = useMemo(
     () =>
       groups
         .map((g) => ({
           ...g,
-          entries: g.entries.filter(
-            (e) => needle === '' || e.label.toLowerCase().includes(needle) || e.id.includes(needle),
-          ),
+          entries: tolerantSearch(g.entries, search, (e) => ({
+            name: e.label,
+            codes: [e.id],
+          })),
         }))
         .filter((g) => g.entries.length > 0),
-    [groups, needle],
+    [groups, search],
   )
   const parsedCustom = parseCategoryPattern(custom)
 

@@ -435,7 +435,7 @@ export type {
   DeviceIntegrationResolution,
   DeviceIntegrationResolver,
 } from './device-table/device-integration'
-export { fuzzyMatch, normalizeForSearch } from './fuzzy-match'
+export { fuzzyMatch } from './fuzzy-match'
 export { COLUMN_BREAKPOINT_CLASS } from './device-table/fleet-columns'
 export type { TableContext } from './device-table/fleet-columns'
 export { hardwareLabel, metadataEntries, metadataString } from './device-table/hardware'

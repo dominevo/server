@@ -1,6 +1,7 @@
 // selector-gallery: a launcher gallery of cards (icon, description, a footer state) opened to START
 // something, not a list that picks a value. The one-selector guard leaves it alone; its search box
 // is the library `Input` and its groups are the shared `IntegrationSection`, as in every integration list.
+import { type TolerantSearchFields, tolerantSearch } from '@dominevo/types'
 import { Input, useAddonsList, useIntegrationsGetAvailableTypes } from '@dominevo/ui-library'
 import { Loader2, Search, Settings } from 'lucide-react'
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
@@ -71,8 +72,9 @@ interface PickerEntry {
   readonly footer: ReactElement | null
 }
 
-function matchesQuery(entry: Pick<PickerEntry, 'addonId' | 'name' | 'description'>, q: string) {
-  return `${entry.name} ${entry.description} ${entry.addonId}`.toLowerCase().includes(q)
+/** What the search reads of a tile: its name first, then the line under it. */
+function searchFieldsOf(entry: PickerEntry): TolerantSearchFields {
+  return { name: entry.name, details: [entry.description], codes: [entry.addonId] }
 }
 
 export function ProviderPicker({
@@ -146,18 +148,17 @@ export function ProviderPicker({
     })
   }, [source, providerTypes, onClose, onSelect, navigate, t])
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return q.length === 0 ? entries : entries.filter((entry) => matchesQuery(entry, q))
-  }, [entries, query])
+  const filtered = useMemo(() => tolerantSearch(entries, query, searchFieldsOf), [entries, query])
 
   const sections = useMemo(() => {
     const split = splitIntegrationSections(filtered, systemAddonIdsOf(installedAddons))
+    // A search ranks its results; without one each section reads by name.
+    if (query.trim() !== '') return split
     return {
       providers: sortByFriendlyName(split.providers, i18n.language),
       system: sortByFriendlyName(split.system, i18n.language),
     }
-  }, [filtered, installedAddons, i18n.language])
+  }, [filtered, query, installedAddons, i18n.language])
 
   if (isLoading) {
     return (

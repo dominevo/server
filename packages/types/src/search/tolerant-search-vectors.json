@@ -211,6 +211,17 @@
       "finds": ["Wifi ospiti"]
     },
     {
+      "rule": "an address, a date or a version is read as it is written",
+      "query": "192.0.2.5",
+      "items": [
+        { "name": "Uno", "details": ["192.0.2.5"] },
+        { "name": "Due", "details": ["192.2.5.0"] },
+        { "name": "Tre 192.0.2.51" },
+        { "name": "Quattro", "details": ["1192.0.2.5"] }
+      ],
+      "finds": ["Tre 192.0.2.51", "Uno"]
+    },
+    {
       "rule": "an apostrophe separates two words",
       "query": "ingresso",
       "items": [{ "name": "Luce dell'ingresso" }, { "name": "Luce dell’ingresso" }],

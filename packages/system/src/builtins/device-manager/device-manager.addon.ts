@@ -129,7 +129,7 @@ import {
 import { repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
-import { makeSearchCapSources, registryCapKind } from './device-search-sources.js'
+import { makeSearchCapSources, registryCapKind, shippedKindNames } from './device-search-sources.js'
 import {
   readWrapperActivation,
   setWrapperActive,
@@ -224,6 +224,8 @@ export class DeviceManagerAddon extends BaseAddon {
    * `ctx`); `null` before initialise / when `ctx.settings` is absent.
    */
   private stateMirrorImpl: DeviceStateMirror | null = null
+  /** The words the device search finds a kind by. */
+  private readonly kindNames = shippedKindNames()
 
   /** The transition audit (D1022): command + mirror correlation, shipped to device-history. */
   private transitions: DeviceTransitionsHandle | null = null
@@ -762,6 +764,7 @@ export class DeviceManagerAddon extends BaseAddon {
             return new Map<string, string>()
           }
         },
+        kindNames: this.kindNames,
         // A location filter value that is a room id is searched under that room's name (D1089).
         roomNameOf: (value) => pctx.rooms.nameOf(value),
         logger: this.ctx.logger,

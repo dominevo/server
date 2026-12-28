@@ -2,7 +2,7 @@
  * Who the assignment picker may offer (spec U13). Built from ONE `listAll`
  * read and the per-cap registry index — never a `getBindings` per candidate
  * (measured up to 5.24 s, D648). The search is the D636 picker's own
- * (`pickerSearchText` / `pickerQueryTokens`), so a query matches the same way
+ * (`tolerantSearch`), so a query matches the same way
  * in every picker.
  */
 import {
@@ -11,8 +11,10 @@ import {
   isPickable,
   SOURCE_CAP_ACTIVE_FIELD,
   SOURCE_CAPS,
+  deviceKindNames,
+  frameworkStoreLookup,
+  tolerantSearch,
 } from '@dominevo/types'
-import { pickerQueryTokens, pickerSearchText } from '../../../../pages/system/device-picker-model'
 import type { Known, QueryLike } from '../known'
 import i18n from '../../../../i18n/index'
 import type { LiveValueTarget } from './live-value'
@@ -148,18 +150,16 @@ export function filterCandidates(
   query: string,
   filter: AssignmentFilter | null,
 ): readonly AssignmentCandidate[] {
-  const tokens = pickerQueryTokens(query)
-  return candidates.filter((c) => {
-    if (filter !== null && !c.caps.some((cap) => filter.caps.includes(cap))) return false
-    if (tokens.length === 0) return true
-    const hay = pickerSearchText({
-      id: c.deviceId,
-      name: c.name,
-      ...(c.detail === null ? {} : { detail: c.detail }),
-      ...(c.meta === null ? {} : { type: c.meta }),
-    })
-    return tokens.every((token) => hay.includes(token))
-  })
+  const admitted =
+    filter === null
+      ? candidates
+      : candidates.filter((c) => c.caps.some((cap) => filter.caps.includes(cap)))
+  const lookups = [frameworkStoreLookup(i18n.language)]
+  return tolerantSearch(admitted, query, (c) => ({
+    name: c.name,
+    details: [c.detail, c.meta, ...deviceKindNames(c.deviceType ?? '', c.role, lookups)],
+    ids: [String(c.deviceId)],
+  }))
 }
 
 export interface CapIndexAnswer {

@@ -15,6 +15,8 @@ import {
   type AutomationLeafRole,
   leafCatalogEntry,
   leafKindsFor,
+  type TolerantSearchFields,
+  tolerantQuery,
 } from '@dominevo/types'
 
 /** The resolved texts of one kind, in the viewer's language. */
@@ -74,11 +76,6 @@ export interface KindPickerView {
 /** How many recent kinds are kept and shown. */
 export const RECENT_KIND_LIMIT = 4
 
-const SCORE_LABEL_PREFIX = 4
-const SCORE_LABEL = 3
-const SCORE_KEYWORD = 2
-const SCORE_SMALL_PRINT = 1
-
 function disabledReason(
   role: AutomationLeafRole,
   allowed: boolean,
@@ -103,25 +100,13 @@ function itemOf(kind: AutomationLeafKind, input: KindPickerInput): KindPickerIte
   }
 }
 
-/** How well ONE word matches an item; 0 = not at all. */
-function wordScore(word: string, item: KindPickerItem, categoryLabel: string): number {
-  const label = item.label.toLowerCase()
-  if (label.startsWith(word)) return SCORE_LABEL_PREFIX
-  if (label.includes(word)) return SCORE_LABEL
-  if (leafCatalogEntry(item.kind).keywords.some((k) => k.includes(word))) return SCORE_KEYWORD
-  const smallPrint = `${item.description} ${item.example} ${categoryLabel}`.toLowerCase()
-  return smallPrint.includes(word) ? SCORE_SMALL_PRINT : 0
-}
-
-/** Every word must match somewhere; the score is the sum. 0 = filtered out. */
-function queryScore(words: readonly string[], item: KindPickerItem, categoryLabel: string): number {
-  let total = 0
-  for (const word of words) {
-    const score = wordScore(word, item, categoryLabel)
-    if (score === 0) return 0
-    total += score
+/** The label first, then the kind's keywords; the prose under it only letter by letter, and last. */
+function searchFieldsOf(item: KindPickerItem, categoryLabel: string): TolerantSearchFields {
+  return {
+    name: item.label,
+    details: leafCatalogEntry(item.kind).keywords,
+    codes: [item.description, item.example, categoryLabel],
   }
-  return total
 }
 
 function uniqueKinds(kinds: readonly AutomationLeafKind[]): readonly AutomationLeafKind[] {
@@ -129,11 +114,8 @@ function uniqueKinds(kinds: readonly AutomationLeafKind[]): readonly AutomationL
 }
 
 export function buildKindPicker(input: KindPickerInput): KindPickerView {
-  const words = input.query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((w) => w.length > 0)
-  const searching = words.length > 0
+  const search = tolerantQuery(input.query)
+  const searching = !search.isBlank
   // Every kind is offered, the ones this place cannot take disabled with the
   // reason: a kind that silently vanishes reads as "it does not exist".
   // The exception is a kind the caller hides because it means nothing here.
@@ -141,12 +123,11 @@ export function buildKindPicker(input: KindPickerInput): KindPickerView {
   const offered = (kind: AutomationLeafKind): boolean => !hidden.includes(kind)
   const scored = leafKindsFor('any')
     .filter(offered)
-    .map((kind) => {
+    .flatMap((kind) => {
       const item = itemOf(kind, input)
-      const score = searching ? queryScore(words, item, input.categoryLabelOf(item.category)) : 1
-      return { item, score }
+      const score = search.score(searchFieldsOf(item, input.categoryLabelOf(item.category)))
+      return score === null ? [] : [{ item, score }]
     })
-    .filter((entry) => entry.score > 0)
 
   const groups = AUTOMATION_LEAF_CATEGORIES.map((category): KindPickerGroup => {
     const items = scored.filter((e) => e.item.category === category).map((e) => e.item)
@@ -155,7 +136,7 @@ export function buildKindPicker(input: KindPickerInput): KindPickerView {
 
   // Stable sort: equal scores keep the catalogue's order.
   const best = [...scored]
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => a.score - b.score)
     .find((entry) => entry.item.disabled === null)
 
   const suggestedKinds = searching ? [] : uniqueKinds(input.suggested).filter(offered)

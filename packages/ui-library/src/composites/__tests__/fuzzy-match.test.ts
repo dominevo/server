@@ -1,37 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fuzzyMatch, normalizeForSearch } from '../fuzzy-match'
-
-describe('normalizeForSearch', () => {
-  it('lowercases the string', () => {
-    expect(normalizeForSearch('Tapparella')).toBe('tapparella')
-  })
-
-  it('strips hyphens', () => {
-    expect(normalizeForSearch('tapparella-kitchen')).toBe('tapparellakitchen')
-  })
-
-  it('strips underscores', () => {
-    expect(normalizeForSearch('tapparella_kitchen')).toBe('tapparellakitchen')
-  })
-
-  it('strips whitespace', () => {
-    expect(normalizeForSearch('Tapparella kitchen')).toBe('tapparellakitchen')
-  })
-
-  it('strips mixed separators', () => {
-    expect(normalizeForSearch('tapparella - kitchen_living_room')).toBe(
-      'tapparellakitchenlivingroom',
-    )
-  })
-
-  it('returns empty string for empty input', () => {
-    expect(normalizeForSearch('')).toBe('')
-  })
-
-  it('makes Tapparella kitchen equal to tapparella-kitchen after normalization', () => {
-    expect(normalizeForSearch('Tapparella kitchen')).toBe(normalizeForSearch('tapparella-kitchen'))
-  })
-})
+import { fuzzyMatch } from '../fuzzy-match'
 
 describe('fuzzyMatch', () => {
   it('matches when query and target are identical', () => {
@@ -75,5 +43,11 @@ describe('fuzzyMatch', () => {
 
   it('does not match when query is longer than target', () => {
     expect(fuzzyMatch('tapparella kitchen living room extra', 'tapparella-kitchen')).toBe(false)
+  })
+
+  it('takes the words in any order and forgives a mistake in a long one (planning#1713)', () => {
+    expect(fuzzyMatch('ingresso porta', 'Porta ingresso')).toBe(true)
+    expect(fuzzyMatch('tapparela', 'Tapparella kitchen')).toBe(true)
+    expect(fuzzyMatch('cam 101', 'Camera 102')).toBe(false)
   })
 })

@@ -16,10 +16,10 @@
  *     not drawn (there is no row to derive it from), and an invisible filter
  *     that empties the table is a table that looks broken.
  */
-import { fuzzyMatch } from './fuzzy-match'
+import { tolerantQuery } from '@dominevo/types'
 
 export interface DataTableFilterState {
-  /** Case- and separator-insensitive substring, see `fuzzyMatch`. */
+  /** What the operator typed, read by the shared search (`tolerantQuery`): every word, in any of a row's texts. */
   readonly search: string
   /** Selected facet values. Empty = every row. */
   readonly facets: readonly string[]
@@ -170,7 +170,7 @@ export function filterDataTableRows<T>(
   state: DataTableFilterState,
   config: DataTableFilterConfig<T>,
 ): readonly T[] {
-  const needle = state.search.trim()
+  const query = tolerantQuery(state.search)
   const facetValue = config.facetValue
   const present = new Set(dataTableFacets(rows, facetValue).map((f) => f.value))
   const selected = new Set(state.facets.filter((v) => present.has(v)))
@@ -191,7 +191,7 @@ export function filterDataTableRows<T>(
     ) {
       return false
     }
-    if (needle !== '' && !config.searchText(row).some((text) => fuzzyMatch(needle, text))) {
+    if (!query.isBlank && query.score({ name: '', details: config.searchText(row) }) === null) {
       return false
     }
     return true

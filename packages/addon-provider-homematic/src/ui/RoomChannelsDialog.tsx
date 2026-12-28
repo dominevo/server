@@ -1,3 +1,4 @@
+import { tolerantSearch } from '@dominevo/types'
 import { useMemo, useState } from 'react'
 import { Button, Checkbox, Input, ItemFormDialog } from '@dominevo/ui-library'
 import { DoorOpen } from 'lucide-react'
@@ -13,12 +14,6 @@ export interface RoomChannelsDialogProps {
   readonly onSave: (channels: readonly string[]) => Promise<void>
 }
 
-function matches(endpoint: LinkEndpoint, needle: string): boolean {
-  if (needle === '') return true
-  const haystack = [endpoint.address, endpoint.name ?? '', endpoint.deviceName ?? '']
-  return haystack.some((text) => text.toLowerCase().includes(needle))
-}
-
 /** Pick the channels a CCU room holds. */
 export function RoomChannelsDialog(props: RoomChannelsDialogProps) {
   const { room, channels, onClose, onSave } = props
@@ -28,10 +23,14 @@ export function RoomChannelsDialog(props: RoomChannelsDialogProps) {
   )
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
-  const needle = search.trim().toLowerCase()
   const visible = useMemo(
-    () => channels.filter((endpoint) => matches(endpoint, needle)),
-    [channels, needle],
+    () =>
+      tolerantSearch(channels, search, (endpoint) => ({
+        name: endpoint.name ?? endpoint.address,
+        details: [endpoint.deviceName],
+        codes: [endpoint.address],
+      })),
+    [channels, search],
   )
 
   const toggle = (address: string): void =>

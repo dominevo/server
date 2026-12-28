@@ -6,6 +6,7 @@
  * whole card opens the addon's integration page. The cards are split into a
  * `Providers` and a `System` block; an empty block is not shown.
  */
+import { tolerantSearch } from '@dominevo/types'
 import { type ReactElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
@@ -32,16 +33,13 @@ export function IntegrationGrid({
 }: IntegrationGridProps): ReactElement {
   const [query, setQuery] = useState('')
   const matching = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const matches = (group: IntegrationAddonGroup): boolean =>
-      q.length === 0 ||
-      `${group.name} ${group.addonId} ${group.instances.map((i) => i.name).join(' ')}`
-        .toLowerCase()
-        .includes(q)
-    return {
-      providers: providers.filter(matches),
-      system: system.filter(matches),
-    }
+    const narrow = (groups: readonly IntegrationAddonGroup[]): readonly IntegrationAddonGroup[] =>
+      tolerantSearch(groups, query, (group) => ({
+        name: group.name,
+        details: group.instances.map((i) => i.name),
+        codes: [group.addonId],
+      }))
+    return { providers: narrow(providers), system: narrow(system) }
   }, [query, providers, system])
   const nothingFound = matching.providers.length === 0 && matching.system.length === 0
 

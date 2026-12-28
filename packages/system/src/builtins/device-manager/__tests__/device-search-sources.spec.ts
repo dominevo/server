@@ -54,6 +54,7 @@ function world() {
   const deps: DeviceSearchDeps = {
     listDevices: async () => [dev(1), dev(2)],
     listAreas: async () => [],
+    kindNames: () => [],
     integrationLabels: async () => new Map(),
     ...sources,
     logger: { warn: vi.fn() },
@@ -106,9 +107,10 @@ describe('deviceManager.search over the REAL registry (planning#1323)', () => {
       bindingsBatch: async (ids) =>
         ids.map((deviceId) => ({
           deviceId,
-          entries: (deviceId === 1 ? ['ambient-light-sensor', 'camera-streams'] : ['unknown-cap']).map(
-            binding,
-          ),
+          entries: (deviceId === 1
+            ? ['ambient-light-sensor', 'camera-streams']
+            : ['unknown-cap']
+          ).map(binding),
         })),
       wireableEntry: (cap) => ({ cap, fields: [{ path: 'value' }] }),
       readStatus: async () => ({}),
@@ -116,6 +118,7 @@ describe('deviceManager.search over the REAL registry (planning#1323)', () => {
     const deps: DeviceSearchDeps = {
       listDevices: async () => [dev(1), dev(2)],
       listAreas: async () => [],
+      kindNames: () => [],
       integrationLabels: async () => new Map(),
       ...sources,
       logger: { warn: vi.fn() },

@@ -12,6 +12,7 @@ import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
 import {
   deviceOffersActions,
   REPEAT_ITEM_VAR,
+  tolerantSearch,
   vocabTextFor,
   vocabularyActionsForDevice,
 } from '@dominevo/types'
@@ -128,26 +129,23 @@ export function groupActionsByCap(
   return [...groups.entries()].map(([cap, list]) => ({ cap, actions: list }))
 }
 
-/** Case- and accent-insensitive match of a query against a command's label or phrase. */
-export function matchesActionQuery(
-  action: ResolvedVocabAction,
+/**
+ * The commands answering what was typed, best first (the shared `tolerantSearch`):
+ * by their name, then by their phrase and the capability's title. A blank query
+ * returns them as they are.
+ */
+export function searchActions(
+  actions: readonly ResolvedVocabAction[],
   locale: Locale,
-  capTitle: string,
+  capTitleOf: (cap: string) => string,
   query: string,
-): boolean {
-  const q = fold(query.trim())
-  if (q === '') return true
+): readonly ResolvedVocabAction[] {
   const read = vocabTextFor(locale)
-  return [read.text(action.label), read.text(action.phrase), capTitle, action.id].some((text) =>
-    fold(text).includes(q),
-  )
-}
-
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
+  return tolerantSearch(actions, query, (action) => ({
+    name: read.text(action.label),
+    details: [read.text(action.phrase), capTitleOf(action.cap)],
+    codes: [action.id],
+  }))
 }
 
 /** Toggle a device in a multi-device target; the last one out leaves no target. */

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ConfigUISchema } from '../../../types/config-ui'
 
 vi.mock('react-i18next', () => ({
@@ -9,28 +9,20 @@ vi.mock('react-i18next', () => ({
       opts === undefined ? def : def.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => String(opts[k])),
   }),
 }))
+const hub = vi.hoisted(() => {
+  const target = (id: string, name: string, kind = 'ntfy', addonId = 'notifiers') => ({
+    id,
+    name,
+    kind,
+    addonId,
+    enabled: true,
+    config: {},
+  })
+  const home = [target('g1', 'Other group', 'group', 'core-notifier'), target('n1', 'Phone')]
+  return { target, home, targets: home }
+})
 vi.mock('../../../pages/system/use-notification-targets', () => ({
-  useNotificationTargets: () => ({
-    isError: false,
-    data: [
-      {
-        id: 'g1',
-        name: 'Other group',
-        kind: 'group',
-        addonId: 'core-notifier',
-        enabled: true,
-        config: {},
-      },
-      {
-        id: 'n1',
-        name: 'Phone',
-        kind: 'ntfy',
-        addonId: 'notifiers',
-        enabled: true,
-        config: {},
-      },
-    ],
-  }),
+  useNotificationTargets: () => ({ isError: false, data: hub.targets }),
 }))
 vi.mock('../use-target-kinds', () => ({
   useTargetKinds: () => ({
@@ -48,6 +40,11 @@ vi.mock('../GroupMemberCard', () => ({
 import { GroupMembersWidget } from '../GroupMembersWidget'
 
 const SCHEMA: ConfigUISchema = { sections: [] }
+
+afterEach(() => {
+  cleanup()
+  hub.targets = hub.home
+})
 
 describe('GroupMembersWidget', () => {
   it('adds a picked target as a member and never lists a group', () => {
@@ -76,5 +73,18 @@ describe('GroupMembersWidget', () => {
     // the catalogue's label, not the raw kind id
     expect(screen.getByTestId('card').textContent).toBe('Phone|ntfy.sh')
     expect(screen.getByText(/No other notifier matches/)).toBeTruthy()
+  })
+
+  it('says how many matches the short list leaves out, and nothing when it holds them all', () => {
+    hub.targets = Array.from({ length: 9 }, (_, i) => hub.target(`n${i}`, `Phone ${i}`))
+    render(<GroupMembersWidget schema={SCHEMA} values={{}} onValuesChange={vi.fn()} />)
+    const listed = () => screen.getByTestId('group-member-candidates').children
+    expect(listed()).toHaveLength(6)
+    expect(screen.getByRole('status').textContent).toBe('Other 3: keep typing')
+    fireEvent.change(screen.getByLabelText('Search notifiers to add'), {
+      target: { value: 'phone 8' },
+    })
+    expect(listed()).toHaveLength(1)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

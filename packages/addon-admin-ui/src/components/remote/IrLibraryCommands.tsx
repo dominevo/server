@@ -7,11 +7,12 @@
  * Keep / the tab's Save writes them.
  */
 import { type RemoteEditorConfig } from './remote-editor-config'
-import type {
-  IrLibraryCommandOut,
-  IrLibraryFileRef,
-  RemoteBinding,
-  SmartIrDraft,
+import {
+  type IrLibraryCommandOut,
+  type IrLibraryFileRef,
+  type RemoteBinding,
+  type SmartIrDraft,
+  tolerantSearch,
 } from '@dominevo/types'
 import {
   Button,
@@ -175,9 +176,7 @@ export function IrLibraryCommands({
   const free = libraryMatches(draft, roles, config, true)
   const added = all.customButtons.length
   const skipped = skippedOf(read.data.skipped, draft)
-  const needle = filter.trim().toLowerCase()
-  const shown =
-    needle === '' ? rows : rows.filter((r) => r.command.name.toLowerCase().includes(needle))
+  const shown = tolerantSearch(rows, filter, (r) => ({ name: r.command.name }))
   const bindToKey = (binding: RemoteBinding): void => onUse({ role: role.role, binding }, ref)
   const suggestionTest = test.results['suggestion']
 

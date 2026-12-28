@@ -17,15 +17,19 @@
  * a spec cannot reach.
  */
 import {
+  deviceKindNames,
   EXTENSION_SLOT_IDS,
+  frameworkStoreLookup,
   type ExtensionCandidate,
   type ExtensionSlotCardinality,
   type ExtensionSlotRow,
   type ExtensionSlotState,
   type ExtensionSlotUnreachable,
   type ExtensionSlotValue,
+  tolerantSearch,
 } from '@dominevo/types'
 import { defaultUiText, type UiTextFn } from '../../contexts/ui-text.js'
+import { currentAddonLanguage } from '../../i18n/addon-i18n'
 
 /** The one field of a query error this module reads. */
 export interface ExtensionsQueryError {
@@ -146,20 +150,21 @@ export function pendingSuggestions(
   return candidates.filter((c) => c.suggested && !draft.includes(c.deviceId))
 }
 
-/** Candidates matching a free-text search, not already picked. */
+/** Candidates answering a free-text search, best first, not already picked. Nothing typed lists nothing. */
 export function searchCandidates(
   candidates: readonly ExtensionCandidate[],
   draft: readonly number[],
   query: string,
 ): readonly ExtensionCandidate[] {
-  const needle = query.trim().toLowerCase()
-  if (needle.length === 0) return []
-  return candidates.filter(
-    (c) =>
-      !draft.includes(c.deviceId) &&
-      [c.name, c.location ?? '', c.parentName ?? '', c.type].some((v) =>
-        v.toLowerCase().includes(needle),
-      ),
+  if (query.trim().length === 0) return []
+  const lookups = [frameworkStoreLookup(currentAddonLanguage())]
+  return tolerantSearch(
+    candidates.filter((c) => !draft.includes(c.deviceId)),
+    query,
+    (c) => ({
+      name: c.name,
+      details: [c.location, c.parentName, c.type, ...deviceKindNames(c.type, null, lookups)],
+    }),
   )
 }
 

@@ -8,12 +8,12 @@
  * a grid, which toolbar-button chrome fights. One place owns that look so the
  * pickers stay identical.
  */
+import { tolerantSearch } from '@dominevo/types'
 import { Info, Search } from 'lucide-react'
 import { type JSX, type ReactNode, useState } from 'react'
 import { BottomSheet } from '../primitives/bottom-sheet'
 import { IconButton } from '../primitives/icon-button'
 import { Input } from '../primitives/input'
-import { fuzzyMatch } from './fuzzy-match'
 
 export interface TilePickerTile {
   /** Unique within the picker; handed back to `onPick`. */
@@ -46,21 +46,24 @@ export interface TilePickerSearch {
 }
 
 /**
- * The groups with only the tiles whose label matches `query` (case and
- * separator-insensitive); a group left empty is dropped. An empty query
- * returns the groups untouched.
+ * The groups with only the tiles that answer `query` by their label or their
+ * group's (the shared `tolerantSearch`), best first inside a group; a group left
+ * empty is dropped. An empty query returns the groups untouched.
  */
 export function filterTileGroups(
   groups: readonly TilePickerGroup[],
   query: string,
 ): readonly TilePickerGroup[] {
   if (query.trim() === '') return groups
-  const kept: TilePickerGroup[] = []
-  for (const group of groups) {
-    const tiles = group.tiles.filter((tile) => fuzzyMatch(query, tile.label))
-    if (tiles.length > 0) kept.push({ ...group, tiles })
-  }
-  return kept
+  return groups
+    .map((group) => ({
+      ...group,
+      tiles: tolerantSearch(group.tiles, query, (tile) => ({
+        name: tile.label,
+        details: [group.label],
+      })),
+    }))
+    .filter((group) => group.tiles.length > 0)
 }
 
 export interface GroupedTilePickerProps {

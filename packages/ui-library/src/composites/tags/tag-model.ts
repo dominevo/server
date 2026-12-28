@@ -13,6 +13,7 @@ import {
   type TagColorId,
   type TagEntry,
   tagKey,
+  tolerantSearch,
 } from '@dominevo/types'
 
 /** How one tag is drawn. */
@@ -162,8 +163,8 @@ export function tagsInRows<T>(
 export const TAG_SUGGESTION_LIMIT = 8
 
 /**
- * Autocomplete: known tags not already on the record, prefix matches first,
- * then substring matches, each alphabetical.
+ * Autocomplete: known tags not already on the record, best match first (the
+ * shared `tolerantSearch`), equal ones alphabetical.
  */
 export function suggestTags(
   query: string,
@@ -171,17 +172,11 @@ export function suggestTags(
   current: readonly string[],
   limit: number = TAG_SUGGESTION_LIMIT,
 ): string[] {
-  const q = query.trim().toLowerCase()
   const taken = new Set(current.map(tagKey))
-  const candidates = normalizeTags(known).filter((name) => !taken.has(tagKey(name)))
-  const prefix: string[] = []
-  const inner: string[] = []
-  for (const name of candidates) {
-    const key = tagKey(name)
-    if (q.length === 0 || key.startsWith(q)) prefix.push(name)
-    else if (key.includes(q)) inner.push(name)
-  }
-  return [...prefix.sort(compareTagNames), ...inner.sort(compareTagNames)].slice(0, limit)
+  const candidates = normalizeTags(known)
+    .filter((name) => !taken.has(tagKey(name)))
+    .toSorted(compareTagNames)
+  return tolerantSearch(candidates, query, (name) => ({ name })).slice(0, limit)
 }
 
 /** `current` plus `raw`, trimmed; unchanged when `raw` is empty or already there. */

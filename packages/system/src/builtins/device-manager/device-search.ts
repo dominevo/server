@@ -32,7 +32,6 @@ import {
   DEVICE_SEARCH_DEFAULT_LIMIT,
   DEVICE_SEARCH_MAX_LIMIT,
   DeviceSearchItemSchema,
-  deviceKindNames,
   deviceOffersActions,
   errMsg,
   tolerantQuery,
@@ -67,6 +66,8 @@ export interface DeviceSearchDeps {
   readonly listAreas: () => Promise<readonly Area[]>
   /** Integration id → display name. */
   readonly integrationLabels: () => Promise<ReadonlyMap<string, string>>
+  /** What a type and a role are called, in every language the asker may type in. */
+  readonly kindNames: (type: string, role: string | null | undefined) => readonly string[]
   /**
    * The current name of room `id`, `null` when `value` is not a room id (D1089). A location
    * filter accepts an id or a name for one release: an id is turned into the name the
@@ -165,19 +166,14 @@ function parentName(device: DeviceInfo, nameById: ReadonlyMap<number, string>): 
  */
 function textRank(
   query: TolerantQuery,
+  kindNames: readonly string[],
   device: DeviceInfo,
   containerName: string | null,
   integrationLabel: string | null,
 ): number | null {
   return query.score({
     name: device.name,
-    details: [
-      ...deviceKindNames(device.type, device.role),
-      device.type,
-      device.location,
-      containerName,
-      integrationLabel,
-    ],
+    details: [...kindNames, device.type, device.location, containerName, integrationLabel],
     codes: [device.stableId, device.integrationId],
     ids: [String(device.id)],
   })
@@ -299,7 +295,13 @@ export async function searchDevices(
       integrationId,
       integrationLabel,
       rank: hasText
-        ? textRank(query, device, parentName(device, nameById), integrationLabel)
+        ? textRank(
+            query,
+            deps.kindNames(device.type, device.role),
+            device,
+            parentName(device, nameById),
+            integrationLabel,
+          )
         : null,
       matchedCaps: [],
       compatible: !needsBindings(req),

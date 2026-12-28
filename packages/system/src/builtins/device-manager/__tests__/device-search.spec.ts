@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DeviceRole, DeviceSearchItemSchema, DeviceType } from '@dominevo/types'
 import type { Area, DeviceInfo } from '@dominevo/types'
 import { searchDevices, type DeviceSearchDeps } from '../device-search.js'
+import { shippedKindNames } from '../device-search-sources.js'
 
 const LOCATIONS = ['Kitchen', 'Garage', 'Garden', 'Hall', 'Office'] as const
 const INTEGRATIONS = ['hue', 'ha', 'zigbee'] as const
@@ -78,6 +79,7 @@ function makeDeps(o: FakeOpts): DeviceSearchDeps {
         ['hue', 'Philips Hue'],
         ['ha', 'Home Assistant'],
       ]),
+    kindNames: shippedKindNames(),
     logger: { warn: vi.fn() },
   }
 }

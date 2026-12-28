@@ -47,7 +47,7 @@ import {
   groupActionsByCap,
   keepCompatibleAction,
   keepOfferingDevices,
-  matchesActionQuery,
+  searchActions,
   TRIGGER_DEVICE_VAR,
   targetActions,
   targetDeviceIds,
@@ -311,8 +311,11 @@ export function ActionPicker({
   )
 
   const listed = mode === 'by-device' ? offered : everyAction
-  const filtered = listed.filter((action) =>
-    matchesActionQuery(action, locale, vocabularyCapTitle(action.cap, i18n.language), query),
+  const filtered = searchActions(
+    listed,
+    locale,
+    (cap) => vocabularyCapTitle(cap, i18n.language),
+    query,
   )
   const actionList = (
     <div className="flex min-h-0 flex-col gap-2" data-testid="action-command-column">

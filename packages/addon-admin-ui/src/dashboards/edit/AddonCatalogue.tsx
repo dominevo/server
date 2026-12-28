@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { NewWidgetOffer } from '../grid/GridCanvas'
 import { IconTile, useIcon } from '../widgets/TileFrame'
 import { CatalogueRow } from './CatalogueRow'
-import { CatalogueSearch, useTextMatch } from './CatalogueSearch'
+import { CatalogueSearch, textMatch } from './CatalogueSearch'
 import { addonOffer, type WidgetOffer } from './offers'
 import { type AddonGroup, type ListedWidget, useAddonOffers } from './use-addon-offers'
 
@@ -63,7 +63,7 @@ type GroupListProps = AddonCatalogueProps & { readonly groups: readonly AddonGro
 function GroupList({ groups, ...actions }: GroupListProps): ReactNode {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const matches = useTextMatch(query)
+  const matches = textMatch(query)
   const count = groups.reduce((sum, { widgets }) => sum + widgets.length, 0)
   const shown = groups.flatMap((group) => {
     const widgets = group.widgets.filter(({ entry }) =>

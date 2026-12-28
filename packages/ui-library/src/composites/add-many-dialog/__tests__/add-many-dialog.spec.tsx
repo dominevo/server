@@ -363,15 +363,17 @@ describe('AddManyDialog filter row', () => {
     expect(screen.getByRole('checkbox', { name: /Hall motion/ })).toBeTruthy()
   })
 
-  it('searches fuzzily over area, integration, type and role, INSIDE the active filters', () => {
+  it('searches tolerantly over area, integration, type and role, INSIDE the active filters', () => {
     open({ items: ROWS })
     const search = screen.getByRole('textbox', { name: 'Search' })
     fireEvent.change(search, { target: { value: 'zigbee' } })
     expect(names()).toHaveLength(2)
     fireEvent.change(search, { target: { value: 'flood' } })
     expect(names()).toHaveLength(1)
-    // Letters in order: "pr lmp" is not a prefix, "plmp" is not either; "lmp" is in "lamp".
+    // Three letters match as they are, never by mistake; two neighbours swapped in four are forgiven.
     fireEvent.change(search, { target: { value: 'lmp' } })
+    expect(screen.getByTestId('add-many-no-match')).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'lmap' } })
     expect(names()).toHaveLength(2)
     // The type filter Sensor leaves no lamp for the same search.
     fireEvent.click(screen.getByTestId('shell-facet-type'))

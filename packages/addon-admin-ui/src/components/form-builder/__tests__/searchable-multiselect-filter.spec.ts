@@ -3,7 +3,6 @@ import type { ConfigOption } from '@dominevo/types'
 import {
   SEARCHABLE_MULTISELECT_MIN_OPTIONS,
   filterOptions,
-  optionSearchText,
   partitionSelected,
   shouldUseSearchableMultiSelect,
 } from '../searchable-multiselect-filter'
@@ -22,23 +21,6 @@ const options: readonly ConfigOption[] = [
   { value: '13', label: 'Garage Plug' }, // no location
   { value: '14', label: 'Hall Speaker (Hall)' },
 ]
-
-describe('optionSearchText', () => {
-  it('folds value + label + description into one lower-cased haystack', () => {
-    const text = optionSearchText({
-      value: '10',
-      label: 'Hall Cam (Hall)',
-      description: 'RTSP',
-    })
-    expect(text).toBe('10 hall cam (hall) rtsp')
-  })
-
-  it('skips missing description without leaking "undefined"', () => {
-    const text = optionSearchText({ value: '13', label: 'Garage Plug' })
-    expect(text).toBe('13 garage plug')
-    expect(text).not.toContain('undefined')
-  })
-})
 
 describe('filterOptions', () => {
   it('returns every option (identity) for an empty / whitespace query', () => {

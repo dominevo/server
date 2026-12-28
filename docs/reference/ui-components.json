@@ -10728,7 +10728,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-select-filter.ts",
-      "summary": "Free-text option filter — case-insensitive AND over whitespace tokens, each matched against the option's `value` + `label` (so a device is found by name, id, or location). An empty query returns every option in order."
+      "summary": "Free-text option filter, best match first (the shared `tolerantSearch`): a device is found by its label (name, location), its description or its id. An empty query returns every option in order."
     },
     {
       "name": "filteredSelectionState",
@@ -10749,7 +10749,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
-      "summary": "Filter by a free-text query (core filter: multi-word AND, accent-insensitive, fuzzy). Empty query: the same array."
+      "summary": "Filter by a free-text query (the core filter, best match first). Options under headings stay under them, in the order of the headings: only the options of one heading are ranked. Empty query: the same array."
     },
     {
       "name": "filterPickerDevices",
@@ -10763,7 +10763,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/grouped-tile-picker.tsx",
-      "summary": "The groups with only the tiles whose label matches `query` (case and separator-insensitive); a group left empty is dropped. An empty query returns the groups untouched."
+      "summary": "The groups with only the tiles that answer `query` by their label or their group's (the shared `tolerantSearch`), best first inside a group; a group left empty is dropped. An empty query returns the groups untouched."
     },
     {
       "name": "finalizeSessionRun",
@@ -11403,7 +11403,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/fuzzy-match.ts",
-      "summary": "Returns `true` when the normalized form of `target` contains the normalized form of `query`. An empty query always matches."
+      "summary": "Whether `target` answers `query`. An empty query always matches."
     },
     {
       "name": "GAP_INTERVAL_FACTOR",
@@ -14792,13 +14792,6 @@
       "summary": "Keys a combo may name. Extend this union to support a new key."
     },
     {
-      "name": "matchesSearch",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
-      "summary": "Fuzzy search over name, detail, area, integration, type, role and location: every word typed must match somewhere, as a piece of a field or, from three letters, as its letters in order within one word."
-    },
-    {
       "name": "MAX_STRAGGLER_REPORTS",
       "kind": "constant",
       "area": "playback",
@@ -15781,13 +15774,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/node-color.ts",
       "summary": ""
-    },
-    {
-      "name": "normalizeForSearch",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/fuzzy-match.ts",
-      "summary": "Strips hyphens, underscores and whitespace runs from `s` and lowercases it."
     },
     {
       "name": "normalizeHexColor",
@@ -19818,7 +19804,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/step-inspector/step-search.ts",
-      "summary": "Steps matching `query` (all tokens in the name, or all in one field label). Empty query = all."
+      "summary": "Steps answering `query` with their name, or with one field label. Empty query = all."
     },
     {
       "name": "seasonChoiceOf",
@@ -23199,7 +23185,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/tags/tag-model.ts",
-      "summary": "Autocomplete: known tags not already on the record, prefix matches first, then substring matches, each alphabetical."
+      "summary": "Autocomplete: known tags not already on the record, best match first (the shared `tolerantSearch`), equal ones alphabetical."
     },
     {
       "name": "summarizeHubCandidates",

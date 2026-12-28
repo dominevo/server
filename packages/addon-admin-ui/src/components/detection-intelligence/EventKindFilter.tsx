@@ -18,7 +18,7 @@
 import { useMemo, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Search, Tag as TagIcon } from 'lucide-react'
-import type { EventKindDescriptor } from '@dominevo/types'
+import { type EventKindDescriptor, matchesTolerantly } from '@dominevo/types'
 import {
   resolveEventKindIcon,
   eventKindLabel,
@@ -51,10 +51,9 @@ export function EventKindFilter({
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
-  const q = query.trim().toLowerCase()
-
+  const isSearching = query.trim() !== ''
   const matches = (e: EventKindDescriptor): boolean =>
-    q.length === 0 || eventKindLabel(e, t).toLowerCase().includes(q)
+    matchesTolerantly(query, { name: eventKindLabel(e, t) })
 
   const visibleGroups = useMemo(
     () =>
@@ -65,7 +64,7 @@ export function EventKindFilter({
         }))
         .filter((g) => matches(g.macro) || g.subs.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, q],
+    [groups, query],
   )
 
   const toggleExpand = (kind: string): void =>
@@ -144,7 +143,7 @@ export function EventKindFilter({
             <div className="px-1 py-2 text-caption text-foreground-subtle">
               {loading
                 ? t('detectionIntelligence.eventKindFilter.loadingKinds', 'Loading kinds…')
-                : q.length > 0
+                : isSearching
                   ? t(
                       'detectionIntelligence.eventKindFilter.noKindMatchesThatSearch',
                       'No kind matches that search.',
@@ -158,7 +157,7 @@ export function EventKindFilter({
 
           {visibleGroups.map((g) => {
             const Icon = resolveEventKindIcon(g.macro.iconId)
-            const isExpanded = expanded.has(g.macro.kind) || q.length > 0
+            const isExpanded = expanded.has(g.macro.kind) || isSearching
             const macroChecked = selected.has(g.macro.kind)
             return (
               <div key={g.macro.kind} className="mb-0.5">

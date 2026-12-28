@@ -1,14 +1,14 @@
 /** The search of both lists of the catalogue. */
+import { tolerantQuery } from '@dominevo/types'
 import { Input } from '@dominevo/ui-library'
 import { Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-/** Whether one of the texts has what is searched in it, in any case. */
-export function useTextMatch(query: string): (...texts: readonly string[]) => boolean {
-  const { i18n } = useTranslation()
-  const wanted = query.trim().toLocaleLowerCase(i18n.language)
-  return (...texts) => texts.some((text) => text.toLocaleLowerCase(i18n.language).includes(wanted))
+/** Whether the texts answer what is searched, by the search every selection component shares. */
+export function textMatch(query: string): (...texts: readonly string[]) => boolean {
+  const search = tolerantQuery(query)
+  return (name = '', ...details) => search.score({ name, details }) !== null
 }
 
 export interface CatalogueSearchProps {

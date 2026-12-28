@@ -8,6 +8,7 @@ import {
   NOTIFIER_GROUP_KIND,
   NotificationFieldSchema,
   shapeForMember,
+  tolerantSearch,
   type GroupMember,
   type GroupMemberWhen,
   type NotificationField,
@@ -59,21 +60,21 @@ export function isPickableTarget(target: Pick<Target, 'kind'>): boolean {
   return target.kind !== NOTIFIER_GROUP_KIND
 }
 
-/** The targets still free to add that match the search (name or kind), pickable ones only. */
+/**
+ * The targets still free to add that answer the search, best first (the shared
+ * `tolerantSearch`): by name, then by what their kind is called. Pickable ones only.
+ */
 export function pickCandidates(
   targets: readonly Target[],
   members: readonly GroupMember[],
   query: string,
+  kindLabelFor: (target: Target) => string = (target) => target.kind,
 ): readonly Target[] {
   const taken = new Set(members.map((m) => m.targetId))
-  const needle = query.trim().toLowerCase()
-  return targets.filter(
-    (t) =>
-      isPickableTarget(t) &&
-      !taken.has(t.id) &&
-      (needle === '' ||
-        t.name.toLowerCase().includes(needle) ||
-        t.kind.toLowerCase().includes(needle)),
+  return tolerantSearch(
+    targets.filter((t) => isPickableTarget(t) && !taken.has(t.id)),
+    query,
+    (t) => ({ name: t.name, details: [kindLabelFor(t), t.kind] }),
   )
 }
 

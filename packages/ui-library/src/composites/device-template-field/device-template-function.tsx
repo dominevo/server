@@ -5,7 +5,7 @@ import {
   type DeviceTemplateCatalogueEntry,
 } from '@dominevo/types/device-template-catalogue'
 import { type ReactNode, useMemo, useState } from 'react'
-import type { DeviceTemplateThisDevice } from '@dominevo/types'
+import { type DeviceTemplateThisDevice, tolerantSearch } from '@dominevo/types'
 import { useUiText } from '../../contexts/ui-text'
 import { Button } from '../../primitives/button'
 import {
@@ -84,18 +84,16 @@ export function DeviceTemplateFunction(props: DeviceTemplateFunctionProps): Reac
     props.thisDevice?.deviceId,
   )
   const entry = DEVICE_TEMPLATE_CATALOGUE.find((item) => item.name === selected)
-  const needle = query.trim().toLowerCase()
   const groups = useMemo(() => {
-    const visible = DEVICE_TEMPLATE_CATALOGUE.filter((item) => {
-      if (needle === '') return true
-      const sentence = deviceTemplateCatalogueSentence(item.descriptionKey, 'en') ?? ''
-      return item.name.includes(needle) || sentence.toLowerCase().includes(needle)
-    })
+    const visible = tolerantSearch(DEVICE_TEMPLATE_CATALOGUE, query, (item) => ({
+      name: item.name,
+      details: [deviceTemplateCatalogueSentence(item.descriptionKey, 'en')],
+    }))
     return CATEGORY_ORDER.map((category) => ({
       category,
       items: visible.filter((item) => item.category === category),
     })).filter((group) => group.items.length > 0)
-  }, [needle])
+  }, [query])
   const candidate =
     entry === undefined
       ? ''

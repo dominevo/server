@@ -40,20 +40,24 @@ function toSelectorOption(option: OptionSelectOption): SelectorOption {
   }
 }
 
-/** Filter by a free-text query (core filter: multi-word AND, accent-insensitive, fuzzy). Empty query: the same array. */
+/**
+ * Filter by a free-text query (the core filter, best match first). Options under
+ * headings stay under them, in the order of the headings: only the options of one
+ * heading are ranked. Empty query: the same array.
+ */
 export function filterOptions(
   options: readonly OptionSelectOption[],
   query: string,
 ): readonly OptionSelectOption[] {
   if (query.trim().length === 0) return options
-  const mapped = options.map((o) => ({ original: o, selector: toSelectorOption(o) }))
-  const kept = new Set(
-    filterSelectorOptions(
-      mapped.map((m) => m.selector),
-      query,
-    ),
-  )
-  return mapped.filter((m) => kept.has(m.selector)).map((m) => m.original)
+  const originals = new Map(options.map((o) => [toSelectorOption(o), o]))
+  const ranked = filterSelectorOptions([...originals.keys()], query).flatMap((o) => {
+    const original = originals.get(o)
+    return original === undefined ? [] : [original]
+  })
+  const headings = [...new Set(options.map((o) => o.group))]
+  if (headings.length < 2) return ranked
+  return headings.flatMap((group) => ranked.filter((o) => o.group === group))
 }
 
 /** Selected options (selection order, unknown values surfaced with their raw value) and the rest. */

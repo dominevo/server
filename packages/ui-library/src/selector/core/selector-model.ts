@@ -1,50 +1,39 @@
-import { fuzzyMatch } from '../../composites/fuzzy-match'
+import { type TolerantSearchFields, tolerantQuery, tolerantSearch } from '@dominevo/types'
 import type { SelectorEmptyMeans, SelectorHeaderAction, SelectorOption } from './selector-types'
 
 /** Number of options at/above which search is shown by default. */
 export const SELECTOR_SEARCH_MIN_OPTIONS = 8
 
-/** Lower-case and drop diacritics, so "cafe" finds "Café" (`fuzzyMatch` alone folds case only). */
-function foldAccents(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-}
-
-/** Does one word of the query hit the option's folded text (plain, or ignoring hyphens/spaces)? */
-function tokenHits(token: string, haystack: string): boolean {
-  return haystack.includes(token) || fuzzyMatch(token, haystack)
-}
-
-function optionMatches(option: SelectorOption, tokens: readonly string[]): boolean {
-  const haystack = foldAccents(
-    [option.value, option.label, option.detail]
-      .filter((t): t is string => typeof t === 'string' && t.length > 0)
-      .join(' '),
-  ).toLowerCase()
-  return tokens.every((t) => tokenHits(t, haystack))
-}
+const fieldsOf = (option: SelectorOption): TolerantSearchFields => ({
+  name: option.label,
+  details: [option.detail],
+  codes: [option.value],
+})
 
 /**
- * Filter by a free-text query (fuzzy, accent-insensitive). Every word of the
- * query must hit the option's value, label or detail (AND, any order), as the
- * old OptionSelect filter did. An empty query returns the same array. A parent stays when it or a child matches; it then
- * carries only the matching children, unless the parent itself matched.
+ * Filter by a free-text query with the search every selection component shares
+ * (`tolerantSearch`): every word must hit the option's label, detail or value, in
+ * any order; the best match comes first. An empty query returns the same array. A
+ * parent stays, at the place of its best child, when only children match; it then
+ * carries only those.
  */
 export function filterSelectorOptions(
   options: readonly SelectorOption[],
   query: string,
 ): readonly SelectorOption[] {
-  const tokens = foldAccents(query).toLowerCase().split(/\s+/).filter(Boolean)
-  if (tokens.length === 0) return options
-  const out: SelectorOption[] = []
-  for (const option of options) {
-    if (optionMatches(option, tokens)) {
-      out.push(option)
-      continue
-    }
-    const children = option.children?.filter((child) => optionMatches(child, tokens))
-    if (children !== undefined && children.length > 0) out.push({ ...option, children })
-  }
-  return out
+  const search = tolerantQuery(query)
+  if (search.isBlank) return options
+  return options
+    .flatMap((option): readonly { option: SelectorOption; score: number }[] => {
+      const own = search.score(fieldsOf(option))
+      if (own !== null) return [{ option, score: own }]
+      const children = tolerantSearch(option.children ?? [], query, fieldsOf)
+      const [best] = children
+      if (best === undefined) return []
+      return [{ option: { ...option, children }, score: search.score(fieldsOf(best)) ?? 0 }]
+    })
+    .sort((a, b) => a.score - b.score)
+    .map(({ option }) => option)
 }
 
 export interface SearchableFlags {
