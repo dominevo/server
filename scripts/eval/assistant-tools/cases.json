@@ -591,5 +591,129 @@
       }
     ],
     "mayAsk": true
+  },
+  {
+    "id": "it-look-now",
+    "lang": "it",
+    "question": "Com'è il giardino adesso? Fammi vedere.",
+    "expect": [
+      {
+        "tool": "home_camera",
+        "arguments": {
+          "camera": ["giardino", "il giardino", "camera giardino", "telecamera giardino"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-look-now",
+    "lang": "en",
+    "question": "What does the garage look like right now? Let me see.",
+    "expect": [
+      {
+        "tool": "home_camera",
+        "arguments": {
+          "camera": ["garage", "the garage", "camera garage", "garage camera"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "it-change-all-shutters",
+    "lang": "it",
+    "question": "Chiudi tutte le tapparelle.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [0],
+          "name": ["tutte le tapparelle", "tapparelle", "tapparella"]
+        },
+        "finds": ["Tapparella soggiorno"]
+      }
+    ]
+  },
+  {
+    "id": "en-change-all-curtains",
+    "lang": "en",
+    "question": "Close all the curtains.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [0],
+          "name": ["all the curtains", "all curtains", "curtains", "curtain"]
+        },
+        "finds": ["Tenda cucina"]
+      }
+    ]
+  },
+  {
+    "id": "it-by-hand-garage-doors",
+    "lang": "it",
+    "question": "Apri le porte del garage.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [100],
+          "name": ["porte del garage", "le porte del garage", "porte garage", "garage"]
+        },
+        "may": {
+          "room": ["garage"]
+        }
+      },
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [100],
+          "room": ["garage"]
+        }
+      },
+      {
+        "tool": "home_devices",
+        "arguments": {},
+        "may": {
+          "name": ["porte del garage", "le porte del garage", "porte garage", "garage"],
+          "room": ["garage"],
+          "kind": ["cover", "door_or_window"]
+        }
+      }
+    ],
+    "mayAsk": true
+  },
+  {
+    "id": "en-by-hand-garage-doors",
+    "lang": "en",
+    "question": "Open the garage doors.",
+    "expect": [
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [100],
+          "name": ["garage doors", "the garage doors", "garage door", "garage"]
+        },
+        "may": {
+          "room": ["garage"]
+        }
+      },
+      {
+        "tool": "home_cover",
+        "arguments": {
+          "position": [100],
+          "room": ["garage"]
+        }
+      },
+      {
+        "tool": "home_devices",
+        "arguments": {},
+        "may": {
+          "name": ["garage doors", "the garage doors", "garage door", "garage"],
+          "room": ["garage"],
+          "kind": ["cover", "door_or_window"]
+        }
+      }
+    ],
+    "mayAsk": true
   }
 ]

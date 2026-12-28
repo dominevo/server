@@ -34,6 +34,8 @@ export interface DeviceQuestion {
   readonly name?: string | undefined
   readonly room?: string | undefined
   readonly kind?: HomeKind | undefined
+  /** Every one that all the words fit, and not only the ones that are called so. */
+  readonly every?: boolean | undefined
 }
 
 /** How many known names a hint gives. */
@@ -137,8 +139,8 @@ async function devicesSaying(
 }
 
 export function namedOf(device: PlacedDevice & { readonly kind?: HomeKind }): Named {
-  const { name, room, type, kind } = device
-  return { name, room, kindWords: kindWordsOf(type, kind === 'door_or_window') }
+  const { name, room, type, kind, role } = device
+  return { name, room, kindWords: kindWordsOf(type, kind === 'door_or_window', role) }
 }
 
 export function knownNames(names: readonly (string | null)[]): string {
@@ -147,12 +149,16 @@ export function knownNames(names: readonly (string | null)[]): string {
   return distinct.slice(0, HINT_NAMES).join(', ') + (left > 0 ? `, and ${left} more` : '')
 }
 
-/** "No device with that name. Closest: …": what to ask instead. */
+/** A miss is told in the person's own words: what a model adds to it is a place or a kind nobody named. */
+const TOLD_PLAINLY =
+  'Say so in the words of the person and name what there is. Name no page, section or menu of the app, and no type or category of device.'
+
+/** Nothing has that name, and what is closest to it. */
 export function noSuch(what: string, things: readonly Named[], asked: string): string {
   const near = closestNames(things, asked, CLOSEST_NAMES)
   return near.length === 0
-    ? `There is no ${what} to find.`
-    : `No ${what} with that name. Closest: ${near.join(', ')}.`
+    ? `There is no ${what} to find. ${TOLD_PLAINLY}`
+    : `No ${what} has that name. The closest are: ${near.join(', ')}. ${TOLD_PLAINLY}`
 }
 
 /** Whether the words mean all the cameras: they say no more than that, and no name or room has them. */
@@ -170,6 +176,25 @@ export type Picked<T> =
   | { readonly ok: true; readonly devices: readonly T[]; readonly place: string | null }
   | { readonly ok: false; readonly hint: string }
 
+/** No room is called so: the rooms there are, and what has that name without being one. */
+function noSuchRoom<T extends PlacedDevice>(
+  devices: readonly T[],
+  rooms: readonly Named[],
+  room: string,
+): string {
+  const near = closestNames(rooms, room, HINT_NAMES)
+  const called = findNamed(devices, room, namedOf).best
+  return [
+    near.length === 0
+      ? 'No device has a room.'
+      : `No room has that name. The rooms are: ${near.join(', ')}.`,
+    ...(called.length > 0
+      ? [`What has that name: ${knownNames(called.map(({ name }) => name))}.`]
+      : []),
+    TOLD_PLAINLY,
+  ].join(' ')
+}
+
 /** The devices in the room that was named. An unknown room is said with the nearest that exist. */
 export function inRoom<T extends PlacedDevice>(
   devices: readonly T[],
@@ -182,16 +207,7 @@ export function inRoom<T extends PlacedDevice>(
   const exact = rooms.filter(({ name }) => normalizeSearchText(name) === normalizeSearchText(room))
   const best = exact.length > 0 ? exact : findNamed(rooms, room, (one) => one).best
   const wanted = new Set(best.map(({ name }) => name))
-  if (wanted.size === 0) {
-    const near = closestNames(rooms, room, HINT_NAMES)
-    return {
-      ok: false,
-      hint:
-        near.length === 0
-          ? 'No device has a room.'
-          : `No room with that name. Rooms: ${near.join(', ')}.`,
-    }
-  }
+  if (wanted.size === 0) return { ok: false, hint: noSuchRoom(devices, rooms, room) }
   const [only] = best
   return {
     ok: true,
@@ -203,16 +219,28 @@ export function inRoom<T extends PlacedDevice>(
 export interface Asked {
   readonly devices: readonly KnownDevice[]
   readonly place: string | null
+  /** Nothing has the name, or no room has it: nothing was looked at, so nothing was counted. */
+  readonly missed: boolean
   /** What to say of the choice: a name nobody has, one found somewhere else. */
   readonly hint: string | null
 }
+
+/** None of what was asked is there: what is there instead, when a room was named. */
+const noneOfKind = (there: readonly PlacedDevice[], place: string | null): string | null =>
+  sentences(
+    `There is none of those ${place === null ? 'in the home' : `in ${place}`}.`,
+    place !== null &&
+      there.length > 0 &&
+      `What is there: ${knownNames(there.map(({ name }) => name))}.`,
+    TOLD_PLAINLY,
+  )
 
 /** The devices a question means. Groups are not things to list. */
 export function devicesFor(all: readonly KnownDevice[], question: DeviceQuestion): Asked {
   const { name, kind } = question
   const listed = all.filter((device) => !isGroupingDeviceType(device.type))
   const picked = inRoom(listed, question.room)
-  if (!picked.ok) return { devices: [], place: null, hint: picked.hint }
+  if (!picked.ok) return { devices: [], place: null, missed: true, hint: picked.hint }
   const ofKind = (devices: readonly KnownDevice[]): readonly KnownDevice[] =>
     kind === undefined
       ? devices
@@ -222,19 +250,27 @@ export function devicesFor(all: readonly KnownDevice[], question: DeviceQuestion
   const { place } = picked
   if (name === undefined) {
     const devices = ofKind(picked.devices)
-    return { devices, place, hint: devices.length === 0 ? 'No device of that kind.' : null }
+    return {
+      devices,
+      place,
+      missed: false,
+      hint: devices.length === 0 ? noneOfKind(picked.devices, place) : null,
+    }
   }
   const here = findNamed(picked.devices, name, namedOf)
   // The name decides: a room or a kind that was guessed wrong does not hide the thing.
   const elsewhere = here.best.length === 0 && question.room !== undefined
   const found = elsewhere ? findNamed(listed, name, namedOf) : here
   if (found.best.length === 0) {
-    return { devices: [], place, hint: noSuch('device', listed.map(namedOf), name) }
+    const hint = noSuch('device', listed.map(namedOf), name)
+    return { devices: [], place, missed: true, hint }
   }
-  const kept = ofKind(found.best)
-  const others = found.others.map((device) => device.name)
+  const best = question.every ? [...found.best, ...found.others] : found.best
+  const kept = ofKind(best)
+  const others = question.every ? [] : found.others.map((device) => device.name)
   return {
-    devices: kept.length > 0 ? kept : found.best,
+    devices: kept.length > 0 ? kept : best,
+    missed: false,
     place: elsewhere ? null : place,
     hint: sentences(
       elsewhere && `Not in ${place}: this is what has that name in the home.`,

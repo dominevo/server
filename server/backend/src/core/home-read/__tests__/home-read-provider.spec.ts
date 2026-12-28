@@ -6,7 +6,13 @@
  * events; a figure nobody reports answered as 0; the day of a place read where the hub is; the
  * thermometer of the home given to another place.
  */
-import { DeviceType, HOME_READ_MAX_ROWS, type HomeAnswer, HomeAnswerSchema } from '@dominevo/types'
+import {
+  DeviceRole,
+  DeviceType,
+  HOME_READ_MAX_ROWS,
+  type HomeAnswer,
+  HomeAnswerSchema,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createHomeReadProvider } from '../home-read.provider.js'
 import type { HomeReads } from '../ports.js'
@@ -98,6 +104,56 @@ describe('devices', () => {
     for (const room of ['Cucina', 'Soggiorno', 'Garage', 'Giardino']) {
       expect(answer.hint).toContain(room)
     }
+  })
+
+  it.each([
+    { name: 'piscina' },
+    { room: 'piscina' },
+    { room: 'piscina', kind: 'appliance' as const },
+    { room: 'giardino', kind: 'appliance' as const },
+    { room: 'cucina', name: 'piscina' },
+  ])('a miss names what there is, and leads to no page and no category: %j', async (question) => {
+    const { provider } = ask()
+    const known = (await provider.devices({})).block
+    if (known?.type !== 'devices') throw new Error('no devices')
+    const names = known.rows.flatMap(({ name, room }) => [name, room ?? name])
+    for (const { block, hint } of [
+      await provider.devices(question),
+      ...('name' in question ? [] : [await provider.active(question)]),
+    ]) {
+      expect(block).toBeNull()
+      expect(names.some((name) => hint?.includes(name))).toBe(true)
+      expect(hint).toContain('Name no page, section or menu of the app')
+      expect(hint).not.toContain('appliance')
+    }
+  })
+
+  it('counts nothing where nothing was looked at', async () => {
+    const { provider } = ask()
+    expect((await provider.devices({ name: 'piscina' })).about.count).toBeNull()
+    expect((await provider.active({ room: 'piscina' })).about.count).toBeNull()
+    expect((await provider.devices({ room: 'giardino', kind: 'appliance' })).about.count).toBe(0)
+  })
+
+  it('names the thing that is called like a room nobody has', async () => {
+    const { provider } = ask({
+      devices: async () => [device(9, 'Piscina', DeviceType.Camera, 'a-garden')],
+    })
+    const { hint } = await provider.devices({ room: 'piscina' })
+    expect(hint).toContain('What has that name: Piscina.')
+  })
+
+  it('a kind of cover is the declared one', async () => {
+    const { provider } = ask({
+      devices: async () => [
+        device(1, 'Est', DeviceType.Cover, null, { role: DeviceRole.CoverShutter }),
+        device(2, 'Ovest', DeviceType.Cover, null, { role: DeviceRole.CoverCurtain }),
+        device(3, 'Nord', DeviceType.Cover, null, { role: DeviceRole.CoverGarage }),
+      ],
+    })
+    expect(names(await provider.devices({ name: 'le tende' }))).toEqual(['Ovest'])
+    expect(names(await provider.devices({ name: 'tapparelle' }))).toEqual(['Est'])
+    expect(names(await provider.devices({ name: 'garage doors' }))).toEqual(['Nord'])
   })
 
   it('says an offline device is offline, not what it last reported', async () => {

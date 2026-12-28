@@ -182,7 +182,8 @@ export function createHomeReadProvider(
   return {
     async devices(question) {
       const all = await knownDevices(reads)
-      const { devices, place, hint } = devicesFor(all, question)
+      const { devices, place, missed, hint } = devicesFor(all, question)
+      if (missed) return answer({ place, hint })
       const rows = await rowsOf(reads, devices)
       const { kind } = question
       // A sensor that may be a window is named as not known, and not counted as one.
@@ -200,8 +201,8 @@ export function createHomeReadProvider(
 
     async active(question) {
       const all = await knownDevices(reads)
-      const { devices, place, hint } = devicesFor(all, question)
-      if (devices.length === 0) return answer({ place, count: 0, hint })
+      const { devices, place, missed, hint } = devicesFor(all, question)
+      if (devices.length === 0) return answer({ place, count: missed ? null : 0, hint })
       const asked = await rowsOf(
         reads,
         devices.filter((device) => canBeActive(device.kind) || device.mayBeOpening),

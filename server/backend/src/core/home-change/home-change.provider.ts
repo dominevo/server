@@ -303,6 +303,7 @@ export function createHomeChangeProvider(deps: HomeChangeDeps): IHomeChangeProvi
         { name, room },
         {
           cap: 'cover',
+          covers: true,
           is: isPlainCover,
           what: 'shutter, blind, curtain or awning',
           call: ({ id }) => coverCall(id, position),

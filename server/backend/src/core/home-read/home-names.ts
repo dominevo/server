@@ -6,6 +6,7 @@
  */
 import { getCatalogRegistry, SERVER_NAMESPACE } from '@dominevo/server/system'
 import { CATALOG_LANGS, DeviceType, normalizeSearchText } from '@dominevo/types'
+import { COVER_WORDS, coverWordsOf } from './cover-words.js'
 
 export interface Named {
   readonly name: string
@@ -36,8 +37,6 @@ const SMALL_WORDS: ReadonlySet<string> = new Set(
 )
 
 const LIGHT = 'light lamp spotlight luce luci lampada lampadario faretto faro licht lampe leuchte'
-const COVER =
-  'blind shutter curtain awning gate garagedoor tapparella serranda persiana tenda portone cancello rollladen jalousie vorhang tor'
 const DOOR = 'door porta tur'
 const CLIMATE = 'heating climate clima riscaldamento heizung klima'
 
@@ -53,7 +52,6 @@ const WORDS_OF_TYPE: Readonly<Partial<Record<DeviceType, string>>> = {
   [DeviceType.Humidifier]: 'humidifier dehumidifier umidificatore deumidificatore luftbefeuchter',
   [DeviceType.HeatPump]: `${CLIMATE} pump pompa warmepumpe`,
   [DeviceType.Lock]: `lock serratura schloss ${DOOR}`,
-  [DeviceType.Cover]: COVER,
   [DeviceType.Valve]: 'valve valvola ventil',
   [DeviceType.Fan]: 'fan ventilatore ventola ventilator lufter',
   [DeviceType.MediaPlayer]:
@@ -67,8 +65,13 @@ const WORDS_OF_TYPE: Readonly<Partial<Record<DeviceType, string>>> = {
   [DeviceType.PetFountain]: 'fountain fontanella trinkbrunnen',
 }
 
-/** The words for a kind of thing; the sensor of a contact is a door or a window. */
-export function kindWordsOf(type: DeviceType, hasContact = false): readonly string[] {
+/** The words for a type of thing: a contact sensor is a door or a window, a cover what its role says. */
+export function kindWordsOf(
+  type: DeviceType,
+  hasContact = false,
+  role: string | null = null,
+): readonly string[] {
+  if (type === DeviceType.Cover) return coverWordsOf(role)
   const words = (WORDS_OF_TYPE[type] ?? '').split(' ')
   return type === DeviceType.Sensor && hasContact
     ? [...words, ...`${DOOR} window finestra fenster`.split(' ')]
@@ -109,6 +112,20 @@ const withoutVague = (words: readonly string[]): readonly string[] => {
 export const meansEverything = (asked: string): boolean =>
   withoutVague(wordsIn(asked)).every((word) => SMALL_WORDS.has(word))
 
+/** The words that say which one, without "the", "all" and "home". */
+export const tellingWords = (asked: string): readonly string[] => withoutVague(askedWords(asked))
+
+/** The kinds of cover the words mean; `null` = they name none, or two that no cover is at once. */
+export function coverKindsSaid(asked: string): ReadonlySet<string> | null {
+  const said = tellingWords(asked)
+    .map((word) => [...COVER_WORDS].filter(([, known]) => fits(word, known, false) > 0))
+    .map((fitting) => fitting.map(([kind]) => kind))
+    .filter((kinds) => kinds.length > 0)
+  const [first, ...rest] = said
+  const all = (first ?? []).filter((kind) => rest.every((kinds) => kinds.includes(kind)))
+  return all.length > 0 ? new Set(all) : null
+}
+
 /** Without the ending that changes in a plural: "luci" and "luce", "lights" and "light". */
 function stemOf(word: string): string {
   const stem = word.replace(/(?:[aeo]s|en|er|s|n|[aeiou])$/, '')
@@ -127,7 +144,9 @@ const BY_ROOM_OR_KIND = 1
 function fits(word: string, known: readonly string[], parts: boolean): number {
   if (known.includes(word)) return EXACT
   if (withoutVague([word]).length === 0) return 0
-  if (known.some((one) => stemOf(one) === stemOf(word))) return SAME_STEM
+  // "Curtain" ends like a plural itself.
+  const isPlural = known.some((one) => `${one}s` === word || `${word}s` === one)
+  if (isPlural || known.some((one) => stemOf(one) === stemOf(word))) return SAME_STEM
   const isPart = known.some(
     (one) => (word.length >= 3 && one.startsWith(word)) || (word.length >= 4 && one.includes(word)),
   )

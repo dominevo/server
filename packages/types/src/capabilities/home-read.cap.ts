@@ -288,7 +288,7 @@ export const homeReadCapability = {
       role: 'baseline',
       mcp: { tool: 'home_events', effect: 'read', toolset: 'ops', data: 'home' },
     }),
-    /** Show the person the picture of a camera, or of all of them, as it is now. You get when it was taken, not what is in it. */
+    /** Show the person the picture of a camera, or of all of them, as it is now: also when they ask how a place looks now or say let me see it. You get when it was taken, not what is in it. */
     camera: method(HomeCameraInputSchema, HomeAnswerSchema, {
       auth: 'protected',
       role: 'baseline',

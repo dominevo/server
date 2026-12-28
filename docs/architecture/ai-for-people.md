@@ -367,7 +367,15 @@ wrote, so an answer holds what that person may see.
 and its kind: "the garage door", or "kitchen light" for a lamp in the kitchen.
 Articles and prepositions do not count, in English, Italian and German. The best
 fit comes first. When nothing fits, the answer says so and lists up to five of
-the closest names this person may see; for a room, the rooms.
+the closest names this person may see; for a room, the rooms and what is called
+so without being one; for a kind that is not in a room, what is there. It has no
+count, for nothing was looked at, and it tells the model to name no page, section
+or category of its own.
+
+**Kinds of cover** (`cover-words.ts`). Blinds and shutters, curtains, awnings,
+windows, garage doors, gates and doors each have their own words, and the declared
+role says which one a cover is. A cover without a role answers to the word for any
+blind, curtain, awning or gate when it is only read.
 
 **What is not known is said.** An answer has `unread`: how many things could not
 be read, and up to twelve of them by name with the reason: `offline` (since
@@ -549,6 +557,14 @@ clear what is meant, or there is nothing to do, it proposes nothing and says why
 (`which_one`, `already`, `not_allowed`, `by_hand` and others), so that the model
 asks back. A device's own name decides for covers and thermostats; the word of a
 kind alone means all of them only for lights and switches.
+
+**A word for a kind of cover** (`covers-meant.ts`). "Tutte le tapparelle" is every
+blind and shutter, whatever its name, and "tutte le tende" moves no shutter, not
+even one that is called so. A cover without a role is taken when its own name says
+the kind; otherwise the answer names it as left out, and with no other to move it
+asks back (`which_one`). Without a word for all, the cover that has the name is
+meant and the others of the kind are named beside it. Words for a garage door, a
+gate or a door that fit no device are `by_hand`, never `not_found`.
 
 **The answer.** `homeChange.answer({ token, confirm })` is taken from the person's
 own signed-in session. The token is used up before the first call, so two taps make

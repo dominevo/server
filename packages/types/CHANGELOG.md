@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The assistant shows a camera also when it is asked how a place looks now (home_camera)
+
 ## [0.1.172] - 2026-12-28
 
 ### Changed
