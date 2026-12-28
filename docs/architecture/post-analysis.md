@@ -2092,9 +2092,9 @@ value and is not confirmed, until matter.js holds another one than was last told
 and pushes are ordered by when they were asked for or arrived: a slow answer
 never replaces a value pushed after its question.
 
-The Homematic library reads every value at its start, so a change made during a
-restart is found. After a link lost and back it does not update its data points:
-a change made in between is heard only when the CCU sends the value again.
+The Homematic library reads every value at its start and, from 0.11.1, again after
+a link lost and back, when it tells the ones that changed: a change made during a
+restart or while the link was down is found, and is one change now.
 
 `services/sensor-transition-gate.ts` is the gate, and it calls
 `evaluateSensorEdge` — **the** edge predicate, already used by the recorder's

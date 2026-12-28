@@ -38,11 +38,10 @@ import { levelChangeStamp, UNKNOWN_CHANGE_TIME } from '@dominevo/types'
  *  - nothing known before it: `1`.
  *
  * The values are fresh when the feed attaches: the library keeps none on disk and
- * publishes a device only after reading it. On `connection` they are the last ones
- * its data points hold: after a lost link the library reads the values again into
- * its own cache and does not update the data points, so that replay confirms what
- * the slice holds. A change made while the link was down is heard only when the
- * CCU sends the value again, and is then a live one.
+ * publishes a device only after reading it. After a lost link the library (from
+ * 0.11.1) reads them again and tells the ones that changed as live values, stamped
+ * with that reading; `connection` comes after them, and its replay confirms what the
+ * slice then holds.
  *
  * Measurement stamps (`lastFetchedAt`) are NOT change stamps and keep `now` —
  * the value WAS fetched then.

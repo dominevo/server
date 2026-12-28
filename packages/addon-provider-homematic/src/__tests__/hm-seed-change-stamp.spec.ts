@@ -221,10 +221,22 @@ interface SeedDatapointSpec {
  * A facade whose only job is to be seeded from: one device, one channel,
  * one datapoint, no `customEntities` (so every channel/parameter is
  * preferred-source by default — see `isPreferredSource`). Devices under
- * test call this through `seedCurrentValues()` at construction time; there
- * is no live path to drive here.
+ * test call this through `seedCurrentValues()` at construction time.
  */
 function makeSeedFacade(spec: SeedDatapointSpec): Homematic {
+  return makeLinkFacade(spec).facade
+}
+
+interface LinkFacade {
+  readonly facade: Homematic
+  /** The link is back and the CCU says `value`: what changed is told, then `connection`. */
+  readonly back: (value: HmValue, ts: number) => void
+}
+
+/** The same facade, over a link that can be lost and come back. */
+function makeLinkFacade(spec: SeedDatapointSpec): LinkFacade {
+  let current = spec.value
+  const handlers = new Map<string, Handler[]>()
   const device = {
     address: ADDRESS,
     type: 'HmIP-GENERIC',
@@ -239,7 +251,9 @@ function makeSeedFacade(spec: SeedDatapointSpec): Homematic {
             id: `${INTEGRATION_ID}:${CHANNEL}:VALUES:${spec.parameter}`,
             parameter: spec.parameter,
             type: spec.dpType,
-            value: spec.value,
+            get value() {
+              return current
+            },
             valueList: spec.valueList,
             readable: true,
             writable: false,
@@ -253,13 +267,33 @@ function makeSeedFacade(spec: SeedDatapointSpec): Homematic {
     // this one documented boundary.
   } as unknown as HmDevice
   const stub = {
-    on: () => () => undefined,
+    on: (name: string, handler: Handler) => {
+      handlers.set(name, [...(handlers.get(name) ?? []), handler])
+      return () => undefined
+    },
     devices: () => [device],
     customEntities: () => [],
     // Same documented boundary as `makeFacade`: the stub covers exactly
     // what `seedCurrentValues()` reads off a `Homematic` facade.
   } as unknown as Homematic
-  return stub
+  return {
+    facade: stub,
+    back: (value, ts) => {
+      const event: ValueChangedEvent = {
+        dpId: `${INTEGRATION_ID}:${CHANNEL}:VALUES:${spec.parameter}`,
+        device: ADDRESS,
+        channel: CHANNEL,
+        parameter: spec.parameter,
+        value,
+        prevValue: current,
+        ts,
+      }
+      const changed = value !== current
+      current = value
+      for (const name of changed ? ['valueChanged', 'connection'] : ['connection'])
+        for (const handler of handlers.get(name) ?? []) handler(event)
+    },
+  }
 }
 
 beforeEach(() => {
@@ -721,6 +755,75 @@ describe('a cold placeholder is never published', () => {
     })
     new HmActuatorDevice(h.ctx)
     expect(h.getCap('switch')).toBeUndefined()
+  })
+})
+
+/**
+ * The library (0.11.1) reads every value again after a lost link: one that changed is told as a
+ * `valueChanged` with the time of that reading, and `connection` follows, on which the feed
+ * replays what the data points hold.
+ */
+describe('values read again after a lost link (planning#1706)', () => {
+  const HOURS_AGO = LIVE_TS - 3_600_000
+  const base = { address: ADDRESS, integrationId: INTEGRATION_ID, channel: CHANNEL }
+  const cases = [
+    {
+      cap: 'lock-control',
+      type: DeviceType.Lock,
+      config: { ...base, kind: 'lock' },
+      build: (ctx: DeviceContext): void => void new HmActuatorDevice(ctx),
+      datapoint: {
+        channelType: 'DOOR_LOCK_STATE_TRANSMITTER',
+        parameter: 'LOCK_STATE',
+        dpType: 'ENUM',
+      },
+      before: { value: 'LOCKED', level: { state: 'locked' } },
+      after: { value: 'UNLOCKED', level: { state: 'unlocked' } },
+    },
+    {
+      cap: 'binary',
+      type: DeviceType.Sensor,
+      config: { ...base, capabilities: ['binary'], sourceParams: ['LOWBAT'] },
+      build: (ctx: DeviceContext): void => void new HmDiagnosticDevice(ctx),
+      datapoint: { channelType: 'MAINTENANCE', parameter: 'LOWBAT', dpType: 'BOOL' },
+      before: { value: false, level: { on: false } },
+      after: { value: true, level: { on: true } },
+    },
+  ]
+
+  function linked(c: (typeof cases)[number]) {
+    const link = makeLinkFacade({ ...c.datapoint, value: c.before.value })
+    homematicFacades.set(INTEGRATION_ID, link.facade)
+    const h = makeCtx({
+      type: c.type,
+      persistedConfig: c.config,
+      initialRuntimeState: { [c.cap]: { ...c.before.level, lastChangedAt: HOURS_AGO } },
+    })
+    c.build(h.ctx)
+    return { h, link }
+  }
+
+  it.each(cases)('$cap: changed while the link was down is one change, now', (c) => {
+    const { h, link } = linked(c)
+    link.back(c.after.value, LIVE_TS)
+    link.back(c.after.value, LIVE_TS + 60_000)
+    expect(h.getCap(c.cap)).toMatchObject({ ...c.after.level, lastChangedAt: LIVE_TS })
+    const stamps = h.writes(c.cap).map((slice) => Reflect.get(Object(slice), 'lastChangedAt'))
+    expect([...new Set(stamps)]).toEqual([HOURS_AGO, LIVE_TS])
+  })
+
+  it.each(cases)('$cap: the same value keeps its time', (c) => {
+    const { h, link } = linked(c)
+    link.back(c.before.value, LIVE_TS)
+    expect(h.getCap(c.cap)).toMatchObject({ ...c.before.level, lastChangedAt: HOURS_AGO })
+  })
+
+  it('a lock opened meanwhile is an unlock by nobody the lock names', () => {
+    const [lock] = cases
+    if (lock === undefined) throw new Error('no lock case')
+    const { h, link } = linked(lock)
+    link.back('UNLOCKED', LIVE_TS)
+    expect(h.lock()?.lastOperation).toEqual({ operation: 'unlock', at: LIVE_TS, principal: null })
   })
 })
 

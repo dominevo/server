@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock, cover, switch or sensor that changed while the addon or the hub restarted is reported when it is back, once; one that did not change keeps its time
+- A lock, cover, switch or sensor that changed while the link to the CCU was down is reported when the link is back, once
 
 ## [0.1.29] - 2026-12-28
 
