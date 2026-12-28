@@ -11,15 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A lock, cover, switch or sensor that changed while the link to the CCU was down is reported when the link is back, once
 - The search of channels in a room forgives a typing mistake
+- After a restart every device is confirmed online as soon as the CCU answers; a window or lock no longer counts as not answering for the alarm when it is fine
+- A device the CCU cannot reach reads offline with everything on it (lock, door, sensors), and stays so when the CCU reconnects, until the CCU reaches it again; its last state and time are kept
+- New CCU connection settings that do not connect show the devices offline instead of online
 
 ## [0.1.30] - 2026-12-28
 
 ### Changed
 
 - A lock, cover, switch or sensor that changed while the addon or the hub restarted is reported when it is back, once; one that did not change keeps its time
-- After a restart every device is confirmed online as soon as the CCU answers; a window or lock no longer counts as not answering for the alarm when it is fine
-- A device the CCU cannot reach reads offline with everything on it (lock, door, sensors), and stays so when the CCU reconnects, until the CCU reaches it again; its last state and time are kept
-- New CCU connection settings that do not connect show the devices offline instead of online
 
 ## [0.1.29] - 2026-12-28
 

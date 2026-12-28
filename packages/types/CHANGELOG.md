@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Whether an AI ability may be switched on without a test takes into account what the model list says
 - aiAssist.getPolicy gives a revision that setPolicy must send back; an older one is refused with policy-changed
 - One search for every selection component: words in any order, one typing mistake forgiven, the translated type and role, best matches first
+- The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
+- A "Run code" step that uses a name the automation can no longer reach gets a warning in the editor, with the step and the name; it can still be saved, and if the name is really missing the step fails when it runs and the log says so
+- The log line of a failed or skipped step also has stepNumber, the number of the step as the editor shows it
+
+### Fixed
+
+- An automation started by a device event now knows which device it was: a step aimed at "the device that triggered" runs, and the run record names it. An automation saved before this gets it when it is saved again
+- "Eject to code" gives a script that starts and goes on doing what the automation did; before, it stopped at the start with an error
 
 ## [0.1.176] - 2026-12-28
 
@@ -26,14 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The load of a node's detection is compared with the same cameras active, no longer with as many; it can be judged on short readings, where lost frames decide
 - AI models by ability, lists for Automatic, consent for a group and account quotas in the llm and ai-assist capabilities
 - A dashboard widget can store how it shows its device: simple, control, chart, image or full.
-- The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
-- A "Run code" step that uses a name the automation can no longer reach gets a warning in the editor, with the step and the name; it can still be saved, and if the name is really missing the step fails when it runs and the log says so
-- The log line of a failed or skipped step also has stepNumber, the number of the step as the editor shows it
-
-### Fixed
-
-- An automation started by a device event now knows which device it was: a step aimed at "the device that triggered" runs, and the run record names it. An automation saved before this gets it when it is saved again
-- "Eject to code" gives a script that starts and goes on doing what the automation did; before, it stopped at the start with an error
 
 ## [0.1.175] - 2026-12-28
 
