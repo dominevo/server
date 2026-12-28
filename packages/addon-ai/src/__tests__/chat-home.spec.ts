@@ -10,11 +10,12 @@
  * never set, only the last digest of a stopped answer kept, `stands` left out of the second look, the
  * deadline made per call, the day not looked at between rounds, `mayUse` in place of `isPersonHere`.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+
 import type { CapCaller, IScopedLogger } from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHAT_TOTAL_MS, ChatRequestSchema } from '../assist/chat-contract.js'
-import { REFUSED_WITHIN_MS } from '../assist/chat-run.js'
 import { ChatLooks } from '../assist/chat-looks.js'
+import { REFUSED_WITHIN_MS } from '../assist/chat-run.js'
 import { HomeFreeAnswers, PIECES_BEHIND } from '../assist/home-free-answers.js'
 import {
   HOME_CALL_TIMEOUT_MS,
@@ -32,10 +33,12 @@ import {
   BOB,
   CLOUD_PROFILE,
   LOCAL_PROFILE,
+  P,
   requestId,
   type StreamScript,
+  writeOf,
 } from './support/assist-world.js'
-import { type ChatWorld, linesOf, makeChatWorld, personHeaders } from './support/chat-world.js'
+import { type ChatWorld, linesOf, makeChatWorld, personHeaders, yes } from './support/chat-world.js'
 import { homePort, LIGHTS, rounds, TICKET, wants, withTicket } from './support/home-port.js'
 
 const silent = (): void => undefined
@@ -87,19 +90,14 @@ const textOf = (lines: readonly Record<string, unknown>[]): string =>
 const looksOf = (c: ChatWorld, caller = ALICE) =>
   c.w.provider.getChatLooks({ question: chatQuestionKey(QUESTION), caller })
 
-/** The administrator allows the destination of the profile as it is now. */
+/** The administrator allows the destination of the profile as it is now, in the list again. */
 async function allowCloudNow(c: ChatWorld): Promise<void> {
   const view = await c.w.provider.getPolicy({})
-  const { profileId, runsPerMinute, concurrentPerPerson, dailyTokensPerPerson } = view.policy
-  const { maxInputChars, maxOutputChars, maxBatch } = view.policy
-  const saved = await c.w.provider.setPolicy({
-    ...{ profileId, runsPerMinute, concurrentPerPerson, dailyTokensPerPerson },
-    ...{ maxInputChars, maxOutputChars, maxBatch },
-    allowCloud: true,
-    cloudDestination: view.verdict.destination,
-  })
+  const saved = await c.w.provider.setPolicy(writeOf(view, { automatic: { chat: [P] } }))
   expect(saved).toEqual({ status: 'saved' })
 }
+
+const ASKS_FOR_HOME = { failure: 'consent-needed', for: 'home' }
 
 const refusesFunctions: OpenStreamOutcome = {
   kind: 'provider-error',
@@ -290,14 +288,14 @@ describe('what a function may not do', () => {
 describe('a model online', () => {
   const online = async (stream: StreamScript) => {
     const home = homePort()
-    const c = await world({ profile: CLOUD_PROFILE, policy: { allowCloud: true }, home, stream })
+    const c = await world({ profile: CLOUD_PROFILE, online: true, home, stream })
     const offered = await c.w.provider.getAvailability({ caller: ALICE })
     const destinationId =
-      offered.state === 'available' ? (offered.chat?.text.destinationId ?? '') : ''
-    const request = () => ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: destinationId })
+      offered.state === 'available' ? (offered.chat?.text[0]?.destinationId ?? '') : ''
+    const request = () => ask({ acceptedReach: 'hub-cloud', accepted: yes(destinationId) })
     const says = (allow: boolean, to = destinationId, caller = ALICE) =>
       c.w.provider.answerHomeConsent({
-        destinationId: to,
+        destinations: yes(to),
         answer: allow ? 'allow' : 'not-this-time',
         caller,
       })
@@ -310,11 +308,14 @@ describe('a model online', () => {
     )
     expect((await send(c, request())).at(-1)).toMatchObject({
       type: 'error',
-      failure: 'home-consent-needed',
-      destinationId,
+      ...ASKS_FOR_HOME,
+      destinations: [{ destinationId, isNew: true }],
     })
     expect(home.asked).toEqual([])
-    expect(await looksOf(c)).toMatchObject({ looks: [], homeConsent: { destinationId } })
+    expect(await looksOf(c)).toMatchObject({
+      looks: [],
+      homeConsent: [{ destinationId, isNew: true }],
+    })
   })
 
   it('needs no yes for what is not of the home', async () => {
@@ -329,13 +330,13 @@ describe('a model online', () => {
     )
     await says(true, 'another-destination')
     await says(true, undefined, BOB)
-    expect((await send(c, request())).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await send(c, request())).at(-1)).toMatchObject(ASKS_FOR_HOME)
     await says(true)
     for (const _ of [1, 2]) expect(textOf(await send(c, request()))).toBe('On.')
     expect(home.asked).toHaveLength(2)
     await says(false)
     await send(c, request())
-    expect((await send(c, request())).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await send(c, request())).at(-1)).toMatchObject(ASKS_FOR_HOME)
     expect(home.asked).toHaveLength(2)
   })
 
@@ -345,19 +346,36 @@ describe('a model online', () => {
     )
     await says(false)
     expect(textOf(await send(c, request()))).toBe('Without.')
-    expect((await send(c, request())).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await send(c, request())).at(-1)).toMatchObject(ASKS_FOR_HOME)
     expect(home.asked).toEqual([])
   })
 
-  it('gets nothing that was read when the destination moved meanwhile', async () => {
+  /** A model of the house, moved while the home is read for it. */
+  const movedTo = async (profile: Record<string, unknown>) => {
     const moved: { by: (() => Promise<unknown>) | null } = { by: null }
     const home = homePort(async () => {
       await moved.by?.()
       return LIGHTS
     })
-    const c = await world({ home, stream: rounds([wants('home_devices')], 'Never said.') })
-    moved.by = () => c.w.putProfile({ id: 'p', baseUrl: 'http://other.lan:11434/v1' })
-    expect((await send(c)).at(-1)).toMatchObject({ type: 'error', failure: 'consent-needed' })
+    const c = await world({ home, stream: rounds([wants('home_devices')], 'On.') })
+    moved.by = () => c.w.putProfile(profile)
+    return c
+  }
+
+  it('is not what a model that moved inside the house becomes', async () => {
+    const c = await movedTo({ id: 'p', baseUrl: 'http://other.lan:11434/v1' })
+    // Still in the house: nobody has to say yes, and the next call goes to the new address.
+    expect((await send(c)).at(-1)).toMatchObject({ type: 'done', reach: 'hub-local' })
+    expect(JSON.stringify(c.w.streams[1]?.profile)).toContain('other.lan')
+  })
+
+  it('gets nothing that was read when the model moved out of the house meanwhile', async () => {
+    const c = await movedTo(CLOUD_PROFILE)
+    expect((await send(c)).at(-1)).toMatchObject({
+      type: 'error',
+      failure: 'unavailable',
+      reason: 'hub-not-configured',
+    })
     expect(c.w.streams).toHaveLength(1)
   })
 })
@@ -376,7 +394,7 @@ describe('what a conversation carries to a model online', () => {
   const start = async () => {
     const home = homePort()
     const c = await world({
-      policy: { allowCloud: true },
+      online: true,
       home,
       stream: (r, o) => {
         if (r.prompt !== 'Lights?') return rounds(FREE)(r, o)
@@ -393,9 +411,9 @@ describe('what a conversation carries to a model online', () => {
       destinationId: string,
       answer: 'allow' | 'not-this-time' | 'ask-again',
       caller = ALICE,
-    ) => c.w.provider.answerHomeConsent({ destinationId, answer, caller })
+    ) => c.w.provider.answerHomeConsent({ destinations: yes(destinationId), answer, caller })
     const online = (destinationId: string, turns: ReturnType<typeof talk>) =>
-      send(c, ask({ turns, acceptedReach: 'hub-cloud', acceptedDestinationId: destinationId }))
+      send(c, ask({ turns, acceptedReach: 'hub-cloud', accepted: yes(destinationId) }))
     return { c, home, goOnline, says, online }
   }
   const sentOf = (c: ChatWorld) => JSON.stringify(c.w.streams.at(-1))
@@ -407,9 +425,8 @@ describe('what a conversation carries to a model online', () => {
     const to = await goOnline()
     const turns = talk('Lights?', SECRET, 'And Rome?')
     expect((await online(to, turns)).at(-1)).toMatchObject({
-      failure: 'home-consent-needed',
-      destinationId: to,
-      provider: OPENAI_LIKE,
+      ...ASKS_FOR_HOME,
+      destinations: [{ destinationId: to, provider: OPENAI_LIKE }],
     })
     expect(c.w.streams).toHaveLength(asked)
     await says(to, 'allow')
@@ -430,7 +447,7 @@ describe('what a conversation carries to a model online', () => {
       { role: 'user', text: 'Lights?\n\nRome?' },
       { role: 'assistant', text: FREE },
     ])
-    expect((await online(to, turns)).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await online(to, turns)).at(-1)).toMatchObject(ASKS_FOR_HOME)
   })
 
   it('asks again for another service, whatever was said for the first', async () => {
@@ -443,7 +460,7 @@ describe('what a conversation carries to a model online', () => {
     const asked = c.w.streams.length
     const second = await goOnline({ baseUrl: 'https://other.example/v1' })
     expect(second).not.toBe(first)
-    expect((await online(second, turns)).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await online(second, turns)).at(-1)).toMatchObject(ASKS_FOR_HOME)
     expect(c.w.streams).toHaveLength(asked)
   })
 
@@ -453,9 +470,7 @@ describe('what a conversation carries to a model online', () => {
     expect(textOf(await send(c, ask({ turns: talk('Lights?', SECRET, 'Again') })))).toBe(FREE)
     const to = await goOnline()
     // The same words said without the home would be known: these were not.
-    expect((await online(to, talk('Again', FREE, 'Rome?'))).at(-1)).toMatchObject({
-      failure: 'home-consent-needed',
-    })
+    expect((await online(to, talk('Again', FREE, 'Rome?'))).at(-1)).toMatchObject(ASKS_FOR_HOME)
   })
 
   it('asks nothing for a conversation that never read the home', async () => {
@@ -470,12 +485,12 @@ describe('what a conversation carries to a model online', () => {
       ask({
         turns: talk('Rome?', FREE, 'And Milan?'),
         acceptedReach: 'hub-cloud',
-        acceptedDestinationId: to,
+        accepted: yes(to),
       }),
       withTicket('bob'),
       BOB,
     )
-    expect(bobs.at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect(bobs.at(-1)).toMatchObject(ASKS_FOR_HOME)
   })
 
   it('knows an answer that was stopped by what the app holds of it', () => {
@@ -502,11 +517,12 @@ describe('what a conversation carries to a model online', () => {
     const result = await restarted.runner.chat({
       caller: ALICE,
       ticket: TICKET,
+      pictures: new Map(),
       request: ChatRequestSchema.parse(
         ask({
           turns: talk('Rome?', FREE, 'And Milan?'),
           acceptedReach: 'hub-cloud',
-          acceptedDestinationId: to,
+          accepted: yes(to),
         }),
       ),
       sink: {
@@ -516,7 +532,7 @@ describe('what a conversation carries to a model online', () => {
       },
       signal: new AbortController().signal,
     })
-    expect(result.status).toBe('home-consent-needed')
+    expect(result).toMatchObject({ status: 'consent-needed', for: 'home' })
     expect(lines).toEqual([])
   })
 
@@ -528,14 +544,14 @@ describe('what a conversation carries to a model online', () => {
     })
     const c = await world({
       profile: CLOUD_PROFILE,
-      policy: { allowCloud: true },
+      online: true,
       home,
       stream: rounds([wants('home_devices')], 'Never said.'),
     })
     const consent = () => c.w.provider.getHomeConsent({ caller: ALICE })
     const to = (await consent())?.destination.destinationId ?? ''
     const say = (answer: 'allow' | 'ask-again') =>
-      c.w.provider.answerHomeConsent({ destinationId: to, answer, caller: ALICE })
+      c.w.provider.answerHomeConsent({ destinations: yes(to), answer, caller: ALICE })
     expect(await consent()).toMatchObject({
       allowed: false,
       destination: { provider: OPENAI_LIKE },
@@ -543,8 +559,8 @@ describe('what a conversation carries to a model online', () => {
     await say('allow')
     expect(await consent()).toMatchObject({ allowed: true })
     back.by = () => say('ask-again')
-    const lines = await send(c, ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: to }))
-    expect(lines.at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    const lines = await send(c, ask({ acceptedReach: 'hub-cloud', accepted: yes(to) }))
+    expect(lines.at(-1)).toMatchObject(ASKS_FOR_HOME)
     expect(c.w.streams).toHaveLength(1)
     expect(await consent()).toMatchObject({ allowed: false })
   })
@@ -561,8 +577,9 @@ describe('what a conversation carries to a model online', () => {
       await c.w.putProfile({ ...LOCAL_PROFILE, model: 'big:cloud' })
       await allowCloudNow(c)
     }
-    const lines = await send(c, ask({ acceptedReach: 'hub-cloud' }))
-    expect(lines.at(-1)).toMatchObject({ failure: 'home-consent-needed', reach: 'hub-cloud' })
+    const to = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination.destinationId
+    const lines = await send(c, ask({ acceptedReach: 'hub-cloud', accepted: yes(to ?? '') }))
+    expect(lines.at(-1)).toMatchObject({ ...ASKS_FOR_HOME, reach: 'hub-cloud' })
     expect(c.w.streams).toHaveLength(1)
   })
 })
@@ -571,15 +588,15 @@ describe('who may ask about it', () => {
   it('only a person who signed in: not a token, a share link or a device', async () => {
     const c = await world({
       profile: CLOUD_PROFILE,
-      policy: { allowCloud: true },
+      online: true,
       home: homePort(),
       stream: rounds('Hi.'),
     })
     const root: CapCaller = { userId: 'alice', isAdmin: true, interactive: true }
     const to = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination
-    await send(c, ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: to?.destinationId }))
+    await send(c, ask({ acceptedReach: 'hub-cloud', accepted: yes(to?.destinationId ?? '') }))
     const say = (caller: CapCaller, answer: 'allow' | 'ask-again') =>
-      c.w.provider.answerHomeConsent({ destinationId: to?.destinationId ?? '', answer, caller })
+      c.w.provider.answerHomeConsent({ destinations: yes(to?.destinationId ?? ''), answer, caller })
     const others: readonly CapCaller[] = [
       { userId: 'alice', isAdmin: true },
       { userId: 'alice', isAdmin: false },
@@ -629,6 +646,8 @@ describe('the bounds of the whole answer', () => {
 
   it('looks at the tokens of the day before each call of the model', async () => {
     const c = await world({
+      profile: CLOUD_PROFILE,
+      online: true,
       home: homePort(),
       policy: { dailyTokensPerPerson: 1_000 },
       stream: () => ({
@@ -639,7 +658,10 @@ describe('the bounds of the whole answer', () => {
         })(),
       }),
     })
-    expect((await send(c)).at(-1)).toMatchObject({
+    const at = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination.destinationId
+    const accepted = yes(at ?? '')
+    await c.w.provider.answerHomeConsent({ destinations: accepted, answer: 'allow', caller: ALICE })
+    expect((await send(c, ask({ acceptedReach: 'hub-cloud', accepted }))).at(-1)).toMatchObject({
       type: 'error',
       failure: 'limit-reached',
       limit: 'tokens-per-day',
@@ -768,14 +790,14 @@ describe('a service that turns away a request with functions', () => {
 describe('an app that cannot ask for the yes', () => {
   const FREE = 'Rome was founded long ago.'
   const online = async (stream: StreamScript, home = homePort()) => {
-    const c = await world({ profile: CLOUD_PROFILE, policy: { allowCloud: true }, home, stream })
+    const c = await world({ profile: CLOUD_PROFILE, online: true, home, stream })
     const to = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination
     const destinationId = to?.destinationId ?? ''
     const request = (...texts: readonly string[]) =>
       ask({
         turns: talk(...texts),
         acceptedReach: 'hub-cloud',
-        acceptedDestinationId: destinationId,
+        accepted: yes(destinationId),
       })
     return { c, home, request, destinationId }
   }
@@ -790,9 +812,7 @@ describe('an app that cannot ask for the yes', () => {
     expect(c.w.streams.map((s) => s.functions)).toEqual([undefined])
     expect(home.asked).toEqual([])
     // The same question of the app of today is asked for the yes.
-    expect((await send(c, request('Lights?'))).at(-1)).toMatchObject({
-      failure: 'home-consent-needed',
-    })
+    expect((await send(c, request('Lights?'))).at(-1)).toMatchObject(ASKS_FOR_HOME)
   })
 
   it('sends an earlier answer the hub made without the home, and leaves out one it does not know', async () => {
@@ -825,7 +845,7 @@ describe('an app that cannot ask for the yes', () => {
       }),
     )
     const say = (answer: 'allow' | 'ask-again') =>
-      c.w.provider.answerHomeConsent({ destinationId, answer, caller: ALICE })
+      c.w.provider.answerHomeConsent({ destinations: yes(destinationId), answer, caller: ALICE })
     await say('allow')
     back.by = () => say('ask-again')
     const lines = await sendOld(c, request('Hm?', 'The bathroom light is on.', 'Lights?'))
@@ -838,15 +858,16 @@ describe('an app that cannot ask for the yes', () => {
 
 describe('the yes is read again', () => {
   const allowed = async (over: Partial<AssistWorldOptions>) => {
-    const c = await world({ profile: CLOUD_PROFILE, policy: { allowCloud: true }, ...over })
-    const to = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination.destinationId
+    const c = await world({ profile: CLOUD_PROFILE, online: true, ...over })
+    const read = await c.w.provider.getHomeConsent({ caller: ALICE })
+    const to = read?.destination.destinationId ?? ''
     const say = (answer: 'allow' | 'ask-again') =>
-      c.w.provider.answerHomeConsent({ destinationId: to ?? '', answer, caller: ALICE })
+      c.w.provider.answerHomeConsent({ destinations: yes(to), answer, caller: ALICE })
     await say('allow')
     const request = ask({
       turns: talk('Lights?', 'The bathroom light is on.', 'And now?'),
       acceptedReach: 'hub-cloud',
-      acceptedDestinationId: to,
+      accepted: yes(to),
     })
     return { c, say, request }
   }
@@ -865,7 +886,7 @@ describe('the yes is read again', () => {
       stream: rounds('Never said.'),
     })
     back.by = () => say('ask-again')
-    expect((await send(c, request)).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await send(c, request)).at(-1)).toMatchObject(ASKS_FOR_HOME)
     expect(c.w.streams).toEqual([])
   })
 
@@ -879,7 +900,7 @@ describe('the yes is read again', () => {
       },
     })
     back.by = () => say('ask-again')
-    expect((await send(c, request)).at(-1)).toMatchObject({ failure: 'home-consent-needed' })
+    expect((await send(c, request)).at(-1)).toMatchObject(ASKS_FOR_HOME)
     expect(c.w.streams).toHaveLength(1)
   })
 })
@@ -893,7 +914,16 @@ describe('the list of the functions', () => {
         logger: quietLogger,
         now: () => 0,
       })
-      const opened = functions.open(TICKET, 'alice', new AbortController().signal, () => undefined)
+      const opened = functions.open(
+        TICKET,
+        'alice',
+        new AbortController().signal,
+        () => undefined,
+        {
+          questions: true,
+          changes: true,
+        },
+      )
       await vi.advanceTimersByTimeAsync(HOME_LIST_TIMEOUT_MS)
       await expect(opened).resolves.toEqual({ kind: 'none' })
     } finally {

@@ -4,44 +4,58 @@
  * Every method reads its input field by field and never spreads it: a field the contract does
  * not name cannot travel from a caller to the model, a record or a log line through here.
  */
-import { type AiAssistAvailability, type CapCaller, type IAiAssistProvider } from '@dominevo/types'
+import type {
+  AiAssistAvailability,
+  AiAssistPolicy,
+  AiAssistPolicyWrite,
+  CapCaller,
+  IAiAssistProvider,
+} from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
-import { chatOfferOf, streamsFromHub } from './chat-offer.js'
-import { bindCloudConsent, fingerprintSaltOf } from './cloud-consent.js'
+import { chatOfferOf } from './chat-offer.js'
+import { type ChoicesStore, choicesFor, isChoiceAbility, NO_CHOICES } from './choices-store.js'
+import { type BoundPolicy, bindOnlineConsents, fingerprintSaltOf } from './cloud-consent.js'
 import { isPersonHere, mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
-import { resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
+import { chatModelsOf, resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
 
 export interface AssistProviderDeps extends ServedDeps {
   readonly runner: AssistRunner
   readonly usage: PeopleUsageReader
-  /** Whether any profile in use on this hub sees pictures. Throws when that cannot be read. */
-  readonly seesPictures: () => Promise<boolean>
+  readonly choices: ChoicesStore
+}
+
+/** The policy, field by field, as an administrator sent it. */
+function policyFrom(sent: AiAssistPolicyWrite): AiAssistPolicy {
+  return {
+    automatic: sent.automatic,
+    features: sent.features,
+    runsPerMinute: sent.runsPerMinute,
+    concurrentPerPerson: sent.concurrentPerPerson,
+    dailyTokensPerPerson: sent.dailyTokensPerPerson,
+    maxInputChars: sent.maxInputChars,
+    maxOutputChars: sent.maxOutputChars,
+    maxBatch: sent.maxBatch,
+  }
 }
 
 export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvider {
   const getAvailability = async (caller: CapCaller): Promise<AiAssistAvailability> => {
     if (!mayUse(caller)) return { state: 'unavailable', reason: 'hub-not-permitted' }
     try {
-      const served = await resolveServed(deps)
-      if (!served.ok) return { state: 'unavailable', reason: 'hub-not-configured' }
-      const chat =
-        served.chatDestination !== null && streamsFromHub(served.profile)
-          ? chatOfferOf({
-              destination: served.chatDestination,
-              maxInputChars: served.limits.maxInputChars,
-              maxOutputChars: served.limits.maxOutputChars,
-              seesPictures: await deps.seesPictures(),
-            })
-          : null
+      const { models, policy } = await resolveServed(deps)
+      const [first] = models
+      if (first === undefined) return { state: 'unavailable', reason: 'hub-not-configured' }
+      const chat = chatModelsOf(models)
       return {
         state: 'available',
-        reach: served.reach,
-        limits: served.limits,
+        // The first of the list is who answers while nothing rests; a run asks before it goes further.
+        reach: first.reach,
+        limits: first.limits,
         // The hub checks the answer and asks once more; it cannot prove an endpoint constrains it.
         capabilities: { structured: 'validated', incremental: false, offline: false },
-        languages: served.languages === null ? null : [...served.languages],
-        ...(chat !== null ? { chat } : {}),
+        languages: first.languages === null ? null : [...first.languages],
+        ...(chat.length > 0 ? { chat: chatOfferOf({ models: chat, policy }) } : {}),
       }
     } catch (err) {
       // A read that failed is not "not configured" (D315): the app keeps what it knew and asks again.
@@ -52,6 +66,10 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     }
   }
 
+  /** The ids this person may pick now. The hub offers everybody the same list. */
+  const offeredIds = async (): Promise<ReadonlySet<string>> =>
+    new Set(chatModelsOf((await resolveServed(deps)).models).map(({ id }) => id))
+
   return {
     getAvailability: ({ caller }) => getAvailability(caller),
     generate: (input) => deps.runner.generate(input),
@@ -59,36 +77,49 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     cancel: ({ requestId, caller }) => deps.runner.cancel({ requestId, caller }),
     getChatLooks: async ({ question, caller }) =>
       isPersonHere(caller) ? deps.runner.looks.read(caller.userId, question) : null,
-    getHomeConsent: ({ caller }) => deps.runner.homeConsent(caller),
-    answerHomeConsent: async ({ destinationId, answer, caller }) =>
-      deps.runner.answerHomeConsent({ destinationId, answer, caller }),
+    getHomeConsent: ({ destinationId, caller }) => deps.runner.homeConsent(caller, destinationId),
+    answerHomeConsent: ({ destinations, answer, caller }) =>
+      deps.runner.answerHomeConsent({ destinations, answer, caller }),
+    getChoices: async ({ caller }) => {
+      if (!isPersonHere(caller)) return choicesFor(NO_CHOICES, new Set())
+      return choicesFor(await deps.choices.read(caller.userId), await offeredIds())
+    },
+    setChoice: async ({ ability, choice, caller }) => {
+      const refused = { status: 'refused', reason: 'model-not-available' } as const
+      if (!isPersonHere(caller) || !isChoiceAbility(ability)) return refused
+      // Only a conversation has models to pick from.
+      if (choice !== 'auto' && (ability !== 'chat' || !(await offeredIds()).has(choice))) {
+        return refused
+      }
+      await deps.choices.setChoice(caller.userId, ability, choice)
+      return { status: 'saved' }
+    },
+    setOwnFirst: async ({ ownFirst, caller }) => {
+      if (isPersonHere(caller)) await deps.choices.setOwnFirst(caller.userId, ownFirst)
+    },
     getPolicy: () => resolvePolicyView(deps),
-    setPolicy: async (policy) => {
-      // The switch is stored as a permission for the destination the administrator was shown,
-      // while everything its fingerprint covers is still the same, or the save is refused whole.
+    setPolicy: async (sent) => {
+      // An online model is stored with the destination the administrator was shown, while everything
+      // its fingerprint covers is still the same, or the save is refused whole.
       const salt = await fingerprintSaltOf(deps.policy)
-      let refused = false
-      // One turn of the store: the profile is read and the row written with nothing in between.
-      await deps.policy.update(async () => {
-        const bound = await bindCloudConsent(
-          {
-            profileId: policy.profileId,
-            allowCloud: policy.allowCloud,
-            runsPerMinute: policy.runsPerMinute,
-            concurrentPerPerson: policy.concurrentPerPerson,
-            dailyTokensPerPerson: policy.dailyTokensPerPerson,
-            maxInputChars: policy.maxInputChars,
-            maxOutputChars: policy.maxOutputChars,
-            maxBatch: policy.maxBatch,
-          },
-          policy.cloudDestination === null ? null : policy.cloudDestination.fingerprint,
+      const refusals: Extract<BoundPolicy, { ok: false }>[] = []
+      // One turn of the store: the profiles are read and the row written with nothing in between.
+      await deps.policy.update(async (current) => {
+        const bound = await bindOnlineConsents(
+          policyFrom(sent),
+          sent.onlineDestinations,
+          current,
           deps.profiles,
           salt,
         )
-        refused = !bound.ok
-        return bound.ok ? bound.stored : null
+        if (bound.ok) return bound.stored
+        refusals.push(bound)
+        return null
       })
-      return refused ? { status: 'refused', reason: 'destination-changed' } : { status: 'saved' }
+      const [refused] = refusals
+      return refused === undefined
+        ? { status: 'saved' }
+        : { status: 'refused', reason: refused.reason, models: refused.models }
     },
     getPeopleUsage: (window) =>
       deps.usage.rollupPeople({

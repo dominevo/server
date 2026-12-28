@@ -14,13 +14,13 @@ import { describe, expect, it } from 'vitest'
 import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
 import { ProfileStore } from '../profile-store.js'
+import { buildLlmProvider } from '../provider.js'
 import { ProviderKeyStorageUnavailableError } from '../provider-store.js'
 import { aiRecordKinds } from '../record-kinds.js'
-import { buildLlmProvider } from '../provider.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
-import { makeAiRecords, type FakeRecords } from './support/fake-records.js'
-import { makeProfile } from './support/profile.js'
+import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
+import { makeProfile, TEXT_ONLY } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
 
@@ -138,7 +138,7 @@ describe('adopted rows (the adoption wrote the marker, the operator imported the
         name: 'legacy',
         addonId: 'ai',
         model: 'm',
-        supportsVision: false,
+        abilities: TEXT_ONLY,
         providerId: 'prov-legacy',
       },
     })

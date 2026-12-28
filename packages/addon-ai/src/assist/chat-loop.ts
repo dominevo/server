@@ -7,7 +7,7 @@
  * was read in the home must not reach a destination that changed, or was withdrawn, meanwhile. It
  * also counts what the answer has used of the person's day. One bound of time holds all of it.
  */
-import type { AiAssistChatDestination, AiAssistChatLook, LlmProfile } from '@dominevo/types'
+import type { AiAssistChatLook, AiAssistConsentNeeded, LlmProfile } from '@dominevo/types'
 import type { LlmFunctionStep } from '../client/llm-client.js'
 import {
   CHAT_TOTAL_MS,
@@ -19,6 +19,7 @@ import { AnswerText, type ChatCall, type ChatCallOutcome, runChatCall } from './
 import {
   HOME_MAX_CALLS,
   HOME_MAX_ROUNDS,
+  type HomeAccess,
   type HomeCallRan,
   type HomeFunctions,
   type HomeSession,
@@ -30,7 +31,7 @@ export type HomeAnswerFor =
   | { readonly kind: 'allowed' }
   /** They said no for this question: the model is offered nothing. */
   | { readonly kind: 'declined' }
-  | { readonly kind: 'ask'; readonly destination: AiAssistChatDestination }
+  | { readonly kind: 'ask'; readonly failure: AiAssistConsentNeeded }
 
 export interface StillSent {
   readonly profile: LlmProfile
@@ -42,7 +43,9 @@ export interface ChatLoop extends Omit<ChatCall, 'home' | 'answer' | 'spent' | '
   readonly spent: ChatCall['spent']
   /** One model call begins: the runner counts them. */
   readonly calling: () => void
+  /** `null` = there are none, or this model may do nothing in the home. */
   readonly functions: HomeFunctions | null
+  readonly access: HomeAccess
   /** Who asks, for the hub; `null` = it made no ticket. */
   readonly ticket: string | null
   readonly userId: string
@@ -130,7 +133,7 @@ async function runWithin(loop: BoundLoop): Promise<ChatLoopOutcome> {
     if (outcome.status !== 'asked') return outcome
     usage = sumOf(usage, outcome.usage)
     if (loop.home.kind === 'ask' && outcome.calls.some((call) => opened.readsHome(call.name))) {
-      return { status: 'home-consent-needed', ...loop.home.destination }
+      return loop.home.failure
     }
     const results: { call: (typeof outcome.calls)[number]; text: string }[] = []
     for (const call of outcome.calls) {
@@ -205,7 +208,7 @@ async function openHome(
   const { functions, ticket } = loop
   if (functions === null || ticket === null || loop.home.kind === 'declined') return 'not-asked'
   if (functions.isWithout(modelKey(loop.profile))) return 'not-asked'
-  const opened = await functions.open(ticket, loop.userId, ending, loop.ran)
+  const opened = await functions.open(ticket, loop.userId, ending, loop.ran, loop.access)
   if (opened.kind === 'gone') return 'gone'
   return opened.kind === 'open' ? opened.session : null
 }

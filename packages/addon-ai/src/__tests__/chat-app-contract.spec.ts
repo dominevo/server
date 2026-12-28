@@ -71,9 +71,12 @@ async function appOn(options: AssistWorldOptions = {}, allow = false): Promise<A
         readLooks(
           await world.w.provider.getChatLooks({ question: chatQuestionKey(text), caller: ALICE }),
         ),
-      answer: async (destinationId, yes) => {
+      answer: async (destinations, yes) => {
         await world.w.provider.answerHomeConsent({
-          destinationId,
+          destinations: destinations.map(({ destinationId, usesYourData }) => ({
+            destinationId,
+            usesYourData,
+          })),
           answer: yes ? 'allow' : 'not-this-time',
           caller: ALICE,
         })
@@ -146,7 +149,7 @@ describe('the home', () => {
     const app = await appOn(
       {
         profile: CLOUD_PROFILE,
-        policy: { allowCloud: true },
+        online: true,
         home,
         stream: (request, opts) =>
           request.functions === undefined
@@ -224,7 +227,7 @@ describe('a conversation', () => {
   })
 
   it('an online model is asked only after the person agreed to it, by its name', async () => {
-    const app = await appOn({ profile: CLOUD_PROFILE, policy: { allowCloud: true } })
+    const app = await appOn({ profile: CLOUD_PROFILE, online: true })
     app.say('Hi')
     await app.ended()
     expect(app.end()).toMatchObject({ kind: 'done', reach: 'hub-cloud' })
@@ -259,7 +262,8 @@ describe('a limit', () => {
   const DAY = 1000
   const stream = says(['Hello'], { inputTokens: DAY, outputTokens: 1, truncated: false })
   const reach = async (policy: AssistWorldOptions['policy']): Promise<App> => {
-    const app = await appOn({ policy, stream })
+    const app = await appOn({ profile: CLOUD_PROFILE, online: true, policy, stream })
+    await app.kit.requestConsent()
     app.say('Hi')
     await app.ended()
     app.say('Again')

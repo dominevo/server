@@ -18,10 +18,11 @@ import { buildLlmProvider } from '../provider.js'
 import { ProviderStore } from '../provider-store.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { REDACTED_MARKER } from '../secrets.js'
-import { runTestChatStream } from '../test-chat/run-stream.js'
 import { type TestChatEvent, TestChatRequestSchema } from '../test-chat/contract.js'
+import { runTestChatStream } from '../test-chat/run-stream.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
+import { TEXT_ONLY } from './support/profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
 
 const TOKEN = 'fake-gateway-token-0001'
@@ -118,7 +119,7 @@ async function saveProfileOn(s: Setup): Promise<void> {
     name: 'P',
     addonId: 'ai',
     model: 'm',
-    supportsVision: false,
+    abilities: TEXT_ONLY,
     providerId: ID,
   })
   const { apiKey: _slot, enabled: _on, ...rest } = body
@@ -171,7 +172,7 @@ describe('no answer carries a header value', () => {
       name: 'P',
       addonId: 'ai',
       model: 'm',
-      supportsVision: false,
+      abilities: TEXT_ONLY,
       providerId: ID,
     })
     const { apiKey: _slot, enabled: _on, ...rest } = body

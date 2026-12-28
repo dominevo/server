@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiAddon } from '../addon.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { makeTestLogger } from './support/logger.js'
+import { TEXT_ONLY } from './support/profile.js'
 
 /** Only the members this boot reads are there; checked at run time, so no cast is needed. */
 function isAddonContext(value: object): value is AddonContext {
@@ -108,7 +109,7 @@ async function withDefault(): Promise<FakeRecords> {
   })
   world.seed('llm-profiles', {
     id: 'p',
-    data: { name: 'Desk', addonId: 'ai', model: 'm', supportsVision: false, providerId: 'prov' },
+    data: { name: 'Desk', addonId: 'ai', model: 'm', abilities: TEXT_ONLY, providerId: 'prov' },
   })
   world.seed('llm-defaults', {
     id: 'purpose:text',

@@ -7,6 +7,9 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
   AI_ASSIST_FEATURE,
+  type AiAssistAvailability,
+  type AiAssistCandidate,
+  type AiAssistDestinationMark,
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
@@ -15,6 +18,7 @@ import {
 import { createChatPlaneHandler } from '../../assist/chat-plane.js'
 import type { StreamChunk } from '../../stream/model-stream.js'
 import {
+  ALICE,
   type AssistWorld,
   type AssistWorldOptions,
   makeAssistWorld,
@@ -32,7 +36,9 @@ export interface ChatRequestBody {
   readonly languages: readonly string[]
   readonly maxOutputChars?: number
   readonly acceptedReach: string
-  readonly acceptedDestinationId?: string
+  readonly model?: string
+  readonly accepted?: readonly AiAssistDestinationMark[]
+  readonly acceptedImages?: readonly AiAssistDestinationMark[]
 }
 
 export interface ChatPost {
@@ -88,6 +94,26 @@ export function chatBody(
   }
   parts.push(Buffer.from(`--${boundary}--\r\n`))
   return { contentType: `multipart/form-data; boundary=${boundary}`, bytes: Buffer.concat(parts) }
+}
+
+/** The pair a person's yes is kept as. */
+export function markOf(candidate: AiAssistCandidate): AiAssistDestinationMark {
+  return { destinationId: candidate.destinationId, usesYourData: candidate.usesYourData }
+}
+
+/** One destination a person said yes to, which does not use what it is sent. */
+export const yes = (destinationId: string): AiAssistDestinationMark[] => [
+  { destinationId, usesYourData: false },
+]
+
+/** Where a conversation would go, in order. */
+export function textOf(availability: AiAssistAvailability): readonly AiAssistCandidate[] {
+  return availability.state === 'available' ? (availability.chat?.text ?? []) : []
+}
+
+/** A yes for everything a conversation may go to now. */
+export async function yesTo({ w }: Pick<ChatWorld, 'w'>): Promise<AiAssistDestinationMark[]> {
+  return textOf(await w.provider.getAvailability({ caller: ALICE })).map(markOf)
 }
 
 export async function makeChatWorld(

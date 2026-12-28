@@ -20,6 +20,7 @@ import type {
   RecordKindHandle,
   RecordsAccess,
 } from '@dominevo/types'
+import { abilityIsOn } from '@dominevo/types'
 import { type AppleNodeView, withAppleVision } from './apple-profile.js'
 import { type DefaultsStore, selectorKey } from './defaults-store.js'
 import { appleNodeIdOf } from './kinds/provider-config.js'
@@ -83,7 +84,8 @@ function problemOf(
   if (profile === undefined) return 'not-served'
   if (!profile.enabled) return 'disabled'
   if (profile.model.trim() === '') return 'no-model'
-  if ('purpose' in selector && selector.purpose === 'vision' && !profile.supportsVision) {
+  const sees = abilityIsOn(profile.abilities, 'pictures')
+  if ('purpose' in selector && selector.purpose === 'vision' && !sees) {
     return facts.visionUnknown.has(profileId) ? null : 'no-vision'
   }
   return null

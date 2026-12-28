@@ -9,10 +9,12 @@ import { chatQuestionKey } from '../assist/question-key.js'
 import {
   type ChangeResult,
   type HomeConsent,
+  type HomeDestination,
   type HomeLooks,
   readChangeResult,
   readConsent,
   readLooks,
+  readOffered,
 } from './home-looks.js'
 
 const CAP = 'aiAssist'
@@ -24,13 +26,13 @@ export interface HomeReader {
   /** The newest answer to this question; `null` when the hub knows none, or was not heard. */
   readonly looks: (question: string) => Promise<HomeLooks | null>
   /** Yes, or not for this question. `false`: the hub did not hear it. */
-  readonly answer: (destinationId: string, allow: boolean) => Promise<boolean>
+  readonly answer: (destinations: readonly HomeDestination[], allow: boolean) => Promise<boolean>
   /** The person's yes or no to one proposed change. `null`: the hub was not heard, and it may have been made. */
   readonly change: (token: string, confirm: boolean) => Promise<ChangeResult | null>
   /** Who answers online now; `null` when nothing does, or the hub was not heard. */
   readonly consent: () => Promise<HomeConsent | null>
-  /** The yes is taken back: the next question that needs it asks. `false`: the hub did not hear it. */
-  readonly takeBack: (destinationId: string) => Promise<boolean>
+  /** Every yes is taken back: the next question that needs one asks. `false`: the hub did not hear it. */
+  readonly takeBack: () => Promise<boolean>
 }
 
 type Word = 'allow' | 'not-this-time' | 'ask-again'
@@ -38,9 +40,13 @@ type Word = 'allow' | 'not-this-time' | 'ask-again'
 export function useHomeReader(): HomeReader {
   const hub = useCapClient()
   return useMemo(() => {
-    const say = async (destinationId: string, answer: Word): Promise<boolean> => {
+    const say = async (services: readonly HomeDestination[], answer: Word): Promise<boolean> => {
       try {
-        await hub.mutate(CAP, 'answerHomeConsent', { destinationId, answer })
+        const destinations = services.map(({ destinationId, usesYourData }) => ({
+          destinationId,
+          usesYourData,
+        }))
+        await hub.mutate(CAP, 'answerHomeConsent', { destinations, answer })
         return true
       } catch {
         return false
@@ -72,8 +78,18 @@ export function useHomeReader(): HomeReader {
           return null
         }
       },
-      answer: (destinationId, allow) => say(destinationId, allow ? 'allow' : 'not-this-time'),
-      takeBack: (destinationId) => say(destinationId, 'ask-again'),
+      answer: (services, allow) => say(services, allow ? 'allow' : 'not-this-time'),
+      takeBack: async () => {
+        try {
+          // One yes covered every service the chat may go to, so all of them are taken back.
+          const offered = readOffered(
+            await hub.query(CAP, 'getAvailability', {}, { deadlineMs: DEADLINE_MS }),
+          )
+          return offered !== null && (await say(offered, 'ask-again'))
+        } catch {
+          return false
+        }
+      },
     }
   }, [hub])
 }

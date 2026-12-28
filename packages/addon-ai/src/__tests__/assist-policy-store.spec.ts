@@ -16,7 +16,7 @@ async function makeStore(changeTimeoutMs?: number): Promise<AssistPolicyStore> {
 
 const BASE: StoredAssistPolicy = {
   ...AI_ASSIST_POLICY_DEFAULTS,
-  cloudConsent: null,
+  onlineConsents: {},
   fingerprintSalt: null,
 }
 

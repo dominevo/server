@@ -5,6 +5,7 @@
  */
 import type {
   AiAssistPeopleUsageRow,
+  AiAssistReach,
   LlmErrorCode,
   LlmGenerateErr,
   LlmProfileKind,
@@ -28,6 +29,8 @@ export interface UsageRowInput {
   readonly userId?: string
   readonly appId?: string
   readonly verb?: 'generate' | 'translate' | 'chat'
+  /** Where it went (`ai-assist`). */
+  readonly reach?: AiAssistReach
   /** The functions of the home a chat used: which, and how each ended. */
   readonly functions?: UsageBody['functions']
 }
@@ -41,7 +44,7 @@ export interface PeopleUsageWindow {
 export interface PeopleUsageReader {
   /** Per day, person and app. Rows that name no person are not people's runs. */
   rollupPeople(window: PeopleUsageWindow): Promise<AiAssistPeopleUsageRow[]>
-  /** Tokens (in + out) each person used on rows at or after `since`. Throws when the read fails. */
+  /** Tokens (in + out) each person used ONLINE on rows at or after `since`. Throws when the read fails. */
   tokensByPerson(since: number): Promise<ReadonlyMap<string, number>>
 }
 

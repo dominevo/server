@@ -1,7 +1,7 @@
 import type { LlmProfile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { mergeProfileSecrets, REDACTED_MARKER, redactKey } from '../secrets.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, SEES } from './support/profile.js'
 
 const BASE: LlmProfile = makeProfile({
   id: 'a',
@@ -9,7 +9,7 @@ const BASE: LlmProfile = makeProfile({
   kind: 'openai',
   model: 'gpt-4o-mini',
   baseUrl: undefined,
-  supportsVision: true,
+  abilities: SEES,
 })
 
 /** BASE with its one secret field (`providerConfig.apiKey`) set. */

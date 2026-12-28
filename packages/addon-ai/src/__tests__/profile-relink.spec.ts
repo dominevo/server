@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { ProfileStore } from '../profile-store.js'
 import { type FakeRecords, makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
+import { TEXT_ONLY } from './support/profile.js'
 
 const CONFIG = { baseUrl: 'http://llm.lan:1234/v1' }
 
@@ -21,7 +22,7 @@ async function world(legacy: Record<string, unknown> = {}) {
       addonId: 'ai',
       kind: 'openai-compatible',
       model: 'm',
-      supportsVision: false,
+      abilities: TEXT_ONLY,
       timeoutMs: 60_000,
       providerConfig: CONFIG,
       ...legacy,

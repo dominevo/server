@@ -6,8 +6,15 @@
 import type { IncomingMessage } from 'node:http'
 import { type ChatRequest, ChatRequestSchema } from './chat-contract.js'
 
+/** The bytes of each picture, by the name its turn gives it. */
+export type ChatPictures = ReadonlyMap<string, Uint8Array<ArrayBuffer>>
+
 export type ChatBody =
-  | { readonly kind: 'ok'; readonly request: ChatRequest }
+  | {
+      readonly kind: 'ok'
+      readonly request: ChatRequest
+      readonly pictures: ChatPictures
+    }
   | { readonly kind: 'too-big' }
   /** `why`: codes and field names of the contract, never a value. */
   | { readonly kind: 'invalid'; readonly why: string }
@@ -69,5 +76,13 @@ export async function readChatBody(req: IncomingMessage, maxBytes: number): Prom
   if (!oneEach || sent.length !== named.length || !sent.every((name) => wanted.has(name))) {
     return { kind: 'invalid', why: 'pictures-and-names' }
   }
-  return { kind: 'ok', request: parsed.data }
+  const pictures = new Map<string, Uint8Array<ArrayBuffer>>()
+  for (const name of named) {
+    const picture = form.get(name)
+    if (picture === null || typeof picture === 'string') {
+      return { kind: 'invalid', why: 'picture-part' }
+    }
+    pictures.set(name, new Uint8Array(await picture.arrayBuffer()))
+  }
+  return { kind: 'ok', request: parsed.data, pictures }
 }

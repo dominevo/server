@@ -60,7 +60,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
       now: () => Date.now(),
       home: () => latest.current.home,
       service: () => latest.current.service,
-      askHome: (destination) => latest.current.askHome(destination),
+      askHome: (services) => latest.current.askHome(services),
       wait,
     }),
   )

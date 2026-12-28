@@ -7,18 +7,18 @@ import type {
 import { describe, expect, it, vi } from 'vitest'
 import type { LlmCallRequest, LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
-import { ProfileStore } from '../profile-store.js'
 import { AI_KIND_DESCRIPTORS } from '../kinds/descriptors.js'
+import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider, createLlmProvider, type RuntimeClient } from '../provider.js'
 import { REDACTED_MARKER } from '../secrets.js'
-import { makeAiRecords } from './support/fake-records.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
-import { makeProfile } from './support/profile.js'
+import { makeAiRecords } from './support/fake-records.js'
+import { makeProfile, SEES } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
 
 function profile(id: string, overrides: Record<string, unknown> = {}): LlmProfile {
-  return makeProfile({ id, name: id, supportsVision: true, ...overrides })
+  return makeProfile({ id, name: id, abilities: SEES, ...overrides })
 }
 
 class FakeUsage implements UsageRecorder {

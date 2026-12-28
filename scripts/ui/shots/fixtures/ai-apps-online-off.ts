@@ -11,14 +11,13 @@ export default defineFixtures({
   description: 'System → AI → Profiles with an online model chosen for apps, not allowed yet',
   handlers: {
     ...aiArea.handlers,
-    'aiAssist.getPolicy': appsPolicyView('p-cloud-text', false, {
+    'aiAssist.getPolicy': appsPolicyView('p-cloud-text', {
       reach: 'hub-cloud',
       destination: {
         providerType: 'openai-compatible',
         address: 'https://llm.example.com/v1',
         fingerprint: 'fixture-fingerprint',
       },
-      servedToPeople: false,
       blockedBy: 'cloud-not-allowed',
     }),
   },

@@ -79,7 +79,12 @@ export const UNREAD = look({
     ],
   },
 })
-export const DESTINATION = { reach: 'hub-cloud', destinationId: 'd1', provider: 'OpenAI' }
+export const DESTINATION = {
+  reach: 'hub-cloud',
+  destinationId: 'd1',
+  provider: 'OpenAI',
+  usesYourData: false,
+}
 /** A change the hub proposed: only its own figures, and a token no engine sees. */
 export const change = (over: object = {}): object => ({
   action: 'turn_off',

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ProfileStore, SEED_PROFILE_ID } from '../profile-store.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, TEXT_ONLY } from './support/profile.js'
 import { putProfile } from './support/put-profile.js'
 
 function profile(id: string, overrides: Record<string, unknown> = {}): LlmProfile {
@@ -96,13 +96,13 @@ describe('ProfileStore drops a profile it cannot compose, and says so', () => {
         name: 'orphan',
         addonId: 'ai',
         model: 'm',
-        supportsVision: false,
+        abilities: TEXT_ONLY,
         providerId: 'prov-gone',
       },
     })
     world.seed('llm-profiles', {
       id: 'bare',
-      data: { name: 'bare', addonId: 'ai', model: 'm', supportsVision: false },
+      data: { name: 'bare', addonId: 'ai', model: 'm', abilities: TEXT_ONLY },
     })
     expect(await store.list()).toEqual([])
     expect(await store.list()).toEqual([])

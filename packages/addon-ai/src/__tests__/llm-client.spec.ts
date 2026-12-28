@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { callSettingsFor, createLlmClient, mapLibraryError } from '../client/llm-client.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, SEES } from './support/profile.js'
 
 interface CapturedRequest {
   readonly url: string
@@ -119,7 +119,7 @@ describe('LlmClient request shaping', () => {
     const client = createLlmClient({ fetchImpl })
     await client.generate(
       {
-        profile: makeProfile({ supportsVision: true }),
+        profile: makeProfile({ abilities: SEES }),
         prompt: 'what is this',
         images: [{ bytes: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' }],
         signal: neverAborts(),

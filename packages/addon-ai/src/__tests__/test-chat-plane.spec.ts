@@ -1,16 +1,17 @@
 /**
  * Data-plane chat list/resume + throwaway POST still writes nothing.
  */
+
+import type { OutgoingHttpHeader } from 'node:http'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
-import type { OutgoingHttpHeader } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatStore } from '../test-chat/chat-store.js'
 import { createTestChatPlaneHandler } from '../test-chat/plane.js'
 import type { TestChatStreamDeps } from '../test-chat/run-stream.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { createTestLogger } from './support/logger.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, SEES } from './support/profile.js'
 
 function jwtFor(userId: string): string {
   const payload = Buffer.from(JSON.stringify({ userId })).toString('base64url')
@@ -91,7 +92,7 @@ function streamDeps(): TestChatStreamDeps {
         id: 'p1',
         name: 'Mac LM Studio',
         model: 'm',
-        supportsVision: true,
+        abilities: SEES,
       }),
     openStream: async () => ({
       kind: 'open',

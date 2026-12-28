@@ -2,8 +2,9 @@
  * `POST /addon/ai/chat` over a real socket (planning#1563): what reaches the model, what comes back
  * line by line, what is refused before anything is sent, and that nobody's model keeps running.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+
 import type { AiAssistChat } from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChatRequestSchema } from '../assist/chat-contract.js'
 import { chatPlaneOptions } from '../assist/chat-plane.js'
 import type { StreamChunk } from '../stream/model-stream.js'
@@ -16,6 +17,7 @@ import {
   requestId,
   type StreamScript,
   storedText,
+  verdictOf,
 } from './support/assist-world.js'
 import {
   type ChatRequestBody,
@@ -23,11 +25,14 @@ import {
   deviceHeaders,
   linesOf,
   makeChatWorld,
+  markOf,
   personHeaders,
   says,
   saysThenHangs,
   tokenHeaders,
+  yesTo,
 } from './support/chat-world.js'
+import { SEES } from './support/profile.js'
 
 const open: ChatWorld[] = []
 async function world(
@@ -74,11 +79,32 @@ describe('chat: what is offered', () => {
       maxTurns: 40,
       maxTotalChars: 6000,
       maxOutputChars: 4000,
-      text: {
-        reach: 'hub-local',
-        destinationId: expect.stringMatching(/^[0-9a-f]{32}$/),
-        provider: 'Ollama',
-      },
+      text: [
+        {
+          reach: 'hub-local',
+          destinationId: expect.stringMatching(/^[0-9a-f]{32}$/),
+          provider: 'Ollama',
+          usesYourData: false,
+          owner: 'house',
+          resting: false,
+          restingUntil: null,
+        },
+      ],
+      models: [
+        {
+          id: expect.stringMatching(/^m-[0-9a-f]{30}$/),
+          label: 'test profile',
+          reach: 'hub-local',
+          destinationId: expect.stringMatching(/^[0-9a-f]{32}$/),
+          provider: 'Ollama',
+          usesYourData: false,
+          owner: 'house',
+          images: null,
+          abilities: ['chat'],
+          features: ['home-questions', 'home-changes'],
+          contextTokens: null,
+        },
+      ],
       images: null,
       imagesUnavailable: 'no-vision-model',
       tools: [],
@@ -88,18 +114,26 @@ describe('chat: what is offered', () => {
 
   it('the destination id moves with the server, and is not the one administrators see', async () => {
     const c = await world()
-    const before = (await offerOf(c)).text.destinationId
-    expect((await offerOf(c)).text.destinationId).toBe(before)
-    const { verdict } = await c.w.provider.getPolicy({})
+    const idOf = async () => (await offerOf(c)).text[0]?.destinationId
+    const before = await idOf()
+    expect(await idOf()).toBe(before)
+    const verdict = verdictOf(await c.w.provider.getPolicy({}))
     expect(verdict.destination?.fingerprint).not.toContain(before)
     await c.w.putProfile({ ...LOCAL_PROFILE, baseUrl: 'http://other.lan:11434/v1' })
-    expect((await offerOf(c)).text.destinationId).not.toBe(before)
+    expect(await idOf()).not.toBe(before)
   })
 
-  it('a hub with a model that sees does not say that it has none', async () => {
-    const c = await world({ profile: { ...LOCAL_PROFILE, supportsVision: true } })
+  it('a model that sees pictures is offered for them, with what one request may carry', async () => {
+    const c = await world({ profile: { ...LOCAL_PROFILE, abilities: SEES } })
     const chat = await offerOf(c)
-    expect(chat.images).toBeNull()
+    const limits = {
+      maxPerRun: 4,
+      maxBytes: 2 * 1024 * 1024,
+      maxTotalBytes: 8 * 1024 * 1024,
+      mimeTypes: ['image/jpeg'],
+    }
+    expect(chat.images).toEqual({ ...chat.text[0], ...limits })
+    expect(chat.models?.[0]).toMatchObject({ images: limits, abilities: ['chat', 'pictures'] })
     expect(chat).not.toHaveProperty('imagesUnavailable')
   })
 
@@ -171,6 +205,7 @@ describe('chat: an answer', () => {
         type: 'done',
         truncated: false,
         reach: 'hub-local',
+        model: { id: expect.stringMatching(/^m-/), label: 'test profile' },
         usage: { inputTokens: 30, outputTokens: 12 },
       },
     ])
@@ -267,6 +302,7 @@ describe('chat: an answer', () => {
     const run = c.w.runner.chat({
       caller: ALICE,
       ticket: null,
+      pictures: new Map(),
       request: ChatRequestSchema.parse(ask()),
       signal: leaving.signal,
       sink: {
@@ -402,13 +438,22 @@ describe('chat: refused before anything is sent', () => {
   })
 
   it('an online model needs the consent for THAT destination', async () => {
-    const c = await world({ profile: CLOUD_PROFILE, policy: { allowCloud: true } })
-    const { text } = await offerOf(c)
-    const needed = { type: 'error', failure: 'consent-needed', ...text }
+    const c = await world({ profile: CLOUD_PROFILE, online: true })
+    const [text] = (await offerOf(c)).text
+    if (text === undefined) throw new Error('no destination')
+    const needed = {
+      type: 'error',
+      failure: 'consent-needed',
+      reach: 'hub-cloud',
+      for: 'text',
+      destinations: [{ ...text, isNew: true }],
+    }
     for (const request of [
       ask(),
       ask({ acceptedReach: 'hub-cloud' }),
-      ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: 'somewhere-else' }),
+      ask({ accepted: [{ destinationId: 'somewhere-else', usesYourData: false }] }),
+      // The mark it was agreed to under is another one.
+      ask({ accepted: [{ destinationId: text.destinationId, usesYourData: true }] }),
     ]) {
       expect(await linesOf(await c.post({ request }))).toEqual([needed])
     }
@@ -416,7 +461,7 @@ describe('chat: refused before anything is sent', () => {
     const agreed = ask({
       turns: [{ role: 'person', text: 'What is a heat pump?' }],
       acceptedReach: 'hub-cloud',
-      acceptedDestinationId: text.destinationId,
+      accepted: [markOf(text)],
     })
     expect((await linesOf(await c.post({ request: agreed }))).at(-1)).toMatchObject({
       type: 'done',
@@ -511,16 +556,22 @@ describe('chat: what a run costs the day', () => {
 
   it('stopping a model that is still thinking costs the most it could have written', async () => {
     const held = saysThenHangs([])
-    const c = await world({ stream: held.script, policy: { dailyTokensPerPerson: 1000 } })
+    const c = await world({
+      profile: CLOUD_PROFILE,
+      online: true,
+      stream: held.script,
+      policy: { dailyTokensPerPerson: 1000 },
+    })
+    const online = { acceptedReach: 'hub-cloud', accepted: await yesTo(c) }
     const leaving = new AbortController()
     const response = await c.post({
-      request: ask({ maxOutputChars: 1500 }),
+      request: ask({ ...online, maxOutputChars: 1500 }),
       signal: leaving.signal,
     })
     expect(response.status).toBe(200)
     leaving.abort()
     expect(await spent(c)).toMatchObject({ ok: false, outputTokens: 1500 })
-    const next = await c.post({ request: ask() })
+    const next = await c.post({ request: ask(online) })
     expect(next.status).toBe(429)
     expect(await next.json()).toEqual({
       type: 'error',
@@ -530,7 +581,7 @@ describe('chat: what a run costs the day', () => {
       limit: 'tokens-per-day',
     })
     // Another person's day is their own.
-    expect((await c.post({ request: ask(), headers: personHeaders('bob') })).status).toBe(200)
+    expect((await c.post({ request: ask(online), headers: personHeaders('bob') })).status).toBe(200)
   })
 
   it.each<[string, StreamScript]>([

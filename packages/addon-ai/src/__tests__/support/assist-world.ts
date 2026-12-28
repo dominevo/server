@@ -8,25 +8,31 @@ import {
   AI_ASSIST_FEATURE,
   AI_ASSIST_POLICY_DEFAULTS,
   type AiAssistPolicy,
+  type AiAssistPolicyView,
+  type AiAssistPolicyWrite,
+  type AiAssistProfileVerdict,
   type CapCaller,
   type IAiAssistProvider,
-  type IScopedLogger,
   type ILlmProvider,
+  type IScopedLogger,
   type LlmGenerateResult,
   type LlmProfile,
 } from '@dominevo/types'
 import type { AppleNodeView } from '../../apple-profile.js'
 import { createAiAssistProvider } from '../../assist/assist-provider.js'
+import { AssistBounds } from '../../assist/bounds.js'
+import { ChoicesStore } from '../../assist/choices-store.js'
 import {
-  bindCloudConsent,
+  bindOnlineConsents,
+  destinationOf,
   fingerprintSaltOf,
-  shownDestinationOf,
   type StoredAssistPolicy,
 } from '../../assist/cloud-consent.js'
-import { AssistBounds } from '../../assist/bounds.js'
-import { type AssistPolicyChange, AssistPolicyStore } from '../../assist/policy-store.js'
 import { HomeFunctions, type HomeFunctionsPort } from '../../assist/home-functions.js'
+import { refOf } from '../../assist/model-ids.js'
+import { type AssistPolicyChange, AssistPolicyStore } from '../../assist/policy-store.js'
 import { AssistRunner } from '../../assist/run.js'
+import type { AccountStates } from '../../assist/served.js'
 import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
 import { ProfileStore } from '../../profile-store.js'
@@ -49,6 +55,31 @@ export const T0 = Date.UTC(2026, 0, 15, 10, 0, 0)
 
 export const LOCAL_PROFILE = { id: 'p', baseUrl: 'http://ollama.lan:11434/v1' } as const
 export const CLOUD_PROFILE = { id: 'p', baseUrl: 'https://llm.example.com/v1' } as const
+
+/** The stored reference of the one profile most specs have. */
+export const P = refOf('p')
+/** Both things a model may do in the home, which a hub that had them before keeps. */
+export const HOME_WORDS = ['home-questions', 'home-changes']
+
+/** What an administrator's page sends: the policy as read, with every online destination it drew. */
+export function writeOf(
+  { policy, verdict }: AiAssistPolicyView,
+  over: Partial<AiAssistPolicyWrite> = {},
+): AiAssistPolicyWrite {
+  const onlineDestinations = Object.fromEntries(
+    verdict.profiles.flatMap(({ model, reach, destination }) =>
+      reach === 'hub-cloud' && destination !== null ? [[model, destination]] : [],
+    ),
+  )
+  return { ...policy, onlineDestinations, ...over }
+}
+
+/** One profile's row of the verdict. */
+export function verdictOf(view: AiAssistPolicyView, ref: string = P): AiAssistProfileVerdict {
+  const row = view.verdict.profiles.find(({ model }) => model === ref)
+  if (row === undefined) throw new Error(`no verdict for ${ref}`)
+  return row
+}
 
 export function okAnswer(
   text: string,
@@ -88,7 +119,12 @@ export function requestId(): string {
 export interface AssistWorldOptions {
   /** `null` = no profile stored. */
   readonly profile?: Record<string, unknown> | null
+  /** More profiles, in the chat list after the first, each with an id of its own. */
+  readonly more?: readonly Record<string, unknown>[]
   readonly policy?: Partial<AiAssistPolicy>
+  /** An administrator allowed the online profiles of the lists, where they go now. */
+  readonly online?: boolean
+  readonly accounts?: AccountStates
   readonly script?: ClientScript
   readonly stream?: StreamScript
   /** In place of the scripted transport: the real one, against a provider of the spec's own. */
@@ -140,6 +176,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   const defaults = DefaultsStore.of(world.records)
   const usage = UsageStore.of(world.records, logger)
   const policy = AssistPolicyStore.of(world.records, logger)
+  const choices = ChoicesStore.of(world.records)
   const calls: LlmCallRequest[] = []
   const streams: LlmCallRequest[] = []
   const script: ClientScript = options.script ?? (() => okAnswer('answer'))
@@ -162,27 +199,35 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     await putProfile(store, profile)
     return profile
   }
+  const { more = [] } = options
   if (options.profile !== null) await store_put(options.profile ?? LOCAL_PROFILE)
-  // Saved the way the administrator's save stores it: a permission is bound to its destination.
-  const initial = {
+  for (const profile of more) await store_put(profile)
+  const listed = [...(options.profile === null ? [] : [P]), ...more.map(({ id }) => refOf(`${id}`))]
+  const initial: AiAssistPolicy = {
     ...AI_ASSIST_POLICY_DEFAULTS,
-    profileId: options.profile === null ? null : 'p',
+    automatic: { chat: listed },
+    features: Object.fromEntries(listed.map((ref) => [ref, HOME_WORDS])),
     ...options.policy,
   }
-  const shown = initial.profileId === null ? null : await store.getById(initial.profileId)
   if (options.salt !== undefined) {
     const fixed = options.salt
     await policy.update(async (current) => ({ ...current, fingerprintSalt: fixed }))
   }
   const salt = await fingerprintSaltOf(policy)
-  const bound = await bindCloudConsent(
-    initial,
-    shownDestinationOf(shown, salt)?.fingerprint ?? null,
-    store,
-    salt,
-  )
-  if (!bound.ok) throw new Error('the world could not bind its own policy')
-  await policy.update(async () => bound.stored)
+  if (options.online === true) {
+    // Saved the way the administrator's save stores it: a permission is bound to its destination.
+    const shown = Object.fromEntries(
+      (await store.list()).flatMap((profile) => {
+        const destination = destinationOf(profile, salt)
+        return destination === null ? [] : [[refOf(profile.id), destination]]
+      }),
+    )
+    const bound = await bindOnlineConsents(initial, shown, await policy.read(), store, salt)
+    if (!bound.ok) throw new Error(`the world could not bind its own policy: ${bound.reason}`)
+    await policy.update(async () => bound.stored)
+  } else {
+    await policy.update(async (current) => ({ ...current, ...initial }))
+  }
 
   // The hub's own callers account through this; a person's run must not.
   const llmUsage: UsageRecorder = {
@@ -214,6 +259,18 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       const read = (): Promise<LlmProfile | null> => store.getById(id)
       return options.profileRead === undefined ? read() : options.profileRead(read)
     },
+    list: async (): Promise<LlmProfile[]> => {
+      if (options.failProfileRead?.() === true) throw new Error('settings store is closed')
+      const { profileRead } = options
+      const all = await store.list()
+      if (profileRead === undefined) return all
+      const seen: LlmProfile[] = []
+      for (const profile of all) {
+        const read = await profileRead(async () => profile)
+        if (read !== null) seen.push(read)
+      }
+      return seen
+    },
   }
   const reader = options.usageReader?.(usage) ?? usage
 
@@ -222,6 +279,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       policy: policyAccess,
       profiles,
       logger,
+      ...(options.accounts !== undefined ? { accounts: options.accounts } : {}),
       ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
     }
     let minted = 0
@@ -250,7 +308,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       ...served,
       runner,
       usage: reader,
-      seesPictures: async () => (await store.list()).some((p) => p.enabled && p.supportsVision),
+      choices,
     })
     return {
       provider,

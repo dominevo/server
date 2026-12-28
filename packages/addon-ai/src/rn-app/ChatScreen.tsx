@@ -29,6 +29,7 @@ import { useLooksSheet } from './use-looks-sheet.js'
 import { usePastPage } from './use-past-page.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
+import type { HomeDestination } from './home-looks.js'
 import { useWhoSheet } from './use-who-sheet.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
@@ -44,18 +45,22 @@ export function ChatScreen(): React.JSX.Element {
   const confirm = useConfirm()
   const insets = useSafeAreaInsets()
   const locale = useDateLocale()
-  const view = useChatSession(({ provider }) =>
-    confirm({
+  const namesOf = (services: readonly HomeDestination[]): string =>
+    [...new Set(services.map(({ provider }) => provider ?? text('chat.home.online')))].join(', ')
+  const view = useChatSession((services) => {
+    const marked = services.filter(({ usesYourData }) => usesYourData)
+    return confirm({
       title: text('chat.home.title'),
       message: [
-        text('chat.home.message', { service: provider ?? text('chat.home.online') }),
+        text('chat.home.message', { service: namesOf(services) }),
+        ...(marked.length > 0 ? [text('chat.home.marked', { service: namesOf(marked) })] : []),
         text('chat.home.until'),
         text('chat.home.no'),
       ].join('\n\n'),
       confirmLabel: text('chat.home.send'),
       cancelLabel: text('chat.home.keep'),
-    }),
-  )
+    })
+  })
   const { state, session, answerer } = view
   const switches = useHomeSwitches(state.exchanges)
   const root = useRef<ViewHandle | null>(null)

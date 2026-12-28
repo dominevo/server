@@ -18,6 +18,7 @@ import {
   storedText,
   T0,
   untilAborted,
+  writeOf,
 } from './support/assist-world.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 
@@ -32,6 +33,18 @@ function gen(overrides: Record<string, unknown> = {}) {
     caller: ALICE,
     ...overrides,
   }
+}
+
+/** The day of tokens counts what went online: a run there, with the person's yes. */
+const online = (overrides: Record<string, unknown> = {}) =>
+  gen({ acceptedReach: 'hub-cloud' as const, ...overrides })
+const ONLINE = { profile: CLOUD_PROFILE, online: true } as const
+
+const CONSENT_NEEDED = {
+  status: 'consent-needed',
+  reach: 'hub-cloud',
+  for: 'text',
+  destinations: [expect.objectContaining({ reach: 'hub-cloud', usesYourData: false, isNew: true })],
 }
 
 function tr(overrides: Record<string, unknown> = {}) {
@@ -115,7 +128,7 @@ describe('ai-assist generate: what reaches the model', () => {
 
 describe('ai-assist generate: the gates, in order, each before the model', () => {
   it('no profile chosen: not configured, even when a text default exists', async () => {
-    const w = await makeAssistWorld({ policy: { profileId: null } })
+    const w = await makeAssistWorld({ policy: { automatic: {} } })
     expect(await w.provider.generate(gen())).toEqual({
       status: 'unavailable',
       reason: 'hub-not-configured',
@@ -125,7 +138,7 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
   })
 
   it('a chosen profile that no longer exists, or is switched off: not configured', async () => {
-    const gone = await makeAssistWorld({ policy: { profileId: 'deleted' } })
+    const gone = await makeAssistWorld({ policy: { automatic: { chat: ['ai:deleted'] } } })
     expect(await gone.provider.generate(gen())).toMatchObject({ reason: 'hub-not-configured' })
     expect(gone.calls).toHaveLength(0)
     const off = await makeAssistWorld({ profile: { ...LOCAL_PROFILE, enabled: false } })
@@ -144,11 +157,8 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
   })
 
   it('an online service is not used for a person who accepted only a local model', async () => {
-    const w = await makeAssistWorld({ profile: CLOUD_PROFILE, policy: { allowCloud: true } })
-    expect(await w.provider.generate(gen())).toEqual({
-      status: 'consent-needed',
-      reach: 'hub-cloud',
-    })
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE, online: true })
+    expect(await w.provider.generate(gen())).toEqual(CONSENT_NEEDED)
     expect(w.calls).toHaveLength(0)
     expect(await usageRows(w)).toHaveLength(0)
     expect(await w.provider.generate(gen({ acceptedReach: 'hub-cloud' }))).toMatchObject({
@@ -164,17 +174,9 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
     await w.putProfile(CLOUD_PROFILE)
     // Nobody allowed the new address: not served, whatever the person accepted.
     expect(await w.provider.generate(gen())).toMatchObject({ reason: 'hub-not-configured' })
-    const { policy, verdict } = await w.provider.getPolicy({})
-    await w.provider.setPolicy({
-      ...policy,
-      allowCloud: true,
-      cloudDestination: verdict.destination,
-    })
+    await w.provider.setPolicy(writeOf(await w.provider.getPolicy({})))
     // Allowed by the administrator: the person who accepted only a local model is asked again.
-    expect(await w.provider.generate(gen())).toEqual({
-      status: 'consent-needed',
-      reach: 'hub-cloud',
-    })
+    expect(await w.provider.generate(gen())).toEqual(CONSENT_NEEDED)
     expect(w.calls).toHaveLength(1)
   })
 
@@ -333,38 +335,42 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
 
   it('the day of tokens: refused until UTC midnight, one person at a time', async () => {
     const w = await makeAssistWorld({
+      ...ONLINE,
       policy: { dailyTokensPerPerson: 1000 },
       script: () => okAnswer('answer', { inputTokens: 600, outputTokens: 500 }),
     })
-    expect(await w.provider.generate(gen())).toMatchObject({ status: 'done' })
-    expect(await w.provider.generate(gen())).toEqual({
+    expect(await w.provider.generate(online())).toMatchObject({ status: 'done' })
+    expect(await w.provider.generate(online())).toEqual({
       status: 'limit-reached',
       retryAfterMs: 14 * 60 * 60 * 1000,
       limit: 'tokens-per-day',
     })
     expect(w.calls).toHaveLength(1)
-    expect(await w.provider.generate(gen({ caller: BOB }))).toMatchObject({ status: 'done' })
+    expect(await w.provider.generate(online({ caller: BOB }))).toMatchObject({ status: 'done' })
     w.advance(14 * 60 * 60 * 1000)
-    expect(await w.provider.generate(gen())).toMatchObject({ status: 'done' })
+    expect(await w.provider.generate(online())).toMatchObject({ status: 'done' })
   })
 
   it('the day of tokens survives a restart: it is read from the usage rows', async () => {
     const before = await makeAssistWorld({
+      ...ONLINE,
       policy: { dailyTokensPerPerson: 1000 },
       script: () => okAnswer('answer', { inputTokens: 600, outputTokens: 500 }),
     })
-    await before.provider.generate(gen())
+    await before.provider.generate(online())
     const after = before.restart()
-    expect(await after.provider.generate(gen())).toMatchObject({ status: 'limit-reached' })
+    expect(await after.provider.generate(online())).toMatchObject({ status: 'limit-reached' })
     expect(after.calls).toHaveLength(1)
     // Yesterday's rows are not today's.
     after.advance(DAY_MS)
-    expect(await after.restart().provider.generate(gen())).toMatchObject({ status: 'done' })
+    expect(await after.restart().provider.generate(online())).toMatchObject({ status: 'done' })
   })
 
   it('a day whose usage cannot be read is not a day of zero: nothing runs', async () => {
     let failing = true
     const w = await makeAssistWorld({
+      ...ONLINE,
+      policy: { dailyTokensPerPerson: 1000 },
       usageReader: (real): PeopleUsageReader => ({
         rollupPeople: (window) => real.rollupPeople(window),
         tokensByPerson: async (since) => {
@@ -373,10 +379,44 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
         },
       }),
     })
-    expect(await w.provider.generate(gen())).toEqual({ status: 'error' })
+    expect(await w.provider.generate(online())).toEqual({ status: 'error' })
     expect(w.calls).toHaveLength(0)
     failing = false
-    expect(await w.provider.generate(gen())).toMatchObject({ status: 'done' })
+    expect(await w.provider.generate(online())).toMatchObject({ status: 'done' })
+  })
+
+  it('the day counts models online only, and there is none until an administrator sets it', async () => {
+    const spent = () => okAnswer('answer', { inputTokens: 600, outputTokens: 500 })
+    const atHome = await makeAssistWorld({
+      policy: { dailyTokensPerPerson: 1000 },
+      script: spent,
+      usageReader: (real): PeopleUsageReader => ({
+        rollupPeople: (window) => real.rollupPeople(window),
+        tokensByPerson: async () => {
+          throw new Error('a run at home does not need the day')
+        },
+      }),
+    })
+    for (let i = 0; i < 3; i += 1) {
+      expect(await atHome.provider.generate(gen())).toMatchObject({ status: 'done' })
+    }
+    expect(AI_ASSIST_POLICY_DEFAULTS.dailyTokensPerPerson).toBeNull()
+    const noLimit = await makeAssistWorld({ ...ONLINE, script: spent })
+    for (let i = 0; i < 3; i += 1) {
+      expect(await noLimit.provider.generate(online())).toMatchObject({ status: 'done' })
+    }
+  })
+
+  it('what ran at home is not held against the day, not even after a restart', async () => {
+    const w = await makeAssistWorld({
+      policy: { dailyTokensPerPerson: 1000 },
+      script: () => okAnswer('answer', { inputTokens: 600, outputTokens: 500 }),
+    })
+    await w.provider.generate(gen())
+    await w.putProfile(CLOUD_PROFILE)
+    await w.provider.setPolicy(writeOf(await w.provider.getPolicy({})))
+    expect(await w.restart().provider.generate(online())).toMatchObject({ status: 'done' })
+    expect(await w.restart().provider.generate(online())).toMatchObject({ status: 'limit-reached' })
   })
 
   it('a policy that cannot be read runs nothing', async () => {
@@ -442,11 +482,12 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
 
   it('the day is reached through cancelled runs', async () => {
     const w = await makeAssistWorld({
+      ...ONLINE,
       script: untilAborted,
       policy: { dailyTokensPerPerson: 1000 },
     })
     const id = requestId()
-    const run = w.provider.generate(gen({ requestId: id, prompt: HEAVY }))
+    const run = w.provider.generate(online({ requestId: id, prompt: HEAVY }))
     await vi.waitFor(() => expect(w.calls).toHaveLength(1))
     await w.provider.cancel({ requestId: id, caller: ALICE })
     expect(await run).toEqual({ status: 'cancelled' })
@@ -461,10 +502,10 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
     })
     expect(Number(rows[0]?.inputTokens)).toBeGreaterThanOrEqual(1000)
 
-    expect(await w.provider.generate(gen({ prompt: HEAVY }))).toMatchObject({
+    expect(await w.provider.generate(online({ prompt: HEAVY }))).toMatchObject({
       status: 'limit-reached',
     })
-    expect(await w.restart().provider.generate(gen({ prompt: HEAVY }))).toMatchObject({
+    expect(await w.restart().provider.generate(online({ prompt: HEAVY }))).toMatchObject({
       status: 'limit-reached',
     })
     expect(w.calls).toHaveLength(1)
@@ -479,9 +520,11 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
       },
     ]
     for (const script of failures) {
-      const w = await makeAssistWorld({ script, policy: { dailyTokensPerPerson: 1000 } })
-      expect(await w.provider.generate(gen({ prompt: HEAVY }))).toMatchObject({ status: 'error' })
-      expect(await w.provider.generate(gen({ prompt: HEAVY }))).toMatchObject({
+      const w = await makeAssistWorld({ ...ONLINE, script, policy: { dailyTokensPerPerson: 1000 } })
+      expect(await w.provider.generate(online({ prompt: HEAVY }))).toMatchObject({
+        status: 'error',
+      })
+      expect(await w.provider.generate(online({ prompt: HEAVY }))).toMatchObject({
         status: 'limit-reached',
       })
       expect(w.calls).toHaveLength(1)
@@ -495,10 +538,11 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
     'unavailable',
   ] as const)('a service that turned the call away, or was not there, costs nothing: %s', async (code) => {
     const w = await makeAssistWorld({
+      ...ONLINE,
       script: () => ({ ok: false, code, message: 'm' }),
       policy: { dailyTokensPerPerson: 1000 },
     })
-    await w.provider.generate(gen({ prompt: HEAVY }))
+    await w.provider.generate(online({ prompt: HEAVY }))
     expect((await usageRows(w))[0]).toMatchObject({
       ok: false,
       errorCode: code,
@@ -576,7 +620,8 @@ describe('ai-assist: a run that reached the model is paid for, however it ends',
   it('a refusal before the model costs nothing', async () => {
     const w = await makeAssistWorld({
       profile: CLOUD_PROFILE,
-      policy: { allowCloud: true, dailyTokensPerPerson: 1000 },
+      online: true,
+      policy: { dailyTokensPerPerson: 1000 },
     })
     for (let i = 0; i < 5; i += 1) {
       expect(await w.provider.generate(gen({ prompt: HEAVY }))).toMatchObject({
@@ -743,14 +788,14 @@ describe('ai-assist generate: a value of a shape', () => {
     let withdraw: () => Promise<unknown> = async () => undefined
     const w = await makeAssistWorld({
       profile: CLOUD_PROFILE,
-      policy: { allowCloud: true },
+      online: true,
       script: async () => {
         await withdraw()
         return okAnswer('{"title":"Hi","score":85}')
       },
     })
-    const { policy } = await w.provider.getPolicy({})
-    withdraw = () => w.provider.setPolicy({ ...policy, allowCloud: false, cloudDestination: null })
+    const view = await w.provider.getPolicy({})
+    withdraw = () => w.provider.setPolicy(writeOf(view, { automatic: {} }))
     expect(await w.provider.generate(gen({ schema: SCHEMA, acceptedReach: 'hub-cloud' }))).toEqual({
       status: 'unavailable',
       reason: 'hub-not-configured',
@@ -789,17 +834,11 @@ describe('ai-assist generate: a value of a shape', () => {
     // The administrator points the profile online AND allows it while the first answer travels.
     move = async () => {
       await w.putProfile(CLOUD_PROFILE)
-      const { policy, verdict } = await w.provider.getPolicy({})
-      await w.provider.setPolicy({
-        ...policy,
-        allowCloud: true,
-        cloudDestination: verdict.destination,
-      })
+      await w.provider.setPolicy(writeOf(await w.provider.getPolicy({})))
     }
-    expect(await w.provider.generate(gen({ schema: SCHEMA, acceptedReach: 'hub-local' }))).toEqual({
-      status: 'consent-needed',
-      reach: 'hub-cloud',
-    })
+    expect(await w.provider.generate(gen({ schema: SCHEMA, acceptedReach: 'hub-local' }))).toEqual(
+      CONSENT_NEEDED,
+    )
     expect(w.calls).toHaveLength(1)
     expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
   })
@@ -814,8 +853,9 @@ describe('ai-assist generate: a value of a shape', () => {
     })
     move = async () => {
       await w.putProfile({ id: 'p2', baseUrl: 'http://other.lan:11434/v1' })
-      const { policy } = await w.provider.getPolicy({})
-      await w.provider.setPolicy({ ...policy, profileId: 'p2', cloudDestination: null })
+      await w.provider.setPolicy(
+        writeOf(await w.provider.getPolicy({}), { automatic: { chat: ['ai:p2'] } }),
+      )
     }
     expect(await w.provider.generate(gen({ schema: SCHEMA }))).toEqual({
       status: 'unavailable',
@@ -823,10 +863,7 @@ describe('ai-assist generate: a value of a shape', () => {
     })
     expect(w.calls).toHaveLength(1)
     // The other profile is served: only this run ended.
-    expect((await w.provider.getPolicy({})).verdict).toMatchObject({
-      reach: 'hub-local',
-      servedToPeople: true,
-    })
+    expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
   })
 
   it('the repair goes to the address the profile has now, never to the one the run started with', async () => {
@@ -945,11 +982,8 @@ describe('ai-assist translate', () => {
   })
 
   it('shares the gates and the bounds with generate', async () => {
-    const cloud = await makeAssistWorld({ profile: CLOUD_PROFILE, policy: { allowCloud: true } })
-    expect(await cloud.provider.translate(tr())).toEqual({
-      status: 'consent-needed',
-      reach: 'hub-cloud',
-    })
+    const cloud = await makeAssistWorld({ profile: CLOUD_PROFILE, online: true })
+    expect(await cloud.provider.translate(tr())).toEqual(CONSENT_NEEDED)
     expect(cloud.calls).toHaveLength(0)
 
     const w = await makeAssistWorld({
@@ -990,6 +1024,5 @@ describe('ai-assist: what the administrator reads about people', () => {
     ])
     expect(await w.provider.getPeopleUsage({ since: T0 + DAY_MS })).toEqual([])
     expect(storedText(w.world)).not.toContain('friendlier')
-    expect(AI_ASSIST_POLICY_DEFAULTS.allowCloud).toBe(false)
   })
 })

@@ -13,6 +13,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import {
+  type AiAbilityState,
   type ConfigField,
   type ConfigUISchema,
   type IIntegrationInstancesProvider,
@@ -38,9 +39,9 @@ import type { DefaultGuard } from './default-watch.js'
 import { descriptorOf, type KindDescriptor } from './kinds/descriptors.js'
 import { validateProviderConfig } from './kinds/provider-config.js'
 import { type ProfileDraft, ProfileStore } from './profile-store.js'
-import type { ProviderRecord } from './provider-store.js'
 import type { ProfileOps } from './provider.js'
-import { aiRecordKinds, LlmProfileBodySchema, type LlmProfileBody } from './record-kinds.js'
+import type { ProviderRecord } from './provider-store.js'
+import { aiRecordKinds, type LlmProfileBody, LlmProfileBodySchema } from './record-kinds.js'
 
 const ADDON_ID = 'ai'
 const LLM_FUNCTION_CAP = 'llm'
@@ -288,14 +289,6 @@ export function formSchemaOf(
   const primary = descriptor.profileFields.filter((f) => PRIMARY_FIELDS.has(f))
   const rest = descriptor.profileFields.filter((f) => !PRIMARY_FIELDS.has(f))
   const advanced: ConfigField[] = rest.flatMap((field) => defs[field])
-  if (descriptor.visionEditable) {
-    advanced.unshift({
-      type: 'boolean',
-      key: 'supportsVision',
-      label: 'Understands images',
-      labelKey: 'ai:formSchemaOf.supportsVision.label',
-    })
-  }
   return {
     sections: [
       {
@@ -347,12 +340,13 @@ export function formSchemaOf(
 /** The flat form values of one stored row. */
 function valuesOfRow(
   row: RecordRow<LlmProfileBody>,
-  supportsVision: boolean,
+  abilities: readonly AiAbilityState[],
 ): Record<string, unknown> {
   const { retry, addonId: _stamp, enabled: _stored, apiKey: _slot, modelRef, ...common } = row.data
   return {
     ...common,
-    supportsVision,
+    // Read by whoever lists the profiles; a save does not take them back from here.
+    abilities,
     ...(modelRef !== undefined ? { modelRef } : {}),
     retryEnabled: retry.enabled,
     retryMaxAttempts: retry.maxAttempts,
@@ -378,7 +372,7 @@ function viewOf(
     configured: checked !== null && checked.ok && row.data.model.trim().length > 0,
     enabled: isInstanceOn(row.id),
     kind: PROFILE_KIND,
-    formValues: valuesOfRow(row, live?.supportsVision ?? row.data.supportsVision),
+    formValues: valuesOfRow(row, live?.abilities ?? row.data.abilities),
   }
 }
 
@@ -407,7 +401,6 @@ function setByOperator(
 export function draftFromValues(
   base: ProfileDraft,
   isNew: boolean,
-  descriptor: KindDescriptor,
   provider: ProviderRecord,
   values: Readonly<Record<string, unknown>>,
   name: string | undefined,
@@ -416,9 +409,6 @@ export function draftFromValues(
   if (name !== undefined) next.name = name
   else if (typeof values.name === 'string' && values.name.length > 0) next.name = values.name
   if (typeof values.model === 'string') next.model = values.model
-  if (descriptor.visionEditable && typeof values.supportsVision === 'boolean') {
-    next.supportsVision = values.supportsVision
-  }
   if (typeof values.toolsEnabled === 'boolean') next.toolsEnabled = values.toolsEnabled
   for (const key of NUMBER_FIELDS) {
     const sent = numberOf(values[key])
@@ -466,13 +456,6 @@ export function draftFromValues(
     ) {
       next.reasoningEffort = defaults.reasoningEffort
     }
-    if (
-      descriptor.visionEditable &&
-      defaults.supportsVision !== undefined &&
-      !setByOperator('supportsVision', values, baseFields)
-    ) {
-      next.supportsVision = defaults.supportsVision
-    }
   }
   const { id: _id, enabled, ...body } = next
   const parsed = LlmProfileBodySchema.parse(body)
@@ -493,7 +476,6 @@ function blankDraft(id: string, name: string, providerId: string, enabled: boole
     name,
     addonId: ADDON_ID,
     model: '',
-    supportsVision: false,
     providerId,
   })
   return { ...body, id, enabled }
@@ -610,11 +592,10 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
       const providerId = typeof values?.providerId === 'string' ? values.providerId : ''
       if (providerId === '') throw new Error('choose the provider this profile runs on')
       const provider = await requireProvider(providerId)
-      const descriptor = requireDescriptor(provider.kind)
+      requireDescriptor(provider.kind)
       const draft = draftFromValues(
         blankDraft(minted, name, provider.id, true),
         true,
-        descriptor,
         provider,
         values ?? {},
         name,
@@ -632,9 +613,7 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
       const provider = await requireProvider(providerId)
       const { apiKey: _slot, enabled: _stored, ...body } = existing.data
       const base: ProfileDraft = { ...body, id, enabled: isInstanceOn(id) }
-      await profiles.save(
-        draftFromValues(base, false, requireDescriptor(provider.kind), provider, values, name),
-      )
+      await profiles.save(draftFromValues(base, false, provider, values, name))
       deps.watch.changed(id)
       return { ok: true as const }
     },

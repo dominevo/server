@@ -300,6 +300,7 @@ export async function askOne(model: BenchedModel, target: ToolCase): Promise<Cas
       logger: QUIET,
       now: () => NOW,
     }),
+    access: { questions: true, changes: true },
     ticket: 'made-up',
     userId: 'benchmark',
     // Nothing of anybody's is read, so there is nothing to agree to.

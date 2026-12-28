@@ -3,8 +3,9 @@
  * (planning#1520): the profile, its provider type and the address it dials. It never follows the
  * profile to an address nobody allowed.
  */
-import type { AiAssistPolicyWriteResult, LlmProfile } from '@dominevo/types'
+
 import { createHash, createHmac } from 'node:crypto'
+import type { AiAssistPolicyWriteResult, LlmProfile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { StoredAssistPolicySchema } from '../assist/cloud-consent.js'
 import { aiRecordKinds } from '../record-kinds.js'
@@ -14,7 +15,10 @@ import {
   CLOUD_PROFILE,
   LOCAL_PROFILE,
   makeAssistWorld,
+  P,
   requestId,
+  verdictOf,
+  writeOf,
 } from './support/assist-world.js'
 
 const OTHER_CLOUD = { id: 'p', baseUrl: 'https://other.example.net/v1' } as const
@@ -30,25 +34,27 @@ function gen() {
   }
 }
 
-/** Turns the switch on the way the page does: with the destination the read just showed. */
+/** Puts the profile in the list the way the page does: with the destination the read just showed. */
 async function allow(w: AssistWorld): Promise<AiAssistPolicyWriteResult> {
-  const { policy, verdict } = await w.provider.getPolicy({})
-  return w.provider.setPolicy({
-    ...policy,
-    allowCloud: true,
-    cloudDestination: verdict.destination,
-  })
+  return w.provider.setPolicy(writeOf(await w.provider.getPolicy({}), LISTED))
 }
 
 const SAVED = { status: 'saved' } as const
-const DESTINATION_CHANGED = { status: 'refused', reason: 'destination-changed' } as const
-const GONE = { allowCloud: false, cloudConsent: null } as const
+const LISTED = { automatic: { chat: [P] } }
+const DESTINATION_CHANGED = { status: 'refused', reason: 'destination-changed', models: [P] }
+const NOT_SHOWN = { status: 'refused', reason: 'online-not-shown', models: [P] }
+const GONE = { automatic: { chat: [] } }
+
+async function expectGone(w: AssistWorld): Promise<void> {
+  const row = StoredAssistPolicySchema.parse(await storedRow(w))
+  expect(row).toMatchObject(GONE)
+  expect(row.onlineConsents).toEqual({})
+}
 
 async function expectNotInForce(w: AssistWorld): Promise<void> {
-  expect(await w.provider.getPolicy({})).toMatchObject({
-    policy: { allowCloud: false },
-    verdict: { reach: 'hub-cloud', servedToPeople: false, blockedBy: 'cloud-not-allowed' },
-  })
+  const view = await w.provider.getPolicy({})
+  expect(view.verdict.servedToPeople).toBe(false)
+  expect(verdictOf(view)).toMatchObject({ reach: 'hub-cloud', onlinePermitted: false })
   expect(await w.provider.getAvailability({ caller: ALICE })).toEqual({
     state: 'unavailable',
     reason: 'hub-not-configured',
@@ -66,10 +72,9 @@ describe('the permission for an online service is bound to its destination', () 
   it('holds for the destination it was given for', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
     await allow(w)
-    expect(await w.provider.getPolicy({})).toMatchObject({
-      policy: { allowCloud: true },
-      verdict: { reach: 'hub-cloud', servedToPeople: true },
-    })
+    const view = await w.provider.getPolicy({})
+    expect(view.verdict.servedToPeople).toBe(true)
+    expect(verdictOf(view)).toMatchObject({ reach: 'hub-cloud', onlinePermitted: true })
     expect(await w.provider.generate(gen())).toMatchObject({ status: 'done' })
   })
 
@@ -83,7 +88,7 @@ describe('the permission for an online service is bound to its destination', () 
   it('given while the profile was local, it allows nothing once the profile goes online', async () => {
     const w = await makeAssistWorld({ profile: LOCAL_PROFILE })
     await allow(w)
-    expect((await w.provider.getPolicy({})).policy.allowCloud).toBe(false)
+    expect(verdictOf(await w.provider.getPolicy({})).onlinePermitted).toBe(false)
     await w.putProfile(CLOUD_PROFILE)
     await expectNotInForce(w)
   })
@@ -120,32 +125,30 @@ describe('the permission for an online service is bound to its destination', () 
     await expectNotInForce(w)
   })
 
-  it('a stored "on" with no destination beside it allows nothing', async () => {
+  it('a place in the list with no destination beside it allows nothing', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
-    const { policy } = await w.provider.getPolicy({})
-    w.world.seed('assist-policy', { id: 'policy', data: { ...policy, allowCloud: true } })
+    const view = await w.provider.getPolicy({})
+    expect(view.policy.automatic).toEqual(LISTED.automatic)
+    expect(verdictOf(view).blockedBy).toBe('cloud-not-allowed')
     await expectNotInForce(w)
   })
 
   it('a destination that cannot be read stores no permission', async () => {
     const unplaced = { id: 'p', baseUrl: 'not an address' } as const
     const w = await makeAssistWorld({ profile: unplaced })
-    expect((await w.provider.getPolicy({})).verdict.destination).toBeNull()
-    expect(await allow(w)).toEqual(DESTINATION_CHANGED)
-    expect(await storedRow(w)).toMatchObject(GONE)
+    expect(verdictOf(await w.provider.getPolicy({})).destination).toBeNull()
+    expect(await allow(w)).toEqual(NOT_SHOWN)
+    expect(StoredAssistPolicySchema.parse(await storedRow(w)).onlineConsents).toEqual({})
     await expectNotInForce(w)
   })
 
   it('a profile that cannot be read stores nothing at all: unknown is never allowed', async () => {
     let failing = false
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE, failProfileRead: () => failing })
-    const { policy } = await w.provider.getPolicy({})
+    const view = await w.provider.getPolicy({})
     const before = await storedRow(w)
-    const { verdict } = await w.provider.getPolicy({})
     failing = true
-    await expect(
-      w.provider.setPolicy({ ...policy, allowCloud: true, cloudDestination: verdict.destination }),
-    ).rejects.toThrow()
+    await expect(w.provider.setPolicy(writeOf(view, LISTED))).rejects.toThrow()
     expect(await storedRow(w)).toEqual(before)
     expect(await w.provider.getAvailability({ caller: ALICE })).toEqual({ state: 'unknown' })
     expect(await w.provider.generate(gen())).toEqual({ status: 'error' })
@@ -169,14 +172,22 @@ describe('the permission for an online service is bound to its destination', () 
     expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
   })
 
-  it('turning it off forgets the destination', async () => {
+  it('taking it out of the list forgets the destination, even when the page still sends it', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
     await allow(w)
-    const { policy } = await w.provider.getPolicy({})
-    expect(
-      await w.provider.setPolicy({ ...policy, allowCloud: false, cloudDestination: null }),
-    ).toEqual(SAVED)
-    expect(await storedRow(w)).toMatchObject(GONE)
+    const view = await w.provider.getPolicy({})
+    expect(await w.provider.setPolicy(writeOf(view, GONE))).toEqual(SAVED)
+    await expectGone(w)
+  })
+
+  it('an online profile in the list of an ability it does not have is refused', async () => {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
+    const view = await w.provider.getPolicy({})
+    expect(await w.provider.setPolicy(writeOf(view, { automatic: { talk: [P] } }))).toEqual({
+      status: 'refused',
+      reason: 'ability-off',
+      models: [P],
+    })
   })
 })
 
@@ -191,7 +202,7 @@ describe('the administrator allows only the destination the read showed', () => 
       },
     })
     const view = await w.provider.getPolicy({})
-    expect(view.verdict.destination).toEqual({
+    expect(verdictOf(view).destination).toEqual({
       providerType: 'openai-compatible',
       address: 'https://llm.example.com:8443/v1',
       fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -199,14 +210,28 @@ describe('the administrator allows only the destination the read showed', () => 
     expect(JSON.stringify(view)).not.toMatch(/SECRET|X-Upstream|frag/)
   })
 
-  it('names no destination when no profile is chosen', async () => {
+  it('a hub without profiles has nothing to show', async () => {
     const w = await makeAssistWorld({ profile: null })
-    expect((await w.provider.getPolicy({})).verdict.destination).toBeNull()
+    expect((await w.provider.getPolicy({})).verdict).toEqual({
+      profiles: [],
+      servedToPeople: false,
+    })
+  })
+
+  it('shows where a profile goes before it enters any list', async () => {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE, policy: GONE })
+    expect(verdictOf(await w.provider.getPolicy({}))).toEqual({
+      model: P,
+      reach: 'hub-cloud',
+      destination: expect.objectContaining({ address: 'https://llm.example.com/v1' }),
+      onlinePermitted: false,
+      blockedBy: null,
+    })
   })
 
   it('a provider type with a fixed endpoint is shown that endpoint', async () => {
     const w = await makeAssistWorld({ profile: { id: 'p', kind: 'anthropic', baseUrl: '' } })
-    expect((await w.provider.getPolicy({})).verdict.destination).toEqual({
+    expect(verdictOf(await w.provider.getPolicy({})).destination).toEqual({
       providerType: 'anthropic',
       address: 'https://api.anthropic.com/v1',
       fingerprint: expect.any(String),
@@ -216,47 +241,42 @@ describe('the administrator allows only the destination the read showed', () => 
   it('saves the permission for the destination that was shown', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
     expect(await allow(w)).toEqual(SAVED)
-    expect(await storedRow(w)).toMatchObject({ allowCloud: true })
+    expect(await storedRow(w)).toMatchObject({
+      onlineConsents: { [P]: { address: 'https://llm.example.com/v1' } },
+    })
   })
 
   it('refuses, and writes nothing, when the profile moved after the read', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE, policy: { maxBatch: 7 } })
-    const { policy, verdict } = await w.provider.getPolicy({})
+    const view = await w.provider.getPolicy({})
     const before = await storedRow(w)
     await w.putProfile(OTHER_CLOUD)
-    expect(
-      await w.provider.setPolicy({
-        ...policy,
-        maxBatch: 9,
-        allowCloud: true,
-        cloudDestination: verdict.destination,
-      }),
-    ).toEqual(DESTINATION_CHANGED)
+    expect(await w.provider.setPolicy(writeOf(view, { ...LISTED, maxBatch: 9 }))).toEqual(
+      DESTINATION_CHANGED,
+    )
     expect(await storedRow(w)).toEqual(before)
     await expectNotInForce(w)
   })
 
   it('refuses a permission that names no destination', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
-    const { policy } = await w.provider.getPolicy({})
+    const view = await w.provider.getPolicy({})
     const before = await storedRow(w)
     expect(
-      await w.provider.setPolicy({ ...policy, allowCloud: true, cloudDestination: null }),
-    ).toEqual(DESTINATION_CHANGED)
+      await w.provider.setPolicy(writeOf(view, { ...LISTED, onlineDestinations: {} })),
+    ).toEqual(NOT_SHOWN)
     expect(await storedRow(w)).toEqual(before)
   })
 
   it('refuses when the profile is gone', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
-    const { policy, verdict } = await w.provider.getPolicy({})
+    const view = await w.provider.getPolicy({})
     await w.store.delete('p')
-    expect(
-      await w.provider.setPolicy({
-        ...policy,
-        allowCloud: true,
-        cloudDestination: verdict.destination,
-      }),
-    ).toEqual(DESTINATION_CHANGED)
+    expect(await w.provider.setPolicy(writeOf(view, LISTED))).toEqual({
+      status: 'refused',
+      reason: 'profile-missing',
+      models: [P],
+    })
   })
 })
 
@@ -266,7 +286,7 @@ describe('a permission whose destination no longer matches is gone, not dormant'
     await allow(w)
     await w.putProfile(OTHER_CLOUD)
     await expectNotInForce(w)
-    expect(await storedRow(w)).toMatchObject(GONE)
+    await expectGone(w)
     await w.putProfile(CLOUD_PROFILE)
     await expectNotInForce(w)
     expect(await allow(w)).toEqual(SAVED)
@@ -278,7 +298,7 @@ describe('a permission whose destination no longer matches is gone, not dormant'
     await allow(w)
     await w.putProfile(OTHER_CLOUD)
     expect(await w.provider.generate(gen())).toEqual(NOT_SERVED)
-    expect(await storedRow(w)).toMatchObject(GONE)
+    await expectGone(w)
     await w.putProfile(CLOUD_PROFILE)
     expect(await w.provider.generate(gen())).toEqual(NOT_SERVED)
     expect(w.calls).toHaveLength(0)
@@ -289,7 +309,18 @@ describe('a permission whose destination no longer matches is gone, not dormant'
     await allow(w)
     await w.putProfile(OTHER_CLOUD)
     await w.provider.getPolicy({})
-    expect(await storedRow(w)).toMatchObject({ ...GONE, profileId: 'p', maxBatch: 7 })
+    await expectGone(w)
+    expect(await storedRow(w)).toMatchObject({ maxBatch: 7 })
+  })
+
+  it('takes only that profile out of the lists, and leaves the permission of the others', async () => {
+    const q = { ...OTHER_CLOUD, id: 'q', name: 'second' }
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE, more: [q], online: true })
+    await w.putProfile({ ...CLOUD_PROFILE, baseUrl: 'https://third.example.org/v1' })
+    await w.provider.getPolicy({})
+    const row = StoredAssistPolicySchema.parse(await storedRow(w))
+    expect(row.automatic).toEqual({ chat: ['ai:q'] })
+    expect(Object.keys(row.onlineConsents)).toEqual(['ai:q'])
   })
 
   it('a profile read that fails withdraws nothing', async () => {
@@ -314,7 +345,7 @@ describe('a permission whose destination no longer matches is gone, not dormant'
     await allow(w)
     const before = await storedRow(w)
     empty = true
-    expect((await w.provider.getPolicy({})).verdict).toMatchObject({ blockedBy: 'no-profile' })
+    expect(verdictOf(await w.provider.getPolicy({})).blockedBy).toBe('profile-missing')
     expect(await w.provider.generate(gen())).toEqual(NOT_SERVED)
     expect(await storedRow(w)).toEqual(before)
     empty = false
@@ -365,7 +396,7 @@ describe('the extra headers of a profile are part of where it sends text', () =>
       ],
     })
     await expectNotInForce(w)
-    expect(await storedRow(w)).toMatchObject(GONE)
+    await expectGone(w)
     await w.putProfile(ROUTED)
     await expectNotInForce(w)
   })
@@ -405,9 +436,9 @@ describe('the extra headers of a profile are part of where it sends text', () =>
     const w = await makeAssistWorld({ profile: ROUTED })
     await allow(w)
     const row = JSON.stringify(await storedRow(w))
-    expect(row).not.toMatch(/HEADERSECRET|X-Upstream|X-Team|home/)
+    expect(row).not.toMatch(/HEADERSECRET|X-Upstream|X-Team|"home"/)
     expect(await storedRow(w)).toMatchObject({
-      cloudConsent: { fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      onlineConsents: { [P]: { fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) } },
     })
   })
 })
@@ -418,7 +449,7 @@ describe('the save is compared by a fingerprint of everything the permission is 
     extraHeaders: [{ name: 'X-Upstream', value: 'HEADERSECRET-A' }],
   }
   const fingerprintOf = async (w: AssistWorld): Promise<string | undefined> =>
-    (await w.provider.getPolicy({})).verdict.destination?.fingerprint
+    verdictOf(await w.provider.getPolicy({})).destination?.fingerprint
 
   it('one administrator reads, another changes a header, the first saves: refused, nothing written', async () => {
     const w = await makeAssistWorld({ profile: ROUTED, policy: { maxBatch: 7 } })
@@ -430,56 +461,46 @@ describe('the save is compared by a fingerprint of everything the permission is 
       ...ROUTED,
       extraHeaders: [{ name: 'X-Upstream', value: 'HEADERSECRET-B' }],
     })
-    expect(
-      await w.provider.setPolicy({
-        ...a.policy,
-        maxBatch: 9,
-        allowCloud: true,
-        cloudDestination: a.verdict.destination,
-      }),
-    ).toEqual(DESTINATION_CHANGED)
+    expect(await w.provider.setPolicy(writeOf(a, { ...LISTED, maxBatch: 9 }))).toEqual(
+      DESTINATION_CHANGED,
+    )
     expect(await storedRow(w)).toEqual(before)
     await expectNotInForce(w)
     // What A is shown after the refusal has another fingerprint, and that one saves.
-    expect(await fingerprintOf(w)).not.toBe(a.verdict.destination?.fingerprint)
+    expect(await fingerprintOf(w)).not.toBe(verdictOf(a).destination?.fingerprint)
     expect(await allow(w)).toEqual(SAVED)
   })
 
   it('an echo that names the right address under a made-up fingerprint is refused', async () => {
     const w = await makeAssistWorld({ profile: ROUTED })
-    const { policy, verdict } = await w.provider.getPolicy({})
+    const view = await w.provider.getPolicy({})
+    const made = {
+      providerType: 'openai-compatible',
+      address: 'https://llm.example.com/v1',
+      fingerprint: '0'.repeat(64),
+    }
     expect(
-      await w.provider.setPolicy({
-        ...policy,
-        allowCloud: true,
-        cloudDestination: {
-          providerType: 'openai-compatible',
-          address: 'https://llm.example.com/v1',
-          fingerprint: '0'.repeat(64),
-        },
-      }),
+      await w.provider.setPolicy(writeOf(view, { ...LISTED, onlineDestinations: { [P]: made } })),
     ).toEqual(DESTINATION_CHANGED)
-    expect(verdict.destination?.address).toBe('https://llm.example.com/v1')
+    expect(verdictOf(view).destination?.address).toBe('https://llm.example.com/v1')
   })
 
   it('covers the base URL as it is dialed: another query or another user in it is another destination, under the same shown address', async () => {
     const routed = { id: 'p', baseUrl: 'https://gw.example.com/v1?upstream=UPSTREAM-A' }
     const w = await makeAssistWorld({ profile: routed })
-    const shownBefore = (await w.provider.getPolicy({})).verdict.destination
+    const drawn = await w.provider.getPolicy({})
+    const shownBefore = verdictOf(drawn).destination
     expect(shownBefore?.address).toBe('https://gw.example.com/v1')
     await allow(w)
     expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
     // The gateway is told another upstream by the query: what people are shown does not move.
     await w.putProfile({ ...routed, baseUrl: 'https://gw.example.com/v1?upstream=UPSTREAM-B' })
-    const shownAfter = (await w.provider.getPolicy({})).verdict.destination
+    const shownAfter = verdictOf(await w.provider.getPolicy({})).destination
     expect(shownAfter?.address).toBe('https://gw.example.com/v1')
     expect(shownAfter?.fingerprint).not.toBe(shownBefore?.fingerprint)
     await expectNotInForce(w)
     // A save drawn before the change is refused; one drawn after it allows the new upstream.
-    const { policy } = await w.provider.getPolicy({})
-    expect(
-      await w.provider.setPolicy({ ...policy, allowCloud: true, cloudDestination: shownBefore }),
-    ).toEqual(DESTINATION_CHANGED)
+    expect(await w.provider.setPolicy(writeOf(drawn, LISTED))).toEqual(DESTINATION_CHANGED)
     expect(await allow(w)).toEqual(SAVED)
     await w.putProfile({
       ...routed,
@@ -547,7 +568,7 @@ describe('a stored permission the hub cannot read is no permission', () => {
     const { policy } = await w.provider.getPolicy({})
     w.world.seed('assist-policy', {
       id: 'policy',
-      data: { ...policy, allowCloud: true, cloudConsent: OLDER },
+      data: { ...policy, onlineConsents: { [P]: OLDER } },
     })
     return w
   }
@@ -567,7 +588,7 @@ describe('a stored permission the hub cannot read is no permission', () => {
     expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
     expect(await storedRow(w)).toMatchObject({
       maxBatch: 7,
-      cloudConsent: { fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      onlineConsents: { [P]: { fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) } },
     })
   })
 })
@@ -594,21 +615,16 @@ describe('a save that answered saved is never lost to a withdrawal', () => {
       },
     })
     await allow(w)
-    const { policy } = await w.provider.getPolicy({})
-    save = () =>
-      w.provider.setPolicy({
-        ...policy,
-        runsPerMinute: 17,
-        allowCloud: false,
-        cloudDestination: null,
-      })
+    const view = await w.provider.getPolicy({})
+    save = () => w.provider.setPolicy(writeOf(view, { ...GONE, runsPerMinute: 17 }))
     await w.putProfile(OTHER_CLOUD)
     reads = 0
     await w.provider.getPolicy({})
     reads = null
     expect(saved).not.toBeNull()
     expect(await saved).toEqual(SAVED)
-    expect(await storedRow(w)).toMatchObject({ runsPerMinute: 17, ...GONE })
+    expect(await storedRow(w)).toMatchObject({ runsPerMinute: 17 })
+    await expectGone(w)
     expect((await w.provider.getPolicy({})).policy.runsPerMinute).toBe(17)
   })
 })
@@ -637,7 +653,7 @@ describe('moving the header values to the keychain is not another destination (p
     return w
   }
   const shownFingerprint = async (w: AssistWorld): Promise<string | undefined> =>
-    (await w.provider.getPolicy({})).verdict.destination?.fingerprint
+    verdictOf(await w.provider.getPolicy({})).destination?.fingerprint
 
   it('the fingerprint is the one of the plain values, and the permission is still in force', async () => {
     const w = await allowedOnPlainRow()
@@ -676,11 +692,13 @@ describe('moving the header values to the keychain is not another destination (p
     w.world.keychain.setLocked(true)
     // The administrator is answered, with the state named: off, nothing shown, nothing served.
     const unread = await w.provider.getPolicy({})
-    expect(unread.policy).toMatchObject({ profileId: 'p', allowCloud: false })
-    expect(unread.verdict).toEqual({
+    expect(unread.policy).toMatchObject(LISTED)
+    expect(unread.verdict.servedToPeople).toBe(false)
+    expect(verdictOf(unread)).toEqual({
+      model: P,
       reach: 'hub-cloud',
       destination: null,
-      servedToPeople: false,
+      onlinePermitted: false,
       blockedBy: 'secret-unavailable',
     })
     expect(JSON.stringify(unread)).not.toContain('HEADERSECRET')

@@ -3,7 +3,7 @@
  * `integration-instances` of the `ai` provider (functionCap `llm`), and the flat form values
  * carry the facts a picker or a vision gate needs. The `llm` cap keeps no profile read.
  */
-import type { IntegrationInstance } from '@dominevo/types'
+import { abilitiesOf, abilityIsOn, type IntegrationInstance } from '@dominevo/types'
 
 const AI_ADDON_ID = 'ai'
 
@@ -43,7 +43,7 @@ export async function listLlmProfileFacts(api: LlmProfileApi): Promise<readonly 
       kind: instance.kind ?? '',
       ...(baseUrl !== '' ? { baseUrl } : {}),
       enabled: instance.enabled !== false,
-      supportsVision: values.supportsVision === true,
+      supportsVision: abilityIsOn(abilitiesOf(values.abilities), 'pictures'),
     }
   })
 }

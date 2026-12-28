@@ -126,6 +126,8 @@ export interface HomeDestination {
   readonly destinationId: string
   /** Its name, as the hub's catalog writes it; `null` when there is none to show. */
   readonly provider: string | null
+  /** The service may use what it is sent, for example to improve its models. */
+  readonly usesYourData: boolean
 }
 
 /** The service online that answers for the hub, and whether it may get what is read in the home. */
@@ -138,8 +140,8 @@ export interface HomeLooks {
   readonly runId: string
   readonly ageMs: number
   readonly looks: readonly HomeLook[]
-  /** The hub waits for the person's yes before it sends anything of the home. */
-  readonly consent: HomeDestination | null
+  /** The hub waits for the person's yes to these before it sends anything of the home. */
+  readonly consent: readonly HomeDestination[] | null
 }
 
 export function field(value: unknown, name: string): unknown {
@@ -373,7 +375,24 @@ function readDestination(value: unknown): HomeDestination | null {
   if (destinationId === null || destinationId === '') return null
   const provider = textOf(field(value, 'provider'))?.trim() ?? ''
   const shown = provider !== '' && provider.length <= PROVIDER_CHARS && !/\p{Cc}/u.test(provider)
-  return { destinationId, provider: shown ? provider : null }
+  // Anything but a plain no is told as a yes: the person is warned, and the hub compares it.
+  const usesYourData = field(value, 'usesYourData') !== false
+  return { destinationId, provider: shown ? provider : null, usesYourData }
+}
+
+/** The services online of a list of destinations; `null` when there is none to ask about. */
+function readServices(value: unknown): readonly HomeDestination[] | null {
+  if (!Array.isArray(value)) return null
+  const services = value.flatMap((item: unknown) => {
+    const service = field(item, 'reach') === 'hub-cloud' ? readDestination(item) : null
+    return service === null ? [] : [service]
+  })
+  return services.length === 0 ? null : services
+}
+
+/** Every service online the chat may go to, from what the hub offers; `null` when it does not say. */
+export function readOffered(value: unknown): readonly HomeDestination[] | null {
+  return readServices(field(field(value, 'chat'), 'text'))
 }
 
 /** `null`: no service online answers, or the hub does not say it in a way this build reads. */
@@ -390,7 +409,7 @@ export function readLooks(value: unknown): HomeLooks | null {
   const ageMs = numberOf(field(value, 'ageMs'))
   const looks = listOf(field(value, 'looks'), readLook)
   if (runId === null || ageMs === null || looks === null) return null
-  return { runId, ageMs, looks, consent: readDestination(field(value, 'homeConsent')) }
+  return { runId, ageMs, looks, consent: readServices(field(value, 'homeConsent')) }
 }
 
 /** The cards of an answer, in the order they were proposed. */

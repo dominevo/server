@@ -27,7 +27,7 @@ const profile = LlmProfileSchema.parse({
   addonId: 'ai',
   enabled: true,
   model: 'scripted',
-  supportsVision: false,
+  abilities: [{ ability: 'chat', origin: 'table', on: true, test: null }],
   providerConfig: { baseUrl: 'http://model.lan/v1' },
 })
 

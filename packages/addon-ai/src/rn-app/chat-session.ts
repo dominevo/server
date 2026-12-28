@@ -47,7 +47,7 @@ export interface ChatSessionDeps {
   /** The name of the service online that answers now; `null` = none, or none to show. */
   readonly service: () => string | null
   /** Asks the person whether what is read in the home may go to this service. */
-  readonly askHome: (destination: HomeDestination) => Promise<boolean>
+  readonly askHome: (services: readonly HomeDestination[]) => Promise<boolean>
   readonly wait: (ms: number) => Promise<void>
 }
 
@@ -168,12 +168,12 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     await converse(runId, reach, true)
   }
 
-  /** Whether the hub has the person's answer: a yes and a no alike, each for this service only. */
-  const askHome = async (runId: number, destination: HomeDestination): Promise<boolean> => {
+  /** Whether the hub has the person's answer: a yes and a no alike, each for these services only. */
+  const askHome = async (runId: number, services: readonly HomeDestination[]): Promise<boolean> => {
     apply({ type: 'held', runId })
-    const allow = await deps.askHome(destination)
+    const allow = await deps.askHome(services)
     // Stopped, or another chat meanwhile: an answer given to it lets nothing out.
-    return isGoing(runId) && deps.home().answer(destination.destinationId, allow)
+    return isGoing(runId) && deps.home().answer(services, allow)
   }
 
   const askConsent = async (

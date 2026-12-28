@@ -146,6 +146,12 @@ export interface HomeCallRan {
   readonly outcome: string
 }
 
+/** What the administrator lets the model of this run do in the home. */
+export interface HomeAccess {
+  readonly questions: boolean
+  readonly changes: boolean
+}
+
 export interface HomeFunctionsDeps {
   readonly port: HomeFunctionsPort
   readonly logger: IScopedLogger
@@ -190,6 +196,7 @@ export class HomeFunctions {
     userId: string,
     signal: AbortSignal,
     ran: (call: HomeCallRan) => void,
+    may: HomeAccess,
   ): Promise<OpenedHome> {
     const timeoutMs = this.deps.timeoutMs ?? HOME_CALL_TIMEOUT_MS
     const listMs = Math.min(timeoutMs, HOME_LIST_TIMEOUT_MS)
@@ -211,7 +218,10 @@ export class HomeFunctions {
       return { kind: 'none' }
     }
     if (answered.status === 'gone') return { kind: 'gone' }
-    const { tools, changes = [] } = answered
+    const { changes = [] } = answered
+    const tools = answered.tools.filter(({ effect }) =>
+      effect === 'propose' ? may.changes : may.questions,
+    )
     if (tools.length === 0) return { kind: 'none' }
     const session = this.sessionOf({ ticket, userId, tools, changes, timeoutMs, ran })
     return { kind: 'open', session }

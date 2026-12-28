@@ -46,7 +46,11 @@ const TRANSLATE = {
   to: 'it',
 }
 const LOOKS = { question: 'k1' }
-const HOME_ANSWER = { destinationId: 'd1', answer: 'allow' }
+const HOME_ANSWER = {
+  destinations: [{ destinationId: 'd1', usesYourData: false }],
+  answer: 'allow',
+}
+const CHOICE = { ability: 'chat', choice: 'auto' }
 const RUNS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.generate', GENERATE],
   ['aiAssist.translate', TRANSLATE],
@@ -54,6 +58,9 @@ const RUNS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.getChatLooks', LOOKS],
   ['aiAssist.getHomeConsent', {}],
   ['aiAssist.answerHomeConsent', HOME_ANSWER],
+  ['aiAssist.getChoices', {}],
+  ['aiAssist.setChoice', CHOICE],
+  ['aiAssist.setOwnFirst', { ownFirst: false }],
 ]
 const ADMIN_PATHS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.getPolicy', {}],
@@ -61,15 +68,15 @@ const ADMIN_PATHS: readonly (readonly [string, unknown])[] = [
   [
     'aiAssist.setPolicy',
     {
-      profileId: null,
-      allowCloud: false,
+      automatic: { chat: ['ai:p1'] },
+      features: {},
       runsPerMinute: 6,
       concurrentPerPerson: 1,
       dailyTokensPerPerson: 50_000,
       maxInputChars: 6000,
       maxOutputChars: 4000,
       maxBatch: 20,
-      cloudDestination: null,
+      onlineDestinations: {},
     },
   ],
 ]
@@ -106,6 +113,17 @@ function recordingProvider(seen: Seen[]): IAiAssistProvider {
     },
     answerHomeConsent: async (input) => {
       seen.push({ method: 'answerHomeConsent', input })
+    },
+    getChoices: async (input) => {
+      seen.push({ method: 'getChoices', input })
+      return { chat: 'auto', talk: 'auto', read: 'auto', 'make-pictures': 'auto', ownFirst: true }
+    },
+    setChoice: async (input) => {
+      seen.push({ method: 'setChoice', input })
+      return { status: 'saved' }
+    },
+    setOwnFirst: async (input) => {
+      seen.push({ method: 'setOwnFirst', input })
     },
     getPolicy: async () => {
       throw new Error('not reached')
@@ -214,6 +232,9 @@ describe('ai-assist: what the router hands the provider', () => {
       ['cancel', { requestId: REQUEST_ID, caller: forged }],
       ['getChatLooks', { ...LOOKS, caller: forged }],
       ['answerHomeConsent', { ...HOME_ANSWER, caller: forged }],
+      ['getChoices', { caller: forged }],
+      ['setChoice', { ...CHOICE, caller: forged }],
+      ['setOwnFirst', { ownFirst: false, caller: forged }],
     ] as const) {
       const seen: Seen[] = []
       const router = buildCapRouterForTest('ai-assist', () => recordingProvider(seen))
@@ -234,6 +255,9 @@ describe('ai-assist: what the router hands the provider', () => {
       ['cancel', { requestId: REQUEST_ID }],
       ['getChatLooks', LOOKS],
       ['answerHomeConsent', HOME_ANSWER],
+      ['getChoices', {}],
+      ['setChoice', CHOICE],
+      ['setOwnFirst', { ownFirst: false }],
     ] as const) {
       const outcome = await invokeProcedure(router, method, makeCtx('anonymous'), input)
       expect(outcome.ok).toBe(false)

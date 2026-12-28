@@ -12,7 +12,7 @@ import type {
   RecordKindHandle,
   RecordsAccess,
 } from '@dominevo/types'
-import { aiRecordKinds, UsageBodySchema, type UsageBody } from '../record-kinds.js'
+import { aiRecordKinds, type UsageBody, UsageBodySchema } from '../record-kinds.js'
 import { readAllRows } from '../record-pages.js'
 import type {
   PeopleUsageReader,
@@ -167,7 +167,7 @@ export class UsageStore implements UsageRecorder, PeopleUsageReader {
   async tokensByPerson(since: number): Promise<ReadonlyMap<string, number>> {
     const totals = new Map<string, number>()
     for (const r of await this.validRows({ since })) {
-      if (r.userId === undefined) continue
+      if (r.userId === undefined || r.reach === 'hub-local') continue
       totals.set(r.userId, (totals.get(r.userId) ?? 0) + r.inputTokens + r.outputTokens)
     }
     return totals

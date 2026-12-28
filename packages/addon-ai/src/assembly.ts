@@ -19,11 +19,13 @@ import {
   type ProviderRegistration,
   type RecordsAccess,
 } from '@dominevo/types'
+import { migrateToAbilities } from './abilities/migrate.js'
 import { AppleNodeMirror } from './apple-node-mirror.js'
 import { createAiAssistProvider } from './assist/assist-provider.js'
 import { AssistBounds } from './assist/bounds.js'
-import { AssistPolicyStore } from './assist/policy-store.js'
+import { ChoicesStore } from './assist/choices-store.js'
 import { HomeFunctions, type HomeFunctionsPort } from './assist/home-functions.js'
+import { AssistPolicyStore } from './assist/policy-store.js'
 import { AssistRunner } from './assist/run.js'
 import { createLlmClient, type LlmClient } from './client/llm-client.js'
 import { type AlertsPort, DefaultWatch } from './default-watch.js'
@@ -111,6 +113,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   // Before anything serves a provider: a header value an older version stored in plain text.
   await store.providers.sealPlainHeaders()
   await store.relinkOrphans()
+  await migrateToAbilities({ records, logger: deps.logger.child('llm-abilities') })
 
   const runtimeClient =
     deps.runtimeApi !== undefined ? createRuntimeClient(deps.runtimeApi) : undefined
@@ -181,8 +184,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
       ...served,
       usage,
       runner: assist,
-      seesPictures: async () =>
-        (await store.list()).some((profile) => profile.enabled && profile.supportsVision),
+      choices: ChoicesStore.of(records),
     }),
   })
   registrations.push({

@@ -6,6 +6,8 @@
  * guardrail fallback, where the refused attempt keeps its own row. Secrets are
  * redacted on read and merged on write; a stored key never round-trips.
  */
+
+import { randomUUID } from 'node:crypto'
 import type {
   AppleFmAvailability,
   ILlmProvider,
@@ -27,23 +29,29 @@ import type {
   ManagedModelRef,
   ManagedRuntimeConfig,
 } from '@dominevo/types'
-import { randomUUID } from 'node:crypto'
+import { type AiAbilityState, mayBeSwitchedOn } from '@dominevo/types'
+import { abilitiesForSave, type PicturesFact } from './abilities/derive.js'
 import {
-  isIdentityConsumer,
   type AppleNodeView,
+  isIdentityConsumer,
   stampAppleProfile,
   withAppleVision,
 } from './apple-profile.js'
-import { modelInfoOfSpec, providerCatalog, withModelDefaults } from './catalog/provider-catalog.js'
+import {
+  defaultsForModel,
+  modelInfoOfSpec,
+  providerCatalog,
+  withModelDefaults,
+} from './catalog/provider-catalog.js'
 import { type ProviderTypeSpec, providerTypeOf } from './catalog/provider-types.js'
 import { listHttpModels } from './client/list-models.js'
-import { composeProfile } from './compose-profile.js'
 import type { LlmClient, LlmFunction, LlmFunctionStep, LlmTurn } from './client/llm-client.js'
 import { resolveRetryPolicy } from './client/retry-policy.js'
+import { composeProfile } from './compose-profile.js'
 import type { DefaultGuard } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
-import { descriptorOf } from './kinds/descriptors.js'
 import { mergeHeaders, redactHeaders } from './header-secrets.js'
+import { descriptorOf } from './kinds/descriptors.js'
 import {
   httpConnectionFrom,
   httpConnectionOf,
@@ -249,6 +257,8 @@ export interface PeopleStreamRequest {
   /** The turns before `prompt`, each sent as a message of its own. */
   readonly history: readonly LlmTurn[]
   readonly prompt: string
+  /** The pictures of `prompt`. */
+  readonly images?: readonly LlmImage[]
   readonly maxTokens: number
   /** What the model may ask for; the caller runs it and asks again (`LlmCallRequest`). */
   readonly functions?: readonly LlmFunction[]
@@ -313,6 +323,9 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
    * short-lived tombstone so the call is stopped the moment it would start.
    */
   const earlyCancels = new CancelRegistry()
+  /** What each saved provider's own server last said about its models: whether they see pictures. */
+  const reported = new Map<string, boolean>()
+  const reportedKey = (providerId: string, model: string): string => `${providerId}:${model}`
 
   async function onNode(
     requestId: string | undefined,
@@ -484,8 +497,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     if (budgetErr !== null) return record(budgetErr, undefined, startedAt)
 
     const stored = await deps.store.list()
-    // Only a vision question reads `supportsVision`; a text call does not pay
-    // a per-node hop for a field it never looks at.
+    // Only a question with a picture reads what a node reports of its model.
     const profiles = purpose === 'vision' ? withAppleVision(stored, deps.appleNodes) : stored
     const defaults = await deps.defaults.list()
     const selector = { profileId: input.profileId, consumer: input.consumer, purpose }
@@ -569,6 +581,19 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     }
   }
 
+  /** Whether a model sees pictures, by its server's last answer, else by the built-in tables. */
+  function picturesFactOf(provider: ProviderRecord, model: string): PicturesFact | null {
+    const said = reported.get(reportedKey(provider.id, model))
+    if (said !== undefined) return { origin: 'server', sees: said }
+    const spec = providerTypeOf(provider.providerType)
+    if (spec === null) return null
+    const managed = spec.kind === 'managed-local' ? deps.catalog : undefined
+    const entry = managed?.find(({ id }) => id === model)
+    if (entry !== undefined) return { origin: 'table', sees: entry.purpose === 'vision' }
+    const known = defaultsForModel(spec, model).supportsVision
+    return known === undefined ? null : { origin: 'table', sees: known }
+  }
+
   const profileOps: ProfileOps = {
     save: async (draft) => {
       const provider = await deps.store.providers.getById(draft.providerId)
@@ -578,7 +603,17 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       // The provider owns `providerConfig`: refuse what its kind does not accept.
       const checked = validateProviderConfig(composed.kind, composed.providerConfig)
       if (!checked.ok) throw new Error(`profile "${draft.name}": ${checked.message}`)
-      const validated = { ...composed, providerConfig: checked.config }
+      const before = await deps.store.getById(draft.id)
+      const validated = {
+        ...composed,
+        providerConfig: checked.config,
+        abilities: abilitiesForSave({
+          before,
+          model: composed.model,
+          providerId: draft.providerId,
+          pictures: picturesFactOf(provider, composed.model),
+        }),
+      }
       const stamped =
         validated.kind === 'apple-foundation'
           ? stampAppleProfile(validated, deps.appleNodes)
@@ -587,7 +622,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         ...draft,
         addonId,
         model: stamped.model,
-        supportsVision: stamped.supportsVision,
+        abilities: stamped.abilities,
       })
       return redactForWire(stamped, provider.hasKey)
     },
@@ -677,6 +712,13 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         ? await listManagedModels(config)
         : { ok: false, code: 'unsupported', message: `type "${spec.type}" has no model list` }
     if (!listed.ok) return { spec, result: listed }
+    if (sameType !== null && isHttpKind(kind)) {
+      for (const { id, features } of listed.models) {
+        if (features?.vision !== undefined) {
+          reported.set(reportedKey(sameType.id, id), features.vision)
+        }
+      }
+    }
     return {
       spec,
       result: {
@@ -792,6 +834,25 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       if (profileId !== null) await deps.watch.requireUsable(selector, profileId)
       await deps.defaults.set(selector, profileId)
       deps.watch.changed()
+    },
+
+    declareAbility: async ({ profileId, ability, on }) => {
+      const profile = await deps.store.getById(profileId)
+      if (profile === null) return { status: 'refused', reason: 'profile-missing' }
+      if (ability === 'pictures' && profile.kind === 'apple-foundation') {
+        return { status: 'refused', reason: 'node-reports-it' }
+      }
+      const known = profile.abilities.find((state) => state.ability === ability)
+      if (known !== undefined && on && !known.on && !mayBeSwitchedOn(known)) {
+        return { status: 'refused', reason: 'test-needed' }
+      }
+      const state: AiAbilityState =
+        known === undefined
+          ? { ability, origin: 'declared', on: false, test: null }
+          : { ...known, on: on && mayBeSwitchedOn(known) }
+      await deps.store.setAbility(profileId, state)
+      deps.watch.changed(profileId)
+      return { status: 'saved', state }
     },
 
     getUsage: async (filter) => deps.usage.rollup(filter),
@@ -969,6 +1030,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
           profile,
           system: request.system,
           history: request.history,
+          ...(request.images !== undefined ? { images: request.images } : {}),
           ...(request.functions !== undefined ? { functions: request.functions } : {}),
           ...(request.steps !== undefined ? { steps: request.steps } : {}),
           ...(request.answerNow !== undefined ? { answerNow: request.answerNow } : {}),

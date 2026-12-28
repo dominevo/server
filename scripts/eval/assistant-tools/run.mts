@@ -58,7 +58,7 @@ const profile = LlmProfileSchema.safeParse({
   addonId: 'ai',
   enabled: true,
   model,
-  supportsVision: false,
+  abilities: [{ ability: 'chat', origin: 'table', on: true, test: null }],
   providerConfig: {
     ...(url !== undefined ? { baseUrl: url } : {}),
     ...(keyFile !== undefined ? { apiKey: readFileSync(keyFile, 'utf8').trim() } : {}),

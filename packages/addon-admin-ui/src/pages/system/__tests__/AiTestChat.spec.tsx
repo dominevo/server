@@ -77,7 +77,7 @@ const VISION_PROFILE = {
   enabled: true,
   formValues: {
     model: 'qwen/qwen3-vl-8b',
-    supportsVision: true,
+    abilities: [{ ability: 'pictures', origin: 'table', on: true, test: null }],
     firstTokenTimeoutMs: 120_000,
   },
 } satisfies LinkableInstance

@@ -20,13 +20,39 @@
         "maxTurns": 40,
         "maxTotalChars": 6000,
         "maxOutputChars": 4000,
-        "text": {
-          "reach": "hub-local",
-          "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
-          "provider": "Ollama"
-        },
+        "text": [
+          {
+            "reach": "hub-local",
+            "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+            "provider": "Ollama",
+            "usesYourData": false,
+            "owner": "house",
+            "resting": false,
+            "restingUntil": null
+          }
+        ],
         "images": null,
         "imagesUnavailable": "no-vision-model",
+        "models": [
+          {
+            "reach": "hub-local",
+            "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+            "provider": "Ollama",
+            "usesYourData": false,
+            "owner": "house",
+            "id": "m-2b7a95c772403c967c23116cebbb9b",
+            "label": "test profile",
+            "images": null,
+            "abilities": [
+              "chat"
+            ],
+            "features": [
+              "home-questions",
+              "home-changes"
+            ],
+            "contextTokens": null
+          }
+        ],
         "tools": []
       }
     },
@@ -49,13 +75,142 @@
         "maxTurns": 40,
         "maxTotalChars": 6000,
         "maxOutputChars": 4000,
-        "text": {
-          "reach": "hub-cloud",
-          "destinationId": "0c9ad10ad1018a53cae021afd318459a",
-          "provider": "OpenAI-compatible endpoint"
-        },
+        "text": [
+          {
+            "reach": "hub-cloud",
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "provider": "OpenAI-compatible endpoint",
+            "usesYourData": false,
+            "owner": "house",
+            "resting": false,
+            "restingUntil": null
+          }
+        ],
         "images": null,
         "imagesUnavailable": "no-vision-model",
+        "models": [
+          {
+            "reach": "hub-cloud",
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "provider": "OpenAI-compatible endpoint",
+            "usesYourData": false,
+            "owner": "house",
+            "id": "m-2b7a95c772403c967c23116cebbb9b",
+            "label": "test profile",
+            "images": null,
+            "abilities": [
+              "chat"
+            ],
+            "features": [
+              "home-questions",
+              "home-changes"
+            ],
+            "contextTokens": null
+          }
+        ],
+        "tools": []
+      }
+    },
+    "twoModels": {
+      "state": "available",
+      "reach": "hub-local",
+      "limits": {
+        "contextTokens": null,
+        "maxInputChars": 6000,
+        "maxOutputChars": 4000,
+        "maxBatch": 20
+      },
+      "capabilities": {
+        "structured": "validated",
+        "incremental": false,
+        "offline": false
+      },
+      "languages": null,
+      "chat": {
+        "maxTurns": 40,
+        "maxTotalChars": 6000,
+        "maxOutputChars": 4000,
+        "text": [
+          {
+            "reach": "hub-local",
+            "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+            "provider": "Ollama",
+            "usesYourData": false,
+            "owner": "house",
+            "resting": false,
+            "restingUntil": null
+          },
+          {
+            "reach": "hub-cloud",
+            "destinationId": "b57279cccf11ec11fd6b397a6a63f778",
+            "provider": "OpenAI-compatible endpoint",
+            "usesYourData": false,
+            "owner": "house",
+            "resting": false,
+            "restingUntil": null
+          }
+        ],
+        "images": {
+          "reach": "hub-cloud",
+          "destinationId": "b57279cccf11ec11fd6b397a6a63f778",
+          "provider": "OpenAI-compatible endpoint",
+          "usesYourData": false,
+          "owner": "house",
+          "resting": false,
+          "restingUntil": null,
+          "maxPerRun": 4,
+          "maxBytes": 2097152,
+          "maxTotalBytes": 8388608,
+          "mimeTypes": [
+            "image/jpeg"
+          ]
+        },
+        "models": [
+          {
+            "reach": "hub-local",
+            "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+            "provider": "Ollama",
+            "usesYourData": false,
+            "owner": "house",
+            "id": "m-2b7a95c772403c967c23116cebbb9b",
+            "label": "test profile",
+            "images": null,
+            "abilities": [
+              "chat"
+            ],
+            "features": [
+              "home-questions",
+              "home-changes"
+            ],
+            "contextTokens": null
+          },
+          {
+            "reach": "hub-cloud",
+            "destinationId": "b57279cccf11ec11fd6b397a6a63f778",
+            "provider": "OpenAI-compatible endpoint",
+            "usesYourData": false,
+            "owner": "house",
+            "id": "m-c570d915bab228f7f7a57b87521526",
+            "label": "Second",
+            "images": {
+              "maxPerRun": 4,
+              "maxBytes": 2097152,
+              "maxTotalBytes": 8388608,
+              "mimeTypes": [
+                "image/jpeg"
+              ]
+            },
+            "abilities": [
+              "chat",
+              "pictures"
+            ],
+            "features": [
+              "home-questions",
+              "home-changes"
+            ],
+            "contextTokens": null
+          }
+        ],
         "tools": []
       }
     },
@@ -78,12 +233,60 @@
         "maxTurns": 40,
         "maxTotalChars": 6000,
         "maxOutputChars": 4000,
-        "text": {
+        "text": [
+          {
+            "reach": "hub-local",
+            "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+            "provider": "Ollama",
+            "usesYourData": false,
+            "owner": "house",
+            "resting": false,
+            "restingUntil": null
+          }
+        ],
+        "images": {
           "reach": "hub-local",
           "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
-          "provider": "Ollama"
+          "provider": "Ollama",
+          "usesYourData": false,
+          "owner": "house",
+          "resting": false,
+          "restingUntil": null,
+          "maxPerRun": 4,
+          "maxBytes": 2097152,
+          "maxTotalBytes": 8388608,
+          "mimeTypes": [
+            "image/jpeg"
+          ]
         },
-        "images": null,
+        "models": [
+          {
+            "reach": "hub-local",
+            "destinationId": "8377ca43cccb76a731eb143d2f958ffb",
+            "provider": "Ollama",
+            "usesYourData": false,
+            "owner": "house",
+            "id": "m-2b7a95c772403c967c23116cebbb9b",
+            "label": "test profile",
+            "images": {
+              "maxPerRun": 4,
+              "maxBytes": 2097152,
+              "maxTotalBytes": 8388608,
+              "mimeTypes": [
+                "image/jpeg"
+              ]
+            },
+            "abilities": [
+              "chat",
+              "pictures"
+            ],
+            "features": [
+              "home-questions",
+              "home-changes"
+            ],
+            "contextTokens": null
+          }
+        ],
         "tools": []
       }
     }
@@ -107,7 +310,7 @@
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-local\"}\n"
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-local\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
     },
     {
       "name": "done, on an online model the person agreed to",
@@ -124,11 +327,16 @@
           "en"
         ],
         "acceptedReach": "hub-cloud",
-        "acceptedDestinationId": "0c9ad10ad1018a53cae021afd318459a"
+        "accepted": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ]
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-cloud\"}\n"
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-cloud\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
     },
     {
       "name": "done, no usage reported, cut by the model",
@@ -148,7 +356,7 @@
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Cut\"}\n{\"type\":\"done\",\"truncated\":true,\"reach\":\"hub-local\"}\n"
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Cut\"}\n{\"type\":\"done\",\"truncated\":true,\"reach\":\"hub-local\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
     },
     {
       "name": "done, cut at the length asked for",
@@ -169,7 +377,7 @@
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"01234\"}\n{\"type\":\"done\",\"truncated\":true,\"reach\":\"hub-local\"}\n"
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"01234\"}\n{\"type\":\"done\",\"truncated\":true,\"reach\":\"hub-local\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
     },
     {
       "name": "done, characters beyond the basic plane, one split by the model",
@@ -189,7 +397,7 @@
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"😀 è “ok”\\n\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-local\"}\n"
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"😀 è “ok”\\n\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-local\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
     },
     {
       "name": "done, after a ping",
@@ -209,7 +417,7 @@
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"ping\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Slow\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":5,\"outputTokens\":1},\"reach\":\"hub-local\"}\n"
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"ping\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Slow\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":5,\"outputTokens\":1},\"reach\":\"hub-local\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
     },
     {
       "name": "refused by the model",
@@ -549,7 +757,7 @@
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\"}\n"
+      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"for\":\"text\",\"destinations\":[{\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\",\"usesYourData\":false,\"owner\":\"house\",\"resting\":false,\"restingUntil\":null,\"isNew\":true}]}\n"
     },
     {
       "name": "consent-needed: another destination was accepted",
@@ -566,11 +774,179 @@
           "en"
         ],
         "acceptedReach": "hub-cloud",
-        "acceptedDestinationId": "another"
+        "accepted": [
+          {
+            "destinationId": "another",
+            "usesYourData": false
+          }
+        ]
       },
       "status": 200,
       "contentType": "application/x-ndjson; charset=utf-8",
-      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\"}\n"
+      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"for\":\"text\",\"destinations\":[{\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\",\"usesYourData\":false,\"owner\":\"house\",\"resting\":false,\"restingUntil\":null,\"isNew\":true}]}\n"
+    },
+    {
+      "name": "consent-needed: the photo, beside the text",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Look",
+            "images": [
+              "photo-1"
+            ]
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "accepted": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ]
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"for\":\"images\",\"destinations\":[{\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\",\"usesYourData\":false,\"owner\":\"house\",\"resting\":false,\"restingUntil\":null,\"isNew\":true}]}\n"
+    },
+    {
+      "name": "done, with a photo",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Look",
+            "images": [
+              "photo-1"
+            ]
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "accepted": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ],
+        "acceptedImages": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ]
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"phase\",\"phase\":\"writing\"}\n{\"type\":\"text\",\"delta\":\"Hello\"}\n{\"type\":\"text\",\"delta\":\" there.\"}\n{\"type\":\"done\",\"truncated\":false,\"usage\":{\"inputTokens\":30,\"outputTokens\":12},\"reach\":\"hub-cloud\",\"model\":{\"id\":\"m-2b7a95c772403c967c23116cebbb9b\",\"label\":\"test profile\"}}\n"
+    },
+    {
+      "name": "consent-needed: what is read in the home",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "accepted": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ]
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"phase\",\"phase\":\"thinking\"}\n{\"type\":\"error\",\"failure\":\"consent-needed\",\"reach\":\"hub-cloud\",\"for\":\"home\",\"destinations\":[{\"reach\":\"hub-cloud\",\"destinationId\":\"0c9ad10ad1018a53cae021afd318459a\",\"provider\":\"OpenAI-compatible endpoint\",\"usesYourData\":false,\"owner\":\"house\",\"resting\":false,\"restingUntil\":null,\"isNew\":true}]}\n"
+    },
+    {
+      "name": "unavailable: the model named is not offered",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-local",
+        "model": "m-0"
+      },
+      "status": 200,
+      "contentType": "application/x-ndjson; charset=utf-8",
+      "body": "{\"type\":\"error\",\"failure\":\"unavailable\",\"reason\":\"model-not-available\"}\n"
+    },
+    {
+      "name": "limit-reached: every account rests, until a time (429)",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "accepted": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ]
+      },
+      "status": 429,
+      "contentType": "application/json",
+      "body": "{\"type\":\"error\",\"failure\":\"limit-reached\",\"retryAfterMs\":3600000,\"reason\":\"quotas-resting\",\"retryAt\":1768474800000}\n"
+    },
+    {
+      "name": "limit-reached: every account rests, nobody said until when (429)",
+      "request": {
+        "requestId": "3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f",
+        "instructions": "Answer briefly.",
+        "turns": [
+          {
+            "role": "person",
+            "text": "Hello"
+          }
+        ],
+        "languages": [
+          "en"
+        ],
+        "acceptedReach": "hub-cloud",
+        "accepted": [
+          {
+            "destinationId": "0c9ad10ad1018a53cae021afd318459a",
+            "usesYourData": false
+          }
+        ]
+      },
+      "status": 429,
+      "contentType": "application/json",
+      "body": "{\"type\":\"error\",\"failure\":\"limit-reached\",\"retryAfterMs\":null,\"reason\":\"quotas-resting\",\"retryAt\":null}\n"
     },
     {
       "name": "images-not-supported",

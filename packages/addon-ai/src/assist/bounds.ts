@@ -3,7 +3,8 @@
  *
  * All in memory, on the hub: a minute window of runs per person, the runs a person has in flight,
  * a cap on people's runs in flight together (so people never starve the hub's own work on a
- * single-threaded local model), and the tokens a person used today (UTC).
+ * single-threaded local model), and the tokens a person used online today
+ * (UTC).
  *
  * The daily count survives a restart by being SEEDED from the day's usage rows. A seed that
  * fails is not zero: `seedDay` throws, the run answers `error`, and the next call tries again.
@@ -76,12 +77,12 @@ export function turnedAway(code: LlmErrorCode, { connected, waitedMs }: CallProg
 export type BoundRefusal =
   | { readonly kind: 'rate'; readonly retryAfterMs: number }
   | { readonly kind: 'busy' }
-  | { readonly kind: 'daily'; readonly retryAfterMs: number }
 
 export interface PersonBounds {
   readonly runsPerMinute: number
   readonly concurrentPerPerson: number
-  readonly dailyTokensPerPerson: number
+  /** Counts what went online. `null` = no limit. */
+  readonly dailyTokensPerPerson: number | null
 }
 
 export interface BoundsSlot {
@@ -132,8 +133,8 @@ export class AssistBounds {
 
   /**
    * Admit one run or say which bound refused it, in this order: the minute window, the runs in
-   * flight, the day's tokens. Synchronous, so two calls of one person cannot both pass a bound
-   * that has room for one. Call `seedDay()` first.
+   * flight. Synchronous, so two calls of one person cannot both pass a bound that has room for one.
+   * The day's tokens are asked apart (`dayIsOver`): only a model online is refused for them.
    */
   admit(userId: string, bounds: PersonBounds): BoundsSlot | BoundRefusal {
     const now = this.now()
@@ -146,12 +147,6 @@ export class AssistBounds {
     const mine = this.inFlight.get(userId) ?? 0
     if (mine >= bounds.concurrentPerPerson || this.totalInFlight >= PEOPLE_MAX_IN_FLIGHT) {
       return { kind: 'busy' }
-    }
-    const day = utcDayStart(now)
-    // A day that turned since the seed: the caller seeds again before the next admit.
-    const used = this.seededDay === day ? (this.tokensToday.get(userId) ?? 0) : 0
-    if (used >= bounds.dailyTokensPerPerson) {
-      return { kind: 'daily', retryAfterMs: Math.max(1, day + DAY_MS - now) }
     }
     recent.push(now)
     this.inFlight.set(userId, mine + 1)
@@ -170,17 +165,19 @@ export class AssistBounds {
   }
 
   /**
-   * How long a run in flight must wait for the day to turn, with what it `spent` and is not counted
-   * yet; `null` = the day has room for another call of it.
+   * How long a person must wait for the day to turn before a model online answers them again, with
+   * what a run in flight `spent` and is not counted yet; `null` = the day has room, or no limit.
+   * Call `seedDay()` first.
    */
   dayIsOver(userId: string, bounds: PersonBounds, spent: number): number | null {
+    if (bounds.dailyTokensPerPerson === null) return null
     const now = this.now()
     const day = utcDayStart(now)
     const used = this.seededDay === day ? (this.tokensToday.get(userId) ?? 0) : 0
     return used + spent >= bounds.dailyTokensPerPerson ? Math.max(1, day + DAY_MS - now) : null
   }
 
-  /** Count the tokens a run used against the person's day. */
+  /** Count the tokens a run used online against the person's day. */
   charge(userId: string, tokens: number): void {
     if (this.seededDay !== utcDayStart(this.now())) return
     this.tokensToday.set(userId, (this.tokensToday.get(userId) ?? 0) + tokens)

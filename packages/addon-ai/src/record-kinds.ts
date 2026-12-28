@@ -4,8 +4,9 @@
  * Each kind replaced the legacy `ai:*` collection of the same name; the records
  * migration that copied them is closed (D900).
  */
-import { z } from 'zod'
+
 import {
+  AiAssistReachSchema,
   defineRecordKinds,
   LlmDefaultSchema,
   LlmErrorCodeSchema,
@@ -15,6 +16,8 @@ import {
   ManagedModelRefSchema,
   RECORD_MAX_DATA_BYTES,
 } from '@dominevo/types'
+import { z } from 'zod'
+import { StoredChoicesSchema } from './assist/choices-schema.js'
 import { StoredAssistPolicySchema } from './assist/cloud-consent.js'
 import { StoredConversationSchema } from './test-chat/chat-schema.js'
 
@@ -95,6 +98,8 @@ export const UsageBodySchema = z.object({
   userId: z.string().optional(),
   appId: z.string().optional(),
   verb: z.enum(['generate', 'translate', 'chat']).optional(),
+  /** Where a person's run went. Only what went online counts in their day; a row without it does. */
+  reach: AiAssistReachSchema.optional(),
   /** The functions of the home a chat used: which, and how each ended. Never what was asked. */
   functions: z.array(z.object({ function: z.string(), outcome: z.string() })).optional(),
 })
@@ -167,11 +172,22 @@ export const aiRecordKinds = defineRecordKinds({
     schema: StoredAssistPolicySchema,
     class: 'config',
     writeTrigger:
-      'an administrator saves what people are served with: the profile, the online-service switch with the destination it was turned on for, and the bounds per person; one row, replaced on every save, and written by the hub itself to mint the salt of its destination fingerprints and to withdraw a permission whose destination moved',
+      'an administrator saves what people are served with: the ordered list of profiles of each ability with the destination every online one was allowed for, what each may do, and the bounds per person; one row, replaced on every save, and written by the hub itself to mint the salt of its destination fingerprints and to withdraw a permission whose destination moved',
     device: 'none',
     at: 'none',
     retention: {
-      none: 'one row for the hub; absent means the defaults (no profile chosen, online services off)',
+      none: 'one row for the hub; absent means the defaults (no profile in any list, nothing online)',
+    },
+  },
+  'assist-choices': {
+    schema: StoredChoicesSchema,
+    class: 'config',
+    writeTrigger:
+      'a person picks who answers them for one ability, or whether accounts of their own come first; one row per person, its id is theirs',
+    device: 'none',
+    at: 'none',
+    retention: {
+      none: 'one small row per person who ever picked something, bounded by the people of the hub; nothing tells this addon that a person was removed, so their row stays, and nobody reads it',
     },
   },
   usage: {

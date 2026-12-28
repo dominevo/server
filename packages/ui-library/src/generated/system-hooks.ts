@@ -230,6 +230,15 @@ export const useAiAssistGetHomeConsent: typeof trpc.aiAssist.getHomeConsent.useQ
 /** Generated alias around `trpc.aiAssist.answerHomeConsent.useMutation`. */
 export const useAiAssistAnswerHomeConsent: typeof trpc.aiAssist.answerHomeConsent.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.answerHomeConsent.useMutation)
 
+/** Generated alias around `trpc.aiAssist.getChoices.useQuery`. */
+export const useAiAssistGetChoices: typeof trpc.aiAssist.getChoices.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getChoices.useQuery)
+
+/** Generated alias around `trpc.aiAssist.setChoice.useMutation`. */
+export const useAiAssistSetChoice: typeof trpc.aiAssist.setChoice.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.setChoice.useMutation)
+
+/** Generated alias around `trpc.aiAssist.setOwnFirst.useMutation`. */
+export const useAiAssistSetOwnFirst: typeof trpc.aiAssist.setOwnFirst.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.setOwnFirst.useMutation)
+
 /** Generated alias around `trpc.aiAssist.getPolicy.useQuery`. */
 export const useAiAssistGetPolicy: typeof trpc.aiAssist.getPolicy.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getPolicy.useQuery)
 
@@ -2269,6 +2278,9 @@ export const useLlmGetDefaults: typeof trpc.llm.getDefaults.useQuery = /*#__PURE
 
 /** Generated alias around `trpc.llm.setDefault.useMutation`. */
 export const useLlmSetDefault: typeof trpc.llm.setDefault.useMutation = /*#__PURE__*/ alias(() => trpc.llm.setDefault.useMutation)
+
+/** Generated alias around `trpc.llm.declareAbility.useMutation`. */
+export const useLlmDeclareAbility: typeof trpc.llm.declareAbility.useMutation = /*#__PURE__*/ alias(() => trpc.llm.declareAbility.useMutation)
 
 /** Generated alias around `trpc.llm.getUsage.useQuery`. */
 export const useLlmGetUsage: typeof trpc.llm.getUsage.useQuery = /*#__PURE__*/ alias(() => trpc.llm.getUsage.useQuery)

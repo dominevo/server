@@ -199,7 +199,10 @@ describe('llmProfileFactsOf', () => {
         ...(enabled === undefined ? {} : { enabled }),
       })
     const facts = llmProfileFactsOf([
-      instance({ model: 'm', supportsVision: true }),
+      instance({
+        model: 'm',
+        abilities: [{ ability: 'pictures', origin: 'table', on: true, test: null }],
+      }),
       instance({ model: '' }, false),
     ])
     expect(facts).toEqual([

@@ -5,6 +5,7 @@
  * draft written against a half-read site would name a room that does exist as
  * absent (D315).
  */
+import { abilitiesOf, abilityIsOn } from '../../../capabilities/ai-abilities.js'
 import type { IntegrationInstance } from '../../../capabilities/integration-instances.cap.js'
 import type { DraftSite, DraftSiteArea, DraftSiteDevice } from '../draft-types.js'
 import type { AiProfileFact } from './ai-availability.js'
@@ -113,7 +114,7 @@ export function llmProfileFactsOf(
   return instances.map((instance) => ({
     enabled: instance.enabled !== false,
     hasModel: text(instance.formValues['model']) !== '',
-    supportsVision: instance.formValues['supportsVision'] === true,
+    supportsVision: abilityIsOn(abilitiesOf(instance.formValues['abilities']), 'pictures'),
   }))
 }
 

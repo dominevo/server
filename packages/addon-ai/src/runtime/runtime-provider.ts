@@ -27,8 +27,8 @@ import { LlmTimeoutDefaults } from '@dominevo/types'
 import type { LlmClient } from '../client/llm-client.js'
 import type { AppleFmBackend } from './apple/afm-backend.js'
 import { CancelRegistry } from './cancel-registry.js'
-import { checkExtraArgs, type LlamaStartConfig, type LlamaSupervisor } from './llama-supervisor.js'
 import { shardInfoOf } from './hf-ref.js'
+import { checkExtraArgs, type LlamaStartConfig, type LlamaSupervisor } from './llama-supervisor.js'
 import { catalogById, entryForRef, LLM_MODEL_CATALOG } from './llm-model-catalog.js'
 import { type ProjectorScan, scanExtraFiles } from './mmproj.js'
 import { fileSha256 as defaultFileSha256 } from './sha256.js'
@@ -315,7 +315,8 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
       enabled: true,
       model: paths.modelId,
       providerConfig: { baseUrl: `http://127.0.0.1:${String(port)}/v1` },
-      supportsVision: paths.mmprojPath !== undefined,
+      // Nothing reads them here: the hub decided what this model may be asked.
+      abilities: [],
       timeoutMs,
       connectTimeoutMs: LlmTimeoutDefaults.connectMs,
       firstTokenTimeoutMs: LlmTimeoutDefaults.firstTokenMs,

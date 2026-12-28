@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   ALICE,
   type AssistWorldOptions,
-  type ClientScript,
   CLOUD_PROFILE,
+  type ClientScript,
   makeAssistWorld,
   okAnswer,
   requestId,
@@ -117,7 +117,7 @@ const CASES: readonly Case[] = [
   { name: 'cloud refused', options: { profile: CLOUD_PROFILE }, expected: 'unavailable' },
   {
     name: 'consent needed',
-    options: { profile: CLOUD_PROFILE, policy: { allowCloud: true } },
+    options: { profile: CLOUD_PROFILE, online: true },
     expected: 'consent-needed',
   },
   {

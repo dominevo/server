@@ -33,15 +33,15 @@ beforeEach(() => {
         asked.push(question)
         return Promise.resolve(hub)
       },
-      answer: (id, allow) => {
-        answers.push({ id, allow })
+      answer: (services, allow) => {
+        answers.push(...services.map(({ destinationId }) => ({ id: destinationId, allow })))
         return Promise.resolve(hears)
       },
       change: () => Promise.resolve(null),
     }),
     service: () => 'OpenAI',
-    askHome: ({ provider }) => {
-      questions.push(String(provider))
+    askHome: (services) => {
+      questions.push(...services.map(({ provider }) => String(provider)))
       return new Promise((resolve) => {
         decide = resolve
       })
@@ -69,11 +69,13 @@ const end = () => session.state().exchanges.at(-1)?.answer
 
 describe('reading what the hub says', () => {
   it('takes a whole answer, field by field', () => {
-    const view = readLooks(said([WEATHER, LIGHTS, EVENTS], { homeConsent: DESTINATION }))
+    const view = readLooks(said([WEATHER, LIGHTS, EVENTS], { homeConsent: [DESTINATION] }))
     expect(view?.looks.map(({ block }) => block?.type)).toEqual(['values', 'devices', 'table'])
     expect(view?.looks[2]?.about).toEqual({ place: 'Giardino', count: 4, atLeast: true })
     expect(view?.looks[0]?.credit?.url).toBe('https://example.org/weather')
-    expect(view?.consent).toEqual({ destinationId: 'd1', provider: 'OpenAI' })
+    expect(view?.consent).toEqual([
+      { destinationId: 'd1', provider: 'OpenAI', usesYourData: false },
+    ])
   })
 
   it.each([
@@ -95,8 +97,8 @@ describe('reading what the hub says', () => {
   })
 
   it.each([`x${'y'.repeat(40)}`, 'a\nb', 7, ' '])('%j is not the name of a service', (provider) => {
-    const view = readLooks(said([], { homeConsent: { ...DESTINATION, provider } }))
-    expect(view?.consent).toEqual({ destinationId: 'd1', provider: null })
+    const view = readLooks(said([], { homeConsent: [{ ...DESTINATION, provider }] }))
+    expect(view?.consent).toEqual([{ destinationId: 'd1', provider: null, usesYourData: false }])
   })
 
   it('what could not be read is a result too, and one half told is dropped', () => {
@@ -211,7 +213,7 @@ describe('what is being looked at', () => {
 describe('the data of the home and a service online', () => {
   const stopped = async (): Promise<void> => {
     say('quanto abbiamo consumato?')
-    hub = readLooks(said([], { homeConsent: DESTINATION }))
+    hub = readLooks(said([], { homeConsent: [DESTINATION] }))
     engine.fail({ status: 'error' })
     await heard()
   }

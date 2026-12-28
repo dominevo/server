@@ -58,9 +58,9 @@ import {
   Output,
   RetryError,
   streamText,
-  tool,
   type ToolSet,
   TypeValidationError,
+  tool,
 } from 'ai'
 import { descriptorOf } from '../kinds/descriptors.js'
 import {
@@ -99,6 +99,8 @@ const SUPPORTED_KINDS: ReadonlySet<LlmProfile['kind']> = new Set<LlmProfile['kin
 export interface LlmTurn {
   readonly role: 'user' | 'assistant'
   readonly text: string
+  /** A turn of the user only. */
+  readonly images?: readonly LlmImage[]
 }
 
 /** A function a model may ask for, as it is told it. */
@@ -389,27 +391,28 @@ function instructionsFor(
 export function messagesFor(request: LlmCallRequest): ModelMessage[] {
   const images = request.images ?? []
   const history = (request.history ?? []).map(
-    (turn): ModelMessage => ({ role: turn.role, content: turn.text }),
+    (turn): ModelMessage =>
+      turn.role === 'user'
+        ? userMessage(turn.text, turn.images ?? [])
+        : { role: turn.role, content: turn.text },
   )
   const steps = (request.steps ?? []).flatMap(stepMessages)
-  if (images.length === 0) {
-    return [...history, { role: 'user', content: request.prompt }, ...steps]
+  return [...history, userMessage(request.prompt, images), ...steps]
+}
+
+function userMessage(text: string, images: readonly LlmImage[]): ModelMessage {
+  if (images.length === 0) return { role: 'user', content: text }
+  return {
+    role: 'user',
+    content: [
+      { type: 'text', text },
+      ...images.map((image) => ({
+        type: 'file' as const,
+        data: image.bytes,
+        mediaType: image.mimeType,
+      })),
+    ],
   }
-  return [
-    ...history,
-    {
-      role: 'user',
-      content: [
-        { type: 'text', text: request.prompt },
-        ...images.map((image) => ({
-          type: 'file' as const,
-          data: image.bytes,
-          mediaType: image.mimeType,
-        })),
-      ],
-    },
-    ...steps,
-  ]
 }
 
 /** What the model asked, as it said it, then what the hub answered to each call. */

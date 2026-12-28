@@ -153,7 +153,7 @@ function profile(
     formValues: {
       providerId: 'prov-1',
       model: 'qwen/qwen3-vl-8b',
-      supportsVision: true,
+      abilities: [{ ability: 'pictures', origin: 'table', on: true, test: null }],
       ...formValues,
     },
     ...rest,
@@ -186,7 +186,7 @@ describe('AiProfilesPage — default profiles', () => {
       profile({
         id: 'p-text',
         name: 'Local Qwen 1.5B',
-        formValues: { model: 'qwen-1.5b', supportsVision: false },
+        formValues: { model: 'qwen-1.5b', abilities: [] },
       }),
     ]
     mockDefaults = []
@@ -352,7 +352,7 @@ describe('AiProfilesPage — default profiles', () => {
 
   /** What a node reports about pictures reaches the hub, not this row. */
   it('leaves to the hub what the row cannot know', async () => {
-    mockProfiles = [profile({ formValues: { supportsVision: false } })]
+    mockProfiles = [profile({ formValues: { abilities: [] } })]
     mockDefaults = [{ selector: { purpose: 'vision' }, profileId: 'p-vision' }]
     renderPage()
     await screen.findByLabelText('Default vision profile')
@@ -395,7 +395,7 @@ describe('AiProfilesPage — the profiles section', () => {
         formValues: {
           providerId: 'prov-1',
           model: 'qwen/qwen3-vl-8b',
-          supportsVision: true,
+          abilities: [{ ability: 'pictures', origin: 'table', on: true, test: null }],
           nodeId: 'hub',
         },
       }),
@@ -407,7 +407,7 @@ describe('AiProfilesPage — the profiles section', () => {
   })
 
   it('shows no vision badge for a text-only profile', async () => {
-    mockProfiles = [profile({ formValues: { model: 'm', supportsVision: false } })]
+    mockProfiles = [profile({ formValues: { model: 'm', abilities: [] } })]
     renderPage()
     expect((await screen.findByTestId('p-vision-vision')).textContent).toBe('')
   })

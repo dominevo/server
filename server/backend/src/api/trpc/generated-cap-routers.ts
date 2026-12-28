@@ -1172,6 +1172,30 @@ export function createCapRouter_aiAssist(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.answerHomeConsent(input as any)
       }),
+    getChoices: protectedProcedure
+      .input(aiAssistCapability.methods.getChoices.input.loose())
+      .output(aiAssistCapability.methods.getChoices.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getChoices(input as any)
+      }),
+    setChoice: protectedProcedure
+      .input(aiAssistCapability.methods.setChoice.input.loose())
+      .output(aiAssistCapability.methods.setChoice.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setChoice(input as any)
+      }),
+    setOwnFirst: protectedProcedure
+      .input(aiAssistCapability.methods.setOwnFirst.input.loose())
+      .output(aiAssistCapability.methods.setOwnFirst.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setOwnFirst(input as any)
+      }),
     getPolicy: adminProcedure
       .input(aiAssistCapability.methods.getPolicy.input.loose())
       .output(aiAssistCapability.methods.getPolicy.output)
@@ -9651,6 +9675,14 @@ export function createCapRouter_llm(
         const p = requireCapProvider('llm', () => getProvider(ctx))
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setDefault(input as any)
+      }),
+    declareAbility: adminProcedure
+      .input(llmCapability.methods.declareAbility.input.loose())
+      .output(llmCapability.methods.declareAbility.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.declareAbility(input as any)
       }),
     getUsage: protectedProcedure
       .input(llmCapability.methods.getUsage.input.loose())

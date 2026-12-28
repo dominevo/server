@@ -11,6 +11,7 @@
  *
  * Nothing is written here: every edit joins the dialog's draft and travels with its Save.
  */
+import { abilitiesOf, abilityIsOn } from '@dominevo/types'
 import type { LlmModelInfo, LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
 import { ErrorBox, FormField, hubPath, OptionSelect, useSystem } from '@dominevo/ui-library'
 import { useMutation } from '@tanstack/react-query'
@@ -117,16 +118,8 @@ export function ProfileProviderModelWidget({
   const pickProvider = (id: string): void => {
     onValuesChange({ ...values, providerId: id, model: '' })
   }
-  const pickModel = (id: string): void => {
-    const info = listed.find((m) => m.id === id)
-    onValuesChange({
-      ...values,
-      model: id,
-      ...(entry?.visionEditable === true && info?.features?.vision !== undefined
-        ? { supportsVision: info.features.vision }
-        : {}),
-    })
-  }
+  // What the model can do is the hub's to say, at the save.
+  const pickModel = (id: string): void => onValuesChange({ ...values, model: id })
 
   if (providers.isSuccess && providers.data.length === 0) {
     return (
@@ -171,14 +164,11 @@ export function ProfileProviderModelWidget({
           onProviderConfigChange={(next) => {
             if (next.model !== undefined) onValuesChange({ ...values, modelRef: next.model })
           }}
-          model={{ id: model, supportsVision: values.supportsVision === true }}
-          onModelChange={(next) =>
-            onValuesChange({
-              ...values,
-              model: next.id,
-              supportsVision: next.supportsVision,
-            })
-          }
+          model={{
+            id: model,
+            supportsVision: abilityIsOn(abilitiesOf(values.abilities), 'pictures'),
+          }}
+          onModelChange={(next) => onValuesChange({ ...values, model: next.id })}
         />
       )}
       {provider !== undefined && modelWidgetId !== undefined && ModelWidget === null && (

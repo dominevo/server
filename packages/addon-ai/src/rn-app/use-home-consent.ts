@@ -33,11 +33,10 @@ export function useHomeConsent(
     }
   }, [reader, online, moment, asked])
   const shown = online ? consent : null
-  const id = shown?.destination.destinationId ?? null
   const takeBack = useCallback(async () => {
-    const heard = id !== null && (await reader.takeBack(id))
+    const heard = await reader.takeBack()
     setAsked((count) => count + 1)
     return heard
-  }, [reader, id])
+  }, [reader])
   return { consent: shown, takeBack }
 }

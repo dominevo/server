@@ -158,7 +158,7 @@ Singleton or collection providers, addressed without a device.
 | `address-role-source` | 1 | — | — | — | ✓ | `media-library` |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
-| `ai-assist` | 10 | — | — | — | — | `ai` |
+| `ai-assist` | 13 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `ai` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
@@ -216,7 +216,7 @@ Singleton or collection providers, addressed without a device.
 | `keychain` | 7 | — | — | — | ✓ | `keychain` |
 | `keychain-admin` | 13 | — | — | — | — | `keychain` |
 | `live-view-link` | 3 | — | — | — | ✓ | — |
-| `llm` | 21 | — | — | — | — | `ai` |
+| `llm` | 22 | — | — | — | — | `ai` |
 | `llm-runtime` | 11 | — | — | — | ✓ | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
 | `local-network` | 27 | — | — | — | — | `local-network` |

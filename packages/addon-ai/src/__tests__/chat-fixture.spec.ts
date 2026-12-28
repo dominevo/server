@@ -7,21 +7,28 @@
  * asked, those run on a node, and no chat is offered on them.
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { chatQuestionKey } from '../assist/question-key.js'
 import type { StreamChunk } from '../stream/model-stream.js'
 import {
   ALICE,
   type AssistWorldOptions,
   CLOUD_PROFILE,
   type StreamScript,
+  T0,
 } from './support/assist-world.js'
 import {
   type ChatPost,
   type ChatWorld,
+  textOf as chatTextOf,
   deviceHeaders,
   makeChatWorld,
+  markOf,
   says,
   saysThenHangs,
+  yes,
 } from './support/chat-world.js'
+import { homePort, rounds, wants, withTicket } from './support/home-port.js'
+import { SEES } from './support/profile.js'
 
 const SALT = 'fixture-salt'
 const ID = '3f2b8c1e-5d4a-4c6b-8e7f-0a1b2c3d4e5f'
@@ -77,10 +84,9 @@ async function availability(options: AssistWorldOptions) {
 
 describe('the chat fixture for the app', () => {
   it('is what the route writes', async () => {
-    const cloud = { profile: CLOUD_PROFILE, policy: { allowCloud: true } }
+    const cloud = { profile: CLOUD_PROFILE, online: true }
     const cloudOffer = await availability(cloud)
-    const cloudId =
-      cloudOffer.state === 'available' ? cloudOffer.chat?.text.destinationId : undefined
+    const accepted = chatTextOf(cloudOffer).map(markOf)
     const runs: Recorded[] = []
     const run = async (
       name: string,
@@ -92,7 +98,7 @@ describe('the chat fixture for the app', () => {
 
     await run('done, on a model of the hub', {}, { request: ask() })
     await run('done, on an online model the person agreed to', cloud, {
-      request: ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: cloudId }),
+      request: ask({ acceptedReach: 'hub-cloud', accepted }),
     })
     await run(
       'done, no usage reported, cut by the model',
@@ -178,8 +184,51 @@ describe('the chat fixture for the app', () => {
     )
     await run('consent-needed: nothing online was accepted', cloud, { request: ask() })
     await run('consent-needed: another destination was accepted', cloud, {
-      request: ask({ acceptedReach: 'hub-cloud', acceptedDestinationId: 'another' }),
+      request: ask({ acceptedReach: 'hub-cloud', accepted: yes('another') }),
     })
+    const eye = { ...CLOUD_PROFILE, abilities: SEES }
+    const photo = {
+      turns: [{ role: 'person', text: 'Look', images: ['photo-1'] }],
+      acceptedReach: 'hub-cloud',
+      accepted,
+    }
+    const images = { 'photo-1': new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }
+    await run(
+      'consent-needed: the photo, beside the text',
+      { ...cloud, profile: eye },
+      { request: ask(photo), images },
+    )
+    await run(
+      'done, with a photo',
+      { ...cloud, profile: eye },
+      { request: ask({ ...photo, acceptedImages: accepted }), images },
+    )
+    {
+      const c = await world({
+        ...cloud,
+        home: homePort(),
+        stream: rounds([wants('home_devices')], 'Never said.'),
+      })
+      await c.w.provider.getChatLooks({ question: chatQuestionKey('Hello'), caller: ALICE })
+      const request = ask({ acceptedReach: 'hub-cloud', accepted })
+      runs.push(
+        await record('consent-needed: what is read in the home', c, {
+          request,
+          headers: withTicket(),
+        }),
+      )
+    }
+    await run('unavailable: the model named is not offered', {}, { request: ask({ model: 'm-0' }) })
+    const accounts = (restingUntil: number | null) => ({
+      of: async () => ({ usesYourData: true, resting: true, restingUntil }),
+    })
+    for (const until of [T0 + 3_600_000, null]) {
+      await run(
+        `limit-reached: every account rests, ${until === null ? 'nobody said until when' : 'until a time'} (429)`,
+        { ...cloud, accounts: accounts(until) },
+        { request: ask({ acceptedReach: 'hub-cloud', accepted }) },
+      )
+    }
     await run(
       'images-not-supported',
       {},
@@ -232,8 +281,12 @@ describe('the chat fixture for the app', () => {
       availability: {
         local: await availability({}),
         cloud: cloudOffer,
+        twoModels: await availability({
+          online: true,
+          more: [{ ...eye, id: 'q', name: 'Second', baseUrl: 'https://second.example.com/v1' }],
+        }),
         aModelThatSees: await availability({
-          profile: { id: 'p', baseUrl: 'http://ollama.lan:11434/v1', supportsVision: true },
+          profile: { id: 'p', baseUrl: 'http://ollama.lan:11434/v1', abilities: SEES },
         }),
       },
       runs,

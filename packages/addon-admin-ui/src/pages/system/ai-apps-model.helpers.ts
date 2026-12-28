@@ -1,36 +1,57 @@
 /**
  * The model people's apps are served with (`ai-assist` policy): what a Save writes.
  *
- * Pure. The page never decides whether a profile is an online service: that is the hub's verdict
- * on the profile it STORED, so a profile picked but not saved yet has no known reach here.
+ * Pure. This card edits the FIRST model of the hub's ordered list; the others go back as they were
+ * read. The page never decides whether a profile is an online service: that is the hub's verdict,
+ * which covers every profile it stores, picked or not.
  */
-import type { AiAssistPolicyView, AiAssistPolicyWrite } from '@dominevo/types'
+import type {
+  AiAssistDestination,
+  AiAssistPolicyView,
+  AiAssistPolicyWrite,
+  AiAssistProfileVerdict,
+  AiFeatureWord,
+  AiModelRef,
+} from '@dominevo/types'
+
+/** What the one model for apps may do in the home. */
+const HOME_WORDS: readonly AiFeatureWord[] = ['home-questions', 'home-changes']
 
 export const APPS_POLICY_KEY = ['aiAssist', 'getPolicy'] as const
 
-/** The edits held until Save; `profileId` is the picker's value, '' for None. */
+/** The edits held until Save; `model` is the picker's value, a stored reference or '' for None. */
 export interface AppsModelDraft {
-  readonly profileId?: string
-  readonly allowCloud?: boolean
+  readonly model?: AiModelRef | ''
+  /** `undefined` = the switch was not moved for this pick. */
+  readonly allowOnline?: boolean | undefined
 }
 
-/** The picker's value for the profile in `read` with `draft` over it ('' = None). */
-export function draftProfileId(read: AiAssistPolicyView, draft: AppsModelDraft): string {
-  return draft.profileId ?? read.policy.profileId ?? ''
+function chatList(read: AiAssistPolicyView): readonly AiModelRef[] {
+  return read.policy.automatic['chat'] ?? []
 }
 
-/** Whether the pick is the profile the hub's verdict is about. */
-export function isStoredProfile(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return draftProfileId(read, draft) === (read.policy.profileId ?? '')
+function verdictOf(
+  read: AiAssistPolicyView,
+  model: AiModelRef | '',
+): AiAssistProfileVerdict | undefined {
+  return read.verdict.profiles.find((verdict) => verdict.model === model)
 }
 
-/** The switch exists only for the stored profile, and only when the hub called it online. */
+/** The picker's value for `read` with `draft` over it ('' = None). */
+export function draftModel(read: AiAssistPolicyView, draft: AppsModelDraft): AiModelRef | '' {
+  return draft.model ?? chatList(read)[0] ?? ''
+}
+
+function pickedVerdict(
+  read: AiAssistPolicyView,
+  draft: AppsModelDraft,
+): AiAssistProfileVerdict | undefined {
+  return verdictOf(read, draftModel(read, draft))
+}
+
+/** The switch exists only for a profile the hub called online. */
 export function onlineSwitchShown(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return (
-    isStoredProfile(read, draft) &&
-    read.policy.profileId !== null &&
-    read.verdict.reach === 'hub-cloud'
-  )
+  return pickedVerdict(read, draft)?.reach === 'hub-cloud'
 }
 
 /**
@@ -39,29 +60,17 @@ export function onlineSwitchShown(read: AiAssistPolicyView, draft: AppsModelDraf
  * and the hub would refuse the switch.
  */
 export function destinationUnknown(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return onlineSwitchShown(read, draft) && read.verdict.destination === null
+  return onlineSwitchShown(read, draft) && pickedVerdict(read, draft)?.destination === null
 }
 
-/** The switch position the operator is looking at. */
-export function draftAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return draft.allowCloud ?? read.policy.allowCloud
-}
-
-function nextAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  // Another profile starts without the permission: allowing one online service is not allowing
-  // the next, and the hub would bind a permission sent with the new choice to it.
-  if (!isStoredProfile(read, draft)) return false
-  // No switch, nothing to say: the hub's answer goes back as read. There is no dormant permission
-  // for the page to withdraw: the hub itself withdraws one whose destination no longer matches,
-  // so a profile that moved reads off here and stays off when it moves back.
-  if (!onlineSwitchShown(read, draft)) return read.policy.allowCloud
-  // Nothing was shown, so nothing is allowed; turning it off stays possible.
-  return draftAllowCloud(read, draft) && read.verdict.destination !== null
+/** The switch position the operator is looking at. A permission is never carried to another pick. */
+export function draftAllowOnline(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
+  return draft.allowOnline ?? pickedVerdict(read, draft)?.onlinePermitted ?? false
 }
 
 /** Whether the switch can be moved: one that would turn on with no destination cannot. */
 export function onlineSwitchLocked(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return destinationUnknown(read, draft) && !draftAllowCloud(read, draft)
+  return destinationUnknown(read, draft) && !draftAllowOnline(read, draft)
 }
 
 /**
@@ -72,26 +81,69 @@ export function verdictInputsKey(inputs: readonly unknown[] | undefined): string
   return inputs === undefined ? undefined : JSON.stringify(inputs)
 }
 
+/** A model further down that serves nobody (gone, or not allowed online) would refuse the save. */
+function staysListed(read: AiAssistPolicyView, model: AiModelRef): boolean {
+  const blockedBy = verdictOf(read, model)?.blockedBy
+  return blockedBy !== 'profile-missing' && blockedBy !== 'cloud-not-allowed'
+}
+
+/** The chat list a Save writes, or `null` when this card has nothing to say. */
+function nextChat(read: AiAssistPolicyView, draft: AppsModelDraft): readonly AiModelRef[] | null {
+  const before = chatList(read)
+  const picked = draftModel(read, draft)
+  const others = before.slice(1).filter((model) => model !== picked && staysListed(read, model))
+  if (picked === '') return before.length === 0 ? null : []
+  const isFirst = picked === before[0]
+  if (!onlineSwitchShown(read, draft)) return isFirst ? null : [picked, ...others]
+  const permitted = pickedVerdict(read, draft)?.onlinePermitted === true
+  if (!draftAllowOnline(read, draft)) {
+    // Switched off, it leaves the list. One that never had the permission has nothing to save.
+    return isFirst && permitted ? others : null
+  }
+  if (isFirst && permitted) return null
+  // Nothing was shown, so nothing is allowed.
+  return destinationUnknown(read, draft) ? null : [picked, ...others]
+}
+
+function shownDestinations(
+  read: AiAssistPolicyView,
+  chat: readonly AiModelRef[],
+  picked: AiModelRef | '',
+): Record<AiModelRef, AiAssistDestination> {
+  const listed = new Set(Object.values({ ...read.policy.automatic, chat }).flat())
+  return Object.fromEntries(
+    read.verdict.profiles.flatMap(({ model, reach, destination, onlinePermitted }) =>
+      reach === 'hub-cloud' &&
+      destination !== null &&
+      listed.has(model) &&
+      (model === picked || onlinePermitted)
+        ? [[model, destination]]
+        : [],
+    ),
+  )
+}
+
 /**
  * The whole policy a Save writes, or `null` when nothing differs from what was read. Everything
- * the page does not edit (the limits) goes back exactly as read. With the switch on it carries
- * the destination this read showed, fingerprint included: the hub refuses the save when anything
- * the fingerprint covers differs by then, so nobody allows a destination they did not see.
+ * the page does not edit goes back exactly as read. An online model carries the destination this
+ * read showed, fingerprint included: the hub refuses the save when anything the fingerprint covers
+ * differs by then, so nobody allows a destination they did not see. A model picked here may also
+ * answer about the home and propose changes there, as the one model for apps always could.
  */
 export function nextAppsPolicy(
   read: AiAssistPolicyView,
   draft: AppsModelDraft,
 ): AiAssistPolicyWrite | null {
-  const picked = draftProfileId(read, draft)
-  // An empty option value is the DOM's only "nothing"; the cap spells it `null`.
-  const profileId = picked === '' ? null : picked
-  const allowCloud = nextAllowCloud(read, draft)
-  if (profileId === read.policy.profileId && allowCloud === read.policy.allowCloud) return null
+  const chat = nextChat(read, draft)
+  if (chat === null) return null
+  const picked = draftModel(read, draft)
+  const { policy } = read
+  const joins = picked !== '' && !chatList(read).includes(picked) && chat.includes(picked)
   return {
-    ...read.policy,
-    profileId,
-    allowCloud,
-    cloudDestination: allowCloud ? read.verdict.destination : null,
+    ...policy,
+    automatic: { ...policy.automatic, chat: [...chat] },
+    features: joins ? { ...policy.features, [picked]: [...HOME_WORDS] } : policy.features,
+    onlineDestinations: shownDestinations(read, chat, chat.includes(picked) ? picked : ''),
   }
 }
 
@@ -110,18 +162,20 @@ export interface AppsModelLine {
  * goes, or why apps are not served. Next to the switch both positions say what ON does.
  */
 export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): AppsModelLine {
-  if (draftProfileId(read, draft) === '') {
+  if (draftModel(read, draft) === '') {
     return { key: 'ai.appsNotServed', fallback: 'Apps are not served by this hub.', tone: 'muted' }
   }
-  if (!isStoredProfile(read, draft)) {
+  const verdict = pickedVerdict(read, draft)
+  if (verdict === undefined) {
+    // A profile made since the policy was read.
     return {
       key: 'ai.appsSaveToKnow',
       fallback: 'Save to see where the text goes with this profile.',
       tone: 'muted',
     }
   }
-  const { reach, blockedBy } = read.verdict
-  if (blockedBy === 'no-profile' || reach === null) {
+  const { reach, blockedBy, destination } = verdict
+  if (blockedBy === 'profile-missing' || reach === null) {
     return {
       key: 'ai.appsProfileMissing',
       fallback: 'This profile no longer exists: apps are not served.',
@@ -144,6 +198,13 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
       tone: 'warning',
     }
   }
+  if (blockedBy === 'ability-off') {
+    return {
+      key: 'ai.appsChatOff',
+      fallback: 'Answering is switched off for this profile: apps are not served with it.',
+      tone: 'warning',
+    }
+  }
   if (reach === 'hub-local') {
     return {
       key: 'ai.appsTextLocal',
@@ -151,8 +212,8 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
       tone: 'muted',
     }
   }
-  const on = draftAllowCloud(read, draft)
-  if (read.verdict.destination === null) {
+  const on = draftAllowOnline(read, draft)
+  if (destination === null) {
     return {
       key: 'ai.appsDestinationUnknown',
       fallback:
@@ -160,7 +221,7 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
       tone: 'warning',
     }
   }
-  const address = read.verdict.destination.address
+  const address = destination.address
   // A provider type the hub knows no address for is still "an online service", in the same line.
   if (address === null) {
     return on

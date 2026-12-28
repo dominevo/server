@@ -3,8 +3,8 @@
  * to be and handed on piece by piece, and how it ended in the words of `ai-assist`. The gates
  * before it and the usage row after it are the runner's (`run.ts`), the same as for every other run.
  */
-import type { HomeChangeSaid, LlmErrorCode, LlmProfile } from '@dominevo/types'
-import type { LlmFunction, LlmFunctionStep } from '../client/llm-client.js'
+import type { HomeChangeSaid, LlmErrorCode, LlmImage, LlmProfile } from '@dominevo/types'
+import type { LlmFunction, LlmFunctionStep, LlmTurn } from '../client/llm-client.js'
 import type { PeopleOps, PeopleStreamRequest } from '../provider.js'
 import { type AskedFunctions, type ModelStreamEnd, runModelStream } from '../stream/model-stream.js'
 import {
@@ -15,7 +15,8 @@ import {
   type SpentTokens,
   turnedAway,
 } from './bounds.js'
-import type { ChatDone, ChatFailure, ChatRequest, ChatUsage } from './chat-contract.js'
+import type { ChatPictures } from './chat-body.js'
+import type { ChatDone, ChatFailure, ChatRequest, ChatTurn, ChatUsage } from './chat-contract.js'
 import { buildChatSystem } from './prompts.js'
 import { reachOfProfile } from './reach.js'
 
@@ -54,6 +55,8 @@ export interface ChatCall {
   readonly people: PeopleOps
   readonly profile: LlmProfile
   readonly request: ChatRequest
+  /** The bytes behind the names in the turns. */
+  readonly pictures: ChatPictures
   readonly maxOutputChars: number
   readonly nonce: string
   /** What the hub reads for the person; `null` = this answer is without the home. */
@@ -70,9 +73,9 @@ export interface ChatCall {
   readonly spent: (tokens: SpentTokens, errorCode: LlmErrorCode | null) => void
 }
 
-/** `reach` is the runner's to add. */
+/** `reach` and `model` are the runner's to add. */
 export type ChatCallOutcome =
-  | Omit<ChatDone, 'reach'>
+  | Omit<ChatDone, 'reach' | 'model'>
   | ChatFailure
   | ({ readonly status: 'asked'; readonly usage?: ChatUsage } & AskedFunctions)
   /** The service turned away a request that carried functions, before a word: ask it without. */
@@ -133,6 +136,19 @@ export class AnswerText {
   }
 }
 
+/** What a picture weighs beside text, where nobody reports it: about 1600 tokens. */
+const CHARS_OF_A_PICTURE = 6_400
+
+function imagesOf(turn: ChatTurn, pictures: ChatPictures): Pick<LlmTurn, 'images'> {
+  const images = (turn.images ?? []).map((name): LlmImage => {
+    const bytes = pictures.get(name)
+    // Never a question about a picture without the picture.
+    if (bytes === undefined) throw new Error('a picture of the conversation is not there')
+    return { bytes, mimeType: 'image/jpeg' }
+  })
+  return images.length === 0 ? {} : { images }
+}
+
 function failureOf(end: Exclude<ModelStreamEnd, { kind: 'done' | 'stopped' | 'aborted' }>): {
   readonly outcome: ChatFailure
   readonly errorCode: LlmErrorCode
@@ -167,15 +183,19 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
     nonce: call.nonce,
     ...(home !== null ? { home } : {}),
   })
-  const history = request.turns
-    .slice(0, -1)
-    .map((t) => ({ role: t.role === 'person' ? ('user' as const) : t.role, text: t.text }))
-  const prompt = request.turns.at(-1)?.text ?? ''
+  const history = request.turns.slice(0, -1).map((t) => ({
+    role: t.role === 'person' ? ('user' as const) : t.role,
+    text: t.text,
+    ...imagesOf(t, call.pictures),
+  }))
+  const last = request.turns.at(-1)
+  const prompt = last?.text ?? ''
+  const shown = request.turns.reduce((count, t) => count + (t.images ?? []).length, 0)
   const read = (home?.steps ?? []).flatMap((step) => step.results.map(({ text }) => text.length))
   const offered = home === null ? 0 : JSON.stringify(home.functions).length
   const sent = [...history.map((t) => t.text.length), ...read, offered].reduce(
     (sum, chars) => sum + chars,
-    system.length + prompt.length,
+    system.length + prompt.length + shown * CHARS_OF_A_PICTURE,
   )
   const before = answer.received
   const most = mostSpent(sent, call.maxOutputChars)
@@ -192,6 +212,7 @@ export async function runChatCall(call: ChatCall): Promise<ChatCallOutcome> {
             system,
             history,
             prompt,
+            ...(last !== undefined ? imagesOf(last, call.pictures) : {}),
             maxTokens: call.maxOutputChars,
             ...(home !== null
               ? {

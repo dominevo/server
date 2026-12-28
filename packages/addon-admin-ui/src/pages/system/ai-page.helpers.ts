@@ -27,6 +27,7 @@ import type {
   LlmProfileKindDescriptor,
   LlmRuntimeNode,
 } from '@dominevo/types'
+import { abilitiesOf, abilityIsOn } from '@dominevo/types'
 import type { LucideIcon } from 'lucide-react'
 import { Bot, Cloud, Cpu, Plug, Server, Sparkles } from 'lucide-react'
 import i18n from '../../i18n/index'
@@ -287,7 +288,7 @@ export function profileModel(p: ProfileFacts): string {
 }
 
 export function profileSupportsVision(p: ProfileFacts): boolean {
-  return p.formValues.supportsVision === true
+  return abilityIsOn(abilitiesOf(p.formValues.abilities), 'pictures')
 }
 
 /** The node a profile runs on ('' = none). */

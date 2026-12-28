@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AiAbilityWordSchema, AiModelRefSchema } from './ai-abilities.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import { AiJsonValueSchema, AiSchema } from './ai-assist-schema.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
@@ -52,19 +53,83 @@ export type AiAssistCapabilities = z.infer<typeof AiAssistCapabilitiesSchema>
  */
 export const AiAssistChatDestinationSchema = z.object({
   reach: AiAssistReachSchema,
-  destinationId: z.string().min(1),
+  destinationId: z.string().min(1).max(200),
   provider: z.string(),
 })
 export type AiAssistChatDestination = z.infer<typeof AiAssistChatDestinationSchema>
 
-/** What a chat with pictures may carry, and where a run WITH pictures would go. */
-export const AiAssistChatImagesSchema = AiAssistChatDestinationSchema.extend({
+/** An opaque name of a model: stable while its profile exists, never the profile's name or address. */
+export const AiAssistModelIdSchema = z.string().min(1).max(200)
+export type AiAssistModelId = z.infer<typeof AiAssistModelIdSchema>
+
+/**
+ * One destination a person said yes to, with the mark they were shown. The hub compares the mark
+ * with the one of now: one that was switched on or off since asks again.
+ */
+export const AiAssistDestinationMarkSchema = z
+  .object({
+    destinationId: z.string().min(1).max(200),
+    /** The provider may use what it is sent, for example to improve its models. */
+    usesYourData: z.boolean(),
+  })
+  .strict()
+export type AiAssistDestinationMark = z.infer<typeof AiAssistDestinationMarkSchema>
+
+/** The most destinations one list holds: as many as an Automatic list. */
+export const AI_ASSIST_MAX_DESTINATIONS = 20
+
+/** One destination Automatic may use, in the order of use. */
+export const AiAssistCandidateSchema = AiAssistChatDestinationSchema.extend({
+  /** Always `false` for a model of the house. */
+  usesYourData: z.boolean(),
+  /** Whose account it is. `mine` is for accounts of a person's own, which nobody has yet. */
+  owner: z.enum(['house', 'mine']),
+  /** The account has used up what it may: it is passed over until it has room again. */
+  resting: z.boolean(),
+  /** `null` = available, or resting and nobody said until when. */
+  restingUntil: z.number().int().nullable(),
+})
+export type AiAssistCandidate = z.infer<typeof AiAssistCandidateSchema>
+
+/** `isNew`: the person never said yes to it, or said it when its mark was another one. */
+export const AiAssistConsentDestinationSchema = AiAssistCandidateSchema.extend({
+  isNew: z.boolean(),
+})
+export type AiAssistConsentDestination = z.infer<typeof AiAssistConsentDestinationSchema>
+
+export const AiAssistChatImageLimitsSchema = z.object({
   maxPerRun: z.number().int().positive(),
   maxBytes: z.number().int().positive(),
   maxTotalBytes: z.number().int().positive(),
   mimeTypes: z.array(z.string()),
 })
+export type AiAssistChatImageLimits = z.infer<typeof AiAssistChatImageLimitsSchema>
+
+/** Where a run WITH pictures goes when the chosen model cannot look at them, and what it may carry. */
+export const AiAssistChatImagesSchema = AiAssistCandidateSchema.extend(
+  AiAssistChatImageLimitsSchema.shape,
+)
 export type AiAssistChatImages = z.infer<typeof AiAssistChatImagesSchema>
+
+/** A model a person may pick for a conversation. */
+export const AiAssistChatModelSchema = AiAssistChatDestinationSchema.extend({
+  id: AiAssistModelIdSchema,
+  /** What the person reads: the name the administrator gave the profile, on one line. */
+  label: z.string().min(1).max(60),
+  usesYourData: z.boolean(),
+  owner: z.enum(['house', 'mine']),
+  /** The limits for pictures; `null` = it cannot look at them. */
+  images: AiAssistChatImageLimitsSchema.nullable(),
+  /** An open list of words. One that is not in it is off. */
+  abilities: z.array(AiAbilityWordSchema).max(32),
+  /** What else it may do for people (`AI_FEATURE_WORDS`). */
+  features: z.array(AiAbilityWordSchema).max(32),
+  contextTokens: z.number().int().positive().nullable(),
+  /** Absent = the ones of the chat. */
+  maxTotalChars: z.number().int().positive().optional(),
+  maxOutputChars: z.number().int().positive().optional(),
+})
+export type AiAssistChatModel = z.infer<typeof AiAssistChatModelSchema>
 
 /**
  * What a conversation may be (planning#1563). It is sent to `POST /addon/ai/chat`, not to a method
@@ -75,11 +140,14 @@ export const AiAssistChatSchema = z.object({
   /** The instructions and every turn together, in UTF-16 units (a JavaScript string's `length`). */
   maxTotalChars: z.number().int().positive(),
   maxOutputChars: z.number().int().positive(),
-  text: AiAssistChatDestinationSchema,
-  /** `null` = a run with a picture is refused (`images-not-supported`). */
+  /** What Automatic uses, in order: the first one available answers. `[]` = no chat. */
+  text: z.array(AiAssistCandidateSchema).max(AI_ASSIST_MAX_DESTINATIONS),
+  /** The first of them that can look at pictures; `null` = none can (`images-not-supported`). */
   images: AiAssistChatImagesSchema.nullable(),
-  /** Why, when a model is the reason. Absent with `images: null` = this hub does not take pictures yet. */
+  /** Why there is none. */
   imagesUnavailable: z.enum(['no-vision-model', 'cloud-not-allowed']).optional(),
+  /** The models a person may pick. One that needs their yes is in it. */
+  models: z.array(AiAssistChatModelSchema).max(50).optional(),
   /** Always empty: a request cannot name a tool. */
   tools: z.array(z.string()).max(0),
 })
@@ -113,6 +181,11 @@ const RunBaseShape = {
   requestId: z.string().uuid(),
   /** The reach the person accepted. `hub-cloud` also accepts `hub-local`. */
   acceptedReach: AiAssistReachSchema,
+  /**
+   * The online destinations they said yes to. Absent = whoever is online under `hub-cloud`, except
+   * a provider that may use what it is sent: that one is only ever accepted by name.
+   */
+  accepted: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS).optional(),
   /** The app that asked. A claim written to the usage row; no gate reads it. */
   appId: z
     .string()
@@ -148,6 +221,19 @@ export const AiAssistTranslateInputSchema = z
   .strict()
 export type AiAssistTranslateInput = z.infer<typeof AiAssistTranslateInputSchema>
 
+/**
+ * The run came to a destination the person did not say yes to, and stopped there: nothing was sent
+ * to it, and nothing after it was tried. `destinations` is everything the run may use, so one yes
+ * covers the group. `for`: the text of the conversation, its photos, or what is read in the home.
+ */
+export const AiAssistConsentNeededSchema = z.object({
+  status: z.literal('consent-needed'),
+  reach: AiAssistReachSchema,
+  for: z.enum(['text', 'images', 'home']),
+  destinations: z.array(AiAssistConsentDestinationSchema).max(AI_ASSIST_MAX_DESTINATIONS),
+})
+export type AiAssistConsentNeeded = z.infer<typeof AiAssistConsentNeededSchema>
+
 const FAILURE_MEMBERS = [
   z.object({ status: z.literal('cancelled') }),
   /** The model is busy: a concurrency bound, or the service's own rate limit. */
@@ -158,21 +244,31 @@ const FAILURE_MEMBERS = [
   z.object({ status: z.literal('refused'), by: z.enum(['guardrail', 'model']) }),
   z.object({ status: z.literal('too-long'), limits: AiAssistLimitsSchema }),
   /**
-   * The person's own bound; `retryAfterMs` is how long until it frees. `limit` says which one: the
-   * runs of a minute, or the tokens of a day, which begins again at midnight UTC. Absent from an
-   * addon older than the field.
+   * The person's own bound, or (`reason: 'quotas-resting'`) every model that could answer waits for
+   * its account. `retryAfterMs` is how long until it frees. `limit` says which bound of theirs: the
+   * runs of a minute, or the tokens of a day, which begins again at midnight UTC.
    */
   z.object({
     status: z.literal('limit-reached'),
     retryAfterMs: z.number().int().nullable(),
     limit: z.enum(['runs-per-minute', 'tokens-per-day']).optional(),
+    reason: z.literal('quotas-resting').optional(),
+    /** With `reason`: when the first of them is back; `null` = nobody said. */
+    retryAt: z.number().int().nullable().optional(),
   }),
-  /** The text would go further than the person accepted. Nothing ran. */
-  z.object({ status: z.literal('consent-needed'), reach: AiAssistReachSchema }),
+  AiAssistConsentNeededSchema,
   z.object({
     status: z.literal('unavailable'),
-    /** `hub-not-permitted`: the caller is not a person who holds the feature (a token, a device). */
-    reason: z.enum(['hub-not-configured', 'language-not-supported', 'hub-not-permitted']),
+    /**
+     * `hub-not-permitted`: the caller is not a person who holds the feature (a token, a device).
+     * `model-not-available`: the model the request names is not one this person may use now.
+     */
+    reason: z.enum([
+      'hub-not-configured',
+      'language-not-supported',
+      'hub-not-permitted',
+      'model-not-available',
+    ]),
   }),
 ] as const
 
@@ -216,25 +312,35 @@ export type AiAssistTranslateResult = z.infer<typeof AiAssistTranslateResultSche
 
 /** The defaults a hub serves people with until an administrator changes them. */
 export const AI_ASSIST_POLICY_DEFAULTS = {
-  profileId: null,
-  allowCloud: false,
+  automatic: {},
+  features: {},
   runsPerMinute: 6,
   concurrentPerPerson: 1,
-  dailyTokensPerPerson: 50_000,
+  dailyTokensPerPerson: null,
   maxInputChars: 6000,
   maxOutputChars: 4000,
   maxBatch: 20,
-} as const
+}
+
+/**
+ * Per ability, the models Automatic may use, in order: the first available one answers. No entry is
+ * an empty list, and a word the hub does not know is kept and does nothing.
+ */
+export const AiAssistAutomaticSchema = z.record(
+  AiAbilityWordSchema,
+  z.array(AiModelRefSchema).max(AI_ASSIST_MAX_DESTINATIONS),
+)
+export type AiAssistAutomatic = z.infer<typeof AiAssistAutomaticSchema>
 
 /** What the administrator decides about the assistant people use. */
 export const AiAssistPolicySchema = z.object({
-  /** The profile people are served with; `null` = none chosen. There is no fallback to a default. */
-  profileId: z.string().min(1).nullable(),
-  /** Whether that profile may be an online service. */
-  allowCloud: z.boolean(),
+  automatic: AiAssistAutomaticSchema,
+  /** What else each model may do for people (`AI_FEATURE_WORDS`). One not named may do none of it. */
+  features: z.record(AiModelRefSchema, z.array(AiAbilityWordSchema).max(32)),
   runsPerMinute: z.number().int().min(1).max(120),
   concurrentPerPerson: z.number().int().min(1).max(4),
-  dailyTokensPerPerson: z.number().int().min(1000),
+  /** Counts models online only. `null` = no limit. */
+  dailyTokensPerPerson: z.number().int().min(1000).nullable(),
   maxInputChars: z.number().int().min(200).max(100_000),
   maxOutputChars: z.number().int().min(200).max(20_000),
   maxBatch: z.number().int().min(1).max(100),
@@ -242,7 +348,7 @@ export const AiAssistPolicySchema = z.object({
 export type AiAssistPolicy = z.infer<typeof AiAssistPolicySchema>
 
 /**
- * Where the chosen profile sends text, as an administrator is shown it. It carries no credentials,
+ * Where a profile sends text, as an administrator is shown it. It carries no credentials,
  * no query and no header: nothing in it is a secret.
  */
 export const AiAssistDestinationSchema = z.object({
@@ -258,22 +364,41 @@ export const AiAssistDestinationSchema = z.object({
 })
 export type AiAssistDestination = z.infer<typeof AiAssistDestinationSchema>
 
-/** What the policy amounts to right now: where text would go, and why people are not served. */
-export const AiAssistVerdictSchema = z.object({
-  /** `null` = no profile to classify. */
+/** Where one profile sends text, and why people are not served with it. */
+export const AiAssistProfileVerdictSchema = z.object({
+  model: AiModelRefSchema,
+  /** `null` = the profile is gone: there is nothing to classify. */
   reach: AiAssistReachSchema.nullable(),
-  /** `null` = no profile chosen, or one whose destination the hub cannot name. */
+  /** `null` = the hub cannot name where it goes. Nothing can be allowed then. */
   destination: AiAssistDestinationSchema.nullable(),
-  servedToPeople: z.boolean(),
+  /** A permission for exactly this destination stands. Always `false` for a model of the house. */
+  onlinePermitted: z.boolean(),
   /**
-   * `secret-unavailable`: a stored secret of the profile's provider (an extra header value)
-   * cannot be read right now, so where the text would go is UNKNOWN. The destination is `null`
-   * and `policy.allowCloud` reads `false` whatever is stored: unknown is never "allowed", and
-   * the stored permission is left as it is.
+   * `secret-unavailable`: a stored secret of the profile's provider (an extra header value) cannot
+   * be read right now, so where the text would go is UNKNOWN: it is never "allowed", and a stored
+   * permission is left as it is. `ability-off`: it stands in a list of an ability it does not have.
    */
   blockedBy: z
-    .enum(['no-profile', 'profile-disabled', 'cloud-not-allowed', 'secret-unavailable'])
+    .enum([
+      'profile-missing',
+      'profile-disabled',
+      'cloud-not-allowed',
+      'secret-unavailable',
+      'ability-off',
+    ])
     .nullable(),
+})
+export type AiAssistProfileVerdict = z.infer<typeof AiAssistProfileVerdictSchema>
+
+/** What the policy amounts to right now. */
+export const AiAssistVerdictSchema = z.object({
+  /**
+   * Every profile of the hub, in a list or not, and every listed one that is gone: an administrator
+   * is shown where a profile goes BEFORE it enters a list.
+   */
+  profiles: z.array(AiAssistProfileVerdictSchema),
+  /** At least one profile of the chat list can answer. */
+  servedToPeople: z.boolean(),
 })
 export type AiAssistVerdict = z.infer<typeof AiAssistVerdictSchema>
 
@@ -284,22 +409,26 @@ export const AiAssistPolicyViewSchema = z.object({
 export type AiAssistPolicyView = z.infer<typeof AiAssistPolicyViewSchema>
 
 /**
- * What an administrator saves: the policy, and the destination they were SHOWN when the online
- * switch is on (`verdict.destination` of the read the page drew). `null` with the switch off.
+ * What an administrator saves: the policy, and for every ONLINE profile in a list the destination
+ * they were SHOWN (its `destination` in the verdict of the read the page drew).
  */
 export const AiAssistPolicyWriteSchema = AiAssistPolicySchema.extend({
-  cloudDestination: AiAssistDestinationSchema.nullable(),
+  onlineDestinations: z.record(AiModelRefSchema, AiAssistDestinationSchema),
 })
 export type AiAssistPolicyWrite = z.infer<typeof AiAssistPolicyWriteSchema>
 
 /**
- * A save is a value. `destination-changed`: the switch was on for a destination whose fingerprint
- * is not the profile's now (its address, provider type or extra headers moved), or for none, and
- * NOTHING was written; read the policy again.
+ * A save is a value, and a refused one wrote NOTHING. `destination-changed`: a profile goes
+ * somewhere else than was shown (its address, provider type or extra headers moved); read the policy
+ * again. `online-not-shown`: an online profile is in a list without its destination.
  */
 export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('saved') }),
-  z.object({ status: z.literal('refused'), reason: z.enum(['destination-changed']) }),
+  z.object({
+    status: z.literal('refused'),
+    reason: z.enum(['destination-changed', 'online-not-shown', 'ability-off', 'profile-missing']),
+    models: z.array(AiModelRefSchema),
+  }),
 ])
 export type AiAssistPolicyWriteResult = z.infer<typeof AiAssistPolicyWriteResultSchema>
 
@@ -330,8 +459,9 @@ const RUN = {
  * A cap of its own and not methods on `llm`: `llm` is the administrator's surface (profiles, keys,
  * any profile, any system prompt, sampling), and a capability scope reaches every method of its
  * cap. Here a person can do three things: ask what is on offer, run a bounded generation or
- * translation on the ONE profile the administrator chose for people, and cancel their own run.
- * The caller cannot name a profile, a system prompt or a sampling value: the inputs are closed.
+ * translation on a profile the administrator put in the list for people, and cancel their own run.
+ * The caller cannot name a profile, a system prompt or a sampling value: the inputs are closed. A
+ * chat may name a model of the offer by an opaque id.
  *
  * Every outcome of a run is a value. The read answers before any text travels, and says where the
  * text would go (`reach`); a run names the reach the person accepted and is refused, unrun, when
@@ -359,15 +489,15 @@ export const AiAssistChatLooksSchema = z.object({
   /** How long ago it began: a run older than the caller's own is one of before, with the same words. */
   ageMs: z.number().int().nonnegative(),
   looks: z.array(AiAssistChatLookSchema),
-  /** The run stopped before it read the home, because this model online needs the person's yes. */
-  homeConsent: AiAssistChatDestinationSchema.nullable(),
+  /** The run stopped before it read the home: these are what it may go to, with those it needs a yes for. */
+  homeConsent: z.array(AiAssistConsentDestinationSchema).max(AI_ASSIST_MAX_DESTINATIONS).nullable(),
 })
 export type AiAssistChatLooks = z.infer<typeof AiAssistChatLooksSchema>
 
 export const AiAssistHomeConsentAnswerSchema = z
   .object({
-    /** The destination they were shown. A yes for one is no yes for another. */
-    destinationId: z.string().min(1).max(200),
+    /** The destinations they were shown, with their marks. A yes for one is no yes for another. */
+    destinations: z.array(AiAssistDestinationMarkSchema).min(1).max(AI_ASSIST_MAX_DESTINATIONS),
     /**
      * `allow` stands until it is taken back, the hub restarts or the destination moves.
      * `not-this-time`: the next run is without the home, and the one after asks again.
@@ -378,13 +508,38 @@ export const AiAssistHomeConsentAnswerSchema = z
   .strict()
 export type AiAssistHomeConsentAnswer = z.infer<typeof AiAssistHomeConsentAnswerSchema>
 
-/** Where the caller's chats go now, and whether what is read in the home may go there. */
+/** One destination of the caller's chats, and whether what is read in the home may go there. */
 export const AiAssistHomeConsentSchema = z.object({
-  destination: AiAssistChatDestinationSchema,
+  destination: AiAssistCandidateSchema,
   /** The yes that stands. Always `false` for a model of the house: nothing leaves, nothing is asked. */
   allowed: z.boolean(),
 })
 export type AiAssistHomeConsent = z.infer<typeof AiAssistHomeConsentSchema>
+
+/** What a person picked for one ability: Automatic, or a model of the offer. */
+export const AiAssistChoiceSchema = z.union([z.literal('auto'), AiAssistModelIdSchema])
+export type AiAssistChoice = z.infer<typeof AiAssistChoiceSchema>
+
+/**
+ * The person's own choices, for the abilities the hub knows. A model that is no longer offered reads
+ * as `auto`. The app sends the one it follows with each request: a request without a model is
+ * Automatic.
+ */
+export const AiAssistChoicesSchema = z.object({
+  chat: AiAssistChoiceSchema,
+  talk: AiAssistChoiceSchema,
+  read: AiAssistChoiceSchema,
+  'make-pictures': AiAssistChoiceSchema,
+  /** Accounts of their own come before the administrator's list; `false` = not in Automatic. */
+  ownFirst: z.boolean(),
+})
+export type AiAssistChoices = z.infer<typeof AiAssistChoicesSchema>
+
+export const AiAssistSetChoiceResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('saved') }),
+  z.object({ status: z.literal('refused'), reason: z.literal('model-not-available') }),
+])
+export type AiAssistSetChoiceResult = z.infer<typeof AiAssistSetChoiceResultSchema>
 
 export const aiAssistCapability = {
   name: 'ai-assist',
@@ -418,7 +573,7 @@ export const aiAssistCapability = {
       role: 'baseline',
       caller: 'required',
     }),
-    /** Text in, text or a validated value out, on the profile chosen for people. */
+    /** Text in, text or a validated value out, on the first available profile of the chat list. */
     generate: method(AiAssistGenerateInputSchema, AiAssistGenerateResultSchema, {
       kind: 'mutation',
       ...RUN,
@@ -449,19 +604,51 @@ export const aiAssistCapability = {
         caller: 'required',
       },
     ),
-    /** `null`: no chat is offered, or the caller did not sign in themselves. */
-    getHomeConsent: method(z.object({}).strict(), AiAssistHomeConsentSchema.nullable(), {
+    /**
+     * One destination of the caller's chats; absent = the first of Automatic. `null`: it is not one
+     * they are offered now, no chat is offered, or the caller did not sign in themselves.
+     */
+    getHomeConsent: method(
+      z.object({ destinationId: z.string().min(1).max(200).optional() }).strict(),
+      AiAssistHomeConsentSchema.nullable(),
+      {
+        kind: 'query',
+        auth: 'protected',
+        role: { feature: AI_ASSIST_FEATURE },
+        caller: 'required',
+      },
+    ),
+    /**
+     * The caller's own yes or no to sending what is read in the home to models online. Apart from
+     * the consent to chat with them. Kept in memory only: after a restart the hub asks again. Only a
+     * person who signed in is heard, no token of theirs, and only about what they are offered now.
+     */
+    answerHomeConsent: method(AiAssistHomeConsentAnswerSchema, z.void(), {
+      kind: 'mutation',
+      auth: 'protected',
+      role: { feature: AI_ASSIST_FEATURE },
+      caller: 'required',
+    }),
+    /** The caller's own choice of a model for each ability. */
+    getChoices: method(z.object({}).strict(), AiAssistChoicesSchema, {
       kind: 'query',
       auth: 'protected',
       role: { feature: AI_ASSIST_FEATURE },
       caller: 'required',
     }),
-    /**
-     * The caller's own yes or no to sending what is read in the home to a model online. Apart from
-     * the consent to chat with it. Kept in memory only: after a restart the hub asks again. Only a
-     * person who signed in is heard, no token of theirs.
-     */
-    answerHomeConsent: method(AiAssistHomeConsentAnswerSchema, z.void(), {
+    /** Choose who answers for one ability: Automatic, or a model of the caller's offer. */
+    setChoice: method(
+      z.object({ ability: AiAbilityWordSchema, choice: AiAssistChoiceSchema }).strict(),
+      AiAssistSetChoiceResultSchema,
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        role: { feature: AI_ASSIST_FEATURE },
+        caller: 'required',
+      },
+    ),
+    /** Whether the caller's own accounts come before the administrator's list. */
+    setOwnFirst: method(z.object({ ownFirst: z.boolean() }).strict(), z.void(), {
       kind: 'mutation',
       auth: 'protected',
       role: { feature: AI_ASSIST_FEATURE },
@@ -473,8 +660,8 @@ export const aiAssistCapability = {
       auth: 'admin',
     }),
     /**
-     * Replace the policy: the profile people are served with, the online-service switch, the bounds.
-     * The switch is accepted only for the destination the administrator was shown.
+     * Replace the policy: the ordered lists people are served from, what each profile may do, the
+     * bounds. An online profile is accepted only with the destination the administrator was shown.
      */
     setPolicy: method(AiAssistPolicyWriteSchema.strict(), AiAssistPolicyWriteResultSchema, {
       kind: 'mutation',

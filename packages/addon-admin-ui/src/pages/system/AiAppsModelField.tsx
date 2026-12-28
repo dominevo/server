@@ -8,7 +8,12 @@
  * placeholder or an error, never an empty picker, because an empty picker reads as "None" and the
  * next Save would write it.
  */
-import type { AiAssistPolicyView } from '@dominevo/types'
+import { modelRefOf } from '@dominevo/types'
+import type {
+  AiAssistPolicyView,
+  AiAssistPolicyWrite,
+  AiAssistPolicyWriteResult,
+} from '@dominevo/types'
 import type { LinkableInstance } from '@dominevo/ui-library'
 import {
   ErrorBox,
@@ -27,8 +32,8 @@ import {
   APPS_POLICY_KEY,
   destinationUnknown,
   appsModelLine,
-  draftAllowCloud,
-  draftProfileId,
+  draftAllowOnline,
+  draftModel,
   nextAppsPolicy,
   onlineSwitchLocked,
   onlineSwitchShown,
@@ -54,6 +59,8 @@ export type AppsModelRead =
   | { readonly state: 'failed' }
   | { readonly state: 'answered'; readonly view: AiAssistPolicyView }
 
+type AppsModelRefusal = Extract<AiAssistPolicyWriteResult, { status: 'refused' }>['reason']
+
 export interface AppsModelState {
   readonly read: AppsModelRead
   readonly draft: AppsModelDraft
@@ -63,11 +70,11 @@ export interface AppsModelState {
   readonly saving: boolean
   readonly error: unknown
   /**
-   * The last Save turned the online switch on for a destination the profile no longer has (its
-   * address or anything else the hub binds the permission to): the hub wrote nothing, and the
-   * policy was read again. Cleared by the next edit.
+   * Why the hub wrote nothing at the last Save, or `null`: a destination that is no longer the one
+   * shown (its address or anything else the hub binds the permission to), or a model that cannot
+   * serve apps. The policy was read again. Cleared by the next edit.
    */
-  readonly addressChanged: boolean
+  readonly refused: AppsModelRefusal | null
   /**
    * Writes the policy when it changed; rejects when the write fails, and the draft stays. A save
    * the hub refuses because the address moved is not a failure: the draft is dropped, so the
@@ -110,11 +117,11 @@ export function useAppsModel(profiles: readonly LinkableInstance[] | undefined):
     queryFn: (): Promise<AiAssistPolicyView> => system.trpcClient.aiAssist.getPolicy.query({}),
   })
   const setPolicy = useMutation({
-    mutationFn: (policy: NonNullable<ReturnType<typeof nextAppsPolicy>>) =>
+    mutationFn: (policy: AiAssistPolicyWrite) =>
       system.trpcClient.aiAssist.setPolicy.mutate(policy),
   })
   const [draft, setDraftState] = useState<AppsModelDraft>({})
-  const [addressChanged, setAddressChanged] = useState(false)
+  const [refused, setRefused] = useState<AppsModelRefusal | null>(null)
 
   const read = ((): AppsModelRead => {
     if (presence === 'absent') return { state: 'absent' }
@@ -130,22 +137,22 @@ export function useAppsModel(profiles: readonly LinkableInstance[] | undefined):
     read,
     draft,
     setDraft: (patch) => {
-      setAddressChanged(false)
+      setRefused(null)
       setDraftState((prev) => ({ ...prev, ...patch }))
     },
     pendingCount: next === null ? 0 : 1,
     saving: setPolicy.isPending,
     error: setPolicy.error,
-    addressChanged,
+    refused,
     save: async () => {
       if (next === null) return
       const result = await setPolicy.mutateAsync(next)
       await policyQuery.refetch()
       setDraftState({})
-      setAddressChanged(result.status === 'refused')
+      setRefused(result.status === 'refused' ? result.reason : null)
     },
     discard: () => {
-      setAddressChanged(false)
+      setRefused(null)
       setDraftState({})
       setPolicy.reset()
     },
@@ -191,9 +198,10 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
     )
   }
 
-  const current = draftProfileId(read.view, draft)
-  const chosen = profiles.find((p) => p.id === current)
+  const current = draftModel(read.view, draft)
+  const chosen = profiles.find((p) => modelRefOf(p.addonId, p.id) === current)
   const line = appsModelLine(read.view, draft)
+  const addressMoved = apps.refused === 'destination-changed' || apps.refused === 'online-not-shown'
   const switchLabel = t('ai.appsAllowOnline', 'Allow an online service')
   return (
     <div>
@@ -204,14 +212,15 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
         id={FIELD_ID}
         aria-label={label}
         value={current}
-        onChange={(e) => apps.setDraft({ profileId: e.target.value })}
+        // Another pick starts without the switch: allowing one online service is not allowing the next.
+        onChange={(e) => apps.setDraft({ model: e.target.value, allowOnline: undefined })}
         options={[
           { value: '', label: t('ai.none', 'None') },
           // The stored id always has an option: without one the picker would show "None" for a
           // profile that is gone or not listed yet, and a Save would write that.
           ...(current !== '' && chosen === undefined ? [{ value: current, label: current }] : []),
           ...profiles.map((p) => ({
-            value: p.id,
+            value: modelRefOf(p.addonId, p.id),
             label: profileModel(p) === '' ? p.name : `${p.name} · ${profileModel(p)}`,
           })),
         ]}
@@ -221,20 +230,28 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
           className="mt-2"
           aria-label={switchLabel}
           label={switchLabel}
-          checked={draftAllowCloud(read.view, draft)}
+          checked={draftAllowOnline(read.view, draft)}
           disabled={onlineSwitchLocked(read.view, draft)}
-          onCheckedChange={(checked) => apps.setDraft({ allowCloud: checked })}
+          onCheckedChange={(checked) => apps.setDraft({ allowOnline: checked })}
         />
       )}
       <p className={`mt-1 break-words text-xs ${TONE_CLASS[line.tone]}`}>
         {t(line.key, line.fallback, line.values)}
       </p>
       {/* A destination the hub cannot name has its own line above: it did not "change". */}
-      {apps.addressChanged && !destinationUnknown(read.view, draft) && (
+      {addressMoved && !destinationUnknown(read.view, draft) && (
         <p className="mt-1 text-xs text-warning" role="status">
           {t(
             'ai.appsAddressChanged',
             "The model's address has changed, so nothing was saved: check where the text goes and save again.",
+          )}
+        </p>
+      )}
+      {apps.refused !== null && !addressMoved && (
+        <p className="mt-1 text-xs text-warning" role="status">
+          {t(
+            'ai.appsModelRefused',
+            'Nothing was saved: a model of the list is gone or does not answer any more. Choose again.',
           )}
         </p>
       )}

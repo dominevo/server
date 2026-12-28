@@ -4,9 +4,11 @@
  * which a reader that does not know it ignores.
  */
 import {
-  type AiAssistChatDestination,
+  AI_ASSIST_MAX_DESTINATIONS,
+  AiAssistDestinationMarkSchema,
   type AiAssistFailure,
   AiAssistLanguageSchema,
+  AiAssistModelIdSchema,
   type AiAssistReach,
   AiAssistReachSchema,
 } from '@dominevo/types'
@@ -22,7 +24,7 @@ export const CHAT_MAX_TURNS = 40
 /** The app refuses longer instructions itself; past it the answer is `too-long`. */
 export const CHAT_MAX_INSTRUCTIONS_CHARS = 20_000
 /**
- * Four pictures of 2 MiB, which this version reads only to refuse them by name, plus the longest
+ * Four pictures of 2 MiB, plus the longest
  * text a policy can allow with every character escaped.
  */
 export const CHAT_MAX_BODY_BYTES = 10 * 1024 * 1024
@@ -51,11 +53,17 @@ export const ChatRequestSchema = z
     turns: z.array(ChatTurnSchema).min(1),
     languages: z.array(AiAssistLanguageSchema).min(1).max(8),
     maxOutputChars: z.number().int().positive().optional(),
-    acceptedReach: AiAssistReachSchema,
-    /** The destination the person agreed to, for a model online. */
-    acceptedDestinationId: z.string().max(200).optional(),
-    /** Reserved by the contract. Nothing reads it: a consent is `acceptedDestinationId`. */
-    consent: z.unknown().optional(),
+    /** The model the person picked, by its id in the offer. Absent = Automatic. */
+    model: AiAssistModelIdSchema.optional(),
+    /** `hub-local` keeps the run in the house whatever else was accepted. Absent = what is named below. */
+    acceptedReach: AiAssistReachSchema.optional(),
+    /** The destinations online the person said yes to, each with the mark they were shown. */
+    accepted: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS).optional(),
+    /** The same for the pictures in the turns: only when the yes covers every one of them. */
+    acceptedImages: z
+      .array(AiAssistDestinationMarkSchema)
+      .max(AI_ASSIST_MAX_DESTINATIONS)
+      .optional(),
   })
   .strict()
   .refine((request) => request.turns.at(-1)?.role === 'person', {
@@ -77,28 +85,22 @@ export interface ChatDone {
   readonly status: 'done'
   readonly truncated: boolean
   readonly reach: AiAssistReach
+  /** Who answered, whoever was asked for. */
+  readonly model: ChatModelName
   /** Absent when the service reported none. */
   readonly usage?: ChatUsage
 }
 
-/** A chat goes to ONE destination: a refusal for want of consent names it. */
-export interface ChatConsentNeeded extends AiAssistChatDestination {
-  readonly status: 'consent-needed'
+export interface ChatModelName {
+  readonly id: string
+  readonly label: string
 }
 
 /**
- * The model asked to read the home and it is online: that is another yes, for the same destination,
- * given with `ai-assist.answerHomeConsent`. Nothing was read.
+ * A consent that is missing names what it is `for`. With `home`, the model asked to read the home
+ * and it is online: that yes is given with `ai-assist.answerHomeConsent`, and nothing was read.
  */
-export interface ChatHomeConsentNeeded extends AiAssistChatDestination {
-  readonly status: 'home-consent-needed'
-}
-
-export type ChatFailure =
-  | Exclude<AiAssistFailure, { readonly status: 'consent-needed' }>
-  | ChatConsentNeeded
-  | ChatHomeConsentNeeded
-  | { readonly status: 'images-not-supported' }
+export type ChatFailure = AiAssistFailure | { readonly status: 'images-not-supported' }
 
 export type ChatResult = ChatDone | ChatFailure
 
@@ -131,17 +133,19 @@ export function errorLineOf(failure: ChatFailure): ChatErrorLine {
         failure: failure.status,
         retryAfterMs: failure.retryAfterMs,
         ...(failure.limit !== undefined ? { limit: failure.limit } : {}),
+        ...(failure.reason !== undefined
+          ? { reason: failure.reason, retryAt: failure.retryAt ?? null }
+          : {}),
       }
     case 'unavailable':
       return { type: 'error', failure: failure.status, reason: failure.reason }
     case 'consent-needed':
-    case 'home-consent-needed':
       return {
         type: 'error',
         failure: failure.status,
         reach: failure.reach,
-        destinationId: failure.destinationId,
-        provider: failure.provider,
+        for: failure.for,
+        destinations: failure.destinations,
       }
     default:
       return { type: 'error', failure: failure.status }

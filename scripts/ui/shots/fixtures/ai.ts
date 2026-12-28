@@ -12,6 +12,9 @@ import { descriptorOf } from '../../../../packages/addon-ai/src/kinds/descriptor
 import { defineFixtures } from './_define'
 import { D, NOW } from './_time'
 
+const TEXT_ONLY = [{ ability: 'chat', origin: 'table', on: true, test: null }]
+const SEES = [...TEXT_ONLY, { ability: 'pictures', origin: 'table', on: true, test: null }]
+
 /** The one kind a profile has since profiles run on providers; the widget draws provider + model. */
 const KINDS = [
   {
@@ -76,7 +79,7 @@ const INSTANCES = [
     formValues: {
       providerId: 'prov-managed',
       model: 'qwen2.5-vl-7b-instruct-q4_k_m',
-      supportsVision: true,
+      abilities: SEES,
       nodeId: 'hub',
       modelRef: { kind: 'catalog', catalogId: 'qwen2.5-vl-7b' },
       contextLength: 4096,
@@ -92,7 +95,7 @@ const INSTANCES = [
     formValues: {
       providerId: 'prov-openai',
       model: 'example-chat-large',
-      supportsVision: false,
+      abilities: TEXT_ONLY,
       temperature: 0.2,
     },
   },
@@ -106,7 +109,7 @@ const INSTANCES = [
     formValues: {
       providerId: 'prov-lmstudio',
       model: 'llama-3.1-8b-instruct',
-      supportsVision: false,
+      abilities: TEXT_ONLY,
     },
   },
   {
@@ -119,7 +122,7 @@ const INSTANCES = [
     formValues: {
       providerId: 'prov-anthropic',
       model: 'claude-sonnet-4-5',
-      supportsVision: true,
+      abilities: SEES,
     },
   },
 ]
@@ -131,30 +134,38 @@ interface AppsDestinationFixture {
 }
 
 interface AppsVerdictFixture {
-  readonly reach: 'hub-local' | 'hub-cloud' | null
+  readonly reach: 'hub-local' | 'hub-cloud'
   readonly destination: AppsDestinationFixture | null
-  readonly servedToPeople: boolean
-  readonly blockedBy: 'no-profile' | 'profile-disabled' | 'cloud-not-allowed' | null
+  readonly blockedBy: 'profile-disabled' | 'cloud-not-allowed' | null
 }
 
-/** An `aiAssist.getPolicy` answer: the choice, the hub's verdict on it, the default limits. */
-export function appsPolicyView(
-  profileId: string | null,
-  allowCloud: boolean,
-  verdict: AppsVerdictFixture,
-) {
+/** An `aiAssist.getPolicy` answer: the first model for apps, the hub's verdict on it, the limits. */
+export function appsPolicyView(profileId: string | null, verdict: AppsVerdictFixture | null) {
+  const model = `ai:${profileId ?? ''}`
   return {
     policy: {
-      profileId,
-      allowCloud,
+      automatic: { chat: profileId === null ? [] : [model] },
+      features: profileId === null ? {} : { [model]: ['home-questions', 'home-changes'] },
       runsPerMinute: 6,
       concurrentPerPerson: 1,
-      dailyTokensPerPerson: 50_000,
+      dailyTokensPerPerson: null,
       maxInputChars: 6000,
       maxOutputChars: 4000,
       maxBatch: 20,
     },
-    verdict,
+    verdict: {
+      profiles:
+        verdict === null
+          ? []
+          : [
+              {
+                model,
+                ...verdict,
+                onlinePermitted: verdict.reach === 'hub-cloud' && verdict.blockedBy === null,
+              },
+            ],
+      servedToPeople: verdict !== null && verdict.blockedBy === null,
+    },
   }
 }
 
@@ -271,12 +282,7 @@ export default defineFixtures({
       { selector: { purpose: 'vision' }, profileId: 'p-local-vision' },
     ],
     // The model people's apps are served with: none chosen (variants: `ai-apps-*.ts`).
-    'aiAssist.getPolicy': appsPolicyView(null, false, {
-      reach: null,
-      destination: null,
-      servedToPeople: false,
-      blockedBy: 'no-profile',
-    }),
+    'aiAssist.getPolicy': appsPolicyView(null, null),
     'mut:aiAssist.setPolicy': { status: 'saved' },
     'llm.listRuntimeNodes': RUNTIME_NODES,
     'llm.getUsage': USAGE,

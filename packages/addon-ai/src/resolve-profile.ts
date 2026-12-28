@@ -4,7 +4,7 @@
  * is unusable for the required purpose is a CALLER error (`bad-request`), not
  * "nothing configured".
  */
-import type { LlmDefault, LlmGenerateErr, LlmProfile } from '@dominevo/types'
+import { abilityIsOn, type LlmDefault, type LlmGenerateErr, type LlmProfile } from '@dominevo/types'
 
 export type LlmPurpose = 'text' | 'vision'
 
@@ -22,7 +22,7 @@ function usable(profile: LlmProfile, purpose: LlmPurpose): boolean {
   return (
     profile.enabled &&
     profile.model.trim().length > 0 &&
-    (purpose !== 'vision' || profile.supportsVision)
+    (purpose !== 'vision' || abilityIsOn(profile.abilities, 'pictures'))
   )
 }
 
@@ -52,7 +52,7 @@ export function resolveProfile(
         },
       }
     }
-    if (input.purpose === 'vision' && !explicit.supportsVision) {
+    if (input.purpose === 'vision' && !abilityIsOn(explicit.abilities, 'pictures')) {
       return {
         ok: false,
         err: {

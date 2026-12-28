@@ -229,7 +229,7 @@ describe('the data of the home and a service online', () => {
     host.sure = false
     view = render(createElement(ChatApp))
     ask('Quanto abbiamo consumato?')
-    host.looks = said([], { homeConsent: DESTINATION })
+    host.looks = said([], { homeConsent: [DESTINATION] })
     await settle(() => host.engine.fail({ status: 'error' }))
     expect(host.questions).toEqual([
       {
@@ -244,10 +244,34 @@ describe('the data of the home and a service online', () => {
     ])
     expect(host.hub.at(-1)).toEqual({
       call: 'aiAssist.answerHomeConsent',
-      input: { destinationId: 'd1', answer: 'not-this-time' },
+      input: {
+        destinations: [{ destinationId: 'd1', usesYourData: false }],
+        answer: 'not-this-time',
+      },
     })
     expect(host.engine.runs).toHaveLength(2)
     expect(view.queryByTestId('chat-failed')).toBeNull()
+  })
+
+  it('one question names every service the yes is for, and which may use what they get', async () => {
+    host.sure = true
+    view = render(createElement(ChatApp))
+    ask('Quanto abbiamo consumato?')
+    const marked = { ...DESTINATION, destinationId: 'd2', provider: 'Groq', usesYourData: true }
+    const house = { ...DESTINATION, destinationId: 'd0', provider: 'Ollama', reach: 'hub-local' }
+    host.looks = said([], { homeConsent: [house, DESTINATION, marked] })
+    await settle(() => host.engine.fail({ status: 'error' }))
+    const asked = JSON.stringify(host.questions)
+    expect(asked).toContain('invia a OpenAI, Groq quello che serve')
+    expect(asked).toContain('Groq può usare ciò che riceve')
+    expect(asked).not.toContain('Ollama')
+    expect(host.hub.at(-1)?.input).toEqual({
+      destinations: [
+        { destinationId: 'd1', usesYourData: false },
+        { destinationId: 'd2', usesYourData: true },
+      ],
+      answer: 'allow',
+    })
   })
 
   /** The hub passes the question to a service online. */
@@ -294,7 +318,10 @@ describe('the data of the home and a service online', () => {
     expect(host.hub.filter(({ call }) => call === 'aiAssist.answerHomeConsent')).toEqual([
       {
         call: 'aiAssist.answerHomeConsent',
-        input: { destinationId: 'd1', answer: 'ask-again' },
+        input: {
+          destinations: [{ destinationId: 'd1', usesYourData: false }],
+          answer: 'ask-again',
+        },
       },
     ])
     expect(view.queryByTestId('chat-who-sheet')).toBeNull()
@@ -313,7 +340,7 @@ describe('the data of the home and a service online', () => {
     await online(false)
     expect(view.getByTestId('chat-who').getAttribute('data-role')).toBeNull()
     await settle(() => ask('Quanto abbiamo consumato?'))
-    host.looks = said([], { homeConsent: DESTINATION })
+    host.looks = said([], { homeConsent: [DESTINATION] })
     await settle(() => host.engine.fail({ status: 'error' }))
     host.looks = said([])
     await settle(() => host.engine.finish('Dieci.'))
@@ -362,7 +389,11 @@ describe('the words', () => {
   it('the fixtures are what the hub really sends', () => {
     expect(
       AiAssistChatLooksSchema.safeParse(
-        said([WEATHER, LIGHTS, EVENTS, UNREAD], { homeConsent: DESTINATION }),
+        said([WEATHER, LIGHTS, EVENTS, UNREAD], {
+          homeConsent: [
+            { ...DESTINATION, owner: 'house', resting: false, restingUntil: null, isNew: true },
+          ],
+        }),
       ).success,
     ).toBe(true)
     expect(HomeBlockSchema.options.map((option) => option.shape.type.value)).toEqual([

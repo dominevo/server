@@ -2478,7 +2478,9 @@
     "usedAsDefault": "Default for: {{names}}",
     "defaultsReadFailed": "Could not read the defaults, so they cannot be changed here.",
     "usedAsDefaultUnknown": "Default for: not known",
-    "deleteDefaultsUnknown": "Whether it is a default is not known: the defaults were not read. What relies on it would get no answer."
+    "deleteDefaultsUnknown": "Whether it is a default is not known: the defaults were not read. What relies on it would get no answer.",
+    "appsChatOff": "Answering is switched off for this profile: apps are not served with it.",
+    "appsModelRefused": "Nothing was saved: a model of the list is gone or does not answer any more. Choose again."
   },
   "logging": {
     "levels": {

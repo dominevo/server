@@ -28,6 +28,7 @@
  * pipe the hub holds open; the only clocks in the generation path are the ones
  * this module sets, and each of them produces a sentence naming what happened.
  */
+
 import type {
   IScopedLogger,
   LlmErrorCode,
@@ -35,6 +36,7 @@ import type {
   LlmProfile,
   MediaFileKind,
 } from '@dominevo/types'
+import { abilityIsOn } from '@dominevo/types'
 import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
 import {
   type OpenStreamOpts,
@@ -182,7 +184,7 @@ export async function runTestChatStream(
 
   if (request.attachment !== undefined) {
     // THE CHEAP QUESTION FIRST — refuse before dialling a camera.
-    if (!profile.supportsVision) {
+    if (!abilityIsOn(profile.abilities, 'pictures')) {
       await fail(
         { code: 'bad-request', message: `profile "${profile.name}" is not vision-capable` },
         'ai test chat: profile is not vision-capable — image turn refused',
@@ -391,5 +393,11 @@ export async function runTestChatStream(
   await succeed({ ...result.usage, truncated: result.truncated })
 }
 
-export type { OpenStreamOpts, OpenStreamOutcome, StreamChunk }
-export type { MediaFileKind, SnapshotImage, TrackMediaRow }
+export type {
+  MediaFileKind,
+  OpenStreamOpts,
+  OpenStreamOutcome,
+  SnapshotImage,
+  StreamChunk,
+  TrackMediaRow,
+}

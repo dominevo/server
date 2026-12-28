@@ -12,8 +12,17 @@
  * pre-D893 row (plus `apiKey`, which the store keeps in the row's keychain
  * slot), so the profile handed to the code under test is always the real shape.
  */
-import { type LlmProfile, LlmProfileSchema } from '@dominevo/types'
+import { type AiAbilityState, type LlmProfile, LlmProfileSchema } from '@dominevo/types'
 import { migrateProfileBody } from './flat-profile-body.js'
+
+/** What a saved profile has: it answers, and nobody said it sees pictures. */
+export const TEXT_ONLY: readonly AiAbilityState[] = [
+  { ability: 'chat', origin: 'table', on: true, test: null },
+]
+export const SEES: readonly AiAbilityState[] = [
+  ...TEXT_ONLY,
+  { ability: 'pictures', origin: 'table', on: true, test: null },
+]
 
 function providerConfigOf(body: Record<string, unknown>): Record<string, unknown> {
   const config = body.providerConfig
@@ -31,7 +40,7 @@ export function makeProfile(overrides: Record<string, unknown> = {}): LlmProfile
     enabled: true,
     model: 'llama3.2:3b',
     baseUrl: 'http://ollama.lan:11434/v1',
-    supportsVision: false,
+    abilities: TEXT_ONLY,
     ...overrides,
   })
   const { apiKey, ...rest } = body

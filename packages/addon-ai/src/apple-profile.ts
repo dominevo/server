@@ -3,7 +3,7 @@
  *
  *   - The row names a NODE (`providerConfig.nodeId`) and nothing else; `model`
  *     is always `apple-system`.
- *   - `supportsVision` is what that node last REPORTED (`imageInput`), read
+ *   - `pictures` is what that node last REPORTED (`imageInput`), read
  *     from the hub's `AppleNodeMirror` on every read that decides with it —
  *     never a live cross-node call on a dispatch path. Unknown is not yes. The
  *     node re-checks on every call.
@@ -11,7 +11,7 @@
  *     prohibit biometric classification of individuals; a consumer whose tag
  *     says that is what it does is refused before dispatch.
  */
-import type { AppleFmAvailability, LlmProfile } from '@dominevo/types'
+import { type AppleFmAvailability, type LlmProfile, withAbility } from '@dominevo/types'
 import { appleNodeIdOf } from './kinds/provider-config.js'
 import { APPLE_SYSTEM_MODEL } from './runtime/apple/afm-protocol.js'
 
@@ -54,6 +54,21 @@ function seesImages(availability: AppleFmAvailability | undefined): boolean {
   return availability?.state === 'available' && availability.imageInput
 }
 
+/** `pictures` as the node reports it. A test that failed on it still switches it off. */
+function withPictures(profile: LlmProfile, sees: boolean): LlmProfile {
+  const before = profile.abilities.find(({ ability }) => ability === 'pictures')
+  const test = before?.test ?? null
+  return {
+    ...profile,
+    abilities: withAbility(profile.abilities, {
+      ability: 'pictures',
+      origin: 'server',
+      on: sees && test?.outcome !== 'failed',
+      test,
+    }),
+  }
+}
+
 /**
  * The row as it may be stored. Throws on a row that names no node, or a node
  * whose last report says it is not a Mac. A node that is merely unavailable
@@ -75,21 +90,21 @@ export function stampAppleProfile(
       `node "${nodeId}" cannot run Apple Foundation Models (${availability.platform})`,
     )
   }
-  return { ...profile, model: APPLE_SYSTEM_MODEL, supportsVision: seesImages(availability) }
+  return withPictures({ ...profile, model: APPLE_SYSTEM_MODEL }, seesImages(availability))
 }
 
 /**
- * `supportsVision` on every apple-foundation row, from the node's LAST REPORT
+ * `pictures` on every apple-foundation row, from the node's LAST REPORT
  * in the mirror — never from a live read (a live nodePin to an offline Mac
  * stalled every vision call on the hub for 30 s). A node that gains image
  * input needs no re-save; unknown is not yes.
  */
 export function withAppleVision(
   profiles: readonly LlmProfile[],
-  nodes: AppleNodeView | undefined,
+  nodes: Pick<AppleNodeView, 'get'> | undefined,
 ): LlmProfile[] {
   return profiles.map((p) => {
     const nodeId = appleNodeIdOf(p)
-    return nodeId !== null ? { ...p, supportsVision: seesImages(nodes?.get(nodeId)) } : p
+    return nodeId !== null ? withPictures(p, seesImages(nodes?.get(nodeId))) : p
   })
 }

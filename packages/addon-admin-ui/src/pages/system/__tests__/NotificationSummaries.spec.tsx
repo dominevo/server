@@ -46,13 +46,16 @@ const TWO_PROFILES: ProfilesAnswer = {
       id: 'mac-lmstudio-qwen3vl',
       name: 'LM Studio',
       enabled: true,
-      formValues: { model: 'qwen3-vl', supportsVision: true },
+      formValues: {
+        model: 'qwen3-vl',
+        abilities: [{ ability: 'pictures', origin: 'table', on: true, test: null }],
+      },
     },
     {
       id: 'text-only',
       name: 'Text',
       enabled: true,
-      formValues: { model: 'gpt', supportsVision: false },
+      formValues: { model: 'gpt', abilities: [] },
     },
   ],
 }

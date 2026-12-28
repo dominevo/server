@@ -13,6 +13,7 @@
  * stored key NEVER round-trips to a client.
  */
 import { z } from 'zod'
+import { AiAbilityStateSchema, AiProfileAbilitySchema } from './ai-abilities.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -67,6 +68,7 @@ export const LlmModelDefaultsSchema = z.object({
   maxTokens: z.number().int().positive().optional(),
   contextLength: z.number().int().positive().optional(),
   reasoningEffort: LlmReasoningEffortSchema.optional(),
+  /** Whether the built-in table says the model looks at pictures: the `table` origin of `pictures`. */
   supportsVision: z.boolean().optional(),
   toolsEnabled: z.boolean().optional(),
 })
@@ -102,10 +104,12 @@ export const LlmProfileSchema = z.object({
   enabled: z.boolean(),
   /** Vendor model id, or the managed runtime's loaded model. */
   model: z.string(),
-  /** Vision on/off. A vision call against a `false` profile is REFUSED, never
-   *  degraded to text — that shipped once and produced a confident answer to a
-   *  question about a picture nobody sent. */
-  supportsVision: z.boolean(),
+  /**
+   * What the model can do, each with who says so. One with no entry is off. A call with a picture
+   * against a profile without `pictures` on is REFUSED, never degraded to text — that shipped once
+   * and produced a confident answer to a question about a picture nobody sent.
+   */
+  abilities: z.array(AiAbilityStateSchema).default([]),
 
   // ── sampling ────────────────────────────────────────────────────────
   temperature: z.number().min(0).max(2).optional(),
@@ -209,7 +213,7 @@ export const LlmProfileKindDescriptorSchema = z.object({
   advancedSchema: ConfigSchemaPassthrough.optional(),
   /** The kind's defaults; a model from `listModels` may override any of them. */
   features: LlmModelFeaturesSchema,
-  /** `false` = the provider stamps `supportsVision` itself (from what a node reports). */
+  /** `false` = the provider reads `pictures` from what a node reports; nobody declares it. */
   visionEditable: z.boolean(),
   /** Where the model list comes from: `listModels`, `staticModels`, or nowhere. */
   modelCatalog: z.enum(['fetch', 'static', 'none']),
@@ -444,6 +448,16 @@ export type LlmRuntimeNode = z.infer<typeof LlmRuntimeNodeSchema>
 const GenerateVisionInputSchema = LlmGenerateBaseInputSchema.extend({
   images: z.array(LlmImageSchema).min(1),
 })
+/** `test-needed`: a declared ability, or one whose test failed, is switched on only by a test. */
+export const LlmDeclareAbilityResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('saved'), state: AiAbilityStateSchema }),
+  z.object({
+    status: z.literal('refused'),
+    reason: z.enum(['test-needed', 'profile-missing', 'node-reports-it']),
+  }),
+])
+export type LlmDeclareAbilityResult = z.infer<typeof LlmDeclareAbilityResultSchema>
+
 const ProfileRefInputSchema = z.object({
   addonId: z.string(),
   profileId: z.string(),
@@ -531,6 +545,20 @@ export const llmCapability = {
         profileId: z.string().nullable(),
       }),
       z.void(),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Say that a profile's model has an ability, or switch one on or off. One that is only declared
+     * stays off until its test passes.
+     */
+    declareAbility: method(
+      z.object({
+        addonId: z.string(),
+        profileId: z.string(),
+        ability: AiProfileAbilitySchema,
+        on: z.boolean(),
+      }),
+      LlmDeclareAbilityResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
     /** Token usage rolled up per consumer and profile, optionally within a time window. */

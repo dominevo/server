@@ -33,7 +33,7 @@ import { type TestChatEvent, TestChatRequestSchema } from '../test-chat/contract
 import type { StreamChunk, TestChatStreamDeps } from '../test-chat/run-stream.js'
 import { runTestChatStream } from '../test-chat/run-stream.js'
 import { createTestLogger, type TestLoggerHandle } from './support/logger.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, SEES, TEXT_ONLY } from './support/profile.js'
 
 function profile(over: Record<string, unknown> = {}): LlmProfile {
   return makeProfile({
@@ -41,7 +41,7 @@ function profile(over: Record<string, unknown> = {}): LlmProfile {
     name: 'Mac LM Studio',
     model: 'qwen/qwen3-vl-8b',
     baseUrl: 'http://192.168.10.50:1234/v1',
-    supportsVision: true,
+    abilities: SEES,
     ...over,
   })
 }
@@ -468,7 +468,7 @@ describe('runTestChatStream — the cheap question first (D54)', () => {
 
   it('refuses a vision turn on a text-only profile WITHOUT reading the camera', async () => {
     const getSnapshot = vi.fn()
-    const h = harness({ getProfile: async () => profile({ supportsVision: false }), getSnapshot })
+    const h = harness({ getProfile: async () => profile({ abilities: TEXT_ONLY }), getSnapshot })
     await runTestChatStream(
       h.deps,
       request({ attachment: { kind: 'snapshot', deviceId: 102 } }),

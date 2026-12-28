@@ -8,13 +8,13 @@ import aiArea, { appsPolicyView } from './ai'
 
 export default defineFixtures({
   area: 'ai-apps-online-unreadable',
-  description: 'System → AI → Profiles with an online model for apps whose destination cannot be determined',
+  description:
+    'System → AI → Profiles with an online model for apps whose destination cannot be determined',
   handlers: {
     ...aiArea.handlers,
-    'aiAssist.getPolicy': appsPolicyView('p-cloud-text', false, {
+    'aiAssist.getPolicy': appsPolicyView('p-cloud-text', {
       reach: 'hub-cloud',
       destination: null,
-      servedToPeople: false,
       blockedBy: 'cloud-not-allowed',
     }),
   },

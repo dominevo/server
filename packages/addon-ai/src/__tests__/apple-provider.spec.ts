@@ -4,24 +4,27 @@
  * Pinned here: it runs on the node the profile names; a GUARDRAIL refusal is a
  * distinct, logged outcome after which the provider tries the caller's next
  * profile (a model refusal is an answer and is not retried); what the backend
- * can do (`supportsVision`) is stamped from the node, never taken from the
+ * can do (the ability `pictures`) is stamped from the node, never taken from the
  * form; identity/biometric consumers never reach it.
  */
-import type { LlmGenerateResult, LlmProfile } from '@dominevo/types'
+import { abilityIsOn, type LlmGenerateResult, type LlmProfile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { AppleNodeMirror } from '../apple-node-mirror.js'
+import { withAppleVision } from '../apple-profile.js'
 import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
 import { ProfileStore } from '../profile-store.js'
-import { AppleNodeMirror } from '../apple-node-mirror.js'
-import { withAppleVision } from '../apple-profile.js'
 import { buildLlmProvider } from '../provider.js'
-import { makeAiRecords } from './support/fake-records.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
+import { makeAiRecords } from './support/fake-records.js'
 import { fakeRuntimeClient, OK_RESULT } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, SEES } from './support/profile.js'
 import { putProfile, saveProfile } from './support/put-profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
+
+const sees = (profile: LlmProfile | undefined): boolean =>
+  profile !== undefined && abilityIsOn(profile.abilities, 'pictures')
 
 class FakeUsage implements UsageRecorder {
   readonly rows: UsageRowInput[] = []
@@ -293,14 +296,15 @@ describe('apple-foundation dispatch', () => {
 })
 
 describe('apple-foundation profile rows', () => {
-  it('upsert stamps the model and takes supportsVision from the NODE, not the form', async () => {
+  it('upsert stamps the model and takes the ability to see pictures from the NODE, not the form', async () => {
     const { profiles, store } = await setup({ profiles: [] })
     const saved = await saveProfile(
       store,
       profiles,
-      afmProfile({ model: 'whatever', supportsVision: true }),
+      afmProfile({ model: 'whatever', abilities: SEES }),
     )
-    expect(saved).toMatchObject({ model: 'apple-system', supportsVision: false })
+    expect(saved.model).toBe('apple-system')
+    expect(sees(saved)).toBe(false)
   })
 
   it('a node that reports image input makes the row vision-capable', async () => {
@@ -314,9 +318,7 @@ describe('apple-foundation profile rows', () => {
       }),
     })
     const { profiles, store } = await setup({ profiles: [], runtime })
-    expect(await saveProfile(store, profiles, afmProfile())).toMatchObject({
-      supportsVision: true,
-    })
+    expect(sees(await saveProfile(store, profiles, afmProfile()))).toBe(true)
   })
 
   it('a node that cannot be asked is NOT vision-capable (unknown is not yes)', async () => {
@@ -326,12 +328,10 @@ describe('apple-foundation profile rows', () => {
       },
     })
     const { profiles, store } = await setup({ profiles: [], runtime })
-    expect(await saveProfile(store, profiles, afmProfile({ supportsVision: true }))).toMatchObject({
-      supportsVision: false,
-    })
+    expect(sees(await saveProfile(store, profiles, afmProfile({ abilities: SEES })))).toBe(false)
   })
 
-  it('supportsVision follows the node NOW, not the value stored at save', async () => {
+  it('whether it sees pictures follows the node NOW, not the value stored at save', async () => {
     let imageInput = false
     const runtime = fakeRuntimeClient({
       appleAvailability: async () => ({
@@ -344,10 +344,10 @@ describe('apple-foundation profile rows', () => {
     })
     const { provider, appleNodes, profiles, store } = await setup({ profiles: [], runtime })
     await saveProfile(store, profiles, afmProfile())
-    expect(withAppleVision(await store.list(), appleNodes)[0]?.supportsVision).toBe(false)
+    expect(sees(withAppleVision(await store.list(), appleNodes)[0])).toBe(false)
     imageInput = true // the node was upgraded; nobody re-saved the profile
     await appleNodes.refresh() // the mirror's background refresh
-    expect(withAppleVision(await store.list(), appleNodes)[0]?.supportsVision).toBe(true)
+    expect(sees(withAppleVision(await store.list(), appleNodes)[0])).toBe(true)
     const vision = await provider.generateVision({
       consumer: 'notifier-narration',
       profileId: 'afm',
@@ -433,7 +433,7 @@ describe('an Apple node that never answers blocks nothing (N1)', () => {
       appleAvailability: () => new Promise(() => {}),
     })
     const { provider, cloud, store, appleNodes } = await setup({
-      profiles: [afmProfile(), makeProfile({ id: 'cloud', name: 'cloud', supportsVision: true })],
+      profiles: [afmProfile(), makeProfile({ id: 'cloud', name: 'cloud', abilities: SEES })],
       runtime,
       prime: false,
     })
@@ -453,15 +453,13 @@ describe('an Apple node that never answers blocks nothing (N1)', () => {
       store.list().then((all) => withAppleVision(all, appleNodes)),
     )
     // Unknown is not yes.
-    expect(rows.find((r) => r.id === 'afm')?.supportsVision).toBe(false)
+    expect(sees(rows.find((r) => r.id === 'afm'))).toBe(false)
   })
 
   it('saving an Apple profile never waits on its node either', async () => {
     const runtime = fakeRuntimeClient({ appleAvailability: () => new Promise(() => {}) })
     const { profiles, store } = await setup({ profiles: [], runtime, prime: false })
-    expect(await within(200, saveProfile(store, profiles, afmProfile()))).toMatchObject({
-      supportsVision: false,
-    })
+    expect(sees(await within(200, saveProfile(store, profiles, afmProfile())))).toBe(false)
   })
 })
 

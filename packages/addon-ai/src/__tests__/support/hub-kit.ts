@@ -7,7 +7,12 @@
  * route's failures has no default on purpose: a new word on the hub does not compile until it is decided here.
  */
 
-import type { AiAssistAvailability, AiAssistChat, CapCaller } from '@dominevo/types'
+import type {
+  AiAssistAvailability,
+  AiAssistChat,
+  AiAssistDestinationMark,
+  CapCaller,
+} from '@dominevo/types'
 import type {
   AiAvailability,
   AiChatInput,
@@ -18,10 +23,11 @@ import type {
   AiLimits,
   AiRun,
 } from '@dominevo/viewer-kit'
+import { isNewTo } from '../../assist/automatic.js'
 import type { ChatErrorLine, ChatLine } from '../../assist/chat-contract.js'
 import type { ChatAi } from '../../rn-app/chat-session.js'
 import { ALICE, requestId } from './assist-world.js'
-import type { ChatRequestBody, ChatWorld } from './chat-world.js'
+import { type ChatRequestBody, type ChatWorld, markOf } from './chat-world.js'
 
 export function limitsOf(chat: AiAssistChat): AiLimits {
   return {
@@ -40,9 +46,6 @@ export function failureForApp(line: ChatErrorLine, own: AiLimits): AiFailure {
     case 'error':
     case 'invalid-output':
       return { status: line.failure }
-    // A word the viewer does not know: the app reads what it is about with `getChatLooks`.
-    case 'home-consent-needed':
-      return { status: 'error' }
     case 'refused':
       return { status: 'refused', by: line.by }
     case 'too-long':
@@ -50,11 +53,17 @@ export function failureForApp(line: ChatErrorLine, own: AiLimits): AiFailure {
     case 'limit-reached':
       return { status: 'limit-reached', retryAfterMs: line.retryAfterMs }
     case 'consent-needed':
-      return { status: 'consent-needed', reach: line.reach }
+      // About the home, the app reads what it is about with `getChatLooks`.
+      return line.for === 'home'
+        ? { status: 'error' }
+        : { status: 'consent-needed', reach: line.reach }
     case 'images-not-supported':
       return { status: 'unavailable', reason: 'images-not-supported' }
     case 'unavailable':
-      return { status: 'unavailable', reason: line.reason }
+      // The app never names a model here.
+      return line.reason === 'model-not-available'
+        ? { status: 'error' }
+        : { status: 'unavailable', reason: line.reason }
   }
 }
 
@@ -70,7 +79,7 @@ export class HubKit implements ChatAi {
   /** Every line the route wrote, as it came. */
   readonly lines: ChatLine[] = []
   private hub: AiAssistAvailability = { state: 'unknown' }
-  private agreedTo: string | null = null
+  private agreedTo: readonly AiAssistDestinationMark[] = []
 
   constructor(
     private readonly world: ChatWorld,
@@ -91,9 +100,10 @@ export class HubKit implements ChatAi {
     const { hub, offer } = this
     if (hub.state !== 'available') return hub
     if (offer === null) return { state: 'unavailable', reason: 'not-supported' }
-    const { reach, destinationId } = offer.text
-    if (reach === 'hub-cloud' && this.agreedTo !== destinationId)
-      return { state: 'consent-needed', reach }
+    const [first] = offer.text
+    if (first === undefined) return { state: 'unavailable', reason: 'hub-not-configured' }
+    const { reach } = first
+    if (isNewTo(first, this.agreedTo)) return { state: 'consent-needed', reach }
     return {
       state: 'available',
       reach,
@@ -103,7 +113,7 @@ export class HubKit implements ChatAi {
   }
 
   requestConsent = async (): Promise<AiConsentAnswer> => {
-    this.agreedTo = this.offer?.text.destinationId ?? null
+    this.agreedTo = (this.offer?.text ?? []).map(markOf)
     return 'granted'
   }
 
@@ -128,15 +138,14 @@ export class HubKit implements ChatAi {
   ): Promise<AiDone<AiChatResult> | AiFailure> {
     const { offer } = this
     if (offer === null) return { status: 'unavailable', reason: 'not-supported' }
-    const { reach, destinationId } = offer.text
     const request: ChatRequestBody = {
       requestId: requestId(),
       ...(input.instructions === undefined ? {} : { instructions: input.instructions }),
       turns: input.turns.map(({ role, text }) => ({ role, text })),
       languages: input.languages,
       maxOutputChars: offer.maxOutputChars,
-      acceptedReach: reach,
-      ...(reach === 'hub-cloud' ? { acceptedDestinationId: destinationId } : {}),
+      acceptedReach: 'hub-cloud',
+      accepted: this.agreedTo,
     }
     this.sent.push(request)
     try {

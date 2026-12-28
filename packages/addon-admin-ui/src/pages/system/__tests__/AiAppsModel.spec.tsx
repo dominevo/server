@@ -1,17 +1,17 @@
 /**
  * AI -> Profiles -> Defaults: the model people's apps are served with (`ai-assist` policy).
  *
- * Pinned here: "None" is a stored choice and is written as `null`; a save sends the WHOLE policy
+ * Pinned here: "None" is a stored choice and is written as an empty list; a save sends the WHOLE policy
  * with the limits exactly as they were read; the online switch exists only for a profile the hub
  * called online, and a new profile never inherits the permission; a read that failed or has not
  * answered never draws the picker (so it can never look like "None") and never saves.
  */
 import type {
   AiAssistDestination,
+  AiAssistProfileVerdict,
   AiAssistPolicyView,
   AiAssistPolicyWrite,
   AiAssistPolicyWriteResult,
-  AiAssistVerdict,
   LlmProvider,
 } from '@dominevo/types'
 import { selectOption, selectOptionValues, waitForSelectRows } from '@dominevo/ui-library/testing'
@@ -48,50 +48,72 @@ const MOVED: AiAssistDestination = {
   address: 'https://other.example.net/v1',
   fingerprint: 'FINGERPRINT-MOVED',
 }
-const LOCAL: AiAssistVerdict = {
-  reach: 'hub-local',
-  destination: AT_HOME,
-  servedToPeople: true,
-  blockedBy: null,
-}
-const CLOUD_BLOCKED: AiAssistVerdict = {
+/** The hub's word on one profile, without which one it is. */
+type Told = Omit<AiAssistProfileVerdict, 'model' | 'onlinePermitted'>
+
+const LOCAL: Told = { reach: 'hub-local', destination: AT_HOME, blockedBy: null }
+const CLOUD_BLOCKED: Told = {
   reach: 'hub-cloud',
   destination: ONLINE,
-  servedToPeople: false,
   blockedBy: 'cloud-not-allowed',
 }
-const CLOUD_SERVED: AiAssistVerdict = {
-  reach: 'hub-cloud',
-  destination: ONLINE,
-  servedToPeople: true,
-  blockedBy: null,
-}
-const NO_PROFILE: AiAssistVerdict = {
-  reach: null,
-  destination: null,
-  servedToPeople: false,
-  blockedBy: 'no-profile',
-}
+const CLOUD_SERVED: Told = { reach: 'hub-cloud', destination: ONLINE, blockedBy: null }
+const GONE: Told = { reach: null, destination: null, blockedBy: 'profile-missing' }
+const HOME_WORDS = ['home-questions', 'home-changes']
+
 const SAVED: AiAssistPolicyWriteResult = { status: 'saved' }
 const DESTINATION_CHANGED: AiAssistPolicyWriteResult = {
   status: 'refused',
   reason: 'destination-changed',
+  models: ['ai:p-cloud'],
 }
 
-function view(
-  profileId: string | null,
-  verdict: AiAssistVerdict,
-  allowCloud = false,
-): AiAssistPolicyView {
-  return { policy: { ...READ_LIMITS, profileId, allowCloud }, verdict }
+/** One profile of the hub: what the hub says of it, and whether an online one is allowed. */
+function told(id: string, verdict: Told, onlinePermitted = false): AiAssistProfileVerdict {
+  return { model: `ai:${id}`, ...verdict, onlinePermitted }
 }
+
+/** `first` heads the list for apps; the hub may tell of `others` too, listed or not. */
+function view(
+  first: string | null,
+  verdict: Told | null = null,
+  onlinePermitted = false,
+  others: readonly AiAssistProfileVerdict[] = [],
+  after: readonly string[] = [],
+): AiAssistPolicyView {
+  const own = first === null || verdict === null ? [] : [told(first, verdict, onlinePermitted)]
+  return {
+    policy: {
+      ...READ_LIMITS,
+      automatic: {
+        chat: [...(first === null ? [] : [first]), ...after].map((id) => `ai:${id}`),
+        'later-ability': ['another-addon:x'],
+      },
+      features: first === null ? {} : { [`ai:${first}`]: ['home-questions'] },
+    },
+    verdict: { profiles: [...own, ...others], servedToPeople: verdict?.blockedBy === null },
+  }
+}
+
+/** The policy a save sends: everything as read, and what the card changed. */
+function written(
+  from: AiAssistPolicyView,
+  chat: readonly string[],
+  over: Partial<AiAssistPolicyWrite> = {},
+): AiAssistPolicyWrite {
+  return {
+    ...from.policy,
+    automatic: { ...from.policy.automatic, chat: chat.map((id) => `ai:${id}`) },
+    onlineDestinations: {},
+    ...over,
+  }
+}
+const mayDo = (id: string): Record<string, string[]> => ({ [`ai:${id}`]: HOME_WORDS })
 
 let mockPresence: Presence = 'present'
 let mockLlmPresence: Presence = 'present'
 let mockProfiles: LinkableInstance[] = []
-const mockGetPolicy = vi.fn(
-  (): Promise<AiAssistPolicyView> => Promise.resolve(view(null, NO_PROFILE)),
-)
+const mockGetPolicy = vi.fn((): Promise<AiAssistPolicyView> => Promise.resolve(view(null)))
 const mockSetPolicy = vi.fn(
   (_p: AiAssistPolicyWrite): Promise<AiAssistPolicyWriteResult> => Promise.resolve(SAVED),
 )
@@ -150,7 +172,7 @@ function profile(id: string, name: string, enabled = true): LinkableInstance {
     stateLabel: null,
     usable: true,
     enabled,
-    formValues: { model: `${id}-model`, supportsVision: false },
+    formValues: { model: `${id}-model`, abilities: [] },
   } satisfies LinkableInstance
 }
 
@@ -195,7 +217,7 @@ const TEXT_DESTINATION_UNKNOWN =
  * An online profile the hub names no destination for: an address it cannot read, a provider type
  * it does not know, a node profile with no node. Nothing to allow.
  */
-const CLOUD_NOWHERE: AiAssistVerdict = { ...CLOUD_BLOCKED, destination: null }
+const CLOUD_NOWHERE: Told = { ...CLOUD_BLOCKED, destination: null }
 const TEXT_ADDRESS_CHANGED =
   "The model's address has changed, so nothing was saved: check where the text goes and save again."
 
@@ -212,7 +234,7 @@ beforeEach(() => {
   mockPresence = 'present'
   mockLlmPresence = 'present'
   mockProfiles = [profile('p-local', 'Local model'), profile('p-cloud', 'Cloud model')]
-  mockGetPolicy.mockImplementation(() => Promise.resolve(view(null, NO_PROFILE)))
+  mockGetPolicy.mockImplementation(() => Promise.resolve(view(null)))
   mockSetPolicy.mockImplementation(() => Promise.resolve(SAVED))
   mockListProviders.mockImplementation(() => Promise.resolve([]))
 })
@@ -229,7 +251,7 @@ describe('Model for apps — what is shown', () => {
   it('says the text stays on your machines for a local profile, with no online switch', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
     renderCard()
-    await waitFor(() => expect(screen.getByLabelText(PICKER)).toHaveValue('p-local'))
+    await waitFor(() => expect(screen.getByLabelText(PICKER)).toHaveValue('ai:p-local'))
     expect(screen.getByText("People's text stays on your machines.")).toBeTruthy()
     expect(screen.queryByRole('switch', { name: SWITCH })).toBeNull()
   })
@@ -306,7 +328,6 @@ describe('Model for apps — what is shown', () => {
         view('p-local', {
           reach: 'hub-local',
           destination: AT_HOME,
-          servedToPeople: false,
           blockedBy: 'profile-disabled',
         }),
       ),
@@ -324,7 +345,6 @@ describe('Model for apps — what is shown', () => {
         view('p-cloud', {
           reach: 'hub-cloud',
           destination: null,
-          servedToPeople: false,
           blockedBy: 'secret-unavailable',
         }),
       ),
@@ -340,10 +360,10 @@ describe('Model for apps — what is shown', () => {
   })
 
   it('keeps a stored profile that no longer exists selected and says so', async () => {
-    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-gone', NO_PROFILE)))
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-gone', GONE)))
     renderCard()
-    await waitFor(() => expect(screen.getByLabelText(PICKER)).toHaveValue('p-gone'))
-    expect(selectOptionValues(screen.getByLabelText(PICKER))).toContain('p-gone')
+    await waitFor(() => expect(screen.getByLabelText(PICKER)).toHaveValue('ai:p-gone'))
+    expect(selectOptionValues(screen.getByLabelText(PICKER))).toContain('ai:p-gone')
     expect(screen.getByText('This profile no longer exists: apps are not served.')).toBeTruthy()
     expect(screen.queryByText('Apps are not served by this hub.')).toBeNull()
   })
@@ -397,36 +417,28 @@ describe('Model for apps — saving', () => {
   it('holds the pick until Save and writes the whole policy with the limits as read', async () => {
     renderCard()
     const picker = await screen.findByLabelText(PICKER)
-    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-local'))
-    selectOption(picker, 'p-local')
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'ai:p-local'))
+    selectOption(picker, 'ai:p-local')
     expect(mockSetPolicy).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(mockSetPolicy).toHaveBeenCalledWith({
-        ...READ_LIMITS,
-        profileId: 'p-local',
-        allowCloud: false,
-        cloudDestination: null,
-      }),
+      expect(mockSetPolicy).toHaveBeenCalledWith(
+        written(view(null), ['p-local'], { features: mayDo('p-local') }),
+      ),
     )
     // Only the apps policy changed: the purpose defaults are not rewritten.
     expect(mockSetDefault).not.toHaveBeenCalled()
   })
 
-  it('writes None as null, never the empty string', async () => {
+  it('writes None as an empty list, never the empty string', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
     renderCard()
     const picker = await screen.findByLabelText(PICKER)
-    await waitFor(() => expect(picker).toHaveValue('p-local'))
+    await waitFor(() => expect(picker).toHaveValue('ai:p-local'))
     selectOption(picker, '')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(mockSetPolicy).toHaveBeenCalledWith({
-        ...READ_LIMITS,
-        profileId: null,
-        allowCloud: false,
-        cloudDestination: null,
-      }),
+      expect(mockSetPolicy).toHaveBeenCalledWith(written(view('p-local', LOCAL), [])),
     )
   })
 
@@ -438,13 +450,12 @@ describe('Model for apps — saving', () => {
     expect(mockSetPolicy).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(mockSetPolicy).toHaveBeenCalledWith({
-        ...READ_LIMITS,
-        profileId: 'p-cloud',
-        allowCloud: true,
+      expect(mockSetPolicy).toHaveBeenCalledWith(
         // The destination this page showed next to the switch, and nothing else.
-        cloudDestination: ONLINE,
-      }),
+        written(view('p-cloud', CLOUD_BLOCKED), ['p-cloud'], {
+          onlineDestinations: { 'ai:p-cloud': ONLINE },
+        }),
+      ),
     )
   })
 
@@ -474,7 +485,7 @@ describe('Model for apps — saving', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(mockSetPolicy).toHaveBeenLastCalledWith(
-        expect.objectContaining({ allowCloud: true, cloudDestination: MOVED }),
+        expect.objectContaining({ onlineDestinations: { 'ai:p-cloud': MOVED } }),
       ),
     )
   })
@@ -492,34 +503,77 @@ describe('Model for apps — saving', () => {
     expect(screen.getByRole('switch', { name: SWITCH })).toBeDisabled()
   })
 
-  it('hides the switch for a profile not saved yet and never carries the permission to it', async () => {
+  it('knows where a pick goes before it is saved, and never carries the permission to it', async () => {
+    const other = { ...ONLINE, address: 'https://second.example.org/v1', fingerprint: 'F-SECOND' }
+    const read = view('p-cloud', CLOUD_SERVED, true, [
+      told('p-local', LOCAL),
+      told('p-second', { ...CLOUD_BLOCKED, destination: other }),
+    ])
+    mockProfiles = [...mockProfiles, profile('p-second', 'Second cloud')]
+    mockGetPolicy.mockImplementation(() => Promise.resolve(read))
+    renderCard()
+    const picker = await screen.findByLabelText(PICKER)
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'ai:p-second'))
+    selectOption(picker, 'ai:p-local')
+    expect(screen.queryByRole('switch', { name: SWITCH })).toBeNull()
+    expect(screen.getByText("People's text stays on your machines.")).toBeTruthy()
+
+    selectOption(picker, 'ai:p-second')
+    expect(screen.getByRole('switch', { name: SWITCH })).toHaveAttribute('aria-checked', 'false')
+    expect(
+      screen.getByText(/leaves your home for https:\/\/second\.example\.org\/v1\./),
+    ).toBeTruthy()
+    // An online model nobody allowed cannot be saved.
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mockSetPolicy).toHaveBeenCalledWith(
+        written(read, ['p-second'], {
+          features: { ...read.policy.features, ...mayDo('p-second') },
+          onlineDestinations: { 'ai:p-second': other },
+        }),
+      ),
+    )
+  })
+
+  it('a pick the read says nothing of: one line says so, and it is saved without a destination', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_SERVED, true)))
     renderCard()
     const picker = await screen.findByLabelText(PICKER)
-    await waitFor(() => expect(picker).toHaveValue('p-cloud'))
-    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-local'))
-    selectOption(picker, 'p-local')
-    expect(screen.queryByRole('switch', { name: SWITCH })).toBeNull()
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'ai:p-local'))
+    selectOption(picker, 'ai:p-local')
     expect(screen.getByText('Save to see where the text goes with this profile.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(mockSetPolicy).toHaveBeenCalledWith({
-        ...READ_LIMITS,
-        profileId: 'p-local',
-        allowCloud: false,
-        cloudDestination: null,
-      }),
+      expect(mockSetPolicy).toHaveBeenCalledWith(
+        expect.objectContaining({ onlineDestinations: {} }),
+      ),
     )
+  })
+
+  it('a save refused because a model cannot serve says that, not that an address moved', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view(null)))
+    mockSetPolicy.mockImplementation(() =>
+      Promise.resolve({ status: 'refused', reason: 'ability-off', models: ['ai:p-local'] }),
+    )
+    renderCard()
+    const picker = await screen.findByLabelText(PICKER)
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'ai:p-local'))
+    selectOption(picker, 'ai:p-local')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/a model of the list is gone or does not answer/)).toBeTruthy()
+    expect(screen.queryByText(TEXT_ADDRESS_CHANGED)).toBeNull()
   })
 
   it('discards the pick back to the stored choice without writing', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
     renderCard()
     const picker = await screen.findByLabelText(PICKER)
-    await waitFor(() => expect(picker).toHaveValue('p-local'))
+    await waitFor(() => expect(picker).toHaveValue('ai:p-local'))
     selectOption(picker, '')
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    await waitFor(() => expect(screen.getByLabelText(PICKER)).toHaveValue('p-local'))
+    await waitFor(() => expect(screen.getByLabelText(PICKER)).toHaveValue('ai:p-local'))
     expect(mockSetPolicy).not.toHaveBeenCalled()
   })
 
@@ -527,11 +581,11 @@ describe('Model for apps — saving', () => {
     mockSetPolicy.mockImplementation(() => Promise.reject(new Error('policy store refused')))
     renderCard()
     const picker = await screen.findByLabelText(PICKER)
-    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-local'))
-    selectOption(picker, 'p-local')
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'ai:p-local'))
+    selectOption(picker, 'ai:p-local')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/policy store refused/)).toBeTruthy()
-    expect(screen.getByLabelText(PICKER)).toHaveValue('p-local')
+    expect(screen.getByLabelText(PICKER)).toHaveValue('ai:p-local')
   })
 })
 
@@ -539,12 +593,12 @@ describe('Model for apps — a read that fails later', () => {
   /** The older answer is still in the query cache: it must not be drawn, nor saved over. */
   it('withdraws the picker when the read after a save fails', async () => {
     mockGetPolicy
-      .mockImplementationOnce(() => Promise.resolve(view(null, NO_PROFILE)))
+      .mockImplementationOnce(() => Promise.resolve(view(null)))
       .mockImplementation(() => Promise.reject(new Error('store offline')))
     renderCard()
     const picker = await screen.findByLabelText(PICKER)
-    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'p-local'))
-    selectOption(picker, 'p-local')
+    await waitForSelectRows(picker, (rows) => rows.some((r) => r.value === 'ai:p-local'))
+    selectOption(picker, 'ai:p-local')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/could not read the model for apps/i)).toBeTruthy()
     expect(screen.queryByLabelText(PICKER)).toBeNull()
@@ -554,57 +608,44 @@ describe('Model for apps — a read that fails later', () => {
 })
 
 describe('nextAppsPolicy', () => {
+  const served = view('p-cloud', CLOUD_SERVED, true)
+
   it('is null when nothing differs from what was read', () => {
-    expect(nextAppsPolicy(view('p-cloud', CLOUD_SERVED, true), {})).toBeNull()
-    expect(nextAppsPolicy(view('p-cloud', CLOUD_SERVED, true), { allowCloud: true })).toBeNull()
-  })
-
-  it('writes nothing on its own for a permission the card shows no switch for', () => {
-    // The hub holds a permission to the destination it was given for; the page has no say.
-    expect(nextAppsPolicy(view('p-local', LOCAL, true), {})).toBeNull()
-    expect(nextAppsPolicy(view('p-gone', NO_PROFILE, true), {})).toBeNull()
-    expect(nextAppsPolicy(view(null, NO_PROFILE, true), {})).toBeNull()
+    expect(nextAppsPolicy(served, {})).toBeNull()
+    expect(nextAppsPolicy(served, { allowOnline: true })).toBeNull()
+    expect(nextAppsPolicy(view('p-cloud', CLOUD_BLOCKED), {})).toBeNull()
+    expect(nextAppsPolicy(view('p-gone', GONE), {})).toBeNull()
+    expect(nextAppsPolicy(view(null), {})).toBeNull()
     // A switch draft left over from before the profile stopped being online is not sent.
-    expect(nextAppsPolicy(view('p-local', LOCAL, false), { allowCloud: true })).toBeNull()
+    expect(nextAppsPolicy(view('p-local', LOCAL), { allowOnline: true })).toBeNull()
   })
 
-  it('ignores a switch draft once the profile changed', () => {
-    const next = nextAppsPolicy(view('p-cloud', CLOUD_BLOCKED), {
-      profileId: 'p-other',
-      allowCloud: true,
-    })
-    expect(next).toEqual({
-      ...READ_LIMITS,
-      profileId: 'p-other',
-      allowCloud: false,
-      cloudDestination: null,
-    })
+  it('never turns the switch on for an online profile with no destination', () => {
+    expect(nextAppsPolicy(view('p-cloud', CLOUD_NOWHERE), { allowOnline: true })).toBeNull()
   })
 
-  it('never turns the switch on for an online profile with no destination, and still turns it off', () => {
-    expect(nextAppsPolicy(view('p-cloud', CLOUD_NOWHERE), { allowCloud: true })).toBeNull()
-    const off = nextAppsPolicy(view('p-cloud', CLOUD_NOWHERE, true), { allowCloud: false })
-    expect(off).toMatchObject({ allowCloud: false, cloudDestination: null })
+  it('switched off, the model leaves the list', () => {
+    expect(nextAppsPolicy(served, { allowOnline: false })).toEqual(written(served, []))
   })
 
-  it('echoes the destination of the read with the switch on, and none with it off', () => {
-    const on = nextAppsPolicy(view('p-cloud', CLOUD_BLOCKED), { allowCloud: true })
-    expect(on).toMatchObject({ allowCloud: true, cloudDestination: ONLINE })
-    const off = nextAppsPolicy(view('p-cloud', CLOUD_SERVED, true), { allowCloud: false })
-    expect(off).toMatchObject({ allowCloud: false, cloudDestination: null })
-  })
-})
-
-describe('Model for apps — nothing is pending that the operator did not change', () => {
-  it('has nothing to save for a stored permission with no switch, before and after Discard', async () => {
-    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL, true)))
-    renderCard()
-    await screen.findByText("People's text stays on your machines.")
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-    selectOption(screen.getByLabelText(PICKER), '')
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull())
-    expect(mockSetPolicy).not.toHaveBeenCalled()
+  it('the models after the first go back as read, with the destination this read showed', () => {
+    const read = view(
+      'p-local',
+      LOCAL,
+      false,
+      [told('p-cloud', CLOUD_SERVED, true), told('p-gone', GONE), told('p-new', LOCAL)],
+      ['p-cloud', 'p-gone'],
+    )
+    expect(nextAppsPolicy(read, { model: 'ai:p-new' })).toEqual(
+      written(read, ['p-new', 'p-cloud'], {
+        features: { ...read.policy.features, ...mayDo('p-new') },
+        onlineDestinations: { 'ai:p-cloud': ONLINE },
+      }),
+    )
+    // One that was further down moves up, and keeps what it may do.
+    expect(nextAppsPolicy(read, { model: 'ai:p-cloud' })).toEqual(
+      written(read, ['p-cloud'], { onlineDestinations: { 'ai:p-cloud': ONLINE } }),
+    )
   })
 })
 
@@ -621,7 +662,6 @@ describe('Model for apps — the verdict follows what it was computed from', () 
         view('p-local', {
           reach: 'hub-local',
           destination: AT_HOME,
-          servedToPeople: false,
           blockedBy: 'profile-disabled',
         }),
       ),
@@ -646,7 +686,7 @@ describe('Model for apps — the verdict follows what it was computed from', () 
     await waitFor(() => expect(mockGetPolicy).toHaveBeenCalledTimes(2))
 
     mockProfiles = [profile('p-cloud', 'Cloud model')]
-    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', NO_PROFILE)))
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', GONE)))
     card.redraw()
     expect(
       await screen.findByText('This profile no longer exists: apps are not served.'),

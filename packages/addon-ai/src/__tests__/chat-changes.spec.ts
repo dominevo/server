@@ -7,8 +7,9 @@
  * whatever the person said about their home; `readsHome` not told of them; `countInWords` returning
  * the value; the temperature sent for every profile.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+
 import type { HomeChangeSaid, McpCallForOutput } from '@dominevo/types'
+import { afterEach, describe, expect, it } from 'vitest'
 import { HOME_TEMPERATURE } from '../assist/chat-run.js'
 import { HOME_MAX_CHANGES } from '../assist/home-functions.js'
 import { chatQuestionKey } from '../assist/question-key.js'
@@ -19,7 +20,7 @@ import {
   LOCAL_PROFILE,
   requestId,
 } from './support/assist-world.js'
-import { type ChatWorld, linesOf, makeChatWorld } from './support/chat-world.js'
+import { type ChatWorld, linesOf, makeChatWorld, yes } from './support/chat-world.js'
 import { homePort, LIGHTS, PROPOSED, rounds, wants, withTicket } from './support/home-port.js'
 
 const open: ChatWorld[] = []
@@ -157,32 +158,41 @@ describe('what became of a change', () => {
   it('goes to a model online only with the yes about the home', async () => {
     const c = await world({
       profile: CLOUD_PROFILE,
-      policy: { allowCloud: true },
+      online: true,
       home: homePort(async () => LIGHTS, [said('done')]),
       stream: rounds('Fine.', 'The lamp is off now.'),
     })
     const offered = await c.w.provider.getAvailability({ caller: ALICE })
     const destinationId =
-      offered.state === 'available' ? (offered.chat?.text.destinationId ?? '') : ''
-    const online = { acceptedReach: 'hub-cloud', acceptedDestinationId: destinationId }
+      offered.state === 'available' ? (offered.chat?.text[0]?.destinationId ?? '') : ''
+    const online = { acceptedReach: 'hub-cloud', accepted: yes(destinationId) }
     await send(c, online)
     expect(c.w.streams).toHaveLength(1)
     expect(JSON.stringify(c.w.streams)).not.toContain('SENTINEL-LAMP')
-    await c.w.provider.answerHomeConsent({ destinationId, answer: 'allow', caller: ALICE })
+    await c.w.provider.answerHomeConsent({
+      destinations: yes(destinationId),
+      answer: 'allow',
+      caller: ALICE,
+    })
     await send(c, online)
     expect(c.w.streams[1]?.system).toContain('SENTINEL-LAMP')
     // No setting a service online may turn away.
     expect(c.w.streams[1]?.temperature).toBeUndefined()
 
     // The answer that followed says the home too: with the yes taken back it goes nowhere.
-    await c.w.provider.answerHomeConsent({ destinationId, answer: 'ask-again', caller: ALICE })
+    await c.w.provider.answerHomeConsent({
+      destinations: yes(destinationId),
+      answer: 'ask-again',
+      caller: ALICE,
+    })
     const turns = [
       { role: 'person', text: QUESTION },
       { role: 'assistant', text: 'The lamp is off now.' },
       { role: 'person', text: QUESTION },
     ]
     expect((await send(c, { ...online, turns })).at(-1)).toMatchObject({
-      failure: 'home-consent-needed',
+      failure: 'consent-needed',
+      for: 'home',
     })
     expect(c.w.streams).toHaveLength(2)
   })

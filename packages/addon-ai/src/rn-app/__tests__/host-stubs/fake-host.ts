@@ -334,6 +334,9 @@ interface Asked {
 }
 function readOf(method: string): object | null {
   if (method === 'getHomeConsent') return host.consent
+  if (method === 'getAvailability') {
+    return { chat: { text: host.consent === null ? [] : [host.consent.destination] } }
+  }
   if (method !== 'getDeviceStatusAggregateBatch') return host.looks
   return Object.fromEntries(
     Object.entries(host.switches).map(([id, on]) => [id, { switch: { on, lastChangedAt: 1 } }]),

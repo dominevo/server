@@ -1,4 +1,3 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fsp from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -11,12 +10,14 @@ import {
   recordInstanceSwitch,
   settleHydration,
 } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assembleAi } from '../assembly.js'
-import { aiRecordKinds } from '../record-kinds.js'
-import { makeAiRecords } from './support/fake-records.js'
 import { ProfileStore, SEED_PROFILE_ID } from '../profile-store.js'
+import { aiRecordKinds } from '../record-kinds.js'
 import { LlamaSupervisor } from '../runtime/llama-supervisor.js'
+import { makeAiRecords } from './support/fake-records.js'
 import { makeTestLogger } from './support/logger.js'
+import { SEES, TEXT_ONLY } from './support/profile.js'
 
 let modelsDir: string
 beforeEach(async () => {
@@ -47,11 +48,11 @@ const DESK = {
   name: 'Desk',
   providerConfig: { baseUrl: 'http://llm.lan:1234/v1' },
 }
-const deskProfile = (supportsVision: boolean) => ({
+const deskProfile = (sees: boolean) => ({
   name: 'Desk',
   addonId: 'ai',
   model: 'm',
-  supportsVision,
+  abilities: sees ? SEES : TEXT_ONLY,
   providerId: 'prov',
 })
 
@@ -108,7 +109,7 @@ describe('assembleAi', () => {
       id: 'prov',
       data: { providerType: 'lmstudio', name: 'Desk', providerConfig: connection },
     })
-    const legacy = { name: 'Old', addonId: 'ai', model: 'm', supportsVision: false }
+    const legacy = { name: 'Old', addonId: 'ai', model: 'm', abilities: TEXT_ONLY }
     world.seed('llm-profiles', {
       id: 'old',
       data: { ...legacy, kind: 'openai-compatible', providerConfig: connection },
@@ -163,7 +164,7 @@ describe('assembleAi', () => {
   it.each([
     true,
     false,
-  ])('people are told that no model sees pictures only when none does: %s', async (sees) => {
+  ])('the model that sees pictures is offered for them, wherever it is in the list: %s', async (sees) => {
     const world = await makeAiRecords()
     world.seed('llm-providers', { id: 'prov', data: DESK })
     world.seed('llm-profiles', { id: 'p', data: deskProfile(false) })
@@ -173,14 +174,15 @@ describe('assembleAi', () => {
     if (!isAiAssist(provider)) throw new Error('ai-assist is not registered')
     await provider.setPolicy({
       ...AI_ASSIST_POLICY_DEFAULTS,
-      profileId: 'p',
-      cloudDestination: null,
+      automatic: { chat: ['ai:p', 'ai:other'] },
+      onlineDestinations: {},
     })
     const read = await provider.getAvailability({
       caller: { userId: 'alice', isAdmin: false, features: [AI_ASSIST_FEATURE] },
     })
     const chat = read.state === 'available' ? read.chat : undefined
-    expect(chat).toMatchObject({ images: null })
+    expect(chat?.text).toHaveLength(2)
+    expect(chat?.images?.destinationId).toBe(sees ? chat?.text[1]?.destinationId : undefined)
     expect(chat?.imagesUnavailable).toBe(sees ? undefined : 'no-vision-model')
   })
 

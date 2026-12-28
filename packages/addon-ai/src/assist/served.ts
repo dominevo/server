@@ -1,66 +1,96 @@
 /**
- * What people are served with RIGHT NOW: the policy, the profile it names, where text would go.
+ * What people are served with RIGHT NOW: the policy, the profiles it names, where text would go.
  *
  * One reading shared by the availability read, the administrator's verdict and every run, so the
- * three can never disagree. Nothing is cached: the profile's address may have been edited since
- * the last call, and the reach is a property of the address.
+ * three can never disagree. Nothing is cached: a profile's address may have been edited since the
+ * last call, and the reach is a property of the address.
  */
 import {
-  type AiAssistChatDestination,
+  type AiAbilityWord,
+  type AiAssistCandidate,
   type AiAssistDestination,
-  type AiAssistLimits,
   AiAssistLanguageSchema,
+  type AiAssistLimits,
   type AiAssistPolicy,
   type AiAssistPolicyView,
-  type AiAssistReach,
-  type AiAssistVerdict,
+  type AiAssistProfileVerdict,
+  type AiModelRef,
+  abilityIsOn,
   type IScopedLogger,
   type LlmProfile,
 } from '@dominevo/types'
-import type { AppleNodeView } from '../apple-profile.js'
+import { type AppleNodeView, withAppleVision } from '../apple-profile.js'
 import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
 import { appleNodeIdOf } from '../kinds/provider-config.js'
-import { chatDestinationOf } from './chat-offer.js'
+import type { AutomaticMember } from './automatic.js'
+import { chatDestinationOf, streamsFromHub } from './chat-offer.js'
 import {
-  cloudAllowedFor,
   fingerprintSaltOf,
-  policyInForce,
-  policyWithDestinationUnknown,
+  listsOf,
+  onlineAllowedFor,
+  policyOf,
+  profileOfRef,
+  readDestinationOf,
   type StoredAssistPolicy,
-  shownDestinationOf,
-  withdrawStaleConsent,
+  withdrawStaleConsents,
 } from './cloud-consent.js'
+import { modelIdOf, modelLabelOf, refOf } from './model-ids.js'
 import type { AssistPolicyAccess } from './policy-store.js'
 import { reachOfProfile } from './reach.js'
+
+/** What the account behind a profile is like at this moment. */
+export interface AccountState {
+  readonly usesYourData: boolean
+  readonly resting: boolean
+  /** `null` = available, or nobody said until when. */
+  readonly restingUntil: number | null
+}
+
+export interface AccountStates {
+  /** Throws when it cannot be read: an account nobody could look at is not an available one. */
+  of(profile: LlmProfile): Promise<AccountState>
+}
+
+const PLAIN_ACCOUNT: AccountState = { usesYourData: false, resting: false, restingUntil: null }
 
 export interface ServedDeps {
   /** Written to withdraw an online permission whose destination no longer matches, and to mint the fingerprint salt. */
   readonly policy: AssistPolicyAccess
-  readonly profiles: { getById(id: string): Promise<LlmProfile | null> }
+  readonly profiles: {
+    getById(id: string): Promise<LlmProfile | null>
+    list(): Promise<LlmProfile[]>
+  }
   readonly logger: IScopedLogger
   readonly appleNodes?: Pick<AppleNodeView, 'get'>
+  /** Absent = no account is known to rest or to use what it is sent. */
+  readonly accounts?: AccountStates
 }
 
-export type Served =
-  | {
-      readonly ok: true
-      readonly policy: AiAssistPolicy
-      readonly profile: LlmProfile
-      readonly reach: AiAssistReach
-      readonly destination: AiAssistDestination | null
-      /** The same destination as a person is told it; `null` = the hub cannot name it. */
-      readonly chatDestination: AiAssistChatDestination | null
-      readonly limits: AiAssistLimits
-      /** `null` = the model declares none. */
-      readonly languages: readonly string[] | null
-    }
-  | {
-      readonly ok: false
-      readonly policy: AiAssistPolicy
-      readonly reach: AiAssistReach | null
-      readonly destination: AiAssistDestination | null
-      readonly blockedBy: NonNullable<AiAssistVerdict['blockedBy']>
-    }
+/** One model of an Automatic list that can answer people. */
+export interface ServedModel extends AutomaticMember {
+  /** The opaque name a person picks it by. */
+  readonly id: string
+  readonly label: string
+  readonly profile: LlmProfile
+  readonly destination: AiAssistDestination | null
+  readonly limits: AiAssistLimits
+  readonly contextTokens: number | null
+  /** What else the administrator lets it do for people. */
+  readonly features: readonly AiAbilityWord[]
+}
+
+/** A model of the chat list whose answer the hub can stream, with the destination it is told by. */
+export type ChatModel = ServedModel & { readonly candidate: AiAssistCandidate }
+
+export type BlockedBy = NonNullable<AiAssistProfileVerdict['blockedBy']>
+
+export interface Served {
+  readonly policy: AiAssistPolicy
+  /** The usable models of the chat list, in the administrator's order. */
+  readonly models: readonly ServedModel[]
+  /** Why the first of the list is not served; `null` = the list is empty, or someone is served. */
+  readonly blockedBy: BlockedBy | null
+}
 
 interface ModelFacts {
   readonly contextTokens: number | null
@@ -83,98 +113,162 @@ function modelFacts(
   }
 }
 
+/** Where one profile goes now and why it may not serve people, whoever asks. */
+function verdictFor(
+  stored: StoredAssistPolicy,
+  ref: AiModelRef,
+  profile: LlmProfile | null,
+  salt: string,
+): AiAssistProfileVerdict {
+  const none = { model: ref, reach: null, destination: null, onlinePermitted: false }
+  if (profile === null) return { ...none, blockedBy: 'profile-missing' }
+  const reach = reachOfProfile(profile)
+  const read = readDestinationOf(profile, salt)
+  const destination = read.known ? read.destination : null
+  const onlinePermitted = reach === 'hub-cloud' && onlineAllowedFor(stored, ref, destination)
+  const lists = listsOf(stored.automatic, ref)
+  const blockedBy = (): BlockedBy | null => {
+    if (!profile.enabled) return 'profile-disabled'
+    if (lists.some((ability) => !abilityIsOn(profile.abilities, ability))) return 'ability-off'
+    if (!read.known) return 'secret-unavailable'
+    // One that is in no list is not blocked: it was never asked for.
+    if (reach === 'hub-cloud' && lists.length > 0 && !onlinePermitted) return 'cloud-not-allowed'
+    return null
+  }
+  return { model: ref, reach, destination, onlinePermitted, blockedBy: blockedBy() }
+}
+
+async function profilesOf(
+  deps: ServedDeps,
+  refs: readonly AiModelRef[],
+): Promise<Map<AiModelRef, LlmProfile | null>> {
+  const read = new Map<AiModelRef, LlmProfile | null>()
+  for (const ref of refs) {
+    const profile = await profileOfRef(deps.profiles, ref)
+    read.set(
+      ref,
+      profile === null ? null : (withAppleVision([profile], deps.appleNodes)[0] ?? null),
+    )
+  }
+  return read
+}
+
 /**
- * Throws when the policy or the profile cannot be read: unknown is never "not configured".
+ * Throws when the policy, a profile or an account cannot be read, and when the only models left
+ * are ones whose secret cannot be: unknown is never "not configured".
  *
- * The `policy` it answers with is the one IN FORCE: its `allowCloud` is true only while the stored
- * permission is for where the profile goes now (`cloud-consent.ts`). A permission that is for
- * somewhere else is withdrawn here, by whoever reads first: an administrator, an app or a run.
+ * A permission that is for somewhere else than where a profile goes now is withdrawn here, by
+ * whoever reads first: an administrator, an app or a run (`cloud-consent.ts`).
  */
 export async function resolveServed(deps: ServedDeps): Promise<Served> {
   const salt = await fingerprintSaltOf(deps.policy)
   const read = await deps.policy.read()
-  const profile = read.profileId === null ? null : await deps.profiles.getById(read.profileId)
-  return servedFrom(deps, salt, read, profile)
-}
-
-/**
- * What an administrator reads: the policy and what it amounts to.
- *
- * While a header value of the profile's provider cannot be read, the destination cannot be
- * computed (its fingerprint covers the values), so everything else here would throw. The
- * administrator is answered instead, with the state named: nothing is served, the switch reads
- * off, no destination is shown (so none can be allowed), and the stored permission is neither
- * compared nor withdrawn: it is in force again, or not, once the values can be read. An app's
- * availability read and a run still throw there (`resolveServed`): for them it is "unknown".
- */
-export async function resolvePolicyView(deps: ServedDeps): Promise<AiAssistPolicyView> {
-  const salt = await fingerprintSaltOf(deps.policy)
-  const read = await deps.policy.read()
-  const profile = read.profileId === null ? null : await deps.profiles.getById(read.profileId)
-  if (profile !== null && missingHeaderOf(httpConnectionOf(profile)) !== null) {
-    return {
-      policy: policyWithDestinationUnknown(read),
-      verdict: {
-        reach: reachOfProfile(profile),
-        destination: null,
-        servedToPeople: false,
-        blockedBy: 'secret-unavailable',
-      },
+  const profiles = await profilesOf(deps, read.automatic.chat ?? [])
+  const stored = await withdrawStaleConsents(deps, read, profiles, salt)
+  const models: ServedModel[] = []
+  const blocked: BlockedBy[] = []
+  for (const ref of stored.automatic.chat ?? []) {
+    const profile = profiles.get(ref) ?? null
+    const verdict = verdictFor(stored, ref, profile, salt)
+    if (profile === null || verdict.blockedBy !== null || verdict.reach === null) {
+      blocked.push(verdict.blockedBy ?? 'profile-missing')
+      continue
     }
+    const account = (await deps.accounts?.of(profile)) ?? PLAIN_ACCOUNT
+    models.push(modelOf(deps, stored, { profile, account, salt, verdict }))
   }
-  const served = await servedFrom(deps, salt, read, profile)
-  return { policy: served.policy, verdict: verdictOf(served) }
+  if (models.length === 0 && blocked.includes('secret-unavailable')) {
+    const unread = [...profiles.values()].flatMap((profile) => {
+      const missing = profile === null ? null : missingHeaderOf(httpConnectionOf(profile))
+      return missing === null ? [] : [missing]
+    })
+    throw unread[0] ?? new Error('a secret of the models people are served with cannot be read')
+  }
+  return {
+    policy: policyOf(stored),
+    models,
+    blockedBy: models.length === 0 ? (blocked[0] ?? null) : null,
+  }
 }
 
-async function servedFrom(
+interface ModelParts {
+  readonly profile: LlmProfile
+  readonly account: AccountState
+  readonly salt: string
+  readonly verdict: AiAssistProfileVerdict
+}
+
+function modelOf(
   deps: ServedDeps,
-  salt: string,
-  read: StoredAssistPolicy,
-  profile: LlmProfile | null,
-): Promise<Served> {
-  const stored = await withdrawStaleConsent(deps, read, profile, salt)
-  const policy = policyInForce(stored, profile, salt)
-  const destination = shownDestinationOf(profile, salt)
-  if (profile === null) {
-    return { ok: false, policy, reach: null, destination, blockedBy: 'no-profile' }
-  }
-  const reach = reachOfProfile(profile)
-  if (!profile.enabled) {
-    return { ok: false, policy, reach, destination, blockedBy: 'profile-disabled' }
-  }
-  if (reach === 'hub-cloud' && !cloudAllowedFor(stored, profile, salt)) {
-    return { ok: false, policy, reach, destination, blockedBy: 'cloud-not-allowed' }
-  }
+  stored: StoredAssistPolicy,
+  { profile, account, salt, verdict }: ModelParts,
+): ServedModel {
   const facts = modelFacts(profile, deps.appleNodes)
+  const reach = verdict.reach ?? 'hub-cloud'
+  const told = chatDestinationOf(verdict.destination, reach, salt)
   return {
-    ok: true,
-    policy,
+    ref: verdict.model,
+    id: modelIdOf(verdict.model, salt),
+    label: modelLabelOf(profile.name, told?.provider ?? 'Model'),
     profile,
     reach,
-    destination,
-    chatDestination: chatDestinationOf(destination, reach, salt),
+    destination: verdict.destination,
+    candidate:
+      told === null
+        ? null
+        : {
+            ...told,
+            usesYourData: reach === 'hub-cloud' && account.usesYourData,
+            // Accounts of a person's own do not exist yet.
+            owner: 'house',
+            resting: account.resting,
+            restingUntil: account.resting ? account.restingUntil : null,
+          },
     languages: facts.languages,
+    contextTokens: profile.contextLength ?? facts.contextTokens,
+    features: stored.features[verdict.model] ?? [],
     limits: {
       contextTokens: facts.contextTokens,
-      maxInputChars: policy.maxInputChars,
-      maxOutputChars: policy.maxOutputChars,
-      maxBatch: policy.maxBatch,
+      maxInputChars: stored.maxInputChars,
+      maxOutputChars: stored.maxOutputChars,
+      maxBatch: stored.maxBatch,
     },
   }
 }
 
-export function verdictOf(served: Served): AiAssistVerdict {
-  return served.ok
-    ? {
-        reach: served.reach,
-        destination: served.destination,
-        servedToPeople: true,
-        blockedBy: null,
-      }
-    : {
-        reach: served.reach,
-        destination: served.destination,
-        servedToPeople: false,
-        blockedBy: served.blockedBy,
-      }
+/** The models a conversation may run on: the hub names where they go, and holds their stream. */
+export function chatModelsOf(models: readonly ServedModel[]): ChatModel[] {
+  return models.flatMap((model) =>
+    model.candidate !== null && streamsFromHub(model.profile)
+      ? [{ ...model, candidate: model.candidate }]
+      : [],
+  )
+}
+
+/**
+ * What an administrator reads: the policy, and for every profile of the hub where it goes and why
+ * it does not serve people. Unlike a run, it answers while a secret cannot be read, with the state
+ * named: that profile shows no destination (so it cannot be allowed), and its stored permission is
+ * neither compared nor withdrawn.
+ */
+export async function resolvePolicyView(deps: ServedDeps): Promise<AiAssistPolicyView> {
+  const salt = await fingerprintSaltOf(deps.policy)
+  const read = await deps.policy.read()
+  const all = withAppleVision(await deps.profiles.list(), deps.appleNodes)
+  const profiles = new Map<AiModelRef, LlmProfile | null>(
+    all.map((profile) => [refOf(profile.id), profile]),
+  )
+  const stored = await withdrawStaleConsents(deps, read, profiles, salt)
+  const listed = Object.values(stored.automatic).flat()
+  const verdicts = [...new Set([...listed, ...profiles.keys()])].map((ref) =>
+    verdictFor(stored, ref, profiles.get(ref) ?? null, salt),
+  )
+  const usable = new Set(verdicts.flatMap((v) => (v.blockedBy === null ? [v.model] : [])))
+  return {
+    policy: policyOf(stored),
+    verdict: {
+      profiles: verdicts,
+      servedToPeople: (stored.automatic.chat ?? []).some((ref) => usable.has(ref)),
+    },
+  }
 }

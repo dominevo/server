@@ -14,9 +14,9 @@ const LLM_FIELDS = {
     enabled: { type: 'boolean' },
     model: { type: 'string' },
     apiKey: { type: 'string', secret: true },
-    supportsVision: { type: 'boolean' },
+    abilities: { type: 'array' },
   },
-  required: ['name', 'kind', 'addonId', 'enabled', 'model', 'supportsVision'],
+  required: ['name', 'kind', 'addonId', 'enabled', 'model', 'abilities'],
 }
 
 export default defineFixtures({
@@ -72,7 +72,7 @@ export default defineFixtures({
                 enabled: true,
                 model: 'llama3.2',
                 apiKey: REDACTED_SECRET,
-                supportsVision: false,
+                abilities: [{ ability: 'chat', origin: 'table', on: true, test: null }],
               },
             },
             {
@@ -86,7 +86,10 @@ export default defineFixtures({
                 addonId: 'ai',
                 enabled: false,
                 model: 'gpt-4o-mini',
-                supportsVision: true,
+                abilities: [
+                  { ability: 'chat', origin: 'table', on: true, test: null },
+                  { ability: 'pictures', origin: 'table', on: true, test: null },
+                ],
               },
             },
           ],

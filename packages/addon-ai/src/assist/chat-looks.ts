@@ -4,7 +4,11 @@
  * the hub keeps no conversation. A person reads their own and nobody else's.
  */
 import { randomUUID } from 'node:crypto'
-import type { AiAssistChatDestination, AiAssistChatLook, AiAssistChatLooks } from '@dominevo/types'
+import type {
+  AiAssistChatLook,
+  AiAssistChatLooks,
+  AiAssistConsentDestination,
+} from '@dominevo/types'
 import { chatQuestionKey } from './question-key.js'
 
 const TTL_MS = 10 * 60_000
@@ -26,7 +30,7 @@ interface Seen {
 export interface RunLooks {
   /** The newest word on one look replaces the one before it. */
   readonly look: (look: AiAssistChatLook) => void
-  readonly needsConsent: (destination: AiAssistChatDestination) => void
+  readonly needsConsent: (destinations: AiAssistConsentDestination[]) => void
 }
 
 export class ChatLooks {

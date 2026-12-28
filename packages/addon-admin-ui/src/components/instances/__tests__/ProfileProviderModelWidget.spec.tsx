@@ -220,9 +220,9 @@ describe('ProfileProviderModelWidget', () => {
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ modelRef: { kind: 'catalog', catalogId: 'c1' } }),
     )
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'c1-file', supportsVision: true }),
-    )
+    // What the model can do is the hub's to say: the form sends no word of it.
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ model: 'c1-file' }))
+    for (const [values] of onChange.mock.calls) expect(values).not.toHaveProperty('supportsVision')
   })
 
   it('says why the model part is missing when the build does not know its widget', async () => {

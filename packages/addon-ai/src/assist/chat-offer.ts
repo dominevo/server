@@ -3,15 +3,20 @@
  * person agrees to. Pure: computed from what is served now, never stored.
  */
 import { createHmac } from 'node:crypto'
-import type {
-  AiAssistChat,
-  AiAssistChatDestination,
-  AiAssistDestination,
-  AiAssistReach,
-  LlmProfile,
+import {
+  AI_ABILITIES,
+  type AiAssistChat,
+  type AiAssistChatDestination,
+  type AiAssistChatImageLimits,
+  type AiAssistDestination,
+  type AiAssistPolicy,
+  type AiAssistReach,
+  abilityIsOn,
+  type LlmProfile,
 } from '@dominevo/types'
 import { providerTypeOf } from '../catalog/provider-types.js'
 import { CHAT_MAX_TURNS } from './chat-contract.js'
+import type { ChatModel } from './served.js'
 
 /**
  * Whether the hub itself holds this model's stream. A model on a node is asked through one
@@ -44,24 +49,57 @@ export function chatDestinationOf(
   }
 }
 
-export interface ChatOfferInput {
-  readonly destination: AiAssistChatDestination
-  readonly maxInputChars: number
-  readonly maxOutputChars: number
-  /** Whether any profile of this hub sees pictures. */
-  readonly seesPictures: boolean
+/** What one request may carry. The app shrinks a picture to fit before it sends it. */
+export const CHAT_IMAGE_LIMITS = {
+  maxPerRun: 4,
+  maxBytes: 2 * 1024 * 1024,
+  maxTotalBytes: 8 * 1024 * 1024,
+  mimeTypes: ['image/jpeg'],
+} as const
+
+const imageLimits = (): AiAssistChatImageLimits => ({
+  ...CHAT_IMAGE_LIMITS,
+  mimeTypes: [...CHAT_IMAGE_LIMITS.mimeTypes],
+})
+
+/** Whether a model may be shown a picture. */
+export function seesPictures({ profile }: Pick<ChatModel, 'profile'>): boolean {
+  return abilityIsOn(profile.abilities, 'pictures')
 }
 
-export function chatOfferOf(input: ChatOfferInput): AiAssistChat {
+/** The model that looks at pictures when the person picked none that can: the first with room. */
+export function picturesModelOf(models: readonly ChatModel[]): ChatModel | null {
+  const seeing = models.filter(seesPictures)
+  return seeing.find(({ candidate }) => !candidate.resting) ?? seeing[0] ?? null
+}
+
+export interface ChatOfferInput {
+  readonly models: readonly ChatModel[]
+  readonly policy: Pick<AiAssistPolicy, 'maxInputChars' | 'maxOutputChars'>
+}
+
+export function chatOfferOf({ models, policy }: ChatOfferInput): AiAssistChat {
+  const pictures = picturesModelOf(models)
   return {
     maxTurns: CHAT_MAX_TURNS,
-    maxTotalChars: input.maxInputChars,
-    maxOutputChars: input.maxOutputChars,
-    text: input.destination,
-    // Text only for now. A reason is given only while it is true: a hub with a model that sees
-    // gives none, because neither reason of the contract says "not built yet".
-    images: null,
-    ...(input.seesPictures ? {} : { imagesUnavailable: 'no-vision-model' }),
+    maxTotalChars: policy.maxInputChars,
+    maxOutputChars: policy.maxOutputChars,
+    text: models.map(({ candidate }) => candidate),
+    images: pictures === null ? null : { ...pictures.candidate, ...imageLimits() },
+    ...(pictures === null ? { imagesUnavailable: 'no-vision-model' } : {}),
+    models: models.map((model) => ({
+      reach: model.candidate.reach,
+      destinationId: model.candidate.destinationId,
+      provider: model.candidate.provider,
+      usesYourData: model.candidate.usesYourData,
+      owner: model.candidate.owner,
+      id: model.id,
+      label: model.label,
+      images: seesPictures(model) ? imageLimits() : null,
+      abilities: AI_ABILITIES.filter((ability) => abilityIsOn(model.profile.abilities, ability)),
+      features: [...model.features],
+      contextTokens: model.contextTokens,
+    })),
     tools: [],
   }
 }

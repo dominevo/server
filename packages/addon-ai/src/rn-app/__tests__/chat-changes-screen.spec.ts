@@ -326,7 +326,7 @@ describe('while the person is asked about the data of the home', () => {
     view = render(createElement(ChatApp))
     ask('Quanto abbiamo consumato?')
     expect(view.queryByTestId('chat-cursor')).not.toBeNull()
-    host.looks = said([], { homeConsent: DESTINATION })
+    host.looks = said([], { homeConsent: [DESTINATION] })
     await settle(() => host.engine.fail({ status: 'error' }))
     expect(host.questions).toHaveLength(1)
     expect(view.queryByTestId('chat-cursor')).toBeNull()

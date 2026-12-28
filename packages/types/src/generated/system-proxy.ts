@@ -129,7 +129,7 @@ export interface SystemProxy {
   readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets' | 'getDashboardCatalog'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
-  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
+  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getChoices' | 'setChoice' | 'setOwnFirst' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'faceOf' | 'getNavBadges'>
@@ -172,7 +172,7 @@ export interface SystemProxy {
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
-  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
+  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'declareAbility' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
@@ -330,6 +330,9 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getChatLooks: (input?: unknown) => dispatch('aiAssist', 'getChatLooks', 'query', input),
     getHomeConsent: (input?: unknown) => dispatch('aiAssist', 'getHomeConsent', 'query', input),
     answerHomeConsent: (input?: unknown) => dispatch('aiAssist', 'answerHomeConsent', 'mutation', input),
+    getChoices: (input?: unknown) => dispatch('aiAssist', 'getChoices', 'query', input),
+    setChoice: (input?: unknown) => dispatch('aiAssist', 'setChoice', 'mutation', input),
+    setOwnFirst: (input?: unknown) => dispatch('aiAssist', 'setOwnFirst', 'mutation', input),
     getPolicy: (input?: unknown) => dispatch('aiAssist', 'getPolicy', 'query', input),
     setPolicy: (input?: unknown) => dispatch('aiAssist', 'setPolicy', 'mutation', input),
     getPeopleUsage: (input?: unknown) => dispatch('aiAssist', 'getPeopleUsage', 'query', input),
@@ -887,6 +890,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     testProvider: (input?: unknown) => dispatch('llm', 'testProvider', 'mutation', input),
     getDefaults: (input?: unknown) => dispatch('llm', 'getDefaults', 'query', input),
     setDefault: (input?: unknown) => dispatch('llm', 'setDefault', 'mutation', input),
+    declareAbility: (input?: unknown) => dispatch('llm', 'declareAbility', 'mutation', input),
     getUsage: (input?: unknown) => dispatch('llm', 'getUsage', 'query', input),
     listModelCatalog: (input?: unknown) => dispatch('llm', 'listModelCatalog', 'query', input),
     listRuntimeNodes: (input?: unknown) => dispatch('llm', 'listRuntimeNodes', 'query', input),

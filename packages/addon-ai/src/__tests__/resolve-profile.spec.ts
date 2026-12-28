@@ -1,7 +1,7 @@
 import type { LlmDefault, LlmProfile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { nextFallbackProfile, resolveProfile } from '../resolve-profile.js'
-import { makeProfile } from './support/profile.js'
+import { makeProfile, SEES, TEXT_ONLY } from './support/profile.js'
 
 function profile(id: string, overrides: Record<string, unknown> = {}): LlmProfile {
   return makeProfile({ id, name: id, model: 'm', baseUrl: 'http://x/v1', ...overrides })
@@ -45,7 +45,7 @@ describe('resolveProfile', () => {
   })
 
   it('explicit non-vision profile for a vision purpose → bad-request', () => {
-    const out = resolveProfile([profile('a', { supportsVision: false })], [], {
+    const out = resolveProfile([profile('a', { abilities: TEXT_ONLY })], [], {
       profileId: 'a',
       consumer: 'c',
       purpose: 'vision',
@@ -84,7 +84,7 @@ describe('resolveProfile', () => {
       { selector: { purpose: 'vision' }, profileId: 'v' },
     ]
     const out = resolveProfile(
-      [profile('a', { supportsVision: false }), profile('v', { supportsVision: true })],
+      [profile('a', { abilities: TEXT_ONLY }), profile('v', { abilities: SEES })],
       defaults,
       { consumer: 'c', purpose: 'vision' },
     )
@@ -130,7 +130,7 @@ describe('nextFallbackProfile', () => {
   it('skips a disabled or vision-incapable candidate rather than returning it', () => {
     const profiles = [
       profile('consumer', { enabled: false }),
-      profile('purpose', { supportsVision: false }),
+      profile('purpose', { abilities: TEXT_ONLY }),
     ]
     const visionDefaults: LlmDefault[] = [
       { selector: { consumer: 'c' }, profileId: 'consumer' },

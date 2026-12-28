@@ -12,13 +12,16 @@
  * instead of going out unauthenticated.
  */
 import {
+  type AiAbilityState,
   type IScopedLogger,
   type LlmProfile,
   type RecordKindHandle,
   type RecordRow,
   type RecordsAccess,
   recordInstanceSwitch,
+  withAbility,
 } from '@dominevo/types'
+import { abilitiesForSave } from './abilities/derive.js'
 import { composeProfile } from './compose-profile.js'
 import { namesProvider, sameConnection } from './orphan-profile.js'
 import { type ProviderRecord, ProviderStore } from './provider-store.js'
@@ -129,6 +132,14 @@ export class ProfileStore {
     await this.profiles.put({ id, data: rest })
   }
 
+  /** One ability of a profile, and nothing else of its row. */
+  async setAbility(id: string, state: AiAbilityState): Promise<void> {
+    const row = await this.profiles.get(id)
+    if (row === null) throw new Error(`profile "${id}" not found`)
+    const abilities = withAbility(row.data.abilities, state)
+    await this.profiles.put({ id, data: { ...row.data, abilities } }, { ifRev: row.rev })
+  }
+
   async delete(id: string): Promise<void> {
     await this.profiles.delete(id)
     this.providerOf.delete(id)
@@ -194,7 +205,12 @@ export class ProfileStore {
       name: 'LAN Ollama (example)',
       addonId: 'ai',
       model: 'llama3.2:3b',
-      supportsVision: false,
+      abilities: abilitiesForSave({
+        before: null,
+        model: 'llama3.2:3b',
+        providerId: SEED_PROVIDER_ID,
+        pictures: null,
+      }),
       providerId: SEED_PROVIDER_ID,
     })
     // enabled: false - a discoverability hint, not a working profile (spec §2).

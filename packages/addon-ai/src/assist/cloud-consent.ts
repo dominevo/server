@@ -1,16 +1,19 @@
 /**
- * What the administrator's "online services" switch allowed (planning#1520): ONE destination.
+ * What an administrator allowed online for people (planning#1520, #1665): per profile, ONE
+ * destination.
  *
- * The switch is turned on in front of a profile, and the reach of a profile is a property of the
- * address it dials, which anyone who edits the provider can change afterwards. So the permission
- * is stored with the destination it was given for, and it counts only while the profile still
- * goes there: a local profile pointed at an online address, or an online one pointed at another,
- * is refused until an administrator turns the switch on again. The model is not part of it.
+ * An online profile is put in an Automatic list in front of where it goes, and the reach of a
+ * profile is a property of the address it dials, which anyone who edits the provider can change
+ * afterwards. So the permission is stored with the destination it was given for, and it counts only
+ * while the profile still goes there: a local profile pointed at an online address, or an online
+ * one pointed at another, is refused until an administrator adds it again. The model is not part
+ * of it.
  *
  * A permission is given only for the destination the administrator was SHOWN (the read's
- * `verdict.destination`, echoed by the save), and one whose destination no longer matches is
- * withdrawn from the store once two readings agree on it, not kept dormant: going back to the
- * old address asks again. Until the second reading it is only not in force.
+ * `verdict.profiles[].destination`, echoed by the save), and one whose destination no longer
+ * matches is withdrawn from the store, and its profile from the lists, once two readings agree on
+ * it, not kept dormant: going back to the old address asks again. Until the second reading it is
+ * only not in force.
  *
  * A destination is compared by its FINGERPRINT (`fingerprintOf`, the one place it is computed):
  * a keyed digest over the profile, the provider type, the base URL exactly as it is dialed (its
@@ -22,28 +25,40 @@
  */
 import { createHmac, randomBytes } from 'node:crypto'
 import {
+  AI_CHOICE_ABILITIES,
   type AiAssistDestination,
   AiAssistDestinationSchema,
   type AiAssistPolicy,
   AiAssistPolicySchema,
+  type AiAssistPolicyWriteResult,
+  type AiChoiceAbility,
+  type AiModelRef,
+  abilityIsOn,
   type IScopedLogger,
+  instanceOfRef,
   type LlmProfile,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { appleNodeIdOf } from '../kinds/provider-config.js'
 import { providerTypeOf } from '../catalog/provider-types.js'
-import { explicitBaseUrl, extraHeadersOf, httpConnectionOf } from '../kinds/http-connection.js'
+import {
+  explicitBaseUrl,
+  extraHeadersOf,
+  httpConnectionOf,
+  missingHeaderOf,
+} from '../kinds/http-connection.js'
+import { appleNodeIdOf } from '../kinds/provider-config.js'
+import { AI_ADDON_ID } from './model-ids.js'
 import type { AssistPolicyAccess } from './policy-store.js'
 import { reachOfProfile } from './reach.js'
 
-/** The policy as the hub keeps it: what the administrator saved, plus what the switch allowed. */
+/** The policy as the hub keeps it: what the administrator saved, plus what was allowed online. */
 export const StoredAssistPolicySchema = AiAssistPolicySchema.extend({
   /**
-   * `null` = no online destination is allowed, whatever `allowCloud` says. A value of another
-   * shape (a row older than fingerprints) is no permission either, and reads as `null`: it must
-   * not make the whole policy unreadable, or no save could ever replace it.
+   * Per model, the online destination an administrator was shown and allowed. No entry, or one
+   * that is not readable (`null`), is no permission: it must not make the whole policy unreadable,
+   * or no save could ever replace it.
    */
-  cloudConsent: AiAssistDestinationSchema.nullable().catch(null),
+  onlineConsents: z.record(z.string(), AiAssistDestinationSchema.nullable().catch(null)).catch({}),
   /** The key of this hub's fingerprints; `null` = none minted yet (a row older than them). */
   fingerprintSalt: z.string().min(1).nullable().default(null),
 })
@@ -123,92 +138,142 @@ export function destinationOf(profile: LlmProfile, salt: string): AiAssistDestin
   return address === null ? null : of(address, baseUrl)
 }
 
-/** What an administrator is shown for a profile; `null` = no profile, or nowhere the hub can name. */
-export function shownDestinationOf(
-  profile: LlmProfile | null,
-  salt: string,
-): AiAssistDestination | null {
-  return profile === null ? null : destinationOf(profile, salt)
-}
-
-/** Whether the stored permission is for where `profile` goes NOW. */
-export function cloudAllowedFor(
-  stored: StoredAssistPolicy,
-  profile: LlmProfile | null,
-  salt: string,
-): boolean {
-  if (!stored.allowCloud || stored.cloudConsent === null || profile === null) return false
-  const now = destinationOf(profile, salt)
-  return now !== null && now.fingerprint === stored.cloudConsent.fingerprint
-}
-
-/** The policy an administrator reads: the switch is on only while its permission is in force. */
-export function policyInForce(
-  stored: StoredAssistPolicy,
-  profile: LlmProfile | null,
-  salt: string,
-): AiAssistPolicy {
-  return policyWithSwitch(stored, cloudAllowedFor(stored, profile, salt))
-}
-
 /**
- * The policy read while the destination cannot be computed (a header value the keychain does
- * not serve): the switch reads off, because a permission nobody can check is not in force. The
- * stored permission is not touched.
+ * {@link destinationOf} without the throw: `unknown` while a header value of the profile's provider
+ * cannot be read, because the fingerprint covers the values.
  */
-export function policyWithDestinationUnknown(stored: StoredAssistPolicy): AiAssistPolicy {
-  return policyWithSwitch(stored, false)
+export type ReadDestination =
+  | { readonly known: true; readonly destination: AiAssistDestination | null }
+  | { readonly known: false }
+
+export function readDestinationOf(profile: LlmProfile, salt: string): ReadDestination {
+  if (missingHeaderOf(httpConnectionOf(profile)) !== null) return { known: false }
+  return { known: true, destination: destinationOf(profile, salt) }
 }
 
-function policyWithSwitch(stored: StoredAssistPolicy, allowCloud: boolean): AiAssistPolicy {
-  return {
-    profileId: stored.profileId,
-    allowCloud,
-    runsPerMinute: stored.runsPerMinute,
-    concurrentPerPerson: stored.concurrentPerPerson,
-    dailyTokensPerPerson: stored.dailyTokensPerPerson,
-    maxInputChars: stored.maxInputChars,
-    maxOutputChars: stored.maxOutputChars,
-    maxBatch: stored.maxBatch,
-  }
+/** Whether the stored permission of a profile is for where it goes NOW. */
+export function onlineAllowedFor(
+  stored: StoredAssistPolicy,
+  ref: AiModelRef,
+  now: AiAssistDestination | null,
+): boolean {
+  const allowed = stored.onlineConsents[ref] ?? null
+  return now !== null && allowed !== null && now.fingerprint === allowed.fingerprint
+}
+
+/** The policy as an administrator saved it, without what the hub keeps beside it. */
+export function policyOf(stored: StoredAssistPolicy): AiAssistPolicy {
+  return AiAssistPolicySchema.parse(stored)
 }
 
 export interface ProfileById {
   getById(id: string): Promise<LlmProfile | null>
 }
 
+/** The profile a stored reference names; `null` = it is gone, or another addon's. */
+export async function profileOfRef(
+  profiles: ProfileById,
+  ref: AiModelRef,
+): Promise<LlmProfile | null> {
+  const id = instanceOfRef(ref, AI_ADDON_ID)
+  return id === null ? null : profiles.getById(id)
+}
+
 export type BoundPolicy =
   | { readonly ok: true; readonly stored: StoredAssistPolicy }
-  /** The switch was on for a destination that is not where the profile goes now. */
-  | { readonly ok: false }
+  | {
+      readonly ok: false
+      readonly reason: Extract<AiAssistPolicyWriteResult, { status: 'refused' }>['reason']
+      readonly models: AiModelRef[]
+    }
+
+type Refusal = Extract<BoundPolicy, { ok: false }>['reason']
+
+/** Said in this order: a page repairs the first one before the others mean anything. */
+const REFUSALS = [
+  'profile-missing',
+  'ability-off',
+  'online-not-shown',
+  'destination-changed',
+] as const satisfies readonly Refusal[]
+
+/** The abilities this build knows whose Automatic list names a model. */
+export function listsOf(
+  automatic: AiAssistPolicy['automatic'],
+  ref: AiModelRef,
+): AiChoiceAbility[] {
+  return AI_CHOICE_ABILITIES.filter((ability) => (automatic[ability] ?? []).includes(ref))
+}
+
+interface Bound {
+  readonly refusal: Refusal | null
+  readonly consent: AiAssistDestination | null
+}
+
+function bindOne(
+  profile: LlmProfile | null,
+  lists: readonly AiChoiceAbility[],
+  shown: AiAssistDestination | undefined,
+  before: AiAssistDestination | null,
+  salt: string,
+): Bound {
+  const refused = (refusal: Refusal): Bound => ({ refusal, consent: null })
+  if (profile === null) return refused('profile-missing')
+  if (lists.some((ability) => !abilityIsOn(profile.abilities, ability)))
+    return refused('ability-off')
+  if (reachOfProfile(profile) !== 'hub-cloud') return { refusal: null, consent: null }
+  const now = readDestinationOf(profile, salt)
+  if (!now.known) {
+    // Nobody could be shown a destination nobody can compute. What was allowed stays as it was:
+    // it is not in force until the secret can be read, and compared then.
+    return before === null ? refused('online-not-shown') : { refusal: null, consent: before }
+  }
+  if (shown === undefined) return refused('online-not-shown')
+  if (now.destination === null || now.destination.fingerprint !== shown.fingerprint) {
+    return refused('destination-changed')
+  }
+  return { refusal: null, consent: now.destination }
+}
 
 /**
- * What to store for a policy an administrator saved, or a refusal. The switch is a permission
- * only for the destination the administrator was shown (`shownFingerprint`): when the profile is
- * gone, or anything the fingerprint covers differs by now, or nothing was shown, the save is
- * refused whole. A shown destination that is local stores no permission, so the switch reads off
- * again. Throws when the profile cannot be read: nothing is stored then.
+ * What to store for a policy an administrator saved, or a refusal of the whole of it. An online
+ * profile enters a list only with the destination the administrator was SHOWN, while everything its
+ * fingerprint covers is still the same. A list under a word this build does not know is kept as it
+ * is, with what was allowed for it: nothing here could check it. Throws when a profile cannot be read: nothing is stored then.
  */
-export async function bindCloudConsent(
+export async function bindOnlineConsents(
   policy: AiAssistPolicy,
-  shownFingerprint: string | null,
+  shown: Readonly<Record<string, AiAssistDestination>>,
+  current: StoredAssistPolicy,
   profiles: ProfileById,
   salt: string,
 ): Promise<BoundPolicy> {
-  const none: BoundPolicy = {
-    ok: true,
-    stored: { ...policy, allowCloud: false, cloudConsent: null, fingerprintSalt: salt },
+  const listed = [
+    ...new Set(AI_CHOICE_ABILITIES.flatMap((ability) => policy.automatic[ability] ?? [])),
+  ]
+  const refused = new Map<Refusal, string[]>()
+  const elsewhere = new Set(Object.values(policy.automatic).flat())
+  const consents: Record<string, AiAssistDestination> = Object.fromEntries(
+    Object.entries(current.onlineConsents).flatMap(([ref, consent]) =>
+      consent !== null && elsewhere.has(ref) && !listed.includes(ref) ? [[ref, consent]] : [],
+    ),
+  )
+  for (const id of listed) {
+    const { refusal, consent } = bindOne(
+      await profileOfRef(profiles, id),
+      listsOf(policy.automatic, id),
+      shown[id],
+      current.onlineConsents[id] ?? null,
+      salt,
+    )
+    if (refusal !== null) refused.set(refusal, [...(refused.get(refusal) ?? []), id])
+    if (consent !== null) consents[id] = consent
   }
-  if (!policy.allowCloud || policy.profileId === null) return none
-  const profile = await profiles.getById(policy.profileId)
-  const destination = profile === null ? null : destinationOf(profile, salt)
-  if (profile === null || destination === null || shownFingerprint === null) return { ok: false }
-  if (destination.fingerprint !== shownFingerprint) return { ok: false }
-  if (reachOfProfile(profile) !== 'hub-cloud') return none
-  return {
-    ok: true,
-    stored: { ...policy, allowCloud: true, cloudConsent: destination, fingerprintSalt: salt },
+  const first = REFUSALS.find((reason) => refused.has(reason))
+  if (first !== undefined) {
+    return { ok: false, reason: first, models: refused.get(first) ?? [] }
   }
+  return { ok: true, stored: { ...policy, onlineConsents: consents, fingerprintSalt: salt } }
 }
 
 export interface StaleConsentDeps {
@@ -217,53 +282,72 @@ export interface StaleConsentDeps {
   readonly logger: IScopedLogger
 }
 
-/** Whether `profile`, read and present, goes somewhere the stored permission was not given for. */
+/** Whether `profile`, read and present, goes somewhere its stored permission was not given for. */
 function goesElsewhere(
   stored: StoredAssistPolicy,
+  ref: AiModelRef,
   profile: LlmProfile | null,
   salt: string,
 ): boolean {
-  if (stored.cloudConsent === null || profile === null) return false
-  const now = destinationOf(profile, salt)
-  return now === null || now.fingerprint !== stored.cloudConsent.fingerprint
+  if ((stored.onlineConsents[ref] ?? null) === null || profile === null) return false
+  const now = readDestinationOf(profile, salt)
+  return now.known && !onlineAllowedFor(stored, ref, now.destination)
 }
 
-function sameConsent(a: StoredAssistPolicy, b: StoredAssistPolicy): boolean {
-  if (a.cloudConsent === null || b.cloudConsent === null) return false
-  return a.profileId === b.profileId && a.cloudConsent.fingerprint === b.cloudConsent.fingerprint
+/** The policy without some models: out of every list, and without their permission. */
+function without(stored: StoredAssistPolicy, refs: ReadonlySet<AiModelRef>): StoredAssistPolicy {
+  return {
+    ...stored,
+    automatic: Object.fromEntries(
+      Object.entries(stored.automatic).map(([word, list]) => [
+        word,
+        list.filter((ref) => !refs.has(ref)),
+      ]),
+    ),
+    onlineConsents: Object.fromEntries(
+      Object.entries(stored.onlineConsents).filter(([ref]) => !refs.has(ref)),
+    ),
+  }
 }
 
 /**
- * Withdraws a permission whose destination no longer matches, and answers the policy as it now
- * stands. A permission is work an administrator did, so one reading never destroys it (D49): a
- * read that fails throws before this, a profile that reads as absent withdraws nothing, and a
- * profile that reads as going elsewhere must read so TWICE, against the same permission. Until
- * then the permission is only not in force (`cloudAllowedFor`).
+ * Withdraws the permissions whose destination no longer matches, takes those profiles out of the
+ * Automatic lists, and answers the policy as it now stands. A permission is work an administrator
+ * did, so one reading never destroys it (D49): a read that fails throws before this, a profile that
+ * reads as absent withdraws nothing, and a profile that reads as going elsewhere must read so TWICE,
+ * against the same permission. Until then the permission is only not in force (`onlineAllowedFor`).
  *
  * The second reading and the write are one turn of the policy store (`update`): a save that
  * answered `saved` is either seen here whole or lands after this, never overwritten by it.
  */
-export async function withdrawStaleConsent(
+export async function withdrawStaleConsents(
   deps: StaleConsentDeps,
   stored: StoredAssistPolicy,
-  profile: LlmProfile | null,
+  /** What each reference reads as now. */
+  profiles: ReadonlyMap<AiModelRef, LlmProfile | null>,
   salt: string,
 ): Promise<StoredAssistPolicy> {
-  if (!goesElsewhere(stored, profile, salt)) return stored
-  let confirmed = false
+  const stale = [...profiles].flatMap(([id, profile]) =>
+    goesElsewhere(stored, id, profile, salt) ? [id] : [],
+  )
+  if (stale.length === 0) return stored
+  const confirmed = new Set<string>()
   let withdrawn: StoredAssistPolicy | null
   try {
     withdrawn = await deps.policy.update(async (current) => {
-      if (!sameConsent(stored, current) || current.profileId === null) return null
-      const again = await deps.profiles.getById(current.profileId)
-      if (!goesElsewhere(current, again, salt)) return null
-      confirmed = true
-      return { ...current, allowCloud: false, cloudConsent: null }
+      for (const id of stale) {
+        const same =
+          current.onlineConsents[id]?.fingerprint === stored.onlineConsents[id]?.fingerprint
+        if (same && goesElsewhere(current, id, await profileOfRef(deps.profiles, id), salt)) {
+          confirmed.add(id)
+        }
+      }
+      return confirmed.size === 0 ? null : without(current, confirmed)
     })
   } catch (err) {
     // A reading that failed is unknown, and says so to the caller; a write that failed leaves the
     // permission not in force either way, and the next read tries again.
-    if (!confirmed) throw err
+    if (confirmed.size === 0) throw err
     deps.logger.warn('ai-assist online permission could not be withdrawn', {
       meta: { error: err instanceof Error ? err.name : 'unknown' },
     })
@@ -271,7 +355,7 @@ export async function withdrawStaleConsent(
   }
   if (withdrawn === null) return stored
   deps.logger.info('ai-assist online permission withdrawn: the profile sends text elsewhere now', {
-    meta: { profileId: withdrawn.profileId ?? '' },
+    meta: { models: [...confirmed].join(' ') },
   })
   return withdrawn
 }

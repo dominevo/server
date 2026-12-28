@@ -10,14 +10,13 @@ export default defineFixtures({
   description: 'System → AI → Profiles with a local model chosen for apps',
   handlers: {
     ...aiArea.handlers,
-    'aiAssist.getPolicy': appsPolicyView('p-local-vision', false, {
+    'aiAssist.getPolicy': appsPolicyView('p-local-vision', {
       reach: 'hub-local',
       destination: {
         providerType: 'ollama',
         address: 'http://192.0.2.20:11434/v1',
         fingerprint: 'fixture-fingerprint',
       },
-      servedToPeople: true,
       blockedBy: null,
     }),
   },

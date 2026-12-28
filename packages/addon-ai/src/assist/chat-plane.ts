@@ -161,6 +161,7 @@ export function createChatPlaneHandler(deps: ChatPlaneDeps): DataPlaneHandler {
       caller,
       ticket,
       request: body.request,
+      pictures: body.pictures,
       signal: left.signal,
       sink: {
         started: () => {

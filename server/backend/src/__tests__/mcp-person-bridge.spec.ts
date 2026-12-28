@@ -376,10 +376,14 @@ describe('the chat reads the home over the runner -> hub route', () => {
       path: 'ai-assist.getHomeConsent',
       args: { caller: { userId: 'u-ann' } },
     })
-    await caller.answerHomeConsent({ destinationId: 'd-1', answer: 'ask-again' })
+    const answered = {
+      destinations: [{ destinationId: 'd-1', usesYourData: false }],
+      answer: 'ask-again' as const,
+    }
+    await caller.answerHomeConsent(answered)
     expect(asked.at(-1)).toMatchObject({
       path: 'ai-assist.answerHomeConsent',
-      args: { destinationId: 'd-1', answer: 'ask-again', caller: { userId: 'u-ann' } },
+      args: { ...answered, caller: { userId: 'u-ann' } },
     })
   })
 })

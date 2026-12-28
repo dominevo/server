@@ -1,8 +1,8 @@
 /**
  * What the administrator decided about the assistant people use: one row of `assist-policy`,
- * with the online destination the switch was turned on for (`cloud-consent.ts`).
+ * with the online destination each online profile was allowed for (`cloud-consent.ts`).
  *
- * An absent row is the defaults (no profile chosen, online services off). A row that does not
+ * An absent row is the defaults (every list empty, nothing online allowed). A row that does not
  * parse and a read that fails both THROW: the callers answer `unknown` / `error`, never "not
  * configured" and never the defaults, which would serve people under bounds nobody set.
  */
@@ -35,10 +35,14 @@ export interface AssistPolicyAccess extends AssistPolicyReader {
 /** How long one change may take: it reads a profile and nothing else. */
 const CHANGE_TIMEOUT_MS = 30_000
 
-/** Whether a stored row holds something where the permission goes. */
-function holdsConsent(data: unknown): boolean {
-  if (typeof data !== 'object' || data === null || !('cloudConsent' in data)) return false
-  return data.cloudConsent !== null && data.cloudConsent !== undefined
+/** The stored entries that are something and yet no permission: accepted, and worth nothing. */
+function unreadableConsents(data: unknown, read: StoredAssistPolicy): boolean {
+  if (typeof data !== 'object' || data === null || !('onlineConsents' in data)) return false
+  const { onlineConsents } = data
+  if (typeof onlineConsents !== 'object' || onlineConsents === null) return true
+  return Object.entries(onlineConsents).some(
+    ([id, value]) => value !== null && (read.onlineConsents[id] ?? null) === null,
+  )
 }
 
 export class AssistPolicyStore implements AssistPolicyAccess {
@@ -68,16 +72,16 @@ export class AssistPolicyStore implements AssistPolicyAccess {
   async read(): Promise<StoredAssistPolicy> {
     const row = await this.kind.get(POLICY_ROW_ID)
     if (row === null) {
-      return { ...AI_ASSIST_POLICY_DEFAULTS, cloudConsent: null, fingerprintSalt: null }
+      return { ...AI_ASSIST_POLICY_DEFAULTS, onlineConsents: {}, fingerprintSalt: null }
     }
     const parsed = StoredAssistPolicySchema.safeParse(row.data)
     if (!parsed.success) throw new Error('the stored assistant policy is not readable')
-    if (parsed.data.cloudConsent === null && holdsConsent(row.data)) {
-      // Accepted, and worth nothing: the schema read it as no permission. Say so, once.
+    if (unreadableConsents(row.data, parsed.data)) {
+      // The schema read it as no permission. Say so, once.
       if (!this.unreadableConsentLogged) {
         this.unreadableConsentLogged = true
         this.logger.warn(
-          'ai-assist stored online permission is not readable: online services are off until an administrator allows one again',
+          'ai-assist stored online permission is not readable: that model online is not used until an administrator allows it again',
         )
       }
     } else {

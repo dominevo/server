@@ -48,7 +48,7 @@ describe('listLlmProfileFacts', () => {
             formValues: {
               model: 'claude-x',
               baseUrl: 'https://gw.example.com/v1',
-              supportsVision: true,
+              abilities: [{ ability: 'pictures', origin: 'table', on: true, test: null }],
             },
           }),
           instance({
