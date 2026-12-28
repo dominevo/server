@@ -17,6 +17,8 @@ export type MissingFunction =
   | 'picture-in-picture'
   /** Recordings, clips, or another command. */
   | 'command'
+  /** One that also steps down on a weak link. */
+  | 'automatic-quality'
 
 export type HandOverReason = SystemLimit | MissingFunction
 

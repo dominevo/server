@@ -1,12 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  type Acquired,
-  CANNOT_FOR_MS,
-  HIDDEN_CLOSE_MS,
-  HubLink,
-  type HubLinkDeps,
-  type Ticket,
-} from '../hub-link'
+import { type Acquired, HIDDEN_CLOSE_MS, HubLink, type HubLinkDeps, type Ticket } from '../hub-link'
 import { PAUSE_MAX_MS, RetryPace, STEADY_MS } from '../retry-pace'
 import { type FakeHub, fakeHub } from './fake-hub'
 
@@ -194,24 +187,17 @@ describe('the link to the hub', () => {
     expect(fake.sockets).toHaveLength(2)
   })
 
-  it('remembers a hub that has no such tickets, for a while and at this address', async () => {
+  it('says that a hub has no such tickets, and asks it again the next time', async () => {
     const { link, mintTicket } = linkTo(fakeHub(), async () => ({
       ok: false,
       why: 'not-offered',
       detail: 'x',
     }))
-    expect(link.limit).toBeNull()
     const no = { ok: false, kind: 'cannot', limit: 'hub-cannot' }
     expect(await link.acquire()).toEqual(no)
-    expect(link.limit).toBe('hub-cannot')
+    expect(link.limit).toBeNull()
     expect(await link.acquire()).toEqual(no)
-    link.warmUp()
-    expect(mintTicket).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(CANNOT_FOR_MS)
-    expect(link.limit).toBeNull()
-    await link.acquire()
-    link.moveTo('https://other.example')
-    expect(link.limit).toBeNull()
+    expect(mintTicket).toHaveBeenCalledTimes(2)
   })
 
   it('takes a hub that served before and knows no tickets now for one that restarts', async () => {

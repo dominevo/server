@@ -67,8 +67,6 @@ export const CONNECT_MAX_MS = 3_000
 export const HIDDEN_CLOSE_MS = 20_000
 /** A page that comes back asks whether the hub is still there, and waits this long. */
 export const ALIVE_ANSWER_MS = 1_000
-/** A hub without this protocol may be updated: it is asked again after so long. */
-export const CANNOT_FOR_MS = 300_000
 
 interface Attempt {
   readonly hubUrl: string
@@ -104,7 +102,6 @@ export class HubLink {
   private notBefore = 0
   private pauseTimer: ReturnType<typeof setTimeout> | null = null
   private readonly waiting = new Set<() => void>()
-  private cannotUntil = 0
   /** A hub that served this protocol once is only restarting when it does not know the tickets. */
   private hasConnected = false
   private closeTimer: ReturnType<typeof setTimeout> | null = null
@@ -120,10 +117,9 @@ export class HubLink {
     this.pace = new RetryPace(deps.random)
   }
 
-  /** What is known already to keep any view from this protocol, before one is opened. */
+  /** What keeps any view at this address from this protocol. Whoever gives the tickets remembers a hub without them. */
   get limit(): LinkLimit | null {
-    if (this.deps.dialerOf(this.hubUrl, null) === null) return 'insecure-address'
-    return this.now() < this.cannotUntil ? 'hub-cannot' : null
+    return this.deps.dialerOf(this.hubUrl, null) === null ? 'insecure-address' : null
   }
 
   /** Until the next attempt. 0: it may be made now. */
@@ -182,7 +178,6 @@ export class HubLink {
   moveTo(hubUrl: string): void {
     if (hubUrl === this.hubUrl) return
     this.hubUrl = hubUrl
-    this.cannotUntil = 0
     this.hasConnected = false
     this.pace.reset()
     this.notBefore = 0
@@ -286,7 +281,6 @@ export class HubLink {
     if (taken.ok) return taken
     if (this.current === attempt) {
       this.current = null
-      if (taken.kind === 'cannot') this.cannotUntil = this.now() + CANNOT_FOR_MS
       if (taken.kind === 'failed') this.failedOnce()
     }
     return taken.kind === 'failed' ? { ...taken, againInMs: this.pauseMs } : taken
