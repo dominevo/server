@@ -10,6 +10,7 @@ import { lampOn } from '../../__fixtures__/tiles'
 import { createFakePort, type FakeDashboardsPort } from '../../data/fake-port'
 import type { DashboardsPort, DashboardUpdateAnswer } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
+import { mouse } from '../../grid/__tests__/grid-host'
 import { openAt } from '../../view/__tests__/view-host'
 
 const hub = vi.hoisted(() => ({
@@ -179,6 +180,18 @@ describe('a selected widget', () => {
       .getAllByRole('button')
       .map((one) => one.getAttribute('aria-label'))
     expect(names).toEqual(['Settings of Lamp', 'Make a copy of Lamp', 'Delete Lamp'])
+  })
+
+  it('with a style shows its controls while a corner is held', async () => {
+    await openEditor()
+    const frame = await tileFrame()
+    fireEvent.click(frame)
+    press('Settings of Lamp')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Control' }))
+    press('Done')
+    fireEvent.pointerDown(frame.querySelector('[data-corner="se"]') ?? frame, mouse)
+    fireEvent.pointerMove(window, { ...mouse, clientX: 20 })
+    expect(frame.querySelector('[inert] button')).not.toBeNull()
   })
 
   it('that is not selected keeps its controls, which do not act', async () => {
@@ -592,8 +605,12 @@ describe('adding', () => {
   it('a device goes in the last section and is selected', async () => {
     const { update } = await openEditor()
     await tileFrame()
-    press(/^Device ?Large/)
+    press(/^Device ?Lights/)
     fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+    // Nothing is on the page before it was seen as it will be.
+    const dialog = await screen.findByRole('dialog', { name: 'Device 103' })
+    expect(screen.queryByRole('button', { name: 'Delete Device 103' })).toBeNull()
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Add' }))
     expect(await screen.findByRole('button', { name: 'Delete Device 103' })).toBeTruthy()
     // What was already read stays on the screen while the new one is read.
     expect(screen.getByRole('group', { name: 'Lamp' })).toBeTruthy()
@@ -619,14 +636,22 @@ describe('adding', () => {
     const port = newPort()
     await port.create(tall)
     openAt('/dashboard/dash1?edit', port)
-    fireEvent.click(await screen.findByRole('button', { name: /^Device ?Large/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Device ?Lights/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Device 103' })
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Simple' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     await screen.findByRole('button', { name: 'Delete Device 103' })
     press('Save')
     await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
     const read = await port.get('dash1')
-    const sections = read.status === 'ok' ? read.dashboard.content.pages[0]?.sections : undefined
-    expect(sections?.map(({ widgets }) => widgets.length)).toEqual([2, 0])
+    const page = read.status === 'ok' ? read.dashboard.content.pages[0] : undefined
+    expect(page?.sections.map(({ widgets }) => widgets.length)).toEqual([2, 0])
+    // It has the style and the size it was shown with.
+    const added = page?.sections[0]?.widgets[1]
+    expect(added).toMatchObject({ widgetId: 'device-tile', look: { style: 'simple' } })
+    const item = page?.layouts.desktop?.sections[0]?.widgets.find(({ id }) => id === added?.id)
+    expect(item).toMatchObject({ w: 2, h: 1 })
   })
 
   it('a room becomes a section with a widget for each device', async () => {

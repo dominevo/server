@@ -1,7 +1,15 @@
 import { DeviceType } from '@dominevo/types'
 import { CoreWidgetIdSchema } from '@dominevo/types/client'
 import { expect, it } from 'vitest'
-import { CORE_OFFERS, coreOfferOf, needsDevice, offersFor, sizeOf, widgetIdOf } from '../offers'
+import {
+  CORE_OFFERS,
+  coreOfferOf,
+  needsDevice,
+  needsStyle,
+  offersFor,
+  sizeOf,
+  widgetIdOf,
+} from '../offers'
 
 it('offers every core widget, and to who is not an admin only what the hub gives them', () => {
   const ids = CORE_OFFERS.map(({ id }) => id)
@@ -12,6 +20,8 @@ it('offers every core widget, and to who is not an admin only what the hub gives
   expect(ids.filter((id) => !forAll.includes(id))).toEqual([
     'sensor-chart',
     'large-reading',
+    // Offered to nobody: it is added as a device.
+    'scene-button',
     'device-card',
     'auto-list',
     'computed-value',
@@ -27,16 +37,16 @@ it('gives the card of a device the room its content needs', () => {
   expect(sizeOf(card)).toEqual({ w: 4, h: 4 })
 })
 
-it('offers a large control only of the devices that have one, as a tile that starts large', () => {
-  const large = coreOfferOf('large-control')
-  if (!large) throw new Error('no large control')
-  expect(widgetIdOf(large)).toBe('device-tile')
-  expect(large.deviceTypes).toContain(DeviceType.Light)
-  expect(large.deviceTypes).not.toContain(DeviceType.Sensor)
-  expect(large.deviceTypes).not.toContain(DeviceType.Camera)
-  expect(sizeOf(large, DeviceType.Light)).toEqual({ w: 2, h: 3 })
-  expect(sizeOf(large, DeviceType.AlarmPanel)).toEqual({ w: 4, h: 2 })
-  expect(sizeOf(large, DeviceType.Lock)).toEqual({ w: 2, h: 2 })
+it('asks how a device looks, and no more offers the ways one can look as widgets', () => {
+  const offered = offersFor(true)
+  expect(offered.filter(needsStyle).map(({ id }) => id)).toEqual(['device-tile'])
+  expect(offered.map(({ id }) => id)).not.toContain('scene-button')
+  // The styles that are not drawn yet are still reached as before.
+  expect(offered.map(({ id }) => id)).toEqual(
+    expect.arrayContaining(['sensor-chart', 'large-reading', 'battery', 'camera', 'media-player']),
+  )
+  // One that is on a page already keeps its settings.
+  expect(coreOfferOf('scene-button')).toBeDefined()
 })
 
 it('offers the chart a second time, at the size of a large reading', () => {

@@ -105,6 +105,13 @@ function sectionBox(pos: SectionPos, top: number, drawing: SectionDrawing): Sect
   }
 }
 
+/** A cell of a section of four columns: the ones of wider sections are as wide, give or take a gap. */
+export function cellWidth(canvasWidth: number, columns: number): number {
+  const across = 4
+  const section = ((canvasWidth + SECTION_GAP_PX) * across) / columns - SECTION_GAP_PX
+  return (section - 2 * EDIT_PAD_PX - (across - 1) * GAP_PX) / across
+}
+
 export type SectionBoxes = ReadonlyMap<string, SectionBox>
 
 /** The boxes of packed sections. `columns` are the ones of the page. */

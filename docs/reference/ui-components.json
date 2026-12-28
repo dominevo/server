@@ -571,7 +571,7 @@
       "need": "Switch a list between table and grid",
       "admin": "`ViewSwitch`",
       "viewer": "—",
-      "notes": "The control remembers nothing. The page stores the choice (the page-size pattern: guarded `localStorage`, a safe default). One option is not rendered. `DataTable` itself never becomes a card stack"
+      "notes": "The control remembers nothing. The page stores the choice (the page-size pattern: guarded `localStorage`, a safe default). One option is not rendered. In a dialog used on a phone, `size=\"large\"` is 44 px high there. `DataTable` itself never becomes a card stack"
     },
     {
       "need": "A label / value setting row",
@@ -26395,7 +26395,7 @@
         },
         {
           "name": "size",
-          "type": "'compact' | 'touch'",
+          "type": "'compact' | 'touch' | 'large'",
           "optional": true,
           "doc": "`compact` (default): 28 px segments. `touch`: 36 px tall on a phone and 28 px from `md` up, for a control a thumb must hit (`segments` only)"
         },

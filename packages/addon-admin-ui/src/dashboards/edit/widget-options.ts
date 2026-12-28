@@ -1,5 +1,5 @@
 /** The options of a widget while they are being chosen, and what a dashboard stores of them. Pure. */
-import type { DashboardAccent, DashboardWidget } from '@dominevo/types/client'
+import type { DashboardAccent, DashboardWidget, DashboardWidgetStyle } from '@dominevo/types/client'
 import type { WidgetOptions } from '../model/draft'
 import { textSetting } from '../widgets/widget-props'
 
@@ -53,6 +53,12 @@ export const withLook = (widget: DashboardWidget, draft: LookDraft): WidgetOptio
   tap: storedTap(widget.tap, draft),
   visible: widget.visible,
 })
+
+/** With `style`, or as they are without one: a stored one this version does not know stays. */
+export const withStyle = (
+  options: WidgetOptions,
+  style: DashboardWidgetStyle | null,
+): WidgetOptions => (style === null ? options : { ...options, look: { ...options.look, style } })
 
 /** A setting left empty is not stored; what this version does not know stays. */
 export function withSetting(

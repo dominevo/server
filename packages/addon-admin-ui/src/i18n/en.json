@@ -16514,7 +16514,7 @@
       "offer": {
         "device-tile": {
           "title": "Device",
-          "description": "Large, medium, small or icon only",
+          "description": "Lights, climate, locks, sensors",
           "pick": "Which device?"
         },
         "camera": {
@@ -16566,11 +16566,6 @@
         "computed-value": {
           "title": "Computed value",
           "description": "One number out of several devices: a sum, a mean, how many are on"
-        },
-        "large-control": {
-          "title": "Large control",
-          "description": "Brightness, position, temperature, volume or modes",
-          "pick": "Which device?"
         },
         "large-reading": {
           "title": "Large reading",
@@ -17094,7 +17089,26 @@
     },
     "style": {
       "tapToRun": "{{kind}}, tap",
-      "customMode": "Custom"
+      "customMode": "Custom",
+      "label": "Style",
+      "name": {
+        "now": "As now",
+        "simple": "Simple",
+        "control": "Control"
+      },
+      "about": {
+        "now": "Stays as it is, with the look and the size it has today.",
+        "simple": "Name and state. A tap opens the card.",
+        "control": "The controls, directly on the tile."
+      },
+      "becomes": "From <strong>{{from}}</strong> it becomes <strong>{{to}}</strong>, the nearest size of this style.",
+      "dragCorner": "For the size, drag a corner on the page.",
+      "enters": "Goes in as <strong>{{size}}</strong>. Then it is resized on the page, from {{from}} to {{to}}.",
+      "reduced": "Preview made smaller.",
+      "reading": "Reading the device…",
+      "soon": "In a moment it can be added.",
+      "offline": "It does not answer now: this is how the page will show it. The controls appear when it is back.",
+      "preview": "Preview, {{w}} by {{h}} cells"
     }
   },
   "apps": {

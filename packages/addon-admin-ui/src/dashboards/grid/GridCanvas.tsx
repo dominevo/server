@@ -40,6 +40,7 @@ import {
 import {
   type Box,
   canvasHeight,
+  cellWidth,
   type PxRect,
   type SectionBox,
   type SectionBoxes,
@@ -72,6 +73,8 @@ export interface GridCanvasHandle {
   readonly grabNew: (event: PointerEvent<HTMLElement>, offer: NewWidgetOffer) => void
   /** The section nearest to the middle of the window, so to what the person is looking at. */
   readonly sectionInView: () => string | null
+  /** How wide a cell is drawn, in px; `null` before the page is. */
+  readonly cellPx: () => number | null
 }
 
 /** What an editor can add. With it the grid draws its free places. */
@@ -102,7 +105,7 @@ export interface GridCanvasProps {
   readonly widgetName: (widgetId: string) => string
   /** Empty when the section has no title: its number is read then. */
   readonly sectionTitle: (sectionId: string) => string
-  /** `size` while it is being given another one than it is stored with. */
+  /** `size` while a corner of it is held, for one that has only some: the one it has now. */
   readonly renderWidget: (widgetId: string, size?: GridSize) => ReactNode
   readonly renderSectionHeader: (sectionId: string) => ReactNode
   readonly renderWidgetActions?: (widgetId: string) => ReactNode
@@ -306,8 +309,12 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
         const top = canvas.current?.getBoundingClientRect().top ?? 0
         return sectionNearest(drawing.boxes, order, window.innerHeight / 2 - top)
       },
+      cellPx: () => {
+        const width = canvas.current?.getBoundingClientRect().width ?? 0
+        return width === 0 ? null : cellWidth(width, DASHBOARD_COLUMNS[breakpoint])
+      },
     }),
-    [press, drawing.boxes, order],
+    [press, drawing.boxes, order, breakpoint],
   )
 
   return (

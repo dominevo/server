@@ -16,6 +16,7 @@ import { CORE_WIDGETS } from '../widgets/registry'
 import {
   needsDevice,
   needsRoom,
+  needsStyle,
   offerOf,
   sizeOf,
   startConfigOf,
@@ -35,6 +36,8 @@ export type AddStep =
   | { readonly kind: 'catalogue'; readonly sectionId: string | null }
   | { readonly kind: 'device'; readonly offer: WidgetOffer; readonly place: AddPlace }
   | { readonly kind: 'content'; readonly widget: DashboardWidget; readonly place: AddPlace }
+  /** How the device just picked is drawn. */
+  | { readonly kind: 'style'; readonly widget: DashboardWidget; readonly place: AddPlace }
   /** Which room a widget is of. */
   | { readonly kind: 'widget-room'; readonly offer: WidgetOffer; readonly place: AddPlace }
   /** Which room a section is made from. */
@@ -53,7 +56,7 @@ export interface Additions {
   readonly drop: (offerId: string, sectionId: string | null, rect: GridRect) => void
   /** Its type, when it is known: the size may depend on it. */
   readonly pickDevice: (deviceId: number, type?: string) => void
-  /** The widget of the `content` step as it was set. */
+  /** The widget of the `content` or the `style` step as it was set. */
   readonly addFilled: (widget: DashboardWidget, size: GridSize) => void
   readonly pickWidgetRoom: (room: TileLocation) => void
   readonly askRoom: () => void
@@ -92,7 +95,7 @@ export function useAdditions(
     page,
     step?.kind === 'catalogue'
       ? step.sectionId
-      : step?.kind === 'content'
+      : step?.kind === 'content' || step?.kind === 'style'
         ? step.place.sectionId
         : null,
   )
@@ -154,7 +157,13 @@ export function useAdditions(
     [breakpoint, registry, addOrAsk],
   )
   const pickDevice = (deviceId: number, type?: string): void => {
-    if (step?.kind === 'device') add(step.offer, step.place, [deviceId], type)
+    if (step?.kind === 'style') {
+      return setStep({ ...step, widget: { ...step.widget, devices: [deviceId] } })
+    }
+    if (step?.kind !== 'device') return
+    const { offer, place } = step
+    if (needsStyle(offer)) setStep({ kind: 'style', widget: widgetOf(offer, [deviceId]), place })
+    else add(offer, place, [deviceId], type)
   }
 
   const pickWidgetRoom = ({ id }: TileLocation): void => {
@@ -164,7 +173,7 @@ export function useAdditions(
   }
 
   const addFilled = (widget: DashboardWidget, size: GridSize): void => {
-    if (step?.kind === 'content') addWidget(widget, step.place, size)
+    if (step?.kind === 'content' || step?.kind === 'style') addWidget(widget, step.place, size)
   }
 
   const pickRoom = (room: TileLocation, sections: TileSections): void => {

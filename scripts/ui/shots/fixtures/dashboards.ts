@@ -214,7 +214,12 @@ const READINGS = [
   watts(163, 'Dishwasher', 'Kitchen', '520'),
   watts(164, 'Boiler', 'Hall', '80'),
 ]
-const ALL_DEVICES = [...DEVICES, ...READINGS]
+/** The page of the styles is of devices of its own. */
+const STYLE_DEVICES =
+  new URLSearchParams(window.location.search).get('dashboards') === 'styles'
+    ? STYLE_TILES.map(({ authority, name, kind }) => device(authority, name, kind, 'Hall'))
+    : []
+const ALL_DEVICES = [...DEVICES, ...READINGS, ...STYLE_DEVICES]
 
 function search({ ids, types, requires }: SearchInput) {
   const items = (requires === undefined ? ALL_DEVICES : READINGS).filter(

@@ -28,17 +28,20 @@ import { WidgetActions } from './WidgetActions'
 /** Read inside the cell, so selecting another widget draws two of them again and not the page. */
 const SelectedWidget = createContext<string | null>(null)
 
+/** The controls give way to the actions of the editor, which are gone while a corner is held. */
 function EditedCell({
   id,
+  sized,
   children,
 }: {
   readonly id: string
+  readonly sized: boolean
   readonly children: ReactNode
 }): ReactNode {
   const selected = useContext(SelectedWidget) === id
   return (
     <PictureOnly.Provider value={true}>
-      <ControlsHidden.Provider value={selected}>{children}</ControlsHidden.Provider>
+      <ControlsHidden.Provider value={selected && !sized}>{children}</ControlsHidden.Provider>
     </PictureOnly.Provider>
   )
 }
@@ -136,7 +139,7 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
       return (
         widget &&
         size && (
-          <EditedCell id={id}>
+          <EditedCell id={id} sized={given !== undefined}>
             <RuleMark widget={widget}>
               <WidgetCell widget={widget} size={size} />
             </RuleMark>

@@ -20,7 +20,6 @@ import {
   Music,
   Play,
   ScanEye,
-  SlidersVertical,
   StickyNote,
   Thermometer,
   Zap,
@@ -28,7 +27,6 @@ import {
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
 import { cardSizeOf } from '../widgets/card-sizes'
-import { LARGE_TYPES, largeSizeOf } from '../widgets/large/large-sizes'
 import { CORE_WIDGETS } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 import { type Config, START_LIST } from './auto-draft'
@@ -38,7 +36,7 @@ import { START_VALUE } from './value-draft'
 export interface CoreOffer {
   readonly source: 'core'
   /** The widget it adds, or a second way to add one, which names it in `widgetId`. */
-  readonly id: CoreWidgetId | 'large-control' | 'large-reading'
+  readonly id: CoreWidgetId | 'large-reading'
   readonly widgetId?: CoreWidgetId
   readonly icon: LucideIcon
   /** The picker shows these only; without it, every device. */
@@ -51,6 +49,8 @@ export interface CoreOffer {
   readonly needsRoom?: boolean
   /** The hub gives what it draws to admins only. */
   readonly adminOnly?: boolean
+  /** On pages from before there were styles: a new one is added as a device. */
+  readonly placedOnly?: boolean
 }
 
 export interface AddonOffer {
@@ -67,14 +67,6 @@ export type WidgetOffer = CoreOffer | AddonOffer
 /** In the order of the catalogue. */
 export const CORE_OFFERS: readonly CoreOffer[] = [
   { source: 'core', id: 'device-tile', icon: Lightbulb },
-  // The same widget at the size where its controls are large: a tile can be made large and back.
-  {
-    source: 'core',
-    id: 'large-control',
-    widgetId: 'device-tile',
-    icon: SlidersVertical,
-    deviceTypes: LARGE_TYPES,
-  },
   { source: 'core', id: 'camera', icon: Cctv, deviceTypes: [DeviceType.Camera] },
   {
     source: 'core',
@@ -100,6 +92,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     icon: Play,
     // A scene reaches the hub as a button.
     deviceTypes: [DeviceType.Script, DeviceType.Automation, DeviceType.Button],
+    placedOnly: true,
   },
   { source: 'core', id: 'media-player', icon: Music, deviceTypes: [DeviceType.MediaPlayer] },
   {
@@ -123,7 +116,7 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
 ]
 
 export const offersFor = (isAdmin: boolean): readonly CoreOffer[] =>
-  CORE_OFFERS.filter((offer) => isAdmin || offer.adminOnly !== true)
+  CORE_OFFERS.filter((offer) => offer.placedOnly !== true && (isAdmin || offer.adminOnly !== true))
 
 export function addonOffer(entry: WidgetMetadataEntry): AddonOffer {
   const deviceTypes = deviceKindsOf(entry)
@@ -151,7 +144,6 @@ const LARGE_READING: GridSize = { w: 4, h: 2 }
 /** `deviceType` once it is known: some cards are larger than others. */
 export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
   if (offer.source === 'addon') return offer.size
-  if (offer.id === 'large-control') return largeSizeOf(deviceType)
   if (offer.id === 'large-reading') return LARGE_READING
   const card = offer.id === 'device-card' ? cardSizeOf(deviceType) : undefined
   return card ?? CORE_WIDGETS[offer.id].defaultSize
@@ -167,9 +159,10 @@ export function startConfigOf({ id }: WidgetOffer): Config | undefined {
 export const needsDevice = (offer: WidgetOffer): boolean =>
   offer.source === 'addon'
     ? offer.needsDevice
-    : offer.id === 'large-control' ||
-      offer.id === 'large-reading' ||
-      CORE_WIDGETS[offer.id].devices !== 'none'
+    : offer.id === 'large-reading' || CORE_WIDGETS[offer.id].devices !== 'none'
+
+/** How it looks is asked with its device, and shown before it is added. */
+export const needsStyle = ({ id }: WidgetOffer): boolean => id === 'device-tile'
 
 export const needsRoom = (offer: WidgetOffer): boolean =>
   offer.source === 'core' && offer.needsRoom === true

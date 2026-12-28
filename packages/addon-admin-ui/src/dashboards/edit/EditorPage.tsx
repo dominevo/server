@@ -29,7 +29,7 @@ import { EditorDialogs, type EditorQuestion } from './EditorDialogs'
 import { EditorHeader } from './EditorHeader'
 import { EditorPages } from './EditorPages'
 import { SaveProblem } from './SaveProblem'
-import { useAdditions } from './use-additions'
+import { type AddStep, useAdditions } from './use-additions'
 import { type Editor, useEditor } from './use-editor'
 import { useLeaveGuard } from './use-leave-guard'
 
@@ -110,6 +110,12 @@ function useQuestions({ draft, edit }: Editor): PageQuestions {
   return { question, ask, renameSection, renamePage, renameDashboard, deletePage }
 }
 
+/** The device a dialog draws: it may not be on the page, and is read with the ones that are. */
+function askedDevice(question: EditorQuestion | null, step: AddStep | null): number | undefined {
+  if (step?.kind === 'style') return step.widget.devices[0]
+  return question?.kind === 'settings' ? question.deviceId : undefined
+}
+
 interface OpenEditorProps extends EditorPageProps {
   readonly dashboard: Dashboard
 }
@@ -151,6 +157,7 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
 
   const grid = useRef<GridCanvasHandle>(null)
   const inView = useCallback(() => grid.current?.sectionInView() ?? null, [])
+  const cellPx = useCallback(() => grid.current?.cellPx() ?? null, [])
   const additions = useAdditions(editor, breakpoint, inView)
   const questions = useQuestions(editor)
   const { question, ask } = questions
@@ -160,14 +167,16 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const autoItems = useMemo(() => autoItemsOf(onPage), [onPage])
   const auto = useAutoWidgetsRead(callerId, autoItems)
   const followed = useFollowedRead(callerId, onPage)
+  const asked = askedDevice(question, additions.step)
   const deviceIds = useMemo(
     () => [
+      ...(asked === undefined ? [] : [asked]),
       ...devicesOf(page),
       ...devicesRead(conditionsOf(page)),
       ...auto.deviceIds,
       ...followed.deviceIds,
     ],
-    [page, auto.deviceIds, followed.deviceIds],
+    [page, auto.deviceIds, followed.deviceIds, asked],
   )
   const tiles = usePageTiles(callerId, deviceIds)
   useAddonWidgetsReread(page)
@@ -270,6 +279,8 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
             additions={additions}
             breakpoint={breakpoint}
             question={question}
+            onAsk={ask}
+            cellPx={cellPx}
             onClose={() => ask(null)}
           />
         </PageTilesContext.Provider>

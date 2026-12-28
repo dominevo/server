@@ -55,9 +55,10 @@ export interface ViewSwitchProps<T extends string> {
   readonly appearance?: 'segments' | 'cards' | 'swatches'
   /**
    * `compact` (default): 28 px segments. `touch`: 36 px tall on a phone and 28 px from `md` up,
-   * for a control a thumb must hit (`segments` only).
+   * for a control a thumb must hit (`segments` only). `large`: 44 px on a phone and 36 px from `md`
+   * up, in the text size of a form, for a choice that is the content of a dialog.
    */
-  readonly size?: 'compact' | 'touch'
+  readonly size?: 'compact' | 'touch' | 'large'
   /** `segments`: stretch the strip to its container and share the width between the options. */
   readonly fill?: boolean
   /** `segments`: draw the icon alone; the label names it. An option without an icon keeps its label. */
@@ -65,6 +66,12 @@ export interface ViewSwitchProps<T extends string> {
   /** Prefix for `data-testid` on the group (`${testId}`) and each option (`${testId}-${id}`). */
   readonly testId?: string
 }
+
+const SEGMENT_SIZES = {
+  compact: 'h-7 text-xs',
+  touch: 'h-9 text-xs md:h-7',
+  large: 'h-11 text-sm md:h-9',
+} as const
 
 export function ViewSwitch<T extends string>({
   options,
@@ -156,9 +163,9 @@ export function ViewSwitch<T extends string>({
                 : cards
                   ? 'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors'
                   : cn(
-                      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium transition-colors',
+                      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 font-medium transition-colors',
                       fill && 'flex-1 justify-center',
-                      size === 'touch' ? 'h-9 md:h-7' : 'h-7',
+                      SEGMENT_SIZES[size],
                     ),
               swatches
                 ? cn(option.swatchClassName, active && 'ring-2 ring-foreground')

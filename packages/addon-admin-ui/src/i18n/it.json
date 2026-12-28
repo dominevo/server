@@ -16536,7 +16536,7 @@
       "offer": {
         "device-tile": {
           "title": "Dispositivo",
-          "description": "Grande, medio, piccolo o solo icona",
+          "description": "Luci, clima, serrature, sensori",
           "pick": "Quale dispositivo?"
         },
         "camera": {
@@ -16588,11 +16588,6 @@
         "computed-value": {
           "title": "Valore calcolato",
           "description": "Un numero da più dispositivi: una somma, una media, quanti sono accesi"
-        },
-        "large-control": {
-          "title": "Controllo grande",
-          "description": "Luminosità, posizione, temperatura, volume o modalità",
-          "pick": "Quale dispositivo?"
         },
         "large-reading": {
           "title": "Lettura grande",
@@ -17116,7 +17111,26 @@
     },
     "style": {
       "tapToRun": "{{kind}}, tocca",
-      "customMode": "Su misura"
+      "customMode": "Su misura",
+      "label": "Stile",
+      "name": {
+        "now": "Come ora",
+        "simple": "Semplice",
+        "control": "Comando"
+      },
+      "about": {
+        "now": "Resta com'è, con l'aspetto e la misura di oggi.",
+        "simple": "Nome e stato. Toccandolo si apre la scheda.",
+        "control": "I comandi, direttamente sul riquadro."
+      },
+      "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
+      "dragCorner": "Per la misura trascina un angolo sulla pagina.",
+      "enters": "Entra come <strong>{{size}}</strong>. Poi si ridimensiona sulla pagina, da {{from}} a {{to}}.",
+      "reduced": "Anteprima ridotta.",
+      "reading": "Lettura del dispositivo…",
+      "soon": "Tra un attimo si può aggiungere.",
+      "offline": "Ora non risponde: sulla pagina si vedrà così. I comandi compaiono quando torna.",
+      "preview": "Anteprima, {{w}} per {{h}} celle"
     }
   },
   "apps": {

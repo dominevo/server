@@ -219,6 +219,21 @@ describe('ViewSwitch', () => {
     expect(screen.getByRole('radio', { name: 'A' }).className).not.toMatch(/\bh-9\b/)
   })
 
+  it('size large is 44 px on a phone, in the text size of a form', () => {
+    render(
+      <ViewSwitch
+        ariaLabel="G"
+        value="a"
+        size="large"
+        onChange={() => undefined}
+        options={three}
+      />,
+    )
+    const { className } = screen.getByRole('radio', { name: 'A' })
+    expect(className).toMatch(/\bh-11\b.*\btext-sm\b.*\bmd:h-9\b/)
+    expect(className).not.toMatch(/\btext-xs\b/)
+  })
+
   it('swatches name each dot by its label and mark the picked one', () => {
     const onChange = vi.fn<(id: Id) => void>()
     render(

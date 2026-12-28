@@ -1,0 +1,282 @@
+/** How a device looks is chosen with the widget in sight: when it is added, and in its settings. */
+import type { DeviceTile } from '@dominevo/types'
+import type { DashboardWidget } from '@dominevo/types/client'
+import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { type ReactNode, useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '../../../i18n'
+import { alarmHome, dimmerOn } from '../../__fixtures__/controls'
+import { widget } from '../../__fixtures__/documents'
+import { lockLocked, offline, reading, scene } from '../../__fixtures__/tiles'
+import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
+import type { GridSize } from '../../model/layout'
+import { scaleOf } from '../../model/style-sizes'
+import { styleSubjectOf } from '../../widgets/style/style-subject'
+import type { ScaleOfTile } from '../../widgets/style/use-widget-scale'
+import { AddDeviceDialog } from '../AddDeviceDialog'
+import { previewGeometry } from '../StylePreview'
+import { type WidgetChange, WidgetSettings } from '../WidgetSettings'
+
+const hub = vi.hoisted((): { modes: number | null; run: ReturnType<typeof vi.fn> } => ({
+  modes: 4,
+  run: vi.fn(),
+}))
+const scaleOfTile: ScaleOfTile = (tile, style) => scaleOf(styleSubjectOf(tile), style, hub.modes)
+
+vi.mock('../../widgets/style/use-widget-scale', () => ({ useScaleOfTile: () => scaleOfTile }))
+vi.mock('../../widgets/use-element-size', () => ({
+  useElementSize: () => ({ ref: () => undefined, size: { width: 340, height: 302 } }),
+}))
+vi.mock('../../../contexts/auth-context', () => ({
+  useAuth: () => ({ user: { id: 'bob', username: 'bob', isAdmin: false } }),
+}))
+vi.mock('../../widgets/use-tile-commands', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../widgets/use-tile-commands')>()),
+  useTileCommands: () => ({ ask: hub.run, blocked: false, connected: true, problem: null }),
+}))
+vi.mock('../../widgets/large/use-large-detail', () => ({
+  useLargeDetail: () => ({ ofRow: () => [], find: () => undefined }),
+}))
+vi.mock('../../data/use-device-status', () => ({
+  useDeviceStatus: () => ({ status: 'pending' }),
+}))
+vi.mock('@dominevo/ui-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useTrpcClient: () => ({}),
+  DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) =>
+    [1, 2].map((deviceId) => (
+      <button key={deviceId} type="button" onClick={() => props.onChange({ deviceId })}>
+        {`Pick ${deviceId}`}
+      </button>
+    )),
+}))
+
+beforeEach(() => {
+  hub.modes = 4
+  hub.run.mockReset()
+})
+afterEach(cleanup)
+
+type Reads = Readonly<Record<number, TileRead>>
+const ok = (tile: DeviceTile): TileRead => ({ status: 'ok', tile })
+const reload = vi.fn()
+
+function Tiles({ reads, children }: { readonly reads: Reads; readonly children: ReactNode }) {
+  const nothing = (): void => undefined
+  const page: PageTiles = {
+    tileOf: (id) => reads[id] ?? { status: 'pending' },
+    stale: false,
+    connected: true,
+    reload,
+    replace: nothing,
+    settle: nothing,
+  }
+  return (
+    <ConfirmDialogProvider>
+      <PageTilesContext.Provider value={page}>{children}</PageTilesContext.Provider>
+    </ConfirmDialogProvider>
+  )
+}
+
+const NEW = widget('tile0001', 'device-tile', [1])
+const preview = (): HTMLElement => screen.getByRole('region', { name: /^Preview/ })
+const styles = (): (string | null)[] =>
+  screen.queryAllByRole('radio').map(({ textContent }) => textContent)
+const pick = (name: string): boolean => fireEvent.click(screen.getByRole('radio', { name }))
+const add = (): HTMLElement => screen.getByRole('button', { name: 'Add' })
+
+function adding(reads: Reads, columns = 4) {
+  const onDone = vi.fn<(one: DashboardWidget, size: GridSize) => void>()
+  function Adding(): ReactNode {
+    const [one, setOne] = useState(NEW)
+    return (
+      <AddDeviceDialog
+        widget={one}
+        columns={columns}
+        cellPx={83}
+        onDevice={(id) => setOne({ ...one, devices: [id] })}
+        onDone={onDone}
+        onClose={() => undefined}
+      />
+    )
+  }
+  const shown = render(
+    <Tiles reads={reads}>
+      <Adding />
+    </Tiles>,
+  )
+  const reread = (next: Reads): void =>
+    shown.rerender(
+      <Tiles reads={next}>
+        <Adding />
+      </Tiles>,
+    )
+  return { onDone, reread }
+}
+
+describe('adding a device', () => {
+  it('starts from its control, and adds what was shown', () => {
+    const { onDone } = adding({ 1: ok(dimmerOn(1)) })
+    expect(styles()).toEqual(['Simple', 'Control'])
+    expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
+    expect(preview()).toHaveAccessibleName('Preview, 2 by 3 cells')
+    expect(screen.getByRole('dialog').textContent).toContain('Goes in as 2×3.')
+    fireEvent.click(add())
+    expect(onDone).toHaveBeenCalledWith({ ...NEW, look: { style: 'control' } }, { w: 2, h: 3 })
+  })
+
+  it('draws the other style at its own size', () => {
+    const { onDone } = adding({ 1: ok(dimmerOn(1)) })
+    pick('Simple')
+    expect(preview()).toHaveAccessibleName('Preview, 2 by 1 cells')
+    expect(within(preview()).queryByRole('slider', { hidden: true })).toBeNull()
+    fireEvent.click(add())
+    expect(onDone).toHaveBeenCalledWith({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 })
+  })
+
+  it('has a picture that cannot be pressed', () => {
+    adding({ 1: ok(dimmerOn(1)) })
+    const [button] = within(preview()).getAllByRole('button', { hidden: true })
+    expect(button?.closest('[inert]')).not.toBeNull()
+  })
+
+  it('says it is reading, and adds nothing yet', () => {
+    const { reread, onDone } = adding({})
+    expect(screen.getByRole('dialog').textContent).toContain('Reading the device…')
+    expect(preview()).toHaveAttribute('aria-busy', 'true')
+    expect(add()).toBeDisabled()
+    reread({ 1: ok(lockLocked(1)) })
+    expect(add()).toBeEnabled()
+    fireEvent.click(add())
+    expect(onDone.mock.lastCall?.[1]).toEqual({ w: 2, h: 2 })
+  })
+
+  it('waits for the modes of an alarm: its size depends on them', () => {
+    hub.modes = null
+    const { reread } = adding({ 1: ok(alarmHome(1)) })
+    expect(add()).toBeDisabled()
+    hub.modes = 6
+    reread({ 1: ok(alarmHome(1)) })
+    expect(screen.getByRole('dialog').textContent).toContain('from 2×3 to 4×3')
+  })
+
+  it('one that was not read is not said to be reading, and can be asked again', () => {
+    adding({ 1: { status: 'failed' } })
+    expect(screen.getByRole('dialog').textContent).not.toContain('Reading')
+    expect(add()).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('one that is away can be added, and is drawn away', () => {
+    adding({ 1: ok(offline(1)) })
+    expect(preview().textContent).toContain('Not reachable')
+    expect(screen.getByRole('dialog').textContent).toContain('It does not answer now')
+    expect(add()).toBeEnabled()
+  })
+
+  it('asks nothing where there is one style', () => {
+    adding({ 1: ok(reading(1, 'temperature', 'Bathroom', '21.4°')) })
+    expect(styles()).toEqual([])
+    cleanup()
+    adding({ 1: ok(scene(1)) })
+    expect(styles()).toEqual([])
+    expect(preview()).toHaveAccessibleName('Preview, 2 by 1 cells')
+  })
+
+  it('keeps the chosen style for another device that has it', () => {
+    adding({ 1: ok(dimmerOn(1)), 2: ok(lockLocked(2)) })
+    pick('Simple')
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 2' }))
+    expect(screen.getByRole('radio', { name: 'Simple' })).toBeChecked()
+    expect(preview().textContent).toContain('Front door')
+  })
+
+  it('goes in a narrow section at a size that fits it', () => {
+    const { onDone } = adding({ 1: ok(alarmHome(1)) }, 2)
+    fireEvent.click(add())
+    expect(onDone.mock.lastCall?.[1]).toEqual({ w: 2, h: 2 })
+  })
+})
+
+describe('the settings', () => {
+  function open(one: DashboardWidget, size: GridSize, tile: DeviceTile = dimmerOn(1)) {
+    const onDone = vi.fn<(change: WidgetChange) => void>()
+    render(
+      <Tiles reads={{ 1: ok(tile) }}>
+        <WidgetSettings
+          widget={one}
+          name="Lamp"
+          ownName="Lamp"
+          pages={[]}
+          size={size}
+          columns={12}
+          editing={{ callerId: 'a', dashboardId: 'd', isAdmin: false, breakpoint: 'desktop' }}
+          styling={{ scaleOf: scaleOfTile, cellPx: 83, onDevice: () => undefined }}
+          onDone={onDone}
+          onClose={() => undefined}
+        />
+      </Tiles>,
+    )
+    const done = (): WidgetChange | undefined => {
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      return onDone.mock.lastCall?.[0]
+    }
+    return { done }
+  }
+  const control = { ...NEW, look: { style: 'control' } }
+
+  it('leave one without a style as it is', () => {
+    const { done } = open({ ...NEW, look: { title: 'hidden' } }, { w: 3, h: 2 })
+    expect(styles()).toEqual(['As now', 'Simple', 'Control'])
+    expect(screen.getByRole('radio', { name: 'As now' })).toBeChecked()
+    const change = done()
+    expect(change).toMatchObject({ size: { w: 3, h: 2 }, options: { look: { title: 'hidden' } } })
+    expect(change?.options.look).not.toHaveProperty('style')
+    expect(change?.sizes).toBeUndefined()
+  })
+
+  it('give a style and the nearest of its sizes, said before', () => {
+    const { done } = open(control, { w: 4, h: 2 })
+    expect(styles()).toEqual(['Simple', 'Control'])
+    pick('Simple')
+    expect(screen.getByRole('dialog').textContent).toContain('From 4×2 it becomes 4×1')
+    expect(preview()).toHaveAccessibleName('Preview, 4 by 1 cells')
+    const change = done()
+    expect(change).toMatchObject({ size: { w: 4, h: 1 }, options: { look: { style: 'simple' } } })
+    expect(change?.sizes).toContainEqual({ w: 1, h: 1 })
+  })
+
+  it('keep a size out of scale while the style is not touched', () => {
+    const change = open(control, { w: 3, h: 4 }).done()
+    expect(change).toMatchObject({ size: { w: 3, h: 4 } })
+    expect(change?.sizes).toBeUndefined()
+  })
+
+  it('keep a style of a later version', () => {
+    const { done } = open({ ...NEW, look: { style: 'hologram' } }, { w: 2, h: 1 })
+    expect(screen.getByRole('radio', { name: 'As now' })).toBeChecked()
+    expect(done()?.options.look).toMatchObject({ style: 'hologram' })
+  })
+
+  it('show the widget under every tab', () => {
+    open(control, { w: 2, h: 3 })
+    for (const tab of screen.getAllByRole('tab')) {
+      fireEvent.mouseDown(tab, { button: 0 })
+      expect(preview()).toBeTruthy()
+    }
+  })
+})
+
+describe('the room of the preview', () => {
+  it('is made of the cells of the page, which give way a little on a phone', () => {
+    expect(previewGeometry({ w: 2, h: 3 }, 400, 83)).toEqual({ columns: 4, cell: 83, scale: 1 })
+    expect(previewGeometry({ w: 2, h: 3 }, 330, 83)).toEqual({ columns: 4, cell: 75, scale: 1 })
+  })
+
+  it('shows what is wider or taller made smaller, whole', () => {
+    expect(previewGeometry({ w: 8, h: 2 }, 367, 83)).toMatchObject({ cell: 83, scale: 0.5 })
+    expect(previewGeometry({ w: 2, h: 6 }, 400, 83).scale).toBeCloseTo(302 / 614)
+  })
+})

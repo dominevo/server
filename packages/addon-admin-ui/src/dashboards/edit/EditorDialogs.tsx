@@ -5,13 +5,15 @@ import {
   type DashboardWidget,
 } from '@dominevo/types/client'
 import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
 import { layoutFor } from '../model/derive'
 import type { RenameTarget } from '../model/draft'
 import { newId } from '../model/new-id'
+import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
+import { AddDeviceDialog } from './AddDeviceDialog'
 import { AddonWidgetSettings } from './AddonWidgetSettings'
 import { CatalogueSheet } from './CataloguePanels'
 import { NameDialog, type NamedLabel } from './NameDialog'
@@ -26,7 +28,8 @@ import { withSetting } from './widget-options'
 export type EditorQuestion =
   | { readonly kind: 'rename'; readonly target: RenameTarget; readonly start: NamedLabel }
   | { readonly kind: 'new-page' }
-  | { readonly kind: 'settings'; readonly widgetId: string }
+  /** `deviceId`: the one picked in its settings, not on the page yet. */
+  | { readonly kind: 'settings'; readonly widgetId: string; readonly deviceId?: number }
 
 export interface EditorDialogsProps {
   readonly callerId: string
@@ -35,7 +38,35 @@ export interface EditorDialogsProps {
   readonly additions: Additions
   readonly breakpoint: DashboardBreakpoint
   readonly question: EditorQuestion | null
+  readonly onAsk: (question: EditorQuestion) => void
+  /** How wide a cell of the page is now. */
+  readonly cellPx: () => number | null
   readonly onClose: () => void
+}
+
+/** The columns of the section something is added to, or of the page where that has none. */
+function useTargetColumns({ additions, editor, breakpoint }: EditorDialogsProps): number {
+  const { layout } = layoutFor(editor.page, breakpoint)
+  return (
+    layout.sections.find(({ id }) => id === additions.target?.id)?.w ??
+    DASHBOARD_COLUMNS[breakpoint]
+  )
+}
+
+function StyleStepDialog(props: EditorDialogsProps & { readonly widget: DashboardWidget }) {
+  const { widget, additions, cellPx } = props
+  // As it is when the dialog opens: the page under it stays as it is.
+  const [cell] = useState(cellPx)
+  return (
+    <AddDeviceDialog
+      widget={widget}
+      columns={useTargetColumns(props)}
+      cellPx={cell}
+      onDevice={additions.pickDevice}
+      onDone={additions.addFilled}
+      onClose={additions.cancel}
+    />
+  )
 }
 
 /** A widget that says nothing until it is set: its settings come before it is on the page. */
@@ -43,10 +74,7 @@ function NewWidgetDialog(props: EditorDialogsProps & { readonly widget: Dashboar
   const { widget, additions, editor, breakpoint, callerId, isAdmin } = props
   const { t } = useTranslation()
   const { draft, page } = editor
-  const { target } = additions
-  const { layout } = layoutFor(page, breakpoint)
-  const columns =
-    layout.sections.find(({ id }) => id === target?.id)?.w ?? DASHBOARD_COLUMNS[breakpoint]
+  const columns = useTargetColumns(props)
   const offer = coreOfferOf(widget.widgetId)
   const name = t(`dashboards.widget.${widget.widgetId}`)
   return (
@@ -78,6 +106,8 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
       return <CatalogueSheet isAdmin={props.isAdmin} additions={additions} />
     case 'device':
       return <DevicePickDialog offer={step.offer} onPick={additions.pickDevice} onClose={cancel} />
+    case 'style':
+      return <StyleStepDialog {...props} widget={step.widget} />
     case 'content':
       return <NewWidgetDialog key={step.widget.id} {...props} widget={step.widget} />
     case 'room':
@@ -114,14 +144,22 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
   }
 }
 
-type SettingsProps = EditorDialogsProps & { readonly widgetId: string }
+type SettingsProps = EditorDialogsProps & {
+  readonly widgetId: string
+  readonly deviceId: number | undefined
+}
 
 function WidgetSettingsDialog(props: SettingsProps): ReactNode {
-  const { widgetId, callerId, editor, breakpoint, isAdmin, onClose } = props
-  const labelOf = useWidgetLabel(usePageTilesContext())
+  const { widgetId, deviceId, callerId, editor, breakpoint, isAdmin, onAsk, onClose } = props
+  const [cellPx] = useState(props.cellPx)
+  const tiles = usePageTilesContext()
+  const labelOf = useWidgetLabel(tiles)
   const registry = useOptionalWidgetRegistry()
   const { draft, page, edit } = editor
   const widget = page.sections.flatMap((one) => one.widgets).find(({ id }) => id === widgetId)
+  const shown = deviceId ?? widget?.devices[0]
+  const read = shown === undefined ? undefined : tiles.tileOf(shown)
+  const scaleOf = useScaleOfTile(read?.status === 'ok' ? [read.tile] : [])
   const { layout } = layoutFor(page, breakpoint)
   const section = layout.sections.find(({ widgets }) => widgets.some(({ id }) => id === widgetId))
   const item = section?.widgets.find(({ id }) => id === widgetId)
@@ -135,12 +173,12 @@ function WidgetSettingsDialog(props: SettingsProps): ReactNode {
     onClose,
   }
   if (widget.source === 'addon') {
-    const read = readAddonWidget(registry, widget.widgetId)
-    if (read.status !== 'ok') return null
+    const addon = readAddonWidget(registry, widget.widgetId)
+    if (addon.status !== 'ok') return null
     return (
       <AddonWidgetSettings
         {...common}
-        entry={read.entry}
+        entry={addon.entry}
         onDone={(content) => {
           edit({ type: 'configure', widgetId, ...content })
           onClose()
@@ -153,9 +191,15 @@ function WidgetSettingsDialog(props: SettingsProps): ReactNode {
       {...common}
       size={{ w: item.w, h: item.h }}
       columns={section.w}
+      styling={{
+        scaleOf,
+        cellPx,
+        onDevice: (next) => onAsk({ kind: 'settings', widgetId, deviceId: next }),
+      }}
       onDone={({ size: { w, h }, ...content }) => {
         edit({ type: 'configure', widgetId, ...content })
-        if (w !== item.w || h !== item.h) {
+        // One with a style is refitted on every page size by the sizes it brings.
+        if (content.sizes === undefined && (w !== item.w || h !== item.h)) {
           const rect = { x: Math.min(item.x, section.w - w), y: item.y, w, h }
           edit({ type: 'resize', breakpoint, target: { kind: 'widget', id: widgetId }, rect })
         }
@@ -173,7 +217,13 @@ export function EditorDialogs(props: EditorDialogsProps): ReactNode {
     case undefined:
       return <AdditionDialog {...props} />
     case 'settings':
-      return <WidgetSettingsDialog {...props} widgetId={question.widgetId} />
+      return (
+        <WidgetSettingsDialog
+          {...props}
+          widgetId={question.widgetId}
+          deviceId={question.deviceId}
+        />
+      )
     case 'new-page':
       return (
         <NameDialog

@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hooks for the new AI methods
+### Changed
+
+- ViewSwitch has a large size, 44 px high on a phone
 
 ## [0.1.128] - 2026-12-28
 
