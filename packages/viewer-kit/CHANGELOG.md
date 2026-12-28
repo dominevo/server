@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-28
+
 ### Changed
 
 - Plugin kit types cover host API 33: a search that forgives mistakes, a bar for chosen items and rows with swipe actions

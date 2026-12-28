@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-28
+
 ### Changed
 
 - Assistants connected for development get a clear refusal, with the reason, for calls that move a device or handle credentials, positions or voice; the remaining new calls are left to the operator

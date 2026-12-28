@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.63] - 2026-12-28
+
 ### Changed
 
 - The search of a list in the Media app is built against the shared declaration of the app's own search; nothing changes on screen.

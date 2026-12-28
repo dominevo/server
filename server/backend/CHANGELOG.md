@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.241] - 2026-12-28
+
 ### Changed
 
 - The assistant can show the current picture of a camera to the person who asks, with that person's own permissions
