@@ -1,10 +1,10 @@
 /** The condition on a service value in the rule editor (planning#1662): drawn, saved and removed. */
-import { NC_CONDITION_CATALOG, type NcConditions } from '@dominevo/types'
+import { NC_CONDITION_CATALOG, type NcConditions, type NcDelivery } from '@dominevo/types'
 import { selectOption } from '@dominevo/ui-library/testing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { door, doorClient, openDoor } from '../../build/automation/__tests__/service-world'
+import { door, doorClient, openDoor, TIDES } from '../../build/automation/__tests__/service-world'
 
 vi.mock('@dominevo/ui-library', async () => {
   const actual =
@@ -15,7 +15,8 @@ vi.mock('@dominevo/ui-library', async () => {
 import i18n from '../../../i18n/index'
 import { RuleConditionsEditor } from '../NotificationRuleConditions'
 import { buildRuleInput, buildRulePatch } from '../rule-form-save'
-import { emptyRuleForm, ruleFormProblems } from '../rule-form-state'
+import { emptyRuleForm, isRuleFormValid, ruleFormProblems } from '../rule-form-state'
+import { NC_DELIVERY_OPTIONS } from '../rule-form-parsers'
 import { ruleScopeDraftOf } from '../rule-scope-model'
 
 const CATALOG = NC_CONDITION_CATALOG.filter((d) => d.id === 'serviceValue')
@@ -34,7 +35,16 @@ beforeEach(() => {
   openDoor()
 })
 
-function editor(conditions: NcConditions, ownerUserId?: string): void {
+interface EditorOptions {
+  readonly ownerUserId?: string
+  readonly delivery?: NcDelivery
+  readonly scheduledSummary?: boolean
+}
+
+function editor(
+  conditions: NcConditions,
+  { delivery = 'immediate', ...options }: EditorOptions = {},
+): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -43,7 +53,7 @@ function editor(conditions: NcConditions, ownerUserId?: string): void {
         onClassScopeChange={() => {}}
         catalog={CATALOG}
         taxonomy={undefined}
-        delivery="immediate"
+        delivery={delivery}
         conditions={conditions}
         savedConditions={undefined}
         deviceIds={[]}
@@ -54,7 +64,7 @@ function editor(conditions: NcConditions, ownerUserId?: string): void {
         fleet={{ state: 'answered', devices: [] }}
         onConditionsChange={onChange}
         onScheduleChange={() => {}}
-        {...(ownerUserId === undefined ? {} : { ownerUserId })}
+        {...options}
       />
     </QueryClientProvider>,
   )
@@ -98,16 +108,50 @@ describe('the condition on a service value', () => {
   })
 })
 
+describe('on a rule about the system', () => {
+  const SYSTEM: NcConditions = { systemEvent: { kinds: ['node-offline'] } }
+  const note = (): HTMLElement | null =>
+    screen.queryByText(i18n.t('notificationRules.serviceValue.scheduledSummary'))
+
+  it('it is offered and edited as on any other rule', async () => {
+    editor({ ...SYSTEM, serviceValue: GATE }, { delivery: 'system-event' })
+    selectOption(await box(WHEN_UNKNOWN), 'notify')
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...SYSTEM,
+      serviceValue: { ...GATE, whenUnknown: 'notify' },
+    })
+    expect(note()).toBeNull()
+  })
+
+  it('a scheduled summary says that it goes by the choice for a value that cannot be read', async () => {
+    editor({ ...SYSTEM, serviceValue: GATE }, { delivery: 'system-event', scheduledSummary: true })
+    await box(WHEN_UNKNOWN)
+    expect(note()).not.toBeNull()
+  })
+})
+
 describe('the rule of a person', () => {
+  it('a failed question about who is editing is said as such, and it can still be removed', async () => {
+    door.me.mockRejectedValue(new Error('down'))
+    editor({ serviceValue: GATE }, { ownerUserId: 'anna' })
+    expect(
+      await screen.findByText(i18n.t('notificationRules.serviceValue.ownerNotRead')),
+    ).toBeTruthy()
+    expect(screen.queryByText(i18n.t('notificationRules.serviceValue.ownerChanges'))).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    fireEvent.click(screen.getByTestId('nc-service-value-clear'))
+    expect(onChange).toHaveBeenLastCalledWith({})
+  })
+
   it('the person it belongs to may name their own items', async () => {
-    editor({ serviceValue: GATE }, 'anna')
+    editor({ serviceValue: GATE }, { ownerUserId: 'anna' })
     await screen.findByText('Blue cove')
     fireEvent.click(await box('Harbour'))
     expect(await screen.findByText('My pier')).toBeTruthy()
   })
 
   it('anybody else may only remove it', async () => {
-    editor({ serviceValue: GATE }, 'bruno')
+    editor({ serviceValue: GATE }, { ownerUserId: 'bruno' })
     expect(
       await screen.findByText(i18n.t('notificationRules.serviceValue.ownerChanges')),
     ).toBeTruthy()
@@ -120,33 +164,56 @@ describe('the rule of a person', () => {
 
 describe('what a save sends', () => {
   const opened = { ...emptyRuleForm(), name: 'x', conditions: { serviceValue: GATE } }
-  const patchOf = (conditions: NcConditions, delivery = opened.delivery) =>
-    buildRulePatch(
-      buildRuleInput({ ...opened, conditions, delivery }, undefined, NC_CONDITION_CATALOG),
-      opened,
-      NC_CONDITION_CATALOG,
-    ).conditions
+  const patchOf = (
+    conditions: NcConditions,
+    delivery: NcDelivery = opened.delivery,
+    catalog = NC_CONDITION_CATALOG,
+  ) => {
+    const form = { ...opened, conditions, delivery }
+    return buildRulePatch(buildRuleInput(form, undefined, catalog), form, opened).conditions
+  }
 
   it('the same condition when it was not touched', () => {
     expect(patchOf({ serviceValue: GATE })).toEqual({ serviceValue: GATE })
   })
 
-  it('`null` when it was removed, or when the rule is of a kind that takes none', () => {
+  it('the same condition when the rule changes its trigger', () => {
+    for (const { value } of NC_DELIVERY_OPTIONS) {
+      expect(patchOf({ serviceValue: GATE }, value), value).toMatchObject({ serviceValue: GATE })
+    }
+  })
+
+  it('`null` when it was removed', () => {
     expect(patchOf({})).toEqual({ serviceValue: null })
-    expect(patchOf({ serviceValue: GATE }, 'system-event')).toMatchObject({ serviceValue: null })
+    expect(patchOf({}, 'system-event')).toMatchObject({ serviceValue: null })
   })
 
   it('nothing about it when the rule had none, or the editor could not draw it', () => {
-    const input = buildRuleInput({ ...opened, conditions: {} }, undefined, NC_CONDITION_CATALOG)
     const none = { ...opened, conditions: {} }
-    expect(buildRulePatch(input, none, NC_CONDITION_CATALOG).conditions).toEqual({})
-    expect(buildRulePatch(input, opened, []).conditions).toEqual({})
+    const input = buildRuleInput(none, undefined, NC_CONDITION_CATALOG)
+    expect(buildRulePatch(input, none, none).conditions).toEqual({})
+    const unknown = NC_CONDITION_CATALOG.filter(({ id }) => id !== 'serviceValue')
+    expect(patchOf({ serviceValue: GATE }, 'immediate', unknown)).toEqual({})
   })
 
   it('a condition half chosen is a reason not to save', () => {
-    const problem = i18n.t('notificationRules.serviceValue.incomplete')
+    const problem = i18n.t('automation.serviceIs.incomplete')
     expect(ruleFormProblems(opened)).not.toContain(problem)
     const half = { ...GATE, ref: { service: 'tides', value: '' } }
     expect(ruleFormProblems({ ...opened, conditions: { serviceValue: half } })).toContain(problem)
+  })
+
+  it('a missing item or argument is a reason too, in the list and in the verdict', () => {
+    const problem = i18n.t('automation.serviceIs.incomplete')
+    const sea = { services: [TIDES], complete: true }
+    const { item: _item, ...noItem } = GATE.ref
+    const { args: _args, ...noArgs } = GATE.ref
+    const targets = { targetIds: ['phone'] }
+    expect(isRuleFormValid({ ...opened, ...targets }, undefined, new Set(), sea)).toBe(true)
+    for (const ref of [noItem, noArgs]) {
+      const form = { ...opened, ...targets, conditions: { serviceValue: { ...GATE, ref } } }
+      expect(ruleFormProblems(form, undefined, sea)).toContain(problem)
+      expect(isRuleFormValid(form, undefined, new Set(), sea)).toBe(false)
+    }
   })
 })

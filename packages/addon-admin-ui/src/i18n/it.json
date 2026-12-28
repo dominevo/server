@@ -486,7 +486,7 @@
       "conditions": "Condizioni",
       "thisIsASoundRule": "Questa è una regola AUDIO: scatta su una finestra di campionamento audio confermata, mai su un'immagine. Indica i suoni e/o mantieni una soglia di livello — senza nessuno dei due non può mai corrispondere. Tutto il resto qui sotto si combina comunque (ambito telecamere, pianificazione).",
       "thisIsAnOccupancyRule": "Questa è una regola di OCCUPAZIONE: scatta quando il conteggio in un'inquadratura o in una zona supera la soglia e vi resta. Scegli prima la telecamera nella scheda Dispositivi — l'elenco delle zone è quello di quella telecamera.",
-      "pickTheEventsThisRule": "Scegli gli eventi a cui reagisce questa regola, poi restringili se vuoi. Nient'altro in una regola di sistema è una condizione — dietro non c'è alcuna detection.",
+      "pickTheEventsThisRule": "Scegli gli eventi a cui reagisce questa regola, poi restringili se vuoi.",
       "conditionCatalogUnavailableThisRule": "Catalogo condizioni non disponibile — questa regola corrisponde solo in base al suo trigger e ai target.",
       "testThisRuleForReal": "Testa questa regola per davvero",
       "buildsTheEventThisRule": "Costruisce l'evento a cui si riferisce questa regola, esegue la valutazione e l'invio REALI, e manda la notifica a ogni target — con [TEST] nel corpo. Il cooldown e il silenziamento della telecamera sono ignorati (nessuna finestra viene consumata); le azioni della regola non vengono mai eseguite. Solo condizioni salvate: salva prima per testare una modifica.",
@@ -3900,7 +3900,15 @@
       "skip": "Non avvisare",
       "ownerChanges": "Questa regola è di una persona: solo lei può cambiare questa condizione. Tu puoi toglierla.",
       "ownerAdds": "Questa regola è di una persona: solo lei può aggiungere questa condizione.",
-      "incomplete": "La condizione su un servizio non è completa: scegli il valore e con cosa confrontarlo, oppure toglila."
+      "ownerNotRead": "Non è stato possibile verificare di chi è questa regola, quindi ora questa condizione non si può cambiare. Puoi toglierla, oppure ricaricare per riprovare.",
+      "scheduledSummary": "Il riepilogo inviato a orario non legge questo valore: fa quello che la regola fa quando il valore non si può leggere.",
+      "test": {
+        "true": "Adesso il confronto è vero.",
+        "false": "Adesso il confronto non è vero, quindi la regola non avvisa.",
+        "unknownNotify": "In questo caso la regola avvisa comunque.",
+        "unknownSkip": "In questo caso la regola non avvisa.",
+        "asHouse": "Questa regola è di una persona, ma la prova legge il valore per la casa: non è stato possibile leggerlo come quella persona."
+      }
     }
   },
   "ruleScope": {
@@ -7917,7 +7925,8 @@
         "read-failed": "Adesso: non si sa, il valore non è stato letto.",
         "item-removed": "Adesso: non si sa, è stato rimosso dal servizio.",
         "expired": "Adesso: non si sa, l'ultima risposta è troppo vecchia."
-      }
+      },
+      "incomplete": "La condizione su un servizio non è completa: scegli tutto quello che il servizio chiede e con cosa confrontare il valore, oppure toglila."
     }
   },
   "accessDenied": {

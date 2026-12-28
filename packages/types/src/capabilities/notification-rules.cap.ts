@@ -2979,7 +2979,7 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
     label: 'Service value',
     valueType: 'serviceValue',
     operator: 'in',
-    appliesTo: ['immediate', 'track-end', 'device-event', 'package-event'],
+    appliesTo: ['immediate', 'track-end', 'device-event', 'package-event', 'system-event'],
     phase: 'P3',
     description:
       'Only fire while a value of a service compares true: rain is expected, a calendar has an event now. The rule says what it does while the value is not known.',

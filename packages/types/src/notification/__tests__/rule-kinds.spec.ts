@@ -186,9 +186,9 @@ describe('what each kind actually shows', () => {
     expect(visible).toContain('occupancy')
   })
 
-  it('every SYSTEM kind shows the event picker and the schedule, and nothing else', () => {
+  it('every SYSTEM kind shows the event picker, the service value and the schedule, and nothing else', () => {
     for (const kind of NC_SYSTEM_RULE_KINDS) {
-      expect(visibleIds(kind), kind).toEqual(['systemEvent', 'schedule'])
+      expect(visibleIds(kind).toSorted(), kind).toEqual(['schedule', 'serviceValue', 'systemEvent'])
     }
   })
 
@@ -591,7 +591,7 @@ describe('D637 — system rules split into three families', () => {
     }
   })
 
-  it('a system-family kind shows the systemEvent condition and the schedule gate from the served catalog', () => {
+  it('a system-family kind shows the systemEvent condition, the service value and the schedule gate from the served catalog', () => {
     for (const kind of NC_SYSTEM_RULE_KINDS) {
       const visible = NC_CONDITION_CATALOG.filter((d) =>
         conditionVisibleForKind(d, 'system-event', kind),
@@ -599,7 +599,7 @@ describe('D637 — system rules split into three families', () => {
       expect(
         visible.map((d) => d.id),
         kind,
-      ).toEqual(['systemEvent', 'schedule'])
+      ).toEqual(['systemEvent', 'serviceValue', 'schedule'])
     }
   })
 

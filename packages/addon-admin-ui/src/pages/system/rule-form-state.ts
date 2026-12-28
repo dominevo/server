@@ -68,7 +68,11 @@ import {
   NC_DEFAULT_COOLDOWN_SEC,
 } from './rule-form-parsers'
 import i18n from '../../i18n/index'
-import { isWholeComparison } from '../build/automation/service-value-model'
+import {
+  type Asked,
+  isWholeComparison,
+  type ServiceCatalogView,
+} from '../build/automation/service-value-model'
 
 /**
  * Per-target passthrough params, keyed by `targetId`. D2 does not add a params
@@ -519,6 +523,8 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
 export function ruleFormProblems(
   form: NcRuleFormState,
   preserved?: Pick<NcRule, 'confirm'>,
+  /** What the services declare, to judge a service condition chosen in this form. */
+  services?: Asked<ServiceCatalogView>,
 ): readonly string[] {
   const problems: string[] = []
   // "Immediate, grouped" (D692): the hub's own bounds, and its T16 refusal of a
@@ -562,8 +568,8 @@ export function ruleFormProblems(
     )
   }
   const gate = form.conditions.serviceValue
-  if (gate !== undefined && !isWholeComparison(gate)) {
-    problems.push(i18n.t('notificationRules.serviceValue.incomplete'))
+  if (gate !== undefined && !isWholeComparison(gate, services)) {
+    problems.push(i18n.t('automation.serviceIs.incomplete'))
   }
   // The bound the removed `<Select>` used to provide for free. An input has no
   // option list, so the hub's own `int().min(0).max(86_400)` is stated here —
@@ -677,11 +683,12 @@ export function isRuleFormValid(
   form: NcRuleFormState,
   preserved?: Pick<NcRule, 'confirm'>,
   knownActionIds: ReadonlySet<string> = new Set(),
+  services?: Asked<ServiceCatalogView>,
 ): boolean {
   return (
     // A condition the engine would refuse blocks the save. The rule would be
     // stored, enabled and permanently silent otherwise.
-    ruleFormProblems(form, preserved).length === 0 &&
+    ruleFormProblems(form, preserved, services).length === 0 &&
     // A trigger with no option in this build is not saveable, EVER. The type
     // says `NcDelivery`, and that is exactly how the last failure got in: the
     // enum grew a member (`system-event`) that the option list did not, so a

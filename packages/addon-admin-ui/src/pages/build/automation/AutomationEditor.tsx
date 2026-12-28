@@ -52,6 +52,8 @@ import { useAutomationDevices } from './automation-data'
 import { GeneratedCodePanel } from './GeneratedCodePanel'
 import { RunModeSelector, runModeOf, withRunMode } from './RunModeSelector'
 import { withActions } from './recipe-parts'
+import { useServiceCatalog } from './service-catalog'
+import { hasIncompleteService, namesService } from './service-value-model'
 import { recipeSiteError } from './time-is-model'
 import { TriggerRowsProvider } from './trigger-rows-context'
 import { ensureTriggerIds } from './triggered-by-model'
@@ -155,12 +157,17 @@ export function AutomationEditor({
     [recipe, siteReading, schemaError],
   )
 
+  const services = useServiceCatalog(namesService(recipe))
+  const serviceMissing =
+    schemaError === null && hasIncompleteService(recipe, initialRecipe, services)
+
   const nameMissing = name.trim() === ''
   const blocked =
     nameMissing ||
     boundsError !== null ||
     schemaError !== null ||
     siteError !== null ||
+    serviceMissing ||
     generated.code === null
 
   const save = (): void => {
@@ -195,6 +202,14 @@ export function AutomationEditor({
           data-testid="automation-site-error"
         >
           {siteError}
+        </p>
+      )}
+      {boundsError === null && serviceMissing && (
+        <p
+          className="rounded border border-warning/40 bg-warning/10 p-3 text-xs text-warning"
+          data-testid="automation-service-error"
+        >
+          {t('automation.serviceIs.incomplete')}
         </p>
       )}
       {saveError !== null && (

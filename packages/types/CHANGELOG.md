@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The assistant can show the current picture of a camera (home_camera)
 - An app name with a translation key is answered in the language of the caller
 - The conditions a notification rule offers include a value of a service
+- Rules about the system can carry a condition on a service value too
 
 ## [0.1.170] - 2026-12-28
 

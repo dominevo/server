@@ -5,6 +5,7 @@
  */
 import type {
   AutomationConditionOperator,
+  AutomationRecipe,
   ServiceArg,
   ServiceArgs,
   ServiceDescriptor,
@@ -13,8 +14,16 @@ import type {
   ServiceItemsAnswer,
   ServiceScalar,
   ServiceValueDescriptor,
+  ServiceValueRef,
 } from '@dominevo/types'
-import { argsFit, SERVICE_OPERATORS, unitsForQuantity } from '@dominevo/types'
+import {
+  argsFit,
+  SERVICE_OPERATORS,
+  serviceLeavesOf,
+  serviceRefKey,
+  stepConditionsOf,
+  unitsForQuantity,
+} from '@dominevo/types'
 import { toList, toScalar } from './ValueInput'
 
 /** A stored comparison: a number is in the base unit, `unit` is the one the person picked. */
@@ -28,10 +37,54 @@ export const NO_SERVICE_VALUE: ServiceComparisonDraft = {
   value: '',
 }
 
-/** Whether there is something to save: a value of a service, and what it is compared to. */
-export function isWholeComparison({ ref, value }: ServiceComparisonDraft): boolean {
+function namesItem(ref: ServiceValueRef, service: ServiceDescriptor): boolean {
+  return service.itemNoun === null || service.allItems || ref.item !== undefined
+}
+
+/** Whether the ref names all that the service asks for. What nobody declares is not judged. */
+function isWholeRef(ref: ServiceValueRef, catalog: Asked<ServiceCatalogView>): boolean {
+  const service = catalog?.services.find(({ id }) => id === ref.service)
+  const declared = service?.values.find(({ id }) => id === ref.value)
+  if (service === undefined || declared === undefined) return true
+  return (
+    namesItem(ref, service) &&
+    declared.args.every(({ key, optional }) => optional === true || ref.args?.[key] !== undefined)
+  )
+}
+
+/**
+ * Whether there is something to save: a value of a service with its item and its arguments, and
+ * what it is compared to.
+ */
+export function isWholeComparison(
+  { ref, value }: ServiceComparisonDraft,
+  catalog?: Asked<ServiceCatalogView>,
+): boolean {
   if (ref.service === '' || ref.value === '') return false
-  return !Array.isArray(value) || value.length > 0
+  return (!Array.isArray(value) || value.length > 0) && isWholeRef(ref, catalog)
+}
+
+function serviceRefsOf(recipe: AutomationRecipe): readonly ServiceValueRef[] {
+  return [
+    recipe.when,
+    ...recipe.actions.flatMap((action) => stepConditionsOf(action).map(({ when }) => when)),
+  ].flatMap((when) => serviceLeavesOf(when).map(({ ref }) => ref))
+}
+
+/** Whether a condition chosen since the recipe was opened lacks something its service asks for. */
+export function hasIncompleteService(
+  recipe: AutomationRecipe,
+  opened: AutomationRecipe,
+  catalog: Asked<ServiceCatalogView>,
+): boolean {
+  const stored = new Set(serviceRefsOf(opened).map(serviceRefKey))
+  return serviceRefsOf(recipe).some(
+    (ref) => !stored.has(serviceRefKey(ref)) && !isWholeRef(ref, catalog),
+  )
+}
+
+export function namesService(recipe: AutomationRecipe): boolean {
+  return serviceRefsOf(recipe).length > 0
 }
 
 type Comparison = Pick<ServiceComparisonDraft, 'operator' | 'value' | 'unit'>
@@ -178,5 +231,5 @@ export function serviceTrouble(
 export function isAskable({ ref }: ServiceComparisonDraft, service: ServiceDescriptor): boolean {
   const declared = service.values.find(({ id }) => id === ref.value)
   if (declared === undefined || !argsFit(declared.args, ref.args ?? {})) return false
-  return service.itemNoun === null || service.allItems || ref.item !== undefined
+  return namesItem(ref, service)
 }

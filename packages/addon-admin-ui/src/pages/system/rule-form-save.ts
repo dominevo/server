@@ -447,27 +447,19 @@ export type NcAuthoredClearKey = Exclude<
   (typeof NC_RULE_RETIRED_CLEAR_KEYS)[number]
 >
 
-/** Whether the editor drew the service condition of this rule: only then can it have been removed. */
-function hadServiceValue(
-  { delivery, conditions }: Pick<NcRuleFormState, 'delivery' | 'conditions'>,
-  catalog: readonly NcConditionDescriptor[],
-): boolean {
-  if (conditions.serviceValue === undefined) return false
-  const descriptor = catalog.find(({ id }) => id === 'serviceValue')
-  if (descriptor === undefined) return false
-  return conditionVisibleForKind(descriptor, delivery, ruleKindOf({ delivery, conditions }))
-}
-
 /**
  * What saving an existing rule sends. The hub keeps a service condition the patch does not name, so
- * one that was there when the rule was opened and is not any more is removed by name, with `null`.
+ * one the person removed in the form is removed by name, with `null`. One the form still holds and
+ * could not draw is left out, and stays.
  */
 export function buildRulePatch(
   input: NcRuleInput,
-  opened: Pick<NcRuleFormState, 'delivery' | 'conditions'>,
-  catalog: readonly NcConditionDescriptor[],
+  form: Pick<NcRuleFormState, 'conditions'>,
+  opened: Pick<NcRuleFormState, 'conditions'>,
 ): NcRulePatch {
-  if (input.conditions.serviceValue !== undefined || !hadServiceValue(opened, catalog)) return input
+  const isRemoved =
+    opened.conditions.serviceValue !== undefined && form.conditions.serviceValue === undefined
+  if (!isRemoved) return input
   return { ...input, conditions: { ...input.conditions, serviceValue: null } }
 }
 

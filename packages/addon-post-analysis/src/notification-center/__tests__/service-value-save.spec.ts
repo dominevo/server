@@ -43,11 +43,7 @@ const EDITORS = {
     const held = ruleToForm(rule)
     const form = { ...held, ...edit }
     return {
-      patch: buildRulePatch(
-        buildRuleInput(form, rulePreservedFields(rule), catalog),
-        held,
-        catalog,
-      ),
+      patch: buildRulePatch(buildRuleInput(form, rulePreservedFields(rule), catalog), form, held),
       clear: buildRuleClears(form, catalog),
     }
   },
@@ -205,9 +201,10 @@ describe('a personal rule with a service condition, saved by another administrat
     const { catalog } = await opened.provider.getConditionCatalog({})
     const held = ruleToForm(rule)
     const { serviceValue: _gate, ...conditions } = held.conditions
-    const input = buildRuleInput({ ...held, conditions }, rulePreservedFields(rule), catalog)
+    const form = { ...held, conditions }
+    const input = buildRuleInput(form, rulePreservedFields(rule), catalog)
     const patch = NcRulePatchSchema.parse(
-      JSON.parse(JSON.stringify(buildRulePatch(input, held, catalog))),
+      JSON.parse(JSON.stringify(buildRulePatch(input, form, held))),
     )
     const saved = await opened.provider.updateRule({
       caller: ROOT,

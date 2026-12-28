@@ -1,7 +1,7 @@
 /**
  * System → Notifications → Rules: the service gate on the Conditions tab
  * (`&rule=<id>&editTab=conditions`). `rule-rain` has one, `rule-plain` has none, `rule-personal`
- * belongs to somebody else.
+ * belongs to somebody else, `rule-system` is about the system and also sends a summary.
  */
 import { serviceHandlers } from './_services'
 import { defineFixtures } from './_define'
@@ -48,10 +48,52 @@ export default defineFixtures({
           ownerUserId: 'user-anna',
           conditions: { serviceValue: RAIN },
         }),
+        rule('rule-system', 'Cabin offline before the rain', {
+          delivery: 'system-event',
+          media: { image: 'none' },
+          conditions: { systemEvent: { kinds: ['node-offline'] }, serviceValue: RAIN },
+          systemEventDelivery: {
+            mode: 'modes',
+            onActivation: true,
+            onDeactivation: false,
+            onSchedule: {
+              schedule: {
+                timezone: 'Europe/Rome',
+                windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 480, endMinute: 481 }],
+              },
+            },
+          },
+        }),
+      ],
+    },
+    'nodes.directory': {
+      complete: true,
+      nodes: [{ id: 'hub', name: 'Hub', isHub: true, isOnline: true }],
+    },
+    'mut:notificationRules.testRule': {
+      results: [
+        {
+          recordId: 'r1',
+          recordKind: 'track',
+          deviceId: 4,
+          timestamp: NOW - 600_000,
+          label: 'person',
+          wouldFire: true,
+          serviceValue: { verdict: null, reason: 'expired', whenUnknown: 'notify', passes: true },
+        },
       ],
     },
     'notificationRules.getConditionCatalog': {
       catalog: [
+        {
+          id: 'systemEvent',
+          group: 'system',
+          label: 'System event',
+          valueType: 'systemEvent',
+          operator: 'in',
+          appliesTo: ['system-event'],
+          phase: 'P1',
+        },
         {
           id: 'deviceReading',
           group: 'scope',
@@ -67,7 +109,7 @@ export default defineFixtures({
           label: 'Service value',
           valueType: 'serviceValue',
           operator: 'in',
-          appliesTo: ['immediate'],
+          appliesTo: ['immediate', 'system-event'],
           phase: 'P3',
           description:
             'Only fire while a value of a service compares true: rain is expected, a calendar has an event now.',

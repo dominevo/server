@@ -21,10 +21,12 @@ interface ServiceValueFieldProps {
   readonly value: NcServiceValueCondition | undefined
   /** The person the saved rule belongs to; absent for a rule of the house and for a new one. */
   readonly ownerUserId: string | undefined
+  /** The rule also, or only, sends a summary on a schedule: that one does not read the value. */
+  readonly scheduledSummary?: boolean
   readonly onChange: (next: NcServiceValueCondition | undefined) => void
 }
 
-type Ownership = 'house' | 'mine' | 'somebody-else' | 'asking'
+type Ownership = 'house' | 'mine' | 'somebody-else' | 'asking' | 'not-read'
 
 function useOwnership(ownerUserId: string | undefined): Ownership {
   const { trpcClient } = useSystem()
@@ -35,19 +37,29 @@ function useOwnership(ownerUserId: string | undefined): Ownership {
   })
   if (ownerUserId === undefined) return 'house'
   if (me.data === ownerUserId) return 'mine'
-  return me.isPending ? 'asking' : 'somebody-else'
+  if (me.isPending) return 'asking'
+  return me.isError ? 'not-read' : 'somebody-else'
 }
 
-export function ServiceValueField({ value, ownerUserId, onChange }: ServiceValueFieldProps) {
+export function ServiceValueField({
+  value,
+  ownerUserId,
+  scheduledSummary = false,
+  onChange,
+}: ServiceValueFieldProps) {
   const { t } = useTranslation()
   const ownership = useOwnership(ownerUserId)
   if (ownership === 'asking') {
     return <p className="text-xs text-foreground-subtle">{t('automation.serviceIs.loading')}</p>
   }
+  const isEditable = ownership === 'house' || ownership === 'mine'
   const whenUnknown = value?.whenUnknown ?? NC_WHEN_UNKNOWN_DEFAULT
   return (
     <div className="space-y-2" data-testid="condition-service-value">
-      {ownership === 'somebody-else' ? (
+      {ownership === 'not-read' && (
+        <p className="text-xs text-warning">{t('notificationRules.serviceValue.ownerNotRead')}</p>
+      )}
+      {ownership === 'somebody-else' && (
         <p className="text-xs text-foreground-subtle">
           {t(
             value === undefined
@@ -55,14 +67,15 @@ export function ServiceValueField({ value, ownerUserId, onChange }: ServiceValue
               : 'notificationRules.serviceValue.ownerChanges',
           )}
         </p>
-      ) : (
+      )}
+      {isEditable && (
         <ServiceValueFields
           draft={value ?? NO_SERVICE_VALUE}
           readsAs={ownership === 'mine' ? 'me' : 'house'}
           onChange={(next) => onChange({ ...next, whenUnknown })}
         />
       )}
-      {value !== undefined && ownership !== 'somebody-else' && (
+      {value !== undefined && isEditable && (
         <div className="max-w-xs">
           <PickerLabel>{t('notificationRules.serviceValue.whenUnknown')}</PickerLabel>
           <Select
@@ -78,6 +91,11 @@ export function ServiceValueField({ value, ownerUserId, onChange }: ServiceValue
             }}
           />
         </div>
+      )}
+      {value !== undefined && scheduledSummary && (
+        <p className="text-xs text-foreground-subtle">
+          {t('notificationRules.serviceValue.scheduledSummary')}
+        </p>
       )}
       {value !== undefined && (
         <Button

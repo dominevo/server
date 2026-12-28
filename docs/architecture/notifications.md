@@ -6408,10 +6408,14 @@ owner reads the house.
 - **Test.** `notificationRules.testRule` adds `serviceValue: { verdict, reason?, whenUnknown, passes }`
   to every row, and `nc.testRule` has a note in words. `verdict: null` is not known.
 
-Its descriptor is in `getConditionCatalog`, for the same triggers as `deviceReading`. The web admin
-draws it with the fields of an automation's row (`ServiceValueFields`), adds the choice for a value
-that cannot be read, and sends `null` when the condition was removed (`buildRulePatch`). In the rule of
-somebody else it only offers to remove it. The app has no field for it: it keeps it on a save.
+Its descriptor is in `getConditionCatalog`, for every trigger. The web admin draws it with the fields
+of an automation's row (`ServiceValueFields`), adds the choice for a value that cannot be read, and
+sends `null` when the condition was removed (`buildRulePatch`); a rule that changes its trigger keeps
+it. Save waits for the item and the arguments the service asks for. In the rule of somebody else the
+form only offers to remove it, and when who is editing could not be read it says so. The dry run shows
+the reading, and that it was made for the house. The scheduled summary of a system rule does not read
+the value: it goes by `whenUnknown`, and the form says it. The app has no field for the condition: it
+keeps it on a save.
 
 ## Live and linked-devices references of an app push
 

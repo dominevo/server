@@ -206,13 +206,16 @@ export function CommaListInput({ value, numeric, onChange, ...rest }: CommaListI
   )
 }
 
+/** 12 significant digits: hides the noise a conversion leaves (211.99999999999997 °F). */
+const tidy = (value: number): number => Number(value.toPrecision(12))
+
 /** `is one of` — a comma-separated list, parsed to the field's own type so a
  *  numeric field is not compared against strings that can never equal it. */
 export function ListValueInput({ value, field, deviceId, cap, onChange }: ListValueInputProps) {
   const { t, i18n } = useTranslation()
   const bridge = useReadingBridge(field, deviceId, cap)
   const shown = bridge
-    ? value.map((part) => (typeof part === 'number' ? bridge.toDisplayValue(part) : part))
+    ? value.map((part) => (typeof part === 'number' ? tidy(bridge.toDisplayValue(part)) : part))
     : value
   const declared = field?.kind === 'number' ? undefined : field?.enumValues
   const input = (

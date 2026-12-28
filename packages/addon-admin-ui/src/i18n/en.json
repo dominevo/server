@@ -486,7 +486,7 @@
       "conditions": "Conditions",
       "thisIsASoundRule": "This is a SOUND rule: it fires on a confirmed sampling window of audio, never on a picture. Name the sounds and/or keep a level threshold — with neither it can never match. Everything else below still composes (a camera scope, a schedule).",
       "thisIsAnOccupancyRule": "This is an OCCUPANCY rule: it fires when the count in a camera frame or a zone crosses your threshold and holds. Pick the camera on the Devices tab first — the zone list is that camera's.",
-      "pickTheEventsThisRule": "Pick the events this rule reacts to, then narrow them if you want. Nothing else on a system rule is a condition — there is no detection behind it.",
+      "pickTheEventsThisRule": "Pick the events this rule reacts to, then narrow them if you want.",
       "conditionCatalogUnavailableThisRule": "Condition catalog unavailable — this rule matches on its trigger and targets alone.",
       "testThisRuleForReal": "Test this rule for real",
       "buildsTheEventThisRule": "Builds the event this rule is about, runs the REAL evaluation and delivery, and sends the notification to every target — marked [TEST] in the body. The cooldown and the camera mute are bypassed (neither window is consumed); the rule's actions are never run. Saved conditions only: save first to test an edit.",
@@ -3821,7 +3821,15 @@
       "skip": "Do not notify",
       "ownerChanges": "This rule belongs to a person: only they can change this condition. You can remove it.",
       "ownerAdds": "This rule belongs to a person: only they can add this condition.",
-      "incomplete": "The condition on a service is not complete: choose the value and what it is compared to, or remove it."
+      "ownerNotRead": "Whose rule this is could not be checked, so this condition cannot be changed now. You can remove it, or reload to try again.",
+      "scheduledSummary": "The summary sent on a schedule does not read this value: it does what the rule does when the value cannot be read.",
+      "test": {
+        "true": "It compares true now.",
+        "false": "It does not compare true now, so the rule does not notify.",
+        "unknownNotify": "The rule then notifies anyway.",
+        "unknownSkip": "The rule then does not notify.",
+        "asHouse": "This rule belongs to a person, but a test reads the value for the house: it could not be read as that person."
+      }
     }
   },
   "ruleScope": {
@@ -7838,7 +7846,8 @@
         "read-failed": "Now: not known, the value could not be read.",
         "item-removed": "Now: not known, it was removed from the service.",
         "expired": "Now: not known, the last answer is too old."
-      }
+      },
+      "incomplete": "The condition on a service is not complete: choose everything the service asks for and what the value is compared to, or remove it."
     }
   },
   "accessDenied": {

@@ -1,6 +1,7 @@
-import { SERVICE_OPERATORS } from '@dominevo/types'
+import { type AutomationRecipe, SERVICE_OPERATORS, type ServiceIsLeaf } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  hasIncompleteService,
   isAskable,
   isWholeComparison,
   itemsFor,
@@ -14,6 +15,8 @@ import {
   withServiceValue,
 } from '../service-value-model'
 import { TIDES, valueOf } from './service-world'
+
+const SEA = { services: [TIDES], complete: true }
 
 const HIGH: ServiceComparisonDraft = {
   ref: { service: 'tides', item: 'cove', value: 'sea.level', args: { when: 'tomorrow' } },
@@ -79,6 +82,71 @@ describe('the comparison', () => {
     expect(isWholeComparison(HIGH)).toBe(true)
     expect(isWholeComparison(withService('tides'))).toBe(false)
     expect(isWholeComparison({ ...HIGH, operator: 'in', value: [] })).toBe(false)
+  })
+
+  it('is whole only with the item and the arguments the service asks for', () => {
+    const { item: _item, ...noItem } = HIGH.ref
+    const { args: _args, ...noArgs } = HIGH.ref
+    expect(isWholeComparison(HIGH, SEA)).toBe(true)
+    expect(isWholeComparison({ ...HIGH, ref: noItem }, SEA)).toBe(false)
+    expect(isWholeComparison({ ...HIGH, ref: noArgs }, SEA)).toBe(false)
+    const together = { ...SEA, services: [{ ...TIDES, allItems: true }] }
+    expect(isWholeComparison({ ...HIGH, ref: noItem }, together)).toBe(true)
+    const optional = {
+      ...SEA,
+      services: [
+        {
+          ...TIDES,
+          values: TIDES.values.map((value) => ({
+            ...value,
+            args: value.args.map((arg) => ({ ...arg, optional: true })),
+          })),
+        },
+      ],
+    }
+    expect(isWholeComparison({ ...HIGH, ref: noArgs }, optional)).toBe(true)
+  })
+
+  it('is not judged on a declaration nobody has', () => {
+    const { item: _item, ...noItem } = HIGH.ref
+    const draft = { ...HIGH, ref: noItem }
+    for (const catalog of [undefined, null, { services: [], complete: true }]) {
+      expect(isWholeComparison(draft, catalog)).toBe(true)
+    }
+  })
+})
+
+describe('the conditions of an automation', () => {
+  const { item: _item, ...noItem } = HIGH.ref
+  const half: ServiceIsLeaf = { kind: 'service-is', ...HIGH, ref: noItem, value: 3 }
+  const whole: ServiceIsLeaf = { ...half, ref: HIGH.ref }
+  const recipe = (leaf: ServiceIsLeaf): AutomationRecipe => ({
+    when: { kind: 'all', children: [leaf] },
+    actions: [{ kind: 'wait', seconds: 1 }],
+  })
+
+  it('are incomplete while one that was chosen here lacks its item', () => {
+    expect(hasIncompleteService(recipe(half), recipe(whole), SEA)).toBe(true)
+    expect(hasIncompleteService(recipe(whole), recipe(half), SEA)).toBe(false)
+  })
+
+  it('a stored one nobody touched is no reason to refuse', () => {
+    expect(hasIncompleteService(recipe(half), recipe(half), SEA)).toBe(false)
+  })
+
+  it('one inside a step counts too', () => {
+    const inStep: AutomationRecipe = {
+      ...recipe(whole),
+      actions: [
+        {
+          kind: 'wait-until',
+          when: { kind: 'all', children: [half] },
+          timeoutS: 60,
+          onTimeout: 'stop',
+        },
+      ],
+    }
+    expect(hasIncompleteService(inStep, recipe(whole), SEA)).toBe(true)
   })
 })
 

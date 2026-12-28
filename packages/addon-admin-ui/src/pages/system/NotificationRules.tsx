@@ -1,12 +1,12 @@
 import {
   Checkbox,
   DurationInput,
-  formatLocaleDateTime,
   resolveParentNames,
   SelectorInlineList,
   type SelectorOption,
   useSelectorLabels,
 } from '@dominevo/ui-library'
+import { useServiceCatalog } from '../build/automation/service-catalog'
 import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 /**
  * Notification RULES management page (slice D1 — list + CRUD shell).
@@ -55,6 +55,7 @@ import {
   ruleKindHasPictures,
   ruleKindSpec,
   stateVocabularyFor,
+  serviceRefKey,
   systemEventDeliveryModesOf,
   systemFamilyOfKind,
 } from '@dominevo/types'
@@ -84,7 +85,7 @@ import {
   useUrlQueryParam,
 } from '@dominevo/ui-library'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AlertCircle, BellRing, CheckCircle, FlaskConical, Loader2, Plus } from 'lucide-react'
+import { BellRing, FlaskConical, Loader2, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { AdminPage } from '../../components/AdminPage'
@@ -110,6 +111,7 @@ import { useRuleSnoozes } from './NotificationRuleSnoozeSwitch'
 import { NotificationRuleStatus } from './NotificationRuleStatus'
 import { FieldDropHint, NotificationRuleTargetSettings } from './NotificationRuleTargetSettings'
 import { NotificationRuleTestButton } from './NotificationRuleTestButton'
+import { NotificationRuleTestResults } from './NotificationRuleTestResults'
 import { NotificationSnoozes } from './NotificationSnoozes'
 import { SystemEventDeliveryField } from './NotificationSystemEventDelivery'
 import { useTargetKinds } from './NotificationTargetOverridesField'
@@ -915,7 +917,7 @@ function RuleFormDialog({
         const clears = buildRuleClears(form, catalog)
         await system.trpcClient.notificationRules.updateRule.mutate({
           ruleId: rule.id,
-          patch: buildRulePatch(input, opened, catalog),
+          patch: buildRulePatch(input, form, opened),
           ...(clears.length > 0 ? { clear: clears } : {}),
         })
       } else {
@@ -925,6 +927,16 @@ function RuleFormDialog({
     onSuccess: onSaved,
     onError: (err: unknown) => setError(err instanceof Error ? err.message : 'Save failed'),
   })
+
+  // A service condition is judged on what its service declares once it was chosen here: a stored one
+  // that nobody touched is kept as it is.
+  const gate = form.conditions.serviceValue
+  const storedGate = opened.conditions.serviceValue
+  const isGateChosen =
+    gate !== undefined &&
+    (storedGate === undefined || serviceRefKey(gate.ref) !== serviceRefKey(storedGate.ref))
+  const answeredServices = useServiceCatalog(isGateChosen)
+  const services = isGateChosen ? answeredServices : undefined
 
   const testRun = useMutation({
     mutationFn: async (): Promise<readonly NcTestResult[]> => {
@@ -990,7 +1002,7 @@ function RuleFormDialog({
   const deliveryHint = deliveryChoices.find((o) => o.value === deliveryChoice)?.hint
   // What this form would ship that can never fire — the same list that disables
   // the Save button (`isRuleFormValid`), rendered so the operator can read it.
-  const problems = ruleFormProblems(form, preserve)
+  const problems = ruleFormProblems(form, preserve, services)
   const systemRule = isSystemDelivery(form.delivery)
   // A rule that speaks per event AND on a schedule has two tests: the event
   // ("Test now") and the summary. A schedule-only rule's one test IS the summary.
@@ -999,7 +1011,8 @@ function RuleFormDialog({
       ? { systemEventDelivery: form.systemEventDelivery }
       : {}),
   })
-  const showSummaryTest = systemRule && deliveryModes.schedule !== null && !isStateSummaryForm(form)
+  const scheduledSummary = systemRule && deliveryModes.schedule !== null
+  const showSummaryTest = scheduledSummary && !isStateSummaryForm(form)
   // WHICH KIND of rule this is — the trigger AND its discriminating condition.
   // Everything per-kind on this dialog (the tab label, which media controls
   // exist, which conditions are offered) reads from here rather than from a
@@ -1209,7 +1222,10 @@ function RuleFormDialog({
                 onClick={() => {
                   setProblemsRevealed(true)
                   setError(null)
-                  if (!isRuleFormValid(form, preserve, knownActionIds) || save.isPending) {
+                  if (
+                    !isRuleFormValid(form, preserve, knownActionIds, services) ||
+                    save.isPending
+                  ) {
                     return
                   }
                   save.mutate()
@@ -2062,7 +2078,7 @@ function RuleFormDialog({
               <p className="mb-2 text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.pickTheEventsThisRule',
-                  'Pick the events this rule reacts to, then narrow them if you want. Nothing else on a system rule is a condition — there is no detection behind it.',
+                  'Pick the events this rule reacts to, then narrow them if you want.',
                 )}
               </p>
             )}
@@ -2076,10 +2092,14 @@ function RuleFormDialog({
             ) : (
               <RuleConditionsEditor
                 // A SUMMARY rule is sent on its summary schedule (D647): the
-                // active-hours schedule is not one of its controls.
+                // active-hours schedule is not one of its controls, and neither
+                // is a service value, unless the rule already holds one.
                 catalog={
                   isStateSummaryForm(form)
-                    ? catalog.filter((descriptor) => descriptor.id !== 'schedule')
+                    ? catalog.filter(
+                        ({ id }) =>
+                          id !== 'schedule' && (id !== 'serviceValue' || gate !== undefined),
+                      )
                     : catalog
                 }
                 taxonomy={taxonomy}
@@ -2101,6 +2121,7 @@ function RuleFormDialog({
                 onConditionsChange={(next) => patch({ conditions: next })}
                 onScheduleChange={(next) => patch({ schedule: next })}
                 scheduleOnly={isStateSummaryForm(form)}
+                scheduledSummary={scheduledSummary}
                 {...(isExisting && rule.ownerUserId !== undefined
                   ? { ownerUserId: rule.ownerUserId }
                   : {})}
@@ -2171,7 +2192,9 @@ function RuleFormDialog({
                   size="sm"
                   variant="outline"
                   type="button"
-                  disabled={testRun.isPending || !isRuleFormValid(form, preserve, knownActionIds)}
+                  disabled={
+                    testRun.isPending || !isRuleFormValid(form, preserve, knownActionIds, services)
+                  }
                   onClick={() => {
                     setError(null)
                     testRun.mutate()
@@ -2192,10 +2215,11 @@ function RuleFormDialog({
                 )}
               </p>
               {testResults !== null && (
-                <TestRunResults
+                <NotificationRuleTestResults
                   delivery={form.delivery}
                   results={testResults}
                   targetNames={targetNames}
+                  isPersonal={isExisting && rule.ownerUserId !== undefined}
                 />
               )}
             </div>
@@ -2273,72 +2297,6 @@ function UnsupportedTriggerDialog({ rule, onCancel }: UnsupportedTriggerDialogPr
         </div>
       </dl>
     </ItemFormDialog>
-  )
-}
-
-interface TestRunResultsProps {
-  readonly delivery: NcRule['delivery']
-  readonly results: readonly NcTestResult[]
-  readonly targetNames: readonly string[]
-}
-
-/** Renders the testRule dry-run: matched/failed rows + the empty / device-event notes. */
-function TestRunResults({ delivery, results, targetNames }: TestRunResultsProps) {
-  const { t } = useTranslation()
-  if (delivery === 'device-event') {
-    return (
-      <p className="mt-2 text-caption text-foreground-subtle">
-        {t(
-          'system.notificationRules.deviceEventRulesCannotBe',
-          'Device-event rules cannot be dry-run: the sensor-event store has no cross-device scan surface, so a test returns no candidate records. The rule still fires live on a matching doorbell press / sensor change.',
-        )}
-      </p>
-    )
-  }
-  if (results.length === 0) {
-    return (
-      <p className="mt-2 text-caption text-foreground-subtle">
-        {t(
-          'system.notificationRules.noRecordsInTheLast',
-          'No records in the last 60 minutes matched — nothing to evaluate.',
-        )}
-      </p>
-    )
-  }
-  const firing = results.filter((r) => r.wouldFire).length
-  return (
-    <div className="mt-2 space-y-1.5">
-      <div className="text-caption text-foreground-subtle">
-        {t('system.notificationRules.wouldFire', { firing, count: results.length })}
-      </div>
-      <ul className="divide-y divide-border rounded-md border border-border">
-        {results.slice(0, 50).map((r) => (
-          <li key={r.recordId} className="flex items-center gap-2 px-2.5 py-1.5 text-caption">
-            {r.wouldFire ? (
-              <CheckCircle className="h-3.5 w-3.5 shrink-0 text-success" />
-            ) : (
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
-            )}
-            <span className="w-32 shrink-0 text-foreground-subtle">
-              {formatLocaleDateTime(r.timestamp)}
-            </span>
-            <span className="w-14 shrink-0 text-foreground-subtle">#{r.deviceId}</span>
-            <span className="min-w-0 flex-1 truncate text-foreground">
-              {r.label ?? r.className ?? t('system.notificationRules.objectFallback')}
-            </span>
-            {r.wouldFire ? (
-              <span className="shrink-0 truncate text-success">
-                → {targetNames.join(', ') || t('system.notificationRules.targetsFallback')}
-              </span>
-            ) : (
-              r.failedCondition && (
-                <span className="shrink-0 text-foreground-subtle">failed: {r.failedCondition}</span>
-              )
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }
 

@@ -17,7 +17,7 @@ function asked<T>({ data, isError }: Answered<T>): Asked<T> {
   return data ?? (isError ? null : undefined)
 }
 
-export function useServiceCatalog(): Asked<ServiceCatalogView> {
+export function useServiceCatalog(enabled = true): Asked<ServiceCatalogView> {
   const { trpcClient } = useSystem()
   const locale = currentLocale()
   return asked(
@@ -25,6 +25,7 @@ export function useServiceCatalog(): Asked<ServiceCatalogView> {
       queryKey: ['services', 'describe', locale],
       queryFn: () => trpcClient.services.describe.query({ locale }),
       staleTime: CATALOG_STALE_MS,
+      enabled,
     }),
   )
 }
