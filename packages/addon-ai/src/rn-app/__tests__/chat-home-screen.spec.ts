@@ -235,7 +235,7 @@ describe('the data of the home and a service online', () => {
       {
         title: 'Inviare dati di casa?',
         message:
-          "Per rispondere, il tuo hub legge la casa e invia a OpenAI quello che serve: i dispositivi e il loro stato, gli eventi delle telecamere, i calendari della casa, i luoghi salvati per il meteo, l'energia. Anche le risposte precedenti di questa chat.\n\n" +
+          "Per rispondere, il tuo hub legge la casa e invia a OpenAI quello che serve: i dispositivi e il loro stato, gli eventi delle telecamere, l'ora dell'ultima immagine di una telecamera, i calendari della casa, i luoghi salvati per il meteo, l'energia. Anche le risposte precedenti di questa chat.\n\n" +
           'Il sì vale per tutte le domande, finché l\'hub non si riavvia o passa a un altro servizio. Puoi toglierlo quando vuoi: tocca "Risponde…" in alto.\n\n' +
           'Se dici no, la risposta arriva senza i dati di casa.',
         confirmLabel: 'Invia',

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, type RenderResult, render } from '@testing-lib
 import { createElement, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '../../../i18n/en.json'
+import italian from '../../../i18n/it.json'
 import { CameraPictures } from '../CameraPictures.js'
 import type { CameraPicture } from '../home-looks.js'
 import ChatApp from '../index.js'
@@ -224,5 +225,15 @@ describe('the words', () => {
     await answered([camera(), { name: 'Senza id' }])
     expect(all('chat-result-unknown')).toHaveLength(1)
     expect(links()).toEqual([])
+  })
+})
+
+describe('what a person agrees to send', () => {
+  it.each([
+    ['English', en, "when a camera's last picture was taken"],
+    ['Italian', italian, "l'ora dell'ultima immagine di una telecamera"],
+  ])('says in %s that the time of the last picture is part of it', (_language, texts, said) => {
+    expect(texts['chat.home.message']).toContain(said)
+    expect(texts['chat.home.given.message']).toContain(said)
   })
 })
