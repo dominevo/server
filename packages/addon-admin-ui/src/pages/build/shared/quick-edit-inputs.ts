@@ -8,7 +8,7 @@ import {
   type ActionEntry,
   type CoreBlock,
   type CoreBlockInput,
-  codeStepsWithLostNames,
+  codeStepsLostByRewrite,
   generateAutomationBlock,
   type Scheduler,
   type SchedulerInput,
@@ -61,14 +61,8 @@ export function automationQuickEditInput(
   if (!parsed.ok) return { input, keptCode: { kind: 'reason', reason: parsed.reason } }
   const { recipe } = parsed
   try {
-    const [lost] = codeStepsWithLostNames(recipe.actions)
-    // Text that is already today's has nothing left to lose.
-    if (
-      lost !== undefined &&
-      generateAutomationBlock({ name: block.name, recipe }) !== block.code
-    ) {
-      return { input, keptCode: { kind: 'lost-names', ...lost } }
-    }
+    const [lost] = codeStepsLostByRewrite(block, recipe)
+    if (lost !== undefined) return { input, keptCode: { kind: 'lost-names', ...lost } }
     return {
       input: { ...input, code: generateAutomationBlock({ name: next.name, recipe }) },
       keptCode: null,

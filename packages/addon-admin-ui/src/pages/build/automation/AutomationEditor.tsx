@@ -27,7 +27,6 @@ import {
   AutomationRecipeSchema,
   type CoreBlock,
   type CoreBlockInput,
-  codeStepsWithLostNames,
   coreBlockAddonId,
   generateAutomationBlock,
   validateRecipeBounds,
@@ -54,6 +53,7 @@ import { refusalSentence, useStepIssues } from '../shared/step-refusal'
 import { ActionList } from './ActionList'
 import { useAutomationDevices } from './automation-data'
 import { GeneratedCodePanel } from './GeneratedCodePanel'
+import { LostNamesNotices } from './LostNamesNotices'
 import { RunModeSelector, runModeOf, withRunMode } from './RunModeSelector'
 import { withActions } from './recipe-parts'
 import { useServiceCatalog } from './service-catalog'
@@ -165,8 +165,6 @@ export function AutomationEditor({
   const serviceMissing =
     schemaError === null && hasIncompleteService(recipe, initialRecipe, services)
 
-  const lostNames = useMemo(() => codeStepsWithLostNames(recipe.actions), [recipe.actions])
-
   const nameMissing = name.trim() === ''
   const blocked =
     nameMissing ||
@@ -227,15 +225,7 @@ export function AutomationEditor({
           {t('automation.automationEditor.noCode', { reason: generated.error })}
         </p>
       )}
-      {lostNames.map(({ step, names }) => (
-        <p
-          key={step}
-          className="rounded border border-warning/40 bg-warning/10 p-3 text-xs text-warning"
-          data-testid="automation-lost-names"
-        >
-          {t('automation.automationEditor.lostNames', { step, names: names.join(', ') })}
-        </p>
-      ))}
+      <LostNamesNotices actions={recipe.actions} />
       {saveError !== null && (
         <p className="rounded border border-danger/40 bg-danger/10 p-3 text-xs text-danger">
           {refusalSentence(saveError, t)}

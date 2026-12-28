@@ -6973,7 +6973,7 @@
       "deleteFailed": "Could not delete the automation",
       "codeKept": {
         "title": "Renamed, code not updated",
-        "lostNames": "{{name}} keeps the code it had: step {{step}} (Run code) seems to use a name that newer code can no longer reach: {{names}}. Open the automation to check the step.",
+        "lostNames": "{{name}} keeps the code it had: step {{step}} (Run code) seems to use a name that newer code can no longer reach: {{names}}. Until you correct the step, the automation will not follow a device that is replaced or removed.",
         "reason": "{{name}} keeps the code it had, because new code cannot be generated: {{reason}}"
       }
     },
@@ -7169,7 +7169,8 @@
         "on": "is on",
         "off": "is off",
         "only": "Only while a device reads"
-      }
+      },
+      "convertMessageRewritten": "{{name}} stops following the template, and its code is written again."
     },
     "quickEdit": {
       "title": "Quick edit",

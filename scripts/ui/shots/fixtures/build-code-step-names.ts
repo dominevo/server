@@ -1,7 +1,8 @@
 /**
  * Build → Automations editor: what stands beside Save when the code of an automation needs a look.
  * `&block=blk-names`: a "Run code" step names a part of the engine it can no longer reach (a warning,
- * Save stays). `&block=blk-unit`: a quantity in a unit that does not fit, so no code can be generated.
+ * Save stays). `&block=blk-tpl`: the same step in an automation made from a template, whose form has
+ * the same warning. `&block=blk-unit`: a quantity in a unit that does not fit, so no code can be generated.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { replaceRecipeLiteral } from '../../../../packages/types/src/automation/recipe-literal.ts'
@@ -28,16 +29,38 @@ const block = (id: string, name: string, recipe: AutomationRecipe) => ({
   lastChangedAt: NOW - 3_600_000,
 })
 
+const LOST_ACTIONS: AutomationRecipe['actions'] = [
+  wait,
+  {
+    kind: 'code',
+    code: "const on = await readField(7, 'switch', 'on')\nif (on) await callCap(7, 'switch', 'toggle')",
+  },
+]
+
+const TEMPLATE = {
+  id: 'tpl-code',
+  kind: 'automation',
+  name: 'Toggle after a while',
+  tags: [],
+  payload: {
+    version: 1,
+    body: { when: { kind: 'manual' }, actions: LOST_ACTIONS },
+    inputs: [{ kind: 'duration', key: 'delay', label: 'Delay', min: 1, max: 3600 }],
+    bindings: [{ kind: 'value', input: 'delay', path: ['actions', 0, 'seconds'] }],
+  },
+  createdAt: NOW - 86_400_000,
+  updatedAt: NOW - 3_600_000,
+}
+
 const BLOCKS = [
   block('blk-names', 'Evening lights', {
     when: { kind: 'manual' },
-    actions: [
-      wait,
-      {
-        kind: 'code',
-        code: "const on = await readField(7, 'switch', 'on')\nif (on) await callCap(7, 'switch', 'toggle')",
-      },
-    ],
+    actions: LOST_ACTIONS,
+  }),
+  block('blk-tpl', 'Garden lights', {
+    when: { kind: 'manual' },
+    actions: LOST_ACTIONS,
+    template: { templateId: TEMPLATE.id, values: { delay: 30 } },
   }),
   block('blk-unit', 'Heating at night', {
     when: {
@@ -64,7 +87,8 @@ export default defineFixtures({
     // No urgent-alert toast over the notices being shot.
     'alerts.getUnreadCount': 0,
     'alerts.list': [],
-    'template.list': [],
+    'template.list': [TEMPLATE],
+    'template.get': (i: { id: string }) => (i.id === TEMPLATE.id ? TEMPLATE : null),
     'coreBlocks.getTypeDefs': { libs: [] },
     'auth.listLoginMethods': [],
     'preferences.get': { rows: [] },

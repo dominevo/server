@@ -5,20 +5,23 @@
  * client-side into the block the hub stores. An instance the template has since
  * outgrown is flagged with the reason; "Convert to a free automation" drops the
  * link and keeps the automation as it last ran. A template that is gone leaves
- * only that choice.
+ * only that choice. Both write the code again, so both warn of a "Run code" step
+ * that seems to use a name it can no longer reach, like the automation editor.
  */
-import type {
-  AutomationRecipe,
-  AutomationTemplatePayload,
-  CoreBlock,
-  CoreBlockInput,
-  TemplateInputValues,
-  TemplateInstanceProblem,
+import {
+  type AutomationRecipe,
+  type AutomationTemplatePayload,
+  codeStepsWithLostNames,
+  type CoreBlock,
+  type CoreBlockInput,
+  type TemplateInputValues,
+  type TemplateInstanceProblem,
 } from '@dominevo/types'
 import { Badge, Button, Input, useConfirm } from '@dominevo/ui-library'
 import { Loader2 } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LostNamesNotices } from '../automation/LostNamesNotices'
 import { TemplateInputsForm } from './TemplateInputsForm'
 import { convertInstance, expandInstance, wholeProblems } from './template-values'
 
@@ -70,6 +73,10 @@ export function TemplateInstanceEditor({
   )
   const shownProblems = attempted && expansion !== null && !expansion.ok ? expansion.problems : []
   const nameMissing = name.trim() === ''
+  const convertedName = nameMissing ? initialName : name.trim()
+  // What Save would write; with the template gone, what Convert would.
+  const written =
+    payload === null ? currentRecipe : expansion?.ok === true ? expansion.recipe : null
 
   const save = (): void => {
     setAttempted(true)
@@ -79,21 +86,29 @@ export function TemplateInstanceEditor({
 
   const convert = async (): Promise<void> => {
     if (currentRecipe === null) return
+    const losesNames = codeStepsWithLostNames(currentRecipe.actions).length > 0
     const accepted = await confirm({
       title: t('build.templates.convertTitle', 'Convert to a free automation?'),
-      message: t(
-        'build.templates.convertMessage',
-        '{{name}} keeps running as it is, but stops following the template.',
-        { name: name.trim() === '' ? initialName : name.trim() },
-      ),
+      message: losesNames
+        ? t('build.templates.convertMessageRewritten', { name: convertedName })
+        : t(
+            'build.templates.convertMessage',
+            '{{name}} keeps running as it is, but stops following the template.',
+            { name: convertedName },
+          ),
+      ...(losesNames
+        ? {
+            renderBody: () => (
+              <div className="mt-3 space-y-2">
+                <LostNamesNotices actions={currentRecipe.actions} />
+              </div>
+            ),
+          }
+        : {}),
       confirmLabel: t('build.templates.convert', 'Convert to a free automation'),
     })
     if (!accepted) return
-    const converted = convertInstance(
-      currentRecipe,
-      name.trim() === '' ? initialName : name.trim(),
-      enabled,
-    )
+    const converted = convertInstance(currentRecipe, convertedName, enabled)
     if (converted.ok) onSave(converted.input)
   }
 
@@ -165,6 +180,8 @@ export function TemplateInstanceEditor({
             {p.detail}
           </p>
         ))}
+
+      {written !== null && <LostNamesNotices actions={written.actions} />}
 
       {saveError !== null && (
         <p className="rounded border border-danger/40 bg-danger/10 p-3 text-xs text-danger">

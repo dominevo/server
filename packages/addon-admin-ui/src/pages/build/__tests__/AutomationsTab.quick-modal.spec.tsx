@@ -22,12 +22,23 @@ const BLOCK: CoreBlock = {
   lastChangedAt: 1,
 }
 
+// An earlier text whose step names what a newer one cannot reach.
+const OLD: CoreBlock = {
+  ...BLOCK,
+  id: 'lawn',
+  name: 'Water the lawn',
+  code: `const AUTOMATION_RECIPE = ${JSON.stringify({
+    when: { kind: 'manual' },
+    actions: [{ kind: 'code', code: "await readField(7, 'switch', 'on')" }],
+  })} as const\nexport default 1\n`,
+}
+
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useSystem: () => ({
     trpcClient: {
       coreBlocks: {
-        list: { query: () => Promise.resolve({ blocks: [BLOCK] }) },
+        list: { query: () => Promise.resolve({ blocks: [BLOCK, OLD] }) },
         update: { mutate: vi.fn() },
         create: { mutate: vi.fn() },
         setEnabled: { mutate: vi.fn() },
@@ -87,5 +98,21 @@ describe('AutomationsTab row click', () => {
     stop()
     expect(toasts[0]).toMatchObject({ severity: 'warning', title: 'Renamed, code not updated' })
     expect(toasts[0]?.message).toContain('Feed the cat keeps the code it had')
+  })
+
+  it('a rename that keeps an earlier text says what that costs: it follows no replaced or removed device', async () => {
+    const toasts: LocalToast[] = []
+    const stop = subscribeToasts((toast) => toasts.push(toast))
+    renderTab()
+    await waitFor(() => expect(screen.getByText('Water the lawn')).toBeTruthy())
+    fireEvent.click(screen.getByText('Water the lawn'))
+    const name = screen.getByTestId('quick-modal-name')
+    fireEvent.change(name, { target: { value: 'Water the roses' } })
+    fireEvent.blur(name)
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    stop()
+    expect(toasts[0]?.message).toContain('step 1 (Run code)')
+    expect(toasts[0]?.message).toContain('readField')
+    expect(toasts[0]?.message).toContain('will not follow a device that is replaced or removed')
   })
 })

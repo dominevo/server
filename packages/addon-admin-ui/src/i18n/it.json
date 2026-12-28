@@ -7052,7 +7052,7 @@
       "deleteFailed": "Impossibile eliminare l'automazione",
       "codeKept": {
         "title": "Rinominata, codice non aggiornato",
-        "lostNames": "{{name}} mantiene il codice che aveva: il passo {{step}} (Esegui codice) sembra usare un nome che il codice nuovo non può più raggiungere: {{names}}. Apri l'automazione per controllare il passo.",
+        "lostNames": "{{name}} mantiene il codice che aveva: il passo {{step}} (Esegui codice) sembra usare un nome che il codice nuovo non può più raggiungere: {{names}}. Finché non correggi il passo, l'automazione non seguirà un dispositivo sostituito o rimosso.",
         "reason": "{{name}} mantiene il codice che aveva, perché non si può generare codice nuovo: {{reason}}"
       }
     },
@@ -7248,7 +7248,8 @@
         "on": "è acceso",
         "off": "è spento",
         "only": "Solo mentre un dispositivo risulta"
-      }
+      },
+      "convertMessageRewritten": "{{name}} non segue più il template, e il suo codice viene riscritto."
     },
     "quickEdit": {
       "title": "Modifica rapida",
