@@ -45,6 +45,10 @@ styles:
 | A tooltip | `Tooltip` |
 | A screen header | `ScreenHeader` (`src/components/ScreenHeader.tsx`) |
 
+System widgets (planning#1667): a design whose source is `system` draws one of the hub's summaries (batteries, consumables,
+offline, attention, system, cluster, recordings, storage) through `SystemFaces` / `SystemWidgetView` on the phone and the watch.
+Its words come from `native.widget.system.*` and its states from the hub; without a credential it shows its signed-out face.
+
 The full list, with props, is the viewer repo's catalogue (`npm run ui:find`
 there).
 

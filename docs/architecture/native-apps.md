@@ -14,7 +14,7 @@ covers:
   - server/backend/src/api/static/asset-digests.ts
   - packages/system/src/builtins/apps-aggregator/app-asset-stamper.ts
   - scripts/check-viewer-kit-parity.ts
-last-verified: 2026-12-27
+last-verified: 2026-12-28
 ---
 
 # Native apps in the viewer shell
@@ -68,13 +68,14 @@ sequenceDiagram
   A-->>H: [{ id, label, icon, entry: { kind: 'rn-plugin', native, web, hostApi, version } }]
   H-->>V: apps the caller's role and features may open
   V->>V: entry.hostApi > HOST_API ? show "update the app", stop
-  V->>C: get(hub | addon | asset @ version)
-  alt cached and still evaluates
-    C-->>V: source
-  else miss, or the cached source no longer evaluates
-    V->>H: GET /api/addon-assets/addonId/asset?v=version (no-store, bearer token on native)
+  V->>C: is a copy of the app held?
+  alt held and it evaluates
+    C-->>V: the copy, opened at once
+    Note over V,C: a phone fetches a newer build beside it, for the next start
+  else nothing held, or no held copy works
+    V->>H: GET the asset (bearer token on native)
     H-->>V: the .js file
-    V->>C: set(key, source), evict older versions of the same asset
+    V->>C: store it under its build
   end
   V->>P: new Function('require','module','exports', source)(hostRequire, module, exports)
   P-->>V: module.exports = { default: Root, hostApi }
@@ -90,14 +91,14 @@ What each step guarantees:
   `readPluginVersion`). `entry.native` and `entry.web` are asset paths relative to the addon's
   package root, and the hub serves them at `/api/addon-assets/<addonId>/<path>`. The package
   must ship `dist/` (the `files` of `package.json`), because `dominevo deploy` ships what is built.
-- **The version is the cache key.** The viewer keys the cached source by
-  `<hubId>|<addonId>|<asset>@<version>` and never invalidates: a new version is a new key, and
-  the older versions of the same asset are deleted after the new one runs. A rebuild under an
-  unchanged package version must still change `version`; the examples hash both bundles into it.
-- **The download bypasses HTTP caching.** The URL carries `?v=<version>` and the request is
-  `no-store`, because the hub sends `.js` assets with a day of `max-age` and an old body must never
-  be stored under a new version. On native the request carries the session as a bearer token; on
-  web the browser's own credentials apply.
+- **A build is known by its bytes.** Where the hub gives a digest (below), that is the build, and `version`
+  is only what a person reads. On a hub that gives none the build is `version`, so a rebuild under an unchanged
+  package version must still change it; the examples hash both bundles into it. On a phone the copies
+  belong to `<hubId>|<addonId>|app:<appId>`, in a browser to `<hubId>|<addonId>|<asset>`.
+- **A phone opens the copy it holds, first.** See [What a phone keeps](#what-a-phone-keeps) for updates and failures.
+- **What was downloaded is confirmed.** A file has one address whatever its build, so before a background download is
+  stored its digest is compared, or the hub is asked again when it gives none. On native the request carries the session as
+  a bearer token; on web the browser's own credentials apply.
 - **Evaluation is `new Function`.** The bundle is plain source with no top-level `import`; every
   host module is `require('<id>')`, answered by the host's registry (below). The one dynamic
   evaluation in the viewer is this one: a plugin runs with the app's full privileges, so only
@@ -134,8 +135,33 @@ older than this.
 
 The digest is of the file, not of the gzip or brotli body it may travel in. A path the route does not
 serve answers 403 or 404 as without the parameter. Without the parameter nothing changed, and a hub
-that does not know it ignores it, so a client hashes what it received in any case. The viewer does not
-use `assets` or the parameter yet.
+that does not know it ignores it, so a client hashes what it received in any case.
+The viewer identifies a build by `assets`; a file with no digest in a list that has them is never taken for an update.
+
+### What a phone keeps
+
+`viewer/src/plugins/held-builds.ts` and `viewer/src/plugins/app-build-updater.ts` (planning#909). A browser follows the stable build
+and has none of this.
+
+- **One copy per run.** The copy opened first stays until the app is closed. A newer build is downloaded in the
+  background, one app at a time, and opens at the next start; the activity monitor shows it and offers the restart.
+- **At most three copies**: the last one that stayed up, the one that runs, the next one.
+- **A copy that fails steps aside.** One that does not evaluate is deleted. One that crashes before it ever stayed up is
+  marked failed, and another held copy opens. One that takes the whole app down is noticed at the next start
+  by a marker written before it was opened: the first time another copy opens for that run, the second it is marked failed for a while.
+- **A failed download waits** longer after each try, up to six hours, whatever brings the app to the foreground.
+- **A build this app cannot run is not downloaded**: a higher `hostApi`, or `nativeModules` the installed app lacks. The copy held stays.
+- **Beta** follows the shell's "Beta updates" switch. Both tracks of an app are one family, so equal bytes are one copy.
+  With the switch off, a beta copy opens only when there is no other. When the build of the followed track does not work here, the
+  other one is kept up to date meanwhile.
+
+### Where a person was
+
+An app that keeps its page in its own state (the open rule, the room) names it with the kit's `useKitPlace` (host API 35,
+planning#1685), and the shell brings it back at the next opening, also after a restart. An app with a
+`NavigationContainer` needs nothing: the shell remembers its screens. A link wins over both, and a place that takes the app
+down is forgotten. A choice that must survive a link, such as which controller, belongs in
+`useKitStorage`. The rules are in `viewer/docs/plugin-host-api.md`.
 
 ### Optional fields of an entry: `beta`, `nativeModules`, `signature`
 
@@ -155,7 +181,7 @@ also carry:
 - They are fields of `rn-plugin` and not a new entry `kind`, because a viewer drops an entry whose kind
   it does not know.
 
-**Nothing builds or checks `beta` and `signature` yet.** The hub passes the three fields
+**Nothing builds `beta` or checks `signature` yet.** The hub passes the three fields
 through as the addon wrote them, without checking even their shape: a client treats `beta` and
 `signature` as unchecked input. The build tool writes none of them, the publish makes no beta, and
 neither the hub nor the viewer verifies a signature. A `signature` in the list proves nothing today.
@@ -174,7 +200,7 @@ does not reopen it.
 | a missing module | the bundle `require`s an id outside the registry: `module <id> is not provided by this app (host API 4)` | the same `eval-error` screen (the require runs during evaluation) | the `error` field above names the id |
 | a lazy module missing from the binary | the bundle `require`s `@react-native-async-storage/async-storage`, `expo-screen-orientation` or `react-native-volume-manager` and this build of the app lacks the native code: `module <id> is not available in this build of the app (host API 4)` | the same screen, for this app only; every other plugin keeps working | the viewer logs `host module <id> could not be loaded` with the native error on every `require` of it (only a successful load is cached) |
 | a render crash | the root, or a screen below it, throws while rendering | the same screen, from the shell's error boundary; the app is filed as failed | log `<appId> crashed while rendering` |
-| a stale cache | the cached source no longer evaluates (a host that dropped a module) | invisible: the entry is dropped and fetched again once | log `cached bundle no longer evaluates; fetching it again` |
+| a stale copy | the held source no longer evaluates (a host that dropped a module) | invisible: the copy is dropped, and another one held or a fresh download opens | log `a copy on the phone no longer evaluates; trying another` (in a browser `cached bundle no longer evaluates; fetching it again`) |
 | no address yet | the viewer has no hub address or hub id | "could not open", Retry | connection state |
 
 A bundle that evaluates on a binary is not proof it evaluates on every binary: the three lazy
