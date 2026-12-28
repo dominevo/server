@@ -87,7 +87,8 @@ function staysListed(read: AiAssistPolicyView, model: AiModelRef): boolean {
   return (
     blockedBy !== 'profile-missing' &&
     blockedBy !== 'cloud-not-allowed' &&
-    blockedBy !== 'quota-not-declared'
+    blockedBy !== 'quota-not-declared' &&
+    blockedBy !== 'ability-off'
   )
 }
 

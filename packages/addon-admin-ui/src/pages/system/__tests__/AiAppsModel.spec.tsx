@@ -644,6 +644,21 @@ describe('nextAppsPolicy', () => {
     expect(appsModelLine(view('p-cloud', NO_QUOTA), {}).key).toBe('ai.appsQuotaNotDeclared')
   })
 
+  it('leaves out a model further down that no longer has the ability, which the hub would refuse', () => {
+    const NO_CHAT: Told = { ...LOCAL, blockedBy: 'ability-off' }
+    const read = view(
+      'p-local',
+      LOCAL,
+      false,
+      [told('p-off', NO_CHAT), told('p-kept', LOCAL), told('p-new', LOCAL)],
+      ['p-off', 'p-kept'],
+    )
+    expect(nextAppsPolicy(read, { model: 'ai:p-new' })?.automatic.chat).toEqual([
+      'ai:p-new',
+      'ai:p-kept',
+    ])
+  })
+
   it('switched off, the model leaves the list', () => {
     expect(nextAppsPolicy(served, { allowOnline: false })).toEqual(written(served, []))
   })
