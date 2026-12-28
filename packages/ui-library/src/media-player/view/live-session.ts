@@ -320,6 +320,8 @@ export class LiveSession {
     const isStale = isStaleAnswer('not-found', this.now() - connection.since)
     if (!this.askedAgain && isStale && !this.isTaken(connection)) {
       this.askedAgain = true
+      // The picture is gone already, and the answer may take long.
+      this.input.events.state({ state: 'connecting', waitingFor: null })
       return this.attachUnlessAway()
     }
     this.ends('not-found', false)
@@ -760,6 +762,8 @@ export class LiveSession {
     if (main !== null) this.profile = main.profile
     // The stream that failed had taken the screen already.
     if (main === null || sink?.activeFeed !== main.feed.id) return this.failed(failure)
+    // They have a picture. What asks for the quality from now on is the view, not the person.
+    this.wake.lapse()
     if (!mayAsk) return
     const againInMs = this.qualityPace.next(failure.leastMs)
     this.input.events.trouble({ reason, detail, failures: 1, againInMs })

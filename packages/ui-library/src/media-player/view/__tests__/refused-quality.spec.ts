@@ -59,14 +59,37 @@ beforeEach(() => void (at = 120))
 const pausesOf = ({ asked }: Hub): readonly number[] =>
   asked.slice(1).map((time, index) => Math.round((time - (asked[index] ?? 0)) / 1_000))
 
+const intents = ({ view }: Hub): readonly unknown[] =>
+  view.opens().map(({ start }) => 'intent' in start && start.intent)
+
+it.each([
+  'source-unavailable',
+  'busy',
+  'producer-failed',
+  'codec-unsupported',
+  'battery-asleep',
+] as const)('with "%s" while a picture shows: no later break wakes the camera', async (reason) => {
+  const hub = await playsLow(reason)
+  hub.view.session.setQuality('high')
+  await plays(hub, 5_000)
+  const before = hub.view.opens().length
+  expect(intents(hub)[1]).toBe('play')
+  // Within the time of the person's act: the refusal alone ends it.
+  hub.view.hub.last().drop(1006)
+  await flush(5_000)
+  expect(hub.view.opens().length).toBeGreaterThan(before)
+  expect(new Set(intents(hub).slice(before))).toEqual(new Set(['glance']))
+})
+
 it('is asked for ever more slowly, however well the old picture plays', async () => {
   const hub = await playsLow('source-unavailable')
   hub.view.session.setQuality('high')
   await plays(hub, 100_000)
   expect(pausesOf(hub)).toEqual([0, 1, 2, 4, 8, 16, 30, 30])
-  // What the person chose is still to come, and with it the one time their camera may be woken.
-  const intents = hub.view.opens().map(({ start }) => 'intent' in start && start.intent)
-  expect(new Set(intents)).toEqual(new Set(['play']))
+  // The person's choice may wake the camera once; what the view asks for after it was refused may not.
+  const [, choice, ...after] = intents(hub)
+  expect(choice).toBe('play')
+  expect(new Set(after)).toEqual(new Set(['glance']))
   expect(hub.view.openStreams()).toEqual([1])
   expect(hub.view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
 })

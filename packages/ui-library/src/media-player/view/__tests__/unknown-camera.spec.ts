@@ -69,6 +69,37 @@ it('goes at once, is asked for slowly on new connections, and its picture comes 
   expect(view.events.handOver).not.toHaveBeenCalled()
 })
 
+it('is said at once on an old connection, not when the new one has answered', async () => {
+  let isKnown = true
+  let isUp = true
+  const view = rig({
+    answers: () => isUp,
+    onOpen: (open, socket) => {
+      const { stream } = open
+      if (isKnown) {
+        accepts(open, socket)
+        return delivers(socket, stream)
+      }
+      // The next connection gets no answer.
+      isUp = false
+      socket.say({ t: 'refused', stream, command: 'open', reason: 'not-found', fallback: false })
+    },
+  })
+  view.session.start()
+  await view.drawn()
+  expect(lastState(view)).toEqual({ state: 'playing' })
+  for (let at = 120; at < 40_120; at += 100) {
+    view.hub.last().picture(1, at)
+    await flush(100)
+    view.screen.draw()
+  }
+  isKnown = false
+  view.session.setQuality('high')
+  await flush()
+  expect(view.events.denied).toHaveBeenCalledTimes(1)
+  expect(lastState(view)).toEqual({ state: 'connecting', waitingFor: null })
+})
+
 /** Another view plays on a connection whose hub does not know our camera. */
 async function besideAnother(): Promise<Hub & { readonly feed: (ms: number) => Promise<void> }> {
   const hub = hubOf(7)

@@ -31,4 +31,5 @@ export {
   type SystemLimit,
   type Trouble,
   type TryingAgain,
+  WAKE_MAX_MS,
 } from './view'

@@ -5,6 +5,7 @@
 import type { MediaRefusalWord } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
+import { WAKE_MAX_MS } from '../wake-pass'
 import { accepts, delivers, flush, type Open, type Rig, rig, type RigOptions } from './view-rig'
 
 const FAR = 400
@@ -181,7 +182,57 @@ describe('is woken for a person', () => {
   })
 })
 
+/** Every connection breaks as soon as the view asked for its stream: the hub never says a word. */
+function breaksAtOnce(): { readonly view: Rig; readonly askedAt: number[] } {
+  const askedAt: number[] = []
+  const view = rig({
+    onOpen: (open, socket) => {
+      if (intentOf(open) === 'play') askedAt.push(Date.now())
+      setTimeout(() => socket.drop(1006), 0)
+    },
+  })
+  return { view, askedAt }
+}
+
 describe('is not woken', () => {
+  it('any more a fixed time after the act, when the line breaks before the hub says a word', async () => {
+    const { view, askedAt } = breaksAtOnce()
+    const from = Date.now()
+    view.session.start()
+    await flush(TEN_MINUTES)
+    expect(askedAt.length).toBeGreaterThan(1)
+    expect(Math.max(...askedAt) - from).toBeLessThanOrEqual(WAKE_MAX_MS)
+    expect(intents(view).at(-1)).toBe('glance')
+    // Each new act starts it again, for as long.
+    for (const act of [
+      (): void => view.session.reconnect(),
+      (): void => view.session.setQuality('high'),
+    ]) {
+      askedAt.length = 0
+      const actedAt = Date.now()
+      act()
+      await flush(TEN_MINUTES)
+      expect(askedAt.length).toBeGreaterThan(0)
+      expect(Math.max(...askedAt) - actedAt).toBeLessThanOrEqual(WAKE_MAX_MS)
+    }
+  })
+
+  it('by an opening or a choice that waited for a hidden page longer than that', async () => {
+    const view = rig()
+    view.session.hidden()
+    view.session.start()
+    await flush(WAKE_MAX_MS + 1_000)
+    view.session.visible()
+    await view.drawn()
+    expect(intents(view)).toEqual(['glance'])
+    view.session.hidden()
+    view.session.setQuality('high')
+    await flush(WAKE_MAX_MS + 1_000)
+    view.session.visible()
+    await view.drawn()
+    expect(intents(view)).toEqual(['glance', 'glance'])
+  })
+
   it('by a connection that breaks under its picture', async () => {
     const view = await opened(batteryCamera(2_000))
     await flush(2_000)
