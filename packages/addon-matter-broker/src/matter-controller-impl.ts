@@ -155,7 +155,7 @@ export class MatterJsController implements MatterController {
   /** The order of the answer or push each attribute was last heard in, by report key. */
   readonly #heard: Map<string, HeardAttribute> = new Map()
   /** Attributes a node last answered with an error or no value, by report key: held, not confirmed. */
-  readonly #refused: Map<string, RefusedAttribute> = new Map()
+  readonly #refused: Map<string, MatterAttributePath> = new Map()
 
   constructor(options: MatterJsControllerOptions, logger: IScopedLogger) {
     this.#options = options
@@ -729,7 +729,9 @@ export class MatterJsController implements MatterController {
       onReport: (report, order) => {
         const key = reportKey(report)
         const { nodeId, endpointId, clusterId, attributeId } = report
-        if ((this.#heard.get(key)?.order ?? 0) > order) {
+        const heard = this.#heard.get(key)
+        if (heard !== undefined && heard.order > order) {
+          this.#heard.set(key, { ...heard, passedOver: report.value })
           this.#logger.debug('Matter value dropped: a newer one arrived after it was asked for', {
             tags: this.#nodeTags(nodeId),
             meta: { nodeId, endpointId, clusterId, attributeId },
@@ -746,7 +748,7 @@ export class MatterJsController implements MatterController {
         this.#emitHeld(nodeId)
       },
       onRefused: (path) => {
-        this.#refused.set(reportKey(path), { ...path, held: this.#heldValue(path) })
+        this.#refused.set(reportKey(path), path)
         this.#logger.debug('Matter attribute answered without a value: the held one stands', {
           tags: this.#nodeTags(path.nodeId),
           meta: { ...path },
@@ -758,19 +760,6 @@ export class MatterJsController implements MatterController {
   #nodeTags(nodeId: string): { brokerId: string; deviceId?: number } {
     const deviceId = this.#options.resolveDeviceId?.(nodeId) ?? null
     return { brokerId: this.#options.brokerId, ...(deviceId === null ? {} : { deviceId }) }
-  }
-
-  /** What matter.js holds of one attribute now; `undefined` when it holds nothing. */
-  #heldValue(path: MatterAttributePath): unknown {
-    const server = this.#server
-    const view = this.#viewPeer(server === null ? null : this.#rawPeer(server, path.nodeId))
-    if (view === null) return undefined
-    const held = readNodeEndpoints(view.rootEndpoint)
-      .find((ep) => ep.number === path.endpointId)
-      ?.attributes.find(
-        (attr) => attr.clusterId === path.clusterId && attr.attributeId === path.attributeId,
-      )
-    return toTransportSafe(held?.value)
   }
 
   /** Emit what matter.js holds of every peer, where it differs from what was emitted. */
@@ -786,7 +775,8 @@ export class MatterJsController implements MatterController {
    * the node: the answer leaves out what matter.js already stored, also from an answer that broke
    * off before anything of it was delivered here. Two kinds of value stay out: one heard in that
    * answer or after it was asked for (a slow answer stores its older value over a push), and one
-   * the node refused to give, until matter.js holds another than at the refusal.
+   * the node refused to give, unless matter.js holds another than was last told. Every value the
+   * answer vouches for takes its order, told or not: an older answer that ends later is older.
    */
   #emitHeld(nodeId: string): void {
     const server = this.#server
@@ -806,14 +796,17 @@ export class MatterJsController implements MatterController {
           origin,
         }
         const key = reportKey(report)
-        const last = this.#lastReports.get(key)
-        const told = last !== undefined && (last.origin !== 'cache' || origin === 'cache')
-        if (told && isDeepStrictEqual(last.value, report.value)) continue
         const heard = this.#heard.get(key)
         if (heard !== undefined && heard.order >= (answered ?? 0)) continue
-        const refused = this.#refused.get(key)
-        if (refused !== undefined && isDeepStrictEqual(refused.held, report.value)) continue
+        const last = this.#lastReports.get(key)
+        const same = last !== undefined && isDeepStrictEqual(last.value, report.value)
+        // A value passed over as older may still be the stored one: no news either.
+        const passedOver =
+          heard?.passedOver !== undefined && isDeepStrictEqual(heard.passedOver, report.value)
+        if (this.#refused.has(key) && (same || passedOver)) continue
         this.#refused.delete(key)
+        if (answered !== undefined) this.#heard.set(key, { nodeId, order: answered })
+        if (same && (last.origin !== 'cache' || origin === 'cache')) continue
         this.#emitIfChanged(report)
       }
     }
@@ -857,11 +850,8 @@ function isIterable(value: unknown): value is Iterable<unknown> {
 interface HeardAttribute {
   readonly nodeId: string
   readonly order: number
-}
-
-/** `held`: the value matter.js had at the refusal. Another one later came from the node. */
-interface RefusedAttribute extends MatterAttributePath {
-  readonly held: unknown
+  /** An older value an answer brought afterwards: not told, but matter.js may have stored it. */
+  readonly passedOver?: unknown
 }
 
 /** `node:endpoint:cluster:attribute`. */

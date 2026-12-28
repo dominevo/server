@@ -63,14 +63,19 @@ function createSilentLogger(): IScopedLogger {
   return logger
 }
 
+export type AnswerBreak = 'after-cluster' | 'after-refusal'
+
 export interface ScriptedNode<V extends number | boolean> {
   readonly peer: Record<string, unknown>
   holds: V
   readonly push: (value: V) => Promise<void>
   readonly lose: () => void
   readonly established: () => number
-  /** The next answer stops here, with the lock's cluster already stored by the library. */
-  breaks: 'after-cluster' | 'after-refusal' | null
+  /**
+   * Where the next answers stop, one each: with the cluster already stored by the library, or with
+   * the attribute refused. The answers after them complete.
+   */
+  breaks: readonly AnswerBreak[]
   /**
    * The next answer gives its value, then waits for this before it ends; the library stores the
    * cluster at that end, over whatever a push stored meanwhile. Taken (`null`) once it waits.
@@ -105,9 +110,9 @@ export function scriptedNode<V extends number | boolean = number>(
       store = value
       return
     }
-    const broken = node.breaks
-    node.breaks = null
-    if (broken === null) return yield* answer()
+    const [broken, ...rest] = node.breaks
+    node.breaks = rest
+    if (broken === undefined) return yield* answer()
     if (broken === 'after-refusal') {
       yield [
         {
@@ -137,7 +142,7 @@ export function scriptedNode<V extends number | boolean = number>(
   }
   const node: ScriptedNode<V> = {
     holds: start,
-    breaks: null,
+    breaks: [],
     stalls: null,
     peer: {
       ...endpoint,

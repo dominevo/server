@@ -535,7 +535,7 @@ describe('a lock on its controller, over restarts and lost links', () => {
         : {}),
     })
     const node = scriptedNode<number>(input.holds, input.kept)
-    node.breaks = input.breaks ?? null
+    node.breaks = input.breaks === undefined ? [] : [input.breaks]
     const controller = controllerOf(node.peer)
     controller.subscribe((r) => matterNodes.recordAttribute('b1', r))
     await controller.start()
@@ -609,7 +609,7 @@ describe('a lock on its controller, over restarts and lost links', () => {
     await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
     vi.setSystemTime(LATER)
     node.holds = 2
-    node.breaks = 'after-cluster'
+    node.breaks = ['after-cluster']
     await reconnect()
     await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
     await controller.stop()
@@ -620,7 +620,7 @@ describe('a lock on its controller, over restarts and lost links', () => {
     await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
     vi.setSystemTime(LATER)
     node.holds = 2
-    node.breaks = 'after-cluster'
+    node.breaks = ['after-cluster']
     await expect(controller.reinterviewNode('1')).rejects.toThrow('broke off')
     await controller.reinterviewNode('1')
     await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
@@ -648,9 +648,72 @@ describe('a lock on its controller, over restarts and lost links', () => {
     })
     vi.setSystemTime(LATER)
     node.holds = 2
-    node.breaks = 'after-cluster'
+    node.breaks = ['after-cluster']
     await reconnect()
     await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
+    await controller.stop()
+  })
+
+  it('a value stored by a broken answer is told, though the answer after that one refused it', async () => {
+    const { node, controller, at, reconnect } = await running({ holds: 1, restored: 'locked' })
+    await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
+    vi.setSystemTime(LATER)
+    node.holds = 2
+    node.breaks = ['after-cluster', 'after-refusal']
+    await reconnect()
+    await vi.waitFor(async () => expect(sinceLater(await at())).toEqual(['unlocked', LATER]))
+    await controller.stop()
+  })
+
+  /** A refresh read that took the value of now and ends only when told to. */
+  const slowRead = async ({
+    node,
+    controller,
+  }: Pick<Awaited<ReturnType<typeof running>>, 'node' | 'controller'>) => {
+    let end = (): void => undefined
+    node.stalls = new Promise((resolve) => {
+      end = () => resolve()
+    })
+    const done = controller.reinterviewNode('1')
+    await vi.waitFor(() => expect(node.stalls).toBeNull())
+    return async (): Promise<void> => {
+      end()
+      await done
+    }
+  }
+
+  it.each([
+    ['it opened meanwhile', 1, 2, 'unlocked', LATER],
+    ['it opened and was locked again meanwhile', 2, 1, 'locked', HOURS_AGO],
+  ] as const)('a slow read ends after a newer answer that left the value out: %s', async (_name, then, now, state, stamp) => {
+    const run = await running({ holds: 1, restored: 'locked' })
+    const { node, controller, at, reconnect } = run
+    await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
+    vi.setSystemTime(LATER)
+    node.holds = then
+    const end = await slowRead(run)
+    node.holds = now
+    // The answer that carried the value breaks, the one after it leaves it out as stored.
+    node.breaks = ['after-cluster']
+    await reconnect()
+    await vi.waitFor(async () => expect(sinceLater(await at())).toEqual([state, stamp]))
+    await end()
+    expect(sinceLater(await at())).toEqual([state, stamp])
+    await controller.stop()
+  })
+
+  it('an older value a slow read left in the store is not told when the node then refuses it', async () => {
+    const run = await running({ holds: 1, restored: 'locked' })
+    const { node, controller, at, reconnect } = run
+    await vi.waitFor(async () => expect(await at()).toEqual(['locked', HOURS_AGO]))
+    vi.setSystemTime(LATER)
+    const end = await slowRead(run)
+    await node.push(2)
+    await end()
+    node.breaks = ['after-refusal']
+    node.holds = 1
+    await reconnect()
+    expect(sinceLater(await at())).toEqual(['unlocked', LATER])
     await controller.stop()
   })
 

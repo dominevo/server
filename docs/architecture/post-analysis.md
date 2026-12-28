@@ -2088,7 +2088,7 @@ subscription, a new one after a lost link, a refresh read) the provider takes th
 current matter.js state as the node's: an answer leaves out every cluster whose
 data version did not change, also one that matter.js stored from an earlier
 answer that broke off. An attribute the node answered with an error keeps its
-value and is not confirmed, until matter.js holds another value for it. Answers
+value and is not confirmed, until matter.js holds another one than was last told. Answers
 and pushes are ordered by when they were asked for or arrived: a slow answer
 never replaces a value pushed after its question.
 
