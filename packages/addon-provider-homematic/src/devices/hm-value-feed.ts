@@ -89,7 +89,7 @@ export class HmValueFeed {
       handle(event, 'live')
     })
     // The library seeds current values at startup SILENTLY (no `valueChanged`),
-    // then publishes `ready`; it re-seeds on reconnect (`connection`). An entity
+    // then publishes `ready`; after a reconnect it fires `connection`. An entity
     // that only listens to `valueChanged` would otherwise show nothing until a
     // value actually CHANGES (e.g. until the operator actuates the cover). So we
     // replay the current cached values through the same handler on `ready` /
@@ -252,9 +252,9 @@ export class HmValueFeed {
    * entity's channel as a synthetic change — reusing the owner's decoders so the
    * slice reflects reality without waiting for a live change.
    *
-   * A replay is a KNOWN value with an UNKNOWN change time, so it reaches the
-   * handler as `origin: 'seed'` and the decoders never stamp it as a change
-   * that happened now (`hm-change-stamp.ts`). `ts` stays the read time: it is
+   * A replay says what a value is, not when it changed, so it reaches the
+   * handler as `origin: 'seed'` and its change time is decided against the last
+   * known value (`hm-change-stamp.ts`). `ts` stays the read time: it is
    * the truth for a measurement's `lastFetchedAt`.
    *
    * Channel-less entities (event-emitter, update) are skipped: an event-emitter

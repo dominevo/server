@@ -13,39 +13,36 @@ import { levelChangeStamp, UNKNOWN_CHANGE_TIME } from '@dominevo/types'
  *  - `0` — a PLACEHOLDER. Nobody has read the device; the value beside it is a
  *    constructor's guess (`COLD_LOCK`'s `unlocked`, `COLD_COVER`'s `closed`).
  *    The gate drops it (`cold-slice`), the alarm reads it as `unknown`.
- *  - `> 0` but older than the gate's first-sighting floor,
- *    `max(startedAt, now - freshness)` — a KNOWN value whose change time is
- *    old or unknown. The alarm reads it as a real open/secure reading (an arm
- *    check blocks on a lock that is really unlocked); the gate's first
- *    sighting seeds it as a baseline instead of emitting it.
+ *  - `1` ({@link HM_SEEDED_CHANGED_AT}) — a KNOWN value nobody can date. The
+ *    alarm reads it as a real open/secure reading (an arm check blocks on a lock
+ *    that is really unlocked); the gate's first sighting seeds it as a baseline
+ *    instead of emitting it. A restored time is as silent there.
  *  - recent — a change that happened at that instant. A first sighting of an
  *    active value carrying it is an EVENT, and while the panel is armed an
  *    event on an opening can fire the siren.
  *
- * ## Why a seeded value is stamped {@link HM_SEEDED_CHANGED_AT}
+ * ## A value replayed by the feed (`seed`)
  *
- * After a respawn (or a CCU reconnect) the child replays the library's cached
- * values — read by `getParamset(…, 'VALUES')` — through the same decoders. That
- * read says WHAT the value is, never WHEN it last changed: XML-RPC's
- * `getParamset` / `getValue` carry no timestamp, and the library's own
- * `receivedAt` (its `ValueChangedEvent.ts`, `HmDataPoint.lastUpdatedAt`) is the
- * moment IT read the value. Stamping that `now` turned a lock unlocked for
- * hours into an unlock that "just happened", which cleared the gate's
- * first-sighting floor and could fire an armed rule.
+ * After a respawn the library reads every value again and the feed replays it
+ * through the same decoders. That read says WHAT the value is, never WHEN it
+ * changed: XML-RPC's `getParamset` / `getValue` carry no timestamp, the library's
+ * own `receivedAt` is the moment IT read the value, and the CCU's ReGa
+ * `Timestamp()` is the last update, not the last change. So the value is compared
+ * with the last one known, the slice a restart restored included
+ * (`levelChangeStamp`):
  *
- * `1` (epoch + 1 ms) is the least lying number available: it is not `0`, so
- * the value is a reading; it is below every freshness floor, so it is never a
- * fresh change; and nobody can mistake 1970 for a measured instant. The
- * alternatives were rejected: the provider's start time minus the freshness
- * window is a fabricated instant a UI would show as "5 minutes ago", and the
- * library's receipt time is the lie being removed. (The CCU's ReGa layer keeps
- * a per-datapoint `Timestamp()`, but it is the LAST UPDATE — HmIP devices
- * re-send their status cyclically — not the last change, and the library does
- * not expose it.)
+ *  - equal: the slice's time stays. A lock unlocked for hours is not an unlock
+ *    that just happened, and a real time is not lost;
+ *  - different: it changed while nobody listened, and that is a change NOW, once.
+ *    An opening during a restart reaches the gate and the alarm;
+ *  - nothing known before it: `1`.
  *
- * A seed that CONFIRMS what the slice already holds keeps the slice's real
- * stamp: the replay changed nothing, and moving a real `lastChangedAt` back
- * to 1970 would lose a fact.
+ * The values are fresh when the feed attaches: the library keeps none on disk and
+ * publishes a device only after reading it. On `connection` they are the last ones
+ * its data points hold: after a lost link the library reads the values again into
+ * its own cache and does not update the data points, so that replay confirms what
+ * the slice holds. A change made while the link was down is heard only when the
+ * CCU sends the value again, and is then a live one.
  *
  * Measurement stamps (`lastFetchedAt`) are NOT change stamps and keep `now` —
  * the value WAS fetched then.
@@ -58,25 +55,24 @@ export const HM_SEEDED_CHANGED_AT = UNKNOWN_CHANGE_TIME
 export type HmValueOrigin = 'live' | 'seed'
 
 /**
- * The change stamp for one decoded update.
- *
- * `live` ⇒ `now`. `seed` ⇒ the previous stamp when the level did not move and
- * that stamp is a real one, otherwise {@link HM_SEEDED_CHANGED_AT} — never `0`
- * (the value is known) and never `now` (its change time is not).
+ * The change stamp for one decoded update: the time of the last known level when the level did not
+ * move (also for a live value, the first one after a read that failed), the event's time for a live
+ * change, `now` for one found by a replay, and {@link HM_SEEDED_CHANGED_AT} for a replayed value
+ * with nothing known before it. `previousRead` is for motion, whose stamp is its last rise and not
+ * a sign that the level was read.
  */
 export function changeStamp(
   origin: HmValueOrigin,
   now: number,
   previousChangedAt: number | null,
   levelUnchanged: boolean,
+  previousRead?: boolean,
 ): number {
-  if (origin === 'live') return now
   return levelChangeStamp({
     sameLevel: levelUnchanged,
     priorChangedAt: previousChangedAt,
-    // A replayed level that differs has an unknown time here.
-    priorRead: false,
-    changedAt: null,
+    ...(previousRead !== undefined ? { priorRead: previousRead } : {}),
+    changedAt: origin === 'live' ? now : null,
     now,
   }).at
 }
@@ -87,8 +83,9 @@ export interface HmChangeStamped {
 }
 
 /**
- * Re-stamp a decoder's result for its origin. Decoders stay pure and stamp
- * `now`; a seeded result is corrected here, so the rule lives in one place.
+ * Re-stamp a cover's decoded result for its origin. Decoders stay pure and stamp `now`; a
+ * replayed result is corrected here. A live report always re-stamps a cover: its position moves
+ * while its state word stays.
  */
 export function stampForOrigin<T extends HmChangeStamped>(
   origin: HmValueOrigin,

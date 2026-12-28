@@ -434,7 +434,11 @@ export class HmActuatorBehavior {
       }
       return
     }
-    const stamped = stampForOrigin(origin, prev, next, next.state === prev.state)
+    const unchanged = next.state === prev.state
+    const stamped = {
+      ...next,
+      lastChangedAt: changeStamp(origin, now, prev.lastChangedAt, unchanged),
+    }
     const lastOperation = this.nextLockOperation(origin, prev, stamped)
     state.setCapState('lock-control', {
       ...stamped,

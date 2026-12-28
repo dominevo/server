@@ -1,12 +1,11 @@
 /**
- * A replayed CCU value is a KNOWN value with an UNKNOWN change time.
+ * What change time a replayed CCU value gets.
  *
- * After a respawn the child replays the library's cached values
- * (`seedCurrentValues`). They were stamped `Date.now()`, so a lock unlocked
- * for hours read as an unlock that had just happened — fresh enough to clear
- * post-analysis's first-sighting floor and fire an armed alarm rule. The
- * convention (`hm-change-stamp.ts`): 0 = placeholder, `HM_SEEDED_CHANGED_AT`
- * = known value, old/unknown change time, a recent stamp = a real change.
+ * After a respawn the child replays the values the library has just read. Equal
+ * to the last known one (the restored slice included) keeps its time: a lock
+ * unlocked for hours is not an unlock that just happened. Different from it is a
+ * change, now: an opening during the restart must reach the alarm. With nothing
+ * known before it the time is unknown (`HM_SEEDED_CHANGED_AT`).
  */
 
 import {
@@ -272,15 +271,21 @@ describe('changeStamp', () => {
     expect(changeStamp('live', LIVE_TS, 0, false)).toBe(LIVE_TS)
   })
 
-  it('a seed is never `now` and never the placeholder 0', () => {
+  it('a seed with nothing known before it has an unknown time, never the placeholder 0', () => {
     expect(changeStamp('seed', LIVE_TS, 0, true)).toBe(HM_SEEDED_CHANGED_AT)
     expect(changeStamp('seed', LIVE_TS, 0, false)).toBe(HM_SEEDED_CHANGED_AT)
     expect(changeStamp('seed', LIVE_TS, null, false)).toBe(HM_SEEDED_CHANGED_AT)
   })
 
-  it('a seed that confirms a real reading keeps its real stamp; one that moves it does not', () => {
+  it('a seed that confirms a real reading keeps its stamp; one that differs changed now', () => {
     expect(changeStamp('seed', LIVE_TS, 1_000, true)).toBe(1_000)
-    expect(changeStamp('seed', LIVE_TS, 1_000, false)).toBe(HM_SEEDED_CHANGED_AT)
+    expect(changeStamp('seed', LIVE_TS, 1_000, false)).toBe(LIVE_TS)
+    expect(changeStamp('seed', LIVE_TS, HM_SEEDED_CHANGED_AT, false)).toBe(LIVE_TS)
+  })
+
+  it('a live value equal to the known one is no change: the first event after a failed seed', () => {
+    expect(changeStamp('live', LIVE_TS, 1_000, true)).toBe(1_000)
+    expect(changeStamp('live', LIVE_TS, 0, true)).toBe(LIVE_TS)
   })
 })
 
@@ -326,7 +331,7 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
     })
   })
 
-  it('a reconnect replay that finds the state moved stamps it known-but-old, not now', () => {
+  it('a reconnect replay that finds the state moved is a change, now', () => {
     const f = makeFacade('LOCKED')
     homematicFacades.set(INTEGRATION_ID, f.facade)
     const h = makeCtx()
@@ -334,12 +339,11 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
     f.emitLive('LOCKED', LIVE_TS)
 
     f.setCached('UNLOCKED')
+    const before = Date.now()
     f.reconnect()
 
-    expect(h.lock()).toEqual({
-      state: 'unlocked',
-      lastChangedAt: HM_SEEDED_CHANGED_AT,
-    })
+    expect(h.lock()).toMatchObject({ state: 'unlocked' })
+    expect(h.lock()?.lastChangedAt).toBeGreaterThanOrEqual(before)
   })
 
   it('an UNKNOWN LOCK_STATE publishes nothing (the slice stays a placeholder), and says so', () => {
@@ -357,7 +361,7 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
   })
 
   it('an UNKNOWN LOCK_STATE over a real reading keeps state AND stamp', () => {
-    const f = makeFacade('LOCKED')
+    const f = makeFacade('UNLOCKED')
     homematicFacades.set(INTEGRATION_ID, f.facade)
     const h = makeCtx()
     new HmActuatorDevice(h.ctx)
@@ -365,7 +369,7 @@ describe('HmActuatorDevice lock — seeded values are known, never fresh', () =>
 
     f.emitLive('UNKNOWN', LIVE_TS + 60_000)
 
-    expect(h.lock()).toEqual({ state: 'locked', lastChangedAt: LIVE_TS })
+    expect(h.lock()).toMatchObject({ state: 'locked', lastChangedAt: LIVE_TS })
   })
 })
 
@@ -491,6 +495,112 @@ describe('seed replay reaches every child handler — known value, unknown chang
     build(h.ctx)
 
     expect(h.getCap(capName)).toEqual(expected)
+  })
+})
+
+describe('a value replayed over a restored slice', () => {
+  const HOURS_AGO = LIVE_TS - 3_600_000
+  const at = (kind: string): Record<string, unknown> => ({
+    address: ADDRESS,
+    integrationId: INTEGRATION_ID,
+    channel: CHANNEL,
+    kind,
+  })
+  const actuator = (ctx: DeviceContext): void => void new HmActuatorDevice(ctx)
+  const bool = (channelType: string, parameter: string): Omit<SeedDatapointSpec, 'value'> => ({
+    channelType,
+    parameter,
+    dpType: 'BOOL',
+  })
+  const cases = [
+    {
+      cap: 'lock-control',
+      type: DeviceType.Lock,
+      config: at('lock'),
+      build: actuator,
+      datapoint: { ...bool('DOOR_LOCK_STATE_TRANSMITTER', 'LOCK_STATE'), dpType: 'ENUM' },
+      values: ['LOCKED', 'UNLOCKED'],
+      levels: [{ state: 'locked' }, { state: 'unlocked' }],
+      stamp: 'lastChangedAt',
+    },
+    {
+      cap: 'cover',
+      type: DeviceType.Cover,
+      config: at('cover'),
+      build: actuator,
+      datapoint: { ...bool('SHUTTER_VIRTUAL_RECEIVER', 'LEVEL'), dpType: 'FLOAT' },
+      values: [0, 1],
+      levels: [
+        { state: 'closed', position: 0, tiltPosition: null },
+        { state: 'open', position: 100, tiltPosition: null },
+      ],
+      stamp: 'lastChangedAt',
+    },
+    {
+      cap: 'switch',
+      type: DeviceType.Switch,
+      config: at('switch'),
+      build: actuator,
+      datapoint: bool('SWITCH_CHANNEL', 'STATE'),
+      values: [false, true],
+      levels: [{ on: false }, { on: true }],
+      stamp: 'lastChangedAt',
+    },
+    {
+      cap: 'binary',
+      type: DeviceType.Sensor,
+      config: { ...at(''), kind: undefined, capabilities: ['binary'], sourceParams: ['LOWBAT'] },
+      build: (ctx: DeviceContext): void => void new HmDiagnosticDevice(ctx),
+      datapoint: bool('MAINTENANCE', 'LOWBAT'),
+      values: [false, true],
+      levels: [{ on: false }, { on: true }],
+      stamp: 'lastChangedAt',
+    },
+    {
+      cap: 'motion',
+      type: DeviceType.Sensor,
+      config: { ...at(''), kind: undefined, capabilities: ['motion'] },
+      build: (ctx: DeviceContext): void => void new HmSensorDevice(ctx),
+      datapoint: bool('MOTION_DETECTION_TRANSMITTER', 'MOTION'),
+      values: [false, true],
+      levels: [
+        { detected: false, autoClearAfterMs: null },
+        { detected: true, autoClearAfterMs: null },
+      ],
+      stamp: 'lastDetectedAt',
+    },
+  ]
+
+  function replayed(c: (typeof cases)[number], from: 0 | 1, stampedAt: number | null): unknown {
+    homematicFacades.set(
+      INTEGRATION_ID,
+      makeSeedFacade({ ...c.datapoint, value: c.values[1] ?? null }),
+    )
+    const h = makeCtx({
+      type: c.type,
+      persistedConfig: c.config,
+      initialRuntimeState: { [c.cap]: { ...c.levels[from], [c.stamp]: stampedAt } },
+    })
+    c.build(h.ctx)
+    const slice = h.getCap(c.cap)
+    expect(slice).toMatchObject(c.levels[1] ?? {})
+    return slice?.[c.stamp]
+  }
+
+  it.each(cases)('$cap: the same level keeps its time', (c) => {
+    expect(replayed(c, 1, HOURS_AGO)).toBe(HOURS_AGO)
+  })
+
+  it.each(cases)('$cap: another level, changed while nobody listened, is a change now', (c) => {
+    const before = Date.now()
+    expect(replayed(c, 0, HOURS_AGO)).toBeGreaterThanOrEqual(before)
+  })
+
+  it('motion restored at rest and never detected: a detection found by the replay is now', () => {
+    const before = Date.now()
+    const motion = cases.find((c) => c.cap === 'motion')
+    if (motion === undefined) throw new Error('no motion case')
+    expect(replayed(motion, 0, null)).toBeGreaterThanOrEqual(before)
   })
 })
 

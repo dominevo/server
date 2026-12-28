@@ -2088,6 +2088,10 @@ data version did not change, also one that matter.js stored from an earlier
 answer that broke off. An attribute the node answered with an error keeps its
 value and is not confirmed by it.
 
+The Homematic library reads every value at its start, so a change made during a
+restart is found. After a link lost and back it does not update its data points:
+a change made in between is heard only when the CCU sends the value again.
+
 `services/sensor-transition-gate.ts` is the gate, and it calls
 `evaluateSensorEdge` — **the** edge predicate, already used by the recorder's
 sensor trigger (`addon-pipeline` `recorder/sensor-trigger.ts`) and by the

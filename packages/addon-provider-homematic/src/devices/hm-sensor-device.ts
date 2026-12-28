@@ -149,14 +149,14 @@ export class HmSensorDevice extends HmChildDevice<typeof hmSensorSchema> {
     const { parameter, value } = event
     if (this.readsMaintenanceBattery) decodeBatteryPush(this.runtimeState, parameter, value, now)
     if (this.caps.has('motion') && parameter === 'MOTION' && typeof value === 'boolean') {
-      const prev = this.runtimeState.getCapState<MotionStatus>('motion') ?? COLD_MOTION
+      const known = this.runtimeState.getCapState<MotionStatus>('motion')
+      const prev = known ?? COLD_MOTION
       // `lastDetectedAt` is motion's CHANGE stamp: a replayed `true` is a
-      // detection whose moment is unknown, never one that happened now
-      // (`hm-change-stamp.ts`). Measurements below keep `now` — a fetch time.
+      // detection only when the last known slice was at rest (`hm-change-stamp.ts`). Measurements below keep `now` — a fetch time.
       this.runtimeState.setCapState('motion', {
         detected: value,
         lastDetectedAt: value
-          ? changeStamp(origin, now, prev.lastDetectedAt, prev.detected)
+          ? changeStamp(origin, now, prev.lastDetectedAt, prev.detected, known !== undefined)
           : prev.lastDetectedAt,
         autoClearAfterMs: null,
       })
