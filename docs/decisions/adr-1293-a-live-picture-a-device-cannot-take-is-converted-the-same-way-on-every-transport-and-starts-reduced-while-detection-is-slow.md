@@ -81,9 +81,7 @@ Rejected:
   recordings for other platforms are not: they may run for ever, and are part of the normal.
 - When a live conversion has run since before the normal was known, there is no brake. One line says it
   after five minutes.
-- Detection that stays over 1.5 times the normal keeps the brake on until no live conversion ran for a
-  minute and its time is learned as normal, also when the reduced views
-  themselves are the reason: a full conversion would cost it more.
+- Detection that stays slow keeps the brake on for five minutes at most (D1309).
 - WebRTC shows the reduced picture without a word on the screen; only the log says it.
 - A conversion runs on the node that holds the camera's source. For a camera of another node the
   socket shows the lower stream that fits, else it refuses with `source-unavailable`. A WebRTC view

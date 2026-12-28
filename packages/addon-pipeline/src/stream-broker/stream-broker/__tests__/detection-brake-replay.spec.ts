@@ -105,10 +105,11 @@ describe('the brake, second by second', () => {
   })
 
   it('one camera, 1.45 times slower and losing frames: the two together say it', async () => {
-    await detect(120, { cameras: [1], ms: 18 })
+    const one: Work = { cameras: [1], fps: 10, ms: 18 }
+    await detect(120, one)
     running = 1
-    expect(await detect(20, { cameras: [1], ms: 26 })).toBeNull()
-    const after = await detect(27, { cameras: [1], ms: 26, loseOneIn: 6 })
+    expect(await detect(20, { ...one, ms: 26 })).toBeNull()
+    const after = await detect(27, { ...one, ms: 26, loseOneIn: 6 })
     expect(after).not.toBeNull()
     expect(after).toBeLessThanOrEqual(10)
   })
@@ -127,6 +128,15 @@ describe('the brake, second by second', () => {
     expect(await detect(30, { cameras, ms: worst })).toBeNull()
     expect(await detect(60, { cameras, ms: mean, loseOneIn: 40 })).toBeNull()
     expect(linesOf(logger, ON)).toHaveLength(0)
+  })
+
+  it('the same cameras see more for a while: three times as long, and no frame lost', async () => {
+    await detect(120, IDLE)
+    running = 1
+    for (let i = 0; i < 6; i += 1) {
+      expect(await detect(30, { ms: 110 })).toBeNull()
+      expect(await detect(30, IDLE)).toBeNull()
+    }
   })
 
   it('one hiccup is not a slow node', async () => {
@@ -197,7 +207,7 @@ describe('the brake, second by second', () => {
     await detect(30, { cameras: [], ms: 0 })
     await detect(20, { cameras: [1], ms: 26 })
     running = 1
-    expect(await detect(10, { cameras: [1], ms: 32 })).toBeLessThanOrEqual(8)
+    expect(await detect(10, { cameras: [1], ms: 32, loseOneIn: 5 })).toBeLessThanOrEqual(8)
   })
 
   it('a normal that only a moment showed is not one: the first inferences after a start are slow', async () => {
@@ -216,7 +226,7 @@ describe('the brake, second by second', () => {
   it('a camera with few frames is judged on enough of them, only later', async () => {
     await detect(120, { cameras: [1], fps: 1, ms: 35 })
     running = 1
-    expect(await detect(60, { cameras: [1], fps: 1, ms: 66 })).toBeLessThanOrEqual(24)
+    expect(await detect(60, { cameras: [1], fps: 1, ms: 66, loseOneIn: 4 })).toBeLessThanOrEqual(24)
   })
 
   it('no camera detects any more: off', async () => {

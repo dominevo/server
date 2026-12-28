@@ -48,8 +48,8 @@ ends. Switching conversion off refuses new streams and lets the open ones end by
 
 Every ten seconds the converter reads the counters of the cameras of its own node from the pipeline
 runner, and judges what happened since the reading before. With no conversion for a minute, that is
-the normal, for each camera and each number of active cameras: they share the engine, so more of them
-are slower with no film to blame. While films are converted, three readings in a row over 1.5 times the
+the normal, for each camera and each set of active cameras: they share the engine, so more of them,
+or heavier ones, are slower with no film to blame. While films are converted, three readings in a row over 1.5 times the
 normal, or with 20 % more frames lost than those cameras normally lose, refuse new conversions as
 `detection-busy`; three more end the newest stream with that reason, and so on. An engine that answers
 nothing, with no normal known, only refuses new ones: after a restart it may still be loading. Three calm readings (1.2 times, 10 %) let
@@ -59,7 +59,7 @@ before changes nothing; five minutes of them end a hold. Nothing is read while c
 off and no film is open. Without detection on the node, or with a pipeline too old to count, there is no guard.
 The judging is `DetectionLoadWatch` (`packages/types/src/pipeline/detection-load.ts`), shared with the brake of the
 [live conversions](data-planes.md) (D1293), which starts them reduced and refuses nobody. That one reads
-every two seconds (D1309).
+every two seconds and goes by lost frames (D1309). The guard of the films pauses none: it refuses new ones, then ends the newest.
 
 ## Reading the logs
 

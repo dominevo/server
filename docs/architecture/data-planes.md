@@ -577,9 +577,10 @@ strings (`accept`), WebRTC from the offer; a string the page was never asked abo
   starts reduced (`reduced: detection-busy`): that lower stream, or 360 lines. The full one follows by itself.
   Log: `live conversions start reduced: detection is slower than normal`, one
   `live conversion starts reduced` per start, `live conversions start in full again`. It reads the
-  counters of the runner every two seconds: on after three slow readings in a row, off after half a minute of
-  calm, two minutes that are not slow, or thirty seconds without anything to judge (D1309). The brake runs from
-  the first use of the conversions; `live conversions have no brake yet` means that one has run since
+  counters of the runner every two seconds, from the moment the WebRTC server is given its conversions, also with no
+  viewer: on after three readings in a row in which the cameras are slower and lose frames, off after half a minute
+  of calm, two minutes that are not slow, or thirty seconds without anything to judge, and in any case after
+  five minutes, with a rest of fifteen (D1309); `live conversions have no brake yet` means that one has run since
   before the normal was known.
 - The broker of a conversion keeps its current GOP (`gop-attach/current-gop.ts`), so a second
   viewer starts at once.

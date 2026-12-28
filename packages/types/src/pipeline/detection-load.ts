@@ -2,9 +2,9 @@
  * How the detection of a node does, compared with what is normal for it (D1282). Read by whatever gives
  * way to the cameras: the conversions of films and the conversions of live pictures.
  *
- * A camera is compared with ITSELF, with as many cameras active: they run different models, and they
- * wait for each other in the engine, so another camera that wakes up makes all of them slower with no
- * conversion to blame. The same goes for the frames it loses: some cameras always lose many.
+ * A camera is compared with ITSELF, with the SAME cameras active: they run different models, and they
+ * wait for each other in the engine, so another camera that wakes up, or a heavier one in the place of a
+ * light one, makes all of them slower with no conversion to blame. The same goes for the frames it loses: some cameras always lose many.
  *
  * The runner counts from the start of each camera. What is judged is the difference between two
  * readings, so an inference counts once and an old one never.
@@ -27,8 +27,21 @@ const SLOW_LOST = 0.2
 /** Normal again: well under what counts as slow, or it would swing between the two. */
 const CALM_FACTOR = 1.2
 const CALM_LOST = 0.1
-/** Slower than calm, and this much more lost: the measured slow stretches lost one frame in eight. */
+/**
+ * Slower than the 1.3 times a node bears, and this much more lost: the measured slow stretches lost one
+ * frame in eight.
+ */
+const STRAINED_FACTOR = 1.35
 const STRAINED_LOST = 0.05
+/** One lost frame in a reading is a matter of chance, and so are three in a row of readings. */
+const FEWEST_LOST = 2
+const FEWEST_LOST_ROW = 4
+/** Over a row the lost frames must also be this many standard deviations over what is lost anyway. */
+const DEVIATIONS = 4
+/** A healthy camera loses one frame in a hundred. */
+const LOST_ANYWAY = 0.01
+/** The normals of so many sets of cameras are kept, those that were met last. */
+const SETS_KEPT = 64
 /** Fewer inferences, or fewer frames, of a camera between two readings say nothing about it. */
 const FEWEST_ANSWERS = 3
 const FEWEST_FRAMES = 5
@@ -87,6 +100,8 @@ export interface DetectionLoadWatchDeps {
 /** What happened between two readings with the same cameras active. */
 interface Stretch {
   readonly cameras: number
+  /** Which cameras: the key of their normal. */
+  readonly set: string
   /** The mean inference time of each camera that had enough of them. */
   readonly ms: ReadonlyMap<number, number>
   /** The frames of each camera that had enough of them, and how many got no detection. */
@@ -109,8 +124,10 @@ interface Counters {
   readonly at: number
 }
 
-/** What is normal for each camera, with a given number of them active. */
+/** What is normal for each camera, with a given set of them active. */
 interface Normal {
+  /** It held something back for too long: the next quiet time replaces it. */
+  readonly suspect: boolean
   readonly ms: ReadonlyMap<number, Learnt>
   /** The part of its frames that gets no detection. */
   readonly lost: ReadonlyMap<number, Learnt>
@@ -137,6 +154,12 @@ export interface LoadReading {
    * that has passed. A few inferences are never even, so a short stretch cannot say that it is over.
    */
   readonly longer: LoadJudgement | null
+  /**
+   * The last {@link DETECTION_IN_A_ROW} judged stretches as one, `slow` or `strained` only when frames were
+   * lost, more than chance explains. The time alone never says it here: the same cameras take three times
+   * as long, for half a minute, when they see more, and lose nothing.
+   */
+  readonly row: LoadJudgement | null
   /** Cameras had their inferences timed, and nothing says what is normal for them. */
   readonly noNormal: boolean
   readonly running: number
@@ -152,10 +175,10 @@ const learnt = (before: Learnt | undefined, value: number, tookMs: number): Lear
   const newMs = Math.min(tookMs, LEARN_MS)
   if (before === undefined) return { value, overMs: newMs }
   const overMs = before.overMs + newMs
-  const weight = before.overMs < LEARN_MS && overMs > 0 ? newMs / overMs : 0
-  const slowly = (LEARN * newMs) / LEARN_MS
+  const plain = before.overMs < LEARN_MS && overMs > 0 ? newMs / overMs : 0
+  const weight = Math.max(plain, (LEARN * newMs) / LEARN_MS)
   return {
-    value: before.value + (value - before.value) * Math.max(weight, slowly),
+    value: before.value + (value - before.value) * weight,
     overMs,
   }
 }
@@ -194,15 +217,21 @@ function stretchOf(from: readonly CameraLoad[], to: readonly CameraLoad[]): Stre
       frames.set(camera.deviceId, { all, lost: all - more.answered })
     if (asked > 0 && !(ms.has(camera.deviceId) && frames.has(camera.deviceId))) full = false
   }
-  return { cameras: active.length, ms, frames, silent: answered === 0 && unanswered > 0, full }
+  const set = active
+    .map(({ deviceId }) => deviceId)
+    .sort((a, b) => a - b)
+    .join()
+  return { cameras: active.length, set, ms, frames, silent: answered === 0 && unanswered > 0, full }
 }
 
 /** Reads the load of a node's detection, learns its normal, and judges one stretch at a time. */
 export class DetectionLoadWatch {
-  /** By the number of active cameras, in this process only. */
-  private readonly normal = new Map<number, Normal>()
+  /** By the set of active cameras, in this process only; the one met last is the last. */
+  private readonly normal = new Map<string, Normal>()
   private last: Counters | null = null
   private lastLonger: Counters | null = null
+  /** Where the last judged stretches began. */
+  private rowFrom: readonly Counters[] = []
   private ranAtLast = false
   private lastRunningAt: number | null = null
   private readable = true
@@ -213,6 +242,12 @@ export class DetectionLoadWatch {
   forget(): void {
     this.last = null
     this.lastLonger = null
+    this.rowFrom = []
+  }
+
+  /** What is normal is doubted: the next quiet time is learned instead of it, not added to it. */
+  suspectNormals(): void {
+    for (const [set, normal] of this.normal) this.normal.set(set, { ...normal, suspect: true })
   }
 
   /** One reading. The caller never asks for two at a time. */
@@ -226,7 +261,7 @@ export class DetectionLoadWatch {
     this.ranAtLast = running > 0
     const said =
       cameras === null
-        ? { judgement: null, longer: null, noNormal: false }
+        ? { judgement: null, longer: null, row: null, noNormal: false }
         : this.compare({ cameras, at }, running)
     return { ...said, running, ranThroughout, at }
   }
@@ -234,28 +269,38 @@ export class DetectionLoadWatch {
   private compare(
     now: Counters,
     running: number,
-  ): Pick<LoadReading, 'judgement' | 'longer' | 'noNormal'> {
+  ): Pick<LoadReading, 'judgement' | 'longer' | 'row' | 'noNormal'> {
     const { last } = this
     const stretch = last === null ? null : stretchOf(last.cameras, now.cameras)
     if (last === null || stretch === null) {
       // The next one begins here, and so does the longer one: other cameras were active before.
       this.last = now
       this.lastLonger = now
-      return { judgement: null, longer: null, noNormal: false }
+      this.rowFrom = []
+      return { judgement: null, longer: null, row: null, noNormal: false }
     }
     const tookMs = now.at - last.at
-    // What is slow already is not kept waiting for more frames.
-    const enough =
-      stretch.full || tookMs >= LONG_ENOUGH_MS || this.judge(stretch, running)?.verdict === 'slow'
+    const enough = stretch.full || tookMs >= LONG_ENOUGH_MS
     let judgement: LoadJudgement | null = null
+    let row: LoadJudgement | null = null
     if (enough) {
       this.last = now
-      if (this.lastRunningAt === null || now.at - this.lastRunningAt >= DETECTION_QUIET_MS)
+      // It must have been quiet since before the stretch began, not only at its end.
+      if (this.lastRunningAt === null || last.at - this.lastRunningAt >= DETECTION_QUIET_MS)
         this.learn(stretch, tookMs)
       judgement = this.judge(stretch, running)
+      if (judgement !== null) row = this.judgeRow(last, now, running)
     }
     const noNormal = enough && judgement === null && stretch.ms.size > 0
-    return { judgement, longer: this.compareLonger(now, running), noNormal }
+    return { judgement, longer: this.compareLonger(now, running), row, noNormal }
+  }
+
+  private judgeRow(from: Counters, now: Counters, running: number): LoadJudgement | null {
+    this.rowFrom = [...this.rowFrom, from].slice(-DETECTION_IN_A_ROW)
+    const first = this.rowFrom[0]
+    if (first === undefined || this.rowFrom.length < DETECTION_IN_A_ROW) return null
+    const stretch = stretchOf(first.cameras, now.cameras)
+    return stretch === null ? null : this.judge(stretch, running, true)
   }
 
   private compareLonger(now: Counters, running: number): LoadJudgement | null {
@@ -293,8 +338,12 @@ export class DetectionLoadWatch {
   }
 
   /** `null`: nothing to compare with, so it says neither slow nor calm. */
-  private judge({ cameras, ms, frames, silent }: Stretch, running: number): LoadJudgement | null {
-    const normal = this.normal.get(cameras)
+  private judge(
+    { cameras, set, ms, frames, silent }: Stretch,
+    running: number,
+    asRow = false,
+  ): LoadJudgement | null {
+    const normal = this.normal.get(set)
 
     let nowMs = 0
     let normalMs = 0
@@ -308,12 +357,14 @@ export class DetectionLoadWatch {
     let all = 0
     let lost = 0
     let normallyLost = 0
+    let lostAnyway = 0
     for (const [deviceId, camera] of frames) {
       const usual = known(normal?.lost.get(deviceId))
       if (usual === undefined) continue
       all += camera.all
       lost += camera.lost
       normallyLost += usual * camera.all
+      lostAnyway += Math.max(usual, LOST_ANYWAY) * camera.all
     }
     const moreLost = all > 0 ? (lost - normallyLost) / all : null
     const detail = {
@@ -321,27 +372,38 @@ export class DetectionLoadWatch {
       lost: hundredths(all > 0 ? lost / all : null),
       normallyLost: hundredths(all > 0 ? normallyLost / all : null),
     }
-    if ((factor !== null && factor > SLOW_FACTOR) || (moreLost !== null && moreLost > SLOW_LOST))
+    const losing = asRow
+      ? lost >= FEWEST_LOST_ROW && lost > lostAnyway + DEVIATIONS * Math.sqrt(lostAnyway)
+      : lost >= FEWEST_LOST
+    const late = !asRow && factor !== null && factor > SLOW_FACTOR
+    if (late || (moreLost !== null && moreLost > SLOW_LOST && (losing || !asRow)))
       return { verdict: 'slow', detail }
     if (silent && moreLost === null && running > 0) return { verdict: 'silent', detail }
     if (cameras === 0) return { verdict: 'calm', detail }
     // Frames that are not lost can still be slow: without a time, nobody can say that it is over.
     if (factor === null) return null
-    const slower = factor > CALM_FACTOR
-    if (slower && moreLost !== null && moreLost > STRAINED_LOST)
+    if (factor > STRAINED_FACTOR && losing && moreLost !== null && moreLost > STRAINED_LOST)
       return { verdict: 'strained', detail }
-    const calm = !slower && (moreLost ?? 0) <= CALM_LOST
+    const calm = factor <= CALM_FACTOR && (moreLost ?? 0) <= CALM_LOST
     return { verdict: calm ? 'calm' : 'between', detail }
   }
 
-  private learn({ cameras, ms, frames }: Stretch, tookMs: number): void {
-    const before = this.normal.get(cameras)
+  private learn({ set, ms, frames }: Stretch, tookMs: number): void {
+    const old = this.normal.get(set)
+    const before = old?.suspect === true ? undefined : old
     const times = new Map(before?.ms)
     for (const [deviceId, time] of ms)
       times.set(deviceId, learnt(times.get(deviceId), time, tookMs))
     const losses = new Map(before?.lost)
     for (const [deviceId, { all, lost }] of frames)
       losses.set(deviceId, learnt(losses.get(deviceId), lost / all, tookMs))
-    this.normal.set(cameras, { ms: times, lost: losses })
+    // A quiet time in which nothing was measured replaces nothing.
+    if (ms.size === 0 && frames.size === 0) return
+    this.normal.delete(set)
+    this.normal.set(set, { ms: times, lost: losses, suspect: false })
+    for (const oldest of this.normal.keys()) {
+      if (this.normal.size <= SETS_KEPT) break
+      this.normal.delete(oldest)
+    }
   }
 }

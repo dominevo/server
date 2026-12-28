@@ -5,6 +5,7 @@ import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
 import { linesOf } from '../../media-session/__tests__/fixtures/session-rig.js'
 import {
   BRAKE_BLIND_MS,
+  BRAKE_LONGEST_MS,
   BRAKE_NOT_SLOW_MS,
   BRAKE_READ_EVERY_MS,
   DetectionBrake,
@@ -68,14 +69,17 @@ describe('the brake of live conversions', () => {
     }
   }
 
+  /** Slower, and one frame in eight gets no detection. */
+  const slow = (count: number): Promise<void> => readings(count, 90, 5)
+
   it('goes on after three slow readings in a row, not after two and a good one', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(2, 90)
+    await slow(2)
     await readings(1, 50)
-    await readings(2, 90)
+    await slow(2)
     expect(brake.on).toBe(false)
-    await readings(1, 90)
+    await slow(1)
     expect(brake.on).toBe(true)
     expect(linesOf(logger, ON)).toHaveLength(1)
   })
@@ -85,6 +89,48 @@ describe('the brake of live conversions', () => {
     running = 1
     await readings(3, 50, 15)
     expect(brake.on).toBe(true)
+  })
+
+  it('slower, but every frame gets its detection: nothing is held back for that', async () => {
+    await readings(QUIET, 50)
+    running = 1
+    await readings(60, 150)
+    expect(brake.on).toBe(false)
+  })
+
+  it('a camera that always loses frames may lose a few more: chance does that', async () => {
+    await readings(QUIET, 50, 4)
+    running = 1
+    await readings(30, 72, 7)
+    expect(brake.on).toBe(false)
+    await readings(3, 72, 14)
+    expect(brake.on).toBe(true)
+  })
+
+  it('one lost frame in a reading is nothing, two are', async () => {
+    const few = async (lost: number): Promise<void> => {
+      clock += BRAKE_READ_EVERY_MS
+      cameras = cameras.map((camera) => ({
+        ...camera,
+        answered: camera.answered + 10 - lost,
+        answeredMs: camera.answeredMs + (10 - lost) * 72,
+        superseded: camera.superseded + lost,
+      }))
+      await brake.look()
+    }
+    await readings(QUIET, 50)
+    running = 1
+    for (let i = 0; i < 5; i += 1) for (const lost of [1, 1, 2]) await few(lost)
+    expect(brake.on).toBe(false)
+    for (const lost of [2, 2, 2]) await few(lost)
+    expect(brake.on).toBe(true)
+  })
+
+  it('1.3 times the normal is borne, also with one frame in ten lost', async () => {
+    await readings(QUIET, 50)
+    running = 1
+    await readings(30, 65, 4)
+    expect(brake.on).toBe(false)
   })
 
   it('1.3 times the normal, the worst that was measured, does nothing', async () => {
@@ -97,7 +143,7 @@ describe('the brake of live conversions', () => {
   it('goes off after half a minute of calm, and lets those who wait know', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(3, 90)
+    await slow(3)
     const told = vi.fn()
     void brake.untilOff(new AbortController().signal).then(told)
     await readings(12, 55)
@@ -111,14 +157,14 @@ describe('the brake of live conversions', () => {
     expect(told).toHaveBeenCalledWith(true)
     expect(linesOf(logger, OFF)).toHaveLength(1)
     // It is still the node's normal: slow again is on again.
-    await readings(3, 90)
+    await slow(3)
     expect(brake.on).toBe(true)
   })
 
   it('goes off when detection is not slow for two minutes, though a conversion runs all the time', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(3, 90)
+    await slow(3)
     // 1.3 times the normal: neither slow nor calm, and nothing is learned while one runs.
     await readings(BRAKE_NOT_SLOW_MS / BRAKE_READ_EVERY_MS - 1, 65)
     expect(brake.on).toBe(true)
@@ -130,11 +176,11 @@ describe('the brake of live conversions', () => {
   it('what turns it on begins those two minutes again, a single slow reading does not', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(3, 90)
+    await slow(3)
     await readings(BRAKE_NOT_SLOW_MS / BRAKE_READ_EVERY_MS - 4, 65)
-    await readings(3, 90)
+    await slow(3)
     await readings(BRAKE_NOT_SLOW_MS / BRAKE_READ_EVERY_MS - 2, 65)
-    await readings(1, 90)
+    await slow(1)
     expect(brake.on).toBe(true)
     await readings(1, 65)
     expect(brake.on).toBe(false)
@@ -153,14 +199,28 @@ describe('the brake of live conversions', () => {
     expect(brake.on).toBe(true)
   })
 
+  it('an engine that never answers does not hold for ever either', async () => {
+    running = 1
+    let held = 0
+    const minutes = 60
+    for (let i = 0; i < minutes * 6; i += 1) {
+      clock += 10_000
+      cameras = cameras.map((camera) => ({ ...camera, unanswered: camera.unanswered + 10 }))
+      await brake.look()
+      if (brake.on) held += 1
+    }
+    expect(held).toBeGreaterThan(0)
+    expect(held / 6).toBeLessThanOrEqual((BRAKE_LONGEST_MS / 60_000) * 3)
+  })
+
   it('readings far apart are not in a row', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(2, 90)
+    await slow(2)
     clock += BRAKE_BLIND_MS
-    await readings(1, 90)
+    await slow(1)
     expect(brake.on).toBe(false)
-    await readings(2, 90)
+    await slow(2)
     expect(brake.on).toBe(true)
   })
 
@@ -171,6 +231,19 @@ describe('the brake of live conversions', () => {
     expect(linesOf(logger, NO_NORMAL)).toHaveLength(0)
     await readings(20, 500)
     expect(linesOf(logger, NO_NORMAL)).toHaveLength(1)
+    expect(brake.on).toBe(false)
+  })
+
+  it('a stretch that began while a conversion ran teaches nothing, however late it ends', async () => {
+    running = 1
+    await readings(2, 50)
+    running = 0
+    away = true
+    await readings(35, 50)
+    away = false
+    await readings(1, 50)
+    running = 1
+    await slow(8)
     expect(brake.on).toBe(false)
   })
 
@@ -185,8 +258,8 @@ describe('the brake of live conversions', () => {
   it('a reading that comes back after the end turns nothing on', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(2, 90)
-    const last = readings(1, 90)
+    await slow(2)
+    const last = slow(1)
     brake.stop()
     await last
     expect(brake.on).toBe(false)
@@ -196,7 +269,7 @@ describe('the brake of live conversions', () => {
   it('a wait that is given up, and one that the end of the addon finds, end', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(3, 90)
+    await slow(3)
     const abort = new AbortController()
     const left = brake.untilOff(abort.signal)
     const stays = brake.untilOff(new AbortController().signal)
@@ -214,11 +287,11 @@ describe('the brake of live conversions', () => {
   it('does not stay on when nobody can say how detection does', async () => {
     await readings(QUIET, 50)
     running = 1
-    await readings(3, 90)
+    await slow(3)
     away = true
-    await readings(BRAKE_BLIND_MS / BRAKE_READ_EVERY_MS - 1, 90)
+    await slow(BRAKE_BLIND_MS / BRAKE_READ_EVERY_MS - 1)
     expect(brake.on).toBe(true)
-    await readings(1, 90)
+    await slow(1)
     expect(brake.on).toBe(false)
   })
 

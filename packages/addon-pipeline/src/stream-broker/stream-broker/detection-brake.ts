@@ -4,6 +4,7 @@ import {
   DETECTION_BLIND_MS,
   DETECTION_IN_A_ROW,
   DetectionLoadWatch,
+  type LoadJudgement,
   type LoadReading,
 } from '@dominevo/types/node'
 
@@ -16,10 +17,23 @@ export const BRAKE_READ_EVERY_MS = 2_000
 export const BRAKE_BLIND_MS = 30_000
 /**
  * What turned it on did not come back for so long: it is over, though not back to normal. This is the
- * release while conversions run, when the normal is not learned. Detection that stays slower than that ends
- * the brake only once no conversion has run for a minute: what it does then is learned as its normal.
+ * release while conversions run, when the normal is not learned.
  */
 export const BRAKE_NOT_SLOW_MS = 120_000
+/**
+ * Never on for longer. With a conversion open nothing is learned, so a node that is slower for another
+ * reason would be held as long as somebody watches. The measured stretches last half a minute: what lasts
+ * ten times as long is more likely a normal that is wrong.
+ */
+export const BRAKE_LONGEST_MS = 5 * 60_000
+/**
+ * After that it stays off for so long, whatever is read, and what was normal is learned anew at the first
+ * quiet minute. If none comes, detection that is really slow has its brake for a quarter of the time.
+ */
+export const BRAKE_REST_MS = 15 * 60_000
+
+const isSlow = ({ verdict }: LoadJudgement): boolean =>
+  verdict === 'slow' || verdict === 'strained' || verdict === 'silent'
 
 export interface DetectionBrakeDeps {
   /** The cameras whose detection runs on this node; it throws when that cannot be read. */
@@ -46,6 +60,8 @@ export class DetectionBrake {
   /** When there were last enough slow readings in a row to turn it on. */
   private lastSlowAt = 0
   private lastJudgedAt = 0
+  private heldSince = 0
+  private restsUntil = 0
   /** Since when there is nothing to compare with, and whether that was said. */
   private noNormalSince: number | null = null
   private saidNoNormal = false
@@ -108,7 +124,13 @@ export class DetectionBrake {
   }
 
   /** On by short readings, off by long ones and by the clock: no single answer that is lost keeps it on. */
-  private follow({ judgement, longer, running, at }: LoadReading): void {
+  private follow({ judgement, longer, row, running, at }: LoadReading): void {
+    if (this.held && at - this.heldSince >= BRAKE_LONGEST_MS) {
+      this.watch.suspectNormals()
+      this.restsUntil = at + BRAKE_REST_MS
+      this.release({ why: 'slow for so long that the normal is in doubt', running })
+      return
+    }
     if (at - this.lastJudgedAt >= BRAKE_BLIND_MS) {
       this.slow = 0
       this.calm = 0
@@ -122,19 +144,16 @@ export class DetectionBrake {
       this.noNormalSince = null
       this.saidNoNormal = false
     }
-    if (judgement !== null) {
-      const { verdict, detail } = judgement
-      const slow = verdict === 'slow' || verdict === 'strained' || verdict === 'silent'
-      this.slow = slow ? this.slow + 1 : 0
-      if (this.slow >= DETECTION_IN_A_ROW) {
-        this.lastSlowAt = at
-        this.calm = 0
-        if (!this.held) {
-          this.held = true
-          this.deps.logger.warn('live conversions start reduced: detection is slower than normal', {
-            meta: { ...detail, running },
-          })
-        }
+    if (judgement !== null) this.slow = isSlow(judgement) ? this.slow + 1 : 0
+    if (row !== null && isSlow(row) && this.slow >= DETECTION_IN_A_ROW && at >= this.restsUntil) {
+      this.lastSlowAt = at
+      this.calm = 0
+      if (!this.held) {
+        this.held = true
+        this.heldSince = at
+        this.deps.logger.warn('live conversions start reduced: detection is slower than normal', {
+          meta: { ...row.detail, running },
+        })
       }
     }
     if (longer !== null) this.calm = longer.verdict === 'calm' ? this.calm + 1 : 0

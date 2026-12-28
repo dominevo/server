@@ -38,20 +38,23 @@ interface Child {
   stopped: boolean
 }
 
-/** Detection of one camera, whose counters the clock moves on. */
+/** Detection of one camera, whose counters the clock moves on. Slower than usual, it loses frames too. */
 class Detection {
   ms = 50
   reads = 0
   private answered = 0
   private answeredMs = 0
+  private superseded = 0
 
   read() {
     this.reads += 1
-    this.answered += 40
-    this.answeredMs += 40 * this.ms
+    const lost = this.ms > 50 ? 5 : 0
+    this.answered += 40 - lost
+    this.answeredMs += (40 - lost) * this.ms
+    this.superseded += lost
     const inference = {
       ...{ answered: this.answered, answeredMs: this.answeredMs },
-      ...{ unanswered: 0, shed: 0, superseded: 0 },
+      ...{ unanswered: 0, shed: 0, superseded: this.superseded },
     }
     return [{ deviceId: DEVICE, phase: 'active', inference }]
   }

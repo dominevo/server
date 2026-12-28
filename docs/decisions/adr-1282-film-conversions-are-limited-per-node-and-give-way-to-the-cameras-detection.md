@@ -52,8 +52,8 @@ The obvious signals mislead, and the first version of this guard used them:
   them all, so a film moved from the phone to the TV starts at once. The next request is refused as
   `converter-busy`, with the limit it met in numbers: all slots, or this person's own, which says
   nothing about others. A device that changes its running film for another adds none and is never refused for a limit.
-- **While films are converted, each camera is compared with itself, with as many cameras active.** Its
-  normal is learned when no film has been converted for a minute, for each number of active cameras,
+- **While films are converted, each camera is compared with itself, with the same cameras active.** Its
+  normal is learned when no film has been converted for a minute, for each set of active cameras (D1309),
   and is kept in memory only. Slow is a mean time over 1.5 times the normal, over the active cameras
   together, or 20 % more of their frames without a detection than each of them normally has. A camera with no normal,
   or that did not ask the engine, is left out.
@@ -80,7 +80,7 @@ a film that stutters without a reason is worse than one that says why it stopped
 
 - Detection can be slow for about half a minute before new conversions wait, and about a minute
   before one is stopped.
-- With a number of active cameras never seen without a film, only an engine that answers nothing is
+- With cameras never seen active together without a film, only an engine that answers nothing is
   noticed. This is most likely just after a restart: a film opened at once is not judged until a minute without
   one has passed.
 - A hold that began with a silent engine and no normal lasts up to five minutes after the engine answers again.

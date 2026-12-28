@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A lock with a linked door contact also serves what its own bolt reports, and a lock can say that its bolt is not fully home
 ### Changed
 
-- The load of a node's detection can be judged on short readings, and lost frames together with slower detection count as slow
+- The load of a node's detection is compared with the same cameras active, no longer with as many; it can be judged on short readings, where lost frames decide
 
 ## [0.1.174] - 2026-12-28
 

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- While detection is slower than normal, a live conversion that starts now begins reduced within seconds instead of after half a minute; it used to miss short slow stretches
+- While detection loses frames, a live conversion that starts now begins reduced within seconds; before, short slow stretches were missed. Slower detection that loses nothing no longer reduces it, and it lasts five minutes at most
 
 ## [0.1.43] - 2026-12-27
 
