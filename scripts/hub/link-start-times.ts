@@ -285,7 +285,7 @@ function runOf(block: Block): string | null {
 }
 
 async function testLinksOn(hub: HubCall, runs: string): Promise<readonly Block[]> {
-  const { blocks } = BlocksSchema.parse(await hub.query('coreBlocks.list', undefined))
+  const { blocks } = BlocksSchema.parse(await hub.query('coreBlocks.list', {}))
   return blocks.filter((block) => {
     const madeBy = runOf(block)
     return madeBy !== null && (runs === ALL_RUNS || madeBy === runs)
