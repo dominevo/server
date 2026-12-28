@@ -368,3 +368,15 @@ describe('what an administrator lets a model do in the home', () => {
     expect(c.w.streams[0]?.functions).toBeUndefined()
   })
 })
+
+describe('the conversation a request names', () => {
+  it('is taken as an opaque id: no model reads it, and it is kept nowhere', async () => {
+    const c = await world()
+    const conversation = 'SENTINEL-CONVERSATION'
+    expect(await last(c, ask({ conversation }))).toMatchObject({ type: 'done' })
+    const rows = [...(c.w.world.tables.get('usage')?.values() ?? [])]
+    expect(rows).toHaveLength(1)
+    expect(JSON.stringify([rows, c.w.logs, c.w.streams])).not.toContain(conversation)
+    expect(await last(c, ask({ conversation: '' }))).toMatchObject({ failure: 'error' })
+  })
+})

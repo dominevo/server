@@ -49,6 +49,11 @@ export type ChatTurn = z.infer<typeof ChatTurnSchema>
 export const ChatRequestSchema = z
   .object({
     requestId: z.string().uuid(),
+    /**
+     * The app's own id of the conversation, the same for each of its requests. Opaque: the hub keeps
+     * no conversation, and neither logs it nor sends it to a model.
+     */
+    conversation: z.string().min(1).max(200).optional(),
     /** What the app wants of the assistant. Sent to the model as untrusted data. */
     instructions: z.string().optional(),
     turns: z.array(ChatTurnSchema).min(1),

@@ -348,7 +348,8 @@ with one prompt and a whole answer.
 and one part per picture. The hub keeps no conversation: the app sends every
 turn each time, the last one the person's. Each turn reaches the model as a
 message of its own; the app's `instructions` travel as untrusted data inside the
-hub's frame. `maxTotalChars` counts the instructions plus all turns, in
+hub's frame. `conversation` is the app's own id of it, opaque and kept nowhere.
+`maxTotalChars` counts the instructions plus all turns, in
 JavaScript string length, and nothing else.
 
 **The answer** is newline-delimited JSON, uncompressed, each line flushed:
