@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.119] - 2026-12-28
+
 ### Changed
 
 - "Open longer than" rules count from the moment a sensor is first seen when nobody knows when it opened, instead of being due at once

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-28
+
 ### Changed
 
 - A lock, cover, switch or sensor that changed while the addon or the hub restarted is reported when it is back, once; one that did not change keeps its time

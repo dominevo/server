@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.204] - 2026-12-28
+
 ### Changed
 
 - The model for apps is the first of the Automatic list; the switch for pictures left the model editor, since abilities are tested

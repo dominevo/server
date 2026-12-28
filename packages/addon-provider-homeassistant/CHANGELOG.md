@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-28
+
 ### Changed
 
 - No visible change: the rule that keeps a value's change time over a restart is now shared with the Matter provider

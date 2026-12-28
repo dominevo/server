@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-28
+
 ### Added
 
 - Models have abilities (chat, pictures): each says whether it was declared, read from a list or tested, and can be tested from the API
