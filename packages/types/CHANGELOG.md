@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The text an app build is signed over has one shared definition, with test vectors, so that whoever signs a build and whoever checks it agree
+### Changed
+
+- One shared rule decides when a value last changed, for providers that read it again after a restart
 
 ## [0.1.175] - 2026-12-28
 
