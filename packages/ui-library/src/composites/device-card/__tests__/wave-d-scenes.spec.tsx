@@ -21,11 +21,7 @@ import { capCardKindOf } from '../connected/cap-card-kinds'
 import { connectedCardKindOf } from '../connected/ConnectedDeviceCard'
 import { humidifierActivityOf } from '../connected/humidifier-model'
 import { lockDoorOpen, lockReadingOf } from '../connected/lock-model'
-import {
-  petFeedInput,
-  petFeederActivityOf,
-  petFountainActivityOf,
-} from '../connected/pet-model'
+import { petFeedInput, petFeederActivityOf, petFountainActivityOf } from '../connected/pet-model'
 import { AlarmCard } from '../scenes/alarm/AlarmCard'
 import type { AlarmCardActions, AlarmCardModel } from '../scenes/alarm/model'
 import { HumidifierCard } from '../scenes/humidifier/HumidifierCard'

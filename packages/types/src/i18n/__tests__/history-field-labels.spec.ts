@@ -8,7 +8,9 @@ import { HISTORY_FIELD_LABELS, historyFieldLabel } from '../history-field-labels
 const NAMED = ['foodLevel', 'bowlFood', 'food1', 'food2'] as const
 
 describe('history field labels', () => {
-  it.each(NAMED)('pet-feeder %s: the English of the table is the recorded display name', (field) => {
+  it.each(
+    NAMED,
+  )('pet-feeder %s: the English of the table is the recorded display name', (field) => {
     expect(petFeederCapability.history.fields[field].displayName).toBe(
       historyFieldLabel('pet-feeder', field)?.en,
     )

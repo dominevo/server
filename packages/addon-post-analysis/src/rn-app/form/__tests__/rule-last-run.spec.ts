@@ -42,7 +42,10 @@ describe('a history with no rows', () => {
     const read = answered(DAY)
     expect(emptyHistoryNote({ state: 'pending' }, 'r1')).toEqual({ state: 'pending' })
     expect(emptyHistoryNote({ state: 'failed' }, 'r1')).toEqual({ state: 'failed' })
-    expect(emptyHistoryNote(read, 'r1')).toEqual({ state: 'said', key: 'v2.nc.rules.history.empty' })
+    expect(emptyHistoryNote(read, 'r1')).toEqual({
+      state: 'said',
+      key: 'v2.nc.rules.history.empty',
+    })
     if (read.state !== 'answered') throw new Error('unreachable')
     const withheld: RuleLastRunsRead = { ...read, data: { ...read.data, withheld: ['r1'] } }
     expect(emptyHistoryNote(withheld, 'r1')).toEqual({
@@ -120,12 +123,18 @@ describe('lastRunAbsence — floored, never rounded up', () => {
   })
 
   it('hours: under a day', () => {
-    expect(lastRunAbsence(23.9 * HOUR)).toEqual({ key: 'v2.nc.rules.lastRun.notInHours', count: 23 })
+    expect(lastRunAbsence(23.9 * HOUR)).toEqual({
+      key: 'v2.nc.rules.lastRun.notInHours',
+      count: 23,
+    })
     expect(lastRunAbsence(HOUR)).toEqual({ key: 'v2.nc.rules.lastRun.notInHours', count: 1 })
   })
 
   it('minutes: under an hour', () => {
-    expect(lastRunAbsence(59.9 * MINUTE)).toEqual({ key: 'v2.nc.rules.lastRun.notInMinutes', count: 59 })
+    expect(lastRunAbsence(59.9 * MINUTE)).toEqual({
+      key: 'v2.nc.rules.lastRun.notInMinutes',
+      count: 59,
+    })
     expect(lastRunAbsence(MINUTE)).toEqual({ key: 'v2.nc.rules.lastRun.notInMinutes', count: 1 })
   })
 
@@ -152,11 +161,17 @@ describe('lastRunBadge', () => {
   })
 
   it('says a failed read could not look, quietly, never as "no run"', () => {
-    expect(lastRunBadge({ kind: 'failed', hintKey: 'h' }, text)).toEqual({ label: 'Last run: unreadable', tone: 'neutral' })
+    expect(lastRunBadge({ kind: 'failed', hintKey: 'h' }, text)).toEqual({
+      label: 'Last run: unreadable',
+      tone: 'neutral',
+    })
   })
 
   it('says an absence over the window the hub answered, and a run with its status tone', () => {
-    expect(lastRunBadge({ kind: 'absent', key: 'k', count: 3 }, text)).toEqual({ label: 'Last run: k:3', tone: 'neutral' })
+    expect(lastRunBadge({ kind: 'absent', key: 'k', count: 3 }, text)).toEqual({
+      label: 'Last run: k:3',
+      tone: 'neutral',
+    })
     expect(lastRunBadge({ kind: 'ran', lastAt: 5, status: 'dead', statusKey: 's' }, text)).toEqual({
       label: 'Last run: at 5 · s',
       tone: 'danger',

@@ -69,14 +69,7 @@ describe('the raised-field table (D640)', () => {
   })
 
   it('leaves out presence (a word, not a boolean), switches and pulse kinds', () => {
-    for (const kind of [
-      'presence',
-      'switch',
-      'doorbell',
-      'button',
-      'device-event',
-      'cover',
-    ]) {
+    for (const kind of ['presence', 'switch', 'doorbell', 'button', 'device-event', 'cover']) {
       expect(NC_SENSOR_TRANSITION_KINDS.includes(kind), kind).toBe(false)
     }
   })

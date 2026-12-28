@@ -151,7 +151,13 @@ describe('a lock - "tell me when it is opened" (planning#1683)', () => {
   })
 
   it('a word in motion, a fault or an unreadable slice is no edge for either choice', () => {
-    for (const ev of [word('unlocking'), word('locking'), word('jammed'), word('odd'), lock(null)]) {
+    for (const ev of [
+      word('unlocking'),
+      word('locking'),
+      word('jammed'),
+      word('odd'),
+      lock(null),
+    ]) {
       expect(judge(opened, ev).failedCondition).toBe('sensorTransition')
       expect(judge(locked, ev).failedCondition).toBe('sensorTransition')
     }
