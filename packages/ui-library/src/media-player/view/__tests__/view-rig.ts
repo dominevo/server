@@ -4,7 +4,8 @@ import { type Mock, vi } from 'vitest'
 import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
 import { HubLink, type Ticket } from '../../connection'
 import { type FakeScreen, fakeScreen } from '../../sink/__tests__/fake-media'
-import { type LiveSessionEvents, LiveSession } from '../live-session'
+import { LiveSession } from '../live-session'
+import type { LiveSessionEvents } from '../session-types'
 
 export const HUB = 'https://hub.example'
 export type Open = Extract<PageMessage, { t: 'open' }>
@@ -25,6 +26,8 @@ export interface RigOptions {
   readonly answers?: () => boolean
   /** The hub is so far away. By default it answers at once, which hides what a race does. */
   readonly roundTripMs?: number
+  /** `false`: the view opens itself, nobody asked. */
+  readonly isAsked?: boolean
 }
 
 export const served = (stream: number, more: Partial<Opened> = {}): Opened => ({
@@ -120,6 +123,7 @@ export function rig(options: RigOptions = {}): Rig {
       surfacePx: () => 1_179,
       events,
       random: () => 0,
+      ...(options.isAsked === undefined ? {} : { isAsked: options.isAsked }),
     })
   const session = make()
   const opens = (): readonly Open[] => hub.sockets.flatMap((socket) => socket.said('open'))

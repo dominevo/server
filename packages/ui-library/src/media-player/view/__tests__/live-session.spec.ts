@@ -2,7 +2,7 @@ import { MEDIA_CLOSE_CODES } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
 import type { FailureReason, HandOverReason, MissingFunction } from '../reasons'
-import type { LiveViewState } from '../live-session'
+import type { LiveViewState } from '../session-types'
 import { accepts, delivers, flush, type Open, type Rig, rig, type RigOptions } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())

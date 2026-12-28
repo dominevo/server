@@ -10,8 +10,9 @@ import type { HubLink } from '../connection'
 import type { DecoderAnswers } from '../sink'
 import type { ClimbReport } from './climb'
 import { lastPictureOf } from './last-picture'
-import { LiveSession, type LiveViewState, type OpeningReport } from './live-session'
+import { LiveSession } from './live-session'
 import type { HandOverReason } from './reasons'
+import type { LiveViewState, OpeningReport } from './session-types'
 import type { Trouble } from './trouble-log'
 import type { OpenedPicture } from './view-stream'
 
@@ -28,6 +29,11 @@ export interface MediaLivePlayerProps {
   readonly posterUrl?: string | null
   /** Each new value asks for the picture again. */
   readonly reconnectSignal?: number
+  /**
+   * A person opened this view, or sent the newest `reconnectSignal`: a camera that sleeps on its battery
+   * is woken for them. `false`: the page does it by itself. Default: a person.
+   */
+  readonly isAsked?: boolean
   readonly className?: string
   readonly onVideoElement?: (video: HTMLVideoElement | null) => void
   readonly onSession?: (session: LiveSession | null) => void
@@ -88,6 +94,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       video,
       camera,
       quality: latest.current.quality,
+      isAsked: latest.current.isAsked !== false,
       ...(answers === undefined ? {} : { answers }),
       measureLink: () => latest.current.measureLink(),
       surfacePx: () => surfaceOf(video),
@@ -139,7 +146,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
   useEffect(() => {
     if (signalRef.current === reconnectSignal) return
     signalRef.current = reconnectSignal
-    sessionRef.current?.reconnect()
+    sessionRef.current?.reconnect(latest.current.isAsked !== false)
   }, [reconnectSignal])
 
   const cover = still ?? (isDrawn ? null : posterUrl)

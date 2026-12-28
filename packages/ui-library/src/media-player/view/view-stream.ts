@@ -75,6 +75,7 @@ interface Run {
 
 export class ViewStream {
   readonly profile: Exclude<MediaQuality, 'auto'>
+  readonly intent: ViewStreamInput['intent']
   readonly feed: PictureFeed
   readonly connection: MediaConnection
   /** The first whole picture, by the clock of the view. */
@@ -93,6 +94,7 @@ export class ViewStream {
 
   constructor(private readonly input: ViewStreamInput) {
     this.profile = input.profile
+    this.intent = input.intent
     this.connection = input.connection
     this.feed = input.sink.feed()
   }

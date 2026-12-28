@@ -1,4 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveSession } from '../live-session'
 import { MediaLivePlayer } from '../media-live-player'
@@ -15,12 +16,12 @@ afterEach(() => {
   Reflect.deleteProperty(document, OUTSIDE)
 })
 
-function mounted(view: Rig) {
+function mounted(view: Rig, isAsked?: boolean) {
   // jsdom has neither.
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
   const sessions: LiveSession[] = []
-  const page = render(
+  const player = (reconnectSignal: number, asked: boolean | undefined): ReactElement => (
     <MediaLivePlayer
       link={view.link}
       camera={615}
@@ -30,13 +31,17 @@ function mounted(view: Rig) {
         if (session !== null) sessions.push(session)
       }}
       posterUrl="poster.jpg"
+      reconnectSignal={reconnectSignal}
+      {...(asked === undefined ? {} : { isAsked: asked })}
       onHandOver={view.events.handOver}
-    />,
+    />
   )
+  const page = render(player(0, isAsked))
   const [session] = sessions
   const video = page.container.querySelector('video')
   if (session === undefined || video === null) throw new Error('no player')
-  return { page, session, video }
+  const reconnects = (signal: number, asked?: boolean): void => page.rerender(player(signal, asked))
+  return { page, session, video, reconnects }
 }
 
 it('closes its stream, and its picture, when it leaves the page', async () => {
@@ -93,4 +98,22 @@ it('tries again at once when the network is back', async () => {
   const tryNow = vi.spyOn(session, 'tryNow')
   window.dispatchEvent(new Event('online'))
   expect(tryNow).toHaveBeenCalledTimes(1)
+})
+
+it('wakes a camera for a person only: opened by one, and asked again by one', async () => {
+  const intents = (view: Rig): readonly unknown[] =>
+    view.opens().map(({ start }) => 'intent' in start && start.intent)
+  const byItself = rig()
+  const { reconnects } = mounted(byItself, false)
+  await flush()
+  reconnects(1, false)
+  await flush()
+  reconnects(2)
+  await flush()
+  expect(intents(byItself)).toEqual(['glance', 'glance', 'play'])
+  cleanup()
+  const byPerson = rig()
+  mounted(byPerson)
+  await flush()
+  expect(intents(byPerson)).toEqual(['play'])
 })

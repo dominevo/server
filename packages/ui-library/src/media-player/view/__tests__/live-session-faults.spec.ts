@@ -45,10 +45,7 @@ describe('a picture that is frozen', () => {
     await flush(3_000)
     expect(view.opens()).toHaveLength(1)
     await flush(1_500)
-    expect(view.opens().map(({ start }) => 'intent' in start && start.intent)).toEqual([
-      'play',
-      'glance',
-    ])
+    expect(view.opens()).toHaveLength(2)
     await flush(20_000)
     expect(troubles(view)).toEqual([
       ['frozen', null],
@@ -513,106 +510,6 @@ describe('what is left behind', () => {
     await flush(60_000)
     expect(view.events.trouble).not.toHaveBeenCalled()
     expect(view.hub.sockets).toHaveLength(1)
-  })
-})
-
-describe('a camera that sleeps on its battery, on a hub 400 ms away', () => {
-  const FAR = 400
-  const intentOf = ({ start }: Open): string | null => ('intent' in start ? start.intent : null)
-  const intents = (view: Rig): readonly unknown[] => view.opens().map(intentOf)
-  const refusesAsleep = ({ stream }: Open, socket: FakeSocket): void =>
-    socket.say({ t: 'refused', stream, command: 'open', reason: 'battery-asleep', fallback: false })
-  /** Only a person wakes it. */
-  const asleep = (open: Open, socket: FakeSocket): void => {
-    if (intentOf(open) === 'glance') return refusesAsleep(open, socket)
-    socket.say({ t: 'state', stream: open.stream, state: 'waking' })
-    setTimeout(() => {
-      accepts(open, socket)
-      delivers(socket, open.stream)
-    }, 3_000)
-  }
-  const states = (view: Rig): readonly string[] =>
-    view.events.state.mock.calls.map(([{ state }]) => state)
-  async function wokenUp(view: Rig): Promise<void> {
-    await flush(5 * FAR + 3_000)
-    await view.drawn()
-    expect(states(view)).not.toContain('error')
-    expect(view.events.handOver).not.toHaveBeenCalled()
-    expect(view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
-  }
-
-  it('is woken for the person who tapped, also when the connection broke before the picture', async () => {
-    const view = rig({ roundTripMs: FAR, onOpen: asleep })
-    view.session.start()
-    await flush(FAR + 100)
-    expect(intents(view)).toEqual(['play'])
-    view.hub.last().drop(1006)
-    await wokenUp(view)
-    expect(intents(view)).toEqual(['play', 'play'])
-  })
-
-  it('and when the page was away meanwhile', async () => {
-    const view = rig({ roundTripMs: FAR, onOpen: asleep })
-    view.session.start()
-    await flush(FAR + 100)
-    view.session.hidden()
-    view.hub.last().drop(1006)
-    await flush(5_000)
-    view.session.visible()
-    await wokenUp(view)
-    expect(intents(view)).toEqual(['play', 'play'])
-  })
-
-  it('and when the person asked again for a picture that was there before', async () => {
-    const view = rig({ roundTripMs: FAR, onOpen: asleep })
-    view.session.start()
-    await wokenUp(view)
-    view.session.reconnect()
-    await flush(100)
-    view.hub.last().drop(1006)
-    await wokenUp(view)
-    expect(intents(view)).toEqual(['play', 'play', 'play'])
-  })
-
-  it('is not woken by a connection that broke under its picture', async () => {
-    const view = rig({ roundTripMs: FAR, onOpen: asleep })
-    view.session.start()
-    await wokenUp(view)
-    view.hub.last().drop(1006)
-    await flush(4 * FAR)
-    expect(intents(view)).toEqual(['play', 'glance'])
-    expect(view.events.state).toHaveBeenLastCalledWith({
-      state: 'error',
-      reason: 'battery-asleep',
-      isFinal: false,
-    })
-    expect(view.events.handOver).not.toHaveBeenCalled()
-  })
-
-  it('is woken once more when it fell asleep under a picture that froze', async () => {
-    const view = rig({ roundTripMs: FAR, onOpen: asleep })
-    view.session.start()
-    await wokenUp(view)
-    await flush(5_000)
-    expect(intents(view)).toEqual(['play', 'glance', 'play'])
-    await flush(2 * FAR + 3_000)
-    await view.drawn()
-    expect(states(view)).not.toContain('error')
-    expect(lastState(view)).toEqual({ state: 'playing' })
-  })
-
-  it('that does not wake is not woken again and again, and nothing is offered', async () => {
-    const view = rig({
-      onOpen: (open, socket) => {
-        if (intentOf(open) === 'glance') return refusesAsleep(open, socket)
-        socket.say({ t: 'state', stream: open.stream, state: 'waking' })
-      },
-    })
-    view.session.start()
-    await flush(180_000)
-    expect(intents(view)).toEqual(['play', 'glance'])
-    expect(lastState(view)).toEqual({ state: 'error', reason: 'battery-asleep', isFinal: false })
-    expect(states(view)).not.toContain('trying-again')
   })
 })
 

@@ -1,0 +1,94 @@
+/** What a live view is given, and what it says. */
+import type { MediaQuality } from '@dominevo/types/media-protocol'
+import type { HubLink } from '../connection'
+import type { DecoderAnswers, MediaSourceChoice } from '../sink'
+import type { ClimbReport } from './climb'
+import type { HandOverReason } from './reasons'
+import type { Trouble, TryingAgain } from './trouble-log'
+import type { AttachCost, OpenedPicture, WaitingFor } from './view-stream'
+
+export type LiveViewState =
+  | { readonly state: 'connecting'; readonly waitingFor: WaitingFor | null }
+  | { readonly state: 'playing' }
+  /** No picture, and the view goes on trying by itself. Said again after each attempt. */
+  | TryingAgain
+  /** Nothing is tried any more until a person asks. */
+  | {
+      readonly state: 'error'
+      readonly reason: string
+      /** Another attempt would end the same: no right, no such camera, no decoder. */
+      readonly isFinal: boolean
+    }
+
+/** The moments of one opening, in ms from the start of the view, and what they were of. */
+export interface OpeningReport {
+  readonly connectedMs: number | null
+  readonly warmConnection: boolean | null
+  readonly carrier: string | null
+  readonly openedMs: number | null
+  readonly firstPictureMs: number | null
+  /** Drawn on the screen. `null`: it never was. */
+  readonly drawnMs: number | null
+  readonly codec: string | null
+  readonly codecPath: string | null
+  readonly reduced: string | null
+  readonly served: string | null
+  readonly attach: AttachCost['source'] | null
+  /** The camera had to be woken, or converted, first. */
+  readonly waitedFor: WaitingFor | null
+  readonly mediaSource: MediaSourceChoice['api'] | null
+}
+
+export interface LiveSessionEvents {
+  state(state: LiveViewState): void
+  /** What the hub sends now. */
+  served(picture: OpenedPicture): void
+  /** Once, at the first picture on the screen. */
+  drawn(report: OpeningReport): void
+  climbed(report: ClimbReport): void
+  /** One failure, and when the next attempt is made. */
+  trouble(trouble: Trouble): void
+  /** The video element is about to lose its picture: the owner draws it until the next one. */
+  blanked(): void
+  /** Once, and the last thing it says. The last picture stays until `close`. */
+  handOver(reason: HandOverReason, detail: string | null, report: OpeningReport): void
+}
+
+export interface LiveSessionInput {
+  readonly link: HubLink
+  readonly video: HTMLVideoElement
+  readonly camera: number
+  readonly quality: MediaQuality
+  /** `false`: the view opens by itself, and wakes no camera. */
+  readonly isAsked?: boolean
+  /** `null`: this browser has no media source. */
+  readonly mediaSource?: MediaSourceChoice | null
+  /** Shared by the views of a page: the device answers the same for each. */
+  readonly answers?: DecoderAnswers
+  /** The link to the hub, for the climb of "Automatic". */
+  readonly measureLink: () => Promise<number | undefined>
+  readonly surfacePx: () => number | null
+  readonly events: LiveSessionEvents
+  readonly now?: () => number
+  /** Of the pauses between attempts, 0 to 1. */
+  readonly random?: () => number
+}
+
+/** Why a second stream is opened beside the one that is shown. */
+export type ChangeCause = 'climb' | 'step-back' | 'quality' | 'new-address'
+
+export const NOTHING_YET: OpeningReport = {
+  connectedMs: null,
+  warmConnection: null,
+  carrier: null,
+  openedMs: null,
+  firstPictureMs: null,
+  drawnMs: null,
+  codec: null,
+  codecPath: null,
+  reduced: null,
+  served: null,
+  attach: null,
+  waitedFor: null,
+  mediaSource: null,
+}
