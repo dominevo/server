@@ -55,6 +55,9 @@ const SCENE_KINDS: Readonly<Record<string, string>> = {
   script: 'dashboards.tile.kind.script',
 }
 
+/** Ready or never reported, a scene has no state to tell: the line says what it is. */
+const isAtRest = ({ state }: DeviceTile): boolean => state === 'ready' || state === 'unknown'
+
 interface FormProps extends ControlProps {
   readonly subject: StyleSubject
   /** With its picture, and not only its controls. */
@@ -80,12 +83,22 @@ function CellForm({ subject, tile, commands, name, value, problem }: FormProps):
   )
 }
 
-/** The whole of a scene in one row runs it: there is nothing else to press. */
+/**
+ * The whole of a scene in one row runs it: there is nothing else to press. While it runs, and for who
+ * may only look, the hub offers nothing: what it is and how it is stays, without a button.
+ */
 function SceneStrip(props: ControlProps): ReactNode {
   const { t } = useTranslation()
-  const { tile, commands, name, line } = props
+  const { tile, commands, name, line, look } = props
   const action = mainAction(tile)
-  if (!action) return null
+  if (!action) {
+    return (
+      <div data-look={look} className="flex h-full items-center bg-surface p-3">
+        <Header control={props} />
+      </div>
+    )
+  }
+  const told = isAtRest(tile) ? t('dashboards.style.tapToRun', { kind: line }) : line
   return (
     <WholeButton
       label={`${name}: ${action.label.text}`}
@@ -93,7 +106,7 @@ function SceneStrip(props: ControlProps): ReactNode {
       onPress={() => askAction(commands, tile, action)}
       className="items-center p-3 text-left"
     >
-      <Header control={{ ...props, line: t('dashboards.style.tapToRun', { kind: line }) }} />
+      <Header control={{ ...props, line: told }} />
     </WholeButton>
   )
 }
@@ -116,7 +129,11 @@ function ControlForm(props: FormProps): ReactNode {
     case 'player':
       return <PlayerForm {...props} />
     case 'scene':
-      return size.h === 1 ? <SceneStrip {...props} /> : <ButtonsForm {...props} />
+      return size.h === 1 || pressesOf(props.tile).length === 0 ? (
+        <SceneStrip {...props} />
+      ) : (
+        <ButtonsForm {...props} />
+      )
     default:
       return <ButtonsForm {...props} />
   }
@@ -146,9 +163,9 @@ function ControlTile(props: ControlTileProps): ReactNode {
     playing: t('dashboards.style.playing'),
     online: t('dashboards.style.online'),
   })
-  // A scene has no state to tell: the line says what it is.
-  const kind = t(SCENE_KINDS[tile.role] ?? 'dashboards.tile.kind.button')
   const isScene = subject === 'scene'
+  const kind = t(SCENE_KINDS[tile.role] ?? 'dashboards.tile.kind.button')
+  const said = isScene && isAtRest(tile) ? { line: kind, short: kind } : texts
   return (
     <ControlForm
       // What an unknown one offers is buttons, and not the form of what it is.
@@ -169,8 +186,8 @@ function ControlTile(props: ControlTileProps): ReactNode {
       }
       name={title ?? tile.name}
       nameHidden={look?.title === 'hidden'}
-      line={isScene ? kind : unknown ? t('dashboards.tile.unknown') : texts.line}
-      value={isScene ? kind : unknown ? t(UNKNOWN_WORD) : texts.short}
+      line={unknown ? t('dashboards.tile.unknown') : said.line}
+      value={unknown ? t(UNKNOWN_WORD) : said.short}
       problem={commands.problem}
     />
   )
@@ -200,7 +217,8 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
       name={name}
       look={look}
       size={size}
-      oneCell={oneCell}
+      // A scene is known by its name, also in the cell of one that cannot be run now.
+      oneCell={subject === 'scene' ? 'name' : oneCell}
       opensCard={widget.tap === undefined || widget.tap.kind === 'device'}
     />
   )

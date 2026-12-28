@@ -544,6 +544,43 @@ it('a scene in one row runs when it is pressed anywhere', async () => {
   expect(run).toHaveBeenCalledTimes(1)
 })
 
+describe('a scene that cannot be run', () => {
+  const NIGHT = { ...scene(1), primary: null, rowActions: [] }
+  const running: DeviceTile = { ...NIGHT, state: 'running', stateText: textOf('Running') }
+  const unknown: DeviceTile = { ...NIGHT, state: 'unknown', stateText: textOf('—') }
+  const watched: DeviceTile = { ...NIGHT, primaryGated: true }
+  const pressable = (cell: HTMLElement): HTMLElement[] =>
+    within(cell)
+      .queryAllByRole('button')
+      .filter((one) => !one.getAttribute('aria-label')?.startsWith('Open the card'))
+
+  it.each<readonly [string, DeviceTile, string]>([
+    ['runs', running, 'Running'],
+    ['never told its state', unknown, 'Scene'],
+    ['is only looked at', watched, 'Scene'],
+  ])('because it %s keeps its icon, its name and its state', async (_why, tile, state) => {
+    for (const size of [STRIP, SQUARE]) {
+      const cell = await draw(tile, size)
+      expect(screen.getByText('Good night')).toBeVisible()
+      expect(screen.getByText(state)).toBeVisible()
+      expect(cell.querySelector('svg')).not.toBeNull()
+      expect(cell.textContent).not.toMatch(/tap/i)
+      expect(pressable(cell)).toHaveLength(0)
+      cleanup()
+    }
+    const cell = await draw(tile, CELL)
+    expect(screen.getByText('Good night')).toBeVisible()
+    expect(pressable(cell)).toHaveLength(0)
+  })
+
+  it('and runs says so while a second press is still offered', async () => {
+    const again: DeviceTile = { ...scene(1), state: 'running', stateText: textOf('Running') }
+    const cell = await draw(again, STRIP)
+    expect(cell.textContent).toContain('Running')
+    expect(screen.getByRole('button', { name: 'Good night: Run' })).toBeTruthy()
+  })
+})
+
 describe('a chart', () => {
   const BATHROOM = reading(1, 'temperature', 'Bathroom', '21.4°')
   const CHART_SIZES: readonly GridSize[] = [

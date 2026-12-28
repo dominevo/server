@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: changing the style of a camera in its settings now turns its picture into a plain tile and back; in the Simple style a camera shows whether it is online, a sensor names its reading and a player says "Playing"
 - Dashboards: the energy and the weather widgets have the Simple and Chart styles, from one cell up, and the weather always names its source
 - Dashboards: a room and the lights of a room have the Simple and Control styles; the lights go from one cell, where a tap turns them all on or off and a long press opens them one by one
+- Dashboards: a scene or a script keeps its icon, name and state while it runs, when its state is unknown and for who may only look; it was an empty cell
 
 ## [0.1.204] - 2026-12-28
 
