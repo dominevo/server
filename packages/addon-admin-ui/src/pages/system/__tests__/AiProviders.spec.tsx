@@ -21,7 +21,8 @@ const mockTest = vi.fn((_i: { addonId: string; providerId: string }) =>
 )
 const mockSave = vi.fn((_i: Record<string, unknown>) => Promise.resolve({}))
 
-const PROVIDERS: LlmProvider[] = [
+let PROVIDERS: readonly LlmProvider[] = []
+const BOTH: readonly LlmProvider[] = [
   {
     id: 'prov-a',
     addonId: 'ai',
@@ -41,7 +42,7 @@ const PROVIDERS: LlmProvider[] = [
     name: 'LM Studio NAS',
     providerConfig: { baseUrl: 'http://192.0.2.40:1234/v1' },
     hasKey: false,
-    online: true,
+    online: false,
     usesYourData: false,
     quota: null,
     quotaState: null,
@@ -153,6 +154,7 @@ function renderSection() {
 describe('AiProvidersSection', () => {
   beforeEach(() => {
     toasts.length = 0
+    PROVIDERS = BOTH
     vi.clearAllMocks()
   })
 
@@ -164,6 +166,39 @@ describe('AiProvidersSection', () => {
     expect(screen.getByTestId('prov-l-type')).toHaveTextContent('Local machine')
     expect(screen.getByTestId('prov-l-where')).toHaveTextContent('http://192.0.2.40:1234/v1')
     expect(screen.getByTestId('prov-l-key').textContent).toBe('')
+  })
+
+  describe('the state of an account', () => {
+    const NOW_USED = { windows: [], observed: [], resting: false, restingUntil: null }
+    const state = async (over: Partial<LlmProvider>): Promise<HTMLElement> => {
+      PROVIDERS = BOTH.map((one) => (one.id === 'prov-a' ? { ...one, ...over } : one))
+      renderSection()
+      return screen.findByTestId('prov-a-account')
+    }
+
+    it('says until when an account rests, and what it allows', async () => {
+      const cell = await state({
+        usesYourData: true,
+        quota: { freeOnly: true, windows: [] },
+        quotaState: { ...NOW_USED, resting: true, restingUntil: Date.UTC(2030, 0, 2, 12) },
+      })
+      expect(cell).toHaveTextContent(/Resting until .*30/)
+      expect(cell).toHaveTextContent('Free quota only')
+      expect(cell).toHaveTextContent('It uses what it is sent')
+    })
+
+    it('does not draw a use that was not read as no use', async () => {
+      expect(await state({ quotaState: null })).toHaveTextContent('Use cannot be read')
+    })
+
+    it('says that a key cannot be read', async () => {
+      expect(await state({ keyLocked: 'locked' })).toHaveTextContent('Key cannot be read')
+    })
+
+    it('says nothing of an account in order, nor of a machine at home', async () => {
+      expect((await state({ quotaState: NOW_USED })).textContent).toBe('')
+      expect(screen.getByTestId('prov-l-account').textContent).toBe('')
+    })
   })
 
   it('shows the refusal when a provider that profiles use is deleted', async () => {

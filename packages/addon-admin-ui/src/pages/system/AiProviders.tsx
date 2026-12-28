@@ -18,6 +18,7 @@ import {
   SectionCard,
   Skeleton,
   TABLE_SCROLL_MAX_H,
+  useIsPhone,
   useSystem,
 } from '@dominevo/ui-library'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -25,6 +26,7 @@ import { KeyRound, Loader2, Pencil, Plus, Server, Trash2, Zap } from 'lucide-rea
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+import { restingLine } from './ai-models/model-parts'
 import { AiProviderDialog } from './AiProviderDialog'
 import { AiProviderIcon } from './AiProviderIcon'
 import { entryOfType, PROVIDERS_KEY, useProviderCatalog, useProviders } from './ai-provider-queries'
@@ -38,6 +40,38 @@ function where(provider: LlmProvider): string {
   if (typeof node === 'string' && node.length > 0) return node
   const url = config.baseUrl
   return typeof url === 'string' ? url : ''
+}
+
+/** What an administrator should see of an account without opening it; a machine at home has none. */
+function AccountState({ provider }: { readonly provider: LlmProvider }): ReactElement | null {
+  const { t } = useTranslation()
+  const phone = useIsPhone()
+  if (provider.keyLocked !== undefined) {
+    return <Badge size="sm" variant="warning">{t('ai.keyUnreadable', 'Key cannot be read')}</Badge>
+  }
+  if (!provider.online) return null
+  const resting = restingLine({ provider }, t)
+  return (
+    <span className="flex flex-wrap gap-1">
+      {resting !== null && (
+        <Badge size="sm" variant="warning">
+          {resting}
+        </Badge>
+      )}
+      {provider.quotaState === null && (
+        <Badge size="sm" variant="warning" style="outline">
+          {t('ai.useUnread', 'Use cannot be read')}
+        </Badge>
+      )}
+      {/* On a phone the row says only what needs attention; the terms are in the dialog. */}
+      {!phone && provider.quota?.freeOnly === true && (
+        <Badge size="sm">{t('aiModels.freeOnly', 'Free quota only')}</Badge>
+      )}
+      {!phone && provider.usesYourData && (
+        <Badge size="sm">{t('ai.usesData', 'It uses what it is sent')}</Badge>
+      )}
+    </span>
+  )
 }
 
 export function AiProvidersSection(): ReactElement {
@@ -95,8 +129,9 @@ export function AiProvidersSection(): ReactElement {
           return (
             <span className="flex items-center gap-1.5 text-xs text-foreground-muted">
               {entry?.label ?? p.providerType}
-              <Badge variant={entry?.cloud === false ? 'info' : 'default'}>
-                {entry?.cloud === false
+              {/* A server the operator runs may still be an account online: the hub says which. */}
+              <Badge variant={p.online ? 'default' : 'info'}>
+                {!p.online
                   ? t('ai.machine', 'Local machine')
                   : t('ai.account', 'Account')}
               </Badge>
@@ -125,6 +160,14 @@ export function AiProvidersSection(): ReactElement {
               {t('ai.keySet', 'set')}
             </Badge>
           ) : null,
+      },
+      {
+        mobile: 'detail',
+        key: 'account',
+        header: t('ai.colAccount', 'Account state'),
+        nowrap: false,
+        sortValue: (p) => (p.quotaState?.resting === true ? 0 : 1),
+        render: (p) => <AccountState provider={p} />,
       },
       {
         mobile: 'keep',

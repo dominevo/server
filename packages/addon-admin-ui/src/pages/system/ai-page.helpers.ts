@@ -290,15 +290,3 @@ export function profileModel(p: ProfileFacts): string {
 export function profileSupportsVision(p: ProfileFacts): boolean {
   return abilityIsOn(abilitiesOf(p.formValues.abilities), 'pictures')
 }
-
-/** The node a profile runs on ('' = none). */
-export function profileNode(p: ProfileFacts): string {
-  const node = p.formValues.nodeId
-  return typeof node === 'string' ? node : ''
-}
-
-/** The profile's own bounds, as the test chat seeds them (a missing or non-numeric one is absent). */
-export function profileTimeouts(p: ProfileFacts): { readonly firstTokenTimeoutMs?: number } {
-  const first = p.formValues.firstTokenTimeoutMs
-  return typeof first === 'number' ? { firstTokenTimeoutMs: first } : {}
-}

@@ -1,7 +1,7 @@
 /**
  * System → AI (`/system/ai?tab=providers|profiles|runtimes|usage|test`; providers is
- * the default): four profile
- * instances of four kinds (one disabled, one vision-capable, one on a managed runtime),
+ * the default): five models (one that sees pictures, one declared to and not tested yet, two online
+ * of which one is off), four accounts and machines, the assistant's policy,
  * the two purpose defaults, four runtime nodes (one ready, one downloading on
  * a Mac with Apple on-device, one stopped, one unreachable) and a week of usage
  * rollups. Invented data only.
@@ -10,10 +10,12 @@ import { providerCatalog } from '../../../../packages/addon-ai/src/catalog/provi
 import { formSchemaOf } from '../../../../packages/addon-ai/src/instances'
 import { descriptorOf } from '../../../../packages/addon-ai/src/kinds/descriptors'
 import { defineFixtures } from './_define'
-import { D, NOW } from './_time'
+import { D, H, NOW } from './_time'
 
-const TEXT_ONLY = [{ ability: 'chat', origin: 'table', on: true, test: null }]
-const SEES = [...TEXT_ONLY, { ability: 'pictures', origin: 'table', on: true, test: null }]
+export const CHAT_ON = { ability: 'chat', origin: 'table', on: true, test: null }
+const TEXT_ONLY = [CHAT_ON]
+const SEES = [CHAT_ON, { ability: 'pictures', origin: 'server', on: true, test: null }]
+const TO_TEST = [CHAT_ON, { ability: 'pictures', origin: 'declared', on: false, test: null }]
 
 /** The one kind a profile has since profiles run on providers; the widget draws provider + model. */
 const KINDS = [
@@ -26,16 +28,28 @@ const KINDS = [
   },
 ]
 
-/** Invented providers: two accounts and two local machines. */
-const PROVIDERS = [
+/** Invented accounts and machines: one account has declared limits, the other one rests. */
+export const PROVIDERS = [
   {
-    id: 'prov-anthropic',
+    id: 'prov-managed',
     addonId: 'ai',
-    providerType: 'anthropic',
-    name: 'Claude (work)',
-    providerConfig: {},
-    hasKey: true,
-    online: true,
+    providerType: 'managed-local',
+    name: 'Hub',
+    providerConfig: { nodeId: 'hub' },
+    hasKey: false,
+    online: false,
+    usesYourData: false,
+    quota: null,
+    quotaState: null,
+  },
+  {
+    id: 'prov-lmstudio',
+    addonId: 'ai',
+    providerType: 'openai-compatible',
+    name: 'Living room Mac',
+    providerConfig: { baseUrl: 'http://192.0.2.40:1234/v1' },
+    hasKey: false,
+    online: false,
     usesYourData: false,
     quota: null,
     quotaState: null,
@@ -43,10 +57,11 @@ const PROVIDERS = [
   {
     id: 'prov-openai',
     addonId: 'ai',
-    providerType: 'openai',
-    name: 'OpenAI',
+    providerType: 'openai-compatible',
+    name: 'Example Cloud',
     // Two stored header values: the wire carries only that they are set.
     providerConfig: {
+      baseUrl: 'https://cloud.example.com/v1',
       extraHeaders: [
         { name: 'X-Gateway-Key', value: '__redacted__' },
         { name: 'X-Team', value: '__redacted__' },
@@ -55,133 +70,148 @@ const PROVIDERS = [
     hasKey: true,
     online: true,
     usesYourData: false,
-    quota: null,
-    quotaState: null,
+    quota: {
+      freeOnly: false,
+      windows: [
+        {
+          counts: 'requests',
+          period: 'day',
+          limit: 1000,
+          reset: { kind: 'fixed', hour: 9, timeZone: 'Europe/Rome' },
+        },
+      ],
+    },
+    quotaState: {
+      windows: [{ used: 212, resetsAt: NOW + 6 * H }],
+      observed: [
+        {
+          name: 'tokens-minute',
+          counts: 'tokens',
+          limit: 200_000,
+          remaining: 187_400,
+          resetsAt: null,
+          at: NOW - H,
+        },
+      ],
+      resting: false,
+      restingUntil: null,
+    },
   },
   {
-    id: 'prov-lmstudio',
+    id: 'prov-demo',
     addonId: 'ai',
-    providerType: 'lmstudio',
-    name: 'LM Studio on the NAS',
-    providerConfig: { baseUrl: 'http://192.0.2.40:1234/v1' },
-    hasKey: false,
+    providerType: 'openai-compatible',
+    name: 'Demo Service',
+    providerConfig: { baseUrl: 'https://demo.example.org/v1' },
+    hasKey: true,
     online: true,
-    usesYourData: false,
-    quota: null,
-    quotaState: null,
-  },
-  {
-    id: 'prov-managed',
-    addonId: 'ai',
-    providerType: 'managed-local',
-    name: 'Hub llama.cpp',
-    providerConfig: { nodeId: 'hub' },
-    hasKey: false,
-    online: false,
-    usesYourData: false,
-    quota: null,
-    quotaState: null,
-  },
-]
-
-const INSTANCES = [
-  {
-    id: 'p-local-vision',
-    name: 'Local vision',
-    kind: 'llm-profile',
-    configured: true,
-    enabled: true,
-    status: { state: 'ok', label: 'Ready' },
-    formValues: {
-      providerId: 'prov-managed',
-      model: 'qwen2.5-vl-7b-instruct-q4_k_m',
-      abilities: SEES,
-      nodeId: 'hub',
-      modelRef: { kind: 'catalog', catalogId: 'qwen2.5-vl-7b' },
-      contextLength: 4096,
+    usesYourData: true,
+    quota: {
+      freeOnly: true,
+      windows: [{ counts: 'requests', period: 'day', limit: 50, reset: { kind: 'rolling' } }],
     },
-  },
-  {
-    id: 'p-cloud-text',
-    name: 'Cloud text',
-    kind: 'llm-profile',
-    configured: true,
-    enabled: true,
-    status: { state: 'ok', label: 'Reachable' },
-    formValues: {
-      providerId: 'prov-openai',
-      model: 'example-chat-large',
-      abilities: TEXT_ONLY,
-      temperature: 0.2,
-    },
-  },
-  {
-    id: 'p-lan-server',
-    name: 'LAN inference server',
-    kind: 'llm-profile',
-    configured: true,
-    enabled: false,
-    status: { state: 'off' },
-    formValues: {
-      providerId: 'prov-lmstudio',
-      model: 'llama-3.1-8b-instruct',
-      abilities: TEXT_ONLY,
-    },
-  },
-  {
-    id: 'p-mac-on-device',
-    name: 'Mac on-device',
-    kind: 'llm-profile',
-    configured: true,
-    enabled: true,
-    status: { state: 'ok', label: 'Available' },
-    formValues: {
-      providerId: 'prov-anthropic',
-      model: 'claude-sonnet-4-5',
-      abilities: SEES,
+    quotaState: {
+      windows: [{ used: 50, resetsAt: NOW + 2 * H }],
+      observed: [],
+      resting: true,
+      restingUntil: NOW + 2 * H,
     },
   },
 ]
 
-interface AppsDestinationFixture {
-  readonly providerType: string
-  readonly address: string | null
-  readonly fingerprint: string
-}
+const profileRow = (
+  id: string,
+  name: string,
+  formValues: Readonly<Record<string, unknown>>,
+  enabled = true,
+) => ({
+  id,
+  name,
+  kind: 'llm-profile',
+  configured: true,
+  enabled,
+  status: enabled ? { state: 'ok', label: 'Ready' } : { state: 'off' },
+  formValues,
+})
 
-interface AppsVerdictFixture {
-  readonly reach: 'hub-local' | 'hub-cloud'
-  readonly destination: AppsDestinationFixture | null
-  readonly blockedBy: 'profile-disabled' | 'cloud-not-allowed' | null
-}
+export const INSTANCES = [
+  profileRow('p-oak', 'Oak 30', {
+    providerId: 'prov-managed',
+    model: 'oak-30-q4_k_m',
+    abilities: TEXT_ONLY,
+    nodeId: 'hub',
+    modelRef: { kind: 'catalog', catalogId: 'oak-30' },
+    contextLength: 4096,
+  }),
+  profileRow('p-local-vision', 'Lynx Vision 12', {
+    providerId: 'prov-lmstudio',
+    model: 'lynx-vision-12',
+    abilities: SEES,
+  }),
+  profileRow('p-lan-server', 'Birch 14', {
+    providerId: 'prov-lmstudio',
+    model: 'birch-14-vision',
+    abilities: TO_TEST,
+  }),
+  profileRow('p-cloud-text', 'Wide Horizon', {
+    providerId: 'prov-openai',
+    model: 'wide-horizon',
+    abilities: SEES,
+    temperature: 0.2,
+  }),
+  profileRow(
+    'p-mac-on-device',
+    'Meridian',
+    { providerId: 'prov-demo', model: 'meridian-1', abilities: TEXT_ONLY },
+    false,
+  ),
+]
 
-/** An `aiAssist.getPolicy` answer: the first model for apps, the hub's verdict on it, the limits. */
-export function appsPolicyView(profileId: string | null, verdict: AppsVerdictFixture | null) {
-  const model = `ai:${profileId ?? ''}`
+/** The hub's verdict on every model: the ones at home, and the two online nobody allowed yet. */
+function verdictOf(id: string, enabled: boolean, address: string, online: boolean) {
   return {
-    policy: {
-      automatic: { chat: profileId === null ? [] : [model] },
-      features: profileId === null ? {} : { [model]: ['home-questions', 'home-changes'] },
-      runsPerMinute: 6,
-      concurrentPerPerson: 1,
-      dailyTokensPerPerson: null,
-      maxInputChars: 6000,
-      maxOutputChars: 4000,
-      maxBatch: 20,
+    model: `ai:${id}`,
+    reach: online ? 'hub-cloud' : 'hub-local',
+    destination: { providerType: 'openai-compatible', address, fingerprint: `fixture-${id}` },
+    onlinePermitted: false,
+    blockedBy: enabled ? (online ? 'cloud-not-allowed' : null) : 'profile-disabled',
+  }
+}
+
+export const POLICY_VIEW = {
+  policy: {
+    automatic: { chat: ['ai:p-oak', 'ai:p-local-vision'] },
+    features: {
+      'ai:p-oak': ['home-questions', 'home-changes'],
+      'ai:p-local-vision': ['home-questions', 'home-changes'],
+      'ai:p-lan-server': ['home-questions'],
     },
-    verdict: {
-      profiles:
-        verdict === null
-          ? []
-          : [
-              {
-                model,
-                ...verdict,
-                onlinePermitted: verdict.reach === 'hub-cloud' && verdict.blockedBy === null,
-              },
-            ],
-      servedToPeople: verdict !== null && verdict.blockedBy === null,
-    },
+    runsPerMinute: 6,
+    concurrentPerPerson: 1,
+    dailyTokensPerPerson: null,
+    maxInputChars: 6000,
+    maxOutputChars: 4000,
+    maxBatch: 20,
+  },
+  verdict: {
+    profiles: [
+      verdictOf('p-oak', true, 'http://192.0.2.10:8080/v1', false),
+      verdictOf('p-local-vision', true, 'http://192.0.2.40:1234/v1', false),
+      verdictOf('p-lan-server', true, 'http://192.0.2.40:1234/v1', false),
+      verdictOf('p-cloud-text', true, 'https://cloud.example.com/v1', true),
+      verdictOf('p-mac-on-device', false, 'https://demo.example.org/v1', true),
+    ],
+    servedToPeople: true,
+  },
+}
+
+/** What a passed test answers, after a beat so that a run can be seen. */
+export function testAnswer(i: { ability: string }) {
+  const test = { outcome: 'passed', at: NOW, ms: i.ability === 'chat' ? 1800 : 4200, model: 'm' }
+  return {
+    status: 'done',
+    test,
+    state: { ability: i.ability, origin: 'tested', on: true, test },
   }
 }
 
@@ -297,8 +327,15 @@ export default defineFixtures({
       { selector: { purpose: 'text' }, profileId: 'p-cloud-text' },
       { selector: { purpose: 'vision' }, profileId: 'p-local-vision' },
     ],
-    // The model people's apps are served with: none chosen (variants: `ai-apps-*.ts`).
-    'aiAssist.getPolicy': appsPolicyView(null, null),
+    // Variants of the models page: `ai-models-*.ts`.
+    'aiAssist.getPolicy': POLICY_VIEW,
+    'mut:integrationInstances.createInstance': { id: 'p-new' },
+    'mut:integrationInstances.deleteInstance': { ok: true },
+    'mut:llm.declareAbility': (i: { ability: string; on: boolean }) => ({
+      status: 'saved',
+      state: { ability: i.ability, origin: 'server', on: i.on, test: null },
+    }),
+    'mut:llm.runAbilityTest': testAnswer,
     'mut:aiAssist.setPolicy': { status: 'saved' },
     'llm.listRuntimeNodes': RUNTIME_NODES,
     'llm.getUsage': USAGE,
@@ -320,12 +357,8 @@ export default defineFixtures({
       ok: true,
       source: 'live',
       models: [
-        {
-          id: 'example-chat-large',
-          label: 'Example Chat Large',
-          features: { vision: true },
-        },
-        { id: 'example-chat-small', label: 'Example Chat Small' },
+        { id: 'birch-14-vision', label: 'Birch 14', features: { vision: true } },
+        { id: 'my-model-7b' },
         {
           id: 'example-reasoner',
           label: 'Example Reasoner',
@@ -341,11 +374,11 @@ export default defineFixtures({
       name: i.name,
     }),
     'mut:llm.deleteProvider': {
-      __error: 'Provider "OpenAI" is used by 1 profile (Cloud text).',
+      __error: 'Provider "Example Cloud" is used by 1 profile (Wide Horizon).',
     },
     'mut:llm.testProvider': {
       ok: true,
-      models: [{ id: 'example-chat-large' }],
+      models: [{ id: 'birch-14-vision' }],
       source: 'live',
     },
     'integrationInstances.instanceFormSchema': () =>

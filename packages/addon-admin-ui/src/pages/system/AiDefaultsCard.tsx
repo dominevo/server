@@ -1,12 +1,11 @@
 /**
- * AI -> Defaults: WHICH profile answers when a caller names none, and which one people's apps are
- * served with (`AiAppsModelField`). The profiles are the `llm` instances of the one instance model
- * (`useInstancesOfCap`). One Save / Discard for the three picks.
+ * AI -> Defaults: WHICH model answers when a feature of the hub names none. The models are the
+ * `llm` instances of the one instance model (`useInstancesOfCap`). The picks are a draft: the page
+ * that shows the card owns the Save / Discard bar.
  */
-import type { LlmDefaultSelector } from '@dominevo/types'
+import type { LlmDefaultProblem, LlmDefaultSelector } from '@dominevo/types'
 import {
   ErrorBox,
-  FormSaveBar,
   Label,
   SECTION_BODY,
   SectionCard,
@@ -18,8 +17,8 @@ import {
 import type { LinkableInstance } from '@dominevo/ui-library'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AiAppsModelField, useAppsModel } from './AiAppsModelField'
 import {
   defaultsReadOf,
   problemLine,
@@ -28,7 +27,25 @@ import {
   selectorKeyOf,
   useAiDefaults,
 } from './ai-default-problem'
+import type { AiDefaultsRead } from './ai-default-problem'
 import { DEFAULT_PURPOSES, profileModel, profileSupportsVision } from './ai-page.helpers'
+
+export interface DefaultsDraft {
+  readonly read: AiDefaultsRead['state']
+  readonly profiles: readonly LinkableInstance[]
+  /** The two purposes, and a default kept for one feature when the hub has one. */
+  readonly rows: readonly LlmDefaultSelector[]
+  /** The pick on screen: a profile id, '' for None. */
+  readonly currentFor: (selector: LlmDefaultSelector) => string
+  readonly problemFor: (selector: LlmDefaultSelector) => LlmDefaultProblem | null
+  readonly pick: (selector: LlmDefaultSelector, profileId: string) => void
+  readonly refetch: () => void
+  readonly pendingCount: number
+  readonly saving: boolean
+  /** Answers why a pick was not saved, or `null`. A refused save keeps the picks. */
+  readonly save: () => Promise<string | null>
+  readonly discard: () => void
+}
 
 /**
  * What the hub's verdict on a default depends on, so a changed profile asks for it again.
@@ -52,8 +69,7 @@ function profileFactsKey(profiles: readonly LinkableInstance[] | undefined): str
  * A default that names a profile nobody can use answers nobody, so the reason and what stops
  * working are said HERE, where the choice is made (planning#1565).
  */
-export function AiDefaultsCard() {
-  const { t } = useTranslation()
+export function useDefaultsDraft(): DefaultsDraft {
   const system = useSystem()
   const profilesRead = useInstancesOfCap({ functionCap: 'llm' }).data
   const profiles = profilesRead ?? []
@@ -66,7 +82,6 @@ export function AiDefaultsCard() {
   })
   // The picks are held until Save (planning#675): selector key -> profile id, '' for None.
   const [draft, setDraft] = useState<Readonly<Record<string, string>>>({})
-  const apps = useAppsModel(profilesRead)
 
   const facts = profileFactsKey(profilesRead)
   const judgedOn = useRef<string | null>(null)
@@ -105,25 +120,53 @@ export function AiDefaultsCard() {
     read.state === 'answered'
       ? rows.filter((selector) => currentFor(selector) !== servedFor(selector))
       : []
-  const save = (): void => {
-    // Each half clears its own draft on its own success: a refused write keeps only its own.
-    void apps.save().catch(() => undefined) // surfaced by `apps.error`
-    if (changed.length === 0) return
-    void Promise.all(
-      changed.map((selector) =>
-        setDefault.mutateAsync({
-          selector,
-          // An empty option value is the DOM's only "nothing"; the cap
-          // spells it `null`, and '' would be stored as a profile id
-          // that resolves to no profile forever.
-          profileId: currentFor(selector) === '' ? null : currentFor(selector),
-        }),
-      ),
-    )
-      .then(() => refetch())
-      .then(() => setDraft({}))
-      .catch(() => undefined) // surfaced by `setDefault.error`; the draft stays
+  const save = async (): Promise<string | null> => {
+    if (changed.length === 0) return null
+    try {
+      await Promise.all(
+        changed.map((selector) =>
+          setDefault.mutateAsync({
+            selector,
+            // An empty option value is the DOM's only "nothing"; the cap spells it `null`, and ''
+            // would be stored as a profile id that resolves to no profile forever.
+            profileId: currentFor(selector) === '' ? null : currentFor(selector),
+          }),
+        ),
+      )
+      await refetch()
+      setDraft({})
+      return null
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err)
+    }
   }
+
+  return {
+    read: read.state,
+    profiles,
+    rows,
+    currentFor,
+    problemFor,
+    pick: (selector, profileId) =>
+      setDraft((prev) => ({ ...prev, [selectorKeyOf(selector)]: profileId })),
+    refetch: () => void refetch(),
+    pendingCount: changed.length,
+    saving: setDefault.isPending,
+    save,
+    discard: () => {
+      setDraft({})
+      setDefault.reset()
+    },
+  }
+}
+
+export interface AiDefaultsCardProps {
+  readonly defaults: DefaultsDraft
+}
+
+export function AiDefaultsCard({ defaults }: AiDefaultsCardProps): ReactElement {
+  const { t } = useTranslation()
+  const { read, profiles, rows, currentFor, problemFor, pick, refetch } = defaults
 
   const labelFor = (selector: LlmDefaultSelector): string => {
     if ('consumer' in selector) {
@@ -137,24 +180,30 @@ export function AiDefaultsCard() {
   return (
     <SectionCard headingId="ai-profiles-defaults" title={t('ai.defaultsTitle', 'Defaults')}>
       <div className={`${SECTION_BODY} grid gap-4 sm:grid-cols-2`}>
-        {read.state === 'failed' && (
+        <p className="text-xs text-foreground-muted sm:col-span-2">
+          {t(
+            'ai.defaultsHint',
+            'For the features of the hub itself, such as summaries: they do not use Automatic.',
+          )}
+        </p>
+        {read === 'failed' && (
           <ErrorBox
             className="sm:col-span-2"
             message={t(
               'ai.defaultsReadFailed',
               'Could not read the defaults, so they cannot be changed here.',
             )}
-            onRetry={() => void refetch()}
+            onRetry={refetch}
           />
         )}
-        {read.state === 'pending' &&
+        {read === 'pending' &&
           rows.map((selector) => (
             <div key={selectorKeyOf(selector)}>
               <Label className="mb-1 block">{labelFor(selector)}</Label>
               <Skeleton className="h-9 w-full" data-testid="llm-default-pending" />
             </div>
           ))}
-        {read.state === 'answered' &&
+        {read === 'answered' &&
           rows.map((selector) => {
             const key = selectorKeyOf(selector)
             const id = 'consumer' in selector ? key : selector.purpose
@@ -172,7 +221,7 @@ export function AiDefaultsCard() {
                   id={`llm-default-${id}`}
                   aria-label={labelFor(selector)}
                   value={current}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+                  onChange={(e) => pick(selector, e.target.value)}
                   options={[
                     { value: '', label: t('ai.none', 'None') },
                     // The stored id ALWAYS has an option, even when the profile
@@ -197,24 +246,6 @@ export function AiDefaultsCard() {
               </div>
             )
           })}
-        <AiAppsModelField apps={apps} profiles={profiles} />
-      </div>
-      <div className={SECTION_BODY}>
-        {setDefault.error != null && (
-          <p className="mb-2 text-xs text-danger" role="alert">
-            {setDefault.error.message}
-          </p>
-        )}
-        <FormSaveBar
-          pendingCount={changed.length + apps.pendingCount}
-          saving={setDefault.isPending || apps.saving}
-          onSave={save}
-          onDiscard={() => {
-            setDraft({})
-            setDefault.reset()
-            apps.discard()
-          }}
-        />
       </div>
     </SectionCard>
   )

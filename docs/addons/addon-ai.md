@@ -22,7 +22,8 @@ agent those are legitimately absent, and a stack trace there reads as a bug.
 
 `POST /addon/ai/test-chat` — the addon binds a `127.0.0.1` listener via
 `ctx.dataPlane.serve`, the hub authenticates and reverse-proxies. NDJSON, one
-event per line.
+event per line. The admin page has no test chat since it tests a model by ability
+(`llm.runAbilityTest`); the route stays and nothing of the page calls it.
 
 **Do not move it back onto a unary RPC.** It shipped as an `addons.custom`
 action first and the operator's very first real use failed with
@@ -133,11 +134,12 @@ in the profile's editor repairs it.
 - **A profile is an `integration-instances` record** (`src/instances.ts`, kind =
   the profile kind, `functionCap: 'llm'`): the cap carries NO profile CRUD or
   test method any more (`llm` keeps `getDefaults`, `setDefault`, `listModels`
-  and the runtime methods). The admin page is `<InstancesTable functionCap="llm">`;
+  and the runtime methods). The admin page is `ai-models/ModelsSection.tsx`, over the same
+  `useInstancesData('llm')` as every instances table;
   a kind names the parts a form cannot draw as `widgets` (`ai/managed-model`,
   `ai/apple-node`, drawn by `AiProfileLead` from the generic id), and a managed
   kind's model reference is the flat form key `modelRef`. Readers of the profile
-  list (the defaults card, the test chat, usage, the summary rule picker, the
+  list (the defaults card, usage, the summary rule picker, the
   post-analysis `listLlmProfileFacts`) go through `useInstancesOfCap('llm')` or
   `integrationInstances.listInstances`. The writes and the probe stay in
   `ProfileOps` (`provider.ts`), whose only caller is that provider.

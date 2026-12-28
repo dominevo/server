@@ -11,7 +11,7 @@ export default defineFixtures({
   handlers: {
     ...aiArea.handlers,
     'llm.getDefaults': [
-      { selector: { purpose: 'text' }, profileId: 'p-lan-server', problem: 'disabled' },
+      { selector: { purpose: 'text' }, profileId: 'p-mac-on-device', problem: 'disabled' },
       { selector: { purpose: 'vision' }, profileId: 'p-local-vision', problem: 'not-served' },
       { selector: { consumer: 'package-confirm' }, profileId: 'p-retired', problem: 'missing' },
     ],

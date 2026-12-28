@@ -119,7 +119,6 @@ export const ALLOWLIST: readonly AllowEntry[] = [
   { file: `${A}pages/DeviceDetail.tsx`, uses: 2, reason: WHOLE },
   { file: `${A}pages/system/AiModelPicker.tsx`, uses: 1, reason: BYTES },
   { file: `${A}pages/system/AiRuntimes.tsx`, uses: 1, reason: BYTES },
-  { file: `${A}pages/system/ai-test-chat.helpers.ts`, uses: 2, reason: BYTES },
   { file: `${A}pages/system/notification-rule-status.ts`, uses: 3, reason: BYTES },
 ]
 

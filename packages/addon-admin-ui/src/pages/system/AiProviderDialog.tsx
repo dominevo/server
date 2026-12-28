@@ -7,11 +7,13 @@
  * the stored key and a typed one replaces it. The value of an extra header is a secret too: a stored
  * one is drawn as set, goes back untouched to be kept, and is replaced when typed. It belongs to
  * the name it was saved under (`ai-provider-headers.ts`): a header that needs a value and has none
- * is named and the dialog does not save. Nothing is written until Save; "Test connection" asks the
- * stored provider, so it is offered on an existing one.
+ * is named and the dialog does not save. An online account also shows its terms
+ * (`AiProviderTerms`), and a save sends only the ones changed here. Nothing is written until Save;
+ * "Test connection" asks the stored provider, so it is offered on an existing one.
  */
 import type { ConfigUISchema, LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
 import {
+  browserTimeZone,
   Button,
   ConfigFormBuilder,
   ErrorBox,
@@ -32,6 +34,7 @@ import {
   type TestVerdict,
 } from '../../components/integrations/connection-test-verdict'
 import { AiProviderIcon } from './AiProviderIcon'
+import { AiProviderTerms } from './AiProviderTerms'
 import { AI_ADDON_ID } from './ai-page.helpers'
 import {
   followHeaderNames,
@@ -40,6 +43,7 @@ import {
   headersNeedingValue,
 } from './ai-provider-headers'
 import { PROVIDERS_KEY } from './ai-provider-queries'
+import { termsAreWrong, termsOf, termsPatch } from './ai-provider-terms.helpers'
 import { providerWidget } from './ai-provider-widgets'
 import { verdictOfListing } from './ai-provider-verdict'
 
@@ -109,6 +113,10 @@ export function AiProviderDialog({
     provider?.providerConfig['extraHeaders'],
   )
   const [verdict, setVerdict] = useState<TestVerdict | null>(null)
+  // The hub says whether a saved one is online; a new one is for sure only when it is a vendor's.
+  const online = provider === null ? entry?.cloud === true : provider.online
+  const [storedTerms] = useState(() => termsOf(provider, browserTimeZone()))
+  const [terms, setTerms] = useState(storedTerms)
 
   const schema = useMemo(
     () => (entry === undefined ? null : withAdvanced(entry, t('ai.advanced', 'Advanced'))),
@@ -138,6 +146,7 @@ export function AiProviderDialog({
         providerType: type,
         name: name.trim(),
         providerConfig,
+        ...(online ? termsPatch(storedTerms, terms) : {}),
       })
     },
     onSuccess: async () => {
@@ -202,7 +211,8 @@ export function AiProviderDialog({
               save.isPending ||
               entry === undefined ||
               name.trim().length === 0 ||
-              needValue.length > 0
+              needValue.length > 0 ||
+              (online && termsAreWrong(terms))
             }
             onClick={() => save.mutate()}
           >
@@ -229,7 +239,8 @@ export function AiProviderDialog({
               />
             </div>
           </div>
-          {entry !== undefined && (
+          {/* A server's kind says nothing of an address outside the house. */}
+          {entry !== undefined && entry.cloud === online && (
             <p className="mt-1 text-xs text-foreground-subtle">
               {entry.cloud
                 ? t('ai.accountHint', 'An account with a vendor: it needs an API key.')
@@ -289,6 +300,15 @@ export function AiProviderDialog({
               )
             })}
           </>
+        )}
+        {online && (
+          <AiProviderTerms
+            draft={terms}
+            onDraft={setTerms}
+            {...(provider !== null
+              ? { stored: { draft: storedTerms, state: provider.quotaState } }
+              : {})}
+          />
         )}
         {verdict !== null && <TestVerdictBanner verdict={verdict} />}
       </div>

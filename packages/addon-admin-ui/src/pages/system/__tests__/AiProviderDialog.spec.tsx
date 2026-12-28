@@ -210,6 +210,67 @@ describe('AiProviderDialog', () => {
     expect(mockSave.mock.calls[0]?.[0]).toMatchObject({ providerConfig: { nodeId: 'mac-1' } })
   })
 
+  describe('the terms of an online account', () => {
+    const FREE: LlmProvider = {
+      ...STORED,
+      usesYourData: true,
+      quota: {
+        freeOnly: true,
+        windows: [{ counts: 'requests', period: 'day', limit: 50, reset: { kind: 'rolling' } }],
+      },
+    }
+    const saved = async (): Promise<Record<string, unknown> | undefined> => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+      return mockSave.mock.calls[0]?.[0]
+    }
+
+    it('sends none of them when none was changed: the hub keeps what it has', async () => {
+      renderDialog(FREE)
+      const sent = await saved()
+      expect(sent).not.toHaveProperty('usesYourData')
+      expect(sent).not.toHaveProperty('quota')
+    })
+
+    it('sends only the one that was changed', async () => {
+      renderDialog(FREE)
+      fireEvent.click(screen.getByRole('switch', { name: 'It uses what it is sent' }))
+      const sent = await saved()
+      expect(sent).toHaveProperty('usesYourData', false)
+      expect(sent).not.toHaveProperty('quota')
+    })
+
+    it('clears the quota with null when its last limit goes', async () => {
+      renderDialog(FREE)
+      fireEvent.click(screen.getByRole('switch', { name: 'Free quota only' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Remove this limit' }))
+      expect(await saved()).toHaveProperty('quota', null)
+    })
+
+    it('does not save a limit that is not a number', () => {
+      renderDialog(FREE)
+      fireEvent.change(screen.getByLabelText('At most'), { target: { value: 'many' } })
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    })
+
+    it('says that the use was not read, never that nothing was used', () => {
+      renderDialog(FREE)
+      expect(screen.getByText(/cannot be read now/)).toBeTruthy()
+      expect(screen.queryByText(/Used 0/)).toBeNull()
+    })
+
+    it('are not contradicted by what is said of a machine at home', () => {
+      renderDialog({ ...STORED, providerType: 'mac', online: true })
+      expect(screen.getByTestId('ai-provider-terms')).toBeTruthy()
+      expect(screen.queryByText(/A machine you run/)).toBeNull()
+    })
+
+    it('are not asked for a machine at home', () => {
+      renderDialog({ ...STORED, providerType: 'mac', online: false })
+      expect(screen.queryByTestId('ai-provider-terms')).toBeNull()
+    })
+  })
+
   it('says so when the provider needs a widget this build does not have', () => {
     renderDialog({
       ...STORED,

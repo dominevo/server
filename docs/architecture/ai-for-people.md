@@ -19,8 +19,12 @@ applies-to:
   - packages/addon-ai/src/assist/chat-looks.ts
   - packages/types/src/capabilities/home-read.cap.ts
   - packages/types/src/capabilities/home-change.cap.ts
-  - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
-  - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
+  - packages/addon-admin-ui/src/pages/system/ai-models/policy-write.ts
+  - packages/addon-admin-ui/src/pages/system/ai-models/use-ai-policy.ts
+  - packages/addon-admin-ui/src/pages/system/ai-models/AutomaticDialog.tsx
+  - packages/addon-admin-ui/src/pages/system/ai-models/OnlineModelsCard.tsx
+  - packages/addon-admin-ui/src/pages/system/ai-models/use-ability-tests.ts
+  - packages/addon-admin-ui/src/pages/system/ai-provider-terms.helpers.ts
 covers:
   - packages/addon-ai/src/abilities/derive.ts
   - packages/addon-ai/src/abilities/migrate.ts
@@ -168,30 +172,54 @@ operating system's own runtime sees is its node's word, never a test.
 
 ### Where the administrator chooses it
 
-System → AI → Profiles → Defaults has a third picker, "Model for apps". It shows
-and writes the FIRST model of the chat list; the rest of the list is kept as it
-stands, without models the hub would refuse. "None" empties the list: apps are
-then not served. The sentence under the picker is that model's entry in
-`getPolicy`'s `verdict.profiles` in words. An online model has a switch, and the
-sentence says in both positions what ON does, naming the address.
+System → AI → Profiles is one list of models (`ai-models/ModelsSection.tsx`), and
+under it what decides who answers:
 
-The page never classifies a profile itself: the verdict has an entry for every
-profile of the hub, in a list or not, so where a model sends text is shown
-before it enters a list.
+- **Automatic** edits the order of the chat list. Every online model is drawn
+  with the address it sends the text to, and saving the dialog is the yes to
+  those addresses. A model that is off, resting or without Chat may stay in the
+  list and is passed over; one the hub would refuse (key not readable, free quota
+  not declared, no address) cannot be added. Photos has no order of its own: the
+  page only says which model of the chat list looks at them.
+- **Online models** holds the daily limit per person (off = `null`) and, per
+  online model, whether what is in the home may go to it.
+- **A model's dialog** switches its abilities (`llm.declareAbility`) and, for a
+  model at home, its home permissions. An ability that was never proved, or whose
+  last test failed, has a button to its test and no switch.
+- **Add model** asks the server for its list (`llm.listModels`) and declares only
+  what the server does not say. The record is created first: when a later step
+  fails the page says the model was saved in part.
 
-- `setPolicy` replaces the whole policy. For every online model in a list it
-  carries `onlineDestinations`, the destination the page showed. The hub refuses
-  and writes nothing when one is missing (`online-not-shown`), goes elsewhere by
-  now (`destination-changed`), lacks the ability of its list (`ability-off`), is
-  gone (`profile-missing`) or has an account for its free quota only with none
-  declared (`quota-not-declared`). The refusal names the models.
-- After `destination-changed` the page reads the policy again and drops its
-  draft. The fingerprint is echoed, never drawn.
+System → AI → Test runs the fixed tests one after the other
+(`llm.runAbilityTest`) and never shows the model's words. A test without an answer
+leaves the ability as it was. The hub cannot stop a test it started, so Stop only
+keeps the next one from starting. The terms of an online account (uses what it is
+sent, free quota only, limits) and how it stands are in its provider's dialog.
+
+The page never decides itself whether a model is online: that is the provider's
+`online`, or the verdict's reach while the providers are not read. The verdict has
+an entry for every profile of the hub, in a list or not, so where a model sends
+text is shown before it enters a list.
+
+- `setPolicy` replaces the whole policy, so each part of the page writes its own
+  piece over the read in hand (`policyWrite`); models that are gone are left out.
+  For every online model in a list it carries `onlineDestinations`, the
+  destination the page showed. The hub refuses and writes nothing when one is
+  missing (`online-not-shown`), goes elsewhere by now (`destination-changed`),
+  lacks the ability of its list (`ability-off`), is gone (`profile-missing`) or
+  has an account for its free quota only with none declared
+  (`quota-not-declared`). The refusal names the models, and so does the page.
+- A model whose permission no longer holds is sent back only from the dialog that
+  shows its address: a change of the limit or of the home never renews a yes. The
+  hub refuses it then, and the page says to open Automatic.
+- After any save the page reads the policy again. The fingerprint is echoed,
+  never drawn.
 - The verdict is computed per read and announces nothing, so the page reads the
   policy again whenever the profile or provider list it shows changes.
-- The picker is drawn only from a read that answered. A pending read is a
-  placeholder and a failed one an error with no picker and nothing to save: an
-  empty picker would read as "None" and the next Save would write it.
+- A pending read is a placeholder and a failed one an error with nothing to edit
+  or save: an empty list would read as "no model" and the next save would write it.
+- A provider save sends only the terms changed in the dialog. The hub keeps what
+  is left out, so a form that did not show them cannot erase them.
 
 ### The permission is for one destination
 
