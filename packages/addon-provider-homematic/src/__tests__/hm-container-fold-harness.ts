@@ -141,11 +141,16 @@ export interface FacadeHandle {
   readonly facade: Homematic
   readonly calls: FacadeCall[]
   readonly emit: (event: ValueChangedEvent) => void
+  /** What the library lists from now on, without a word about it. */
+  readonly list: (devices: readonly HmDevice[]) => void
+  /** The library lists the device and says so. */
+  readonly announce: (name: 'deviceAdded' | 'deviceUpdated', device: HmDevice) => void
   /** How many listeners are attached to an event right now. */
   readonly listenerCount: (name: string) => number
 }
 
 type Listener = (event: ValueChangedEvent) => void
+type DeviceListener = (event: { readonly device: string }) => void
 
 /** The state of the CCU session, as the devices read it. */
 export function setSessionStatus(status: HmSessionStatus): void {
@@ -196,7 +201,8 @@ function typeOf(points: readonly HmDataPoint[], parameter: string): string | und
 
 export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]): FacadeHandle {
   const calls: FacadeCall[] = []
-  let current = device
+  let current: readonly HmDevice[] = [device]
+  const deviceListeners = new Map<string, Set<DeviceListener>>()
   const listeners = new Map<string, Listener[]>()
   const record =
     (method: string) =>
@@ -204,9 +210,14 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
       calls.push([method, address, channel])
     }
   const stub = {
-    devices: () => [current],
+    devices: () => [...current],
     customEntities: () => [...entities],
-    on: (name: string, listener: Listener) => {
+    on: (name: string, listener: Listener & DeviceListener) => {
+      if (name === 'deviceAdded' || name === 'deviceUpdated') {
+        const heard = deviceListeners.get(name) ?? new Set<DeviceListener>()
+        deviceListeners.set(name, heard.add(listener))
+        return () => heard.delete(listener)
+      }
       const list = listeners.get(name) ?? []
       list.push(listener)
       listeners.set(name, list)
@@ -230,10 +241,19 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
     facade: stub as unknown as Homematic,
     calls,
     emit: (event) => {
-      current = withPushedValue(current, event)
+      current = current.map((known) => withPushedValue(known, event))
       for (const listener of listeners.get('valueChanged') ?? []) listener(event)
     },
-    listenerCount: (name) => listeners.get(name)?.length ?? 0,
+    list: (devices) => {
+      current = devices
+    },
+    announce: (name, announced) => {
+      current = [...current.filter((known) => known.address !== announced.address), announced]
+      for (const listener of deviceListeners.get(name) ?? []) {
+        listener({ device: announced.address })
+      }
+    },
+    listenerCount: (name) => listeners.get(name)?.length ?? deviceListeners.get(name)?.size ?? 0,
   }
 }
 

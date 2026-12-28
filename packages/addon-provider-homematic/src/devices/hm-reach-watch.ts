@@ -11,7 +11,7 @@ import { homematicFacades } from '../homematic-facade-resolver.js'
 export interface HmReachOwner {
   readonly id: number
   readonly ctx: { readonly logger: IScopedLogger }
-  readonly runtimeState: Pick<IDeviceRuntimeState, 'getCapState'>
+  readonly runtimeState: Pick<IDeviceRuntimeState, 'getCapState' | 'setCapState'>
   markOnline(online: boolean): void
 }
 
@@ -29,7 +29,7 @@ type HmReachReading = HmReachability | 'not-listed'
  */
 export class HmReachWatch {
   private facade: Homematic | null = null
-  private valueUnsub: (() => void) | null = null
+  private facadeUnsubs: readonly (() => void)[] = []
   private snapshotUnsub: (() => void) | null = null
   private lastLogged: HmReachReading | null = null
 
@@ -56,7 +56,8 @@ export class HmReachWatch {
 
   /**
    * What an "online" for this device is worth: `false` when the CCU cannot reach it, `null` when
-   * nobody can say yet and the device was only presumed online, which then stays so.
+   * nobody can say yet. That confirms nothing: the device is then PRESUMED online, written here, so
+   * it neither counts as answering over an outage nor stays offline until the flag is read.
    */
   verdict(): boolean | null {
     const reading = this.reading()
@@ -64,8 +65,9 @@ export class HmReachWatch {
       this.log(reading, 'homematic device: offline, the CCU cannot reach it')
       return false
     }
-    if (reading === 'not-read' && this.isPresumed()) {
+    if (reading === 'not-read') {
       this.log(reading, 'homematic device: online not confirmed, reachability not read yet')
+      this.presume()
       return null
     }
     this.lastLogged = null
@@ -83,24 +85,36 @@ export class HmReachWatch {
     if (facade === null || facade === this.facade) return
     this.unbind()
     this.facade = facade
-    this.valueUnsub = facade.on('valueChanged', (event) => this.onValue(event))
+    this.facadeUnsubs = [
+      facade.on('valueChanged', (event) => this.onValue(event)),
+      facade.on('deviceAdded', (event) => this.onListed(event.device)),
+      facade.on('deviceUpdated', (event) => this.onListed(event.device)),
+    ]
   }
 
   private unbind(): void {
-    this.valueUnsub?.()
-    this.valueUnsub = null
+    for (const unsub of this.facadeUnsubs) unsub()
+    this.facadeUnsubs = []
     this.facade = null
   }
 
-  /**
-   * The library stored the value before it emits, so the device is read again. A push proves the
-   * link even when the session last reported an error; one that arrives while the CCU is away waits
-   * for the reconnect.
-   */
   private onValue(event: ValueChangedEvent): void {
     if (event.device !== this.address) return
     this.onDeviceEvent(event)
-    if (event.parameter.toUpperCase() !== REACHABILITY_PARAM) return
+    if (event.parameter.toUpperCase() === REACHABILITY_PARAM) this.readAgain()
+  }
+
+  /** The library lists the device anew: it may have been missing when the CCU connected. */
+  private onListed(address: string): void {
+    if (address === this.address) this.readAgain()
+  }
+
+  /**
+   * The library stored the news before it emits, so the device is read again. A push proves the
+   * link even when the session last reported an error; one that arrives while the CCU is away waits
+   * for the reconnect.
+   */
+  private readAgain(): void {
     const status = this.sessionStatus()
     if (status === 'connected' || status === 'error') this.owner.markOnline(true)
   }
@@ -112,13 +126,24 @@ export class HmReachWatch {
   private reading(): HmReachReading {
     const facade = homematicFacades.get(this.integrationId)
     if (facade === null) return 'not-read'
-    const device = facade.devices().find((candidate) => candidate.address === this.address)
+    const devices = facade.devices()
+    // A library that lists nothing at all has not read the CCU yet.
+    if (devices.length === 0) return 'not-read'
+    const device = devices.find((candidate) => candidate.address === this.address)
     return device === undefined ? 'not-listed' : readReachability(device)
   }
 
-  private isPresumed(): boolean {
-    const status = this.owner.runtimeState.getCapState<DeviceStatus>('device-status')
-    return status?.online === true && status.unknown === true
+  private presume(): void {
+    const { runtimeState } = this.owner
+    const prior = runtimeState.getCapState<DeviceStatus>('device-status')
+    if (prior?.online === true && prior.unknown === true) return
+    const presumed: DeviceStatus = {
+      online: true,
+      lastChangedAt: prior?.online === true ? prior.lastChangedAt : Date.now(),
+      unknown: true,
+      ...(prior?.lastSeenAt !== undefined ? { lastSeenAt: prior.lastSeenAt } : {}),
+    }
+    runtimeState.setCapState('device-status', presumed)
   }
 
   private log(reading: HmReachReading, message: string): void {

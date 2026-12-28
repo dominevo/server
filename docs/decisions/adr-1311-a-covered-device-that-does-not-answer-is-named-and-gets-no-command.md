@@ -68,6 +68,9 @@ the same device all along.
 - The Homematic provider knows both: a device answers when the CCU is connected and can reach it
   (`UNREACH`; `STICKY_UNREACH` is history). Its container and all its children say the same, so a
   lock behind a CCU that stays connected is named too (`HmReachWatch`).
+  A flag not read yet confirms nothing: after an outage the device is only presumed online, so it
+  still does not answer here, until the CCU reports the flag. Connection settings that fail take
+  the devices offline; a change that connects says nothing in between.
 - The live view of the alarm lists such a device as unknown, like the arm check. The sensor table
   keeps the last state beside "offline".
 

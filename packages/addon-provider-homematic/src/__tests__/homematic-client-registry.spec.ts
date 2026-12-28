@@ -51,6 +51,10 @@ function makeFake(opts: ManagerFactoryOptions, failStarts: { left: number }): Fa
     }),
     applyConnection: vi.fn().mockImplementation(async (conn: HomematicConfig) => {
       applied.push(conn)
+      if (failStarts.left > 0) {
+        failStarts.left -= 1
+        throw new Error('connect ECONNREFUSED')
+      }
       connection = conn
     }),
     devices: vi.fn().mockReturnValue([]),
@@ -91,7 +95,7 @@ function setup(failStarts = 0) {
       return fake
     },
   })
-  return { reg, built, lines, onConnected, onDisconnected }
+  return { reg, built, lines, onConnected, onDisconnected, fails }
 }
 
 afterEach(() => {
@@ -133,6 +137,18 @@ describe('upsert', () => {
     await reg.upsert('int-a', 'Casa renamed', { ...CONN, host: 'newhost' })
     expect(built[0]?.applied).toEqual([{ ...CONN, host: 'newhost' }])
     expect(reg.getConnection('int-a')?.host).toBe('newhost')
+  })
+
+  it('new settings that do not connect take the devices offline; the ones that do say nothing', async () => {
+    const { reg, fails, onDisconnected } = setup()
+    await reg.upsert('int-a', 'Casa', CONN)
+    await reg.upsert('int-a', 'Casa', { ...CONN, host: 'newhost' })
+    expect(onDisconnected).not.toHaveBeenCalled()
+    fails.left = 1
+    await reg.upsert('int-a', 'Casa', { ...CONN, host: 'nobody-there' })
+    expect(onDisconnected).toHaveBeenCalledExactlyOnceWith('int-a')
+    await reg.shutdown()
+    expect(onDisconnected).toHaveBeenCalledTimes(1)
   })
 
   it('never throws on a CCU that is down: it stays registered and logs the failure', async () => {

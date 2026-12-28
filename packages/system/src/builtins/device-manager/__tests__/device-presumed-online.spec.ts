@@ -98,4 +98,18 @@ describe('an online nobody confirmed (planning#1580)', () => {
     expect(slice()).not.toHaveProperty('presumed')
     stop()
   })
+
+  it('a driver that goes from offline to "not known" does not make the device answer', async () => {
+    const { h, slice, stop } = restartedOver({ online: true, lastChangedAt: 1_000 })
+    // Before the integration answered: the offline is held, and is what the release applies.
+    h.mirror.applySingleCapUpdate(7, 'device-status', { online: false, lastChangedAt: 6_000 })
+    h.mirror.applySingleCapUpdate(7, 'device-status', SEED)
+    expect(slice()).toMatchObject({ unknown: true })
+    await vi.advanceTimersByTimeAsync(FIRST_READ_MS)
+    expect(slice()).toMatchObject({ online: false })
+    // After it: the presumption is over a stored offline.
+    h.mirror.applySingleCapUpdate(7, 'device-status', SEED)
+    expect(slice()).toMatchObject({ online: true, presumed: true })
+    stop()
+  })
 })

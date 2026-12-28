@@ -244,7 +244,93 @@ describe.each(KINDS)('%s: live', (_name, build) => {
     second.emit(valueEvent(MAINTENANCE, 'UNREACH', true))
     expect(built.device.online).toBe(false)
     await built.device.removeDevice()
-    expect(second.listenerCount('valueChanged')).toBe(0)
+    for (const name of ['valueChanged', 'deviceAdded']) expect(second.listenerCount(name)).toBe(0)
+  })
+})
+
+/** Presumed online: what the hub shows as not answering over a stored offline. */
+function expectPresumed(built: Built): void {
+  expect(status(built)).toMatchObject({ online: true, unknown: true })
+}
+
+function expectConfirmed(built: Built): void {
+  expect(status(built)).toMatchObject({ online: true })
+  expect(status(built)).not.toHaveProperty('unknown')
+}
+
+describe.each(KINDS)('%s: a flag that was not read confirms nothing', (_name, build) => {
+  it('coming from out of reach, on a library that replaced the first one', async () => {
+    setSessionStatus('connected')
+    publish({ UNREACH: true })
+    const built = await start(build)
+    expect(built.device.online).toBe(false)
+    const second = publish({ UNREACH: null })
+    link([built], true)
+    expectPresumed(built)
+    second.emit(valueEvent(MAINTENANCE, 'UNREACH', false))
+    expectConfirmed(built)
+  })
+
+  it('coming from a CCU that was away', async () => {
+    setSessionStatus('connected')
+    publish()
+    const built = await start(build)
+    link([built], false)
+    publish({ UNREACH: null })
+    link([built], true)
+    expectPresumed(built)
+  })
+
+  it('an online confirmed by the library before is not vouched for by the next', async () => {
+    setSessionStatus('connected')
+    publish()
+    const built = await start(build)
+    expectConfirmed(built)
+    publish({ UNREACH: null })
+    homematicFacades.emitSnapshot(INTEGRATION_ID)
+    expectPresumed(built)
+  })
+
+  it('restored before the library is up', async () => {
+    const built = await start(build)
+    const handle = publish({ UNREACH: null })
+    link([built], true)
+    expectPresumed(built)
+    handle.emit(valueEvent(MAINTENANCE, 'UNREACH', true))
+    expect(status(built)).toMatchObject({ online: false })
+  })
+})
+
+describe.each(KINDS)('%s: a device the library lists late', (_name, build) => {
+  it.each(['deviceAdded', 'deviceUpdated'] as const)('is read again on %s', async (event) => {
+    setSessionStatus('connected')
+    const handle = publish()
+    handle.list([hmDevice({ address: 'OTHER01', type: 'HmIP-BSM', channels: [] })])
+    const built = await start(build)
+    expect(built.device.online).toBe(false)
+    handle.announce(event, lockWithDoor({ UNREACH: null }))
+    expectPresumed(built)
+    handle.announce(event, lockWithDoor({ UNREACH: false }))
+    expectConfirmed(built)
+  })
+
+  it('an empty list knows nothing about it, which is not offline', async () => {
+    setSessionStatus('connected')
+    const handle = publish()
+    const built = await start(build)
+    link([built], false)
+    handle.list([])
+    link([built], true)
+    expectPresumed(built)
+  })
+
+  it('waits for the reconnect when the CCU is away', async () => {
+    setSessionStatus('connected')
+    const handle = publish()
+    const built = await start(build)
+    link([built], false)
+    handle.announce('deviceUpdated', lockWithDoor({ UNREACH: false }))
+    expect(built.device.online).toBe(false)
   })
 })
 

@@ -157,6 +157,9 @@ export class HmClientRegistry {
           meta: { error: errMsg(err) },
         })
         await this.#abandon(integrationId, manager)
+        // Only a change that FAILED leaves the devices without a session; one that connects says
+        // nothing in between, so a settings change is not an outage.
+        this.#onDisconnected(integrationId)
         this.#scheduleRetry(integrationId, 0)
       }
       return
