@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- API catalogue updated for the AI models page
+
 ## [0.1.111] - 2026-12-28
 
 ### Changed

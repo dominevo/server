@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A value that breaks, is refused or ends late no longer keeps the values after it from being updated
+
 ## [0.1.25] - 2026-12-28
 
 ### Changed
