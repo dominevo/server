@@ -6,11 +6,14 @@ export interface CoverageFacts {
   readonly deviceCaps: readonly string[]
   /** The functions of the Chat, with what they do. */
   readonly functions: ReadonlyMap<string, 'read' | 'propose'>
-  /** The capabilities whose state the devices are read with. */
-  readonly stateCaps: readonly string[]
+  /** The capabilities of a device each function reads or changes; one that is not here has none. */
+  readonly capsOf: ReadonlyMap<string, readonly string[]>
 }
 
-const STATE_FUNCTION = 'home_active'
+const said = ({ reads = [], proposes = [] }: CoverageEntry): readonly string[] => [
+  ...reads,
+  ...proposes,
+]
 
 function problemsOf(
   at: string,
@@ -33,13 +36,12 @@ function problemsOf(
 export function coverageProblems(
   byCap: Readonly<Record<string, CoverageEntry>>,
   others: readonly CoverageEntry[],
-  { deviceCaps, functions, stateCaps }: CoverageFacts,
+  { deviceCaps, functions, capsOf }: CoverageFacts,
 ): readonly string[] {
   const known = new Set(deviceCaps)
   const entries = Object.entries(byCap)
   const all = [...entries.map(([, entry]) => entry), ...others]
-  const used = new Set(all.flatMap(({ reads = [], proposes = [] }) => [...reads, ...proposes]))
-  const states = new Set(stateCaps)
+  const used = new Set(all.flatMap(said))
   return [
     ...deviceCaps
       .filter((cap) => !(cap in byCap))
@@ -50,13 +52,22 @@ export function coverageProblems(
     ...[...functions.keys()]
       .filter((name) => !used.has(name))
       .map((name) => `${name}: a function of the Chat that no entry names`),
-    ...stateCaps
-      .filter((cap) => byCap[cap]?.reads?.includes(STATE_FUNCTION) !== true)
-      .map((cap) => `${cap}: its state is read and the entry does not say so`),
-    ...entries
-      .filter(([cap, { reads }]) => reads?.includes(STATE_FUNCTION) === true && !states.has(cap))
-      .filter(([cap]) => cap !== 'device-status')
-      .map(([cap]) => `${cap}: the entry says that its state is read, and it is not`),
+    ...[...capsOf].flatMap(([name, caps]) =>
+      caps
+        .filter((cap) => {
+          const entry = byCap[cap]
+          return entry !== undefined && !said(entry).includes(name)
+        })
+        .map((cap) => `${cap}: "${name}" uses it and the entry does not say so`),
+    ),
+    ...entries.flatMap(([cap, { reads = [], proposes = [] }]) =>
+      [
+        ...reads.filter((name) => functions.get(name) === 'read'),
+        ...proposes.filter((name) => functions.get(name) === 'propose'),
+      ]
+        .filter((name) => capsOf.get(name)?.includes(cap) !== true)
+        .map((name) => `${cap}: the entry says "${name}", which does not use it`),
+    ),
   ]
 }
 

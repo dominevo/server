@@ -20,7 +20,7 @@ import { devicesHaving, knownNames } from './home-devices.js'
 import { type DeviceRead, readStatuses } from './home-statuses.js'
 import type { HomeReads } from './ports.js'
 
-const CAP = 'energy-system'
+export const ENERGY_CAP = 'energy-system'
 
 interface Source {
   readonly name: string
@@ -30,9 +30,9 @@ interface Source {
 
 function sourceOf(read: DeviceRead, nowMs: number): Source {
   const { name } = read.device
-  const missing = notRead(read, CAP)
+  const missing = notRead(read, ENERGY_CAP)
   if (missing !== null) return { name, status: null, unread: missing }
-  const status = EnergySystemStatusSchema.safeParse(read.statuses[CAP])
+  const status = EnergySystemStatusSchema.safeParse(read.statuses[ENERGY_CAP])
   return status.success
     ? { name, status: status.data, unread: oldReading(name, status.data.lastFetchedAt, nowMs) }
     : { name, status: null, unread: { name, reason: 'no_answer', sinceMs: null } }
@@ -64,13 +64,13 @@ function figuresOf({ house, solar, grid, storage }: EnergySystemStatus) {
 }
 
 export async function homeEnergy(reads: HomeReads, nowMs: number): Promise<HomeAnswer> {
-  const systems = await devicesHaving(reads, [CAP], [DeviceType.EnergySystem])
+  const systems = await devicesHaving(reads, [ENERGY_CAP], [DeviceType.EnergySystem])
   if (systems.length === 0) {
     return answer({ count: 0, hint: 'No energy system is set up in this home.' })
   }
   const read = await readStatuses(
     reads,
-    systems.map((device) => ({ device, caps: [CAP] })),
+    systems.map((device) => ({ device, caps: [ENERGY_CAP] })),
   )
   const sources = read.map((one) => sourceOf(one, nowMs))
   const answered = sources.filter((source) => source.status !== null)

@@ -53,7 +53,7 @@ interface AtHome {
   readonly unread: readonly (NotRead | null)[]
 }
 
-const WEATHER_CAPS = ['weather', 'weather-station']
+export const WEATHER_CAPS = ['weather', 'weather-station']
 const WEATHER_TYPES = [DeviceType.Weather, DeviceType.WeatherStation]
 
 interface Source {

@@ -35,16 +35,14 @@ import {
 } from './home-devices.js'
 import { homeEnergy } from './home-energy.js'
 import { findNamed } from './home-names.js'
-import { isActive } from './home-state.js'
+import { canBeActive, isActive } from './home-state.js'
 import { type DeviceRead, readStatuses } from './home-statuses.js'
 import { homeWeather } from './home-weather.js'
 import type { HomeReads, HomeSightings } from './ports.js'
 
 const MINUTE_MS = 60_000
-/** What a person would not call on or open: they report a state all the time. */
-const NEVER_ACTIVE: ReadonlySet<string> = new Set(['camera', 'sensor', 'other'])
 const pause: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-const CARE_CAPS = ['battery', 'consumables']
+export const CARE_CAPS = ['battery', 'consumables']
 
 type Table = Extract<HomeBlock, { type: 'table' }>
 
@@ -205,7 +203,7 @@ export function createHomeReadProvider(
       if (devices.length === 0) return answer({ place, count: 0, hint })
       const asked = await rowsOf(
         reads,
-        devices.filter((device) => !NEVER_ACTIVE.has(device.kind) || device.mayBeOpening),
+        devices.filter((device) => canBeActive(device.kind) || device.mayBeOpening),
       )
       const rows = asked.filter(({ stateless }) => !stateless)
       if (asked.length > 0 && rows.length === 0) {

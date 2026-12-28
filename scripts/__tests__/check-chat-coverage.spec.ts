@@ -14,7 +14,10 @@ const FACTS: CoverageFacts = {
     ['home_active', 'read'],
     ['home_switch', 'propose'],
   ]),
-  stateCaps: ['lamp'],
+  capsOf: new Map([
+    ['home_active', ['lamp']],
+    ['home_switch', ['lamp']],
+  ]),
 }
 const LAMP: CoverageEntry = {
   area: 'lights',
@@ -36,6 +39,13 @@ describe('the list as it is', () => {
     expect(facts.deviceCaps.length).toBeGreaterThan(100)
     expect([...facts.functions.keys()]).toContain('home_camera')
     expect(coverageProblems(DEVICE_COVERAGE, HOME_COVERAGE, facts)).toEqual([])
+  })
+
+  it('what a sensor senses is read of a device, and is not among what is on', () => {
+    const sensed = ['smoke', 'gas', 'flood', 'motion', 'binary']
+    for (const cap of [...sensed, 'temperature-sensor', 'humidity-sensor']) {
+      expect(DEVICE_COVERAGE[cap]?.reads, cap).toEqual(['home_devices'])
+    }
   })
 })
 
@@ -64,15 +74,26 @@ describe('what is refused', () => {
     expect(problems({ lamp: LAMP, horn: { ...HORN, reads: ['home_switch'] } })).toHaveLength(1)
     expect(
       problems({ lamp: { area: 'lights', name: 'Lamps', reads: ['home_active'] }, horn: HORN }),
-    ).toEqual(['home_switch: a function of the Chat that no entry names'])
+    ).toEqual([
+      'home_switch: a function of the Chat that no entry names',
+      'lamp: "home_switch" uses it and the entry does not say so',
+    ])
   })
 
-  it('a state that is read and not said, or said and not read', () => {
-    expect(problems({ lamp: LAMP, horn: HORN }, { ...FACTS, stateCaps: ['lamp', 'horn'] })).toEqual(
-      ['horn: its state is read and the entry does not say so'],
-    )
-    expect(problems({ lamp: LAMP, horn: HORN }, { ...FACTS, stateCaps: [] })).toEqual([
-      'lamp: the entry says that its state is read, and it is not',
+  it('what a function reads or changes and the entry does not say, or says and is not so', () => {
+    const but = (name: string, caps: readonly string[]): CoverageFacts => ({
+      ...FACTS,
+      capsOf: new Map([...FACTS.capsOf, [name, caps]]),
+    })
+    const whole = { lamp: LAMP, horn: HORN }
+    expect(problems(whole, but('home_active', ['lamp', 'horn']))).toEqual([
+      'horn: "home_active" uses it and the entry does not say so',
+    ])
+    expect(problems(whole, but('home_active', []))).toEqual([
+      'lamp: the entry says "home_active", which does not use it',
+    ])
+    expect(problems(whole, but('home_switch', []))).toEqual([
+      'lamp: the entry says "home_switch", which does not use it',
     ])
   })
 })

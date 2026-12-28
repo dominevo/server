@@ -51,6 +51,8 @@ export interface CoverageEntry {
 }
 
 const STATE = ['home_devices', 'home_active'] as const
+/** What a sensor senses is said of it, and is never among what is on. */
+const SENSED = ['home_devices'] as const
 const plumbing = (area: Area, name: string): CoverageEntry => ({
   area,
   name,
@@ -144,17 +146,17 @@ export const DEVICE_COVERAGE: Readonly<Record<string, CoverageEntry>> = {
     reads: STATE,
     leftOut: { what: 'Sounding and silencing', why: 'by_hand' },
   },
-  smoke: { area: 'safety', name: 'Smoke', reads: STATE },
-  gas: { area: 'safety', name: 'Gas', reads: STATE },
-  flood: { area: 'safety', name: 'Water leaks', reads: STATE },
+  smoke: { area: 'safety', name: 'Smoke', reads: SENSED },
+  gas: { area: 'safety', name: 'Gas', reads: SENSED },
+  flood: { area: 'safety', name: 'Water leaks', reads: SENSED },
   'carbon-monoxide': { area: 'safety', name: 'Carbon monoxide', missing: 'Reading it' },
   tamper: { area: 'safety', name: 'Tampering with a device', missing: 'Reading it' },
 
   // Sensors
-  'temperature-sensor': { area: 'sensors', name: 'Temperature', reads: STATE },
-  'humidity-sensor': { area: 'sensors', name: 'Humidity', reads: STATE },
-  motion: { area: 'sensors', name: 'Movement', reads: STATE },
-  binary: { area: 'sensors', name: 'Sensors that say yes or no', reads: STATE },
+  'temperature-sensor': { area: 'sensors', name: 'Temperature', reads: SENSED },
+  'humidity-sensor': { area: 'sensors', name: 'Humidity', reads: SENSED },
+  motion: { area: 'sensors', name: 'Movement', reads: SENSED },
+  binary: { area: 'sensors', name: 'Sensors that say yes or no', reads: SENSED },
   'air-quality-sensor': { area: 'sensors', name: 'Air quality', missing: 'Reading it' },
   'ambient-light-sensor': { area: 'sensors', name: 'Light level', missing: 'Reading it' },
   'pressure-sensor': { area: 'sensors', name: 'Pressure', missing: 'Reading it' },

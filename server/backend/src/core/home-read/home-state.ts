@@ -82,8 +82,6 @@ const READS = {
   'humidity-sensor': HumiditySensorStatusSchema.pick({ humidity: true }),
 } as const
 type StateCap = keyof typeof READS
-/** For the list of what the Chat covers (`scripts/lib/chat-coverage.ts`). */
-export const STATE_CAPS: readonly string[] = Object.keys(READS)
 
 /** What a thing of each kind says its state with: nothing else is asked of it. */
 const CAPS_OF_KIND: Readonly<Partial<Record<HomeKind, readonly StateCap[]>>> = {
@@ -103,6 +101,11 @@ const CAPS_OF_KIND: Readonly<Partial<Record<HomeKind, readonly StateCap[]>>> = {
 }
 export const stateCapsOf = (kind: HomeKind): readonly string[] =>
   CAPS_OF_KIND[kind] ?? Object.keys(READS)
+
+/** What a person would not call on or open: they report a state all the time. */
+const NEVER_ACTIVE: ReadonlySet<HomeKind> = new Set(['camera', 'sensor', 'other'])
+/** Whether a thing of this kind is asked when the question is what is on, open or running. */
+export const canBeActive = (kind: HomeKind): boolean => !NEVER_ACTIVE.has(kind)
 type CapStatuses = Readonly<Record<string, unknown>>
 
 export interface ReadState {

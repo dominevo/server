@@ -51,9 +51,9 @@ capability of a device without an entry in it.
 | --- | --- | --- | --- | --- | --- |
 | The alarm | `alarm-panel` | `home_devices`, `home_active` |  | Arming, disarming and setting it off. A mistake there can do harm or open the house: it is done by hand in the app. |  |
 | Sirens | `siren` | `home_devices`, `home_active` |  | Sounding and silencing. A mistake there can do harm or open the house: it is done by hand in the app. |  |
-| Smoke | `smoke` | `home_devices`, `home_active` |  |  |  |
-| Gas | `gas` | `home_devices`, `home_active` |  |  |  |
-| Water leaks | `flood` | `home_devices`, `home_active` |  |  |  |
+| Smoke | `smoke` | `home_devices` |  |  |  |
+| Gas | `gas` | `home_devices` |  |  |  |
+| Water leaks | `flood` | `home_devices` |  |  |  |
 | Carbon monoxide | `carbon-monoxide` |  |  |  | Reading it |
 | Tampering with a device | `tamper` |  |  |  | Reading it |
 
@@ -61,10 +61,10 @@ capability of a device without an entry in it.
 
 | What | Capability | The Chat reads it | It may propose | Left out on purpose | Not there yet |
 | --- | --- | --- | --- | --- | --- |
-| Temperature | `temperature-sensor` | `home_devices`, `home_active` |  |  |  |
-| Humidity | `humidity-sensor` | `home_devices`, `home_active` |  |  |  |
-| Movement | `motion` | `home_devices`, `home_active` |  |  |  |
-| Sensors that say yes or no | `binary` | `home_devices`, `home_active` |  |  |  |
+| Temperature | `temperature-sensor` | `home_devices` |  |  |  |
+| Humidity | `humidity-sensor` | `home_devices` |  |  |  |
+| Movement | `motion` | `home_devices` |  |  |  |
+| Sensors that say yes or no | `binary` | `home_devices` |  |  |  |
 | Air quality | `air-quality-sensor` |  |  |  | Reading it |
 | Light level | `ambient-light-sensor` |  |  |  | Reading it |
 | Pressure | `pressure-sensor` |  |  |  | Reading it |
