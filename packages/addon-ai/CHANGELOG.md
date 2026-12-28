@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The daily limit of tokens per person now counts online models only; a limit already set is kept
 - One yes covers all the online models a question may use; a new or changed one is asked for again
 - An app that does not name the online models a person accepted is answered by one of them at most, and every answer says which model gave it
+- A quota and the mark of a server at home stay with that server: they no longer follow it to an online address
+- Pictures that were off before need a passed test before they can be switched on for a model known to read text only
 
 ## [0.1.16] - 2026-12-28
 

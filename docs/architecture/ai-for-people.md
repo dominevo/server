@@ -154,7 +154,8 @@ them, the run goes to the pictures list.
 A profile carries `chat` and `pictures`, each with its `origin`: `server` and
 `table` come from the provider's answer and from the built-in list, `declared`
 is somebody's word, `tested` is a passed test. A declaration alone is never on:
-`declareAbility` refuses with `test-needed`. `llm.runAbilityTest` asks the model
+`declareAbility` refuses with `test-needed`, and so it does for pictures that are
+off on a model the table calls text-only, unless its server says otherwise. `llm.runAbilityTest` asks the model
 one fixed question, with a drawn digit for pictures, keeps an outcome and a
 code, and switches the ability on or off by it: off only for a wrong answer. Nothing of the home is sent, no
 function is offered and no redirect is followed. An online model is asked only
@@ -267,7 +268,8 @@ profiles uses a model that is only forwarded online: such a provider has an
 account like any other, with the mark, the quota and `freeOnly`. While none of its
 profiles uses such a model they are hidden and without effect, but stay stored,
 and hold again with the next one. They go when the address moves from a service
-online into the house. The hub does not verify
+online into the house or out of it: that is another account, and only what the same
+save says is of it. The hub does not verify
 the mark. An account for its free quota only counts as marked until the administrator
 says otherwise.
 

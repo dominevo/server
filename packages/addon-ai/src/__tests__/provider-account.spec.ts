@@ -107,6 +107,33 @@ describe('a server at home that forwards a model to a service online', () => {
     expect(await accounts.of(profile)).toMatchObject({ usesYourData: true, quotaMissing: true })
   })
 
+  it.each([
+    ['while they are hidden', 'small'],
+    ['while they are shown', 'big:cloud'],
+  ])('its terms do not follow it to an address online, %s: that is another account', async (_when, model) => {
+    const { provider, id, save } = await forwarding()
+    await provider.saveProvider({ ...HOME, id, usesYourData: true, quota: QUOTA })
+    await save(model)
+    expect(await provider.saveProvider({ ...ONLINE, id })).toMatchObject({
+      online: true,
+      usesYourData: false,
+      quota: null,
+    })
+  })
+
+  it('what is said in the save that moves it online is of the new account', async () => {
+    const { provider, id } = await forwarding()
+    await provider.saveProvider({ ...HOME, id, usesYourData: true })
+    expect(await provider.saveProvider({ ...ONLINE, id, quota: QUOTA })).toMatchObject({
+      usesYourData: true, // free quota only: taken to use it until an administrator says not
+      quota: QUOTA,
+    })
+    expect(await provider.saveProvider({ ...ONLINE, id, usesYourData: false })).toMatchObject({
+      usesYourData: false,
+      quota: QUOTA,
+    })
+  })
+
   it('is at home again when no model of it is forwarded, and says nothing of an account', async () => {
     const { provider, id, save } = await forwarding()
     await provider.saveProvider({ ...HOME, id, usesYourData: true })

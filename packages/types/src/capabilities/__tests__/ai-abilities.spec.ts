@@ -50,6 +50,14 @@ describe('abilities (planning#1665)', () => {
     expect(afterTest(failed, test('passed')).on).toBe(true)
   })
 
+  it('a model the table calls text-only needs a pass before pictures are switched on', () => {
+    const carried = state({ origin: 'server', on: false })
+    expect(mayBeSwitchedOn(carried)).toBe(true)
+    expect(mayBeSwitchedOn(carried, { tableSaysNo: true })).toBe(false)
+    const tested = { ...carried, test: test('passed') }
+    expect(mayBeSwitchedOn(tested, { tableSaysNo: true })).toBe(true)
+  })
+
   it('a pass leaves off what an administrator switched off', () => {
     expect(afterTest(state({ on: false }), test('passed')).on).toBe(false)
   })

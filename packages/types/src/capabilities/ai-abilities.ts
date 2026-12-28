@@ -119,7 +119,16 @@ export function onAnotherModel(state: AiAbilityState): AiAbilityState {
     : { ...state, test: null }
 }
 
+export interface AiAbilityKnowledge {
+  /** The built-in table says that the model has not the ability, and its own server did not say it has. */
+  readonly tableSaysNo: boolean
+}
+
 /** Whether an administrator may switch it on without a test. */
-export function mayBeSwitchedOn(state: AiAbilityState): boolean {
-  return state.origin !== 'declared' && state.test?.outcome !== 'failed'
+export function mayBeSwitchedOn(
+  state: AiAbilityState,
+  { tableSaysNo }: AiAbilityKnowledge = { tableSaysNo: false },
+): boolean {
+  if (state.origin === 'declared' || state.test?.outcome === 'failed') return false
+  return !tableSaysNo || state.test?.outcome === 'passed'
 }

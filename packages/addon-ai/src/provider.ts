@@ -226,13 +226,15 @@ function providerForWire(
  * What is stored of the account after a save. A provider at home has no such terms, unless a model
  * of it is forwarded online: they are refused when sent. What was said while one was stays stored
  * while none is, hidden and without effect, for the next one: a save then cannot change it. Dropped
- * when the address moves from a service online into the house (`leftTheVendor`).
+ * when the address moves from a service online into the house, or out of it: what is on the other
+ * side is another account (`anotherAccount`), and only what this save says is of it.
  */
 function termsForSave(
   input: LlmSaveProviderInput,
   stored: AccountTerms | null,
-  { online, leftTheVendor }: { readonly online: boolean; readonly leftTheVendor: boolean },
+  { online, anotherAccount }: { readonly online: boolean; readonly anotherAccount: boolean },
 ): AccountTerms {
+  const kept = anotherAccount ? null : stored
   if (!online) {
     if (input.usesYourData === true) {
       throw new Error(`provider "${input.name}" is at home: nothing it is sent leaves the house`)
@@ -240,11 +242,11 @@ function termsForSave(
     if (input.quota !== undefined && input.quota !== null) {
       throw new Error(`provider "${input.name}" is at home: it has no quota to keep to`)
     }
-    return leftTheVendor || stored === null ? { usesYourData: null, quota: null } : stored
+    return kept ?? { usesYourData: null, quota: null }
   }
   return {
-    usesYourData: input.usesYourData ?? stored?.usesYourData ?? null,
-    quota: input.quota === undefined ? (stored?.quota ?? null) : input.quota,
+    usesYourData: input.usesYourData ?? kept?.usesYourData ?? null,
+    quota: input.quota === undefined ? (kept?.quota ?? null) : input.quota,
   }
 }
 
@@ -654,6 +656,14 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     return sees === null ? null : { origin: 'table', sees }
   }
 
+  /** The table says the model does not see pictures, and its server did not say otherwise. */
+  async function tableSaysTextOnly({ providerId, model }: LlmProfile): Promise<boolean> {
+    const provider =
+      providerId === undefined ? null : await deps.store.providers.getById(providerId)
+    const fact = provider === null ? null : picturesFactOf(provider, model)
+    return fact !== null && fact.origin === 'table' && !fact.sees
+  }
+
   const profileOps: ProfileOps = {
     save: async (draft) => {
       const provider = await deps.store.providers.getById(draft.providerId)
@@ -836,12 +846,10 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       const merged = mergeProfileSecrets(existing, { ...holder, providerConfig: headers.config })
       const checked = validateProviderRecordConfig(input.providerType, merged.providerConfig)
       if (!checked.ok) throw new Error(`provider "${input.name}": ${checked.message}`)
-      const online = hasAccountOnline(
-        { providerType: input.providerType, providerConfig: checked.config },
-        await deps.store.modelsOf(id),
-      )
-      const leftTheVendor = existing !== null && isOnlineProvider(existing)
-      const terms = termsForSave(input, existing?.terms ?? null, { online, leftTheVendor })
+      const next = { providerType: input.providerType, providerConfig: checked.config }
+      const online = hasAccountOnline(next, await deps.store.modelsOf(id))
+      const anotherAccount = existing !== null && isOnlineProvider(existing) !== isOnlineProvider(next)
+      const terms = termsForSave(input, existing?.terms ?? null, { online, anotherAccount })
       await deps.store.providers.upsert(
         {
           id,
@@ -927,13 +935,15 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         return { status: 'refused', reason: 'node-reports-it' }
       }
       const known = profile.abilities.find((state) => state.ability === ability)
-      if (known !== undefined && on && !known.on && !mayBeSwitchedOn(known)) {
+      const tableSaysNo = ability === 'pictures' && (await tableSaysTextOnly(profile))
+      const mayBeOn = known !== undefined && (known.on || mayBeSwitchedOn(known, { tableSaysNo }))
+      if (known !== undefined && on && !mayBeOn) {
         return { status: 'refused', reason: 'test-needed' }
       }
       const state: AiAbilityState =
         known === undefined
           ? { ability, origin: 'declared', on: false, test: null }
-          : { ...known, on: on && mayBeSwitchedOn(known) }
+          : { ...known, on: on && mayBeOn }
       await deps.store.setAbility(profileId, state)
       deps.watch.changed(profileId)
       return { status: 'saved', state }

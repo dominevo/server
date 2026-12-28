@@ -79,6 +79,26 @@ describe('an administrator', () => {
     expect(await seen(w)).toBe(true)
   })
 
+  /** The picture switch of before, when it was off, is kept as `server`, off, with no test. */
+  it('needs the test for pictures switched off before, on a model the table calls text-only', async () => {
+    const carried: AiAbilityState = { ability: 'pictures', origin: 'server', on: false, test: null }
+    const world = async (model: string) => {
+      const w = await makeAssistWorld({
+        profile: { id: 'p', model, abilities: [...TEXT_ONLY, carried] },
+      })
+      const stored = await w.store.providers.getById('prov-p')
+      if (stored === null) throw new Error('not stored')
+      await w.store.providers.upsert({ ...stored, providerType: 'mistral' })
+      return w
+    }
+    const textOnly = await world('magistral-medium-latest')
+    expect(await say(textOnly, true)).toEqual({ status: 'refused', reason: 'test-needed' })
+    expect(await say(textOnly, false)).toMatchObject({ status: 'saved' })
+    expect(await seen(textOnly)).toBe(false)
+    const unknown = await world('a-model-no-table-knows')
+    expect(await say(unknown, true)).toMatchObject({ status: 'saved', state: { on: true } })
+  })
+
   it('switches off a chat, and people are not served with that model', async () => {
     const w = await makeAssistWorld()
     await say(w, false, 'chat')
