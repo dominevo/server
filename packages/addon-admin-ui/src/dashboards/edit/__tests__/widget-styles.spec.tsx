@@ -19,7 +19,7 @@ import {
 } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
-import { scaleOf } from '../../model/style-sizes'
+import { ownSubjectOf, scaleOf } from '../../model/style-sizes'
 import { widgetSubjectOf } from '../../widgets/style/style-subject'
 import type { ScaleOfTile } from '../../widgets/style/use-widget-scale'
 import { AddDeviceDialog } from '../AddDeviceDialog'
@@ -31,7 +31,7 @@ const hub = vi.hoisted((): { modes: number | null; run: ReturnType<typeof vi.fn>
   run: vi.fn(),
 }))
 const scaleOfTile: ScaleOfTile = (one, tile, style) =>
-  scaleOf(widgetSubjectOf(one, tile), style, hub.modes)
+  scaleOf(tile ? widgetSubjectOf(one, tile) : (ownSubjectOf(one) ?? 'other'), style, hub.modes)
 
 vi.mock('../../widgets/style/use-widget-scale', () => ({ useScaleOfTile: () => scaleOfTile }))
 vi.mock('../../widgets/use-element-size', () => ({
@@ -410,6 +410,20 @@ describe('the settings', () => {
     open({ ...widget('tile0001', 'battery', [1]), look: { style: 'chart' } }, { w: 2, h: 2 })
     expect(styles()).toEqual(['Simple', 'Chart'])
     expect(screen.getByRole('dialog').textContent).toContain('How much is left, as a bar.')
+  })
+
+  it('of the energy and of the weather offer their chart to everybody, in their own words', () => {
+    const energy = { ...widget('tile0001', 'energy', [1]), look: { style: 'chart' } }
+    open(energy, { w: 4, h: 2 }, { ...offline(1), kind: 'energy' })
+    expect(styles()).toEqual(['Simple', 'Chart'])
+    expect(screen.getByRole('dialog').textContent).toContain('Where it comes from')
+    cleanup()
+    // Of no device: nothing is read before its styles are known.
+    const { done } = open(widget('tile0001', 'weather', []), { w: 4, h: 2 })
+    expect(styles()).toEqual(['As now', 'Simple', 'Chart'])
+    pick('Simple')
+    expect(screen.getByRole('dialog').textContent).toContain('The weather now.')
+    expect(done()).toMatchObject({ size: { w: 4, h: 1 }, options: { look: { style: 'simple' } } })
   })
 
   it('keep a style of a later version', () => {

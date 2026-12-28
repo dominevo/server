@@ -78,7 +78,8 @@ export const STYLE_STATUS: ReadonlyMap<number, object> = new Map<number, object>
 
 interface Family {
   readonly title: string
-  readonly deviceId: number
+  /** `null`: it is of no device. */
+  readonly deviceId: number | null
   readonly subject: StyleSubject
   readonly modes?: number
   /** A tile of the device, unless it is of one side of it. */
@@ -101,12 +102,35 @@ const FAMILIES: readonly Family[] = [
   { title: 'Battery', deviceId: 255, subject: 'battery', widgetId: 'battery' },
 ]
 
-/** The device, the style, the size, and the widget it is where that is not a tile. */
+/** The widgets of the house, on a page of their own. */
+const HOUSE: readonly Family[] = [
+  { title: 'Energy', deviceId: 173, subject: 'energy', widgetId: 'energy' },
+  { title: 'Weather', deviceId: null, subject: 'weather', widgetId: 'weather' },
+]
+
+/** The device, the style, the size, the widget it is where that is not a tile, and what it is set to. */
 type Wanted = readonly [
-  deviceId: number,
+  deviceId: number | null,
   style: DrawnStyle,
   size: GridSize,
   widgetId?: string | undefined,
+  config?: DashboardWidget['config'],
+]
+
+/** More parts, an old forecast, and places nobody can say the weather of. */
+const HOUSE_OTHERS: readonly Wanted[] = [
+  [177, 'chart', { w: 2, h: 2 }, 'energy'],
+  [177, 'simple', { w: 2, h: 1 }, 'energy'],
+  [177, 'chart', { w: 4, h: 1 }, 'energy'],
+  [177, 'chart', { w: 4, h: 2 }, 'energy'],
+  ...['p-lake', 'p-own', 'p-gone', 'p-other'].flatMap((placeId): readonly Wanted[] => [
+    [null, 'simple', { w: 1, h: 1 }, 'weather', { placeId }],
+    [null, 'simple', { w: 3, h: 1 }, 'weather', { placeId }],
+    [null, 'chart', { w: 2, h: 2 }, 'weather', { placeId }],
+    [null, 'simple', { w: 2, h: 1 }, 'weather', { placeId }],
+    [null, 'simple', { w: 4, h: 1 }, 'weather', { placeId }],
+    [null, 'chart', { w: 4, h: 2 }, 'weather', { placeId }],
+  ]),
 ]
 
 /** Away, off, not known: the states a style is also drawn in. */
@@ -144,8 +168,11 @@ const COLUMNS = 4
 /** The width of the page of a desktop. */
 const ACROSS = 3
 
-const styledWidget = (id: string, [deviceId, style, , widgetId]: Wanted): DashboardWidget => ({
-  ...widget(id, widgetId ?? 'device-tile', [deviceId]),
+const styledWidget = (
+  id: string,
+  [deviceId, style, , widgetId, config]: Wanted,
+): DashboardWidget => ({
+  ...widget(id, widgetId ?? 'device-tile', deviceId === null ? [] : [deviceId], config),
   look: { style },
 })
 
@@ -165,20 +192,34 @@ function packed(
   }, [])
 }
 
-const SECTIONS = [
-  ...FAMILIES.map(({ title, deviceId, subject, modes, widgetId }, at) => ({
-    id: `styles${String(at).padStart(2, '0')}`,
+interface PlacedSection {
+  readonly id: string
+  readonly title: string
+  readonly placed: readonly Placed[]
+}
+
+/** Each family in all its styles, at every size of them. `mark` tells the ids of a page apart. */
+const inEveryStyle = (mark: string, families: readonly Family[]): readonly PlacedSection[] =>
+  families.map(({ title, deviceId, subject, modes, widgetId }, at) => ({
+    id: `styles${mark}${String(at).padStart(2, '0')}`,
     title,
     placed: packed(
-      `st${String(at).padStart(2, '0')}`,
+      `st${mark}${String(at).padStart(2, '0')}`,
       stylesOf(subject).flatMap((style) =>
         (scaleOf(subject, style, modes ?? null)?.sizes ?? [])
           .filter(({ w }) => w <= COLUMNS)
           .map((size): Wanted => [deviceId, style, size, widgetId]),
       ),
     ),
-  })),
+  }))
+
+const SECTIONS: readonly PlacedSection[] = [
+  ...inEveryStyle('', FAMILIES),
   { id: 'styles99', title: 'Other states', placed: packed('st99', OTHERS) },
+]
+const HOUSE_SECTIONS: readonly PlacedSection[] = [
+  ...inEveryStyle('h', HOUSE),
+  { id: 'stylesh99', title: 'Other houses', placed: packed('sth99', HOUSE_OTHERS) },
 ]
 
 /** What is wider than a phone, side by side; there each is as wide as the page. */
@@ -193,44 +234,67 @@ const WIDE = packed(
   ],
   COLUMNS * ACROSS,
 )
-const WIDE_ID = 'styles98'
+const HOUSE_WIDE = packed(
+  'sth98',
+  [
+    [173, 'chart', { w: 6, h: 2 }, 'energy'],
+    [177, 'chart', { w: 6, h: 2 }, 'energy'],
+    [null, 'chart', { w: 6, h: 2 }, 'weather'],
+  ],
+  COLUMNS * ACROSS,
+)
 
 const rowsOf = (placed: readonly Placed[]): number =>
   Math.max(...placed.map(({ item }) => item.y + item.h))
 
-/** The sections one under the other, in as many columns of four as the page has. */
-function sectionsIn(across: number) {
+/** The sections one under the other, in as many columns of four as the page has, and the wide one. */
+function sectionsIn(across: number, stacked: readonly PlacedSection[], wide: PlacedSection) {
   const bottoms = Array.from({ length: across }, () => 0)
-  const sections = SECTIONS.map(({ id, placed }) => {
+  const sections = stacked.map(({ id, placed }) => {
     const column = bottoms.indexOf(Math.min(...bottoms))
     const y = bottoms[column] ?? 0
     bottoms[column] = y + rowsOf(placed)
     return pos(id, column * COLUMNS, y, COLUMNS, ...placed.map(({ item }) => item))
   })
   const columns = COLUMNS * across
-  const wide = WIDE.reduce<readonly GridItem[]>((items, { item }) => {
+  const items = wide.placed.reduce<readonly GridItem[]>((all, { item }) => {
     const size = { w: Math.min(item.w, columns), h: item.h }
-    return [...items, { id: item.id, ...placeNew(items, size, columns) }]
+    return [...all, { id: item.id, ...placeNew(all, size, columns) }]
   }, [])
-  return [...sections, pos(WIDE_ID, 0, Math.max(...bottoms), columns, ...wide)]
+  return [...sections, pos(wide.id, 0, Math.max(...bottoms), columns, ...items)]
+}
+
+function pageOf(
+  id: string,
+  title: string,
+  stacked: readonly PlacedSection[],
+  wide: PlacedSection,
+): DashboardContent['pages'][number] {
+  return {
+    id,
+    title,
+    icon: 'house',
+    sections: [...stacked, wide].map((one) => ({
+      id: one.id,
+      title: one.title,
+      widgets: one.placed.map((placed) => placed.widget),
+    })),
+    layouts: {
+      phone: { sections: sectionsIn(1, stacked, wide) },
+      desktop: { sections: sectionsIn(ACROSS, stacked, wide) },
+    },
+  }
 }
 
 export const DEMO_STYLES: DashboardContent = {
   title: 'Home',
   icon: 'house',
   pages: [
-    {
-      id: 'stylepag',
-      title: 'Styles',
-      icon: 'house',
-      sections: [...SECTIONS, { id: WIDE_ID, title: 'Wide', placed: WIDE }].map(
-        ({ id, title, placed }) => ({
-          id,
-          title,
-          widgets: placed.map((one) => one.widget),
-        }),
-      ),
-      layouts: { phone: { sections: sectionsIn(1) }, desktop: { sections: sectionsIn(ACROSS) } },
-    },
+    pageOf('stylepag', 'Styles', SECTIONS, { id: 'styles98', title: 'Wide', placed: WIDE }),
+    pageOf('stylehse', 'House', HOUSE_SECTIONS, {
+      id: 'stylesh98',
+      title: 'Wide',
+      placed: HOUSE_WIDE,
+    }),
   ],
 }

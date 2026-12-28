@@ -19,7 +19,12 @@ export interface StyleFieldProps {
 }
 
 function aboutOf(choice: StyleChoice, subject: StyleSubject | null): string {
-  if (choice === 'chart' && subject === 'battery') return 'batteryChart'
+  if (
+    choice === 'chart' &&
+    (subject === 'battery' || subject === 'energy' || subject === 'weather')
+  )
+    return `${subject}Chart`
+  if (choice === 'simple' && subject === 'weather') return 'weatherSimple'
   return choice === 'image' && subject === 'camera' ? 'cameraImage' : choice
 }
 

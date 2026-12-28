@@ -17083,12 +17083,29 @@
       "kept": "Il luogo già scelto",
       "hoursOver": "Le ore di questa previsione sono passate.",
       "old_one": "Previsione di {{count}} ora fa",
-      "old_other": "Previsione di {{count}} ore fa"
+      "old_other": "Previsione di {{count}} ore fa",
+      "placeRemovedShort": "Luogo rimosso"
     },
     "energy": {
       "produced": "{{kwh}} kWh prodotti oggi",
       "imported": "{{kwh}} kWh dalla rete oggi",
-      "nothing": "Questo impianto non segnala ancora nulla"
+      "nothing": "Questo impianto non segnala ancora nulla",
+      "part": {
+        "solar": "Sole",
+        "grid": "Rete",
+        "house": "Casa",
+        "heatPump": "Pompa",
+        "storage": "Batteria"
+      },
+      "now": {
+        "solar": "Dal sole {{value}}",
+        "house": "La casa consuma {{value}}",
+        "import": "Dalla rete {{value}}",
+        "export": "Verso la rete {{value}}",
+        "grid": "Rete {{value}}",
+        "heatPump": "Pompa di calore {{value}}",
+        "storage": "Batteria al {{value}}"
+      }
     },
     "room": {
       "room": "Stanza",
@@ -17139,7 +17156,10 @@
         "chart": "Il valore e il suo andamento.",
         "batteryChart": "Quanto resta, come barra.",
         "image": "La copertina di quello che suona.",
-        "cameraImage": "Toccandola si apre dal vivo."
+        "cameraImage": "Toccandola si apre dal vivo.",
+        "energyChart": "Da dove viene e dove va.",
+        "weatherChart": "Le prossime ore.",
+        "weatherSimple": "Il tempo adesso."
       },
       "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
       "dragCorner": "Per la misura trascina un angolo sulla pagina.",

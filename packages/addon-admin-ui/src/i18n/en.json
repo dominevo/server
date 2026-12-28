@@ -17061,12 +17061,29 @@
       "kept": "The place already chosen",
       "hoursOver": "The hours of this forecast are over.",
       "old_one": "Forecast from {{count}} hour ago",
-      "old_other": "Forecast from {{count}} hours ago"
+      "old_other": "Forecast from {{count}} hours ago",
+      "placeRemovedShort": "Place removed"
     },
     "energy": {
       "produced": "{{kwh}} kWh produced today",
       "imported": "{{kwh}} kWh from the grid today",
-      "nothing": "This system reports no part yet"
+      "nothing": "This system reports no part yet",
+      "part": {
+        "solar": "Sun",
+        "grid": "Grid",
+        "house": "Home",
+        "heatPump": "Pump",
+        "storage": "Battery"
+      },
+      "now": {
+        "solar": "From the sun {{value}}",
+        "house": "The home uses {{value}}",
+        "import": "From the grid {{value}}",
+        "export": "To the grid {{value}}",
+        "grid": "Grid {{value}}",
+        "heatPump": "Heat pump {{value}}",
+        "storage": "Battery at {{value}}"
+      }
     },
     "room": {
       "room": "Room",
@@ -17117,7 +17134,10 @@
         "chart": "The value and how it has changed.",
         "batteryChart": "How much is left, as a bar.",
         "image": "The cover of what is playing.",
-        "cameraImage": "Tap it to see it live."
+        "cameraImage": "Tap it to see it live.",
+        "energyChart": "Where it comes from and where it goes.",
+        "weatherChart": "The next hours.",
+        "weatherSimple": "The weather now."
       },
       "becomes": "From <strong>{{from}}</strong> it becomes <strong>{{to}}</strong>, the nearest size of this style.",
       "dragCorner": "For the size, drag a corner on the page.",

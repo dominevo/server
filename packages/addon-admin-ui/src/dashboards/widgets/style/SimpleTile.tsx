@@ -87,19 +87,25 @@ function SimpleFace(props: SimpleFaceProps): ReactNode {
 export interface SimpleViewProps extends Pick<SimpleTileProps, 'name' | 'size' | 'oneCell'> {
   readonly state: TileFacts['look']
   readonly texts: SimpleTexts
-  readonly icon: (size: 'medium' | 'large') => ReactNode
+  readonly icon: (size: 'small' | 'medium' | 'large') => ReactNode
   readonly nameHidden: boolean
   /** Under the name, in the place of the state. */
   readonly about?: string | undefined
   /** At the end of four cells, in the place of the large value. */
   readonly trailing?: ReactNode
+  /** Under all the words, at every size. */
+  readonly credit?: ReactNode
+  /** A long line takes two rows. */
+  readonly wrap?: boolean
 }
 
 export function SimpleView(props: SimpleViewProps): ReactNode {
   const { state, texts, icon: iconAt, name, nameHidden, size, oneCell, about, trailing } = props
+  const { credit, wrap = false } = props
   const small = size.w === 1
   const known = state === 'lit' || state === 'plain'
-  const icon = iconAt(small ? 'medium' : 'large')
+  // Two rows of a credit take their room from the icon.
+  const icon = iconAt(!small ? 'large' : credit === undefined ? 'medium' : 'small')
   if (small) {
     const { short, cell = short } = texts
     const seen = oneCell === 'name' ? name : cell
@@ -108,7 +114,10 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
     return (
       <div
         data-look={state}
-        className="flex h-full flex-col items-center justify-center gap-1.5 bg-surface p-1.5"
+        className={cn(
+          'flex h-full flex-col items-center justify-center bg-surface p-1.5',
+          credit === undefined ? 'gap-1.5' : 'gap-0.5',
+        )}
       >
         {icon}
         <span className="sr-only">{heard}</span>
@@ -124,6 +133,7 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
         >
           {seen}
         </p>
+        {credit}
       </div>
     )
   }
@@ -146,12 +156,13 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
               nameHidden
                 ? 'text-sm font-semibold leading-4.5 text-foreground'
                 : 'text-xs leading-4 text-foreground-muted',
-              known ? 'truncate' : 'line-clamp-2',
+              known && !wrap ? 'truncate' : 'line-clamp-2',
             )}
           >
             {line}
           </p>
         )}
+        {credit !== undefined && <div className="flex min-w-0 leading-4">{credit}</div>}
       </div>
       {large && trailing}
       {large && trailing === undefined && (

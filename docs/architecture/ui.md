@@ -2211,6 +2211,10 @@ shared with, so "Device" adds a camera as that widget with its picture, and as a
 stand over it, from three all of `PlayerRow` under it. Who may only look at a player is offered the cover too.
 A link in a widget with a style answers over all of what holds it (`WideLinks` in `TileLink.tsx`): its words are
 too small for a finger.
+**The energy and the weather** (`EnergyForm.tsx`, `WeatherForm.tsx`) are widgets of one thing, so `ownSubjectOf`
+knows their styles and sizes without a tile; the weather has no device at all. Their chart is of what is so now,
+offered to everybody. They read as the widgets without a style do (`energy-read.ts`, `weather-parts.tsx`): a part
+nobody knows is a dash, an old forecast says its age, and the credit of its source is there at every size.
 **A lock and an alarm never act on one press, with a style or without**: `askingFirst`
 (`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
 the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.

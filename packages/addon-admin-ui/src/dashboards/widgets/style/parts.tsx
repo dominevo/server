@@ -57,9 +57,13 @@ export const Three = ({ children }: { readonly children: ReactNode }): ReactNode
 
 export interface HeaderProps {
   readonly control: Pick<ControlProps, 'icon' | 'name' | 'nameHidden' | 'line' | 'problem'>
+  /** A long line takes two rows. */
+  readonly wrap?: boolean
+  /** At the end of the row. */
+  readonly trailing?: ReactNode
 }
 
-export function Header({ control }: HeaderProps): ReactNode {
+export function Header({ control, wrap = false, trailing }: HeaderProps): ReactNode {
   const { icon, name, nameHidden, line, problem } = control
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2.5">
@@ -75,7 +79,7 @@ export function Header({ control }: HeaderProps): ReactNode {
         <p
           role={problem === null ? undefined : 'status'}
           className={cn(
-            'truncate',
+            wrap ? 'line-clamp-2' : 'truncate',
             nameHidden ? 'text-sm font-semibold' : 'text-xs leading-4',
             problem !== null
               ? 'text-danger'
@@ -87,6 +91,7 @@ export function Header({ control }: HeaderProps): ReactNode {
           {problem ?? line}
         </p>
       </div>
+      {trailing}
     </div>
   )
 }

@@ -7,7 +7,7 @@
  */
 import type { DeviceTile, TileKind } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import type { DrawnStyle, StyleSubject } from '../../model/style-sizes'
+import { type DrawnStyle, ownSubjectOf, type StyleSubject } from '../../model/style-sizes'
 import { formOf } from '../large/large-form'
 import { isSilent } from '../room/room-tiles'
 
@@ -79,18 +79,16 @@ export function styleSubjectOf(tile: DeviceTile): StyleSubject {
 }
 
 /** What a widget is of. Some are of one side of their device, whatever else that is. */
-export function widgetSubjectOf({ widgetId }: DashboardWidget, tile: DeviceTile): StyleSubject {
-  if (widgetId === 'battery' || widgetId === 'camera') return widgetId
-  return widgetId === 'sensor-chart' ? 'reading' : styleSubjectOf(tile)
-}
+export const widgetSubjectOf = (widget: DashboardWidget, tile: DeviceTile): StyleSubject =>
+  ownSubjectOf(widget) ?? styleSubjectOf(tile)
 
 /** The two widgets a camera can be, by its style, and what only one of them can be set to. */
 const OF_CAMERA: Readonly<Record<string, readonly string[]>> = {
   camera: ['fit'],
   'device-tile': ['line'],
 }
-const isOfCamera = ({ widgetId }: DashboardWidget, { kind }: DeviceTile): boolean =>
-  kind === 'camera' && widgetId in OF_CAMERA
+const isOfCamera = ({ widgetId }: DashboardWidget, tile: DeviceTile | null): boolean =>
+  tile?.kind === 'camera' && widgetId in OF_CAMERA
 
 /** As another widget, with every setting that one has too. */
 export function becoming(widget: DashboardWidget, widgetId: string): DashboardWidget {
@@ -104,11 +102,12 @@ export function becoming(widget: DashboardWidget, widgetId: string): DashboardWi
 
 /**
  * The widget a device is in a style. The picture of a camera is a widget of its own: that is what opens
- * it to the people a dashboard is shared with. Without a picture it is a tile, which does not.
+ * it to the people a dashboard is shared with. Without a picture it is a tile, which does not. `null`:
+ * a widget of no device.
  */
 export function widgetInStyle(
   widget: DashboardWidget,
-  tile: DeviceTile,
+  tile: DeviceTile | null,
   style: DrawnStyle,
 ): DashboardWidget {
   const widgetId = !isOfCamera(widget, tile)

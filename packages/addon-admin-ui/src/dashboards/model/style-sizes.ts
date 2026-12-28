@@ -19,7 +19,7 @@ const DRAWN_STYLES = [
 ] as const satisfies readonly DashboardWidgetStyle[]
 export type DrawnStyle = (typeof DRAWN_STYLES)[number]
 
-/** The widgets that can have a style: each is of one device. */
+/** The widgets that can have a style. */
 const STYLED_WIDGETS: ReadonlySet<string> = new Set([
   'device-tile',
   'scene-button',
@@ -27,6 +27,8 @@ const STYLED_WIDGETS: ReadonlySet<string> = new Set([
   'sensor-chart',
   'battery',
   'camera',
+  'energy',
+  'weather',
 ])
 
 export const canHaveStyle = ({ source, widgetId }: DashboardWidget): boolean =>
@@ -59,6 +61,9 @@ export type StyleSubject =
   | 'camera'
   /** A player this person may only look at. */
   | 'playing'
+  /** The energy of the house, and the weather of a place: widgets of their own, not tiles. */
+  | 'energy'
+  | 'weather'
   /** Nothing to command, or nothing that fits a tile. */
   | 'other'
 
@@ -82,7 +87,7 @@ const DIMMED: StyleScale = {
 }
 
 /** What has nothing to command. */
-type Watched = 'reading' | 'battery' | 'camera' | 'playing' | 'other'
+type Watched = 'reading' | 'battery' | 'camera' | 'playing' | 'energy' | 'weather' | 'other'
 const CONTROL: Readonly<Record<Exclude<StyleSubject, 'alarm' | Watched>, StyleScale>> = {
   light: DIMMED,
   fan: DIMMED,
@@ -121,9 +126,21 @@ const TREND: StyleScale = {
 /** The bar of a battery. */
 const LEVEL: StyleScale = { sizes: [size(2, 1), size(4, 1), size(2, 2)], start: size(2, 2) }
 
-const CHART = { climate: TREND, reading: TREND, battery: LEVEL } as const satisfies Partial<
-  Record<StyleSubject, StyleScale>
->
+/** The parts of the house, and what goes between them. */
+const FLOW: StyleScale = {
+  sizes: [size(4, 1), size(2, 2), size(4, 2), size(6, 2)],
+  start: size(4, 2),
+}
+/** The next hours. */
+const HOURS: StyleScale = { sizes: [size(2, 2), size(4, 2), size(6, 2)], start: size(4, 2) }
+
+const CHART = {
+  climate: TREND,
+  reading: TREND,
+  battery: LEVEL,
+  energy: FLOW,
+  weather: HOURS,
+} as const satisfies Partial<Record<StyleSubject, StyleScale>>
 type Charted = keyof typeof CHART
 const isCharted = (subject: StyleSubject): subject is Charted => subject in CHART
 
@@ -159,16 +176,19 @@ export function stylesOf(subject: StyleSubject): readonly DrawnStyle[] {
 }
 
 export interface StyleOffer {
-  /** The hub gives the history of a device to this person. The bar of a battery needs none. */
+  /** The hub gives the history of a device to this person. */
   readonly readsHistory: boolean
 }
+
+/** Their chart is the line of a day. The others are drawn from what is so now. */
+const OF_HISTORY: ReadonlySet<StyleSubject> = new Set(['climate', 'reading'])
 
 /** The styles one person can choose for a device: none that would only say it is not for them. */
 export const offeredStyles = (
   subject: StyleSubject,
   { readsHistory }: StyleOffer,
 ): readonly DrawnStyle[] =>
-  stylesOf(subject).filter((style) => style !== 'chart' || subject === 'battery' || readsHistory)
+  stylesOf(subject).filter((style) => style !== 'chart' || !OF_HISTORY.has(subject) || readsHistory)
 
 const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'image', 'simple']
 
@@ -204,6 +224,19 @@ export function scaleOf(
   return modes > MODES_IN_ROW ? MANY_MODES : FEW_MODES
 }
 
+/** The widgets that are of one thing, whatever their device is, and those that have none. */
+const OWN_SUBJECT: Readonly<Partial<Record<string, StyleSubject>>> = {
+  'sensor-chart': 'reading',
+  battery: 'battery',
+  camera: 'camera',
+  energy: 'energy',
+  weather: 'weather',
+}
+
+/** `null` = what its device is says it. */
+export const ownSubjectOf = ({ widgetId }: DashboardWidget): StyleSubject | null =>
+  OWN_SUBJECT[widgetId] ?? null
+
 const NO_SIZES: readonly GridSize[] = []
 
 const allOf = (scales: readonly StyleScale[]): readonly GridSize[] =>
@@ -226,7 +259,6 @@ const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
 export function sizesOfStyle(widget: DashboardWidget): readonly GridSize[] {
   const style = drawnStyleOf(widget)
   if (style === null) return NO_SIZES
-  // These two are of one thing only, which has sizes of its own.
-  if (style === 'chart' && widget.widgetId === 'battery') return LEVEL.sizes
-  return style === 'image' && widget.widgetId === 'camera' ? VIEW.sizes : ALL[style]
+  const own = ownSubjectOf(widget)
+  return (own && scaleOf(own, style, null)?.sizes) ?? ALL[style]
 }

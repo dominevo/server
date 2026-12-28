@@ -136,7 +136,12 @@ function readDay(input: ReadDayInput): unknown {
 function forecast({ placeId }: { readonly placeId: string }): unknown {
   const failed = failedAs()
   if (failed) return failed
-  if (placeId === 'p-lake') return { ...forecastAt(Date.now(), PLACE_HOUSE), ageMs: 8 * HOUR_MS }
+  if (placeId === 'p-lake') {
+    const old = { ...forecastAt(Date.now(), PLACE_HOUSE), ageMs: 8 * HOUR_MS }
+    // As long as the names of the real sources are.
+    const credit = { ...old.source.credit, shortText: 'Long-Source.com' }
+    return { ...old, source: { ...old.source, credit } }
+  }
   if (placeId === 'p-own') {
     // A short forecast nobody read again: its two hours are over.
     const past = forecastAt(Date.now() - 3 * HOUR_MS, PLACE_MINE)

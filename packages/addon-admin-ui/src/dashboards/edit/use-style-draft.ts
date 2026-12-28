@@ -9,6 +9,7 @@ import {
   drawnStyleOf,
   fittingStyle,
   offeredStyles,
+  ownSubjectOf,
   type StyleOffer,
   type StyleSubject,
   stylesOf,
@@ -19,8 +20,9 @@ import type { StyleChoice } from './StyleField'
 
 export interface StyleDraftOptions extends StyleOffer {
   readonly widget: DashboardWidget
-  /** The device chosen for it; `null` while it is not read. */
+  /** Absent for a widget of no device. */
   readonly deviceId: number | undefined
+  /** Of the device chosen for it; `null` while it is not read. */
   readonly tile: DeviceTile | null
   readonly size: GridSize
   readonly columns: number
@@ -31,7 +33,7 @@ export interface StyleDraft {
   /** `null` while they are not known. */
   readonly choices: readonly StyleChoice[] | null
   readonly value: StyleChoice
-  /** What the device chosen for it is; `null` while that is not known. */
+  /** What it is of, with the device chosen for it; `null` while that is not known. */
   readonly subject: StyleSubject | null
   readonly choose: (choice: StyleChoice) => void
   /** What is stored; `null` leaves the look as it is, with whatever this version does not know. */
@@ -50,11 +52,15 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
   const { widget, deviceId, tile, size, columns, scaleOf, readsHistory } = options
   const stored = drawnStyleOf(widget)
   const [picked, setPicked] = useState<DrawnStyle | null>(stored)
-  const subject = tile && chosenSubjectOf(widget, tile)
+  const subject = tile
+    ? chosenSubjectOf(widget, tile)
+    : deviceId === undefined
+      ? ownSubjectOf(widget)
+      : null
   const style = picked !== null && subject ? fittingStyle(subject, picked) : picked
   const changed = picked !== stored || (picked !== null && deviceId !== widget.devices[0])
-  const drawn = changed && tile && style !== null ? widgetInStyle(widget, tile, style) : null
-  const sizes = drawn && tile && style !== null ? scaleOf(drawn, tile, style)?.sizes : undefined
+  const drawn = changed && subject && style !== null ? widgetInStyle(widget, tile, style) : null
+  const sizes = drawn && style !== null ? scaleOf(drawn, tile, style)?.sizes : undefined
   const offered = subject && offeredStyles(subject, { readsHistory })
   return {
     // The one it has stays among them, also for who would not be offered it.

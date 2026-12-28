@@ -87,6 +87,9 @@ describe('the styles of a device', () => {
     expect(firstOf(forPerson('reading'))).toBe('simple')
     expect(forPerson('climate')).toEqual(['simple', 'control'])
     expect(forPerson('battery')).toEqual(['simple', 'chart'])
+    // What is so now is no history.
+    expect(forPerson('energy')).toEqual(['simple', 'chart'])
+    expect(forPerson('weather')).toEqual(['simple', 'chart'])
     expect(offeredStyles('climate', { readsHistory: true })).toEqual(stylesOf('climate'))
     // Drawn the same for everybody: who may not read it is told so.
     expect(fittingStyle('reading', 'chart')).toBe('chart')
@@ -127,4 +130,7 @@ it('knows the sizes of a style before any device is read', () => {
   expect(of('chart', 'battery')).toBe('2x1 4x1 2x2')
   expect(of('image')).toBe('2x2 2x3 4x3 4x4')
   expect(of('image', 'camera')).toBe('2x1 2x2 4x2 4x3 6x3')
+  expect(of('chart', 'energy')).toBe('4x1 2x2 4x2 6x2')
+  expect(of('chart', 'weather')).toBe('2x2 4x2 6x2')
+  expect(of('simple', 'weather')).toBe('1x1 2x1 3x1 4x1')
 })

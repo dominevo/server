@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a thermostat, a sensor and a battery can be drawn in the Chart style (the value with the line of its last 24 hours, or a bar of the battery), from two cells in one row up; the line is offered to administrators
 - Dashboards: a camera and a player can be drawn in the Image style (the picture of the camera, or the cover of what is playing with its controls); adding a camera as a device starts from its picture
 - Dashboards: changing the style of a camera in its settings now turns its picture into a plain tile and back; in the Simple style a camera shows whether it is online, a sensor names its reading and a player says "Playing"
+- Dashboards: the energy and the weather widgets have the Simple and Chart styles, from one cell up, and the weather always names its source
 
 ## [0.1.203] - 2026-12-28
 

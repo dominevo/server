@@ -27,6 +27,7 @@ import { BatteryForm } from './BatteryForms'
 import { ButtonsForm } from './ButtonsForm'
 import { ChartForm } from './ChartForm'
 import { ClimateForm } from './ClimateForm'
+import { EnergyForm } from './EnergyForm'
 import type { ControlProps } from './control-props'
 import { Header } from './parts'
 import { PictureForm } from './PictureForm'
@@ -34,6 +35,7 @@ import { PlayerForm } from './PlayerForm'
 import { SimpleTile, UNKNOWN_WORD } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
 import { drawnSubjectOf, widgetSubjectOf } from './style-subject'
+import { WeatherForm } from './WeatherForm'
 import { WholeButton } from './WholeButton'
 
 /** The ones with one thing to do: one cell is a button. */
@@ -220,6 +222,18 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
       />
     )
   }
+  if (subject === 'energy' && tile.state !== 'offline') {
+    return (
+      <EnergyForm
+        deviceId={deviceId}
+        tile={tile}
+        name={name}
+        look={look}
+        size={size}
+        drawnIn={style === 'chart' ? style : 'simple'}
+      />
+    )
+  }
   if (style === 'simple') return simple
   if (style === 'chart' && size.w > 1 && tile.state !== 'offline') {
     return (
@@ -262,11 +276,24 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
 export const isCameraView = (widget: DashboardWidget): boolean =>
   widget.widgetId === 'camera' && drawnStyleOf(widget) === 'image'
 
+/** The widgets of no device. */
+function OfNoDevice({ widget, size }: SizedWidgetProps): ReactNode {
+  const style = fittingStyle('weather', drawnStyleOf(widget) ?? 'simple')
+  return <WeatherForm widget={widget} size={size} drawnIn={style === 'chart' ? style : 'simple'} />
+}
+
 export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
   const title = textSetting(widget, 'title')
   const style = drawnStyleOf(widget) ?? 'simple'
   // The still, the live view and what a press does are those of a camera without a style.
   if (isCameraView(widget)) return <CameraWidget widget={widget} />
+  if (widget.widgetId === 'weather') {
+    return (
+      <WideLinks.Provider value={true}>
+        <OfNoDevice widget={widget} size={size} />
+      </WideLinks.Provider>
+    )
+  }
   const oneCell = textSetting(widget, 'line') === 'name' ? 'name' : 'value'
   return (
     <WideLinks.Provider value={true}>

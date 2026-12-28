@@ -15,6 +15,7 @@ import type { GridSize } from '../model/layout'
 import { canHaveStyle } from '../model/style-sizes'
 import { type CoreWidgetDefinition, coreWidgetOf } from '../widgets/registry'
 import { CameraWidget } from '../widgets/CameraWidget'
+import { EnergyWidget } from '../widgets/EnergyWidget'
 import { autoName } from '../widgets/rule-texts'
 import { becoming } from '../widgets/style/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
@@ -71,6 +72,8 @@ function iconSettingOf(
   // Nothing but a picture, or a line.
   if (core.component === CameraWidget && style === 'image') return null
   if (style === 'chart' && size.h === 1) return null
+  // Its parts, without a header.
+  if (style === 'chart' && core.component === EnergyWidget && size.w < 4) return null
   return core.icon ?? 'device'
 }
 

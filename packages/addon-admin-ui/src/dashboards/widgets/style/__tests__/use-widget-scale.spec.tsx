@@ -49,6 +49,15 @@ it('has none while its device is read, and then those of the device', () => {
   ])
 })
 
+it('knows those of a widget of no device without one', () => {
+  const weather = { ...widget('tile0001', 'weather', []), look: { style: 'chart' } }
+  expect(sizesWith({ status: 'pending' }, weather)).toEqual([
+    { w: 2, h: 2 },
+    { w: 4, h: 2 },
+    { w: 6, h: 2 },
+  ])
+})
+
 it('lists each size once', () => {
   const words = sizesOfStyle(CONTROL).map(({ w, h }) => `${w}x${h}`)
   expect(new Set(words).size).toBe(words.length)

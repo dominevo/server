@@ -318,7 +318,7 @@ it('a widget that can have a style has no size to choose, and one that cannot ha
   tileSettings(dimmerOn(101), { w: 2, h: 1 })
   expect(screen.queryByRole('combobox', { name: /^Size/ })).toBeNull()
   cleanup()
-  tileSettings(dimmerOn(101), { w: 4, h: 1 }, 'energy')
+  tileSettings(dimmerOn(101), { w: 4, h: 4 }, 'device-card')
   expect(screen.getByRole('combobox', { name: /^Size/ })).toBeTruthy()
 })
 
