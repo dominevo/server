@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The app can be offered in a stable and a beta build, and says which parts of the phone app it needs.
+### Added
+
+- Chat: your chats stay on the phone, with a list to search, rename, copy and delete them, and any of them can be opened again; only with a version of the viewer app that deletes them when another person signs in or the hub is removed
 
 ## [0.1.14] - 2026-12-28
 
