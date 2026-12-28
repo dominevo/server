@@ -7049,7 +7049,12 @@
       "lastRunNotSortable": "Letto per automazione",
       "enabled": "Attiva",
       "search": "Cerca automazioni",
-      "deleteFailed": "Impossibile eliminare l'automazione"
+      "deleteFailed": "Impossibile eliminare l'automazione",
+      "codeKept": {
+        "title": "Rinominata, codice non aggiornato",
+        "lostNames": "{{name}} mantiene il codice che aveva: il passo {{step}} (Esegui codice) sembra usare un nome che il codice nuovo non può più raggiungere: {{names}}. Apri l'automazione per controllare il passo.",
+        "reason": "{{name}} mantiene il codice che aveva, perché non si può generare codice nuovo: {{reason}}"
+      }
     },
     "blockEditor": {
       "loadExample": "Carica esempio",
@@ -7378,7 +7383,9 @@
       "inThisOrderStoppingAt": "In quest'ordine, fermandosi al primo errore.",
       "logsAppearOnceTheAutomation": "I log compaiono dopo che l'automazione è stata salvata e avviata",
       "showThisAutomationSProcess": "Mostra i log del processo di questa automazione",
-      "nameRequired": "Nome obbligatorio"
+      "nameRequired": "Nome obbligatorio",
+      "noCode": "Questa automazione non si può salvare, perché il suo codice non si può generare: {{reason}}",
+      "lostNames": "Il passo {{step}} (Esegui codice) sembra usare un nome che un passo non può più raggiungere: {{names}}. Puoi salvare, ma se il codice lo usa davvero, il passo fallisce quando viene eseguito."
     },
     "automationList": {
       "deleteThisAutomation": "Eliminare questa automazione?",

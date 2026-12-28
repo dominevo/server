@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - "Eject to code" on an automation gives a script that runs; its recipe stays in the code as plain data
+- The automation editor warns, beside Save, when a "Run code" step seems to use a name it can no longer reach, with the step and the name; Save and Eject stay available
+- When the code of an automation cannot be generated, the editor says why beside the disabled Save, not only in the closed code panel
+- Renaming an automation whose code cannot be written again says so, and keeps the code it had
+- An automation ejected to code with an earlier version does not start (its error is "AUTOMATION_RECIPE is not defined"), because its rule was removed from the code. It cannot be ejected again: make the automation again in the editor, or restore it from a backup made before the eject, and then eject it
 
 ## [0.1.203] - 2026-12-28
 

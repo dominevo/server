@@ -163,13 +163,34 @@ export function AutomationsTab({
       setQuickEditId(result.block.id)
     },
   })
+  /** Saves the name and the tags, and says so when a rename left the code as it was. */
+  const quickSave = async (block: CoreBlock, values: QuickEditValues): Promise<void> => {
+    const { input, keptCode } = automationQuickEditInput(block, values)
+    await system.trpcClient.coreBlocks.update.mutate({
+      blockId: block.id,
+      expectedUpdatedAt: block.updatedAt,
+      block: input,
+    })
+    if (keptCode === null) return
+    pushToast({
+      title: t('build.automationsTab.codeKept.title'),
+      message:
+        keptCode.kind === 'lost-names'
+          ? t('build.automationsTab.codeKept.lostNames', {
+              name: input.name,
+              step: keptCode.step,
+              names: keptCode.names.join(', '),
+            })
+          : t('build.automationsTab.codeKept.reason', {
+              name: input.name,
+              reason: keptCode.reason,
+            }),
+      severity: 'warning',
+    })
+  }
   const quickUpdate = useMutation({
     mutationFn: (input: { block: CoreBlock; values: QuickEditValues }) =>
-      system.trpcClient.coreBlocks.update.mutate({
-        blockId: input.block.id,
-        expectedUpdatedAt: input.block.updatedAt,
-        block: automationQuickEditInput(input.block, input.values),
-      }),
+      quickSave(input.block, input.values),
     onSuccess: () => {
       setQuickEditId(null)
       refresh()
@@ -177,11 +198,7 @@ export function AutomationsTab({
   })
   const modalUpdate = useMutation({
     mutationFn: (input: { block: CoreBlock; values: QuickEditValues }) =>
-      system.trpcClient.coreBlocks.update.mutate({
-        blockId: input.block.id,
-        expectedUpdatedAt: input.block.updatedAt,
-        block: automationQuickEditInput(input.block, input.values),
-      }),
+      quickSave(input.block, input.values),
     onSuccess: refresh,
   })
   const update = useMutation({

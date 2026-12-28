@@ -3,11 +3,11 @@
  * goes to the editor.
  */
 import type { CoreBlock } from '@dominevo/types'
-import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { ConfirmDialogProvider, type LocalToast, subscribeToasts } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 
 const BLOCK: CoreBlock = {
@@ -59,6 +59,9 @@ function renderTab(): void {
   )
 }
 
+// The open automation lives in the page's address, which outlives a test.
+beforeEach(() => window.history.replaceState(null, '', '/'))
+
 describe('AutomationsTab row click', () => {
   it('opens the quick modal, not the editor; Open goes to the editor', async () => {
     renderTab()
@@ -68,5 +71,21 @@ describe('AutomationsTab row click', () => {
     expect(screen.queryByTestId('automation-editor')).toBeNull()
     fireEvent.click(screen.getByTestId('quick-modal-open'))
     await waitFor(() => expect(screen.getByTestId('automation-editor')).toBeTruthy())
+  })
+
+  it('a rename that cannot write the code again says so, with the reason', async () => {
+    const toasts: LocalToast[] = []
+    const stop = subscribeToasts((toast) => toasts.push(toast))
+    renderTab()
+    await waitFor(() => expect(screen.getByText('Feed the dog')).toBeTruthy())
+    fireEvent.click(screen.getByText('Feed the dog'))
+    const name = screen.getByTestId('quick-modal-name')
+    fireEvent.change(name, { target: { value: 'Feed the cat' } })
+    fireEvent.blur(name)
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    stop()
+    expect(toasts[0]).toMatchObject({ severity: 'warning', title: 'Renamed, code not updated' })
+    expect(toasts[0]?.message).toContain('Feed the cat keeps the code it had')
   })
 })

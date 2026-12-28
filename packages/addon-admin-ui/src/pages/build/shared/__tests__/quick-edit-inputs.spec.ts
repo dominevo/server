@@ -8,6 +8,7 @@ import {
   type AutomationRecipe,
   type CoreBlock,
   generateAutomationBlock,
+  replaceRecipeLiteral,
   type Scheduler,
   type TemplateRecord,
 } from '@dominevo/types'
@@ -129,7 +130,8 @@ describe('automationQuickEditInput', () => {
   }
 
   it('renames: regenerates the code from the same recipe, keeps every other field', () => {
-    const input = automationQuickEditInput(automation, NEXT)
+    const { input, keptCode } = automationQuickEditInput(automation, NEXT)
+    expect(keptCode).toBeNull()
     expect(input.name).toBe('Renamed')
     expect(input.tags).toEqual(['Night', 'Garden'])
     expect(input.code).toBe(generateAutomationBlock({ name: 'Renamed', recipe: RECIPE }))
@@ -141,16 +143,60 @@ describe('automationQuickEditInput', () => {
   })
 
   it('a tags-only change leaves the source byte-identical', () => {
-    const input = automationQuickEditInput(automation, { name: 'Old name', tags: ['X'] })
+    const { input, keptCode } = automationQuickEditInput(automation, {
+      name: 'Old name',
+      tags: ['X'],
+    })
+    expect(keptCode).toBeNull()
     expect(input.code).toBe(automation.code)
   })
 
   it('a source whose recipe cannot be read is kept as stored, with no data loss', () => {
     const unreadable: CoreBlock = { ...automation, code: 'export default HAND_WRITTEN' }
-    const input = automationQuickEditInput(unreadable, NEXT)
+    const { input, keptCode } = automationQuickEditInput(unreadable, NEXT)
+    expect(keptCode).toMatchObject({ kind: 'reason' })
     expect(input.code).toBe('export default HAND_WRITTEN')
     expect(input.name).toBe('Renamed')
     expect(input.enabled).toBe(false)
+  })
+
+  it('a recipe the generator refuses keeps the stored code and says why', () => {
+    const refused: CoreBlock = {
+      ...automation,
+      code: replaceRecipeLiteral(automation.code, { ...RECIPE, actions: [] }) ?? '',
+    }
+    const { input, keptCode } = automationQuickEditInput(refused, NEXT)
+    expect(input.name).toBe('Renamed')
+    expect(input.code).toBe(refused.code)
+    expect(keptCode).toMatchObject({
+      kind: 'reason',
+      reason: expect.stringContaining('needs at least one action'),
+    })
+  })
+
+  const LOST: AutomationRecipe = {
+    when: { kind: 'manual' },
+    actions: [{ kind: 'code', code: "await readField(7, 'switch', 'on')" }],
+  }
+
+  it('an older text whose step seems to use a lost name is kept: it works as it is', () => {
+    const older: CoreBlock = {
+      ...automation,
+      code: `// an earlier generator\n${generateAutomationBlock({ name: 'Old name', recipe: LOST })}`,
+    }
+    const { input, keptCode } = automationQuickEditInput(older, NEXT)
+    expect(input.code).toBe(older.code)
+    expect(keptCode).toEqual({ kind: 'lost-names', step: 1, names: ['readField'] })
+  })
+
+  it('the same step in today’s text loses nothing more, so the rename regenerates', () => {
+    const current: CoreBlock = {
+      ...automation,
+      code: generateAutomationBlock({ name: 'Old name', recipe: LOST }),
+    }
+    const { input, keptCode } = automationQuickEditInput(current, NEXT)
+    expect(keptCode).toBeNull()
+    expect(input.code).toBe(generateAutomationBlock({ name: 'Renamed', recipe: LOST }))
   })
 })
 

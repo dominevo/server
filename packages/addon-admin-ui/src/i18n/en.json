@@ -6970,7 +6970,12 @@
       "lastRunNotSortable": "Read per automation",
       "enabled": "Enabled",
       "search": "Search automations",
-      "deleteFailed": "Could not delete the automation"
+      "deleteFailed": "Could not delete the automation",
+      "codeKept": {
+        "title": "Renamed, code not updated",
+        "lostNames": "{{name}} keeps the code it had: step {{step}} (Run code) seems to use a name that newer code can no longer reach: {{names}}. Open the automation to check the step.",
+        "reason": "{{name}} keeps the code it had, because new code cannot be generated: {{reason}}"
+      }
     },
     "blockEditor": {
       "loadExample": "Load example",
@@ -7299,7 +7304,9 @@
       "inThisOrderStoppingAt": "In this order, stopping at the first failure.",
       "logsAppearOnceTheAutomation": "Logs appear once the automation has been saved and started",
       "showThisAutomationSProcess": "Show this automation's process logs",
-      "nameRequired": "Name required"
+      "nameRequired": "Name required",
+      "noCode": "This automation cannot be saved, because its code cannot be generated: {{reason}}",
+      "lostNames": "Step {{step}} (Run code) seems to use a name that a step can no longer reach: {{names}}. You can save it, but if the code really uses it, the step fails when it runs."
     },
     "automationList": {
       "deleteThisAutomation": "Delete this automation?",

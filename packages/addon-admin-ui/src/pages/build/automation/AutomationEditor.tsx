@@ -14,6 +14,9 @@
  * `validateRecipeBounds`, because the generator refuses the same recipe and a
  * block stored broken fails at fork time, far from the person who wrote it.
  *
+ * A "Run code" step that only SEEMS to use a name it can no longer reach is a
+ * warning: that reading is a guess, and a guess never stops a save.
+ *
  * The bounds message is shown verbatim: it is the one that offers the De Morgan
  * rewrite, and re-wording it here would let this screen and the save path say
  * different things about the same tree.
@@ -24,6 +27,7 @@ import {
   AutomationRecipeSchema,
   type CoreBlock,
   type CoreBlockInput,
+  codeStepsWithLostNames,
   coreBlockAddonId,
   generateAutomationBlock,
   validateRecipeBounds,
@@ -161,6 +165,8 @@ export function AutomationEditor({
   const serviceMissing =
     schemaError === null && hasIncompleteService(recipe, initialRecipe, services)
 
+  const lostNames = useMemo(() => codeStepsWithLostNames(recipe.actions), [recipe.actions])
+
   const nameMissing = name.trim() === ''
   const blocked =
     nameMissing ||
@@ -212,6 +218,24 @@ export function AutomationEditor({
           {t('automation.serviceIs.incomplete')}
         </p>
       )}
+      {/* Any other reason there is no code to save: the code panel that also says it is closed. */}
+      {boundsError === null && schemaError === null && generated.error !== null && (
+        <p
+          className="rounded border border-warning/40 bg-warning/10 p-3 text-xs text-warning"
+          data-testid="automation-no-code"
+        >
+          {t('automation.automationEditor.noCode', { reason: generated.error })}
+        </p>
+      )}
+      {lostNames.map(({ step, names }) => (
+        <p
+          key={step}
+          className="rounded border border-warning/40 bg-warning/10 p-3 text-xs text-warning"
+          data-testid="automation-lost-names"
+        >
+          {t('automation.automationEditor.lostNames', { step, names: names.join(', ') })}
+        </p>
+      ))}
       {saveError !== null && (
         <p className="rounded border border-danger/40 bg-danger/10 p-3 text-xs text-danger">
           {refusalSentence(saveError, t)}

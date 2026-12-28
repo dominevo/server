@@ -8,6 +8,7 @@ import {
   type ActionEntry,
   type CoreBlock,
   type CoreBlockInput,
+  codeStepsWithLostNames,
   generateAutomationBlock,
   type Scheduler,
   type SchedulerInput,
@@ -33,20 +34,48 @@ export function blockQuickEditInput(block: CoreBlock, next: QuickEditValues): Co
   }
 }
 
+/** Why a rename left the stored code as it was. */
+export type KeptCode =
+  | { readonly kind: 'lost-names'; readonly step: number; readonly names: readonly string[] }
+  | { readonly kind: 'reason'; readonly reason: string }
+
+export interface AutomationQuickEdit {
+  readonly input: CoreBlockInput
+  /** Set when a rename could not write the code again; the person is told. */
+  readonly keptCode: KeptCode | null
+}
+
 /**
  * An automation: the generated source names the automation, so a rename
- * regenerates it from the recipe it embeds. A recipe that cannot be read keeps
- * the stored source (the row is already flagged unreadable).
+ * regenerates it from the recipe it embeds. The stored source is kept, and the
+ * reason returned, when the recipe cannot be read or generated, and when an
+ * older text has a step that may stop working once it is written again.
  */
-export function automationQuickEditInput(block: CoreBlock, next: QuickEditValues): CoreBlockInput {
-  const base = blockQuickEditInput(block, next)
-  if (next.name === block.name) return base
+export function automationQuickEditInput(
+  block: CoreBlock,
+  next: QuickEditValues,
+): AutomationQuickEdit {
+  const input = blockQuickEditInput(block, next)
+  if (next.name === block.name) return { input, keptCode: null }
   const parsed = parseRecipeFromCode(block.code)
-  if (!parsed.ok) return base
+  if (!parsed.ok) return { input, keptCode: { kind: 'reason', reason: parsed.reason } }
+  const { recipe } = parsed
   try {
-    return { ...base, code: generateAutomationBlock({ name: next.name, recipe: parsed.recipe }) }
-  } catch {
-    return base
+    const [lost] = codeStepsWithLostNames(recipe.actions)
+    // Text that is already today's has nothing left to lose.
+    if (
+      lost !== undefined &&
+      generateAutomationBlock({ name: block.name, recipe }) !== block.code
+    ) {
+      return { input, keptCode: { kind: 'lost-names', ...lost } }
+    }
+    return {
+      input: { ...input, code: generateAutomationBlock({ name: next.name, recipe }) },
+      keptCode: null,
+    }
+  } catch (error: unknown) {
+    const reason = error instanceof Error ? error.message : String(error)
+    return { input, keptCode: { kind: 'reason', reason } }
   }
 }
 
