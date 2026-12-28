@@ -6,19 +6,19 @@
  *   npm run app-tracks -- track <appId> <packages/addon-…> <dist/rn-app[/<app>]> [--beta-only]
  *   npm run app-tracks -- assemble <packages/a,packages/b>   the publish run, after the build
  *   npm run app-tracks -- promote <appId> --out <file>       the promotion run
+ *   npm run app-tracks -- restore <appId> <version> --out <file>   back to an earlier stable build
  *
- * `promote` writes the new `app-tracks.json` and leaves the package to publish in a temporary
- * directory, whose path it writes to `<file>` (empty when npm already serves the promotion). It
- * publishes nothing itself.
+ * `promote` and `restore` write the new `app-tracks.json` and the addon's changelog, and leave the
+ * package to publish in a temporary directory, whose path they write to `<file>` (empty when npm already
+ * serves the change). They publish nothing themselves.
  */
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   assemblePackage,
-  type FetchPackage,
+  type Promotion,
   repackPromotion,
+  repackRestore,
   trackApp,
 } from './lib/app-track-packages'
 import {
@@ -28,27 +28,15 @@ import {
   parseAppTracks,
   printAppTracks,
   sameBytes,
+  trackedApp,
 } from './lib/app-tracks'
+import { trackSteps } from './lib/app-tracks-history'
+import { fetchFromNpm } from './lib/npm-package'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const FILE = join(ROOT, APP_TRACKS_FILE)
 const USAGE =
-  'usage: app-tracks status | track <appId> <package> <dir> | assemble <packages> | promote <appId> --out <file>'
-
-/** npm serves the tarball; `latest` is asked of the registry, not of the local cache. */
-const fetchFromNpm: FetchPackage = async (name, version) => {
-  const to = mkdtempSync(join(tmpdir(), 'app-tracks-'))
-  const args = ['pack', `${name}@${version}`, '--ignore-scripts', '--prefer-online']
-  execFileSync('npm', [...args, '--pack-destination', to], {
-    cwd: to,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  const tarball = readdirSync(to).find((file) => file.endsWith('.tgz'))
-  if (tarball === undefined) throw new Error(`npm pack ${name}@${version} left no tarball`)
-  mkdirSync(join(to, 'unpacked'))
-  execFileSync('tar', ['-xzf', join(to, tarball), '-C', join(to, 'unpacked')])
-  return join(to, 'unpacked', 'package')
-}
+  'usage: app-tracks status | track <appId> <package> <dir> | assemble <packages> | promote <appId> --out <file> | restore <appId> <version> --out <file>'
 
 const nameOf = (ref: BuildRef | null): string => ref?.version ?? 'none'
 
@@ -62,11 +50,23 @@ function statusLines({ apps }: AppTracks): readonly string[] {
 }
 
 async function run(args: readonly string[]): Promise<number> {
-  const [command, first, second, third] = args
+  const [command, first, second, third, fourth] = args
+  const date = new Date().toISOString().slice(0, 10)
   const tracks = parseAppTracks(readFileSync(FILE, 'utf8'))
   const save = (next: AppTracks): void => {
     writeFileSync(FILE, printAppTracks(next))
     for (const line of statusLines(next)) console.log(line)
+  }
+  const finish = (appId: string, { tracks: next, changelog, repacked }: Promotion, out: string) => {
+    writeFileSync(out, repacked?.dir ?? '')
+    if (changelog !== null)
+      writeFileSync(join(ROOT, trackedApp(next, appId).package, 'CHANGELOG.md'), changelog)
+    console.log(
+      repacked === null
+        ? `${appId}: npm already serves this change`
+        : `to publish: ${repacked.name}@${repacked.version}`,
+    )
+    save(next)
   }
   if (command === 'status') {
     for (const line of statusLines(tracks)) console.log(line)
@@ -85,21 +85,13 @@ async function run(args: readonly string[]): Promise<number> {
     return 0
   }
   if (command === 'promote' && first && second === '--out' && third) {
-    const date = new Date().toISOString().slice(0, 10)
-    const { tracks: next, repacked } = await repackPromotion(
-      ROOT,
-      tracks,
-      first,
-      fetchFromNpm,
-      date,
-    )
-    writeFileSync(third, repacked?.dir ?? '')
-    console.log(
-      repacked === null
-        ? `${first}: npm already serves this promotion`
-        : `to publish: ${repacked.name}@${repacked.version}`,
-    )
-    save(next)
+    finish(first, await repackPromotion(ROOT, tracks, first, fetchFromNpm, date), third)
+    return 0
+  }
+  if (command === 'restore' && first && second && third === '--out' && fourth) {
+    const past = trackSteps(ROOT, 'HEAD').map((step) => step.tracks)
+    const change = await repackRestore(ROOT, tracks, first, second, past, fetchFromNpm, date)
+    finish(first, change, fourth)
     return 0
   }
   console.error(USAGE)

@@ -160,6 +160,26 @@ export function releaseUnreleased(text: string, version: string, date: string): 
   return { text: assemble(parsed.head, '', rest), skipped: false, rebuilt }
 }
 
+/**
+ * Copy the block of a version another copy of the changelog already released to its place here, under
+ * `[Unreleased]`, whose entries keep waiting. A version that is there already is left alone.
+ */
+export function copyRelease(from: string, to: string, version: string): string {
+  const heading = `## [${version}]`
+  const isHeading = (line: string): boolean => line.startsWith(heading)
+  const lines = from.split('\n')
+  const start = lines.findIndex(isHeading)
+  if (start === -1 || to.split('\n').some(isHeading)) return to
+  const next = lines.findIndex((line, index) => index > start && /^##\s/.test(line))
+  const block = lines
+    .slice(start, next === -1 ? lines.length : next)
+    .join('\n')
+    .trimEnd()
+  const parsed = parseChangelog(to)
+  const rest = parsed.rest.length > 0 ? `${block}\n\n${parsed.rest}` : block
+  return assemble(parsed.head, renderSections(parsed.unreleased), rest)
+}
+
 /** A brand-new changelog whose first release block is already written. */
 export function firstRelease(version: string, date: string, lines: readonly string[]): string {
   const sections = new Map([['Added', lines.map((line) => `- ${line}`)]])

@@ -14,39 +14,104 @@
  *  - the file is well formed, and every app it names is built into the directory it names by an addon
  *    that reads its builds with `readAppEntry` (any other addon would not list the beta);
  *  - every commit since the base (`--base <ref>`, else the merge base with `origin/main`, else the
- *    previous commit), and the working tree, made only changes that `npm run app-tracks` makes;
- *  - while an app is tracked, the publish run puts the stable builds back (`app-tracks … assemble`)
- *    between the build and the comparison with npm, and commits the file: without that step a publish
- *    would hand the new build to everybody.
+ *    previous commit), and the working tree, made only changes that `npm run app-tracks` makes. A stable build
+ *    may be one the file named stable before (`restore`); an added app is compared with the package on
+ *    npm, the only time this asks the network; a step a later one took back is not held against it;
+ *  - while an app is tracked, the publish run runs this guard, then puts the stable builds back
+ *    (`app-tracks … assemble`) between the build and the comparison with npm, and commits the file:
+ *    without that step a publish would hand the new build to everybody.
  *
  * That the steps themselves leave the rest of a package and of the app list alone is
  * `scripts/__tests__/app-tracks.spec.ts`, through the hub's own `aggregateApps`.
  */
-import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { APP_TRACKS_FILE, type AppTracks, parseAppTracks, trackChanges } from './lib/app-tracks'
+import { describeBuild, type FetchPackage, readPackageJson } from './lib/app-track-packages'
+import {
+  APP_TRACKS_FILE,
+  type AppTracks,
+  parseAppTracks,
+  type TrackedApp,
+  trackChanges,
+} from './lib/app-tracks'
+import { gitOutput, type TrackStep, tracksAt, trackSteps } from './lib/app-tracks-history'
+import { fetchFromNpm } from './lib/npm-package'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const PUBLISH_WORKFLOW = '.github/workflows/publish-packages.yml'
 
 const ScriptsSchema = z.object({ scripts: z.object({ build: z.string() }) })
 
-/** One state of the file after another, each with the name of what made it. */
-export interface TrackStep {
-  readonly name: string
-  readonly tracks: AppTracks
+/** Whether a later step gave the app back what it had before step `index`; the step that did, or null. */
+function undoneAt(steps: readonly TrackStep[], index: number, appId: string): number | null {
+  const before = steps[index - 1]?.tracks.apps[appId]
+  const found = steps.findIndex(
+    ({ tracks }, later) => later > index && isDeepStrictEqual(tracks.apps[appId], before),
+  )
+  return found === -1 ? null : found
 }
 
-export function stepFindings(steps: readonly TrackStep[]): readonly string[] {
-  return steps.flatMap(({ name, tracks }, index) => {
+/**
+ * The steps no command makes, `past` being the file before the first of them. A refused step that a later
+ * one took back is over: without that a mistake on main would refuse every publish after it.
+ */
+export function stepFindings(
+  steps: readonly TrackStep[],
+  past: readonly AppTracks[] = [],
+): readonly string[] {
+  const findings: string[] = []
+  const takenBack = new Map<string, number>()
+  const history = [...past]
+  steps.forEach(({ name, tracks }, index) => {
     const before = steps[index - 1]
-    if (before === undefined) return []
-    return trackChanges(before.tracks, tracks).flatMap((change) =>
-      change.kind === 'refused' ? [`${name}: ${change.appId}: ${change.reason}`] : [],
+    if (before === undefined) return
+    const settled = Object.entries(before.tracks.apps).filter(
+      ([appId]) => index - 1 >= (takenBack.get(appId) ?? 0),
     )
+    history.push({ apps: Object.fromEntries(settled) })
+    for (const change of trackChanges(before.tracks, tracks, history)) {
+      if (change.kind !== 'refused' || index <= (takenBack.get(change.appId) ?? 0)) continue
+      const undone = undoneAt(steps, index, change.appId)
+      if (undone === null) findings.push(`${name}: ${change.appId}: ${change.reason}`)
+      else takenBack.set(change.appId, undone)
+    }
   })
+  return findings
+}
+
+/** An added app is what `track` writes: the build npm serves under the version the file names. */
+export async function addedFindings(
+  root: string,
+  steps: readonly TrackStep[],
+  fetch: FetchPackage,
+): Promise<readonly string[]> {
+  const findings: string[] = []
+  for (const [index, { name, tracks }] of steps.entries()) {
+    const before = steps[index - 1]
+    if (before === undefined) continue
+    for (const change of trackChanges(before.tracks, tracks)) {
+      const app = tracks.apps[change.appId]
+      if (change.kind !== 'added' || app === undefined || app.stable === null) continue
+      if (undoneAt(steps, index, change.appId) !== null) continue
+      const npmName = readPackageJson(join(root, app.package)).name
+      const { published } = app.stable
+      const dir = await fetch(npmName, published)
+      if (dir === null || !isTheBuildOf(dir, app, published))
+        findings.push(`${name}: ${change.appId}: not the build ${npmName}@${published} carries`)
+    }
+  }
+  return findings
+}
+
+function isTheBuildOf(dir: string, app: TrackedApp, published: string): boolean {
+  try {
+    return isDeepStrictEqual(describeBuild(dir, app.dir, published, app.dir), app.stable)
+  } catch {
+    // No build in that directory, or one without a readable build.json: `track` refuses it too.
+    return false
+  }
 }
 
 /** The publish run, while an app is tracked: build, assemble, compare, and the file in the commit. */
@@ -55,11 +120,15 @@ export function workflowFindings(tracks: AppTracks, workflow: string): readonly 
   const lines = workflow.split('\n').filter((line) => !line.trimStart().startsWith('#'))
   const at = (text: RegExp): number => lines.findIndex((line) => text.test(line))
   const [build, assemble] = [at(/nx run-many -t build/), at(/app-tracks\b.*\bassemble\b/)]
+  const guard = at(/check-app-tracks\.ts/)
   const compare = at(/publish-output\.mjs/)
   const ordered = build !== -1 && build < assemble && assemble < compare
   const committed = /git add [^\n]*(?:\\\n[^\n]*)*app-tracks\.json/.test(lines.join('\n'))
   return [
     ...(ordered ? [] : [`${PUBLISH_WORKFLOW} does not assemble the builds after building them`]),
+    ...(guard !== -1 && (assemble === -1 || guard < assemble)
+      ? []
+      : [`${PUBLISH_WORKFLOW} does not run check-app-tracks before it assembles the builds`]),
     ...(committed ? [] : [`${PUBLISH_WORKFLOW} does not commit ${APP_TRACKS_FILE}`]),
   ]
 }
@@ -85,17 +154,7 @@ export function packageFindings(root: string, tracks: AppTracks): readonly strin
   })
 }
 
-function git(...args: readonly string[]): string | null {
-  try {
-    return execFileSync('git', args, {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-  } catch {
-    return null
-  }
-}
+const git = (...args: readonly string[]): string | null => gitOutput(ROOT, ...args)
 
 function baseCommit(): string | null {
   const flag = process.argv.indexOf('--base')
@@ -110,50 +169,41 @@ function baseCommit(): string | null {
     : mergeBase
 }
 
-/** The file as each commit since the base left it, the base first and the working tree last. */
-function stepsSince(base: string | null, now: AppTracks): readonly TrackStep[] {
-  const commits =
-    base === null
-      ? []
-      : (
-          git(
-            'log',
-            '--first-parent',
-            '--reverse',
-            '--format=%H',
-            `${base}..HEAD`,
-            '--',
-            APP_TRACKS_FILE,
-          ) ?? ''
-        )
-          .split('\n')
-          .filter(Boolean)
-  const read = (commit: string): AppTracks => {
-    const text = git('show', `${commit}:${APP_TRACKS_FILE}`)
-    return text === null ? { apps: {} } : parseAppTracks(text)
-  }
-  const past = [...(base === null ? [] : [base]), ...commits]
-  return [
-    ...past.map((commit) => ({ name: commit.slice(0, 10), tracks: read(commit) })),
-    { name: 'the working tree', tracks: now },
-  ]
-}
-
-function main(): void {
+async function main(): Promise<number> {
   const tracks = parseAppTracks(readFileSync(join(ROOT, APP_TRACKS_FILE), 'utf8'))
+  const base = baseCommit()
+  const steps: readonly TrackStep[] = [
+    ...(base === null
+      ? []
+      : [
+          { name: base.slice(0, 10), tracks: tracksAt(ROOT, base) },
+          ...trackSteps(ROOT, `${base}..HEAD`),
+        ]),
+    { name: 'the working tree', tracks },
+  ]
+  const past = base === null ? [] : trackSteps(ROOT, base).map((step) => step.tracks)
   const findings = [
     ...packageFindings(ROOT, tracks),
     ...workflowFindings(tracks, readFileSync(join(ROOT, PUBLISH_WORKFLOW), 'utf8')),
-    ...stepFindings(stepsSince(baseCommit(), tracks)),
+    ...stepFindings(steps, past),
+    ...(await addedFindings(ROOT, steps, fetchFromNpm)),
   ]
   if (findings.length > 0) {
     console.error(`check-app-tracks: ${APP_TRACKS_FILE} is changed only by \`npm run app-tracks\`:`)
     for (const finding of findings) console.error(`  ${finding}`)
-    process.exit(1)
+    return 1
   }
   console.log(
     `check-app-tracks: ${Object.keys(tracks.apps).length} tracked app(s), every change is one step`,
   )
+  return 0
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) main()
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename)
+  main().then(
+    (code) => process.exit(code),
+    (error: unknown) => {
+      console.error(`check-app-tracks: ${error instanceof Error ? error.message : String(error)}`)
+      process.exit(1)
+    },
+  )

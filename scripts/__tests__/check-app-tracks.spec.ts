@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { packageFindings, stepFindings, workflowFindings } from '../check-app-tracks'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { addedFindings, packageFindings, stepFindings, workflowFindings } from '../check-app-tracks'
+import { type FetchPackage, trackApp } from '../lib/app-track-packages'
 import type { AppTracks, BuildRef, TrackedApp } from '../lib/app-tracks'
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
@@ -49,7 +51,77 @@ describe('check-app-tracks: the steps', () => {
     ).toEqual([
       'two: calendar: a promotion changes one app alone',
       'two: intercom: a promotion changes one app alone',
-      'odd: calendar: the new stable build is not the beta that was there',
+      'odd: calendar: the new stable build is not the beta that was there, nor an earlier stable build',
+    ])
+  })
+})
+
+describe('check-app-tracks: a return to an older build, and a mistake taken back', () => {
+  it('passes a stable build the file named before, in the steps or earlier', () => {
+    const base = step('base', tracks('ab', 'cd'))
+    const promotion = step('promotion', tracks('bb', 'cd'))
+    const back = step('back', tracks('ab', 'cd'))
+    expect(stepFindings([base, promotion, back])).toEqual([])
+    expect(stepFindings([promotion, back], [base.tracks])).toEqual([])
+    expect(stepFindings([promotion, back])).toHaveLength(1)
+  })
+  it('passes a refused step once a later one put the app back, and still names the others', () => {
+    const base = step('base', tracks('ab', 'cd'))
+    const odd = step('odd', tracks('eb', 'fd'))
+    expect(stepFindings([base, odd, step('revert', tracks('ab', 'cd'))])).toEqual([])
+    expect(stepFindings([base, odd, step('half', tracks('ab', 'fd'))])).toEqual([
+      expect.stringContaining('odd: intercom'),
+    ])
+  })
+  it('does not learn an older stable build from a step that was taken back', () => {
+    const base = step('base', tracks('ab', 'cd'))
+    const odd = step('odd', tracks('eb', 'cd'))
+    const again = step('again', tracks('eb', 'cd'))
+    expect(stepFindings([base, odd, step('revert', base.tracks), again])).toEqual([
+      expect.stringContaining('again: calendar'),
+    ])
+  })
+})
+
+describe('check-app-tracks: an app added to the file', () => {
+  let npm = ''
+  beforeEach(() => {
+    npm = mkdtempSync(join(tmpdir(), 'check-app-tracks-spec-'))
+    const dir = join(npm, 'dist/rn-app/calendar')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(npm, 'package.json'), '{"name":"x","version":"1.0.0"}')
+    writeFileSync(join(dir, 'index.native.js'), 'native')
+    writeFileSync(join(dir, 'index.web.js'), 'web')
+    writeFileSync(join(dir, 'build.json'), '{"hostApi":25,"nativeModules":["react"]}')
+  })
+  afterEach(() => rmSync(npm, { recursive: true, force: true }))
+  const fetch: FetchPackage = async (_name, version) =>
+    version === 'latest' || version === '1.0.0' ? npm : null
+  const calendar = {
+    id: 'calendar',
+    package: 'packages/addon-core-apps',
+    dir: 'dist/rn-app/calendar',
+  }
+
+  it('passes when it is what `track` writes, and is refused when written by hand', async () => {
+    const base = step('base', { apps: {} })
+    const real = await trackApp(ROOT, base.tracks, calendar, false, fetch)
+    const none = await trackApp(ROOT, base.tracks, calendar, true, fetch)
+    expect(await addedFindings(ROOT, [base, step('track', real)], fetch)).toEqual([])
+    expect(await addedFindings(ROOT, [base, step('track', none)], fetch)).toEqual([])
+
+    const byHand = (over: Partial<BuildRef>): AppTracks => {
+      const build = { ...ref('a'), ...over }
+      return { apps: { calendar: { ...app('calendar', 'a', 'a'), stable: build, beta: build } } }
+    }
+    const findings = await Promise.all(
+      [byHand({}), byHand({ published: '9.9.9' })].map((state) =>
+        addedFindings(ROOT, [base, step('hand', state)], fetch),
+      ),
+    )
+    expect(findings).toEqual([
+      [expect.stringContaining('hand: calendar')],
+      [expect.stringContaining('hand: calendar')],
     ])
   })
 })
@@ -57,6 +129,7 @@ describe('check-app-tracks: the steps', () => {
 describe('check-app-tracks: the publish run', () => {
   const good = [
     'run: npx nx run-many -t build',
+    'run: npx tsx scripts/check-app-tracks.ts --base "$BASE"',
     'run: npx tsx scripts/app-tracks.ts assemble "$PKGS"',
     'run: node scripts/ci/publish-output.mjs --from-env',
     'git add packages/*/package.json \\',
@@ -65,9 +138,19 @@ describe('check-app-tracks: the publish run', () => {
   it('must put the stable builds back between the build and the comparison, and commit the file', () => {
     const some = tracks('ab', 'cd')
     expect(workflowFindings(some, good.join('\n'))).toEqual([])
-    const [build, assemble, compare, ...commit] = good
-    expect(workflowFindings(some, [build, compare, assemble, ...commit].join('\n'))).toHaveLength(1)
-    expect(workflowFindings(some, [build, `# ${assemble}`, compare].join('\n'))).toHaveLength(2)
+    const [build, guard, assemble, compare, ...commit] = good
+    expect(
+      workflowFindings(some, [build, guard, compare, assemble, ...commit].join('\n')),
+    ).toHaveLength(1)
+    expect(workflowFindings(some, [build, assemble, compare, ...commit].join('\n'))).toEqual([
+      expect.stringContaining('check-app-tracks'),
+    ])
+    expect(
+      workflowFindings(some, [build, assemble, guard, compare, ...commit].join('\n')),
+    ).toHaveLength(1)
+    expect(
+      workflowFindings(some, [build, guard, `# ${assemble}`, compare].join('\n')),
+    ).toHaveLength(2)
   })
   it('is not asked for anything while no app is tracked', () => {
     expect(workflowFindings({ apps: {} }, '')).toEqual([])

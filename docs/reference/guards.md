@@ -4,7 +4,7 @@
 
 # Guards
 
-302 repository guards: 297 in `scripts/`,
+303 repository guards: 298 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.

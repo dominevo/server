@@ -8,6 +8,8 @@ covers:
   - scripts/app-tracks.ts
   - scripts/lib/app-tracks.ts
   - scripts/lib/app-track-packages.ts
+  - scripts/lib/app-tracks-history.ts
+  - scripts/lib/npm-package.ts
   - scripts/check-app-tracks.ts
   - packages/develop/src/rn-plugin/**
   - packages/develop/templates/rn-plugin-react-shim.js
@@ -223,13 +225,23 @@ build, the one just made, and so does any package built and deployed by hand.
 | --- | --- | --- |
 | Start tracking an app | `npm run app-tracks -- track <appId> <packages/addon-…> <dist/rn-app[/<app>]>`, once a version with a `build.json` is on npm; `--beta-only` for an app nobody has yet | the build on npm becomes its stable one; commit `app-tracks.json` |
 | Release a beta | the ordinary Publish Packages run | after the build, `app-tracks assemble` moves each tracked app just built to `beta/` and puts its stable build back, fetched from npm by version and checked by digest. Same bytes, same name: only an app that really changed gets a new beta. The run commits the file |
-| Promote | the Promote App run, with the app id (`app-tracks promote`) | the package is taken from npm as it is. The stable build of that app, the package version and the changelog change, nothing else, and nothing is built: unreleased work on main stays unreleased. The run publishes it and commits the file |
+| Promote | the Promote App run, with the app id (`app-tracks promote`) | the package is taken from npm as it is. The stable build of that app, the package version and the changelog change, nothing else, and nothing is built: unreleased work on main stays unreleased. The run publishes it and commits the file and the changelog |
+| Go back to an earlier stable build | the Promote App run, with the app id and the build version in `restore` (`app-tracks restore`) | the same way: only the stable build of that app changes. Whoever takes betas keeps the newer build |
 
 A promotion does not commit the package version: the next publish sees npm ahead and continues from
 there, and work not published yet stays selected. If the publish worked and the commit did not, run the
-promotion again: it finds itself on npm and only writes the file. `npm run app-tracks -- status` lists
-both builds of every tracked app. `scripts/check-app-tracks.ts` refuses a commit that changes the file
-in any other way.
+promotion again: it finds itself on npm and only writes the file and the changelog. Until then `assemble`
+refuses to publish that addon, because the stable build on npm is not the one the file names. Publish and
+Promote runs share one queue, in order; none cancels another.
+
+`restore` takes a build that `app-tracks.json` named stable at some commit, by its `version`; a wrong
+version is answered with the list. An older front end meets the hub half of today, so check that the
+methods it calls still exist.
+
+`npm run app-tracks -- status` lists both builds of every tracked app. `scripts/check-app-tracks.ts`
+refuses a commit that changes the file in any other way, and compares an app somebody adds with the
+package on npm. It also runs in Publish Packages, before `assemble`, over every commit since the last
+publish. A wrong commit is repaired by one that gives the app back what it had.
 
 ### The refusal paths
 

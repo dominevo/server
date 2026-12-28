@@ -1,6 +1,7 @@
 /** A beta release and a promotion, from the build to the list a phone reads (planning#909). */
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -18,6 +19,7 @@ import {
   assemblePackage,
   type FetchPackage,
   repackPromotion,
+  repackRestore,
   trackApp,
 } from '../lib/app-track-packages'
 import { type AppTracks, parseAppTracks, printAppTracks, trackChanges } from '../lib/app-tracks'
@@ -38,6 +40,7 @@ const npm = (): string => join(root, 'npm')
 const published = (): readonly string[] =>
   readdirSync(npm()).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
 const fetch: FetchPackage = async (_name, version) => {
+  if (!existsSync(npm())) return null
   const to = mkdtempSync(join(root, 'fetched-'))
   cpSync(join(npm(), version === 'latest' ? (published().at(-1) ?? '') : version), to, {
     recursive: true,
@@ -106,7 +109,8 @@ function listed(version: string): Promise<readonly AppInfo[]> {
   const declare = (id: string): readonly AppDeclaration[] => {
     const entry = readAppEntry(join(npm(), version), dirOf(id), 25)
     if (entry === null) return []
-    const base = { reach: { kind: 'hub' }, adminOnly: false, nav: [], settings: null } as const
+    const reach = { kind: 'hub' } as const
+    const base = { reach, adminOnly: false, nav: [], settings: null }
     const icon = { kind: 'glyph', name: 'box' } as const
     const label = { key: id, fallback: id }
     return [{ ...base, id, label, icon, entry, takesSharedSearch: false }]
@@ -165,6 +169,31 @@ describe('a beta release', () => {
     await assemblePackage(root, PACKAGE, before, fetch)
     await expect(assemblePackage(root, PACKAGE, before, fetch)).rejects.toThrow('already assembled')
   })
+
+  it('is refused, with the package untouched, after a promotion whose record was lost', async () => {
+    const start = await tracked()
+    build('1.0.1', { calendar: 'cal-2', intercom: 'int-1' })
+    const before = await release(start)
+    const { tracks, repacked } = await repackPromotion(root, before, 'calendar', fetch, DATE)
+    publish(repacked?.dir ?? '')
+
+    build('1.0.3', { calendar: 'cal-3', intercom: 'int-1' })
+    const built = files(join(root, PACKAGE))
+    await expect(assemblePackage(root, PACKAGE, before, fetch)).rejects.toThrow(
+      /1\.0\.2 does not carry the stable build .* calendar.*run it again/s,
+    )
+    expect(files(join(root, PACKAGE))).toEqual(built)
+    await expect(assemblePackage(root, PACKAGE, tracks, fetch)).resolves.toBeDefined()
+  })
+
+  it('is refused for an app the file calls beta-only while npm serves it to everybody', async () => {
+    build('1.0.0', { calendar: 'cal-1' })
+    publish(join(root, PACKAGE))
+    const app = { id: 'calendar', package: PACKAGE, dir: dirOf('calendar') }
+    const tracks = await trackApp(root, { apps: {} }, app, true, fetch)
+    build('1.0.1', { calendar: 'cal-2' })
+    await expect(assemblePackage(root, PACKAGE, tracks, fetch)).rejects.toThrow('does not carry')
+  })
 })
 
 describe('a promotion', () => {
@@ -208,10 +237,21 @@ describe('a promotion', () => {
     const before = await withTwoBetas()
     const first = await repackPromotion(root, before, 'calendar', fetch, DATE)
     publish(first.repacked?.dir ?? '')
-    expect(await repackPromotion(root, before, 'calendar', fetch, DATE)).toEqual({
-      tracks: first.tracks,
+    expect(await repackPromotion(root, before, 'calendar', fetch, '2027-01-09')).toEqual({
+      ...first,
       repacked: null,
     })
+  })
+
+  it('puts its version in the changelog of the repository, and leaves what waits there alone', async () => {
+    const before = await withTwoBetas()
+    const file = join(root, PACKAGE, 'CHANGELOG.md')
+    const waiting = '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- Not out yet.\n\n'
+    writeFileSync(file, `${waiting}## [1.0.1] - ${DATE}\n`)
+    const { changelog, repacked } = await repackPromotion(root, before, 'calendar', fetch, DATE)
+    const section = `## [1.0.2] - ${DATE}\n\n### Changed\n\n- calendar ${before.apps.calendar?.beta?.version}, until now the beta, is the stable version\n\n`
+    expect(changelog).toBe(`${waiting}${section}## [1.0.1] - ${DATE}\n`)
+    expect(readFileSync(join(repacked?.dir ?? '', 'CHANGELOG.md'), 'utf8')).toContain(section)
   })
 
   it('is followed by a publish that keeps the promoted build stable', async () => {
@@ -239,6 +279,103 @@ describe('a promotion', () => {
     )
     writeFileSync(join(npm(), '1.0.1', dirOf('intercom'), 'index.web.js'), 'other')
     await expect(repackPromotion(root, before, 'calendar', fetch, DATE)).rejects.toThrow('intercom')
+  })
+})
+
+describe('a return to an older stable build', () => {
+  /** calendar: cal-1 was stable, then cal-2 was promoted. */
+  async function promotedOnce(): Promise<readonly AppTracks[]> {
+    const start = await tracked()
+    build('1.0.1', { calendar: 'cal-2', intercom: 'int-2' }, 26)
+    const betas = await release(start)
+    const { tracks, repacked } = await repackPromotion(root, betas, 'calendar', fetch, DATE)
+    publish(repacked?.dir ?? '')
+    return [start, betas, tracks]
+  }
+  const versionOf = (tracks: AppTracks | undefined): string =>
+    tracks?.apps.calendar?.stable?.version ?? ''
+
+  it('changes the stable build of that app alone; whoever takes betas keeps the newer one', async () => {
+    const history = await promotedOnce()
+    const now = history[2] ?? { apps: {} }
+    const old = versionOf(history[0])
+    const { tracks, repacked } = await repackRestore(
+      root,
+      now,
+      'calendar',
+      old,
+      history,
+      fetch,
+      DATE,
+    )
+    expect(repacked).toMatchObject({ version: '1.0.3' })
+    publish(repacked?.dir ?? '')
+
+    expect(tracks.apps.calendar).toEqual({
+      ...now.apps.calendar,
+      stable: history[0]?.apps.calendar?.stable,
+    })
+    expect(tracks.apps.intercom).toEqual(now.apps.intercom)
+    const calendar = files(join(npm(), '1.0.3', dirOf('calendar')))
+    expect([calendar['index.native.js'], calendar['beta/index.native.js']]).toEqual([
+      'cal-1',
+      'cal-2',
+    ])
+    const [was, is] = [await entries('1.0.2'), await entries('1.0.3')]
+    expect(is.intercom).toEqual(was.intercom)
+    expect(is.calendar).toMatchObject({ version: old, beta: { version: versionOf(now) } })
+    expect(changedFiles('1.0.2', '1.0.3').filter((f) => !f.includes('calendar'))).toEqual([
+      'CHANGELOG.md',
+      'package.json',
+    ])
+    expect(trackChanges(now, tracks, history)).toEqual([{ kind: 'restored', appId: 'calendar' }])
+    expect(trackChanges(now, tracks)).toMatchObject([{ kind: 'refused' }])
+
+    build('1.0.4', { calendar: 'cal-2', intercom: 'int-2' }, 26)
+    expect(await release(tracks)).toEqual(tracks)
+  })
+
+  it('works when the newer build is still in the beta place, and again after a lost record', async () => {
+    const [start, , promoted] = await promotedOnce()
+    build('1.0.3', { calendar: 'cal-3', intercom: 'int-2' }, 26)
+    const now = await release(promoted ?? { apps: {} })
+    const old = versionOf(start)
+    const history = [start ?? now, now]
+    const first = await repackRestore(root, now, 'calendar', old, history, fetch, DATE)
+    publish(first.repacked?.dir ?? '')
+    const calendar = files(join(npm(), '1.0.4', dirOf('calendar')))
+    expect([calendar['index.native.js'], calendar['beta/index.native.js']]).toEqual([
+      'cal-1',
+      'cal-3',
+    ])
+    expect(await repackRestore(root, now, 'calendar', old, history, fetch, DATE)).toEqual({
+      ...first,
+      repacked: null,
+    })
+  })
+
+  it('leaves the newer build to whoever takes betas when the package no longer had a beta', async () => {
+    const [start, , promoted] = await promotedOnce()
+    build('1.0.3', { calendar: 'cal-2', intercom: 'int-2' }, 26)
+    const now = await release(promoted ?? { apps: {} })
+    expect(files(join(npm(), '1.0.3', dirOf('calendar')))).not.toHaveProperty('beta/build.json')
+    const history = [start ?? now, now]
+    const old = versionOf(start)
+    const { repacked } = await repackRestore(root, now, 'calendar', old, history, fetch, DATE)
+    publish(repacked?.dir ?? '')
+    expect((await entries('1.0.4')).calendar).toMatchObject({
+      version: old,
+      beta: { version: versionOf(now), hostApi: 26 },
+    })
+  })
+
+  it('is refused for a build that was never stable, naming the ones that were, and for the one that is', async () => {
+    const history = await promotedOnce()
+    const now = history[2] ?? { apps: {} }
+    const to = (version: string) =>
+      repackRestore(root, now, 'calendar', version, history, fetch, DATE)
+    await expect(to('9.9.9')).rejects.toThrow(versionOf(history[0]))
+    await expect(to(versionOf(now))).rejects.toThrow('already stable')
   })
 })
 
@@ -284,6 +421,12 @@ describe('what one commit may do to the file', () => {
       expect.stringContaining('together'),
     ])
     expect(trackChanges(betas, { apps: { calendar } })).toMatchObject([{ kind: 'refused' }])
+    const added = (app: AppTracks['apps'][string]) =>
+      trackChanges({ apps: {} }, { apps: { calendar: app } }).map((c) => c.kind)
+    expect(added({ ...calendar, stable: null, beta: null })).toEqual(['added'])
+    expect(added(calendar)).toEqual(['refused'])
+    expect(added({ ...calendar, stable: null })).toEqual(['refused'])
+    expect(added({ ...calendar, stable: calendar.beta })).toEqual(['refused'])
     expect(parseAppTracks(printAppTracks(betas))).toEqual(betas)
   })
 })

@@ -24,13 +24,17 @@ import {
   type BuildRef,
   promote,
   releaseBeta,
+  restore,
   sameBytes,
   trackedApp,
 } from './app-tracks'
-import { addEntry, releaseUnreleased } from './changelog'
+import { addEntry, copyRelease, releaseUnreleased } from './changelog'
 
-/** A published version of a package, unpacked: its root, whose `package.json` says which it is. */
-export type FetchPackage = (name: string, version: string) => Promise<string>
+/**
+ * A published version of a package, unpacked: its root, whose `package.json` says which it is. `null`
+ * only when npm answered that there is no such package or version.
+ */
+export type FetchPackage = (name: string, version: string) => Promise<string | null>
 
 const PackageJsonSchema = z.looseObject({ name: z.string(), version: z.string() })
 
@@ -88,7 +92,8 @@ export function describeBuild(
 
 /** The bytes a reference names, from the version that carries them. */
 async function fetchBytes(name: string, ref: BuildRef, fetch: FetchPackage): Promise<BuildBytes> {
-  const bytes = readBytes(await fetch(name, ref.published), ref.dir)
+  const dir = await fetch(name, ref.published)
+  const bytes = dir === null ? null : readBytes(dir, ref.dir)
   const found = bytes === null ? null : [digestOf(bytes.native).sha256, digestOf(bytes.web).sha256]
   if (bytes === null || found?.[0] !== ref.native.sha256 || found[1] !== ref.web.sha256)
     throw new Error(`${name}@${ref.published} does not carry build ${ref.version} in ${ref.dir}`)
@@ -115,6 +120,28 @@ const appsOf = (tracks: AppTracks, packageDir: string): readonly string[] =>
   Object.keys(tracks.apps).filter((id) => tracks.apps[id]?.package === packageDir)
 
 /**
+ * Refuse to go on when what people run today is not what the file calls stable: then a promotion went out
+ * and its record did not, and putting back the stable build of the file would take it from everybody.
+ */
+async function refuseOtherStable(
+  name: string,
+  packageDir: string,
+  tracks: AppTracks,
+  fetch: FetchPackage,
+): Promise<void> {
+  const latest = await fetch(name, 'latest')
+  for (const appId of appsOf(tracks, packageDir)) {
+    const { dir, stable } = trackedApp(tracks, appId)
+    if (latest === null ? stable === null : carries(latest, dir, stable)) continue
+    const at = latest === null ? '' : `@${readPackageJson(latest).version}`
+    throw new Error(
+      `${name}${at} does not carry the stable build app-tracks.json names for ${appId}. ` +
+        'If a promotion was published and its record is missing, run it again: it only writes the file',
+    )
+  }
+}
+
+/**
  * Turn the fresh build of one package into what it publishes, and return the file with the betas it now
  * carries. `packageDir` is as the file spells it; its `package.json` already has the version to publish.
  */
@@ -126,6 +153,8 @@ export async function assemblePackage(
 ): Promise<AppTracks> {
   const dir = join(root, packageDir)
   const { name, version } = readPackageJson(dir)
+  if (appsOf(tracks, packageDir).length === 0) return tracks
+  await refuseOtherStable(name, packageDir, tracks, fetch)
   let next = tracks
   for (const appId of appsOf(tracks, packageDir)) {
     const { dir: appDir, stable } = trackedApp(tracks, appId)
@@ -163,6 +192,8 @@ const nextPatch = (version: string): string => {
 
 export interface Promotion {
   readonly tracks: AppTracks
+  /** The changelog of the addon in the repository, with the published version in it. */
+  readonly changelog: string | null
   /** What to publish: the package root and its new version; `null` when npm already serves it. */
   readonly repacked: {
     readonly dir: string
@@ -171,27 +202,40 @@ export interface Promotion {
   } | null
 }
 
+/** A new stable build of one app: the file before and after, and the changelog line that says so. */
+interface StableChange {
+  readonly appId: string
+  readonly tracks: AppTracks
+  readonly changed: AppTracks
+  readonly line: (version: string) => string
+}
+
 /**
- * Promote the beta of one app. The published package is taken as it is and only the app's stable build,
- * the package version and its changelog change. Run again after a publish whose record was lost, it finds
- * the promotion on npm and only returns the file.
+ * Publish a new stable build of one app. The published package is taken as it is and only the app's stable
+ * build, the package version and its changelog change; a beta that was the same build as the stable one
+ * gets its own copy, so whoever takes betas keeps it. Run again after a publish whose record was lost, it
+ * finds the change on npm and only returns the file.
  */
-export async function repackPromotion(
+async function repackStable(
   root: string,
-  tracks: AppTracks,
-  appId: string,
+  { appId, tracks, changed, line }: StableChange,
   fetch: FetchPackage,
   date: string,
 ): Promise<Promotion> {
-  const promoted = promote(tracks, appId)
-  const { package: packageDir, dir: appDir, stable: build } = trackedApp(promoted, appId)
-  if (build === null) throw new Error(`${appId} has no beta to promote`)
+  const {
+    package: packageDir,
+    dir: appDir,
+    stable: build,
+    beta: newest,
+  } = trackedApp(changed, appId)
+  if (build === null) throw new Error(`${appId} would have no stable build`)
   const { name } = readPackageJson(join(root, packageDir))
   const dir = await fetch(name, 'latest')
+  if (dir === null) throw new Error(`${name} is not on npm`)
   const latest = readPackageJson(dir)
   const done = carries(dir, appDir, build)
   for (const id of appsOf(tracks, packageDir)) {
-    const { dir: at, stable, beta } = trackedApp(id === appId && done ? promoted : tracks, id)
+    const { dir: at, stable, beta } = trackedApp(id === appId && done ? changed : tracks, id)
     const betaAsPublished = sameBytes(beta, stable) ? null : beta
     const betaThere = readBytes(dir, betaDirOf(at)) !== null
     if (
@@ -202,17 +246,56 @@ export async function repackPromotion(
         `${name}@${latest.version} does not carry the builds the file names for ${id}`,
       )
   }
-  if (done) return { tracks: promoted, repacked: null }
+  const ours = join(root, packageDir, 'CHANGELOG.md')
+  const theirs = join(dir, 'CHANGELOG.md')
+  const changelogWith = (version: string): string | null =>
+    existsSync(ours) && existsSync(theirs)
+      ? copyRelease(readFileSync(theirs, 'utf8'), readFileSync(ours, 'utf8'), version)
+      : null
+  if (done) return { tracks: changed, changelog: changelogWith(latest.version), repacked: null }
   const version = nextPatch(latest.version)
-  writeBuild(dir, appDir, build, await fetchBytes(name, build, fetch))
+  const bytes = await fetchBytes(name, build, fetch)
+  if (newest !== null && !sameBytes(newest, build) && readBytes(dir, betaDirOf(appDir)) === null)
+    writeBuild(dir, betaDirOf(appDir), newest, await fetchBytes(name, newest, fetch))
+  writeBuild(dir, appDir, build, bytes)
   writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ ...latest, version }, null, 2)}\n`)
-  const changelog = join(dir, 'CHANGELOG.md')
-  if (existsSync(changelog)) {
-    const line = `${appId} ${build.version}, until now the beta, is the stable version`
-    const text = addEntry(readFileSync(changelog, 'utf8'), line)
-    writeFileSync(changelog, releaseUnreleased(text, version, date).text)
+  if (existsSync(theirs)) {
+    const text = addEntry(readFileSync(theirs, 'utf8'), line(build.version))
+    writeFileSync(theirs, releaseUnreleased(text, version, date).text)
   }
-  return { tracks: promoted, repacked: { dir, name, version } }
+  return {
+    tracks: changed,
+    changelog: changelogWith(version),
+    repacked: { dir, name, version },
+  }
+}
+
+/** The beta of one app becomes its stable build, for everybody. */
+export async function repackPromotion(
+  root: string,
+  tracks: AppTracks,
+  appId: string,
+  fetch: FetchPackage,
+  date: string,
+): Promise<Promotion> {
+  const line = (version: string): string =>
+    `${appId} ${version}, until now the beta, is the stable version`
+  return repackStable(root, { appId, tracks, changed: promote(tracks, appId), line }, fetch, date)
+}
+
+/** One app goes back to `version`, a build that was its stable one before (`history`). */
+export async function repackRestore(
+  root: string,
+  tracks: AppTracks,
+  appId: string,
+  version: string,
+  history: readonly AppTracks[],
+  fetch: FetchPackage,
+  date: string,
+): Promise<Promotion> {
+  const line = (name: string): string => `${appId} ${name} is the stable version again`
+  const changed = restore(tracks, appId, version, history)
+  return repackStable(root, { appId, tracks, changed, line }, fetch, date)
 }
 
 /**
@@ -232,7 +315,9 @@ export async function trackApp(
     apps: { ...tracks.apps, [app.id]: { package: packageDir, dir, stable: build, beta: build } },
   })
   if (betaOnly) return add(null)
-  const published = await fetch(readPackageJson(join(root, packageDir)).name, 'latest')
+  const { name } = readPackageJson(join(root, packageDir))
+  const published = await fetch(name, 'latest')
+  if (published === null) throw new Error(`${name} is not on npm: track the app with --beta-only`)
   const { version } = readPackageJson(published)
   return add(describeBuild(published, dir, version, dir))
 }

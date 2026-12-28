@@ -76,37 +76,84 @@ export function releaseBeta(tracks: AppTracks, appId: string, build: BuildRef): 
   return withApp(tracks, appId, { ...app, beta: known })
 }
 
+/** The stable builds an app has had in the given states of the file, the newest last. */
+const stablesOf = (history: readonly AppTracks[], appId: string): readonly BuildRef[] =>
+  history.flatMap(({ apps }) => apps[appId]?.stable ?? [])
+
+/**
+ * ONE app goes back to a build that was its stable one before, named by its `version`. `history` is the
+ * file as git remembers it: only a build that was already promoted, or tracked as stable, can come back.
+ */
+export function restore(
+  tracks: AppTracks,
+  appId: string,
+  version: string,
+  history: readonly AppTracks[],
+): AppTracks {
+  const app = trackedApp(tracks, appId)
+  const earlier = stablesOf(history, appId)
+  const build = earlier.findLast((ref) => ref.version === version)
+  if (build === undefined) {
+    const known = [...new Set(earlier.map((ref) => ref.version))].join(', ')
+    throw new Error(`${version} was never the stable build of ${appId}; these were: ${known}`)
+  }
+  if (sameBytes(app.stable, build)) throw new Error(`${version} of ${appId} is already stable`)
+  return withApp(tracks, appId, { ...app, stable: build })
+}
+
 export type TrackChange =
-  | { readonly kind: 'promoted' | 'beta-released' | 'added'; readonly appId: string }
+  | {
+      readonly kind: 'promoted' | 'restored' | 'beta-released' | 'added'
+      readonly appId: string
+    }
   | { readonly kind: 'refused'; readonly appId: string; readonly reason: string }
 
-function changeOf(appId: string, before: TrackedApp | undefined, after: TrackedApp | undefined) {
+/** What `track` writes: one build, from the app's own directory, as stable and beta; or none yet. */
+const isAsTracked = ({ dir, stable, beta }: TrackedApp): boolean =>
+  isDeepStrictEqual(stable, beta) && (stable === null || stable.dir === dir)
+
+function changeOf(
+  appId: string,
+  before: TrackedApp | undefined,
+  after: TrackedApp | undefined,
+  earlier: readonly BuildRef[],
+): TrackChange {
   const refused = (reason: string): TrackChange => ({ kind: 'refused', appId, reason })
   if (after === undefined) return refused('the app is gone: its stable build would be overwritten')
-  if (before === undefined) return { kind: 'added', appId } satisfies TrackChange
+  if (before === undefined)
+    return isAsTracked(after)
+      ? { kind: 'added', appId }
+      : refused('an app is added by `app-tracks track`, with the one build npm serves or with none')
   if (after.package !== before.package || after.dir !== before.dir) return refused('the app moved')
   const stableMoved = !isDeepStrictEqual(before.stable, after.stable)
   const betaMoved = !isDeepStrictEqual(before.beta, after.beta)
   if (stableMoved && betaMoved) return refused('stable and beta changed together')
   if (betaMoved && after.beta === null) return refused('the beta is gone')
-  if (betaMoved) return { kind: 'beta-released', appId } satisfies TrackChange
-  if (!isDeepStrictEqual(after.stable, before.beta))
-    return refused('the new stable build is not the beta that was there')
-  return { kind: 'promoted', appId } satisfies TrackChange
+  if (betaMoved) return { kind: 'beta-released', appId }
+  if (after.stable !== null && isDeepStrictEqual(after.stable, before.beta))
+    return { kind: 'promoted', appId }
+  if (earlier.some((ref) => isDeepStrictEqual(ref, after.stable)))
+    return { kind: 'restored', appId }
+  return refused('the new stable build is not the beta that was there, nor an earlier stable build')
 }
 
 /**
- * What one commit did to the file. A promotion is one app and nothing else; betas may come together,
- * because one publish of an addon can carry several apps.
+ * What one commit did to the file. A promotion, and a return to an older build, is one app and nothing
+ * else; betas may come together, because one publish of an addon can carry several apps. `history` is the
+ * file before `before`: an older stable build is one it names.
  */
-export function trackChanges(before: AppTracks, after: AppTracks): readonly TrackChange[] {
+export function trackChanges(
+  before: AppTracks,
+  after: AppTracks,
+  history: readonly AppTracks[] = [],
+): readonly TrackChange[] {
   const ids = [...new Set([...Object.keys(before.apps), ...Object.keys(after.apps)])]
   const changes = ids
     .filter((id) => !isDeepStrictEqual(before.apps[id], after.apps[id]))
-    .map((id): TrackChange => changeOf(id, before.apps[id], after.apps[id]))
+    .map((id) => changeOf(id, before.apps[id], after.apps[id], stablesOf(history, id)))
   if (changes.length < 2) return changes
   return changes.map((change) =>
-    change.kind === 'promoted'
+    change.kind === 'promoted' || change.kind === 'restored'
       ? { kind: 'refused', appId: change.appId, reason: 'a promotion changes one app alone' }
       : change,
   )
