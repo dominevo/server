@@ -216,8 +216,6 @@ interface RuleConditionsEditorProps {
   readonly onScheduleChange: (next: NcSchedule | undefined) => void
   /** A system rule that speaks ONLY on its schedule (D647, D906, D1019). */
   readonly scheduleOnly?: boolean
-  /** A system rule that sends a summary on a schedule, alone or beside its events. */
-  readonly scheduledSummary?: boolean
   /** The person the saved rule belongs to; absent for a rule of the house and for a new one. */
   readonly ownerUserId?: string
 }
@@ -243,7 +241,6 @@ export function RuleConditionsEditor({
   onConditionsChange,
   onScheduleChange,
   scheduleOnly,
-  scheduledSummary,
   ownerUserId,
 }: RuleConditionsEditorProps) {
   const { t } = useTranslation()
@@ -341,7 +338,6 @@ export function RuleConditionsEditor({
                     descriptor={descriptor}
                     kind={kind}
                     scheduleOnly={scheduleOnly === true}
-                    scheduledSummary={scheduledSummary === true}
                     taxonomy={taxonomy}
                     conditions={conditions}
                     actions={actions}
@@ -519,8 +515,6 @@ interface ConditionWidgetProps {
   readonly kind: NcRuleKind
   /** A system rule that speaks ONLY on its schedule (D647, D906, D1019). */
   readonly scheduleOnly?: boolean
-  /** A system rule that sends a summary on a schedule, alone or beside its events. */
-  readonly scheduledSummary?: boolean
 }
 
 /**
@@ -548,7 +542,6 @@ function ConditionWidget({
   onFieldChange,
   onScheduleChange,
   scheduleOnly,
-  scheduledSummary,
   ownerUserId,
 }: ConditionWidgetProps) {
   const { t } = useTranslation()
@@ -680,7 +673,6 @@ function ConditionWidget({
         <ServiceValueField
           value={conditions[key]}
           ownerUserId={ownerUserId}
-          scheduledSummary={scheduledSummary === true}
           onChange={(v) => onFieldChange(key, v)}
         />
       )

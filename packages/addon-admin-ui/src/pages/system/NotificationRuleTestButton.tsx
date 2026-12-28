@@ -104,7 +104,7 @@ export function NotificationRuleTestButton({
       type="button"
       disabled={run.isPending}
       onClick={() => run.mutate()}
-      {...(variant === 'full' ? { title: hint } : {})}
+      {...(variant === 'full' ? { title: hint, className: 'shrink-0 whitespace-nowrap' } : {})}
       aria-label={
         summary
           ? t(

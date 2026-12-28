@@ -59,9 +59,18 @@ interface Props {
   readonly onChange: (next: NcSystemEventDelivery) => void
   /** The rule as it would be saved now — what the preview asks about. */
   readonly draft: () => NcRuleInput
+  /** The rule belongs to a person: a preview still reads its service value for the house. */
+  readonly isPersonal?: boolean
 }
 
-export function SystemEventDeliveryField({ value, family, kinds, onChange, draft }: Props) {
+export function SystemEventDeliveryField({
+  value,
+  family,
+  kinds,
+  onChange,
+  draft,
+  isPersonal = false,
+}: Props) {
   const { t } = useTranslation()
   if (!deliveryFamilyApplies(family)) return null
   const modes = deliveryModesOf(value, kinds)
@@ -124,7 +133,7 @@ export function SystemEventDeliveryField({ value, family, kinds, onChange, draft
         </p>
       ))}
       {modes.onSchedule !== undefined && (
-        <SummarySchedule value={modes} onChange={onChange} draft={draft} />
+        <SummarySchedule value={modes} onChange={onChange} draft={draft} isPersonal={isPersonal} />
       )}
     </div>
   )
@@ -176,9 +185,10 @@ interface SummaryScheduleProps {
   readonly value: SystemEventModesDelivery
   readonly onChange: (next: NcSystemEventDelivery) => void
   readonly draft: () => NcRuleInput
+  readonly isPersonal: boolean
 }
 
-function SummarySchedule({ value, onChange, draft }: SummaryScheduleProps) {
+function SummarySchedule({ value, onChange, draft, isPersonal }: SummaryScheduleProps) {
   const { t } = useTranslation()
   const scheduled = value.onSchedule
   if (scheduled === undefined) return null
@@ -222,7 +232,7 @@ function SummarySchedule({ value, onChange, draft }: SummaryScheduleProps) {
         )}
         data-testid="rule-delivery-verbatim"
       />
-      <SummaryPreview draft={draft} split={scheduled.grouping} />
+      <SummaryPreview draft={draft} split={scheduled.grouping} isPersonal={isPersonal} />
     </div>
   )
 }
@@ -230,9 +240,10 @@ function SummarySchedule({ value, onChange, draft }: SummaryScheduleProps) {
 interface SummaryPreviewProps {
   readonly draft: () => NcRuleInput
   readonly split: NcStateSummarySplit
+  readonly isPersonal: boolean
 }
 
-function SummaryPreview({ draft, split }: SummaryPreviewProps) {
+function SummaryPreview({ draft, split, isPersonal }: SummaryPreviewProps) {
   const { t } = useTranslation()
   const system = useSystem()
   const preview = useMutation<NcStateSummaryPreview, unknown, NcRuleInput>({
@@ -262,6 +273,9 @@ function SummaryPreview({ draft, split }: SummaryPreviewProps) {
               {line}
             </p>
           ))}
+          {isPersonal && preview.data?.serviceValue !== undefined && (
+            <p>{t('notificationRules.serviceValue.test.asHouse')}</p>
+          )}
         </div>
       )}
     </div>

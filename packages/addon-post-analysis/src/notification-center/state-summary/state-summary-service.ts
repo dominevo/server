@@ -8,12 +8,17 @@ import type {
   IScopedLogger,
   NcRule,
   NcRuleInput,
+  NcServiceGateReading,
   NcStandingState,
   NcStateSummaryPreview,
   TimeSite,
 } from '@dominevo/types'
 import type { DurableKindDeps } from '../../durable/durable-wiring.js'
-import { systemEventDeliveryModesOf, systemEventSummarySplitOf } from '@dominevo/types'
+import {
+  serviceGateOf,
+  systemEventDeliveryModesOf,
+  systemEventSummarySplitOf,
+} from '@dominevo/types'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import type { NcDeviceIdentity, NcDeviceNameResolver } from '../device-directory.js'
 import { drawnContent } from '../drawn-content.js'
@@ -21,7 +26,8 @@ import { EnqueueRetry, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcEnqueueRowResult } from '../enqueue-result.js'
 import { namesReleasedImage, updatePackages } from '../event-intake.js'
 import type { NcLivenessRow } from '../liveness-ledger.js'
-import type { NcRuleSubject, NcSystemEventSubject } from '../rule-engine.js'
+import type { NcRuleSubject, NcServiceGateLookup, NcSystemEventSubject } from '../rule-engine.js'
+import type { NcServiceValueCache } from '../service-value-cache.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import type { NcUpdateTitle } from '../update-title.js'
@@ -40,6 +46,7 @@ import {
   collectStateSummary,
   singleConsumableOf,
   isEmptyStateSummary,
+  isHeldByServiceValue,
   type NcStateSummary,
   type NcStateSummaryText,
   releasedImagesOf,
@@ -123,6 +130,8 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
     origin: NcStateSummaryOrigin,
     only?: ReadonlySet<string>,
   ) => Promise<NcStateSummaryEnqueued>
+  /** The `serviceValue` gates of the rules: held for a window, one fresh read for a preview. Absent = not known. */
+  readonly serviceValues?: Pick<NcServiceValueCache, 'gateOf' | 'readFresh'>
   /** Who a rule speaks to, and what became of a message (planning#1678). Absent = no image was said. */
   readonly saidImages?: NcSaidImagesReads
 }
@@ -225,6 +234,22 @@ export function updateListOf(data: Readonly<Record<string, unknown>>): NcUpdateL
   }
 }
 
+interface NcCollectOptions {
+  /** Absent = the operator's mutes. */
+  readonly isMuted?: (deviceId: number) => boolean
+  readonly services: NcServiceGateLookup
+}
+
+/** A reading made before the summary is collected; none = the value is not known. */
+function servicesReading(reading: NcServiceGateReading | undefined): NcServiceGateLookup {
+  return (gate) => reading ?? serviceGateOf(gate, undefined)
+}
+
+function withoutServiceValue({ conditions, ...rule }: NcRule): NcRule {
+  const { serviceValue: _left, ...kept } = conditions
+  return { ...rule, conditions: kept }
+}
+
 export class NcStateSummaryService {
   private readonly stateStore: NcSystemStateStore
   private readonly stampStore: NcStateSummaryStampStore
@@ -249,7 +274,11 @@ export class NcStateSummaryService {
     this.scheduler = new NcStateSummaryScheduler({
       rules: deps.rules,
       stamps: this.stampStore.port(),
-      collect: (rule, nowMs) => this.collect(rule, nowMs),
+      collect: (rule, nowMs) =>
+        this.collect(rule, nowMs, {
+          services: (gate, owner) =>
+            deps.serviceValues?.gateOf(gate, owner) ?? serviceGateOf(gate, undefined),
+        }),
       deliver: (rule, summary, window) => this.deliver(rule, summary, window),
       now: deps.now,
       logger: deps.logger,
@@ -366,10 +395,16 @@ export class NcStateSummaryService {
     return this.scheduler.tick()
   }
 
-  /** The summary this rule would send NOW (`previewStateSummary`) — sends nothing, stamps nothing. */
+  /**
+   * The summary this rule would send NOW (`previewStateSummary`) — sends nothing, stamps nothing.
+   * Its service value is read for the house, as the dry run reads it: a draft proves no owner.
+   */
   async preview(rule: NcRule | NcRuleInput): Promise<NcStateSummaryPreview> {
     const nowMs = this.deps.now()
-    const summary = await this.collect(rule, nowMs)
+    const gate = rule.conditions.serviceValue
+    const reading =
+      gate === undefined ? undefined : await this.deps.serviceValues?.readFresh(gate, undefined)
+    const summary = await this.collect(rule, nowMs, { services: servicesReading(reading) })
     await this.deps.ensureNames?.()
     const text = await this.word(rule, summary, nowMs)
     const split = systemEventSummarySplitOf(rule)
@@ -408,6 +443,7 @@ export class NcStateSummaryService {
       })),
       dropped: { ...summary.dropped },
       excludedGroups: [...summary.excludedGroups],
+      ...(summary.serviceValue === undefined ? {} : { serviceValue: summary.serviceValue }),
     }
   }
 
@@ -427,10 +463,20 @@ export class NcStateSummaryService {
    * rule is. The per-camera mute is bypassed, as every rule test bypasses it,
    * and a summary has no cooldown to bypass. Nothing to report sends nothing
    * and SAYS so, per section.
+   *
+   * `serviceReading` is what its `serviceValue` gate reads for the tester; `null` leaves the gate
+   * out, as in {@link planRuleTest}.
    */
-  async test(rule: NcRule): Promise<NcStateSummaryTest> {
+  async test(
+    rule: NcRule,
+    serviceReading?: NcServiceGateReading | null,
+  ): Promise<NcStateSummaryTest> {
     const nowMs = this.deps.now()
-    const summary = await this.collect(rule, nowMs, () => false)
+    const summary = await this.collect(
+      serviceReading === null ? withoutServiceValue(rule) : rule,
+      nowMs,
+      { isMuted: () => false, services: servicesReading(serviceReading ?? undefined) },
+    )
     const split = systemEventSummarySplitOf(rule)
     const recordId = stateSummaryTestRecordId(rule.id, nowMs)
     const sections = summary.sections.map((section) => ({
@@ -440,6 +486,19 @@ export class NcStateSummaryService {
       ...(section.reason !== undefined ? { reason: section.reason } : {}),
     }))
     const meta = { ruleId: rule.id, rule: rule.name, split, bypassMute: true }
+    if (isHeldByServiceValue(summary)) {
+      this.deps.logger.info('state summary TEST not sent — its service value does not let it', {
+        meta: { ...meta, ...summary.serviceValue },
+      })
+      return {
+        recordId,
+        split,
+        nothingToReport: false,
+        heldByServiceValue: true,
+        sections,
+        rows: [],
+      }
+    }
     if (isEmptyStateSummary(summary)) {
       this.deps.logger.info('state summary TEST has nothing to report — not sent', {
         meta: { ...meta, dropped: summary.dropped },
@@ -490,7 +549,7 @@ export class NcStateSummaryService {
   private async collect(
     rule: NcRule | NcRuleInput,
     nowMs: number,
-    isMuted: (deviceId: number) => boolean = this.deps.isMuted,
+    { isMuted = this.deps.isMuted, services }: NcCollectOptions,
   ): Promise<NcStateSummary> {
     const [nodes] = await Promise.all([this.nodeView(), this.proveUpdates()])
     await this.reconcileCrashLoops()
@@ -499,6 +558,7 @@ export class NcStateSummaryService {
       rule,
       nowMs,
       isMuted,
+      services,
       sources: this.sourcesNow(nodes),
       ...(images !== null
         ? {

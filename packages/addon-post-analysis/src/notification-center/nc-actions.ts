@@ -128,7 +128,7 @@ import {
   NC_ADMIN_ONLY_RULE_FIELDS,
   type NcAdminOnlyRuleInput,
 } from './rule-access.js'
-import { planRuleTest } from './rule-test-plan.js'
+import { planRuleTest, serviceNote } from './rule-test-plan.js'
 import {
   type NcStateSummaryTest,
   NcStateSummaryTestSchema,
@@ -1061,7 +1061,11 @@ export interface NcActionDeps {
    * A summary rule sends nothing per event, so the injection above could
    * never deliver for it. Absent = the action refuses a summary rule honestly.
    */
-  readonly testStateSummary?: (rule: NcRule) => Promise<NcStateSummaryTest>
+  readonly testStateSummary?: (
+    rule: NcRule,
+    /** The tester's reading of its `serviceValue` gate; `null` = not the tester's to know. */
+    serviceReading?: NcServiceGateReading | null,
+  ) => Promise<NcStateSummaryTest>
   /**
    * The scheduled-timelapse half. Absent on a node that hosts no producer —
    * the actions then REFUSE honestly rather than answering an empty list, which
@@ -1383,7 +1387,10 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         bypassMute: true,
       },
     })
-    const report = await test(rule)
+    const gate = rule.conditions.serviceValue
+    const serviceReading = await readServiceGateOnce(deps, rule, by)
+    const report = await test(rule, serviceReading)
+    const isHeld = report.heldByServiceValue === true
     const enqueued = report.rows.reduce((sum, row) => sum + row.enqueued, 0)
     const notes: string[] = ['per-camera notification mute bypassed']
     if (report.nothingToReport) {
@@ -1395,7 +1402,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           )
           .join(', ')} — nothing was sent, as the scheduled summary would send nothing`,
       )
-    } else if (enqueued === 0) {
+    } else if (enqueued === 0 && !isHeld) {
       notes.push('the summary was built but no row was enqueued — the rule reaches no target')
     }
     return {
@@ -1407,7 +1414,8 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         {
           ruleId: rule.id,
           ruleName: rule.name,
-          matched: !report.nothingToReport,
+          matched: !report.nothingToReport && !isHeld,
+          ...(isHeld ? { failedCondition: 'serviceValue' } : {}),
           cooldown: 'bypassed',
           enqueued,
           targetIds: [...new Set(report.rows.flatMap((row) => row.targetIds))],
@@ -1417,8 +1425,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       notes,
       ...(report.nothingToReport ? { droppedBy: 'nothing-to-report' } : {}),
       trigger: 'state-summary',
-      planNotes: [],
-      stateSummary: report,
+      planNotes:
+        gate === undefined
+          ? []
+          : [{ conditionId: 'serviceValue', note: serviceNote(gate, serviceReading) }],
+      // Held by the value there is no summary to tell about: the condition is the answer.
+      ...(isHeld ? {} : { stateSummary: report }),
     }
   }
   /** The producer half, or an honest refusal. */

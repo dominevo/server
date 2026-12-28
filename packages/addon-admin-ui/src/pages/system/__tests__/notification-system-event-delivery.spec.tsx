@@ -46,6 +46,7 @@ import {
   ruleFormProblems,
   summaryTemplateWarning,
 } from '../notification-rules.helpers'
+import i18n from '../../../i18n/index'
 import { NEW_SYSTEM_EVENT_DELIVERY, previewVerdictOf } from '../notification-system-event-delivery'
 
 const EIGHT = scheduleForSendTimes([{ days: [1, 2, 3, 4, 5], minute: 480 }])
@@ -235,6 +236,64 @@ describe('previewVerdictOf — a failed preview is never "nothing to report" (D3
       'Nothing to report right now — no notification would be sent.',
       'Backups and exports are completed jobs, not a state — they are not in a summary.',
     ])
+  })
+})
+
+describe('the service value in the preview (planning#1662)', () => {
+  const NONE: NcStateSummaryPreview = {
+    empty: true,
+    count: 0,
+    text: '',
+    sections: [],
+    dropped: {},
+    excludedGroups: [],
+  }
+  const linesOf = (data: NcStateSummaryPreview): readonly string[] =>
+    previewVerdictOf('success', data, null)?.lines ?? []
+  const text = (key: string): string => i18n.t(`notificationRules.serviceValue.test.${key}`)
+
+  it('held by the value: that is the reason, and not that there is nothing to report', () => {
+    const serviceValue = { verdict: false, whenUnknown: 'notify', passes: false } as const
+    expect(linesOf({ ...NONE, serviceValue })).toEqual([
+      `${i18n.t('notificationRules.labels.serviceValue')}. ${text('false')}`,
+    ])
+  })
+
+  it('not known and sent anyway: the reason stands before what would go out', () => {
+    const serviceValue = {
+      verdict: null,
+      reason: 'expired',
+      whenUnknown: 'notify',
+      passes: true,
+    } as const
+    const lines = linesOf({ ...NONE, empty: false, count: 1, text: '• Buoy', serviceValue })
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain(i18n.t('automation.serviceIs.unknown.expired'))
+    expect(lines[0]).toContain(text('unknownNotify'))
+    expect(lines[1]).toContain('• Buoy')
+  })
+
+  it.each([
+    true,
+    false,
+  ])('says that it was read for the house (personal: %s)', async (isPersonal) => {
+    mockPreview.mockResolvedValueOnce({
+      ...NONE,
+      serviceValue: { verdict: true, whenUnknown: 'notify', passes: true },
+    })
+    wrap(
+      <SystemEventDeliveryField
+        value={MODES_SCHEDULE_ONLY}
+        family="device-events"
+        kinds={['device-battery-low']}
+        onChange={() => {}}
+        draft={() => buildRuleInput(batteryForm())}
+        isPersonal={isPersonal}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('rule-delivery-preview'))
+    const said = await screen.findByTestId('rule-delivery-preview-result')
+    expect(said.textContent?.includes(text('asHouse'))).toBe(isPersonal)
   })
 })
 

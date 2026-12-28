@@ -3901,7 +3901,6 @@
       "ownerChanges": "Questa regola è di una persona: solo lei può cambiare questa condizione. Tu puoi toglierla.",
       "ownerAdds": "Questa regola è di una persona: solo lei può aggiungere questa condizione.",
       "ownerNotRead": "Non è stato possibile verificare di chi è questa regola, quindi ora questa condizione non si può cambiare. Puoi toglierla, oppure ricaricare per riprovare.",
-      "scheduledSummary": "Il riepilogo inviato a orario non legge questo valore: fa quello che la regola fa quando il valore non si può leggere.",
       "test": {
         "true": "Adesso il confronto è vero.",
         "false": "Adesso il confronto non è vero, quindi la regola non avvisa.",

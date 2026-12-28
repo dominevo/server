@@ -18,6 +18,8 @@ export const NcStateSummaryTestSchema = z.object({
   split: z.enum(['rule', 'section']),
   /** Nothing open and every section read: nothing was enqueued. */
   nothingToReport: z.boolean(),
+  /** The rule's service value does not let it notify: no state was read, nothing was enqueued. */
+  heldByServiceValue: z.literal(true).optional(),
   sections: z.array(
     z.object({
       id: NcStateSummarySectionIdSchema,

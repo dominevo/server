@@ -2181,6 +2181,17 @@ export const NcStateSummaryPreviewRowSchema = z.object({
 })
 export type NcStateSummaryPreviewRow = z.infer<typeof NcStateSummaryPreviewRowSchema>
 
+/** One reading of a `serviceValue` gate: `verdict: null` = not known, and `whenUnknown` decided. */
+export const NcServiceGateReadingSchema = z.object({
+  verdict: z.boolean().nullable(),
+  /** Why it is not known, as the services door says it. */
+  reason: ServiceReasonSchema.optional(),
+  whenUnknown: NcWhenUnknownSchema,
+  /** What the gate lets the rule do: the verdict, or the choice when there is none. */
+  passes: z.boolean(),
+})
+export type NcServiceGateReading = z.infer<typeof NcServiceGateReadingSchema>
+
 /**
  * The summary a rule would send now. `empty` = nothing to report and every
  * section read: such a summary is NOT sent. `dropped` counts the open states
@@ -2198,21 +2209,12 @@ export const NcStateSummaryPreviewSchema = z.object({
   excludedGroups: z.array(z.string()),
   split: NcStateSummarySplitSchema.optional(),
   rows: z.array(NcStateSummaryPreviewRowSchema).optional(),
+  /** The rule's `serviceValue` gate, read for the house; when it does not pass nothing is sent. */
+  serviceValue: NcServiceGateReadingSchema.optional(),
 })
 export type NcStateSummaryPreview = z.infer<typeof NcStateSummaryPreviewSchema>
 
 // ── testRule dry-run output ─────────────────────────────────────────
-
-/** One reading of a `serviceValue` gate: `verdict: null` = not known, and `whenUnknown` decided. */
-export const NcServiceGateReadingSchema = z.object({
-  verdict: z.boolean().nullable(),
-  /** Why it is not known, as the services door says it. */
-  reason: ServiceReasonSchema.optional(),
-  whenUnknown: NcWhenUnknownSchema,
-  /** What the gate lets the rule do: the verdict, or the choice when there is none. */
-  passes: z.boolean(),
-})
-export type NcServiceGateReading = z.infer<typeof NcServiceGateReadingSchema>
 
 export const NcTestResultSchema = z.object({
   recordId: z.string(),

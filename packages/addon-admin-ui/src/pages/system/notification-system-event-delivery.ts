@@ -16,6 +16,7 @@ import {
   type NcSystemEventKind,
 } from '@dominevo/types'
 import i18n from '../../i18n/index'
+import { serviceReadingText } from './service-reading-text'
 
 /** A new send time: every day at 08:00. */
 export const DEFAULT_SEND_TIME: NcSummarySendTime = { days: [0, 1, 2, 3, 4, 5, 6], minute: 8 * 60 }
@@ -250,6 +251,9 @@ export function previewVerdictOf(
       'This hub does not send per-category summaries yet — update @dominevo/server first. Until then it sends one message.',
     )
   }
+  if (data.serviceValue !== undefined) lines.push(serviceReadingText(data.serviceValue, i18n.t))
+  // Held by the value: no state was read, so nothing is known to be open or not.
+  if (data.serviceValue?.passes === false) return { lines }
   if (data.empty) {
     lines.push('Nothing to report right now — no notification would be sent.')
   } else if (data.split === 'section' && data.rows !== undefined) {

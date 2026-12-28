@@ -3822,7 +3822,6 @@
       "ownerChanges": "This rule belongs to a person: only they can change this condition. You can remove it.",
       "ownerAdds": "This rule belongs to a person: only they can add this condition.",
       "ownerNotRead": "Whose rule this is could not be checked, so this condition cannot be changed now. You can remove it, or reload to try again.",
-      "scheduledSummary": "The summary sent on a schedule does not read this value: it does what the rule does when the value cannot be read.",
       "test": {
         "true": "It compares true now.",
         "false": "It does not compare true now, so the rule does not notify.",

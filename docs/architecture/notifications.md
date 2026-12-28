@@ -6413,9 +6413,15 @@ of an automation's row (`ServiceValueFields`), adds the choice for a value that 
 sends `null` when the condition was removed (`buildRulePatch`); a rule that changes its trigger keeps
 it. Save waits for the item and the arguments the service asks for. In the rule of somebody else the
 form only offers to remove it, and when who is editing could not be read it says so. The dry run shows
-the reading, and that it was made for the house. The scheduled summary of a system rule does not read
-the value: it goes by `whenUnknown`, and the form says it. The app has no field for the condition: it
-keeps it on a save.
+the reading, and that it was made for the house. The app has no field for the condition: it keeps it on
+a save.
+
+The scheduled summary of a system rule reads the value once, when it is sent, for the owner like a
+live event (`collectStateSummary`). When the gate does not pass there is no summary at all, and the log
+says `state summary not sent — its service value does not let it` with the verdict or the reason. A
+summary sent on a value that is not known logs that too. For a personal rule the log says one neutral
+line per window. `previewStateSummary` reads it for the house and answers `serviceValue`; `nc.testRule`
+of a summary answers `failedCondition: 'serviceValue'`, with the same note in words as any other test.
 
 ## Live and linked-devices references of an app push
 

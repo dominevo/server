@@ -75,10 +75,15 @@ have no such choice: there, not known never acts.
 - The hub's own readers that name no person (a track's notifications, the occupancy audit,
   the last trigger of a rule in the external-home export) do not count its deliveries.
 - An Action keeps a trace of its own runs, and it may carry what the rule passes to it.
-- A draft in the dry run is read as the house, whatever owner it names: its author is not known there.
+- A draft in the dry run or in the summary preview is read as the house, whatever owner it names: its
+  author is not known there.
+- A scheduled summary reads the value once, when it is sent, and is not sent at all when the gate does
+  not pass.
 
 ## Enforcement
 
+- `packages/addon-post-analysis/src/notification-center/__tests__/state-summary-service-value.spec.ts`:
+  the scheduled summary, its preview and its test.
 - `packages/addon-post-analysis/src/notification-center/__tests__/service-value-gate.spec.ts`: both
   choices, two owners, the partial patch, the refusals, both testers, the dwell notice.
 - `packages/addon-post-analysis/src/notification-center/__tests__/service-value-privacy.spec.ts`: what

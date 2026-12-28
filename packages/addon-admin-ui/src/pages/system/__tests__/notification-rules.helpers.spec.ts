@@ -3,6 +3,7 @@
  */
 import type {
   NcConditionDescriptor,
+  NcConditions,
   NcDelivery,
   NcRule,
   NcRuleEditorCommonField,
@@ -60,6 +61,7 @@ import {
   visibleRuleSections,
   withLocalConditionDescriptors,
 } from '../notification-rules.helpers'
+import i18n from '../../../i18n/index'
 import { ruleScopeDraftOf, switchRuleScopeMode } from '../rule-scope-model'
 
 const CATALOG: readonly NcConditionDescriptor[] = NC_CONDITION_CATALOG
@@ -900,6 +902,24 @@ describe('the delivery-aware tabs', () => {
     expect(tabLabel(['device-offline'])).toBe('Device events')
     expect(tabLabel(['alarm-triggered'])).toBe('Alarm')
     expect(ruleTabsFor('immediate').find((t) => t.key === 'conditions')?.label).toBe('Conditions')
+  })
+
+  it('the conditions tab is named in the language of the page', async () => {
+    const label = (delivery: NcDelivery, conditions: NcConditions = {}): string | undefined =>
+      ruleTabsFor(delivery, conditions).find(({ key }) => key === 'conditions')?.label
+    const system = (kind: NcSystemEventKind): string | undefined =>
+      label('system-event', { systemEvent: { kinds: [kind] } })
+    await i18n.changeLanguage('it')
+    try {
+      expect([
+        label('immediate'),
+        system('node-offline'),
+        system('device-offline'),
+        system('alarm-triggered'),
+      ]).toEqual(['Condizioni', 'Eventi di sistema', 'Eventi dispositivo', 'Allarme'])
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('an alarm rule carries no media picker — its kind names why in mediaBlurb', () => {

@@ -126,6 +126,7 @@ import {
   buildRulePatch,
   buildRuleInput,
   changeSystemEventFamily,
+  conditionsOfferedOn,
   conditionTabLabel,
   DEFAULT_NC_RULE_TAB,
   deliveryChoiceOf,
@@ -1011,8 +1012,7 @@ function RuleFormDialog({
       ? { systemEventDelivery: form.systemEventDelivery }
       : {}),
   })
-  const scheduledSummary = systemRule && deliveryModes.schedule !== null
-  const showSummaryTest = scheduledSummary && !isStateSummaryForm(form)
+  const showSummaryTest = systemRule && deliveryModes.schedule !== null && !isStateSummaryForm(form)
   // WHICH KIND of rule this is — the trigger AND its discriminating condition.
   // Everything per-kind on this dialog (the tab label, which media controls
   // exist, which conditions are offered) reads from here rather than from a
@@ -2045,6 +2045,7 @@ function RuleFormDialog({
               kinds={form.conditions.systemEvent?.kinds ?? []}
               onChange={(next) => patch({ systemEventDelivery: next })}
               draft={() => buildRuleInput(form, preserve, catalog, fieldsOf)}
+              isPersonal={isExisting && rule.ownerUserId !== undefined}
             />
           )}
         </TabsContent>
@@ -2091,17 +2092,7 @@ function RuleFormDialog({
               </p>
             ) : (
               <RuleConditionsEditor
-                // A SUMMARY rule is sent on its summary schedule (D647): the
-                // active-hours schedule is not one of its controls, and neither
-                // is a service value, unless the rule already holds one.
-                catalog={
-                  isStateSummaryForm(form)
-                    ? catalog.filter(
-                        ({ id }) =>
-                          id !== 'schedule' && (id !== 'serviceValue' || gate !== undefined),
-                      )
-                    : catalog
-                }
+                catalog={conditionsOfferedOn(form, catalog)}
                 taxonomy={taxonomy}
                 delivery={form.delivery}
                 conditions={form.conditions}
@@ -2121,7 +2112,6 @@ function RuleFormDialog({
                 onConditionsChange={(next) => patch({ conditions: next })}
                 onScheduleChange={(next) => patch({ schedule: next })}
                 scheduleOnly={isStateSummaryForm(form)}
-                scheduledSummary={scheduledSummary}
                 {...(isExisting && rule.ownerUserId !== undefined
                   ? { ownerUserId: rule.ownerUserId }
                   : {})}

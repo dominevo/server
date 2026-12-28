@@ -21,8 +21,6 @@ interface ServiceValueFieldProps {
   readonly value: NcServiceValueCondition | undefined
   /** The person the saved rule belongs to; absent for a rule of the house and for a new one. */
   readonly ownerUserId: string | undefined
-  /** The rule also, or only, sends a summary on a schedule: that one does not read the value. */
-  readonly scheduledSummary?: boolean
   readonly onChange: (next: NcServiceValueCondition | undefined) => void
 }
 
@@ -41,12 +39,7 @@ function useOwnership(ownerUserId: string | undefined): Ownership {
   return me.isError ? 'not-read' : 'somebody-else'
 }
 
-export function ServiceValueField({
-  value,
-  ownerUserId,
-  scheduledSummary = false,
-  onChange,
-}: ServiceValueFieldProps) {
+export function ServiceValueField({ value, ownerUserId, onChange }: ServiceValueFieldProps) {
   const { t } = useTranslation()
   const ownership = useOwnership(ownerUserId)
   if (ownership === 'asking') {
@@ -91,11 +84,6 @@ export function ServiceValueField({
             }}
           />
         </div>
-      )}
-      {value !== undefined && scheduledSummary && (
-        <p className="text-xs text-foreground-subtle">
-          {t('notificationRules.serviceValue.scheduledSummary')}
-        </p>
       )}
       {value !== undefined && (
         <Button

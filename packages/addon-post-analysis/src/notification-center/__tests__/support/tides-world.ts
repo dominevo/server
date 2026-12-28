@@ -15,6 +15,7 @@ import {
 } from '@dominevo/types'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcArtifactIndex } from '../../artifact-index.js'
+import type { NotificationCenterDeps } from '../../center-deps.js'
 import { NotificationCenter } from '../../index.js'
 import type { NcDispatcherDeps } from '../../dispatcher.js'
 import { makeNcActionHandlers } from '../../nc-actions.js'
@@ -122,6 +123,8 @@ export interface TidesCenterOptions {
   readonly servicesReady?: Bell<[]>
   /** The pictures every track owns. */
   readonly media?: () => Awaited<ReturnType<NcDispatcherDeps['getMediaForOwner']>>
+  /** What else the centre is given, or gets in place of the above. */
+  readonly over?: Partial<NotificationCenterDeps>
 }
 
 /** Started, with both write routes over it. Whoever opens it stops it. */
@@ -173,6 +176,7 @@ export async function openTidesCenter(world: World, options: TidesCenterOptions 
     now: () => world.now,
     drainIntervalMs: 5,
     ruleReloadIntervalMs: HOUR_MS,
+    ...options.over,
   })
   await made.start({ evaluation: true })
   const viewer = makeNcActionHandlers({
@@ -191,6 +195,7 @@ export async function openTidesCenter(world: World, options: TidesCenterOptions 
     listOwnHistory: (own, query) => made.listOwnHistory(own, query),
     listTrackGroups: (query, userId) => made.listTrackGroups(query, userId),
     injectTestEvent: (input, testedBy) => made.injectTestEvent(input, { testedBy }),
+    testStateSummary: (rule, serviceReading) => made.testStateSummary(rule, serviceReading),
     ruleStatus: {
       forRule: (rule) => made.ruleStatusFor(rule),
       forTimelapseRule: () => Promise.reject(new Error('unused')),

@@ -1,5 +1,10 @@
 /** The condition on a service value in the rule editor (planning#1662): drawn, saved and removed. */
-import { NC_CONDITION_CATALOG, type NcConditions, type NcDelivery } from '@dominevo/types'
+import {
+  NC_CONDITION_CATALOG,
+  type NcConditions,
+  type NcDelivery,
+  scheduleForSendTimes,
+} from '@dominevo/types'
 import { selectOption } from '@dominevo/ui-library/testing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -15,7 +20,13 @@ vi.mock('@dominevo/ui-library', async () => {
 import i18n from '../../../i18n/index'
 import { RuleConditionsEditor } from '../NotificationRuleConditions'
 import { buildRuleInput, buildRulePatch } from '../rule-form-save'
-import { emptyRuleForm, isRuleFormValid, ruleFormProblems } from '../rule-form-state'
+import {
+  conditionsOfferedOn,
+  emptyRuleForm,
+  isRuleFormValid,
+  type NcRuleFormState,
+  ruleFormProblems,
+} from '../rule-form-state'
 import { NC_DELIVERY_OPTIONS } from '../rule-form-parsers'
 import { ruleScopeDraftOf } from '../rule-scope-model'
 
@@ -38,7 +49,6 @@ beforeEach(() => {
 interface EditorOptions {
   readonly ownerUserId?: string
   readonly delivery?: NcDelivery
-  readonly scheduledSummary?: boolean
 }
 
 function editor(
@@ -110,8 +120,6 @@ describe('the condition on a service value', () => {
 
 describe('on a rule about the system', () => {
   const SYSTEM: NcConditions = { systemEvent: { kinds: ['node-offline'] } }
-  const note = (): HTMLElement | null =>
-    screen.queryByText(i18n.t('notificationRules.serviceValue.scheduledSummary'))
 
   it('it is offered and edited as on any other rule', async () => {
     editor({ ...SYSTEM, serviceValue: GATE }, { delivery: 'system-event' })
@@ -120,13 +128,22 @@ describe('on a rule about the system', () => {
       ...SYSTEM,
       serviceValue: { ...GATE, whenUnknown: 'notify' },
     })
-    expect(note()).toBeNull()
   })
 
-  it('a scheduled summary says that it goes by the choice for a value that cannot be read', async () => {
-    editor({ ...SYSTEM, serviceValue: GATE }, { delivery: 'system-event', scheduledSummary: true })
-    await box(WHEN_UNKNOWN)
-    expect(note()).not.toBeNull()
+  it('a rule that speaks only on a schedule is offered it too, and not the active hours', () => {
+    const form = {
+      ...emptyRuleForm('system-event'),
+      conditions: SYSTEM,
+      systemEventDelivery: {
+        mode: 'summary',
+        schedule: scheduleForSendTimes([{ days: [1], minute: 480 }]),
+      },
+    } satisfies NcRuleFormState
+    const offered = [{ id: 'schedule' }, { id: 'serviceValue' }]
+    expect(conditionsOfferedOn(form, offered).map(({ id }) => id)).toEqual(['serviceValue'])
+    expect(
+      conditionsOfferedOn({ ...form, systemEventDelivery: { mode: 'instant' } }, offered),
+    ).toEqual(offered)
   })
 })
 

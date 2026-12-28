@@ -4104,7 +4104,7 @@ export default class PipelineAnalyticsAddon
       // A STATE-SUMMARY rule's test (D698): the summary built now, enqueued —
       // the injection above can never deliver for a rule that sends nothing
       // per event.
-      testStateSummary: (rule) => center.testStateSummary(rule),
+      testStateSummary: (rule, serviceReading) => center.testStateSummary(rule, serviceReading),
       timelapse: {
         store: center.timelapseStore,
         // THE recording authority — the same `RecordingConfig` camera-status

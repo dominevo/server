@@ -1,7 +1,8 @@
 /**
  * System → Notifications → Rules: the service gate on the Conditions tab
  * (`&rule=<id>&editTab=conditions`). `rule-rain` has one, `rule-plain` has none, `rule-personal`
- * belongs to somebody else, `rule-system` is about the system and also sends a summary.
+ * belongs to somebody else, `rule-system` is about the system and also sends a summary, and
+ * `rule-schedule` speaks only in its summary, which its value holds now.
  */
 import { serviceHandlers } from './_services'
 import { defineFixtures } from './_define'
@@ -14,6 +15,11 @@ const RAIN = {
   value: 60,
   unit: '%',
   whenUnknown: 'notify',
+}
+
+const EVERY_MORNING = {
+  timezone: 'Europe/Rome',
+  windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 480, endMinute: 481 }],
 }
 
 function rule(id: string, name: string, extra: Record<string, unknown>): Record<string, unknown> {
@@ -56,15 +62,32 @@ export default defineFixtures({
             mode: 'modes',
             onActivation: true,
             onDeactivation: false,
-            onSchedule: {
-              schedule: {
-                timezone: 'Europe/Rome',
-                windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 480, endMinute: 481 }],
-              },
-            },
+            onSchedule: { schedule: EVERY_MORNING },
+          },
+        }),
+        rule('rule-schedule', 'What is open, before the rain', {
+          delivery: 'system-event',
+          media: { image: 'none' },
+          conditions: { systemEvent: { kinds: ['node-offline'] }, serviceValue: RAIN },
+          systemEventDelivery: {
+            mode: 'modes',
+            onActivation: false,
+            onDeactivation: false,
+            onSchedule: { schedule: EVERY_MORNING },
           },
         }),
       ],
+    },
+    'mut:notificationRules.previewStateSummary': {
+      empty: true,
+      count: 0,
+      text: '',
+      sections: [],
+      dropped: {},
+      excludedGroups: [],
+      split: 'rule',
+      rows: [],
+      serviceValue: { verdict: false, whenUnknown: 'notify', passes: false },
     },
     'nodes.directory': {
       complete: true,

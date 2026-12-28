@@ -1,23 +1,12 @@
 /** What the dry run of a rule answered: the records it matched, and its service value now. */
-import type { NcRule, NcTestResult } from '@dominevo/types'
+import type { NcRule, NcServiceGateReading, NcTestResult } from '@dominevo/types'
 import { formatLocaleDateTime } from '@dominevo/ui-library'
-import type { TFunction } from 'i18next'
 import { AlertCircle, CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-
-type ServiceReading = NonNullable<NcTestResult['serviceValue']>
-
-function readingText({ verdict, reason, whenUnknown }: ServiceReading, t: TFunction): string {
-  if (verdict !== null) return t(`notificationRules.serviceValue.test.${String(verdict)}`)
-  const then = whenUnknown === 'notify' ? 'unknownNotify' : 'unknownSkip'
-  return [
-    t(`automation.serviceIs.unknown.${reason ?? 'read-failed'}`),
-    t(`notificationRules.serviceValue.test.${then}`),
-  ].join(' ')
-}
+import { serviceReadingText } from './service-reading-text'
 
 interface ServiceValueReadingProps {
-  readonly reading: ServiceReading
+  readonly reading: NcServiceGateReading
   readonly isPersonal: boolean
 }
 
@@ -29,9 +18,7 @@ function ServiceValueReading({ reading, isPersonal }: ServiceValueReadingProps) 
       className="space-y-1 text-caption text-foreground-subtle"
       data-testid="rule-test-service-value"
     >
-      <p>
-        {t('notificationRules.labels.serviceValue')}. {readingText(reading, t)}
-      </p>
+      <p>{serviceReadingText(reading, t)}</p>
       {isPersonal && <p>{t('notificationRules.serviceValue.test.asHouse')}</p>}
     </div>
   )

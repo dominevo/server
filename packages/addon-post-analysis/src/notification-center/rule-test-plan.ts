@@ -437,7 +437,7 @@ function readingNote(gate: NcDeviceReadingCondition, verdict: boolean | null): s
 }
 
 /** The `serviceValue` note: what the value said, and what the rule's own choice made of silence. */
-function serviceNote(
+export function serviceNote(
   gate: NcServiceValueCondition,
   reading: NcServiceGateReading | null | undefined,
 ): string {

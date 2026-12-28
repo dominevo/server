@@ -8,17 +8,30 @@
  * rule would have been silent about is not in its summary. A muted device is
  * not either, exactly as its instant event would have been dropped.
  *
+ * The rule's `serviceValue` gate is judged once, for the summary and not per item: when it does not
+ * let the rule notify there is no summary, not one with empty sections (planning#1662).
+ *
  * Word: one block per section that has something to say. A section whose state
  * could not be read says "unavailable" — never nothing, which would read as
  * "none" (D49). A section with nothing open is left out: a cleared item is not
  * news. Every word is a catalog key, so the summary is in the notification
  * language.
  */
-import type { NcRule, NcRuleInput } from '@dominevo/types'
+import {
+  type NcRule,
+  type NcRuleInput,
+  type NcServiceGateReading,
+  serviceGateOf,
+} from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
 import { frozenDeviceLabel, type NcDeviceNameResolver } from '../device-directory.js'
 import { localizedRowParams } from '../localized-text-params.js'
-import { evaluateRule, NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
+import {
+  evaluateRule,
+  NC_SYSTEM_DEVICE_ID,
+  type NcRuleSubject,
+  type NcServiceGateLookup,
+} from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import { type NcUpdateFact, updatesText } from '../update-list.js'
 import { type NcUpdateTitle, updateTitleOf } from '../update-title.js'
@@ -56,6 +69,8 @@ export interface NcStateSummary {
   readonly dropped: Readonly<Record<NcStateItemDrop, number>>
   /** Kind groups the rule names that have no section (backups & exports). */
   readonly excludedGroups: readonly string[]
+  /** The rule's `serviceValue` gate as it read for this summary; absent when the rule has none. */
+  readonly serviceValue?: NcServiceGateReading
 }
 
 export interface NcStateSummaryInput {
@@ -65,6 +80,21 @@ export interface NcStateSummaryInput {
   readonly isMuted: (deviceId: number) => boolean
   /** Has every recipient of the rule had this released image? It is said once. Absent = no. */
   readonly saidImage?: (image: NcReleasedImage) => boolean
+  /** What the rule's `serviceValue` gate reads now, as its owner reads it. Absent = not known. */
+  readonly services?: NcServiceGateLookup
+}
+
+const NO_SUMMARY: NcStateSummary = {
+  sections: [],
+  itemCount: 0,
+  unavailableCount: 0,
+  dropped: {},
+  excludedGroups: [],
+}
+
+/** The service value of the rule does not let it notify now: there is no summary to send. */
+export function isHeldByServiceValue({ serviceValue }: NcStateSummary): boolean {
+  return serviceValue?.passes === false
 }
 
 /** Nothing to say: no item, and every section READ. Such a summary is not sent. */
@@ -74,15 +104,20 @@ export function isEmptyStateSummary(summary: NcStateSummary): boolean {
 
 export function collectStateSummary(input: NcStateSummaryInput): NcStateSummary {
   const condition = input.rule.conditions.systemEvent
-  if (condition === undefined) {
-    return { sections: [], itemCount: 0, unavailableCount: 0, dropped: {}, excludedGroups: [] }
-  }
+  if (condition === undefined) return NO_SUMMARY
+  const { serviceValue: gate, ...conditions } = input.rule.conditions
+  const serviceValue =
+    gate === undefined
+      ? undefined
+      : (input.services?.(gate, input.rule.ownerUserId) ?? serviceGateOf(gate, undefined))
+  if (serviceValue?.passes === false) return { ...NO_SUMMARY, serviceValue }
   // The rule the items are judged by: its own filters, its kinds widened to
   // the sections it reports, and no active-hours schedule — the summary's
-  // send time is its schedule, and the save guard refuses a second one.
+  // send time is its schedule, and the save guard refuses a second one. Its
+  // service value is judged above.
   const judge: NcRuleInput = {
     ...input.rule,
-    conditions: { ...input.rule.conditions, systemEvent: summaryCondition(condition) },
+    conditions: { ...conditions, systemEvent: summaryCondition(condition) },
     schedule: undefined,
     systemEventDelivery: undefined,
   }
@@ -120,6 +155,7 @@ export function collectStateSummary(input: NcStateSummaryInput): NcStateSummary 
     unavailableCount: sections.filter((section) => section.status === 'unavailable').length,
     dropped,
     excludedGroups: excludedGroupsOfRule(condition),
+    ...(serviceValue === undefined ? {} : { serviceValue }),
   }
 }
 

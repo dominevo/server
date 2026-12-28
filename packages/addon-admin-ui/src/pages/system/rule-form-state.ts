@@ -678,6 +678,14 @@ export function isStateSummaryForm(form: NcRuleFormState): boolean {
   })
 }
 
+/** A rule that speaks only on its schedule has that one: the active hours are not its control (D647). */
+export function conditionsOfferedOn<T extends { readonly id: string }>(
+  form: NcRuleFormState,
+  catalog: readonly T[],
+): readonly T[] {
+  return isStateSummaryForm(form) ? catalog.filter(({ id }) => id !== 'schedule') : catalog
+}
+
 /** True when the form can be saved (name present, at least one target OR user). */
 export function isRuleFormValid(
   form: NcRuleFormState,

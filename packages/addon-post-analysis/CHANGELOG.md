@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification rule about the system can be limited to when a value of a service compares true
+- The scheduled summary of a notification rule follows its condition on a service value: it is sent only when the condition lets it, read once when the summary is due
 
 ## [0.1.115] - 2026-12-28
 

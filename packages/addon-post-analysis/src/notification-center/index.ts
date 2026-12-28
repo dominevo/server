@@ -23,6 +23,7 @@ import type {
   NcOccupancyCondition,
   NcRule,
   NcRuleInput,
+  NcServiceGateReading,
   NcRuleTarget,
   NcSnooze,
   NcSnoozeInput,
@@ -1595,6 +1596,7 @@ export class NotificationCenter implements NcEventConsumer {
       // been announced, and is not in a summary either.
       livenessHoldoffMs: deps.livenessHoldoffMs ?? DEVICE_LIVENESS_HOLDOFF_MS,
       isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
+      serviceValues: this.serviceValues,
       texts: () => this.texts,
       enqueue: (rule, subject, origin, only) =>
         this.enqueueStateSummary(rule, subject, origin, only),
@@ -4167,8 +4169,11 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /** TEST a state-summary rule (D698, `nc.testRule`) — see `NcStateSummaryService.test`. */
-  testStateSummary(rule: NcRule): Promise<NcStateSummaryTest> {
-    return this.stateSummary.test(rule)
+  testStateSummary(
+    rule: NcRule,
+    serviceReading?: NcServiceGateReading | null,
+  ): Promise<NcStateSummaryTest> {
+    return this.stateSummary.test(rule, serviceReading)
   }
 
   private enqueueStateSummary(

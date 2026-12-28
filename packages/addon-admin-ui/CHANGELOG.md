@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The condition of an automation or a script can be a value of a service, such as the chance of rain: choose the service, the value and what to compare it with
 - A notification rule can be limited to when a value of a service compares true, and says whether to notify when that value cannot be read
 - The test of a notification rule shows how its condition on a service value reads now
+- The condition on a service value is offered on a rule that speaks only on a schedule, and the preview of the summary shows how it reads now
+- The conditions tab of a notification rule is named in the language of the page
 
 ## [0.1.198] - 2026-12-28
 

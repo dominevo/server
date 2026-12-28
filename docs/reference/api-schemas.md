@@ -7740,6 +7740,7 @@ Enum: `"rule" \| "device" \| "all"`
 - `excludedGroups`: `string[]`
 - `split?`: `NcStateSummarySplitSchema`
 - `rows?`: `NcStateSummaryPreviewRowSchema[]`
+- `serviceValue?`: `NcServiceGateReadingSchema`
 
 ### `NcStateSummaryPreviewSectionSchema`
 

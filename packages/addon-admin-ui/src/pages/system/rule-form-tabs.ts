@@ -4,7 +4,7 @@
  */
 
 import type { NcConditions, NcDelivery, NcDroppedCondition } from '@dominevo/types'
-import type { NcRuleEditorSectionKey } from '@dominevo/types'
+import type { NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
 import {
   droppedConditionsForKind,
   NC_SENSOR_TRANSITION_UNSUPPORTED_REASON,
@@ -124,6 +124,18 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
   },
 ]
 
+/** What the conditions tab is called, per kind: where the kind has an area of its own, its name. */
+const CONDITIONS_TAB: Readonly<Record<NcRuleKind, string>> = {
+  detection: 'helpers.ruleFormTabs.tab_conditions',
+  sensor: 'helpers.ruleFormTabs.tab_conditions',
+  occupancy: 'helpers.ruleFormTabs.condOccupancy',
+  sound: 'helpers.ruleFormTabs.condSound',
+  'device-events': 'helpers.ruleFormParsers.sec_deviceEvents_label',
+  system: 'helpers.ruleFormParsers.sec_system_label',
+  alarm: 'helpers.ruleFormParsers.sec_alarm_label',
+  mixed: 'helpers.ruleFormParsers.sec_mixed_label',
+}
+
 /**
  * The tabs a rule with THIS trigger actually shows.
  *
@@ -141,19 +153,20 @@ export function ruleTabsFor(
   delivery: NcDelivery,
   conditions: NcConditions = {},
 ): readonly NcRuleTab[] {
-  // WHICH tabs a kind shows, in what order, and what the conditions tab is
-  // called is `ruleEditorSectionsForKind` in `@dominevo/types` — the call the
-  // phone's editor reads too; only the labels and the field claims are local.
+  // WHICH tabs a kind shows, and in what order, is `ruleEditorSectionsForKind`
+  // in `@dominevo/types` — the call the phone's editor reads too; the labels
+  // and the field claims are local.
   // A system rule has no device scope, so that tab is dropped rather than
   // shown and ignored; a sound or occupancy rule is NAMED on its tab, because
   // "Conditions" is the only place either feature exists. The Notification tab
   // always stays: priority and the template matter even for a kind with no
   // picture.
   const tabs: NcRuleTab[] = []
-  for (const section of ruleEditorSectionsForKind(ruleKindOf({ delivery, conditions }))) {
+  const kind = ruleKindOf({ delivery, conditions })
+  for (const section of ruleEditorSectionsForKind(kind)) {
     const tab = NC_RULE_TABS.find((candidate) => candidate.key === section.key)
     if (tab === undefined) continue
-    tabs.push(section.key === 'conditions' ? { ...tab, label: section.label } : tab)
+    tabs.push(section.key === 'conditions' ? { ...tab, label: i18n.t(CONDITIONS_TAB[kind]) } : tab)
   }
   return tabs
 }

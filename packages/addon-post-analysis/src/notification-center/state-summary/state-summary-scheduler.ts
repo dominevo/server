@@ -22,7 +22,8 @@ import {
 } from '@dominevo/types'
 import { canonicalHash } from '@dominevo/types/node'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
-import { isEmptyStateSummary, type NcStateSummary } from './state-summary.js'
+import { isPersonallyGated, WITHHELD_REASON } from '../service-value-privacy.js'
+import { isEmptyStateSummary, isHeldByServiceValue, type NcStateSummary } from './state-summary.js'
 import type { NcStateSummaryStamp, NcStateSummaryStampPort } from './state-summary-stamps.js'
 import {
   decideStateSummary,
@@ -72,6 +73,10 @@ interface MutableTickReport {
   missed: number
   failed: number
   held: boolean
+}
+
+function serviceMetaOf(rule: NcRule, { serviceValue }: NcStateSummary): Record<string, unknown> {
+  return { service: rule.conditions.serviceValue?.ref.service, ...serviceValue }
 }
 
 export class NcStateSummaryScheduler {
@@ -181,13 +186,22 @@ export class NcStateSummaryScheduler {
       return
     }
     const summary = await this.deps.collect(rule, nowMs)
+    if (isHeldByServiceValue(summary)) {
+      report.empty += 1
+      this.deps.logger.info('state summary not sent — its service value does not let it', {
+        meta: { ...meta, ...serviceMetaOf(rule, summary) },
+      })
+      this.deps.forgetRetries?.(rule.id)
+      await this.settled(rule, stamp, decision.window.endMs)
+      return
+    }
     if (isEmptyStateSummary(summary)) {
       report.empty += 1
       this.deps.logger.info('state summary has nothing to report — not sent', {
         meta: { ...meta, dropped: summary.dropped },
       })
       this.deps.forgetRetries?.(rule.id)
-      await this.stamp(stamp, decision.window.endMs)
+      await this.settled(rule, stamp, decision.window.endMs)
       return
     }
     let inserted: number
@@ -212,7 +226,27 @@ export class NcStateSummaryScheduler {
         inserted,
       },
     })
-    await this.stamp(stamp, decision.window.endMs)
+    if (summary.serviceValue?.verdict === null) {
+      this.deps.logger.info(
+        'the state summary went out with its service value not known, as the rule says',
+        { meta: { ...meta, ...serviceMetaOf(rule, summary) } },
+      )
+    }
+    await this.settled(rule, stamp, decision.window.endMs)
+  }
+
+  /** The window is over. Whether a personal rule sent anything is said to nobody but its owner. */
+  private async settled(
+    rule: NcRule,
+    stamp: NcStateSummaryStamp,
+    windowEnd: number,
+  ): Promise<void> {
+    if (isPersonallyGated(rule)) {
+      this.deps.logger.info(`state summary of a personal rule: ${WITHHELD_REASON}`, {
+        meta: { windowEnd },
+      })
+    }
+    await this.stamp(stamp, windowEnd)
   }
 
   /**
