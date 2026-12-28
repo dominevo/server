@@ -177,6 +177,7 @@ describe('assembleAi', () => {
     await provider.setPolicy({
       ...AI_ASSIST_POLICY_DEFAULTS,
       automatic: { chat: ['ai:p', 'ai:other'] },
+      revision: (await provider.getPolicy({})).revision,
       onlineDestinations: {},
     })
     const read = await provider.getAvailability({

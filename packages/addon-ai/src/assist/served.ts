@@ -29,6 +29,7 @@ import {
   listsOf,
   onlineAllowedFor,
   policyOf,
+  revisionOf,
   profileOfRef,
   readDestinationOf,
   type StoredAssistPolicy,
@@ -283,6 +284,7 @@ export async function resolvePolicyView(deps: ServedDeps): Promise<AiAssistPolic
   const usable = new Set(verdicts.flatMap((v) => (v.blockedBy === null ? [v.model] : [])))
   return {
     policy: policyOf(stored),
+    revision: revisionOf(stored),
     verdict: {
       profiles: verdicts,
       servedToPeople: (stored.automatic.chat ?? []).some((ref) => usable.has(ref)),

@@ -418,6 +418,8 @@ export type AiAssistVerdict = z.infer<typeof AiAssistVerdictSchema>
 
 export const AiAssistPolicyViewSchema = z.object({
   policy: AiAssistPolicySchema,
+  /** Names the policy as it stood at this read. Opaque: a save sends it back. */
+  revision: z.string().min(1),
   verdict: AiAssistVerdictSchema,
 })
 export type AiAssistPolicyView = z.infer<typeof AiAssistPolicyViewSchema>
@@ -428,6 +430,8 @@ export type AiAssistPolicyView = z.infer<typeof AiAssistPolicyViewSchema>
  * it. An online profile that was in the list already and is not named stays as it was, allowed or not.
  */
 export const AiAssistPolicyWriteSchema = AiAssistPolicySchema.extend({
+  /** The read the edits were made on. A save replaces the policy whole, so an older one is refused. */
+  revision: z.string().min(1),
   onlineDestinations: z.record(AiModelRefSchema, AiAssistDestinationSchema),
 })
 export type AiAssistPolicyWrite = z.infer<typeof AiAssistPolicyWriteSchema>
@@ -437,6 +441,7 @@ export type AiAssistPolicyWrite = z.infer<typeof AiAssistPolicyWriteSchema>
  * somewhere else than was shown (its address, provider type or extra headers moved); read the policy
  * again. `online-not-shown`: an online profile enters a list without its destination. `ability-off`
  * and `quota-not-declared` too are about a profile that ENTERS a list, never one that stands in it.
+ * `policy-changed`: somebody saved after the read this one was made on (`models` is empty); read again.
  */
 export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('saved') }),
@@ -448,6 +453,7 @@ export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
       'ability-off',
       'profile-missing',
       'quota-not-declared',
+      'policy-changed',
     ]),
     models: z.array(AiModelRefSchema),
   }),

@@ -2288,7 +2288,7 @@
 
 ### `ai-assist` → `aiAssist.*`
 
-- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:589`
+- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:595`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAiAssistProvider`
@@ -2306,7 +2306,7 @@
 | setChoice | `aiAssist.setChoice` | mutation | protected | `{ ability: string; choice: AiAssistChoiceSchema }` | `AiAssistSetChoiceResultSchema` |
 | setOwnFirst | `aiAssist.setOwnFirst` | mutation | protected | `{ ownFirst: boolean }` | `void` |
 | getPolicy | `aiAssist.getPolicy` | query | admin | `{}` | `AiAssistPolicyViewSchema` |
-| setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ automatic: AiAssistAutomaticSchema; features: Record<string, string[]>; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number \| null; maxInputChars: number; maxOutputChars: number; maxBatch: number; onlineDestinations: Record<string, AiAssistDestinationSchema> }` | `AiAssistPolicyWriteResultSchema` |
+| setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ automatic: AiAssistAutomaticSchema; features: Record<string, string[]>; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number \| null; maxInputChars: number; maxOutputChars: number; maxBatch: number; revision: string; onlineDestinations: Record<string, AiAssistDestinationSchema> }` | `AiAssistPolicyWriteResultSchema` |
 | getPeopleUsage | `aiAssist.getPeopleUsage` | query | admin | `{ since?: number; until?: number }` | `AiAssistPeopleUsageRowSchema[]` |
 
 ### `air-quality-sensor` → `airQualitySensor.*`

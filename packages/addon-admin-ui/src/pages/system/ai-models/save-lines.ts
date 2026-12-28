@@ -13,6 +13,13 @@ function namesOf(refs: readonly AiModelRef[], models: readonly AiModel[], t: Tra
   return names.join(', ')
 }
 
+function changedLine(t: Translate): string {
+  return t(
+    'aiModels.changedMeanwhile',
+    'Not saved: someone changed these settings meanwhile. You now see them as they are: check, and save again.',
+  )
+}
+
 /** `null` = it was saved. */
 export function policySaveLine(
   outcome: PolicySave,
@@ -23,8 +30,11 @@ export function policySaveLine(
   if (outcome.status === 'failed') {
     return t('aiModels.notSaved', 'Not saved: the hub did not answer. Try again.')
   }
+  if (outcome.status === 'changed') return changedLine(t)
   const names = namesOf(outcome.models, models, t)
   switch (outcome.reason) {
+    case 'policy-changed':
+      return changedLine(t)
     case 'destination-changed':
     case 'online-not-shown':
       return t(

@@ -3,7 +3,7 @@
  * in, what concerns the ones online, the defaults of the hub's own features and the activity log of
  * what serves them. The limits and the defaults share one Save / Discard; every dialog saves its own piece.
  */
-import type { AiModelRef } from '@dominevo/types'
+import type { AiAssistPolicyView } from '@dominevo/types'
 import {
   Button,
   EmptyState,
@@ -79,8 +79,8 @@ export function ModelsSection(): ReactElement {
   const defaults = useDefaultsDraft()
   const form = useItemFormUrl({ editKey: MODEL_PARAMS[0], newKey: MODEL_PARAMS[1], push: true })
   const [ability, setAbility] = useState<PageAbility | null>(null)
-  /** The chat list as it was when its dialog was opened; `null` = closed. */
-  const [ordering, setOrdering] = useState<readonly AiModelRef[] | null>(null)
+  /** The policy as it was when the order's dialog was opened; `null` = closed. */
+  const [ordering, setOrdering] = useState<AiAssistPolicyView | null>(null)
   const [settings, setSettings] = useState<AiModel | null>(null)
   const [draft, setDraft] = useState<OnlineDraft>(NO_ONLINE_DRAFT)
   const [notice, setNotice] = useState<string | null>(null)
@@ -196,7 +196,7 @@ export function ModelsSection(): ReactElement {
         models={modelsRead ? models : null}
         modelsFailed={data.state === 'error'}
         ability={ability}
-        onChoose={() => setOrdering(chat)}
+        onChoose={() => setOrdering(view)}
         onRetry={policy.refetch}
       />
       {view !== null && (
@@ -240,7 +240,7 @@ export function ModelsSection(): ReactElement {
       {ordering !== null && (
         <AutomaticDialog
           models={models}
-          chat={ordering}
+          opened={ordering}
           policy={policy}
           onClose={() => setOrdering(null)}
         />

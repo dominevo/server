@@ -150,6 +150,7 @@ export function viewOf(
       maxBatch: 20,
       ...policy,
     },
+    revision: 'r1',
     verdict: { profiles: [...profiles], servedToPeople: true },
   }
 }

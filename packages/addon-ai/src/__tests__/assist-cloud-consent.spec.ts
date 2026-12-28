@@ -307,6 +307,27 @@ describe('a save about something else leaves a listed model as it was', () => {
     await expectNotInForce(w)
   })
 
+  it('never gives back what another administrator took away since the read', async () => {
+    const w = await makeAssistWorld({
+      profile: CLOUD_PROFILE,
+      policy: { ...LISTED, features: { [P]: ['home-questions'] } },
+    })
+    await allow(w)
+    const older = await w.provider.getPolicy({})
+    const limit = { dailyTokensPerPerson: 5000, onlineDestinations: {} }
+    // One takes the home back; the other, on the page drawn before, saves a limit.
+    expect(await w.provider.setPolicy(writeOf(older, { features: {} }))).toEqual(SAVED)
+    expect(await w.provider.setPolicy(writeOf(older, limit))).toEqual({
+      status: 'refused',
+      reason: 'policy-changed',
+      models: [],
+    })
+    const now = await w.provider.getPolicy({})
+    expect(now.policy).toMatchObject({ features: {}, dailyTokensPerPerson: null })
+    expect(await w.provider.setPolicy(writeOf(now, limit))).toEqual(SAVED)
+    expect((await w.provider.getPolicy({})).policy.features).toEqual({})
+  })
+
   it('takes the home away from a model whose chat is off', async () => {
     const w = await makeAssistWorld({
       profile: { ...LOCAL_PROFILE, abilities: OFF },
@@ -546,7 +567,10 @@ describe('the save is compared by a fingerprint of everything the permission is 
     expect(shownAfter?.fingerprint).not.toBe(shownBefore?.fingerprint)
     await expectNotInForce(w)
     // A save drawn before the change is refused; one drawn after it allows the new upstream.
-    expect(await w.provider.setPolicy(writeOf(drawn, LISTED))).toEqual(DESTINATION_CHANGED)
+    const { revision } = await w.provider.getPolicy({})
+    expect(await w.provider.setPolicy({ ...writeOf(drawn, LISTED), revision })).toEqual(
+      DESTINATION_CHANGED,
+    )
     expect(await allow(w)).toEqual(SAVED)
     await w.putProfile({
       ...routed,
@@ -640,7 +664,7 @@ describe('a stored permission the hub cannot read is no permission', () => {
 })
 
 describe('a save that answered saved is never lost to a withdrawal', () => {
-  it('a withdrawal in progress does not write over a save that lands meanwhile', async () => {
+  it('a save that lands during a withdrawal waits for it, and is told that the policy changed', async () => {
     // Profile reads since the pass under test began; `null` = not counting.
     let reads: number | null = null
     let saved: Promise<AiAssistPolicyWriteResult> | null = null
@@ -668,9 +692,11 @@ describe('a save that answered saved is never lost to a withdrawal', () => {
     await w.provider.getPolicy({})
     reads = null
     expect(saved).not.toBeNull()
-    expect(await saved).toEqual(SAVED)
-    expect(await storedRow(w)).toMatchObject({ runsPerMinute: 17 })
+    // Not `saved`, which the withdrawal would then have written over.
+    expect(await saved).toEqual({ status: 'refused', reason: 'policy-changed', models: [] })
     await expectGone(w)
+    const now = await w.provider.getPolicy({})
+    expect(await w.provider.setPolicy(writeOf(now, { runsPerMinute: 17 }))).toEqual(SAVED)
     expect((await w.provider.getPolicy({})).policy.runsPerMinute).toBe(17)
   })
 })

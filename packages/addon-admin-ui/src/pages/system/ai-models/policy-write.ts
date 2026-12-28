@@ -23,6 +23,8 @@ export interface PolicyPatch {
   readonly home?: Readonly<Record<AiModelRef, readonly HomeAbility[]>>
   /** The online models whose address is drawn as this is saved. Leave it out where none is. */
   readonly shown?: readonly AiModelRef[]
+  /** The read a whole list was edited on, when it is older than the one in hand. */
+  readonly revision?: string
 }
 
 export const APPS_POLICY_KEY = ['aiAssist', 'getPolicy'] as const
@@ -79,6 +81,7 @@ export function policyWrite(view: AiAssistPolicyView, patch: PolicyPatch): AiAss
   )
   return {
     ...policy,
+    revision: patch.revision ?? view.revision,
     automatic,
     features: featuresAfter(policy.features, patch.home),
     ...(patch.dailyTokensPerPerson !== undefined

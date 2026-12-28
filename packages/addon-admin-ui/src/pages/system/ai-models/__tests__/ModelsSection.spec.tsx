@@ -161,6 +161,45 @@ describe('Automatic', () => {
     expect(dialog.textContent).not.toContain('print-')
   })
 
+  it('starts over from the list of now when somebody changed it, and brings nobody back', async () => {
+    hub.policy = viewOf([localVerdict('oak'), localVerdict('birch'), onlineVerdict('wide')], {
+      automatic: { chat: ['ai:oak', 'ai:birch'] },
+    })
+    const client = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose' }))
+    const dialog = await screen.findByTestId('ai-automatic-dialog')
+    // Another administrator takes one out, and the page reads the policy again before Save.
+    hub.policy = {
+      ...viewOf([localVerdict('oak'), localVerdict('birch'), onlineVerdict('wide')], {
+        automatic: { chat: ['ai:oak'] },
+        features: { 'ai:wide': ['home-questions'] },
+      }),
+      revision: 'r2',
+    }
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    // The later read is on screen, and the order is still the one being edited.
+    await within(dialog).findByText(/Home data goes online too/)
+    expect(within(dialog).getByTestId('automatic-row-birch')).toBeInTheDocument()
+    save(dialog)
+    expect(await within(dialog).findByText(/someone changed these settings/)).toBeVisible()
+    expect(within(dialog).queryByTestId('automatic-row-birch')).toBeNull()
+    save(dialog)
+    await waitFor(() => expect(screen.queryByTestId('ai-automatic-dialog')).toBeNull())
+    expect(written()).toMatchObject({ automatic: { chat: ['ai:oak'] }, revision: 'r2' })
+  })
+
+  it('says that home data goes online too, for a model that had the home', async () => {
+    hub.policy = viewOf([localVerdict('oak'), localVerdict('birch'), onlineVerdict('wide')], {
+      automatic: { chat: ['ai:oak'] },
+      features: { 'ai:oak': ['home-questions'], 'ai:wide': ['home-questions'] },
+    })
+    const dialog = await open()
+    // Only for the one online, not for the one at home.
+    expect(within(dialog).getAllByText(/Home data goes online too/)).toHaveLength(1)
+  })
+
   it('stays open with the reason when an address moved meanwhile', async () => {
     calls.setPolicy.mockResolvedValueOnce({
       status: 'refused',
@@ -251,6 +290,22 @@ describe('online models', () => {
     })
   })
 
+  it('a limit saved on an older page gives back no permission, and is kept for the next Save', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Daily limit per person' }))
+    hub.policy = {
+      ...viewOf([localVerdict('oak'), localVerdict('birch'), onlineVerdict('wide')], {
+        automatic: { chat: ['ai:oak'] },
+      }),
+      revision: 'r2',
+    }
+    fireEvent.click(button('Save'))
+    expect(await screen.findByText(/someone changed these settings/)).toBeVisible()
+    fireEvent.click(button('Save'))
+    await waitFor(() => expect(calls.setPolicy).toHaveBeenCalledTimes(2))
+    expect(written()).toMatchObject({ revision: 'r2', features: {}, dailyTokensPerPerson: 50000 })
+  })
+
   it('keeps the edit and says why when the hub does not answer', async () => {
     calls.setPolicy.mockRejectedValueOnce(new Error('gone'))
     show()
@@ -335,6 +390,25 @@ describe('one model', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Check connection' }))
     expect(await within(dialog).findByText(/model oak-30 not found/)).toBeVisible()
     expect(calls.testInstance).toHaveBeenCalledWith({ addonId: 'ai', id: 'oak', values: {} })
+  })
+
+  it.each([
+    ['online', onlineVerdict('wide')],
+    ['not known to be at home', undefined],
+  ])('asks before it checks a model that is %s', async (_state, verdict) => {
+    hub.policy = viewOf(verdict === undefined ? [] : [verdict])
+    const dialog = await open('wide')
+    const check = within(dialog).getByRole('button', { name: 'Check connection' })
+    fireEvent.click(check)
+    const question = await screen.findByText('Test an online model?')
+    expect(calls.testInstance).not.toHaveBeenCalled()
+    fireEvent.click(button('Cancel'))
+    await waitFor(() => expect(question).not.toBeInTheDocument())
+    expect(calls.testInstance).not.toHaveBeenCalled()
+    fireEvent.click(check)
+    await screen.findByText('Test an online model?')
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Test' })).at(-1) ?? dialog)
+    await waitFor(() => expect(calls.testInstance).toHaveBeenCalledTimes(1))
   })
 
   it('restarts what serves a model at home, after a question, and offers it for no online one', async () => {

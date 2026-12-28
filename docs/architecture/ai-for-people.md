@@ -174,6 +174,12 @@ operating system's own runtime sees is its node's word, never a test.
 
 ### Where the administrator chooses it
 
+A save replaces the policy whole, so it names the read it was made on
+(`revision`, a digest of the stored row). One made on an older read is refused
+with `policy-changed` and writes nothing: a permission somebody took away
+meanwhile never comes back with another save. The page reads again, keeps the
+edits of a field and starts an order over from the list of now.
+
 System → AI → Profiles is one list of models (`ai-models/ModelsSection.tsx`), and
 under it what decides who answers:
 

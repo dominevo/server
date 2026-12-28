@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gone from System → AI → Test: free test prompts, pictures from the cameras in a test, and opening saved test chats again
 - A model added to Automatic no longer gets Home and Changes by itself: switch them on in the model
 - The window of an AI model shows the node it runs on and what its set-up lacks, checks the connection, and restarts what serves a model at home
+- The connection check asks before it calls an online model; Automatic says when home data goes online too, and a provider says when its models can cost money
 
 ## [0.1.201] - 2026-12-28
 

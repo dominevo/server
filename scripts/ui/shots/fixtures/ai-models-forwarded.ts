@@ -25,6 +25,11 @@ export const FORWARDED_HANDLERS = {
   'integrationInstances.listInstances': [INCOMPLETE, ...INSTANCES.slice(1), FORWARDED],
   'aiAssist.getPolicy': {
     ...POLICY_VIEW,
+    policy: {
+      ...POLICY_VIEW.policy,
+      // It was at home when it was given the home.
+      features: { ...POLICY_VIEW.policy.features, 'ai:p-forwarded': ['home-questions'] },
+    },
     verdict: {
       ...POLICY_VIEW.verdict,
       profiles: [

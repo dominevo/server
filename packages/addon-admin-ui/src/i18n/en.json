@@ -2457,7 +2457,8 @@
     "termsTitle": "Online account",
     "useUnread": "Use cannot be read",
     "usesData": "It uses what it is sent",
-    "usesDataHint": "For example to improve its models. People see it, and are asked again when it changes."
+    "usesDataHint": "For example to improve its models. People see it, and are asked again when it changes.",
+    "freeOnlyOff": "Off, its models can cost money, also the ones already in Automatic"
   },
   "logging": {
     "levels": {
@@ -17262,6 +17263,8 @@
     "reachUnknown": "Not known yet whether its text leaves your home.",
     "runsOn": "Runs on",
     "state": "State",
-    "checkShort": "Check"
+    "checkShort": "Check",
+    "changedMeanwhile": "Not saved: someone changed these settings meanwhile. You now see them as they are: check, and save again.",
+    "homeDataToo": "Home data goes online too, with each person’s yes. Take it back under \"Online models\"."
   }
 }

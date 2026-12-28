@@ -526,12 +526,13 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 ### `AiAssistPolicyViewSchema`
 
 - `policy`: `AiAssistPolicySchema`
+- `revision`: `string`
 - `verdict`: `AiAssistVerdictSchema`
 
 ### `AiAssistPolicyWriteResultSchema`
 
 - `{ status: "saved" }`
-- `{ status: "refused"; reason: "destination-changed" \| "online-not-shown" \| "ability-off" \| "profile-missing" \| "quota-not-declared"; models: string[] }`
+- `{ status: "refused"; reason: "destination-changed" \| "online-not-shown" \| "ability-off" \| "profile-missing" \| "quota-not-declared" \| "policy-changed"; models: string[] }`
 
 ### `AiAssistProfileVerdictSchema`
 

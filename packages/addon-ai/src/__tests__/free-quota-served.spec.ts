@@ -65,13 +65,17 @@ describe('an account for its free quota only', () => {
     const out = { ...write, automatic: { chat: [] } }
     expect(await c.w.provider.setPolicy(out)).toEqual({ status: 'saved' })
     await declare({ freeOnly: true, windows: [] })
-    expect(await c.w.provider.setPolicy(write)).toEqual({
+    const again = async () => ({
+      ...write,
+      revision: (await c.w.provider.getPolicy({})).revision,
+    })
+    expect(await c.w.provider.setPolicy(await again())).toEqual({
       status: 'refused',
       reason: 'quota-not-declared',
       models: [P],
     })
     await declare({ freeOnly: true, windows: DAILY })
-    expect(await c.w.provider.setPolicy(write)).toEqual({ status: 'saved' })
+    expect(await c.w.provider.setPolicy(await again())).toEqual({ status: 'saved' })
   })
 
   it('a limit for another model is none for this one', async () => {

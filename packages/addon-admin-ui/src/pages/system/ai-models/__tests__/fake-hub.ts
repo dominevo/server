@@ -65,6 +65,9 @@ function answerOf(write: AiAssistPolicyWrite): AiAssistPolicyWriteResult {
     reason: Extract<AiAssistPolicyWriteResult, { status: 'refused' }>['reason'],
     model: string,
   ): AiAssistPolicyWriteResult => ({ status: 'refused', reason, models: [model] })
+  if (write.revision !== hub.policy.revision) {
+    return { status: 'refused', reason: 'policy-changed', models: [] }
+  }
   for (const model of write.automatic['chat'] ?? []) {
     const record = hub.records.find(({ id }) => model === `ai:${id}`)
     const judged = verdict.profiles.find((one) => one.model === model)

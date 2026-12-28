@@ -283,7 +283,12 @@ export function AiProviderTerms({ draft, onDraft, stored }: AiProviderTermsProps
           hint={
             draft.freeOnly && draft.windows.length === 0
               ? t('ai.freeOnlyNoLimit', 'Add a limit: without one the account is never used')
-              : t('ai.freeOnlyHint', 'It stops at the limits below, so it never becomes paid')
+              : draft.freeOnly
+                ? t('ai.freeOnlyHint', 'It stops at the limits below, so it never becomes paid')
+                : t(
+                    'ai.freeOnlyOff',
+                    'Off, its models can cost money, also the ones already in Automatic',
+                  )
           }
           checked={draft.freeOnly}
           onChange={(freeOnly) => onDraft({ ...draft, freeOnly })}

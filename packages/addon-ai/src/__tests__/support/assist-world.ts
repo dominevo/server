@@ -64,7 +64,7 @@ export const HOME_WORDS = ['home-questions', 'home-changes']
 
 /** What an administrator's page sends: the policy as read, with every online destination it drew. */
 export function writeOf(
-  { policy, verdict }: AiAssistPolicyView,
+  { policy, revision, verdict }: AiAssistPolicyView,
   over: Partial<AiAssistPolicyWrite> = {},
 ): AiAssistPolicyWrite {
   const onlineDestinations = Object.fromEntries(
@@ -72,7 +72,7 @@ export function writeOf(
       reach === 'hub-cloud' && destination !== null ? [[model, destination]] : [],
     ),
   )
-  return { ...policy, onlineDestinations, ...over }
+  return { ...policy, revision, onlineDestinations, ...over }
 }
 
 /** One profile's row of the verdict. */

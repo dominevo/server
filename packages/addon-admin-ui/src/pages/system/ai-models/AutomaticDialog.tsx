@@ -3,7 +3,7 @@
  * to: Save is the administrator's yes to those addresses, and the hub refuses it if one moved.
  */
 import { AI_ASSIST_MAX_DESTINATIONS } from '@dominevo/types'
-import type { AiModelRef } from '@dominevo/types'
+import type { AiAssistPolicyView, AiModelRef } from '@dominevo/types'
 import {
   Button,
   IconButton,
@@ -15,7 +15,7 @@ import { ListOrdered, X } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { obstacleOf, onlineAddressOf, standingOf } from './model-facts'
+import { chatListOf, obstacleOf, onlineAddressOf, standingOf } from './model-facts'
 import type { AiModel } from './model-facts'
 import { Cost, obstacleLine, restingLine, ROW, ROWS, TAP, TAP_SQUARE, Where } from './model-parts'
 import type { Translate } from './model-parts'
@@ -24,8 +24,8 @@ import type { AiPolicy } from './use-ai-policy'
 
 export interface AutomaticDialogProps {
   readonly models: readonly AiModel[]
-  /** The list as the hub has it, in order. */
-  readonly chat: readonly AiModelRef[]
+  /** The policy as it was when the dialog was opened: the order is edited on that one. */
+  readonly opened: AiAssistPolicyView
   readonly policy: AiPolicy
   readonly onClose: () => void
 }
@@ -59,6 +59,14 @@ function About({ model }: { readonly model: AiModel }): ReactElement {
           {t('aiModels.sendsTo', 'Sends the text online, through {{address}}', { address })}
         </span>
       )}
+      {model.online === true && standingOf(model, 'home-questions') === 'on' && (
+        <span className="block text-xs text-foreground-muted">
+          {t(
+            'aiModels.homeDataToo',
+            'Home data goes online too, with each person’s yes. Take it back under "Online models".',
+          )}
+        </span>
+      )}
       {why !== null && <span className="block text-xs text-warning">{why}</span>}
     </span>
   )
@@ -66,15 +74,16 @@ function About({ model }: { readonly model: AiModel }): ReactElement {
 
 export function AutomaticDialog({
   models,
-  chat,
+  opened,
   policy,
   onClose,
 }: AutomaticDialogProps): ReactElement {
   const { t } = useTranslation()
   // One that is gone has no row: it leaves the list with the next save.
-  const [ids, setIds] = useState<readonly AiModelRef[]>(() =>
-    chat.filter((ref) => models.some((model) => model.ref === ref)),
-  )
+  const listOf = (view: AiAssistPolicyView): readonly AiModelRef[] =>
+    chatListOf(view).filter((ref) => models.some((model) => model.ref === ref))
+  const [ids, setIds] = useState<readonly AiModelRef[]>(() => listOf(opened))
+  const [revision, setRevision] = useState(opened.revision)
   const [problem, setProblem] = useState<string | null>(null)
   const list = useReorderList<AiModelRef>({ ids, onReorder: setIds, disabled: policy.saving })
   const listed = ids.flatMap((ref) => models.filter((model) => model.ref === ref))
@@ -86,8 +95,13 @@ export function AutomaticDialog({
   const save = async (): Promise<void> => {
     // Exactly the addresses drawn below, by the same rule.
     const shown = listed.filter((model) => onlineAddressOf(model) !== null).map(({ ref }) => ref)
-    const outcome = await policy.save({ chat: ids, shown })
+    const outcome = await policy.save({ chat: ids, shown, revision })
     const line = policySaveLine(outcome, models, t)
+    if (outcome.status === 'changed' && outcome.view !== null) {
+      // Started over from what stands: a model somebody took out must not come back with this order.
+      setIds(listOf(outcome.view))
+      setRevision(outcome.view.revision)
+    }
     if (line === null) onClose()
     else setProblem(line)
   }

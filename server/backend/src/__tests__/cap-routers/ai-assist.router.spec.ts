@@ -76,6 +76,7 @@ const ADMIN_PATHS: readonly (readonly [string, unknown])[] = [
       maxInputChars: 6000,
       maxOutputChars: 4000,
       maxBatch: 20,
+      revision: 'r1',
       onlineDestinations: {},
     },
   ],

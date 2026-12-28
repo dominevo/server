@@ -14,7 +14,12 @@ import type {
 import type { PeopleUsageReader } from '../usage/usage-port.js'
 import { chatOfferOf } from './chat-offer.js'
 import { type ChoicesStore, choicesFor, isChoiceAbility, NO_CHOICES } from './choices-store.js'
-import { type BoundPolicy, bindOnlineConsents, fingerprintSaltOf } from './cloud-consent.js'
+import {
+  type BoundPolicy,
+  bindOnlineConsents,
+  fingerprintSaltOf,
+  revisionOf,
+} from './cloud-consent.js'
 import { isPersonHere, mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
 import { chatModelsOf, resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
@@ -105,6 +110,12 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
       const refusals: Extract<BoundPolicy, { ok: false }>[] = []
       // One turn of the store: the profiles are read and the row written with nothing in between.
       await deps.policy.update(async (current) => {
+        // The save replaces everything: made on an older read, it would give back what somebody
+        // took away since.
+        if (revisionOf(current) !== sent.revision) {
+          refusals.push({ ok: false, reason: 'policy-changed', models: [] })
+          return null
+        }
         const bound = await bindOnlineConsents(
           policyFrom(sent),
           sent.onlineDestinations,

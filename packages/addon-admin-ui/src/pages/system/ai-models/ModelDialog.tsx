@@ -130,7 +130,10 @@ export function ModelDialog({
     const wrong: string[] = []
     // The home first: a permission taken away is gone whatever becomes of the rest.
     if (changed.some(isHomeAbility)) {
-      const words: readonly HomeAbility[] = HOME_ABILITIES.filter((one) => isOn(model, draft, one))
+      const words: readonly HomeAbility[] = HOME_ABILITIES.filter(
+        // The questions may have been taken back meanwhile, and the changes go with them.
+        (one) => isOn(model, draft, one) && isOn(model, draft, 'home-questions'),
+      )
       const line = policySaveLine(await policy.save({ home: { [model.ref]: words } }), models, t)
       if (line !== null) wrong.push(line)
     } else if (model.features === null && HOME_ABILITIES.some((one) => one in draft)) {

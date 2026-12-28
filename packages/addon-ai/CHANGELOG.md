@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pictures that were off before need a passed test before they can be switched on for a model known to read text only
 - The chat of a model that neither its server nor the hub's list knows stays off until its test passes
 - The home permissions and the daily limit can be changed whatever the state of the models in Automatic, and a change of theirs never allows an online model
+- A save of the AI settings made on an older page is refused, so a permission another administrator took away meanwhile never comes back
 
 ## [0.1.16] - 2026-12-28
 

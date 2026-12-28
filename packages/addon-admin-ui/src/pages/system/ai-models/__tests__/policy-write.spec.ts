@@ -10,9 +10,15 @@ describe('what a save of the policy writes', () => {
     })
     expect(policyWrite(view, { dailyTokensPerPerson: 50_000 })).toEqual({
       ...view.policy,
+      revision: 'r1',
       dailyTokensPerPerson: 50_000,
       onlineDestinations: {},
     })
+  })
+
+  it('names the read a list was edited on, not a later one', () => {
+    const write = policyWrite({ ...viewOf([]), revision: 'r2' }, { chat: [], revision: 'r1' })
+    expect(write.revision).toBe('r1')
   })
 
   it('keeps the words it does not know when it changes the home permissions', () => {

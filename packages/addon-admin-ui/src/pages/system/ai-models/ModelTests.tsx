@@ -19,7 +19,6 @@ import {
   SectionCard,
   Select,
   Skeleton,
-  useConfirm,
   useIsPhone,
   useSystem,
 } from '@dominevo/ui-library'
@@ -34,6 +33,7 @@ import type { AiModel, ModelAbility } from './model-facts'
 import { abilityLabel, TAP } from './model-parts'
 import type { Translate } from './model-parts'
 import { startOf, TEST_MODEL_PARAM } from './test-start'
+import { useOnlineQuestion } from './use-online-question'
 import { useAbilityTests } from './use-ability-tests'
 import type { NoOutcome } from './use-ability-tests'
 import { useAiModels, useRefreshModels } from './use-ai-models'
@@ -135,7 +135,7 @@ export function ModelTests(): ReactElement {
 function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactElement {
   const { t } = useTranslation()
   const phone = useIsPhone()
-  const confirm = useConfirm()
+  const question = useOnlineQuestion()
   const system = useSystem()
   const refresh = useRefreshModels()
   const navigate = useNavigate()
@@ -149,17 +149,7 @@ function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactEl
   const { run, active } = tests
 
   const name = model?.name ?? ''
-  const askOnline = (): Promise<boolean> =>
-    confirm({
-      title: t('aiModels.onlineTestTitle', 'Test an online model?'),
-      message: t(
-        'aiModels.onlineTestMessage',
-        'The tests use sample text and photos only, never home data. They go to {{where}} and count on its account.',
-        { where: model === undefined || model.where === '' ? name : model.where },
-      ),
-      confirmLabel: t('aiModels.runTest', 'Test'),
-      cancelLabel: t('common.cancel', 'Cancel'),
-    })
+  const askOnline = (): Promise<boolean> => question(model)
   const testable = MODEL_ABILITIES.filter(
     (ability) => ability !== 'pictures' || model?.nodeSaysPictures !== true,
   )

@@ -23,7 +23,7 @@
  * The address SHOWN and stored is without credentials, query or fragment, and neither the dialed
  * URL, the shown address nor the fingerprint is written to a log.
  */
-import { createHmac, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import {
   AI_CHOICE_ABILITIES,
   type AiAssistDestination,
@@ -164,6 +164,13 @@ export function onlineAllowedFor(
 /** The policy as an administrator saved it, without what the hub keeps beside it. */
 export function policyOf(stored: StoredAssistPolicy): AiAssistPolicy {
   return AiAssistPolicySchema.parse(stored)
+}
+
+/** Names what is stored now, permissions included: another save, or a withdrawal, changes it. */
+export function revisionOf(stored: StoredAssistPolicy): string {
+  return createHash('sha256')
+    .update(JSON.stringify([policyOf(stored), stored.onlineConsents]))
+    .digest('hex')
 }
 
 /** Whether a profile's account is for its free quota only without one declared. Throws when unread. */

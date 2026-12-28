@@ -879,7 +879,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       const users = await deps.store.profileIdsOf(id)
       if (users.length > 0) {
         throw new Error(
-          `provider "${id}" is still used by ${String(users.length)} profile(s): ${users.join(', ')}`,
+          `provider "${id}" is still used by ${String(users.length)} model(s): ${users.join(', ')}`,
         )
       }
       await deps.store.providers.delete(id)

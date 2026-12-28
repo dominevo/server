@@ -26,7 +26,7 @@ export type PolicyRead =
 
 type PolicyRefusal = Extract<AiAssistPolicyWriteResult, { status: 'refused' }>['reason']
 
-/** `refused` and `failed` wrote nothing, as far as is known. */
+/** Everything but `saved` wrote nothing, as far as is known. */
 export type PolicySave =
   | { readonly status: 'saved' }
   | {
@@ -34,6 +34,8 @@ export type PolicySave =
       readonly reason: PolicyRefusal
       readonly models: readonly AiModelRef[]
     }
+  /** Somebody saved meanwhile. `view` is what stands now; `null` = it could not be read again. */
+  | { readonly status: 'changed'; readonly view: AiAssistPolicyView | null }
   | { readonly status: 'failed' }
 
 export interface AiPolicy {
@@ -112,8 +114,10 @@ export function useAiPolicy(
       }
       try {
         const result = await mutateAsync(policyWrite(view, patch))
-        await refetch()
-        return result
+        const now = await refetch()
+        return result.status === 'refused' && result.reason === 'policy-changed'
+          ? { status: 'changed', view: now.status === 'success' ? now.data.view : null }
+          : result
       } catch {
         return { status: 'failed' }
       }

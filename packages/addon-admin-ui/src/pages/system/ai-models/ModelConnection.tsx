@@ -16,6 +16,7 @@ import type { TestVerdict } from '../../../components/integrations/connection-te
 import type { AiModel } from './model-facts'
 import { ROW, ROWS, TAP } from './model-parts'
 import type { Translate } from './model-parts'
+import { useOnlineQuestion } from './use-online-question'
 
 /** The machine that runs it, when one of the cluster does; `null` = a server, or not read. */
 function nodeIdOf({ provider }: AiModel): string | null {
@@ -60,6 +61,7 @@ export function ModelConnection({ model }: { readonly model: AiModel }): ReactEl
   const { t } = useTranslation()
   const system = useSystem()
   const { nodes } = useClusterNodes()
+  const question = useOnlineQuestion()
   const [checking, setChecking] = useState(false)
   const [verdict, setVerdict] = useState<TestVerdict | null>(null)
   const nodeId = nodeIdOf(model)
@@ -69,6 +71,8 @@ export function ModelConnection({ model }: { readonly model: AiModel }): ReactEl
       : (nodes.find(({ id }) => id === nodeId)?.name ?? nodeId)
 
   const check = async (): Promise<void> => {
+    // It is a real question to the model: asked first unless the hub said that it runs at home.
+    if (model.online !== false && !(await question(model))) return
     setChecking(true)
     setVerdict(null)
     try {

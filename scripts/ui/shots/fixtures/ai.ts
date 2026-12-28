@@ -193,6 +193,7 @@ export const POLICY_VIEW = {
     maxOutputChars: 4000,
     maxBatch: 20,
   },
+  revision: 'fixture-r1',
   verdict: {
     profiles: [
       verdictOf('p-oak', true, 'http://192.0.2.10:8080/v1', false),

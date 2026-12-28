@@ -2536,7 +2536,8 @@
     "termsTitle": "Account online",
     "useUnread": "L'uso non si può leggere",
     "usesData": "Usa quello che riceve",
-    "usesDataHint": "Per esempio per migliorare i suoi modelli. Le persone lo vedono, e quando cambia viene chiesto di nuovo."
+    "usesDataHint": "Per esempio per migliorare i suoi modelli. Le persone lo vedono, e quando cambia viene chiesto di nuovo.",
+    "freeOnlyOff": "Se è spento, i suoi modelli possono costare, anche quelli già in Automatico"
   },
   "logging": {
     "levels": {
@@ -17284,6 +17285,8 @@
     "reachUnknown": "Non si sa ancora se il suo testo esce di casa.",
     "runsOn": "Gira su",
     "state": "Stato",
-    "checkShort": "Controlla"
+    "checkShort": "Controlla",
+    "changedMeanwhile": "Non salvato: nel frattempo qualcuno ha cambiato queste impostazioni. Ora le vedi come sono: controlla e salva di nuovo.",
+    "homeDataToo": "Anche i dati di casa vanno online, con il sì di ogni persona. Puoi toglierlo in \"Modelli online\"."
   }
 }

@@ -247,6 +247,13 @@ describe('AiProviderDialog', () => {
       expect(await saved()).toHaveProperty('quota', null)
     })
 
+    it('says that its models can cost money once the free quota is no longer the limit', () => {
+      renderDialog(FREE)
+      expect(screen.queryByText(/can cost money/)).toBeNull()
+      fireEvent.click(screen.getByRole('switch', { name: 'Free quota only' }))
+      expect(screen.getByText(/also the ones already in Automatic/)).toBeTruthy()
+    })
+
     it('does not save a limit that is not a number', () => {
       renderDialog(FREE)
       fireEvent.change(screen.getByLabelText('At most'), { target: { value: 'many' } })
