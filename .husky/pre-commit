@@ -38,6 +38,8 @@ if git diff --cached --name-only | grep -qE '^packages/types/src/capabilities/.*
   # D921: every method's viewer role is pinned in `scripts/method-role-baseline.json`.
   npx tsx scripts/check-method-roles.ts || exit 1
   npx tsx scripts/check-export-coverage.ts || exit 1
+  # What the Chat reads of a device, may propose, leaves out on purpose or lacks: decided per cap.
+  npx tsx scripts/check-chat-coverage.ts || exit 1
   # D850: every runtimeState cap declares `history` (a block or 'none'), fields numeric/boolean.
   npx tsx scripts/check-cap-history-declared.ts || exit 1
   npx tsx scripts/check-customize-declaration.ts || exit 1

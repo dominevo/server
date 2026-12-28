@@ -82,6 +82,8 @@ const READS = {
   'humidity-sensor': HumiditySensorStatusSchema.pick({ humidity: true }),
 } as const
 type StateCap = keyof typeof READS
+/** For the list of what the Chat covers (`scripts/lib/chat-coverage.ts`). */
+export const STATE_CAPS: readonly string[] = Object.keys(READS)
 
 /** What a thing of each kind says its state with: nothing else is asked of it. */
 const CAPS_OF_KIND: Readonly<Partial<Record<HomeKind, readonly StateCap[]>>> = {

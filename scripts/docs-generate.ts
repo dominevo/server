@@ -16,6 +16,7 @@
  *   docs/reference/addons.md        every addon manifest entry
  *   docs/reference/capabilities.md  every `*.cap.ts` + who provides it
  *   docs/reference/guards.md        every `scripts/check-*` guard + is CI running it
+ *   docs/reference/assistant.md     what the Chat covers of a home, from its reviewed list
  *   docs/reference/subsystems.md    the curated chapters × what claims them
  *   docs/reference/coverage.md      the same join, pivoted by unit of code
  *   docs/decisions/index.md         the ADR log, from each ADR's own frontmatter
@@ -37,6 +38,8 @@ import {
   HISTORY_NONE_CAPS,
 } from '../packages/types/src/generated/history-catalog.js'
 import { renderI18nReference } from './i18n/lib/reference-page.js'
+import { DEVICE_COVERAGE, HOME_COVERAGE } from './lib/chat-coverage.js'
+import { renderCoverageOfChat } from './lib/chat-coverage-page.js'
 import { type CapInfo, parseAllCaps } from './lib/parse-cap.js'
 import {
   buildDurableCatalogue,
@@ -892,6 +895,13 @@ function build(): GeneratedFile[] {
     files.push({
       file: path.join(OUT_DIR, 'storage.md'),
       content: renderStorage(buildStorageMap(ROOT, SETTINGS_BACKEND), buildDurableCatalogue(ROOT)),
+    })
+  }
+  // What the Chat covers of a home, from the reviewed list `scripts/lib/chat-coverage.ts`.
+  if (wanted('assistant.md')) {
+    files.push({
+      file: path.join(OUT_DIR, 'assistant.md'),
+      content: `${BANNER}\n${renderCoverageOfChat(DEVICE_COVERAGE, HOME_COVERAGE)}`,
     })
   }
   // The translation state: languages, catalogs and their coverage, pinned counts.

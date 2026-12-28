@@ -328,6 +328,7 @@ jobs:
             scripts/check-no-integration-settings.ts \
             scripts/check-hub-settings-ready-before-forks.ts \
             scripts/check-export-coverage.ts \
+            scripts/check-chat-coverage.ts \
             scripts/check-no-credential-urls-in-fixtures.ts \
             scripts/check-admin-link-builder-is-the-only-url-source.ts \
             scripts/check-integration-hub-links.ts \

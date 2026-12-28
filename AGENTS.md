@@ -22,6 +22,7 @@ here, it will rot:
 | What will the repo refuse to let me commit? | `docs/reference/guards.md` |
 | Which SQLite tables exist, and who owns each? | `docs/reference/storage.md` |
 | Which languages and catalogs exist, and what is still English-only? | `docs/reference/i18n.md` |
+| What does the Chat read of a home, propose, leave out, or lack? | `docs/reference/assistant.md` |
 | Why is it like this? | `docs/decisions/index.md` |
 | Everything else | `docs/README.md` |
 

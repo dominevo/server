@@ -4,12 +4,12 @@
 
 # Guards
 
-301 repository guards: 296 in `scripts/`,
+302 repository guards: 297 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (285)
+## Enforced by CI checks (286)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -54,6 +54,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-catalogs.ts` | The hub-side translation catalogs are whole (D863, D1111). |
 | `scripts/check-cgroup-path-single-owner.ts` | A cgroup path is RESOLVED, never written down. |
 | `scripts/check-changelog-unreleased.ts` | A published package whose own files changed since THAT PACKAGE was last published must have at least one entry under `## [Unreleased]` in its CHANGELOG.md. |
+| `scripts/check-chat-coverage.ts` | Every capability a device can have is decided about for the Chat: it reads it, may propose a change, leaves it out on purpose with a reason, or it is not there yet (`scripts/lib/chat-coverage.ts`). The list is checked against the functio… |
 | `scripts/check-ci-baselines.ts` | Pinned-debt guard — lets CI enforce a check the repository does not yet pass. |
 | `scripts/check-claimed-get-status.ts` | GUARD: every entry that resolves a cap call by name asks the claim authority first (D663, ruling S3). |
 | `scripts/check-clip-crop-single-owner.ts` | Crop-derivation guard — the rectangle fed to an enrichment step is derived in exactly ONE place, and only the runner cuts it. |
