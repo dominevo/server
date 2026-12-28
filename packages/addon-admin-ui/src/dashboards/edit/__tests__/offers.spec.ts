@@ -18,8 +18,6 @@ it('offers every core widget, and to who is not an admin only what the hub gives
   )
   const forAll = offersFor(false).map(({ id }) => id)
   expect(ids.filter((id) => !forAll.includes(id))).toEqual([
-    'sensor-chart',
-    'large-reading',
     // Offered to nobody: it is added as a device.
     'scene-button',
     'device-card',

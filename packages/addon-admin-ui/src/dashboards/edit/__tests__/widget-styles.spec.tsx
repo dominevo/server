@@ -3,12 +3,13 @@ import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { alarmHome, dimmerOn } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
+import { forbidden } from '../../__fixtures__/person-client'
 import {
   camera,
   lockLocked,
@@ -26,10 +27,13 @@ import { AddDeviceDialog } from '../AddDeviceDialog'
 import { previewGeometry } from '../StylePreview'
 import { type WidgetChange, WidgetSettings } from '../WidgetSettings'
 
-const hub = vi.hoisted((): { modes: number | null; run: ReturnType<typeof vi.fn> } => ({
-  modes: 4,
-  run: vi.fn(),
-}))
+const hub = vi.hoisted(
+  (): {
+    modes: number | null
+    run: ReturnType<typeof vi.fn>
+    listSeries: ReturnType<typeof vi.fn>
+  } => ({ modes: 4, run: vi.fn(), listSeries: vi.fn() }),
+)
 const scaleOfTile: ScaleOfTile = (one, tile, style) =>
   scaleOf(tile ? widgetSubjectOf(one, tile) : (ownSubjectOf(one) ?? 'other'), style, hub.modes)
 
@@ -52,7 +56,7 @@ vi.mock('../../data/use-device-status', () => ({
 }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  useTrpcClient: () => ({}),
+  useTrpcClient: () => ({ deviceHistory: { listSeries: { query: hub.listSeries } } }),
   DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) =>
     [1, 2].map((deviceId) => (
       <button key={deviceId} type="button" onClick={() => props.onChange({ deviceId })}>
@@ -64,6 +68,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
 beforeEach(() => {
   hub.modes = 4
   hub.run.mockReset()
+  hub.listSeries.mockReset().mockResolvedValue([])
 })
 afterEach(cleanup)
 
@@ -94,22 +99,23 @@ function Tiles({ reads, children }: { readonly reads: Reads; readonly children: 
 }
 
 const NEW = widget('tile0001', 'device-tile', [1])
+const BATHROOM = reading(1, 'temperature', 'Bathroom', '21.4°')
 const preview = (): HTMLElement => screen.getByRole('region', { name: /^Preview/ })
 const styles = (): (string | null)[] =>
   screen.queryAllByRole('radio').map(({ textContent }) => textContent)
 const pick = (name: string): boolean => fireEvent.click(screen.getByRole('radio', { name }))
 const add = (): HTMLElement => screen.getByRole('button', { name: 'Add' })
 
-function adding(reads: Reads, columns = 4, readsHistory = false) {
+function adding(reads: Reads, columns = 4) {
   const onDone = vi.fn<(one: DashboardWidget, size: GridSize) => void>()
   function Adding(): ReactNode {
     const [one, setOne] = useState(NEW)
     return (
       <AddDeviceDialog
+        callerId="bob"
         widget={one}
         columns={columns}
         cellPx={83}
-        readsHistory={readsHistory}
         onDevice={(id) => setOne({ ...one, devices: [id] })}
         onDone={onDone}
         onClose={() => undefined}
@@ -194,8 +200,9 @@ describe('adding a device', () => {
     expect(add()).toBeEnabled()
   })
 
-  it('starts a reading from its chart where the person may read the history', () => {
-    const { onDone } = adding({ 1: ok(reading(1, 'temperature', 'Bathroom', '21.4°')) }, 4, true)
+  it('starts a reading from its chart, for who is not an administrator too', async () => {
+    const { onDone } = adding({ 1: ok(BATHROOM) })
+    await waitFor(() => expect(hub.listSeries).toHaveBeenCalledWith({ deviceId: 1 }))
     expect(styles()).toEqual(['Simple', 'Chart'])
     expect(screen.getByRole('dialog').textContent).toContain('The value and how it has changed.')
     expect(preview().textContent).toContain('21.4°')
@@ -228,10 +235,32 @@ describe('adding a device', () => {
     expect(onDone.mock.lastCall?.[1]).toEqual({ w: 4, h: 3 })
   })
 
-  it('asks nothing where there is one style', () => {
-    adding({ 1: ok(reading(1, 'temperature', 'Bathroom', '21.4°')) })
-    expect(styles()).toEqual([])
+  it('offers no chart of a device whose history the hub refuses', async () => {
+    hub.listSeries.mockRejectedValue(forbidden())
+    adding({ 1: ok(BATHROOM) })
+    await waitFor(() => expect(styles()).toEqual([]))
+    expect(preview()).toHaveAccessibleName('Preview, 2 by 1 cells')
+  })
+
+  it('takes neither a history not answered yet nor one that failed for a refusal', async () => {
+    hub.listSeries.mockReturnValue(new Promise(() => undefined))
+    adding({ 1: ok(BATHROOM) })
+    expect(styles()).toEqual(['Simple', 'Chart'])
     cleanup()
+    hub.listSeries.mockReset().mockRejectedValue(new Error('no answer'))
+    adding({ 1: ok(BATHROOM) })
+    await waitFor(() => expect(hub.listSeries).toHaveBeenCalled())
+    await act(async () => undefined)
+    expect(styles()).toEqual(['Simple', 'Chart'])
+  })
+
+  it('reads no history of what has no chart of it', async () => {
+    adding({ 1: ok(dimmerOn(1)) })
+    await act(async () => undefined)
+    expect(hub.listSeries).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing where there is one style', () => {
     adding({ 1: ok(scene(1)) })
     expect(styles()).toEqual([])
     expect(preview()).toHaveAccessibleName('Preview, 2 by 1 cells')
@@ -253,12 +282,7 @@ describe('adding a device', () => {
 })
 
 describe('the settings', () => {
-  function open(
-    one: DashboardWidget,
-    size: GridSize,
-    tile: DeviceTile = dimmerOn(1),
-    isAdmin = false,
-  ) {
+  function open(one: DashboardWidget, size: GridSize, tile: DeviceTile = dimmerOn(1)) {
     const onDone = vi.fn<(change: WidgetChange) => void>()
     render(
       <Tiles reads={{ 1: ok(tile) }}>
@@ -269,7 +293,7 @@ describe('the settings', () => {
           pages={[]}
           size={size}
           columns={12}
-          editing={{ callerId: 'a', dashboardId: 'd', isAdmin, breakpoint: 'desktop' }}
+          editing={{ callerId: 'a', dashboardId: 'd', isAdmin: false, breakpoint: 'desktop' }}
           styling={{ scaleOf: scaleOfTile, cellPx: 83, onDevice: () => undefined }}
           onDone={onDone}
           onClose={() => undefined}
@@ -329,15 +353,16 @@ describe('the settings', () => {
     expect(change?.sizes).toBeUndefined()
   })
 
-  it('offer the chart to who may read it, and keep it for who may not', () => {
-    const BATHROOM = reading(1, 'temperature', 'Bathroom', '21.4°')
+  it('offer the chart to who may read it, and keep it for who may not', async () => {
     const chart = { ...NEW, look: { style: 'chart' } }
     open({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 }, BATHROOM)
-    // One style is nothing to choose.
-    expect(styles()).toEqual([])
-    cleanup()
-    open({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 }, BATHROOM, true)
+    await waitFor(() => expect(hub.listSeries).toHaveBeenCalledWith({ deviceId: 1 }))
     expect(styles()).toEqual(['Simple', 'Chart'])
+    cleanup()
+    hub.listSeries.mockRejectedValue(forbidden())
+    open({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 }, BATHROOM)
+    // One style is nothing to choose.
+    await waitFor(() => expect(styles()).toEqual([]))
     cleanup()
     const { done } = open(chart, { w: 6, h: 3 }, BATHROOM)
     expect(screen.getByRole('radio', { name: 'Chart' })).toBeChecked()

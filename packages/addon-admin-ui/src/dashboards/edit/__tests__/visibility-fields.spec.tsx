@@ -20,6 +20,7 @@ vi.mock('../../../pages/build/automation/TimeIsFields', () => ({ TimeIsFields: (
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useLiveEvent: () => undefined,
+  useTrpcClient: () => ({}),
   useMissingDeviceIds: () => [],
   DeviceValuePicker: () => null,
 }))

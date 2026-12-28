@@ -687,7 +687,7 @@ describe('adding', () => {
     expect(screen.getByRole('group', { name: 'Note' })).toBeTruthy()
   })
 
-  it('a chart is offered to an admin only: the hub gives the history to nobody else', async () => {
+  it('a chart is offered to everybody: the hub gives the history to who may view the device', async () => {
     await openEditor()
     expect(screen.getByRole('button', { name: /^Chart/ })).toBeTruthy()
     cleanup()
@@ -697,7 +697,10 @@ describe('adding', () => {
     hub.user = { id: 'bob', username: 'bob', isAdmin: false }
     openAt('/dashboard/dash1?edit', port.as('bob'))
     await screen.findByRole('button', { name: /^Camera/ })
-    expect(screen.queryByRole('button', { name: /^Chart/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Chart/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Large reading/ })).toBeTruthy()
+    // What the hub does give to administrators only stays with them.
+    expect(screen.queryByRole('button', { name: /^Computed value/ })).toBeNull()
   })
 })
 

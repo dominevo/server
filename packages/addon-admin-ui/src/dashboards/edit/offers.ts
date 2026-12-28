@@ -73,7 +73,6 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     id: 'sensor-chart',
     icon: ChartLine,
     deviceTypes: [DeviceType.Sensor],
-    adminOnly: true,
   },
   // The chart at the size where it is a large reading.
   {
@@ -82,7 +81,6 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     widgetId: 'sensor-chart',
     icon: Thermometer,
     deviceTypes: [DeviceType.Sensor],
-    adminOnly: true,
   },
   { source: 'core', id: 'battery', icon: BatteryMedium, requires: { caps: ['battery'] } },
   { source: 'core', id: 'energy', icon: Zap, deviceTypes: [DeviceType.EnergySystem] },

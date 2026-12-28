@@ -137,13 +137,13 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const read = deviceId === undefined ? undefined : tiles?.tileOf(deviceId)
   const styling = canHaveStyle(widget) ? props.styling : undefined
   const drafted = useStyleDraft({
+    callerId: editing.callerId,
     widget,
     deviceId,
     tile: read?.status === 'ok' ? read.tile : null,
     size,
     columns,
     scaleOf: styling?.scaleOf ?? NO_SCALE,
-    readsHistory: isAdmin,
   })
   // What it is with the style as chosen so far; its settings are kept whole until "Done".
   const drawn = { ...widget, widgetId: drafted.widgetId }

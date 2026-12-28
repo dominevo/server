@@ -201,13 +201,14 @@ export interface StyleOffer {
 
 /** Their chart is the line of a day. The others are drawn from what is so now. */
 const OF_HISTORY: ReadonlySet<StyleSubject> = new Set(['climate', 'reading'])
+export const chartsHistory = (subject: StyleSubject): boolean => OF_HISTORY.has(subject)
 
 /** The styles one person can choose for a device: none that would only say it is not for them. */
 export const offeredStyles = (
   subject: StyleSubject,
   { readsHistory }: StyleOffer,
 ): readonly DrawnStyle[] =>
-  stylesOf(subject).filter((style) => style !== 'chart' || !OF_HISTORY.has(subject) || readsHistory)
+  stylesOf(subject).filter((style) => style !== 'chart' || !chartsHistory(subject) || readsHistory)
 
 const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'image', 'simple']
 

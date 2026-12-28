@@ -1,7 +1,7 @@
 /**
  * The history the hub keeps of one device, read the way it allows a person to: one device and one
- * series at a time. The reads of the library ask for several at once, and first whether the history
- * is installed: both are for administrators.
+ * series at a time. The hub answers whoever may view the device. The reads of the library ask for
+ * several at once, and first whether the history is installed: both are for administrators.
  */
 import type { DeviceHistoryQueryResult, DeviceHistorySeriesInfo } from '@dominevo/types'
 import { HISTORY_WINDOW_MS, type HistoryWindow, useTrpcClient } from '@dominevo/ui-library'

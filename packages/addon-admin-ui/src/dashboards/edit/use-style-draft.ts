@@ -2,15 +2,16 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { useState } from 'react'
+import { useHistoryOffer } from '../data/use-history-offer'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
 import {
   type DrawnStyle,
   drawnStyleOf,
   fittingStyle,
+  chartsHistory,
   offeredStyles,
   ownSubjectOf,
-  type StyleOffer,
   type StyleSubject,
   stylesOf,
 } from '../model/style-sizes'
@@ -18,7 +19,9 @@ import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import type { StyleChoice } from './StyleField'
 
-export interface StyleDraftOptions extends StyleOffer {
+export interface StyleDraftOptions {
+  /** Who is asking: what is read belongs to them. */
+  readonly callerId: string
   readonly widget: DashboardWidget
   /** Absent for a widget of no device. */
   readonly deviceId: number | undefined
@@ -49,7 +52,7 @@ export interface StyleDraft {
 }
 
 export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
-  const { widget, deviceId, tile, size, columns, scaleOf, readsHistory } = options
+  const { callerId, widget, deviceId, tile, size, columns, scaleOf } = options
   const stored = drawnStyleOf(widget)
   const [picked, setPicked] = useState<DrawnStyle | null>(stored)
   const subject = tile
@@ -61,6 +64,10 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
   const changed = picked !== stored || (picked !== null && deviceId !== widget.devices[0])
   const drawn = changed && subject && style !== null ? widgetInStyle(widget, tile, style) : null
   const sizes = drawn && style !== null ? scaleOf(drawn, tile, style)?.sizes : undefined
+  const readsHistory = useHistoryOffer(
+    callerId,
+    subject && chartsHistory(subject) ? deviceId : undefined,
+  )
   const offered = subject && offeredStyles(subject, { readsHistory })
   return {
     // The one it has stays among them, also for who would not be offered it.

@@ -2199,8 +2199,9 @@ A cell that is a button never acts on a long press, which opens the card whateve
 **The chart style** is for a thermostat, a sensor and a battery (`ChartForm.tsx`, `BatteryForms.tsx`). The first
 two draw the value and the line of its day with the hooks of `sensor-chart`; a thermostat the temperature it
 measures, never the one asked of it. From six by three the line is the library's `TimeSeriesChart`, with values
-and hours at its sides. The history is for administrators, so only they are offered that chart (`offeredStyles`);
-a placed one says so to everybody else, and keeps its style and sizes. A battery is a bar of what is left, read
+and hours at its sides. The hub gives the history of a device to whoever may view it, so that chart is offered on
+its answer to `listSeries` (`useHistoryOffer`): a refusal takes it out of the choice, an answer that has not come
+or that failed does not. A placed one the hub refuses says so, and keeps its style and sizes. A battery is a bar of what is left, read
 from `battery.getStatus`, and is offered to everybody. `battery` and `sensor-chart` can have a style too:
 `widgetSubjectOf` says which side of their device they are of.
 **The image style** is for a camera and a player. The picture of a camera is `CameraWidget`, drawn as without a
@@ -2260,8 +2261,9 @@ Without a chosen series the line is of the reading the tile shows: `readingOfTil
 history key from the role and the unit of the tile, and the range then includes the value of now unless the page
 is stale. Where that reading is not kept or cannot be told, the line is the one `pickPrimarySeriesKey` picks, the
 widget names it ("Chart: Battery") and gives no range. A device with a state and no reading says its state.
-The catalogue offers it a second time as `large-reading`, to administrators only like the chart: placing
+The catalogue offers it a second time as `large-reading`, to everybody like the chart: placing
 one opens the history of the device, which the hub allows to whoever may view it (`person-device-reach.ts`).
+A `device-tile` in the chart style counts as that too (`useOf` in `packages/types/src/schemas/dashboard.ts`).
 `battery`, `energy` and `weather` are widgets of their own. The first two read `getStatus` of `battery` and of
 `energy-system`, which the hub answers to whoever may see the device. The tone of a level is `batteryTone`
 (`@dominevo/types`), the one the hub puts on the badge of the card; the parts of a system come from
