@@ -2,7 +2,7 @@
 /** The app reopens on the room the person had open and on the CCU they picked (planning#1685). */
 import React from 'react'
 import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface FakePlace {
   readonly ready: boolean
@@ -209,9 +209,18 @@ const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
 let view: ReturnType<typeof render>
 let App: React.ComponentType
-const open = async (): Promise<void> => {
+let CurrentApp: React.ComponentType
+/** The app of a viewer without `useKitPlace`, which the app looks for once, when its bundle loads. */
+let OlderApp: React.ComponentType
+// Loaded here, once each: inside a test, a slow import that outlives its test meets the reset of the next one.
+beforeAll(async () => {
+  CurrentApp = (await import('../CcuPluginApp.js')).CcuPluginApp
   vi.resetModules()
-  App = (await import('../CcuPluginApp.js')).CcuPluginApp
+  host.older = true
+  OlderApp = (await import('../CcuPluginApp.js')).CcuPluginApp
+}, 120_000)
+const open = async (): Promise<void> => {
+  App = host.older ? OlderApp : CurrentApp
   await act(async () => {
     view = render(<App />)
     await settle()
@@ -352,8 +361,7 @@ describe('the room that was open', () => {
       const heating = later(HEATING)
       host.answers.set('listHeatingGroups', heating.read)
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      vi.resetModules()
-      App = (await import('../CcuPluginApp.js')).CcuPluginApp
+      App = CurrentApp
       view = render(<App />)
       // The CCU list answers first: the section, and its wait, begin after it.
       await act(() => vi.advanceTimersByTimeAsync(0))
@@ -442,8 +450,7 @@ describe('the CCU that was picked', () => {
   it('is waited for no longer than a second', async () => {
     host.readStored = () => new Promise(() => undefined)
     vi.useFakeTimers()
-    vi.resetModules()
-    App = (await import('../CcuPluginApp.js')).CcuPluginApp
+    App = CurrentApp
     view = render(<App />)
     await act(() => vi.advanceTimersByTimeAsync(900))
     expect(host.asked).toEqual([])
