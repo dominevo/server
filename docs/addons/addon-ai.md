@@ -215,8 +215,8 @@ no retry, under a request id the hub mints.
 - A row of before abilities (one profile, one online switch, `supportsVision` on the profile) is
   migrated by `abilities/migrate.ts`, the only place that reads the old fields
   (`old-policy-fields.spec.ts`).
-- `assist-choices` is one row per person: the models they chose. Nothing removes it when the person
-  is removed; it is then read by nobody.
+- `assist-choices` is one row per person: the models they chose. One that is
+  not offered now stays their choice and is marked (`notAvailable`); the hub substitutes nothing.
 - `provider-accounts.ts` holds what is true of a provider and its key: the mark and the quota
   (`quota/`, free of any model type). Every call goes through `accounts.metered(client)`, so a new
   path to a model uses the assembly's client, never one of its own.

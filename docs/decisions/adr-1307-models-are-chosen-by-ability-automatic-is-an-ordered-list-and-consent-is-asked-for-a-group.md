@@ -35,7 +35,8 @@ service the person was never shown.
 `chat` and `pictures`, each `declared` (somebody said so), `table` (the
 built-in list), `server` (the provider's own answer) or `tested`, with the last
 test. A declaration alone switches nothing on for a model no table knows: a passed test
-does. A failed test switches the ability off. A test asks a fixed question about
+does. A wrong answer switches the ability off; a test that got no answer (unreachable,
+too slow, refused, cut short) says nothing and leaves it as it was. A test asks a fixed question about
 a fixture: nothing of the home is in it and no function is offered. A test of an
 online model runs only after the administrator confirmed that test.
 
@@ -54,7 +55,8 @@ sent (`usesYourData`, which the administrator declares on the provider account).
 One question shows the whole group and one yes covers it. A destination that
 joins the group, one whose address changes and one whose mark changes are not in
 what was accepted, so the person is asked again, with the new ones marked. The
-photo and the home are separate questions. The hub keeps only the yes about the
+photo and the home are separate questions. Taking back the yes about the home takes back all of
+it, also for a service that is switched off at that moment. The hub keeps only the yes about the
 home, per person; the others belong to the app and are sent with each request.
 
 **A quota belongs to the provider account**, that is a provider and its key, and
@@ -80,13 +82,27 @@ provider's free quota.
   answer always wins over the count, in both directions.
 - The mark is a statement of the administrator. The hub cannot verify it, so an
   account marked nowhere reads as "may use" when it is for the free quota only.
-- `generate` and `translate` accept a request with no `accepted` list for a
-  destination that is not marked, so apps built before the list keep working. A
-  marked one is always asked. The chat always asks.
+- `generate` and `translate` accept a request with no `accepted` list, so apps
+  built before the list keep working. That yes named nobody, so it covers one
+  online destination, the first of the list that knows the languages, and never
+  a marked one. When it rests the run goes on to a model at home or ends at the
+  limit, never to another online one. The answer names the model. The chat
+  always asks.
+- An answer about a picture that already read the home stays with its model. When
+  that one takes no more requests the run ends at the limit: another model needs
+  a yes of its own, which nobody asks for half way.
+- A model a person chose stays their choice when it is not offered any more, and is
+  marked. The hub puts no other in its place, because that is what they chose
+  against.
+- A server at home that only forwards a model has an account online: it takes the
+  mark and a quota as soon as a profile uses such a model.
+- The picture switch of before, when it was off for a model the table or its
+  server says can see, is migrated as off.
 
 ## Enforcement
 
-Specs, each seen failing without its gate: `automatic`, `chat-models`,
+Specs, each seen failing without its gate: `automatic`, `assist-one-online`,
+`chat-models`, `chat-photo-home`, `assist-choices`,
 `home-consents`, `chat-home`, `abilities-migration`, `ability-tests`,
 `provider-account`, `account-calls`, `free-quota-served`, `quota-book` and `quota-windows` in
 `packages/addon-ai/src/__tests__/`; `old-policy-fields` keeps the old fields out

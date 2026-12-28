@@ -127,7 +127,12 @@ when it does not answer. It never goes on:
 - after the first word reached the person, nor after a change of the home was
   proposed: a second model would write a second answer or a second card;
 - because a service online is down or refuses: that is told;
-- to a destination the person did not accept: it stops there and asks.
+- to a destination the person did not accept: it stops there and asks;
+- to a second destination online, when the request named none (below).
+
+An answer about a picture that already used the home stays with the model it
+began on, although its account rests since. When that model takes no more, the
+run ends `limit-reached`; another one is asked only with its own yes.
 
 Each model called has its own usage row. When every model that could answer
 waits for its account the run ends `limit-reached` with
@@ -137,7 +142,9 @@ said). A model at home that is merely busy wins over that: the answer is `busy`.
 A person may name a model of their offer in a chat, by an opaque id
 (`model-ids.ts`), and then nobody else answers. `getChoices` and `setChoice`
 keep their choice for them; the hub never applies it by itself, the app sends
-the model it means. When a chat carries pictures and the model cannot see
+the model it means. A chosen model that is not offered now is given back as it
+was chosen, with its ability in `notAvailable`: the app says so and the person
+chooses again. A run that names it is refused (`model-not-available`). When a chat carries pictures and the model cannot see
 them, the run goes to the pictures list.
 
 ### Abilities
@@ -147,11 +154,13 @@ A profile carries `chat` and `pictures`, each with its `origin`: `server` and
 is somebody's word, `tested` is a passed test. A declaration alone is never on:
 `declareAbility` refuses with `test-needed`. `llm.runAbilityTest` asks the model
 one fixed question, with a drawn digit for pictures, keeps an outcome and a
-code, and switches the ability on or off by it. Nothing of the home is sent, no
+code, and switches the ability on or off by it: off only for a wrong answer. Nothing of the home is sent, no
 function is offered and no redirect is followed. An online model is asked only
 with `confirmOnline`; its calls are on the usage page as `ability-test`. A
-missing secret, an account that takes no more requests and a model changed
-meanwhile are refusals and leave the ability as it was. What a model on the
+missing secret, a model changed meanwhile and every test without an answer to
+judge (an account that takes no more requests, a server that is unreachable or
+too slow, a question turned away, an answer cut short) are refusals and leave
+the ability as it was. What a model on the
 operating system's own runtime sees is its node's word, never a test.
 
 ### Where the administrator chooses it
@@ -235,12 +244,22 @@ what the yes is about:
 | `home` | `answerHomeConsent` | in memory, per person, until a restart |
 
 A model at home needs no yes, and a group of such models never asks. `generate`
-and `translate` without `accepted` accept any online destination under
-`hub-cloud` except one that is marked `usesYourData`; a chat without it accepts
-none.
+and `translate` without `accepted` accept ONE online destination under
+`hub-cloud`: the first of the list that knows the languages, and not when it is
+marked `usesYourData`. While its account rests the run goes to a model at home
+of the list, or ends `limit-reached`; it never goes on to another online one,
+nor follows the model there when its address changes under the run. Their answer
+names the `model` that gave it. A chat without `accepted` accepts none.
+
+`answerHomeConsent` with `ask-again` takes back every yes about the home of that
+person, whatever is offered at that moment and also when the offer cannot be
+read; it needs no destination. `allow` and `not-this-time` name theirs. A no also
+withdraws the yes for a destination that is not offered now.
 
 **The mark** is on the provider account, set by the administrator in
-`saveProvider`. It cannot be set for a provider at home. The hub does not verify
+`saveProvider`. It cannot be set for a provider at home, unless one of its
+profiles uses a model that is only forwarded online: such a provider has an
+account like any other, with the mark, the quota and `freeOnly`. The hub does not verify
 it. An account for its free quota only counts as marked until the administrator
 says otherwise.
 
