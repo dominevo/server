@@ -8,6 +8,7 @@ import type {
   AiAssistChatLook,
   AiAssistChatLooks,
   AiAssistConsentDestination,
+  AiAssistHomeLeftOut,
 } from '@dominevo/types'
 import { chatQuestionKey } from './question-key.js'
 
@@ -31,6 +32,7 @@ export interface RunLooks {
   /** The newest word on one look replaces the one before it. */
   readonly look: (look: AiAssistChatLook) => void
   readonly needsConsent: (destinations: AiAssistConsentDestination[]) => void
+  readonly leftOut: (why: AiAssistHomeLeftOut) => void
 }
 
 export class ChatLooks {
@@ -44,7 +46,7 @@ export class ChatLooks {
     const seen: Seen = {
       key: chatQuestionKey(question),
       beganAt: this.now(),
-      view: { runId: randomUUID(), looks: [], homeConsent: null },
+      view: { runId: randomUUID(), looks: [], homeConsent: null, homeLeftOut: null },
     }
     const mine = [...(this.byPerson.get(userId) ?? []), seen]
     this.byPerson.set(userId, mine.slice(-MAX_PER_PERSON))
@@ -59,6 +61,9 @@ export class ChatLooks {
       },
       needsConsent: (homeConsent) => {
         seen.view = { ...seen.view, homeConsent }
+      },
+      leftOut: (homeLeftOut) => {
+        seen.view = { ...seen.view, homeLeftOut }
       },
     }
   }

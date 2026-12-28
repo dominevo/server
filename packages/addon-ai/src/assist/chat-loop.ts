@@ -201,13 +201,22 @@ async function withoutHome(
 }
 
 /** `not-asked`: nothing was waited for. */
+/** Whether the model could look at the home at all, whatever the person says. */
+export function mayLook({
+  functions,
+  ticket,
+  profile,
+}: Pick<ChatLoop, 'functions' | 'ticket' | 'profile'>): boolean {
+  return functions !== null && ticket !== null && !functions.isWithout(modelKey(profile))
+}
+
 async function openHome(
   loop: ChatLoop,
   ending: AbortSignal,
 ): Promise<HomeSession | 'gone' | 'not-asked' | null> {
   const { functions, ticket } = loop
   if (functions === null || ticket === null || loop.home.kind === 'declined') return 'not-asked'
-  if (functions.isWithout(modelKey(loop.profile))) return 'not-asked'
+  if (!mayLook(loop)) return 'not-asked'
   const opened = await functions.open(ticket, loop.userId, ending, loop.ran, loop.access)
   if (opened.kind === 'gone') return 'gone'
   return opened.kind === 'open' ? opened.session : null

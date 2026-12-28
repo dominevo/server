@@ -7,6 +7,7 @@ import {
   AI_ASSIST_MAX_DESTINATIONS,
   AiAssistDestinationMarkSchema,
   type AiAssistFailure,
+  type AiAssistHomeLeftOut,
   AiAssistLanguageSchema,
   AiAssistModelIdSchema,
   type AiAssistReach,
@@ -89,6 +90,8 @@ export interface ChatDone {
   readonly model: ChatModelName
   /** Absent when the service reported none. */
   readonly usage?: ChatUsage
+  /** Why the home was left out of the answer; absent = it was not. */
+  readonly homeLeftOut?: AiAssistHomeLeftOut
 }
 
 export interface ChatModelName {

@@ -15,6 +15,7 @@ import {
   type AiAssistGenerateResult,
   type AiAssistHomeConsent,
   type AiAssistHomeConsentAnswer,
+  type AiAssistHomeLeftOut,
   type AiAssistTranslateInput,
   type AiAssistTranslateResult,
   type CapCaller,
@@ -42,7 +43,7 @@ import {
   type ChatResult,
 } from './chat-contract.js'
 import { ChatLooks, type RunLooks } from './chat-looks.js'
-import { type ChatLoopOutcome, type HomeAnswerFor, runChat } from './chat-loop.js'
+import { type ChatLoopOutcome, type HomeAnswerFor, mayLook, runChat } from './chat-loop.js'
 import { chatMembersFor } from './chat-members.js'
 import { streamsFromHub } from './chat-offer.js'
 import type { ChatSink } from './chat-run.js'
@@ -301,6 +302,7 @@ export class AssistRunner {
         seen.needsConsent(outcome.destinations)
       }
       if (outcome.status !== 'done') return outcome
+      if (outcome.homeLeftOut !== undefined) seen.leftOut(outcome.homeLeftOut)
       const { id, label } = turn.model
       return { ...outcome, reach: turn.model.reach, model: { id, label } }
     })
@@ -329,15 +331,22 @@ export class AssistRunner {
       })
     }
     if (home.kind === 'declined') leavesOut()
+    const leftOut: { why: AiAssistHomeLeftOut | null } = { why: null }
+    const homeIsLeftOut = (): void => {
+      if (!saysHome && !mayLook({ functions, ticket: input.ticket, profile: model.profile })) return
+      leftOut.why = answered.kind === 'declined' ? 'declined' : 'nobody-asked'
+    }
     // An answer to turns that may hold something of the home may repeat it.
     let ofHome = turns.length > free.length
     const pieces: string[] = []
     const access = homeAccessOf(model)
+    const functions = access.questions || access.changes ? (this.deps.home ?? null) : null
+    if (home.kind === 'declined') homeIsLeftOut()
     const outcome = await runChat({
       calling: () => {
         run.attempt.calls += 1
       },
-      functions: access.questions || access.changes ? (this.deps.home ?? null) : null,
+      functions,
       access,
       ticket: input.ticket,
       userId,
@@ -364,6 +373,7 @@ export class AssistRunner {
           return consentNeeded('home', turn.members, this.homeConsents.marksOf(userId))
         }
         leavesOut()
+        homeIsLeftOut()
         return { profile, withoutHome: true }
       },
       requestWithoutHome: { ...request, turns: joinedTurns(free) },
@@ -388,19 +398,25 @@ export class AssistRunner {
       spent: (tokens, errorCode) => noteCall(run, model.reach, tokens, errorCode),
     })
     if (!ofHome) this.homeFree.note(userId, pieces)
-    return outcome
+    return outcome.status === 'done' && leftOut.why !== null
+      ? { ...outcome, homeLeftOut: leftOut.why }
+      : outcome
   }
 
   /**
-   * A person's own word on sending what is read in the home to models online. Only the destinations
-   * they are offered now are heard. Throws when those cannot be read.
+   * A person's own word on sending what is read in the home to models online. Only the online
+   * destinations they are offered now are heard: a model at home needs no word. Throws when those cannot be read.
    */
   async answerHomeConsent(
     input: AiAssistHomeConsentAnswer & { readonly caller: CapCaller },
   ): Promise<void> {
     if (!isPersonHere(input.caller)) return
     const { models } = await resolveServed(this.deps)
-    const offered = new Set(chatModelsOf(models).map((m) => m.candidate.destinationId))
+    const offered = new Set(
+      chatModelsOf(models).flatMap(({ reach, candidate }) =>
+        reach === 'hub-local' ? [] : [candidate.destinationId],
+      ),
+    )
     const destinations = input.destinations
       .filter(({ destinationId }) => offered.has(destinationId))
       .map(

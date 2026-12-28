@@ -491,6 +491,15 @@ export const AiAssistChatLookSchema = z.object({
 export type AiAssistChatLook = z.infer<typeof AiAssistChatLookSchema>
 
 /** What one chat run of the caller looked at (planning#1665), while it runs and shortly after. */
+/**
+ * Why an answer is without the home, although its model could have looked: `declined`, the person
+ * said no for this question; `nobody-asked`, the yes was needed and the app could not ask for it,
+ * because it did not read `getChatLooks` for this question. A word may be added: a reader that does
+ * not know one says only that the home was left out.
+ */
+export const AI_ASSIST_HOME_LEFT_OUT = ['declined', 'nobody-asked'] as const
+export type AiAssistHomeLeftOut = (typeof AI_ASSIST_HOME_LEFT_OUT)[number]
+
 export const AiAssistChatLooksSchema = z.object({
   /** Another run of the same question has another id. */
   runId: z.string(),
@@ -499,12 +508,17 @@ export const AiAssistChatLooksSchema = z.object({
   looks: z.array(AiAssistChatLookSchema),
   /** The run stopped before it read the home: these are what it may go to, with those it needs a yes for. */
   homeConsent: z.array(AiAssistConsentDestinationSchema).max(AI_ASSIST_MAX_DESTINATIONS).nullable(),
+  /** One of `AI_ASSIST_HOME_LEFT_OUT`, or a newer word; `null` = the answer has it all, or is not over. */
+  homeLeftOut: AiAbilityWordSchema.nullable(),
 })
 export type AiAssistChatLooks = z.infer<typeof AiAssistChatLooksSchema>
 
 export const AiAssistHomeConsentAnswerSchema = z
   .object({
-    /** The destinations they were shown, with their marks. A yes for one is no yes for another. */
+    /**
+     * The online destinations they were shown, with their marks. A yes for one is no yes for another.
+     * A model at home needs none and is never what the question is about.
+     */
     destinations: z.array(AiAssistDestinationMarkSchema).min(1).max(AI_ASSIST_MAX_DESTINATIONS),
     /**
      * `allow` stands until it is taken back, the hub restarts or the destination moves.

@@ -787,6 +787,49 @@ describe('a service that turns away a request with functions', () => {
   })
 })
 
+describe('a group with models at home', () => {
+  const HOME_SECOND = { id: 'h', name: 'At home', baseUrl: 'http://box.lan:11434/v1' }
+  const reads: StreamScript = (r, o) =>
+    r.steps?.length ? rounds('On.')(r, o) : rounds([wants('home_devices')])(r, o)
+
+  it('is answered in full by its online destinations alone', async () => {
+    const c = await world({
+      profile: CLOUD_PROFILE,
+      online: true,
+      more: [HOME_SECOND],
+      home: homePort(),
+      stream: reads,
+    })
+    const to = (await c.w.provider.getHomeConsent({ caller: ALICE }))?.destination
+    const request = () =>
+      ask({ acceptedReach: 'hub-cloud', accepted: yes(to?.destinationId ?? '') })
+    expect((await send(c, request())).at(-1)).toMatchObject({
+      ...ASKS_FOR_HOME,
+      destinations: [
+        { reach: 'hub-cloud', usesYourData: false, isNew: true },
+        { reach: 'hub-local', isNew: false },
+      ],
+    })
+    const group = (await looksOf(c))?.homeConsent ?? []
+    const destinations = group
+      .filter(({ reach }) => reach === 'hub-cloud')
+      .map(({ destinationId, usesYourData }) => ({ destinationId, usesYourData }))
+    expect(destinations).toHaveLength(1)
+    await c.w.provider.answerHomeConsent({ destinations, answer: 'allow', caller: ALICE })
+    expect(textOf(await send(c, request()))).toBe('On.')
+  })
+
+  it('and of nothing else never raises the question, for any app', async () => {
+    const c = await world({ more: [HOME_SECOND], home: homePort(), stream: reads })
+    for (const how of [send, sendOld]) {
+      const lines = await how(c, ask())
+      expect(textOf(lines)).toBe('On.')
+      expect(lines.at(-1)).not.toHaveProperty('homeLeftOut')
+    }
+    expect((await looksOf(c))?.homeConsent).toBeNull()
+  })
+})
+
 describe('an app that cannot ask for the yes', () => {
   const FREE = 'Rome was founded long ago.'
   const online = async (stream: StreamScript, home = homePort()) => {
@@ -813,6 +856,43 @@ describe('an app that cannot ask for the yes', () => {
     expect(home.asked).toEqual([])
     // The same question of the app of today is asked for the yes.
     expect((await send(c, request('Lights?'))).at(-1)).toMatchObject(ASKS_FOR_HOME)
+  })
+
+  const leftOutOf = async (c: ChatWorld, request: Record<string, unknown>, how = send) => {
+    const done = (await how(c, request)).at(-1)
+    expect(done).toMatchObject({ type: 'done' })
+    const looks = await c.w.provider.getChatLooks({
+      question: chatQuestionKey('Lights?'),
+      caller: ALICE,
+    })
+    expect(looks?.homeLeftOut).toBe(done?.['homeLeftOut'] ?? null)
+    return done?.['homeLeftOut']
+  }
+
+  it('is told that nobody was asked, and not that the person said no', async () => {
+    const { c, request, destinationId } = await online((r, o) =>
+      r.functions === undefined || r.steps?.length
+        ? rounds(FREE)(r, o)
+        : rounds([wants('home_devices')])(r, o),
+    )
+    const say = (answer: 'allow' | 'not-this-time') =>
+      c.w.provider.answerHomeConsent({ destinations: yes(destinationId), answer, caller: ALICE })
+    expect(await leftOutOf(c, request('Lights?'), sendOld)).toBe('nobody-asked')
+    await say('not-this-time')
+    expect(await leftOutOf(c, request('Lights?'))).toBe('declined')
+    await say('allow')
+    expect(await leftOutOf(c, request('Lights?'))).toBeUndefined()
+  })
+
+  it('is told nothing of a home the model could not have read in any case', async () => {
+    const none = await world({ profile: CLOUD_PROFILE, online: true, stream: rounds(FREE) })
+    const to = (await none.w.provider.getHomeConsent({ caller: ALICE }))?.destination
+    const request = ask({
+      turns: talk('Lights?'),
+      acceptedReach: 'hub-cloud',
+      accepted: yes(to?.destinationId ?? ''),
+    })
+    expect(await leftOutOf(none, request, sendOld)).toBeUndefined()
   })
 
   it('sends an earlier answer the hub made without the home, and leaves out one it does not know', async () => {
@@ -850,6 +930,7 @@ describe('an app that cannot ask for the yes', () => {
     back.by = () => say('ask-again')
     const lines = await sendOld(c, request('Hm?', 'The bathroom light is on.', 'Lights?'))
     expect(textOf(lines)).toBe(FREE)
+    expect(lines.at(-1)).toMatchObject({ type: 'done', homeLeftOut: 'nobody-asked' })
     expect(c.w.streams).toHaveLength(2)
     expect(JSON.stringify(c.w.streams.at(-1))).not.toMatch(/Table light|bathroom/)
     expect(JSON.stringify(c.w.logs).match(/left out/g)).toHaveLength(1)

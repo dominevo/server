@@ -15,6 +15,7 @@ export const said = (looks: readonly object[], over: object = {}): object => ({
   ageMs: 0,
   looks,
   homeConsent: null,
+  homeLeftOut: null,
   ...over,
 })
 export const WEATHER = look({

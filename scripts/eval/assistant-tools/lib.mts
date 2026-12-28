@@ -281,6 +281,7 @@ export async function askOne(model: BenchedModel, target: ToolCase): Promise<Cas
     request,
     // One question and no earlier answer: nothing to leave out.
     requestWithoutHome: request,
+    pictures: new Map(),
     maxOutputChars: MAX_ANSWER_CHARS,
     nonce: randomUUID(),
     sink: {
