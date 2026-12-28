@@ -43,7 +43,8 @@ what is lost anyway, one in a hundred at least. Each of the three readings must 
 times, or over 1.35 times with two frames lost), so one hiccup is not enough. An engine that is asked and answers nothing
 holds a start back too, even with no normal known.
 
-**On quickly.** The brake reads the same counters every two seconds: six seconds for the measured stretch. A
+**On quickly.** The brake reads the same counters every two seconds: six seconds for the measured stretch, with
+two cameras. One camera alone gives fewer frames: it takes 11 to 14 seconds and can miss a short stretch. A
 reading waits for three inferences and five frames of each camera, or eight seconds, so with two frames a
 second it takes about 14 seconds.
 
@@ -87,7 +88,8 @@ Rejected:
 
 - Detection that is slower but loses no frame holds nothing back.
 - Conversions that start in the first seconds of a slow stretch still start in full.
-- Detection that is really slow for hours, with a conversion open all the time, has its brake for a quarter of that time.
+- Detection that is slow without a break for hours, with a conversion open all the time, has its brake for a quarter of that
+  time. A calm moment lets go and starts the five minutes again, so slowness with breaks can be held for more of it.
 - With cameras never seen active together without a conversion there is no brake. With many cameras that
   detect on motion this is common.
 - A live conversion can now give way before a new film is refused. The film guard refuses new films after three slow

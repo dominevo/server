@@ -28,7 +28,7 @@ export const BRAKE_NOT_SLOW_MS = 120_000
 export const BRAKE_LONGEST_MS = 5 * 60_000
 /**
  * After that it stays off for so long, whatever is read, and what was normal is learned anew at the first
- * quiet minute. If none comes, detection that is really slow has its brake for a quarter of the time.
+ * quiet minute. If none comes, detection that is slow without a break has its brake for a quarter of the time.
  */
 export const BRAKE_REST_MS = 15 * 60_000
 

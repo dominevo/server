@@ -40,7 +40,7 @@ const FEWEST_LOST_ROW = 4
 const DEVIATIONS = 4
 /** A healthy camera loses one frame in a hundred. */
 const LOST_ANYWAY = 0.01
-/** The normals of so many sets of cameras are kept, those that were met last. */
+/** The normals of so many sets of cameras are kept, those learned last. */
 const SETS_KEPT = 64
 /** Fewer inferences, or fewer frames, of a camera between two readings say nothing about it. */
 const FEWEST_ANSWERS = 3
@@ -226,7 +226,7 @@ function stretchOf(from: readonly CameraLoad[], to: readonly CameraLoad[]): Stre
 
 /** Reads the load of a node's detection, learns its normal, and judges one stretch at a time. */
 export class DetectionLoadWatch {
-  /** By the set of active cameras, in this process only; the one met last is the last. */
+  /** By the set of active cameras, in this process only; the one learned last is the last. */
   private readonly normal = new Map<string, Normal>()
   private last: Counters | null = null
   private lastLonger: Counters | null = null
