@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.242] - 2026-12-28
+
 ### Changed
 
 - The names of the apps follow the language the app is shown in, also when the profile of the person has another one

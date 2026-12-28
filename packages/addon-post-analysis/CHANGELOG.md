@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.116] - 2026-12-28
+
 ### Changed
 
 - A notification rule about the system can be limited to when a value of a service compares true

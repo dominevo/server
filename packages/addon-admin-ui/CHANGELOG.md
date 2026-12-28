@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.200] - 2026-12-28
+
 ### Changed
 
 - The condition of an automation or a script can be a value of a service, such as the chance of rain: choose the service, the value and what to compare it with

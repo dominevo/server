@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-28
+
 ### Changed
 
 - Chat: for what is only done by hand, such as a siren, it names the page of that device and no other place of the app

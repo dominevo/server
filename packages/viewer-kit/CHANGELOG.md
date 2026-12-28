@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-28
+
 ### Changed
 
 - Plugin kit types cover host API 34: an app can open a device, and a camera at a given moment
