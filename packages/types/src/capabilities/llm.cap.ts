@@ -316,6 +316,13 @@ export const LlmProviderSchema = z.object({
   providerConfig: LlmProviderConfigSchema,
   hasKey: z.boolean(),
   keyLocked: z.string().optional(),
+  /** What it is sent leaves the house: a vendor's service, or an address outside it. */
+  online: z.boolean(),
+  /**
+   * The provider may use what it is sent for ends of its own, by an administrator's word. People are
+   * shown it, and are asked again when it changes. Always `false` for one at home.
+   */
+  usesYourData: z.boolean(),
 })
 export type LlmProvider = z.infer<typeof LlmProviderSchema>
 
@@ -333,6 +340,8 @@ export const LlmSaveProviderInputSchema = z.object({
   providerType: LlmProfileKindSchema,
   name: z.string().min(1),
   providerConfig: LlmProviderConfigSchema.default({}),
+  /** Absent keeps what is stored. Refused as `true` for a provider at home. */
+  usesYourData: z.boolean().optional(),
 })
 export type LlmSaveProviderInput = z.infer<typeof LlmSaveProviderInputSchema>
 

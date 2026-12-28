@@ -41,6 +41,12 @@ export class ProviderKeyStorageUnavailableError extends Error {
   }
 }
 
+/** What an administrator said of the account a provider is. */
+export interface AccountTerms {
+  /** `null` = nothing was said. */
+  readonly usesYourData: boolean | null
+}
+
 /** One provider, with its key resolved when the keychain served it. */
 export interface ProviderRecord {
   readonly id: string
@@ -57,6 +63,7 @@ export interface ProviderRecord {
   readonly hasKey: boolean
   /** Why a stored secret (key or header value) is unusable right now. */
   readonly lock?: string
+  readonly terms: AccountTerms
 }
 
 /**
@@ -68,6 +75,8 @@ export interface ProviderDraft {
   readonly providerType: string
   readonly name: string
   readonly providerConfig: LlmProviderConfig
+  /** Absent keeps what is stored. */
+  readonly terms?: AccountTerms
 }
 
 interface ProviderRead {
@@ -91,6 +100,15 @@ function kindOfType(providerType: string): string {
   return spec.kind
 }
 
+function termsOfRow({ usesYourData }: LlmProviderBody): AccountTerms {
+  return { usesYourData: usesYourData ?? null }
+}
+
+/** The fields a row holds for the terms: what nobody said is not written. */
+function rowOfTerms({ usesYourData }: AccountTerms): Pick<LlmProviderBody, 'usesYourData'> {
+  return usesYourData === null ? {} : { usesYourData }
+}
+
 function toRecord(read: ProviderRead): ProviderRecord | null {
   const { row } = read
   const spec = providerTypeOf(row.data.providerType)
@@ -106,6 +124,7 @@ function toRecord(read: ProviderRead): ProviderRecord | null {
       field !== null && read.key !== undefined ? { ...config, [field]: read.key } : config,
     hasKey: row.data.apiKey !== undefined,
     ...(read.lock !== undefined ? { lock: read.lock } : {}),
+    terms: termsOfRow(row.data),
   }
 }
 
@@ -268,6 +287,12 @@ export class ProviderStore {
     return read === undefined ? null : toRecord(read)
   }
 
+  /** What was said of the account, whatever the keychain can serve; `null` = no such provider. */
+  async termsOf(id: string): Promise<AccountTerms | null> {
+    const row = await this.providers.get(id)
+    return row === null ? null : termsOfRow(row.data)
+  }
+
   /**
    * Save a provider. A non-empty secret (`providerConfig[secretFieldOf(kind)]`, and the value of
    * each extra header) goes to the keychain FIRST and the row gets the marker; a locked keychain refuses the whole save. No
@@ -288,6 +313,8 @@ export class ProviderStore {
     if (headers === null) throw new Error(`provider "${draft.name}": malformed extra headers`)
     await this.retrySeal()
     await this.refuseUnstoredHeader(draft.id, headers ?? [])
+    const stored = await this.providers.get(draft.id)
+    const terms = draft.terms ?? (stored === null ? null : termsOfRow(stored.data))
     const common: LlmProviderBody = {
       providerType: draft.providerType,
       name: draft.name,
@@ -295,10 +322,10 @@ export class ProviderStore {
       ...(headers === undefined || headers.length === 0
         ? {}
         : { extraHeaders: headersForRow(headers) }),
+      ...(terms === null ? {} : rowOfTerms(terms)),
     }
     let data: LlmProviderBody = common
     if (opts.keepStoredKey === true) {
-      const stored = await this.providers.get(draft.id)
       if (stored?.data.apiKey !== undefined) data = { ...common, apiKey: REDACTED_SECRET }
     } else if (field !== null && typeof secret === 'string' && secret.length > 0) {
       data = { ...common, apiKey: secret }

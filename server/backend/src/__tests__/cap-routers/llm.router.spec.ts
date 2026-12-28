@@ -37,6 +37,8 @@ function makeMockProvider(overrides: Partial<ILlmProvider> = {}): Partial<ILlmPr
       name: input.name,
       providerConfig: input.providerConfig,
       hasKey: false,
+      online: true,
+      usesYourData: false,
     }),
     deleteProvider: async () => undefined,
     testProvider: async () => ({ ok: true, models: [{ id: 'llama3.2:3b' }], source: 'live' }),

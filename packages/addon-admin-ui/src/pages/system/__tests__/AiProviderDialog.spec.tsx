@@ -132,6 +132,8 @@ const STORED: LlmProvider = {
   name: 'Work',
   providerConfig: { apiKey: '__redacted__' },
   hasKey: true,
+  online: true,
+  usesYourData: false,
 }
 
 const { AiProviderDialog } = await import('../AiProviderDialog')
@@ -195,6 +197,8 @@ describe('AiProviderDialog', () => {
       providerType: 'mac',
       providerConfig: {},
       hasKey: false,
+      online: true,
+      usesYourData: false,
     })
     fireEvent.click(screen.getByTestId('stub-apple'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -209,6 +213,8 @@ describe('AiProviderDialog', () => {
       providerType: 'odd',
       providerConfig: {},
       hasKey: false,
+      online: false,
+      usesYourData: false,
     })
     expect(screen.getByText(/does not have \(ai\/not-built\)/)).toBeTruthy()
   })

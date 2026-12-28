@@ -202,6 +202,8 @@ function provider(baseUrl: string): LlmProvider {
     name: 'Server',
     providerConfig: { baseUrl },
     hasKey: false,
+    online: true,
+    usesYourData: false,
   }
 }
 

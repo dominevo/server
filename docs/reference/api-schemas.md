@@ -5637,6 +5637,8 @@ Enum: `"temperature" \| "topP" \| "topK" \| "maxTokens" \| "reasoningEffort" \| 
 - `providerConfig`: `LlmProviderConfigSchema`
 - `hasKey`: `boolean`
 - `keyLocked?`: `string`
+- `online`: `boolean`
+- `usesYourData`: `boolean`
 
 ### `LlmProviderWidgetSchema`
 
@@ -5739,6 +5741,7 @@ Enum: `"guardrail" \| "model"`
 - `providerType`: `string`
 - `name`: `string`
 - `providerConfig?`: `LlmProviderConfigSchema = {}`
+- `usesYourData?`: `boolean`
 
 ### `LlmUsageRollupSchema`
 

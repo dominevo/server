@@ -9,7 +9,7 @@
  */
 import type { AiAssistReach, LlmProfile } from '@dominevo/types'
 import { providerTypeOf } from '../catalog/provider-types.js'
-import { explicitBaseUrl, httpConnectionOf } from '../kinds/http-connection.js'
+import { explicitBaseUrl, httpConnectionFrom } from '../kinds/http-connection.js'
 
 /** Names the hub takes as "on this network" without resolving them. */
 const LOCAL_SUFFIXES = ['.local', '.lan', '.home.arpa', '.internal', '.localhost'] as const
@@ -119,19 +119,29 @@ function isForwardedModel(model: string): boolean {
   return name.endsWith(':cloud') || name.endsWith('-cloud')
 }
 
+/**
+ * Whether a provider is a service online, whatever model it is asked for. Unknown is online. A
+ * server at home that only forwards a model is at home itself: that model's profile is online.
+ */
+export function isOnlineProvider(
+  provider: Pick<LlmProfile, 'providerConfig'> & { readonly providerType: string },
+): boolean {
+  const spec = providerTypeOf(provider.providerType)
+  if (spec === null || spec.cloud) return true
+  if (spec.wire === 'node') return !spec.nodeHosted
+  // The address the client dials. Unset is not "the type's usual localhost": the client has none.
+  const baseUrl = explicitBaseUrl(httpConnectionFrom(provider.providerConfig))
+  return baseUrl === null || !isLocalBaseUrl(baseUrl)
+}
+
 /** The reach of a profile; `null` (no profile, or its provider is gone) is `hub-cloud`. */
 export function reachOfProfile(profile: LlmProfile | null): AiAssistReach {
   if (profile === null) return 'hub-cloud'
   const spec = providerTypeOf(profile.providerType ?? '')
   if (spec === null || spec.kind !== profile.kind) return 'hub-cloud'
-  if (spec.cloud) return 'hub-cloud'
-  // A node of this cluster runs the model: no address to judge.
-  if (spec.wire === 'node') return spec.nodeHosted ? 'hub-local' : 'hub-cloud'
-  if (isForwardedModel(profile.model)) return 'hub-cloud'
-  // The address the client dials. Unset is not "the type's usual localhost": the client has none.
-  const baseUrl = explicitBaseUrl(httpConnectionOf(profile))
-  if (baseUrl === null) return 'hub-cloud'
-  return isLocalBaseUrl(baseUrl) ? 'hub-local' : 'hub-cloud'
+  if (spec.wire !== 'node' && isForwardedModel(profile.model)) return 'hub-cloud'
+  const { providerConfig } = profile
+  return isOnlineProvider({ providerType: spec.type, providerConfig }) ? 'hub-cloud' : 'hub-local'
 }
 
 /** Whether a run the person accepted at `accepted` may go as far as `actual`. */

@@ -25,6 +25,7 @@ import type {
   LlmRuntimeDiskUsage,
   LlmRuntimeNode,
   LlmRuntimeStatus,
+  LlmSaveProviderInput,
   ManagedModelCatalogEntry,
   ManagedModelRef,
   ManagedRuntimeConfig,
@@ -37,6 +38,7 @@ import {
   stampAppleProfile,
   withAppleVision,
 } from './apple-profile.js'
+import { isOnlineProvider } from './assist/reach.js'
 import {
   defaultsForModel,
   modelInfoOfSpec,
@@ -66,7 +68,8 @@ import {
   validateProviderRecordConfig,
 } from './kinds/provider-config.js'
 import { type ProfileDraft, ProfileStore } from './profile-store.js'
-import type { ProviderRecord } from './provider-store.js'
+import { shownAccount } from './provider-accounts.js'
+import type { AccountTerms, ProviderRecord } from './provider-store.js'
 import { type LlmPurpose, nextFallbackProfile, resolveProfile } from './resolve-profile.js'
 import { CancelRegistry } from './runtime/cancel-registry.js'
 import { resolveHfReference } from './runtime/hf-ref.js'
@@ -207,7 +210,26 @@ function providerForWire(record: ProviderRecord, addonId: string): LlmProvider {
     providerConfig: redactForWire(record, record.hasKey).providerConfig,
     hasKey: record.hasKey,
     ...(record.lock !== undefined ? { keyLocked: record.lock } : {}),
+    ...shownAccount(record),
   }
+}
+
+/**
+ * What is stored of the account after a save. A provider at home has no such terms: they are
+ * refused when sent, and dropped when its address moved into the house.
+ */
+function termsForSave(
+  input: LlmSaveProviderInput,
+  stored: AccountTerms | null,
+  config: LlmProviderConfig,
+): AccountTerms {
+  if (!isOnlineProvider({ providerType: input.providerType, providerConfig: config })) {
+    if (input.usesYourData === true) {
+      throw new Error(`provider "${input.name}" is at home: nothing it is sent leaves the house`)
+    }
+    return { usesYourData: null }
+  }
+  return { usesYourData: input.usesYourData ?? stored?.usesYourData ?? null }
 }
 
 const SECRET_LOCKED_MESSAGE =
@@ -772,8 +794,15 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       const merged = mergeProfileSecrets(existing, { ...holder, providerConfig: headers.config })
       const checked = validateProviderRecordConfig(input.providerType, merged.providerConfig)
       if (!checked.ok) throw new Error(`provider "${input.name}": ${checked.message}`)
+      const terms = termsForSave(input, existing?.terms ?? null, checked.config)
       await deps.store.providers.upsert(
-        { id, providerType: input.providerType, name: input.name, providerConfig: checked.config },
+        {
+          id,
+          providerType: input.providerType,
+          name: input.name,
+          providerConfig: checked.config,
+          terms,
+        },
         { keepStoredKey },
       )
       const saved = await deps.store.providers.getById(id)

@@ -36,6 +36,7 @@ import type { AccountStates } from '../../assist/served.js'
 import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
 import { ProfileStore } from '../../profile-store.js'
+import { ProviderAccounts } from '../../provider-accounts.js'
 import { buildLlmProvider, type RuntimeClient } from '../../provider.js'
 import type { OpenStreamOutcome } from '../../stream/model-stream.js'
 import type { PeopleUsageReader, UsageRecorder } from '../../usage/usage-port.js'
@@ -279,7 +280,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       policy: policyAccess,
       profiles,
       logger,
-      ...(options.accounts !== undefined ? { accounts: options.accounts } : {}),
+      accounts: options.accounts ?? new ProviderAccounts(store.providers),
       ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
     }
     let minted = 0

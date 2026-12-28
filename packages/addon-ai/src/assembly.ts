@@ -34,6 +34,7 @@ import { createLlmInstances } from './instances.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import { ProfileStore } from './profile-store.js'
 import { buildLlmProvider } from './provider.js'
+import { ProviderAccounts } from './provider-accounts.js'
 import type { AppleFmBackend } from './runtime/apple/afm-backend.js'
 import type { LlamaSupervisor } from './runtime/llama-supervisor.js'
 import { LLM_MODEL_CATALOG } from './runtime/llm-model-catalog.js'
@@ -160,6 +161,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const served = {
     policy: assistPolicy,
     profiles: store,
+    accounts: new ProviderAccounts(store.providers),
     logger: assistLogger,
     ...(appleNodes !== undefined ? { appleNodes } : {}),
   }

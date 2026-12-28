@@ -28,6 +28,8 @@ const PROVIDERS: LlmProvider[] = [
     name: 'NAS',
     providerConfig: {},
     hasKey: false,
+    online: true,
+    usesYourData: false,
   },
 ]
 const CATALOG: LlmProviderCatalogEntry[] = [
@@ -57,6 +59,8 @@ const EXTRA_PROVIDERS: LlmProvider[] = [
     name: 'Hub llama',
     providerConfig: { nodeId: 'hub' },
     hasKey: false,
+    online: false,
+    usesYourData: false,
   },
   {
     id: 'prov-o',
@@ -65,6 +69,8 @@ const EXTRA_PROVIDERS: LlmProvider[] = [
     name: 'Odd',
     providerConfig: {},
     hasKey: false,
+    online: true,
+    usesYourData: false,
   },
 ]
 const [BASE_ENTRY] = CATALOG as [LlmProviderCatalogEntry]

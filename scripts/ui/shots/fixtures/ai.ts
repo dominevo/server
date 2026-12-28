@@ -35,6 +35,8 @@ const PROVIDERS = [
     name: 'Claude (work)',
     providerConfig: {},
     hasKey: true,
+    online: true,
+    usesYourData: false,
   },
   {
     id: 'prov-openai',
@@ -49,6 +51,8 @@ const PROVIDERS = [
       ],
     },
     hasKey: true,
+    online: true,
+    usesYourData: false,
   },
   {
     id: 'prov-lmstudio',
@@ -57,6 +61,8 @@ const PROVIDERS = [
     name: 'LM Studio on the NAS',
     providerConfig: { baseUrl: 'http://192.0.2.40:1234/v1' },
     hasKey: false,
+    online: true,
+    usesYourData: false,
   },
   {
     id: 'prov-managed',
@@ -65,6 +71,8 @@ const PROVIDERS = [
     name: 'Hub llama.cpp',
     providerConfig: { nodeId: 'hub' },
     hasKey: false,
+    online: false,
+    usesYourData: false,
   },
 ]
 

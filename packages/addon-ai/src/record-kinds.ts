@@ -48,6 +48,8 @@ export const LlmProviderBodySchema = z.object({
       }),
     )
     .optional(),
+  /** The administrator's word on whether the provider may use what it is sent. Absent = none given. */
+  usesYourData: z.boolean().optional(),
 })
 export type LlmProviderBody = z.infer<typeof LlmProviderBodySchema>
 

@@ -136,6 +136,30 @@ describe('Automatic', () => {
     })
   })
 
+  it('asks again when an administrator says that the provider may use what it is sent', async () => {
+    const c = await world({ profile: CLOUD_PROFILE, online: true })
+    const accepted = await yesTo(c)
+    expect(await last(c, ask({ accepted }))).toMatchObject({ type: 'done' })
+    const [stored] = await c.w.llm.listProviders({})
+    if (stored === undefined) throw new Error('no provider')
+    const { addonId, id, name, providerType, providerConfig } = stored
+    await c.w.llm.saveProvider({
+      addonId,
+      id,
+      name,
+      providerType,
+      providerConfig,
+      usesYourData: true,
+    })
+    expect(await last(c, ask({ accepted }))).toMatchObject({
+      failure: 'consent-needed',
+      for: 'text',
+      destinations: [{ usesYourData: true, isNew: true }],
+    })
+    expect(asked(c)).toEqual(['p'])
+    expect(await last(c, ask({ accepted: await yesTo(c) }))).toMatchObject({ type: 'done' })
+  })
+
   it('an account that rests is passed over, and the offer says it does', async () => {
     const resting: AccountState = { usesYourData: false, resting: true, restingUntil: T0 + 60_000 }
     const plain: AccountState = { usesYourData: false, resting: false, restingUntil: null }
