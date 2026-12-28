@@ -21,7 +21,7 @@ export function Cover({ cover, icon, plain = false }: CoverProps): ReactNode {
       onErrorCapture={onBroken}
       aria-busy={waits}
       className={cn(
-        'grid min-h-0 flex-1 place-items-center overflow-hidden',
+        'relative grid min-h-0 flex-1 place-items-center overflow-hidden',
         !plain && 'bg-surface-hover',
       )}
     >

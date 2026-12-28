@@ -1,4 +1,5 @@
 /** A link inside the line of a tile, and the one that reads again what was not read. */
+import { cn } from '@dominevo/ui-library'
 import { createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -12,11 +13,25 @@ export interface TileLinkProps {
 /** The widgets are drawn in the editor: nothing in them can be pressed. */
 export const PictureOnly = createContext(false)
 
+/**
+ * The words of a link are too small for a finger: where this is on, all of what holds it answers, up to
+ * the nearest positioned element.
+ */
+export const WideLinks = createContext(false)
+
 export function TileLink({ onPress, inPicture, children }: TileLinkProps): ReactNode {
+  const wide = useContext(WideLinks)
   if (useContext(PictureOnly)) return inPicture
   return (
     // ui-check-ok: a text link inside the line of a tile
-    <button type="button" className="cursor-pointer text-left underline" onClick={onPress}>
+    <button
+      type="button"
+      className={cn(
+        'cursor-pointer underline',
+        wide ? "[text-align:inherit] after:absolute after:inset-0 after:content-['']" : 'text-left',
+      )}
+      onClick={onPress}
+    >
       {children}
     </button>
   )

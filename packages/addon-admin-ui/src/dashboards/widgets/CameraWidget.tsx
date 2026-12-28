@@ -94,6 +94,14 @@ function dotLook(state: string | undefined): string {
   return state === 'offline' ? 'bg-danger' : 'bg-success'
 }
 
+/** `undefined` = nobody knows how it is now. */
+export const CameraDot = ({ state }: { readonly state: string | undefined }): ReactNode => (
+  <span
+    data-camera-state={state ?? 'unknown'}
+    className={cn('size-2 shrink-0 rounded-full ring-1 ring-neutral-on/40', dotLook(state))}
+  />
+)
+
 export interface CameraPictureProps {
   readonly deviceId: number
   readonly name: string
@@ -127,10 +135,7 @@ export function CameraPicture(props: CameraPictureProps): ReactNode {
         connected={connected}
       />
       <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
-        <span
-          data-camera-state={state ?? 'unknown'}
-          className={cn('size-2 shrink-0 rounded-full ring-1 ring-neutral-on/40', dotLook(state))}
-        />
+        <CameraDot state={state} />
         {!nameHidden && <span className="truncate text-sm font-semibold">{name}</span>}
         {state === 'offline' && (
           <span className="shrink-0 text-xs">{t('dashboards.tile.offline')}</span>

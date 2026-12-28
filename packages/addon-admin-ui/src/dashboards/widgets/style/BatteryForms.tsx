@@ -6,9 +6,10 @@ import { BatteryWarning, CircleHelp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../../model/layout'
-import { MissingTile, NotReadLink, Waiting } from '../TileCard'
+import { Waiting } from '../TileCard'
 import { IconTile, type IconTileProps, TONE_FILL, UNKNOWN_ICON } from '../TileFrame'
 import { type BatteryFacts, useBattery, useBatteryFacts } from '../use-battery'
+import { MissingForm } from './MissingForm'
 import { Header } from './parts'
 import { SimpleView, type SimpleViewProps } from './SimpleTile'
 
@@ -62,7 +63,12 @@ function SimpleBattery({ facts, name, look, size, oneCell }: KnownProps): ReactN
   return (
     <SimpleView
       state={level === null ? 'unknown' : 'plain'}
-      texts={{ short: level === null ? unknown : value, line, rest: stateWord(facts, true) }}
+      texts={{
+        short: level === null ? unknown : value,
+        line,
+        rest: stateWord(facts, true),
+        ...(level === null && { cell: t('uiLibrary.deviceCard.unknown') }),
+      }}
       icon={(iconSize) => iconOf(facts, iconSize)}
       name={name}
       nameHidden={look?.title === 'hidden'}
@@ -137,28 +143,18 @@ function KnownBattery(
 export function BatteryForm({ deviceId, ...props }: BatteryFormProps): ReactNode {
   const { t } = useTranslation()
   const read = useBattery(deviceId)
-  const { name, look, size, oneCell } = props
+  const { name, size } = props
   if (read.status === 'pending') return <Waiting />
   if (read.status === 'ok') return <KnownBattery status={read.data} {...props} />
-  const isDenied = read.status === 'denied'
-  if (size.w === 1) {
-    const words = t(isDenied ? 'dashboards.tile.unavailable' : 'dashboards.tile.notRead')
-    return (
-      <SimpleView
-        state="unknown"
-        texts={{ short: words, line: words, rest: '' }}
-        icon={(iconSize) => (
-          <IconTile icon={BatteryWarning} className={UNKNOWN_ICON} size={iconSize} />
-        )}
-        name={name}
-        nameHidden={look?.title === 'hidden'}
-        size={size}
-        oneCell={oneCell}
-      />
-    )
-  }
-  if (isDenied) return <MissingTile name={name} line={t('dashboards.tile.unavailable')} />
+  if (read.status === 'denied')
+    return <MissingForm name={name} size={size} words={t('dashboards.tile.unavailable')} />
   return (
-    <MissingTile icon={BatteryWarning} name={name} line={<NotReadLink onPress={read.retry} />} />
+    <MissingForm
+      icon={BatteryWarning}
+      name={name}
+      size={size}
+      words={t('dashboards.tile.notRead')}
+      onRetry={read.retry}
+    />
   )
 }

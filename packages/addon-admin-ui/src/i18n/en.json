@@ -17129,7 +17129,10 @@
       "preview": "Preview, {{w}} by {{h}} cells",
       "offlineSimple": "It does not answer now: this is how the page will show it.",
       "batteryLow": "Battery low",
-      "batteryAt": "Battery at {{value}}"
+      "batteryAt": "Battery at {{value}}",
+      "playing": "Playing",
+      "online": "Online",
+      "tapToSee": "Tap to see it live"
     }
   },
   "apps": {

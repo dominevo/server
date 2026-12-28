@@ -17,7 +17,7 @@ import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
 import { type DrawnStyle, firstOf, offeredStyles, type StyleScale } from '../model/style-sizes'
-import { addedSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
+import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
@@ -99,7 +99,7 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
   const [picked, setPicked] = useState<DrawnStyle | null>(null)
   const scaleOf = useScaleOfTile(tile ? [tile] : [])
 
-  const subject = tile && addedSubjectOf(widget, tile)
+  const subject = tile && chosenSubjectOf(widget, tile)
   const styles = subject && offeredStyles(subject, { readsHistory })
   // A style chosen for one device stays for the next one, where that has it.
   const style = styles && (styles.find((one) => one === picked) ?? firstOf(styles))

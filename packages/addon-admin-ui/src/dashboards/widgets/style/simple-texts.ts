@@ -9,12 +9,43 @@ export interface SimpleTexts {
   readonly line: string
   /** Under the name, beside the large one: never the same words twice. */
   readonly rest: string
+  /** In one cell, where the short one is too long for it: that is then read out. */
+  readonly cell?: string
 }
 
 export interface SimpleTextOptions {
   readonly language: string
   /** "now 19.5°" */
   readonly now: (value: string) => string
+  /** The word for a player that plays: the hub has the same one for all that runs. */
+  readonly playing: string
+  /** The word for a camera that is there and sees nothing. */
+  readonly online: string
+}
+
+/** "Temperature": the kind of reading of a sensor. The others only say that it is a sensor. */
+export const READING_WORDS: Readonly<Partial<Record<string, string>>> = {
+  temperature: 'temperatureSensor',
+  ambient: 'ambientMonitor',
+  humidity: 'humiditySensor',
+  pressure: 'pressureSensor',
+  illuminance: 'ambientLightSensor',
+  wind: 'windSensor',
+  rain: 'rainSensor',
+  uv: 'uvSensor',
+  'solar-radiation': 'solarRadiationSensor',
+  'soil-moisture': 'soilMoistureSensor',
+  power: 'powerSensor',
+  energy: 'energySensor',
+  voltage: 'voltageSensor',
+  current: 'currentSensor',
+  battery: 'batterySensor',
+  'air-quality': 'airQualitySensor',
+}
+
+function stateOf({ kind, state, stateText }: DeviceTile, options: SimpleTextOptions): string {
+  if (kind === 'media' && state === 'playing') return options.playing
+  return kind === 'camera' && state === 'idle' ? options.online : stateText.text
 }
 
 const isSaid = (words: string): boolean => words !== '' && words !== '—'
@@ -38,7 +69,7 @@ function ofThermal(tile: DeviceTile, options: SimpleTextOptions): SimpleTexts | 
 export function simpleTextsOf(tile: DeviceTile, options: SimpleTextOptions): SimpleTexts {
   const thermal = ofThermal(tile, options)
   if (thermal) return thermal
-  const state = tile.stateText.text
+  const state = stateOf(tile, options)
   const value = tile.value?.text ?? ''
   const short = isSaid(value) ? value : state
   return { short, line: joined(state, value), rest: state === short ? '' : joined(state) }

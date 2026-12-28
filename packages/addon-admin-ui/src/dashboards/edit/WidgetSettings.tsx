@@ -16,6 +16,7 @@ import { canHaveStyle } from '../model/style-sizes'
 import { type CoreWidgetDefinition, coreWidgetOf } from '../widgets/registry'
 import { CameraWidget } from '../widgets/CameraWidget'
 import { autoName } from '../widgets/rule-texts'
+import { becoming } from '../widgets/style/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import { AutoListFields } from './AutoListFields'
 import { fittingSize } from './auto-draft'
@@ -39,6 +40,8 @@ export interface WidgetContent {
 }
 
 export interface WidgetChange extends WidgetContent {
+  /** The style makes it another widget. */
+  readonly becomes?: string
   readonly size: GridSize
   /** The sizes of its style, when that was chosen now: it is refitted on every page size. */
   readonly sizes?: readonly GridSize[]
@@ -128,7 +131,6 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const setSetting: WidgetFieldsProps['onChange'] = (key, value) =>
     setConfig((old) => withSetting(old, key, value))
 
-  const core = coreWidgetOf(widget)
   const read = deviceId === undefined ? undefined : tiles?.tileOf(deviceId)
   const styling = canHaveStyle(widget) ? props.styling : undefined
   const drafted = useStyleDraft({
@@ -140,6 +142,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     scaleOf: styling?.scaleOf ?? NO_SCALE,
     readsHistory: isAdmin,
   })
+  // What it is with the style as chosen so far; its settings are kept whole until "Done".
+  const drawn = { ...widget, widgetId: drafted.widgetId }
+  const core = coreWidgetOf(drawn)
   const isUnread = read?.status === 'gone' || read?.status === 'failed'
   const cells = styling ? drafted.size : (picked ?? fittingSize(found, columns) ?? size)
   const offered = (core?.sizes ?? []).filter(({ w }) => w <= columns)
@@ -160,13 +165,19 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   // What nobody touched stays as it is, also when a newer hub wrote it.
   const touched = config !== widget.config
   const stored = auto === 'computed-value' && touched ? storedValueOf(config) : config
+  const named = withSetting(stored, 'title', title.trim())
   const change: WidgetContent = {
-    config: withSetting(stored, 'title', title.trim()),
+    config: becoming({ ...widget, config: named }, drafted.widgetId).config,
     devices,
     options: withStyle(options, drafted.style),
   }
   const submit = (): void =>
-    onDone({ ...change, size: cells, ...(drafted.sizes && { sizes: drafted.sizes }) })
+    onDone({
+      ...change,
+      size: cells,
+      ...(drafted.widgetId !== widget.widgetId && { becomes: drafted.widgetId }),
+      ...(drafted.sizes && { sizes: drafted.sizes }),
+    })
 
   const icon = core ? iconSettingOf(core, styling ? drafted.value : 'now', cells) : null
   const count = core?.devices ?? 'one'
@@ -229,7 +240,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       {auto === 'computed-value' && <ComputedValueFields {...autoFields} />}
       {auto === null && (
         <WidgetFields
-          widget={{ ...widget, config, devices }}
+          widget={{ ...drawn, config, devices }}
           size={cells}
           {...(styling && { drawnIn: drafted.value })}
           callerId={editing.callerId}
@@ -252,7 +263,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
         preview: (
           <StylePreview
             widget={{
-              ...widget,
+              ...drawn,
               config: change.config,
               devices: [...devices],
               look: change.options.look,

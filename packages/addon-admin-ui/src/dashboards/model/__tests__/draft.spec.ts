@@ -375,6 +375,30 @@ describe('widgets, sections and pages', () => {
     expect(camera(configure([7]))?.devices).toEqual([7])
   })
 
+  it('makes a widget another one in its place', () => {
+    const before = start()
+    const next = play(before, {
+      type: 'configure',
+      widgetId: 'camkitch',
+      config: {},
+      becomes: 'device-tile',
+      options: { look: { style: 'simple' } },
+      sizes: [{ w: 4, h: 1 }],
+    })
+    const [section] = pageOf(next).sections
+    expect(section?.widgets[1]).toEqual({
+      ...CAMERA,
+      widgetId: 'device-tile',
+      config: {},
+      look: { style: 'simple' },
+    })
+    const item = pageOf(next).layouts.desktop?.sections[0]?.widgets.find(
+      ({ id }) => id === 'camkitch',
+    )
+    expect(item).toMatchObject({ x: 2, y: 0, w: 4, h: 1 })
+    expect(problems(next)).toEqual([])
+  })
+
   it('an action naming what is not there changes nothing', () => {
     const draft = start()
     expect(draftReducer(draft, { type: 'delete-widget', widgetId: 'gonegone' })).toBe(draft)

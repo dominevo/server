@@ -13,7 +13,7 @@ import {
   type StyleSubject,
   stylesOf,
 } from '../model/style-sizes'
-import { widgetSubjectOf } from '../widgets/style/style-subject'
+import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import type { StyleChoice } from './StyleField'
 
@@ -36,6 +36,8 @@ export interface StyleDraft {
   readonly choose: (choice: StyleChoice) => void
   /** What is stored; `null` leaves the look as it is, with whatever this version does not know. */
   readonly style: DrawnStyle | null
+  /** The widget it is in that style: a camera is another one with its picture. */
+  readonly widgetId: string
   /** The size on the page being edited. */
   readonly size: GridSize
   /** The sizes to refit it to on every page size; absent when nothing about them changed. */
@@ -48,10 +50,11 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
   const { widget, deviceId, tile, size, columns, scaleOf, readsHistory } = options
   const stored = drawnStyleOf(widget)
   const [picked, setPicked] = useState<DrawnStyle | null>(stored)
-  const subject = tile && widgetSubjectOf(widget, tile)
+  const subject = tile && chosenSubjectOf(widget, tile)
   const style = picked !== null && subject ? fittingStyle(subject, picked) : picked
   const changed = picked !== stored || (picked !== null && deviceId !== widget.devices[0])
-  const sizes = changed && tile && style !== null ? scaleOf(widget, tile, style)?.sizes : undefined
+  const drawn = changed && tile && style !== null ? widgetInStyle(widget, tile, style) : null
+  const sizes = drawn && tile && style !== null ? scaleOf(drawn, tile, style)?.sizes : undefined
   const offered = subject && offeredStyles(subject, { readsHistory })
   return {
     // The one it has stays among them, also for who would not be offered it.
@@ -63,6 +66,7 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
     subject,
     choose: (choice) => setPicked(choice === 'now' ? null : choice),
     style: changed ? style : null,
+    widgetId: drawn?.widgetId ?? widget.widgetId,
     size: sizes ? refitSize(sizes, size, columns) : size,
     ...(sizes && { sizes }),
     waiting: changed && style !== null && sizes === undefined,

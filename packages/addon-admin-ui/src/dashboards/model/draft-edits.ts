@@ -271,10 +271,15 @@ function refit(
 type Configure = Extract<DraftEdit, { readonly type: 'configure' }>
 
 function configure(draft: DashboardDraft, edit: Configure): DashboardDraft {
-  const { widgetId, config, devices, options, sizes } = edit
+  const { widgetId, config, devices, options, becomes, sizes } = edit
   const set = (widget: DashboardWidget): DashboardWidget => {
     if (widget.id !== widgetId) return widget
-    const configured = { ...widget, config, devices: [...(devices ?? widget.devices)] }
+    const configured = {
+      ...widget,
+      ...(becomes !== undefined && { widgetId: becomes }),
+      config,
+      devices: [...(devices ?? widget.devices)],
+    }
     return options ? withOptions(configured, options) : configured
   }
   const configured = editPage(draft, hasWidget(widgetId), (page) =>

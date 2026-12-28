@@ -66,9 +66,12 @@ function ChartStrip(props: ChartStripProps): ReactNode {
         ref={ref}
         className={
           wide
-            ? 'flex h-16 min-w-0 flex-1 items-center overflow-hidden'
+            ? 'relative flex h-16 min-w-0 flex-1 items-center overflow-hidden'
             : // The line goes to the edges; words do not.
-              cn('absolute bottom-0 h-9 overflow-hidden', isDrawn ? 'inset-x-0' : 'inset-x-3')
+              cn(
+                'absolute bottom-0 overflow-hidden',
+                isDrawn ? 'inset-x-0 h-9' : 'inset-x-3 flex h-11 items-center',
+              )
         }
       >
         <DayLine

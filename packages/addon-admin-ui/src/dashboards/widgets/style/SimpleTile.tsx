@@ -7,9 +7,11 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../../model/layout'
 import { usePlaying } from '../large/use-playing'
+import { isSilent } from '../room/room-tiles'
+import { CameraDot } from '../CameraWidget'
 import { IconTile, UNKNOWN_ICON } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
-import { type SimpleTexts, simpleTextsOf } from './simple-texts'
+import { READING_WORDS, type SimpleTexts, simpleTextsOf } from './simple-texts'
 
 /** From here the value stands by itself at the end of the line. */
 const LARGE_VALUE_COLUMNS = 4
@@ -21,6 +23,8 @@ export interface SimpleTileProps {
   readonly size: GridSize
   /** In one cell: what stands under the icon. */
   readonly oneCell: 'value' | 'name'
+  /** A press on it opens the card, and not a page or nothing. */
+  readonly opensCard: boolean
 }
 
 interface TileFacts {
@@ -28,15 +32,22 @@ interface TileFacts {
   readonly texts: SimpleTexts
 }
 
+/** Shorter than "State unknown". */
+export const UNKNOWN_WORD = 'uiLibrary.deviceCard.unknown'
+
 function useFacts(tile: DeviceTile): TileFacts {
   const { t, i18n } = useTranslation()
   if (tile.state === 'offline' || tile.state === 'unknown') {
     const words = t(`dashboards.tile.${tile.state}`)
-    return { look: tile.state, texts: { short: words, line: words, rest: '' } }
+    // Under an icon there is no room for them in every language.
+    const cell = t(tile.state === 'offline' ? 'dashboards.room.noAnswer' : UNKNOWN_WORD)
+    return { look: tile.state, texts: { short: words, line: words, rest: '', cell } }
   }
   const texts = simpleTextsOf(tile, {
     language: i18n.language,
     now: (value) => t('dashboards.large.now', { value }),
+    playing: t('dashboards.style.playing'),
+    online: t('dashboards.style.online'),
   })
   return { look: isLit(tile) ? 'lit' : 'plain', texts }
 }
@@ -44,8 +55,13 @@ function useFacts(tile: DeviceTile): TileFacts {
 /** Longer than this, the one line of a cell is written smaller and may take two rows. */
 const SHORT_LENGTH = 8
 
-function SimpleFace(props: SimpleTileProps & { readonly about?: string | undefined }): ReactNode {
-  const { tile, name, look, size, oneCell, about } = props
+interface SimpleFaceProps extends SimpleTileProps {
+  readonly about?: string | undefined
+  readonly trailing?: ReactNode
+}
+
+function SimpleFace(props: SimpleFaceProps): ReactNode {
+  const { tile, name, look, size, oneCell, about, trailing } = props
   const { look: state, texts } = useFacts(tile)
   return (
     <SimpleView
@@ -63,6 +79,7 @@ function SimpleFace(props: SimpleTileProps & { readonly about?: string | undefin
       size={size}
       oneCell={oneCell}
       about={about}
+      trailing={trailing}
     />
   )
 }
@@ -74,15 +91,20 @@ export interface SimpleViewProps extends Pick<SimpleTileProps, 'name' | 'size' |
   readonly nameHidden: boolean
   /** Under the name, in the place of the state. */
   readonly about?: string | undefined
+  /** At the end of four cells, in the place of the large value. */
+  readonly trailing?: ReactNode
 }
 
 export function SimpleView(props: SimpleViewProps): ReactNode {
-  const { state, texts, icon: iconAt, name, nameHidden, size, oneCell, about } = props
+  const { state, texts, icon: iconAt, name, nameHidden, size, oneCell, about, trailing } = props
   const small = size.w === 1
   const known = state === 'lit' || state === 'plain'
   const icon = iconAt(small ? 'medium' : 'large')
   if (small) {
-    const [seen, heard] = oneCell === 'name' ? [name, texts.short] : [texts.short, name]
+    const { short, cell = short } = texts
+    const seen = oneCell === 'name' ? name : cell
+    const isWhole = seen === name || seen === short
+    const heard = oneCell === 'name' ? short : isWhole ? name : `${name}, ${short}`
     return (
       <div
         data-look={state}
@@ -91,6 +113,7 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
         {icon}
         <span className="sr-only">{heard}</span>
         <p
+          aria-hidden={!isWhole}
           className={cn(
             'max-w-full text-center font-semibold',
             known ? 'text-foreground' : 'text-foreground-muted',
@@ -130,7 +153,8 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
           </p>
         )}
       </div>
-      {large && (
+      {large && trailing}
+      {large && trailing === undefined && (
         <p className="max-w-3/5 shrink-0 truncate text-2xl font-semibold leading-7.5 tabular-nums text-foreground">
           {texts.short}
         </p>
@@ -145,6 +169,50 @@ function SimplePlayer(props: SimpleTileProps): ReactNode {
   return <SimpleFace {...props} about={playing?.title ?? undefined} />
 }
 
+/** In four cells its state is a small light, and the line says what a press is for. */
+function SimpleCamera(props: SimpleTileProps): ReactNode {
+  const { tile, size, opensCard } = props
+  const { t } = useTranslation()
+  const { texts } = useFacts(tile)
+  if (size.w < LARGE_VALUE_COLUMNS || isSilent(tile)) return <SimpleFace {...props} />
+  return (
+    <SimpleFace
+      {...props}
+      about={opensCard ? t('dashboards.style.tapToSee') : undefined}
+      trailing={
+        <p className="flex shrink-0 items-center gap-2 text-xs leading-4 text-foreground-muted">
+          <CameraDot state={tile.state} />
+          {texts.short}
+        </p>
+      }
+    />
+  )
+}
+
+/** The value stands large: under the name, what it is a value of. */
+function SimpleReading(props: SimpleTileProps): ReactNode {
+  const { tile, size } = props
+  const { t } = useTranslation()
+  const word = READING_WORDS[tile.role]
+  // A value beside the state is another reading of the sensor.
+  const isSaid = size.w >= LARGE_VALUE_COLUMNS && word !== undefined && tile.value === null
+  return (
+    <SimpleFace
+      {...props}
+      about={isSaid && !isSilent(tile) ? t(`uiLibrary.deviceMeta.role.${word}`) : undefined}
+    />
+  )
+}
+
 export function SimpleTile(props: SimpleTileProps): ReactNode {
-  return props.tile.kind === 'media' ? <SimplePlayer {...props} /> : <SimpleFace {...props} />
+  switch (props.tile.kind) {
+    case 'media':
+      return <SimplePlayer {...props} />
+    case 'camera':
+      return <SimpleCamera {...props} />
+    case 'sensor-measurement':
+      return <SimpleReading {...props} />
+    default:
+      return <SimpleFace {...props} />
+  }
 }

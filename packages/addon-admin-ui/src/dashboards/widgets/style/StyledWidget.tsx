@@ -17,6 +17,7 @@ import { CameraWidget } from '../CameraWidget'
 import { TileCard, TileOfDevice } from '../TileCard'
 import { TONE_FILL, useIcon } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
+import { WideLinks } from '../TileLink'
 import { mainAction, unitsOf } from '../tile-controls'
 import { useTileCommands } from '../use-tile-commands'
 import { type SizedWidgetProps, textSetting } from '../widget-props'
@@ -30,7 +31,7 @@ import type { ControlProps } from './control-props'
 import { Header } from './parts'
 import { PictureForm } from './PictureForm'
 import { PlayerForm } from './PlayerForm'
-import { SimpleTile } from './SimpleTile'
+import { SimpleTile, UNKNOWN_WORD } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
 import { drawnSubjectOf, widgetSubjectOf } from './style-subject'
 import { WholeButton } from './WholeButton'
@@ -139,7 +140,12 @@ function ControlTile(props: ControlTileProps): ReactNode {
   const { t, i18n } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const unknown = subject !== 'scene' && tile.state === 'unknown'
-  const texts = simpleTextsOf(tile, { language: i18n.language, now: (value) => value })
+  const texts = simpleTextsOf(tile, {
+    language: i18n.language,
+    now: (value) => value,
+    playing: t('dashboards.style.playing'),
+    online: t('dashboards.style.online'),
+  })
   // A scene has no state to tell: the line says what it is.
   const kind = t(SCENE_KINDS[tile.role] ?? 'dashboards.tile.kind.button')
   const isScene = subject === 'scene'
@@ -164,7 +170,7 @@ function ControlTile(props: ControlTileProps): ReactNode {
       name={title ?? tile.name}
       nameHidden={look?.title === 'hidden'}
       line={isScene ? kind : unknown ? t('dashboards.tile.unknown') : texts.line}
-      value={isScene ? kind : unknown ? t('dashboards.tile.unknown') : texts.short}
+      value={isScene ? kind : unknown ? t(UNKNOWN_WORD) : texts.short}
       problem={commands.problem}
     />
   )
@@ -188,7 +194,16 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   const subject = widgetSubjectOf(widget, tile)
   const style = fittingStyle(subject, drawnIn)
   const name = title ?? tile.name
-  const simple = <SimpleTile tile={tile} name={name} look={look} size={size} oneCell={oneCell} />
+  const simple = (
+    <SimpleTile
+      tile={tile}
+      name={name}
+      look={look}
+      size={size}
+      oneCell={oneCell}
+      opensCard={widget.tap === undefined || widget.tap.kind === 'device'}
+    />
+  )
   if (
     tile.state !== 'offline' &&
     (style === 'simple' || style === 'chart') &&
@@ -254,23 +269,25 @@ export function StyledWidget({ widget, size }: SizedWidgetProps): ReactNode {
   if (isCameraView(widget)) return <CameraWidget widget={widget} />
   const oneCell = textSetting(widget, 'line') === 'name' ? 'name' : 'value'
   return (
-    <TileOfDevice
-      deviceId={widget.devices[0]}
-      title={title}
-      compact={size.w === 1 ? oneCell : undefined}
-    >
-      {(tile, deviceId) => (
-        <Styled
-          widget={widget}
-          deviceId={deviceId}
-          tile={tile}
-          title={title}
-          look={widget.look}
-          size={size}
-          drawnIn={style}
-          oneCell={oneCell}
-        />
-      )}
-    </TileOfDevice>
+    <WideLinks.Provider value={true}>
+      <TileOfDevice
+        deviceId={widget.devices[0]}
+        title={title}
+        compact={size.w === 1 ? oneCell : undefined}
+      >
+        {(tile, deviceId) => (
+          <Styled
+            widget={widget}
+            deviceId={deviceId}
+            tile={tile}
+            title={title}
+            look={widget.look}
+            size={size}
+            drawnIn={style}
+            oneCell={oneCell}
+          />
+        )}
+      </TileOfDevice>
+    </WideLinks.Provider>
   )
 }

@@ -28,7 +28,7 @@ import {
 import { firstOf, scaleOf, type StyleSubject, stylesOf } from '../../../model/style-sizes'
 import { widget } from '../../../__fixtures__/documents'
 import {
-  addedSubjectOf,
+  chosenSubjectOf,
   drawnSubjectOf,
   styleSubjectOf,
   widgetInStyle,
@@ -128,7 +128,7 @@ it('a widget of one side of a device is of that, whatever else the device is', (
 
 it('a camera is added as its own widget with its picture, and as a tile without it', () => {
   const tileWidget = widget('widgaaaa', 'device-tile', [1])
-  expect(addedSubjectOf(tileWidget, camera(1))).toBe('camera')
+  expect(chosenSubjectOf(tileWidget, camera(1))).toBe('camera')
   expect(widgetSubjectOf(tileWidget, camera(1))).toBe('other')
   expect(widgetInStyle(tileWidget, camera(1), 'image')).toMatchObject({
     widgetId: 'camera',
@@ -136,6 +136,37 @@ it('a camera is added as its own widget with its picture, and as a tile without 
   })
   expect(widgetInStyle(tileWidget, camera(1), 'simple').widgetId).toBe('device-tile')
   expect(widgetInStyle(tileWidget, playerPlaying(1), 'image').widgetId).toBe('device-tile')
+})
+
+describe('a camera already placed', () => {
+  const look = { style: 'image', icon: 'cctv' }
+  const placed = {
+    ...widget('widgaaaa', 'camera', [1], { title: 'Garden', fit: 'contain', later: 'kept' }),
+    look,
+    tap: { kind: 'none' as const },
+  }
+
+  it('is a tile without its picture, and its own widget again with it', () => {
+    expect(chosenSubjectOf(placed, camera(1))).toBe('camera')
+    const simple = widgetInStyle(placed, camera(1), 'simple')
+    expect(simple).toEqual({
+      ...placed,
+      widgetId: 'device-tile',
+      config: { title: 'Garden', later: 'kept' },
+      look: { ...look, style: 'simple' },
+    })
+    const named = { ...simple, config: { ...simple.config, line: 'name' } }
+    expect(widgetInStyle(named, camera(1), 'image')).toEqual({
+      ...placed,
+      config: { title: 'Garden', later: 'kept' },
+    })
+  })
+
+  it('as another widget stays that one', () => {
+    const battery = widget('widgaaaa', 'battery', [1])
+    expect(chosenSubjectOf(battery, camera(1))).toBe('battery')
+    expect(widgetInStyle(battery, camera(1), 'simple').widgetId).toBe('battery')
+  })
 })
 
 it('keeps what it is while it offers nothing, and has no form to draw then', () => {

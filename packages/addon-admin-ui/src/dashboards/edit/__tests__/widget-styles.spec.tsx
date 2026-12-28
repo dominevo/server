@@ -280,7 +280,7 @@ describe('the settings', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Done' }))
       return onDone.mock.lastCall?.[0]
     }
-    return { done }
+    return { done, onDone }
   }
   const control = { ...NEW, look: { style: 'control' } }
 
@@ -352,6 +352,58 @@ describe('the settings', () => {
     expect(fit()).not.toBeNull()
     pick('Simple')
     expect(fit()).toBeNull()
+  })
+
+  describe('of a camera', () => {
+    const picture = {
+      ...widget('tile0001', 'camera', [1], { title: 'Garden', fit: 'contain' }),
+      look: { style: 'image' },
+    }
+    const simple = {
+      ...widget('tile0001', 'device-tile', [1], { title: 'Garden', line: 'name' }),
+      look: { style: 'simple' },
+    }
+
+    it('make its picture a tile, which opens the camera to nobody', () => {
+      const { done } = open(picture, { w: 4, h: 2 }, camera(1))
+      pick('Simple')
+      expect(preview().querySelector('[data-camera-state="idle"]')?.closest('p')).not.toBeNull()
+      expect(done()).toMatchObject({
+        becomes: 'device-tile',
+        config: { title: 'Garden' },
+        options: { look: { style: 'simple' } },
+        size: { w: 4, h: 1 },
+      })
+    })
+
+    it('make a tile of it its picture', () => {
+      const { done } = open(simple, { w: 1, h: 1 }, camera(1))
+      expect(styles()).toEqual(['Simple', 'Image'])
+      pick('Image')
+      expect(screen.getByRole('combobox', { name: 'Image' })).toBeTruthy()
+      const change = done()
+      expect(change).toMatchObject({ becomes: 'camera', size: { w: 2, h: 1 } })
+      expect(change?.config).toEqual({ title: 'Garden' })
+    })
+
+    it('change nothing when the style is chosen back, or nothing is chosen', () => {
+      const { done } = open(picture, { w: 4, h: 2 }, camera(1))
+      pick('Simple')
+      pick('Image')
+      const back = done()
+      expect(back).not.toHaveProperty('becomes')
+      expect(back?.config).toEqual(picture.config)
+      cleanup()
+      const plain = widget('tile0001', 'camera', [1], { fit: 'contain' })
+      expect(open(plain, { w: 4, h: 2 }, camera(1)).done()).not.toHaveProperty('becomes')
+    })
+
+    it('that are cancelled store nothing', () => {
+      const { onDone } = open(picture, { w: 4, h: 2 }, camera(1))
+      pick('Simple')
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(onDone).not.toHaveBeenCalled()
+    })
   })
 
   it('of a battery offer its bar to everybody, in its own words', () => {

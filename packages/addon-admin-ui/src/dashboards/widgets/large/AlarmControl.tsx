@@ -1,6 +1,7 @@
 /** Every mode of an alarm side by side: the one it is in is lit, the ones it refuses now are faded. */
 import { AlarmPanelStatusSchema, type DeviceTile, type TileRowAction } from '@dominevo/types'
 import { alarmModeLabel, cn, Skeleton, useTrpcClient, useUiText } from '@dominevo/ui-library'
+import { RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDeviceStatus } from '../../data/use-device-status'
@@ -112,13 +113,28 @@ export function AlarmControl({ tile, deviceId, commands, grid }: AlarmControlPro
             narrow={grid === 'narrow'}
           />
         ))}
+        {/* With a style each target is as large as the others. */}
+        {grid !== undefined && read.status === 'failed' && (
+          <Pad
+            icon={RefreshCw}
+            label={t('dashboards.retry')}
+            words="under"
+            className="min-w-0 flex-1"
+            disabled={false}
+            onPress={read.retry}
+          />
+        )}
         {/* The modes that are not known yet. */}
         {read.status === 'pending' && <Skeleton className="h-full min-w-0 flex-1 rounded-xl" />}
       </div>
       {(read.status === 'denied' || read.status === 'failed') && (
         <p className="truncate text-xs text-foreground-muted">
           {read.status === 'failed' ? (
-            <NotReadLink onPress={read.retry} />
+            grid === undefined ? (
+              <NotReadLink onPress={read.retry} />
+            ) : (
+              t('dashboards.tile.notRead')
+            )
           ) : (
             t('dashboards.tile.unavailable')
           )}

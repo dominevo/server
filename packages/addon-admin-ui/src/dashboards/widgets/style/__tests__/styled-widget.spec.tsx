@@ -34,6 +34,7 @@ import {
   playerPlaying,
   reading,
   scene,
+  text as textOf,
 } from '../../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../../data/page-tiles'
 import type { GridSize } from '../../../model/layout'
@@ -228,6 +229,109 @@ describe('simple', () => {
     const cell = await draw(thermostat(1, 'heating'), { w: 4, h: 1 }, styled(1, 'simple'))
     expect(cell.textContent).toContain('Heating · now 19.5°')
     expect(screen.getByText('21°')).toBeTruthy()
+  })
+})
+
+describe('simple, as it was drawn', () => {
+  const FOUR: GridSize = { w: 4, h: 1 }
+  const words = async (tile: DeviceTile, size: GridSize, over: Partial<DashboardWidget> = {}) => {
+    const cell = await draw(tile, size, { ...styled(1, 'simple'), ...over })
+    const seen = [...cell.querySelectorAll('p:not([aria-hidden="true"])')]
+    return { cell, seen: seen.map((one) => one.textContent) }
+  }
+
+  it.each([
+    [CELL, ['Online']],
+    [STRIP, ['Garden', 'Online']],
+    [{ w: 3, h: 1 }, ['Garden', 'Online']],
+    [FOUR, ['Garden', 'Tap to see it live', 'Online']],
+  ] as const)('a camera at %o', async (size, said) => {
+    const drawn = await words({ ...camera(1, 'Garden'), stateText: textOf('Idle') }, size)
+    expect(drawn.seen).toEqual(said)
+    expect(drawn.cell.querySelectorAll('[data-camera-state]')).toHaveLength(size.w === 4 ? 1 : 0)
+    expect(drawn.cell.querySelector('.text-2xl')).toBeNull()
+  })
+
+  it('a camera whose press does something else promises no live view', async () => {
+    expect((await words(camera(1, 'Garden'), FOUR, { tap: { kind: 'none' } })).seen).toEqual([
+      'Garden',
+      'Online',
+    ])
+  })
+
+  it('a camera that is away has no light, and says that', async () => {
+    const { cell, seen } = await words({ ...camera(1, 'Garden'), state: 'offline' }, FOUR)
+    expect(seen).toEqual(['Garden', 'Not reachable'])
+    expect(cell.querySelector('[data-camera-state]')).toBeNull()
+  })
+
+  it('a sensor has the kind of its reading under the name', async () => {
+    const temperature = reading(1, 'temperature', 'Bathroom', '21.4°')
+    expect((await words(temperature, FOUR)).seen).toEqual(['Bathroom', 'Temperature', '21.4°'])
+    cleanup()
+    expect((await words(temperature, STRIP)).seen).toEqual(['Bathroom', '21.4°'])
+    cleanup()
+    // The value is of another reading than the one the sensor is named after.
+    const two = { ...temperature, stateText: textOf('Normal'), value: textOf('48%') }
+    expect((await words(two, FOUR)).seen).toEqual(['Bathroom', 'Normal', '48%'])
+  })
+
+  it('a player that plays does not run', async () => {
+    for (const size of [CELL, STRIP, FOUR]) {
+      const { cell } = await words(playerPlaying(1), size)
+      expect(cell.textContent).not.toContain('Running')
+      if (size.w !== 2) expect(cell.textContent).toContain('Playing')
+      cleanup()
+    }
+    expect((await draw(playerPlaying(1), STRIP)).textContent).toContain('Playing')
+  })
+
+  it.each([
+    ['offline', 'No answer', 'Not reachable'],
+    ['unknown', 'Unknown', 'State unknown'],
+  ] as const)('%s in one cell is short, and read out whole', async (state, short, whole) => {
+    const { cell } = await words({ ...dimmerOn(1), state }, CELL)
+    expect(screen.getByText(short)).toHaveAttribute('aria-hidden', 'true')
+    expect(cell.querySelector('.sr-only')?.textContent).toBe(`Lamp, ${whole}`)
+  })
+})
+
+describe('what was not read', () => {
+  const LINK = 'Not read, try again'
+  const REMOTE = reading(1, 'temperature', 'Remote', '21.4°')
+
+  it('is read again by a press anywhere in the cell, one cell too', async () => {
+    batteryStatus.mockRejectedValue(new Error('no answer'))
+    for (const size of [CELL, STRIP, SQUARE]) {
+      await draw(REMOTE, size, {
+        ...widget('batt0001', 'battery', [1]),
+        look: { style: 'chart' },
+      })
+      const link = screen.getByRole('button', { name: LINK })
+      expect(link).toHaveClass('after:absolute', 'after:inset-0')
+      batteryStatus.mockClear()
+      fireEvent.click(link)
+      await settled()
+      expect(batteryStatus).toHaveBeenCalled()
+      expect(openDevice).not.toHaveBeenCalled()
+      cleanup()
+    }
+  })
+
+  it('has the link it had without a style', async () => {
+    batteryStatus.mockRejectedValue(new Error('no answer'))
+    await draw(REMOTE, SQUARE, widget('batt0001', 'battery', [1]))
+    expect(screen.getByRole('button', { name: LINK })).not.toHaveClass('after:absolute')
+  })
+
+  it('of an alarm is a button like its modes', async () => {
+    const modes = vi.fn().mockRejectedValue(new Error('no answer'))
+    hub.client = personClient({ 'alarmPanel.getStatus': modes }).client
+    await draw(alarmHome(1), { w: 4, h: 2 })
+    modes.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settled()
+    expect(modes).toHaveBeenCalled()
   })
 })
 

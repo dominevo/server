@@ -2206,8 +2206,11 @@ from `battery.getStatus`, and is offered to everybody. `battery` and `sensor-cha
 **The image style** is for a camera and a player. The picture of a camera is `CameraWidget`, drawn as without a
 style: the same still, live view and press. Only the `camera` widget opens a camera to the people a dashboard is
 shared with, so "Device" adds a camera as that widget with its picture, and as a `device-tile` without it
-(`widgetInStyle`). A player is its cover (`PictureForm.tsx`, `Cover.tsx`): in two rows the words and one button
+(`widgetInStyle`), and choosing the other style in the settings makes one the other, both ways: the
+`becomes` of a `configure` edit, which keeps the id, the place and what both can be set to. A player is its cover (`PictureForm.tsx`, `Cover.tsx`): in two rows the words and one button
 stand over it, from three all of `PlayerRow` under it. Who may only look at a player is offered the cover too.
+A link in a widget with a style answers over all of what holds it (`WideLinks` in `TileLink.tsx`): its words are
+too small for a finger.
 **A lock and an alarm never act on one press, with a style or without**: `askingFirst`
 (`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
 the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.

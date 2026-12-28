@@ -17151,7 +17151,10 @@
       "preview": "Anteprima, {{w}} per {{h}} celle",
       "offlineSimple": "Ora non risponde: sulla pagina si vedrà così.",
       "batteryLow": "Batteria scarica",
-      "batteryAt": "Batteria al {{value}}"
+      "batteryAt": "Batteria al {{value}}",
+      "playing": "Suona",
+      "online": "In linea",
+      "tapToSee": "Tocca per vederla dal vivo"
     }
   },
   "apps": {
