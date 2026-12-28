@@ -167,6 +167,16 @@ export class LiveSession {
     return this.sink?.shownCapturedAtMs ?? null
   }
 
+  /** Of the picture that is on the screen, as the codec string of the camera. */
+  get shownCodec(): string | null {
+    return this.main?.isShown === true ? this.main.codec : null
+  }
+
+  /** What is known of the opening so far; whole from `drawn` on. */
+  get opening(): OpeningReport {
+    return this.wasDrawn || this.main === null ? this.report : this.openingOn(this.main)
+  }
+
   /** A person chose another quality. */
   setQuality(quality: MediaQuality): void {
     if (this.isOver || quality === this.quality) return
@@ -350,19 +360,21 @@ export class LiveSession {
   }
 
   private firstDrawn(stream: ViewStream): void {
+    this.report = { ...this.openingOn(stream), drawnMs: this.since() }
     this.wasDrawn = true
-    const { openedAt, firstPictureAt, codec, picture } = stream
-    this.report = {
+    this.input.events.drawn(this.report)
+  }
+
+  private openingOn({ openedAt, firstPictureAt, codec, picture }: ViewStream): OpeningReport {
+    return {
       ...this.report,
       openedMs: openedAt === null ? null : this.since(openedAt),
       firstPictureMs: firstPictureAt === null ? null : this.since(firstPictureAt),
-      drawnMs: this.since(),
       codec,
       codecPath: picture?.codecPath ?? null,
       reduced: picture?.reduced ?? null,
       served: picture?.served ?? null,
     }
-    this.input.events.drawn(this.report)
   }
 
   /** The other stream is on the screen: the one before it goes at once. */

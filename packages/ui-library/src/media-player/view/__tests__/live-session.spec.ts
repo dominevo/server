@@ -49,6 +49,24 @@ describe('a live view', () => {
     expect(view.measureLink).not.toHaveBeenCalled()
   })
 
+  it('says how the opening goes before the picture is on the screen', async () => {
+    const view = rig()
+    view.session.start()
+    expect(view.session.opening).toMatchObject({ connectedMs: null, codec: null, drawnMs: null })
+    await flush()
+    expect(view.session.shownCodec).toBeNull()
+    expect(view.session.opening).toMatchObject({
+      warmConnection: false,
+      codec: 'avc1.64000b',
+      codecPath: 'as-is',
+      served: 'low',
+      drawnMs: null,
+    })
+    await view.drawn()
+    expect(view.session.opening).toEqual(view.events.drawn.mock.calls[0]?.[0])
+    expect(view.session.shownCodec).toBe('avc1.64000b')
+  })
+
   it('asks the decoder when the hub does not know, and opens again with a new number', async () => {
     const h265 = 'hvc1.1.6.L93.90'
     const view = rig({
