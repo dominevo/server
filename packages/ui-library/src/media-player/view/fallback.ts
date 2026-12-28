@@ -8,8 +8,6 @@ import type { ConnectionEnd, LinkFailure } from '../connection'
 export type FallbackReason =
   | LinkFailure
   | 'no-media-source'
-  /** The app around the page cannot give it a ticket. */
-  | 'host-too-old'
   | 'no-picture'
   | 'buffer-error'
   | 'stalls'
