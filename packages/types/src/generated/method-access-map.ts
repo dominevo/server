@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2062 method paths across 272 capabilities.
+ * Coverage: 2067 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -104,9 +104,12 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'aiAssist.generate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getAvailability': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'aiAssist.getChatLooks': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.getChoices': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getHomeConsent': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getPeopleUsage': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.getPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'aiAssist.setChoice': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.setOwnFirst': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.setPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.translate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'airQualitySensor.getStatus': { capName: "air-quality-sensor", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
@@ -839,6 +842,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'liveViewLink.mintDeviceToken': { capName: "live-view-link", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'liveViewLink.revokeDeviceTokens': { capName: "live-view-link", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'llm.cancel': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
+  'llm.declareAbility': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'llm.deleteModel': { capName: "llm", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'llm.deleteProvider': { capName: "llm", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'llm.generate': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
@@ -854,6 +858,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'llm.listProviders': { capName: "llm", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'llm.listRuntimeNodes': { capName: "llm", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'llm.resolveModelRef': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'llm.runAbilityTest': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'llm.saveProvider': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'llm.setDefault': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'llm.startRuntime': { capName: "llm", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,

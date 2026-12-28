@@ -178,11 +178,11 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 26 caps, 216 methods.
+ * Coverage: 26 caps, 219 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
-  "ai-assist": ["answerHomeConsent", "cancel", "generate", "getAvailability", "getChatLooks", "getHomeConsent", "translate"],
+  "ai-assist": ["answerHomeConsent", "cancel", "generate", "getAvailability", "getChatLooks", "getChoices", "getHomeConsent", "setChoice", "setOwnFirst", "translate"],
   "app-rules": ["delete", "list", "listSources", "save", "setEnabled", "test"],
   "apps": ["listApps"],
   "calendars": ["getPreferences", "setCalendarPreference"],

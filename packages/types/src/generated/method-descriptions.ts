@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2047 of 2062 methods.
+ * Coverage: 2052 of 2067 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -78,15 +78,18 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "adminUi.getVersion": "The version of the admin UI build served by the hub.",
   "aiActions.listActions": "List the AI draft actions the providers offer, each with its availability.",
   "aiActions.runAction": "Run one action on a description and return a draft of the entity. Saves nothing.",
-  "aiAssist.answerHomeConsent": "The caller's own yes or no to sending what is read in the home to a model online. Apart from the consent to chat with it. Kept in memory only: after a restart the hub asks again. Only a person who signed in is heard, no token of theirs.",
+  "aiAssist.answerHomeConsent": "The caller's own yes or no to sending what is read in the home to models online. Apart from the consent to chat with them. Kept in memory only: after a restart the hub asks again. Only a person who signed in is heard, no token of theirs, and only about what they are offered now.",
   "aiAssist.cancel": "Stop the caller's own run. Never throws; an id that is not theirs changes nothing.",
-  "aiAssist.generate": "Text in, text or a validated value out, on the profile chosen for people.",
+  "aiAssist.generate": "Text in, text or a validated value out, on the first available profile of the chat list.",
   "aiAssist.getAvailability": "What the hub offers this person, read before any text is sent: no input, so none can travel. A person without the feature reads hub-not-permitted here, as a value.",
   "aiAssist.getChatLooks": "What the caller's newest run of a question looked at in the home; null = none is known. question is chatQuestionKey of the person's last turn. Only for a person who signed in.",
-  "aiAssist.getHomeConsent": "null: no chat is offered, or the caller did not sign in themselves.",
+  "aiAssist.getChoices": "The caller's own choice of a model for each ability.",
+  "aiAssist.getHomeConsent": "One destination of the caller's chats; absent = the first of Automatic. null: it is not one they are offered now, no chat is offered, or the caller did not sign in themselves.",
   "aiAssist.getPeopleUsage": "Calls and tokens per person, day and app.",
   "aiAssist.getPolicy": "The policy and what it amounts to right now.",
-  "aiAssist.setPolicy": "Replace the policy: the profile people are served with, the online-service switch, the bounds. The switch is accepted only for the destination the administrator was shown.",
+  "aiAssist.setChoice": "Choose who answers for one ability: Automatic, or a model of the caller's offer.",
+  "aiAssist.setOwnFirst": "Whether the caller's own accounts come before the administrator's list.",
+  "aiAssist.setPolicy": "Replace the policy: the ordered lists people are served from, what each profile may do, the bounds. An online profile is accepted only with the destination the administrator was shown.",
   "aiAssist.translate": "A batch of texts from one language to another: every text or none.",
   "airQualitySensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "alarmPanel.arm": "Arm the alarm panel in the given mode, with a PIN code when it needs one.",
@@ -805,6 +808,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "liveViewLink.mintDeviceToken": "Mint (or keep, while it has over half its life) the device credential of one personal device, for its owner. Only provider-personal-devices may: the transport stamps callerAddonId and any other caller is refused.",
   "liveViewLink.revokeDeviceTokens": "Revoke every credential bound to a personal device (removal, unregister). Same caller gate.",
   "llm.cancel": "Stop a generation started with a requestId.",
+  "llm.declareAbility": "Say that a profile's model has an ability, or switch one on or off. One that is only declared stays off until its test passes.",
   "llm.deleteModel": "Delete an installed model file from a node.",
   "llm.deleteProvider": "Delete a provider that no profile uses. A provider with profiles is refused, naming them.",
   "llm.generate": "Run a text generation on a language model profile and return the result.",
@@ -820,6 +824,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "llm.listProviders": "The saved providers (accounts and machines); no key is ever returned.",
   "llm.listRuntimeNodes": "List the nodes that can host a local LLM runtime.",
   "llm.resolveModelRef": "One typed Hugging Face reference → a pinned, verified ManagedModelRef.",
+  "llm.runAbilityTest": "Ask a profile's model a fixed question about a fixture and keep whether it answered right: a pass proves the ability and switches it on, a failure switches it off. Nothing of the home is sent and no function runs. A model online is asked only with confirmOnline.",
   "llm.saveProvider": "Create or edit a provider; answers it without its key.",
   "llm.setDefault": "Choose the default model profile for one LLM use, or clear it with null. A profile that is missing, switched off or not served is refused.",
   "llm.startRuntime": "Start the local runtime behind a profile.",
