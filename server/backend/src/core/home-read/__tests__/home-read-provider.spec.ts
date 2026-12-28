@@ -209,6 +209,46 @@ describe('events', () => {
     expect(read?.input).toMatchObject({ cameraIds: [9, 10] })
   })
 
+  it.each([
+    ['Casa', 'Uno', 'telecamera casa'],
+    ['Casa', 'Uno', 'la telecamera di casa'],
+    ['Tutti', 'Uno', 'telecamera tutti'],
+    ['Esterno', 'Casa ingresso', 'casa'],
+    ['Esterno', 'Casa ingresso', 'telecamera casa'],
+    ['Esterno', 'House front', 'house'],
+    ['Esterno', 'House front', 'house camera'],
+  ])('a room %s or a camera %s that carries the word is meant by %j', async (room, name, camera) => {
+    const { provider, home } = ask({
+      areas: async () => [{ id: 'a-1', name: room }],
+      devices: async () => [
+        device(9, name, DeviceType.Camera, 'a-1'),
+        device(10, 'Due', DeviceType.Camera, null),
+      ],
+    })
+    await provider.events({ camera })
+    const [read] = home.asked.filter((one) => one.read === 'sightings')
+    expect(read?.input).toMatchObject({ cameraIds: [9] })
+  })
+
+  it.each([
+    ['all', 'Alley'],
+    ['tutte le telecamere', 'Vista tutti'],
+  ])('%j is every camera with one called %s as well', async (camera, name) => {
+    const { provider, home } = ask({
+      devices: async () => [
+        device(9, name, DeviceType.Camera, null),
+        device(10, 'Due', DeviceType.Camera, null),
+      ],
+    })
+    await provider.events({ camera })
+    const [read] = home.asked.filter((one) => one.read === 'sightings')
+    expect(read?.input).toMatchObject({
+      cameraIds: expect.toSatisfy(
+        (ids: number[]) => ids.toSorted((a, b) => a - b).join() === '9,10',
+      ),
+    })
+  })
+
   it('fails when the events cannot be read, and names the cameras for an unknown one', async () => {
     const down = ask({
       sightings: async ({ cameraIds }) => ({

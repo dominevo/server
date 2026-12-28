@@ -155,15 +155,9 @@ export function noSuch(what: string, things: readonly Named[], asked: string): s
     : `No ${what} with that name. Closest: ${near.join(', ')}.`
 }
 
-/** Whether the words mean all the cameras: they name none, and nothing is called exactly so. */
+/** Whether the words mean all the cameras: they say no more than that, and no name or room has them. */
 export function allCamerasMeant(cameras: readonly PlacedDevice[], asked: string): boolean {
-  const words = normalizeSearchText(asked)
-  return (
-    meansEverything(asked) &&
-    !cameras.some(({ name, room }) =>
-      [name, room ?? ''].some((known) => normalizeSearchText(known) === words),
-    )
-  )
+  return meansEverything(asked) && findNamed(cameras, asked, namedOf).best.length === 0
 }
 
 /** No camera is called so. What is read from it is about the name: nothing was looked at. */

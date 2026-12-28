@@ -120,9 +120,13 @@ const SAME_STEM = 3
 const PART = 2
 const BY_ROOM_OR_KIND = 1
 
-/** How well a word is one of `known`: 0 = not at all. Part of a word counts for a name only. */
+/**
+ * How well a word is one of `known`: 0 = not at all. Part of a word counts for a name only, and a
+ * vague word only as it is: "all" is not "Alley", "tutte" is not a room called "Tutti".
+ */
 function fits(word: string, known: readonly string[], parts: boolean): number {
   if (known.includes(word)) return EXACT
+  if (withoutVague([word]).length === 0) return 0
   if (known.some((one) => stemOf(one) === stemOf(word))) return SAME_STEM
   const isPart = known.some(
     (one) => (word.length >= 3 && one.startsWith(word)) || (word.length >= 4 && one.includes(word)),
@@ -157,6 +161,13 @@ function fitOf(thing: Named, asked: readonly string[]): Fit {
   }
 }
 
+/** Every thing that all the words fit as they were said, "all" and "home" too. */
+export const findInFull = <T>(
+  things: readonly T[],
+  asked: string,
+  namedOf: (thing: T) => Named,
+): Found<T> => fittingAll(things, askedWords(asked), namedOf)
+
 /**
  * Every thing that all the words fit, the best first. "All the lights" is "the lights" when nothing
  * is called so; a word for all of them alone finds nothing, or a change could mean the whole home.
@@ -167,7 +178,7 @@ export function findNamed<T>(
   namedOf: (thing: T) => Named,
 ): Found<T> {
   const words = askedWords(asked)
-  const found = fittingAll(things, words, namedOf)
+  const found = findInFull(things, asked, namedOf)
   if (found.best.length > 0 || meansEverything(asked)) return found
   const telling = withoutVague(words)
   return telling.length < words.length ? fittingAll(things, telling, namedOf) : found

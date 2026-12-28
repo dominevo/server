@@ -19,7 +19,7 @@ import {
   noSuchCamera,
   type PlacedDevice,
 } from './home-devices.js'
-import { findNamed, type Named, saysAll } from './home-names.js'
+import { findInFull, findNamed, type Named, saysAll } from './home-names.js'
 import type { HomePictureRead, HomeReads } from './ports.js'
 
 /** The hub takes a new picture past 15 s of age, and answers a moment later. */
@@ -52,7 +52,7 @@ function whichOne(cameras: readonly PlacedDevice[]): Meant {
 /**
  * Without a name all of them are meant. The word for cameras means all as well, unless a camera or a
  * room is called exactly so ("camera" is a bedroom too); a room, all of its own; a name is one, or it
- * is asked back.
+ * is asked back. "All" and "home" are first looked for in the names and the rooms, like any word.
  */
 function camerasMeant(all: readonly PlacedDevice[], asked: string | undefined): Meant {
   if (all.length === 0) return { cameras: [], hint: NO_CAMERA }
@@ -61,13 +61,14 @@ function camerasMeant(all: readonly PlacedDevice[], asked: string | undefined): 
   const isAsked = (name: string | null): boolean =>
     name !== null && normalizeSearchText(name) === words
   const exact = all.filter(({ name }) => isAsked(name))
-  if (exact.length === 0 && findNamed(all, asked, byKind).best.length > 0) {
+  const find = findInFull(all, asked, namedOf).best.length > 0 ? findInFull : findNamed
+  if (exact.length === 0 && find(all, asked, byKind).best.length > 0) {
     const inRoom = all.filter(({ room }) => isAsked(room))
     return { cameras: inRoom.length > 0 ? inRoom : all, hint: null }
   }
-  const named = findNamed(all, asked, byName).best
+  const named = find(all, asked, byName).best
   if (named.length === 0) {
-    const { best } = findNamed(all, asked, namedOf)
+    const { best } = find(all, asked, namedOf)
     return {
       cameras: best,
       hint: best.length > 0 ? null : noSuchCamera(all, asked),

@@ -12,6 +12,7 @@ import {
   type ActionStep,
   DeviceRole,
   DeviceType,
+  HOME_CHANGE_MAX_TARGETS,
   type HomeChangeResult,
   type HomeProposal,
   HomeProposalSchema,
@@ -358,6 +359,60 @@ describe('what is asked back instead', () => {
   it('a switch that says it cannot be set', async () => {
     const { ann } = world({ switchOptions: async () => ({ supportsSetState: false }) })
     expect(why(await ann.power({ on: false, name: 'presa' }))).toBe('cannot')
+  })
+})
+
+describe('a word for all of them', () => {
+  it.each(['tutte le luci', 'all the lights', 'ogni luce'])('%j is "le luci"', async (name) => {
+    const { ann } = world()
+    const all = shown(await ann.power({ on: false, name }))
+    expect(all).toEqual(shown(await ann.power({ on: false, name: 'le luci' })))
+    expect(all.length).toBeGreaterThan(1)
+  })
+
+  it.each(['tutto', 'tutte', 'everything'])('%j alone finds nothing', async (name) => {
+    const { ann } = world()
+    expect(why(await ann.power({ on: false, name }))).toBe('not_found')
+    expect(why(await ann.cover({ position: 0, name }))).toBe('not_found')
+  })
+
+  it.each(['tutte le serrature', 'tutte le sirene'])('%j stay by hand', async (name) => {
+    expect(why(await world().ann.power({ on: true, name }))).toBe('by_hand')
+  })
+
+  it.each([
+    'tutti i cancelli',
+    'all the gates',
+  ])('%j stay by hand, and no shutter moves for them', async (name) => {
+    expect(why(await world().ann.cover({ position: 100, name }))).toBe('by_hand')
+  })
+
+  it('leaves the garage door out of "all blinds", and says so', async () => {
+    const answer = await world().ann.cover({ position: 0, name: 'all blinds' })
+    expect(shown(answer)).toEqual(['Tapparella soggiorno', 'Tenda cucina'])
+    expect(answer).toMatchObject({
+      hint: expect.stringContaining('only by hand: Portone garage'),
+    })
+  })
+
+  it('makes no card for more than the most at once', async () => {
+    const crowd = (count: number) => {
+      const lamps = Array.from({ length: count }, (_, at) =>
+        device(100 + at, `Faretto ${at}`, DeviceType.Light, null),
+      )
+      return world(
+        {},
+        {
+          devices: async () => lamps,
+          devicesWith: async () => lamps.map(({ id }) => id),
+          statuses: async () => ({}),
+        },
+      )
+    }
+    const change = { on: true, name: 'tutte le luci' }
+    const most = await crowd(HOME_CHANGE_MAX_TARGETS).ann.power(change)
+    expect(shown(most)).toHaveLength(HOME_CHANGE_MAX_TARGETS)
+    expect(why(await crowd(HOME_CHANGE_MAX_TARGETS + 1).ann.power(change))).toBe('too_many')
   })
 })
 

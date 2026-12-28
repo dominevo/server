@@ -138,6 +138,44 @@ describe('which camera is meant', () => {
   })
 
   it.each([
+    ['Casa', 'casa'],
+    ['Casa', 'telecamera casa'],
+    ['Casa', 'la telecamera di casa'],
+    ['Tutti', 'telecamera tutti'],
+  ])('the room %s is still a room in %j', async (room, said) => {
+    const { provider } = ask({
+      areas: async () => [{ id: 'a-1', name: room }],
+      devices: async () => [cam(1, 'Uno', { areaId: 'a-1' }), cam(2, 'Due'), cam(3, 'Tre')],
+    })
+    expect(names(await provider.camera({ camera: said }))).toEqual(['Uno'])
+  })
+
+  it.each([
+    ['Casa ingresso', 'casa'],
+    ['Casa ingresso', 'telecamera casa'],
+    ['House front', 'house'],
+    ['House front', 'house camera'],
+  ])('the camera %s is still found by %j', async (name, said) => {
+    const { provider } = ask(fleet(cam(1, name), cam(2, 'Due'), cam(3, 'Tre')))
+    expect(names(await provider.camera({ camera: said }))).toEqual([name])
+  })
+
+  it.each([
+    ['all', 'Alley'],
+    ['all cameras', 'Alley'],
+    ['tutte le telecamere', 'Vista tutti'],
+    ['tutte le telecamere di casa', 'Casa ingresso'],
+  ])('%j is all of them with a camera %s as well', async (said, name) => {
+    const { provider } = ask(fleet(cam(1, name), cam(2, 'Due')))
+    expect(names(await provider.camera({ camera: said }))).toEqual([name, 'Due'])
+  })
+
+  it('does not take a camera for the kind when another one carries the word', async () => {
+    const { provider } = ask(fleet(cam(1, 'Casa ingresso'), cam(2, 'Telecamera 2')))
+    expect(names(await provider.camera({ camera: 'telecamera casa' }))).toEqual(['Casa ingresso'])
+  })
+
+  it.each([
     'piscina',
     'tutte le telecamere in piscina',
     'gardino',
