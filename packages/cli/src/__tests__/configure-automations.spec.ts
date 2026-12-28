@@ -518,6 +518,21 @@ describe('configure_automation_save', () => {
     })
   })
 
+  it('a code step that seems to use a lost name is offered with a warning', async () => {
+    const { ctx } = fakeHub(hubReads)
+    const out = await saveAutomation(
+      withWrites(ctx),
+      {
+        name: 'Lamp',
+        recipe: { ...recipe, actions: [{ kind: 'code', code: "await readField(7, 'a', 'b')" }] },
+        enabled: true,
+      },
+      undefined,
+    )
+    expect(out).toHaveProperty('confirm_token')
+    expect(JSON.stringify(out)).toMatch(/step 1 \(code\) seems to use readField/)
+  })
+
   it('refuses a name that already exists', async () => {
     const { ctx } = fakeHub({
       ...hubReads,

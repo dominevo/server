@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - API catalogue updated for the AI abilities, choices and quotas
+- Saving an automation from the assistant tools shows a warning when a code step seems to use a name it can no longer reach
 
 ## [0.1.110] - 2026-12-28
 

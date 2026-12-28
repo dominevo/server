@@ -28,6 +28,7 @@ import {
   convertLegacyWhen,
   countWhenLeaves,
   forEachLeaf,
+  codeStepsWithLostNames,
   generateAutomationBlock,
   isReadingQuantity,
   prepareRecipeUnits,
@@ -921,6 +922,18 @@ function blockNames(list: z.infer<typeof BlockListSchema>): readonly string[] {
   return (Array.isArray(list) ? list : list.blocks).map((b) => b.name)
 }
 
+/** A step that seems to use a name it can no longer reach: said before the save, never a refusal. */
+function lostNamesWarning(recipe: AutomationRecipe): { readonly warnings?: readonly string[] } {
+  const lost = codeStepsWithLostNames(recipe.actions)
+  if (lost.length === 0) return {}
+  return {
+    warnings: lost.map(
+      ({ step, names }) =>
+        `step ${step} (code) seems to use ${names.join(', ')}, which a step can no longer reach; if it really does, the step fails when it runs`,
+    ),
+  }
+}
+
 export function saveAutomationSpec(client: HubClient): GatedToolSpec<SaveAutomationArgs> {
   return {
     tool: SAVE_AUTOMATION_TOOL,
@@ -985,6 +998,7 @@ export function saveAutomationSpec(client: HubClient): GatedToolSpec<SaveAutomat
           steps: finished.recipe.actions.length,
           quantities: quantityNotes(finished.recipe),
           generatedBytes: code.length,
+          ...lostNamesWarning(finished.recipe),
         },
       }
     },
