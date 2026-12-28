@@ -40,6 +40,7 @@ const REMEMBERED = 32
  */
 export class DecoderAnswers {
   private readonly answers = new Map<string, boolean>()
+  private readonly broken = new Set<string>()
 
   constructor(private readonly canPlay: (mime: string) => boolean) {}
 
@@ -52,7 +53,16 @@ export class DecoderAnswers {
   }
 
   failed(codecString: string): void {
+    this.broken.add(codecString)
     this.remember(codecString, false)
+  }
+
+  /**
+   * Whether the "no" is a decoder that broke, not the word of the device: another player may still
+   * show it. Without a codec: whether any did.
+   */
+  broke(codecString: string | undefined): boolean {
+    return codecString === undefined ? this.broken.size > 0 : this.broken.has(codecString)
   }
 
   get accept(): { yes: string[]; no: string[] } {

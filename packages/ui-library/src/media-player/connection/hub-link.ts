@@ -3,7 +3,7 @@
  * views, so the next camera finds it open. A view asks for it, and is told why it cannot have it.
  */
 import type { DialCarrier } from './carrier'
-import { MediaConnection } from './media-connection'
+import { type ConnectionEnd, MediaConnection } from './media-connection'
 
 export type Ticket =
   | { readonly ok: true /** `null`: this page needs none. */; readonly ticket: string | null }
@@ -35,6 +35,8 @@ export const CONNECT_MAX_MS = 3_000
 export const HIDDEN_CLOSE_MS = 20_000
 /** A page that comes back asks whether the hub is still there, and waits this long. */
 export const ALIVE_ANSWER_MS = 1_000
+/** A hub that could not be connected to is not tried again for so long: the next view need not wait. */
+export const SILENT_FOR_MS = 180_000
 
 interface Attempt {
   readonly hubUrl: string
@@ -58,6 +60,11 @@ function within<T>(ms: number, work: Promise<T>, late: () => T): Promise<T> {
 export class HubLink {
   private current: Attempt | null = null
   private hubUrl: string
+  /** Replaced by one at another address, and still with streams. */
+  private readonly leaving = new Set<MediaConnection>()
+  /** The hub did not answer at this address: until then it is not asked. */
+  private silentUntil: number | null = null
+  private isAway = false
   private closeTimer: ReturnType<typeof setTimeout> | null = null
   private readonly movedTold = new Set<() => void>()
   private readonly now: () => number
@@ -72,14 +79,18 @@ export class HubLink {
 
   /** Makes the connection before anybody needs it. */
   warmUp(): void {
-    if (this.current === null) void this.attempt('warm-up').result
+    if (this.current === null && !this.isSilent) void this.attempt('warm-up').result
   }
 
-  /** The connection, open. A failure is not kept: the next call tries again. */
+  /** The connection, open. Only a hub that did not answer is remembered, for a while. */
   async acquire(): Promise<Acquired> {
     const known = this.current
+    if (known === null && this.isSilent) return failed('no-connection', 'did not answer before')
     const isReady = known?.connection?.isOpen === true && known.connection.limits !== null
-    const taken = await (known ?? this.attempt('open')).result
+    const attempt = known ?? this.attempt('open')
+    const taken = await attempt.result
+    // The address changed on the way: what counts is the hub at the new one.
+    if (!taken.ok && attempt.hubUrl !== this.hubUrl) return this.acquire()
     return taken.ok ? { ...taken, warm: isReady } : taken
   }
 
@@ -96,19 +107,21 @@ export class HubLink {
   moveTo(hubUrl: string): void {
     if (hubUrl === this.hubUrl) return
     this.hubUrl = hubUrl
+    this.silentUntil = null
     const old = this.current
     if (old === null) return
     this.current = null
     const connection = old.connection
-    if (this.movedTold.size === 0 || connection === null) {
+    if (this.movedTold.size === 0) {
       connection?.close()
       return
     }
+    if (connection !== null) this.leaving.add(connection)
     const next = this.attempt('new-address')
     void next.result.then((taken) => {
-      // Without a new connection the old one is as good as any.
-      if (!taken.ok) return
-      for (const told of [...this.movedTold]) told()
+      // Without a new connection the old one is as good as any, for the streams that are on it.
+      if (taken.ok) for (const told of [...this.movedTold]) told()
+      connection?.leave()
     })
   }
 
@@ -120,18 +133,16 @@ export class HubLink {
     }
   }
 
-  isCurrent(connection: MediaConnection): boolean {
-    return this.current?.connection === connection
-  }
-
   /** @param keep the picture is watched outside the page. */
   hidden(keep: boolean): void {
     this.stopClosing()
+    this.isAway = true
     if (!keep) this.closeTimer = setTimeout(() => this.close(), HIDDEN_CLOSE_MS)
   }
 
   visible(): void {
     this.stopClosing()
+    this.isAway = false
     const connection = this.current?.connection
     if (connection?.isOpen !== true) return
     const askedAt = this.now()
@@ -146,6 +157,16 @@ export class HubLink {
     const old = this.current
     this.current = null
     old?.connection?.close()
+    for (const connection of [...this.leaving]) connection.close()
+  }
+
+  private get isSilent(): boolean {
+    return this.silentUntil !== null && this.now() < this.silentUntil
+  }
+
+  /** A page that is away is slow, and an address that was left counts for nothing. */
+  private didNotAnswer(attempt: Attempt): void {
+    if (!this.isAway && this.current === attempt) this.silentUntil = this.now() + SILENT_FOR_MS
   }
 
   private stopClosing(): void {
@@ -184,30 +205,40 @@ export class HubLink {
     if (this.current !== attempt) return failed('no-connection', 'given up')
     const dial = dialerOf(attempt.hubUrl, minted.ticket)
     if (dial === null) return failed('insecure-address', '')
-    return this.dialled(attempt, dial)
+    // A browser refuses some sockets while they are being made.
+    return this.dialled(attempt, dial).catch(() => {
+      this.didNotAnswer(attempt)
+      return failed('no-connection', 'cannot dial')
+    })
   }
 
   private dialled(attempt: Attempt, dial: DialCarrier): Promise<Acquired> {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        resolve(failed('no-connection', 'late'))
-        connection.close()
-      }, CONNECT_MAX_MS)
+      let isReady = false
+      const ended = (end: ConnectionEnd): void => {
+        clearTimeout(timer)
+        this.leaving.delete(connection)
+        if (!isReady && end === 'link') this.didNotAnswer(attempt)
+        if (this.current === attempt) this.current = null
+        resolve(failed('no-connection', end))
+      }
       const connection = new MediaConnection(
         dial,
         {
           ready: () => {
+            isReady = true
             clearTimeout(timer)
             resolve({ ok: true, connection, warm: false })
           },
-          ended: (end) => {
-            clearTimeout(timer)
-            if (this.current === attempt) this.current = null
-            resolve(failed('no-connection', end))
-          },
+          ended,
         },
         this.now,
       )
+      const timer = setTimeout(() => {
+        this.didNotAnswer(attempt)
+        resolve(failed('no-connection', 'late'))
+        connection.close()
+      }, CONNECT_MAX_MS)
       attempt.connection = connection
     })
   }

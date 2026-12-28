@@ -24,7 +24,7 @@ const BEST_FIRST: readonly CamProfile[] = ['high', 'mid', 'low']
 export type ClimbHold = 'link-unknown' | 'link-slow' | 'tile' | 'nothing-better' | 'stream-limit'
 
 export type ClimbTarget =
-  | { readonly to: CamProfile; readonly mbps: number }
+  | { readonly to: CamProfile; readonly mbps: number | null }
   | { readonly to: null; readonly hold: ClimbHold; readonly mbps: number | null }
 
 export interface ClimbInput {
@@ -37,14 +37,18 @@ export interface ClimbInput {
 
 export function climbTarget({ picture, surfacePx, mbps }: ClimbInput): ClimbTarget {
   const hold = (why: ClimbHold): ClimbTarget => ({ to: null, hold: why, mbps: mbps ?? null })
-  if (surfacePx !== null && surfacePx > 0 && surfacePx < TILE_MAX_PX) return hold('tile')
+  /** A person came to "Automatic" from a larger picture: it goes to where it would have started. */
+  const small = (why: ClimbHold): ClimbTarget =>
+    picture.served !== START_PROFILE && picture.profiles.includes(START_PROFILE)
+      ? { to: START_PROFILE, mbps: mbps ?? null }
+      : hold(why)
+  if (surfacePx !== null && surfacePx > 0 && surfacePx < TILE_MAX_PX) return small('tile')
   if (mbps === undefined) return hold('link-unknown')
   const allowed = BEST_FIRST.slice(BEST_FIRST.indexOf(suggestedAdaptiveTier(mbps)))
-  if (allowed.length === 1) return hold('link-slow')
+  if (allowed.length === 1) return small('link-slow')
   const to = allowed.find((profile) => picture.profiles.includes(profile))
-  return to === undefined || to === START_PROFILE || to === picture.served
-    ? hold('nothing-better')
-    : { to, mbps }
+  if (to === START_PROFILE) return small('nothing-better')
+  return to === undefined || to === picture.served ? hold('nothing-better') : { to, mbps }
 }
 
 const probe = createDownlinkProbe({ now: () => Date.now(), ttlMs: MEASURED_FOR_MS })
@@ -67,7 +71,8 @@ export interface ClimbReport {
   /** From the start of the view. */
   readonly atMs: number
   readonly to: CamProfile | null
-  readonly outcome: 'up' | 'held' | 'did-not-start' | 'stalled'
+  /** `down`: from a larger picture to the smallest, where "Automatic" stays then. */
+  readonly outcome: 'up' | 'down' | 'held' | 'did-not-start' | 'stalled'
   /** Why it was held, or did not start. */
   readonly detail: string | null
   readonly mbps: number | null

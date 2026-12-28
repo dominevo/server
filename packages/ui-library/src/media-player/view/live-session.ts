@@ -6,10 +6,19 @@
 import type { CamProfile } from '@dominevo/types'
 import type { MediaQuality } from '@dominevo/types/media-protocol'
 import type { ConnectionEnd, HubLink, MediaConnection } from '../connection'
-import { DecoderAnswers, findMediaSource, LiveSink, type MediaSourceChoice } from '../sink'
+import {
+  DecoderAnswers,
+  findMediaSource,
+  LiveSink,
+  type MediaSourceChoice,
+  type StandingPicture,
+} from '../sink'
 import { type ClimbReport, climbTarget, START_PROFILE } from './climb'
 import {
   type FallbackReason,
+  FREEZES_MAX,
+  FROZEN_MS,
+  GIVE_UP_FROZEN_MS,
   isQuietEnd,
   isStaleAnswer,
   LOSSES_MAX,
@@ -106,6 +115,7 @@ export class LiveSession {
   private readonly startedAt: number
   private readonly stalls = new Strikes(STALLS_MAX)
   private readonly losses = new Strikes(LOSSES_MAX)
+  private readonly freezes = new Strikes(FREEZES_MAX)
   private readonly answers: DecoderAnswers
   private readonly choice: MediaSourceChoice | null
   private readonly stopMoving: () => void
@@ -122,6 +132,10 @@ export class LiveSession {
   private climbAskedAt = 0
   private climbMbps: number | null = null
   private attempt = 0
+  /** Until the camera is asked for again, because the hub said so. */
+  private againTimer: ReturnType<typeof setTimeout> | null = null
+  /** The hub said why there is no picture; it is over with the next one. */
+  private isExplained = false
   private sourceLost = 0
   private wasDrawn = false
   private askedAgain = false
@@ -150,7 +164,7 @@ export class LiveSession {
       this.choice,
       {
         shown: (feed) => this.onShown(feed),
-        stalled: (feed) => this.onStalled(feed),
+        stalled: (feed, standing) => this.onStanding(feed, standing),
         failed: (detail, codec) => {
           // A decoder that said yes and broke is not asked for the same again.
           if (codec !== null) this.answers.failed(codec)
@@ -195,6 +209,7 @@ export class LiveSession {
   /** A person asked for the picture again. */
   reconnect(): void {
     if (this.isOver) return
+    this.sink?.excuseStall()
     this.input.events.state({ state: 'connecting', waitingFor: null })
     void this.attach('play')
   }
@@ -226,6 +241,7 @@ export class LiveSession {
     this.isOver = true
     this.attempt += 1
     this.stopMoving()
+    this.stopAsking()
     for (const timer of this.timers) clearTimeout(timer)
     this.timers.clear()
     this.closeStreams()
@@ -241,9 +257,6 @@ export class LiveSession {
     const { main } = this
     this.main = null
     main?.close()
-    // The connection to an address the hub left ends with its last stream.
-    if (main === null || this.input.link.isCurrent(main.connection)) return
-    if (main.connection.openStreams === 0) main.connection.close()
   }
 
   private fallBack(reason: FallbackReason, detail: string | null = null): void {
@@ -264,10 +277,21 @@ export class LiveSession {
     this.timers.add(timer)
   }
 
+  private askAgainIn(ms: number, run: () => void): void {
+    this.stopAsking()
+    this.againTimer = setTimeout(run, ms)
+  }
+
+  private stopAsking(): void {
+    if (this.againTimer !== null) clearTimeout(this.againTimer)
+    this.againTimer = null
+  }
+
   /** The stream of the view, new. The last picture stays until its first one is here. */
   private async attach(intent: 'play' | 'glance'): Promise<void> {
     this.attempt += 1
     const { attempt } = this
+    this.stopAsking()
     this.closeStreams()
     const taken = await this.input.link.acquire()
     if (attempt !== this.attempt || this.isOver) return
@@ -353,10 +377,15 @@ export class LiveSession {
     if (next?.stream.feed.id === feed) return this.changed(next.stream, next.cause)
     if (main?.feed.id !== feed) return
     main.nowShown()
+    this.isExplained = false
     this.sourceLost = 0
     this.input.events.state({ state: 'playing' })
     if (!this.wasDrawn) this.firstDrawn(main)
-    if (this.quality === 'auto' && this.climb === 'none') void this.tryToClimb(main)
+    this.climbFrom(main)
+  }
+
+  private climbFrom(shown: ViewStream): void {
+    if (this.quality === 'auto' && this.climb === 'none') void this.tryToClimb(shown)
   }
 
   private firstDrawn(stream: ViewStream): void {
@@ -384,12 +413,16 @@ export class LiveSession {
     this.main = stream
     this.profile = stream.profile
     stream.nowShown()
+    this.isExplained = false
     if (stream.picture !== null) this.input.events.served(stream.picture)
-    if (cause === 'climb') this.climbOver('up', null, stream)
+    if (cause !== 'climb') return this.climbFrom(stream)
+    this.climbOver(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
   }
 
   private change(profile: CamProfile, cause: ChangeCause): void {
     if (this.isOver) return
+    // Another address in the middle of a climb: it is tried from there.
+    if (cause === 'new-address' && this.next?.cause === 'climb') this.climb = 'none'
     this.next?.stream.close()
     this.next = null
     if (cause === 'new-address') return void this.moveOver(profile)
@@ -397,7 +430,11 @@ export class LiveSession {
     const connection = this.main?.connection
     if (connection === undefined) return
     if (!connection.hasRoom) {
-      if (cause === 'climb') return this.climbOver('held', 'stream-limit')
+      if (cause === 'climb') {
+        if (profile !== START_PROFILE) return this.climbOver('held', 'stream-limit')
+        this.climbOver('down', 'stream-limit')
+        this.profile = profile
+      }
       // One stream at a time: the last picture stays meanwhile.
       return void this.attach('glance')
     }
@@ -423,9 +460,12 @@ export class LiveSession {
   private async tryToClimb(from: ViewStream): Promise<void> {
     this.climb = 'trying'
     const mbps = await this.input.measureLink().catch(() => undefined)
-    if (this.isOver || this.climb !== 'trying' || this.main !== from || from.picture === null) {
-      // Another picture came meanwhile: it asks for itself.
-      if (this.climb === 'trying') this.climb = 'none'
+    if (this.isOver || this.climb !== 'trying') return
+    const { main } = this
+    if (main !== from || from.picture === null) {
+      this.climb = 'none'
+      // Another stream of the view was shown meanwhile, and did not ask while this one did.
+      if (main !== from && main?.isShown === true) this.climbFrom(main)
       return
     }
     const surfacePx = this.input.surfacePx()
@@ -433,6 +473,8 @@ export class LiveSession {
     this.climbMbps = target.mbps
     this.climbAskedAt = this.now()
     if (target.to === null) return this.climbOver('held', target.hold)
+    // The hub was asked for that already, and has a reason to serve another one.
+    if (target.to === from.profile) return this.climbOver('held', 'nothing-better')
     this.change(target.to, 'climb')
   }
 
@@ -448,10 +490,13 @@ export class LiveSession {
       outcome,
       detail,
       mbps: this.climbMbps,
-      tookMs: outcome === 'up' ? Math.round(this.now() - this.climbAskedAt) : null,
+      tookMs:
+        stream !== null && (outcome === 'up' || outcome === 'down')
+          ? Math.round(this.now() - this.climbAskedAt)
+          : null,
       codecPath: stream?.picture?.codecPath ?? null,
     })
-    if (outcome !== 'up' && this.next?.cause === 'climb') {
+    if (this.next?.cause === 'climb') {
       this.next.stream.close()
       this.next = null
       this.keepShowing()
@@ -466,13 +511,46 @@ export class LiveSession {
     }
   }
 
+  /** The hub said what the picture waits for, or that the camera is gone: it is waited for. */
+  private get isWaitExplained(): boolean {
+    const { main, next } = this
+    const steppingBack = next?.cause === 'step-back' ? next.stream : null
+    return (
+      this.isExplained || (main?.waitingFor ?? null) !== null || steppingBack?.waitingFor != null
+    )
+  }
+
+  /**
+   * Told all the time while the picture stands still, also while a stream is being opened again: one
+   * new stream, then the other transport, and never later than the watchdog of that one would act.
+   */
+  private onStanding(feed: number, { forMs, isNew }: StandingPicture): void {
+    if (this.isHidden || this.isOver) return
+    if (this.isWaitExplained) return this.sink?.excuseStall()
+    if (forMs >= GIVE_UP_FROZEN_MS) return this.fallBack('stalls', 'frozen')
+    if (isNew) return this.onStalled(feed)
+    if (forMs >= FROZEN_MS) this.onFrozen(feed)
+  }
+
+  private onFrozen(feed: number): void {
+    const { main, next } = this
+    // A new stream is on its way already.
+    if (main?.isShown !== true || main.feed.id !== feed || next?.cause === 'step-back') return
+    if (this.freezes.strike(this.now())) return this.fallBack('stalls', 'frozen')
+    if (next?.cause === 'climb') this.climbOver('did-not-start', 'frozen')
+    else if (this.climb === 'trying') this.climb = 'over'
+    this.input.events.state({ state: 'connecting', waitingFor: null })
+    void this.attach('glance')
+  }
+
   private onStalled(feed: number): void {
     const { main } = this
     // While a stream is opened again the silence is explained, and has its own deadline.
-    if (main === null || !main.isShown || main.feed.id !== feed || this.isHidden) return
+    if (main === null || !main.isShown || main.feed.id !== feed) return
     if (this.next?.cause === 'step-back') return
     if (this.climb === 'up') {
       this.climbOver('stalled', null, main)
+      this.freezes.strike(this.now())
       return this.change(START_PROFILE, 'step-back')
     }
     if (this.stalls.strike(this.now())) this.fallBack('stalls')
@@ -506,7 +584,10 @@ export class LiveSession {
       this.input.link.giveUp(connection)
       return void this.attach('play')
     }
-    if (retryAfterS !== null) return this.after(retryAfterS * 1000, () => void this.attach('play'))
+    this.isExplained = true
+    if (retryAfterS !== null) {
+      return this.askAgainIn(retryAfterS * 1000, () => void this.attach('play'))
+    }
     this.input.events.state({ state: 'error', reason })
   }
 
@@ -530,7 +611,8 @@ export class LiveSession {
     this.input.events.state({ state: 'connecting', waitingFor: null })
     const ms = SOURCE_AGAIN_MS[Math.min(this.sourceLost, SOURCE_AGAIN_MS.length - 1)] ?? 0
     this.sourceLost += 1
-    this.after(ms, () => {
+    this.isExplained = true
+    this.askAgainIn(ms, () => {
       if (this.isHidden) this.attachWhenVisible = true
       else void this.attach('glance')
     })

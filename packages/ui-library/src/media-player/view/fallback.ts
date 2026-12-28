@@ -22,6 +22,12 @@ export type FallbackReason =
 
 export const STALLS_MAX = 3
 export const LOSSES_MAX = 2
+/** The stream of a frozen picture is opened again once in a minute; the second time it is over. */
+export const FREEZES_MAX = 2
+/** A picture that stands still for so long will not move by itself. */
+export const FROZEN_MS = 4_000
+/** Whatever is being tried by then: before the watchdog of the WebRTC view (10 s) would act. */
+export const GIVE_UP_FROZEN_MS = 9_500
 const IN_MS = 60_000
 
 /** Something that is borne a few times a minute. */

@@ -77,24 +77,24 @@ describe('the timeline', () => {
 })
 
 describe('stalls', () => {
-  it('counts a standing picture once, and again after it moved', () => {
+  it('tells of a standing picture as new once, then for how long, and again after it moved', () => {
     const watch = new StallWatch()
-    expect(watch.check(5_000, 40)).toBe(false)
+    expect(watch.check(5_000, 40)).toBeNull()
     watch.shown(0)
-    expect([watch.check(1_000, 40), watch.check(1_001, 40), watch.check(2_000, 40)]).toEqual([
-      false,
-      true,
-      false,
+    expect([1_000, 1_001, 2_000].map((at) => watch.check(at, 40))).toEqual([
+      null,
+      { forMs: 1_001, isNew: true },
+      { forMs: 2_000, isNew: false },
     ])
     watch.shown(2_100)
-    expect(watch.check(3_200, 40)).toBe(true)
+    expect(watch.check(3_200, 40)).toEqual({ forMs: 1_100, isNew: true })
   })
   it('gives a slow camera its time, and a page that was away a new start', () => {
     const watch = new StallWatch()
     watch.shown(0)
-    expect(watch.check(1_400, 500)).toBe(false)
+    expect(watch.check(1_400, 500)).toBeNull()
     watch.excuse(60_000)
-    expect(watch.check(60_900, 40)).toBe(false)
+    expect(watch.check(60_900, 40)).toBeNull()
   })
 })
 
@@ -112,7 +112,9 @@ describe('the media source of the browser', () => {
     expect(answers.accept).toEqual({ yes: [], no: [] })
     expect([answers.ask('avc1.64000b'), answers.ask('hvc1.1.6.L93.90')]).toEqual([true, false])
     expect(answers.accept).toEqual({ yes: ['avc1.64000b'], no: ['hvc1.1.6.L93.90'] })
+    expect(answers.broke('hvc1.1.6.L93.90') || answers.broke(undefined)).toBe(false)
     answers.failed('avc1.64000b')
+    expect(answers.broke('avc1.64000b') && answers.broke(undefined)).toBe(true)
     expect(answers.ask('avc1.64000b')).toBe(false)
     for (let index = 0; index < 60; index += 1) answers.ask(`avc1.${index}`)
     expect(answers.accept.yes).toHaveLength(32)

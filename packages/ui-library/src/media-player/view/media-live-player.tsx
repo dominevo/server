@@ -44,6 +44,13 @@ const surfaceOf = (video: HTMLVideoElement): number | null => {
   return width > 0 ? Math.max(width, height) * window.devicePixelRatio : null
 }
 
+/** The last is WebKit's own, for both ways. */
+const OUTSIDE_EVENTS = [
+  'enterpictureinpicture',
+  'leavepictureinpicture',
+  'webkitpresentationmodechanged',
+] as const
+
 const isWatchedOutside = (video: HTMLVideoElement): boolean =>
   document.pictureInPictureElement === video ||
   Reflect.get(video, 'webkitPresentationMode') === 'picture-in-picture'
@@ -94,11 +101,19 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       if (!document.hidden) session.visible()
       else if (!isWatchedOutside(video)) session.hidden()
     }
-    document.addEventListener('visibilitychange', onVisibility)
+    // The small window opens and closes over a page that stays hidden: nothing else tells.
+    const onOutside = (): void => {
+      if (document.hidden && isWatchedOutside(video)) session.visible()
+      else onVisibility()
+    }
+    const listeners = new AbortController()
+    const { signal } = listeners
+    document.addEventListener('visibilitychange', onVisibility, { signal })
+    for (const event of OUTSIDE_EVENTS) video.addEventListener(event, onOutside, { signal })
     onVisibility()
     session.start()
     return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
+      listeners.abort()
       sessionRef.current = null
       latest.current.onSession?.(null)
       session.close()

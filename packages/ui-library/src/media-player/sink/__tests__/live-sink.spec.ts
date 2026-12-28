@@ -1,6 +1,6 @@
 import type { VideoConfig } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type LivePicture, LiveSink, type PictureFeed } from '../live-sink'
+import { type LivePicture, LiveSink, type LiveSinkEvents, type PictureFeed } from '../live-sink'
 import { type FakeSourceBuffer, fakeScreen } from './fake-media'
 
 const h264: VideoConfig = {
@@ -21,10 +21,14 @@ const picture = (timeMs: number, more: Partial<LivePicture> = {}): LivePicture =
 })
 const flush = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(0))
 
-async function opened() {
+async function opened(now: () => number = () => performance.now()) {
   const screen = fakeScreen()
-  const events = { shown: vi.fn(), stalled: vi.fn(), failed: vi.fn() }
-  const sink = new LiveSink(screen.video, screen.choice, events)
+  const events = {
+    shown: vi.fn<LiveSinkEvents['shown']>(),
+    stalled: vi.fn<LiveSinkEvents['stalled']>(),
+    failed: vi.fn<LiveSinkEvents['failed']>(),
+  }
+  const sink = new LiveSink(screen.video, screen.choice, events, now)
   screen.source().open()
   const buffer = (): FakeSourceBuffer => {
     const found = screen.source().buffer
@@ -114,7 +118,7 @@ describe('the picture of a stream', () => {
     buffer().fullOnce = true
     feed.picture(picture(8_040))
     await flush()
-    expect(events.failed).toHaveBeenCalledExactlyOnceWith('full', 'avc1.64000b')
+    expect(events.failed).toHaveBeenCalledExactlyOnceWith('full', null)
   })
 
   it('tells of a picture that stands still, not while the page is away', async () => {
@@ -129,8 +133,31 @@ describe('the picture of a stream', () => {
     expect(events.stalled).not.toHaveBeenCalled()
     hidden.mockReturnValue(false)
     await vi.advanceTimersByTimeAsync(1_500)
-    expect(events.stalled).toHaveBeenCalledExactlyOnceWith(feed.id)
+    expect(events.stalled.mock.calls[0]).toEqual([
+      feed.id,
+      { isNew: true, forMs: expect.any(Number) },
+    ])
+    expect(events.stalled.mock.calls.filter(([, { isNew }]) => isNew)).toHaveLength(1)
+    // It goes on telling for how long.
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(events.stalled.mock.lastCall?.[1].forMs).toBeGreaterThan(4_000)
     hidden.mockRestore()
+  })
+
+  it('does not take the sleep of the device for a stall', async () => {
+    let sleptMs = 0
+    const { sink, screen, events } = await opened(() => performance.now() + sleptMs)
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(picture(0, { keyframe: true }))
+    await flush()
+    screen.draw(0)
+    await vi.advanceTimersByTimeAsync(500)
+    sleptMs = 3_600_000
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(events.stalled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(events.stalled).toHaveBeenCalled()
   })
 
   it('says what was being decoded when the decoder gives up, once', async () => {
@@ -138,9 +165,10 @@ describe('the picture of a stream', () => {
     const feed = sink.feed()
     feed.config(h264)
     feed.picture(picture(0, { keyframe: true }))
+    Object.defineProperty(screen.video, 'error', { value: { code: 3 } })
     screen.video.dispatchEvent(new Event('error'))
     screen.video.dispatchEvent(new Event('error'))
-    expect(events.failed).toHaveBeenCalledExactlyOnceWith('media 0', 'avc1.64000b')
+    expect(events.failed).toHaveBeenCalledExactlyOnceWith('media 3', 'avc1.64000b')
     // The last picture stays until the owner lets go.
     expect(screen.video.hasAttribute('src')).toBe(true)
     sink.close()
@@ -148,7 +176,60 @@ describe('the picture of a stream', () => {
   })
 })
 
+describe('what a sink holds', () => {
+  it('goes with it: the address of the source and the tick', async () => {
+    const { sink } = await opened()
+    const revoked = vi.spyOn(URL, 'revokeObjectURL')
+    expect(vi.getTimerCount()).toBe(1)
+    sink.close()
+    sink.close()
+    expect(revoked).toHaveBeenCalledExactlyOnceWith('blob:one')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('is refused another screen: a managed source would not open', async () => {
+    const { screen } = await opened()
+    expect(screen.video.disableRemotePlayback).toBe(true)
+  })
+
+  it('does not grow: what was watched long ago is taken out', async () => {
+    const { sink, screen, buffer } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    for (let at = 0; at < 60_000; at += 200) {
+      feed.picture(picture(at, { keyframe: at === 0 }))
+      await flush()
+      screen.draw(Math.max(0, buffer().buffered.end(0) - 0.1))
+    }
+    const { buffered } = buffer()
+    expect(buffered.end(0) - buffered.start(0)).toBeLessThan(25)
+  })
+})
+
 describe('a second stream', () => {
+  it('that never catches up is not collected without end: it starts again at a keyframe', async () => {
+    const { sink, buffer, burst } = await opened()
+    const low = sink.feed()
+    low.config(h264)
+    burst(low, 3)
+    await flush()
+    const high = sink.feed()
+    high.config(other)
+    high.picture(picture(0, { keyframe: true }))
+    for (let index = 1; index <= 1_500; index += 1) {
+      high.picture(picture(index * 40, { burst: true }))
+    }
+    // It says it caught up, but its start is gone.
+    high.picture(picture(60_040))
+    await flush()
+    expect(buffer().types).toHaveLength(1)
+    high.picture(picture(60_080, { keyframe: true, burst: true }))
+    high.picture(picture(60_120))
+    await flush()
+    expect(buffer().types).toHaveLength(2)
+    expect(buffer().appends.at(-1)?.pictures).toBe(2)
+  })
+
   it('is collected beside the first and takes over at once when it caught up', async () => {
     const { sink, screen, buffer, burst, events } = await opened()
     const low = sink.feed()

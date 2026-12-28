@@ -58,6 +58,8 @@ interface OpenStream extends StreamOptions {
 }
 
 export const PING_EVERY_MS = 25_000
+/** Nothing at all from the hub for so long after a ping: the line is dead, whatever the socket says. */
+export const PONG_MAX_MS = 5_000
 const MAX_STREAM_ID = 0xffff
 
 export class MediaConnection {
@@ -70,6 +72,8 @@ export class MediaConnection {
   private readonly streams = new Map<number, OpenStream>()
   private readonly pings: ReturnType<typeof setInterval>
   private readonly pongs = new Map<number, () => void>()
+  private pongTimer: ReturnType<typeof setTimeout> | null = null
+  private isLeaving = false
   private limitsNow: MediaLimits | null = null
   private lastStream = 0
   private lastPing = 0
@@ -90,7 +94,7 @@ export class MediaConnection {
     this.carrierKind = this.carrier.kind
     // The hub ends a connection that does not introduce itself.
     this.say({ t: 'hello', caps: [] })
-    this.pings = setInterval(() => this.ping(), PING_EVERY_MS)
+    this.pings = setInterval(() => this.checkLine(), PING_EVERY_MS)
   }
 
   /** `null` until the hub said them. */
@@ -125,6 +129,7 @@ export class MediaConnection {
         if (!this.streams.delete(id)) return
         this.reader.forget(id)
         this.say({ t: 'close', stream: id })
+        if (this.isLeaving) this.closeUnused()
       },
     }
   }
@@ -136,11 +141,37 @@ export class MediaConnection {
     this.say({ t: 'ping', id: this.lastPing })
   }
 
+  /** Another connection took its place: it ends with its last stream. */
+  leave(): void {
+    this.isLeaving = true
+    this.closeUnused()
+  }
+
   close(reason: 'normal' | 'protocol-error' = 'normal'): void {
     if (!this.isOpen) return
     this.say({ t: 'bye', reason })
     this.carrier.close(MEDIA_CLOSE_CODES[reason])
     this.finish(reason)
+  }
+
+  /** In a moment: a stream may be closed to be opened again at once. */
+  private closeUnused(): void {
+    queueMicrotask(() => {
+      if (this.streams.size === 0) this.close()
+    })
+  }
+
+  private checkLine(): void {
+    const askedAt = this.now()
+    this.ping()
+    if (this.pongTimer !== null) clearTimeout(this.pongTimer)
+    this.pongTimer = setTimeout(() => {
+      if (this.heardAt >= askedAt) return
+      // The page was asleep, and what the hub said meanwhile was not read yet.
+      if (this.now() - askedAt > 2 * PONG_MAX_MS) return this.checkLine()
+      this.carrier.close(MEDIA_CLOSE_CODES.normal)
+      this.finish('link')
+    }, PONG_MAX_MS)
   }
 
   private say(message: PageMessage): void {
@@ -197,6 +228,7 @@ export class MediaConnection {
     if (this.end !== null) return
     this.end = end
     clearInterval(this.pings)
+    if (this.pongTimer !== null) clearTimeout(this.pongTimer)
     const streams = [...this.streams.values()]
     this.streams.clear()
     this.pongs.clear()

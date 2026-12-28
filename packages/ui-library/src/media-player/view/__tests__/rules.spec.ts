@@ -34,6 +34,31 @@ describe('the climb of "Automatic"', () => {
       { picture: { profiles: ['low'], served: 'low' } },
       { to: null, hold: 'nothing-better' },
     ],
+    [
+      'a large picture over a slow link',
+      { picture: { profiles: ['high', 'low'], served: 'high' }, mbps: 1 },
+      { to: 'low' },
+    ],
+    [
+      'a large picture in a tile, whatever the link',
+      { picture: { profiles: ['high', 'low'], served: 'high' }, surfacePx: 200, mbps: undefined },
+      { to: 'low', mbps: null },
+    ],
+    [
+      'a large picture, a middling link and nothing between',
+      { picture: { profiles: ['high', 'low'], served: 'high' }, mbps: 4 },
+      { to: 'low' },
+    ],
+    [
+      'a large picture over a link nobody could measure',
+      { picture: { profiles: ['high', 'low'], served: 'high' }, mbps: undefined },
+      { to: null, hold: 'link-unknown' },
+    ],
+    [
+      'a slow link and a camera without the smallest',
+      { picture: { profiles: ['high'], served: 'high' }, mbps: 1 },
+      { to: null, hold: 'link-slow' },
+    ],
   ])('%s', (_name, input, expected) => {
     expect(climbTarget({ ...home, ...input })).toMatchObject(expected)
   })

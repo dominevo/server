@@ -1,7 +1,7 @@
 import { MEDIA_CLOSE_CODES } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dialWebSocket, mediaSocketUrl } from '../carrier'
-import { MediaConnection, PING_EVERY_MS, type StreamEvents } from '../media-connection'
+import { MediaConnection, PING_EVERY_MS, PONG_MAX_MS, type StreamEvents } from '../media-connection'
 import { type FakeHub, fakeHub } from './fake-hub'
 
 const quiet = { ready: () => undefined, ended: () => undefined }
@@ -123,6 +123,48 @@ describe('the media connection', () => {
     connection.close()
     await vi.advanceTimersByTimeAsync(PING_EVERY_MS * 2)
     expect(hub.last().said('ping')).toHaveLength(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ends when a ping has no answer, and tells its streams', async () => {
+    let isUp = true
+    const hub = fakeHub((message, socket) => {
+      if (!isUp) return
+      if (message.t === 'hello') socket.say({ t: 'welcome', limits: { streams: 8 } })
+      if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
+    })
+    const connection = await connected(hub)
+    const events = streamEvents()
+    connection.stream({ events, bufferMs: () => 0 })
+    await vi.advanceTimersByTimeAsync(PING_EVERY_MS + PONG_MAX_MS)
+    expect(connection.isOpen).toBe(true)
+    isUp = false
+    await vi.advanceTimersByTimeAsync(PING_EVERY_MS + PONG_MAX_MS)
+    expect(events.lost).toHaveBeenCalledExactlyOnceWith('link')
+    expect(hub.last().closedWith).toBe(MEDIA_CLOSE_CODES.normal)
+  })
+
+  it('takes pictures for an answer, and asks again after the page was asleep', async () => {
+    let answersPing = false
+    const hub = fakeHub((message, socket) => {
+      if (message.t === 'hello') socket.say({ t: 'welcome', limits: { streams: 8 } })
+      if (message.t === 'ping' && answersPing) socket.say({ t: 'pong', id: message.id })
+    })
+    let asleepMs = 0
+    const connection = new MediaConnection(hub.dial, quiet, () => performance.now() + asleepMs)
+    await flush()
+    await vi.advanceTimersByTimeAsync(PING_EVERY_MS + 1_000)
+    hub.last().picture(1, 0)
+    await vi.advanceTimersByTimeAsync(PONG_MAX_MS)
+    expect(connection.isOpen).toBe(true)
+    await vi.advanceTimersByTimeAsync(PING_EVERY_MS - PONG_MAX_MS - 500)
+    // The timer of a page that slept is late: it says nothing of the hub.
+    asleepMs = 600_000
+    answersPing = true
+    await vi.advanceTimersByTimeAsync(PONG_MAX_MS)
+    expect(connection.isOpen).toBe(true)
+    await vi.advanceTimersByTimeAsync(PONG_MAX_MS)
+    expect(connection.isOpen).toBe(true)
   })
 })
 

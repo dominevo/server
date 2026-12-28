@@ -8,12 +8,16 @@ import type { VideoConfig } from '@dominevo/types/media-protocol'
 import { videoFragment, videoInitSegment, videoMimeOf } from '../fmp4'
 import { AppendQueue, type Segment } from './append-queue'
 import type { MediaSourceChoice } from './media-source'
-import { StallWatch } from './stalls'
+import { type StandingPicture, StallWatch } from './stalls'
 import { steer } from './steering'
 import { SinkTimeline } from './timeline'
 import { watchPictures } from './watch-pictures'
 
 const TICK_MS = 250
+/** A tick this long after the one before: the device slept, and the picture could not move. */
+const SLEPT_MS = 3_000
+/** `MediaError.MEDIA_ERR_DECODE`: the one error that says something of the codec. */
+const DECODE_ERROR = 3
 /** A stream that takes over is not collected without end. */
 const COLLECTED_MAX = 1_500
 
@@ -40,9 +44,9 @@ export interface PictureFeed {
 export interface LiveSinkEvents {
   /** The first picture of a feed is on the screen. */
   shown(feed: number): void
-  /** The feed that is shown stands still for longer than it may. */
-  stalled(feed: number): void
-  /** Nothing more can be shown. `codec`: what was being decoded. */
+  /** The feed that is shown stands still for longer than it may. Again and again while it does. */
+  stalled(feed: number, standing: StandingPicture): void
+  /** Nothing more can be shown. `codec`: what the decoder broke on, `null` when it was not that. */
   failed(detail: string, codec: string | null): void
 }
 
@@ -75,6 +79,7 @@ export class LiveSink {
   /** The playhead was brought to the live edge since the last start of the pictures. */
   private isSettled = false
   private hasFailed = false
+  private tickedAt: number
   private capturedAtMs: number | null = null
   private isClosed = false
 
@@ -84,6 +89,7 @@ export class LiveSink {
     private readonly events: LiveSinkEvents,
     private readonly now: () => number = () => performance.now(),
   ) {
+    this.tickedAt = now()
     this.source = choice.create()
     this.queue = new AppendQueue(this.source, () => video.currentTime, {
       changed: () => this.follow(),
@@ -91,7 +97,7 @@ export class LiveSink {
     })
     const { signal } = this.listeners
     this.source.addEventListener('sourceopen', () => this.queue.pump(), { signal })
-    video.addEventListener('error', () => this.fail(`media ${video.error?.code ?? 0}`), { signal })
+    video.addEventListener('error', () => this.videoFailed(video.error?.code ?? 0), { signal })
     // A managed source is refused by a video that could be sent to another screen.
     video.disableRemotePlayback = true
     this.address = URL.createObjectURL(this.source)
@@ -267,11 +273,13 @@ export class LiveSink {
   }
 
   private onTick(): void {
+    const hasSlept = this.now() - this.tickedAt > SLEPT_MS
+    this.tickedAt = this.now()
     this.follow()
     if (this.hasFailed) return
-    if (document.hidden) return this.excuseStall()
-    const stalled = this.stalls.check(this.now(), this.timeline.intervalMs)
-    if (stalled && this.active !== null) this.events.stalled(this.active.id)
+    if (document.hidden || hasSlept) return this.excuseStall()
+    const standing = this.stalls.check(this.now(), this.timeline.intervalMs)
+    if (standing !== null && this.active !== null) this.events.stalled(this.active.id, standing)
   }
 
   private play(): void {
@@ -279,12 +287,16 @@ export class LiveSink {
     this.video.play().catch(() => undefined)
   }
 
-  private fail(detail: string): void {
+  private videoFailed(code: number): void {
+    const codec = code === DECODE_ERROR ? this.active?.codec?.codecString : undefined
+    this.fail(`media ${code}`, codec ?? null)
+  }
+
+  private fail(detail: string, codec: string | null = null): void {
     if (this.isClosed || this.hasFailed) return
     // The last picture stays in the video element until the owner closes it.
     this.hasFailed = true
     this.queue.close()
-    const codec = this.active?.codec?.codecString ?? null
     this.events.failed(detail, codec)
   }
 }

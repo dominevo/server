@@ -1,13 +1,20 @@
-/** A picture that stands still although it should move, counted once for each time. */
+/** A picture that stands still although it should move. */
 export const STALL_MS = 1_000
+
+export interface StandingPicture {
+  /** Since the last picture was drawn. */
+  readonly forMs: number
+  /** It was not told of before. */
+  readonly isNew: boolean
+}
 
 export class StallWatch {
   private lastAt: number | null = null
-  private counted = false
+  private isTold = false
 
   shown(now: number): void {
     this.lastAt = now
-    this.counted = false
+    this.isTold = false
   }
 
   /** The page was away, or something else explains the silence: count from here. */
@@ -15,11 +22,13 @@ export class StallWatch {
     if (this.lastAt !== null) this.shown(now)
   }
 
-  /** @returns whether a stall began that was not told yet. */
-  check(now: number, intervalMs: number): boolean {
-    if (this.lastAt === null || this.counted) return false
-    if (now - this.lastAt <= Math.max(STALL_MS, 3 * intervalMs)) return false
-    this.counted = true
-    return true
+  /** @returns `null` while it moves, or before the first picture. */
+  check(now: number, intervalMs: number): StandingPicture | null {
+    if (this.lastAt === null) return null
+    const forMs = now - this.lastAt
+    if (forMs <= Math.max(STALL_MS, 3 * intervalMs)) return null
+    const isNew = !this.isTold
+    this.isTold = true
+    return { forMs, isNew }
   }
 }

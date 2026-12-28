@@ -81,6 +81,8 @@ export class ViewStream {
   openedAt: number | null = null
   codec: string | null = null
   picture: OpenedPicture | null = null
+  /** What the hub said the picture waits for, as long as it does. */
+  waitingFor: WaitingFor | null = null
   isShown = false
   private handle: MediaStreamHandle | null = null
   private run: Run | null = null
@@ -119,6 +121,7 @@ export class ViewStream {
   /** The picture is on the screen. */
   nowShown(): void {
     this.isShown = true
+    this.waitingFor = null
     this.stopWaiting()
     if (!this.isOver) this.input.events.shown()
   }
@@ -142,7 +145,11 @@ export class ViewStream {
       case 'profile':
         return this.serves({ ...message, profiles: this.picture?.profiles ?? [] })
       case 'state': {
-        if (message.state !== 'waking' && message.state !== 'converting') return
+        if (message.state !== 'waking' && message.state !== 'converting') {
+          if (message.state === 'live') this.waitingFor = null
+          return
+        }
+        this.waitingFor = message.state
         if (!this.isShown) this.wait(WAITING_MAX_MS, message.state)
         return events.waiting(message.state)
       }
@@ -176,7 +183,18 @@ export class ViewStream {
       this.handle?.close()
       return this.open()
     }
-    this.fail({ kind: 'refused', refusal: { reason, fallback, retryAfterS: retryAfterS ?? null } })
+    // The other transport is not bound by what this connection has room for, nor by a decoder that
+    // broke here.
+    const canElsewhere =
+      reason === 'busy' || (reason === 'codec-unsupported' && this.input.answers.broke(codec))
+    this.fail({
+      kind: 'refused',
+      refusal: {
+        reason,
+        fallback: fallback || canElsewhere,
+        retryAfterS: retryAfterS ?? null,
+      },
+    })
   }
 
   private media(header: MediaHeader, payload: Uint8Array): void {
