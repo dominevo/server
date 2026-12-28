@@ -553,7 +553,6 @@ describe('a failure stays here', () => {
 
   it.each([
     ['scope', true],
-    ['not-found', true],
     ['codec-unsupported', true],
     ['battery-asleep', false],
   ] as const)('not "%s": it says so and stops', async (reason, isFinal) => {

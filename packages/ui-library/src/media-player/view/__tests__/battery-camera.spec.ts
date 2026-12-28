@@ -78,12 +78,24 @@ describe('is woken for a person', () => {
   it('and its picture is waited for without waking it again when the connection breaks', async () => {
     const view = rig({ roundTripMs: FAR, ...batteryCamera() })
     view.session.start()
-    await flush(FAR + 100)
+    await flush(2 * FAR + 100)
     expect(intents(view)).toEqual(['play'])
+    expect(lastState(view)).toEqual({ state: 'connecting', waitingFor: 'waking' })
     view.hub.last().drop(1006)
     await watched(view, 5 * FAR + WAKES_IN + 2_000)
     expect(wakes(view)).toBe(1)
     expect(states(view)).not.toContain('error')
+    expect(lastState(view)).toEqual({ state: 'playing' })
+  })
+
+  it('also when the connection breaks before the hub said a word', async () => {
+    const view = rig({ roundTripMs: FAR, ...batteryCamera() })
+    view.session.start()
+    await flush(FAR + 100)
+    view.hub.last().drop(1006)
+    await watched(view, 5 * FAR + WAKES_IN + 2_000)
+    // What the first one did is not known here: the second reaches a camera that wakes already.
+    expect(intents(view)).toEqual(['play', 'play'])
     expect(lastState(view)).toEqual({ state: 'playing' })
   })
 
@@ -112,6 +124,37 @@ describe('is woken for a person', () => {
     expect(wakes(view)).toBe(1)
     expect(states(view)).not.toContain('error')
     expect(lastState(view)).toEqual({ state: 'playing' })
+  })
+
+  it.each([
+    'source-unavailable',
+    'busy',
+  ] as const)('whose opening the hub refused with "%s" before it woke anything', async (reason) => {
+    const camera = batteryCamera()
+    let isRefusing = true
+    const view = rig({
+      onOpen: (open, socket) =>
+        isRefusing ? refuses(reason)(open, socket) : camera.onOpen(open, socket),
+    })
+    view.session.start()
+    await flush(5_000)
+    expect(JSON.stringify(view.events.state.mock.calls)).not.toContain('waking')
+    isRefusing = false
+    await watched(view, 40_000)
+    expect(lastState(view)).toEqual({ state: 'playing' })
+    await watched(view, TEN_MINUTES)
+    expect(lastState(view)).toEqual(ASLEEP)
+    // The camera was told to wake once.
+    const [, ...after] = intents(view).slice(intents(view).lastIndexOf('play'))
+    expect(new Set(after)).toEqual(new Set(['glance']))
+  })
+
+  it('and is not asked in a circle when it will not wake now', async () => {
+    const view = rig({ onOpen: refuses('battery-asleep') })
+    view.session.start()
+    await flush(TEN_MINUTES)
+    expect(view.opens()).toHaveLength(1)
+    expect(lastState(view)).toEqual(ASLEEP)
   })
 
   it('who taps, once more for each tap', async () => {
@@ -162,15 +205,23 @@ describe('is not woken', () => {
     expect(lastState(view)).toEqual(ASLEEP)
   })
 
-  it('by ten minutes of failures, whatever they are', async () => {
-    for (const reason of ['source-unavailable', 'busy', 'producer-failed'] as const) {
-      const view = rig({ onOpen: refuses(reason) })
-      view.session.start()
-      await flush(TEN_MINUTES)
-      expect(view.opens().length).toBeGreaterThan(10)
-      expect(wakes(view)).toBe(1)
-      view.session.close()
-    }
+  it.each([
+    'source-unavailable',
+    'busy',
+    'producer-failed',
+  ] as const)('by ten minutes of "%s" after it was woken once', async (reason) => {
+    let isFirst = true
+    const view = rig({
+      onOpen: (open, socket) => {
+        if (isFirst) socket.say({ t: 'state', stream: open.stream, state: 'waking' })
+        isFirst = false
+        refuses(reason)(open, socket)
+      },
+    })
+    view.session.start()
+    await flush(TEN_MINUTES)
+    expect(view.opens().length).toBeGreaterThan(10)
+    expect(wakes(view)).toBe(1)
   })
 
   it('by a view that opens itself again', async () => {
@@ -198,8 +249,8 @@ describe('is not woken', () => {
 
   it.each([
     ['first by a look, over a connection that was silent', false, ['glance', 'play']],
-    ['by the person, and not by the page after them', true, ['play', 'glance']],
-  ])('by an old connection that does not know the camera: %s', async (_name, isHeard, expected) => {
+    ['by the person, whose wake was refused before it was used', true, ['play', 'play']],
+  ])('twice for an old connection that does not know the camera: %s', async (_name, isHeard, expected) => {
     let isFirst = true
     const view = rig({
       onOpen: (open, socket) => {

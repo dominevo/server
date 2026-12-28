@@ -23,6 +23,7 @@ import {
   isQuietEnd,
   isStaleAnswer,
   type MissingFunction,
+  UNKNOWN_LEAST_MS,
   verdictOf,
 } from './reasons'
 import {
@@ -59,7 +60,13 @@ export class LiveSession {
   private readonly stopMoving: () => void
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
   private sink: LiveSink | null = null
+  /** What the person chose, whatever plays. */
   private quality: MediaQuality
+  /**
+   * The chosen quality is not the one that plays, and the hub may be asked for it again after so long.
+   * `null`: it plays, or this device cannot show it.
+   */
+  private choiceLeastMs: number | null = null
   /** Asked of the hub for the stream that is shown, or being opened to be. */
   private profile: CamProfile
   private main: ViewStream | null = null
@@ -79,6 +86,9 @@ export class LiveSession {
   /** Nothing is tried until a person asks. */
   private hasEnded = false
   private askedAgain = false
+  /** Its hub does not know the camera, and never will on this connection. */
+  private unknownOn: MediaConnection | null = null
+  private stopWaitingForEnd: (() => void) | null = null
   private isHidden = false
   /** What the page was about to open when it was found away. */
   private whenVisible: 'the picture' | (() => void) | null = null
@@ -137,10 +147,11 @@ export class LiveSession {
     return this.wasDrawn || this.main === null ? this.report : this.openingOn(this.main)
   }
 
-  /** A person chose another quality. */
+  /** A person chose a quality: another one, or again the one that was refused. */
   setQuality(quality: MediaQuality): void {
-    if (this.isOver || quality === this.quality) return
+    if (this.isOver || (quality === this.quality && !this.isChoiceMissing)) return
     this.quality = quality
+    this.choiceLeastMs = null
     this.climb = 'none'
     this.qualityPace.reset()
     // It was for the quality before.
@@ -153,10 +164,21 @@ export class LiveSession {
     }
     if (quality !== 'auto') {
       this.wake.asked()
-      return this.change(quality, 'quality')
+      this.choiceLeastMs = 0
+      return this.askForChoice()
     }
     // What is shown stays until the link was measured.
     void this.tryToClimb(this.main)
+  }
+
+  private get isChoiceMissing(): boolean {
+    return this.quality !== 'auto' && this.quality !== this.profile
+  }
+
+  private askForChoice(): void {
+    if (this.isAway(() => this.askForChoice())) return
+    // Without a picture that one comes first, and the choice after it.
+    if (this.quality !== 'auto' && this.main?.isShown === true) this.change(this.quality, 'quality')
   }
 
   /** @param isAsked by a person. Else the app came back, or its network: no camera is woken for that. */
@@ -218,6 +240,7 @@ export class LiveSession {
     this.stopMoving()
     this.stopAsking()
     this.attaching?.abort()
+    this.stopWaitingForEnd?.()
     this.trouble.close()
     for (const timer of this.timers) clearTimeout(timer)
     this.timers.clear()
@@ -276,11 +299,52 @@ export class LiveSession {
 
   /** The right is gone, or never was: the picture goes with it. */
   private denied(reason: string): void {
+    this.removesPicture()
+    this.ends(reason, true)
+  }
+
+  private removesPicture(): void {
+    this.stopAsking()
     this.closeStreams()
+    if (this.climb === 'trying') this.climb = 'none'
     this.sink?.close()
     this.sink = null
     this.input.events.denied()
-    this.ends(reason, true)
+  }
+
+  /** No right, no such camera, or a hub that does not know it yet: a new connection may tell. */
+  private unknown(connection: MediaConnection): void {
+    this.removesPicture()
+    this.unknownOn = connection
+    this.stopWaitingForEnd = connection.onEnd(() => this.attachUnlessAway())
+    const isStale = isStaleAnswer('not-found', this.now() - connection.since)
+    if (!this.askedAgain && isStale && !this.isTaken(connection)) {
+      this.askedAgain = true
+      return this.attachUnlessAway()
+    }
+    this.ends('not-found', false)
+    this.asksOnAnother()
+  }
+
+  private asksOnAnother(): void {
+    const failure = { reason: 'refused', detail: 'not-found', leastMs: UNKNOWN_LEAST_MS } as const
+    this.askAgainIn(this.trouble.pauseAfter(failure), () => {
+      // Other views play on it, and are not cut for this one.
+      if (this.isTaken(this.unknownOn)) return this.asksOnAnother()
+      this.attachUnlessAway()
+    })
+  }
+
+  private isTaken(connection: MediaConnection | null): boolean {
+    return connection !== null && connection.isOpen && connection.openStreams > 0
+  }
+
+  private leavesUnknown(): void {
+    const { unknownOn } = this
+    this.stopWaitingForEnd?.()
+    this.stopWaitingForEnd = null
+    this.unknownOn = null
+    if (unknownOn?.isOpen === true && !this.isTaken(unknownOn)) this.input.link.giveUp(unknownOn)
   }
 
   /** Over until a person asks. */
@@ -311,9 +375,11 @@ export class LiveSession {
   }
 
   private tryAgainIn(ms: number): void {
-    this.askAgainIn(ms, () => {
-      if (!this.isAway('the picture')) void this.attach()
-    })
+    this.askAgainIn(ms, () => this.attachUnlessAway())
+  }
+
+  private attachUnlessAway(): void {
+    if (!this.isAway('the picture')) void this.attach()
   }
 
   private stopAsking(): void {
@@ -329,6 +395,7 @@ export class LiveSession {
     const { attempt } = this
     this.stopAsking()
     this.closeStreams()
+    this.leavesUnknown()
     this.attaching?.abort()
     this.attaching = new AbortController()
     const { signal } = this.attaching
@@ -379,6 +446,7 @@ export class LiveSession {
       intent: this.wake.intentOn(connection),
       now,
       events: {
+        opened: () => this.wake.opened(),
         waiting: (waitedFor) => this.onWaiting(stream, waitedFor),
         served: (picture) => this.onServed(stream, picture),
         shown: () => undefined,
@@ -393,6 +461,7 @@ export class LiveSession {
   }
 
   private onWaiting(stream: ViewStream, waitedFor: WaitingFor): void {
+    if (waitedFor === 'waking') this.wake.waking()
     if (stream !== this.main || stream.isShown) return
     // A camera that sleeps is no failure, however long it takes.
     if (waitedFor === 'waking') this.trouble.excused()
@@ -421,6 +490,14 @@ export class LiveSession {
     this.input.events.state({ state: 'playing' })
     if (!this.wasDrawn) this.firstDrawn(main)
     this.climbFrom(main)
+    this.asksForChoiceLater()
+  }
+
+  /** The picture came back in another quality than the chosen one. */
+  private asksForChoiceLater(): void {
+    if (this.choiceLeastMs === null || !this.isChoiceMissing) return
+    if (this.next !== null || this.againTimer !== null) return
+    this.askAgainIn(this.qualityPace.next(this.choiceLeastMs), () => this.askForChoice())
   }
 
   private isShowing(): void {
@@ -604,7 +681,8 @@ export class LiveSession {
 
   private onFailed(stream: ViewStream, failure: StreamFailure): void {
     if (failure.kind === 'refused' && isDenied(failure.refusal.reason)) {
-      return this.denied(failure.refusal.reason)
+      const { reason } = failure.refusal
+      return reason === 'not-found' ? this.unknown(stream.connection) : this.denied(reason)
     }
     if (this.next?.stream === stream) return this.changeFailed(this.next.cause, failure)
     if (this.main !== stream) return
@@ -619,11 +697,6 @@ export class LiveSession {
     refused: Extract<StreamFailure, { kind: 'refused' }>,
   ): void {
     const { reason, codec, retryAfterS } = refused.refusal
-    if (!this.askedAgain && isStaleAnswer(reason, this.now() - stream.connection.since)) {
-      this.askedAgain = true
-      this.input.link.giveUp(stream.connection)
-      return void this.attach()
-    }
     // The hub has no other stream for a decoder that broke once.
     if (reason === 'codec-unsupported' && this.answers.forgive(codec ?? undefined)) {
       return this.failed({ reason: 'buffer-error', detail: reason, leastMs: 0 })
@@ -642,8 +715,9 @@ export class LiveSession {
 
   private onAsleep({ intent }: ViewStream, reason: string, retryAfterS: number | null): void {
     this.trouble.excused()
-    if (this.wake.isUnused) return void this.attach()
-    // Woken for the person already, by a stream that was lost: it is on its way up.
+    // It was only looked at, over a connection that is known to live by now.
+    if (intent === 'glance' && this.wake.isUnused) return void this.attach()
+    // The hub said that it wakes it, on a stream that was lost: it is on its way up.
     if (intent === 'glance' && this.wake.isWaking) {
       this.input.events.state({ state: 'connecting', waitingFor: 'waking' })
       return this.tryAgainIn(WAKING_ASK_MS)
@@ -667,12 +741,9 @@ export class LiveSession {
     if (cause === 'climb') return this.climbOver('did-not-start', detail, stream ?? null)
     this.next = null
     // The connection is gone for the stream that is shown as well: that one tells.
-    if (failure.kind === 'lost') {
-      if (cause === 'new-address') return
-      if (this.main?.connection.isOpen === false) return
-    }
+    if (failure.kind === 'lost' && this.main?.connection.isOpen === false) return
     // The picture that is shown goes on: at its old address, or in its old quality.
-    if (cause === 'new-address') return this.keepShowing()
+    if (cause === 'new-address' && stream?.profile === this.main?.profile) return this.keepShowing()
     if (cause === 'step-back') {
       return this.failed({ reason, detail: `step back: ${detail}`, leastMs })
     }
@@ -684,18 +755,14 @@ export class LiveSession {
     const { main, sink } = this
     const failure = failureOf(failed)
     const { reason, detail } = failure
+    const mayAsk = failed.kind !== 'refused' || verdictOf(failed.refusal.reason) === 'failure'
+    this.choiceLeastMs = mayAsk ? failure.leastMs : null
+    if (main !== null) this.profile = main.profile
     // The stream that failed had taken the screen already.
     if (main === null || sink?.activeFeed !== main.feed.id) return this.failed(failure)
-    const wanted = this.profile
-    this.profile = main.profile
-    if (failed.kind === 'refused' && verdictOf(failed.refusal.reason) !== 'failure') return
+    if (!mayAsk) return
     const againInMs = this.qualityPace.next(failure.leastMs)
     this.input.events.trouble({ reason, detail, failures: 1, againInMs })
-    const asksAgain = (): void => {
-      if (this.main?.isShown === true) this.change(wanted, 'quality')
-    }
-    this.askAgainIn(againInMs, () => {
-      if (!this.isAway(asksAgain)) asksAgain()
-    })
+    this.askAgainIn(againInMs, () => this.askForChoice())
   }
 }

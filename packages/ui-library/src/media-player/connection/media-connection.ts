@@ -77,6 +77,7 @@ export class MediaConnection {
   private readonly streams = new Map<number, OpenStream>()
   private readonly pings: ReturnType<typeof setInterval>
   private readonly pinged = new Map<number, Ping>()
+  private readonly endTold = new Set<() => void>()
   private pongTimer: ReturnType<typeof setTimeout> | null = null
   private isLeaving = false
   private limitsNow: MediaLimits | null = null
@@ -150,6 +151,12 @@ export class MediaConnection {
     this.lastPing += 1
     this.pinged.set(this.lastPing, { askedAt: this.now(), onPong })
     this.say({ t: 'ping', id: this.lastPing })
+  }
+
+  /** For who has no stream here. @returns stops telling. */
+  onEnd(told: () => void): () => void {
+    this.endTold.add(told)
+    return () => void this.endTold.delete(told)
   }
 
   /** Another connection took its place: it ends with its last stream. */
@@ -254,6 +261,8 @@ export class MediaConnection {
     this.pinged.clear()
     this.events.ended(end)
     for (const stream of streams) stream.events.lost(end)
+    for (const told of [...this.endTold]) told()
+    this.endTold.clear()
   }
 }
 

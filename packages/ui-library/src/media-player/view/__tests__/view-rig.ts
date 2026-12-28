@@ -18,6 +18,8 @@ export interface RigOptions {
   readonly streams?: number
   /** What the hub does with an `open`. By default the camera is there, as it is. */
   readonly onOpen?: (open: Open, socket: FakeSocket) => void
+  /** A page has just connected. */
+  readonly onHello?: (socket: FakeSocket) => void
   readonly mbps?: number
   readonly canPlay?: (mime: string) => boolean
   readonly noMediaSource?: boolean
@@ -66,7 +68,7 @@ export interface Rig {
   readonly events: { readonly [Name in keyof LiveSessionEvents]: Mock<LiveSessionEvents[Name]> }
   readonly session: LiveSession
   /** Another view on the same page. */
-  readonly make: () => LiveSession
+  readonly make: (camera?: number, on?: FakeScreen) => LiveSession
   readonly measureLink: Mock<() => Promise<number | undefined>>
   readonly opens: () => readonly Open[]
   readonly openStreams: () => readonly number[]
@@ -83,7 +85,10 @@ export function rig(options: RigOptions = {}): Rig {
     })
   const answer = (message: PageMessage, socket: FakeSocket): void => {
     if (options.answers?.() === false) return
-    if (message.t === 'hello') socket.say({ t: 'welcome', limits: { streams } })
+    if (message.t === 'hello') {
+      options.onHello?.(socket)
+      socket.say({ t: 'welcome', limits: { streams } })
+    }
     if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
     if (message.t === 'open') onOpen(message, socket)
   }
@@ -113,13 +118,13 @@ export function rig(options: RigOptions = {}): Rig {
     handOver: vi.fn<LiveSessionEvents['handOver']>(),
   }
   const measureLink = vi.fn(async () => mbps)
-  const make = (): LiveSession =>
+  const make = (camera = 615, on = screen): LiveSession =>
     new LiveSession({
       link,
-      video: screen.video,
-      camera: 615,
+      video: on.video,
+      camera,
       quality,
-      mediaSource: noMediaSource ? null : screen.choice,
+      mediaSource: noMediaSource ? null : on.choice,
       measureLink,
       surfacePx: () => 1_179,
       events,

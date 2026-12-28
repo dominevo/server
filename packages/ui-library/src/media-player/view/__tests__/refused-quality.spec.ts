@@ -64,9 +64,9 @@ it('is asked for ever more slowly, however well the old picture plays', async ()
   hub.view.session.setQuality('high')
   await plays(hub, 100_000)
   expect(pausesOf(hub)).toEqual([0, 1, 2, 4, 8, 16, 30, 30])
-  // The person chose once.
+  // What the person chose is still to come, and with it the one time their camera may be woken.
   const intents = hub.view.opens().map(({ start }) => 'intent' in start && start.intent)
-  expect(intents.slice(0, 4)).toEqual(['play', 'play', 'glance', 'glance'])
+  expect(new Set(intents)).toEqual(new Set(['play']))
   expect(hub.view.openStreams()).toEqual([1])
   expect(hub.view.events.state).toHaveBeenLastCalledWith({ state: 'playing' })
 })
@@ -95,4 +95,65 @@ it('is shown as soon as it is served, and the pace starts over for the next choi
   await hub.view.drawn()
   expect(hub.view.openStreams()).toHaveLength(1)
   expect(hub.view.opens().at(-1)?.profile).toBe('high')
+})
+
+it('is not forgotten when the connection breaks: asked for again at the same pace', async () => {
+  const hub = await playsLow('source-unavailable')
+  hub.view.session.setQuality('high')
+  await plays(hub, 10_000)
+  const before = hub.asked.length
+  hub.view.hub.last().drop(1006)
+  await hub.view.drawn()
+  expect(hub.view.opens().at(-1)?.profile).toBe('low')
+  // Not at once: the pace goes on where it was.
+  await plays(hub, 7_000)
+  expect(hub.asked).toHaveLength(before)
+  hub.refuse = null
+  await plays(hub, 10_000)
+  await hub.view.drawn()
+  expect(hub.view.opens().at(-1)?.profile).toBe('high')
+  expect(hub.view.openStreams()).toHaveLength(1)
+  // It is what plays now: nothing is asked for any more.
+  const opens = hub.view.opens().length
+  await flush(3_000)
+  expect(hub.view.opens()).toHaveLength(opens)
+})
+
+it('is asked for at once when the person chooses it again', async () => {
+  const hub = await playsLow('source-unavailable')
+  hub.view.session.setQuality('high')
+  await plays(hub, 10_000)
+  hub.view.hub.last().drop(1006)
+  await hub.view.drawn()
+  const before = hub.asked.length
+  hub.view.session.setQuality('high')
+  await flush()
+  // At once, and the pace starts over.
+  expect(hub.asked).toHaveLength(before + 2)
+  expect(hub.view.openStreams()).toEqual([1])
+})
+
+it('that this device cannot show is asked for again only by the person', async () => {
+  const hub = await playsLow('codec-unsupported')
+  hub.view.session.setQuality('high')
+  await plays(hub, 40_000)
+  hub.view.hub.last().drop(1006)
+  await hub.view.drawn()
+  await plays(hub, 40_000)
+  expect(hub.asked).toHaveLength(1)
+  hub.view.session.setQuality('high')
+  await flush()
+  expect(hub.asked).toHaveLength(2)
+})
+
+it('is not forgotten when the hub moves to another address and refuses it there', async () => {
+  const hub = await playsLow('source-unavailable')
+  hub.view.session.setQuality('high')
+  hub.view.link.moveTo('https://other.example')
+  await flush(500)
+  const before = hub.asked.length
+  hub.view.session.setQuality('high')
+  await flush()
+  expect(hub.asked.length).toBeGreaterThan(before)
+  expect(hub.view.opens().filter(({ profile }) => profile === 'low').length).toBeGreaterThan(1)
 })

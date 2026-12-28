@@ -12,11 +12,11 @@ export type LiveViewState =
   | { readonly state: 'playing' }
   /** No picture, and the view goes on trying by itself. Said again after each attempt. */
   | TryingAgain
-  /** Nothing is tried any more until a person asks. */
+  /** Nothing is tried any more until a person asks. Only `not-found` is asked again, seldom. */
   | {
       readonly state: 'error'
       readonly reason: string
-      /** Another attempt would end the same: no right, no such camera, no decoder. */
+      /** Another attempt would end the same: no right, no decoder. */
       readonly isFinal: boolean
     }
 

@@ -86,12 +86,18 @@ const nothingLeft = ({ cover, video, view }: ReturnType<typeof page>): void => {
 }
 const said = ({ states }: ReturnType<typeof page>): unknown => states.at(-1)
 
-it.each(['scope', 'revoked'] as const)('by the word "%s", at the first open', async (word) => {
+// `not-found` is the one the media socket says, for a camera out of the reach as for one that is gone.
+it.each([
+  'not-found',
+  'scope',
+  'revoked',
+] as const)('by the word "%s", at the first open', async (word) => {
   const shown = page()
   shown.hub.no = word
   expect(shown.cover()).toBe('poster.jpg')
   await shown.settle()
-  expect(said(shown)).toEqual({ state: 'error', reason: word, isFinal: true })
+  const isFinal = word !== 'not-found'
+  expect(said(shown)).toEqual({ state: 'error', reason: word, isFinal })
   nothingLeft(shown)
 })
 
@@ -99,10 +105,10 @@ it('under a picture: the hub ends the connection, and refuses the next one', asy
   const shown = page()
   await shown.settle()
   expect(shown.video.hasAttribute('src')).toBe(true)
-  shown.hub.no = 'scope'
+  shown.hub.no = 'not-found'
   shown.view.hub.last().say({ t: 'bye', reason: 'access-changed' })
   await shown.settle(1_000)
-  expect(said(shown)).toMatchObject({ state: 'error', reason: 'scope' })
+  expect(said(shown)).toEqual({ state: 'error', reason: 'not-found', isFinal: false })
   nothingLeft(shown)
 })
 
@@ -127,7 +133,7 @@ it('for another quality: the picture of the old one goes too', async () => {
           t: 'refused',
           stream,
           command: 'open',
-          reason: 'revoked',
+          reason: 'not-found',
           fallback: false,
         })
       }
@@ -138,11 +144,11 @@ it('for another quality: the picture of the old one goes too', async () => {
   view.session.start()
   await view.drawn()
   view.session.setQuality('high')
-  await flush(60_000)
+  await flush(20_000)
   expect(view.events.state).toHaveBeenLastCalledWith({
     state: 'error',
-    reason: 'revoked',
-    isFinal: true,
+    reason: 'not-found',
+    isFinal: false,
   })
   expect(view.openStreams()).toEqual([])
   expect(view.screen.video.hasAttribute('src')).toBe(false)
@@ -150,7 +156,7 @@ it('for another quality: the picture of the old one goes too', async () => {
 
 it('and a person who may again, and asks, sees it: without the still of before', async () => {
   const shown = page()
-  shown.hub.no = 'scope'
+  shown.hub.no = 'not-found'
   await shown.settle()
   shown.hub.no = null
   await shown.retry(1)

@@ -15,36 +15,44 @@ export const WAKING_ASK_MS = 2_000
 
 export class WakePass {
   private isLeft = false
-  /** The camera was told to wake then, and no picture was shown since. */
-  private usedAt: number | null = null
+  /** The hub said then that it wakes the camera, and no picture was shown since. */
+  private wokenAt: number | null = null
 
   constructor(private readonly now: () => number) {}
 
   /** A person did something: opened the view, tapped, chose a quality. */
   asked(): void {
     this.isLeft = true
-    this.usedAt = null
+    this.wokenAt = null
   }
 
   /**
-   * Of the `open` that is sent now. A connection that may be dead gets a `glance`, or the one `play`
-   * would be lost with it: a camera that is awake gives its picture, one that sleeps says so.
+   * Of the `open` that is sent now. On a connection that may be dead it is a `glance`: a camera that is
+   * awake gives its picture, one that sleeps says so.
    */
   intentOn({ heardAt }: Pick<MediaConnection, 'heardAt'>): OpenIntent {
-    if (!this.isLeft || this.now() - heardAt > PROVEN_MS) return 'glance'
-    this.isLeft = false
-    this.usedAt = this.now()
-    return 'play'
+    return this.isLeft && this.now() - heardAt <= PROVEN_MS ? 'play' : 'glance'
   }
 
-  /** The person's own was not sent yet. */
+  /** The hub wakes the camera: that was the one time. A refusal before it costs nothing. */
+  waking(): void {
+    this.isLeft = false
+    this.wokenAt = this.now()
+  }
+
+  /** The hub opened a stream: the camera is awake. */
+  opened(): void {
+    this.isLeft = false
+  }
+
+  /** The person's own was not used yet. */
   get isUnused(): boolean {
     return this.isLeft
   }
 
   /** The camera is on its way up. */
   get isWaking(): boolean {
-    return this.usedAt !== null && this.now() - this.usedAt < WAITING_MAX_MS
+    return this.wokenAt !== null && this.now() - this.wokenAt < WAITING_MAX_MS
   }
 
   /** The page is away: what follows when it is back is nobody's action. */
@@ -55,6 +63,6 @@ export class WakePass {
   /** The person has their picture. */
   satisfied(): void {
     this.isLeft = false
-    this.usedAt = null
+    this.wokenAt = null
   }
 }

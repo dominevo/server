@@ -46,6 +46,7 @@ export type StreamFailure =
   | { readonly kind: 'lost'; readonly end: ConnectionEnd }
 
 export interface ViewStreamEvents {
+  opened(): void
   waiting(what: WaitingFor): void
   /** At the start, and each time the picture served changes. */
   served(picture: OpenedPicture): void
@@ -144,6 +145,7 @@ export class ViewStream {
       case 'opened': {
         this.openedAt = now()
         this.wait(PICTURE_MAX_MS, 'no picture')
+        this.input.events.opened()
         this.serves(message)
         return
       }
