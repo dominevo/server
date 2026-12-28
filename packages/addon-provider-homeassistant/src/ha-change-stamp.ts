@@ -54,6 +54,7 @@ export function haChangeStamp(input: HaChangeStampInput): HaChangeStamp {
     sameLevel: input.sameValue,
     priorChangedAt: input.priorChangedAt,
     changedAt: timeUnknown ? null : input.haChangedAt,
+    now: input.haChangedAt,
   })
   return { kind: HA_KIND[stamp.kind], at: stamp.at }
 }

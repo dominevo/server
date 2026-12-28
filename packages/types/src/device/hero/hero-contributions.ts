@@ -76,6 +76,7 @@ import {
   heroPhrase,
   heroValue,
 } from './hero-draft.js'
+import { isKnownChangeTime } from '../level-change-stamp.js'
 
 function minutesLeft(seconds: number): HeroPhrase {
   const m = Math.ceil(seconds / 60)
@@ -391,8 +392,11 @@ const contactContribution = contribution('contact', ContactStatusSchema, (slice)
     },
     slice === undefined
       ? emptyMeasurement('contact')
-      : // 0 = the transition was never observed.
-        contactMeasurement(slice.entryOpen, slice.lastChangedAt > 0 ? slice.lastChangedAt : null),
+      : // 0 or 1 = the transition was never observed.
+        contactMeasurement(
+          slice.entryOpen,
+          isKnownChangeTime(slice.lastChangedAt) ? slice.lastChangedAt : null,
+        ),
   )
 })
 

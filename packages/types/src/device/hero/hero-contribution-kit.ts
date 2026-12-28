@@ -18,6 +18,7 @@ import type {
 } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
 import { type Draft, type HeroPhrase, heroPhrase } from './hero-draft.js'
+import { isKnownChangeTime } from '../level-change-stamp.js'
 
 export interface HeroContribution {
   readonly cap: string
@@ -92,9 +93,9 @@ export function row(
   return { id, icon, status, controls: [...controls] }
 }
 
-/** "5 min" / "3 h" / "2 d" since `at`; `null` when the moment is unknown (0) or in the future. */
+/** "5 min" / "3 h" / "2 d" since `at`; `null` when the moment is unknown (0, 1) or in the future. */
 export function elapsedText(at: number, now: number): HeroPhrase | null {
-  if (at <= 0 || at > now) return null
+  if (!isKnownChangeTime(at) || at > now) return null
   const min = Math.floor((now - at) / 60_000)
   if (min < 1) return heroPhrase('kit.elapsedText.justNow', 'just now')
   if (min < 60) return heroPhrase('kit.elapsedText.minutes', '{min} min ago', { min: String(min) })

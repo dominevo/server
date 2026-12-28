@@ -48,6 +48,9 @@
  *
  * And once more for planning#1422: a fountain's volume is in litres, as its capability says. The input of 2 cases
  * was written in millilitres and is now in litres; no expected value changed.
+ *
+ * And once for planning#1705: `1` is a change at an unknown time and has no age. The input of 3 cases
+ * had it as a random stamp and now has `2`; no expected value changed.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

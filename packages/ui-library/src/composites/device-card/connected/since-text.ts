@@ -1,3 +1,4 @@
+import { isKnownChangeTime } from '@dominevo/types'
 import type { UiTextFn } from '../../../contexts/ui-text'
 import { MIN_PLAUSIBLE_TIMESTAMP_MS } from '../../../lib/format-last-seen'
 import { coarseDuration } from './coarse-duration'
@@ -11,7 +12,7 @@ export function sinceText(
   now: number,
   t: UiTextFn,
 ): string | undefined {
-  if (typeof changedAt !== 'number' || !Number.isFinite(changedAt)) return undefined
+  if (!isKnownChangeTime(changedAt)) return undefined
   if (changedAt < MIN_PLAUSIBLE_TIMESTAMP_MS || changedAt > now) return undefined
   return coarseDuration(now - changedAt, t)
 }

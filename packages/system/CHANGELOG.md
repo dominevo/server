@@ -366,6 +366,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The log names an app that arrives without its navigation list.
 - A notifier group skips a member whose person stopped the camera; a fallback fires only for the members who did not stop it
 - A lock with a linked door contact also serves what its own bolt reports while the door is open
+- A value whose change time is unknown is no longer dated 1970 in the device history and on the home page
 
 ### Removed
 

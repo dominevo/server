@@ -115,6 +115,19 @@ describe('a lock that reads locked is never commanded', () => {
     expect(skips(FRONT)).toEqual(['locked'])
   })
 
+  it('a lock found open at an unknown time is open, whatever the time of the last event', async () => {
+    w.minutes.set(FRONT, 15)
+    w.phase = { mode: 'night', hold: false }
+    w.keeper.sync(Date.now())
+    await seconds(5)
+    w.moves(FRONT, 'locked')
+    w.reads.set(FRONT, reading('unlocked', { changedAt: 1 }))
+    await w.keeper.reconcile()
+    expect(w.saved).toContainEqual(
+      expect.objectContaining({ deviceId: FRONT, state: 'unlocked', wasLocked: false }),
+    )
+  })
+
   it('a fresh read that cannot tell counts as unknown, also with a stamp older than the last event', async () => {
     const before = Date.now()
     w.minutes.set(FRONT, 15)

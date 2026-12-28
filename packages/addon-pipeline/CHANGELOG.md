@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - While detection loses frames, a live conversion that starts now begins reduced within seconds; before, short slow stretches were missed. Slower detection that loses nothing no longer reduces it, and it lasts five minutes at most
+- A sensor recording recovered after a missed event starts now when the time of the change is unknown
 
 ## [0.1.43] - 2026-12-27
 

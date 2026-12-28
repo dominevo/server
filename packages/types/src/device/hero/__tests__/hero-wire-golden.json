@@ -15119,7 +15119,7 @@
         "lock-control": {
           "state": "door-open",
           "codeRequired": null,
-          "lastChangedAt": 1
+          "lastChangedAt": 2
         },
         "humidity-sensor": {
           "humidity": null,
@@ -20984,7 +20984,7 @@
           "state": "holiday",
           "location": "auto",
           "gps": null,
-          "lastChangedAt": 1
+          "lastChangedAt": 2
         },
         "pet-feeder": {
           "foodLevel": 50,
@@ -34968,7 +34968,7 @@
             "longitude": 50,
             "accuracyMeters": 38
           },
-          "lastChangedAt": 1
+          "lastChangedAt": 2
         }
       },
       "now": 1700000000000,

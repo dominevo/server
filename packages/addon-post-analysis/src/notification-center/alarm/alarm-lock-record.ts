@@ -11,7 +11,7 @@ import {
 } from './alarm-lock-words.js'
 import type { NcAlarmLockChange, NcAlarmLockReading } from './alarm-lock-reading.js'
 import { doorKnownOpen } from './alarm-lock-reading.js'
-import { LockStateSchema } from '@dominevo/types'
+import { isKnownChangeTime, LockStateSchema } from '@dominevo/types'
 import { z } from 'zod'
 
 /** How long a door must have been closed before it is locked again. */
@@ -250,7 +250,8 @@ function merge(
   change: NcAlarmLockChange,
   now: number,
 ): NcAlarmLockRecord {
-  const stamp = change.changedAt ?? 0
+  // `1` is a state whose time nobody knows: it is accepted, and cannot be ordered.
+  const stamp = isKnownChangeTime(change.changedAt) ? change.changedAt : 0
   // Stamped before the clock was set back: when it changed is not known any more.
   const at = stamp > now + NC_LOCK_STAMP_AHEAD_MS ? 0 : stamp
   const stale = at > 0 && at < record.changedAt
@@ -323,8 +324,11 @@ export function observeLock(
   const unlockedAt = personUnlockedAt(merged, change, now)
   if (unlockedAt !== null) {
     // The lock may stamp the operation a moment after the state it explains.
-    const changedAt = change.changedAt ?? 0
-    const at = Math.min(now, unlockedAt, changedAt > 0 ? changedAt : now)
+    const at = Math.min(
+      now,
+      unlockedAt,
+      isKnownChangeTime(change.changedAt) ? change.changedAt : now,
+    )
     return {
       note: 'unlocked-by-a-person',
       record: {

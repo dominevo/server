@@ -4,7 +4,7 @@ import { useUiText } from '../../../contexts/ui-text'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { HumidifierCard } from '../scenes/humidifier/HumidifierCard'
-import { coarseDuration } from './coarse-duration'
+import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import {
   humidifierActivityOf,
@@ -80,7 +80,7 @@ export function ConnectedHumidifierCard({
   const activity = humidifierActivityOf(display)
   const since =
     activity === 'off'
-      ? coarseDuration(Date.now() - display.lastChangedAt, t)
+      ? (sinceText(display.lastChangedAt, Date.now(), t) ?? null)
       : display.mode === null
         ? null
         : humidifierModeLabel(display.mode, t)

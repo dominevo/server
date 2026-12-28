@@ -46,6 +46,8 @@ describe('sensorChangedAtOf / sensorLevelCapOf', () => {
     expect(sensorChangedAtOf('motion-sensor', { detected: true, lastDetectedAt: 99 })).toBe(99)
     expect(sensorChangedAtOf('contact', { entryOpen: true })).toBeUndefined()
     expect(sensorChangedAtOf('contact', { entryOpen: true, lastChangedAt: 0 })).toBeUndefined()
+    // Read, at a time nobody knows: not a date in 1970.
+    expect(sensorChangedAtOf('contact', { entryOpen: true, lastChangedAt: 1 })).toBeUndefined()
   })
 
   it('maps a kind back to the cap whose slice carries it', () => {

@@ -29,17 +29,28 @@ export interface CachedAttribute {
   readonly report: MatterAttributeReport
   readonly recordedAt: number
   /**
-   * When this process learned that the value changed: the node pushed it, or this process had
-   * read another value before. `null` = the first value of the process, whose age is unknown.
+   * When this process learned that the value changed: the node pushed it, or the fabric had read
+   * another value before. `null` = the first value read; the device compares it with the slice it
+   * restored.
    */
   readonly changedAt: number | null
   /** False while the value is only what matter.js kept on disk: no reading, no base for a change. */
   readonly confirmed: boolean
 }
 
-type ConfirmedValue = {
-  readonly value: unknown
-  readonly changedAt: number | null
+function reading(
+  held: CachedAttribute | undefined,
+  report: MatterAttributeReport,
+  now: number,
+): Pick<CachedAttribute, 'changedAt' | 'confirmed'> {
+  const known = held?.confirmed === true ? held : undefined
+  if (known !== undefined && Object.is(known.report.value, report.value)) {
+    return { changedAt: known.changedAt, confirmed: true }
+  }
+  // Kept on disk: it says nothing about the node, whatever this process had read before.
+  if (report.origin === 'cache') return { changedAt: null, confirmed: false }
+  const firstRead = known === undefined && report.origin === 'read'
+  return { changedAt: firstRead ? null : now, confirmed: true }
 }
 
 /** A subscriber to live per-broker attribute reports. */
@@ -65,11 +76,6 @@ export class MatterNodeResolver {
   readonly #nodes: Map<string, ReadonlyMap<string, MatterNodeSnapshot>> = new Map()
   /** Latest attribute value per broker → attrKey → value. */
   readonly #attrs: Map<string, Map<string, CachedAttribute>> = new Map()
-  /**
-   * Broker → attrKey → the last value the node itself gave this process. It outlives a fabric
-   * that is stopped and started again: what changed meanwhile is a change this process sees.
-   */
-  readonly #confirmed: Map<string, Map<string, ConfirmedValue>> = new Map()
   /** Live attribute-report subscribers (endpoint device classes). */
   readonly #listeners: Set<AttributeReportListener> = new Set()
   readonly #eventListeners: Set<EventListener> = new Set()
@@ -158,6 +164,11 @@ export class MatterNodeResolver {
     }
     const byId = new Map<string, MatterNodeSnapshot>()
     for (const n of nodes) byId.set(n.nodeId, n)
+    // A node that left the fabric takes its values with it. One not listed YET keeps them: its
+    // first reports can arrive before the inventory that names it.
+    for (const nodeId of this.#nodes.get(brokerId)?.keys() ?? []) {
+      if (!byId.has(nodeId)) this.#forgetNode(brokerId, nodeId)
+    }
     this.#nodes.set(brokerId, byId)
     for (const n of nodes) {
       for (const listener of this.#presenceListeners) {
@@ -181,7 +192,7 @@ export class MatterNodeResolver {
     const entry: CachedAttribute = {
       report,
       recordedAt: now,
-      ...this.#confirm(brokerId, report, now),
+      ...reading(perBroker.get(attrKey(report)), report, now),
     }
     perBroker.set(attrKey(report), entry)
     for (const listener of this.#listeners) {
@@ -193,31 +204,11 @@ export class MatterNodeResolver {
     }
   }
 
-  #confirm(
-    brokerId: string,
-    report: MatterAttributeReport,
-    now: number,
-  ): Pick<CachedAttribute, 'changedAt' | 'confirmed'> {
-    const known = this.#confirmed.get(brokerId)?.get(attrKey(report))
-    // With a value already confirmed, what matter.js holds came from the node in this process.
-    if (known === undefined && report.origin === 'cache') {
-      return { changedAt: null, confirmed: false }
+  #forgetNode(brokerId: string, nodeId: string): void {
+    const perBroker = this.#attrs.get(brokerId)
+    for (const [key, entry] of perBroker ?? []) {
+      if (entry.report.nodeId === nodeId) perBroker?.delete(key)
     }
-    const firstRead = known === undefined && report.origin !== undefined
-    const same = known !== undefined && Object.is(known.value, report.value)
-    const changedAt = same ? known.changedAt : firstRead ? null : now
-    const perBroker = this.#confirmed.get(brokerId) ?? new Map<string, ConfirmedValue>()
-    perBroker.set(attrKey(report), { value: report.value, changedAt })
-    this.#confirmed.set(brokerId, perBroker)
-    return { changedAt, confirmed: true }
-  }
-
-  /** True once the node itself gave this process a value for the attribute. */
-  hasRead(
-    brokerId: string,
-    at: Pick<MatterAttributeReport, 'nodeId' | 'endpointId' | 'clusterId' | 'attributeId'>,
-  ): boolean {
-    return this.#confirmed.get(brokerId)?.has(attrKey(at)) === true
   }
 
   /** Ids of every broker with a published inventory. */
@@ -270,7 +261,6 @@ export class MatterNodeResolver {
   clear(): void {
     this.#nodes.clear()
     this.#attrs.clear()
-    this.#confirmed.clear()
     this.#listeners.clear()
     this.#eventListeners.clear()
     this.#presenceListeners.clear()

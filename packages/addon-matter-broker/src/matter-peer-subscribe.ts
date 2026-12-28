@@ -16,7 +16,7 @@ import { readAllPeerAttributes } from './matter-peer-read.js'
 import {
   collectAttributeReports,
   collectEventReports,
-  materialiseUpdate,
+  materialiseAnswer,
   type MatterPeerSubscription,
   type MatterSubscribablePeer,
   type MatterSubscriptionHandlers,
@@ -167,8 +167,9 @@ export async function refreshPeer(
   nodeId: string,
   handlers: MatterSubscriptionHandlers,
 ): Promise<void> {
-  const reports = await readAllPeerAttributes(peer, nodeId)
+  const reports = await readAllPeerAttributes(peer, nodeId, handlers.onRefused)
   for (const report of reports) handlers.onReport(report)
+  handlers.onAnswered?.(nodeId)
 }
 
 function subscriptionFrom(result: unknown): MatterPeerSubscription {
@@ -233,7 +234,7 @@ export function subscribableFromPeer(
           const pushed = isEstablished(result)
           const origin = pushed ? {} : { origin: 'read' as const }
           // The result is a one-shot stream: read it once, split by kind.
-          const records = await materialiseUpdate(update)
+          const records = await materialiseAnswer(nodeId, update, handlers.onRefused)
           const reports = await collectAttributeReports(nodeId, records)
           const events = await collectEventReports(nodeId, records)
           // Events first: a LockOperation says WHO, the LockState it caused follows, so a

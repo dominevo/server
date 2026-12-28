@@ -2058,22 +2058,35 @@ contact events were non-events, in two families.
 
 The stamp is a three-way convention every provider writes and the gate and the
 alarm read: `0` is a placeholder (nobody read the device), `1` a value that was
-read but whose change nobody saw, anything else the instant of the change. A
-value read again at a restart or a reconnection keeps its change time. The rule
-is one function, `levelChangeStamp` (`@dominevo/types`), used by the Home
-Assistant, Homematic and Matter providers. A lock or cover word that comes back
-stamped `1` is a new state for an arm check and no event for the gate; a boolean
-cap that this process saw at rest still rises.
+read but whose change nobody can date, anything else the instant of the change.
+`isKnownChangeTime` (`@dominevo/types`) tells the third from the other two; ask
+it before computing an age, a deadline or an order. A dwell over a value stamped
+`1` counts from the moment the value was first seen, and an age is not shown.
 
-In the Matter provider `1` is only for the FIRST value a process reads. Once the
-process has a value from the node, a different one is a change it saw, whether it
-was pushed or read back after a lost link or by a refresh: the stamp is the
-moment it was learned, so an opening while the link was down reaches the gate
-and the alarm, once. What matter.js kept on disk from before the process
+One function decides the stamp of a value read again after a restart or a lost
+link, `levelChangeStamp` (`@dominevo/types`), used by the Home Assistant,
+Homematic and Matter providers:
+
+| The value read, against the last one known (the restored slice included) | Stamp |
+| --- | --- |
+| equal | the time it had |
+| different | now: it changed since, and that is one event |
+| nothing known before it | `1` |
+
+A change found that way passes the gate once, also when the whole hub restarted
+and the gate has seen nothing yet, as long as the gate was already running when
+the provider stamped it. A restored time never does. A `1` on a first sighting is
+silent, and so is a lock or cover word that comes back stamped `1`; a boolean cap
+this process saw at rest still rises.
+
+In the Matter provider what matter.js kept on disk from before the process
 (`origin: 'cache'`) is no reading: it carries the placeholder `0` and is no base
-for a change until the priming report of the subscription replaces it, or
-confirms it by leaving it out (the node omits every cluster whose data version
-did not change).
+for a change. After every answer a node COMPLETES (the priming report of a
+subscription, a new one after a lost link, a refresh read) the provider takes the
+current matter.js state as the node's: an answer leaves out every cluster whose
+data version did not change, also one that matter.js stored from an earlier
+answer that broke off. An attribute the node answered with an error keeps its
+value and is not confirmed by it.
 
 `services/sensor-transition-gate.ts` is the gate, and it calls
 `evaluateSensorEdge` — **the** edge predicate, already used by the recorder's

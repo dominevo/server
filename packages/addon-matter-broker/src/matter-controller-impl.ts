@@ -18,6 +18,7 @@
  */
 
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { ControllerBehavior, Environment, ServerNode } from '@matter/main'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { describeErrorChain } from './matter-error-chain.js'
@@ -56,7 +57,9 @@ import {
   MatterSubscriptionSupervisor,
   SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
   SUBSCRIPTION_BOOT_STAGGER_MS,
+  type MatterAttributePath,
   type MatterSubscribablePeer,
+  type MatterSubscriptionHandlers,
 } from './matter-subscription.js'
 
 /** A commissioning failure (bad code / device unreachable), distinct from runtime. */
@@ -144,8 +147,10 @@ export class MatterJsController implements MatterController {
   #lastStepPhase: CommissionPhase | null = null
   /** Last emitted report per `node:endpoint:cluster:attribute` (change detection). */
   readonly #lastReports: Map<string, MatterAttributeReport> = new Map()
-  /** Nodes whose priming report came in: what matter.js holds of them is theirs. */
+  /** Nodes that answered to the end: what matter.js holds of them is theirs. */
   readonly #answered: Set<string> = new Set()
+  /** Attributes a node last answered with an error or no value, by report key: held, not confirmed. */
+  readonly #refused: Map<string, MatterAttributePath> = new Map()
 
   constructor(options: MatterJsControllerOptions, logger: IScopedLogger) {
     this.#options = options
@@ -155,9 +160,7 @@ export class MatterJsController implements MatterController {
       logger,
       bootStaggerMs: SUBSCRIPTION_BOOT_STAGGER_MS,
       resolveDeviceId: options.resolveDeviceId ?? (() => null),
-      onReport: (report) => this.#emitIfChanged(report),
-      onEvent: (event) => this.#emitEvent(event),
-      onAnswered: (nodeId) => this.#confirmKept(nodeId),
+      ...this.#answers(),
       onPresence: (nodeId, online) => {
         options.onNodePresence?.(nodeId, online)
       },
@@ -198,6 +201,7 @@ export class MatterJsController implements MatterController {
     this.#server = null
     this.#lastReports.clear()
     this.#answered.clear()
+    this.#refused.clear()
     if (server === null) return
     try {
       await server.close()
@@ -433,6 +437,7 @@ export class MatterJsController implements MatterController {
     const server = this.#server
     if (server === null) return
     const peers: MatterSubscribablePeer[] = []
+    const present = new Set<string>()
     for (const peer of server.listPeers()) {
       const view = this.#viewPeer(peer)
       if (view === null) {
@@ -442,6 +447,7 @@ export class MatterJsController implements MatterController {
         )
         continue
       }
+      present.add(view.id)
       const subscribable = subscribableFromPeer(
         peer,
         view.id,
@@ -459,6 +465,7 @@ export class MatterJsController implements MatterController {
       peers.push(subscribable)
     }
     await this.#subscriptions.sync(peers)
+    this.#forgetNodesBut(present)
   }
 
   async getNode(nodeId: string): Promise<MatterNodeSnapshot | null> {
@@ -549,8 +556,7 @@ export class MatterJsController implements MatterController {
     }
     await dialPeer(peer, AbortSignal.timeout(SUBSCRIBE_ATTEMPT_TIMEOUT_MS), skipped)
     await refreshPeer(peer, nodeId, {
-      onReport: (report) => this.#emitIfChanged(report),
-      onEvent: (event) => this.#emitEvent(event),
+      ...this.#answers(),
     })
     return this.#snapshot(peer)
   }
@@ -711,41 +717,82 @@ export class MatterJsController implements MatterController {
     await Promise.resolve(Reflect.apply(fn, peer, []))
   }
 
-  /** Read every peer's recognised attributes + emit changed ones as reports. */
+  /** What every request for a node's values delivers to: the subscription and a refresh alike. */
+  #answers(): Required<MatterSubscriptionHandlers> {
+    return {
+      onReport: (report) => {
+        this.#refused.delete(reportKey(report))
+        this.#emitIfChanged(report)
+      },
+      onEvent: (event) => this.#emitEvent(event),
+      onAnswered: (nodeId) => {
+        this.#answered.add(nodeId)
+        this.#emitHeld(nodeId)
+      },
+      onRefused: (path) => {
+        const deviceId = this.#options.resolveDeviceId?.(path.nodeId) ?? null
+        this.#refused.set(reportKey(path), path)
+        this.#logger.debug('Matter attribute answered without a value: the held one stands', {
+          tags: {
+            brokerId: this.#options.brokerId,
+            ...(deviceId === null ? {} : { deviceId }),
+          },
+          meta: { ...path },
+        })
+      },
+    }
+  }
+
+  /** Emit what matter.js holds of every peer, where it differs from what was emitted. */
   #emitAllReports(): void {
-    const server = this.#server
-    if (server === null) return
-    for (const peer of server.listPeers()) {
+    for (const peer of this.#server?.listPeers() ?? []) {
       const view = this.#viewPeer(peer)
-      if (view === null) continue
-      for (const ep of readNodeEndpoints(view.rootEndpoint)) {
-        for (const attr of ep.attributes) {
-          const report: MatterAttributeReport = {
-            nodeId: view.id,
-            endpointId: ep.number,
-            clusterId: attr.clusterId,
-            attributeId: attr.attributeId,
-            value: toTransportSafe(attr.value),
-            origin: this.#answered.has(view.id) ? 'read' : 'cache',
-          }
-          this.#emitIfChanged(report)
+      if (view !== null) this.#emitHeld(view.id)
+    }
+  }
+
+  /**
+   * Emit the CURRENT matter.js state of one node. After an answer it is the only full account of
+   * the node: the answer leaves out what matter.js already stored, also from an answer that broke
+   * off before anything of it was delivered here.
+   */
+  #emitHeld(nodeId: string): void {
+    const server = this.#server
+    const peer = server === null ? null : this.#rawPeer(server, nodeId)
+    const view = this.#viewPeer(peer)
+    if (view === null) return
+    const origin = this.#answered.has(nodeId) ? 'read' : 'cache'
+    for (const ep of readNodeEndpoints(view.rootEndpoint)) {
+      for (const attr of ep.attributes) {
+        const report: MatterAttributeReport = {
+          nodeId,
+          endpointId: ep.number,
+          clusterId: attr.clusterId,
+          attributeId: attr.attributeId,
+          value: toTransportSafe(attr.value),
+          origin,
         }
+        const key = reportKey(report)
+        const last = this.#lastReports.get(key)
+        const told = last !== undefined && (last.origin !== 'cache' || origin === 'cache')
+        if (this.#refused.has(key) || (told && isDeepStrictEqual(last.value, report.value)))
+          continue
+        this.#emitIfChanged(report)
       }
     }
   }
 
-  /** The priming report is in: the kept values it left out are its own, unchanged. */
-  #confirmKept(nodeId: string): void {
-    this.#answered.add(nodeId)
-    const kept = [...this.#lastReports.values()].filter(
-      (report) => report.nodeId === nodeId && report.origin === 'cache',
-    )
-    for (const report of kept) this.#emitIfChanged({ ...report, origin: 'read' })
+  /** Release what is held for nodes that left the fabric. */
+  #forgetNodesBut(present: ReadonlySet<string>): void {
+    for (const nodeId of this.#answered) if (!present.has(nodeId)) this.#answered.delete(nodeId)
+    for (const held of [this.#lastReports, this.#refused]) {
+      for (const [key, path] of held) if (!present.has(path.nodeId)) held.delete(key)
+    }
   }
 
   #emitIfChanged(report: MatterAttributeReport): void {
     if (report.value === undefined || report.value === null) return
-    const key = `${report.nodeId}:${report.endpointId}:${report.clusterId}:${report.attributeId}`
+    const key = reportKey(report)
     const prev = this.#lastReports.get(key)
     // The same value passes once more when the node confirms one that was only kept on disk.
     const confirms = prev?.origin === 'cache' && report.origin !== 'cache'
@@ -766,6 +813,11 @@ export class MatterJsController implements MatterController {
 /** True when `value` is iterable. */
 function isIterable(value: unknown): value is Iterable<unknown> {
   return isRecord(value) && typeof Reflect.get(value, Symbol.iterator) === 'function'
+}
+
+/** `node:endpoint:cluster:attribute`. */
+function reportKey(path: MatterAttributePath): string {
+  return `${path.nodeId}:${path.endpointId}:${path.clusterId}:${path.attributeId}`
 }
 
 /** Cheap equality for primitive attribute values (objects always re-emit). */

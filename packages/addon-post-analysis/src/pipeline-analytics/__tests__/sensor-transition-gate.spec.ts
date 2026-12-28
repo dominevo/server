@@ -590,6 +590,27 @@ describe('SensorTransitionGate — a Matter level read again', () => {
 })
 
 /**
+ * After a restart of the whole hub the gate has seen nothing. An opening the provider found by
+ * comparing with the restored value is stamped now, and that alone makes a first sighting fire.
+ */
+describe.each([
+  ['lock-control', { state: 'unlocked' }, 'lastChangedAt'],
+  ['contact', { entryOpen: true }, 'lastChangedAt'],
+  ['smoke', { detected: true }, 'lastChangedAt'],
+  ['carbon-monoxide', { detected: true }, 'lastChangedAt'],
+  ['flood', { flooded: true }, 'lastChangedAt'],
+  ['motion', { detected: true }, 'lastDetectedAt'],
+])('SensorTransitionGate — %s first seen active', (cap, level, stamp) => {
+  it.each([
+    ['stamped now fires', STARTED_AT + 60_000, true],
+    ['with a restored time is silent', STARTED_AT - 3_600_000, false],
+    ['at an unknown time is silent', KNOWN_BUT_OLD, false],
+  ])('%s', (_name, at, changed) => {
+    expect(gate().observe(77, cap, { ...level, [stamp]: at }).changed).toBe(changed)
+  })
+})
+
+/**
  * An appliance cycle (`running-state`, D-appliance-cycle): the level is the
  * `running` boolean. The slice also carries `lastFetchedAt`, which ticks on
  * every provider refresh, so the kernel mirror emits on a refresh that moved

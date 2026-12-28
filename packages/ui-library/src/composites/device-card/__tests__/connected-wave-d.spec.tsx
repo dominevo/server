@@ -175,6 +175,17 @@ describe('a lock', () => {
     await vi.waitFor(() => expect(hub.lock.unlock).toHaveBeenCalledWith({}))
   })
 
+  it('shows no age for a change at an unknown time', () => {
+    const textAt = (lastChangedAt: number): string => {
+      hub.lockSlice = { state: 'locked', lastChangedAt }
+      const text = render(<ConnectedLockCard deviceId={1} />).container.textContent ?? ''
+      cleanup()
+      return text
+    }
+    expect(textAt(1)).toBe(textAt(0))
+    expect(textAt(Date.now() - 3 * 60_000)).toContain('3 min')
+  })
+
   it('releases the latch only when the device declares lock-open', async () => {
     hub.lockSlice = { state: 'locked', lastChangedAt: 0 }
     render(<ConnectedLockCard deviceId={1} />)

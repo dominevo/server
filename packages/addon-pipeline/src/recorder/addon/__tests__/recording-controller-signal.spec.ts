@@ -286,6 +286,18 @@ describe('RecordingController — the device signal', () => {
     expect(recovered[0]?.tags.deviceId).toBe(DEVICE_ID)
   })
 
+  it('a recovered rise at an unknown time holds from now, not from 1970', async () => {
+    h = makeHarness(signalConfig())
+    await h.controller.start()
+    await settle()
+    const before = Date.now()
+    h.setSignalRead(() => ({ active: true, lastChangedAt: 1 }))
+    await vi.advanceTimersByTimeAsync(RECONCILE_TICK_MS)
+    await settle()
+    const recovered = h.logs.find((l) => l.msg.includes('device signal recovered'))
+    expect(Number(recovered?.meta?.['since'])).toBeGreaterThanOrEqual(before)
+  })
+
   it('a fall the bus never delivered is applied only when TWO reads agree, then the post-buffer runs', async () => {
     h = makeHarness(signalConfig())
     await h.controller.start()

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - One shared rule decides when a value last changed, for providers that read it again after a restart
+- A value whose change time is unknown no longer counts as having changed in 1970: no age is shown and no deadline starts from it
 
 ## [0.1.175] - 2026-12-28
 

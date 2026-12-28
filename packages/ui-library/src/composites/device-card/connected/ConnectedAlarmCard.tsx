@@ -5,7 +5,7 @@ import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-p
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { AlarmCard } from '../scenes/alarm/AlarmCard'
 import { UNKNOWN_ARM_MODES, UNKNOWN_ALARM, alarmReadingOf } from './alarm-model'
-import { coarseDuration } from './coarse-duration'
+import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
@@ -54,10 +54,7 @@ export function ConnectedAlarmCard({
         common: card.common,
         activity: reading.activity,
         mode: reading.mode,
-        since:
-          display !== undefined && display.lastChangedAt > 0
-            ? coarseDuration(Date.now() - display.lastChangedAt, t)
-            : null,
+        since: sinceText(display?.lastChangedAt, Date.now(), t) ?? null,
         modes: display === undefined ? UNKNOWN_ARM_MODES : display.availableModes,
         // No slice: the panel cannot tell, and the card then asks for a code (D393).
         codeRequired: display === undefined ? null : display.codeRequired,

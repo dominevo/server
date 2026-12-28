@@ -1697,6 +1697,7 @@ export { deviceSleeps, sleepSliceOfBattery } from './device/low-power-sleep.js'
 // Which covers ask before they move (planning#1422).
 export { coverAsksBeforeMoving } from './device/cover-asks.js'
 export {
+  isKnownChangeTime,
   isReadChangeStamp,
   levelChangeStamp,
   UNKNOWN_CHANGE_TIME,

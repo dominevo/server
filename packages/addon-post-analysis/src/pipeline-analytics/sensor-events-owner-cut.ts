@@ -6,6 +6,7 @@
 import type { CapCaller, OwnedDeviceRow, SensorEvent } from '@dominevo/types'
 import {
   EVENT_KIND_BY_CAP,
+  isKnownChangeTime,
   ownerSinceInChain,
   positionPastCut,
   presenceCapability,
@@ -17,9 +18,7 @@ const PRESENCE_KIND: string | undefined = EVENT_KIND_BY_CAP[presenceCapability.n
 /** The earlier of the two clocks: a change that reached this addon late is as old as it says. */
 function writtenAt(row: SensorEvent): number {
   const changedAt = row.value?.['lastChangedAt']
-  return typeof changedAt === 'number' && changedAt > 0
-    ? Math.min(row.timestamp, changedAt)
-    : row.timestamp
+  return isKnownChangeTime(changedAt) ? Math.min(row.timestamp, changedAt) : row.timestamp
 }
 
 /** An owner read that fails fails the query: the date is unknown, not absent. */

@@ -74,7 +74,10 @@ export function changeStamp(
   return levelChangeStamp({
     sameLevel: levelUnchanged,
     priorChangedAt: previousChangedAt,
+    // A replayed level that differs has an unknown time here.
+    priorRead: false,
     changedAt: null,
+    now,
   }).at
 }
 

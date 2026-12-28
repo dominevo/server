@@ -6,7 +6,7 @@ import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-p
 import { useLockDoorSensor } from '../../../hooks/use-lock-door-sensor'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { LockCard } from '../scenes/lock/LockCard'
-import { coarseDuration } from './coarse-duration'
+import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { UNKNOWN_LOCK, lockDoorOpen, lockReadingOf } from './lock-model'
 import { useAgeTick } from './use-age-tick'
@@ -57,10 +57,7 @@ export function ConnectedLockCard({
       model={{
         common: card.common,
         activity: reading.activity,
-        since:
-          display !== undefined && display.lastChangedAt > 0
-            ? coarseDuration(Date.now() - display.lastChangedAt, t)
-            : null,
+        since: sinceText(display?.lastChangedAt, Date.now(), t) ?? null,
         door,
         doorOpen: lockDoorOpen(door, reading.selfDoorOpen),
         canLock: has('lock'),

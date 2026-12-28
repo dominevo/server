@@ -62,6 +62,17 @@ describe('evaluateSensorLevelEdge', () => {
     })
   })
 
+  it('dates a rise at an unknown time now, and never takes it for a fresh first sighting', () => {
+    expect(evaluateSensorLevelEdge(levelBase({ priorLevel: false, changedAt: 1 }))).toEqual({
+      kind: 'rise',
+      timestamp: levelBase({}).nowMs,
+    })
+    expect(evaluateSensorLevelEdge(levelBase({ changedAt: 1 }))).toEqual({
+      kind: 'none',
+      nextPriorLevel: true,
+    })
+  })
+
   it('returns the next baseline for inactive first sightings, equality, and falls', () => {
     expect(evaluateSensorLevelEdge(levelBase({ level: false }))).toEqual({
       kind: 'none',

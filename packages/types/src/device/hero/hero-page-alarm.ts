@@ -12,6 +12,7 @@ import { action } from './hero-contribution-kit.js'
 import { type Draft, heroPhrase, type HeroPhrase } from './hero-draft.js'
 import type { HeroPageInput } from './hero-page-parts.js'
 import type { HeroPageAlarm, HeroPageParts } from './hero-page-schema.js'
+import { isKnownChangeTime } from '../level-change-stamp.js'
 
 const CAP = 'alarm-panel'
 
@@ -72,7 +73,8 @@ export function alarmPart(input: HeroPageInput): Draft<HeroPageParts> {
   return {
     alarm: {
       activity,
-      since: status !== null && status.lastChangedAt > 0 ? status.lastChangedAt : null,
+      since:
+        status !== null && isKnownChangeTime(status.lastChangedAt) ? status.lastChangedAt : null,
       // Not known is not "no": the panel is then asked for with a code, as on the web card.
       codeRequired: status?.codeRequired ?? null,
       modes: [

@@ -15,6 +15,7 @@ import { type Draft, heroPhrase, type HeroPhrase, NOT_REPORTED_PHRASE } from './
 import type { HeroPageInput } from './hero-page-parts.js'
 import type { HeroPageMedia, HeroPageParts } from './hero-page-schema.js'
 import { deriveMediaPlayerView, type MediaPlayerView } from './media-player-view.js'
+import { isKnownChangeTime } from '../level-change-stamp.js'
 
 const CAP = 'media-player'
 const REPEAT_MODES = ['off', 'all', 'one'] as const
@@ -221,7 +222,10 @@ export function mediaPart(input: HeroPageInput): Draft<HeroPageParts> {
     media: {
       phase: view.power === 'unknown' ? 'unknown' : off ? 'off' : 'on',
       title: titleOf(view),
-      since: off && status !== null && status.lastChangedAt > 0 ? status.lastChangedAt : null,
+      since:
+        off && status !== null && isKnownChangeTime(status.lastChangedAt)
+          ? status.lastChangedAt
+          : null,
       track: view.nowPlaying?.title ?? null,
       artist: view.nowPlaying?.subtitle ?? null,
       seek: seekOf(view, status, can),

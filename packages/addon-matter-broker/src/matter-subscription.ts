@@ -46,12 +46,15 @@ export interface MatterSubscriptionHandlers {
   onReport: (report: MatterAttributeReport) => void
   onEvent: (event: MatterEventReport) => void
   /**
-   * The priming report of a subscription is complete and its reports were delivered. matter.js
-   * sends the data versions it holds, so the node leaves out every cluster that did not change
-   * since: a kept value the report left out is confirmed. A refresh does not say this: it asks
-   * for every cluster in full.
+   * The node answered a request for all its values to the end (the priming report of a
+   * subscription, a refresh), and the reports were delivered. matter.js sends the data versions
+   * it holds with both, so the node leaves out every cluster that did not change since, one that
+   * an earlier, broken answer had already stored included: what matter.js holds NOW is the
+   * node's, and only part of it was reported.
    */
   onAnswered?: (nodeId: string) => void
+  /** The node answered one attribute with an error or no value: what is held of it is not confirmed. */
+  onRefused?: (path: MatterAttributePath) => void
 }
 
 /** The structural peer surface the supervisor drives. Production adapts matter.js. */
@@ -85,6 +88,8 @@ export interface MatterSubscriptionSupervisorOptions {
   readonly onEvent?: (event: MatterEventReport) => void
   /** See {@link MatterSubscriptionHandlers.onAnswered}. */
   readonly onAnswered?: (nodeId: string) => void
+  /** See {@link MatterSubscriptionHandlers.onRefused}. */
+  readonly onRefused?: (path: MatterAttributePath) => void
   /** A node's peer went offline / came back (drives the per-device online flag). */
   readonly onPresence?: (nodeId: string, online: boolean) => void
   /** Gap between the boot-time first attempts of consecutive peers (default none). */
@@ -127,6 +132,7 @@ export class MatterSubscriptionSupervisor {
   readonly #onReport: (report: MatterAttributeReport) => void
   readonly #onEvent: (event: MatterEventReport) => void
   readonly #onAnswered: (nodeId: string) => void
+  readonly #onRefused: (path: MatterAttributePath) => void
   readonly #onPresence: (nodeId: string, online: boolean) => void
   readonly #slots: Map<string, Slot> = new Map()
   #stopped = false
@@ -151,6 +157,7 @@ export class MatterSubscriptionSupervisor {
     this.#onReport = options.onReport
     this.#onEvent = options.onEvent ?? (() => undefined)
     this.#onAnswered = options.onAnswered ?? (() => undefined)
+    this.#onRefused = options.onRefused ?? (() => undefined)
     this.#onPresence = options.onPresence ?? (() => undefined)
     this.#bootStaggerMs = options.bootStaggerMs ?? 0
     this.#closeTimeoutMs = options.closeTimeoutMs ?? SUBSCRIPTION_CLOSE_TIMEOUT_MS
@@ -366,6 +373,7 @@ export class MatterSubscriptionSupervisor {
         this.#onEvent(event)
       },
       onAnswered: (nodeId) => this.#onAnswered(nodeId),
+      onRefused: (path) => this.#onRefused(path),
     }
   }
 
@@ -671,11 +679,55 @@ export async function collectAttributeReports(
   return out
 }
 
-/** Drain a (possibly async) chunked result into one replayable array of chunks. */
-export async function materialiseUpdate(update: unknown): Promise<unknown[]> {
+/** Where an attribute lives, without its value. */
+export type MatterAttributePath = Pick<
+  MatterAttributeReport,
+  'nodeId' | 'endpointId' | 'clusterId' | 'attributeId'
+>
+
+/** The attributes a result answered with an error status or no value. */
+export function refusedAttributes(
+  nodeId: string,
+  chunks: readonly unknown[],
+): MatterAttributePath[] {
+  const out: MatterAttributePath[] = []
+  for (const chunk of chunks) {
+    for (const record of isIterable(chunk) ? chunk : []) {
+      if (!isRecord(record)) continue
+      const empty = record['kind'] === 'attr-value' && (record['value'] ?? null) === null
+      const path = attributePathOf(nodeId, record['path'])
+      if (path !== null && (empty || record['kind'] === 'attr-status')) out.push(path)
+    }
+  }
+  return out
+}
+
+function attributePathOf(nodeId: string, path: unknown): MatterAttributePath | null {
+  if (!isRecord(path)) return null
+  const endpointId = asFiniteNumber(path['endpointId'])
+  const clusterId = asFiniteNumber(path['clusterId'])
+  const attributeId = asFiniteNumber(path['attributeId'])
+  if (endpointId === null || clusterId === null || attributeId === null) return null
+  return { nodeId, endpointId, clusterId, attributeId }
+}
+
+/**
+ * Drain a (possibly async) chunked answer into one replayable array of chunks. It may break off:
+ * the refusals it carried are told either way, because the retry leaves out the clusters this one
+ * completed.
+ */
+export async function materialiseAnswer(
+  nodeId: string,
+  update: unknown,
+  onRefused: ((path: MatterAttributePath) => void) | undefined,
+): Promise<unknown[]> {
   const out: unknown[] = []
   const chunks = isAsyncIterable(update) ? update : isIterable(update) ? update : []
-  for await (const chunk of chunks) out.push(chunk)
+  try {
+    for await (const chunk of chunks) out.push(chunk)
+  } finally {
+    for (const path of refusedAttributes(nodeId, out)) onRefused?.(path)
+  }
   return out
 }
 
@@ -725,17 +777,6 @@ function reportFromRecord(nodeId: string, report: unknown): MatterAttributeRepor
   if (!isRecord(report)) return null
   if (report['kind'] !== 'attr-value') return null
   if (report['value'] === undefined || report['value'] === null) return null
-  const path = report['path']
-  if (!isRecord(path)) return null
-  const endpointId = asFiniteNumber(path['endpointId'])
-  const clusterId = asFiniteNumber(path['clusterId'])
-  const attributeId = asFiniteNumber(path['attributeId'])
-  if (endpointId === null || clusterId === null || attributeId === null) return null
-  return {
-    nodeId,
-    endpointId,
-    clusterId,
-    attributeId,
-    value: toTransportSafe(report['value']),
-  }
+  const path = attributePathOf(nodeId, report['path'])
+  return path === null ? null : { ...path, value: toTransportSafe(report['value']) }
 }

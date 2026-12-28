@@ -15,6 +15,8 @@
  * boolean's EDGE counts". Deliberately different vocabularies.
  */
 
+import { isKnownChangeTime } from '../device/level-change-stamp.js'
+
 /**
  * Known binary / switch source caps → the boolean slice field whose
  * false→true rise counts as ACTIVE. Every entry is "fire on active".
@@ -198,7 +200,8 @@ export function evaluateSensorLevelEdge(input: SensorLevelEdgeInput): SensorLeve
     input.priorLevel === false && input.level && timestamp !== null && Number.isFinite(timestamp)
 
   if ((firstRise || transitionRise) && timestamp !== null) {
-    return { kind: 'rise', timestamp }
+    // A rise the observer saw from a level it knew, whose own time is unknown, is dated now.
+    return { kind: 'rise', timestamp: isKnownChangeTime(timestamp) ? timestamp : input.nowMs }
   }
   return { kind: 'none', nextPriorLevel: input.level }
 }

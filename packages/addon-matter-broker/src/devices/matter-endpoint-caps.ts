@@ -376,14 +376,8 @@ export class MatterCapRegistrar {
         this.runtimeState.getCapState<typeof COLD>('motion')?.detected ?? false,
     }
     this.ctx.registerNativeCap(motionCapability, provider)
-    // The level is a placeholder until the first report, but a stored rise
-    // (hydrated from the persisted runtime state) is a fact: a restart must
-    // not turn "detected an hour ago" into "never detected".
-    const stored = this.runtimeState.getCapField('motion', 'lastDetectedAt')
-    this.runtimeState.setCapState('motion', {
-      ...COLD,
-      lastDetectedAt: typeof stored === 'number' && stored > 0 ? stored : null,
-    })
+    // No placeholder is written: motion has no stamp that marks one, so a written `false` would
+    // read as a level, and the first real `true` as a rise. A restored slice stays as it is.
   }
 
   registerTemperatureSensor(): void {

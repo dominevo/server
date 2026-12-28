@@ -36,6 +36,7 @@ import type {
   HeroPageSiren,
   HeroPageSirenAmount,
 } from './hero-page-schema.js'
+import { isKnownChangeTime } from '../level-change-stamp.js'
 
 /** The door contact linked to a lock; `open: null` = it has not said, `deviceId: null` = it cannot be found. */
 export interface LinkedDoor {
@@ -95,10 +96,12 @@ function powerCycleOf(input: HeroPageInput): Draft<HeroPageParts> {
 function sinceOf(kind: HeroPageKind, input: HeroPageInput): Draft<HeroPageParts> {
   if (kind === 'control') {
     const value = ControlStatusSchema.safeParse(input.slices['control'])
-    return value.success && value.data.lastChangedAt > 0 ? { since: value.data.lastChangedAt } : {}
+    return value.success && isKnownChangeTime(value.data.lastChangedAt)
+      ? { since: value.data.lastChangedAt }
+      : {}
   }
   const slice = SwitchStatusSchema.safeParse(input.slices['switch'])
-  return slice.success && slice.data.on !== null && slice.data.lastChangedAt > 0
+  return slice.success && slice.data.on !== null && isKnownChangeTime(slice.data.lastChangedAt)
     ? { since: slice.data.lastChangedAt }
     : {}
 }

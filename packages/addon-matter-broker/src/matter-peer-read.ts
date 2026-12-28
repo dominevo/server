@@ -9,7 +9,11 @@
 import { Read, type ClientRead } from '@matter/protocol'
 import { ClusterId, EndpointNumber } from '@matter/main'
 import type { MatterAttributeReport } from './matter-controller.js'
-import { collectAttributeReports, materialiseUpdate } from './matter-subscription.js'
+import {
+  collectAttributeReports,
+  type MatterAttributePath,
+  materialiseAnswer,
+} from './matter-subscription.js'
 
 /** One `(endpoint, cluster)` to read in full. */
 export interface PeerReadRequest {
@@ -46,13 +50,15 @@ export async function readPeerAttributes(
  * The wildcard read a subscription bootstraps with: every attribute of the node. It stays
  * version-filtered: the cache already holds a cluster the device left out as unchanged, and a
  * full resend is costly on Thread and battery nodes. No consumer treats an omitted cluster as
- * missing (`onReport` only applies the values it is given).
+ * missing: `onReport` applies the values it is given, and `onAnswered` then takes the rest from
+ * what matter.js holds.
  */
 export async function readAllPeerAttributes(
   peer: unknown,
   nodeId: string,
+  onRefused?: (path: MatterAttributePath) => void,
 ): Promise<MatterAttributeReport[]> {
-  return readWith(peer, nodeId, [{}], false)
+  return readWith(peer, nodeId, [{}], false, onRefused)
 }
 
 async function readWith(
@@ -60,6 +66,7 @@ async function readWith(
   nodeId: string,
   attributes: ReadonlyArray<{ endpointId?: EndpointNumber; clusterId?: ClusterId }>,
   includeKnownVersions: boolean,
+  onRefused?: (path: MatterAttributePath) => void,
 ): Promise<MatterAttributeReport[]> {
   if (!isRecord(peer)) throw new Error('matter-broker: peer is not readable')
   const interaction = peer['interaction']
@@ -71,7 +78,7 @@ async function readWith(
   // explicit attribute read exists to see the attribute, so it asks for the cluster in full.
   const request: ClientRead = { ...Read({ attributes: [...attributes] }), includeKnownVersions }
   const result: unknown = Reflect.apply(interaction['read'], interaction, [request])
-  const records = await materialiseUpdate(result)
+  const records = await materialiseAnswer(nodeId, result, onRefused)
   const reports = await collectAttributeReports(nodeId, records)
   return reports.map((report) => ({ ...report, origin: 'read' }))
 }

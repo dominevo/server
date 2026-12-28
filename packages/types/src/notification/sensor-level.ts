@@ -20,6 +20,7 @@
 
 import { EVENT_KIND_BY_CAP } from '../capabilities/sensor-event-kinds.js'
 import { SOURCE_CAP_CHANGED_AT_FIELD } from '../catalogs/sensor-active-state.js'
+import { isKnownChangeTime } from '../device/level-change-stamp.js'
 import { lockBoltWordOf } from './lock-bolt.js'
 import { NC_SENSOR_RAISED_FIELD_BY_KIND } from './sensor-raised.js'
 
@@ -63,7 +64,7 @@ function isPlaceholder(slice: Readonly<Record<string, unknown>>): boolean {
 
 /**
  * When the slice says the level last changed (epoch ms), or `undefined` when it
- * cannot say (no such field, a placeholder zero, a non-number). Uses the cap's
+ * cannot say (no such field, a placeholder or unknown time, a non-number). Uses the cap's
  * own timestamp field — motion rises on `lastDetectedAt`.
  */
 export function sensorChangedAtOf(
@@ -74,7 +75,7 @@ export function sensorChangedAtOf(
   const cap = sensorLevelCapOf(kind)
   if (cap === undefined) return undefined
   const raw = fieldOf(slice, SOURCE_CAP_CHANGED_AT_FIELD[cap] ?? 'lastChangedAt')
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : undefined
+  return isKnownChangeTime(raw) ? raw : undefined
 }
 
 /**

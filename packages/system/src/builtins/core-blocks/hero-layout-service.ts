@@ -9,6 +9,7 @@
  * count comes from the remote cap and is `null` when it cannot be asked.
  */
 import {
+  isKnownChangeTime,
   buildHeroModel,
   hasIntercomBinding,
   projectDeviceDetail,
@@ -197,7 +198,7 @@ function latestChange(slices: Readonly<Record<string, unknown>>): number | null 
   for (const slice of Object.values(slices)) {
     if (typeof slice !== 'object' || slice === null) continue
     const at: unknown = Reflect.get(slice, 'lastChangedAt')
-    if (typeof at === 'number' && at > 0 && (latest === null || at > latest)) latest = at
+    if (isKnownChangeTime(at) && (latest === null || at > latest)) latest = at
   }
   return latest
 }

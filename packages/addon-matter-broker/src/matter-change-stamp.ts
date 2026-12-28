@@ -1,13 +1,13 @@
-import { isReadChangeStamp, levelChangeStamp } from '@dominevo/types'
+import { isReadChangeStamp, levelChangeStamp, UNKNOWN_CHANGE_TIME } from '@dominevo/types'
 import type { MatterEndpointCap } from './matter-cluster-mapping.js'
 import type { CachedAttribute } from './matter-gateway.js'
 
 /**
  * The change stamp of the level caps this addon writes. A Matter attribute carries no change
- * time. The first value this process READS keeps the stamp of an equal restored one and
- * otherwise has an unknown one. A different value after that is a change this process saw, pushed
- * or read: its moment lies between two readings, and the stamp is the later one, so the alarm
- * hears it. The gateway decides which it is (`changedAt`); the rule itself is `levelChangeStamp`.
+ * time, so it is decided against the last level known, the one a restart restored included: equal
+ * keeps its time, different is a change that happened now (its moment lies between two readings,
+ * and the later one is what the alarm hears), and a level with nothing known before it has an
+ * unknown time. The rule itself is `levelChangeStamp`.
  *
  * What matter.js kept on disk is not a reading: it is shown with the placeholder stamp `0`, which
  * no consumer takes for a state, until the node confirms or replaces it.
@@ -45,6 +45,9 @@ export class MatterChangeStamps {
    */
   private readonly restored = new Map<MatterEndpointCap, Slice>()
 
+  /** The level a replayed event wrote: shown, but no base for the first reading. */
+  private readonly replayed = new Map<MatterEndpointCap, unknown>()
+
   constructor(private readonly sliceOf: (cap: MatterEndpointCap) => Slice | undefined) {}
 
   /** Call before the cap is registered. */
@@ -64,12 +67,36 @@ export class MatterChangeStamps {
     const fields = LEVEL_FIELDS.get(cap)
     if (fields === undefined || !(fields.level in patch)) return patch
     if (!confirmed) return this.unconfirmed(cap, patch, fields)
-    const prior = this.takePrior(cap, fields)
+    const prior = this.priorOf(cap, fields)
+    this.restored.delete(cap)
+    this.replayed.delete(cap)
+    return this.stamped(patch, fields, prior, changedAt)
+  }
+
+  /**
+   * A level told by a replayed event before the first reading: it has the event's own time or an
+   * unknown one, and leaves the restored level for the reading that follows.
+   */
+  stampReplayed(cap: MatterEndpointCap, patch: Slice, at: number | null): Slice {
+    const fields = LEVEL_FIELDS.get(cap)
+    if (fields === undefined) return patch
+    this.replayed.set(cap, patch[fields.level])
+    return { ...patch, [fields.stamp]: at ?? UNKNOWN_CHANGE_TIME }
+  }
+
+  private stamped(
+    patch: Slice,
+    fields: LevelFields,
+    prior: Slice | undefined,
+    changedAt: number | null,
+  ): Slice {
     if (!(fields.stamp in patch)) return patch
     const { at } = levelChangeStamp({
       sameLevel: prior?.[fields.level] === patch[fields.level],
       priorChangedAt: stampOf(prior, fields),
+      ...(fields.stamp === 'lastChangedAt' ? {} : { priorRead: prior !== undefined }),
       changedAt,
+      now: Date.now(),
     })
     return { ...patch, [fields.stamp]: at }
   }
@@ -81,10 +108,11 @@ export class MatterChangeStamps {
     return { ...patch, [fields.stamp]: 0 }
   }
 
-  private takePrior(cap: MatterEndpointCap, fields: LevelFields): Slice | undefined {
+  private priorOf(cap: MatterEndpointCap, fields: LevelFields): Slice | undefined {
     const current = this.sliceOf(cap)
     const restored = this.restored.get(cap)
-    this.restored.delete(cap)
+    if (this.replayed.has(cap) && this.replayed.get(cap) === current?.[fields.level])
+      return restored
     // A command sent before the first reading is newer than what was restored.
     return restored !== undefined && stampOf(restored, fields) >= stampOf(current, fields)
       ? restored

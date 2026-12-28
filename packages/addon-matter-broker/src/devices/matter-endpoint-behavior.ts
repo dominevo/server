@@ -263,6 +263,8 @@ export class MatterEndpointBehavior {
 
   /** The first LockState reading (live or replayed from the gateway cache) arrived. */
   private lockReadSeen = false
+  /** The node itself gave this device a LockState (not a value kept on disk). */
+  private lockStateRead = false
   /** A jam the DoorLockAlarm / DoorState reported; only a Locked / Unlocked LockState clears it. */
   private jamLatched = false
   private notFullyLockedActive = false
@@ -405,11 +407,20 @@ export class MatterEndpointBehavior {
     if (entry.confirmed) this.trackJamAndDoor(report, decoded, replay)
     if (!this.registeredCaps.has(decoded.cap)) return
     if (Object.keys(decoded.patch).length === 0) return
-    // A jam the alarm reported outlives a NotFullyLocked report (a half-engaged bolt).
-    if (decoded.detail === 'not-fully-locked' && this.jamLatched) return
+    const firstLockState =
+      report.attributeId === MatterAttributeId.LockState &&
+      report.clusterId === MatterClusterId.DoorLock &&
+      entry.confirmed &&
+      !this.lockStateRead
+    if (firstLockState) this.lockStateRead = true
+    // A jam the alarm reported outlives a NotFullyLocked report (a half-engaged bolt); the first
+    // reading then says the lock really is jammed.
+    const jammed = decoded.detail === 'not-fully-locked' && this.jamLatched
+    if (jammed && !firstLockState) return
     if (decoded.detail === 'battery-percent') this.batteryPercentSeen = true
     if (decoded.detail === 'battery-level-only' && this.batteryPercentSeen) return
-    const patch = this.stamps.stamp(decoded.cap, decoded.patch, entry)
+    const level = jammed ? { ...decoded.patch, state: 'jammed' } : decoded.patch
+    const patch = this.stamps.stamp(decoded.cap, level, entry)
     if (patch === null) {
       this.ctx.logger.debug('Matter value kept on disk not applied: not confirmed by the node', {
         tags: { deviceId: this.host.id },
@@ -417,8 +428,18 @@ export class MatterEndpointBehavior {
       })
       return
     }
-    this.runtimeState.patchCapState(CAP_SLICE_NAME[decoded.cap], patch)
+    this.runtimeState.patchCapState(CAP_SLICE_NAME[decoded.cap], {
+      ...this.unreadMotion(decoded.cap),
+      ...patch,
+    })
     this.endLockPresumption(decoded.cap, decoded.patch)
+  }
+
+  /** Motion has no slice until its first reading: that patch carries the other fields. */
+  private unreadMotion(cap: MatterEndpointCap): Readonly<Record<string, unknown>> {
+    return cap === 'motion' && this.runtimeState.getCapState('motion') === undefined
+      ? { lastDetectedAt: null, autoClearAfterMs: null }
+      : {}
   }
 
   /**
@@ -614,21 +635,17 @@ export class MatterEndpointBehavior {
     this.jamLatched = true
     if (!this.registeredCaps.has('lock-control')) return
     const now = Date.now()
-    // Replayed before this process read the lock, it may be old; after, it happened since then.
-    const replayed =
-      event.origin === 'read' &&
-      !matterNodes.hasRead(this.brokerId, {
-        nodeId: this.nodeId,
-        endpointId: this.endpointId,
-        clusterId: MatterClusterId.DoorLock,
-        attributeId: MatterAttributeId.LockState,
-      })
+    // Replayed before the lock was read, it may be old: it is shown, and the reading that
+    // follows is still compared with the restored state. After a reading it happened since then.
     const ownTime = event.timestampMs === null ? null : Math.min(event.timestampMs, now)
-    const patch = this.stamps.stamp(
-      'lock-control',
-      { state: 'jammed', lastChangedAt: now },
-      { changedAt: replayed ? ownTime : now, confirmed: true },
-    )
+    const patch =
+      event.origin === 'read' && !this.lockStateRead
+        ? this.stamps.stampReplayed('lock-control', { state: 'jammed' }, ownTime)
+        : this.stamps.stamp(
+            'lock-control',
+            { state: 'jammed', lastChangedAt: now },
+            { changedAt: now, confirmed: true },
+          )
     if (patch !== null) this.runtimeState.patchCapState(CAP_SLICE_NAME['lock-control'], patch)
   }
 

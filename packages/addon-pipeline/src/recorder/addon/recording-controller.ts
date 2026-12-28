@@ -61,6 +61,7 @@ import {
   type FirstLevelMacroClass,
   type ICapabilityHandle,
   type IScopedLogger,
+  isKnownChangeTime,
   nodePin,
   type PinnedFfmpegResolver,
   type ReadinessScope,
@@ -1240,7 +1241,9 @@ export class RecordingController {
       // The bus never delivered the rise (or delivered it before this runner
       // was born). The hold opens at the transition the provider recorded, so
       // the keep gate's pre-buffer is anchored to the real rise.
-      const rise = level.lastChangedAt > 0 ? Math.min(level.lastChangedAt, nowMs) : nowMs
+      const rise = isKnownChangeTime(level.lastChangedAt)
+        ? Math.min(level.lastChangedAt, nowMs)
+        : nowMs
       this.triggers.set(deviceId, holdTrigger(this.triggersFor(deviceId), source, rise))
       this.deps.logger.info(
         'recorder: device signal recovered from the slice — the bus had not delivered the rise',

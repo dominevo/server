@@ -94,6 +94,10 @@ describe('a simple sensor is drawn as its ONE measurement', () => {
       contact: { entryOpen: false, lastChangedAt: 0 },
     })
     expect(never.measurement).toMatchObject({ since: null, level: 0 })
+    const unknown = build(DeviceType.Sensor, ['contact'], {
+      contact: { entryOpen: true, lastChangedAt: 1 },
+    })
+    expect(unknown.measurement).toMatchObject({ since: null, level: 1 })
   })
 
   it('a humidity and a text state', () => {

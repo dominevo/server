@@ -16,6 +16,7 @@ import {
 } from './hero-draft.js'
 import type { HeroPageInput } from './hero-page-parts.js'
 import type { HeroPageAppliance, HeroPageParts } from './hero-page-schema.js'
+import { isKnownChangeTime } from '../level-change-stamp.js'
 
 /**
  * `done` = it ran and stopped while the machine stays powered; `off` = the power feeding it is off;
@@ -258,7 +259,8 @@ function pluggedPart(input: HeroPageInput): Draft<HeroPageAppliance> {
   const running = read.success ? read.data : null
   const power = fed.success ? fed.data : null
   const phase = plugAppliancePhase(running?.running, power?.on)
-  const switched = power !== null && power.lastChangedAt > 0 ? power.lastChangedAt : null
+  const switched =
+    power !== null && isKnownChangeTime(power.lastChangedAt) ? power.lastChangedAt : null
   const word =
     running?.phase != null
       ? heroValue(running.phase)

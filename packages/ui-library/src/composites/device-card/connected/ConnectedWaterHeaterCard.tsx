@@ -5,7 +5,7 @@ import { useUiText } from '../../../contexts/ui-text'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { WaterHeaterCard } from '../scenes/water-heater/WaterHeaterCard'
-import { coarseDuration } from './coarse-duration'
+import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
@@ -86,7 +86,7 @@ export function ConnectedWaterHeaterCard({
   const setMode = (mode: string): void => send(() => cap.setOperationMode({ mode }))
   const since =
     activity === 'off'
-      ? coarseDuration(Date.now() - display.lastChangedAt, t)
+      ? (sinceText(display.lastChangedAt, Date.now(), t) ?? null)
       : activity === 'heat' || display.operationMode === null
         ? null
         : waterHeaterModeLabel(display.operationMode, t)

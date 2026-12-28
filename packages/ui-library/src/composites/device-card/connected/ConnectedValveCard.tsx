@@ -5,7 +5,7 @@ import { useUiText } from '../../../contexts/ui-text'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { ValveCard } from '../scenes/valve/ValveCard'
-import { coarseDuration } from './coarse-duration'
+import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
@@ -51,10 +51,7 @@ export function ConnectedValveCard({
       model={{
         common: card.common,
         activity: display?.state ?? 'unknown',
-        since:
-          display !== undefined && display.lastChangedAt > 0
-            ? coarseDuration(Date.now() - display.lastChangedAt, t)
-            : null,
+        since: sinceText(display?.lastChangedAt, Date.now(), t) ?? null,
         position: display?.position ?? null,
         positionable: card.features.includes(DeviceFeature.ValvePositionable),
         canOpen: has('open'),
