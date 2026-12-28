@@ -164,15 +164,49 @@ describe('searchDevices', () => {
     const deps = makeDeps({ fleet: smallFleet })
     const ids = async (text: string) =>
       (await searchDevices(deps, { text, limit: 200 })).items.map((i) => i.id)
-    const byDigits = await ids('00007')
-    // The padded name "00007" is an exact word. A neighbour such as "00017"
-    // is one edit away, so the shared fuzzy rank includes it afterwards.
-    expect(byDigits[0]).toBe(7)
-    expect(byDigits.indexOf(17)).toBeGreaterThan(0)
+    // A number is a fact, not a spelling: "00017" is one digit away and is not listed.
+    expect(await ids('00007')).toEqual([7])
     expect((await ids('garage')).every((id) => LOCATIONS[id % 5] === 'Garage')).toBe(true)
     expect((await ids('philips')).every((id) => INTEGRATIONS[id % 3] === 'hue')).toBe(true)
     expect((await ids('camera')).length).toBe(20)
     expect(await ids('zzz-nothing')).toEqual([])
+  })
+
+  describe('what a person calls a device (planning#1713)', () => {
+    const contact = { type: DeviceType.Sensor, role: DeviceRole.ContactSensor }
+    const fleet = [
+      device(1, { ...contact, name: 'Finestra cucina', location: 'Kitchen' }),
+      device(2, { ...contact, name: 'Porta ingresso', location: 'Hall' }),
+      device(3, { type: DeviceType.Lock, name: 'Portone', location: 'Hall' }),
+      device(4, { type: DeviceType.Light, name: 'Ingresso', location: 'Hall' }),
+      device(5, { type: DeviceType.Sensor, name: 'Contatto test', location: 'Office' }),
+    ]
+    const names = async (text: string) =>
+      (await searchDevices(makeDeps({ fleet }), { text, limit: 20 })).items.map((i) => i.name)
+
+    it('finds the entrance contact by its kind and its name, in any order', async () => {
+      expect(await names('contatto porta ingresso')).toEqual(['Porta ingresso'])
+      expect(await names('ingresso contatto')).toEqual(['Porta ingresso'])
+    })
+
+    it('finds every device of a kind by the word the interface shows, a name first', async () => {
+      expect(await names('contatto')).toEqual([
+        'Contatto test',
+        'Finestra cucina',
+        'Porta ingresso',
+      ])
+      expect(await names('serratura')).toEqual(['Portone'])
+      // "Contatto test" is a sensor one letter away from "contact": after the two it names.
+      expect(await names('contact sensor')).toEqual([
+        'Finestra cucina',
+        'Porta ingresso',
+        'Contatto test',
+      ])
+    })
+
+    it('forgives a mistake in the kind and mixes it with the room', async () => {
+      expect(await names('contato kitchen')).toEqual(['Finestra cucina'])
+    })
   })
 
   describe('a location filter (D1089)', () => {
@@ -347,13 +381,18 @@ describe('searchDevices', () => {
 
   describe('role', () => {
     it('carries a gate cover role and omits it for a device without one', async () => {
-      const gate = device(1, { name: 'Cancello', type: DeviceType.Cover, role: DeviceRole.CoverGate })
+      const gate = device(1, {
+        name: 'Cancello',
+        type: DeviceType.Cover,
+        role: DeviceRole.CoverGate,
+      })
       const plain = device(2, { name: 'Sensore', type: DeviceType.Sensor })
       const res = await searchDevices(makeDeps({ fleet: [gate, plain] }), { limit: 20 })
       const byId = new Map(res.items.map((item) => [item.id, item]))
       expect(byId.get(1)?.role).toBe(DeviceRole.CoverGate)
       expect(byId.get(2)?.role).toBeUndefined()
-      for (const item of res.items) expect(DeviceSearchItemSchema.safeParse(item).success).toBe(true)
+      for (const item of res.items)
+        expect(DeviceSearchItemSchema.safeParse(item).success).toBe(true)
     })
   })
 
@@ -410,8 +449,9 @@ describe('searchDevices', () => {
     it('finds a child whose parent container is named "Bagno camerette"', async () => {
       const deps = makeDeps({ fleet })
       const res = await searchDevices(deps, { text: 'bagno camerette', limit: 20 })
-      expect(res.items.map((item) => item.id)).toContain(2)
-      expect(res.total).toBe(2)
+      // The container by its name, its child by the container's, then a name one letter short.
+      expect(res.items.map((item) => item.id)).toEqual([1, 2, 3])
+      expect(res.total).toBe(3)
       expect(res.facets.types.find((facet) => facet.value === DeviceType.Sensor)?.count).toBe(1)
     })
 

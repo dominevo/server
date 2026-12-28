@@ -3865,6 +3865,20 @@ export * from './migrations/api/migration-api.v1.js'
 export * from './migrations/api/migration-api.v1.schema.js'
 export * from './migrations/api/migration-api-ports.js'
 export { normalizeSearchText, searchRank, type SearchRankFields } from './search/search-match.js'
+export {
+  matchesTolerantly,
+  tolerantFilter,
+  tolerantQuery,
+  tolerantSearch,
+  type TolerantQuery,
+  type TolerantSearchFields,
+} from './search/tolerant-search.js'
+export {
+  DEVICE_ROLE_NAMES,
+  DEVICE_TYPE_NAMES,
+  deviceKindNames,
+  type KindName,
+} from './search/device-kind-names.js'
 // The command hold (D1061): commanded values shown at once, provider overrides.
 export {
   DEFAULT_COMMAND_HOLD_MS,

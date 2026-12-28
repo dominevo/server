@@ -1,0 +1,232 @@
+{
+  "about": "What the search of every selection component finds, and in which order. The hub, the admin UI and the app run the same cases. `name` is what a row is called, `details` its other words (type, role, room, integration), `codes` ids and values read letter by letter, `ids` numbers matched only whole. `finds` is the names, best first.",
+  "cases": [
+    {
+      "rule": "words in any order, in any field: the kind of a device counts as much as its name",
+      "query": "contatto porta ingresso",
+      "items": [
+        { "name": "Finestra cucina", "details": ["Sensore", "Sensore di contatto", "Cucina"] },
+        { "name": "Porta ingresso", "details": ["Sensore", "Sensore di contatto", "Ingresso"] },
+        { "name": "Ingresso", "details": ["Luce", "Ingresso"] }
+      ],
+      "finds": ["Porta ingresso"]
+    },
+    {
+      "rule": "the kind alone finds every device of that kind",
+      "query": "contatto",
+      "items": [
+        { "name": "Finestra cucina", "details": ["Sensore di contatto"] },
+        { "name": "Porta ingresso", "details": ["Sensore di contatto"] },
+        { "name": "Corridoio", "details": ["Sensore di movimento"] }
+      ],
+      "finds": ["Finestra cucina", "Porta ingresso"]
+    },
+    {
+      "rule": "every word must match something",
+      "query": "porta soffitta",
+      "items": [{ "name": "Porta ingresso" }, { "name": "Luce soffitta" }],
+      "finds": []
+    },
+    {
+      "rule": "name start, word start, inside, then the other fields, then a mistake",
+      "query": "porta",
+      "items": [
+        { "name": "Posta in arrivo" },
+        { "name": "Contatto", "details": ["Porta e finestre"] },
+        { "name": "Supporta" },
+        { "name": "Seconda porta" },
+        { "name": "Portafoto" },
+        { "name": "Porta ingresso" },
+        { "name": "Porta" }
+      ],
+      "finds": [
+        "Porta",
+        "Porta ingresso",
+        "Portafoto",
+        "Seconda porta",
+        "Supporta",
+        "Contatto",
+        "Posta in arrivo"
+      ]
+    },
+    {
+      "rule": "the whole query as the whole name comes first, then as its start",
+      "query": "luce cucina",
+      "items": [
+        { "name": "Cucina luce" },
+        { "name": "Luce cucina piano" },
+        { "name": "Luce cucina" }
+      ],
+      "finds": ["Luce cucina", "Luce cucina piano", "Cucina luce"]
+    },
+    {
+      "rule": "accents and case do not count, in the query or in the text",
+      "query": "UMIDITA caffe",
+      "items": [{ "name": "Umidità Caffè" }, { "name": "Temperatura caffè" }],
+      "finds": ["Umidità Caffè"]
+    },
+    {
+      "rule": "an accent typed where the text has none",
+      "query": "càmera",
+      "items": [{ "name": "Camera da letto" }],
+      "finds": ["Camera da letto"]
+    },
+    {
+      "rule": "equal results keep the order they were given in",
+      "query": "luce",
+      "items": [{ "name": "Luce scala" }, { "name": "Luce bagno" }, { "name": "Luce atrio" }],
+      "finds": ["Luce scala", "Luce bagno", "Luce atrio"]
+    },
+    {
+      "rule": "one wrong letter in a word of five letters or more",
+      "query": "cucima",
+      "items": [{ "name": "Cucina" }, { "name": "Cantina" }],
+      "finds": ["Cucina"]
+    },
+    {
+      "rule": "one missing letter",
+      "query": "contato",
+      "items": [{ "name": "Porta ingresso", "details": ["Sensore di contatto"] }],
+      "finds": ["Porta ingresso"]
+    },
+    {
+      "rule": "one letter too many",
+      "query": "gararge",
+      "items": [{ "name": "Garage" }, { "name": "Garden" }],
+      "finds": ["Garage"]
+    },
+    {
+      "rule": "two neighbours swapped, also in a word of four letters",
+      "query": "lcue",
+      "items": [{ "name": "Luce" }, { "name": "Lupo" }],
+      "finds": ["Luce"]
+    },
+    {
+      "rule": "a word of four letters forgives nothing else",
+      "query": "lute",
+      "items": [{ "name": "Luce" }],
+      "finds": []
+    },
+    {
+      "rule": "two mistakes only from eight letters",
+      "query": "seratuura",
+      "items": [{ "name": "Portone", "details": ["Serratura"] }],
+      "finds": ["Portone"]
+    },
+    {
+      "rule": "two mistakes are too many in a shorter word",
+      "query": "cusima",
+      "items": [{ "name": "Cucina" }],
+      "finds": []
+    },
+    {
+      "rule": "another first letter is another word",
+      "query": "torta",
+      "items": [{ "name": "Porta" }],
+      "finds": []
+    },
+    {
+      "rule": "a mistake is forgiven in a word still being typed",
+      "query": "tapaprel",
+      "items": [{ "name": "Tapparella studio" }, { "name": "Tappeto" }],
+      "finds": ["Tapparella studio"]
+    },
+    {
+      "rule": "one or two letters match only where a word starts",
+      "query": "co",
+      "items": [{ "name": "Corridoio" }, { "name": "Scooter" }, { "name": "Luce comodino" }],
+      "finds": ["Corridoio", "Luce comodino"]
+    },
+    {
+      "rule": "one letter does not match everything",
+      "query": "a",
+      "items": [{ "name": "Atrio" }, { "name": "Cantina" }, { "name": "Luce atrio" }],
+      "finds": ["Atrio", "Luce atrio"]
+    },
+    {
+      "rule": "three letters match inside a word, never with a mistake",
+      "query": "ort",
+      "items": [{ "name": "Porta" }, { "name": "Orto" }, { "name": "Otto" }],
+      "finds": ["Orto", "Porta"]
+    },
+    {
+      "rule": "a number is never forgiven",
+      "query": "108",
+      "items": [{ "name": "Camera 102" }, { "name": "Camera 108" }, { "name": "Camera 2108" }],
+      "finds": ["Camera 108"]
+    },
+    {
+      "rule": "a word with a number in it is never forgiven",
+      "query": "zona12",
+      "items": [{ "name": "Zona13" }, { "name": "Zona 12" }],
+      "finds": ["Zona 12"]
+    },
+    {
+      "rule": "a number is found after the letters it is written with",
+      "query": "615",
+      "items": [{ "name": "Cam615" }, { "name": "Cam616" }],
+      "finds": ["Cam615"]
+    },
+    {
+      "rule": "an id counts only whole, and before a name that holds the same number",
+      "query": "#102",
+      "items": [
+        { "name": "Garage 102", "ids": ["7"] },
+        { "name": "Cortile", "ids": ["102"] },
+        { "name": "Orto", "ids": ["1025"] }
+      ],
+      "finds": ["Cortile", "Garage 102"]
+    },
+    {
+      "rule": "a code is read letter by letter: a piece is found, a mistake is not",
+      "query": "tapparela",
+      "items": [
+        { "name": "Uno", "codes": ["tapparella-studio"] },
+        { "name": "Due", "details": ["Tapparella"] }
+      ],
+      "finds": ["Due"]
+    },
+    {
+      "rule": "a piece of a code finds it",
+      "query": "parella",
+      "items": [{ "name": "Uno", "codes": ["tapparella-studio"] }],
+      "finds": ["Uno"]
+    },
+    {
+      "rule": "hyphens, underscores and spaces are the same",
+      "query": "tapparella_studio",
+      "items": [{ "name": "Tapparella Studio" }, { "name": "tapparella-studio" }],
+      "finds": ["Tapparella Studio", "tapparella-studio"]
+    },
+    {
+      "rule": "words written together find words written apart",
+      "query": "tapparellastudio",
+      "items": [{ "name": "Tapparella studio" }, { "name": "Studio tapparella" }],
+      "finds": ["Tapparella studio"]
+    },
+    {
+      "rule": "words written apart find words written together",
+      "query": "wi-fi",
+      "items": [{ "name": "Wifi ospiti" }, { "name": "Finestra" }],
+      "finds": ["Wifi ospiti"]
+    },
+    {
+      "rule": "an apostrophe separates two words",
+      "query": "ingresso",
+      "items": [{ "name": "Luce dell'ingresso" }, { "name": "Luce dell’ingresso" }],
+      "finds": ["Luce dell'ingresso", "Luce dell’ingresso"]
+    },
+    {
+      "rule": "a query of signs alone is read as it is",
+      "query": "%",
+      "items": [{ "name": "%" }, { "name": "°C" }],
+      "finds": ["%"]
+    },
+    {
+      "rule": "an empty query finds everything, as given",
+      "query": "   ",
+      "items": [{ "name": "Zeta" }, { "name": "Alfa" }],
+      "finds": ["Zeta", "Alfa"]
+    }
+  ]
+}

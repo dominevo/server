@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Whether an AI ability may be switched on without a test takes into account what the model list says
 - aiAssist.getPolicy gives a revision that setPolicy must send back; an older one is refused with policy-changed
+- One search for every selection component: words in any order, one typing mistake forgiven, the translated type and role, best matches first
 
 ## [0.1.176] - 2026-12-28
 

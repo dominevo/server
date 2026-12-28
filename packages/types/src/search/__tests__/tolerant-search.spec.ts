@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { matchesTolerantly, tolerantFilter, tolerantSearch } from '../tolerant-search.js'
+import vectors from '../tolerant-search-vectors.json'
+
+describe('tolerant search, the shared vectors', () => {
+  it.each(vectors.cases)('$rule: "$query"', ({ query, items, finds }) => {
+    expect(tolerantSearch(items, query, (item) => item).map((item) => item.name)).toEqual(finds)
+  })
+})
+
+describe('tolerantFilter', () => {
+  it('finds what the search finds and keeps the order of the list', () => {
+    const names = ['Posta', 'Seconda porta', 'Luce', 'Porta']
+    const fieldsOf = (name: string) => ({ name })
+    expect(tolerantFilter(names, 'porta', fieldsOf)).toEqual(['Posta', 'Seconda porta', 'Porta'])
+    expect(tolerantFilter(names, ' ', fieldsOf)).toBe(names)
+  })
+})
+
+describe('matchesTolerantly', () => {
+  it('takes absent fields for nothing', () => {
+    expect(matchesTolerantly('null', { name: 'Porta', details: [null, undefined, ''] })).toBe(false)
+    expect(matchesTolerantly('', { name: '' })).toBe(true)
+  })
+})
+
+/** 3,000 devices of a dozen kinds in twenty rooms: the size the picker must stay fluid at. */
+function fleet(size: number) {
+  const things = ['Luce', 'Tapparella', 'Porta', 'Finestra', 'Presa', 'Termostato', 'Telecamera']
+  const kinds = ['Luce', 'Copertura', 'Sensore di contatto', 'Interruttore', 'Clima', 'Telecamera']
+  const rooms = Array.from({ length: 20 }, (_, i) => `Stanza ${String.fromCharCode(97 + i)}rea`)
+  return Array.from({ length: size }, (_, i) => ({
+    name: `${things[i % things.length]} ${rooms[i % rooms.length]} ${i}`,
+    details: [kinds[i % kinds.length], rooms[i % rooms.length], 'Demo hub'],
+    codes: [`demo-0x00158d${i.toString(16).padStart(8, '0')}`],
+    ids: [String(i)],
+  }))
+}
+
+describe('3,000 devices', () => {
+  it.each([
+    'porta',
+    'contatto porta stanza',
+    'contato prota stnaza',
+    'zzzzzzzz',
+  ])('answers "%s" well inside one keystroke', (query) => {
+    const items = fleet(3000)
+    const once = (): number => {
+      const started = performance.now()
+      tolerantSearch(items, query, (item) => item)
+      return performance.now() - started
+    }
+    once()
+    const runs = Array.from({ length: 9 }, once).toSorted((a, b) => a - b)
+    const median = runs[4] ?? Infinity
+    process.stdout.write(`tolerant search, 3000 devices, "${query}": ${median.toFixed(1)} ms\n`)
+    expect(median).toBeLessThan(150)
+  })
+})

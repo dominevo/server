@@ -40,7 +40,11 @@ export const DeviceSearchFiltersSchema = z.object({
 export type DeviceSearchFilters = z.infer<typeof DeviceSearchFiltersSchema>
 
 export const DeviceSearchInputSchema = z.object({
-  /** Matches name, location, type, integration (id and label) and id. Case-insensitive. */
+  /**
+   * What the person typed: every word must match, in any order, in the name, the type and role as the
+   * interface calls them (any language), the room, the container or the integration. Case, accents and a
+   * typing mistake in a long word are forgiven; the device id counts only whole. Best matches first.
+   */
   text: z.string().optional(),
   requires: DeviceSearchRequiresSchema.optional(),
   filters: DeviceSearchFiltersSchema.optional(),

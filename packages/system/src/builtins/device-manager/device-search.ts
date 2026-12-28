@@ -25,15 +25,17 @@ import type {
   DeviceSearchResult,
   DeviceValueOption,
   IScopedLogger,
+  TolerantQuery,
 } from '@dominevo/types'
 import {
   areaIncludes,
   DEVICE_SEARCH_DEFAULT_LIMIT,
   DEVICE_SEARCH_MAX_LIMIT,
   DeviceSearchItemSchema,
+  deviceKindNames,
   deviceOffersActions,
   errMsg,
-  searchRank,
+  tolerantQuery,
 } from '@dominevo/types'
 
 /** The wireable fields of one capability, as `wireableEntryForDef` derives them. */
@@ -81,7 +83,7 @@ interface Candidate {
   readonly device: DeviceInfo
   readonly integrationId: string | null
   readonly integrationLabel: string | null
-  /** `searchRank` when the query has text; `null` when it does not (the old order). */
+  /** The search score when the query has text; `null` when it does not (the old order). */
   readonly rank: number | null
   /** Required caps this device holds (empty when nothing is required). */
   matchedCaps: readonly string[]
@@ -90,7 +92,7 @@ interface Candidate {
 
 /** Empty-text order: compatible, then by NAME (type and id only break ties). */
 type UnrankedKey = readonly [number, string, string, number]
-/** Text order: rank tier, then the empty-text order (name). The cursor carries whichever was used. */
+/** Text order: the search score, then the empty-text order (name). The cursor carries whichever was used. */
 type RankedKey = readonly [number, number, string, string, number]
 type SortKey = UnrankedKey | RankedKey
 
@@ -156,25 +158,28 @@ function parentName(device: DeviceInfo, nameById: ReadonlyMap<number, string>): 
   return nameById.get(device.parentDeviceId) ?? null
 }
 
-/** Label is the device name. The parent name is a keyword, so a container is searchable. */
+/**
+ * How well a device answers the typed text (`tolerantQuery`, the search every picker shares):
+ * by its name, by what its kind is called, by its container, room and integration. A stable id
+ * is found by a piece of it, the device id only whole.
+ */
 function textRank(
-  text: string,
+  query: TolerantQuery,
   device: DeviceInfo,
   containerName: string | null,
   integrationLabel: string | null,
 ): number | null {
-  const keywords = [
-    containerName,
-    device.location,
-    device.type,
-    integrationLabel,
-    device.integrationId ?? null,
-    device.stableId,
-  ].filter((value): value is string => value !== null && value.length > 0)
-  return searchRank(text, {
-    label: device.name,
-    keywords,
-    identifiers: [String(device.id), `#${device.id}`],
+  return query.score({
+    name: device.name,
+    details: [
+      ...deviceKindNames(device.type, device.role),
+      device.type,
+      device.location,
+      containerName,
+      integrationLabel,
+    ],
+    codes: [device.stableId, device.integrationId],
+    ids: [String(device.id)],
   })
 }
 
@@ -283,8 +288,8 @@ export async function searchDevices(
   const [fleet, labels] = await Promise.all([deps.listDevices(), deps.integrationLabels()])
   const req = requireOf(input)
   const nameById = new Map(fleet.map((device) => [device.id, device.name]))
-  const text = input.text ?? ''
-  const hasText = text.trim().length > 0
+  const query = tolerantQuery(input.text ?? '')
+  const hasText = !query.isBlank
 
   const candidates = fleet.map((device): Candidate => {
     const integrationId = device.integrationId ?? null
@@ -293,7 +298,9 @@ export async function searchDevices(
       device,
       integrationId,
       integrationLabel,
-      rank: hasText ? textRank(text, device, parentName(device, nameById), integrationLabel) : null,
+      rank: hasText
+        ? textRank(query, device, parentName(device, nameById), integrationLabel)
+        : null,
       matchedCaps: [],
       compatible: !needsBindings(req),
     }
