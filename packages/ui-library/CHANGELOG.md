@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generated client knows the camera picture function of the assistant
+
 ## [0.1.127] - 2026-12-28
 
 ### Changed
 
 - The condition picker knows the service value condition
 - Hooks for the names Dominevo keeps for a lock's users.
-- The generated client knows the camera picture function of the assistant
 
 ### Fixed
 

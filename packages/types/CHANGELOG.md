@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The assistant can show the current picture of a camera (home_camera)
+
 ## [0.1.170] - 2026-12-28
 
 ### Changed
@@ -19,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A lock notification rule can fire only when the lock opens, or only when it locks
 - lock-credentials: listUserNames and setUserName, the names Dominevo keeps for a lock's users.
 - Notification template variable {{openedBy}}: who or what opened a lock.
-- The assistant can show the current picture of a camera (home_camera)
 
 ### Fixed
 

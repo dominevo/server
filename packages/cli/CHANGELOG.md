@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the camera picture question of the Chat
+
 ## [0.1.106] - 2026-12-28
 
 ### Changed
