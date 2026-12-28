@@ -65,7 +65,7 @@ closed; after 3 s it is cut.
 
 - The channel is tied to the call that carried the offer, and is as trustworthy as that call.
 - A hub in a container with a network of its own offers an address that no client reaches. The set-up
-  ends after 10 s and the app uses WebRTC with a relay, as before.
+  ends after 10 s, and the app tries again and says so.
 - A client that goes away without a word is noticed after 15 to 30 s; one that is being sent pictures
   after 10 s.
 - The checks read the insides of the WebRTC stack. They are looked for when a channel is made: a

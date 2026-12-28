@@ -4,7 +4,7 @@
 
 # Decisions
 
-1266 architecture decision records. One file per decision, never
+1267 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1281,6 +1281,7 @@ that rots.
 | D1307 | [Models are chosen by ability, Automatic is an ordered list, and consent is asked for a group](adr-1307-models-are-chosen-by-ability-automatic-is-an-ordered-list-and-consent-is-asked-for-a-group.md) | ✅ accepted | 2026-12-28 |
 | D1308 | [A replaced native value is served beside its replacement, and a lock has two readers](adr-1308-a-replaced-native-value-is-served-beside-it-and-a-lock-has-two-readers.md) | ✅ accepted | 2026-12-28 |
 | D1309 | [The brake of live conversions reads detection every two seconds, and lets go slowly](adr-1309-the-brake-of-live-conversions-reads-detection-every-two-seconds-and-lets-go-slowly.md) | ✅ accepted | 2026-12-28 |
+| D1310 | [The live protocol also runs on a data channel, that only a checked caller at home or on the mesh can open](adr-1310-the-live-protocol-also-runs-on-a-data-channel-that-only-a-checked-caller-at-home-or-on-the-mesh-can-open.md) | ✅ accepted | 2026-12-28 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

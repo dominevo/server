@@ -592,15 +592,15 @@ over 64 KB, and no second channel.
 
 | `data.i18n.code` of a refusal | What it means | What the app does |
 | --- | --- | --- |
-| `auth.media-channel-address` (403) | Not known to be at home or on the mesh: the internet, or through a proxy | WebRTC. Not again on this address |
-| `auth.media-channel-not-offered` (404) | Switched off, or a hub without it (an older hub has no such method) | WebRTC. Not again until the app connects to the hub again |
-| `auth.media-channel-ticket` (400) | Used, older than 30 s, or of another sign-in. Every call spends its ticket, unless the refusal was `address` | A new ticket and one more try, then WebRTC |
-| `auth.media-channel-offer` (400) | Not the offer of one data channel | WebRTC, and report it |
-| `auth.media-channel-refused` (403) | This credential may not open the plane | WebRTC |
-| `auth.media-channel-busy` (429) | 2 set-ups of this person or 16 in total are not open yet, no place is left, or 60 offers in a minute | WebRTC now, again after 30 s |
-| `auth.media-channel-unavailable` (503) | The hub cannot answer now: it starts, or has no address at home | WebRTC now, again after 30 s |
+| `auth.media-channel-address` (403) | Not known to be at home or on the mesh: the internet, or through a proxy | The socket on an https address of the hub; without one, WebRTC. Not again on this address |
+| `auth.media-channel-not-offered` (404) | Switched off, or a hub without it (an older hub has no such method) | WebRTC, chosen before the view opens. Not again until the app connects to the hub again |
+| `auth.media-channel-ticket` (400) | Used, older than 30 s, or of another sign-in. Every call spends its ticket, unless the refusal was `address` | A new ticket, at once and then with pauses |
+| `auth.media-channel-offer` (400) | Not the offer of one data channel | A new connection once, and report it: the page and the hub do not agree |
+| `auth.media-channel-refused` (403) | This credential may not open the plane | WebRTC, chosen before the view opens |
+| `auth.media-channel-busy` (429) | 2 set-ups of this person or 16 in total are not open yet, no place is left, or 60 offers in a minute | Say it is busy, again after 30 s |
+| `auth.media-channel-unavailable` (503) | The hub cannot answer now: it starts, or has no address at home | The picture stays, again with pauses |
 
-No channel 3 s after the answer: close the connection and use WebRTC. The hub then has an address
+No channel 3 s after the answer: close the connection and try again, with longer pauses. The hub then has an address
 that this device does not reach. On an `https://` address use the socket first.
 
 On the hub's side: six values are taken from the offer and a description is made from them; the answer
