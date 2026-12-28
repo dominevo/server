@@ -20,6 +20,10 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/timelapse/detection-moments.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/detection-intervals.ts
   - packages/addon-post-analysis/src/notification-center/device-mute-store.ts
+  - packages/addon-post-analysis/src/notification-center/my-device-stop-store.ts
+  - packages/addon-post-analysis/src/notification-center/my-device-stop-verdict.ts
+  - packages/addon-post-analysis/src/notification-center/my-device-stop-at-send.ts
+  - packages/addon-post-analysis/src/notification-center/summary/summary-audiences.ts
   - packages/addon-post-analysis/src/notification-center/device-prune.ts
   - packages/addon-post-analysis/src/notification-center/device-prune-runner.ts
   - packages/addon-post-analysis/src/notification-center/dispatcher.ts
@@ -2676,8 +2680,13 @@ CLASSED window, and at equal scope a classed window is NARROWER, so an
 overlapping unclassed one owns the silence and therefore owns the digest.
 
 **An alarm rule is exempt, and nobody has to remember to say so.**
-`snooze-exempt.ts` derives it: the rule names an `alarm-*` system-event kind, or
-one of its `onTrigger` steps calls the `alarm-panel` cap. Nothing is stored —
+`snooze-exempt.ts` derives it: the rule names an `alarm-*` system-event kind,
+one of its `onTrigger` steps calls the `alarm-panel` cap, or its device-state gate
+names an `armed_*` state (`ruleAutoTriggersAlarm`). A rule that sets off the alarm
+through a condition on an armed state is an alarm rule: no snooze silences it, it
+carries no snooze buttons, and no other rule replaces it. Its row is never held for a
+replacing rule (`replace-cover.ts`) and its category is `alarm` (`category-of.ts`). A
+row that carries `alarmIntrusion` is an alarm whatever its rule says by then. Nothing is stored —
 a second authority that can disagree with the rule is worse than none (D62), and
 the direction it would disagree in is a silent siren. It is applied in BOTH
 places and both are load-bearing: the notification carries no snooze button, AND
@@ -2778,6 +2787,68 @@ same per-camera rate-limit window as `event matched NO rule` and with the
 suppressed count folded into the next line. And it is reported: a muted camera
 appears in `CameraStatus.switchedOff`, so a silent camera never reads as a
 working one.
+
+## A person's own STOP of a camera is neither ([D1306](../decisions/adr-1306-a-persons-stop-of-a-camera-is-theirs-alone-and-never-silences-an-alarm.md))
+
+"Not on my phone, this camera, until I say so" (planning#1504) has no end and owes no digest, so it
+is not a snooze; it is one person's, so it is not the mute. It is one row per (person, camera) in
+`notification-center:my-device-stops` (`my-device-stop-store.ts`), mirrored in RAM and re-read on
+every drain tick like the snooze windows. A failed read keeps the last answer.
+
+`notificationRules.listMyDeviceStops` and `setMyDeviceStop` are open to any signed-in person. The
+person is always the caller, never an input, and both lists (their own stops, and the cameras muted
+for the whole house) hold only cameras the caller may see. Setting a stop is refused for an id the
+device directory does not know, after one fresh read of it; when that read fails the answer is "try
+again", never "no". A stop goes with its camera through `device-removal-hook`.
+
+The caller must be a person who signed in, on the web or in the phone app
+(`requireSignedInPerson`, the test `core-notifier/own-person.ts` applies to own notifiers). The hub
+stamps `features` on them, or `interactive` on an administrator. A device credential, a share link, a
+minted token and a linked account act for a person without being them, and are refused.
+
+`my-device-stop-verdict.ts` is the one decision. `NcDispatcher.deliver` asks it
+right before the snooze gate (`my-device-stop-at-send.ts`), on the owner of the target. A target
+nobody owns is never silenced, and an owner that cannot be read means DELIVER, logged. The row ends
+`sent` with `stoppedByRecipient`, which the history shows and the person's inbox skips.
+
+**Never stopped, whatever the camera:** an alarm rule (the snooze's own test, above), a row that
+announces an intrusion, and a danger (`isSafetyRow`: smoke, gas, water).
+
+**A sensor linked to several cameras is judged on the sensor**, as the house-wide mute judges it: its
+row is filed under the first camera, so it carries `linkedSet`, and it is stopped by a stop of the
+sensor or of every camera that took its row.
+
+**In a notifier group only the phones of the people who stopped it are left out.** Each member is
+judged on its own owner, never on the group's. The send names them under `stoppedMembers` in its
+metadata, and `core-notifier` skips them as `stopped`, after the member's own settings, which keep
+their reason. `stopped` counts as settled: no retry is owed, and the row still covers a rule it
+replaces. It is never a delivery for an `onlyIfUndelivered` fallback: `escalationNeeded` takes the
+stopped members out of the list first, so the others decide, and a fallback of stopped members only
+stays silent. When every member stopped it, or only
+such fallbacks are left, the row ends as `stoppedByRecipient`; otherwise the history lists the
+members left out (`stoppedTargetIds`) and their inbox does not show it. A snooze still judges a group
+on its OWNER.
+
+**The cooldown is spent when the row is queued, not when it leaves.** With a cooldown per rule, a
+stopped camera can use up the one another camera of that rule would have had for that person.
+
+**One message about several cameras loses only the stopped one**, for that person:
+
+| Message | What happens |
+| --- | --- |
+| Timelapse | One row per camera: the gate ends that camera's row |
+| Digest (`ai-summary`) | People with the same stops share a digest built without those cameras: tiles, counts and the model's sentence (`summary-audiences.ts`) |
+| State summary | The items of the stopped cameras are left out for that recipient (`wordedFor`) |
+| Grouped burst (`group-window.ts`) | The stopped camera's row is released alone and ended by the gate; the rest is summarised |
+
+To a notifier group, a camera leaves such a message only when EVERY member stopped it.
+
+A digest or a state summary is filed under one device that is not what it is about, so its row lists
+the cameras it speaks for (`coveredDeviceIds`, `camerasOfRow`). A person who stopped ALL of them
+still gets a row, which the gate ends, so the history can say why; no media is read for it.
+
+The stop never reaches the alarm, `CameraStatus.switchedOff` or the camera switches: those read the
+mute.
 
 ## A DELETED device leaves the rules — and never widens one ([D633](../decisions/adr-0633-a-deleted-device-leaves-the-notification-rules-but-never-widens-one.md), 2026-09-25)
 

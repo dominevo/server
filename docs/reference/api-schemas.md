@@ -4445,7 +4445,7 @@ Enum: `"session" \| "token" \| "magic-code"`
 
 ### `GroupSkipReasonSchema`
 
-Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned" \| "subject-not-allowed"`
+Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned" \| "subject-not-allowed" \| "stopped"`
 
 ### `GroupStatusSchema`
 
@@ -7333,6 +7333,8 @@ Enum: `"still" \| "crop" \| "gif" \| "clip" \| "audio"`
 - `attachments?`: `NcHistoryAttachmentSchema[]`
 - `groupedInto?`: `string`
 - `replacedBy?`: `{ ruleId: string; ruleName: string }`
+- `stoppedByRecipient?`: `true`
+- `stoppedTargetIds?`: `string[]`
 - `liveOmitted?`: `NcLiveOmittedReasonSchema`
 - `groupPost?`: `{ groupId: string; groupName: string; priority: number; senderUserId: string; members: ({ targetId: string; status: string; reason?: string })[] }`
 
