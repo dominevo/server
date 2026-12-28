@@ -5,7 +5,7 @@ import { Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-/** Whether the texts answer what is searched, by the search every selection component shares. */
+/** Whether the texts answer what is searched, by the shared `tolerantQuery`. */
 export function textMatch(query: string): (...texts: readonly string[]) => boolean {
   const search = tolerantQuery(query)
   return (name = '', ...details) => search.score({ name, details }) !== null

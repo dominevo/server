@@ -14,7 +14,11 @@ import {
   type DataColumn,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { candidateSearchText, seriesSubjectLabel, type SeriesCandidate } from './history-page-model'
+import {
+  candidateSearchTexts,
+  seriesSubjectLabel,
+  type SeriesCandidate,
+} from './history-page-model'
 
 export interface SeriesPickerProps {
   readonly catalog: readonly SeriesCandidate[]
@@ -33,7 +37,7 @@ export function SeriesPicker({ catalog, selected, onChange, loading }: SeriesPic
   const subjectOf = (candidate: SeriesCandidate): string =>
     seriesSubjectLabel(candidate, index, nouns)
   const filter = useDataTableFilter(catalog, {
-    searchText: (c) => [candidateSearchText(c)],
+    searchText: candidateSearchTexts,
     facetGroups: [
       { id: 'subject', value: (c) => (c.ref.subject.kind === 'device' ? KIND_DEVICE : KIND_NODE) },
       { id: 'room', value: (c) => c.location },

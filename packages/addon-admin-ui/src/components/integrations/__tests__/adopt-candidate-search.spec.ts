@@ -1,15 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { DeviceType, type DiscoveredChildDevice } from '@dominevo/types'
+import {
+  DeviceType,
+  fieldsOfTexts,
+  matchesTolerantly,
+  type DiscoveredChildDevice,
+} from '@dominevo/types'
 
-import { candidateSearchText } from '../adopt-candidate-search'
+import { candidateSearchTexts } from '../adopt-candidate-search'
 
 /**
- * `candidateSearchText` — pure helper exercised WITHOUT rendering the modal.
+ * `candidateSearchTexts` — pure helper exercised WITHOUT rendering the modal.
  * It emulates Home Assistant's multi-field device search (name + model +
- * manufacturer + integration + area), so a substring search finds a device
+ * manufacturer + integration + area), so a search finds a device
  * by its metadata even when the friendly name carries none of those tokens.
  */
-describe('candidateSearchText', () => {
+describe('candidateSearchTexts', () => {
   const robot: DiscoveredChildDevice = {
     childNativeId: 'ha:dev:robot',
     name: 'Robot piano terra',
@@ -25,8 +30,8 @@ describe('candidateSearchText', () => {
     adoptedDeviceId: null,
   }
 
-  it('folds name + childNativeId + model + manufacturer + integration + area into one text', () => {
-    const text = candidateSearchText(robot)
+  it('folds name + childNativeId + model + manufacturer + integration + area as one text each', () => {
+    const text = candidateSearchTexts(robot)
     expect(text).toContain('Robot piano terra')
     expect(text).toContain('ha:dev:robot')
     expect(text).toContain('dreame.vacuum.r2538z')
@@ -36,13 +41,13 @@ describe('candidateSearchText', () => {
   })
 
   it('matches a brandless device by metadata substrings', () => {
-    const text = candidateSearchText(robot).toLowerCase()
-    for (const term of ['dreame', 'dreametech', 'r2538z', 'dreame_vacuum']) {
-      expect(text.includes(term.toLowerCase())).toBe(true)
+    const fields = fieldsOfTexts(candidateSearchTexts(robot))
+    for (const term of ['dreame', 'dreametech', 'r2538z', '538z', 'dreame_vacuum', 'dev:rob']) {
+      expect(matchesTolerantly(term, fields)).toBe(true)
     }
   })
 
-  it('skips undefined metadata fields — no "undefined" and no double spaces', () => {
+  it('skips undefined metadata fields — no "undefined"', () => {
     const sparse: DiscoveredChildDevice = {
       childNativeId: 'reolink:ch0',
       name: 'Channel 0',
@@ -52,9 +57,6 @@ describe('candidateSearchText', () => {
       alreadyAdopted: false,
       adoptedDeviceId: null,
     }
-    const text = candidateSearchText(sparse)
-    expect(text).toBe('Channel 0 reolink:ch0')
-    expect(text).not.toContain('undefined')
-    expect(text).not.toContain('  ')
+    expect(candidateSearchTexts(sparse)).toEqual(['Channel 0', 'reolink:ch0'])
   })
 })

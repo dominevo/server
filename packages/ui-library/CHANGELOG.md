@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Every picker finds a row with the words in any order, without accents and with one typing mistake; the best match comes first
+- The option lists, tile pickers, add-many dialog and tables find a row with the words in any order and without accents, with one typing mistake in a word of five letters or more and two from eight; a picker lists the best match first, and a table finds a serial or an address by a piece of it
 
 ## [0.1.130] - 2026-12-28
 

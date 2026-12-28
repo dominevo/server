@@ -16,7 +16,7 @@
  *     not drawn (there is no row to derive it from), and an invisible filter
  *     that empties the table is a table that looks broken.
  */
-import { tolerantQuery } from '@dominevo/types'
+import { fieldsOfTexts, tolerantQuery } from '@dominevo/types'
 
 export interface DataTableFilterState {
   /** What the operator typed, read by the shared search (`tolerantQuery`): every word, in any of a row's texts. */
@@ -81,7 +81,8 @@ export interface DataTableFacet {
 export interface DataTableFilterConfig<T> {
   /** Every text the search is matched against for this row — a name, and
    *  whatever else an operator would type to find it (a nested accessory's
-   *  name, an id). */
+   *  name, an id), each on its own: a text with a digit and no space is read
+   *  as a code (`fieldsOfTexts`). */
   readonly searchText: (row: T) => readonly string[]
   /** The value this row contributes to the facet chips. Omit for a table
    *  with a search box only. */
@@ -191,7 +192,7 @@ export function filterDataTableRows<T>(
     ) {
       return false
     }
-    if (!query.isBlank && query.score({ name: '', details: config.searchText(row) }) === null) {
+    if (!query.isBlank && query.score(fieldsOfTexts(config.searchText(row))) === null) {
       return false
     }
     return true

@@ -7,12 +7,12 @@
  * candidate shape. It asks nothing before a search is typed, and says nothing until the other list
  * has ANSWERED: pending and failed are not "no match".
  */
-import type { AdoptionFilter } from '@dominevo/types'
-import { Button, fuzzyMatch, useDeviceManagerAdoptionListCandidates } from '@dominevo/ui-library'
+import { type AdoptionFilter, fieldsOfTexts, matchesTolerantly } from '@dominevo/types'
+import { Button, useDeviceManagerAdoptionListCandidates } from '@dominevo/ui-library'
 import { ArrowRight } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ADOPT_FETCH_ALL_PAGE_SIZE, candidateSearchText } from './adopt-candidate-search'
+import { ADOPT_FETCH_ALL_PAGE_SIZE, candidateSearchTexts } from './adopt-candidate-search'
 
 interface AdoptOtherFilterMatchesProps {
   readonly addonId: string
@@ -59,7 +59,7 @@ export function AdoptOtherFilterMatches({
       : query.data.candidates.filter(
           (c) =>
             (types.length === 0 || types.includes(c.type)) &&
-            fuzzyMatch(needle, candidateSearchText(c)),
+            matchesTolerantly(needle, fieldsOfTexts(candidateSearchTexts(c))),
         ).length
   // Only when the other list has MORE than what is on screen: the same hits twice is not news.
   const showLine = matches > shownHere

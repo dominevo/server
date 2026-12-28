@@ -3,7 +3,7 @@ import type { DeviceHistorySeriesInfo } from '@dominevo/types'
 import {
   buildCatalog,
   builtInSelection,
-  candidateSearchText,
+  candidateSearchTexts,
   readItemOf,
   splitOverlay,
 } from '../history-page-model'
@@ -59,7 +59,9 @@ const catalog = buildCatalog(
 describe('history page catalogue', () => {
   it('searches by device, room, metric and node', () => {
     const thermo = catalog.find((c) => c.info.key === 'cap:climate-control.currentTemp')
-    expect(thermo && candidateSearchText(thermo)).toMatch(/Thermostat.*Living room/)
+    expect(thermo && candidateSearchTexts(thermo)).toEqual(
+      expect.arrayContaining(['Thermostat', 'Living room']),
+    )
     const ssd = catalog.find((c) => c.info.scope === 'rec:ssd')
     expect(ssd?.metric).toContain('Fast SSD')
   })

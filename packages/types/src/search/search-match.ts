@@ -12,9 +12,14 @@
 
 const COMBINING_MARKS = /\p{Mn}/gu
 
+/** The letters alone, their case kept. */
+export function withoutAccents(value: string): string {
+  return value.normalize('NFD').replace(COMBINING_MARKS, '')
+}
+
 /** Case- and diacritic-insensitive. "Perche" and "Perché" compare equal. */
 export function normalizeSearchText(value: string): string {
-  return value.normalize('NFD').replace(COMBINING_MARKS, '').toLowerCase().trim()
+  return withoutAccents(value).toLowerCase().trim()
 }
 
 /** What {@link searchRank} matches. Keywords are substring-then-fuzzy; identifiers are exact. */

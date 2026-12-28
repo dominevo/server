@@ -105,8 +105,8 @@ export function buildCatalog(
 }
 
 /** What the picker's search matches: subject, room, metric, key, unit. */
-export function candidateSearchText(c: SeriesCandidate): string {
-  return [c.subjectName, c.location, c.metric, c.info.key, c.info.unit ?? '', c.nodeId].join(' ')
+export function candidateSearchTexts(c: SeriesCandidate): readonly string[] {
+  return [c.subjectName, c.location, c.metric, c.info.key, c.info.unit ?? '', c.nodeId]
 }
 
 /** The name the history charts and picker paint. Search keeps `subjectName`. */

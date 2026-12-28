@@ -80,7 +80,7 @@ describe('GroupMembersWidget', () => {
     render(<GroupMembersWidget schema={SCHEMA} values={{}} onValuesChange={vi.fn()} />)
     const listed = () => screen.getByTestId('group-member-candidates').children
     expect(listed()).toHaveLength(6)
-    expect(screen.getByRole('status').textContent).toBe('Other 3: keep typing')
+    expect(screen.getByRole('status').textContent).toBe('3 more: keep typing')
     fireEvent.change(screen.getByLabelText('Search notifiers to add'), {
       target: { value: 'phone 8' },
     })

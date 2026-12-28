@@ -1,5 +1,5 @@
 {
-  "about": "What the search of every selection component finds, and in which order. The hub, the admin UI and the app run the same cases. `name` is what a row is called, `details` its other words (type, role, room, integration), `codes` ids and values read letter by letter, `ids` numbers matched only whole. `finds` is the names, best first.",
+  "about": "What the shared search of the selection components finds, and in which order. The hub, the admin UI and the app run the same cases. `name` is what a row is called, `details` its other words (type, role, room, integration), `codes` serials, addresses and values found by any piece, letter by letter, `ids` numbers matched only whole. `finds` is the names, best first.",
   "cases": [
     {
       "rule": "words in any order, in any field: the kind of a device counts as much as its name",
@@ -144,6 +144,36 @@
       "finds": ["Atrio", "Luce atrio"]
     },
     {
+      "rule": "one or two letters also match where small letters turn into a capital",
+      "query": "tv",
+      "items": [{ "name": "SmartTV" }, { "name": "Natviva" }, { "name": "TV studio" }],
+      "finds": ["TV studio", "SmartTV"]
+    },
+    {
+      "rule": "one or two letters also match where letters turn into a number",
+      "query": "4k",
+      "items": [{ "name": "cam4K" }, { "name": "cam14k" }],
+      "finds": ["cam4K"]
+    },
+    {
+      "rule": "one or two letters do not match in the middle of a code",
+      "query": "5d",
+      "items": [{ "name": "Uno", "codes": ["0x00a5d8"] }],
+      "finds": []
+    },
+    {
+      "rule": "a script written without spaces matches anywhere",
+      "query": "照明",
+      "items": [{ "name": "玄関照明" }, { "name": "玄関ドア" }],
+      "finds": ["玄関照明"]
+    },
+    {
+      "rule": "one sign of a script written without spaces matches anywhere",
+      "query": "灯",
+      "items": [{ "name": "客厅灯" }, { "name": "客厅窗帘" }],
+      "finds": ["客厅灯"]
+    },
+    {
       "rule": "three letters match inside a word, never with a mistake",
       "query": "ort",
       "items": [{ "name": "Porta" }, { "name": "Orto" }, { "name": "Otto" }],
@@ -154,6 +184,35 @@
       "query": "108",
       "items": [{ "name": "Camera 102" }, { "name": "Camera 108" }, { "name": "Camera 2108" }],
       "finds": ["Camera 108"]
+    },
+    {
+      "rule": "digits typed are a piece of a longer number in a code, never in a name or its other words",
+      "query": "0042",
+      "items": [
+        { "name": "Uno", "codes": ["hm-LEQ1000042"] },
+        { "name": "Due", "codes": ["hm-LEQ1000043"] },
+        { "name": "Tre 10042" },
+        { "name": "Quattro", "details": ["LEQ1000042"] }
+      ],
+      "finds": ["Uno"]
+    },
+    {
+      "rule": "a piece of a code may hold its signs",
+      "query": "a:bb:0",
+      "items": [
+        { "name": "Uno", "codes": ["00:AA:BB:01"] },
+        { "name": "Due", "codes": ["00:AA:BC:01"] }
+      ],
+      "finds": ["Uno"]
+    },
+    {
+      "rule": "a piece of an address finds it as a code",
+      "query": "68.2.5",
+      "items": [
+        { "name": "Uno", "codes": ["192.168.2.5"] },
+        { "name": "Due", "codes": ["192.168.25.1"] }
+      ],
+      "finds": ["Uno"]
     },
     {
       "rule": "a word with a number in it is never forgiven",

@@ -39,23 +39,30 @@ Not everything shared-looking is in the library: `IntercomPanel` and
 Check the library's barrel (`packages/ui-library/src/index.ts`) before importing
 one by name.
 
-## One search for everything a person picks
+## One shared search for the lists a person picks from
 
 A list a person SELECTS from is searched with the shared search, never with its
 own `includes`: `tolerantSearch` (best first), `tolerantFilter` (keeps the order
 of the list) or `matchesTolerantly` (one row), all from `@dominevo/types`
 (`packages/types/src/search/tolerant-search.ts`). Accents and case do not count,
-the words come in any order, each word must match something, and a word of
-enough letters may hold one typing mistake. Say what a text IS:
+the words come in any order, and each word must match something. A word of five
+letters or more may hold one typing mistake, from eight letters two; a word of
+four only two neighbours swapped; a word with a digit none. One or two letters
+match only where a word starts. Say what a text IS:
 
 - `name` — what the row is called; a match here ranks first;
 - `details` — kind, role, room, integration (`deviceKindNames` gives the kind
   and role in every language);
-- `codes` — a technical name, found by the exact letters inside it;
+- `codes` — a serial, address, path or technical name, found by any exact piece
+  of it, digits too;
 - `ids` — a number, found only when it is typed whole.
 
 The rules are pinned by `packages/types/src/search/tolerant-search-vectors.json`;
 change a rule there first. The hub's `deviceManager.search` uses the same rules.
+A `DataTable` filter gives its texts to `fieldsOfTexts`, which reads one with a
+digit and no space as a code: hand it one text per field, never a joined string.
+The device selection copied from the app (`device-picker-model.ts`) still has its
+own matching.
 
 Logs, events, ids and state values stay exact: there a near match is a wrong
 answer. A list that is cut says how many rows are not shown.

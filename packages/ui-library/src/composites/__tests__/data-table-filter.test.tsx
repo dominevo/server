@@ -62,6 +62,25 @@ describe('filterDataTableRows', () => {
     expect(isDataTableFilterActive(EMPTY_DATA_TABLE_FILTER)).toBe(false)
   })
 
+  it('finds a serial by a piece of it, with no mistake forgiven; a name forgives one', () => {
+    const rows = [
+      { name: 'Serratura', serial: 'LEQ1000042' },
+      { name: 'Camera 2108', serial: 'OEQABCDEF1' },
+    ]
+    const found = (search: string) =>
+      filterDataTableRows(
+        rows,
+        { ...EMPTY_DATA_TABLE_FILTER, search },
+        {
+          searchText: (row) => [row.name, row.serial],
+        },
+      ).map((row) => row.name)
+    expect(found('0042')).toEqual(['Serratura'])
+    expect(found('OEQABDCEF')).toEqual([])
+    expect(found('seratura')).toEqual(['Serratura'])
+    expect(found('108')).toEqual([])
+  })
+
   it('matches the search against EVERY text the row offers — a nested name finds its parent', () => {
     const state = { ...EMPTY_DATA_TABLE_FILTER, search: 'batteria' }
     expect(ids(filterDataTableRows(ROWS, state, CONFIG))).toEqual([4])

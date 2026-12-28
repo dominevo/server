@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fieldsOfTexts,
   matchesTolerantly,
   tolerantFilter,
   tolerantSearch,
@@ -27,6 +28,40 @@ describe('matchesTolerantly', () => {
   it('takes absent fields for nothing', () => {
     expect(matchesTolerantly('null', { name: 'Porta', details: [null, undefined, ''] })).toBe(false)
     expect(matchesTolerantly('', { name: '' })).toBe(true)
+  })
+})
+
+describe('a very long query', () => {
+  const rows = [{ name: 'Porta ingresso' }, { name: 'Luce' }]
+  const search = (query: string) => tolerantSearch(rows, query, (row) => row).map((r) => r.name)
+
+  it('is cut, never an error: the words past the limit do not count', () => {
+    expect(search(`${'porta '.repeat(12)}zzzz`)).toEqual(['Porta ingresso'])
+    expect(search(`${' '.repeat(5000)}porta`)).toEqual(['Porta ingresso'])
+    expect(search('x'.repeat(100_000))).toEqual([])
+  })
+
+  it.each([
+    ['words', 'contato prota '.repeat(20_000)],
+    ['one word', 'contatoprota'.repeat(20_000)],
+    ['signs', 'a-'.repeat(100_000)],
+  ])('costs what a normal one does: %s', (_, query) => {
+    const items = fleet(3000)
+    const started = performance.now()
+    tolerantSearch(items, query, (item) => item)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+})
+
+describe('fieldsOfTexts', () => {
+  it('reads ids, serials, addresses and paths as codes, the rest as words', () => {
+    expect(
+      fieldsOfTexts(['Porta 12', 'LEQ1000042', '192.0.2.5', 'aa:bb', '/dev/video', 'Sensore']),
+    ).toEqual({
+      name: '',
+      details: ['Porta 12', 'Sensore'],
+      codes: ['LEQ1000042', '192.0.2.5', 'aa:bb', '/dev/video'],
+    })
   })
 })
 

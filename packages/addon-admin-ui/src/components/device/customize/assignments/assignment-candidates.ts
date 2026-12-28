@@ -1,9 +1,7 @@
 /**
  * Who the assignment picker may offer (spec U13). Built from ONE `listAll`
  * read and the per-cap registry index — never a `getBindings` per candidate
- * (measured up to 5.24 s, D648). The search is the D636 picker's own
- * (`tolerantSearch`), so a query matches the same way
- * in every picker.
+ * (measured up to 5.24 s, D648). The search is the shared `tolerantSearch`.
  */
 import {
   type CompositionSourceRef,

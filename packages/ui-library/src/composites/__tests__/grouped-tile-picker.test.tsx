@@ -2,6 +2,23 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { filterTileGroups, GroupedTilePicker } from '../grouped-tile-picker'
 
+describe('filterTileGroups', () => {
+  const tile = (label: string) => ({ key: label, label, icon: <span /> })
+  const groups = [
+    { id: 'a', label: 'Lighting', tiles: [tile('Desk lamp'), tile('Lamp')] },
+    { id: 'b', label: 'Climate', tiles: [tile('Thermostat')] },
+  ]
+  const found = (query: string) =>
+    filterTileGroups(groups, query).map((g) => [g.id, g.tiles.map((t) => t.label)])
+
+  it('lists the best match first, by the label or its group, and drops an empty group', () => {
+    expect(found('lamp')).toEqual([['a', ['Lamp', 'Desk lamp']]])
+    expect(found('climate')).toEqual([['b', ['Thermostat']]])
+    expect(found('termostat')).toEqual([['b', ['Thermostat']]])
+    expect(filterTileGroups(groups, ' ')).toBe(groups)
+  })
+})
+
 describe('GroupedTilePicker', () => {
   it('draws each group under its label and hands back the picked tile key', () => {
     const onPick = vi.fn()

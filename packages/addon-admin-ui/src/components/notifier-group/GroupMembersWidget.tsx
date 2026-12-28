@@ -149,7 +149,7 @@ export function GroupMembersWidget({ values, onValuesChange }: KindWidgetProps):
         )}
         {unlisted > 0 && (
           <p className="text-xs text-foreground-subtle" role="status">
-            {t('notifierGroup.moreCandidates', 'Other {{count}}: keep typing', { count: unlisted })}
+            {t('notifierGroup.moreCandidates', '{{count}} more: keep typing', { count: unlisted })}
           </p>
         )}
       </div>

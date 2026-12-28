@@ -40,7 +40,7 @@ import type { OfferBlock } from './offer-block'
 import { AdoptedMark, NameWithMark } from './AdoptedMark'
 import { AdoptJobProgress } from './AdoptJobProgress'
 import { candidateDistinguisher, orderCandidatesAsTree } from './adopt-candidate-rows'
-import { ADOPT_FETCH_ALL_PAGE_SIZE, candidateSearchText } from './adopt-candidate-search'
+import { ADOPT_FETCH_ALL_PAGE_SIZE, candidateSearchTexts } from './adopt-candidate-search'
 import { AdoptOtherFilterMatches } from './AdoptOtherFilterMatches'
 import {
   AdoptErrorBanner,
@@ -136,10 +136,10 @@ function itemType(item: ListItem): string {
   return item.kind === 'candidate' ? item.candidate.type : (item.row.hit?.type ?? DeviceType.Camera)
 }
 
-function itemSearchText(item: ListItem): string {
+function itemSearchTexts(item: ListItem): readonly string[] {
   return item.kind === 'candidate'
-    ? candidateSearchText(item.candidate)
-    : `${item.row.name} ${item.row.address ?? ''}`.toLowerCase()
+    ? candidateSearchTexts(item.candidate)
+    : [item.row.name, item.row.address ?? '']
 }
 
 /**
@@ -355,7 +355,7 @@ export function AdoptDevicesPanel({
     return new Set([...ticked].filter((id) => !blocked.has(id)))
   }, [ticked, items])
   const itemFilter = useDataTableFilter<ListItem>(items, {
-    searchText: (item) => [itemSearchText(item)],
+    searchText: itemSearchTexts,
     facetGroups: [{ id: 'type', value: itemType }],
   })
   const treeOrderReason = t('integrations.adoptTreeOrder', {
