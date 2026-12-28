@@ -7,7 +7,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
-import { alarmHome, alarmOff, dimmerOn, fanOn, thermostat } from '../../../__fixtures__/controls'
+import {
+  alarmHome,
+  alarmOff,
+  alarmWithCode,
+  dimmerOn,
+  fanOn,
+  thermostat,
+} from '../../../__fixtures__/controls'
 import {
   DEMO_STYLES,
   STYLE_DETAILS,
@@ -198,6 +205,32 @@ describe('a control in one cell', () => {
     fireEvent.pointerMove(button, { clientX: 5, clientY: 40 })
     act(() => void vi.advanceTimersByTime(600))
     expect(openDevice).not.toHaveBeenCalled()
+  })
+
+  it('of a disarmed alarm asks before it arms, and runs only after yes', async () => {
+    await draw(alarmOff(1), CELL)
+    const tap = (): boolean =>
+      fireEvent.click(screen.getByRole('button', { name: 'Alarm: Arm away' }), { detail: 1 })
+    tap()
+    await settled()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain('Alarm: Arm away?')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await settled()
+    expect(run).not.toHaveBeenCalled()
+    tap()
+    await settled()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Arm away' }))
+    await settled()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0]?.[0]).toMatchObject({ action: 'armAway' })
+  })
+
+  it('of an alarm that needs a code only opens its card', async () => {
+    await draw(alarmWithCode(1), CELL)
+    fireEvent.click(screen.getByRole('button', { name: 'Open the card of Alarm' }))
+    expect(openDevice).toHaveBeenCalledWith(1)
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('of a lock asks first', async () => {

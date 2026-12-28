@@ -12,6 +12,7 @@ import {
 } from '../../model/style-sizes'
 import { pressesOf } from '../large/large-form'
 import { askAction } from '../large/Pad'
+import { askingFirst } from '../asks-first'
 import { TileCard, TileOfDevice } from '../TileCard'
 import { TONE_FILL, useIcon } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
@@ -31,21 +32,14 @@ import { isSilent, styleSubjectOf } from './style-subject'
 import { WholeButton } from './WholeButton'
 
 /** The ones with one thing to do: one cell is a button. */
-const WHOLE: ReadonlySet<StyleSubject> = new Set(['light', 'lamp', 'fan', 'lock', 'scene'])
+const WHOLE: ReadonlySet<StyleSubject> = new Set(['light', 'lamp', 'fan', 'lock', 'scene', 'alarm'])
 
 const isGuarded = (subject: StyleSubject): boolean => subject === 'lock' || subject === 'alarm'
 
-/** A lock and an alarm never act on a single press, whatever the hub asks for. */
-function useAskingFirst(commands: TileCommands, asks: boolean): TileCommands {
+function useAskingFirst(commands: TileCommands, tile: DeviceTile): TileCommands {
   return useMemo(
-    () =>
-      asks
-        ? {
-            ...commands,
-            ask: (asked) => commands.ask({ ...asked, confirm: asked.confirm ?? 'action' }),
-          }
-        : commands,
-    [commands, asks],
+    () => ({ ...commands, ask: (asked) => commands.ask(askingFirst(tile, asked)) }),
+    [commands, tile],
   )
 }
 
@@ -63,7 +57,7 @@ function CellForm({ subject, tile, commands, name, value, problem }: FormProps):
   const action = mainAction(tile)
   const Icon = useIcon(subject === 'lock' || subject === 'scene' ? tile.icon : action?.icon)
   if (!action) return null
-  const words = subject === 'scene' ? name : subject === 'lock' ? action.label.text : value
+  const words = subject === 'scene' ? name : isGuarded(subject) ? action.label.text : value
   return (
     <WholeButton
       label={`${name}: ${action.label.text}`}
@@ -135,7 +129,7 @@ interface StyledTileProps {
 function ControlTile(props: StyledTileProps & { readonly subject: StyleSubject }): ReactNode {
   const { deviceId, tile, title, look, size, subject } = props
   const { t, i18n } = useTranslation()
-  const commands = useAskingFirst(useTileCommands(deviceId, tile), isGuarded(subject))
+  const commands = useAskingFirst(useTileCommands(deviceId, tile), tile)
   const unknown = subject !== 'scene' && tile.state === 'unknown'
   const texts = simpleTextsOf(tile, { language: i18n.language, now: (value) => value })
   // A scene has no state to tell: the line says what it is.
