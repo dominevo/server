@@ -101,6 +101,7 @@ export const CLUSTER_SETTINGS_CLAIMS: readonly ClusterSettingsClaim[] = [
   { cap: 'custom-model-registry', addonId: 'model-studio', surface: 'addon-card' },
   { cap: 'osd-manager', addonId: 'osd-manager', surface: 'addon-card' },
   { cap: 'pipeline-analytics', addonId: 'pipeline-analytics', surface: 'addon-card' },
+  { cap: 'notification-rules', addonId: 'pipeline-analytics', surface: 'addon-card' },
   {
     cap: 'pipeline-analytics',
     addonId: 'pipeline-analytics',

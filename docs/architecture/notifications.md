@@ -10,6 +10,11 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/audio-rule-matcher.ts
   - packages/addon-post-analysis/src/notification-center/default-tap-url.ts
   - packages/addon-post-analysis/src/notification-center/elapsed-text.ts
+  - packages/addon-post-analysis/src/notification-center/app-entry-cap.ts
+  - packages/addon-post-analysis/src/notification-center/camera-pictures-settings.ts
+  - packages/addon-post-analysis/src/notification-center/live-cameras.ts
+  - packages/addon-post-analysis/src/notification-center/primary-camera.ts
+  - packages/addon-post-analysis/src/notification-center/recipient-pictures.ts
   - packages/addon-post-analysis/src/notification-center/hour-text.ts
   - packages/addon-post-analysis/src/notification-center/device-report/device-report-body.ts
   - packages/addon-post-analysis/src/notification-center/device-report/device-report-content.ts
@@ -416,16 +421,31 @@ What ships is `media.linkedCameras`, a **sensor-rule-only** media field:
 
 | Value | Picture |
 | --- | --- |
-| absent / `mosaic` (default) | one image composed from every surviving tile |
-| `each` | one image per camera where the target takes several; where it takes one, the first camera WITH a picture (the primary's, unless its tile was excluded, stale or failed — the degrade engine keeps images by position) |
+| absent | the cluster setting `linkedCamerasDefault` (`each` unless changed), read when the notification is SENT ([D1321](../decisions/adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md)) |
+| `mosaic` | one image composed from every surviving tile |
+| `each` | one image per camera for a recipient whose notifier takes several; the composed image for a recipient whose notifier takes one |
 
-In `each`, the owners are fixed before the capture settles, so a primary whose
-tile never lands costs the still-wait bound (3 s) before the other cameras'
-stills ship without it (`no still of the primary camera could be resolved`).
+The choice between the two pictures is made per RECIPIENT (`recipient-pictures.ts`), also for each
+member of a group: a member that takes one picture is handed a list of its own. A row freezes both
+(`subject.linkedMedia`: the mosaic's owner and one owner per camera), and the mosaic is composed on its
+first read, so nobody pays for one nobody is sent. A camera without a picture is skipped and the next
+one leads; the owners are fixed before the capture settles, and the still wait ends when it does.
+
+**The rule may choose the primary camera of a device.** `media.primaryCameras` is a list of
+`{deviceId, cameraId}`, one entry per device. `NcPrimaryCameras.subjectFor` moves that camera to the front
+of the linked list for that rule alone, so the first picture, the live view, the controls, `opensOn` and
+the `rule-device` cooldown follow it. A primary without a picture gives the lead of the PICTURES to the
+next camera; live and controls stay on the primary. A choice whose camera is not shown changes nothing
+and is logged once on the device (`the primary camera a rule chose is not shown: the first one leads`,
+`reason: not-linked | muted`). On an update, an absent list keeps the stored one and `[]` clears it; a
+deleted or replaced device is dropped from it or moved in it.
+
+**Cluster settings** (section `camera-pictures` of the notification centre's addon settings):
+`linkedCamerasDefault` (`each` | `mosaic`, absent is `each`) and `liveCamerasMax` (1 | 2, absent is 2).
 
 Zero surviving tiles ⇒ text-only; one ⇒ that camera's plain still. The default is
-applied in the addon (`media.linkedCameras ?? 'mosaic'`), never as a Zod
-`.default()`, so absence stays absence through a partial patch.
+applied when the notification is sent, never as a Zod `.default()`, so absence stays absence
+through a partial patch.
 
 `media.wakeSleepingCamera` is the sensor-rule-only opt-out of the wake above:
 absent means on, an explicit `false` leaves a sleeping camera out of the picture
@@ -5418,6 +5438,11 @@ The dispatcher reads that group exactly as it reads a grouped detection row (one
   drops the row's `systemEvent`. A sensor member's RAM photograph is tiled `full`.
 - **Text.** The sentence stays the source's. Only `{{detectionSummary}}` sees the
   incident.
+- **One picture per camera, where the recipient takes several** ([D1321](../decisions/adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md)). The mosaic above is what a
+  recipient that takes one picture gets, and what everybody gets when the rule or the cluster says
+  `mosaic`. The others get one picture per CAMERA (`alarmCameraTiles`: the source first, each camera
+  once, the linked cameras of a sensor included). An incident whose pictures all come from one camera
+  keeps the mosaic. The live view stays the source's camera.
 - **Supersede.** The settle also supersedes each follower's still-pending detection
   row.
 - **Logging.** A follower that is dropped (`duplicate`, `full` at 15,
@@ -6602,6 +6627,15 @@ independent of the other, both answered with the phone's device credential again
   recipient may talk, and the adaptive ladder (`webrtcSession.applyDownlinkProbe`, scoped to the
   sessions that token opened, and `networkQuality.reportClientStats`). The debug and counter methods are
   not in it.
+- `GET live/<dlv>/<n>` (`2` to `9`) — the live view of the n-th camera, for a device linked to several
+  ([D1321](../decisions/adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md)). The push carries one `LIVE_GRANT` entry per camera, primary first, up to `liveCamerasMax`; the
+  first is `live/<dlv>`, the form every app reads. The plaintext's `live` list names their cameras in the
+  same order (`[{name}, …]`, only when there are names). A camera its recipient may not see is left out
+  before sending (`live view left out: its recipient may not see the camera`; none left is
+  `liveOmitted: no-camera-access`); when that cannot be read, the first reference goes alone and unnamed.
+  The index keeps each owner's own list (`liveCameras`), the exchange reads the caller's and mints for
+  THAT camera, so the right to see it is judged again when the view is opened. An ordinal the caller was
+  not offered is `unknown`. A row stored without the list has the one camera it names.
 - `GET controls/<dlv>` — the camera's linked devices; attached to EVERY app delivery
   unless the rule says `media.devices: false` (absent = on). It answers `{deviceId, items, listedAt,
   version}` (`Cache-Control: no-store`) for the recipient, with no pass and no second credential: the
@@ -6611,7 +6645,12 @@ independent of the other, both answered with the phone's device credential again
   icons, families, guards, inputs and every target id, the camera's included), one function
   (`controlsVersionOf`) behind the answer and the push, so the phone redraws only when the structure
   moved. Valid for the whole index lifetime; the recipient's own permissions apply on every read.
-- Every other method on these two paths answers `405 method-not-allowed`.
+- Every other method on these paths answers `405 method-not-allowed`.
+
+An app push carries at most eight entries (`APP_ENTRIES_MAX`: pictures, footage, live views, controls).
+Past them the second live view goes first, then the pictures from the last one (`app notification cut to
+the entries a push may carry`). The relay budget follows the same order: `shrinkingSteps` gives up the
+second live view (`no-second-live`) before any media.
 
 Both refuse with the same vocabulary (`unknown`, `not-owner` answered as `unknown`, `camera-gone`,
 `camera-disabled`); each reference is logged with the camera as `deviceId`.

@@ -43,6 +43,7 @@ import {
   type IScopedLogger,
   type NcConfirmExpect,
   type NcHistoryAttachment,
+  type NcLinkedCameraMode,
   type NcLiveOmittedReason,
   type NcLiveTransport,
   type NcMediaImage,
@@ -77,6 +78,7 @@ import {
 } from './outbox-key.js'
 import type { ReviewJudged } from './review-set.js'
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
+import type { NcLinkedMedia } from './linked-camera-media.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import { type MayReadRow, type OwnedRow, storedOwnedRow } from './readable-history.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
@@ -549,6 +551,8 @@ export interface NcOutboxPayload {
   readonly mediaAudio?: boolean
   /** Rule asked for a live view (planning#971): the grant is minted at SEND, never frozen here. */
   readonly mediaLive?: boolean
+  /** The mode the rule STORED for a device's linked cameras; absent = the cluster default (D1321). */
+  readonly mediaLinkedCameras?: NcLinkedCameraMode
   /** How the live view is carried (planning#1359). Absent = webrtc. */
   readonly mediaLiveTransport?: NcLiveTransport
   /** The stream an HLS live view is cut from. Absent = the default live profile. */
@@ -751,6 +755,12 @@ export interface NcOutboxPayload {
      * parts). Absent everywhere else.
      */
     readonly analysisTiles?: readonly NcLinkedCameraStill[]
+    /**
+     * A linked set's photographs, one per camera, beside their mosaic: what each recipient is
+     * shown is chosen from it at send (D1321). Also on an alarm row whose trigger was a linked
+     * set. Absent everywhere else, and on a row written before this field, which ships as frozen.
+     */
+    readonly linkedMedia?: NcLinkedMedia
     /** SENSOR rows of a linked set: every camera the row shows, primary first. */
     readonly linkedCameraIds?: readonly number[]
     readonly eventId?: string

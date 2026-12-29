@@ -33,7 +33,7 @@ export type NcAlarmIncidentSubject = Pick<
   'kind' | 'subject' | 'alarmSource' | 'alarmFollowers'
 >
 
-function memberOf(ref: NcRuleFireRef, trackId: string): NcOutboxGroupMemberV2 {
+export function alarmMemberOf(ref: NcRuleFireRef, trackId: string): NcOutboxGroupMemberV2 {
   return {
     trackId,
     className: ref.className ?? NC_ALARM_MEMBER_FALLBACK_CLASS,
@@ -61,7 +61,7 @@ function alarmIncidentMembers(
     const trackId = ref.trackId
     if (trackId === undefined || seen.has(trackId)) continue
     seen.add(trackId)
-    members.push(memberOf(ref, trackId))
+    members.push(alarmMemberOf(ref, trackId))
   }
   return members
 }

@@ -1523,16 +1523,34 @@ const NcMediaImageInputSchema = z.preprocess(
  * How a SENSOR notification shows the cameras that link the sensor.
  *
  * `mosaic` — one image composed of every linked camera's photograph, taken at
- * the trigger. `each` — one image per camera where the target takes several
- * attachments; a target that takes one keeps the first camera's (the degrade
- * engine drops the rest by order). Either way ONE notification per event.
- * Absent = `mosaic`, applied by the Notification Center and deliberately NOT
- * a Zod default (see NcRulePatchSchema: a default materialises on every
- * partial patch). Meaningless for a rule whose subject is not a sensor, and a
+ * the trigger. `each` — one image per camera where the recipient's kind takes
+ * several; a recipient that takes one gets the mosaic (D1321). Either way ONE
+ * notification per event. Absent = the cluster default (`linkedCamerasDefault`,
+ * `each` unless changed), read by the Notification Center when it sends and
+ * deliberately NOT a Zod default (see NcRulePatchSchema: a default
+ * materialises on every partial patch). Meaningless for a rule whose subject is not a sensor, and a
  * sensor linked to one camera ships that camera's plain snapshot either way.
  */
 export const NcLinkedCameraModeSchema = z.enum(['mosaic', 'each'])
 export type NcLinkedCameraMode = z.infer<typeof NcLinkedCameraModeSchema>
+
+/**
+ * The PRIMARY camera a rule chose for one device linked to several (D1321): it leads the
+ * pictures, and the live view, the controls and what the notification opens on are about it.
+ *
+ * A list of pairs, not a record keyed by device: a JSON key is a string, and every other device
+ * reference of a rule is a number the prune and the repoint walk as one.
+ */
+export const NcPrimaryCameraSchema = z.object({
+  /** The device the rule hears: the sensor, the lock, the button. */
+  deviceId: z.number().int().positive(),
+  /** One of the cameras linked to it. */
+  cameraId: z.number().int().positive(),
+})
+export type NcPrimaryCamera = z.infer<typeof NcPrimaryCameraSchema>
+
+/** Bound on {@link NcMediaPolicySchema}'s `primaryCameras`: one entry per device a rule hears. */
+export const NC_PRIMARY_CAMERAS_MAX = 200
 
 /**
  * The clip window a rule gets when it stores no `clipPreRollSec` /
@@ -1562,6 +1580,8 @@ export const NcLiveOmittedReasonSchema = z.enum([
   'member-missing',
   'member-disabled',
   'member-lookup-failed',
+  /** The recipient may see none of the cameras the live view would be of. */
+  'no-camera-access',
 ])
 export type NcLiveOmittedReason = z.infer<typeof NcLiveOmittedReasonSchema>
 
@@ -1651,6 +1671,15 @@ export const NcMediaPolicySchema = z.object({
   profile: CamProfileSchema.optional(),
   /** See {@link NcLinkedCameraModeSchema}. */
   linkedCameras: NcLinkedCameraModeSchema.optional(),
+  /**
+   * Sensor rules only: the primary camera per device, see {@link NcPrimaryCameraSchema}. A device
+   * without an entry leads with its first linked camera. A camera that is no longer linked is
+   * ignored and named in the log.
+   *
+   * On an update, `media` WITHOUT this key keeps the stored choices (a client that does not know
+   * the field must not erase them); an empty list clears them.
+   */
+  primaryCameras: z.array(NcPrimaryCameraSchema).max(NC_PRIMARY_CAMERAS_MAX).optional(),
   /**
    * Sensor rules only: may this rule wake a SLEEPING battery camera to take
    * the linked still it attaches (D998)? Absent means yes, an explicit `false`

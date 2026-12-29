@@ -87,6 +87,7 @@ import {
 } from './audio-rule-matcher.js'
 import type { NcAlarmSilentDevice } from './alarm/alarm-not-answering.js'
 import type { NcAlarmZoneRefusal } from './alarm/alarm-zone-gate.js'
+import type { NcLinkedMedia } from './linked-camera-media.js'
 import type { NcLinkedStills } from './linked-stills.js'
 import type { OccupancyChange, OccupancyEdge, OccupancyWitness } from './occupancy-watcher.js'
 import { type NcSceneObservation, sceneConditionSatisfied } from './scene-state-cache.js'
@@ -193,6 +194,12 @@ export interface NcRuleFireRef {
     readonly ownerId: string
     readonly cameraId: number
   }[]
+  /**
+   * Every camera of the LINKED SET the match photographed, beside their mosaic, whatever the
+   * rule's mode: a recipient that takes several pictures gets one per camera (D1321). Beside a
+   * `trackId` too, when a marker track owns a frame of the primary camera.
+   */
+  readonly linkedMedia?: NcLinkedMedia
   readonly timestamp: number
   /**
    * The DETECTION VOCABULARY — what the rule's own notification would have

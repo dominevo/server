@@ -178,6 +178,8 @@ export interface EvaluateAndEnqueueHost {
     kind: NcSubjectKind,
     controls: NcIntakeControls,
   ): NcAlarmMatchPhase
+  /** The subject as this rule judges it: `NcPrimaryCameras.subjectFor`. */
+  subjectFor(rule: NcRule, subject: NcRuleSubject): NcRuleSubject
   readonly sceneGateReported: Map<string, string>
   readonly sceneStates: NcSceneStateCache
   readonly deviceReadings: NcDeviceReadingCache
@@ -275,6 +277,8 @@ export async function evaluateAndEnqueue(
   let noOwnerReported = false
   const rejections: string[] = []
   for (const rule of candidates) {
+    // The camera this rule chose for the device leads the linked set (D1321).
+    const subject = host.subjectFor(rule, event.subject)
     // Whether the rule is cooling down says that it fired: a tester who may not know that passes it.
     const ruleControls: NcIntakeControls = isGateLeftOut(rule, subject)
       ? { ...controls, bypassCooldown: true }

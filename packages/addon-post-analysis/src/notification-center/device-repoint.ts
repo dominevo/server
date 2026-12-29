@@ -10,6 +10,7 @@
  * the pruner re-reads each row fresh and writes it.
  */
 import { relockEveryMoved } from './alarm/alarm-relock-settings.js'
+import { primaryCamerasMoved } from './primary-camera.js'
 import {
   appTargetId,
   type NcAlarmSettings,
@@ -199,9 +200,19 @@ function planRule(rule: NcRule, from: number, to: number): NcRuleRepointEdit | n
   if (overrides !== null) note('targetOverrides', overrides.outcome)
   const optOuts = moveTargetIds(rule.disabledTargetIds, pair)
   if (optOuts !== null) note('disabledTargetIds', optOuts.outcome)
+  const primaryCameras = primaryCamerasMoved(rule.media, from, to)
+  if (primaryCameras !== null) {
+    note(
+      'media.primaryCameras',
+      primaryCameras.length < (rule.media.primaryCameras ?? []).length ? 'merged' : 'repointed',
+    )
+  }
   if (notes.length === 0) return null
   const patch: NcRulePatch = {
     ...(conditions === null ? {} : { conditions }),
+    ...(primaryCameras === null
+      ? {}
+      : { media: { ...rule.media, primaryCameras: [...primaryCameras] } }),
     ...(targets === null ? {} : { targets: [...targets.next] }),
     ...(overrides === null ? {} : { targetOverrides: overrides.next }),
     ...(optOuts === null ? {} : { disabledTargetIds: [...optOuts.next] }),

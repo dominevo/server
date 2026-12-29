@@ -54,6 +54,21 @@ function narrowedBySettings(
     const { attachments: _all, ...rest } = next
     next = kept.length > 0 ? { ...rest, attachments: kept } : rest
   }
+  if (next.memberAttachments !== undefined) {
+    // The lists of a group's members are cut like the group's own (D1321).
+    next = {
+      ...next,
+      memberAttachments: Object.fromEntries(
+        Object.entries(next.memberAttachments).map(
+          ([id, list]) =>
+            [
+              id,
+              list.filter((part) => targetAttachmentAllows(settings.attachment, part.mediaType)),
+            ] as const,
+        ),
+      ),
+    }
+  }
   if (settings.actions === false && (notification.actions?.length ?? 0) > 0) {
     narrowed.push('actions')
     const { actions: _all, ...rest } = next

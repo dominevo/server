@@ -40,6 +40,7 @@ import { NC_ALARM_ANNOUNCE_RULE_ID } from './mint-buttons.js'
 import type { NcAlarmActionDeps } from './nc-actions.js'
 import type { NcOutboxEnqueueInput } from './outbox.js'
 import { NcOutbox } from './outbox.js'
+import { alarmIncidentGroup } from './alarm/alarm-incident-group.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import type { NcTextCatalog } from './text-catalog.js'
@@ -397,6 +398,11 @@ export async function enqueueAlarmAnnouncement(
   // Addressing the panel while the still owner is a camera track left the
   // announce path looking media-ready and then attaching nothing.
   const mediaDeviceId = alarmSource?.deviceId ?? panel.deviceId
+  // The incident as one picture, for a recipient that takes one: as a rule's row carries it (D705).
+  const group =
+    sourceRule !== null && subject.systemEvent !== undefined
+      ? alarmIncidentGroup(subject.systemEvent, subject.timestamp)
+      : undefined
   const entries: readonly NcOutboxEnqueueInput[] = targets.map((targetId) => ({
     ruleId: NC_ALARM_ANNOUNCE_RULE_ID,
     targetId,
@@ -409,8 +415,12 @@ export async function enqueueAlarmAnnouncement(
       priority: 2,
       ...rowDrawing(incoming),
       ...media,
+      ...(group !== undefined ? { group } : {}),
       subject: {
         deviceId: mediaDeviceId,
+        ...(sourceRule !== null && alarmSource?.linkedMedia !== undefined
+          ? { linkedMedia: alarmSource.linkedMedia }
+          : {}),
         // The media OWNERS of a combined row are the triggering detection's.
         ...(alarmSource?.trackId !== undefined ? { trackId: alarmSource.trackId } : {}),
         ...(alarmSource?.extraStills !== undefined && alarmSource.extraStills.length > 0

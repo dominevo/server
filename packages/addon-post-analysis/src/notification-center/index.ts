@@ -121,6 +121,7 @@ import { NcAlertEpisodeLedger } from './alert-episode-ledger.js'
 import { NcAlertStore } from './alerts/alert-store.js'
 import { consumableThresholdCensus } from './alerts/consumable-subject.js'
 import { type NcDeviceAlertSettings, NcDeviceAlerts } from './alerts/device-alerts.js'
+import { NcPrimaryCameras } from './primary-camera.js'
 import { type AudioSample, AudioWatcher } from './audio-rule-matcher.js'
 import type { BootLifecycleHost } from './boot-lifecycle.js'
 import {
@@ -832,6 +833,8 @@ export class NotificationCenter implements NcEventConsumer {
    * snapshot cap — such a notification then ships text-only.
    */
   private readonly linkedStills: NcLinkedStillShelf | null
+  /** The camera each rule chose to lead a device's linked set (D1321). */
+  private readonly primaryCameras: NcPrimaryCameras
   /**
    * Rate limit for the "matched NO rule" report — see `reportNoMatch`. Keyed by
    * {@link noMatchReportKey} (device + subject kind + class set), NOT by device:
@@ -1716,12 +1719,18 @@ export class NotificationCenter implements NcEventConsumer {
       // D998: how long a sensor row waits for a linked battery camera being woken.
       stillDeadline: (ownerId) =>
         isLinkedStillId(ownerId) ? this.linkedStills?.pendingUntil(ownerId) : undefined,
+      stillSettled: (ownerId) =>
+        isLinkedStillId(ownerId) && this.linkedStills?.isSettled(ownerId) === true,
+      ...(deps.readCameraPictures !== undefined ? { cameraPictures: deps.readCameraPictures } : {}),
+      ...(deps.usersWhoSeeDevice !== undefined
+        ? { usersWhoSeeDevice: deps.usersWhoSeeDevice }
+        : {}),
       getMediaForOwner: async (ownerKind, ownerId, eventScope) => {
         const held = isSyntheticId(ownerId) ? this.syntheticMedia.get(ownerId) : undefined
         if (held !== undefined) return held.files
         const shelved = isStillShelfId(ownerId) ? this.stills?.get(ownerId) : undefined
         if (shelved !== undefined) return shelved
-        const linked = isLinkedStillId(ownerId) ? this.linkedStills?.get(ownerId) : undefined
+        const linked = isLinkedStillId(ownerId) ? await this.linkedStills?.read(ownerId) : undefined
         if (linked !== undefined) return linked
         // A DEPARTED track (D691) is read through the alias store first
         // (D683): fused away, its picture is its survivor's — the ring still
@@ -1863,6 +1872,14 @@ export class NotificationCenter implements NcEventConsumer {
       ...(deps.listUsers !== undefined
         ? { listUserIds: async () => (await deps.listUsers?.())?.map((user) => user.id) ?? [] }
         : {}),
+    })
+    this.primaryCameras = new NcPrimaryCameras({
+      reorder: () => {
+        const shelf = this.linkedStills
+        return shelf === null ? undefined : (stills, id) => shelf.leadWith(stills, id)
+      },
+      isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
+      logger: this.logger,
     })
     this.groupWindow = new NcDeliveryGroupWindow({
       now: this.now,
@@ -4164,6 +4181,7 @@ export class NotificationCenter implements NcEventConsumer {
       },
       reportMutedDrop: (subject, mutedDeviceId, kind, now) =>
         self.reportMutedDrop(subject, mutedDeviceId, kind, now),
+      subjectFor: (rule, subject) => self.primaryCameras.subjectFor(rule, subject),
       reportNoMatch: (subject, kind, rejections, now) =>
         self.reportNoMatch(subject, kind, rejections, now),
       reportRuleNonMatch: (rule, subject, kind, evaluation, outcomes, rejections) =>

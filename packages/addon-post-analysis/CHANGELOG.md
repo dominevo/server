@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A rule can name the camera that leads a device linked to several: its picture comes first, and the live view and the controls open on it.
+- A notification with a live view offers the live view of up to two cameras of the device, only of cameras the person may see.
+
+### Changed
+
+- A notification about a device linked to several cameras, and the alarm's own notification, now send one picture per camera to phones and notifiers that take several. The others still get one combined picture. A new setting brings the combined picture back for every rule that does not choose.
+
 ## [0.1.122] - 2026-12-29
 
 ### Changed

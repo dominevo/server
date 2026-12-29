@@ -32,6 +32,7 @@
  */
 
 import { relockEveryWithout } from './alarm/alarm-relock-settings.js'
+import { primaryCameraDeviceIds, primaryCamerasWithout } from './primary-camera.js'
 import type {
   NcAlarmSettings,
   NcConditions,
@@ -283,9 +284,20 @@ function planRuleDevices(
 ): NcRulePruneEdit | null {
   const notes = new NcRuleNotes('rule', rule.id, 'device', rule.enabled, guard)
   const conditions = pruneRuleConditions(rule.conditions, isDead, notes)
+  // A choice of the primary camera scopes nothing: the last one goes like any other (D1321).
+  const primaryCameras = primaryCamerasWithout(rule.media, isDead)
+  if (primaryCameras !== null) {
+    notes.removed(
+      'media.primaryCameras',
+      deviceSubjects([...new Set(primaryCameraDeviceIds(rule.media).filter(isDead))]),
+    )
+  }
   if (notes.notes.length === 0) return null
   const patch: NcRulePatch = {
     ...(conditions !== null ? { conditions } : {}),
+    ...(primaryCameras !== null
+      ? { media: { ...rule.media, primaryCameras: [...primaryCameras] } }
+      : {}),
     ...(notes.disable ? { enabled: false } : {}),
   }
   return { ruleId: rule.id, patch, notes: notes.notes }
@@ -422,6 +434,7 @@ export function referencedDeviceIds(snapshot: NcPruneSnapshot): ReadonlySet<numb
     if (c.deviceState !== undefined) ids.add(c.deviceState.deviceId)
     if (c.deviceReading !== undefined) ids.add(c.deviceReading.deviceId)
     if (c.scene?.deviceId !== undefined) ids.add(c.scene.deviceId)
+    add(primaryCameraDeviceIds(rule.media))
   }
   for (const rule of snapshot.timelapse) add(rule.deviceIds)
   for (const rule of snapshot.summary) add(rule.deviceIds)

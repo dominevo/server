@@ -14,6 +14,11 @@
  * carried (`controls/<dlv>#<version>`). Running a control is `cameraControls.run` under the same
  * credential, not a route here.
  *
+ * A delivery about several cameras has one live view per camera (D1321): `live/<dlv>` is the first
+ * and `live/<dlv>/2` the second, among the cameras the delivery offered to THIS caller. Each is
+ * minted for its own camera, so the right to see it is judged on that camera, at that moment. An
+ * ordinal the caller was not offered is `unknown`. `controls/<dlv>` is always the delivery's camera.
+ *
  * The path names the delivery by its opaque `dlv_` reference only (planning#1404): the camera is
  * resolved from the index, never spelled in the path, and any other segment (an old
  * `live/<camera>/<id>` form, a bare id) is refused `unknown`. The hub's gate has already answered
@@ -34,7 +39,7 @@ import {
   type LiveViewMintInput,
   type LiveViewMintResult,
 } from '@dominevo/types'
-import type { NcDeliveryIndex } from './delivery-index.js'
+import type { DeliveryRecord, NcDeliveryIndex } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 import { buildLiveEmbedUrl } from './live-view-embed.js'
 
@@ -52,9 +57,32 @@ export interface NcLiveExchangePorts {
   readonly listControls: (deviceId: number, userId: string) => Promise<CameraControlsListForResult>
 }
 
-/** The path a live attachment travels as: `live/<dlv>`. */
-export function livePathOf(deliveryRef: string): string {
-  return `${LIVE_EXCHANGE_PREFIX}/${deliveryRef}`
+/**
+ * The path a live attachment travels as: `live/<dlv>` for the first camera, the form every app
+ * reads, and `live/<dlv>/<n>` for the n-th (D1321). It never spells a camera id.
+ */
+export function livePathOf(deliveryRef: string, ordinal = 1): string {
+  const path = `${LIVE_EXCHANGE_PREFIX}/${deliveryRef}`
+  return ordinal <= 1 ? path : `${path}/${String(ordinal)}`
+}
+
+/** The segment after the reference: none is the first camera, `2` to `9` the n-th. */
+const LIVE_ORDINAL = /^[2-9]$/
+
+/** The camera a path names of a delivery, among those offered to THIS caller; undefined for none. */
+function cameraOfPath(
+  record: DeliveryRecord,
+  userId: string,
+  ordinal: string | undefined,
+  controls: boolean,
+): number | undefined {
+  if (controls) return record.cameraDeviceId
+  const offered =
+    record.liveCameras !== undefined && Object.hasOwn(record.liveCameras, userId)
+      ? record.liveCameras[userId]
+      : undefined
+  if (ordinal === undefined) return offered?.[0] ?? record.cameraDeviceId
+  return offered?.[Number(ordinal) - 1]
 }
 
 function messageOf(err: unknown): string {
@@ -94,7 +122,7 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
   return async (req, res) => {
     try {
       if (req.method !== 'GET') return answerJson(res, 405, { reason: 'method-not-allowed' })
-      const [ref, extra] = segmentsOf(req.url)
+      const [ref, ordinal, extra] = segmentsOf(req.url)
       const caller = callerOfRequest(req)
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
       const refuse = (
@@ -113,12 +141,13 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
         })
       }
       // Only the reference shape is served: an old path form is not translated, it is refused.
-      if (ref === undefined || extra !== undefined || !isDeliveryRef(ref)) {
+      const ordinalOk = ordinal === undefined || (!controls && LIVE_ORDINAL.test(ordinal))
+      if (ref === undefined || !ordinalOk || extra !== undefined || !isDeliveryRef(ref)) {
         return refuse(404, 'unknown')
       }
       const found = deps.index.lookup(ref, caller.userId)
       if (!found.ok) return refuse(404, found.reason, found.cameraDeviceId)
-      const cameraId = found.record.cameraDeviceId
+      const cameraId = cameraOfPath(found.record, caller.userId, ordinal, controls)
       // A delivery with no camera (a record that names none, or the device id 0 of a system event)
       // has no live view and no controls to open: unknown, never "device 0".
       if (cameraId === undefined || cameraId <= 0) return refuse(404, 'unknown')

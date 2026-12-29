@@ -63,6 +63,7 @@ import {
 import { staleIdsDropped, storedTags } from './rule-tags.js'
 import { ncRecordKinds, type RuleBody } from './record-kinds.js'
 import { withCurrentCommandActions } from './rule-command-actions.js'
+import { patchedMedia, withoutEmptyPrimaryCameras } from './primary-camera.js'
 import { withCurrentCommandOutcomes } from './rule-command-outcomes.js'
 import { withoutLegacyActions } from './rule-legacy-actions.js'
 import { storedMediaPatch } from './rule-media-conversion.js'
@@ -185,7 +186,7 @@ function withConvertedMedia(rule: NcRule, rawMedia: unknown): NcRule {
  * WRITE. An absent choice stays absent.
  */
 function withNormalizedMedia(rule: NcRule): NcRule {
-  return { ...rule, media: normalizeNcMediaPolicy(rule.media, rule) }
+  return { ...rule, media: withoutEmptyPrimaryCameras(normalizeNcMediaPolicy(rule.media, rule)) }
 }
 
 export interface NcRuleStoreRecordsDeps {
@@ -696,6 +697,7 @@ export class NcRuleStore {
       ...(patch.conditions === undefined
         ? {}
         : { conditions: mergedConditions(patch.conditions, base.conditions) }),
+      ...(patch.media === undefined ? {} : { media: patchedMedia(patch.media, base.media) }),
       ...staleIdsDropped(patch),
       id: existing.id,
       createdBy: existing.createdBy,

@@ -8,6 +8,10 @@ applies-to:
   - packages/types/src/capabilities/notification-rules.cap.ts
 ---
 
+> Amended by [D1321](adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md):
+> an absent mode follows a cluster setting (`each` unless changed), and a recipient that takes one
+> picture gets the mosaic also in `each`.
+
 ## Context
 
 A sensor rule today ships either N separate notifications (one per linked

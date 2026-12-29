@@ -74,6 +74,8 @@ import {
   type ReviewSetRow,
   type ReviewZoneInput,
 } from './review-set.js'
+import { cappedAppEntries } from './app-entry-cap.js'
+import { liveCamerasOf } from './live-cameras.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { opensOnField } from './opens-on-field.js'
 import { reviewFieldOf } from './review-plane.js'
@@ -102,7 +104,16 @@ import {
   ruleCycleFloorReason,
 } from './appliance-cycle.js'
 import { artifactKindForMediaType, type NcArtifactPublishMeta } from './artifact-index.js'
+import {
+  type NcAlarmCameraPictures,
+  type NcAlarmCameraTile,
+  alarmPicturesPerCamera,
+} from './alarm/alarm-camera-tiles.js'
 import { withNotAnswering } from './alarm/alarm-not-answering-text.js'
+import {
+  CAMERA_PICTURES_DEFAULTS,
+  type CameraPicturesSettings,
+} from './camera-pictures-settings.js'
 import { ncClockText } from './clock-text.js'
 import {
   confirmQuestion,
@@ -202,6 +213,12 @@ import {
   recordedCutKey,
 } from './recorded-cut-memo.js'
 import type { NcRecordedGifRequest, NcRecordedGifResult } from './recorded-gif.js'
+import {
+  type NcRecipientPictures,
+  type NcRecipientPicturesHost,
+  type NcSinglePictureMembers,
+  recipientPictures,
+} from './recipient-pictures.js'
 import { deprecatedPlaceholders, renderTemplate, templatePlaceholders } from './render-template.js'
 import { NC_RULE_AI_TRACK_FRAMES, pickTrackNarrationFrames, ruleAiWordCap } from './rule-ai.js'
 import type {
@@ -385,6 +402,8 @@ export interface NcBuiltNotification {
    * these — never the composite, never a second read. `null` on every other row.
    */
   readonly grouped: NcGroupedTileSet | null
+  /** One picture per linked camera, when that is what ships (D1321); empty on every other row. */
+  readonly cameraStills: readonly NcGroupedTileStill[]
   /** The rule asked for a live view and this delivery went without it: why (planning#971). */
   readonly liveOmitted?: NcLiveOmittedReason
   /** The clean frame of a `debugTools` row's picture, for the review set frozen at send (planning#1499). */
@@ -575,10 +594,24 @@ export interface NcResolvedAttachment {
 interface NcResolvedAttachments {
   readonly attachments: readonly NcResolvedAttachment[]
   readonly grouped: NcGroupedTileSet | null
+  readonly cameraStills: readonly NcGroupedTileStill[]
   /** The rule asked for a picture, so the bounded wait for one was already spent. */
   readonly stillWaited: boolean
   /** The clean frame of the SHIPPED still, for a `debugTools` row. */
   readonly reviewSource?: NcImageSource
+}
+
+/** The composed picture of a group's members that take one, published. */
+interface NcSinglePicture {
+  readonly memberIds: readonly string[]
+  readonly attachment: NcNotificationAttachment
+  readonly artifactIds: readonly string[]
+  readonly attachmentRecords: readonly NcHistoryAttachment[]
+}
+
+interface NcTileStillsOptions {
+  /** Several tiles may name one camera: keep looking only until it has a picture, rendered as the row asks. */
+  readonly perCamera?: boolean
 }
 
 /** Who gets the debug still of a flagged send, and where it goes. */
@@ -885,6 +918,11 @@ export interface NcDispatcherDeps {
    * suffix (the reference is still good; the phone just has nothing to compare), and is logged.
    */
   readonly controlsVersion?: (cameraDeviceId: number, ownerUserId: string) => Promise<string | null>
+  /** Which of these users may see the device (`auth.usersWhoSeeDevice`); see `live-cameras.ts`. */
+  readonly usersWhoSeeDevice?: (
+    deviceId: number,
+    userIds: readonly string[],
+  ) => Promise<readonly string[]>
   /**
    * Whether the device has at least one linked control (`camera-controls.hasLinked`, the linked set
    * the controls list reads). A notification carries a controls reference only when this says yes;
@@ -1008,6 +1046,16 @@ export interface NcDispatcherDeps {
    * Asked on EVERY poll, because the wake is decided after the row is queued.
    */
   readonly stillDeadline?: (ownerId: string) => number | undefined
+  /**
+   * The capture behind this linked-shelf owner has ended, whatever it brought: a camera with no
+   * picture is not waited for (`NcLinkedStillShelf.isSettled`). Absent = never known.
+   */
+  readonly stillSettled?: (ownerId: string) => boolean
+  /**
+   * How a device linked to several cameras is shown when its rule stored no choice, and how many
+   * cameras may be seen live (D1321). Read at every send. Absent = the defaults.
+   */
+  readonly cameraPictures?: () => CameraPicturesSettings
   /**
    * The mosaic renderer for a grouped row (D692 §6.2). Injected so a test can make the
    * composition fail; production uses `renderMosaic` (`summary/mosaic-renderer.ts`).
@@ -1387,7 +1435,13 @@ export class NcDispatcher {
   /** One ring frame per parcel delivery, whatever the targets and retries (planning#1480). */
   private readonly parcelRingStills = new Map<string, ParcelRingState>()
 
+  private readonly recipientPicturesHost: NcRecipientPicturesHost
+
   constructor(private readonly deps: NcDispatcherDeps) {
+    this.recipientPicturesHost = {
+      defaultMode: () => this.cameraPictures().linkedCamerasDefault,
+      resolveTarget: (id) => this.resolveTarget(id),
+    }
     this.now = deps.now ?? ((): number => Date.now())
     this.sleep =
       deps.sleep ??
@@ -1402,6 +1456,10 @@ export class NcDispatcher {
       ...(deps.getZonePolygons !== undefined ? { getZonePolygons: deps.getZonePolygons } : {}),
       ...(deps.paintClass !== undefined ? { paintClass: deps.paintClass } : {}),
     })
+  }
+
+  private cameraPictures(): CameraPicturesSettings {
+    return this.deps.cameraPictures?.() ?? CAMERA_PICTURES_DEFAULTS
   }
 
   /**
@@ -1577,17 +1635,21 @@ export class NcDispatcher {
     }
     // A flagged row to a notifier that is not the app also ships the debug still: in place of the
     // rule's picture for a kind that takes one, second for a kind that takes several (planning#1499).
-    const debug = await this.debugStillPlan(entry, target)
+    // One picture per camera or the composed one: decided here, for this recipient (D1321).
+    const pictures = await recipientPictures(this.recipientPicturesHost, entry, target)
+    const shown = pictures.entry
+    const debug = await this.debugStillPlan(shown, target)
     // A grouped row's picture is a mosaic, whose tiles carry no drawing: its still is rendered beside.
     const instead =
       debug?.place === 'instead' &&
       groupedTileMembers(readOutboxGroup(entry.payload.group)) === null
-    const buildRow = instead ? debug.row : entry
+    const buildRow = instead ? debug.row : shown
     const built = await this.buildNotification(
       buildRow,
       target,
       cycleFacts,
       debug === null || instead ? undefined : debug.row,
+      pictures,
     )
     const artifactIds = built.artifactIds
     // AI CONFIRM — the last gate, and the only one that runs on the finished
@@ -1668,7 +1730,7 @@ export class NcDispatcher {
         drawnRow,
         target,
         notification,
-        async () => (await (frozen ??= this.reviewSetOf(entry, built)))?.id,
+        async () => (await (frozen ??= this.reviewSetOf(shown, built)))?.id,
         () => (frozenContent ??= this.contentOf(drawnRow)),
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
@@ -1888,6 +1950,8 @@ export class NcDispatcher {
     const confirm = entry.payload.confirm
     if (gate === undefined || confirm === undefined) return null
     if (built.grouped !== null) return this.judgeGrouped(entry, confirm, built.grouped)
+    // One picture per camera: the change may show on any of them (D1321).
+    if (built.cameraStills.length > 1) return this.judgeTiles(entry, confirm, built.cameraStills)
     // BYTES, specifically. An attachment may be a URL the centre never held
     // (the timelapse artifact shape), and a gate cannot judge a link.
     const image = built.notification.attachments?.find(
@@ -2835,12 +2899,25 @@ export class NcDispatcher {
     if (target.ownerUserId === undefined) return omit('no-owner')
     const index = this.deps.deliveryIndex
     if (index === undefined) return omit('no-public-endpoint')
+    const { usersWhoSeeDevice } = this.deps
+    const live = await liveCamerasOf(
+      {
+        logger: this.deps.logger,
+        most: this.cameraPictures().liveCamerasMax,
+        nameOf: (id) => this.deps.getDeviceName(id),
+        ...(usersWhoSeeDevice === undefined ? {} : { usersWhoSeeDevice }),
+      },
+      entry,
+      { targetId: target.id, ownerUserId: target.ownerUserId },
+    )
+    if (!live.ok) return omit(live.omitted)
     // No grant is minted: the push names the camera and the delivery, and the phone opens the
     // view with its device credential (`live-exchange-plane.ts`). The index says whose it is.
     const ref = index.register({
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
+      liveCameras: { [target.ownerUserId]: live.cameras.map((c) => c.deviceId) },
       media: [],
       ...(entry.payload.mediaLiveTransport !== undefined
         ? { liveTransport: entry.payload.mediaLiveTransport }
@@ -2851,10 +2928,14 @@ export class NcDispatcher {
     })
     this.deps.logger.info('notification carries a live view reference', {
       tags: { deviceId: entry.deviceId },
-      meta: { ruleId: entry.ruleId, targetId: target.id },
+      meta: { ruleId: entry.ruleId, targetId: target.id, cameras: live.cameras.length },
     })
     return {
-      attachments: [{ mediaType: 'live-grant', url: livePathOf(ref) }],
+      attachments: live.cameras.map((camera, i) => ({
+        mediaType: 'live-grant',
+        url: livePathOf(ref, i + 1),
+        ...(camera.name === undefined ? {} : { name: camera.name }),
+      })),
     }
   }
 
@@ -3187,7 +3268,10 @@ export class NcDispatcher {
           index,
           onLeftOut: leftOut(member.id),
         })
-        memberAttachments[member.id] = [...(named.attachments ?? []), ...(live?.[member.id] ?? [])]
+        memberAttachments[member.id] = this.appEntries(entry, member.id, [
+          ...(named.attachments ?? []),
+          ...(live?.[member.id] ?? []),
+        ])
       }
       // A group is sent no choice button, so only a question makes its push wait.
       if (asks(entry)) {
@@ -3211,7 +3295,26 @@ export class NcDispatcher {
     if (asks(entry) || offersChoices(entry)) {
       await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
     }
-    return named
+    return named.attachments === undefined
+      ? named
+      : { ...named, attachments: this.appEntries(entry, target.id, named.attachments) }
+  }
+
+  /** The entries an app notification may carry; what it gave up is said on the device. */
+  private appEntries(
+    entry: NcOutboxEntry,
+    targetId: string,
+    entries: readonly NcNotificationAttachment[],
+  ): readonly NcNotificationAttachment[] {
+    const capped = cappedAppEntries(entries)
+    const { liveDropped, picturesDropped } = capped
+    if (liveDropped + picturesDropped > 0) {
+      this.deps.logger.info('app notification cut to the entries a push may carry', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, targetId, liveDropped, picturesDropped },
+      })
+    }
+    return capped.entries
   }
 
   private async mintActions(
@@ -3527,6 +3630,7 @@ export class NcDispatcher {
     cycleFacts: NcApplianceCycleFacts,
     /** The row of a debug still wanted BESIDE this notification's own media. */
     debugRow?: NcOutboxEntry,
+    pictures?: NcRecipientPictures,
   ): Promise<NcBuiltNotification> {
     // An addon's own words (planning#1504) are sent as they are: no template pass, no catalog key.
     const raise = raiseOf(authored)
@@ -3536,11 +3640,13 @@ export class NcDispatcher {
       texts
     this.warnDeprecatedVars(entry)
     this.warnCycleSummaryDropped(entry)
-    const resolved = await this.resolveAttachments(entry)
+    const resolved = await this.resolveAttachments(entry, pictures?.alarmTiles)
     const resolvedMedia = await this.withArtifactUrls(entry, target, resolved.attachments)
     const debugStill =
       debugRow === undefined ? null : await this.debugStillBeside(debugRow, target, resolved)
     const reviewSource = resolved.reviewSource ?? debugStill?.source
+    const single =
+      pictures?.singles === undefined ? null : await this.singlePicture(pictures.singles, target)
     const live = await this.liveGrantAttachment(entry, target)
     // The live entry follows the media: a phone's extension shows the FIRST media entry.
     const attachments: readonly NcNotificationAttachment[] = [
@@ -3548,6 +3654,10 @@ export class NcDispatcher {
       ...this.frozenArtifactAttachments(entry),
       ...live.attachments,
     ]
+    const memberAttachments = {
+      ...singlePictureLists(single, attachments),
+      ...live.memberAttachments,
+    }
     const params = pickParams(entry.payload.params)
     const delivery = resolveDeliveryParams(target.deliveryParams, entry.payload.params)
     // Default tap target: the camera AT the event instant (operator decision,
@@ -3670,14 +3780,16 @@ export class NcDispatcher {
         ...contentMetadataOf(entry),
       },
       ...(attachments.length > 0 ? { attachments } : {}),
-      ...(live.memberAttachments !== undefined
-        ? { memberAttachments: live.memberAttachments }
-        : {}),
+      ...(Object.keys(memberAttachments).length > 0 ? { memberAttachments } : {}),
       ...(actions.length > 0 ? { actions } : {}),
     }
     return {
       notification,
-      artifactIds: [...resolvedMedia.artifactIds, ...(debugStill?.artifactIds ?? [])],
+      artifactIds: [
+        ...resolvedMedia.artifactIds,
+        ...(single?.artifactIds ?? []),
+        ...(debugStill?.artifactIds ?? []),
+      ],
       attachmentRecords: [
         ...resolvedMedia.attachmentRecords,
         ...(debugStill?.attachmentRecords ?? []),
@@ -3686,6 +3798,7 @@ export class NcDispatcher {
       deviceName,
       ...(occupancyPlace === '' ? {} : { occupancyPlace }),
       grouped: resolved.grouped,
+      cameraStills: resolved.cameraStills,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
       ...(reviewSource !== undefined ? { reviewSource } : {}),
       // Immutable: a new notification, never a mutated one. The AI pass runs
@@ -3762,6 +3875,7 @@ export class NcDispatcher {
       attachmentRecords: [],
       deviceName: entry.payload.ruleName,
       grouped: null,
+      cameraStills: [],
       withAiText: () => notification,
     }
   }
@@ -4004,13 +4118,66 @@ export class NcDispatcher {
     return audience === undefined ? readers : readers.filter((userId) => audience.includes(userId))
   }
 
+  /**
+   * The composed picture of the members that take one, published like the group's own media. Null
+   * when no camera's picture landed: those members keep the group's list, which has none either.
+   */
+  private async singlePicture(
+    { entry, memberIds }: NcSinglePictureMembers,
+    target: NcTargetRef,
+  ): Promise<NcSinglePicture | null> {
+    // Read after the pictures per camera: their wait is over, so what is composed is what landed.
+    const view = readOutboxGroup(entry.payload.group)
+    const tiles = groupedTileMembers(view)
+    const still =
+      view !== undefined && tiles !== null
+        ? (await this.groupedMosaic(entry, view, tiles)).attachment
+        : await this.resolveAttachment(entry, 'any')
+    if (still === null) return null
+    const { attachments, artifactIds, attachmentRecords } = await this.withArtifactUrls(
+      entry,
+      target,
+      [{ mediaType: still.mediaType, bytes: still.bytes, mime: still.mime, name: still.name }],
+    )
+    const [attachment] = attachments
+    return attachment === undefined
+      ? null
+      : { memberIds, attachment, artifactIds, attachmentRecords }
+  }
+
+  /**
+   * An alarm as one picture per camera (D1321): the grouped tiles' own reads and shared wait, one
+   * picture kept per camera, rendered as the rule asked. A camera without one is named.
+   */
+  private async alarmPictures(
+    entry: NcOutboxEntry,
+    tiles: readonly NcAlarmCameraTile[],
+  ): Promise<NcAlarmCameraPictures> {
+    const { stills } = await this.groupedTileStills(
+      entry,
+      tiles.map((tile) => tile.member),
+      { perCamera: true },
+    )
+    const landed = alarmPicturesPerCamera(tiles, stills)
+    for (const cameraId of landed.missing) {
+      this.deps.logger.info('alarm notification: a camera has no picture and is left out', {
+        tags: { deviceId: cameraId },
+        meta: { ruleId: entry.ruleId, recordId: entry.recordId },
+      })
+    }
+    return landed
+  }
+
   /** The full attachment list: the policy still (zone-cropped when the rule
    *  froze zone ids) plus the footage cut from the broker's clip ring when
    *  requested. Each part is best-effort — a failed crop falls back to the
    *  uncropped still, a failed render just omits the video. A grouped row also
    *  hands back the tiles its mosaic was composed from, for the gate and the
    *  analyst to judge ({@link NcBuiltNotification.grouped}). */
-  private async resolveAttachments(entry: NcOutboxEntry): Promise<NcResolvedAttachments> {
+  private async resolveAttachments(
+    entry: NcOutboxEntry,
+    alarmTiles?: readonly NcAlarmCameraTile[],
+  ): Promise<NcResolvedAttachments> {
     const out: Array<{
       mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
@@ -4073,10 +4240,17 @@ export class NcDispatcher {
     // it is just the poll's own, and it stops at the first landing rather than
     // taking whatever is best when the render happens to finish.
     const footagePending = this.renderFootage(entry)
+    const perCamera =
+      alarmTiles === undefined ? null : (await this.alarmPictures(entry, alarmTiles)).pictures
     const mosaic =
-      groupView !== undefined && groupTiles !== null
-        ? await this.groupedMosaic(entry, groupView, groupTiles)
-        : null
+      perCamera !== null
+        ? {
+            attachment: perCamera[0] === undefined ? null : imageOf(perCamera[0].still),
+            stills: perCamera.map((p) => p.still),
+          }
+        : groupView !== undefined && groupTiles !== null
+          ? await this.groupedMosaic(entry, groupView, groupTiles)
+          : null
     let waitedMs = 0
     let still: NcResolvedAttachment | null
     if (mosaic !== null) still = mosaic.attachment
@@ -4100,7 +4274,14 @@ export class NcDispatcher {
     const footage = await footagePending
     // Read after the footage await, which gives the shelf's composition more
     // time; decided BEFORE the text-only line, which they can make untrue.
-    const extras = await this.linkedExtraStills(entry)
+    const linkedStills = perCamera === null ? await this.linkedExtraStills(entry) : []
+    const extras: readonly NcResolvedImage[] =
+      perCamera === null
+        ? linkedStills
+        : perCamera.slice(1).map(({ cameraId, still: picture }) => ({
+            ...imageOf(picture),
+            name: cameraPictureName(cameraId),
+          }))
     if (still !== null) {
       // Rendered by the image stage already (D897) — a mosaic is composed of
       // stage-rendered tiles. The clean frame is bookkeeping for the review
@@ -4162,12 +4343,23 @@ export class NcDispatcher {
     }
     // The PRIMARY camera's footage keeps its precedence over the other
     // cameras' stills: they come last and fill whatever room the target has
-    // left (the degrade engine drops by position).
-    out.push(...footage.attachments)
-    out.push(...extras)
+    // left (the degrade engine drops by position). A primary with no picture
+    // leaves the lead to the next camera, footage after it (D1321).
+    const lead = still === null ? extras.slice(0, 1) : []
+    out.push(...lead, ...footage.attachments, ...extras.slice(lead.length))
     return {
       attachments: out,
       grouped,
+      cameraStills:
+        linkedStills.length === 0
+          ? []
+          : [...(still === null ? [] : [still]), ...linkedStills].map((image) => ({
+              trackId: image.name,
+              className: entry.payload.subject.className,
+              bytes: image.bytes,
+              mime: image.mime,
+              name: image.name,
+            })),
       stillWaited: entry.payload.media !== 'none',
       ...(still?.reviewSource !== undefined ? { reviewSource: still.reviewSource } : {}),
     }
@@ -4227,7 +4419,7 @@ export class NcDispatcher {
         mediaType: 'image',
         bytes: image.bytes,
         mime: 'image/jpeg',
-        name: `camera-${String(cameraId)}.jpg`,
+        name: cameraPictureName(cameraId),
       })
     }
     return out
@@ -4804,7 +4996,12 @@ export class NcDispatcher {
     // The time the first look already spent counts against the same bound.
     let waitedMs = Math.max(0, this.now() - startedAt)
     const waitBoundMs = this.stillWaitBoundMs(entry, startedAt)
-    for (let i = 0; waitedMs < waitBoundMs; i += 1) {
+    // A capture that ended without a picture for this owner will not bring one (D1321).
+    const ended = (): boolean =>
+      subject.eventId === undefined &&
+      subject.trackId !== undefined &&
+      this.deps.stillSettled?.(subject.trackId) === true
+    for (let i = 0; waitedMs < waitBoundMs && !ended(); i += 1) {
       await this.sleep(NC_STILL_WAIT_INTERVAL_MS)
       waitedMs += NC_STILL_WAIT_INTERVAL_MS
       const still = await this.resolveAttachment(entry, 'trigger-only', startedAt + waitBoundMs)
@@ -4982,11 +5179,13 @@ export class NcDispatcher {
   private async groupedTileStills(
     entry: NcOutboxEntry,
     tiles: readonly NcOutboxGroupMemberV2[],
+    options: NcTileStillsOptions = {},
   ): Promise<{
     readonly stills: readonly NcGroupedTileStill[]
     readonly misses: readonly NcGroupedTileMiss[]
   }> {
-    const entries = tiles.map((m) => groupedTileEntry(entry, m))
+    const image = options.perCamera === true ? entry.payload.mediaImage : undefined
+    const entries = tiles.map((m) => groupedTileEntry(entry, m, image))
     const found = new Map<number, NcGroupedTileStill>()
     const look = async (freshness: NcStillFreshness, indexes: readonly number[]): Promise<void> => {
       await Promise.all(
@@ -5009,13 +5208,30 @@ export class NcDispatcher {
         }),
       )
     }
-    const missing = (): number[] => tiles.flatMap((_, index) => (found.has(index) ? [] : [index]))
+    // One picture per camera: a camera that has one is not asked for another.
+    let looked = false
+    const covered = (): ReadonlySet<number | undefined> =>
+      new Set(
+        options.perCamera === true ? [...found.keys()].map((i) => tiles[i]?.eventDeviceId) : [],
+      )
+    const missing = (): number[] => {
+      const cameras = covered()
+      return tiles.flatMap((m, index) =>
+        found.has(index) || (m.eventDeviceId !== undefined && cameras.has(m.eventDeviceId))
+          ? []
+          : [index],
+      )
+    }
     const pollable = (): number[] =>
       missing().filter((index) => {
+        const owner = tiles[index]?.trackId
+        // Its capture ended without a picture: the give-up pass below is its last look.
+        if (owner !== undefined && this.deps.stillSettled?.(owner) === true && looked) return false
         const ts = entries[index]?.payload.subject.timestamp
         return ts !== undefined && this.now() - ts <= NC_STILL_WAIT_MAX_AGE_MS
       })
     await look('trigger-only', pollable())
+    looked = true
     const startedAt = this.now()
     for (
       let waited = 0;
@@ -5455,6 +5671,25 @@ function stillOf(image: NcRenderedImage, source: NcImageSource | undefined): NcR
     ...(image.reason !== undefined ? { fallback: image.reason } : {}),
     ...(source !== undefined ? { reviewSource: source } : {}),
   }
+}
+
+function imageOf(still: NcGroupedTileStill): NcResolvedImage {
+  return { mediaType: 'image', bytes: still.bytes, mime: still.mime, name: still.name }
+}
+
+/** The file name of a further camera's picture. */
+function cameraPictureName(cameraId: number): string {
+  return `camera-${String(cameraId)}.jpg`
+}
+
+/** The lists of the members that take one picture: theirs, then all the group carries but pictures. */
+function singlePictureLists(
+  single: NcSinglePicture | null,
+  group: readonly NcNotificationAttachment[],
+): Readonly<Record<string, readonly NcNotificationAttachment[]>> {
+  if (single === null) return {}
+  const list = [single.attachment, ...group.filter((a) => a.mediaType !== 'image')]
+  return Object.fromEntries(single.memberIds.map((id) => [id, list] as const))
 }
 
 /** The finished notification with the debug still placed: on it, or on each member that gets one. */

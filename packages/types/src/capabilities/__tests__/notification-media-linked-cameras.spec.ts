@@ -30,3 +30,22 @@ describe('media.wakeSleepingCamera', () => {
     expect(patch.media?.wakeSleepingCamera).toBeUndefined()
   })
 })
+
+describe('media.primaryCameras', () => {
+  it('holds one camera per device, by number', () => {
+    const media = NcMediaPolicySchema.parse({ primaryCameras: [{ deviceId: 7, cameraId: 12 }] })
+    expect(media.primaryCameras).toEqual([{ deviceId: 7, cameraId: 12 }])
+    expect(() =>
+      NcMediaPolicySchema.parse({ primaryCameras: [{ deviceId: 7, cameraId: 0 }] }),
+    ).toThrow()
+  })
+
+  it('stays ABSENT on a patch that does not name it, and an empty list survives to clear it', () => {
+    expect(
+      NcRulePatchSchema.parse({ media: { image: 'clean' } }).media?.primaryCameras,
+    ).toBeUndefined()
+    expect(
+      NcRulePatchSchema.parse({ media: { primaryCameras: [] } }).media?.primaryCameras,
+    ).toEqual([])
+  })
+})

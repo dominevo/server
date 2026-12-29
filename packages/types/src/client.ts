@@ -95,6 +95,8 @@ export {
   NcDeviceStateConditionSchema,
   NcHookActionIdsSchema,
   NcLinkedCameraModeSchema,
+  NC_PRIMARY_CAMERAS_MAX,
+  NcPrimaryCameraSchema,
   NcMediaImageSchema,
   NcMediaPolicySchema,
   NcOccupancyConditionSchema,

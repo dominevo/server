@@ -24,6 +24,14 @@ import {
   pushKindOf,
   pushTtlSecondsOf,
 } from './push-ttl.js'
+import {
+  type PushLiveEntry,
+  SECOND_LIVE,
+  isLiveEntry,
+  keepFirstMedia,
+  liveField,
+  withFirstLiveOnly,
+} from './push-live-cameras.js'
 import type { RelayPayload } from './relay-client.js'
 
 /** The canonical notification, after the cap's validation. */
@@ -136,6 +144,8 @@ interface PlainPayload {
   readonly tit?: string
   readonly bdy: string
   readonly att?: readonly string[]
+  /** The cameras of the `LIVE_GRANT` entries, in order; only when the push names them (D1321). */
+  readonly live?: readonly PushLiveEntry[]
   /** The media kinds with their sizes; the last thing the budget gives up (see `shrinkingSteps`). */
   readonly media?: readonly PushMediaEntry[]
   readonly sentAt?: number
@@ -259,13 +269,6 @@ function attPrefix(mediaType: AttachmentMediaType): string {
   return mediaType.toUpperCase().replace('-', '_')
 }
 
-/** The live entries: a page or an exchange link the phone opens, never media it downloads. */
-function isLiveEntry(item: string): boolean {
-  return (
-    item.startsWith('LIVE:') || item.startsWith('LIVE_GRANT:') || item.startsWith('CONTROLS_GRANT:')
-  )
-}
-
 function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
@@ -312,16 +315,6 @@ function interruptionLevelOf(priority: number): 'passive' | 'active' | 'time-sen
   return priority >= 4 ? 'time-sensitive' : 'active'
 }
 
-/** The entries with only the first `keep` media kept (the live entries all stay), in their order. */
-function keepFirstMedia(items: readonly string[], keep: number): string[] {
-  let seen = 0
-  return items.filter((item) => {
-    if (isLiveEntry(item)) return true
-    seen += 1
-    return seen <= keep
-  })
-}
-
 /** A typed entry (`SNOOZE`, `DELETE`...) is answered by the hub's public route; a rule button is not. */
 function isTypedEntry(entry: PlainAction | TypedPlainAction): boolean {
   return entry.t !== 'RULE'
@@ -339,7 +332,7 @@ function offersDelete(
  * The plaintext in shrinking steps: the full one first, then the open target, then the device
  * name of the alarm buttons, then their whole `alarm` marker (every button, title and icon stays;
  * an app without the marker shows them as plain buttons), then the other modes offered beside
- * Disarm or Arm anyway, then the media dropped one at a time from
+ * Disarm or Arm anyway, then the second camera's live view, then the media dropped one at a time from
  * the tail (the first still survives longest) down to the live entries only, then without any
  * attachment, then without every rule button but the first (Disarm, when there is one: it outlives
  * every other button, Delete included), then without the rule buttons, and
@@ -430,6 +423,7 @@ export function shrinkingSteps(
     /** The content exchange path: kept by every step but the last, like the review path. */
     content?: boolean
   }): PlainPayload => ({
+    ...liveField(notification.attachments ?? [], parts.att),
     ...(face === undefined ? {} : { bid: face.id }),
     ...(face === undefined || parts.faceLook === false
       ? {}
@@ -502,12 +496,19 @@ export function shrinkingSteps(
       keepsMedia: true,
     })
   }
+  const oneLive = withFirstLiveOnly(att)
+  if (oneLive.length < att.length) {
+    steps.push({
+      ...step('no-second-live', [SECOND_LIVE], make({ body, att: oneLive, act, tap: true })),
+      keepsMedia: true,
+    })
+  }
   for (let keep = mediaCount - 1; keep >= 0; keep -= 1) {
     steps.push(
       step(
         `media-kept-${keep}`,
         [`media x${mediaCount - keep}`],
-        make({ body, att: keepFirstMedia(att, keep), act, tap: true }),
+        make({ body, att: keepFirstMedia(oneLive, keep), act, tap: true }),
       ),
     )
   }

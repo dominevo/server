@@ -19,8 +19,9 @@
  *
  * The mosaic is BYTES only: it never enters the media store (§6.2 item 7).
  */
+
 import { isLinkedStillId } from '../linked-stills.js'
-import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
+import type { NcOutboxEntry, NcOutboxPayload, NcRowImage } from '../outbox.js'
 import { isStillShelfId } from '../still-shelf.js'
 import type { NcGroupView, NcOutboxGroupMemberV2 } from './grouped-payload.js'
 
@@ -129,9 +130,14 @@ function ownsSubjectCrop(ownerId: string): boolean {
  * Drops the primary's zone overlay (no zone on a tile — `mediaShowTriggerZone`, and a
  * legacy row's `mediaZoneIds`), its `triggerZoneIds` and `matchedOn` (the member's own
  * replace them, or none), and renders the tile as `crop` (`clean` for a RAM photograph —
- * see the header) through the same image stage as every still (D897).
+ * see the header) through the same image stage as every still (D897). `image` overrides that for a
+ * tile that ships as a picture of its own instead of being composed (D1321).
  */
-export function groupedTileEntry(entry: NcOutboxEntry, m: NcOutboxGroupMemberV2): NcOutboxEntry {
+export function groupedTileEntry(
+  entry: NcOutboxEntry,
+  m: NcOutboxGroupMemberV2,
+  image?: NcRowImage,
+): NcOutboxEntry {
   const {
     mediaZoneIds: _zoneCrop,
     mediaShowTriggerZone: _zoneOverlay,
@@ -144,7 +150,7 @@ export function groupedTileEntry(entry: NcOutboxEntry, m: NcOutboxGroupMemberV2)
     ...entry,
     payload: {
       ...payload,
-      mediaImage: ownsSubjectCrop(m.trackId) ? 'crop' : 'clean',
+      mediaImage: image ?? (ownsSubjectCrop(m.trackId) ? 'crop' : 'clean'),
       subject: memberSubject(entry.payload.subject, m, entry.deviceId),
       ...(m.triggerZoneIds !== undefined ? { triggerZoneIds: m.triggerZoneIds } : {}),
       ...(m.matchedOn !== undefined ? { matchedOn: m.matchedOn } : {}),

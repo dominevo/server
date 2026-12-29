@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A package or model prepared for a node that never collects it leaves the memory of the hub after 5 minutes
 
 ## [0.1.250] - 2026-12-29
+### Added
+
+- A push names the camera of each live view it carries, and gives up the second live view before any picture when it is too long.
 
 ### Changed
 

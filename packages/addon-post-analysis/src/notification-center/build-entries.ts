@@ -15,7 +15,7 @@ import { type NcDeviceAccess, pickUserTargets } from './device-access.js'
 import { NcDeviceMuteStore } from './device-mute-store.js'
 import type { NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
 import type { NcEventOrigin, NcRuleOutcome } from './event-intake.js'
-import { linkedCameraMode, linkedMediaOwners } from './linked-camera-media.js'
+import { frozenLinkedMode, linkedMediaOf, linkedMediaOwners } from './linked-camera-media.js'
 import { noMatchReportKey } from './no-match-report-key.js'
 import { rowDrawing } from './drawn-content.js'
 import type { NcOutboxEnqueueInput, NcOutboxOccupancySubject, NcOutboxPayload } from './outbox.js'
@@ -64,6 +64,7 @@ export type NcMediaPolicyFields = Pick<
   | 'mediaGif'
   | 'mediaClip'
   | 'mediaAudio'
+  | 'mediaLinkedCameras'
   | 'mediaLive'
   | 'mediaLiveTransport'
   | 'mediaLiveProfile'
@@ -100,6 +101,7 @@ export function mediaPolicyFields(
     ...(media.gif === true ? { mediaGif: true } : {}),
     ...(media.clip === true ? { mediaClip: true } : {}),
     ...(media.audio === true ? { mediaAudio: true } : {}),
+    ...(media.linkedCameras !== undefined ? { mediaLinkedCameras: media.linkedCameras } : {}),
     ...(media.live === true ? { mediaLive: true } : {}),
     // Absent = webrtc / the default profile: only an explicit choice is frozen on the row.
     ...(media.liveTransport !== undefined ? { mediaLiveTransport: media.liveTransport } : {}),
@@ -257,8 +259,18 @@ export function buildEntries(
   const allTargets = [...rule.targets, ...userTargets.filter((t) => !direct.has(t.targetId))]
   const linkedOwners =
     !noMedia && subject.linkedStills !== undefined
-      ? linkedMediaOwners(subject.linkedStills, linkedCameraMode(mediaRule.media))
+      ? linkedMediaOwners(subject.linkedStills, frozenLinkedMode(mediaRule.media))
       : undefined
+  // Every camera of the set, whatever the view frozen above: the recipient decides at send (D1321).
+  const linkedMedia = noMedia
+    ? undefined
+    : alarmSource !== undefined
+      ? alarmSource.linkedMedia
+      : subject.linkedStills !== undefined
+        ? linkedMediaOf(subject.linkedStills)
+        : undefined
+  // An alarm rule's own choice wins over the one of the rule whose media its row carries.
+  const alarmMode = alarmSource === undefined ? undefined : rule.media.linkedCameras
   // D692's group, or — on a combined alarm-triggered row whose entry delay saw more than one
   // subject — the incident as one (D705): the same field, the same mosaic path.
   const groupV2 =
@@ -316,6 +328,7 @@ export function buildEntries(
       ...(template !== undefined ? { template } : {}),
       ...(own.settings !== undefined ? { targetSettings: own.settings } : {}),
       ...(noMedia ? { media: 'none' as const } : mediaPolicyFields(mediaRule, cropZoneIds)),
+      ...(alarmMode !== undefined ? { mediaLinkedCameras: alarmMode } : {}),
       ...(confirm !== undefined
         ? {
             confirm,
@@ -374,6 +387,7 @@ export function buildEntries(
             : subject.trackId !== undefined
               ? { trackId: subject.trackId }
               : {}),
+        ...(linkedMedia !== undefined ? { linkedMedia } : {}),
         ...(subject.linkedCameraIds !== undefined &&
         subject.linkedCameraIds.length > 1 &&
         isLinkedSetSubject(subject)

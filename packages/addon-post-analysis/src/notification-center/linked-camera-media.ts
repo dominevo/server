@@ -9,9 +9,32 @@ import type { NcLinkedCameraMode, NcMediaPolicy } from '@dominevo/types'
 import type { NcLinkedStills } from './linked-stills.js'
 import type { NcLinkedCameraStill } from './outbox.js'
 
-/** ADR 0632: absent = mosaic, applied HERE and never as a Zod default. */
-export function linkedCameraMode(media: NcMediaPolicy): NcLinkedCameraMode {
+/**
+ * The view a row is FROZEN with, before anybody knows who receives it: the rule's stored mode, a
+ * rule that stored none the mosaic. What each recipient is shown is chosen when the notification is
+ * sent, from the row's {@link NcLinkedMedia} (`recipient-pictures.ts`, D1321).
+ */
+export function frozenLinkedMode(media: NcMediaPolicy): NcLinkedCameraMode {
   return media.linkedCameras ?? 'mosaic'
+}
+
+/** The photographs of a linked set, one per camera, beside the owner of their mosaic. */
+export interface NcLinkedMedia {
+  readonly mosaicOwnerId: string
+  /** Primary first. */
+  readonly cameras: readonly NcLinkedCameraStill[]
+}
+
+export function linkedMediaOf(stills: NcLinkedStills): NcLinkedMedia {
+  return { mosaicOwnerId: stills.mosaicOwnerId, cameras: linkedTilesOf(stills) }
+}
+
+/** The shelf's OWN pairing: `cameraOwnerIds[i]` was minted for `cameraIds[i]` in one `captureSet`. */
+function linkedTilesOf(stills: NcLinkedStills): readonly NcLinkedCameraStill[] {
+  return stills.cameraOwnerIds.flatMap((ownerId, i) => {
+    const cameraId = stills.cameraIds[i]
+    return cameraId === undefined ? [] : [{ ownerId, cameraId }]
+  })
 }
 
 export interface NcLinkedMediaOwners {
@@ -31,12 +54,7 @@ export function linkedMediaOwners(
   stills: NcLinkedStills,
   mode: NcLinkedCameraMode,
 ): NcLinkedMediaOwners {
-  // The shelf's OWN pairing: `cameraOwnerIds[i]` was minted for `cameraIds[i]`
-  // in one `captureSet`, so this is the camera it photographed.
-  const tiles = stills.cameraOwnerIds.flatMap((ownerId, i) => {
-    const cameraId = stills.cameraIds[i]
-    return cameraId === undefined ? [] : [{ ownerId, cameraId }]
-  })
+  const tiles = linkedTilesOf(stills)
   const [primary] = stills.cameraOwnerIds
   if (mode === 'each' && primary !== undefined) {
     return {

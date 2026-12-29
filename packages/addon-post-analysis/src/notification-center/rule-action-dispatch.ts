@@ -19,7 +19,7 @@ import type { NcGroupedTrackLedger } from './grouped/grouped-delivery.js'
 import type { NcGroupedMember } from './grouped/grouped-window-buffer.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import type { TimeSite } from '@dominevo/types'
-import { linkedCameraMode, linkedMediaOwners } from './linked-camera-media.js'
+import { frozenLinkedMode, linkedMediaOf, linkedMediaOwners } from './linked-camera-media.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import type {
   NcDeviceStateLookup,
@@ -88,7 +88,7 @@ export function fireRefFor(
   // media policy and nothing to photograph.
   const linkedOwners =
     subject.trackId === undefined && subject.linkedStills !== undefined
-      ? linkedMediaOwners(subject.linkedStills, linkedCameraMode(rule.media))
+      ? linkedMediaOwners(subject.linkedStills, frozenLinkedMode(rule.media))
       : undefined
   const trackId = subject.trackId ?? linkedOwners?.trackId
   return {
@@ -114,6 +114,9 @@ export function fireRefFor(
     ...(trackId !== undefined ? { trackId } : {}),
     ...(linkedOwners !== undefined && linkedOwners.extraStills.length > 0
       ? { extraStills: linkedOwners.extraStills.map((x) => ({ ...x })) }
+      : {}),
+    ...(subject.linkedStills !== undefined
+      ? { linkedMedia: linkedMediaOf(subject.linkedStills) }
       : {}),
     ...(hasEventMedia ? { eventId: subject.recordId } : {}),
     timestamp: subject.timestamp,

@@ -356,6 +356,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // The three cluster settings behind the battery band and the all-clear.
       // Synchronous by contract — it reads a mirror this addon refreshes off
       // the event path, never the store.
+      readCameraPictures: () => this.cameraPicturesMirror,
       readDeviceAlertSettings: () => ({
         batteryLowPercent: this.deviceAlertSettingsMirror.batteryLowPercent,
         renotifyMinutes: this.deviceAlertSettingsMirror.alertRenotifyMinutes,

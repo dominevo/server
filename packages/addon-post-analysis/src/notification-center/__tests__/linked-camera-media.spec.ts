@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkedCameraMode, linkedMediaOwners } from '../linked-camera-media.js'
+import { frozenLinkedMode, linkedMediaOwners } from '../linked-camera-media.js'
 import type { NcLinkedStills } from '../linked-stills.js'
 
 const stills: NcLinkedStills = {
@@ -11,8 +11,8 @@ const stills: NcLinkedStills = {
 
 describe('linked camera media', () => {
   it('defaults to mosaic when the rule says nothing', () => {
-    expect(linkedCameraMode({})).toBe('mosaic')
-    expect(linkedCameraMode({ linkedCameras: 'each' })).toBe('each')
+    expect(frozenLinkedMode({})).toBe('mosaic')
+    expect(frozenLinkedMode({ linkedCameras: 'each' })).toBe('each')
   })
 
   it('mosaic: the composed picture is the still; the model gets the raw tiles', () => {

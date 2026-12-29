@@ -109,10 +109,10 @@ function isReady<T>(value: Polled<T>): value is T {
 }
 
 /** Poll `fn` every 5 ms for up to `ms` (2 s); resolve on a non-empty array / truthy value. */
-async function until<T>(fn: () => Polled<T>, ms = 2_000): Promise<T> {
+async function until<T>(fn: () => Polled<T> | Promise<Polled<T>>, ms = 2_000): Promise<T> {
   const deadline = Date.now() + ms
   for (;;) {
-    const value = fn()
+    const value = await fn()
     if (isReady(value)) return value
     if (Date.now() > deadline) throw new Error('until: timed out')
     await new Promise((r) => setTimeout(r, 5))
@@ -124,25 +124,25 @@ async function widthOf(base64: string): Promise<number | undefined> {
 }
 
 describe('NcLinkedStillShelf', () => {
-  it('mints every owner id synchronously, before any capture lands', () => {
+  it('mints every owner id synchronously, before any capture lands', async () => {
     const shelf = shelfWith({
       getSnapshot: () => new Promise(() => undefined),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
     expect(set.mosaicOwnerId.startsWith('nc-mosaic:')).toBe(true)
     expect(set.cameraOwnerIds).toHaveLength(2)
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
-    expect(shelf.get(set.cameraOwnerIds[0]!)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.cameraOwnerIds[0]!)).toEqual([])
   })
 
   it('composes ONE mosaic from every landed camera and serves each camera its own still', async () => {
     const shelf = shelfWith({ getSnapshot: async () => jpeg() })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(mosaic.map((f) => f.kind)).toEqual(['keyFrameSmall', 'keyFrame', 'fullFrame'])
     expect(mosaic[0]!.timestamp).toBe(1_000)
     expect(await widthOf(mosaic[0]!.base64)).toBeGreaterThan(64) // composed, not a single tile
-    expect((await until(() => shelf.get(set.cameraOwnerIds[1]!))).length).toBe(3)
+    expect((await until(() => shelf.read(set.cameraOwnerIds[1]!))).length).toBe(3)
   })
 
   it('never dials a camera the directory calls offline, and says so on that camera', async () => {
@@ -157,7 +157,7 @@ describe('NcLinkedStillShelf', () => {
       logger: spyLogger(lines),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(dialled).toEqual([101])
     expect(lines).toContainEqual({
       msg: 'linked camera excluded from the sensor notification',
@@ -176,9 +176,9 @@ describe('NcLinkedStillShelf', () => {
     })
     // Capture ONCE: a captureSet inside the poll would start a new set every 5 ms.
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64) // 101 alone, uncomposed
-    expect(shelf.get(set.cameraOwnerIds[1]!)).toEqual([])
+    expect(await shelf.read(set.cameraOwnerIds[1]!)).toEqual([])
   })
 
   it('a FAILED state read does not exclude — the camera is dialled (D49)', async () => {
@@ -194,7 +194,7 @@ describe('NcLinkedStillShelf', () => {
     })
     // Capture ONCE: a captureSet inside the poll would start a new set every 5 ms.
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(dialled).toEqual([101, 102])
   })
 
@@ -208,10 +208,10 @@ describe('NcLinkedStillShelf', () => {
         ]),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId), 6_000)
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId), 6_000)
     // Only 101 survived: ONE tile ships as the plain still, uncomposed.
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
-    expect(shelf.get(set.cameraOwnerIds[1]!)).toEqual([])
+    expect(await shelf.read(set.cameraOwnerIds[1]!)).toEqual([])
   })
 
   it('a FAILED freshness read keeps every tile (D49)', async () => {
@@ -222,7 +222,7 @@ describe('NcLinkedStillShelf', () => {
       },
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBeGreaterThan(64)
   })
 
@@ -236,7 +236,7 @@ describe('NcLinkedStillShelf', () => {
     await until(() =>
       lines.find((l) => l.msg.startsWith('sensor notification has no linked picture')),
     )
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
     expect(lines).toContainEqual({
       msg: 'sensor notification has no linked picture — it ships text-only',
       deviceId: 3243,
@@ -259,7 +259,7 @@ describe('NcLinkedStillShelf', () => {
     const set = shelf.captureSet(3243, [101, 102, 103, 104, 105], 1_000, {
       wakeSleeping: true,
     })
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(calls.sort(([a], [b]) => a - b)).toEqual([
       [101, true],
       [102, true],
@@ -283,7 +283,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
       wakeSleeping: true,
       ruleIds: ['r1'],
     })
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
     const line = lines.find(
       (l) => l.msg === 'linked battery camera woken for the sensor notification',
@@ -309,7 +309,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
       getFrameCapturedAt: async () => new Map(cache),
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
   })
 
@@ -324,7 +324,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
     await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
   })
 
   it('a woken camera whose frame is still stale gets ONE more forced capture, and the fresh frame lands', async () => {
@@ -341,7 +341,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
     expect(calls).toEqual([true, true])
     expect(lines.some((l) => l.msg.includes('forcing once more'))).toBe(true)
@@ -361,7 +361,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
     await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
     expect(calls).toEqual([true, true])
   })
 
@@ -379,7 +379,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: false })
     await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
     expect(forced).toEqual([])
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
     expect(
       lines.find((l) => l.deviceId === 101 && l.meta?.['outcome'] === 'excluded')?.meta,
     ).toMatchObject({
@@ -401,15 +401,15 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
       logger: metaLogger(lines),
     })
     const first = shelf.captureSet(3243, [101], t, { wakeSleeping: true })
-    await until(() => shelf.get(first.mosaicOwnerId))
+    await until(() => shelf.read(first.mosaicOwnerId))
     t += 30_000
     const second = shelf.captureSet(3243, [101], t, { wakeSleeping: true })
     await until(() => lines.find((l) => l.meta?.['reason'] === 'wake-skipped:recent-wake'))
     expect(forced).toEqual([101])
-    expect(shelf.get(second.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(second.mosaicOwnerId)).toEqual([])
     t += 31_000
     const third = shelf.captureSet(3243, [101], t, { wakeSleeping: true })
-    await until(() => shelf.get(third.mosaicOwnerId))
+    await until(() => shelf.read(third.mosaicOwnerId))
     expect(forced).toEqual([101, 101])
   })
 
@@ -456,7 +456,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
       },
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
-    await until(() => shelf.get(set.mosaicOwnerId), 4_000)
+    await until(() => shelf.read(set.mosaicOwnerId), 4_000)
     expect(forced).toEqual([])
     expect(reads).toBeGreaterThanOrEqual(2)
   }, 8_000)
@@ -485,7 +485,7 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
     )
     expect(shelf.pendingUntil('nc-linked:unknown')).toBeUndefined()
     release?.()
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(shelf.pendingUntil(set.mosaicOwnerId)).toBeUndefined()
   })
 })
@@ -507,7 +507,7 @@ describe('NcLinkedStillShelf — bounded reads and undecodable bytes (fix round 
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId), 4_000)
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId), 4_000)
     expect(dialled).toEqual([101, 102])
     expect(await widthOf(mosaic[0]!.base64)).toBeGreaterThan(64)
     const line = lines.find((l) => l.deviceId === 102 && l.meta?.['outcome'] === 'landed')
@@ -522,7 +522,7 @@ describe('NcLinkedStillShelf — bounded reads and undecodable bytes (fix round 
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId), 1_500)
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId), 1_500)
     expect(await widthOf(mosaic[0]!.base64)).toBeGreaterThan(64)
     expect(lines).toContainEqual(
       expect.objectContaining({
@@ -551,7 +551,7 @@ describe('NcLinkedStillShelf — bounded reads and undecodable bytes (fix round 
         meta: expect.objectContaining({ outcome: 'timeout' }),
       }),
     )
-    const mosaic = shelf.get(set.mosaicOwnerId) ?? []
+    const mosaic = (await shelf.read(set.mosaicOwnerId)) ?? []
     expect(await widthOf(mosaic[0]!.base64)).toBe(64) // 101 alone, as the plain still
   }, 12_000)
 
@@ -567,7 +567,7 @@ describe('NcLinkedStillShelf — bounded reads and undecodable bytes (fix round 
     const set = shelf.captureSet(3243, [101, 616, 102], 1_000, {
       wakeSleeping: false,
     })
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     const excluded = lines.filter(
       (l) => l.msg === 'linked camera excluded from the sensor notification',
     )
@@ -590,9 +590,9 @@ describe('NcLinkedStillShelf — bounded reads and undecodable bytes (fix round 
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64) // 101 alone
-    expect(shelf.get(set.cameraOwnerIds[1]!)).toEqual([])
+    expect(await shelf.read(set.cameraOwnerIds[1]!)).toEqual([])
     expect(lines).toContainEqual(
       expect.objectContaining({
         level: 'warn',
@@ -618,15 +618,15 @@ describe('NcLinkedStillShelf — bounded reads and undecodable bytes (fix round 
     await until(() =>
       lines.find((l) => l.msg.startsWith('sensor notification has no linked picture')),
     )
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
-    expect(shelf.get(set.cameraOwnerIds[0]!)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.cameraOwnerIds[0]!)).toEqual([])
   })
 
   it('a camera owner serves the SAME minted still on every read', async () => {
     const shelf = shelfWith({})
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const first = await until(() => shelf.get(set.cameraOwnerIds[0]!))
-    expect(shelf.get(set.cameraOwnerIds[0]!)).toBe(first)
+    const first = await until(() => shelf.read(set.cameraOwnerIds[0]!))
+    expect(await shelf.read(set.cameraOwnerIds[0]!)).toBe(first)
   })
 })
 
@@ -648,7 +648,7 @@ describe('NcLinkedStillShelf — the state read comes before the capture (fix ro
       },
     })
     const set = shelf.captureSet(3243, [101], 1_000)
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(dialledAfterState).toEqual([true])
   })
 
@@ -660,9 +660,9 @@ describe('NcLinkedStillShelf — the state read comes before the capture (fix ro
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
-    expect(shelf.get(set.cameraOwnerIds[1]!)).toEqual([])
+    expect(await shelf.read(set.cameraOwnerIds[1]!)).toEqual([])
     expect(lines).toContainEqual(
       expect.objectContaining({
         msg: 'linked camera excluded from the sensor notification',
@@ -681,7 +681,7 @@ describe('NcLinkedStillShelf — the state read comes before the capture (fix ro
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000)
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     const line = lines.find((l) => l.deviceId === 101 && l.meta?.['outcome'] === 'landed')
     expect(line?.meta?.['stateUnknown']).toBe('error')
   })
@@ -693,7 +693,7 @@ describe('NcLinkedStillShelf — the state read comes before the capture (fix ro
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000)
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     const line = lines.find((l) => l.deviceId === 101 && l.meta?.['outcome'] === 'landed')
     expect(line?.meta?.['stateUnknown']).toBe('empty')
   })
@@ -715,8 +715,51 @@ describe('NcLinkedStillShelf — the state read comes before the capture (fix ro
         ),
     })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId), 6_000)
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId), 6_000)
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
+  })
+
+  it('composes no mosaic while nobody reads it, and one for every later reader (D1321)', async () => {
+    vi.mocked(renderMosaic).mockClear()
+    const shelf = shelfWith({})
+    const set = shelf.captureSet(3243, [101, 102], 1_000)
+    await until(() => shelf.read(set.cameraOwnerIds[1]!))
+    expect(shelf.isSettled(set.mosaicOwnerId)).toBe(true)
+    expect(renderMosaic).not.toHaveBeenCalled()
+
+    const [first, second] = await Promise.all([
+      shelf.read(set.mosaicOwnerId),
+      shelf.read(set.mosaicOwnerId),
+    ])
+    expect(first).toBe(second)
+    expect(renderMosaic).toHaveBeenCalledTimes(1)
+  })
+
+  it('leads with the camera a rule chose, on the same photographs and its own mosaic (D1321)', async () => {
+    vi.mocked(renderMosaic).mockClear()
+    const captured: number[] = []
+    const shelf = shelfWith({
+      getSnapshot: async (id) => {
+        captured.push(id)
+        return jpeg()
+      },
+    })
+    const set = shelf.captureSet(3243, [101, 102, 103], 1_000)
+    const led = shelf.leadWith(set, 102)
+
+    expect(led.cameraIds).toEqual([102, 101, 103])
+    expect(led.cameraOwnerIds).toEqual([
+      set.cameraOwnerIds[1],
+      set.cameraOwnerIds[0],
+      set.cameraOwnerIds[2],
+    ])
+    expect(shelf.leadWith(set, 102)).toBe(led)
+    expect(shelf.leadWith(set, 101)).toBe(set)
+
+    await until(() => shelf.read(led.mosaicOwnerId))
+    expect(captured).toEqual([101, 102, 103])
+    const tiles = vi.mocked(renderMosaic).mock.calls[0]?.[0].tiles
+    expect(tiles?.map((tile) => tile.deviceId)).toEqual([102, 101, 103])
   })
 
   it('a compose failure over probe-verified tiles ships the FIRST camera, not text-only', async () => {
@@ -724,9 +767,9 @@ describe('NcLinkedStillShelf — the state read comes before the capture (fix ro
     vi.mocked(renderMosaic).mockRejectedValueOnce(new Error('canvas failed'))
     const shelf = shelfWith({ logger: metaLogger(lines) })
     const set = shelf.captureSet(3243, [101, 102], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
-    expect(shelf.get(set.cameraOwnerIds[1]!)?.length).toBe(3)
+    expect((await shelf.read(set.cameraOwnerIds[1]!))?.length).toBe(3)
     expect(lines).toContainEqual(
       expect.objectContaining({
         level: 'warn',
@@ -756,7 +799,7 @@ describe('NcLinkedStillShelf — a failed state read must not destroy the wake (
       wakeSleeping: true,
       ruleIds: ['r1'],
     })
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
     expect(forced).toEqual([true])
   })
@@ -776,7 +819,7 @@ describe('NcLinkedStillShelf — a failed state read must not destroy the wake (
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
     await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
     expect(forced).toEqual([true, false])
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
   })
 
   it('a rule that did not allow the wake never forces, battery or not', async () => {
@@ -803,7 +846,7 @@ describe('NcLinkedStillShelf — a failed state read must not destroy the wake (
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000)
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     const line = lines.find((l) => l.level === 'warn' && l.deviceId === 101)
     expect(line?.msg).toBe('linked camera snapshot state read failed — state unknown')
     expect(String(line?.meta?.['error'])).toContain('no native provider')
@@ -829,7 +872,7 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
     expect(calls).toEqual([true])
     const line = lines.find((l) => l.deviceId === 101 && l.meta?.['outcome'] === 'landed')
@@ -850,7 +893,7 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: false })
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(calls).toEqual([true])
     expect(lines.some((l) => l.msg.startsWith('linked battery camera woken'))).toBe(false)
   })
@@ -879,7 +922,7 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
     })
     const set = shelf.captureSet(3243, [101], 1_000)
     await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
     expect(calls).toEqual([true])
     expect(lines.find((l) => l.deviceId === 101 && l.meta?.['outcome'] === 'stale')).toBeDefined()
   })
@@ -896,7 +939,7 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
       logger: metaLogger(lines),
     })
     const set = shelf.captureSet(3243, [101], 1_000)
-    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(set.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
     expect(calls).toEqual([true, false])
     const warn = lines.find((l) => l.msg.startsWith('linked camera live capture failed'))
@@ -914,7 +957,7 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
     })
     const set = shelf.captureSet(3243, [101], 1_000)
     await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
-    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+    expect(await shelf.read(set.mosaicOwnerId)).toEqual([])
     const line = lines.find((l) => l.deviceId === 101 && l.meta?.['outcome'] === 'stale')
     expect(line?.meta).toMatchObject({ liveFailure: 'empty' })
   })
@@ -929,7 +972,7 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
       },
     })
     const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: false })
-    await until(() => shelf.get(set.mosaicOwnerId))
+    await until(() => shelf.read(set.mosaicOwnerId))
     expect(calls).toEqual([false])
   })
 
@@ -947,11 +990,11 @@ describe('NcLinkedStillShelf — a notification always takes a LIVE picture (sup
       },
     })
     const first = shelf.captureSet(3243, [101], t, { wakeSleeping: true })
-    await until(() => shelf.get(first.mosaicOwnerId))
+    await until(() => shelf.read(first.mosaicOwnerId))
     t += 30_000
     asleep = false
     const second = shelf.captureSet(3243, [101], t, { wakeSleeping: true })
-    const mosaic = await until(() => shelf.get(second.mosaicOwnerId))
+    const mosaic = await until(() => shelf.read(second.mosaicOwnerId))
     expect(await widthOf(mosaic[0]!.base64)).toBe(64)
     expect(forced).toEqual([101, 101])
   })

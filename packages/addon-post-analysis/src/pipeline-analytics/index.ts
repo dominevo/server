@@ -754,6 +754,12 @@ import {
   resolveDetectionSensitivitySettings,
 } from './detection-sensitivity-settings.js'
 import {
+  CAMERA_PICTURES_DEFAULTS,
+  type CameraPicturesSettings,
+  cameraPicturesFromStore,
+} from '../notification-center/camera-pictures-settings.js'
+import { buildCameraPicturesClusterSchema } from './camera-pictures-schema.js'
+import {
   DEVICE_ALERT_DEFAULTS,
   type DeviceAlertSettings,
   DeviceAlertSettingsSchema,
@@ -2439,6 +2445,8 @@ export default class PipelineAnalyticsAddon
    * defaults (see {@link refreshDeviceAlertSettings}).
    */
   private deviceAlertSettingsMirror: DeviceAlertSettings = DEVICE_ALERT_DEFAULTS
+  /** How the notification centre shows several cameras (D1321); refreshed beside the one above. */
+  private cameraPicturesMirror: CameraPicturesSettings = CAMERA_PICTURES_DEFAULTS
   private readonly rawGlobalStoreMirror = new RawGlobalStoreMirror({
     read: () => this.resolveGlobalStore(),
     onRefreshFailed: (err) => {
@@ -4651,6 +4659,7 @@ export default class PipelineAnalyticsAddon
       trackAliasStore: () => this.trackAliasStore,
       cutNotificationRecordedClip: (req) => this.cutNotificationRecordedClip(req),
       deviceAlertSettingsMirror: () => this.deviceAlertSettingsMirror,
+      cameraPicturesMirror: () => this.cameraPicturesMirror,
       linkedCamerasCache: () => this.linkedCamerasCache,
       detectionCoverage: () => this.detectionCoverage,
       deviceZones: () => this.deviceZones,
@@ -6807,13 +6816,14 @@ export default class PipelineAnalyticsAddon
   }
 
   /**
-   * Re-read the three cluster alert settings into the mirror the Notification
-   * Center reads. Never throws — a failing store must not take a config-change
+   * Re-read the cluster settings the Notification Center reads from memory: the three
+   * alert settings, and how several cameras are shown. Never throws — a failing store must not take a config-change
    * hook with it.
    */
   private async refreshDeviceAlertSettings(): Promise<void> {
     try {
       const raw = await this.rawGlobalStoreMirror.resolve()
+      this.cameraPicturesMirror = cameraPicturesFromStore(raw)
       this.deviceAlertSettingsMirror = DeviceAlertSettingsSchema.parse(raw)
     } catch (err) {
       this.ctx.logger.debug('device alert settings refresh failed — keeping the previous values', {
@@ -16764,7 +16774,7 @@ export default class PipelineAnalyticsAddon
   // default — same pattern pipeline-orchestrator uses.
 
   protected override scopedSettingsCapabilities(): readonly string[] {
-    return ['pipeline-analytics', 'face-gallery']
+    return ['pipeline-analytics', 'face-gallery', 'notification-rules']
   }
 
   /**
@@ -16777,6 +16787,7 @@ export default class PipelineAnalyticsAddon
   protected override async clusterSettingsSchema(cap: string): Promise<ConfigUISchema | null> {
     if (cap === 'face-gallery') return this.schema(buildFaceClusterSchema())
     if (cap === 'pipeline-analytics') return this.schema(buildAnalyticsClusterSchema())
+    if (cap === 'notification-rules') return this.schema(buildCameraPicturesClusterSchema())
     return null
   }
 

@@ -27,7 +27,7 @@ import {
   ruleKindOf,
   ruleKindSpec,
 } from '@dominevo/types'
-import { linkedCameraMode } from './linked-camera-media.js'
+import { patchedMedia } from './primary-camera.js'
 import { mergedConditions } from './service-value-merge.js'
 
 /** What the media policy says an absent `clipSpeed` plays at. */
@@ -83,6 +83,7 @@ function mediaOf(media: NcMediaPolicy, rule: NcRule): Said {
     profile: _profile,
     linkedCameras: _linkedCameras,
     wakeSleepingCamera: _wakeSleepingCamera,
+    primaryCameras: _primaryCameras,
     ...unresolved
   } = media
   const kind = ruleKindOf(rule)
@@ -113,7 +114,9 @@ function mediaOf(media: NcMediaPolicy, rule: NcRule): Said {
       : {}),
     ...(kind === 'sensor' && image !== 'none'
       ? {
-          linkedCameras: linkedCameraMode(media),
+          // Absent follows the cluster default: a choice of its own, equal to neither mode.
+          linkedCameras: media.linkedCameras ?? 'cluster default',
+          primaryCameras: (media.primaryCameras ?? []).toSorted((a, b) => a.deviceId - b.deviceId),
           wakeSleepingCamera: media.wakeSleepingCamera !== false,
         }
       : {}),
@@ -205,6 +208,7 @@ export function doesTheSame(
   const merged = NcRuleSchema.safeParse({
     ...Object.fromEntries(Object.entries(existing).filter(([key]) => !cleared.has(key))),
     ...Object.fromEntries(asked),
+    ...(patch.media === undefined ? {} : { media: patchedMedia(patch.media, existing.media) }),
     conditions:
       patch.conditions === undefined
         ? existing.conditions

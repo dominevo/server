@@ -11,6 +11,9 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/grouped/grouped-mosaic.ts
 ---
 
+> Amended by [D1321](adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md):
+> a recipient that takes several pictures gets one per camera instead of the tiled one.
+
 ## Context
 
 [D692](adr-0692-a-grouped-immediate-rule-waits-for-its-subjects-and-sends-once.md) gave a

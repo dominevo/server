@@ -36,6 +36,7 @@ import type {
 } from './alarm/alarm-panel-device.js'
 import type { NcAlarmMatchPhase } from './alarm/alarm-push-policy.js'
 import type { NcDeviceAlertSettings } from './alerts/device-alerts.js'
+import type { CameraPicturesSettings } from './camera-pictures-settings.js'
 import type { NcUserGrant } from './build-entries.js'
 import type { NcConfirmVisionRequest, NcConfirmVisionResult } from './confirm-gate.js'
 import type { ListDeviceIdsByCaps } from './device-compat-guard.js'
@@ -403,6 +404,11 @@ export interface NotificationCenterDeps {
    * has never opened the page runs on.
    */
   readonly readDeviceAlertSettings?: () => NcDeviceAlertSettings
+  /**
+   * How a device linked to several cameras is shown when its rule stored no choice, and how many
+   * cameras may be seen live (D1321). A function for the same reason. Absent = the defaults.
+   */
+  readonly readCameraPictures?: () => CameraPicturesSettings
   /**
    * The CURRENT ZoneAnalytics occupancy snapshot of each given camera — the
    * rule tester's occupancy probe ("as of now, would this rule fire?").

@@ -20,6 +20,13 @@ export const RuleFireOriginSchema = z.object({
   confidence: z.number().optional(),
   sensorChange: z.object({ name: z.string(), kind: z.string(), state: z.string() }).optional(),
   extraStills: z.array(z.object({ ownerId: z.string(), cameraId: z.number().int() })).optional(),
+  /** The photographs of a linked set, one per camera, primary first, beside their mosaic (D1321). */
+  linkedMedia: z
+    .object({
+      mosaicOwnerId: z.string(),
+      cameras: z.array(z.object({ ownerId: z.string(), cameraId: z.number().int() })),
+    })
+    .optional(),
 })
 export type RuleFireOrigin = z.infer<typeof RuleFireOriginSchema>
 

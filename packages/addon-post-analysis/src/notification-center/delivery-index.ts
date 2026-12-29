@@ -85,6 +85,11 @@ export interface DeliveryRegistration {
   readonly ownerUserId: string
   /** The camera the delivery is about; absent for a system notification. */
   readonly cameraDeviceId?: number
+  /**
+   * The cameras each owner was offered a live view of, by owner, first one first (D1321): members
+   * of a group may see different cameras. Absent = the one camera of the delivery.
+   */
+  readonly liveCameras?: Readonly<Record<string, readonly number[]>>
   readonly media: readonly DeliveryMediaItem[]
   /**
    * The codes of the rule buttons the push carries (the grant ids the hub minted for them): a
@@ -183,6 +188,15 @@ function liveFieldsOf(
     ...(record.liveTransport !== undefined ? { liveTransport: record.liveTransport } : {}),
     ...(record.liveProfile !== undefined ? { liveProfile: record.liveProfile } : {}),
   }
+}
+
+/** Every owner's cameras; the latest registration of an owner that names them wins. */
+function liveCamerasFieldOf(
+  earlier: DeliveryRegistration,
+  record: DeliveryRegistration,
+): Pick<DeliveryRecord, 'liveCameras'> {
+  if (earlier.liveCameras === undefined && record.liveCameras === undefined) return {}
+  return { liveCameras: { ...earlier.liveCameras, ...record.liveCameras } }
 }
 
 function reviewFieldOf(record: DeliveryRegistration): Pick<DeliveryRecord, 'reviewSetId'> {
@@ -361,6 +375,7 @@ export class NcDeliveryIndex {
               // The controls reference registers the same delivery with no live fields: it must
               // not erase the transport the live reference froze.
               ...liveFieldsOf(record.liveTransport === undefined ? earlier.record : record),
+              ...liveCamerasFieldOf(earlier.record, record),
               ...reviewFieldOf(record.reviewSetId === undefined ? earlier.record : record),
               ...contentFieldOf(record.contentId === undefined ? earlier.record : record),
               ...asksFieldOf(earlier.record, record),

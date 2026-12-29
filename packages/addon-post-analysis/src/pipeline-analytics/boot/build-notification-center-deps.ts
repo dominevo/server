@@ -21,6 +21,7 @@ import type {
   NcRecordedClipResult,
 } from '../../notification-center/recorded-clip.js'
 import type { NcSummaryPorts } from '../../notification-center/summary/summary-producer.js'
+import type { CameraPicturesSettings } from '../../notification-center/camera-pictures-settings.js'
 import type { DeviceAlertSettings } from '../device-alert-settings.js'
 import { DeviceZoneResolver } from '../device-zone-resolver.js'
 import { FaceRecognizer } from '../face-recognizer.js'
@@ -48,6 +49,7 @@ export interface BuildNotificationCenterDeps {
     req: NcRecordedClipRequest,
   ) => Promise<NcRecordedClipResult>
   readonly deviceAlertSettingsMirror: () => DeviceAlertSettings
+  readonly cameraPicturesMirror: () => CameraPicturesSettings
   readonly linkedCamerasCache: () => LinkedCamerasCache | null
   readonly detectionCoverage: () => DetectionCoverageCache | null
   readonly deviceZones: () => DeviceZoneResolver
@@ -121,6 +123,10 @@ export class BuildNotificationCenterBase {
 
   protected get deviceAlertSettingsMirror(): DeviceAlertSettings {
     return this.deps.deviceAlertSettingsMirror()
+  }
+
+  protected get cameraPicturesMirror(): CameraPicturesSettings {
+    return this.deps.cameraPicturesMirror()
   }
 
   protected get detectionCoverage(): DetectionCoverageCache | null {

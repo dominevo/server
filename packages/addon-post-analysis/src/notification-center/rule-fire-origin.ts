@@ -7,7 +7,20 @@
  */
 
 import type { RuleFireOrigin } from '@dominevo/types'
+import type { NcLinkedMedia } from './linked-camera-media.js'
 import type { NcRuleFireRef } from './rule-engine.js'
+
+interface LinkedMediaCopy {
+  mosaicOwnerId: string
+  cameras: { ownerId: string; cameraId: number }[]
+}
+
+function linkedMediaCopy(media: NcLinkedMedia): LinkedMediaCopy {
+  return {
+    mosaicOwnerId: media.mosaicOwnerId,
+    cameras: media.cameras.map(({ ownerId, cameraId }) => ({ ownerId, cameraId })),
+  }
+}
 
 /** The claim fields of a fire ref. Absent optionals stay absent. */
 export function ruleFireOriginOf(ref: NcRuleFireRef): RuleFireOrigin {
@@ -33,6 +46,7 @@ export function ruleFireOriginOf(ref: NcRuleFireRef): RuleFireOrigin {
           },
         }
       : {}),
+    ...(ref.linkedMedia !== undefined ? { linkedMedia: linkedMediaCopy(ref.linkedMedia) } : {}),
     ...(ref.extraStills !== undefined
       ? {
           extraStills: ref.extraStills.map((still) => ({
@@ -68,6 +82,7 @@ export function fireRefOf(fire: RuleFireOrigin): NcRuleFireRef {
           },
         }
       : {}),
+    ...(fire.linkedMedia !== undefined ? { linkedMedia: linkedMediaCopy(fire.linkedMedia) } : {}),
     ...(fire.extraStills !== undefined
       ? {
           extraStills: fire.extraStills.map((still) => ({

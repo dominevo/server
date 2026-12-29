@@ -13,6 +13,7 @@ import { makeNcRecords } from './support/nc-test-deps.js'
 import type { NcRuleInput, SensorEvent } from '@dominevo/types'
 import { NcRuleInputSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import {
   type FakeSettingsStore,
   type LogRecorder,
@@ -262,6 +263,101 @@ describe('one sensor-level evaluation carries the linked stills', () => {
     )
     expect(payload).toHaveProperty('subject.analysisTiles', tilesOf(stills))
     expect(payload).toHaveProperty('subject.linkedCameraIds', [...LINKED])
+  })
+
+  describe('the primary camera a rule chose (D1321)', () => {
+    const choose = (cameraId: number, extra: Record<string, unknown> = {}): NcRuleInput =>
+      sensorRule({ media: { primaryCameras: [{ deviceId: SENSOR, cameraId }], ...extra } })
+    const press = (stills: NcLinkedStills | undefined, at: number = NOW): void => {
+      h.center.onSensorEvent({
+        event: { ...sensorEvent(), timestamp: at },
+        linkedCameraIds: LINKED,
+        rowCameraIds: [],
+        ...(stills !== undefined ? { linkedStills: stills } : {}),
+      })
+    }
+
+    it('leads the pictures, the live view, the controls and the tap, in ONE capture', async () => {
+      h = await boot(choose(620, { linkedCameras: 'each' }))
+      const stills = h.center.beginLinkedStills(linkedRequest(LINKED, NOW, []))
+      press(stills)
+      await vi.waitFor(async () => expect(await outboxPayloads(h)).toHaveLength(1))
+      const [row] = [...ncTable(h.world, 'outbox').values()]
+      const [payload] = await outboxPayloads(h)
+      // `deviceId` is what the live view, the controls and the tap read.
+      expect(row?.['deviceId']).toBe(620)
+      expect(payload).toHaveProperty('subject.deviceId', 620)
+      expect(payload).toHaveProperty('subject.linkedCameraIds', [620, 101, 102])
+      expect(payload).toHaveProperty('subject.trackId', stills?.cameraOwnerIds[2])
+      expect(payload).toHaveProperty(
+        'subject.linkedMedia.cameras',
+        [2, 0, 1].map((i) => ({
+          ownerId: stills?.cameraOwnerIds[i],
+          cameraId: stills?.cameraIds[i],
+        })),
+      )
+      await vi.waitFor(() => expect([...h.snapshotCalls].sort()).toEqual([...LINKED]))
+    })
+
+    it('leaves another rule on the same event with its own order', async () => {
+      h = await boot(choose(620))
+      await h.center.buildProvider().createRule({
+        rule: sensorRule({ name: 'no choice' }),
+        caller: CALLER,
+      })
+      press(h.center.beginLinkedStills(linkedRequest(LINKED, NOW, [])))
+      await vi.waitFor(async () => expect(await outboxPayloads(h)).toHaveLength(2))
+      const orders = (await outboxPayloads(h)).map((p) =>
+        z.object({ subject: z.object({ linkedCameraIds: z.array(z.number()) }) }).parse(p),
+      )
+      expect(orders.map((o) => o.subject.linkedCameraIds[0]).sort()).toEqual([101, 620])
+    })
+
+    it('that is no longer linked is ignored, and said once on the device', async () => {
+      h = await boot(sensorRule({
+        media: { primaryCameras: [{ deviceId: SENSOR, cameraId: 777 }] },
+        throttle: { cooldownSec: 0, scope: 'rule-device' },
+      }))
+      press(h.center.beginLinkedStills(linkedRequest(LINKED, NOW, [])))
+      await vi.waitFor(async () => expect(await outboxPayloads(h)).toHaveLength(1))
+      press(undefined, NOW + 1)
+      await vi.waitFor(async () => expect(await outboxPayloads(h)).toHaveLength(2))
+      const [payload] = await outboxPayloads(h)
+      expect(payload).toHaveProperty('subject.linkedCameraIds', [...LINKED])
+      const said = h.log.entries.filter((l) => l.message.includes('primary camera'))
+      expect(said).toHaveLength(1)
+      expect(said[0]?.extras?.tags).toEqual({ deviceId: SENSOR })
+      expect(said[0]?.extras?.meta).toMatchObject({ cameraId: 777, reason: 'not-linked' })
+    })
+
+    it('that is muted is ignored too, and the line says muted', async () => {
+      h = await boot(choose(620))
+      await h.center.buildProvider().setDeviceMuted({ deviceId: 620, muted: true })
+      press(h.center.beginLinkedStills(linkedRequest(LINKED, NOW, [])))
+      await vi.waitFor(async () => expect(await outboxPayloads(h)).toHaveLength(1))
+      const said = h.log.entries.filter((l) => l.message.includes('primary camera'))
+      expect(said[0]?.extras?.meta).toMatchObject({ cameraId: 620, reason: 'muted' })
+    })
+
+    it('holds when one camera took a timeline row and the other did not: both are shown', async () => {
+      h = await boot(choose(102, { linkedCameras: 'each' }))
+      const stills = h.center.beginLinkedStills(linkedRequest([101, 102], NOW, [101]))
+      h.center.onSensorEvent({
+        // The marker track of the camera that took the row: its frame is not the chosen camera's.
+        event: sensorEvent(),
+        markerTrackId: 'pa-synth-marker-101',
+        linkedCameraIds: [101, 102],
+        rowCameraIds: [101],
+        ...(stills !== undefined ? { linkedStills: stills } : {}),
+      })
+      await vi.waitFor(async () => expect(await outboxPayloads(h)).toHaveLength(1))
+      const [payload] = await outboxPayloads(h)
+      expect(payload).toHaveProperty('subject.deviceId', 102)
+      expect(payload).toHaveProperty('subject.trackId', stills?.cameraOwnerIds[1])
+      expect(payload).toHaveProperty('subject.extraStills', [
+        { ownerId: stills?.cameraOwnerIds[0], cameraId: 101 },
+      ])
+    })
   })
 
   describe('two linked cameras, neither opted into tracked events (D630 §6 scope)', () => {

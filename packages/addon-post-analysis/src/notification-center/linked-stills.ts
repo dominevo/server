@@ -7,8 +7,9 @@
  * trigger and is never awaited (owner ids minted synchronously), and nothing is
  * silent (one line per camera with its outcome, one per event on the sensor).
  * A separate module because the unit is a SET: exclusion, freshness and the
- * one composition are decisions about the set, and none of them belongs in a
- * shelf that photographs one camera for an absence.
+ * mosaic are decisions about the set, and none of them belongs in a
+ * shelf that photographs one camera for an absence. The mosaic is composed on
+ * its first READ (`linked-mosaic.ts`), never for nobody (D1321).
  *
  * Every linked camera is photographed LIVE (one forced capture, bounded), never
  * from the wrapper's cache; a SLEEPING battery camera is woken by that forced
@@ -30,8 +31,8 @@ import {
   SYNTHETIC_SNAPSHOT_MAX_HEIGHT,
   SYNTHETIC_SNAPSHOT_MAX_WIDTH,
 } from '../shared/frame/downscale-full-frame.js'
+import { composeLinkedMosaic, type NcLinkedTile, tilesFrom } from './linked-mosaic.js'
 import { NC_STILL_SHELF_TTL_MS, stillShelfMedia } from './still-shelf.js'
-import { renderMosaic } from './summary/mosaic-renderer.js'
 
 const NC_LINKED_MOSAIC_PREFIX = 'nc-mosaic:'
 const NC_LINKED_CAMERA_PREFIX = 'nc-linked:'
@@ -174,15 +175,19 @@ interface HeldSet {
   readonly stills: NcLinkedStills
   readonly expiresAt: number
   readonly atMs: number
-  /** cameraId → its still, minted ONCE when the set is composed. */
-  readonly tiles: ReadonlyMap<number, readonly MediaFileBytes[]>
-  /** The composed (or single-tile) picture; empty until composed, forever if none. */
-  readonly mosaic: readonly MediaFileBytes[]
+  /** The photographs that landed, in camera order; absent while the captures run. */
+  readonly tiles?: readonly NcLinkedTile[]
+  /** The composed picture per leading camera, composed when first read (`linked-mosaic.ts`). */
+  readonly mosaics: Map<number | 'first', Promise<readonly MediaFileBytes[]>>
+  /** The same set with another camera first, per that camera: rules that agree share one mosaic. */
+  readonly reordered: Map<number, NcLinkedStills>
 }
 
 interface OwnerRef {
   readonly setId: string
   readonly camera: number | 'mosaic'
+  /** A mosaic that leads with this camera instead of the set's first. */
+  readonly lead?: number
 }
 
 interface TileResult {
@@ -221,14 +226,6 @@ interface CaptureResult {
   readonly outcome: 'landed' | 'timeout' | 'empty' | 'error' | 'wake-timeout' | 'wake-refused'
   readonly jpeg?: Buffer
   readonly reason?: string
-}
-
-/** The set's pictures after composition: the mosaic, and the tiles each camera serves. */
-interface ComposedSet {
-  readonly mosaic: readonly MediaFileBytes[]
-  readonly servable: readonly LandedTile[]
-  /** Tiles the picture actually shows. */
-  readonly drawn: number
 }
 
 interface LandedTile extends TileResult {
@@ -278,8 +275,8 @@ export class NcLinkedStillShelf {
       stills,
       expiresAt: now + NC_STILL_SHELF_TTL_MS,
       atMs,
-      tiles: new Map(),
-      mosaic: [],
+      mosaics: new Map(),
+      reordered: new Map(),
     })
     this.owners.set(stills.mosaicOwnerId, { setId, camera: 'mosaic' })
     stills.cameraOwnerIds.forEach((ownerId, i) => {
@@ -305,14 +302,58 @@ export class NcLinkedStillShelf {
     return ref === undefined ? undefined : this.pendingWakes.get(ref.setId)
   }
 
-  /** `undefined` = not an owner this shelf minted (or pruned); `[]` = nothing (yet). */
-  get(ownerId: string): readonly MediaFileBytes[] | undefined {
+  /**
+   * `undefined` = not an owner this shelf minted (or pruned); `[]` = nothing (yet). The first read
+   * of a mosaic owner after the captures ended is what composes it; later reads share that picture.
+   */
+  async read(ownerId: string): Promise<readonly MediaFileBytes[] | undefined> {
     const ref = this.owners.get(ownerId)
     if (ref === undefined) return undefined
     const held = this.sets.get(ref.setId)
-    if (held === undefined) return []
-    if (ref.camera === 'mosaic') return held.mosaic
-    return held.tiles.get(ref.camera) ?? []
+    const tiles = held?.tiles
+    if (held === undefined || tiles === undefined) return []
+    if (ref.camera !== 'mosaic') return tiles.find((t) => t.cameraId === ref.camera)?.media ?? []
+    const key = ref.lead ?? 'first'
+    const composed =
+      held.mosaics.get(key) ??
+      composeLinkedMosaic({
+        sensorId: held.stills.sensorId,
+        tiles: tilesFrom(tiles, ref.lead),
+        atMs: held.atMs,
+        logger: this.deps.logger,
+      })
+    held.mosaics.set(key, composed)
+    return composed
+  }
+
+  /** Whether the captures behind this owner have ended: what is missing now stays missing. */
+  isSettled(ownerId: string): boolean {
+    const ref = this.owners.get(ownerId)
+    return ref !== undefined && this.sets.get(ref.setId)?.tiles !== undefined
+  }
+
+  /**
+   * The same photographs with `cameraId` first (a rule's primary camera, D1321): its own mosaic
+   * owner, so a rule that chose nothing keeps the order it had. Nothing is captured again.
+   */
+  leadWith(stills: NcLinkedStills, cameraId: number): NcLinkedStills {
+    const at = stills.cameraIds.indexOf(cameraId)
+    const ownerId = stills.cameraOwnerIds[at]
+    if (at <= 0 || ownerId === undefined) return stills
+    const setId = this.owners.get(stills.mosaicOwnerId)?.setId
+    const held = setId === undefined ? undefined : this.sets.get(setId)
+    const known = held?.reordered.get(cameraId)
+    if (known !== undefined) return known
+    const next: NcLinkedStills = {
+      sensorId: stills.sensorId,
+      cameraIds: [cameraId, ...stills.cameraIds.filter((id) => id !== cameraId)],
+      cameraOwnerIds: [ownerId, ...stills.cameraOwnerIds.filter((id) => id !== ownerId)],
+      mosaicOwnerId: `${NC_LINKED_MOSAIC_PREFIX}${randomUUID()}`,
+    }
+    if (setId === undefined || held === undefined) return next
+    this.owners.set(next.mosaicOwnerId, { setId, camera: 'mosaic', lead: cameraId })
+    held.reordered.set(cameraId, next)
+    return next
   }
 
   prune(now: number): void {
@@ -359,19 +400,16 @@ export class NcLinkedStillShelf {
     }
     for (const r of judged) this.logTile(stills.sensorId, r)
     const landed = judged.filter(isLandedTile)
-    const composed = await this.compose(stills.sensorId, landed, atMs)
-    const undrawable = landed.length - composed.drawn
     const woken = judged.filter((r) => r.woken === true).map((r) => r.cameraId)
     this.deps.logger.info(
-      composed.mosaic.length === 0
+      landed.length === 0
         ? 'sensor notification has no linked picture — it ships text-only'
         : 'sensor notification pictures ready',
       {
         tags: { deviceId: stills.sensorId },
         meta: {
           cameras: stills.cameraIds.length,
-          landed: composed.drawn,
-          ...(undrawable > 0 ? { undrawable } : {}),
+          landed: landed.length,
           ...(woken.length > 0 ? { woken, waitedMs: this.deps.now() - startedAt } : {}),
           dropped: Object.fromEntries(
             judged
@@ -387,8 +425,7 @@ export class NcLinkedStillShelf {
     if (held === undefined) return
     this.sets.set(setId, {
       ...held,
-      tiles: new Map(composed.servable.map((r) => [r.cameraId, stillShelfMedia(r.jpeg, atMs)])),
-      mosaic: composed.mosaic,
+      tiles: landed.map((r) => ({ cameraId: r.cameraId, media: stillShelfMedia(r.jpeg, atMs) })),
     })
   }
 
@@ -733,58 +770,6 @@ export class NcLinkedStillShelf {
         tookMs: r.tookMs,
       }
     })
-  }
-
-  private async compose(
-    sensorId: number,
-    landed: readonly LandedTile[],
-    atMs: number,
-  ): Promise<ComposedSet> {
-    const first = landed[0]
-    if (first === undefined) return { mosaic: [], servable: [], drawn: 0 }
-    // One tile ships as the plain still — a mosaic of one is a picture with a border.
-    if (landed.length === 1) {
-      return {
-        mosaic: stillShelfMedia(first.jpeg, atMs),
-        servable: landed,
-        drawn: 1,
-      }
-    }
-    try {
-      const { jpeg, droppedTiles } = await renderMosaic(
-        {
-          purpose: 'sensor',
-          tiles: landed.map((r) => ({
-            jpeg: r.jpeg,
-            deviceId: r.cameraId,
-            sourceId: String(r.cameraId),
-          })),
-        },
-        this.deps.logger,
-      )
-      return {
-        mosaic: stillShelfMedia(jpeg, atMs),
-        servable: landed,
-        drawn: landed.length - droppedTiles,
-      }
-    } catch (err: unknown) {
-      // Every tile here already passed the decode probe (`decodableStill`), so a
-      // failure is the COMPOSITION's, not the bytes': ship the primary camera's
-      // own still rather than nothing, and let each camera keep its own.
-      this.deps.logger.warn('sensor mosaic could not be composed — shipping the first camera', {
-        tags: { deviceId: sensorId },
-        meta: {
-          error: String(err),
-          offered: landed.length,
-          shipped: first.cameraId,
-        },
-      })
-      return {
-        mosaic: stillShelfMedia(first.jpeg, atMs),
-        servable: landed,
-        drawn: 1,
-      }
-    }
   }
 
   private logTile(sensorId: number, r: TileResult): void {

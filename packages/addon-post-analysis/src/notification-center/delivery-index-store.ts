@@ -40,6 +40,8 @@ export const PersistedDeliverySchema = z.object({
     ref: z.string().refine(isDeliveryRef),
     ownerUserId: z.string().min(1),
     cameraDeviceId: z.number().int().optional(),
+    /** Absent on a row stored before D1321: its one live view is `cameraDeviceId`. */
+    liveCameras: z.record(z.string(), z.array(z.number().int()).min(1)).optional(),
     media: z.array(
       z.object({
         kind: z.enum(['still', 'gif', 'clip', 'audio']),
