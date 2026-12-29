@@ -90,6 +90,7 @@ export const CLUSTER_SETTINGS_CLAIMS: readonly ClusterSettingsClaim[] = [
   { cap: 'device-history', addonId: 'device-history', surface: 'history' },
   // ── Notifications → Settings ───────────────────────────────────────
   { cap: 'alerts', addonId: 'alert-center', surface: 'notifications' },
+  { cap: 'notification-rules', addonId: 'pipeline-analytics', surface: 'notifications' },
   // ── Nodes → Metrics collection ─────────────────────────────────────
   { cap: 'metrics-provider', addonId: 'metrics-native', surface: 'nodes' },
   // ── Connection pages (InstancesTable) ──────────────────────────────
@@ -101,7 +102,6 @@ export const CLUSTER_SETTINGS_CLAIMS: readonly ClusterSettingsClaim[] = [
   { cap: 'custom-model-registry', addonId: 'model-studio', surface: 'addon-card' },
   { cap: 'osd-manager', addonId: 'osd-manager', surface: 'addon-card' },
   { cap: 'pipeline-analytics', addonId: 'pipeline-analytics', surface: 'addon-card' },
-  { cap: 'notification-rules', addonId: 'pipeline-analytics', surface: 'addon-card' },
   {
     cap: 'pipeline-analytics',
     addonId: 'pipeline-analytics',

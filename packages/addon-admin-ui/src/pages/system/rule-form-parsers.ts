@@ -19,6 +19,8 @@ import type {
   NcThrottleGranularity,
 } from '@dominevo/types'
 import {
+  type NcLinkedCameraMode,
+  NcLinkedCameraModeSchema,
   isSystemDelivery,
   isSystemRuleKind,
   ruleGroupingApplies,
@@ -607,37 +609,41 @@ export function parseMediaImage(value: string): NcMediaImage | undefined {
   return NC_IMAGE_OPTIONS.find((o) => o.value === value)?.value
 }
 
-/**
- * What a SENSOR rule attaches when the sensor is linked to several cameras
- * (ADR 0632). Empty = absent = the hub's default, a mosaic.
- */
-export const NC_LINKED_CAMERA_OPTIONS: readonly {
-  readonly value: '' | NonNullable<NcMediaPolicy['linkedCameras']>
+export interface LinkedCameraOption {
+  readonly value: '' | NcLinkedCameraMode
   readonly label: string
-}[] = [
-  {
-    value: '',
-    get label() {
-      return i18n.t('helpers.ruleFormParsers.linkedDefault')
-    },
-  },
-  {
-    value: 'mosaic',
-    get label() {
-      return i18n.t('helpers.ruleFormParsers.linkedMosaic')
-    },
-  },
-  {
-    value: 'each',
-    get label() {
-      return i18n.t('helpers.ruleFormParsers.linkedEach')
-    },
-  },
-]
+}
 
-export function parseLinkedCameras(value: string): NcMediaPolicy['linkedCameras'] | undefined {
-  const found = NC_LINKED_CAMERA_OPTIONS.find((o) => o.value === value)?.value
-  return found === '' ? undefined : found
+/** What the empty choice says: the hub's setting by name, or without one while it is not known. */
+const LINKED_AS_HUB_KEY: Readonly<Record<NcLinkedCameraMode, string>> = {
+  each: 'helpers.ruleFormParsers.linkedDefaultEach',
+  mosaic: 'helpers.ruleFormParsers.linkedDefaultMosaic',
+}
+
+/**
+ * What a SENSOR rule attaches when its device is linked to several cameras (D1321). Empty =
+ * absent = the hub's setting, `hubDefault`; `undefined` = that setting is not known here.
+ */
+export function linkedCameraOptions(
+  hubDefault: NcLinkedCameraMode | undefined,
+): readonly LinkedCameraOption[] {
+  return [
+    {
+      value: '',
+      label: i18n.t(
+        hubDefault === undefined
+          ? 'helpers.ruleFormParsers.linkedDefault'
+          : LINKED_AS_HUB_KEY[hubDefault],
+      ),
+    },
+    { value: 'each', label: i18n.t('helpers.ruleFormParsers.linkedEach') },
+    { value: 'mosaic', label: i18n.t('helpers.ruleFormParsers.linkedMosaic') },
+  ]
+}
+
+export function parseLinkedCameras(value: string): NcLinkedCameraMode | undefined {
+  const known = NcLinkedCameraModeSchema.safeParse(value)
+  return known.success ? known.data : undefined
 }
 
 /**

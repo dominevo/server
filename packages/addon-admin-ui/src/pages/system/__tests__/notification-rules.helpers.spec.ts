@@ -41,7 +41,7 @@ import {
   NC_COOLDOWN_MAX_SEC,
   NC_DEFAULT_COOLDOWN_SEC,
   NC_DELIVERY_OPTIONS,
-  NC_LINKED_CAMERA_OPTIONS,
+  linkedCameraOptions,
   NC_IMAGE_OPTIONS,
   NC_RULE_SECTIONS,
   NC_RULE_TABS,
@@ -1253,8 +1253,14 @@ describe('media.linkedCameras in the admin editor (ADR 0632)', () => {
     expect(buildRuleInput(form, undefined, []).media).not.toHaveProperty('linkedCameras')
   })
 
-  it('options: the empty value is the default, and parse maps it to absent', () => {
-    expect(NC_LINKED_CAMERA_OPTIONS.map((o) => o.value)).toEqual(['', 'mosaic', 'each'])
+  it('options: the empty value names what the hub does, and parse maps it to absent', () => {
+    expect(linkedCameraOptions('each').map((o) => [o.value, o.label])).toEqual([
+      ['', 'As the hub (one picture per camera)'],
+      ['each', 'One picture per camera'],
+      ['mosaic', 'Mosaic'],
+    ])
+    expect(linkedCameraOptions('mosaic')[0]?.label).toBe('As the hub (mosaic)')
+    expect(linkedCameraOptions(undefined)[0]?.label).toBe('As the hub')
     expect(parseLinkedCameras('')).toBeUndefined()
     expect(parseLinkedCameras('each')).toBe('each')
     expect(parseLinkedCameras('bogus')).toBeUndefined()

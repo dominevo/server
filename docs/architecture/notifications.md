@@ -452,6 +452,16 @@ deleted or replaced device is dropped from it or moved in it.
 
 **Cluster settings** (section `camera-pictures` of the notification centre's addon settings):
 `linkedCamerasDefault` (`each` | `mosaic`, absent is `each`) and `liveCamerasMax` (1 | 2, absent is 2).
+They are drawn on Notifications → Settings (`NotificationSettings.tsx`), and the rule editor names the
+first one in its empty choice.
+
+**The admin rule editor asks for the primary camera** (`PrimaryCameraField.tsx`, `primary-camera-model.ts`)
+on every sensor rule, also with no picture, because the live view, the controls and who is notified follow
+it. One row for each device the rule hears that several cameras link, in the hub's own order; no such
+device, no row. The links come from one `getLinkedDevicesBatch`, the heard devices from
+`listDeviceIdsByCaps` over the kinds the rule chose. While a read is pending or failed the editor says so
+and shows only the stored choices. A save sends the list only when there is one, `[]` after the last
+choice was removed, and always the entries of the devices it did not draw.
 
 Zero surviving tiles ⇒ text-only; one ⇒ that camera's plain still. The default is
 applied when the notification is sent, never as a Zod `.default()`, so absence stays absence

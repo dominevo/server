@@ -480,7 +480,6 @@
       "playbackSpeed": "Velocità di riproduzione",
       "aNotificationClipIsGlanced": "Una clip di notifica si guarda al volo, non si guarda per intero: a 2× il destinatario vede l'intero passaggio in metà tempo e il file pesa la metà. Il tempo reale serve quando il dettaglio conta più del colpo d'occhio.",
       "linkedCameras": "Telecamere collegate",
-      "whenTheSensorIsLinked": "Quando il sensore è collegato a più telecamere, tutte vengono fotografate nel momento in cui scatta. Le telecamere offline o in sospensione sono escluse.",
       "notificationTitle": "Titolo della notifica",
       "notificationBody": "Corpo della notifica",
       "leaveBothBlankForThe": "Lascia vuoti entrambi per usare il testo dell'hub (modificabile nella scheda Testi).",
@@ -589,6 +588,25 @@
           "liveSummary": "Un riepilogo non riguarda una sola telecamera."
         },
         "warning": "{{reason}} Finché è così si apre sul primo allegato."
+      },
+      "linkedCamerasHelp": "Quando un dispositivo è visto da più telecamere. Chi può ricevere una sola foto vede il mosaico.",
+      "primaryCamera": {
+        "label": "Telecamera principale",
+        "of": "Telecamera principale di {{device}}",
+        "cameras_one": "{{count}} telecamera",
+        "cameras_other": "{{count}} telecamere",
+        "automatic": "Automatica",
+        "automaticNamed": "Automatica ({{camera}})",
+        "automaticLine": "La prima telecamera collegata.",
+        "help": "La sua foto arriva per prima, e su di lei si aprono la diretta e i controlli. «Si apre su» resta com'è.",
+        "onlyThese": "Qui compaiono solo i dispositivi della regola visti da più telecamere.",
+        "stale": "{{camera}} non è più collegata a questo dispositivo. Per ora si usa {{used}}.",
+        "staleNone": "{{camera}} non è più collegata a questo dispositivo, e non ce ne sono altre.",
+        "reading": "Lettura delle telecamere che vedono i dispositivi di questa regola…",
+        "unread": "Non è stato possibile leggere le telecamere collegate ai dispositivi, quindi nessuna scelta può essere mostrata.",
+        "unreadStored": "Non è stato possibile leggere le telecamere collegate ai dispositivi. Compaiono solo i dispositivi con una scelta salvata, e le scelte restano salvate.",
+        "showMore_other": "Mostra altri {{count}} dispositivi",
+        "showMore_one": "Mostra ancora {{count}} dispositivo"
       }
     },
     "notificationSimulate": {
@@ -13025,9 +13043,9 @@
       "scopeRule": "Intera regola (una finestra per tutti i dispositivi)",
       "granPerClass": "Finestre separate per classe (predefinito)",
       "granShared": "Condivisa tra le classi",
-      "linkedDefault": "Mosaico di ogni telecamera collegata (predefinito)",
-      "linkedMosaic": "Mosaico di ogni telecamera collegata",
-      "linkedEach": "Un'immagine per telecamera (la prima dove ne è ammessa una sola)",
+      "linkedDefault": "Come l'hub",
+      "linkedMosaic": "Mosaico",
+      "linkedEach": "Una foto per telecamera",
       "profileLowest": "Il più basso disponibile",
       "profileLow": "Basso",
       "profileMid": "Medio",
@@ -13069,7 +13087,9 @@
       "imageNoneDesc": "Invia la notifica senza immagine.",
       "stLockBoth": "Quando si apre e quando viene chiusa a chiave",
       "stLockRaised": "Solo quando si apre",
-      "stLockCleared": "Solo quando viene chiusa a chiave"
+      "stLockCleared": "Solo quando viene chiusa a chiave",
+      "linkedDefaultEach": "Come l'hub (una foto per telecamera)",
+      "linkedDefaultMosaic": "Come l'hub (mosaico)"
     },
     "notificationRuleActions": {
       "onActivationTitle": "Attivazione",

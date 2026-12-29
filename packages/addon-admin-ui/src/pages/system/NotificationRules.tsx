@@ -108,6 +108,8 @@ import { useRuleLastRuns } from './NotificationRuleLastRun'
 import { NotificationRuleReplaces } from './NotificationRuleReplaces'
 import { anyDebugTools, eventRuleOpensOn } from './opens-on-model'
 import { RuleOpensOnRow } from './OpensOnField'
+import { LinkedCamerasSelect } from './LinkedCamerasSelect'
+import { PrimaryCameraField } from './PrimaryCameraField'
 import { NotificationRuleSnoozeControl } from './NotificationRuleSnoozeControl'
 import { useRuleSnoozes } from './NotificationRuleSnoozeSwitch'
 import { NotificationRuleStatus } from './NotificationRuleStatus'
@@ -150,7 +152,6 @@ import {
   NC_COOLDOWN_SCOPE_OPTIONS,
   NC_DEFAULT_SNOOZE_MINUTES,
   NC_IMAGE_OPTIONS,
-  NC_LINKED_CAMERA_OPTIONS,
   NC_PRIORITY_OPTIONS,
   NC_RULE_SECTIONS,
   NC_SNOOZE_BUTTON_CHOICES,
@@ -163,7 +164,6 @@ import {
   parseCooldownGranularity,
   parseCooldownScope,
   parseDeliveryChoice,
-  parseLinkedCameras,
   parseMediaImage,
   parseRuleTab,
   ruleFormProblems,
@@ -1958,31 +1958,15 @@ function RuleFormDialog({
                 )}
               </div>
             )}
-            {/* Sensor rules only (ADR 0632): a sensor linked to several
-                  cameras photographs all of them at the trigger. Hidden when
-                  the rule ships no image — the save drops the choice then. */}
+            {/* Sensor rules only (D1321): a device linked to several cameras.
+                  The pictures are hidden when the rule ships none — the save
+                  drops the choice then; the camera that leads is not. */}
             {kind === 'sensor' && kindSpec.carriesMedia && form.mediaImage !== 'none' && (
-              <div>
-                <label className="block text-caption font-medium text-foreground mb-1">
-                  {t('system.notificationRules.linkedCameras', 'Linked cameras')}
-                </label>
-                <Select
-                  value={form.mediaLinkedCameras ?? ''}
-                  onChange={(e) =>
-                    patch({ mediaLinkedCameras: parseLinkedCameras(e.target.value) })
-                  }
-                  options={NC_LINKED_CAMERA_OPTIONS.map((o) => ({
-                    value: o.value,
-                    label: o.label,
-                  }))}
-                  data-testid="rule-media-linked-cameras"
+              <div className="sm:col-span-2">
+                <LinkedCamerasSelect
+                  value={form.mediaLinkedCameras}
+                  onChange={(next) => patch({ mediaLinkedCameras: next })}
                 />
-                <p className="mt-1 text-caption text-foreground-subtle">
-                  {t(
-                    'system.notificationRules.whenTheSensorIsLinked',
-                    'When the sensor is linked to several cameras, all of them are photographed the moment it fires. Cameras that are offline or asleep are left out.',
-                  )}
-                </p>
                 <label className="mt-2 flex items-start gap-2 text-xs text-foreground cursor-pointer">
                   <Checkbox
                     checked={form.mediaWakeSleepingCamera !== false}
@@ -2006,6 +1990,14 @@ function RuleFormDialog({
                   </span>
                 </label>
               </div>
+            )}
+            {kind === 'sensor' && kindSpec.carriesMedia && (
+              <PrimaryCameraField
+                scope={form.deviceScope}
+                sensorKinds={form.conditions.sensorKinds}
+                value={form.mediaPrimaryCameras}
+                onChange={(next) => patch({ mediaPrimaryCameras: next })}
+              />
             )}
           </div>
 

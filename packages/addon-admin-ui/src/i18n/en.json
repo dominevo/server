@@ -480,7 +480,6 @@
       "playbackSpeed": "Playback speed",
       "aNotificationClipIsGlanced": "A notification clip is glanced at, not watched: at 2× the recipient sees the whole passage in half the time and the file is half the size. Real time is there when the detail matters more than the glance.",
       "linkedCameras": "Linked cameras",
-      "whenTheSensorIsLinked": "When the sensor is linked to several cameras, all of them are photographed the moment it fires. Cameras that are offline or asleep are left out.",
       "notificationTitle": "Notification title",
       "notificationBody": "Notification body",
       "leaveBothBlankForThe": "Leave both blank for the hub's own wording (editable on the Texts tab).",
@@ -589,6 +588,25 @@
           "liveSummary": "A summary is not about one camera."
         },
         "warning": "{{reason}} Until that changes it opens on the first attachment."
+      },
+      "linkedCamerasHelp": "When a device is seen by several cameras. Who can receive a single picture sees the mosaic.",
+      "primaryCamera": {
+        "label": "Primary camera",
+        "of": "Primary camera of {{device}}",
+        "cameras_one": "{{count}} camera",
+        "cameras_other": "{{count}} cameras",
+        "automatic": "Automatic",
+        "automaticNamed": "Automatic ({{camera}})",
+        "automaticLine": "The first linked camera.",
+        "help": "Its picture comes first, and the live view and the controls open on it. \"Opens on\" stays as it is.",
+        "onlyThese": "Only the devices of the rule seen by several cameras are listed here.",
+        "stale": "{{camera}} is no longer linked to this device. For now {{used}} is used.",
+        "staleNone": "{{camera}} is no longer linked to this device, and no other camera is.",
+        "reading": "Reading which cameras see the devices of this rule…",
+        "unread": "The cameras linked to the devices could not be read, so no choice can be shown.",
+        "unreadStored": "The cameras linked to the devices could not be read. Only the devices with a saved choice are shown, and the choices stay saved.",
+        "showMore_other": "Show {{count}} more devices",
+        "showMore_one": "Show {{count}} more device"
       }
     },
     "notificationSimulate": {
@@ -13003,9 +13021,9 @@
       "scopeRule": "Whole rule (one window for every device)",
       "granPerClass": "Separate windows per class (default)",
       "granShared": "Shared across classes",
-      "linkedDefault": "Mosaic of every linked camera (default)",
-      "linkedMosaic": "Mosaic of every linked camera",
-      "linkedEach": "One image per camera (first camera where only one is allowed)",
+      "linkedDefault": "As the hub",
+      "linkedMosaic": "Mosaic",
+      "linkedEach": "One picture per camera",
       "profileLowest": "Lowest available",
       "profileLow": "Low",
       "profileMid": "Medium",
@@ -13047,7 +13065,9 @@
       "imageNoneDesc": "Send the notification with no image.",
       "stLockBoth": "When it opens and when it locks",
       "stLockRaised": "Only when it opens",
-      "stLockCleared": "Only when it locks"
+      "stLockCleared": "Only when it locks",
+      "linkedDefaultEach": "As the hub (one picture per camera)",
+      "linkedDefaultMosaic": "As the hub (mosaic)"
     },
     "notificationRuleActions": {
       "onActivationTitle": "On activation",

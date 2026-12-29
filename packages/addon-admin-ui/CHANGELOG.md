@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notification rules and timelapses have an "Opens on" row: the first attachment, the live camera, the clip or GIF, or the debug tools. A destination can choose its own, and a choice that cannot work says why.
+- The rule editor asks which camera leads for each device seen by several cameras, and warns when the chosen one is no longer linked. Linked cameras can follow the hub, whose choice is now in Notifications > Settings together with the live views.
 
 ## [0.1.207] - 2026-12-29
 

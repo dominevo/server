@@ -23,21 +23,21 @@ export function buildCameraPicturesClusterSchema(): ConfigUISchema {
           {
             type: 'select',
             key: LINKED_CAMERAS_DEFAULT_KEY,
-            label: 'Pictures',
+            label: 'Several cameras on the same device',
             labelKey: `${KEYS}.linkedCamerasDefault.label`,
             description:
-              'For rules that do not choose. A notifier that takes one picture always gets the mosaic.',
+              'For the rules that do not choose, and for the alarm notification. Summaries stay a mosaic.',
             descriptionKey: `${KEYS}.linkedCamerasDefault.description`,
             default: CAMERA_PICTURES_DEFAULTS.linkedCamerasDefault,
             options: [
               {
                 value: 'each',
-                label: 'One per camera',
+                label: 'One picture per camera',
                 labelKey: `${KEYS}.linkedCamerasDefault.o_each.label`,
               },
               {
                 value: 'mosaic',
-                label: 'One mosaic',
+                label: 'Mosaic',
                 labelKey: `${KEYS}.linkedCamerasDefault.o_mosaic.label`,
               },
             ],
@@ -45,14 +45,19 @@ export function buildCameraPicturesClusterSchema(): ConfigUISchema {
           {
             type: 'select',
             key: LIVE_CAMERAS_MAX_KEY,
-            label: 'Live cameras',
+            label: 'Live views in a notification',
             labelKey: `${KEYS}.liveCamerasMax.label`,
-            description: 'How many cameras the app can show live from one notification.',
+            description:
+              'The primary one opens. One tap switches to the other: only one is on at a time.',
             descriptionKey: `${KEYS}.liveCamerasMax.description`,
             default: String(CAMERA_PICTURES_DEFAULTS.liveCamerasMax),
             options: [
-              { value: '1', label: 'One', labelKey: `${KEYS}.liveCamerasMax.o_1.label` },
-              { value: '2', label: 'Two', labelKey: `${KEYS}.liveCamerasMax.o_2.label` },
+              { value: '1', label: 'One camera', labelKey: `${KEYS}.liveCamerasMax.o_1.label` },
+              {
+                value: '2',
+                label: 'Up to 2 cameras',
+                labelKey: `${KEYS}.liveCamerasMax.o_2.label`,
+              },
             ],
           },
         ],

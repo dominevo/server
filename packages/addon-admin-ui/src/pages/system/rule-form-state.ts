@@ -15,6 +15,7 @@ import type {
   NcDelivery,
   NcMediaImage,
   NcMediaPolicy,
+  NcPrimaryCamera,
   NcRule,
   NcRuleSectionSubject,
   NcSchedule,
@@ -127,10 +128,15 @@ export interface NcRuleFormState {
   /** Playback rate of the gif/clip; undefined = the 2x default. */
   readonly mediaClipSpeed: NcMediaPolicy['clipSpeed']
   /**
-   * Sensor rules only (ADR 0632): a mosaic of every linked camera, or one
-   * image per camera. undefined = absent = the hub's default, a mosaic.
+   * Sensor rules only (D1321): one picture per linked camera, or one mosaic.
+   * undefined = absent = the hub's setting (`linkedCamerasDefault`).
    */
   readonly mediaLinkedCameras: NcMediaPolicy['linkedCameras']
+  /**
+   * Sensor rules only (D1321): the camera that leads, per device. undefined = absent, which the
+   * hub reads as "keep what is stored"; `[]` = the last choice was removed here, and is sent.
+   */
+  readonly mediaPrimaryCameras: readonly NcPrimaryCamera[] | undefined
   /**
    * Sensor rules only (D998): wake a sleeping battery camera for the linked
    * still. undefined = absent = on; only an explicit `false` is ever stored.
@@ -436,6 +442,7 @@ export function emptyRuleForm(
     mediaProfile: undefined,
     mediaClipSpeed: undefined,
     mediaLinkedCameras: undefined,
+    mediaPrimaryCameras: undefined,
     mediaWakeSleepingCamera: undefined,
     templateTitle: '',
     templateBody: '',
@@ -492,6 +499,7 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     mediaProfile: rule.media.profile,
     mediaClipSpeed: rule.media.clipSpeed,
     mediaLinkedCameras: rule.media.linkedCameras,
+    mediaPrimaryCameras: rule.media.primaryCameras,
     mediaWakeSleepingCamera: rule.media.wakeSleepingCamera,
     templateTitle: rule.template?.title ?? '',
     templateBody: rule.template?.body ?? '',

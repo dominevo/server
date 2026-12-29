@@ -119,7 +119,7 @@ describe('cluster settings claims — Roles & nodes', () => {
 describe('cluster settings claims — the addon dialog', () => {
   it('leaves out what a feature page draws, and keeps its own fallback forms', () => {
     expect(addonDialogOmissions('pipeline-analytics')).toEqual({
-      capabilities: ['face-gallery'],
+      capabilities: ['face-gallery', 'notification-rules'],
       fieldKeys: ['postProcessingNodeId'],
     })
     expect(addonDialogOmissions('pipeline-orchestrator')).toEqual({
@@ -134,6 +134,7 @@ describe('cluster settings claims — the addon dialog', () => {
   it('links to every page that draws part of the addon', () => {
     expect([...new Set(featureClaimsOf('pipeline-analytics').map((c) => c.surface))]).toEqual([
       'pipeline',
+      'notifications',
       'pipeline-roles',
     ])
     expect(featureClaimsOf('model-studio')).toEqual([])

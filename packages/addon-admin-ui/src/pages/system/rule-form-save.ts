@@ -359,11 +359,16 @@ export function buildRuleInput(
           ...(form.mediaClipSpeed !== undefined ? { clipSpeed: form.mediaClipSpeed } : {}),
           // Sensor rules only (ADR 0632): only a sensor has linked cameras
           // to photograph, and a key no other kind reads is a knob the rule
-          // does not have. Absent = the hub's default, a mosaic.
+          // does not have. Absent = the hub's setting (D1321).
           ...(kind === 'sensor' &&
           form.mediaImage !== 'none' &&
           form.mediaLinkedCameras !== undefined
             ? { linkedCameras: form.mediaLinkedCameras }
+            : {}),
+          // D1321: also with no picture, because the live view, the controls and who is notified
+          // follow that camera. An empty list is sent: absent would keep the stored choices.
+          ...(kind === 'sensor' && form.mediaPrimaryCameras !== undefined
+            ? { primaryCameras: [...form.mediaPrimaryCameras] }
             : {}),
           // D998: sensor rules only; only an opt-out is stored, on is absent.
           ...(kind === 'sensor' &&

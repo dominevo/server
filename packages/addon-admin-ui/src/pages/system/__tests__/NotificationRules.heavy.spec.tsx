@@ -216,6 +216,15 @@ const listAllHook = vi.fn(
     fleetListResult(FLEET_ROWS),
 )
 
+/** The links of the cameras: 101 and 102 both see the lock (D1321). */
+const mockLinks = vi.fn(() => ({
+  data: [
+    { deviceId: 101, devices: [{ deviceId: 42 }] },
+    { deviceId: 102, devices: [{ deviceId: 42 }] },
+  ],
+  isError: false,
+}))
+
 vi.mock('../use-notification-targets', () => ({
   useNotificationTargets: () => ({ data: mockTargets, isError: false }),
 }))
@@ -229,6 +238,8 @@ vi.mock('@dominevo/ui-library', async () => {
     // Every condition is on screen now (D690) — the face and plate pickers too.
     // The summary editor's vision-profile picker (`useInstancesOfCap('llm')`) reads a
     // tRPC React hook this page never mounts in; no profiles is its valid answer.
+    useDeviceManagerGetLinkedDevicesBatch: () => mockLinks(),
+    useAddonSettingsGetScopedSettings: () => ({ data: null }),
     useInstancesOfCap: () => ({
       data: [],
       isLoading: false,
@@ -1415,6 +1426,41 @@ describe('the linked-cameras option on a sensor rule', () => {
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
     const arg = mockUpdate.mock.calls[0]![0] as { patch: NcRule }
     expect(arg.patch.media.linkedCameras).toBe('each')
+  })
+
+  it('Automatic on the last device sends an empty list, which clears it on the hub', async () => {
+    const cameras: readonly FleetRow[] = [
+      { id: 101, name: 'Entrance', type: 'camera', stableId: 'cam-101', isCamera: true },
+      { id: 102, name: 'Hall', type: 'camera', stableId: 'cam-102', isCamera: true },
+    ]
+    listAllHook.mockReturnValue(fleetListResult([...cameras, ...FLEET_ROWS.slice(1)]))
+    mockCompatIds = [42]
+    mockRules = [
+      rule({
+        name: 'Porta front door',
+        delivery: 'device-event',
+        media: { image: 'none', primaryCameras: [{ deviceId: 42, cameraId: 102 }] },
+      }),
+    ]
+    mockTargets = [target('t1', 'Alerts')]
+    try {
+      renderPage()
+      await waitFor(() => expect(screen.getByText('Porta front door')).toBeTruthy())
+      openRuleRow('Porta front door')
+      await waitFor(() => expect(screen.getByText('Edit Porta front door')).toBeTruthy())
+      fireEvent.click(screen.getByRole('tab', { name: 'Notification' }))
+      // No picture: the choice of the pictures goes, the camera that leads stays.
+      const row = within(await screen.findByTestId('rule-primary-camera-42'))
+      expect(screen.queryByTestId('rule-media-linked-cameras')).toBeNull()
+      selectOption(row.getByRole('combobox'), '')
+      fireEvent.click(screen.getByText('Save changes'))
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
+      expect(mockUpdate.mock.calls[0]?.[0]).toMatchObject({
+        patch: { media: { primaryCameras: [] } },
+      })
+    } finally {
+      listAllHook.mockReturnValue(fleetListResult(FLEET_ROWS))
+    }
   })
 
   it('a detection rule does not offer it', async () => {
