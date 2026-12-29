@@ -24,7 +24,7 @@ import {
   decodeClimateDemand,
   decodeCover,
   decodeLock,
-  readLockState,
+  readLock,
   isHmOffSetpoint,
   toHmClimateMode,
 } from '../homematic-decode.js'
@@ -148,8 +148,9 @@ export class HmActuatorBehavior {
   /** Whether a value tells the state of this actuator; `null` for a parameter that never does. */
   tellsState(parameter: string, value: HmValue): boolean | null {
     const cap = this.registeredCap
-    if (cap === 'lock-control' && parameter === 'LOCK_STATE') {
-      return readLockState(value) !== 'unknown'
+    if (cap === 'lock-control') {
+      const reading = readLock(parameter, value)
+      return reading === null ? null : reading !== 'unknown'
     }
     if (cap === 'switch' && parameter === 'STATE') return typeof value === 'boolean'
     if (cap === 'cover' && parameter === 'LEVEL') return typeof value === 'number'
@@ -433,12 +434,13 @@ export class HmActuatorBehavior {
     const prev = state.getCapState<LockControlStatus>('lock-control') ?? COLD_LOCK
     const next = decodeLock(parameter, value, now)
     if (next === null) {
-      // An UNKNOWN LOCK_STATE writes nothing (see `decodeLock`) — and says so,
+      // An UNKNOWN state writes nothing (see `decodeLock`) — and says so,
       // with whether the slice it left alone is still a placeholder.
-      if (parameter === 'LOCK_STATE') {
-        this.host.ctx.logger.info('Homematic lock: LOCK_STATE unknown — state unchanged', {
+      if (readLock(parameter, value) !== null) {
+        this.host.ctx.logger.info('Homematic lock: state unknown — last one kept, unconfirmed', {
           tags: { deviceId: this.host.id },
           meta: {
+            parameter,
             value,
             valueType: typeof value,
             origin,
@@ -462,10 +464,10 @@ export class HmActuatorBehavior {
   }
 
   /**
-   * The slice's `lastOperation` after this datapoint. Only a LIVE change of `LOCK_STATE` is
+   * The slice's `lastOperation` after this datapoint. Only a LIVE change of the state is
    * an operation (a replay says what the value is, never when it moved). The HmIP-DLD
    * reports no datapoint naming who operated it (`LOCK_STATE`, `LOCK_TARGET_LEVEL` and
-   * `ACTIVITY_STATE` only), so the principal is `null`, never invented. Anything else keeps
+   * `ACTIVITY_STATE` only) and neither does the classic lock (`STATE`), so the principal is `null`, never invented. Anything else keeps
    * what the slice already said.
    */
   private nextLockOperation(

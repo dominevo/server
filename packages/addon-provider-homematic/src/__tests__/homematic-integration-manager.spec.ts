@@ -47,6 +47,7 @@ it('starts the facade and reports connected, fires onConnected', async () => {
     connection: CONN,
     logger,
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected,
     onDisconnected: vi.fn(),
   })
@@ -78,6 +79,7 @@ it('reports connected after a successful start even if the facade never emits `c
     connection: CONN,
     logger,
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected,
     onDisconnected: vi.fn(),
   })
@@ -94,6 +96,7 @@ it('stop() disposes the facade and nulls it', async () => {
     connection: CONN,
     logger,
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
@@ -111,6 +114,7 @@ it('getInfo reports kind homematic and the host in info', async () => {
     connection: CONN,
     logger,
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
@@ -130,6 +134,7 @@ it('tells the devices that mirror the session about every state change', async (
     connection: CONN,
     logger,
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
     onStateChanged,
@@ -180,6 +185,7 @@ it('warns once, tagged with the integration, when the CCU returned no device nam
     connection: { ...CONN, username: 'Admin' },
     logger: { ...logger, warn },
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
@@ -199,6 +205,7 @@ it('does not warn when the devices carry names', async () => {
     connection: CONN,
     logger: { ...logger, warn },
     makeFacade: () => facade,
+    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })

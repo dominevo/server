@@ -271,6 +271,18 @@ export function readLockState(value: HmValue): HmLockReading {
 }
 
 /**
+ * What a datapoint says of a lock, or `null` when it is not the one that carries the state.
+ * HmIP reports `LOCK_STATE`; the classic radio lock a boolean `STATE`, false = locked and
+ * true = unlocked (the library's `RfLockEntity`, which writes the same two values to operate it).
+ */
+export function readLock(parameter: string, value: HmValue): HmLockReading | null {
+  if (parameter === 'LOCK_STATE') return readLockState(value)
+  if (parameter !== 'STATE') return null
+  if (typeof value !== 'boolean') return 'unknown'
+  return value ? 'unlocked' : 'locked'
+}
+
+/**
  * Decode a lock datapoint into a LockControlStatus patch, or `null` when the
  * datapoint carries nothing to write.
  *
@@ -289,9 +301,8 @@ export function decodeLock(
   value: HmValue,
   now: number,
 ): LockControlStatus | null {
-  if (parameter !== 'LOCK_STATE') return null
-  const reading = readLockState(value)
-  if (reading === 'unknown') return null
+  const reading = readLock(parameter, value)
+  if (reading === null || reading === 'unknown') return null
   return { state: reading, lastChangedAt: now }
 }
 

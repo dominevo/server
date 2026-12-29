@@ -28,12 +28,11 @@ import {
 import { hmDataPoint, hmDevice } from './hm-test-fixtures.js'
 
 const MAINTENANCE = `${ADDRESS}:0`
-const DOOR_CHANNEL = `${ADDRESS}:1`
 
 type Flags = Readonly<Record<string, boolean | null>>
 
-/** One radio device: a lock and its door contact, on two channels. */
-function lockWithDoor(flags: Flags): HmDevice {
+/** One radio device: a lock that runs on a battery. */
+function batteryLock(flags: Flags): HmDevice {
   return hmDevice({
     address: ADDRESS,
     type: 'HmIP-DLD',
@@ -42,15 +41,9 @@ function lockWithDoor(flags: Flags): HmDevice {
         address: MAINTENANCE,
         index: 0,
         type: 'MAINTENANCE',
-        dataPoints: Object.entries(flags).map(([parameter, value]) =>
+        dataPoints: Object.entries({ LOW_BAT: true, ...flags }).map(([parameter, value]) =>
           hmDataPoint({ parameter, type: 'BOOL', value }),
         ),
-      },
-      {
-        address: DOOR_CHANNEL,
-        index: 1,
-        type: 'SHUTTER_CONTACT',
-        dataPoints: [hmDataPoint({ parameter: 'STATE', type: 'BOOL', value: true })],
       },
       {
         address: ACTUATOR_CHANNEL,
@@ -63,7 +56,7 @@ function lockWithDoor(flags: Flags): HmDevice {
 }
 
 function publish(flags: Flags = { UNREACH: false }): FacadeHandle {
-  const handle = makeFacade(lockWithDoor(flags), kindFixture('lock').entities)
+  const handle = makeFacade(batteryLock(flags), kindFixture('lock').entities)
   homematicFacades.set(INTEGRATION_ID, handle.facade)
   return handle
 }
@@ -81,12 +74,12 @@ function lock(): Built {
   return { h, device: new HmActuatorDevice(h.ctx) }
 }
 
-function door(): Built {
+function lowBattery(): Built {
   const config = {
     ...BASE,
-    channel: DOOR_CHANNEL,
+    channel: MAINTENANCE,
     capabilities: ['binary'],
-    sourceParams: ['STATE'],
+    sourceParams: ['LOW_BAT'],
   }
   const h = makeDeviceCtx({ id: 9, type: DeviceType.Sensor, config })
   return { h, device: new HmDiagnosticDevice(h.ctx) }
@@ -117,7 +110,7 @@ const KINDS = [
   ['container', container],
   ['folded lock', foldedLock],
   ['lock child', lock],
-  ['door child', door],
+  ['low battery child', lowBattery],
 ] as const
 
 const status = ({ h }: Built): unknown => h.runtime().getCapState('device-status')
@@ -308,9 +301,9 @@ describe.each(KINDS)('%s: a device the library lists late', (_name, build) => {
     handle.list([hmDevice({ address: 'OTHER01', type: 'HmIP-BSM', channels: [] })])
     const built = await start(build)
     expect(built.device.online).toBe(false)
-    handle.announce(event, lockWithDoor({ UNREACH: null }))
+    handle.announce(event, batteryLock({ UNREACH: null }))
     expectPresumed(built)
-    handle.announce(event, lockWithDoor({ UNREACH: false }))
+    handle.announce(event, batteryLock({ UNREACH: false }))
     expectConfirmed(built)
   })
 
@@ -329,16 +322,16 @@ describe.each(KINDS)('%s: a device the library lists late', (_name, build) => {
     const handle = publish()
     const built = await start(build)
     link([built], false)
-    handle.announce('deviceUpdated', lockWithDoor({ UNREACH: false }))
+    handle.announce('deviceUpdated', batteryLock({ UNREACH: false }))
     expect(built.device.online).toBe(false)
   })
 })
 
 describe('one device, several children', () => {
-  it('the lock and the door go and come back together; what they last told stays', async () => {
+  it('the lock and its battery flag go and come back together; what they last told stays', async () => {
     setSessionStatus('connected')
     const handle = publish()
-    const all = [await start(container), await start(lock), await start(door)] as const
+    const all = [await start(container), await start(lock), await start(lowBattery)] as const
     const told = (): unknown[] => [
       all[1].h.runtime().getCapState('lock-control'),
       all[2].h.runtime().getCapState('binary'),

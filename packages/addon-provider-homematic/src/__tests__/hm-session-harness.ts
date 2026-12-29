@@ -36,7 +36,12 @@ export interface LibrarySource<T> {
   readonly build: (found: T) => FacadeHandle
 }
 
+/** How long a request to an interface that is away waits before it gives up. */
+const SILENCE_MS = 5_000
+
 export interface Session<T> {
+  /** The interfaces that do not answer right now, by name. */
+  readonly away: Set<string>
   /** The CCU as the next library finds it. */
   readonly ccu: { reachable: boolean; found: T }
   readonly registry: HmClientRegistry
@@ -45,7 +50,11 @@ export interface Session<T> {
   /** The devices the addon sweeps when the session comes and goes. */
   readonly devices: OfflineTarget[]
   readonly connect: (host: string) => Promise<void>
-  /** The running library reports one interface: the session hears it first, as in production. */
+  /**
+   * The running library reports one interface: the session hears it first, as in production. Alone it
+   * is NOT what an outage looks like: the library reports the interfaces one after another
+   * (`runLibraryChecks`).
+   */
   readonly tell: (interfaceName: string, state: 'CONNECTED' | 'RECONNECTING' | 'FAILED') => void
   /** The running library reports an error of the session. */
   readonly fail: (error: Error) => void
@@ -53,6 +62,7 @@ export interface Session<T> {
 
 export function openSession<T>(reachable: boolean, source: LibrarySource<T>): Session<T> {
   const ccu = { reachable, found: source.found }
+  const away = new Set<string>()
   const libraries: FacadeHandle[] = []
   const devices: OfflineTarget[] = []
   const sessionListeners = new Set<(arg: unknown) => void>()
@@ -63,6 +73,11 @@ export function openSession<T>(reachable: boolean, source: LibrarySource<T>): Se
     makeManager: (opts) =>
       new HmIntegrationManager({
         ...opts,
+        askInterface: async (_connection, name) => {
+          if (!away.has(name)) return true
+          await new Promise((resolve) => setTimeout(resolve, SILENCE_MS))
+          return false
+        },
         makeFacade: () => {
           const library = source.build(ccu.found)
           libraries.push(library)
@@ -74,6 +89,7 @@ export function openSession<T>(reachable: boolean, source: LibrarySource<T>): Se
             stop: async () => undefined,
             devices: () => library.facade.devices(),
             on: (name, cb) => {
+              if (name === 'valueChanged') return library.facade.on('valueChanged', cb)
               const heard = name === 'error' ? errorListeners : sessionListeners
               heard.add(cb)
               return () => void heard.delete(cb)
@@ -83,6 +99,7 @@ export function openSession<T>(reachable: boolean, source: LibrarySource<T>): Se
       }),
   })
   return {
+    away,
     ccu,
     registry,
     libraries,

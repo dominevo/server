@@ -39,6 +39,12 @@ export interface HmValueFeedOptions {
   readonly tellsState: (parameter: string, value: HmValue) => boolean | null
 }
 
+/** The channels of an entity: all it may read, and the ones its status is taken from. */
+interface HmEntityChannels {
+  readonly all: readonly string[]
+  readonly status: readonly string[]
+}
+
 /** A cached value in the shape of a live one. */
 function syntheticEvent(
   address: string,
@@ -67,6 +73,8 @@ function syntheticEvent(
 export class HmValueFeed {
   private valueChangedUnsub: (() => void) | null = null
   private attachedFacade: Homematic | null = null
+  /** {@link entityChannels} of {@link attachedFacade}, until it lists its devices anew. */
+  private knownChannels: HmEntityChannels | null = null
   private seedTriggerUnsubs: ReadonlyArray<() => void> = []
   /** The owner's value handler — replayed over current cached values when the library finishes initial-value seeding (`ready`) or reconnects. */
   private valueHandler: HmValueHandler | null = null
@@ -129,7 +137,12 @@ export class HmValueFeed {
     // replay the current cached values through the same handler on `ready` /
     // `connection`, plus once immediately in case seeding already completed.
     this.seedTriggerUnsubs = [
-      facade.on('ready', () => this.seed()),
+      facade.on('deviceAdded', () => this.forgetChannels()),
+      facade.on('deviceUpdated', () => this.forgetChannels()),
+      facade.on('ready', () => {
+        this.forgetChannels()
+        this.seed()
+      }),
       facade.on('connection', () => this.seed()),
     ]
     this.seed()
@@ -139,20 +152,31 @@ export class HmValueFeed {
    * The library lists the datapoint of the owner's state and none of them tells it: the read
    * failed, or the CCU itself does not know. What the owner still shows is from before.
    */
-  stateUnread(): boolean {
+  stateUnread(device: HmDevice): boolean {
     const { address, channel: owned, tellsState } = this.options
-    const device = this.resolveHmDevice()
-    if (owned === undefined || device === null) return false
+    if (owned === undefined) return false
+    const telling = device.channels.flatMap((channel) =>
+      channel.dataPoints
+        .map((dp) => ({ channel, dp, told: tellsState(dp.parameter, dp.value) }))
+        .filter(({ told }) => told !== null),
+    )
+    if (telling.length === 0) return false
     const accepted = this.ownedChannels()
-    const told = device.channels
-      .filter((channel) => accepted.includes(channel.address))
-      .flatMap((channel) =>
-        channel.dataPoints
-          .filter((dp) => this.isPreferredSource(syntheticEvent(address, channel, dp, 0)))
-          .map((dp) => tellsState(dp.parameter, dp.value)),
-      )
-      .filter((answer) => answer !== null)
-    return told.length > 0 && !told.includes(true)
+    const own = telling.filter(
+      ({ channel, dp }) =>
+        accepted.includes(channel.address) &&
+        this.isPreferredSource(syntheticEvent(address, channel, dp, 0), device),
+    )
+    return own.length > 0 && !own.some(({ told }) => told === true)
+  }
+
+  /** The CCU just told that it does not know the state the owner shows. */
+  saysUnknown(event: ValueChangedEvent): boolean {
+    return this.options.tellsState(event.parameter, event.value) === false
+  }
+
+  private forgetChannels(): void {
+    this.knownChannels = null
   }
 
   /** Unsubscribe every listener, best-effort. */
@@ -168,6 +192,7 @@ export class HmValueFeed {
     this.valueChangedUnsub = null
     this.seedTriggerUnsubs = []
     this.attachedFacade = null
+    this.forgetChannels()
   }
 
   /**
@@ -210,7 +235,16 @@ export class HmValueFeed {
    * win is a coin toss the receiver keeps winning: 100 % against a slat at
    * 47.5 %. Measured, after widening the filter and before this.
    */
-  private entityChannels(): { all: readonly string[]; status: readonly string[] } {
+  private entityChannels(): HmEntityChannels {
+    // Only the library listened to says when its entities change.
+    if (this.attachedFacade === null || this.attachedFacade !== this.facade) {
+      return this.readEntityChannels()
+    }
+    this.knownChannels ??= this.readEntityChannels()
+    return this.knownChannels
+  }
+
+  private readEntityChannels(): HmEntityChannels {
     const owned = this.options.channel
     const entities = this.facade?.customEntities() ?? []
     const mine = entities.find((e) => e.device === this.options.address && e.channel === owned)
@@ -227,11 +261,11 @@ export class HmValueFeed {
    * else passes — a command-only datapoint (`STOP`) has no status twin, and a
    * device with no split has no status channels at all.
    */
-  private isPreferredSource(event: ValueChangedEvent): boolean {
+  private isPreferredSource(event: ValueChangedEvent, listed?: HmDevice): boolean {
     const { status } = this.entityChannels()
     if (status.length === 0) return true
     if (status.includes(event.channel)) return true
-    const device = this.resolveHmDevice()
+    const device = listed ?? this.resolveHmDevice()
     const onStatus = device?.channels.some(
       (c) =>
         status.includes(c.address) &&
@@ -336,7 +370,7 @@ export class HmValueFeed {
         const event = syntheticEvent(this.options.address, channel, dp, now)
         // Same preference as the live path, or the seed would replay the
         // receiver's LEVEL over the transmitter's and undo itself.
-        if (!this.isPreferredSource(event)) continue
+        if (!this.isPreferredSource(event, device)) continue
         handle(event, 'seed')
       }
     }

@@ -7,6 +7,7 @@ import { HmContainerDevice } from '../devices/hm-container-device.js'
 import { hmActuatorFactsOf } from '../devices/hm-container-fold.js'
 import { HmDiagnosticDevice } from '../devices/hm-diagnostic-device.js'
 import { deriveHmEntitySpecs } from '../devices/hm-entity-spec.js'
+import { HmSensorDevice } from '../devices/hm-sensor-device.js'
 import {
   ACTUATOR_CHANNEL,
   ADDRESS,
@@ -31,23 +32,63 @@ export function point(where: string | null, channel: string, parameter: string, 
   return { ...base, id: `${CENTRAL}-${where}:${channel}:values:${parameter}`.toLowerCase() }
 }
 
-/** A contact, all of it on one interface (`null`: its ids name none). */
-export function contact(address: string, where: string | null, open: boolean | null): HmDevice {
+/** A battery device, all of it on one interface (`null`: its ids name none). */
+export function batteryDevice(
+  address: string,
+  where: string | null,
+  low: boolean | null,
+  unreachable = false,
+): HmDevice {
   return hmDevice({
     address,
-    type: 'HmIP-SWDO',
+    type: 'HmIP-SMI',
     channels: [
       {
         address: `${address}:0`,
         index: 0,
         type: 'MAINTENANCE',
-        dataPoints: [point(where, `${address}:0`, 'UNREACH', false)],
+        dataPoints: [
+          point(where, `${address}:0`, 'UNREACH', unreachable),
+          point(where, `${address}:0`, 'LOW_BAT', low),
+        ],
+      },
+    ],
+  })
+}
+
+/** A motion detector of the radio interface. */
+export function motionDevice(value: HmValue): HmDevice {
+  return hmDevice({
+    address: ADDRESS,
+    type: 'HmIP-SMI',
+    channels: [
+      {
+        address: `${ADDRESS}:0`,
+        index: 0,
+        type: 'MAINTENANCE',
+        dataPoints: [point(RADIO, `${ADDRESS}:0`, 'UNREACH', false)],
       },
       {
-        address: `${address}:1`,
+        address: `${ADDRESS}:1`,
         index: 1,
-        type: 'SHUTTER_CONTACT',
-        dataPoints: [point(where, `${address}:1`, 'STATE', open)],
+        type: 'MOTIONDETECTOR_TRANSCEIVER',
+        dataPoints: [point(RADIO, `${ADDRESS}:1`, 'MOTION', value)],
+      },
+    ],
+  })
+}
+
+/** The classic lock: its state is a boolean `STATE`, false when locked. */
+export function classicLock(value: HmValue): HmDevice {
+  return hmDevice({
+    address: ADDRESS,
+    type: 'HM-Sec-Key',
+    channels: [
+      {
+        address: ACTUATOR_CHANNEL,
+        index: 3,
+        type: 'KEYMATIC',
+        dataPoints: [point(RADIO, ACTUATOR_CHANNEL, 'STATE', value)],
       },
     ],
   })
@@ -85,26 +126,41 @@ export function listing(devices: readonly HmDevice[]): FacadeHandle {
 
 export const source = (found: readonly HmDevice[]) => ({ found, build: listing })
 
-export type Judged = HmActuatorDevice | HmContainerDevice | HmDiagnosticDevice
+export type Judged = HmActuatorDevice | HmContainerDevice | HmDiagnosticDevice | HmSensorDevice
 
 export interface Built {
   readonly h: DeviceHarness
   readonly device: Judged
 }
 
-export function contactChild(address: string, id = 9): Built {
+/** The "battery low" child of a battery device. */
+export function batteryChild(address: string, id = 9): Built {
   const h = makeDeviceCtx({
     id,
     type: DeviceType.Sensor,
     config: {
       address,
       integrationId: INTEGRATION_ID,
-      channel: `${address}:1`,
+      channel: `${address}:0`,
       capabilities: ['binary'],
-      sourceParams: ['STATE'],
+      sourceParams: ['LOW_BAT'],
     },
   })
   return { h, device: new HmDiagnosticDevice(h.ctx) }
+}
+
+export function motionChild(): Built {
+  const h = makeDeviceCtx({
+    id: 10,
+    type: DeviceType.Sensor,
+    config: {
+      address: ADDRESS,
+      integrationId: INTEGRATION_ID,
+      channel: `${ADDRESS}:1`,
+      capabilities: ['motion'],
+    },
+  })
+  return { h, device: new HmSensorDevice(h.ctx) }
 }
 
 export function lockChild(): Built {

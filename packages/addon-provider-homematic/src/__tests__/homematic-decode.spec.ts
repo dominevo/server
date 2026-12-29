@@ -191,6 +191,13 @@ describe('decodeCover', () => {
 })
 
 describe('decodeLock', () => {
+  it('the classic lock: STATE false is locked, true is unlocked, anything else is unknown', () => {
+    expect(decodeLock('STATE', false, 5)).toEqual({ state: 'locked', lastChangedAt: 5 })
+    expect(decodeLock('STATE', true, 5)).toEqual({ state: 'unlocked', lastChangedAt: 5 })
+    expect(decodeLock('STATE', null, 5)).toBeNull()
+    expect(decodeLock('STATE', 1, 5)).toBeNull()
+  })
+
   it('decodes LOCK_STATE into locked / unlocked', () => {
     expect(decodeLock('LOCK_STATE', 1, 5)).toEqual({ state: 'locked', lastChangedAt: 5 })
     expect(decodeLock('LOCK_STATE', 2, 5)).toEqual({ state: 'unlocked', lastChangedAt: 5 })

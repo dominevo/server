@@ -6,7 +6,7 @@ import {
   readReachability,
 } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
-import { deviceLink } from '../homematic-interface-link.js'
+import { deviceLink, type HmInterfaceLink, worstLink } from '../homematic-interface-link.js'
 
 /** The device a {@link HmReachWatch} speaks for: a container, a folded one, or a child. */
 export interface HmReachOwner {
@@ -19,8 +19,20 @@ export interface HmReachOwner {
 /**
  * `not-listed`: the CCU is connected and does not know the device. `interface-down`: the CCU lost
  * the interface the device is on, so what it last said of the device is old.
+ * `interface-unconfirmed`: another interface was lost and this one has not answered since.
  */
-type HmReachReading = HmReachability | 'not-listed' | 'interface-down'
+type HmReachReading = HmReachability | 'not-listed' | 'interface-down' | 'interface-unconfirmed'
+
+/** Readings that confirm nothing and deny nothing. */
+const PRESUMED: ReadonlySet<HmReachReading> = new Set(['not-read', 'interface-unconfirmed'])
+
+/** The state the owner shows, as the library holds it; an owner without one has none. */
+export interface HmStateReading {
+  /** The library lists the state of the owner on this device but holds no reading of it. */
+  stateUnread(device: HmDevice): boolean
+  /** The CCU just told that it does not know the state. */
+  saysUnknown(event: ValueChangedEvent): boolean
+}
 
 /**
  * The ONE place that decides whether a Homematic device answers: the interface of the CCU it is on
@@ -44,8 +56,7 @@ export class HmReachWatch {
     private readonly integrationId: string | undefined,
     /** Every value event of the device, for an owner that reads its other flags too. */
     private readonly onDeviceEvent: (event: ValueChangedEvent) => void = () => undefined,
-    /** The library lists the state the owner shows but holds no reading of it: nothing to confirm. */
-    private readonly stateUnread: () => boolean = () => false,
+    private readonly state: HmStateReading | null = null,
   ) {}
 
   /** Listen, now and on every later library or state of the session, and take the present answer. */
@@ -76,10 +87,12 @@ export class HmReachWatch {
       this.log(reading, 'homematic device: offline, the CCU cannot reach it')
       return false
     }
-    if (reading === 'not-read') {
+    if (PRESUMED.has(reading)) {
       this.log(
         reading,
-        'homematic device: online not confirmed, reachability or state not read yet',
+        reading === 'not-read'
+          ? 'homematic device: online not confirmed, reachability or state not read'
+          : 'homematic device: online not confirmed, its CCU interface has not answered yet',
       )
       this.presume()
       return null
@@ -90,8 +103,8 @@ export class HmReachWatch {
 
   private refresh(): void {
     this.bind()
-    // An interface that is down takes its devices offline whatever the session says.
-    if (this.sessionStatus() === 'connected' || this.reading() === 'interface-down') {
+    // An interface that is down or in doubt concerns its devices whatever the session says.
+    if (this.sessionStatus() === 'connected' || this.reading().startsWith('interface-')) {
       this.owner.markOnline(true)
     }
   }
@@ -118,8 +131,9 @@ export class HmReachWatch {
   private onValue(event: ValueChangedEvent): void {
     if (event.device !== this.address) return
     this.onDeviceEvent(event)
-    const awaited = this.lastLogged === 'not-read'
-    if (awaited || event.parameter.toUpperCase() === REACHABILITY_PARAM) this.readAgain()
+    const awaited = this.lastLogged !== null && PRESUMED.has(this.lastLogged)
+    const reachability = event.parameter.toUpperCase() === REACHABILITY_PARAM
+    if (awaited || reachability || this.state?.saysUnknown(event) === true) this.readAgain()
   }
 
   /** The library lists the device anew: it may have been missing when the CCU connected. */
@@ -149,27 +163,29 @@ export class HmReachWatch {
     if (devices.length === 0) return 'not-read'
     const device = devices.find((candidate) => candidate.address === this.address)
     if (device === undefined) return 'not-listed'
-    if (this.interfaceDown(device)) return 'interface-down'
+    const link = this.interfaceLink(device)
+    if (link === 'down') return 'interface-down'
     const reachability = readReachability(device)
-    return reachability !== 'unreachable' && this.stateUnread() ? 'not-read' : reachability
+    if (reachability === 'unreachable') return reachability
+    if (link === 'unconfirmed') return 'interface-unconfirmed'
+    return this.state?.stateUnread(device) === true ? 'not-read' : reachability
   }
 
-  /**
-   * Whether the CCU lost the interface of the device. A device that names no interface cannot be
-   * placed: it is not vouched for while any interface is down.
-   */
-  private interfaceDown(device: HmDevice): boolean {
+  /** The interface of the device. One that names none cannot be placed: it follows the worst. */
+  private interfaceLink(device: HmDevice): HmInterfaceLink {
     const interfaces = homematicFacades.getSession(this.integrationId)?.getInfo().interfaces ?? []
-    if (!interfaces.some((state) => !state.connected)) return false
+    const worst = worstLink(interfaces)
+    if (worst === 'up') return 'up'
     const link = deviceLink(device, interfaces)
-    if (link === 'unidentified' && !this.unidentifiedLogged) {
+    if (link !== 'unidentified') return link
+    if (!this.unidentifiedLogged) {
       this.unidentifiedLogged = true
       this.owner.ctx.logger.warn(
         'homematic device: its CCU interface is not known, it follows every interface',
         { tags: { deviceId: this.owner.id }, meta: { address: this.address } },
       )
     }
-    return link !== 'up'
+    return worst
   }
 
   private presume(): void {

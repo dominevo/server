@@ -173,7 +173,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       this.address,
       this.integrationId,
       (event) => this.onMaintenanceEvent(event),
-      () => this.actuatorFeed?.stateUnread() ?? false,
+      this.actuatorFeed,
     )
     // A device the CCU does not list (or not yet) is offline; any other keeps the seed, which
     // `reach` confirms or not once the device is active.

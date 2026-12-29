@@ -31,18 +31,18 @@ import {
 import { hmDataPoint, hmDevice } from './hm-test-fixtures.js'
 import { ccuComesBack, last, openSession } from './hm-session-harness.js'
 
-const DOOR_CHANNEL = `${ADDRESS}:4`
+const MAINTENANCE = `${ADDRESS}:0`
 const MOTION_CHANNEL = `${ADDRESS}:5`
 
 interface Values {
   readonly lock: HmValue
-  readonly door: boolean
+  readonly lowBattery: boolean
   readonly motion: boolean
   readonly firmware: string
 }
 
-const BEFORE: Values = { lock: 'LOCKED', door: false, motion: false, firmware: '1.0.0' }
-const AFTER: Values = { lock: 'UNLOCKED', door: true, motion: true, firmware: '1.1.0' }
+const BEFORE: Values = { lock: 'LOCKED', lowBattery: false, motion: false, firmware: '1.0.0' }
+const AFTER: Values = { lock: 'UNLOCKED', lowBattery: true, motion: true, firmware: '1.1.0' }
 
 function hardware(values: Values): HmDevice {
   return hmDevice({
@@ -51,10 +51,13 @@ function hardware(values: Values): HmDevice {
     firmware: values.firmware,
     channels: [
       {
-        address: `${ADDRESS}:0`,
+        address: MAINTENANCE,
         index: 0,
         type: 'MAINTENANCE',
-        dataPoints: [hmDataPoint({ parameter: 'UNREACH', type: 'BOOL', value: false })],
+        dataPoints: [
+          hmDataPoint({ parameter: 'UNREACH', type: 'BOOL', value: false }),
+          hmDataPoint({ parameter: 'LOW_BAT', type: 'BOOL', value: values.lowBattery }),
+        ],
       },
       {
         address: KEY_CHANNEL,
@@ -67,12 +70,6 @@ function hardware(values: Values): HmDevice {
         index: 3,
         type: 'DOOR_LOCK_STATE_TRANSMITTER',
         dataPoints: [hmDataPoint({ parameter: 'LOCK_STATE', type: 'ENUM', value: values.lock })],
-      },
-      {
-        address: DOOR_CHANNEL,
-        index: 4,
-        type: 'SHUTTER_CONTACT',
-        dataPoints: [hmDataPoint({ parameter: 'STATE', type: 'BOOL', value: values.door })],
       },
       {
         address: MOTION_CHANNEL,
@@ -128,12 +125,12 @@ function foldedLock(): Built {
   return { h, device: new HmContainerDevice(h.ctx) }
 }
 
-function door(): Built {
+function lowBattery(): Built {
   const config = {
     ...BASE,
-    channel: DOOR_CHANNEL,
+    channel: MAINTENANCE,
     capabilities: ['binary'],
-    sourceParams: ['STATE'],
+    sourceParams: ['LOW_BAT'],
   }
   const h = makeDeviceCtx({ id: 9, type: DeviceType.Sensor, config })
   return { h, device: new HmDiagnosticDevice(h.ctx) }
@@ -173,10 +170,10 @@ const KINDS = [
     after: { state: 'unlocked' },
   },
   {
-    name: 'door child',
-    build: door,
+    name: 'low battery child',
+    build: lowBattery,
     cap: 'binary',
-    event: valueEvent(DOOR_CHANNEL, 'STATE', true),
+    event: valueEvent(MAINTENANCE, 'LOW_BAT', true),
     before: { on: false },
     after: { on: true },
   },
@@ -208,6 +205,8 @@ const listeners = (library: FacadeHandle): Record<string, number> =>
   )
 
 const NONE = { valueChanged: 0, ready: 0, connection: 0, deviceUpdated: 0 }
+/** What the session itself listens to on a running library. */
+const SESSION_ONLY = { ...NONE, valueChanged: 1 }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -286,9 +285,9 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
     expect(listeners(last(session))).toEqual(attached)
     for (const old of session.libraries.slice(0, -1)) expect(listeners(old)).toEqual(NONE)
     await built.device.removeDevice()
-    expect(listeners(last(session))).toEqual(NONE)
+    expect(listeners(last(session))).toEqual(SESSION_ONLY)
     await session.connect('f')
-    expect(listeners(last(session))).toEqual(NONE)
+    expect(listeners(last(session))).toEqual(SESSION_ONLY)
   })
 
   it('a session that shut down is not heard any more', async () => {
@@ -335,6 +334,6 @@ describe('firmware child: the library it listens to', () => {
     expect(listeners(last(session))).toEqual(attached)
     expect(listeners(session.libraries[0] ?? last(session))).toEqual(NONE)
     await built.device.removeDevice()
-    expect(listeners(last(session))).toEqual(NONE)
+    expect(listeners(last(session))).toEqual(SESSION_ONLY)
   })
 })

@@ -3,8 +3,11 @@ import type { HmDevice } from 'nodehomematic'
 /** One interface service of the CCU (`HmIP-RF`, `BidCos-RF`, `BidCos-Wired`, `VirtualDevices`). */
 export interface HmInterfaceState {
   readonly name: string
-  readonly connected: boolean
+  readonly link: HmInterfaceLink
 }
+
+/** `unconfirmed`: another interface was lost, and this one has not answered since. */
+export type HmInterfaceLink = 'up' | 'unconfirmed' | 'down'
 
 /**
  * Which of `names` a library interface id (`<central>-<interface>`) stands for. The library writes
@@ -20,11 +23,18 @@ export function interfaceNameOf(id: string, names: readonly string[]): string | 
   )
 }
 
+/** The worst link among some interfaces. */
+export function worstLink(interfaces: readonly HmInterfaceState[]): HmInterfaceLink {
+  const links = new Set(interfaces.map((state) => state.link))
+  if (links.has('down')) return 'down'
+  return links.has('unconfirmed') ? 'unconfirmed' : 'up'
+}
+
 /**
- * Whether the way to a device is open: `down` when one interface its data points sit on is not
- * connected, `unidentified` when none of its data points names an interface.
+ * The way to a device: the worst link among the interfaces its data points sit on, or
+ * `unidentified` when none of its data points names an interface.
  */
-export type HmDeviceLink = 'up' | 'down' | 'unidentified'
+export type HmDeviceLink = HmInterfaceLink | 'unidentified'
 
 export function deviceLink(
   device: Pick<HmDevice, 'channels'>,
@@ -39,5 +49,5 @@ export function deviceLink(
   const own = new Set([...heads].map((head) => interfaceNameOf(head, names)))
   own.delete(null)
   if (own.size === 0) return 'unidentified'
-  return interfaces.some((state) => own.has(state.name) && !state.connected) ? 'down' : 'up'
+  return worstLink(interfaces.filter((state) => own.has(state.name)))
 }

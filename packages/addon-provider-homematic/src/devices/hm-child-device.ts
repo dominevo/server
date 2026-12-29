@@ -90,9 +90,7 @@ export abstract class HmChildDevice<
       readsForeignDatapoint: (channel, parameter) => this.readsForeignDatapoint(channel, parameter),
       tellsState: (parameter, value) => this.tellsState(parameter, value),
     })
-    this.reach = new HmReachWatch(this, this.address, this.integrationId, undefined, () =>
-      this.feed.stateUnread(),
-    )
+    this.reach = new HmReachWatch(this, this.address, this.integrationId, undefined, this.feed)
     // From the constructor on: the library may arrive before the kernel activates the child.
     if (this.integrationId !== undefined) {
       this.libraryUnsub = homematicFacades.onSnapshot(this.integrationId, () =>

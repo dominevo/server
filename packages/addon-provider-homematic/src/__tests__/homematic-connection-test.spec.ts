@@ -4,6 +4,7 @@ import {
   buildHomematicConnectionTestProvider,
   CcuProbeError,
   httpPost,
+  interfaceAnswers,
   probeCcu,
   type CcuPost,
   type CcuProbeInput,
@@ -240,6 +241,38 @@ function portOf(server: Server): number {
   if (address === null || typeof address === 'string') throw new Error('server is not listening')
   return address.port
 }
+
+describe('interfaceAnswers', () => {
+  const answering =
+    (status: number, text: string): CcuPost =>
+    async () => ({ status, text })
+
+  it('asks that one interface, signed like the calls of the library', async () => {
+    const calls: (readonly unknown[])[] = []
+    const post: CcuPost = async (url, _body, _type, authorization) => {
+      calls.push([url, authorization])
+      return { status: 200, text: XML_OK }
+    }
+    expect(await interfaceAnswers(input(), 'VirtualDevices', post)).toBe(true)
+    expect(await interfaceAnswers(input({ username: 'u', password: 'p' }), 'HmIP-RF', post)).toBe(
+      true,
+    )
+    expect(calls).toEqual([
+      ['http://ccu:9292/groups', undefined],
+      ['http://ccu:2010/', `Basic ${Buffer.from('u:p').toString('base64')}`],
+    ])
+  })
+
+  it('a fault is an answer; a proxy error, a silence and an unknown name are not', async () => {
+    expect(await interfaceAnswers(input(), 'HmIP-RF', answering(200, XML_FAULT))).toBe(true)
+    expect(await interfaceAnswers(input(), 'HmIP-RF', answering(503, '<html>'))).toBe(false)
+    expect(await interfaceAnswers(input(), 'Other', answering(200, XML_OK))).toBe(false)
+    const silent: CcuPost = async () => {
+      throw new Error('timeout')
+    }
+    expect(await interfaceAnswers(input(), 'HmIP-RF', silent)).toBe(false)
+  })
+})
 
 describe('httpPost (the production transport)', () => {
   it('returns the status and body of whatever answered', async () => {
