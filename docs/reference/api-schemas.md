@@ -12107,7 +12107,7 @@ Enum: `"off" \| "on" \| "opt-in"`
 
 ### `StorageBeginDownloadInputSchema`
 
-- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; capacity?: { totalBytes: number; availableBytes: number; volumeId?: string } \| null; pressure?: { band: "ok" \| "low" \| "critical"; floorPercent?: number }; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
+- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; namedBySystem?: boolean; capacity?: { totalBytes: number; availableBytes: number; volumeId?: string } \| null; pressure?: { band: "ok" \| "low" \| "critical"; floorPercent?: number }; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
 - `relativePath`: `string`
 
 ### `StorageBeginDownloadResultSchema`
@@ -12117,7 +12117,7 @@ Enum: `"off" \| "on" \| "opt-in"`
 
 ### `StorageBeginUploadInputSchema`
 
-- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; capacity?: { totalBytes: number; availableBytes: number; volumeId?: string } \| null; pressure?: { band: "ok" \| "low" \| "critical"; floorPercent?: number }; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
+- `location`: `{ id: string; type: string; displayName: string; providerId: string; config: Record<string, unknown>; nodeId?: string; isSystem?: boolean = false; enabled?: boolean; mode?: "active" \| "readonly" \| "drain" \| "disabled"; namedBySystem?: boolean; capacity?: { totalBytes: number; availableBytes: number; volumeId?: string } \| null; pressure?: { band: "ok" \| "low" \| "critical"; floorPercent?: number }; owned?: { bytes: number; measuredAtMs: number }; createdAt: number; updatedAt: number }`
 - `relativePath`: `string`
 - `sizeBytes?`: `number`
 

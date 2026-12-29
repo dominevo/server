@@ -105,8 +105,37 @@ export interface ModelRoom {
   readonly use: ModelUse
   /** Throws {@link ModelFolderFullError} when `needBytes` more would leave too little free. */
   readonly ensure: (needBytes: number) => Promise<void>
-  /** What was missing had no room, and the complete copy that was there stays in use. */
-  readonly keptOldCopy: (file: string, err: ModelFolderFullError) => void
+  /**
+   * What was missing had no room, and the complete copy that was there stays in use. `missing` names
+   * the extra files that are not on the disk. Throwing here refuses the copy ({@link roomNeeding}).
+   */
+  readonly keptOldCopy: (
+    file: string,
+    err: ModelFolderFullError,
+    missing: readonly string[],
+  ) => void
+}
+
+/**
+ * `room` for a caller that cannot run a model without some of its extra files, its labels for one:
+ * when such a file is missing and has no room, the model is refused for it, by its name.
+ */
+export function roomNeeding(room: ModelRoom, isNeeded: (file: string) => boolean): ModelRoom {
+  return {
+    ...room,
+    keptOldCopy: (file, err, missing) => {
+      const needed = missing.filter(isNeeded)
+      if (needed.length === 0) return room.keptOldCopy(file, err, missing)
+      const { nodeId, needBytes, keepFreeBytes, freeBytes } = err
+      throw new ModelFolderFullError({
+        model: needed.join(', '),
+        nodeId,
+        needBytes,
+        keepFreeBytes,
+        freeBytes,
+      })
+    },
+  }
 }
 
 export interface ModelRoomDeps {
@@ -136,9 +165,15 @@ export function createModelRoom(deps: ModelRoomDeps, use: ModelUse, model: strin
         meta: { nodeId, model, needBytes, limitBytes, keepFreeBytes, freeBytes },
       })
     },
-    keptOldCopy: (file, err) =>
+    keptOldCopy: (file, err, missing) =>
       logger.warn('no room to bring a model up to date: the copy on this node stays in use', {
-        meta: { nodeId, model, file, error: err.message },
+        meta: {
+          nodeId,
+          model,
+          file,
+          ...(missing.length > 0 ? { missing } : {}),
+          error: err.message,
+        },
       }),
   }
 }
@@ -202,13 +237,23 @@ export function createModelRooms(deps: ModelRoomsDeps): ModelRooms {
   let asking: Promise<void> | null = null
   let asked = 0
   let answered = 0
+  let toldNoRow = false
 
   /** Takes a late answer too, unless a newer question was answered before it. */
   const read = async (): Promise<void> => {
     const question = ++asked
     const rows = await deps.locations(nodePin('hub'))
     const row = rows.find((candidate) => candidate.nodeId === nodeId)
-    if (row === undefined || question < answered) return
+    if (question < answered) return
+    if (row === undefined) {
+      if (toldNoRow) return
+      toldNoRow = true
+      deps.logger.warn('the hub has no row for the models folder of this node', {
+        meta: { nodeId, usedBytes: known ?? DEFAULT_MODELS_KEEP_FREE_BYTES },
+      })
+      return
+    }
+    toldNoRow = false
     answered = question
     known = keepFreeBytesOfRow(row)
   }

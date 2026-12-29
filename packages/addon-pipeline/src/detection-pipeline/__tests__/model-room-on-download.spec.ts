@@ -184,6 +184,54 @@ it('starts the engine without the one model that has no room, and fetches it onc
   }
 })
 
+it('says why the engine has no root detector, and clears it when the model arrives', async () => {
+  freeBytes = GIB / 2
+  const provider = world()
+  provider['currentEngine'] = { runtime: 'python', backend: 'onnx', format: 'onnx', device: 'cpu' }
+  provider['nodeDefaultSteps'] = async () => [STEP]
+  provider['verifyEngine'] = async () => undefined
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    provider['startProvisioningForCurrentEngine']()
+    await vi.waitFor(() =>
+      expect(['ready', 'failed']).toContain(provider.getEngineProvisioning().state),
+    )
+    expect(provider.getEngineProvisioning()).toMatchObject({
+      state: 'failed',
+      error: expect.stringMatching(/no room for root-model on node attic/),
+    })
+    freeBytes = 10 * GIB
+    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.waitFor(() => expect(provider.getEngineProvisioning().state).toBe('ready'))
+    expect(provider.getEngineProvisioning().error).toBeUndefined()
+    expect(onDisk()).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('does not run a classifier without the labels that have no room', async () => {
+  const classifier: ModelCatalogEntry = {
+    ...MODEL,
+    formats: {
+      onnx: { url: 'https://example.com/root-model.onnx', sizeMB: 100, revision: 'r2' },
+    },
+    extraFiles: [
+      { url: 'https://example.com/l.json', filename: 'root-model-labels.json', sizeMB: 0 },
+    ],
+  }
+  fs.writeFileSync(path.join(modelsDir, 'root-model.onnx'), 'old weights')
+  freeBytes = GIB / 2
+  const provider = world()
+  provider['resolveModelEntry'] = async () => classifier
+  await expect(provider['ensureStepModelArtifact'](STEP, 'onnx')).rejects.toThrow(
+    /no room for root-model-labels\.json on node attic/,
+  )
+  freeBytes = 10 * GIB
+  await provider['ensureStepModelArtifact'](STEP, 'onnx')
+  expect(fs.existsSync(path.join(modelsDir, 'root-model-labels.json'))).toBe(true)
+})
+
 it('still fails the engine on a download that fails for another reason', async () => {
   freeBytes = 10 * GIB
   const provider = world()

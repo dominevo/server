@@ -50,7 +50,7 @@ import { physicalRootOf } from '@dominevo/types/node'
 import type { ResolveRoot } from './location-root-collision.js'
 import { findRootCollision, rootCollisionMessage } from './location-root-collision.js'
 import type { ILocationStore } from './location-store.js'
-import { perNodeConfig, perNodeSaveRefusal } from './per-node-locations.js'
+import { namedBySystemAfter, perNodeConfig, perNodeSaveRefusal } from './per-node-locations.js'
 
 export interface ListLocationsFilter {
   // Open string — location *type* is now a declaration-driven id, not a
@@ -822,9 +822,15 @@ export class StorageOrchestratorService {
 
   upsertLocation(input: Omit<StorageLocation, 'createdAt' | 'updatedAt'>): StorageLocation {
     this.refusePerNodeChange(input)
-    if (this.isPerNode(input.type)) input = { ...input, config: perNodeConfig(input.config) }
     const now = Date.now()
     const existing = this.locations.get(input.id)
+    if (this.isPerNode(input.type)) {
+      input = {
+        ...input,
+        config: perNodeConfig(input.config),
+        namedBySystem: namedBySystemAfter(existing, input.displayName),
+      }
+    }
 
     // Cardinality guard — singleton types reject "Add" attempts (an
     // upsert with no matching `id` already in the map). Editing the

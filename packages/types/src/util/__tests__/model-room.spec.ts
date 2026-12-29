@@ -149,6 +149,31 @@ describe('the limit of a node', () => {
     )
   })
 
+  it('says once that the hub has no row for this node, and again only after it had one', async () => {
+    let now = 0
+    let rows: readonly ModelsLocationRow[] = [row('hub', 1)]
+    const { keepFreeBytes, warn } = rooms(async () => rows, { now: () => now })
+    const askLater = async () => {
+      now += 60_000
+      return keepFreeBytes()
+    }
+    expect(await askLater()).toBe(DEFAULT_MODELS_KEEP_FREE_BYTES)
+    await askLater()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no row'), {
+      meta: { nodeId: 'garage', usedBytes: DEFAULT_MODELS_KEEP_FREE_BYTES },
+    })
+    rows = [row('garage', 20)]
+    await askLater()
+    rows = []
+    expect(await askLater()).toBe(20 * GIB)
+    await askLater()
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenLastCalledWith(expect.any(String), {
+      meta: { nodeId: 'garage', usedBytes: 20 * GIB },
+    })
+  })
+
   it('stays the last one known while the hub does not answer, and follows it after', async () => {
     let now = 0
     let answer: () => Promise<readonly ModelsLocationRow[]> = async () => [row('garage', 20)]

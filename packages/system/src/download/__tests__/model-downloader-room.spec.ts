@@ -130,6 +130,10 @@ describe('ensureModel and the room of the folder', () => {
     const room = roomOf(8, 'running')
     expect(await ensureModel(dir, labelled, 'onnx', undefined, room)).toBe(file)
     expect(room.warn).toHaveBeenCalledTimes(1)
+    expect(room.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ meta: expect.objectContaining({ missing: ['m.json'] }) }),
+    )
   })
 
   it('returns the old complete copy of a model in use without room for the newer one', async () => {

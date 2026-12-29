@@ -31,7 +31,9 @@ again at once.
 1. **`models` is a storage type with one row per node** (`perNode`). The rows are
    seeded from the nodes the hub knows. The path, the node and the provider are
    facts, not settings: a person edits the name and the free space to keep, and
-   nothing else. A row is named after its node until a person renames it. It is
+   nothing else. A row follows the name of its node until a person renames it, and
+   the row stores which of the two it is (`namedBySystem`). A node list that could
+   not be read says nothing about who left. A row is
    deleted only after its node was removed, and a pass that was still reading other
    nodes does not write it again.
 2. **Its limit refuses, and never deletes** (`whenFull: 'refuse-writes'`). No
@@ -45,18 +47,22 @@ again at once.
    limit in full.
 5. **An update never costs the model that works.** Without room for a newer
    revision or for a small extra file, a model in use keeps running on the complete
-   copy on the disk. An update a person asked for is refused with its reason, and
-   never reported as downloaded; the copy stays where it is. Any other failure of
-   an update is still a failure.
+   copy on the disk. The exception is a file the model cannot do without: with its
+   labels missing and no room for them, a sound or image classifier is refused,
+   because it would answer numbers or wrong names. An update a person asked for is
+   refused with its reason, and never reported as downloaded; the copy stays where
+   it is. Any other failure of an update is still a failure.
 6. **The hub holds the limit.** An addon reads it with a call pinned to the hub: an
    agent has a `storage` of its own, whose rows are defaults. The hub sends the
    limit along with a model it relays, and the node checks the number and the room
-   before it unpacks anything. Without an answer, the last known limit is used,
-   or the default: a silent hub is waited for once, for five seconds, and asked
-   again only after half a minute.
-7. **A refused model costs its own step, never the engine.** The engine starts with
-   the models that are there and a warning names the one that has no room. Any other
-   failure to fetch a model still keeps the engine from starting.
+   before it unpacks anything. Without an answer, or without a row for the node
+   (logged once), the last known limit is used, or the default. A silent hub is
+   waited for once, for five seconds, and asked again only after half a minute.
+7. **A refused model costs its own step.** The engine starts with the models that
+   are there and a warning names the one that has no room. Only the root detector
+   keeps the engine from starting: nothing runs without it, so the engine and the
+   camera status show the reason until the model arrives. Any other failure to fetch
+   a model still keeps the engine from starting.
 
 ## Consequences
 

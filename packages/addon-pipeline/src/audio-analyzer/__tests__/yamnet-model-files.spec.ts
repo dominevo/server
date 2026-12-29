@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { ModelFolderFullError } from '@dominevo/types/node'
+import { createModelRooms, ModelFolderFullError } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // eslint-disable-next-line no-restricted-imports -- the revision rule is the downloader's (build-time dep, as in audio-pipeline.ts)
 import { resolveFormatRevision } from '@dominevo/server/system/addon-utils'
@@ -83,5 +83,48 @@ describe('YAMNet model files ride the catalog download path', () => {
     await expect(ensureYamnetFiles(modelsDir, room)).rejects.toBe(full)
     expect(asked.filter((u) => u.endsWith('.onnx'))).toEqual([])
     expect(fs.readdirSync(modelsDir)).toEqual([])
+  })
+
+  it('refuses the model on the disk while its labels have no room, and heals after', async () => {
+    fs.writeFileSync(onnx(), 'OLD')
+    serve()
+    let freeBytes = 0
+    const warn = vi.fn()
+    const room = createModelRooms({
+      modelsDir,
+      nodeId: 'attic',
+      logger: { warn },
+      locations: async () => [{ nodeId: 'attic', config: { minFreeGb: 5 } }],
+      disk: async () => ({ freeBytes, totalBytes: null }),
+    }).of('running', 'yamnet-onnx')
+    // Without its labels every class is a number, and every audio label is lost.
+    await expect(ensureYamnetFiles(modelsDir, room)).rejects.toThrow(
+      /no room for dominevo-yamnet-labels\.json on node attic/,
+    )
+    // Nothing says that the model stays in use: it does not.
+    expect(warn).not.toHaveBeenCalled()
+    freeBytes = 100 * 1024 ** 3
+    expect(await ensureYamnetFiles(modelsDir, room)).toEqual({
+      modelPath: onnx(),
+      labelsPath: labels(),
+    })
+    expect(fs.existsSync(labels())).toBe(true)
+  })
+
+  it('stays on the older model without room for the newer one when its labels are there', async () => {
+    fs.writeFileSync(onnx(), 'OLD')
+    fs.writeFileSync(labels(), '[]')
+    serve()
+    const keptOldCopy = vi.fn()
+    const full = new ModelFolderFullError({
+      model: 'yamnet-onnx',
+      nodeId: 'hub',
+      needBytes: 1,
+      keepFreeBytes: 1,
+      freeBytes: 0,
+    })
+    const room = { use: 'running' as const, ensure: async () => Promise.reject(full), keptOldCopy }
+    expect((await ensureYamnetFiles(modelsDir, room)).modelPath).toBe(onnx())
+    expect(keptOldCopy).toHaveBeenCalledTimes(1)
   })
 })

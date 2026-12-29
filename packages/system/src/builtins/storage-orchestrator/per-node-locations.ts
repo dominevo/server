@@ -34,10 +34,10 @@ export interface NodeFolderReport {
   readonly heldBytes: number | null
 }
 
-/** A node, with the name people gave it. */
+/** A node, with the name people gave it; `null` = not known now. */
 export interface StorageNode {
   readonly id: string
-  readonly name: string
+  readonly name: string | null
 }
 
 export type LocationDraft = Omit<StorageLocation, 'createdAt' | 'updatedAt'>
@@ -86,16 +86,29 @@ export function perNodeConfig(
   return { [PATH_KEY]: config[PATH_KEY], [LIMIT_KEY]: limitOf(config) }
 }
 
-/** `AI models (Attic)`; a name an administrator gave is kept. */
+type RowName = Pick<StorageLocation, 'displayName' | 'namedBySystem'>
+
+/** `AI models (Attic)`, following the node until a person renames the row. */
 function nameFor(
   { displayName }: StorageLocationDeclaration,
-  existing: StorageLocation | undefined,
+  existing: RowName | undefined,
   { id, name }: StorageNode,
-): string {
-  // Made by the system while the name of the node was not known.
-  const unnamed = [displayName, `${displayName} (${id})`]
-  if (existing !== undefined && !unnamed.includes(existing.displayName)) return existing.displayName
-  return `${displayName} (${name})`
+): RowName {
+  if (existing === undefined) {
+    return { displayName: `${displayName} (${name ?? id})`, namedBySystem: true }
+  }
+  // A row older than the stored fact has the name of the type when nobody named it.
+  const bySystem = existing.namedBySystem ?? existing.displayName === displayName
+  if (!bySystem || name === null) return existing
+  return { displayName: `${displayName} (${name})`, namedBySystem: true }
+}
+
+/** Who named the row after a save: the system, until the name changes. */
+export function namedBySystemAfter(
+  existing: RowName | undefined,
+  displayName: string,
+): boolean | undefined {
+  return existing?.displayName === displayName ? existing.namedBySystem : false
 }
 
 function freeIdFor(type: string, nodeId: string, taken: ReadonlySet<string>): string {
@@ -123,7 +136,7 @@ function rowFor(
   const nodeId = node.id
   const existing = rows.find((row) => nodeOf(row) === nodeId)
   const config = perNodeConfig({ ...existing?.config, [PATH_KEY]: path })
-  const displayName = nameFor(declaration, existing, node)
+  const { displayName, namedBySystem } = nameFor(declaration, existing, node)
   if (
     existing !== undefined &&
     existing.nodeId === nodeId &&
@@ -140,6 +153,7 @@ function rowFor(
       id: existing?.id ?? freeIdFor(declaration.id, nodeId, new Set(rows.map((row) => row.id))),
       type: declaration.id,
       displayName,
+      ...(namedBySystem === undefined ? {} : { namedBySystem }),
       providerId: NODE_DISK_PROVIDER,
       nodeId,
       config,
@@ -166,8 +180,8 @@ export interface PerNodeRowStore {
 export interface PerNodeLocationsDeps {
   readonly type: string
   readonly service: PerNodeRowStore
-  /** The nodes that can answer now, the hub included. */
-  readonly nodes: () => Promise<readonly StorageNode[]>
+  /** The nodes that can answer now, the hub included; `null` = the list could not be read (D315). */
+  readonly nodes: () => Promise<readonly StorageNode[] | null>
   readonly read: (nodeId: string) => Promise<NodeFolderReport | null>
   readonly logger: Pick<IScopedLogger, 'debug' | 'info' | 'warn'>
   readonly onChanged: (row: StorageLocation) => void
@@ -253,7 +267,8 @@ export class PerNodeLocations {
       // Rows written before the store answered could shadow the administrator's (D49).
       if (declaration?.perNode !== true || !service.locationsAuthoritative()) return
       const departures = new Map(this.departures)
-      const nodes = await this.deps.nodes()
+      // The hub is always here, also when nobody can say who else is.
+      const nodes = (await this.deps.nodes()) ?? [{ id: HUB_NODE_ID, name: null }]
       const reports = await Promise.all(nodes.map(({ id }) => this.readNode(id, departures)))
       for (const [index, node] of nodes.entries()) {
         const report = reports[index] ?? null
@@ -315,9 +330,10 @@ export class PerNodeLocations {
         : rowFor(declaration, rows, node, report.path, this.now())
     try {
       if (build(service.listLocations({ type })) === null) return
-      // Its offline event may have been lost, so the node list is asked too.
+      // Its offline event may have been lost, so the node list is asked too. Only a list that was
+      // read can say that the node left.
       const online = await this.deps.nodes()
-      if (!online.some(({ id }) => id === node.id)) {
+      if (online !== null && !online.some(({ id }) => id === node.id)) {
         logger.debug('storage-orchestrator: a node left before its row was written', {
           meta: { type, nodeId: node.id },
         })

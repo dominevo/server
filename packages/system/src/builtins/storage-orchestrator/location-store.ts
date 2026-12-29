@@ -193,6 +193,7 @@ export function locationToBody(
     ...(loc.nodeId !== undefined ? { nodeId: loc.nodeId } : {}),
     ...(loc.enabled !== undefined ? { enabled: loc.enabled } : {}),
     ...(loc.mode !== undefined ? { mode: loc.mode } : {}),
+    ...(loc.namedBySystem !== undefined ? { namedBySystem: loc.namedBySystem } : {}),
   }
 }
 
@@ -216,6 +217,7 @@ export function bodyToPersistedLocation(
     ...(body.nodeId !== undefined ? { nodeId: body.nodeId } : {}),
     ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
     ...(body.mode !== undefined ? { mode: body.mode } : {}),
+    ...(body.namedBySystem !== undefined ? { namedBySystem: body.namedBySystem } : {}),
     isSystem: body.isSystem,
     createdAt: body.createdAt,
     updatedAt: body.updatedAt,

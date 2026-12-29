@@ -191,11 +191,15 @@ const LabelsFileSchema = z.union([
   z.object({ labels: z.array(z.string()).readonly() }),
 ])
 
+export function isModelLabelsFile(filename: string): boolean {
+  return filename.endsWith('-labels.json')
+}
+
 export function readModelLabels(
   modelsDir: string,
   modelEntry: ModelCatalogEntry,
 ): readonly string[] | undefined {
-  const labelsFile = modelEntry.extraFiles?.find((f) => f.filename.endsWith('-labels.json'))
+  const labelsFile = modelEntry.extraFiles?.find((f) => isModelLabelsFile(f.filename))
   if (!labelsFile) return undefined
   const labelsPath = path.join(modelsDir, labelsFile.filename)
   if (!fs.existsSync(labelsPath)) return undefined

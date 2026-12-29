@@ -144,7 +144,7 @@ secret fields and the guards: [records.md](records.md).
 
 `models` is a storage type like the others on the Storage page, with two flags in its declaration.
 `perNode`: one row per node, kept by the orchestrator (`per-node-locations.ts`), whose path and node
-cannot be changed. A row carries the name of its node until somebody renames it. `whenFull: 'refuse-writes'`: its `minFreeGb` refuses a download and deletes
+cannot be changed. A row follows the name of its node until somebody renames it (`namedBySystem`). `whenFull: 'refuse-writes'`: its `minFreeGb` refuses a download and deletes
 nothing, so the row never reaches the eviction, retention or drain passes.
 
 What a row says about its disk comes from the node itself (`filesystem-browse.getModelsFolder`):

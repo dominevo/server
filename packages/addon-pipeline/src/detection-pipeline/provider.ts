@@ -72,6 +72,7 @@ import {
   type ModelUse,
   modelRoomsFor,
   readProcessCost,
+  roomNeeding,
 } from '@dominevo/types/node'
 import { buildSubtreeCanRun } from '../pipeline-runner/device-jump.js'
 import { localFrameRegistry } from '../session-decode/local-frame-registry.js'
@@ -92,7 +93,11 @@ import {
   isBenchmarkRun,
 } from './engine/benchmark-pools.js'
 import { placedModelsOf } from './engine/coral-cocompiled-set.js'
-import { BACKEND_TO_POOL_RUNTIME, EngineFactory } from './engine/engine-factory.js'
+import {
+  BACKEND_TO_POOL_RUNTIME,
+  EngineFactory,
+  isModelLabelsFile,
+} from './engine/engine-factory.js'
 import {
   isCpuClassDeviceKey,
   nextUsableDefaultDevice,
@@ -1494,8 +1499,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
    * provisioning format by temporarily projecting the current engine onto
    * `format` for the download fan-out.
    *
-   * A model the disk has no room for costs its own step, never the engine (D1322): each dispatch
-   * drops that step and asks for its model again under the per-model back-off.
+   * A model the disk has no room for costs its own step (D1322): each dispatch drops that step and
+   * asks for its model again under the per-model back-off. Only the root detector costs the engine:
+   * nothing runs without it, so the provisioning state carries the reason and its own back-off.
    */
   private async ensureModelsForCurrentSteps(format: ModelFormat): Promise<void> {
     const steps = await this.nodeDefaultSteps()
@@ -1508,7 +1514,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       try {
         await this.downloadWithRetry(modelEntry, format, 3, 'running')
       } catch (err) {
-        if (!isModelFolderFullError(err)) throw err
+        if (!isModelFolderFullError(err) || steps.includes(step)) throw err
         const { nodeId, needBytes, keepFreeBytes, freeBytes } = err
         this.log.warn('no room for the model of a step: the engine starts without it', {
           meta: {
@@ -3889,7 +3895,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     use: ModelUse,
     onProgress?: import('@dominevo/server/system').DownloadProgressCallback,
   ): Promise<void> {
-    const room = this.modelRooms?.of(use, entry.id)
+    const folder = this.modelRooms?.of(use, entry.id)
+    // A classifier without its own labels names the wrong classes: it is refused with them.
+    const room = folder && roomNeeding(folder, isModelLabelsFile)
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         await ensureModel(this.modelsDir, entry, format, onProgress, room)

@@ -1624,21 +1624,21 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     })
   }
 
-  /** The hub and every agent online now. An unread node list leaves the hub, which is always here. */
-  private async answeringNodes(): Promise<readonly StorageNode[]> {
+  /** The hub and every agent online now; `null` when the node list could not be read. */
+  private async answeringNodes(): Promise<readonly StorageNode[] | null> {
     try {
       const { nodes } = await this.ctx.api.nodes.directory.query()
       const hub = nodes.find((node) => node.isHub)
       const agents = nodes.filter((node) => node.isOnline && !node.isHub)
       return [
-        { id: HUB_NODE_ID, name: hub?.name ?? HUB_NODE_ID },
+        { id: HUB_NODE_ID, name: hub?.name ?? null },
         ...agents.map(({ id, name }) => ({ id, name })),
       ]
     } catch (err) {
       this.ctxIfReady?.logger.debug('storage-orchestrator: the node list could not be read', {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
-      return [{ id: HUB_NODE_ID, name: HUB_NODE_ID }]
+      return null
     }
   }
 

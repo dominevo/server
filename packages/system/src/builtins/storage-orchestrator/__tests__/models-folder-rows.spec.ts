@@ -58,8 +58,9 @@ afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
 })
 
-async function boot(localNodeId: string) {
+async function boot(localNodeId: string, readable = Number.POSITIVE_INFINITY) {
   let atticOnline = true
+  let listReads = 0
   const listeners = new Map<string, (event: { readonly data: unknown }) => void>()
   const folderOf = vi.fn(async (_input?: undefined, options?: NodePinnedRequestOptions) => {
     const nodeId = readNodePin(options?.context) ?? 'hub'
@@ -85,14 +86,18 @@ async function boot(localNodeId: string) {
       filesystemBrowse: { getModelsFolder: { query: folderOf } },
       nodes: {
         directory: {
-          query: async () => ({
-            nodes: [
-              { id: 'hub', name: 'Hub', isHub: true, isOnline: true },
-              { id: 'attic', name: 'Attic', isHub: false, isOnline: atticOnline },
-              { id: 'shed', name: 'Shed', isHub: false, isOnline: false },
-            ],
-            complete: true,
-          }),
+          query: async () => {
+            listReads += 1
+            if (listReads > readable) throw new Error('timeout')
+            return {
+              nodes: [
+                { id: 'hub', name: 'Hub', isHub: true, isOnline: true },
+                { id: 'attic', name: 'Attic', isHub: false, isOnline: atticOnline },
+                { id: 'shed', name: 'Shed', isHub: false, isOnline: false },
+              ],
+              complete: true,
+            }
+          },
         },
       },
     },
@@ -180,6 +185,15 @@ it('takes the limit from the form and refuses the switch', async () => {
   await expect(instances.deleteInstance({ id: 'models:attic' })).rejects.toThrow(
     /cannot be deleted/,
   )
+})
+
+it('keeps the row of an online agent when the node list fails after the first read', async () => {
+  const { models } = await boot('hub', 1)
+  await vi.waitFor(async () => expect(await models()).toHaveLength(2))
+  expect((await models()).map((row) => row.displayName)).toEqual([
+    'AI models (Hub)',
+    'AI models (Attic)',
+  ])
 })
 
 it('keeps no rows on an agent', async () => {

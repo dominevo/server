@@ -701,7 +701,8 @@ const BYTES_PER_MODEL_MB = 1024 * 1024
  * `room` is asked for the whole model before the first byte, and for each file as it is written
  * (D1322). When a model IN USE has no room for its update or for an extra file, the complete copy
  * that is on disk is returned: its record still names the older revision, so the next call asks
- * again. A download somebody asked for is refused instead, and the copy stays where it is.
+ * again. The room is told which extra files are missing, and a caller that cannot do without one
+ * passes a `roomNeeding` it. A download somebody asked for is refused instead, and the copy stays where it is.
  */
 export async function ensureModel(
   modelsDir: string,
@@ -729,7 +730,10 @@ export async function ensureModel(
     ) {
       throw err
     }
-    room.keptOldCopy(modelPath, err)
+    const missing = (entry.extraFiles ?? [])
+      .map(({ filename: extra }) => extra)
+      .filter((extra) => !fs.existsSync(path.join(modelsDir, extra)))
+    room.keptOldCopy(modelPath, err, missing)
   }
   return modelPath
 }

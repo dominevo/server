@@ -95,6 +95,11 @@ export const StorageLocationSchema = z.object({
    * either, so the two cannot disagree.
    */
   mode: StorageLocationModeSchema.optional(),
+  /**
+   * Who named a row the system keeps (`perNode`): `true` follows the name of its node, `false` is a
+   * name a person gave. The orchestrator decides it on a save; a value that is sent is ignored.
+   */
+  namedBySystem: z.boolean().optional(),
   /** COMPUTED at read time by the orchestrator (statfs of the backing volume
    *  for node-local locations it can reach) — never persisted, absent when the
    *  volume is remote/unreachable. The single capacity truth every UI reads. */

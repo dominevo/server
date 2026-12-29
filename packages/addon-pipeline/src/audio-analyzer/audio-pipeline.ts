@@ -15,7 +15,7 @@ import * as fs from 'node:fs'
 import { errMsg } from '@dominevo/types'
 // eslint-disable-next-line no-restricted-imports -- `ensureModel` is a build-time dep, the same waiver detection-pipeline and the embedding encoder use for the shared model downloader in `@dominevo/server/system`.
 import { ensureModel } from '@dominevo/server/system/addon-utils'
-import type { ModelRoom } from '@dominevo/types/node'
+import { type ModelRoom, roomNeeding } from '@dominevo/types/node'
 import { AUDIO_CLASSIFIER_MODELS } from '../detection-pipeline/registry/model-catalogs.js'
 import { AudioSubprocessChannel, parseClassifyReply } from './audio-subprocess-channel.js'
 
@@ -124,13 +124,17 @@ const YAMNET_MODEL_ID = 'yamnet-onnx'
  * Materialise the YAMNet ONNX model and its labels from the catalog entry,
  * through `ensureModel` — the one download path every hosted artefact takes,
  * so a copy the mirror replaced in place is fetched again (D743, D744).
+ *
+ * Without its labels the model answers numbers, which no audio class is mapped from: when they are
+ * missing and have no room this refuses, and the next classify asks again (D1322).
  */
 export async function ensureYamnetFiles(modelsDir: string, room?: ModelRoom): Promise<YamnetFiles> {
   const entry = AUDIO_CLASSIFIER_MODELS.find((m) => m.id === YAMNET_MODEL_ID)
   if (entry === undefined) throw new Error(`audio catalog has no ${YAMNET_MODEL_ID} entry`)
   const labels = entry.extraFiles?.[0]
   if (labels === undefined) throw new Error(`${YAMNET_MODEL_ID} declares no labels file`)
-  const modelPath = await ensureModel(modelsDir, entry, 'onnx', undefined, room)
+  const needing = room && roomNeeding(room, (file) => file === labels.filename)
+  const modelPath = await ensureModel(modelsDir, entry, 'onnx', undefined, needing)
   return { modelPath, labelsPath: path.join(modelsDir, labels.filename) }
 }
 

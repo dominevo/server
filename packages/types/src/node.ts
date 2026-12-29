@@ -252,6 +252,7 @@ export {
   modelRoomsFor,
   readModelsDisk,
   roomBeforeWrite,
+  roomNeeding,
 } from './util/model-room.js'
 // The accelerator facts merge and parse (D1137): read by the kernel's facts-file
 // seam inside the runner closure, so they stay off the schema barrel (D28).

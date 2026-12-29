@@ -2,12 +2,12 @@
  * The rows of a per-node storage type (planning#1693, D1322): one per node, made by the system from
  * what the node reports, with only the free space limit in the administrator's hands.
  */
-import type { StorageLocation, StorageLocationDeclaration } from '@dominevo/types'
+import type { IScopedLogger, StorageLocation, StorageLocationDeclaration } from '@dominevo/types'
 import { DEFAULT_MODELS_KEEP_FREE_GB } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildStorageLocationRegistry } from '../../../kernel/storage-location-registry.js'
-import type { ILocationStore } from '../location-store.js'
-import { type NodeFolderReport, PerNodeLocations } from '../per-node-locations.js'
+import { bodyToPersistedLocation, type ILocationStore, locationToBody } from '../location-store.js'
+import { type NodeFolderReport, PerNodeLocations, type StorageNode } from '../per-node-locations.js'
 import { StorageOrchestratorService } from '../storage-orchestrator.service.js'
 
 const MODELS: StorageLocationDeclaration = {
@@ -24,7 +24,8 @@ const RECORDINGS: StorageLocationDeclaration = {
   cardinality: 'multi',
 }
 
-const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never
+const lines = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() }
+const logger: IScopedLogger = { ...lines, child: () => logger, withTags: () => logger }
 
 function memoryStore(rows: readonly StorageLocation[]): ILocationStore & {
   readonly rows: Map<string, StorageLocation>
@@ -78,17 +79,21 @@ async function world(rows: readonly StorageLocation[]) {
   })
   const changed: string[] = []
   const read = vi.fn(async (nodeId: string) => answers.get(nodeId) ?? null)
-  const nodes = new PerNodeLocations({
+  const nodes = vi.fn(
+    async (): Promise<readonly StorageNode[] | null> =>
+      online.map((id) => ({ id, name: names.get(id) ?? null })),
+  )
+  const folders = new PerNodeLocations({
     type: 'models',
     service,
-    nodes: async () => online.map((id) => ({ id, name: names.get(id) ?? id })),
+    nodes,
     read,
     logger,
     now: () => nowMs,
     onChanged: (location) => changed.push(location.id),
   })
   const models = () => service.listLocations({ type: 'models' })
-  return { store, service, nodes, changed, read, models }
+  return { store, service, nodes: folders, nodeList: nodes, changed, read, models }
 }
 
 const byNode = (rows: readonly StorageLocation[], nodeId: string) =>
@@ -264,8 +269,11 @@ describe('rows of the nodes', () => {
     ])
     names = new Map()
     await nodes.pass()
-    // The node list could not be read: the id stands for the name until it can.
-    expect(byNode(models(), 'hub')?.displayName).toBe('AI models (hub)')
+    // No name is known yet: the id stands for it in a new row, and an old row keeps what it has.
+    expect(models().map((location) => location.displayName)).toEqual([
+      'AI models',
+      'AI models (Living Room_1)',
+    ])
     names = new Map([
       ['hub', 'Main'],
       ['Living Room_1', 'Living room'],
@@ -280,6 +288,53 @@ describe('rows of the nodes', () => {
     service.upsertLocation({ ...hub, displayName: 'Mine' })
     await nodes.pass()
     expect(byNode(models(), 'hub')?.displayName).toBe('Mine')
+  })
+
+  it('follow a node that is renamed, until a person renames the row', async () => {
+    const { nodes, service, store, models } = await world([])
+    await nodes.pass()
+    const nameOf = () => byNode(models(), 'hub')?.displayName
+    const save = (patch: Partial<StorageLocation>) => {
+      const hub = byNode(models(), 'hub')
+      if (hub === undefined) throw new Error('no hub row')
+      const { namedBySystem: _notSent, ...sent } = hub
+      service.upsertLocation({ ...sent, ...patch })
+    }
+    // A saved limit is not a rename.
+    save({ config: { basePath: '/data/models', minFreeGb: 42 } })
+    names = new Map([['hub', 'Cellar']])
+    await nodes.pass()
+    expect(nameOf()).toBe('AI models (Cellar)')
+    // The name is not known for a moment: the row keeps the one it has.
+    names = new Map()
+    await nodes.pass()
+    expect(nameOf()).toBe('AI models (Cellar)')
+    // A person may choose a name that looks like one of the system's.
+    save({ displayName: 'AI models (hub)' })
+    names = new Map([['hub', 'Attic']])
+    await nodes.pass()
+    expect(nameOf()).toBe('AI models (hub)')
+    // The fact is stored with the row, so it holds after a restart.
+    const saved = store.rows.get('models:default')
+    if (saved === undefined) throw new Error('not stored')
+    expect(bodyToPersistedLocation(saved.id, locationToBody(saved))?.namedBySystem).toBe(false)
+  })
+
+  it('are written when the node list cannot be read a second time: unknown is not gone', async () => {
+    const { nodes, nodeList, models } = await world([])
+    const list = await nodeList()
+    nodeList.mockResolvedValueOnce(list).mockResolvedValue(null)
+    lines.debug.mockClear()
+    await nodes.pass()
+    expect(models().map((location) => location.nodeId)).toEqual(['hub', 'Living Room_1'])
+    expect(lines.debug).not.toHaveBeenCalled()
+  })
+
+  it('are kept for the hub alone while the node list cannot be read', async () => {
+    const { nodes, nodeList, models } = await world([])
+    nodeList.mockResolvedValue(null)
+    await nodes.pass()
+    expect(models().map((location) => location.nodeId)).toEqual(['hub'])
   })
 
   it('are read at most once per freshness window by a page', async () => {
