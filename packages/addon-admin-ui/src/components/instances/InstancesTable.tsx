@@ -88,6 +88,8 @@ export interface InstanceRowView {
   readonly status?: ReactNode
   /** Under the name. */
   readonly detail?: ReactNode
+  /** What a delete takes away, already translated, in place of the record and its credentials. */
+  readonly deleteMessage?: string
 }
 
 export interface InstancesTableProps {
@@ -388,10 +390,10 @@ export function InstancesTable({
         title: t('providerInstances.deleteTitle', 'Delete {{name}}?', {
           name: row.name,
         }),
-        message: `${t(
-          'providerInstances.deleteMessage',
-          'The record and its stored credentials are removed.',
-        )}${pinned}${note === null ? '' : ` ${note}`}`,
+        message: `${
+          rowView?.(row)?.deleteMessage ??
+          t('providerInstances.deleteMessage', 'The record and its stored credentials are removed.')
+        }${pinned}${note === null ? '' : ` ${note}`}`,
         confirmLabel: t('common.delete', 'Delete'),
         run: async () => {
           try {
@@ -410,7 +412,7 @@ export function InstancesTable({
         },
       })
     },
-    [deleteNote, onDeleteRefused, queryClient, system, t, targets.data],
+    [deleteNote, onDeleteRefused, queryClient, rowView, system, t, targets.data],
   )
 
   const showKind = useMemo(

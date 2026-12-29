@@ -427,7 +427,8 @@ export function InstanceEditorDialog({
       await client.updateInstance.mutate({
         addonId,
         id: instance.id,
-        name,
+        // Only an edited name: a record may follow the name of something else until it is renamed.
+        ...(name !== instance.name.trim() ? { name } : {}),
         values: patch,
       })
       return instance.id

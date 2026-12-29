@@ -10,11 +10,15 @@ import {
   type StorageLocation,
 } from '@dominevo/types'
 import type { PanelRow } from '../instances/instances-model'
+import { resolveLocationMode } from './location-mode'
 
 const HUB_NODE_ID = 'hub'
 
-/** `short`: no new model fits under the limit. `unknown`: the disk was not read. */
-export type ModelsFolderState = 'ready' | 'short' | 'unknown' | 'offline'
+/**
+ * `short`: no new model fits under the limit. `unknown`: the disk was not read. `removed`: the node
+ * was taken out of the cluster, which disables its row.
+ */
+export type ModelsFolderState = 'ready' | 'short' | 'unknown' | 'offline' | 'removed'
 
 export interface ModelsFolderFacts {
   readonly state: ModelsFolderState
@@ -57,7 +61,10 @@ export function modelsFolderFacts(
   const freeBytes = location.capacity?.availableBytes ?? null
   const limitBytes = typeof limit === 'number' && Number.isFinite(limit) ? gbToBytes(limit) : null
   return {
-    state: stateOf(node?.isOnline, freeBytes, limitBytes),
+    state:
+      resolveLocationMode(location) === 'disabled'
+        ? 'removed'
+        : stateOf(node?.isOnline, freeBytes, limitBytes),
     nodeName: node?.name ?? nodeId,
     path: typeof path === 'string' && path !== '' ? path : null,
     heldBytes: location.owned?.bytes ?? null,

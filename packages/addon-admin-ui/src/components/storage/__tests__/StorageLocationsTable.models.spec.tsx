@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   locations: [] as unknown[],
   directory: undefined as unknown,
   update: vi.fn(async (_input: unknown) => ({ ok: true as const })),
+  remove: vi.fn(async (_input: unknown) => ({ ok: true as const })),
 }))
 
 const OWNER = 'storage-orchestrator'
@@ -100,6 +101,7 @@ vi.mock('@dominevo/ui-library', async () => {
             }),
           },
           updateInstance: { mutate: h.update },
+          deleteInstance: { mutate: h.remove },
         },
       },
     }),
@@ -219,6 +221,28 @@ describe('the AI models rows of the Storage table', () => {
     expect(within(attic).queryByText(/\b0 B\b/)).toBeNull()
   })
 
+  it('the row of a removed node says so and can go, and the question is true for it', async () => {
+    h.locations = [
+      location('models:default', 'models', 'AI models (Hub)', 60),
+      {
+        ...location('models:shed', 'models', 'AI models (Shed)', null),
+        mode: 'disabled',
+        enabled: false,
+      },
+    ]
+    renderTable()
+    const shed = await rowOf('AI models (Shed)')
+    expect(within(shed).getByText('Node removed')).toBeTruthy()
+    fireEvent.click(within(shed).getByRole('button', { name: /^Delete/ }))
+    const ask = await screen.findByRole('dialog')
+    expect(within(ask).getByText(/no file is deleted/)).toBeTruthy()
+    expect(within(ask).queryByText(/credentials/)).toBeNull()
+    fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }))
+    await waitFor(() =>
+      expect(h.remove).toHaveBeenCalledWith({ addonId: OWNER, id: 'models:shed' }),
+    )
+  })
+
   it('without a node list nobody is called offline', async () => {
     h.directory = undefined
     renderTable()
@@ -245,6 +269,8 @@ describe('the AI models rows of the Storage table', () => {
       id: 'models:garage',
       values: { minFreeGb: 8 },
     })
+    // The name was not edited: sending it would make a name of the system a person's.
+    expect(h.update.mock.calls[0]?.[0]).not.toHaveProperty('name')
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [['storage', 'listLocations']] }),
     )

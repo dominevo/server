@@ -103,7 +103,6 @@ describe('IntegrationInstanceEditor', () => {
       expect(updateInstance).toHaveBeenCalledWith({
         addonId: 'provider-homematic',
         id: 'int_hm',
-        name: 'Homematic',
         values: { host: '10.0.0.6' },
       })
     })

@@ -65,6 +65,12 @@ describe('modelsFolderFacts', () => {
     expect(modelsFolderFacts(silent, directory(true)).state).toBe('unknown')
   })
 
+  it('tells a removed node from one that is offline', () => {
+    const removed = { ...HUB, mode: 'disabled' as const, enabled: false, capacity: null }
+    expect(modelsFolderFacts(removed, { complete: true, nodes: [] }).state).toBe('removed')
+    expect(modelsFolderFacts(removed, undefined).state).toBe('removed')
+  })
+
   it('claims offline only from a node list that names the node', () => {
     const silent = { ...HUB, capacity: null }
     expect(modelsFolderFacts(silent, undefined)).toMatchObject({

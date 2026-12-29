@@ -114,6 +114,21 @@ describe('InstanceEditorDialog — lead draft', () => {
     )
   })
 
+  it('sends the name only when it was edited', async () => {
+    const view = render(<Dialog onClose={() => {}} />)
+    await screen.findByLabelText('Region')
+    fireEvent.click(screen.getByText('lead-model'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
+    expect(mockUpdate.mock.calls[0]?.[0]).not.toHaveProperty('name')
+    view.unmount()
+    render(<Dialog onClose={() => {}} />)
+    fireEvent.change(await screen.findByDisplayValue('Profile'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2))
+    expect(mockUpdate.mock.calls[1]?.[0]).toMatchObject({ id: 'p1', name: 'Mine' })
+  })
+
   it('a form edit made AFTER the lead edit of the same key wins, and the lead reads it live', async () => {
     render(<Dialog onClose={() => {}} />)
     const region = (await screen.findByLabelText('Region')) as HTMLButtonElement

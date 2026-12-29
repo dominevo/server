@@ -10,25 +10,26 @@
 import { useStorageListLocationDeclarations } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { HardDrive } from 'lucide-react'
-import { useMemo, type ReactElement } from 'react'
+import { type ReactElement, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type InstanceRowView, InstancesTable } from '../instances/InstancesTable'
 import type { InstanceRow, PanelRow } from '../instances/instances-model'
-import { StorageLocationLead } from './StorageLocationLead'
-import { storageExtraColumns } from './StorageLocationCells'
+import { locationDeletable } from './location-deletable'
 import { ModelsFolderDetail, ModelsFolderStatus } from './ModelsFolderCells'
 import { isModelsRow, modelsRowsLast } from './models-location'
-import { locationDeletable } from './location-deletable'
+import { storageExtraColumns } from './StorageLocationCells'
+import { StorageLocationLead } from './StorageLocationLead'
 import { useLocationDeleteRefusal } from './use-location-delete-refusal'
 import { useStorageLocationFacts } from './use-storage-location-facts'
 
 export const STORAGE_FUNCTION_CAP = 'storage'
 
 /** The system keeps the models folder of a node: no switch, and its own words for its status (D1322). */
-function rowView(row: InstanceRow): InstanceRowView | undefined {
+function rowView(row: InstanceRow, deleteMessage: string): InstanceRowView | undefined {
   if (!isModelsRow(row)) return undefined
   return {
     canSwitch: false,
+    deleteMessage,
     status: <ModelsFolderStatus id={row.id} />,
     detail: <ModelsFolderDetail id={row.id} />,
   }
@@ -46,7 +47,7 @@ export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): Re
   const declarations = useStorageListLocationDeclarations({}).data
   const onDeleteRefused = useLocationDeleteRefusal()
   // The hub refuses the delete of the last location of a type, the last one taking writes, and
-  // any of a single kind: the row shows no Delete for those. Until both
+  // any of a single kind, and the row of a node that is still there: those show no Delete. Until both
   // reads answered the row shows none, which the hub would not have allowed either.
   const canDelete = (row: InstanceRow): boolean => {
     const location = locations.find((l) => l.id === row.id)
@@ -55,7 +56,7 @@ export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): Re
     return locationDeletable(
       location,
       locations.filter((l) => l.type === location.type),
-      declaration.cardinality,
+      declaration,
     )
   }
   const columns = useMemo(
@@ -64,6 +65,17 @@ export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): Re
         capacity: t('system.storage.colCapacity', 'Capacity'),
         mode: t('system.storage.colMode', 'State'),
       }),
+    [t],
+  )
+  const modelsRowView = useCallback(
+    (row: InstanceRow) =>
+      rowView(
+        row,
+        t(
+          'system.storage.models.deleteMessage',
+          'Its node was removed. Only this row goes away: no file is deleted.',
+        ),
+      ),
     [t],
   )
   const rowFilter = useMemo(
@@ -93,7 +105,7 @@ export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): Re
       lead={(row: InstanceRow) => <StorageLocationLead row={row} />}
       canDelete={canDelete}
       onDeleteRefused={onDeleteRefused}
-      rowView={rowView}
+      rowView={modelsRowView}
       arrangeRows={modelsRowsLast}
       onSaved={() =>
         void queryClient.invalidateQueries({ queryKey: [['storage', 'listLocations']] })

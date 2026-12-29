@@ -34,6 +34,7 @@ const STATE_VARIANT: Readonly<Record<ModelsFolderState, 'success' | 'warning' | 
   short: 'warning',
   unknown: 'default',
   offline: 'default',
+  removed: 'default',
 }
 
 export function ModelsFolderStatus({ id }: { readonly id: string }): ReactElement | null {
@@ -45,6 +46,7 @@ export function ModelsFolderStatus({ id }: { readonly id: string }): ReactElemen
     short: t('system.storage.models.short', 'Low space'),
     unknown: t('system.storage.models.unknown', 'No data'),
     offline: t('system.storage.models.offline', 'Node offline'),
+    removed: t('system.storage.models.removed', 'Node removed'),
   }
   const { state } = folder.facts
   return <Badge variant={STATE_VARIANT[state]}>{label[state]}</Badge>

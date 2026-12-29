@@ -1,18 +1,20 @@
 /**
  * Whether a location may be deleted from its row. The hub refuses a delete that would leave the
  * type with no location, or with none still accepting writes, or of a `single` kind; the page
- * shows no Delete for those, so the operator never meets the refusal as an error.
+ * shows no Delete for those, so the operator never meets the refusal as an error. A row the system
+ * keeps for a node (`perNode`) goes only after its node was removed, which disables it.
  */
 import type { StorageLocation, StorageLocationDeclaration } from '@dominevo/types'
 import { modeAcceptsWrites, resolveLocationMode } from './location-mode'
 
-type LocationFacts = Pick<StorageLocation, 'id' | 'enabled' | 'config'>
+type LocationFacts = Pick<StorageLocation, 'id' | 'enabled' | 'mode' | 'config'>
 
 export function locationDeletable(
   location: LocationFacts,
   siblings: readonly LocationFacts[],
-  cardinality: StorageLocationDeclaration['cardinality'],
+  { cardinality, perNode }: Pick<StorageLocationDeclaration, 'cardinality' | 'perNode'>,
 ): boolean {
+  if (perNode === true) return resolveLocationMode(location) === 'disabled'
   if (cardinality === 'single') return false
   if (siblings.length <= 1) return false
   if (modeAcceptsWrites(resolveLocationMode(location))) {

@@ -1095,7 +1095,9 @@
         "limit": "Keep free {{limit}}",
         "shortNote": "New models are not downloaded: {{free}} free, {{limit}} to keep free. Free some space or lower this limit.",
         "held": "Models {{size}}",
-        "free": "{{size}} free"
+        "free": "{{size}} free",
+        "removed": "Node removed",
+        "deleteMessage": "Its node was removed. Only this row goes away: no file is deleted."
       }
     },
     "system": {

@@ -1095,7 +1095,9 @@
         "limit": "Mantieni libero {{limit}}",
         "shortNote": "I nuovi modelli non vengono scaricati: {{free}} liberi, {{limit}} da mantenere liberi. Libera spazio o abbassa questo limite.",
         "held": "Modelli {{size}}",
-        "free": "{{size}} liberi"
+        "free": "{{size}} liberi",
+        "removed": "Nodo rimosso",
+        "deleteMessage": "Il suo nodo è stato rimosso. Sparisce solo questa riga: nessun file viene eliminato."
       }
     },
     "system": {
