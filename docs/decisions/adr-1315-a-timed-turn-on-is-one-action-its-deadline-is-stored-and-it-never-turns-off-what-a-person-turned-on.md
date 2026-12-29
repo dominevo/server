@@ -40,8 +40,10 @@ is empty. On the wire the step carries `onFor: { seconds, unit?, whenAreaEmpty? 
 - **An area takes a pending off over.** A hold until the area is empty that starts while a timed off
   is pending stores itself, then releases the deadline (`timedRun.releaseOff`): the device goes off
   when the area is empty. An off that is due, or stored and not read back yet, counts as pending. If
-  the off left meanwhile the device is turned on again, unless somebody already did; if the deadline
-  cannot be dropped both stand, and the earlier one turns it off. While the timer is asked, a report
+  the off left meanwhile the device is turned on again, and that on may fail: one that never arrived
+  cannot be told from a late one, so the hold stays and the off is sent when the area is empty. A
+  person who turned the device on in between is overruled then; a light on for ever is worse. If the
+  deadline cannot be dropped both stand, and the earlier one turns it off. While the timer is asked, a report
   of "off" does not end the hold: it is judged with the answer, so no order of off, report and answer
   leaves the device on with nobody owing its off. The other way round the time is ignored: a device
   held for an area is on, and stays with the area.

@@ -1,7 +1,7 @@
 /**
  * A hold takes over the off the hub's own timer owes the same device (D1315), in every order the
  * timer's off, the device's report of it and the timer's answer can arrive in. One rule for all:
- * a device that ends up on has somebody who owes its off, unless a person turned it on.
+ * a device that ends up on has somebody who owes its off.
  */
 import { describe, expect, it } from 'vitest'
 import { ON_FOR_SETTLE_MS, type OnForHold, OnForHolds } from '../on-for.js'
@@ -51,7 +51,10 @@ function rig(plan: Plan = {}, answers: 'truly' | 'with an error' = 'truly'): Rig
     readOn: async () => out.lampOn,
     send: async (_deviceId, actionId) => {
       out.sent.push(actionId)
-      if (out.failOn && actionId === 'switch.on') throw new Error('no answer')
+      if (out.failOn && actionId === 'switch.on') {
+        play('second on')
+        throw new Error('no answer')
+      }
       out.lampOn = actionId === 'switch.on'
       if (out.lampOn) play('second on')
     },
@@ -157,41 +160,80 @@ describe('a hold takes over a timed off that fires meanwhile', () => {
     expect(r.timers.size).toBe(0)
   })
 
-  it('a second on that failed but reached the lamp is still owed an off', async () => {
-    const r = rig({
-      release: (x) => {
-        x.timerFires()
-        x.report(false)
-      },
+  /** The second on failed: nobody can tell one that never arrived from one that is late. */
+  describe('a second on that failed leaves the hold', () => {
+    const failing = async (during: (r: Rig) => void = () => undefined): Promise<Rig> => {
+      const r = rig({
+        release: (x) => {
+          x.timerFires()
+          x.report(false)
+        },
+        'second on': during,
+      })
+      r.failOn = true
+      expect(await r.trigger()).toBe('taken-over')
+      return r
+    }
+
+    it.each([1_000, 12_000, 2 * MIN])('the lamp reports on %s ms after it', async (late) => {
+      const r = await failing()
+      await r.advance(late)
+      r.lampOn = true
+      r.report(true)
+      expect(r.holds.list()).toHaveLength(1)
+      await r.advance(5 * MIN)
+      expect(r.lampOn).toBe(false)
     })
-    r.failOn = true
-    await r.trigger()
-    await r.advance(1_000)
-    r.lampOn = true
-    r.report(true)
-    expect(r.holds.list()).toHaveLength(1)
-    await r.advance(5 * MIN)
-    expect(r.lampOn).toBe(false)
+
+    it('the lamp reports on during the call, and again later', async () => {
+      const r = await failing((x) => {
+        x.lampOn = true
+        x.report(true)
+      })
+      await r.advance(12_000)
+      r.report(true)
+      expect(r.holds.list()).toHaveLength(1)
+      await r.advance(5 * MIN)
+      expect(r.lampOn).toBe(false)
+    })
+
+    it('the lamp stays off: the hold ends by itself', async () => {
+      const r = await failing()
+      await r.advance(5 * MIN)
+      expect(r.holds.list()).toEqual([])
+      expect(r.stored).toEqual([])
+      expect(r.lampOn).toBe(false)
+    })
   })
 
-  it('a second on that never arrived: a person who turns the lamp on later keeps it', async () => {
+  it('the off reported long after it, past an old "on": still owed', async () => {
     const r = rig({
-      release: (x) => {
-        x.timerFires()
-        x.report(false)
-      },
+      release: (x) => x.timerFires(),
+      after: (x) => x.report(true),
     })
-    r.failOn = true
     await r.trigger()
     await r.advance(ON_FOR_SETTLE_MS + 1_000)
-    r.lampOn = true
+    r.report(false)
     r.report(true)
-    await r.advance(10 * MIN)
-    expect(r.lampOn).toBe(true)
-    expect(r.sent).toEqual(['switch.on'])
+    await expectOwed(r)
   })
 
-  it('somebody turned it on again before the answer: it is theirs, and nothing is sent', async () => {
+  it('the timer off is reported before our on: a later off is a person, and ends the hold', async () => {
+    const r = rig({
+      release: (x) => x.timerFires(),
+      after: (x) => {
+        x.report(false)
+        x.report(true)
+      },
+    })
+    await r.trigger()
+    expect(r.holds.list()).toHaveLength(1)
+    r.lampOn = false
+    r.report(false)
+    expect(r.holds.list()).toEqual([])
+  })
+
+  it('on again before the answer: whose on it is cannot be told, so its off is owed', async () => {
     const r = rig({
       release: (x) => {
         x.timerFires()
@@ -200,12 +242,9 @@ describe('a hold takes over a timed off that fires meanwhile', () => {
         x.report(true)
       },
     })
-    expect(await r.trigger()).toBe('already-on')
-    expect(r.sent).toEqual([])
-    expect(r.holds.list()).toEqual([])
-    expect(r.stored).toEqual([])
-    await r.advance(10 * MIN)
-    expect(r.lampOn).toBe(true)
+    expect(await r.trigger()).toBe('taken-over')
+    r.report(true)
+    await expectOwed(r)
   })
 
   it('stopped before the answer: nothing is turned on by a block that is gone', async () => {
@@ -247,7 +286,7 @@ describe('a hold takes over a timed off that was still pending', () => {
     await expectOwed(r)
   })
 
-  it('a person turned it off meanwhile: what a person turns on later is theirs', async () => {
+  it('off reported, and on again much later: still owed', async () => {
     const r = rig({
       release: (x) => {
         x.lampOn = false
@@ -259,8 +298,8 @@ describe('a hold takes over a timed off that was still pending', () => {
     await r.advance(ON_FOR_SETTLE_MS + 1_000)
     r.lampOn = true
     r.report(true)
-    await r.advance(10 * MIN)
-    expect(r.lampOn).toBe(true)
+    await r.advance(5 * MIN)
+    expect(r.lampOn).toBe(false)
   })
 
   it.each([true, false])('the answer is an error, the timer fired: %s', async (fired) => {
