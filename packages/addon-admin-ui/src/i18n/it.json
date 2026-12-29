@@ -16630,11 +16630,6 @@
           "title": "Valore calcolato",
           "description": "Un numero da più dispositivi: una somma, una media, quanti sono accesi"
         },
-        "large-reading": {
-          "title": "Lettura grande",
-          "description": "Il valore di un sensore sopra le sue ultime 24 ore",
-          "pick": "Quale sensore?"
-        },
         "battery": {
           "title": "Batteria",
           "description": "Quanto è carica, e se si sta caricando",
@@ -17186,7 +17181,8 @@
         "simple": "Semplice",
         "control": "Comando",
         "chart": "Grafico",
-        "image": "Immagine"
+        "image": "Immagine",
+        "full": "Completa"
       },
       "about": {
         "now": "Resta com'è, con l'aspetto e la misura di oggi.",
@@ -17200,7 +17196,8 @@
         "weatherChart": "Le prossime ore.",
         "weatherSimple": "Il tempo adesso.",
         "roomSimple": "Com'è la stanza. Toccandola si aprono i suoi dispositivi.",
-        "lampsSimple": "Quante sono accese. Toccando si aprono una per una."
+        "lampsSimple": "Quante sono accese. Toccando si aprono una per una.",
+        "full": "La scheda intera del dispositivo, sulla pagina."
       },
       "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
       "dragCorner": "Per la misura trascina un angolo sulla pagina.",

@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - AI: a node that does not answer is said to be not reachable instead of showing no models
+### Changed
+
+- Dashboards: the "Complete" style puts the whole card of a device in a widget (for administrators), and the catalogue has one "Device" entry in place of the separate chart, reading, battery, player and card ones; widgets already placed stay as they are
 
 ## [0.1.206] - 2026-12-29
 

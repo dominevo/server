@@ -6,6 +6,7 @@ import { useHistoryOffer } from '../data/use-history-offer'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
 import {
+  canBeCard,
   type DrawnStyle,
   drawnStyleOf,
   fittingStyle,
@@ -22,6 +23,8 @@ import type { StyleChoice } from './StyleField'
 export interface StyleDraftOptions {
   /** Who is asking: what is read belongs to them. */
   readonly callerId: string
+  /** The hub gives what is on the card of a device to administrators only. */
+  readonly isAdmin: boolean
   readonly widget: DashboardWidget
   /** Absent for a widget of no device. */
   readonly deviceId: number | undefined
@@ -52,7 +55,7 @@ export interface StyleDraft {
 }
 
 export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
-  const { callerId, widget, deviceId, tile, size, columns, scaleOf } = options
+  const { callerId, isAdmin, widget, deviceId, tile, size, columns, scaleOf } = options
   const stored = drawnStyleOf(widget)
   const [picked, setPicked] = useState<DrawnStyle | null>(stored)
   const subject = tile
@@ -68,7 +71,8 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
     callerId,
     subject && chartsHistory(subject) ? deviceId : undefined,
   )
-  const offered = subject && offeredStyles(subject, { readsHistory })
+  const offered =
+    subject && offeredStyles(subject, { readsHistory, readsCard: isAdmin && canBeCard(widget) })
   return {
     // The one it has stays among them, also for who would not be offered it.
     choices: subject && [

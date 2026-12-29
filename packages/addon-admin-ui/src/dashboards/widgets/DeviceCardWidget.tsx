@@ -3,6 +3,7 @@
  * only: everyone else sees the detail the hub draws for them.
  */
 import type { DeviceTile } from '@dominevo/types'
+import type { DashboardWidgetLook } from '@dominevo/types/client'
 import {
   ConnectedDeviceCard,
   ConnectedSensorCard,
@@ -56,9 +57,10 @@ function Card({ deviceId }: CardProps): ReactNode {
 interface NamedCardProps extends CardProps {
   readonly name: string
   readonly nameHidden: boolean
+  readonly asksFirst: boolean
 }
 
-function NamedCard({ deviceId, name, nameHidden }: NamedCardProps): ReactNode {
+function NamedCard({ deviceId, name, nameHidden, asksFirst }: NamedCardProps): ReactNode {
   return (
     <section aria-label={name} className="flex h-full flex-col bg-surface px-3 pt-3 pb-2">
       {!nameHidden && (
@@ -66,7 +68,7 @@ function NamedCard({ deviceId, name, nameHidden }: NamedCardProps): ReactNode {
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* Its history is in what a press on the whole widget opens. */}
-        <DeviceCardFrameProvider frame="bare" fill historyView={false}>
+        <DeviceCardFrameProvider frame="bare" fill historyView={false} asksFirst={asksFirst}>
           <Card deviceId={deviceId} />
         </DeviceCardFrameProvider>
       </div>
@@ -74,29 +76,45 @@ function NamedCard({ deviceId, name, nameHidden }: NamedCardProps): ReactNode {
   )
 }
 
-export function DeviceCardWidget({ widget }: CoreWidgetProps): ReactNode {
+export interface WholeCardProps {
+  readonly deviceId: number
+  readonly tile: DeviceTile
+  readonly title: string | undefined
+  readonly look: DashboardWidgetLook | undefined
+  /** Locking and arming ask too. The detail always does. */
+  readonly asksFirst?: boolean
+}
+
+/** All there is of a device this person may see: the same for a widget of its own and for a style. */
+export function WholeCard({ deviceId, tile, title, look, asksFirst = false }: WholeCardProps) {
   const { user } = useAuth()
-  const title = textSetting(widget, 'title')
-  const draw = (tile: DeviceTile, deviceId: number): ReactNode => {
-    const name = title ?? tile.name
-    const nameHidden = widget.look?.title === 'hidden'
-    if (user?.isAdmin === true) {
-      return <NamedCard deviceId={deviceId} name={name} nameHidden={nameHidden} />
-    }
+  const name = title ?? tile.name
+  const nameHidden = look?.title === 'hidden'
+  if (user?.isAdmin === true) {
     return (
-      <section aria-label={name} className="h-full overflow-y-auto bg-surface p-3">
-        <DeviceDetailView
-          callerId={user?.id ?? ''}
-          deviceId={deviceId}
-          title={title}
-          nameHidden={nameHidden}
-        />
-      </section>
+      <NamedCard deviceId={deviceId} name={name} nameHidden={nameHidden} asksFirst={asksFirst} />
     )
   }
   return (
+    <section aria-label={name} className="h-full overflow-y-auto bg-surface p-3">
+      <DeviceDetailView
+        callerId={user?.id ?? ''}
+        deviceId={deviceId}
+        title={title}
+        nameHidden={nameHidden}
+      />
+    </section>
+  )
+}
+
+/** The widget from before there were styles: it stays as it was. */
+export function DeviceCardWidget({ widget }: CoreWidgetProps): ReactNode {
+  const title = textSetting(widget, 'title')
+  return (
     <TileOfDevice deviceId={widget.devices[0]} title={title}>
-      {draw}
+      {(tile, deviceId) => (
+        <WholeCard deviceId={deviceId} tile={tile} title={title} look={widget.look} />
+      )}
     </TileOfDevice>
   )
 }

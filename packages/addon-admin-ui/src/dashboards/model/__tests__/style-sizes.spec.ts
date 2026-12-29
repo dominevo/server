@@ -59,33 +59,36 @@ describe('the sizes of a style', () => {
 
 describe('the styles of a device', () => {
   it('start with a control where there is something to command', () => {
-    expect(stylesOf('light')).toEqual(['simple', 'control'])
+    expect(stylesOf('light')).toEqual(['simple', 'control', 'full'])
     expect(firstOf(stylesOf('light'))).toBe('control')
-    expect(stylesOf('climate')).toEqual(['simple', 'control', 'chart'])
+    expect(stylesOf('climate')).toEqual(['simple', 'control', 'chart', 'full'])
     expect(firstOf(stylesOf('climate'))).toBe('control')
-    expect(stylesOf('other')).toEqual(['simple'])
+    expect(stylesOf('other')).toEqual(['simple', 'full'])
     expect(firstOf(stylesOf('other'))).toBe('simple')
-    expect(stylesOf('scene')).toEqual(['control'])
+    expect(stylesOf('scene')).toEqual(['control', 'full'])
+    expect(firstOf(stylesOf('scene'))).toBe('control')
   })
 
   it('start with the chart where there is only a value', () => {
     for (const subject of ['reading', 'battery'] as const) {
-      expect(stylesOf(subject)).toEqual(['simple', 'chart'])
+      expect(stylesOf(subject)).toEqual(['simple', 'chart', 'full'])
       expect(firstOf(stylesOf(subject))).toBe('chart')
     }
   })
 
   it('start with the picture where that is what there is to see', () => {
-    expect(stylesOf('player')).toEqual(['simple', 'control', 'image'])
+    expect(stylesOf('player')).toEqual(['simple', 'control', 'image', 'full'])
     expect(firstOf(stylesOf('player'))).toBe('control')
+    expect(stylesOf('camera')).toEqual(['simple', 'image'])
+    expect(stylesOf('playing')).toEqual(['simple', 'image', 'full'])
     for (const subject of ['camera', 'playing'] as const) {
-      expect(stylesOf(subject)).toEqual(['simple', 'image'])
       expect(firstOf(stylesOf(subject))).toBe('image')
     }
   })
 
   it('offer the line of a day only to who may read it; the bar of a battery is for everybody', () => {
-    const forPerson = (subject: StyleSubject) => offeredStyles(subject, { readsHistory: false })
+    const forPerson = (subject: StyleSubject) =>
+      offeredStyles(subject, { readsHistory: false, readsCard: false })
     expect(forPerson('reading')).toEqual(['simple'])
     expect(firstOf(forPerson('reading'))).toBe('simple')
     expect(forPerson('climate')).toEqual(['simple', 'control'])
@@ -93,9 +96,22 @@ describe('the styles of a device', () => {
     // What is so now is no history.
     expect(forPerson('energy')).toEqual(['simple', 'chart'])
     expect(forPerson('weather')).toEqual(['simple', 'chart'])
-    expect(offeredStyles('climate', { readsHistory: true })).toEqual(stylesOf('climate'))
+    expect(offeredStyles('climate', { readsHistory: true, readsCard: true })).toEqual(
+      stylesOf('climate'),
+    )
     // Drawn the same for everybody: who may not read it is told so.
     expect(fittingStyle('reading', 'chart')).toBe('chart')
+  })
+
+  it('offer the whole card only to who may read what is on it, and draw it the same for everybody', () => {
+    const offered = (readsCard: boolean) =>
+      offeredStyles('light', { readsHistory: true, readsCard })
+    expect(offered(true)).toEqual(['simple', 'control', 'full'])
+    expect(offered(false)).toEqual(['simple', 'control'])
+    expect(fittingStyle('light', 'full')).toBe('full')
+    // A camera has its picture, and a widget of the house is of no device.
+    for (const subject of ['camera', 'energy', 'weather', 'room', 'lamps'] as const)
+      expect(stylesOf(subject)).not.toContain('full')
   })
 
   it('fall back to the simple one when the stored one does not fit any more', () => {
@@ -117,7 +133,11 @@ describe('the styles of a device', () => {
     expect(of('battery', 'chart')).toBe('chart')
     expect(of('camera', 'image')).toBe('image')
     expect(of('camera-events', 'image')).toBeNull()
-    expect(of('device-tile', 'full')).toBeNull()
+    expect(of('device-tile', 'full')).toBe('full')
+    expect(of('media-player', 'full')).toBe('full')
+    // Of one side of its device: not the card of all of it.
+    expect(of('battery', 'full')).toBeNull()
+    expect(of('sensor-chart', 'full')).toBeNull()
     expect(of('clock', 'simple')).toBeNull()
   })
 })
@@ -135,6 +155,8 @@ it('knows the sizes of a style before any device is read', () => {
   expect(of('chart', 'battery')).toBe('2x1 4x1 2x2')
   expect(of('image')).toBe('2x2 2x3 4x3 4x4')
   expect(of('image', 'camera')).toBe('2x1 2x2 4x2 4x3 6x3')
+  expect(of('full')).toMatch(/^4x3 4x4 6x3 4x5 /)
+  expect(of('full')).toContain('6x11')
   expect(of('chart', 'energy')).toBe('4x1 2x2 4x2 6x2')
   expect(of('chart', 'weather')).toBe('2x2 4x2 6x2')
   expect(of('simple', 'weather')).toBe('1x1 2x1 3x1 4x1')

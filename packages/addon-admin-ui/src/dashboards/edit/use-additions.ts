@@ -22,7 +22,6 @@ import {
   sizeOf,
   startConfigOf,
   type WidgetOffer,
-  widgetIdOf,
 } from './offers'
 import type { Editor } from './use-editor'
 
@@ -55,8 +54,7 @@ export interface Additions {
   readonly openCatalogue: (sectionId: string | null) => void
   readonly pickOffer: (offer: WidgetOffer) => void
   readonly drop: (offerId: string, sectionId: string | null, rect: GridRect) => void
-  /** Its type, when it is known: the size may depend on it. */
-  readonly pickDevice: (deviceId: number, type?: string) => void
+  readonly pickDevice: (deviceId: number) => void
   /** The widget of the `content` or the `style` step as it was set. */
   readonly addFilled: (widget: DashboardWidget, size: GridSize) => void
   readonly pickWidgetRoom: (room: TileLocation) => void
@@ -78,7 +76,7 @@ const widgetOf = (
   const widget: DashboardWidget = {
     id: newId(),
     source: offer.source,
-    widgetId: widgetIdOf(offer),
+    widgetId: offer.id,
     devices: [...devices],
     config,
   }
@@ -137,8 +135,8 @@ export function useAdditions(
     [page, edit, select],
   )
   const add = useCallback(
-    (offer: WidgetOffer, place: AddPlace, devices: readonly number[], type?: string): void =>
-      addWidget(widgetOf(offer, devices), place, sizeOf(offer, type)),
+    (offer: WidgetOffer, place: AddPlace, devices: readonly number[]): void =>
+      addWidget(widgetOf(offer, devices), place, sizeOf(offer)),
     [addWidget],
   )
   /** Asks which device it is for, or what it shows, unless it needs neither. */
@@ -162,14 +160,14 @@ export function useAdditions(
     },
     [breakpoint, registry, addOrAsk],
   )
-  const pickDevice = (deviceId: number, type?: string): void => {
+  const pickDevice = (deviceId: number): void => {
     if (step?.kind === 'style') {
       return setStep({ ...step, widget: { ...step.widget, devices: [deviceId] } })
     }
     if (step?.kind !== 'device') return
     const { offer, place } = step
     if (needsStyle(offer)) setStep({ kind: 'style', widget: widgetOf(offer, [deviceId]), place })
-    else add(offer, place, [deviceId], type)
+    else add(offer, place, [deviceId])
   }
 
   const pickWidgetRoom = ({ id }: TileLocation): void => {

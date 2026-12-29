@@ -20,6 +20,7 @@ import {
 } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
+import { cardScaleOf } from '../../model/card-scales'
 import { ownSubjectOf, scaleOf } from '../../model/style-sizes'
 import { widgetSubjectOf } from '../../widgets/style/style-subject'
 import type { ScaleOfTile } from '../../widgets/style/use-widget-scale'
@@ -35,6 +36,7 @@ const hub = vi.hoisted(
   } => ({ modes: 4, run: vi.fn(), listSeries: vi.fn() }),
 )
 const scaleOfTile: ScaleOfTile = (one, tile, style) =>
+  (style === 'full' && tile && cardScaleOf(tile)) ||
   scaleOf(tile ? widgetSubjectOf(one, tile) : (ownSubjectOf(one) ?? 'other'), style, hub.modes)
 
 vi.mock('../../widgets/style/use-widget-scale', () => ({ useScaleOfTile: () => scaleOfTile }))
@@ -106,13 +108,14 @@ const styles = (): (string | null)[] =>
 const pick = (name: string): boolean => fireEvent.click(screen.getByRole('radio', { name }))
 const add = (): HTMLElement => screen.getByRole('button', { name: 'Add' })
 
-function adding(reads: Reads, columns = 4) {
+function adding(reads: Reads, columns = 4, isAdmin = false) {
   const onDone = vi.fn<(one: DashboardWidget, size: GridSize) => void>()
   function Adding(): ReactNode {
     const [one, setOne] = useState(NEW)
     return (
       <AddDeviceDialog
         callerId="bob"
+        isAdmin={isAdmin}
         widget={one}
         columns={columns}
         cellPx={83}
@@ -274,6 +277,21 @@ describe('adding a device', () => {
     expect(preview().textContent).toContain('Front door')
   })
 
+  it('offers the whole card to administrators, whose the hub gives what is on it', () => {
+    const { onDone } = adding({ 1: ok(dimmerOn(1)) }, 4, true)
+    expect(styles()).toEqual(['Simple', 'Control', 'Complete'])
+    expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
+    pick('Complete')
+    expect(screen.getByRole('dialog').textContent).toContain('The whole card of the device')
+    expect(screen.getByRole('dialog').textContent).toContain('Goes in as 4×5.')
+    fireEvent.click(add())
+    expect(onDone).toHaveBeenCalledWith({ ...NEW, look: { style: 'full' } }, { w: 4, h: 5 })
+    cleanup()
+    // Its picture is what a camera has.
+    adding({ 1: ok(camera(1)) }, 4, true)
+    expect(styles()).toEqual(['Simple', 'Image'])
+  })
+
   it('goes in a narrow section at a size that fits it', () => {
     const { onDone } = adding({ 1: ok(alarmHome(1)) }, 2)
     fireEvent.click(add())
@@ -282,7 +300,12 @@ describe('adding a device', () => {
 })
 
 describe('the settings', () => {
-  function open(one: DashboardWidget, size: GridSize, tile: DeviceTile = dimmerOn(1)) {
+  function open(
+    one: DashboardWidget,
+    size: GridSize,
+    tile: DeviceTile = dimmerOn(1),
+    isAdmin = false,
+  ) {
     const onDone = vi.fn<(change: WidgetChange) => void>()
     render(
       <Tiles reads={{ 1: ok(tile) }}>
@@ -293,7 +316,7 @@ describe('the settings', () => {
           pages={[]}
           size={size}
           columns={12}
-          editing={{ callerId: 'a', dashboardId: 'd', isAdmin: false, breakpoint: 'desktop' }}
+          editing={{ callerId: 'a', dashboardId: 'd', isAdmin, breakpoint: 'desktop' }}
           styling={{ scaleOf: scaleOfTile, cellPx: 83, onDevice: () => undefined }}
           onDone={onDone}
           onClose={() => undefined}
@@ -316,6 +339,28 @@ describe('the settings', () => {
     expect(change).toMatchObject({ size: { w: 3, h: 2 }, options: { look: { title: 'hidden' } } })
     expect(change?.options.look).not.toHaveProperty('style')
     expect(change?.sizes).toBeUndefined()
+  })
+
+  it('offer the whole card to administrators, and not for a widget of one side of its device', () => {
+    const { done } = open(control, { w: 2, h: 3 }, dimmerOn(1), true)
+    pick('Complete')
+    expect(screen.getByRole('dialog').textContent).toContain('From 2×3 it becomes 4×4')
+    // The card has a drawing of its own.
+    fireEvent.click(screen.getByRole('tab', { name: 'Look' }))
+    expect(screen.queryByText('Icon')).toBeNull()
+    expect(done()).toMatchObject({ size: { w: 4, h: 4 }, options: { look: { style: 'full' } } })
+    cleanup()
+    const battery = { ...widget('tile0001', 'battery', [1]), look: { style: 'chart' } }
+    open(battery, { w: 2, h: 2 }, dimmerOn(1), true)
+    expect(styles()).toEqual(['Simple', 'Chart'])
+  })
+
+  it('keep the whole card for who would not be offered it', () => {
+    const card = { ...NEW, look: { style: 'full' } }
+    const { done } = open(card, { w: 4, h: 5 })
+    expect(styles()).toEqual(['Simple', 'Control', 'Complete'])
+    expect(screen.getByRole('radio', { name: 'Complete' })).toBeChecked()
+    expect(done()).toMatchObject({ size: { w: 4, h: 5 }, options: { look: { style: 'full' } } })
   })
 
   it('give a style and the nearest of its sizes, said before', () => {

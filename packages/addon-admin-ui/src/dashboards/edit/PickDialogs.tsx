@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
   Skeleton,
-  useDeviceManagerListAll,
 } from '@dominevo/ui-library'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -40,7 +39,7 @@ function PickDialog({ title, onClose, children }: PickDialogProps): ReactNode {
 
 export interface DevicePickDialogProps {
   readonly offer: WidgetOffer
-  readonly onPick: (deviceId: number, type?: string) => void
+  readonly onPick: (deviceId: number) => void
   readonly onClose: () => void
 }
 
@@ -51,8 +50,6 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
   const { t } = useTranslation()
   const { deviceTypes } = offer
   const { excludeTypes, requires } = offer.source === 'core' ? offer : NO_LIMITS
-  const devices = useDeviceManagerListAll({ projection: 'slim' }).data
-  const typeOf = (id: number) => devices?.find((one) => one.id === id)?.type
   const camerasOnly = deviceTypes?.every((type) => type === DeviceType.Camera) === true
   const kind = offer.source === 'core' ? offer.id : camerasOnly ? 'camera' : 'device-tile'
   return (
@@ -61,7 +58,7 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
         pick="device"
         variant="embedded"
         value={null}
-        onChange={(picked) => picked !== null && onPick(picked.deviceId, typeOf(picked.deviceId))}
+        onChange={(picked) => picked !== null && onPick(picked.deviceId)}
         recentKey={`dashboard-${offer.id}`}
         {...(camerasOnly && { noun: 'camera' as const })}
         {...(deviceTypes && { fixedTypes: deviceTypes })}

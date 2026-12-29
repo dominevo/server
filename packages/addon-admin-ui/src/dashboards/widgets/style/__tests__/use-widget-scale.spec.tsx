@@ -5,6 +5,7 @@ import { cleanup, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { widget } from '../../../__fixtures__/documents'
+import { dimmerOn } from '../../../__fixtures__/controls'
 import { lockLocked } from '../../../__fixtures__/tiles'
 import type { TileRead } from '../../../data/page-tiles'
 import { sizesOfStyle } from '../../../model/style-sizes'
@@ -46,6 +47,17 @@ it('has none while its device is read, and then those of the device', () => {
     { w: 1, h: 1 },
     { w: 2, h: 1 },
     { w: 2, h: 2 },
+  ])
+})
+
+it('has the ones of the card of what its device is', () => {
+  const card = { ...CONTROL, look: { style: 'full' } }
+  expect(sizesWith({ status: 'pending' }, card)).toEqual([])
+  expect(sizesWith({ status: 'ok', tile: dimmerOn(1) }, card)).toEqual([
+    { w: 4, h: 4 },
+    { w: 4, h: 5 },
+    { w: 4, h: 6 },
+    { w: 6, h: 5 },
   ])
 })
 

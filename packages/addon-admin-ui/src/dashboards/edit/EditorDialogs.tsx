@@ -60,6 +60,7 @@ function StyleStepDialog(props: EditorDialogsProps & { readonly widget: Dashboar
   return (
     <AddDeviceDialog
       callerId={props.callerId}
+      isAdmin={props.isAdmin}
       widget={widget}
       columns={useTargetColumns(props)}
       cellPx={cell}

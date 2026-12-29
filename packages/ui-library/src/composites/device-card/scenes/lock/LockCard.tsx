@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { LockIllustration, type LockLook } from '../../illustrations/LockIllustration'
+import { useDeviceCardAsksFirst } from '../../shell/asks-first'
 import { type ColumnItem, columnArmedButton, columnButton } from '../../shell/column-items'
 import { type BottomRow, rowText } from '../../shell/bottom-rows'
 import { unknownStateLabel } from '../../shell/unknown-state'
@@ -110,17 +111,20 @@ function lockButton(
   model: LockCardModel,
   actions: LockCardActions,
   label: string,
+  asksFirst: boolean,
 ): readonly ColumnItem[] {
   if (!model.canLock) return []
+  const button = {
+    glyph: 'lock',
+    tone: model.activity === 'unknown' ? 'default' : 'primary',
+    disabled: model.doorOpen,
+    label,
+    testId: 'dc-lock-lock',
+  } as const
   return [
-    columnButton('lock', {
-      glyph: 'lock',
-      tone: model.activity === 'unknown' ? 'default' : 'primary',
-      disabled: model.doorOpen,
-      label,
-      testId: 'dc-lock-lock',
-      onPress: actions.onLock,
-    }),
+    asksFirst
+      ? columnArmedButton('lock', { ...button, onConfirm: actions.onLock })
+      : columnButton('lock', { ...button, onPress: actions.onLock }),
   ]
 }
 
@@ -128,6 +132,7 @@ function rightColumn(
   model: LockCardModel,
   actions: LockCardActions,
   t: UiTextFn,
+  asksFirst: boolean,
 ): readonly ColumnItem[] {
   const lockWord = t('uiLibrary.deviceCard.lock.lock', 'Lock')
   const open = openButton(model, actions, t)
@@ -135,7 +140,7 @@ function rightColumn(
     case 'locked':
       return [...unlockButton(model, actions, t), ...open]
     case 'unlocked':
-      return [...lockButton(model, actions, lockWord), ...open]
+      return [...lockButton(model, actions, lockWord, asksFirst), ...open]
     case 'locking':
     case 'unlocking':
       return [
@@ -150,10 +155,14 @@ function rightColumn(
       ]
     case 'unknown':
       // No state, no toggle: both directions, the unlock armed as in every known state.
-      return [...lockButton(model, actions, lockWord), ...unlockButton(model, actions, t), ...open]
+      return [
+        ...lockButton(model, actions, lockWord, asksFirst),
+        ...unlockButton(model, actions, t),
+        ...open,
+      ]
     case 'jammed':
       return [
-        ...lockButton(model, actions, t('uiLibrary.deviceCard.lock.retry', 'Retry')),
+        ...lockButton(model, actions, t('uiLibrary.deviceCard.lock.retry', 'Retry'), asksFirst),
         ...unlockButton(model, actions, t),
       ]
   }
@@ -165,6 +174,7 @@ function rightColumn(
  * second press confirms). Open door is offered in every state except jammed,
  * unlocked included, when the device declares it. Lock waits for a closed
  * door. A jammed lock turns the scene red and offers Retry beside Unlock.
+ * Under a host that asks first, Lock and Retry are armed too.
  */
 export function LockCard({
   model,
@@ -173,6 +183,7 @@ export function LockCard({
   showName = true,
 }: LockCardProps): ReactElement {
   const t = useUiText()
+  const asksFirst = useDeviceCardAsksFirst()
   const waiting = model.activity === 'unlocked' && model.doorOpen && model.canLock
   return (
     <DeviceCard
@@ -189,7 +200,7 @@ export function LockCard({
       }}
       scene={{
         alert: model.activity === 'jammed',
-        columns: { right: rightColumn(model, actions, t) },
+        columns: { right: rightColumn(model, actions, t, asksFirst) },
         image: <LockIllustration look={LOOK[model.activity]} className={SCENE_DRAWING_CLASS} />,
         bottom: [
           ...doorRows(model, t),

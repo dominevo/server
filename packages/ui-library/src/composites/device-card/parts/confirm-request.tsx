@@ -93,7 +93,8 @@ export interface RequestedPromptGuard {
   /** A key went down on it: only a fresh Enter or Space starts a press; a repeat proves a held key. */
   readonly keyDown: (event: GuardKeyEvent) => void
   /**
-   * May this click confirm? Always, for a prompt the user opened. For a host-opened one only if
+   * May this click confirm? For a prompt the user opened, unless the key that opened it is still held
+   * down and repeats. For a host-opened one only if
    * its press began after the prompt had settled. A click produced by a key held since before
    * the prompt is refused until the key is pressed again. With no press seen, only an
    * assistive-technology click (`detail` 0) after the settle time counts: a pointer click whose
@@ -116,6 +117,7 @@ export function useRequestedPromptGuard(): RequestedPromptGuard {
       opened: () => {
         open.current = true
         openedAt.current = null
+        heldKey.current = false
       },
       requested: () => {
         if (open.current) return
@@ -143,7 +145,11 @@ export function useRequestedPromptGuard(): RequestedPromptGuard {
         const opened = openedAt.current
         const started = startedAt.current
         startedAt.current = null
-        if (opened === null) return true
+        if (opened === null) {
+          const held = heldKey.current
+          heldKey.current = false
+          return !held
+        }
         if (heldKey.current) return false
         if (started !== null) return started >= opened + REQUEST_SETTLE_MS
         return detail === 0 && now() >= opened + REQUEST_SETTLE_MS

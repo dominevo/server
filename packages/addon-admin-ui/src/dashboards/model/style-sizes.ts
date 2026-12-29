@@ -8,7 +8,9 @@ import {
   type DashboardWidgetStyle,
   widgetStyleOf,
 } from '@dominevo/types/client'
+import { CARD_SIZES } from './card-scales'
 import type { GridSize } from './layout'
+import type { StyleScale } from './size-scale'
 
 /** The styles this version draws. A widget with another one is drawn as one without. */
 const DRAWN_STYLES = [
@@ -16,6 +18,7 @@ const DRAWN_STYLES = [
   'control',
   'chart',
   'image',
+  'full',
 ] as const satisfies readonly DashboardWidgetStyle[]
 export type DrawnStyle = (typeof DRAWN_STYLES)[number]
 
@@ -36,10 +39,15 @@ const STYLED_WIDGETS: ReadonlySet<string> = new Set([
 export const canHaveStyle = ({ source, widgetId }: DashboardWidget): boolean =>
   source === 'core' && STYLED_WIDGETS.has(widgetId)
 
+/** A widget of one side of its device, or of none, is never the whole card of one. */
+export const canBeCard = (widget: DashboardWidget): boolean =>
+  canHaveStyle(widget) && ownSubjectOf(widget) === null
+
 /** `null` = drawn as before there were styles. */
 export function drawnStyleOf(widget: DashboardWidget): DrawnStyle | null {
   if (!canHaveStyle(widget)) return null
   const style = widgetStyleOf(widget.look)
+  if (style === 'full' && !canBeCard(widget)) return null
   return DRAWN_STYLES.find((one) => one === style) ?? null
 }
 
@@ -71,13 +79,6 @@ export type StyleSubject =
   | 'lamps'
   /** Nothing to command, or nothing that fits a tile. */
   | 'other'
-
-export interface StyleScale {
-  /** From the smallest to the largest. */
-  readonly sizes: readonly GridSize[]
-  /** The size it is added with. */
-  readonly start: GridSize
-}
 
 const size = (w: number, h: number): GridSize => ({ w, h })
 
@@ -180,23 +181,35 @@ const IMAGE = { camera: VIEW, player: COVER, playing: COVER } as const satisfies
 type Pictured = keyof typeof IMAGE
 const isPictured = (subject: StyleSubject): subject is Pictured => subject in IMAGE
 
+/** What has no card: a camera has its picture, and the widgets of the house are of no device or of one side. */
+const WITHOUT_CARD: ReadonlySet<StyleSubject> = new Set([
+  'camera',
+  'energy',
+  'weather',
+  'room',
+  'lamps',
+])
+
 const isWatched = (subject: StyleSubject): subject is Watched =>
   !(subject in CONTROL) && subject !== 'alarm'
 
 /** The styles a device can be drawn in, in the order they are offered; never none. */
 export function stylesOf(subject: StyleSubject): readonly DrawnStyle[] {
-  if (subject === 'scene') return ['control']
+  if (subject === 'scene') return ['control', 'full']
   return [
     'simple',
     ...(isWatched(subject) ? [] : ['control' as const]),
     ...(isCharted(subject) ? ['chart' as const] : []),
     ...(isPictured(subject) ? ['image' as const] : []),
+    ...(WITHOUT_CARD.has(subject) ? [] : ['full' as const]),
   ]
 }
 
 export interface StyleOffer {
   /** The hub gives the history of a device to this person. */
   readonly readsHistory: boolean
+  /** The hub gives what is on the card of a device to this person. */
+  readonly readsCard: boolean
 }
 
 /** Their chart is the line of a day. The others are drawn from what is so now. */
@@ -206,9 +219,12 @@ export const chartsHistory = (subject: StyleSubject): boolean => OF_HISTORY.has(
 /** The styles one person can choose for a device: none that would only say it is not for them. */
 export const offeredStyles = (
   subject: StyleSubject,
-  { readsHistory }: StyleOffer,
+  { readsHistory, readsCard }: StyleOffer,
 ): readonly DrawnStyle[] =>
-  stylesOf(subject).filter((style) => style !== 'chart' || !chartsHistory(subject) || readsHistory)
+  stylesOf(subject).filter((style) => {
+    if (style === 'full') return readsCard
+    return style !== 'chart' || !chartsHistory(subject) || readsHistory
+  })
 
 const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'image', 'simple']
 
@@ -228,7 +244,8 @@ export function fittingStyle(subject: StyleSubject, style: DrawnStyle): DrawnSty
 
 /**
  * The sizes of a style. `null` while they cannot be told: those of an alarm depend on how many modes
- * it has, with the one that turns it off; `modes` is `null` until the panel said so.
+ * it has, with the one that turns it off; `modes` is `null` until the panel said so. Those of a card
+ * depend on the kind of the device: `cardScaleOf`.
  */
 export function scaleOf(
   subject: StyleSubject,
@@ -236,6 +253,7 @@ export function scaleOf(
   modes: number | null,
 ): StyleScale | null {
   const drawn = fittingStyle(subject, style)
+  if (drawn === 'full') return null
   if (drawn === 'chart' && isCharted(subject)) return CHART[subject]
   if (drawn === 'image' && isPictured(subject)) return IMAGE[subject]
   if (drawn === 'simple' || isWatched(subject)) return SIMPLE
@@ -281,6 +299,7 @@ const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
   control: allOf([...Object.values(OF_DEVICE), FEW_MODES, MANY_MODES]),
   chart: allOf(Object.values(CHART)),
   image: COVER.sizes,
+  full: CARD_SIZES,
 }
 
 /**

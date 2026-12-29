@@ -14,6 +14,7 @@ import {
   dimmerOn,
   fanDetail,
   fanOn,
+  garage,
   PLAYER_STATUS,
   thermostat,
   vacuum,
@@ -62,6 +63,7 @@ export const STYLE_TILES: readonly DeviceTile[] = [
   { ...scene(264, 'Wake up'), state: 'unknown', stateText: text('Unknown'), primary: null },
   { ...blind(265, 40, 'Moving blind'), state: 'moving', stateText: text('Opening') },
   playerPlaying(266, 'TV'),
+  garage(267),
 ]
 
 export const STYLE_DETAILS: readonly DeviceDetail[] = [colourDetail(240), fanDetail(242)]
@@ -129,7 +131,7 @@ const HOUSE: readonly Family[] = [
 ]
 
 /** The device, the style, the size, the widget it is where that is not a tile, and what it is set to. */
-type Wanted = readonly [
+export type Wanted = readonly [
   deviceId: number | null,
   style: DrawnStyle,
   size: GridSize,
@@ -218,9 +220,9 @@ interface Placed {
   readonly item: GridItem
 }
 
-const COLUMNS = 4
+export const COLUMNS = 4
 /** The width of the page of a desktop. */
-const ACROSS = 3
+export const ACROSS = 3
 
 const styledWidget = (
   id: string,
@@ -230,7 +232,7 @@ const styledWidget = (
   look: { style },
 })
 
-function packed(
+export function packed(
   prefix: string,
   wanted: readonly Wanted[],
   columns: number = COLUMNS,
@@ -246,7 +248,7 @@ function packed(
   }, [])
 }
 
-interface PlacedSection {
+export interface PlacedSection {
   readonly id: string
   readonly title: string
   readonly placed: readonly Placed[]
@@ -322,7 +324,7 @@ function sectionsIn(across: number, stacked: readonly PlacedSection[], wide: Pla
   return [...sections, pos(wide.id, 0, Math.max(...bottoms), columns, ...items)]
 }
 
-function pageOf(
+export function pageOf(
   id: string,
   title: string,
   stacked: readonly PlacedSection[],

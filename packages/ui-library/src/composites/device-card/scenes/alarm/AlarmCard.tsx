@@ -8,6 +8,7 @@ import {
   useConfirmRequest,
   useRequestedPromptGuard,
 } from '../../parts/confirm-request'
+import { useDeviceCardAsksFirst } from '../../shell/asks-first'
 import { type BottomRow, rowButtons, rowCodePad, rowSelector } from '../../shell/bottom-rows'
 import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
@@ -138,8 +139,9 @@ function confirmRows(
 /**
  * An alarm panel: the shield says the state, and its only control is the row
  * of the modes it declares (Disarmed first). Disarming always asks to confirm;
- * a panel that wants a code asks for it on the pad, for arming too. Going off
- * turns the scene red.
+ * a panel that wants a code asks for it on the pad, for arming too, and under a
+ * host that asks first arming without one is confirmed. Going off turns the
+ * scene red.
  */
 export function AlarmCard({
   model,
@@ -148,6 +150,7 @@ export function AlarmCard({
   showName = true,
 }: AlarmCardProps): ReactElement {
   const t = useUiText()
+  const asksFirst = useDeviceCardAsksFirst()
   const [pending, setPending] = useState<Pending | null>(null)
   const options = [
     ...(model.canDisarm
@@ -178,7 +181,7 @@ export function AlarmCard({
     }
     const mode = model.modes.find((m) => m === id)
     if (mode === undefined) return
-    if (model.codeRequired !== false) {
+    if (model.codeRequired !== false || asksFirst) {
       guard.opened()
       setPending({ kind: 'arm', mode })
     } else actions.onArm(mode, null)

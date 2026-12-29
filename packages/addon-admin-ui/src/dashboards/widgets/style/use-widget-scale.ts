@@ -8,13 +8,14 @@ import type { PageTiles, TileRead } from '../../data/page-tiles'
 import { NOT_READY_RETRY } from '../../data/read-errors'
 import { deviceStatusKey } from '../../data/use-device-status'
 import { drawnDevice } from '../../detail/use-device-detail'
+import { cardScaleOf } from '../../model/card-scales'
+import type { StyleScale } from '../../model/size-scale'
 import {
   drawnStyleOf,
   type DrawnStyle,
   ownSubjectOf,
   scaleOf,
   sizesOfStyle,
-  type StyleScale,
 } from '../../model/style-sizes'
 import { modesOf } from '../large/alarm-modes'
 import { styleSubjectOf } from './style-subject'
@@ -56,6 +57,7 @@ export function useScaleOfTile(tiles: readonly DeviceTile[]): ScaleOfTile {
     const own = ownSubjectOf(widget)
     if (own !== null) return scaleOf(own, style, null)
     if (tile === null) return null
+    if (style === 'full') return cardScaleOf(tile)
     const status = modes.get(drawnDevice(tile, tile.authority))
     const count = status === undefined ? null : modesOf(tile, status).shown.length
     return scaleOf(styleSubjectOf(tile), style, count)

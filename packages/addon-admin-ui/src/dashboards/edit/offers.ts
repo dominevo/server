@@ -21,12 +21,10 @@ import {
   Play,
   ScanEye,
   StickyNote,
-  Thermometer,
   Zap,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
-import { cardSizeOf } from '../widgets/card-sizes'
 import { CORE_WIDGETS } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 import { type Config, START_LIST } from './auto-draft'
@@ -35,9 +33,7 @@ import { START_VALUE } from './value-draft'
 
 export interface CoreOffer {
   readonly source: 'core'
-  /** The widget it adds, or a second way to add one, which names it in `widgetId`. */
-  readonly id: CoreWidgetId | 'large-reading'
-  readonly widgetId?: CoreWidgetId
+  readonly id: CoreWidgetId
   readonly icon: LucideIcon
   /** The picker shows these only; without it, every device. */
   readonly deviceTypes?: readonly string[]
@@ -49,7 +45,10 @@ export interface CoreOffer {
   readonly needsRoom?: boolean
   /** The hub gives what it draws to admins only. */
   readonly adminOnly?: boolean
-  /** On pages from before there were styles: a new one is added as a device. */
+  /**
+   * Only for the ones on pages already, which are drawn and set as ever: today a device is added as
+   * one, and what these are is one of its styles.
+   */
   readonly placedOnly?: boolean
 }
 
@@ -73,16 +72,15 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     id: 'sensor-chart',
     icon: ChartLine,
     deviceTypes: [DeviceType.Sensor],
+    placedOnly: true,
   },
-  // The chart at the size where it is a large reading.
   {
     source: 'core',
-    id: 'large-reading',
-    widgetId: 'sensor-chart',
-    icon: Thermometer,
-    deviceTypes: [DeviceType.Sensor],
+    id: 'battery',
+    icon: BatteryMedium,
+    requires: { caps: ['battery'] },
+    placedOnly: true,
   },
-  { source: 'core', id: 'battery', icon: BatteryMedium, requires: { caps: ['battery'] } },
   { source: 'core', id: 'energy', icon: Zap, deviceTypes: [DeviceType.EnergySystem] },
   {
     source: 'core',
@@ -92,14 +90,20 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
     deviceTypes: [DeviceType.Script, DeviceType.Automation, DeviceType.Button],
     placedOnly: true,
   },
-  { source: 'core', id: 'media-player', icon: Music, deviceTypes: [DeviceType.MediaPlayer] },
+  {
+    source: 'core',
+    id: 'media-player',
+    icon: Music,
+    deviceTypes: [DeviceType.MediaPlayer],
+    placedOnly: true,
+  },
   {
     source: 'core',
     id: 'device-card',
     icon: LayoutPanelTop,
     // A camera has a widget of its own.
     excludeTypes: [DeviceType.Camera],
-    adminOnly: true,
+    placedOnly: true,
   },
   { source: 'core', id: 'camera-events', icon: ScanEye, deviceTypes: [DeviceType.Camera] },
   { source: 'core', id: 'auto-list', icon: ListFilter, adminOnly: true },
@@ -137,15 +141,8 @@ export function offerOf(id: string, registry: WidgetRegistry | null): WidgetOffe
   return read.status === 'ok' ? addonOffer(read.entry) : undefined
 }
 
-const LARGE_READING: GridSize = { w: 4, h: 2 }
-
-/** `deviceType` once it is known: some cards are larger than others. */
-export function sizeOf(offer: WidgetOffer, deviceType?: string): GridSize {
-  if (offer.source === 'addon') return offer.size
-  if (offer.id === 'large-reading') return LARGE_READING
-  const card = offer.id === 'device-card' ? cardSizeOf(deviceType) : undefined
-  return card ?? CORE_WIDGETS[offer.id].defaultSize
-}
+export const sizeOf = (offer: WidgetOffer): GridSize =>
+  offer.source === 'addon' ? offer.size : CORE_WIDGETS[offer.id].defaultSize
 
 /** What it shows is asked before it is added: an empty one would say nothing. */
 export function startConfigOf({ id }: WidgetOffer): Config | undefined {
@@ -155,16 +152,10 @@ export function startConfigOf({ id }: WidgetOffer): Config | undefined {
 
 /** Which device it is for is asked before it is added. */
 export const needsDevice = (offer: WidgetOffer): boolean =>
-  offer.source === 'addon'
-    ? offer.needsDevice
-    : offer.id === 'large-reading' || CORE_WIDGETS[offer.id].devices !== 'none'
+  offer.source === 'addon' ? offer.needsDevice : CORE_WIDGETS[offer.id].devices !== 'none'
 
 /** How it looks is asked with its device, and shown before it is added. */
 export const needsStyle = ({ id }: WidgetOffer): boolean => id === 'device-tile'
 
 export const needsRoom = (offer: WidgetOffer): boolean =>
   offer.source === 'core' && offer.needsRoom === true
-
-/** The id the page stores for what was added. */
-export const widgetIdOf = (offer: WidgetOffer): string =>
-  (offer.source === 'core' ? offer.widgetId : undefined) ?? offer.id

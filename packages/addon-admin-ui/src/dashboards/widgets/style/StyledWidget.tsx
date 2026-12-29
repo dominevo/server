@@ -15,6 +15,7 @@ import { pressesOf } from '../large/large-form'
 import { askAction } from '../large/Pad'
 import { isSilent } from '../room/room-tiles'
 import { CameraWidget } from '../CameraWidget'
+import { WholeCard } from '../DeviceCardWidget'
 import { TileCard, TileOfDevice } from '../TileCard'
 import { TONE_FILL, useIcon } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
@@ -212,6 +213,15 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   const { tile, deviceId, title, look, size } = props
   const subject = widgetSubjectOf(widget, tile)
   const style = fittingStyle(subject, drawnIn)
+  // The card says itself that its device is away or not known.
+  if (style === 'full') {
+    return (
+      // It is large enough for its links to be as large as their words.
+      <WideLinks.Provider value={false}>
+        <WholeCard deviceId={deviceId} tile={tile} title={title} look={look} asksFirst />
+      </WideLinks.Provider>
+    )
+  }
   const name = title ?? tile.name
   const simple = (
     <SimpleTile

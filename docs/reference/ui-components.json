@@ -1303,7 +1303,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/alarm/AlarmCard.tsx",
-      "summary": "An alarm panel: the shield says the state, and its only control is the row of the modes it declares (Disarmed first). Disarming always asks to confirm; a panel that wants a code asks for it on the pad, for arming too.…",
+      "summary": "An alarm panel: the shield says the state, and its only control is the row of the modes it declares (Disarmed first). Disarming always asks to confirm; a panel that wants a code asks for it on the pad, for arming too,…",
       "props": [
         {
           "name": "model",
@@ -6974,6 +6974,12 @@
           "type": "boolean",
           "optional": true,
           "doc": "False: no card below opens its History / Actions view (see )."
+        },
+        {
+          "name": "asksFirst",
+          "type": "boolean",
+          "optional": true,
+          "doc": "True: a lock and an alarm below ask before every command (see `useDeviceCardAsksFirst`). For a host where a card is pressed in passing, such"
         },
         {
           "name": "children",

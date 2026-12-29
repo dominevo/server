@@ -1,6 +1,14 @@
 /** Which of the sizes a widget may have it takes. Pure; the sizes come from its style. */
 import type { GridSize } from './layout'
 
+/** The sizes a widget may have. */
+export interface StyleScale {
+  /** From the smallest to the largest. */
+  readonly sizes: readonly GridSize[]
+  /** The size it is added with. */
+  readonly start: GridSize
+}
+
 export const sameSize = (a: GridSize, b: GridSize): boolean => a.w === b.w && a.h === b.h
 
 /** Fewest columns and rows away; as far, the one of the same width, then the smaller one. */

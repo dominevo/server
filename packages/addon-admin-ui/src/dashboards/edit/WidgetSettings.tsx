@@ -69,6 +69,8 @@ function iconSettingOf(
   size: GridSize,
 ): CoreWidgetDefinition['icon'] {
   if (style === 'now') return core.iconAt?.(size) === false ? null : core.icon
+  // The card has a drawing of its own.
+  if (style === 'full') return null
   // Nothing but a picture, or a line.
   if (core.component === CameraWidget && style === 'image') return null
   if (style === 'chart' && size.h === 1) return null
@@ -138,6 +140,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const styling = canHaveStyle(widget) ? props.styling : undefined
   const drafted = useStyleDraft({
     callerId: editing.callerId,
+    isAdmin,
     widget,
     deviceId,
     tile: read?.status === 'ok' ? read.tile : null,

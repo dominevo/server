@@ -52,6 +52,7 @@ import { createAnalyticsWidgetsProvider } from '../../../../packages/addon-post-
 import type { WidgetMetadata } from '../../../../packages/types/src/capabilities/addon-widgets-source.cap'
 import type { DeviceTile, TileText } from '../../../../packages/types/src/index'
 import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
+import { CARD_HANDLERS } from './_dashboard-cards'
 import { defineFixtures } from './_define'
 
 const DAY_MS = 86_400_000
@@ -224,7 +225,9 @@ const READINGS = [
   watts(164, 'Boiler', 'Hall', '80'),
 ]
 const isStyles = (): boolean =>
-  new URLSearchParams(window.location.search).get('dashboards') === 'styles'
+  ['styles', 'complete'].includes(
+    new URLSearchParams(window.location.search).get('dashboards') ?? '',
+  )
 
 /** The page of the styles is of devices of its own. */
 const STYLE_DEVICES = isStyles()
@@ -464,6 +467,7 @@ export default defineFixtures({
   area: 'dashboards',
   description: 'Dashboards: a home with every core widget, and a page with what has no state',
   handlers: {
+    ...CARD_HANDLERS,
     'auth.me': () => ({
       id: 'u-admin',
       username: 'admin',

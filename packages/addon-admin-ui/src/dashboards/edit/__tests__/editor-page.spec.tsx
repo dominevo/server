@@ -681,14 +681,9 @@ describe('adding', () => {
     })
   })
 
-  it.each([
-    ['Camera', 'camera', 'image'],
-    ['Chart', 'sensor-chart', 'chart'],
-    ['Large reading', 'sensor-chart', 'chart'],
-    ['Battery', 'battery', 'chart'],
-  ])('%s is on the page in its style from the start', async (offer, widgetId, style) => {
+  it('a camera is on the page with its picture from the start', async () => {
     const { port } = await openEditor()
-    press(new RegExp(`^${offer}`))
+    press(/^Camera/)
     fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
     await screen.findByRole('button', { name: /^Delete .*103/ })
     press('Save')
@@ -696,7 +691,11 @@ describe('adding', () => {
     const read = await port.get('dash1')
     const widgets =
       read.status === 'ok' ? read.dashboard.content.pages[0]?.sections[0]?.widgets : undefined
-    expect(widgets?.at(-1)).toMatchObject({ widgetId, devices: [103], look: { style } })
+    expect(widgets?.at(-1)).toMatchObject({
+      widgetId: 'camera',
+      devices: [103],
+      look: { style: 'image' },
+    })
   })
 
   it('what is of no device is added at once', async () => {
@@ -706,9 +705,23 @@ describe('adding', () => {
     expect(screen.getByRole('group', { name: 'Note' })).toBeTruthy()
   })
 
-  it('a chart is offered to everybody: the hub gives the history to who may view the device', async () => {
+  /** The entries from before a device had styles: each is one of them now. */
+  const REPLACED = [
+    /^Chart/,
+    /^Large reading/,
+    /^Battery/,
+    /^Music and TV/,
+    /^Device card/,
+    /^Scene or automation/,
+  ]
+  const expectOneEntry = (): void => {
+    expect(screen.getByRole('button', { name: /^Device ?Lights/ })).toBeTruthy()
+    for (const name of REPLACED) expect(screen.queryByRole('button', { name })).toBeNull()
+  }
+
+  it('a person finds one entry for a device, whoever they are', async () => {
     await openEditor()
-    expect(screen.getByRole('button', { name: /^Chart/ })).toBeTruthy()
+    expectOneEntry()
     cleanup()
     const port = newPort()
     await port.create(HOME)
@@ -716,8 +729,7 @@ describe('adding', () => {
     hub.user = { id: 'bob', username: 'bob', isAdmin: false }
     openAt('/dashboard/dash1?edit', port.as('bob'))
     await screen.findByRole('button', { name: /^Camera/ })
-    expect(screen.getByRole('button', { name: /^Chart/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Large reading/ })).toBeTruthy()
+    expectOneEntry()
     // What the hub does give to administrators only stays with them.
     expect(screen.queryByRole('button', { name: /^Computed value/ })).toBeNull()
   })

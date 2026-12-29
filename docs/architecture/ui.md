@@ -58,7 +58,7 @@ applies-to:
 covers:
   - packages/addon-admin-ui/src/**
   - packages/ui-library/src/**
-last-verified: 2026-12-23
+last-verified: 2026-12-29
 ---
 
 # Admin UI
@@ -2187,7 +2187,7 @@ the finger decides, and a scroll that starts on a bar never changes the device.
 The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
 `camera` widget is made of, so both ask for a still, and open the live view, by the same rules.
 **A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple`,
-`control`, `chart` or `image` today. A widget without one, or with a word this version does not draw, is drawn as before
+`control`, `chart`, `image` or `full`. A widget without one, or with a word this version does not draw, is drawn as before
 there were styles, and the word is kept. `model/style-sizes.ts` holds which sizes each style has for each
 kind of device and the one it is added with; an alarm has the ones its modes fit in. Nothing in a form
 sets a size: a corner of the widget, or Shift and an arrow, goes from one of those to the next, and
@@ -2200,6 +2200,10 @@ What a device is comes from its kind (`style-subject.ts`, every kind has a place
 offers at the moment: one that is away, moving or finished offers nothing, and its styles and sizes stay.
 A cell that is a button never acts on a long press, which opens the card whatever the tap was set to do.
 "Create from a room" gives a camera the image style and every other device the control one.
+**"Device" is the one entry for a device** (`edit/offers.ts`): what a device can look like is a choice of style
+there. `sensor-chart`, `battery`, `scene-button`, `media-player` and `device-card` are `placedOnly`: the
+catalogue does not offer them, and the ones on a page are drawn, set and saved as ever. Nothing turns them into
+something else (`placed-widgets.spec.tsx`).
 What the catalogue adds without asking for a style starts with the one of `startStyleOf`: the commands,
 else the chart, else the picture of what it is.
 **The chart style** is for a thermostat, a sensor and a battery (`ChartForm.tsx`, `BatteryForms.tsx`). The first
@@ -2218,6 +2222,13 @@ shared with, so "Device" adds a camera as that widget with its picture, and as a
 stand over it, from three all of `PlayerRow` under it. Who may only look at a player is offered the cover too.
 A link in a widget with a style answers over all of what holds it (`WideLinks` in `TileLink.tsx`): its words are
 too small for a finger.
+**The complete style** (`full`) is the card of the device page, the library's `ConnectedDeviceCard`, never a
+copy of it: `WholeCard` in `DeviceCardWidget.tsx` draws it for the style and for the older `device-card`. What is
+on that card the hub gives to administrators only, so only they are offered the style, and whoever else opens the
+dashboard sees `DeviceDetailView` in its place and asks for nothing of the card. Its sizes are by what the device
+is (`model/card-scales.ts`), a camera and the widgets of one side of a device have none, and what is taller than
+its widget scrolls. `DeviceCardFrameProvider asksFirst` makes a lock and an alarm ask before locking and arming too;
+a `device-card` does not set it, and goes on as it was. `?dashboards=complete` of `ui:shots` draws them.
 **The energy and the weather** (`EnergyForm.tsx`, `WeatherForm.tsx`) are widgets of one thing, so `ownSubjectOf`
 knows their styles and sizes without a tile; the weather has no device at all. Their chart is of what is so now,
 offered to everybody. They read as the widgets without a style do (`energy-read.ts`, `weather-parts.tsx`): a part
@@ -2226,7 +2237,7 @@ nobody knows is a dash, an old forecast says its age, and the credit of its sour
 widgets without a style read (`widgets/room/`). They have no card, so what a press, or a long one on a cell that
 is a button, opens is `RoomList`, the devices they are of (`RoomPress.tsx`). Each row there keeps its own command
 and its question. The chips of a room only open their list; the lights take one command for all.
-**A lock and an alarm never act on one press, with a style or without**: `askingFirst`
+**A lock and an alarm never act on one press, with a style or without** (but on an older `device-card`): `askingFirst`
 (`widgets/asks-first.ts`) adds the question where the tile has none, because arming and locking have none in
 the tile. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.
 **Size is the form of a device tile without a style** (planning#1675). There is no widget of its own for a large
@@ -2250,7 +2261,7 @@ detail calls a method only an administrator may: `deviceState.getCapSlice`, `cap
 `deviceHistory.queryMany` are such, and the hooks of the library around them (`useDeviceCapSlice`,
 `useDeviceSeriesList`, `useHistoryReads`) with them. A spec takes its client from
 `__fixtures__/person-client.ts`, which refuses those by `METHOD_ACCESS_MAP` and writes them down;
-`ui:shots` with `?as=person` answers them with 403. The exception today is the widgets of addons:
+`ui:shots` with `?as=person` answers them with 403. The whole card is drawn for administrators only. The exception today is the widgets of addons:
 the page reads `addonWidgets.listWidgets` and `addons.list`, which the hub gives to administrators
 only. `addonWidgets.getDashboardCatalog` is the read for everybody (described above).
 A large button asks what the main action of the tile asks (`askAction` in `Pad.tsx`), and a garage, a
@@ -2267,9 +2278,8 @@ Without a chosen series the line is of the reading the tile shows: `readingOfTil
 history key from the role and the unit of the tile, and the range then includes the value of now unless the page
 is stale. Where that reading is not kept or cannot be told, the line is the one `pickPrimarySeriesKey` picks, the
 widget names it ("Chart: Battery") and gives no range. A device with a state and no reading says its state.
-The catalogue offers it a second time as `large-reading`, to everybody like the chart: placing
-one opens the history of the device, which the hub allows to whoever may view it (`person-device-reach.ts`).
-A `device-tile` in the chart style counts as that too (`useOf` in `packages/types/src/schemas/dashboard.ts`).
+Placing one opens the history of the device, which the hub allows to whoever may view it
+(`person-device-reach.ts`). A `device-tile` in the chart style counts as that too (`useOf` in `packages/types/src/schemas/dashboard.ts`).
 `battery`, `energy` and `weather` are widgets of their own. The first two read `getStatus` of `battery` and of
 `energy-system`, which the hub answers to whoever may see the device. The tone of a level is `batteryTone`
 (`@dominevo/types`), the one the hub puts on the badge of the card; the parts of a system come from

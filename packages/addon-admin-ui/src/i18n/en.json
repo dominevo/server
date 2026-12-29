@@ -16608,11 +16608,6 @@
           "title": "Computed value",
           "description": "One number out of several devices: a sum, a mean, how many are on"
         },
-        "large-reading": {
-          "title": "Large reading",
-          "description": "The value of a sensor over its last 24 hours",
-          "pick": "Which sensor?"
-        },
         "battery": {
           "title": "Battery",
           "description": "How full it is, and whether it is charging",
@@ -17164,7 +17159,8 @@
         "simple": "Simple",
         "control": "Control",
         "chart": "Chart",
-        "image": "Image"
+        "image": "Image",
+        "full": "Complete"
       },
       "about": {
         "now": "Stays as it is, with the look and the size it has today.",
@@ -17178,7 +17174,8 @@
         "weatherChart": "The next hours.",
         "weatherSimple": "The weather now.",
         "roomSimple": "How the room is. A tap opens its devices.",
-        "lampsSimple": "How many are on. A tap opens them one by one."
+        "lampsSimple": "How many are on. A tap opens them one by one.",
+        "full": "The whole card of the device, on the page."
       },
       "becomes": "From <strong>{{from}}</strong> it becomes <strong>{{to}}</strong>, the nearest size of this style.",
       "dragCorner": "For the size, drag a corner on the page.",

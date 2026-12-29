@@ -16,14 +16,8 @@ import { Trans, useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import { useHistoryOffer } from '../data/use-history-offer'
 import type { GridSize } from '../model/layout'
-import { refitSize } from '../model/size-scale'
-import {
-  chartsHistory,
-  type DrawnStyle,
-  firstOf,
-  offeredStyles,
-  type StyleScale,
-} from '../model/style-sizes'
+import { refitSize, type StyleScale } from '../model/size-scale'
+import { chartsHistory, type DrawnStyle, firstOf, offeredStyles } from '../model/style-sizes'
 import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { StyleDialogLayout } from './StyleDialogLayout'
@@ -85,6 +79,8 @@ const TOUCH = 'min-h-11 min-w-16 md:min-h-0 md:min-w-0'
 export interface AddDeviceDialogProps {
   /** Who is asking: what is read belongs to them. */
   readonly callerId: string
+  /** The hub gives what is on the card of a device to administrators only. */
+  readonly isAdmin: boolean
   /** With its device, and without a style. */
   readonly widget: DashboardWidget
   /** The columns of the section it goes in. */
@@ -96,7 +92,7 @@ export interface AddDeviceDialogProps {
 }
 
 export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
-  const { callerId, widget, columns, cellPx, onDevice, onDone, onClose } = props
+  const { callerId, isAdmin, widget, columns, cellPx, onDevice, onDone, onClose } = props
   const { t } = useTranslation()
   const [deviceId] = widget.devices
   const { reload } = usePageTilesContext()
@@ -111,7 +107,7 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
     callerId,
     subject && chartsHistory(subject) ? deviceId : undefined,
   )
-  const styles = subject && offeredStyles(subject, { readsHistory })
+  const styles = subject && offeredStyles(subject, { readsHistory, readsCard: isAdmin })
   // A style chosen for one device stays for the next one, where that has it.
   const style = styles && (styles.find((one) => one === picked) ?? firstOf(styles))
   const styled = tile && style ? widgetInStyle(widget, tile, style) : null
