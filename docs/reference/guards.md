@@ -4,12 +4,12 @@
 
 # Guards
 
-303 repository guards: 298 in `scripts/`,
+305 repository guards: 300 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (287)
+## Enforced by CI checks (289)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -81,6 +81,8 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-declared-device-single-owner.ts` | Declared-device ownership guard — there is ONE get-or-create for a device an addon declares, and it is `DeclaredDevices`. |
 | `scripts/check-decode-worker-child-lean.ts` | Guard: nothing reachable from the decode-worker CHILD entry may VALUE-import a workspace package. Type-only imports are free; a value import is not. |
 | `scripts/check-deps.ts` | Verify that every @dominevo/* import in each package is declared as a dependency (dependencies, peerDependencies, or devDependencies). |
+| `scripts/check-design-catalogue.ts` | The design catalogue has every widget the code draws, and none it does not (planning#1716). |
+| `scripts/check-design-inventory.ts` | Design inventory guard (planning#1719): what today's admin UI lets a person see and do is not forgotten in v2. It reads the source again and compares it with `scripts/design/inventory/destinations.json`. |
 | `scripts/check-desktop-update-feeds.ts` | Desktop update-feed guard — two products, never one feed file. |
 | `scripts/check-destructive-through-primitive.ts` | One behaviour for every destructive action in the admin UI: the operator confirms, and a loader stays on screen until the work settles. Two paths give that, and nothing else does: 1. INSIDE a `DataTable`: a column's `render(row, index, t… |
 | `scripts/check-device-card-parts.ts` | GUARD: a device card is assembled from the shared parts, never redrawn. |
