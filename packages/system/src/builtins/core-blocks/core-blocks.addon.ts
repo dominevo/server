@@ -1649,12 +1649,13 @@ export class CoreBlocksAddon extends BaseAddon {
           ...(postFold === undefined ? {} : { postFold }),
         })
       },
-      checkComposition: async (block, composition, postFold) => {
+      checkComposition: async (block, composition, postFold, leaving) => {
         await this.sharedCompositionWrites().repoint.checkRepoint({
           blockId: block.id,
           expectedUpdatedAt: block.updatedAt,
           composition,
           ...(postFold === undefined ? {} : { postFold }),
+          leaving,
         })
       },
       actions: this.requireActions().store,

@@ -1,4 +1,4 @@
-import { returnSelectedSettings } from '@dominevo/types'
+import { leavesTarget, returnSelectedSettings } from '@dominevo/types'
 import type {
   DeviceDataEntry,
   DeviceRemovedResult,
@@ -61,10 +61,11 @@ export function createHmRemovalHook(deps: HmRemovalHookDeps): IDeviceRemovalHook
       }
       const source = await deps.readStore(from)
       const target = await deps.readStore(to)
+      const leaves = leavesTarget(input)
       const references: DeviceRepointedReference[] = []
       const carry: Record<string, unknown> = {}
       for (const [key, value] of Object.entries(source)) {
-        if (key in target) {
+        if (key in target && !leaves({ owner: deps.addonId, kind: 'device-link', refId: key })) {
           references.push(reference(key, 'merged', 'the device already had a value; it was kept'))
           continue
         }

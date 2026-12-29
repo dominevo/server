@@ -115,6 +115,7 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
             ...refOf(e.instanceId),
             outcome: 'would-repoint' as const,
             detail: KEPT,
+            keepsIdentity: true,
           })),
           ...selectionEcho(input),
         }
@@ -174,6 +175,7 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
             : started === null
               ? KEPT
               : `${KEPT}; but its servers did not start: ${started}`,
+          keepsIdentity: true,
         })
       }
       return { read: 'ok', error: null, references, ...selectionEcho(input) }

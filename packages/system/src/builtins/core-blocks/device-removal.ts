@@ -51,6 +51,7 @@ import {
   type TemplateInputValues,
   readRecipeLiteral,
   reexpandAutomationInstance,
+  leavesTarget,
   repointSelector,
   type RepointSelector,
   selectionEcho,
@@ -172,6 +173,8 @@ export interface CoreBlocksRemovalDeps {
     block: CoreBlock,
     composition: Composition,
     postFold: PostFoldTarget | undefined,
+    /** Compositions that leave the target before the write (`targetWithout`): not judged against. */
+    leaving: ReadonlySet<string>,
   ) => Promise<void>
   /** The internal actions and the camera links. */
   readonly actions: Pick<ActionsStore, 'repointStepDevices' | 'repointLinks'>
@@ -371,20 +374,33 @@ async function repointCompositions(
   const toRef = future ?? (await deps.refOfDevice(to))
   if (toRef === null)
     throw new Error(`device ${to} has no identity row to re-point compositions to`)
+  const leaves = leavesTarget(input)
+  const compositionRef = (block: CoreBlock) => ({
+    kind: 'composition' as const,
+    owner: CORE_BLOCKS_ADDON_ID,
+    refId: block.id,
+  })
+  const leaving = new Set(
+    deps
+      .blocks()
+      .filter((block) => leaves(compositionRef(block)))
+      .map((block) => block.id),
+  )
   const postFold: PostFoldTarget | undefined =
-    targetBecomes === undefined ? undefined : { type: targetBecomes, folded: fromRef }
+    targetBecomes === undefined
+      ? undefined
+      : {
+          type: targetBecomes,
+          folded: fromRef,
+          ...(input.targetWithout === undefined ? {} : { replaces: true }),
+        }
   const ownedId = await deps.composed.blockOf(from)
   for (const block of deps.blocks()) {
     const composition = coreBlockComposition(block)
     if (composition === null || block.id === ownedId) continue
     const fate = compositionRepointFate(composition, fromRef, toRef)
     if (fate.kind === 'untouched') continue
-    const base = {
-      kind: 'composition' as const,
-      owner: CORE_BLOCKS_ADDON_ID,
-      refId: block.id,
-      label: block.name,
-    }
+    const base = { ...compositionRef(block), label: block.name }
     if (!selects(base)) continue
     if (fate.kind === 'hand-written' || fate.kind === 'unreadable') {
       const detail =
@@ -398,7 +414,11 @@ async function repointCompositions(
       out.push({ ...base, outcome: 'cannot-repoint', detail })
       continue
     }
-    const taken = secondCustomizationOf(deps.blocks(), block, fate.composition)
+    const taken = secondCustomizationOf(
+      deps.blocks().filter((candidate) => !leaving.has(candidate.id)),
+      block,
+      fate.composition,
+    )
     if (taken !== null) {
       const detail = `device ${to} already has the customization "${taken.id}"; "${block.id}" customizes device ${from} and was not moved — delete one of them`
       deps.logger.warn('core-blocks: a customization was not re-pointed, the target has one', {
@@ -411,8 +431,9 @@ async function repointCompositions(
     try {
       if (dryRun) {
         // The device created later takes the form its parent has now, so the composition is judged as it stands.
-        if (future === undefined) await deps.checkComposition(block, fate.composition, postFold)
-        else await deps.checkComposition(block, composition, undefined)
+        if (future === undefined) {
+          await deps.checkComposition(block, fate.composition, postFold, leaving)
+        } else await deps.checkComposition(block, composition, undefined, leaving)
         out.push({ ...base, outcome: 'would-repoint', detail: `device ${from} becomes ${to}` })
         continue
       }

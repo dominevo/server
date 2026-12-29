@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A device with one or more actuators lists each of them as a form it can take
 
+### Fixed
+
+- The change of a device's form now passes on the confirmation of its preview; a hub that asks for it refuses an older version of this addon and says to update it
+- Settings made while a device had one form go with that form when it changes, and never apply to the next one; the preview lists them
+
 ## [0.1.32] - 2026-12-29
 
 ### Changed

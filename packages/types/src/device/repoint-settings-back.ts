@@ -4,6 +4,10 @@
  * container. The value handed back is the one the parent holds NOW, so what the operator changed
  * while the device was folded is not lost.
  *
+ * With `settingsOf` naming this owner, EVERY setting it keeps on the parent goes: one made while the
+ * device was a relay was made for that relay. Left behind it would be read by nothing, or silently
+ * apply to the other relay the device becomes next.
+ *
  * Written to the child first and dropped from the parent after, so a run killed in between is run
  * again and ends in the same place.
  */
@@ -45,15 +49,18 @@ export async function returnSelectedSettings(
     owner: deps.addonId,
     refId,
   })
-  const held = Object.entries(await deps.readStore(from)).filter(([key]) =>
-    selects(referenceTo(key)),
+  const everything = input.only?.settingsOf === deps.addonId
+  const held = Object.entries(await deps.readStore(from)).filter(
+    ([key, value]) => value !== undefined && (everything || selects(referenceTo(key))),
   )
   const references = held.map(
     ([key]): DeviceRepointedReference => ({
       ...referenceTo(key),
       label: `Setting ${key}`,
       outcome: dryRun ? 'would-repoint' : 'repointed',
-      detail: 'handed back to the device it came from',
+      detail: selects(referenceTo(key))
+        ? 'handed back to the device it came from'
+        : 'set while the device had this form: it goes with it',
     }),
   )
   if (dryRun || held.length === 0) {

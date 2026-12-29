@@ -69,6 +69,7 @@ describe('schemas', () => {
       choice: null,
       changeable: false,
       reason: 'applied',
+      left: [],
     }
     expect(DeviceFormsSchema.safeParse(answer).success).toBe(true)
   })

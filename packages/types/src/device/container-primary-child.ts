@@ -125,6 +125,11 @@ export interface ContainerFoldRepointed {
   readonly childStableId: string
   readonly references: readonly ContainerFoldRepointedReference[]
   readonly settingsLost: readonly string[]
+  /**
+   * The fold was applied before it kept a record, and a later run that finished it recorded only
+   * what was left to move: a reference missing here may still have been the child's.
+   */
+  readonly partial?: boolean | undefined
 }
 
 /** The declaration as the device-manager keeps it: `appliedAt` is set once, by the apply, never by a register. */

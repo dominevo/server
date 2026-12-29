@@ -26,9 +26,18 @@ export type RepointSelector = (ref: RepointReferenceKey) => boolean
 
 const OWN_DEVICE = '*'
 
-function neutralRefId(refId: string, deviceId: number): string {
+/** `refId`, built for device `from`, as the same owner names it for device `to`. */
+export function refIdFor(refId: string, from: number, to: number): string {
+  return refIdUnder(refId, from, String(to))
+}
+
+function refIdUnder(refId: string, from: number, to: string): string {
   const cut = refId.lastIndexOf(':') + 1
-  return refId.slice(cut) === String(deviceId) ? `${refId.slice(0, cut)}${OWN_DEVICE}` : refId
+  return refId.slice(cut) === String(from) ? `${refId.slice(0, cut)}${to}` : refId
+}
+
+function neutralRefId(refId: string, deviceId: number): string {
+  return refIdUnder(refId, deviceId, OWN_DEVICE)
 }
 
 function keyOf(ref: RepointReferenceKey, refId: string): string {
@@ -59,6 +68,12 @@ export function repointSelector(
   return (ref) =>
     raw.has(keyOf(ref, ref.refId)) ||
     neutral.has(keyOf(ref, neutralRefId(ref.refId, input.fromDeviceId)))
+}
+
+/** Is this reference of the TARGET gone by the time the move happens (`targetWithout`)? */
+export function leavesTarget(input: Pick<DeviceRepointInput, 'targetWithout'>): RepointSelector {
+  const gone = new Set((input.targetWithout?.refs ?? []).map((ref) => keyOf(ref, ref.refId)))
+  return (ref) => gone.has(keyOf(ref, ref.refId))
 }
 
 /** The part of an owner's answer that says it honoured `only`; empty for a plain re-point. */

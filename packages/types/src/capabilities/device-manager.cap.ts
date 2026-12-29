@@ -20,6 +20,7 @@ import { z } from 'zod'
 import { DEVICE_CHILDREN_BATCH_MAX } from '../device/children-batch-max.js'
 import { DeviceAliasSchema } from '../device/device-alias.js'
 import {
+  DeviceFormStaySchema,
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,
   GetDeviceFormsInputSchema,
@@ -170,6 +171,8 @@ export const ContainerFoldRepointedSchema = z.object({
     )
     .readonly(),
   settingsLost: z.array(z.string()).readonly(),
+  /** The fold is older than its record: what is missing from `references` is unknown, not "never moved". */
+  partial: z.boolean().optional(),
 })
 
 export const ContainerFoldRecordSchema = ContainerFoldDeclarationSchema.extend({
@@ -806,32 +809,6 @@ export const ContainerFoldReportSchema = z.object({
 export type ContainerFoldReport = z.infer<typeof ContainerFoldReportSchema>
 
 /**
- * Why a reference stays on the device that goes back to a container (planning#1462). `merged`: the
- * fold joined it with one the device already had. `shared`: the same thing already named the device
- * before the fold. `own`: it was made since the fold, or was never the child's. `unrecorded`: the
- * fold kept no record of what it moved, so nothing can be told apart. `cannot-move`: it is the
- * child's, and its owner cannot move it (`detail` says why).
- */
-export const DEVICE_FORM_STAY_REASONS = [
-  'merged',
-  'shared',
-  'own',
-  'unrecorded',
-  'cannot-move',
-] as const
-
-export const DeviceFormStaySchema = z.object({
-  kind: z.string(),
-  owner: z.string(),
-  refId: z.string(),
-  label: z.string(),
-  reason: z.enum(DEVICE_FORM_STAY_REASONS),
-  detail: z.string().nullable(),
-})
-
-export type DeviceFormStay = z.infer<typeof DeviceFormStaySchema>
-
-/**
  * The way back of a folded device (planning#1462): what is created, which references move to it,
  * which stay and why, and what the fold already lost. The device keeps its id, its name, its room
  * and the history recorded while it was folded.
@@ -848,11 +825,11 @@ export const DeviceFormBackSchema = z.object({
   }),
   moves: z.array(DeviceRepointedReferenceSchema).readonly(),
   stays: z.array(DeviceFormStaySchema).readonly(),
-  /** `false`: the fold kept no record of what it moved, so no reference moves back. */
+  /** `false`: the fold kept no full record of what it moved, so a reference may stay although it was the child's. */
   recorded: z.boolean(),
-  /** The addons whose settings of the child were dropped when it was folded: they do not come back. */
+  /** The addons whose settings of the child were dropped when it was folded: they do not come back. The settings its own integration keeps are in `moves`. */
   lost: z.array(z.string()).readonly(),
-  /** Exports that see a new device, because the exported id is derived from the device id. */
+  /** Exports that see a new device, because the exported id is derived from the device id. One that keeps its identity is not listed. */
   externalIdentityChange: z.array(z.string()).readonly(),
   /** The created child, once it exists; `null` in a preview. */
   childDeviceId: z.number().int().positive().nullable(),

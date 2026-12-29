@@ -107,4 +107,32 @@ describe('matter-broker removal hook re-point', () => {
     expect(stores.get(2)).toEqual({ label: 'Renamed since' })
     expect(stores.get(1)).toEqual({ label: undefined, own: 7 })
   })
+
+  it('a preview judges the parent without the settings that go back first', async () => {
+    const { hook, writes } = build(
+      new Map([
+        [2, { label: 'Second', own: 1 }],
+        [1, { label: 'First', own: 7 }],
+      ]),
+    )
+    const result = await hook.repointDeviceReferences?.({
+      fromDeviceId: 2,
+      toDeviceId: 1,
+      dryRun: true,
+      targetWithout: { refs: [{ owner: 'matter-broker', kind: 'device-link', refId: 'label' }] },
+    })
+    expect(result?.references.map((r) => [r.refId, r.outcome])).toEqual([
+      ['label', 'would-repoint'],
+      ['own', 'merged'],
+    ])
+    expect(writes).toEqual([])
+  })
+
+  it('a change of form hands back every setting, the ones made since included', async () => {
+    const { hook, stores } = build(new Map([[1, { label: 'Moved', since: 7 }]]))
+    const only = { refs: [], recordedFor: 9, settingsOf: 'matter-broker' }
+    await hook.repointDeviceReferences?.({ fromDeviceId: 1, toDeviceId: 2, dryRun: false, only })
+    expect(stores.get(2)).toEqual({ label: 'Moved', since: 7 })
+    expect(stores.get(1)).toEqual({ label: undefined, since: undefined })
+  })
 })

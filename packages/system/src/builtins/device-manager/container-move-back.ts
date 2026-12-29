@@ -3,38 +3,47 @@
  * child, and nothing else the parent holds. Used by the way back of an applied fold and by a fold
  * that was withdrawn after its re-point.
  */
-import type {
-  ContainerFoldRepointed,
-  ContainerFoldRepointedReference,
-  DeviceRepointedReference,
-  DeviceRepointInput,
-  DeviceUse,
-  RepointReferenceKey,
+import {
+  type ContainerFoldRepointed,
+  type ContainerFoldRepointedReference,
+  type DeviceRepointedReference,
+  type DeviceRepointInput,
+  type DeviceUse,
+  type RepointReferenceKey,
+  refIdFor,
 } from '@dominevo/types'
-import { type ContainerFoldDeps, OWNER_FAILED, OWNER_NOT_READY } from './container-fold-refusals.js'
+import {
+  type ContainerFoldDeps,
+  OWNER_FAILED,
+  OWNER_NOT_READY,
+  REPOINT_REQUIRED,
+} from './container-fold-refusals.js'
 import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
+import type { LeftReference } from './form-change.js'
 
 export interface MoveBackInput {
   readonly parentId: number
   /** The child: created again, or the id it HAD while it does not exist (a dry run). */
   readonly childId: number
-  readonly moved: ContainerFoldRepointed
+  /** What to move, and the device id it was recorded under. */
+  readonly refs: readonly (RepointReferenceKey & { readonly label: string })[]
+  readonly recordedFor: number
+  /** The integration whose per-device settings go along, made for the form the device leaves. */
+  readonly settingsOf: string | null
   readonly dryRun: boolean
   /** The identity the child will be created with, for a dry run before it exists. */
   readonly targetIdentity?: DeviceRepointInput['targetIdentity']
 }
 
-/** A recorded reference that does not move, and why. */
-export interface ImmovableReference extends RepointReferenceKey {
-  readonly label: string
-  readonly detail: string
-}
-
 export interface MoveBackResult {
   readonly moves: readonly DeviceRepointedReference[]
-  /** Refused by the owner: the reference stays on the parent. */
-  readonly immovable: readonly ImmovableReference[]
-  /** Owners that could not answer now, as refusals: their references are unknown, ask again. */
+  /** Did not move although its owner answered. It may have to come up first: worth another try. */
+  readonly immovable: readonly LeftReference[]
+  /** Its owner is not installed any more: there is nobody to ask, and no point in trying again. */
+  readonly ownerless: readonly LeftReference[]
+  /** The references of the owners that could not answer. */
+  readonly unanswered: readonly LeftReference[]
+  /** The same owners, as refusals: what they hold is unknown, ask again. */
   readonly waiting: readonly string[]
 }
 
@@ -45,60 +54,92 @@ export function returnable(
   return moved.references.filter((ref) => ref.outcome !== 'merged' && ref.shared !== true)
 }
 
-const NOTHING: MoveBackResult = { moves: [], immovable: [], waiting: [] }
+const NOTHING: MoveBackResult = {
+  moves: [],
+  immovable: [],
+  ownerless: [],
+  unanswered: [],
+  waiting: [],
+}
 
 const TOO_OLD = 'its owner cannot move back a single reference: update that addon'
+const UNINSTALLED = 'the addon that holds it is not installed any more'
+
+/** Stands for the settings an integration keeps on the device, when it could not be asked for them. */
+const ALL_SETTINGS = '*settings'
+
+/** The references a call is about, as their owners name them for the parent. */
+function askedOf(input: MoveBackInput): readonly (RepointReferenceKey & { label: string })[] {
+  const refs = input.refs
+    .filter((ref) => ref.refId !== ALL_SETTINGS)
+    .map(({ owner, kind, refId, label }) => ({
+      owner,
+      kind,
+      refId: refIdFor(refId, input.recordedFor, input.parentId),
+      label,
+    }))
+  const owner = input.settingsOf
+  // Only an integration known to keep such settings owes an answer about them.
+  if (owner === null || !REPOINT_REQUIRED.has(owner)) return refs
+  return [
+    ...refs,
+    { owner, kind: 'device-link', refId: ALL_SETTINGS, label: 'The settings made for this form' },
+  ]
+}
 
 export async function moveBack(
   deps: ContainerFoldDeps,
   input: MoveBackInput,
 ): Promise<MoveBackResult> {
-  const refs = returnable(input.moved)
-  if (refs.length === 0) return NOTHING
+  const settingsOf =
+    input.settingsOf ?? input.refs.find((ref) => ref.refId === ALL_SETTINGS)?.owner ?? null
+  const asked = askedOf({ ...input, settingsOf })
+  if (asked.length === 0 && settingsOf === null) return NOTHING
   const installed = await deps.installedAddons()
   const report = await deps.repoint({
     fromDeviceId: input.parentId,
     toDeviceId: input.childId,
     dryRun: input.dryRun,
     only: {
-      refs: refs.map(({ owner, kind, refId }) => ({ owner, kind, refId })),
-      recordedFor: input.moved.childDeviceId,
+      refs: input.refs
+        .filter((ref) => ref.refId !== ALL_SETTINGS)
+        .map(({ owner, kind, refId }) => ({ owner, kind, refId })),
+      recordedFor: input.recordedFor,
+      ...(settingsOf === null ? {} : { settingsOf }),
     },
     ...(input.targetIdentity === undefined ? {} : { targetIdentity: input.targetIdentity }),
   })
   const waiting: string[] = []
-  const immovable: ImmovableReference[] = report.references
+  const unanswered: LeftReference[] = []
+  const ownerless: LeftReference[] = []
+  const immovable: LeftReference[] = report.references
     .filter((ref) => ref.outcome === 'cannot-repoint')
     .map(({ owner, kind, refId, label, detail }) => ({ owner, kind, refId, label, detail }))
-  for (const owner of new Set(refs.map((ref) => ref.owner))) {
+  for (const owner of new Set(asked.map((ref) => ref.owner))) {
+    const its = asked.filter((ref) => ref.owner === owner)
+    const because = (detail: string): readonly LeftReference[] =>
+      its.map((ref) => ({ ...ref, detail }))
     const answer = report.providers.find((p) => p.addonId === owner)
     if (answer === undefined) {
-      // An owner that is not installed any more took its references with it.
       if (installed.has(owner) || owner === DEVICE_MANAGER_REPOINT_OWNER) {
-        waiting.push(
-          `${OWNER_NOT_READY}:${owner}: it is installed but has not registered its device-removal-hook yet`,
-        )
-      }
+        const why = 'it is installed but has not registered its device-removal-hook yet'
+        waiting.push(`${OWNER_NOT_READY}:${owner}: ${why}`)
+        unanswered.push(...because(`${owner} did not answer: ${why}`))
+      } else ownerless.push(...because(UNINSTALLED))
       continue
     }
     if (answer.read === 'failed') {
-      waiting.push(`${OWNER_FAILED}:${owner} could not answer: ${answer.error ?? 'it failed'}`)
+      const why = answer.error ?? 'it failed'
+      waiting.push(`${OWNER_FAILED}:${owner} could not answer: ${why}`)
+      unanswered.push(...because(`${owner} could not answer: ${why}`))
     }
-    if (answer.read === 'not-implemented') {
-      for (const ref of refs.filter((r) => r.owner === owner)) {
-        immovable.push({
-          owner,
-          kind: ref.kind,
-          refId: ref.refId,
-          label: ref.label,
-          detail: TOO_OLD,
-        })
-      }
-    }
+    if (answer.read === 'not-implemented') immovable.push(...because(TOO_OLD))
   }
   return {
     moves: report.references.filter((ref) => ref.outcome !== 'cannot-repoint'),
     immovable,
+    ownerless,
+    unanswered,
     waiting,
   }
 }

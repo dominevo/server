@@ -69,7 +69,7 @@ export interface FakeHook {
   /** Every `repointDeviceReferences` call that reached the hook. */
   readonly repointCalls: DeviceRepointInput[]
   /** Answer a re-point from the call itself (an owner with real references); wins over `repoint`. */
-  answerRepoint?: (input: DeviceRepointInput) => DeviceRepointResult
+  answerRepoint?: (input: DeviceRepointInput) => DeviceRepointResult | Promise<DeviceRepointResult>
   /** Answer `describeDeviceUse` from the device asked about; wins over `use`. */
   answerUse?: (deviceId: number) => DeviceUseResult
   /** Runs inside each `repointDeviceReferences` call, after it was counted: a spec holds a call open here. */
@@ -524,6 +524,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
               ...(input.targetIdentity === undefined
                 ? {}
                 : { targetIdentity: input.targetIdentity }),
+              ...(input.targetWithout === undefined ? {} : { targetWithout: input.targetWithout }),
             }
             hook.repointCalls.push(call)
             if (hook.onRepoint !== undefined) await hook.onRepoint(call)

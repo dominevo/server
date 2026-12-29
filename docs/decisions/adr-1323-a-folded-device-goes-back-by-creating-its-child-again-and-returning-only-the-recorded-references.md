@@ -8,6 +8,7 @@ applies-to:
   - packages/system/src/builtins/device-manager/container-unfold.ts
   - packages/system/src/builtins/device-manager/container-move-back.ts
   - packages/system/src/builtins/device-manager/form-change.ts
+  - packages/system/src/builtins/device-manager/form-stays.ts
   - packages/system/src/builtins/device-manager/fold-autopilot.ts
   - packages/types/src/device/repoint-selection.ts
 ---
@@ -40,13 +41,28 @@ The operation is journaled on the device row (`formChange`) in the same write th
 the fold journals what it moved before it moves it. An apply on a folded device carries the stamp
 of the preview it confirms, and refuses when the state is not the one previewed.
 
+The per-device settings of the integration are the exception to "only the recorded": all of them go
+to the child, also those made while folded. Keeping each with the form it was made for would need a
+second store keyed by form; the child IS that form, so its own store does it. The container reads
+none of them.
+
+A reference its owner refuses is tried again at spaced, persisted times for about a day, long enough
+for an owner to restart or a bridge to come up, and never by the number of registers. What then
+stays is written on the row (`formLeft`), shown, and tried again when the same form is picked. What
+the confirmed preview named as staying holds nothing up: a hand-edited automation would otherwise
+lock the form for a day over something the operator already accepted.
+
 ## Consequences
 
-Every owner of references must honour `only`, or what it holds stays on the parent. A way back
+Every owner of references must honour `only`, or what it holds stays on the parent. An owner whose
+dry run depends on what the target has must honour `targetWithout`, or its preview of a change from
+one form to another describes the state before the way back. A way back
 whose provider never creates the child again stays pending: it cannot be cancelled, because the
 fold it left no longer exists. A device folded before the record existed keeps every reference.
 
 ## Enforcement
 
-Specs: `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
+`scripts/check-resync-bundlers.ts` names the addons that bundle the helper that carries the stamp.
+
+Specs: `device-form-left` (the spaced tries, what is left, the preview), `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
 form), `repoint-selection`, `device-repoint`, and one selection spec per owner.

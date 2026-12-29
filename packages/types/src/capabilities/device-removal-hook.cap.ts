@@ -166,6 +166,23 @@ export const DeviceRepointInputSchema = z.object({
         .array(z.object({ owner: z.string(), kind: z.string(), refId: z.string() }))
         .readonly(),
       recordedFor: PositiveInt,
+      /**
+       * The integration of the device: every per-device setting it keeps on the source goes too,
+       * because it was made for the form the device leaves.
+       */
+      settingsOf: z.string().optional(),
+    })
+    .optional(),
+  /**
+   * A dry run only (planning#1462): these references leave `toDeviceId` before the move happens (a
+   * device going from one form to another first gives back what the first fold took). Judge the
+   * target without them (`leavesTarget`).
+   */
+  targetWithout: z
+    .object({
+      refs: z
+        .array(z.object({ owner: z.string(), kind: z.string(), refId: z.string() }))
+        .readonly(),
     })
     .optional(),
   /**
@@ -182,6 +199,8 @@ export const DeviceRepointedReferenceSchema = DeviceReferenceSchema.omit({ effec
   outcome: z.enum(DEVICE_REPOINT_OUTCOMES),
   /** Why, in words an operator can read — always set for `cannot-repoint`. */
   detail: z.string(),
+  /** An export the outside world still recognises after the move. Absent: it sees a new device. */
+  keepsIdentity: z.boolean().optional(),
 })
 
 export type DeviceRepointedReference = z.infer<typeof DeviceRepointedReferenceSchema>
@@ -229,8 +248,8 @@ export const deviceRemovalHookCapability = {
      * its stores. Idempotent: a second run finds nothing left to move. A
      * reference that cannot be moved safely (hand-edited code, an identity the
      * outside world keys on) is `cannot-repoint`, never silently dropped.
-     * `dryRun` only reports. `only` limits the move to the listed references. Optional — an addon that does not answer is
-     * reported `not-implemented` by the caller.
+     * `dryRun` only reports. `only` limits the move to the listed references.
+     * Optional — an addon that does not answer is reported `not-implemented` by the caller.
      */
     repointDeviceReferences: optionalMethod(DeviceRepointInputSchema, DeviceRepointResultSchema, {
       kind: 'mutation',

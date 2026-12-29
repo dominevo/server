@@ -77,7 +77,7 @@ import type {
 } from '@dominevo/types'
 import type { RetiredRowStore } from '../sqlite-storage/retired-settings-keys.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
-import { type FormChange, FormChangeSchema } from './form-change.js'
+import { type FormChange, FormChangeSchema, type FormLeft, FormLeftSchema } from './form-change.js'
 import type { DeviceRowObserver } from './device-identity-index.js'
 import { FleetReadCensus } from './fleet-read-census.js'
 import { createFleetRowMemo, type FleetRowMemo, type FleetRowReader } from './fleet-row-memo.js'
@@ -174,6 +174,8 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'formChoice', type: 'TEXT' },
   // The change of form under way (planning#1462): nullable JSON, additive ALTER. Core-owned, never in the registration statement.
   { name: 'formChange', type: 'JSON' },
+  // What a finished change of form left on the device (planning#1462): the same kind of column.
+  { name: 'formLeft', type: 'JSON' },
   { name: 'role', type: 'TEXT' },
   { name: 'display', type: 'JSON' },
   // The operator's tile choice (planning#1420): nullable JSON, additive ALTER. Core-owned, never in the registration statement.
@@ -328,6 +330,7 @@ export interface DeviceRowPatch {
   readonly formOptions?: DeviceFormsDeclaration | null
   readonly formChoice?: string | null
   readonly formChange?: FormChange | null
+  readonly formLeft?: readonly FormLeft[] | null
   readonly role?: string | null
   readonly display?: DeviceDisplayOverride | null
   readonly tileChoice?: TileChoice | null
@@ -351,7 +354,7 @@ export type DeviceRowFieldPatch = Omit<DeviceRowPatch, 'integrationId'>
  * required here, and the type is what keeps it that way.
  *
  * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `ownerSince`, `primaryChildEntityId`,
- * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `formOptions`, `formChoice`, `formChange`, `role`, `display`, `tileChoice`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
+ * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `formOptions`, `formChoice`, `formChange`, `formLeft`, `role`, `display`, `tileChoice`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
  * all, so re-registering preserves them. The blob shape had to re-state each
  * one to avoid clobbering it, and every field added since has been one more
  * spread somebody had to remember.
@@ -521,6 +524,7 @@ export function decodeDeviceRow(
   const formOptions = DeviceFormsDeclarationSchema.safeParse(data['formOptions'])
   const formChoice = readString(data['formChoice'])
   const formChange = FormChangeSchema.safeParse(data['formChange'])
+  const formLeft = FormLeftSchema.array().safeParse(data['formLeft'])
   const rawDisplay = data['display']
   const tileChoice = TileChoiceSchema.safeParse(data['tileChoice'])
   const rawMetadata = data['metadata']
@@ -564,6 +568,7 @@ export function decodeDeviceRow(
     ...(formOptions.success ? { formOptions: formOptions.data } : {}),
     ...(formChoice !== undefined ? { formChoice } : {}),
     ...(formChange.success ? { formChange: formChange.data } : {}),
+    ...(formLeft.success && formLeft.data.length > 0 ? { formLeft: formLeft.data } : {}),
     ...(role !== undefined ? { role } : {}),
     ...(isPlainObject(rawDisplay) ? { display: toDisplayOverride(rawDisplay) } : {}),
     ...(tileChoice.success ? { tileChoice: tileChoice.data } : {}),
@@ -635,6 +640,7 @@ export function encodeDeviceRow(
     formOptions: meta.formOptions ?? null,
     formChoice: meta.formChoice ?? null,
     formChange: meta.formChange ?? null,
+    formLeft: meta.formLeft ?? null,
     role: meta.role ?? null,
     display: meta.display ?? null,
     tileChoice: meta.tileChoice ?? null,

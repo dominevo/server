@@ -27,6 +27,8 @@ import { CHANGE_UNDER_WAY, commitBack } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import type { FoldAutopilot, FormChangeSteps } from './fold-autopilot.js'
+import type { LeftReference } from './form-change.js'
+import { leftStays } from './form-stays.js'
 
 const APPLIED_STATUSES: ReadonlySet<ContainerFoldReport['status']> = new Set([
   'applied',
@@ -35,6 +37,16 @@ const APPLIED_STATUSES: ReadonlySet<ContainerFoldReport['status']> = new Set([
 ])
 
 const CONFIRM_FIRST = 'a preview of this change has to be confirmed first'
+/**
+ * An apply that carries no stamp at all, not even `null`: an addon that knows stamps always sends one
+ * or says it has none. The confirmation may well have been given and lost on the way.
+ */
+const updateFirst = (addonId: string): string =>
+  `the addon "${addonId}" is an older version that cannot pass on the confirmation of this change: update it, then change the form again (a direct caller sends the stamp of its dry run)`
+const GIVING_BACK =
+  'a change of form was being applied: what it had already moved is being given back, and this finishes by itself'
+const stayedWords = (refs: readonly LeftReference[]): string[] =>
+  refs.map((ref) => `${ref.label} stays on this device: ${ref.detail}`)
 const STATE_CHANGED = 'state-changed: the device changed since the preview, look at it again'
 
 function refused(
@@ -152,14 +164,18 @@ export async function getDeviceForms(
   const options = formOptionsOf(row.meta)
   if (options === undefined) return null
   const underWay = row.meta.formChange?.step === 'back'
+  const forms = withContainerForm(options.forms)
+  const current =
+    row.meta.fold?.appliedAt === undefined ? CONTAINER_FORM_KEY : row.meta.fold.primaryChildKey
+  const inForce = forms.find((form) => form.key === current && form.key !== CONTAINER_FORM_KEY)
   return {
-    forms: withContainerForm(options.forms),
+    forms,
     automatic: options.automatic,
-    current:
-      row.meta.fold?.appliedAt === undefined ? CONTAINER_FORM_KEY : row.meta.fold.primaryChildKey,
+    current,
     choice: row.meta.formChoice ?? null,
     changeable: !underWay,
     reason: underWay ? CHANGE_UNDER_WAY : null,
+    left: leftStays(row.meta, inForce ?? null),
   }
 }
 
@@ -170,7 +186,12 @@ interface PriorPick {
 }
 
 type Committed =
-  | { readonly ok: true; readonly prior: PriorPick }
+  | {
+      readonly ok: true
+      readonly prior: PriorPick
+      /** An earlier fold had started to move references when this pick was stored. */
+      readonly halfDone: boolean
+    }
   | { readonly ok: false; readonly reasons: readonly string[]; readonly choice: string | null }
 
 /**
@@ -196,7 +217,11 @@ async function commitPick(
       return { ok: false, reasons: [CHANGE_UNDER_WAY], choice }
     }
     await pctx.metaStore.rows.patch(deviceId, { fold: next.fold, formChoice: next.formChoice })
-    return { ok: true, prior: { fold: row.meta.fold, formChoice: choice } }
+    return {
+      ok: true,
+      prior: { fold: row.meta.fold, formChoice: choice },
+      halfDone: row.meta.formChange?.step === 'fold',
+    }
   })
 }
 
@@ -235,6 +260,8 @@ interface FormPlan {
   readonly options: DeviceFormsDeclaration
   /** The fold the target asks for; `null` for the container form. */
   readonly fold: ContainerFoldDeclaration | null
+  /** The device already is in the form asked for: what earlier changes left on it is tried again. */
+  readonly again: boolean
   readonly back: DeviceFormBack | null
   readonly report: ContainerFoldReport | null
   readonly refusals: readonly string[]
@@ -299,24 +326,30 @@ async function planChange(
     return { ok: false, choice, reason: `"${key}" is not a form of this device (${listed})` }
   }
   const applied = meta.fold?.appliedAt === undefined ? null : meta.fold
-  if (applied !== null && applied.primaryChildKey === key) {
+  const again = applied?.primaryChildKey === key
+  if (again && meta.formLeft === undefined) {
     return { ok: false, choice, reason: 'the device already is in that form' }
   }
-  const fold = key === CONTAINER_FORM_KEY ? null : { type: form.type, primaryChildKey: key }
+  const fold =
+    again || key === CONTAINER_FORM_KEY ? null : { type: form.type, primaryChildKey: key }
   if ((applied !== null || fold !== null) && autopilot === undefined) {
     return { ok: false, choice, reason: 'folding is not available on this hub' }
   }
   const current = forms.find((candidate) => candidate.key === applied?.primaryChildKey)
   const back =
-    applied === null || current === undefined || autopilot === undefined
+    applied === null || again || current === undefined || autopilot === undefined
       ? null
-      : await autopilot.planBack(meta, applied, current)
+      : await autopilot.planBack(meta, applied, current, fold === null ? null : form)
   const report =
-    fold === null || autopilot === undefined ? null : await autopilot.preview(deviceId, fold)
+    fold === null || autopilot === undefined
+      ? null
+      : // Judged as the device will be after the way back, not as it is now.
+        await autopilot.preview(deviceId, fold, back?.back.moves)
   const plan = {
     meta,
     options,
     fold,
+    again,
     back: back?.back ?? null,
     report,
     refusals: [...(back?.refusals ?? []), ...(report?.refusals ?? [])],
@@ -334,7 +367,7 @@ export interface SetFormInput {
   readonly deviceId: number
   readonly key: string
   readonly dryRun: boolean
-  readonly stamp?: string | undefined
+  readonly stamp?: string | null | undefined
 }
 
 export async function setDeviceForm(
@@ -348,19 +381,60 @@ export async function setDeviceForm(
   if (!planned.ok) return refused(planned.choice, [planned.reason])
   const { plan } = planned
   const choice = plan.meta.formChoice ?? null
-  if (!dryRun && stamp !== undefined && stamp !== plan.stamp) {
+  if (!dryRun && (stamp ?? plan.stamp) !== plan.stamp) {
     return refused(choice, [STATE_CHANGED, ...plan.refusals], seenOf(plan))
   }
   if (plan.refusals.length > 0) return refused(choice, plan.refusals, seenOf(plan))
   if (dryRun) return { status: 'dry-run', choice: key, refusals: [], ...seenOf(plan) }
   if (plan.back !== null && autopilot !== undefined) {
     // Going back creates a device and moves references: never without a preview that was read.
-    if (stamp === undefined) return refused(choice, [CONFIRM_FIRST], seenOf(plan))
+    if (stamp === undefined) {
+      return refused(choice, [updateFirst(plan.meta.addonId)], seenOf(plan))
+    }
+    if (stamp === null) return refused(choice, [CONFIRM_FIRST], seenOf(plan))
     return await autopilot.exclusive(deviceId, (steps) =>
       changeFolded(pctx, autopilot, { deviceId, key, stamp }, steps),
     )
   }
+  if (plan.again && autopilot !== undefined) return await tryLeftAgain(autopilot, plan, key)
   return await foldOrKeep(pctx, plan, key)
+}
+
+/** The form in force, picked again: what earlier changes left on the device is tried again. */
+async function tryLeftAgain(
+  autopilot: FoldAutopilot,
+  plan: FormPlan,
+  key: string,
+): Promise<SetDeviceFormResult> {
+  const { moved, stayed } = await autopilot.exclusive(plan.meta.id, (steps) => steps.left())
+  const words = stayedWords(stayed)
+  if (moved === 0 && words.length > 0) return refused(plan.meta.formChoice ?? null, words)
+  const choice = plan.meta.formChoice ?? key
+  return { status: 'applied', choice, refusals: words, report: null, back: null, stamp: null }
+}
+
+/**
+ * The container was picked. What a fold cut short had moved goes back to the child it kept, and so
+ * does what earlier changes left here; `pending` when that is not finished.
+ */
+async function settleContainer(
+  autopilot: FoldAutopilot,
+  deviceId: number,
+  halfDone: boolean,
+): Promise<Pick<SetDeviceFormResult, 'status' | 'refusals'>> {
+  if (halfDone && autopilot.busy(deviceId)) {
+    // The pass that is moving them sees the pick and gives them back at its end.
+    void autopilot.settle(deviceId)
+    return { status: 'pending', refusals: [GIVING_BACK] }
+  }
+  return await autopilot.exclusive(deviceId, async (steps) => {
+    const undone = await steps.undo()
+    if (undone.waiting.length > 0) {
+      return { status: 'pending', refusals: [GIVING_BACK, ...undone.waiting] }
+    }
+    const { stayed } = await steps.left()
+    return { status: 'applied', refusals: stayedWords(stayed) }
+  })
 }
 
 /** A device that is not folded: keep the container, or fold the child of the form. */
@@ -375,7 +449,10 @@ async function foldOrKeep(
   if (!committed.ok) return refused(committed.choice, committed.reasons)
   const applied = { status: 'applied', choice: key, refusals: [], back: null, stamp: null } as const
   if (plan.fold === null || autopilot === undefined) {
-    return { ...applied, refusals: [], report: null }
+    const unsettled = committed.halfDone || plan.meta.formLeft !== undefined
+    if (!unsettled || autopilot === undefined) return { ...applied, refusals: [], report: null }
+    const settled = await settleContainer(autopilot, deviceId, committed.halfDone)
+    return { ...applied, ...settled, report: null }
   }
   let report: ContainerFoldReport
   try {
@@ -412,10 +489,11 @@ async function changeFolded(
     judged: plan.meta,
     target: key,
     formOptions: plan.options,
+    stays: plan.back?.stays ?? [],
   })
   if (!committed) return refused(choice, [STATE_CHANGED], seenOf(plan))
   const back = await steps.back()
-  const childDeviceId = back.kind === 'none' ? null : back.childDeviceId
+  const childDeviceId = 'childDeviceId' in back ? back.childDeviceId : null
   const seen = {
     choice: key,
     stamp: null,
@@ -424,10 +502,7 @@ async function changeFolded(
   if (back.kind === 'pending') {
     return { status: 'pending', refusals: [...back.reasons], report: null, ...seen }
   }
-  const stayed =
-    back.kind === 'done'
-      ? back.immovable.map((ref) => `${ref.label} stays on the container: ${ref.detail}`)
-      : []
+  const stayed = back.kind === 'done' ? stayedWords(back.stayed) : []
   if (plan.fold === null) return { status: 'applied', refusals: stayed, report: null, ...seen }
   const report = await steps.fold()
   // The way back is done and the next fold is declared: refused now, it is retried by itself.

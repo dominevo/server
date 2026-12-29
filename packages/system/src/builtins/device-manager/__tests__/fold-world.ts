@@ -17,11 +17,15 @@ import {
   type DeviceRepointInput,
   type DeviceRepointResult,
   DeviceType,
+  type IScopedLogger,
+  leavesTarget,
   repointSelector,
+  returnSelectedSettings,
   selectionEcho,
+  type SetDeviceFormResult,
   type SettingsStoreClient,
 } from '@dominevo/types'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import {
   type FakeHook,
   fakeHook,
@@ -30,7 +34,11 @@ import {
   type Unreadable,
   setup,
 } from './device-manager-harness.js'
-import { type FakeSettingsStore, makeSettingsStoreApi } from './settings-store-api.js'
+import {
+  type FakeSettingsStore,
+  makeSettingsStoreApi,
+  readDeviceRow,
+} from './settings-store-api.js'
 
 export const ADDON = 'provider-matter'
 export const NODE = 'node-1'
@@ -59,6 +67,15 @@ export interface Automation {
 
 type Gate = () => Promise<void>
 
+const silent: IScopedLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+  child: () => silent,
+  withTags: () => silent,
+}
+
 /** The settings store with every write behind the gate. */
 function gated(store: FakeSettingsStore, gate: Gate): FakeSettingsStore {
   const api = store.api
@@ -83,6 +100,10 @@ export interface FoldWorld {
   readonly parent: number
   readonly automations: Automation[]
   readonly hook: FakeHook
+  /** The per-device settings the integration keeps, by device id. */
+  readonly deviceSettings: Map<number, Record<string, unknown>>
+  /** The owners installed on the hub: one taken out is uninstalled. */
+  readonly hooks: FakeHook[]
   /** `false`: the integration does not create children (it cannot reach the device). */
   readonly integration: {
     createsChildren: boolean
@@ -153,6 +174,7 @@ export async function foldWorld(
     }
     return { read: 'ok', error: null, references, ...selectionEcho(input) }
   }
+  let parent = 0
   const hook = fakeHook(OWNER)
   hook.answerRepoint = move
   hook.answerUse = (deviceId) => ({
@@ -168,6 +190,48 @@ export async function foldWorld(
         effect: 'kept',
       })),
   })
+
+  const deviceSettings: FoldWorld['deviceSettings'] = new Map()
+  const patchSettings = async (id: number, patch: Record<string, unknown>): Promise<void> => {
+    const next = Object.entries({ ...deviceSettings.get(id), ...patch })
+    deviceSettings.set(id, Object.fromEntries(next.filter(([, value]) => value !== undefined)))
+  }
+  const settingsHook = fakeHook(ADDON)
+  settingsHook.answerRepoint = async (input) => {
+    if (input.only !== undefined) {
+      return await returnSelectedSettings(
+        {
+          addonId: ADDON,
+          logger: silent,
+          listRows: async () =>
+            (await store.backend.query({ collection: 'device-manager:devices' })).map((r) => ({
+              id: Number(r.id),
+              parentDeviceId: Number(r.id) === parent ? null : parent,
+            })),
+          readStore: async (id) => ({ ...deviceSettings.get(id) }),
+          writeStore: patchSettings,
+        },
+        input,
+      )
+    }
+    const target = deviceSettings.get(input.toDeviceId) ?? {}
+    const leaves = leavesTarget(input)
+    const references: DeviceRepointedReference[] = []
+    for (const [key, value] of Object.entries(deviceSettings.get(input.fromDeviceId) ?? {})) {
+      const ref = { owner: ADDON, kind: 'device-link' as const, refId: key }
+      const merged = key in target && !leaves(ref)
+      references.push({
+        ...ref,
+        label: `Setting ${key}`,
+        detail: '',
+        outcome: merged ? 'merged' : input.dryRun ? 'would-repoint' : 'repointed',
+      })
+      if (!merged && !input.dryRun) await patchSettings(input.toDeviceId, { [key]: value })
+    }
+    return { read: 'ok', error: null, references }
+  }
+  settingsHook.answerUse = () => ({ read: 'ok', error: null, references: [] })
+  const hooks = [hook, settingsHook]
 
   /** The integration's restore: build the device as its stored meta says, and the children nothing hides. */
   const build = async (h: Harness, gate: Gate, own: (id: number) => void): Promise<void> => {
@@ -206,7 +270,6 @@ export async function foldWorld(
     }
   }
 
-  let parent = 0
   const boot = async (): Promise<Harness> => {
     const gate = gateOf(life)
     hook.onRepoint = async (call) => {
@@ -218,7 +281,7 @@ export async function foldWorld(
       ready = resolve
     })
     const h: Harness = await setup({
-      hooks: [hook],
+      hooks,
       reloadableProviders: [ADDON],
       onReload: async () => await build(await hub, gate, () => {}),
       persisted: { settings, settingsStore: gated(store, gate), addonStoreUnreadable },
@@ -250,6 +313,8 @@ export async function foldWorld(
     parent,
     automations,
     hook,
+    hooks,
+    deviceSettings,
     integration,
     killAfter(n) {
       life.effects = 0
@@ -272,4 +337,36 @@ export async function foldWorld(
     holdersOf: (id) => automations.find((a) => a.id === id)?.devices ?? [],
   }
   return world
+}
+
+export const rowOf = (w: FoldWorld) => readDeviceRow(w.h.settingsStore, w.parent)
+
+export const need = (id: number | null): number => {
+  if (id === null) throw new Error('the child does not exist')
+  return id
+}
+
+export async function applyForm(w: FoldWorld, key: string): Promise<SetDeviceFormResult> {
+  const preview = await w.h.provider.setDeviceForm({ deviceId: w.parent, key, dryRun: true })
+  expect(preview).toMatchObject({ status: 'dry-run', refusals: [] })
+  const stamp = preview.stamp
+  if (stamp === null) throw new Error('a dry run answers a stamp')
+  return await w.h.provider.setDeviceForm({ deviceId: w.parent, key, dryRun: false, stamp })
+}
+
+/**
+ * A lock folded into its node. `porch` named the lock, `night` the node, `both` the two of them.
+ */
+export async function folded(): Promise<{ w: FoldWorld; oldChild: number }> {
+  const w = await foldWorld()
+  const oldChild = need(await w.childId('ep1'))
+  w.automations.push(
+    { id: 'porch', devices: [oldChild] },
+    { id: 'night', devices: [w.parent] },
+    { id: 'both', devices: [oldChild, w.parent] },
+  )
+  expect((await applyForm(w, 'ep1')).status).toBe('applied')
+  await w.settled()
+  expect(w.holdersOf('porch')).toEqual([w.parent])
+  return { w, oldChild }
 }

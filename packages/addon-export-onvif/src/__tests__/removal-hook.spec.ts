@@ -83,6 +83,7 @@ describe('onvif device-removal-hook', () => {
       dryRun: true,
     })
     expect(dry.references.map((r) => r.outcome)).toEqual(['would-repoint', 'would-repoint'])
+    expect(dry.references.map((r) => r.keepsIdentity)).toEqual([true, true])
     expect(book.get('a', 11)).toBeDefined()
 
     await book.allocate({ instanceId: 'b', deviceId: 21, name: 'Porch' })
@@ -95,6 +96,7 @@ describe('onvif device-removal-hook', () => {
       ['a:11', 'repointed'],
       ['b:11', 'merged'],
     ])
+    expect(real.references.find((r) => r.refId === 'a:11')?.keepsIdentity).toBe(true)
     expect(stopped.sort()).toEqual(['a:11', 'b:11'])
     const moved = book.get('a', 21)
     expect(moved?.port).toBe(before?.port)

@@ -38,6 +38,42 @@ export const DeviceFormsDeclarationSchema = z.object({
 })
 export type DeviceFormsDeclaration = z.infer<typeof DeviceFormsDeclarationSchema>
 
+/**
+ * Why a reference stays on the device that goes back to a container (planning#1462). `merged`: the
+ * fold joined it with one the device already had. `shared`: the same thing already named the device
+ * before the fold. `own`: it was made since the fold, or was never the child's. `unrecorded`: the
+ * fold kept no record of what it moved, so nothing can be told apart. `cannot-move`: it is the
+ * child's, and it did not move (`detail` says why); it is tried again when the form is picked again.
+ */
+export const DEVICE_FORM_STAY_REASONS = [
+  'merged',
+  'shared',
+  'own',
+  'unrecorded',
+  'cannot-move',
+] as const
+
+/**
+ * What a thing left on the device may do once the device is something else. `may-stop`: it names a
+ * control the device no longer has. `other-control`: it acts on the control the device becomes.
+ */
+export const DEVICE_FORM_STAY_RISKS = ['may-stop', 'other-control'] as const
+
+export const DeviceFormStaySchema = z.object({
+  kind: z.string(),
+  owner: z.string(),
+  refId: z.string(),
+  label: z.string(),
+  reason: z.enum(DEVICE_FORM_STAY_REASONS),
+  /** `null` for a thing that only lists the device (a link, a dashboard). */
+  risk: z.enum(DEVICE_FORM_STAY_RISKS).nullable(),
+  /** The risk in words. */
+  warning: z.string().nullable(),
+  /** Why it did not move, for `cannot-move`. */
+  detail: z.string().nullable(),
+})
+export type DeviceFormStay = z.infer<typeof DeviceFormStaySchema>
+
 /** What `resync.getForms` answers for one device. */
 export const DeviceFormsSchema = z.object({
   /** Every form, the container form included. */
@@ -51,6 +87,11 @@ export const DeviceFormsSchema = z.object({
   changeable: z.boolean(),
   /** Why the device cannot change form; `null` while it can. */
   reason: z.string().nullable(),
+  /**
+   * What earlier changes left on the device although it belongs to one of its children. Picking the
+   * form the device is in tries to give it back.
+   */
+  left: z.array(DeviceFormStaySchema).readonly(),
 })
 export type DeviceForms = z.infer<typeof DeviceFormsSchema>
 
@@ -67,9 +108,11 @@ export const SetDeviceFormInputSchema = z.object({
   dryRun: z.boolean(),
   /**
    * The `stamp` of the dry run the operator confirmed. Required to apply a change on a device that
-   * is folded; anywhere else optional, and checked when given.
+   * is folded; anywhere else optional, and checked when given. `null`: the caller knows stamps and
+   * has none to give. Absent: a caller that asks the hub directly, or an addon built before stamps,
+   * which cannot pass on the one it received.
    */
-  stamp: NonEmptyString.optional(),
+  stamp: NonEmptyString.nullable().optional(),
 })
 
 /** The provider's forms plus the container form, which is always last and never the provider's to define. */

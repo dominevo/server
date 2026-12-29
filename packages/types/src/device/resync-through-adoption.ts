@@ -43,7 +43,8 @@ export function resyncThroughAdoption(
         deviceId,
         key,
         dryRun,
-        ...(stamp === undefined ? {} : { stamp }),
+        // Always said, so the hub can tell this addon from one that drops the stamp it was given.
+        stamp: stamp ?? null,
       })
     },
   }

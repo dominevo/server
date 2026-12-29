@@ -444,6 +444,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation whose "Run code" step may stop working when its code is written again is left as it is at the start, when its template changes and when a device is replaced or removed, and the log says why; one already on the new code is updated like any other
 - A disk that fills up or a file that cannot be written during a download ends the download with its reason instead of stopping the process
 - A change of form cut short by a restart finishes by itself, and a fold that fails gives back the references it had moved
+- A change of form keeps trying for about a day to give back what an addon refuses, instead of giving up at once; what stays is shown and given back when the same form is picked again
+- Picking the container after a fold that stopped halfway gives back what had already moved
+- The preview of a change from one form to another describes the device after it has gone back, and says what each thing left behind may do
 
 ## [1.2.537] - 2026-11-01
 

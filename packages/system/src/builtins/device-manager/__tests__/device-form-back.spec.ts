@@ -7,39 +7,16 @@
 import { DeviceType, EventCategory, type SetDeviceFormResult } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { readDeviceRow } from './settings-store-api.js'
-import { ADDON, FORMS, type FoldWorld, foldWorld } from './fold-world.js'
-
-const rowOf = (w: FoldWorld) => readDeviceRow(w.h.settingsStore, w.parent)
-
-const need = (id: number | null): number => {
-  if (id === null) throw new Error('the child does not exist')
-  return id
-}
-
-async function applyForm(w: FoldWorld, key: string): Promise<SetDeviceFormResult> {
-  const preview = await w.h.provider.setDeviceForm({ deviceId: w.parent, key, dryRun: true })
-  expect(preview).toMatchObject({ status: 'dry-run', refusals: [] })
-  const stamp = preview.stamp
-  if (stamp === null) throw new Error('a dry run answers a stamp')
-  return await w.h.provider.setDeviceForm({ deviceId: w.parent, key, dryRun: false, stamp })
-}
-
-/**
- * A lock folded into its node. `porch` named the lock, `night` the node, `both` the two of them.
- */
-async function folded(): Promise<{ w: FoldWorld; oldChild: number }> {
-  const w = await foldWorld()
-  const oldChild = need(await w.childId('ep1'))
-  w.automations.push(
-    { id: 'porch', devices: [oldChild] },
-    { id: 'night', devices: [w.parent] },
-    { id: 'both', devices: [oldChild, w.parent] },
-  )
-  expect((await applyForm(w, 'ep1')).status).toBe('applied')
-  await w.settled()
-  expect(w.holdersOf('porch')).toEqual([w.parent])
-  return { w, oldChild }
-}
+import {
+  ADDON,
+  applyForm,
+  folded,
+  FORMS,
+  type FoldWorld,
+  foldWorld,
+  need,
+  rowOf,
+} from './fold-world.js'
 
 describe('back to a container', () => {
   it('the preview says what is created, what moves, what stays and why, and changes nothing', async () => {
@@ -101,7 +78,7 @@ describe('back to a container', () => {
     const { w } = await folded()
     const ask = { deviceId: w.parent, key: 'container' }
     const preview = await w.h.provider.setDeviceForm({ ...ask, dryRun: true })
-    const blind = await w.h.provider.setDeviceForm({ ...ask, dryRun: false })
+    const blind = await w.h.provider.setDeviceForm({ ...ask, dryRun: false, stamp: null })
     expect(blind.status).toBe('refused')
     expect(blind.refusals[0]).toContain('preview')
 
@@ -198,8 +175,8 @@ describe('back to a container', () => {
   it('an owner that does not know how to move a selection is never asked to write', async () => {
     const { w } = await folded()
     const answer = w.hook.answerRepoint
-    w.hook.answerRepoint = (input) => {
-      const { selected: _old, ...rest } = answer?.({ ...input, only: undefined }) ?? {
+    w.hook.answerRepoint = async (input) => {
+      const { selected: _old, ...rest } = (await answer?.({ ...input, only: undefined })) ?? {
         read: 'ok' as const,
         error: null,
         references: [],

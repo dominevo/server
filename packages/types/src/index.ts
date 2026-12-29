@@ -1771,6 +1771,8 @@ export {
 } from './device/container-primary-child.js'
 export { CONTAINER_FORM_KEY } from './device/container-primary-child.js'
 export {
+  leavesTarget,
+  refIdFor,
   repointSelector,
   type RepointReferenceKey,
   type RepointSelector,
@@ -1785,6 +1787,10 @@ export {
 export {
   DeviceFormSchema,
   DeviceFormsDeclarationSchema,
+  DEVICE_FORM_STAY_REASONS,
+  DEVICE_FORM_STAY_RISKS,
+  type DeviceFormStay,
+  DeviceFormStaySchema,
   DeviceFormsSchema,
   foldForChoice,
   GetDeviceFormsInputSchema,

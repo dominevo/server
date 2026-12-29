@@ -10,7 +10,10 @@
  *     is always finished, never undone.
  *  3. `driveBack` finishes it, and is run again by every trigger until it is done: the provider
  *     reloads and creates the child, the recorded references move to it, the journal is cleared
- *     and, for a change of form, the next fold is declared in the same write.
+ *     and, for a change of form, the next fold is declared in the same write. A reference whose
+ *     owner refuses it holds the change up for about a day of spaced tries (`BACK_RETRY_DELAYS_MS`),
+ *     then stays on the device as `formLeft`. One the confirmed preview already named as staying
+ *     holds nothing up.
  *
  * Each step reads what is there, so a run after a crash repeats nothing: a child that exists is not
  * created again, and a reference that moved is not found on the parent any more.
@@ -30,13 +33,37 @@ import {
 } from '@dominevo/types'
 import { childStableIdOf, emitMetaChanged, resolveChild } from './container-child.js'
 import type { ContainerFoldDeps } from './container-fold-refusals.js'
-import { type ImmovableReference, moveBack } from './container-move-back.js'
+import {
+  type MoveBackInput,
+  type MoveBackResult,
+  moveBack,
+  returnable,
+} from './container-move-back.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
-import type { BackChange } from './form-change.js'
+import { identityChanges } from './device-repoint.js'
+import { type BackChange, type LeftReference, sameKey, withLeft } from './form-change.js'
+import { type NextForm, stayRisk } from './form-stays.js'
 
-/** After this many refusals of the same way back, what still refuses stays on the parent for good. */
-export const MAX_BACK_TRIES = 3
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+
+/**
+ * When a reference its owner refused is asked for again. The first ones cover an owner restarting,
+ * the sum (about a day) a bridge somebody has to bring back. When they are spent it stays.
+ */
+export const BACK_RETRY_DELAYS_MS: readonly number[] = [
+  MINUTE / 2,
+  MINUTE,
+  5 * MINUTE,
+  15 * MINUTE,
+  30 * MINUTE,
+  HOUR,
+  2 * HOUR,
+  4 * HOUR,
+  8 * HOUR,
+  8 * HOUR,
+]
 
 /** The refusal of a second operation while one is under way. */
 export const CHANGE_UNDER_WAY = 'a change of form is already under way on this device'
@@ -52,12 +79,17 @@ function staysOf(
   fold: ContainerFoldRecord,
   used: readonly (RepointReferenceKey & { readonly label: string })[],
   moves: readonly RepointReferenceKey[],
-  immovable: readonly ImmovableReference[],
+  immovable: readonly LeftReference[],
+  next: NextForm,
 ): readonly DeviceFormStay[] {
   const same = (a: RepointReferenceKey, b: RepointReferenceKey): boolean =>
     sameReference(a, parent.id, b, parent.id)
   const recorded = fold.repointed
-  const stays: DeviceFormStay[] = immovable.map((ref) => ({ ...ref, reason: 'cannot-move' }))
+  const stays: DeviceFormStay[] = immovable.map((ref) => ({
+    ...ref,
+    reason: 'cannot-move',
+    ...stayRisk(ref.kind, next),
+  }))
   for (const ref of used) {
     if (moves.some((m) => same(m, ref)) || stays.some((s) => same(s, ref))) continue
     const record = recorded?.references.find((r) =>
@@ -68,20 +100,28 @@ function staysOf(
       owner: ref.owner,
       refId: ref.refId,
       label: ref.label,
-      reason: stayReason(recorded !== undefined, record),
+      reason: stayReason(recorded !== undefined && recorded.partial !== true, record),
+      ...stayRisk(ref.kind, next),
       detail: null,
     })
   }
   // An owner that cannot describe what it holds (a setting two devices both had) is only in the record.
   for (const ref of recorded?.references ?? []) {
     if (ref.outcome !== 'merged' || used.some((u) => u.owner === ref.owner)) continue
-    if (stays.some((s) => sameReference(ref, recorded?.childDeviceId ?? 0, s, parent.id))) continue
+    if (
+      [...stays, ...moves].some((s) =>
+        sameReference(ref, recorded?.childDeviceId ?? 0, s, parent.id),
+      )
+    ) {
+      continue
+    }
     stays.push({
       kind: ref.kind,
       owner: ref.owner,
       refId: ref.refId,
       label: ref.label,
       reason: 'merged',
+      ...stayRisk(ref.kind, next),
       detail: null,
     })
   }
@@ -92,10 +132,21 @@ function stayReason(
   hasRecord: boolean,
   record: { readonly outcome: string; readonly shared?: boolean | undefined } | undefined,
 ): DeviceFormStay['reason'] {
-  if (!hasRecord) return 'unrecorded'
   if (record?.outcome === 'merged') return 'merged'
   if (record?.shared === true) return 'shared'
-  return 'own'
+  return hasRecord ? 'own' : 'unrecorded'
+}
+
+/** What a fold took that is the child's own, and the settings its integration keeps on the device. */
+function takenBy(
+  parent: PersistedDeviceMeta,
+  fold: ContainerFoldRecord,
+): Pick<MoveBackInput, 'refs' | 'recordedFor' | 'settingsOf'> {
+  return {
+    refs: fold.repointed === undefined ? [] : returnable(fold.repointed),
+    recordedFor: fold.repointed?.childDeviceId ?? parent.id,
+    settingsOf: parent.addonId,
+  }
 }
 
 /** What going back would do to an applied fold. Reads only. */
@@ -105,6 +156,7 @@ export async function planBack(
   parent: PersistedDeviceMeta,
   fold: ContainerFoldRecord,
   form: DeviceForm,
+  next: NextForm,
 ): Promise<BackPlan> {
   const refusals: string[] = []
   if (parent.formChange !== undefined) refusals.push(CHANGE_UNDER_WAY)
@@ -118,17 +170,15 @@ export async function planBack(
   }
   const stableId = childStableIdOf(parent, fold.primaryChildKey)
   const record = fold.repointed
-  const moved =
-    record === undefined
-      ? null
-      : await moveBack(deps, {
-          parentId: parent.id,
-          childId: record.childDeviceId,
-          moved: record,
-          dryRun: true,
-          targetIdentity: { addonId: parent.addonId, stableId },
-        })
-  if (moved !== null) refusals.push(...moved.waiting)
+  const moved = await moveBack(deps, {
+    ...takenBy(parent, fold),
+    parentId: parent.id,
+    // The child has no id yet: the one it had, or, unknown, one that only must not be the parent's.
+    childId: record?.childDeviceId ?? parent.id + 1,
+    dryRun: true,
+    targetIdentity: { addonId: parent.addonId, stableId },
+  })
+  refusals.push(...moved.waiting)
   const use = await deps.usedBy(parent.id)
   for (const provider of use.providers) {
     if (provider.read !== 'failed') continue
@@ -136,18 +186,25 @@ export async function planBack(
       `owner-failed:${provider.addonId} could not say what names this device: ${provider.error ?? 'it failed'}`,
     )
   }
-  const moves = moved?.moves ?? []
+  const moves = moved.moves
   return {
     back: {
       from: fold.primaryChildKey,
       creates: { key: fold.primaryChildKey, type: fold.type, label: form.label, stableId },
       moves: [...moves],
-      stays: [...staysOf(parent, fold, use.references, moves, moved?.immovable ?? [])],
-      recorded: record !== undefined,
+      stays: [
+        ...staysOf(
+          parent,
+          fold,
+          use.references,
+          moves,
+          [...moved.immovable, ...moved.ownerless],
+          next,
+        ),
+      ],
+      recorded: record !== undefined && record.partial !== true,
       lost: [...(record?.settingsLost ?? [])],
-      externalIdentityChange: moves
-        .filter((ref) => ref.kind === 'export')
-        .map((ref) => `${ref.owner}: ${ref.label}`),
+      externalIdentityChange: [...identityChanges(moves)],
       childDeviceId: null,
     },
     refusals,
@@ -161,6 +218,8 @@ export interface CommitBackInput {
   readonly target: string
   /** Stored with the pick, so a provider that lists no forms keeps the ones the core derived. */
   readonly formOptions: DeviceFormsDeclaration
+  /** What the confirmed preview said would stay. */
+  readonly stays: readonly DeviceFormStay[]
 }
 
 /** The commit point. `false`: the row is not the one that was judged, nothing was written. */
@@ -179,7 +238,16 @@ export async function commitBack(pctx: ProviderContext, input: CommitBackInput):
     ) {
       return false
     }
-    const change: BackChange = { step: 'back', startedAt: Date.now(), left, target, tries: 0 }
+    const change: BackChange = {
+      step: 'back',
+      startedAt: Date.now(),
+      left,
+      target,
+      accepted: input.stays
+        .filter((stay) => stay.reason === 'cannot-move')
+        .map(({ owner, kind, refId }) => ({ owner, kind, refId })),
+      tries: 0,
+    }
     await pctx.metaStore.rows.patch(deviceId, {
       fold: null,
       foldedChildKeys: (row.meta.foldedChildKeys ?? []).filter(
@@ -211,14 +279,25 @@ export type BackProgress =
       readonly kind: 'pending'
       readonly childDeviceId: number | null
       readonly reasons: readonly string[]
-      readonly waitsForOwner: boolean
+      /** When what refused is asked again; `null` while the child itself is missing. */
+      readonly retryAt: number | null
     }
+  /** Something refused and its next try is not due: nothing was asked of anybody. */
+  | { readonly kind: 'not-due'; readonly retryAt: number }
   | {
       readonly kind: 'done'
       readonly childDeviceId: number
       /** What ended up staying on the parent although it was the child's. */
-      readonly immovable: readonly ImmovableReference[]
+      readonly stayed: readonly LeftReference[]
     }
+
+/**
+ * Why the way back is advanced. `register`: a device registered while a spaced try is set; that
+ * happens many times a second while an integration starts, so it asks nobody. `now`: something
+ * that says the answer may have changed (an owner became ready, the hub started, the operator
+ * asked); it does not use up a spaced try. `due`: a spaced try, which does.
+ */
+export type BackAttempt = 'register' | 'now' | 'due'
 
 /** Ask the provider to build the container again, which creates the child its key no longer hides. */
 async function reloadParent(
@@ -248,36 +327,70 @@ function nextFold(meta: PersistedDeviceMeta, target: string): ContainerFoldDecla
   return form === undefined ? undefined : { type: form.type, primaryChildKey: form.key }
 }
 
-async function finishBack(pctx: ProviderContext, deviceId: number, target: string): Promise<void> {
+async function finishBack(
+  pctx: ProviderContext,
+  deviceId: number,
+  stayed: readonly LeftReference[],
+): Promise<void> {
   await pctx.metaStore.withMetaWriteLock(async () => {
     const row = await pctx.metaStore.rows.get(deviceId)
-    if (row === null || row.meta.formChange?.step !== 'back') return
-    const next = nextFold(row.meta, target)
+    const change = row?.meta.formChange
+    if (row === null || row === undefined || change?.step !== 'back') return
+    const next = nextFold(row.meta, change.target)
     await pctx.metaStore.rows.patch(deviceId, {
       formChange: null,
+      ...(stayed.length === 0
+        ? {}
+        : { formLeft: withLeft(row.meta.formLeft, change.left.primaryChildKey, stayed) }),
       ...(next === undefined ? {} : { fold: next }),
     })
   })
 }
 
-/** One refusal more, counted on the row so a restart does not start over. Answers the new count. */
-async function countTry(pctx: ProviderContext, deviceId: number): Promise<number> {
+/**
+ * Note a refusal on the row, so a restart neither forgets nor repeats it. Answers when to ask again,
+ * or `null` when the spaced tries are spent.
+ */
+async function noteRefusal(
+  pctx: ProviderContext,
+  deviceId: number,
+  attempt: BackAttempt,
+): Promise<number | null> {
   return await pctx.metaStore.withMetaWriteLock(async () => {
-    const row = await pctx.metaStore.rows.get(deviceId)
-    const change = row?.meta.formChange
-    if (change?.step !== 'back') return MAX_BACK_TRIES
-    const tries = change.tries + 1
-    await pctx.metaStore.rows.patch(deviceId, { formChange: { ...change, tries } })
-    return tries
+    const change = (await pctx.metaStore.rows.get(deviceId))?.meta.formChange
+    if (change?.step !== 'back') return null
+    const now = Date.now()
+    // A try out of turn leaves the next one where it was: many of them must not put it off for ever.
+    if (attempt !== 'due' && change.retryAt !== undefined && change.retryAt > now) {
+      return change.retryAt
+    }
+    const tries = change.tries + (attempt === 'due' ? 1 : 0)
+    const delay = BACK_RETRY_DELAYS_MS[tries]
+    if (delay === undefined) return null
+    const retryAt = now + delay
+    await pctx.metaStore.rows.patch(deviceId, { formChange: { ...change, tries, retryAt } })
+    return retryAt
   })
 }
 
-/** Finish, or advance, the way back under way on a device. `mayReload`: the child may be asked for now. */
+export interface DriveBackOptions {
+  /** The integration may be asked to build the device again, which creates the child. */
+  readonly mayReload: boolean
+  readonly attempt: BackAttempt
+}
+
+const KEEPS_TRYING =
+  'it is asked again by itself for about a day; what still refuses then stays on this device'
+
+const wordsOf = (ref: LeftReference): string =>
+  `${ref.owner}: ${ref.label} (${ref.refId}) did not move: ${ref.detail}`
+
+/** Finish, or advance, the way back under way on a device. */
 export async function driveBack(
   pctx: ProviderContext,
   deps: ContainerFoldDeps,
   deviceId: number,
-  mayReload: boolean,
+  options: DriveBackOptions,
 ): Promise<BackProgress> {
   const logger = pctx.host.ctx.logger
   const row = await pctx.metaStore.rows.get(deviceId)
@@ -286,7 +399,7 @@ export async function driveBack(
   const key = change.left.primaryChildKey
   let child = await resolveChild(pctx, row.meta, key)
   let reloadError: string | null = null
-  if (child === null && mayReload) {
+  if (child === null && options.mayReload) {
     reloadError = await reloadParent(pctx, row.meta, key)
     child = await resolveChild(pctx, row.meta, key)
   }
@@ -298,45 +411,57 @@ export async function driveBack(
         reloadError ?? `its integration has not created the child "${key}" again yet`,
         'the change finishes by itself when it does',
       ],
-      waitsForOwner: false,
+      retryAt: null,
     }
   }
-  const record = change.left.repointed
-  const moved =
-    record === undefined
-      ? { moves: [], immovable: [], waiting: [] }
-      : await moveBack(deps, {
-          parentId: deviceId,
-          childId: child.id,
-          moved: record,
-          dryRun: false,
-        })
-  if (moved.waiting.length > 0) {
-    return {
-      kind: 'pending',
-      childDeviceId: child.id,
-      reasons: moved.waiting,
-      waitsForOwner: true,
-    }
+  const { retryAt } = change
+  if (options.attempt === 'register' && retryAt !== undefined) {
+    return { kind: 'not-due', retryAt }
   }
-  if (moved.immovable.length > 0) {
-    // The child may still be coming up: what refuses now is asked again, a bounded number of times.
-    const tries = await countTry(pctx, deviceId)
-    const reasons = moved.immovable.map(
-      (ref) => `${ref.owner}: ${ref.label} (${ref.refId}) did not move: ${ref.detail}`,
-    )
-    if (tries < MAX_BACK_TRIES) {
-      return { kind: 'pending', childDeviceId: child.id, reasons, waitsForOwner: false }
+  const moved = await moveBack(deps, {
+    ...takenBy(row.meta, change.left),
+    parentId: deviceId,
+    childId: child.id,
+    dryRun: false,
+  })
+  const refused = refusedOf(moved, change.accepted)
+  if (refused.length > 0) {
+    const next = await noteRefusal(pctx, deviceId, options.attempt)
+    const reasons = refused.map(wordsOf)
+    if (next !== null) {
+      return {
+        kind: 'pending',
+        childDeviceId: child.id,
+        reasons: [...reasons, KEEPS_TRYING],
+        retryAt: next,
+      }
     }
     logger.warn('container fold: some references stay on the container, their owner refused them', {
       tags: { deviceId },
-      meta: { childDeviceId: child.id, tries, stayed: reasons },
+      meta: { childDeviceId: child.id, stayed: reasons },
     })
   }
-  await finishBack(pctx, deviceId, change.target)
+  const stayed = [...moved.immovable, ...moved.ownerless, ...moved.unanswered]
+  await finishBack(pctx, deviceId, stayed)
   logger.info('container fold: the device is a container again', {
     tags: { deviceId },
-    meta: { childDeviceId: child.id, childKey: key, moved: moved.moves.length },
+    meta: {
+      childDeviceId: child.id,
+      childKey: key,
+      moved: moved.moves.length,
+      stayed: stayed.map(wordsOf),
+    },
   })
-  return { kind: 'done', childDeviceId: child.id, immovable: moved.immovable }
+  return { kind: 'done', childDeviceId: child.id, stayed }
+}
+
+/** What refused and was not already known to stay. An owner that did not answer was never judged. */
+function refusedOf(
+  moved: MoveBackResult,
+  accepted: readonly RepointReferenceKey[],
+): readonly LeftReference[] {
+  return [
+    ...moved.immovable.filter((ref) => !accepted.some((known) => sameKey(known, ref))),
+    ...moved.unanswered,
+  ]
 }

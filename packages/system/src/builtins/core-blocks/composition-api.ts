@@ -359,6 +359,8 @@ function helperMemberDeviceIds(
 export interface PostFoldTarget {
   readonly type: DeviceType
   readonly folded: CompositionSourceRef
+  /** The target leaves another form first (planning#1462): the native caps it has now go with it. */
+  readonly replaces?: boolean
 }
 
 /** The target as it will be after the fold; any other description is kept as read. */
@@ -373,15 +375,21 @@ function assumedTarget(
     kind: 'found',
     deviceId: read.deviceId,
     type: postFold.type,
-    nativeCaps: new Map([...folded.nativeCaps, ...read.nativeCaps]),
+    nativeCaps: new Map([
+      ...folded.nativeCaps,
+      ...(postFold.replaces === true ? [] : read.nativeCaps),
+    ]),
   }
 }
+
+const NONE_LEAVING: ReadonlySet<string> = new Set()
 
 async function validateAgainstStore(
   deps: CompositionApiDeps,
   composition: Composition,
   blockId: string | null,
   postFold?: PostFoldTarget,
+  leaving: ReadonlySet<string> = NONE_LEAVING,
 ): Promise<JudgedSave> {
   if (!deps.store.isLoaded()) {
     throw new Error(
@@ -397,7 +405,7 @@ async function validateAgainstStore(
   const refs = compositionSourceRefs(composition).filter(
     (r) => !ownKeys.has(compositionSourceKey(r)),
   )
-  const blocks = deps.store.list()
+  const blocks = deps.store.list().filter((block) => !leaving.has(block.id))
   const read = await deps.describe(
     refs,
     [
@@ -702,7 +710,9 @@ export interface CompositionRepoint {
    * The judgement `repointComposition` would make, without writing: throws the
    * same refusal. A fold's dry run asks it so the preview and the write agree.
    */
-  readonly checkRepoint: (input: RepointCompositionInput) => Promise<void>
+  readonly checkRepoint: (
+    input: RepointCompositionInput & { readonly leaving?: ReadonlySet<string> },
+  ) => Promise<void>
 }
 
 export interface RepointCompositionInput {
@@ -741,12 +751,13 @@ function refuseSecondCustomization(
   deps: CompositionApiDeps,
   blockId: string,
   patch: CompositionBlockPatch,
+  leaving: ReadonlySet<string> = NONE_LEAVING,
 ): void {
   const target = patch.composition === undefined ? null : existingTarget(patch.composition)
   if (target === null) return
   const key = compositionSourceKey(target)
   const other = deps.store.list().find((candidate) => {
-    if (candidate.id === blockId) return false
+    if (candidate.id === blockId || leaving.has(candidate.id)) return false
     const composition = coreBlockComposition(candidate)
     const pinned = composition === null ? null : existingTarget(composition)
     return pinned !== null && compositionSourceKey(pinned) === key
@@ -895,11 +906,11 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
             postFold,
           )
         ).block,
-      checkRepoint: ({ blockId, expectedUpdatedAt, composition, postFold }) =>
+      checkRepoint: ({ blockId, expectedUpdatedAt, composition, postFold, leaving }) =>
         serialized(async () => {
           refuseIfChanged(deps, blockId, expectedUpdatedAt)
-          refuseSecondCustomization(deps, blockId, { composition })
-          const judged = await validateAgainstStore(deps, composition, blockId, postFold)
+          refuseSecondCustomization(deps, blockId, { composition }, leaving)
+          const judged = await validateAgainstStore(deps, composition, blockId, postFold, leaving)
           if (!judged.validation.ok && problemsBlockSave(judged.validation.problems)) {
             refuse(deps, { name: blockId, blockId }, judged.validation, judged.memberDeviceIds)
           }

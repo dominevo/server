@@ -788,7 +788,6 @@ export type {
   CleanupDeletedDevicesResult,
   ContainerFoldReport,
   DeviceFormBack,
-  DeviceFormStay,
   DeviceInfo,
   DeviceManagerApplyInitialMetaInput,
   DeviceOwner,

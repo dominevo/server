@@ -18,8 +18,8 @@ import type {
   RoleDisplayDefault,
   TileChoice,
 } from '@dominevo/types'
-import type { FormChange } from './form-change.js'
 import { canonicalIconKey, LOCATION_DESCRIPTION_MAX } from '@dominevo/types'
+import type { FormChange, FormLeft } from './form-change.js'
 
 /**
  * Wire shape matching `z.infer<typeof SettingsSchemaWithValuesSchema>` —
@@ -221,6 +221,8 @@ export interface PersistedDeviceMeta {
   formChoice?: string
   /** The change of form under way (planning#1462): written before its first step, cleared by its last. */
   formChange?: FormChange
+  /** What finished changes of form left on the device although a child of it owns it (planning#1462). */
+  formLeft?: readonly FormLeft[]
   /** Semantic role string (`DeviceRole`), stamped at create via `setRole`.
    *  Optional: only present for accessory children that carry a known role
    *  (e.g. 'numeric-sensor', 'binary-sensor'). `null` clears a previous role. */

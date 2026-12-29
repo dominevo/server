@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A re-point can name the references it moves, and the result of a change of form says what is created, moved, kept and lost
+- A re-point can be judged without what leaves the target first; the forms of a device say what earlier changes left on it and what each thing left may do
 
 ### Changed
 

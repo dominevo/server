@@ -1025,6 +1025,23 @@ describe('customizing an existing device (D663, D944)', () => {
     })
   })
 
+  it('a check is judged without a customization that leaves the device first', async () => {
+    const writes = buildCompositionWrites(deps())
+    const { block: a } = await writes.api.createComposition(customize())
+    const { block: b } = await writes.api.createComposition(
+      customize(addBattery('on ? 1 : 0', OTHER)),
+    )
+    const input = {
+      blockId: a.id,
+      expectedUpdatedAt: a.updatedAt,
+      composition: addBattery('on ? 100 : 0', OTHER),
+    }
+    await expect(writes.repoint.checkRepoint(input)).rejects.toThrow('already has')
+    await expect(
+      writes.repoint.checkRepoint({ ...input, leaving: new Set([b.id]) }),
+    ).resolves.toBeUndefined()
+  })
+
   describe('a fold re-point validates against the declared post-fold shape (planning#1204)', () => {
     const MATTER = 'matter-broker'
     const PARENT = { addonId: MATTER, stableId: 'matter:inst-X:1' }

@@ -394,6 +394,18 @@ describe('core-blocks re-points compositions and actions', () => {
     expect(w.writes).toEqual([])
   })
 
+  it('a dry run is judged without the customization that leaves the target first', async () => {
+    const w = hookWorld([
+      block('mine', linked(HOST_REF, METER_REF)),
+      block('gone', linked(TO_REF, METER_REF)),
+    ])
+    const outcome = async (more: Partial<DeviceRepointInput>) =>
+      (await w.run(true, more))?.references.find((r) => r.refId === 'mine')?.outcome
+    expect(await outcome({})).toBe('cannot-repoint')
+    const refs = [{ owner: 'core-blocks', kind: 'composition', refId: 'gone' }]
+    expect(await outcome({ targetWithout: { refs } })).toBe('would-repoint')
+  })
+
   it('a device with no identity row answers failed, never an empty ok', async () => {
     const hook = createCoreBlocksRemovalHook({
       blocks: () => [],

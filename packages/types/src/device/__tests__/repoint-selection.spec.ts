@@ -1,7 +1,13 @@
 /** Which references a selective re-point moves, and the settings half of it (planning#1462). */
 import { describe, expect, it } from 'vitest'
 import type { IScopedLogger } from '../../interfaces/logging.js'
-import { repointSelector, sameReference, selectionEcho } from '../repoint-selection.js'
+import {
+  leavesTarget,
+  refIdFor,
+  repointSelector,
+  sameReference,
+  selectionEcho,
+} from '../repoint-selection.js'
 import { returnSelectedSettings } from '../repoint-settings-back.js'
 
 const PARENT = 1
@@ -33,6 +39,22 @@ describe('repointSelector', () => {
     expect(selects(ref(`a:${PARENT}1`))).toBe(false)
     expect(selects(ref(`a:${PARENT}`, 'other'))).toBe(false)
     expect(selects(ref(`a:${PARENT}`, 'o', 'automation'))).toBe(false)
+  })
+
+  it('names a reference as the same owner names it for another device', () => {
+    expect(refIdFor('a:5', 5, 1)).toBe('a:1')
+    expect(refIdFor('a:15', 5, 1)).toBe('a:15')
+    expect(refIdFor('block-1', 5, 1)).toBe('block-1')
+  })
+
+  it('tells what is gone from the target by the time of the move; nothing when it is not said', () => {
+    const leaves = leavesTarget({ targetWithout: { refs: [ref('a:1')] } })
+    expect([leaves(ref('a:1')), leaves(ref('b:1')), leaves(ref('a:1', 'other'))]).toEqual([
+      true,
+      false,
+      false,
+    ])
+    expect(leavesTarget({})(ref('a:1'))).toBe(false)
   })
 
   it('compares two references across the devices they were reported for', () => {
@@ -71,12 +93,16 @@ function world(stores: Map<number, Record<string, unknown>>, childParent: number
       )
     },
   }
-  const run = (dryRun: boolean) =>
+  const run = (dryRun: boolean, settingsOf?: string) =>
     returnSelectedSettings(deps, {
       fromDeviceId: PARENT,
       toDeviceId: CHILD,
       dryRun,
-      only: { refs: [ref('offset', 'provider', 'device-link')], recordedFor: OLD_CHILD },
+      only: {
+        refs: [ref('offset', 'provider', 'device-link')],
+        recordedFor: OLD_CHILD,
+        settingsOf,
+      },
     })
   return {
     run,
@@ -96,6 +122,15 @@ describe('returnSelectedSettings', () => {
     expect((await w.run(false)).references.map((r) => r.refId)).toEqual(['offset'])
     expect(stores.get(CHILD)).toEqual({ offset: 2 })
     expect(stores.get(PARENT)).toEqual({ own: 'x' })
+  })
+
+  it('the owner of the device hands back every setting; another owner only the recorded ones', async () => {
+    const stores = new Map([[PARENT, { offset: 2, since: 'x' }]])
+    const w = world(stores)
+    expect((await w.run(true, 'other')).references.map((r) => r.refId)).toEqual(['offset'])
+    await w.run(false, 'provider')
+    expect(stores.get(CHILD)).toEqual({ offset: 2, since: 'x' })
+    expect(stores.get(PARENT)).toEqual({})
   })
 
   it('killed between its two writes, a second run ends in the same place', async () => {

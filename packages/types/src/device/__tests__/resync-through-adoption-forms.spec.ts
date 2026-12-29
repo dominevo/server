@@ -39,7 +39,8 @@ describe('resyncThroughAdoption forms', () => {
     const result = await provider.setForm?.({ deviceId: 7, key: 'ep1', dryRun: true })
 
     expect(query).toHaveBeenCalledWith({ deviceId: 7 })
-    expect(mutate).toHaveBeenCalledWith({ deviceId: 7, key: 'ep1', dryRun: true })
+    // Said even when there is none: the hub tells this addon from one that drops the stamp.
+    expect(mutate).toHaveBeenCalledWith({ deviceId: 7, key: 'ep1', dryRun: true, stamp: null })
     expect(result?.refusals).toEqual(['blocked'])
   })
 

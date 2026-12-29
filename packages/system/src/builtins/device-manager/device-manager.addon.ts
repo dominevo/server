@@ -615,6 +615,7 @@ export class DeviceManagerAddon extends BaseAddon {
   private readonly callCensus = createDeviceManagerCallCensus()
   /** The census's 60 s log timer; cleared in `onShutdown`. */
   private callCensusTimer: ReturnType<typeof setInterval> | null = null
+  private stopFoldAutopilot: (() => void) | null = null
 
   /**
    * The ONE lock ordering every read-modify-write of this addon's
@@ -1302,6 +1303,7 @@ export class DeviceManagerAddon extends BaseAddon {
         }
       },
     })
+    this.stopFoldAutopilot = () => foldAutopilot.dispose()
     // A removal-hook owner that comes up after this addon is the retry for a fold that waited for it.
     this.subscribe({ category: EventCategory.SystemReadyState }, (event) => {
       if (event.data.capName === DEVICE_REMOVAL_HOOK_CAP && event.data.state === 'ready') {
@@ -1980,6 +1982,8 @@ export class DeviceManagerAddon extends BaseAddon {
     this.stopStateRefresh = null
     this.stopCommandHolds?.()
     this.stopCommandHolds = null
+    this.stopFoldAutopilot?.()
+    this.stopFoldAutopilot = null
     this.removalCleanupImpl?.dispose()
     this.removalCleanupImpl = null
     this.removalHooksCleanupImpl?.dispose()

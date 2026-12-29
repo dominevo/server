@@ -82,6 +82,7 @@ interface AskInput {
   readonly targetBecomes: DeviceType | undefined
   readonly only: DeviceRepointInput['only']
   readonly targetIdentity: DeviceRepointInput['targetIdentity']
+  readonly targetWithout: DeviceRepointInput['targetWithout']
 }
 
 async function ask(
@@ -101,6 +102,7 @@ async function ask(
         ...(input.targetBecomes === undefined ? {} : { targetBecomes: input.targetBecomes }),
         ...(input.only === undefined ? {} : { only: input.only }),
         ...(input.targetIdentity === undefined ? {} : { targetIdentity: input.targetIdentity }),
+        ...(input.targetWithout === undefined ? {} : { targetWithout: input.targetWithout }),
       }),
       timeoutMs,
     )
@@ -387,6 +389,17 @@ export async function lostSettings(
   return [...new Set(scopes.filter((s) => s.deviceId === from).map((s) => s.addonId))]
 }
 
+/** The exports the outside world sees as a new device after the move. */
+export function identityChanges(
+  references: readonly DeviceRepointedReference[],
+): readonly string[] {
+  return references
+    .filter(
+      (r) => r.kind === 'export' && r.outcome !== 'cannot-repoint' && r.keepsIdentity !== true,
+    )
+    .map((r) => `${r.owner}: ${r.label}`)
+}
+
 export async function repointDeviceReferences(
   pctx: ProviderContext,
   deps: DeviceRepointDeps,
@@ -405,14 +418,24 @@ export async function repointDeviceReferences(
   const asked =
     only === undefined
       ? listed
-      : listed.filter((p) => only.refs.some((ref) => ref.owner === p.addonId))
+      : listed.filter(
+          (p) => p.addonId === only.settingsOf || only.refs.some((ref) => ref.owner === p.addonId),
+        )
   const [own, ...answers] = await Promise.all([
     ownStores(pctx, input),
     ...asked.map((p) =>
       ask(
         api,
         p.addonId,
-        { from, to, dryRun, targetBecomes, only, targetIdentity },
+        {
+          from,
+          to,
+          dryRun,
+          targetBecomes,
+          only,
+          targetIdentity,
+          targetWithout: input.targetWithout,
+        },
         timeoutMs,
         deps.logger,
       ),
@@ -437,8 +460,6 @@ export async function repointDeviceReferences(
     providers: all.map((a) => a.provider),
     references,
     settingsLost: [...settingsLost],
-    externalIdentityChange: references
-      .filter((r) => r.kind === 'export' && r.outcome !== 'cannot-repoint')
-      .map((r) => `${r.owner}: ${r.label}`),
+    externalIdentityChange: [...identityChanges(references)],
   }
 }

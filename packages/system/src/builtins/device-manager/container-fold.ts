@@ -38,6 +38,7 @@ import {
   type DeviceRepointReport,
   type DeviceUse,
   errMsg,
+  type RepointReferenceKey,
   sameReference,
 } from '@dominevo/types'
 import { type ChildRow, emitMetaChanged, resolveChild } from './container-child.js'
@@ -46,17 +47,20 @@ import {
   type ContainerFoldDeps,
   refusalsOf,
 } from './container-fold-refusals.js'
-import { moveBack, unreadUse } from './container-move-back.js'
+import { moveBack, returnable, unreadUse } from './container-move-back.js'
 import { CHANGE_UNDER_WAY } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { remove } from './device-queries.js'
+import { type FormLeft, type LeftReference, withLeft } from './form-change.js'
 
 export interface ContainerFoldInput {
   readonly deviceId: number
   readonly dryRun: boolean
   /** Judge THIS declaration instead of the stored one (a form the operator is trying: planning#1459). Never with `dryRun: false`. */
   readonly foldOverride?: ContainerFoldDeclaration
+  /** With `foldOverride`: references that leave the parent before this fold (a change from another form). */
+  readonly leaving?: readonly RepointReferenceKey[]
 }
 
 function report(
@@ -154,38 +158,51 @@ async function beginFold(
   })
 }
 
+export interface UndoneFold {
+  /** Owners that could not answer: nothing is settled yet, ask again. Empty when it is. */
+  readonly waiting: readonly string[]
+  /** What its owner refused to give back. */
+  readonly stayed: readonly LeftReference[]
+}
+
+const UNDONE: UndoneFold = { waiting: [], stayed: [] }
+
 /**
  * Give back what an interrupted or withdrawn fold moved, when the row no longer asks for that fold
- * (planning#1462): the child was kept, so its references return to it. Answers what still stands in
- * the way, empty when nothing does.
+ * (planning#1462): the child was kept, so its references return to it. What its owner refuses to
+ * give back is kept on the row (`formLeft`), to be tried again when the form is picked again.
  */
 export async function undoWithdrawnFold(
   pctx: ProviderContext,
   deps: ContainerFoldDeps,
   parentId: number,
-): Promise<readonly string[]> {
+): Promise<UndoneFold> {
   const logger = pctx.host.ctx.logger
   const row = await pctx.metaStore.rows.get(parentId)
   const change = row?.meta.formChange
-  if (row === null || row === undefined || change?.step !== 'fold') return []
+  if (row === null || row === undefined || change?.step !== 'fold') return UNDONE
   const fold = row.meta.fold
   const stillWanted = fold?.primaryChildKey === change.key && !disagreesWithChoice(row.meta)
-  if (stillWanted) return []
+  if (stillWanted) return UNDONE
+  let stayed: readonly LeftReference[] = []
   const child = await resolveChild(pctx, row.meta, change.key)
   if (child !== null) {
     const result = await moveBack(deps, {
       parentId,
       childId: child.id,
-      moved: change.moved,
+      refs: returnable(change.moved),
+      recordedFor: change.moved.childDeviceId,
+      settingsOf: null,
       dryRun: false,
     })
-    if (result.waiting.length > 0) return result.waiting
+    if (result.waiting.length > 0) return { waiting: result.waiting, stayed: [] }
+    stayed = [...result.immovable, ...result.ownerless]
     logger.warn('container fold: withdrawn after its re-point, the references went back', {
       tags: { deviceId: parentId },
       meta: {
         childDeviceId: child.id,
         movedBack: result.moves.length,
-        stayed: result.immovable.map((ref) => `${ref.owner}: ${ref.refId}: ${ref.detail}`),
+        stayed: stayed.map((ref) => `${ref.owner}: ${ref.refId}: ${ref.detail}`),
       },
     })
   } else {
@@ -197,9 +214,23 @@ export async function undoWithdrawnFold(
   await pctx.metaStore.withMetaWriteLock(async () => {
     const now = await pctx.metaStore.rows.get(parentId)
     if (now?.meta.formChange?.step !== 'fold' || now.meta.formChange.key !== change.key) return
-    await pctx.metaStore.rows.patch(parentId, { formChange: null })
+    await pctx.metaStore.rows.patch(parentId, {
+      formChange: null,
+      ...(stayed.length === 0 ? {} : { formLeft: withLeft(now.meta.formLeft, change.key, stayed) }),
+    })
   })
-  return []
+  return { waiting: [], stayed }
+}
+
+/** What an earlier change could not give this child: it is folded again, so the fold holds it now. */
+function leftOf(
+  left: readonly FormLeft[] | undefined,
+  key: string,
+): readonly ContainerFoldRepointedReference[] {
+  return (left ?? [])
+    .filter((entry) => entry.key === key)
+    .flatMap((entry) => entry.references)
+    .map(({ owner, kind, refId, label }) => ({ owner, kind, refId, label, outcome: 'repointed' }))
 }
 
 /** Stamp the fold: the commit point. Clears the journal in the same write. */
@@ -216,20 +247,31 @@ async function recordFold(
     if (row === null || row === undefined || fold === undefined || disagreesWithChoice(row.meta))
       return 'withdrawn'
     const keys = row.meta.foldedChildKeys ?? []
+    // Applied without a record: what THIS run moved is not all that was ever moved.
+    const partial =
+      fold.repointed?.partial === true ||
+      (fold.appliedAt !== undefined && fold.repointed === undefined)
     const next: ContainerFoldRecord = {
       ...fold,
       appliedAt: fold.appliedAt ?? Date.now(),
       // A resumed run of a stamped fold adds what it moved, and never replaces what was recorded.
       repointed: {
         ...repointed,
-        references: unionReferences(fold.repointed?.references ?? [], repointed.references),
+        references: unionReferences(
+          unionReferences(fold.repointed?.references ?? [], repointed.references),
+          leftOf(row.meta.formLeft, childKey),
+        ),
         settingsLost: [...(fold.repointed ?? repointed).settingsLost],
+        ...(partial ? { partial: true } : {}),
       },
     }
     await pctx.metaStore.rows.patch(parentId, {
       fold: next,
       foldedChildKeys: keys.includes(childKey) ? [...keys] : [...keys, childKey],
       formChange: null,
+      ...(row.meta.formLeft === undefined
+        ? {}
+        : { formLeft: row.meta.formLeft.filter((entry) => entry.key !== childKey) }),
     })
     return next
   })
@@ -391,7 +433,7 @@ export async function runContainerFold(
     const standing =
       parent.formChange?.step === 'back'
         ? [CHANGE_UNDER_WAY]
-        : await undoWithdrawnFold(pctx, deps, parent.id)
+        : (await undoWithdrawnFold(pctx, deps, parent.id)).waiting
     if (standing.length > 0) {
       return report(parent, fold, { status: 'refused', refusals: [...standing] })
     }
@@ -442,6 +484,13 @@ export async function runContainerFold(
     toDeviceId: parent.id,
     dryRun: true,
     targetBecomes: fold.type,
+    ...(input.leaving === undefined
+      ? {}
+      : {
+          targetWithout: {
+            refs: input.leaving.map(({ owner, kind, refId }) => ({ owner, kind, refId })),
+          },
+        }),
   })
   // What the parent already is named by, read before anything moves: such a reference is shared.
   const parentUse = await deps.usedBy(parent.id)
@@ -526,11 +575,11 @@ export async function runContainerFold(
       'container fold: the declaration was withdrawn while it was being applied, the child is kept',
       { tags: { deviceId: parent.id }, meta: { childDeviceId: child.id } },
     )
-    const standing = await undoWithdrawnFold(pctx, deps, parent.id)
+    const undone = await undoWithdrawnFold(pctx, deps, parent.id)
     return report(parent, fold, {
       status: 'refused',
       childDeviceId: child.id,
-      refusals: [CHOICE_OVERTOOK, ...standing],
+      refusals: [CHOICE_OVERTOOK, ...undone.waiting],
       repoint: done,
     })
   }

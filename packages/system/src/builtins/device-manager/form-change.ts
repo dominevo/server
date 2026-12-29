@@ -7,13 +7,17 @@
  * `fold`: the child is being absorbed. `moved` is what the run is about to move: a run resumed after
  * the re-point finds nothing left on the child, and would otherwise record an empty list.
  * `back`: the device returned to a container and its child is being created again. `left` is the
- * applied fold it leaves (with what that fold recorded), `then` the form that follows.
+ * applied fold it leaves (with what that fold recorded), `target` the form that follows.
+ *
+ * What a finished change could not give back is not forgotten: it stays on the row as `FormLeft`,
+ * is shown with the forms of the device, and is tried again when the form in force is picked again.
  */
 import {
   type ContainerFoldRecord,
   ContainerFoldRecordSchema,
   type ContainerFoldRepointed,
   ContainerFoldRepointedSchema,
+  type RepointReferenceKey,
 } from '@dominevo/types'
 import { z } from 'zod'
 
@@ -31,11 +35,40 @@ export interface BackChange {
   readonly left: ContainerFoldRecord
   /** The form asked for: an accessory `childKey` folds next, `container` ends here. */
   readonly target: string
-  /** How many times a reference refused to move; bounded by `MAX_BACK_TRIES`. */
+  /** What the confirmed preview said would stay: it holds nothing up. */
+  readonly accepted: readonly RepointReferenceKey[]
+  /** How many of the spaced tries (`BACK_RETRY_DELAYS_MS`) were spent on references that refused to move. */
   readonly tries: number
+  /** Epoch ms of the next spaced try; absent until something refused. */
+  readonly retryAt?: number | undefined
+}
+
+/** A reference of a child that stayed on its parent, named as its owner names it for the parent. */
+export interface LeftReference extends RepointReferenceKey {
+  readonly label: string
+  /** Why it did not move. */
+  readonly detail: string
+}
+
+/** What one finished change of form left on the device. */
+export interface FormLeft {
+  /** The accessory `childKey` of the child it belongs to. */
+  readonly key: string
+  readonly at: number
+  readonly references: readonly LeftReference[]
 }
 
 export type FormChange = FoldChange | BackChange
+
+const ReferenceKeySchema = z.object({ owner: z.string(), kind: z.string(), refId: z.string() })
+
+export const FormLeftSchema: z.ZodType<FormLeft> = z.object({
+  key: z.string(),
+  at: z.number(),
+  references: z
+    .array(ReferenceKeySchema.extend({ label: z.string(), detail: z.string() }))
+    .readonly(),
+})
 
 export const FormChangeSchema: z.ZodType<FormChange> = z.discriminatedUnion('step', [
   z.object({
@@ -49,6 +82,25 @@ export const FormChangeSchema: z.ZodType<FormChange> = z.discriminatedUnion('ste
     startedAt: z.number(),
     left: ContainerFoldRecordSchema,
     target: z.string(),
+    accepted: z.array(ReferenceKeySchema).readonly(),
     tries: z.number().int().nonnegative(),
+    retryAt: z.number().optional(),
   }),
 ])
+
+/** `left`, plus what a change of form of the child `key` leaves now; a second reading of a reference replaces the first. */
+export function withLeft(
+  left: readonly FormLeft[] | undefined,
+  key: string,
+  references: readonly LeftReference[],
+): readonly FormLeft[] {
+  const others = (left ?? []).filter((entry) => entry.key !== key)
+  const before = (left ?? []).find((entry) => entry.key === key)?.references ?? []
+  const kept = before.filter((ref) => !references.some((now) => sameKey(now, ref)))
+  const all = [...kept, ...references]
+  return all.length === 0 ? others : [...others, { key, at: Date.now(), references: all }]
+}
+
+export function sameKey(a: RepointReferenceKey, b: RepointReferenceKey): boolean {
+  return a.owner === b.owner && a.kind === b.kind && a.refId === b.refId
+}
