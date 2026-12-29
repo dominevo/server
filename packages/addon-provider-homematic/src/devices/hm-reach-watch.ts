@@ -39,6 +39,8 @@ export class HmReachWatch {
     private readonly integrationId: string | undefined,
     /** Every value event of the device, for an owner that reads its other flags too. */
     private readonly onDeviceEvent: (event: ValueChangedEvent) => void = () => undefined,
+    /** The library lists the state the owner shows but holds no reading of it: nothing to confirm. */
+    private readonly stateUnread: () => boolean = () => false,
   ) {}
 
   /** Listen, now and on every later library or state of the session, and take the present answer. */
@@ -66,7 +68,10 @@ export class HmReachWatch {
       return false
     }
     if (reading === 'not-read') {
-      this.log(reading, 'homematic device: online not confirmed, reachability not read yet')
+      this.log(
+        reading,
+        'homematic device: online not confirmed, reachability or state not read yet',
+      )
       this.presume()
       return null
     }
@@ -101,7 +106,8 @@ export class HmReachWatch {
   private onValue(event: ValueChangedEvent): void {
     if (event.device !== this.address) return
     this.onDeviceEvent(event)
-    if (event.parameter.toUpperCase() === REACHABILITY_PARAM) this.readAgain()
+    const awaited = this.lastLogged === 'not-read'
+    if (awaited || event.parameter.toUpperCase() === REACHABILITY_PARAM) this.readAgain()
   }
 
   /** The library lists the device anew: it may have been missing when the CCU connected. */
@@ -130,7 +136,9 @@ export class HmReachWatch {
     // A library that lists nothing at all has not read the CCU yet.
     if (devices.length === 0) return 'not-read'
     const device = devices.find((candidate) => candidate.address === this.address)
-    return device === undefined ? 'not-listed' : readReachability(device)
+    if (device === undefined) return 'not-listed'
+    const reachability = readReachability(device)
+    return reachability !== 'unreachable' && this.stateUnread() ? 'not-read' : reachability
   }
 
   private presume(): void {

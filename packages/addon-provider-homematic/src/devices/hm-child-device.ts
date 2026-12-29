@@ -1,5 +1,5 @@
 import { BaseDevice, type DeviceContext, type DeviceFeature } from '@dominevo/types'
-import type { HmChannel, HmDevice, Homematic } from 'nodehomematic'
+import type { HmChannel, HmDevice, Homematic, HmValue } from 'nodehomematic'
 import { z } from 'zod'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import { isBatteryDatapoint } from './hm-battery.js'
@@ -88,8 +88,11 @@ export abstract class HmChildDevice<
       integrationId: this.integrationId,
       channel: this.channel,
       readsForeignDatapoint: (channel, parameter) => this.readsForeignDatapoint(channel, parameter),
+      tellsState: (parameter, value) => this.tellsState(parameter, value),
     })
-    this.reach = new HmReachWatch(this, this.address, this.integrationId)
+    this.reach = new HmReachWatch(this, this.address, this.integrationId, undefined, () =>
+      this.feed.stateUnread(),
+    )
     // From the constructor on: the library may arrive before the kernel activates the child.
     if (this.integrationId !== undefined) {
       this.libraryUnsub = homematicFacades.onSnapshot(this.integrationId, () =>
@@ -120,8 +123,13 @@ export abstract class HmChildDevice<
     this.reach.start()
   }
 
-  /** An "online" holds only for a device the CCU can reach ({@link HmReachWatch}). */
+  /**
+   * An "online" holds only for a device the CCU can reach ({@link HmReachWatch}), and is said only
+   * after the values were read from the library that proves it: whoever asks first, a state from
+   * before an outage never reads as fresh.
+   */
   override markOnline(online: boolean): void {
+    if (online) this.followLibrary()
     const answers = online ? this.reach.verdict() : false
     if (answers !== null) super.markOnline(answers)
   }
@@ -157,6 +165,11 @@ export abstract class HmChildDevice<
    */
   protected readsForeignDatapoint(channel: HmChannel, parameter: string): boolean {
     return this.readsMaintenanceBattery && isBatteryDatapoint(channel, parameter)
+  }
+
+  /** Whether a value tells the state this child shows; `null` for any other parameter. */
+  protected tellsState(_parameter: string, _value: HmValue): boolean | null {
+    return null
   }
 
   /**

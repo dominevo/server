@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock, door or sensor of a Homematic device keeps following the CCU when the CCU was away at the start or its connection settings changed: before, it could show an old state until the addon restarted
+- After the CCU was away, a Homematic device reads online only once its values were read again; a lock or contact whose state could not be read stays not confirmed until the CCU tells it
 
 ## [0.1.31] - 2026-12-28
 

@@ -148,6 +148,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
         channel: absorbed.facts.channel,
         readsForeignDatapoint: (channel, parameter) =>
           this.actuator?.readsForeignDatapoint(channel, parameter) ?? false,
+        tellsState: (parameter, value) => this.actuator?.tellsState(parameter, value) ?? null,
       })
       this.actuator = new HmActuatorBehavior(this, this.actuatorFeed, absorbed.facts)
     } else {
@@ -167,8 +168,12 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       })
     }
 
-    this.reach = new HmReachWatch(this, this.address, this.integrationId, (event) =>
-      this.onMaintenanceEvent(event),
+    this.reach = new HmReachWatch(
+      this,
+      this.address,
+      this.integrationId,
+      (event) => this.onMaintenanceEvent(event),
+      () => this.actuatorFeed?.stateUnread() ?? false,
     )
     // A device the CCU does not list (or not yet) is offline; any other keeps the seed, which
     // `reach` confirms or not once the device is active.
@@ -303,9 +308,11 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
 
   /**
    * An "online" holds only for a device the CCU can reach ({@link HmReachWatch}). A folded actuator
-   * whose absorbed fact is gone never reports online (the integration sweep included).
+   * whose absorbed fact is gone never reports online (the integration sweep included). Its values
+   * are read from the library of the session first, like a child's.
    */
   override markOnline(online: boolean): void {
+    if (online) this.actuatorFeed?.reattach()
     const answers = online && !this.absorbedGone ? this.reach.verdict() : false
     if (answers !== null) super.markOnline(answers)
   }
@@ -340,7 +347,6 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   override async onActivate(): Promise<void> {
     await super.onActivate()
     if (this.disposed) return
-    this.reach.start()
     // Subscribed BEFORE the reconcile: a reconcile that rebuilds this instance runs
     // `removeDevice`, which then finds and drops the subscription.
     this.reconcileUnsub = homematicFacades.onSnapshot(this.integrationId, () => {
@@ -352,6 +358,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     })
     // The library may have arrived between the constructor and this subscription.
     this.actuatorFeed?.reattach()
+    // After the feed, so a push reaches the state before it confirms the device.
+    this.reach.start()
     await this.reconcileDerived()
   }
 

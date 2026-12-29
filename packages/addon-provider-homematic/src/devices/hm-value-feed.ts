@@ -1,5 +1,12 @@
 import type { DeviceContext } from '@dominevo/types'
-import type { HmChannel, HmDevice, Homematic, ValueChangedEvent } from 'nodehomematic'
+import type {
+  HmChannel,
+  HmDataPoint,
+  HmDevice,
+  HmValue,
+  Homematic,
+  ValueChangedEvent,
+} from 'nodehomematic'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import type { HmValueOrigin } from './hm-change-stamp.js'
 
@@ -25,6 +32,29 @@ export interface HmValueFeedOptions {
    * the owner may answer from state it sets after the feed is built.
    */
   readonly readsForeignDatapoint: (channel: HmChannel, parameter: string) => boolean
+  /**
+   * Whether this value tells the state the owner shows; `null` for a parameter that never does.
+   * See {@link HmValueFeed.stateUnread}.
+   */
+  readonly tellsState: (parameter: string, value: HmValue) => boolean | null
+}
+
+/** A cached value in the shape of a live one. */
+function syntheticEvent(
+  address: string,
+  channel: HmChannel,
+  dp: HmDataPoint,
+  ts: number,
+): ValueChangedEvent {
+  return {
+    dpId: dp.id,
+    device: address,
+    channel: channel.address,
+    parameter: dp.parameter,
+    value: dp.value,
+    prevValue: null,
+    ts,
+  }
 }
 
 /**
@@ -103,6 +133,26 @@ export class HmValueFeed {
       facade.on('connection', () => this.seed()),
     ]
     this.seed()
+  }
+
+  /**
+   * The library lists the datapoint of the owner's state and none of them tells it: the read
+   * failed, or the CCU itself does not know. What the owner still shows is from before.
+   */
+  stateUnread(): boolean {
+    const { address, channel: owned, tellsState } = this.options
+    const device = this.resolveHmDevice()
+    if (owned === undefined || device === null) return false
+    const accepted = this.ownedChannels()
+    const told = device.channels
+      .filter((channel) => accepted.includes(channel.address))
+      .flatMap((channel) =>
+        channel.dataPoints
+          .filter((dp) => this.isPreferredSource(syntheticEvent(address, channel, dp, 0)))
+          .map((dp) => tellsState(dp.parameter, dp.value)),
+      )
+      .filter((answer) => answer !== null)
+    return told.length > 0 && !told.includes(true)
   }
 
   /** Unsubscribe every listener, best-effort. */
@@ -283,15 +333,7 @@ export class HmValueFeed {
       for (const dp of channel.dataPoints ?? []) {
         if (!ownedChannel && !this.options.readsForeignDatapoint(channel, dp.parameter)) continue
         if (dp.value === null || dp.value === undefined) continue
-        const event: ValueChangedEvent = {
-          dpId: dp.id,
-          device: this.options.address,
-          channel: channel.address,
-          parameter: dp.parameter,
-          value: dp.value,
-          prevValue: null,
-          ts: now,
-        }
+        const event = syntheticEvent(this.options.address, channel, dp, now)
         // Same preference as the live path, or the seed would replay the
         // receiver's LEVEL over the transmitter's and undo itself.
         if (!this.isPreferredSource(event)) continue

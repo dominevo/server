@@ -99,6 +99,12 @@ export class HmDiagnosticDevice extends HmChildDevice<typeof hmDiagnosticSchema>
     this.applyValue(event.value, now, origin)
   }
 
+  /** Only a contact-like flag: a measurement carries the time it was fetched. */
+  protected override tellsState(parameter: string, value: HmValue): boolean | null {
+    if (this.capName !== 'binary' || !this.sourceParams.has(parameter.toUpperCase())) return null
+    return typeof value === 'boolean'
+  }
+
   private applyValue(value: HmValue, now: number, origin: HmValueOrigin): void {
     if (this.capName === 'binary') {
       if (typeof value !== 'boolean') return

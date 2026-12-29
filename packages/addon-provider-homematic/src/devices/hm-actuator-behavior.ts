@@ -24,6 +24,7 @@ import {
   decodeClimateDemand,
   decodeCover,
   decodeLock,
+  readLockState,
   isHmOffSetpoint,
   toHmClimateMode,
 } from '../homematic-decode.js'
@@ -142,6 +143,20 @@ export class HmActuatorBehavior {
     return (
       this.registeredCap === 'climate-control' && parameter === 'STATE' && isFloorDirect(channel)
     )
+  }
+
+  /** Whether a value tells the state of this actuator; `null` for a parameter that never does. */
+  tellsState(parameter: string, value: HmValue): boolean | null {
+    const cap = this.registeredCap
+    if (cap === 'lock-control' && parameter === 'LOCK_STATE') {
+      return readLockState(value) !== 'unknown'
+    }
+    if (cap === 'switch' && parameter === 'STATE') return typeof value === 'boolean'
+    if (cap === 'cover' && parameter === 'LEVEL') return typeof value === 'number'
+    if (cap === 'climate-control' && parameter === 'SET_POINT_TEMPERATURE') {
+      return typeof value === 'number'
+    }
+    return null
   }
 
   /** Reject an operation the underlying HmIP hardware does not support. */

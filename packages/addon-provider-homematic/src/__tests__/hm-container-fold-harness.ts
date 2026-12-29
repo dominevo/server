@@ -145,11 +145,24 @@ export interface FacadeHandle {
   readonly list: (devices: readonly HmDevice[]) => void
   /** The library lists the device and says so. */
   readonly announce: (name: 'deviceAdded' | 'deviceUpdated', device: HmDevice) => void
+  /** The library tells its device listeners that an interface changed state. */
+  readonly tellConnection: () => void
   /** How many listeners are attached to an event right now. */
   readonly listenerCount: (name: string) => number
 }
 
 type Listener = (event: ValueChangedEvent) => void
+
+/** The device listeners of `connection` read no payload. */
+const CONNECTION_NEWS: ValueChangedEvent = {
+  dpId: '',
+  device: '',
+  channel: '',
+  parameter: '',
+  value: null,
+  prevValue: null,
+  ts: 0,
+}
 type DeviceListener = (event: { readonly device: string }) => void
 
 /** The state of the CCU session, as the devices read it. */
@@ -188,11 +201,19 @@ function withPushedValue(device: HmDevice, event: ValueChangedEvent): HmDevice {
             ...channel,
             dataPoints: [
               ...channel.dataPoints.filter((dp) => dp.parameter !== event.parameter),
-              { ...point, type: typeOf(channel.dataPoints, event.parameter) ?? point.type },
+              {
+                ...point,
+                id: idOf(channel.dataPoints, event.parameter) ?? point.id,
+                type: typeOf(channel.dataPoints, event.parameter) ?? point.type,
+              },
             ],
           },
     ),
   }
+}
+
+function idOf(points: readonly HmDataPoint[], parameter: string): string | undefined {
+  return points.find((dp) => dp.parameter === parameter)?.id
 }
 
 function typeOf(points: readonly HmDataPoint[], parameter: string): string | undefined {
@@ -252,6 +273,9 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
       for (const listener of deviceListeners.get(name) ?? []) {
         listener({ device: announced.address })
       }
+    },
+    tellConnection: () => {
+      for (const listener of listeners.get('connection') ?? []) listener(CONNECTION_NEWS)
     },
     listenerCount: (name) => listeners.get(name)?.length ?? deviceListeners.get(name)?.size ?? 0,
   }

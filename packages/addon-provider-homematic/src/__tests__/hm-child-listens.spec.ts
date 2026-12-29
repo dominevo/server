@@ -7,7 +7,6 @@
 import { DeviceType } from '@dominevo/types'
 import type { HmDevice, HmValue } from 'nodehomematic'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HomematicConfig } from '../config.js'
 import { HmActuatorDevice } from '../devices/hm-actuator-device.js'
 import { HmContainerDevice } from '../devices/hm-container-device.js'
 import { hmActuatorFactsOf } from '../devices/hm-container-fold.js'
@@ -16,9 +15,7 @@ import { deriveHmEntitySpecs } from '../devices/hm-entity-spec.js'
 import { HmEventEmitterDevice } from '../devices/hm-event-emitter-device.js'
 import { HmSensorDevice } from '../devices/hm-sensor-device.js'
 import { HmUpdateDevice } from '../devices/hm-update-device.js'
-import { HmClientRegistry, START_RETRY_DELAYS_MS } from '../homematic-client-registry.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
-import { HmIntegrationManager } from '../homematic-integration-manager.js'
 import {
   ACTUATOR_CHANNEL,
   ADDRESS,
@@ -32,7 +29,7 @@ import {
   valueEvent,
 } from './hm-container-fold-harness.js'
 import { hmDataPoint, hmDevice } from './hm-test-fixtures.js'
-import { RecordingLogger } from './recording-logger.js'
+import { ccuComesBack, last, openSession } from './hm-session-harness.js'
 
 const DOOR_CHANNEL = `${ADDRESS}:4`
 const MOTION_CHANNEL = `${ADDRESS}:5`
@@ -87,76 +84,11 @@ function hardware(values: Values): HmDevice {
   })
 }
 
-// ── the session ─────────────────────────────────────────────────────────────
-
-const connection = (host: string): HomematicConfig => ({
-  host,
-  enableHmipRf: true,
-  enableBidcosRf: false,
-  enableGroups: true,
-  enableBidcosWired: false,
-  username: '',
-  password: '',
-  callbackHost: '',
-  callbackPort: 2128,
-  tls: false,
-})
-
-/** The CCU as the next library finds it. */
-interface Ccu {
-  reachable: boolean
-  values: Values
-}
-
-interface Session {
-  readonly ccu: Ccu
-  readonly registry: HmClientRegistry
-  /** Every library the session built, in order. */
-  readonly libraries: FacadeHandle[]
-  readonly connect: (host: string) => Promise<void>
-}
-
-function openSession(reachable: boolean): Session {
-  const ccu: Ccu = { reachable, values: BEFORE }
-  const libraries: FacadeHandle[] = []
-  const registry = new HmClientRegistry(new RecordingLogger(), {
-    makeManager: (opts) =>
-      new HmIntegrationManager({
-        ...opts,
-        makeFacade: () => {
-          const library = makeFacade(hardware(ccu.values), kindFixture('lock').entities)
-          libraries.push(library)
-          homematicFacades.set(opts.id, library.facade)
-          return {
-            start: async () => {
-              if (!ccu.reachable) throw new Error('connect ECONNREFUSED')
-            },
-            stop: async () => undefined,
-            devices: () => library.facade.devices(),
-            on: () => () => undefined,
-          }
-        },
-      }),
-  })
-  return {
-    ccu,
-    registry,
-    libraries,
-    connect: (host) => registry.upsert(INTEGRATION_ID, 'CCU', connection(host)),
-  }
-}
-
-function last(session: Session): FacadeHandle {
-  const library = session.libraries.at(-1)
-  if (library === undefined) throw new Error('the session built no library')
-  return library
-}
-
-/** The CCU answers at the next retry of the session. */
-async function ccuComesBack(session: Session, values: Values = BEFORE): Promise<void> {
-  session.ccu.reachable = true
-  session.ccu.values = values
-  await vi.advanceTimersByTimeAsync(START_RETRY_DELAYS_MS[0] ?? 0)
+/** The library over the CCU as it is now. */
+const library = {
+  found: BEFORE,
+  build: (values: Values): FacadeHandle =>
+    makeFacade(hardware(values), kindFixture('lock').entities),
 }
 
 // ── the devices ─────────────────────────────────────────────────────────────
@@ -288,7 +220,7 @@ afterEach(() => {
 
 describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, before, after }) => {
   it('normal start: one listener, and a value that changes arrives', async () => {
-    const session = openSession(true)
+    const session = openSession(true, library)
     await session.connect('a')
     const built = await start(build)
     const attached = listeners(last(session))
@@ -301,20 +233,20 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
   })
 
   it('restored while the CCU is away: it reads the values and hears the next change', async () => {
-    const session = openSession(false)
+    const session = openSession(false, library)
     await session.connect('a')
     const built = await start(build)
-    await ccuComesBack(session)
+    await ccuComesBack(session, BEFORE)
     expect(slice(built, cap)).toMatchObject(before)
     last(session).emit(event)
     expect(slice(built, cap)).toMatchObject(after)
   })
 
   it('the library arrives between the build and the activation', async () => {
-    const session = openSession(false)
+    const session = openSession(false, library)
     await session.connect('a')
     const built = build()
-    await ccuComesBack(session)
+    await ccuComesBack(session, BEFORE)
     await built.device.onActivate()
     expect(slice(built, cap)).toMatchObject(before)
     last(session).emit(event)
@@ -322,11 +254,11 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
   })
 
   it('kept across a change of connection: the new library is read at once and heard', async () => {
-    const session = openSession(true)
+    const session = openSession(true, library)
     await session.connect('a')
     const built = await start(build)
     const [first] = session.libraries
-    session.ccu.values = AFTER
+    session.ccu.found = AFTER
     await session.connect('b')
     expect(session.libraries).toHaveLength(2)
     expect(slice(built, cap)).toMatchObject(after)
@@ -336,7 +268,7 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
   })
 
   it('a change of connection that fails first: the retry is read and heard', async () => {
-    const session = openSession(true)
+    const session = openSession(true, library)
     await session.connect('a')
     const built = await start(build)
     session.ccu.reachable = false
@@ -346,7 +278,7 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
   })
 
   it('several reconnects leave one set of listeners, on the last library only', async () => {
-    const session = openSession(true)
+    const session = openSession(true, library)
     await session.connect('a')
     const built = await start(build)
     const attached = listeners(last(session))
@@ -360,7 +292,7 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
   })
 
   it('a session that shut down is not heard any more', async () => {
-    const session = openSession(true)
+    const session = openSession(true, library)
     await session.connect('a')
     const built = await start(build)
     await session.registry.shutdown()
@@ -371,10 +303,10 @@ describe.each(KINDS)('$name: the library it listens to', ({ build, cap, event, b
 
 describe('buttons child: the library it listens to', () => {
   it('a press counts once after several reconnects, and a reconnect is no press', async () => {
-    const session = openSession(false)
+    const session = openSession(false, library)
     await session.connect('a')
     const built = await start(buttons)
-    await ccuComesBack(session)
+    await ccuComesBack(session, BEFORE)
     for (const host of ['b', 'c']) await session.connect(host)
     expect(slice(built, 'event-emitter')).toMatchObject({ eventCountSinceStart: 0 })
     last(session).emit(valueEvent(KEY_CHANNEL, 'PRESS_SHORT', true))
@@ -384,20 +316,20 @@ describe('buttons child: the library it listens to', () => {
 
 describe('firmware child: the library it listens to', () => {
   it('restored while the CCU is away: it reads the firmware when the CCU is back', async () => {
-    const session = openSession(false)
+    const session = openSession(false, library)
     await session.connect('a')
     const built = await start(firmware)
-    await ccuComesBack(session)
+    await ccuComesBack(session, BEFORE)
     expect(slice(built, 'update')).toMatchObject({ currentVersion: '1.0.0' })
     expect(listeners(last(session))).toMatchObject({ ready: 1, connection: 1 })
   })
 
   it('kept across a change of connection: it follows the new library, and leaves the old', async () => {
-    const session = openSession(true)
+    const session = openSession(true, library)
     await session.connect('a')
     const built = await start(firmware)
     const attached = listeners(last(session))
-    session.ccu.values = AFTER
+    session.ccu.found = AFTER
     await session.connect('b')
     expect(slice(built, 'update')).toMatchObject({ currentVersion: '1.1.0' })
     expect(listeners(last(session))).toEqual(attached)

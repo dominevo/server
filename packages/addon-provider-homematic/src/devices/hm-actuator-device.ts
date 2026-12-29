@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { DeviceContext, DeviceFeature } from '@dominevo/types'
-import type { HmChannel } from 'nodehomematic'
+import type { HmChannel, HmValue } from 'nodehomematic'
 import { HmChildDevice, hmChildSchema } from './hm-child-device.js'
 import {
   HmActuatorBehavior,
@@ -25,9 +25,7 @@ export type HmActuatorConfig = z.infer<typeof hmActuatorSchema>
  * container folded into its only actuator mounts (planning#1445).
  */
 export class HmActuatorDevice extends HmChildDevice<typeof hmActuatorSchema> {
-  override readonly features: readonly DeviceFeature[] = actuatorFeatures(
-    this.config.values.kind,
-  )
+  override readonly features: readonly DeviceFeature[] = actuatorFeatures(this.config.values.kind)
 
   private readonly behavior: HmActuatorBehavior
 
@@ -46,5 +44,9 @@ export class HmActuatorDevice extends HmChildDevice<typeof hmActuatorSchema> {
 
   protected override readsForeignDatapoint(channel: HmChannel, parameter: string): boolean {
     return this.behavior.readsForeignDatapoint(channel, parameter)
+  }
+
+  protected override tellsState(parameter: string, value: HmValue): boolean | null {
+    return this.behavior.tellsState(parameter, value)
   }
 }

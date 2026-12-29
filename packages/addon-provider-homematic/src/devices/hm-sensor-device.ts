@@ -10,7 +10,7 @@ import {
   type MotionStatus,
   type PowerMeterStatus,
 } from '@dominevo/types'
-import type { ValueChangedEvent } from 'nodehomematic'
+import type { HmValue, ValueChangedEvent } from 'nodehomematic'
 import { sensorRoleOf } from './hm-entity-spec.js'
 import { HmChildDevice, hmChildSchema } from './hm-child-device.js'
 import {
@@ -142,6 +142,12 @@ export class HmSensorDevice extends HmChildDevice<typeof hmSensorSchema> {
         (this.runtimeState.getCapState<MotionStatus>('motion') ?? COLD_MOTION).detected,
     }
     this.ctx.registerNativeCap(motionCapability, provider)
+  }
+
+  /** Only motion is a state: a measurement carries the time it was fetched. */
+  protected override tellsState(parameter: string, value: HmValue): boolean | null {
+    if (!this.caps.has('motion') || parameter !== 'MOTION') return null
+    return typeof value === 'boolean'
   }
 
   private handleValueChanged(event: ValueChangedEvent, origin: HmValueOrigin): void {
