@@ -264,7 +264,7 @@ function keepFreeSection(): ConfigSection {
         label: 'Keep free (GB)',
         labelKey: 'server:keepFreeSection.s_keep-free.minFreeGb.label',
         description:
-          'A new AI model is not downloaded when less than this would stay free. Nothing is deleted. A model in use may go below it, down to 1 GB.',
+          'New AI models are not downloaded if less than this would stay free; models in use can go down to 1 GB, and nothing is deleted.',
         descriptionKey: 'server:keepFreeSection.s_keep-free.minFreeGb.description',
         min: 0,
       },

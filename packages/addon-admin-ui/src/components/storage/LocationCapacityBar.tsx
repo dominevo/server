@@ -9,7 +9,7 @@
  * is the ONE table: the band and its swatch read the same entry, so a colour
  * cannot drift from the thing it stands for.
  */
-import type { StorageLocation } from '@dominevo/types'
+import { MODELS_LOCATION_TYPE, type StorageLocation } from '@dominevo/types'
 import type { VolumeFillSeverity } from '../recordings/storage-fill'
 import {
   type CapacityBar,
@@ -44,7 +44,7 @@ function swatchClass(segment: CapacitySegmentId, severity: VolumeFillSeverity): 
 }
 
 export interface LocationCapacityBarProps {
-  readonly location: Pick<StorageLocation, 'capacity' | 'config' | 'enabled'>
+  readonly location: Pick<StorageLocation, 'type' | 'capacity' | 'config' | 'enabled'>
   /**
    * Bytes Dominevo holds on this volume. `null`/absent means nobody measured
    * it and the inner segment — and its legend entry — are OMITTED.
@@ -66,6 +66,7 @@ export function LocationCapacityBar({ location, ownedBytes }: LocationCapacityBa
     {
       ownedBytes: ownedBytes ?? null,
       cap: resolveSystemCap(location.config, resolveLocationMode(location)),
+      ...(location.type === MODELS_LOCATION_TYPE ? { holds: 'models' } : {}),
     },
   )
   if (bar.kind === 'unknown') {

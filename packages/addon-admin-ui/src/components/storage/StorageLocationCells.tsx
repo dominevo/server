@@ -8,6 +8,8 @@ import { Badge } from '@dominevo/ui-library'
 import type { DataColumn } from '@dominevo/ui-library'
 import type { ReactElement } from 'react'
 import type { PanelRow } from '../instances/instances-model'
+import { ModelsFolderCapacity } from './ModelsFolderCells'
+import { isModelsRow } from './models-location'
 import { DrainProgressLine } from './DrainProgressLine'
 import { LocationCapacityBar } from './LocationCapacityBar'
 import { locationModeChoice, resolveLocationMode } from './location-mode'
@@ -16,6 +18,7 @@ import { useStorageLocationFacts } from './use-storage-location-facts'
 function CapacityCell({ row }: { readonly row: PanelRow }): ReactElement | null {
   const facts = useStorageLocationFacts()
   if (row.kind !== 'instance') return null
+  if (isModelsRow(row)) return <ModelsFolderCapacity id={row.id} />
   const location = facts.locations.find((l) => l.id === row.id)
   if (location === undefined) return null
   const drain = facts.drainOf(location)
@@ -32,7 +35,8 @@ function CapacityCell({ row }: { readonly row: PanelRow }): ReactElement | null 
 
 function ModeCell({ row }: { readonly row: PanelRow }): ReactElement | null {
   const facts = useStorageLocationFacts()
-  if (row.kind !== 'instance') return null
+  // A models folder has no state to choose: the system keeps it active (D1322).
+  if (row.kind !== 'instance' || isModelsRow(row)) return null
   const location = facts.locations.find((l) => l.id === row.id)
   if (location === undefined) return null
   const mode = resolveLocationMode(location)

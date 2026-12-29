@@ -8,18 +8,31 @@
  * (offered by the delete dialog when the hub refuses on occupancy).
  */
 import { useStorageListLocationDeclarations } from '@dominevo/ui-library'
+import { useQueryClient } from '@tanstack/react-query'
 import { HardDrive } from 'lucide-react'
 import { useMemo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { InstancesTable } from '../instances/InstancesTable'
+import { type InstanceRowView, InstancesTable } from '../instances/InstancesTable'
 import type { InstanceRow, PanelRow } from '../instances/instances-model'
 import { StorageLocationLead } from './StorageLocationLead'
 import { storageExtraColumns } from './StorageLocationCells'
+import { ModelsFolderDetail, ModelsFolderStatus } from './ModelsFolderCells'
+import { isModelsRow, modelsRowsLast } from './models-location'
 import { locationDeletable } from './location-deletable'
 import { useLocationDeleteRefusal } from './use-location-delete-refusal'
 import { useStorageLocationFacts } from './use-storage-location-facts'
 
 export const STORAGE_FUNCTION_CAP = 'storage'
+
+/** The system keeps the models folder of a node: no switch, and its own words for its status (D1322). */
+function rowView(row: InstanceRow): InstanceRowView | undefined {
+  if (!isModelsRow(row)) return undefined
+  return {
+    canSwitch: false,
+    status: <ModelsFolderStatus id={row.id} />,
+    detail: <ModelsFolderDetail id={row.id} />,
+  }
+}
 
 export interface StorageLocationsTableProps {
   /** Location kinds to show; absent shows every kind. */
@@ -28,6 +41,7 @@ export interface StorageLocationsTableProps {
 
 export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): ReactElement {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { locations } = useStorageLocationFacts()
   const declarations = useStorageListLocationDeclarations({}).data
   const onDeleteRefused = useLocationDeleteRefusal()
@@ -67,7 +81,7 @@ export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): Re
       title={t('system.storage.title', 'Storage locations')}
       subtitle={t(
         'system.storage.subtitle',
-        'Where recordings, event media, artifacts and backups are kept. Each location is one kind on one provider; the state decides whether it takes writes, is only read, drains or is left alone.',
+        'Where recordings, event media, artifacts and backups are kept. Each location is one kind on one provider; the state decides whether it takes writes, is only read, drains or is left alone. AI models have one folder on each node.',
       )}
       emptyTitle={t('system.storage.emptyTitle', 'No storage locations yet')}
       emptyDescription={t(
@@ -79,6 +93,11 @@ export function StorageLocationsTable({ kinds }: StorageLocationsTableProps): Re
       lead={(row: InstanceRow) => <StorageLocationLead row={row} />}
       canDelete={canDelete}
       onDeleteRefused={onDeleteRefused}
+      rowView={rowView}
+      arrangeRows={modelsRowsLast}
+      onSaved={() =>
+        void queryClient.invalidateQueries({ queryKey: [['storage', 'listLocations']] })
+      }
       {...(rowFilter !== undefined ? { rowFilter } : {})}
     />
   )

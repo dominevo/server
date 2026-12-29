@@ -149,7 +149,9 @@ nothing, so the row never reaches the eviction, retention or drain passes.
 
 What a row says about its disk comes from the node itself (`filesystem-browse.getModelsFolder`):
 total, free, the volume, and the bytes the folder holds once they are counted. An offline node has
-`capacity: null`. How a download uses the limit: [detection execution](detection-execution.md).
+`capacity: null`. The Storage page reads that with the node list
+(`packages/addon-admin-ui/src/components/storage/models-location.ts`): ready, short of space, no data, or node offline,
+and offers the name and the limit only. How a download uses the limit: [detection execution](detection-execution.md).
 
 ## What is not here
 

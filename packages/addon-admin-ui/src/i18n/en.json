@@ -1073,7 +1073,7 @@
       "forceDelete": "Force delete",
       "noStorageLocationsDeclaredBy": "No storage locations declared by any installed addon.",
       "title": "Storage locations",
-      "subtitle": "Where recordings, event media, artifacts and backups are kept. Each location is one kind on one provider; the state decides whether it takes writes, is only read, drains or is left alone.",
+      "subtitle": "Where recordings, event media, artifacts and backups are kept. Each location is one kind on one provider; the state decides whether it takes writes, is only read, drains or is left alone. AI models have one folder on each node.",
       "emptyTitle": "No storage locations yet",
       "addLocation": "Add location",
       "colCapacity": "Capacity",
@@ -1086,7 +1086,17 @@
       "deleteBlockedHoldsData": "This location still holds data. Drain it first (storage migration or relocate), or force the delete.",
       "deleteBlockedUnverifiable": "What is stored on this location could not be checked (unreachable provider, another node or an unmounted root). Force the delete only if you are sure it is empty or no longer needed.",
       "forceDeleteStrands": "Recordings and media stored on this location will be stranded: the record is deleted, the files stay on disk, and playback of the segments on it stops working.",
-      "forceDeleteConfirm": "Delete and strand data"
+      "forceDeleteConfirm": "Delete and strand data",
+      "models": {
+        "ready": "Ready",
+        "short": "Low space",
+        "unknown": "No data",
+        "offline": "Node offline",
+        "limit": "Keep free {{limit}}",
+        "shortNote": "New models are not downloaded: {{free}} free, {{limit}} to keep free. Free some space or lower this limit.",
+        "held": "Models {{size}}",
+        "free": "{{size}} free"
+      }
     },
     "system": {
       "settings": "Settings",
@@ -13863,7 +13873,9 @@
       "legendFree": "Free",
       "legendDrainTarget": "Drain target",
       "legendCap": "Cap",
-      "legendCapValue": "{{size}} · managed by Dominevo"
+      "legendCapValue": "{{size}} · managed by Dominevo",
+      "legendModels": "Models",
+      "legendModelsLimit": "Keep free"
     },
     "locationMode": {
       "activeLabel": "Active",

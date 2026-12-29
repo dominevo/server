@@ -25,10 +25,13 @@ export interface StorageLocationFacts {
   readonly drainOf: (location: StorageLocation) => DrainDisplay
 }
 
+/** A disk fills and a node comes and goes while the page is open; the hub answers from memory. */
+export const LOCATION_FACTS_POLL_MS = 30_000
+
 const NO_LOCATIONS: readonly StorageLocation[] = []
 
 export function useStorageLocationFacts(): StorageLocationFacts {
-  const locationsQuery = useStorageListLocations({})
+  const locationsQuery = useStorageListLocations({}, { refetchInterval: LOCATION_FACTS_POLL_MS })
   const usage = useRecordingArchiveGetStorageUsage({}, { refetchOnWindowFocus: false })
   // A hub that does not know the method leaves this empty and the row says so: the figure is
   // withheld, never invented.

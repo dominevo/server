@@ -1073,7 +1073,7 @@
       "forceDelete": "Forza eliminazione",
       "noStorageLocationsDeclaredBy": "Nessuna posizione di archiviazione dichiarata da alcun addon installato.",
       "title": "Posizioni di archiviazione",
-      "subtitle": "Dove sono conservati registrazioni, media degli eventi, artefatti e backup. Ogni posizione è di un tipo su un provider; lo stato decide se accetta scritture, è solo letta, si svuota o viene lasciata stare.",
+      "subtitle": "Dove sono conservati registrazioni, media degli eventi, artefatti e backup. Ogni posizione è di un tipo su un provider; lo stato decide se accetta scritture, è solo letta, si svuota o viene lasciata stare. I modelli AI hanno una cartella su ogni nodo.",
       "emptyTitle": "Ancora nessuna posizione di archiviazione",
       "addLocation": "Aggiungi posizione",
       "colCapacity": "Capacità",
@@ -1086,7 +1086,17 @@
       "deleteBlockedHoldsData": "Questa posizione contiene ancora dati. Svuotala prima (migrazione o spostamento dello storage), oppure forza l’eliminazione.",
       "deleteBlockedUnverifiable": "Non è stato possibile controllare cosa c’è su questa posizione (provider irraggiungibile, altro nodo o radice non montata). Forza l’eliminazione solo se sei sicuro che sia vuota o non più necessaria.",
       "forceDeleteStrands": "Le registrazioni e i media su questa posizione resteranno orfani: il record viene eliminato, i file restano sul disco e la riproduzione dei segmenti su di essa smette di funzionare.",
-      "forceDeleteConfirm": "Elimina e lascia i dati orfani"
+      "forceDeleteConfirm": "Elimina e lascia i dati orfani",
+      "models": {
+        "ready": "Pronta",
+        "short": "Poco spazio",
+        "unknown": "Nessun dato",
+        "offline": "Nodo offline",
+        "limit": "Mantieni libero {{limit}}",
+        "shortNote": "I nuovi modelli non vengono scaricati: {{free}} liberi, {{limit}} da mantenere liberi. Libera spazio o abbassa questo limite.",
+        "held": "Modelli {{size}}",
+        "free": "{{size}} liberi"
+      }
     },
     "system": {
       "settings": "Impostazioni",
@@ -13885,7 +13895,9 @@
       "legendFree": "Libero",
       "legendDrainTarget": "Obiettivo di svuotamento",
       "legendCap": "Limite",
-      "legendCapValue": "{{size}} · gestito da Dominevo"
+      "legendCapValue": "{{size}} · gestito da Dominevo",
+      "legendModels": "Modelli",
+      "legendModelsLimit": "Mantieni libero"
     },
     "locationMode": {
       "activeLabel": "Attiva",

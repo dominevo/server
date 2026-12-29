@@ -3,7 +3,7 @@
  * mode, D385), occupancy and who writes there. The detail — change state,
  * delete, drain progress — is the existing locations table, opened from the card.
  */
-import type { StorageLocation } from '@dominevo/types'
+import { MODELS_LOCATION_TYPE, type StorageLocation } from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -39,7 +39,10 @@ export function ArchiveStorageCards(): ReactElement {
   const facts = useStorageLocationFacts()
   const [opened, setOpened] = useState<StorageLocation | null>(null)
 
-  if (facts.locations.length === 0) {
+  // The AI models of the nodes hold no footage (D1322).
+  const locations = facts.locations.filter((l) => l.type !== MODELS_LOCATION_TYPE)
+
+  if (locations.length === 0) {
     return (
       <EmptyState
         icon={HardDrive}
@@ -58,7 +61,7 @@ export function ArchiveStorageCards(): ReactElement {
         className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
         data-testid="archive-storage-cards"
       >
-        {facts.locations.map((location) => {
+        {locations.map((location) => {
           const mode = resolveLocationMode(location)
           return (
             <div

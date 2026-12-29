@@ -80,6 +80,16 @@ import { HOLDER_QUERY_KEY, type InstancesData, useInstancesData } from './use-in
 /** The `?<key>=` that holds an open instance in the URL. */
 const EDIT_KEY = 'instance'
 
+/** What a page knows of one instance row that the shared columns would say wrong. */
+export interface InstanceRowView {
+  /** `false`: the record is never turned off, so the On cell stays empty. */
+  readonly canSwitch?: boolean
+  /** Replaces the Configured / status badges. */
+  readonly status?: ReactNode
+  /** Under the name. */
+  readonly detail?: ReactNode
+}
+
 export interface InstancesTableProps {
   /** The function capability whose providers are listed (`log-destination`, `smtp-provider`). */
   readonly functionCap: string
@@ -138,6 +148,12 @@ export interface InstancesTableProps {
    * pills and Add stay those of the whole function.
    */
   readonly rowFilter?: (row: PanelRow) => boolean
+  /** The order a page wants its rows in (rows of one kind kept together). Same rows, no other change. */
+  readonly arrangeRows?: (rows: readonly PanelRow[]) => readonly PanelRow[]
+  /** Called per instance row; `undefined` leaves the shared cells as they are. */
+  readonly rowView?: (row: InstanceRow) => InstanceRowView | undefined
+  /** A record was saved from the dialog: a page with reads of its own refreshes them. */
+  readonly onSaved?: () => void
   /**
    * The Kind cell's label for a row whose provider declares no kind of its own (a fixed row, or a
    * record of a provider without kinds): the cell then still shows the provider's icon and this
@@ -282,6 +298,9 @@ export function InstancesTable({
   pageActions,
   typedId,
   rowFilter,
+  arrangeRows,
+  rowView,
+  onSaved,
   testLabel,
   testHint,
   defaultKindLabel,
@@ -319,8 +338,9 @@ export function InstancesTable({
   const activeFilter = pills.some((p) => p.addonId === providerFilter) ? providerFilter : null
   const visibleRows = useMemo(() => {
     const byProvider = filterRows(data.rows, activeFilter)
-    return rowFilter === undefined ? byProvider : byProvider.filter(rowFilter)
-  }, [data.rows, activeFilter, rowFilter])
+    const kept = rowFilter === undefined ? byProvider : byProvider.filter(rowFilter)
+    return arrangeRows === undefined ? kept : arrangeRows(kept)
+  }, [data.rows, activeFilter, rowFilter, arrangeRows])
   const nameOf = useCallback(
     (addonId: string): string => data.displayNames.get(addonId) ?? addonId,
     [data.displayNames],
@@ -438,6 +458,7 @@ export function InstancesTable({
                 {row.description}
               </span>
             )}
+            {row.kind === 'instance' && rowView?.(row)?.detail}
           </span>
         ),
       },
@@ -485,7 +506,7 @@ export function InstancesTable({
         ),
         render: (row) =>
           row.kind === 'instance' ? (
-            <StateCell row={row} />
+            (rowView?.(row)?.status ?? <StateCell row={row} />)
           ) : (
             <Badge variant={row.isActive ? 'success' : 'default'}>
               {row.isActive ? t('instances.active', 'Active') : t('providerInstances.off', 'Off')}
@@ -504,7 +525,7 @@ export function InstancesTable({
           <RowControlsBoundary>
             {row.kind === 'fixed' ? (
               <EnableCell row={row} functionCap={functionCap} />
-            ) : (
+            ) : rowView?.(row)?.canSwitch === false ? null : (
               <InstanceSwitchCell row={row} pinning={pinningCount(row.id)} />
             )}
           </RowControlsBoundary>
@@ -603,6 +624,7 @@ export function InstancesTable({
       functionCap,
       pinningCount,
       rowActions,
+      rowView,
       rowOpensEdit,
       fixedRowActions,
       canDelete,
@@ -767,6 +789,7 @@ export function InstancesTable({
           {...(typedId !== undefined ? { typedId } : {})}
           {...(testLabel !== undefined ? { testLabel } : {})}
           {...(testHint !== undefined ? { testHint } : {})}
+          {...(onSaved !== undefined ? { onSaved } : {})}
         />
       )}
     </>
@@ -845,8 +868,10 @@ function EditDialog({
   functionCap,
   testLabel,
   testHint,
+  onSaved,
 }: {
   readonly refValue: string
+  readonly onSaved?: () => void
   readonly data: InstancesData
   readonly functionCap: string
   readonly testLabel?: string
@@ -892,6 +917,7 @@ function EditDialog({
       instance={instance}
       onClose={onClose}
       onOpen={onOpen}
+      {...(onSaved !== undefined ? { onSaved } : {})}
       {...(typedId !== undefined ? { typedId } : {})}
       {...(testLabel !== undefined ? { testLabel } : {})}
       {...(testHint !== undefined ? { testHint } : {})}

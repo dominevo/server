@@ -11,6 +11,8 @@ import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HOLDER_QUERY_KEY } from '../instances/use-instances-data'
 import type { InstanceRow } from '../instances/instances-model'
+import { ModelsFolderCapacity, ModelsFolderPath, ModelsFolderStatus } from './ModelsFolderCells'
+import { isModelsRow } from './models-location'
 import { DrainProgressLine } from './DrainProgressLine'
 import { LocationCapacityBar } from './LocationCapacityBar'
 import { LocationDiscardControl } from './LocationDiscardControl'
@@ -25,6 +27,23 @@ import {
 import { useStorageLocationFacts } from './use-storage-location-facts'
 
 export function StorageLocationLead({ row }: { readonly row: InstanceRow }): ReactElement | null {
+  return isModelsRow(row) ? <ModelsFolderLead id={row.id} /> : <LocationLead row={row} />
+}
+
+/** The folder of a node: facts only, there is no state to change (D1322). */
+function ModelsFolderLead({ id }: { readonly id: string }): ReactElement {
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-lg border border-border bg-surface p-3">
+      <div className="min-w-0 flex-1 basis-60">
+        <ModelsFolderPath id={id} />
+        <ModelsFolderCapacity id={id} />
+      </div>
+      <ModelsFolderStatus id={id} />
+    </div>
+  )
+}
+
+function LocationLead({ row }: { readonly row: InstanceRow }): ReactElement | null {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const queryClient = useQueryClient()

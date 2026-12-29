@@ -344,7 +344,7 @@
   "protectionSection.s_protection.maxUsedGb.label": "Use at most (GB)",
   "keepFreeSection.s_keep-free.title": "Free space",
   "keepFreeSection.s_keep-free.minFreeGb.label": "Keep free (GB)",
-  "keepFreeSection.s_keep-free.minFreeGb.description": "A new AI model is not downloaded when less than this would stay free. Nothing is deleted. A model in use may go below it, down to 1 GB.",
+  "keepFreeSection.s_keep-free.minFreeGb.description": "New AI models are not downloaded if less than this would stay free; models in use can go down to 1 GB, and nothing is deleted.",
   "location-instances.s_provider.providerId.label": "Provider",
   "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.label": "Default language",
   "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.description": "The language server-provided texts (such as library titles and descriptions) are shown in when a viewer has not chosen one. Any language the library catalogue is translated into can be picked.",

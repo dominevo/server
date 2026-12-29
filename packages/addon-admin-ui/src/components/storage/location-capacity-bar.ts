@@ -167,6 +167,12 @@ export interface CapacityBarExtras {
   readonly ownedBytes?: number | null
   /** The system-managed cap in force, from `resolveSystemCap`. */
   readonly cap?: SystemCap | null
+  /**
+   * What our share is made of; absent = footage. The reserve of a `models` folder is a limit on
+   * downloads (D1322): nothing is deleted to hold it, and the free entry is all the disk has free,
+   * because that is the figure the limit is compared with.
+   */
+  readonly holds?: 'models'
 }
 
 /**
@@ -242,6 +248,7 @@ export function resolveCapacityBar(
         ? clampFraction(ownedBand / totalBytes)
         : fill.recordingsFraction
 
+  const holdsModels = extras.holds === 'models'
   const cap = extras.cap ?? null
   // The cap limits OUR share, so it marks the far edge our band may reach —
   // measured from where that band starts, just past the reserve.
@@ -263,10 +270,12 @@ export function resolveCapacityBar(
     owned:
       ownedBand === null || ownedFraction === null
         ? null
-        : i18n.t('helpers.locationCapacityBar.ownedOfRecordings', {
-            size: formatBytes(ownedBand),
-            percent: formatPercent(ownedFraction),
-          }),
+        : holdsModels
+          ? `${formatBytes(ownedBand)} (${formatPercent(ownedFraction)})`
+          : i18n.t('helpers.locationCapacityBar.ownedOfRecordings', {
+              size: formatBytes(ownedBand),
+              percent: formatPercent(ownedFraction),
+            }),
     cap:
       cap === null
         ? null
@@ -286,7 +295,7 @@ export function resolveCapacityBar(
       : i18n.t('helpers.locationCapacityBar.summaryOwned', { owned: labels.owned }),
     labels.reserve === null
       ? null
-      : reserveExceedsFree
+      : reserveExceedsFree && !holdsModels
         ? i18n.t('helpers.locationCapacityBar.summaryReserveShort', { reserve: labels.reserve })
         : labels.reserve,
     labels.cap === null
@@ -305,10 +314,13 @@ export function resolveCapacityBar(
   // entry exactly. `used` and `free` are the volume's two halves and are always
   // both — a measured zero there is a fact, not an absence.
   const legend: CapacityLegendEntry[] = []
-  if (reserveBand > 0) {
+  if (reserveBand > 0 || (holdsModels && reserveWanted > 0)) {
     legend.push({
       segment: 'reserve',
-      label: i18n.t('helpers.locationCapacityBar.legendKeptFree'),
+      // The words of the field that sets it: below the limit the space is not kept.
+      label: holdsModels
+        ? i18n.t('helpers.locationCapacityBar.legendModelsLimit')
+        : i18n.t('helpers.locationCapacityBar.legendKeptFree'),
       value: formatBytes(reserveWanted),
       alarming: reserveExceedsFree,
     })
@@ -316,7 +328,9 @@ export function resolveCapacityBar(
   if (labels.owned !== null) {
     legend.push({
       segment: 'owned',
-      label: i18n.t('helpers.locationCapacityBar.legendDominevo'),
+      label: holdsModels
+        ? i18n.t('helpers.locationCapacityBar.legendModels')
+        : i18n.t('helpers.locationCapacityBar.legendDominevo'),
       value: labels.owned,
       alarming: false,
     })
@@ -335,7 +349,9 @@ export function resolveCapacityBar(
   legend.push({
     segment: 'free',
     label: i18n.t('helpers.locationCapacityBar.legendFree'),
-    value: `${labels.free} (${labels.freePercent})`,
+    value: holdsModels
+      ? `${labels.freeTotal} (${labels.freeTotalPercent})`
+      : `${labels.free} (${labels.freePercent})`,
     // A reserve that cannot be held IS the free space's problem: on a disk with
     // nothing left, the reserve band is gone and this is where it shows.
     alarming: reserveExceedsFree,

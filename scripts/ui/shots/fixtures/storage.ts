@@ -27,7 +27,7 @@ const loc = (
   capacity: { totalBytes: total * GB, availableBytes: available * GB },
 })
 
-const DECLARATIONS = [
+export const STORAGE_DECLARATIONS = [
   { id: 'recordings', displayName: 'Recordings', cardinality: 'multi', defaultRoot: 'media' },
   {
     id: 'recordingsLow',
@@ -46,7 +46,7 @@ const DECLARATIONS = [
   { id: 'backups', displayName: 'Backups', cardinality: 'multi', defaultRoot: 'backup' },
 ]
 
-const CREATE_FORM = {
+export const STORAGE_CREATE_FORM = {
   sections: [
     {
       id: 'provider',
@@ -113,7 +113,7 @@ const CREATE_FORM = {
   ],
 }
 
-const FORM = {
+export const STORAGE_EDIT_FORM = {
   sections: [
     {
       id: 'connection',
@@ -130,7 +130,7 @@ const FORM = {
   ],
 }
 
-const LOCATIONS = [
+export const STORAGE_LOCATIONS = [
   loc('recordings:default', 'recordings', 'Recordings', '/recordings/recordings', 3720, 2480),
   loc(
     'recordingsLow:default',
@@ -156,12 +156,34 @@ const LOCATIONS = [
   },
 ]
 
+export const STORAGE_KINDS = STORAGE_DECLARATIONS.map((d) => ({
+  id: d.id,
+  label: d.displayName,
+  functionCap: 'storage',
+  widgets: [{ id: 'storage/path-browser', placement: 'connection' }],
+}))
+
+export const STORAGE_INSTANCES = STORAGE_LOCATIONS.map((l) => ({
+  id: l.id,
+  name: l.displayName,
+  kind: l.type,
+  configured: true,
+  enabled: l.mode === 'active',
+  formValues: {
+    providerId: 'fs',
+    mode: l.mode,
+    nodeId: 'hub',
+    basePath: l.config.basePath,
+  },
+  status: { state: l.mode === 'active' ? 'ok' : 'off', label: l.mode },
+}))
+
 export default defineFixtures({
   area: 'storage',
   description: 'Storage page: one default location per kind on a hub, filesystem provider.',
   handlers: {
-    'storage.listLocations': LOCATIONS,
-    'storage.listLocationDeclarations': DECLARATIONS,
+    'storage.listLocations': STORAGE_LOCATIONS,
+    'storage.listLocationDeclarations': STORAGE_DECLARATIONS,
     'storage.listDrainProgress': [],
     'capabilities.getCapability': (i: { name: string }) => ({
       name: i.name,
@@ -176,32 +198,12 @@ export default defineFixtures({
       kind: 'location',
       canTest: true,
       mintsId: true,
-      kinds: DECLARATIONS.map((d) => ({
-        id: d.id,
-        label: d.displayName,
-        functionCap: 'storage',
-        widgets: [{ id: 'storage/path-browser', placement: 'connection' }],
-      })),
+      kinds: STORAGE_KINDS,
     }),
     'integrationInstances.instanceFormSchema': (i: { id?: string | null }) =>
-      i.id === undefined || i.id === null || i.id === '' ? CREATE_FORM : FORM,
+      i.id === undefined || i.id === null || i.id === '' ? STORAGE_CREATE_FORM : STORAGE_EDIT_FORM,
     'integrationInstances.listInstances': (i: { addonId: string }) =>
-      i.addonId === 'storage-orchestrator'
-        ? LOCATIONS.map((l) => ({
-            id: l.id,
-            name: l.displayName,
-            kind: l.type,
-            configured: true,
-            enabled: l.mode === 'active',
-            formValues: {
-              providerId: 'fs',
-              mode: l.mode,
-              nodeId: 'hub',
-              basePath: l.config.basePath,
-            },
-            status: { state: l.mode === 'active' ? 'ok' : 'off', label: l.mode },
-          }))
-        : [],
+      i.addonId === 'storage-orchestrator' ? STORAGE_INSTANCES : [],
     'mut:integrationInstances.createInstance': { id: 'recordings:new' },
     'mut:integrationInstances.updateInstance': { ok: true },
     'mut:integrationInstances.setInstanceEnabled': { ok: true },
