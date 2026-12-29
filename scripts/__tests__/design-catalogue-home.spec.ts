@@ -1,13 +1,11 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STYLE_TILES } from '../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-styles.js'
-import { styleSubjectOf } from '../../packages/addon-admin-ui/src/dashboards/widgets/style/style-subject.js'
 import { DashboardContentSchema } from '../../packages/types/src/schemas/dashboard.js'
 import { dashboardEntries } from '../design/catalogue/dashboard-entries.js'
 import { catalogueHome, cataloguePages } from '../design/catalogue/dashboard-home.js'
 import { readDashboardManifest } from '../design/catalogue/dashboard-manifest.js'
 import { sampleOf } from '../design/catalogue/dashboard-samples.js'
-import { CATALOGUE_TILES } from '../design/catalogue/dashboard-tiles.js'
+import { itRealTree } from './lib/real-tree.js'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const entries = dashboardEntries(readDashboardManifest(ROOT))
@@ -32,7 +30,7 @@ describe('the dashboard the pictures are taken from (planning#1716)', () => {
     expect(shown.toSorted()).toEqual(entries.map(({ entry }) => entry.id).toSorted())
   })
 
-  it('is a dashboard the hub would keep, with every widget in its own size', () => {
+  itRealTree('is a dashboard the hub would keep, with every widget in its own size', () => {
     const home = catalogueHome(entries)
     expect(DashboardContentSchema.safeParse(home).error).toBeUndefined()
     const sizes = new Map(
@@ -46,7 +44,15 @@ describe('the dashboard the pictures are taken from (planning#1716)', () => {
     }
   })
 
-  it('shows a device of the kind the entry says', () => {
+  itRealTree('shows a device of the kind the entry says', async () => {
+    // Loaded here: the demo devices are the admin UI's, and a change there must not stop this file.
+    const { STYLE_TILES } = await import(
+      '../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-styles.js'
+    )
+    const { styleSubjectOf } = await import(
+      '../../packages/addon-admin-ui/src/dashboards/widgets/style/style-subject.js'
+    )
+    const { CATALOGUE_TILES } = await import('../design/catalogue/dashboard-tiles.js')
     for (const { entry, variant } of entries) {
       const [device] = sampleOf(variant)?.devices ?? []
       const tile =

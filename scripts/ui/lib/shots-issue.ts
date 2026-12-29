@@ -5,6 +5,8 @@
  * and which side effects the flags allow (`--push`, `--comment`: never implied).
  */
 import * as path from 'node:path'
+import { findPrivateData } from '../../check-public-docs-private-data.js'
+import { findTreePrivateData, type TreeScanOptions } from '../../check-tree-private-data.js'
 import { type DesignConfig, resolveSetting, type Resolved } from '../../design/config.js'
 
 export const BLOB_BASE = 'https://github.com/dominevo/design/blob/main/design'
@@ -175,4 +177,26 @@ export function commentBody(issue: number, label: string, files: readonly string
 
 export function commitMessage(issue: number, label: string): string {
   return `design: ${label} snapshots for issue ${issue} (#${issue})`
+}
+
+/**
+ * Private data in what a run would publish: the commit message, the comment and the file names, given to the
+ * two scans the repository has. People outside read dominevo/design. The names are scanned with their dashes
+ * as spaces too, because the scans look at whole words. The issue number is left out: it is GitHub's, and
+ * would be taken for the id of a camera.
+ */
+export function privateInShots(
+  label: string,
+  files: readonly string[],
+  tree: TreeScanOptions = {},
+): readonly string[] {
+  const names = [label, ...files]
+  const text = [
+    commitMessage(0, label),
+    commentBody(0, label, files),
+    ...names,
+    ...names.map((name) => name.replaceAll(/[-_]+/g, ' ')),
+  ].join('\n')
+  const found = [...findPrivateData(text, 'comment'), ...findTreePrivateData(text, 'comment', tree)]
+  return [...new Set(found.map(({ category, match }) => `${category}: ${match}`))]
 }

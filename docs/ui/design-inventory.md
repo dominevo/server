@@ -40,7 +40,7 @@ Each group gives one destination to the ids it names:
 
 | `to` | Means | Also needs |
 | --- | --- | --- |
-| `todo` | Nobody has decided | |
+| `todo` | Nobody has decided: fails in a strict area | |
 | `design` | It is being drawn | |
 | `merged` | It becomes part of something else in v2 | `place` |
 | `dropped` | It is left out | `reason`, and `approved`: the day the operator said yes |
@@ -70,9 +70,11 @@ listed under `strict`, an id of `scripts/design/inventory/areas.ts`:
 ```
 
 There, a page, tab or window without a destination or with two fails, and so
-does a detail that is in none of them and has no line. An area becomes strict
-when its v2 starts, after somebody compared its list with the running page by
-hand. A line for something that is gone never fails: its area is not known any
+does a detail that is in none of them and has no line. A line that is still
+`todo` fails too, because nobody has decided: `--accept` alone does not make the
+guard pass there, a person gives the new line another destination. An area
+becomes strict when its v2 starts, after somebody compared its list with the
+running page by hand and decided every line. A line for something that is gone never fails: its area is not known any
 more.
 
 ## Ids

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { exposedFile, pagesIn, schemasIn } from '../design/inventory/addons.js'
+import { exposedFile, pagesIn, registeredIn, schemasIn } from '../design/inventory/addons.js'
+import { unknownEntries } from '../design/inventory/assemble.js'
 import { menuEntries } from '../design/inventory/menu.js'
 import { ADMIN_ONLY, needs, readRoutes, SIGNED_IN } from '../design/inventory/routes.js'
 import { unreached } from '../design/inventory/unreached.js'
@@ -60,6 +61,13 @@ describe('the menu', () => {
 })
 
 describe('what addons bring', () => {
+  const readRegistry = (table: string) =>
+    registeredIn(
+      projectOf({ 'registry.ts': `export const WIDGETS = ${table}` }),
+      'registry.ts',
+      'WIDGETS',
+    )
+
   it('reads the pages of a manifest, and the file behind an exposed name', () => {
     const manifest = {
       dominevo: { addons: [{ id: 'one', pages: [{ path: '/addon/one', label: 'One' }] }] },
@@ -70,6 +78,36 @@ describe('what addons bring', () => {
     expect(pagesIn({ name: 'none' }, 'p.json')).toEqual([])
     const build = sourceOf(`federation({ exposes: { './page': './src/page.tsx' } })`)
     expect(exposedFile(build, './page')).toBe('src/page.tsx')
+  })
+
+  it('reads the widgets of a registry', () => {
+    const { registered, unread } = readRegistry(`{ 'x/one': One, two: { component: Two } }`)
+    expect(registered.map(({ id, component }) => [id, component.getText()])).toEqual([
+      ['x/one', 'One'],
+      ['two', 'Two'],
+    ])
+    expect(unread).toEqual([])
+  })
+
+  it.each([
+    ['a registry that is made by a call', `made({ one: One })`, []],
+    ['a spread in a registry', `{ ...MORE, one: One }`, ['one']],
+    ['a widget with a name made at run time', `{ [NAMES.two]: Two, one: One }`, ['one']],
+    ['a widget without a component', `{ two: { sizes: [] }, one: One }`, ['one']],
+  ])('keeps %s as found and not understood, and never drops it', (_, table, ids) => {
+    const { registered, unread } = readRegistry(table)
+    expect(registered.map(({ id }) => id)).toEqual(ids)
+    const entries = unknownEntries(unread)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ kind: 'unknown', where: { file: 'registry.ts', line: 1 } })
+  })
+
+  it('says a registry that is not where it was', () => {
+    const { registered, unread } = registeredIn(projectOf({}), 'registry.ts', 'WIDGETS')
+    expect(registered).toEqual([])
+    expect(unknownEntries(unread).map(({ id }) => id)).toEqual([
+      'unknown:WIDGETS:a-list-of-widgets-that-cannot-be-read',
+    ])
   })
 
   it('finds each kind of schema once, and not the mention of one', () => {

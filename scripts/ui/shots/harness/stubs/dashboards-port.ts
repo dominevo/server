@@ -44,19 +44,24 @@ const port = createFakePort({
   people: people.map((person) => (person.admin ? person : { ...person, reach })),
 })
 
-/** `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. `catalogue`: every widget. */
+/** `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. */
 const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
   ['styles', DEMO_STYLES],
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
-  ['catalogue', catalogueHome(dashboardEntries(catalogue.widgets))],
 ])
+
+/** Every route loads this file, and the catalogue throws while a widget has no name or sample: built only when asked for. */
+const homeToShow = (): typeof DEMO_HOME =>
+  wanted === 'catalogue'
+    ? catalogueHome(dashboardEntries(catalogue.widgets))
+    : (HOMES.get(wanted) ?? DEMO_HOME)
 
 async function seed(): Promise<void> {
   if (wanted === 'empty') return
-  const home = await port.create(HOMES.get(wanted) ?? DEMO_HOME)
+  const home = await port.create(homeToShow())
   if (home.status !== 'saved') throw new Error(home.code)
   const guest = port.as('u-guest')
   for (const [content, level] of [

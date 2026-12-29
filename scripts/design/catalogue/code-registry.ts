@@ -36,13 +36,20 @@ export interface DashboardWidgetVariants {
   readonly variants: readonly VariantGroup[]
 }
 
-const parse = (root: string, file: string): ts.SourceFile =>
-  ts.createSourceFile(
-    file,
-    readFileSync(path.join(root, file), 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-  )
+/** The text of a file of the repository. */
+export type ReadFile = (file: string) => string
+
+/** What the code answers when it is asked, and is not read as text. */
+export interface StyleRules {
+  readonly widgetIds: readonly string[]
+  /** What a widget is of whatever its device is, as `sensor-chart` is of a reading; or `null`. */
+  readonly ownKindOf: (widgetId: string) => StyleSubject | null
+  readonly stylesOf: (subject: StyleSubject) => readonly DrawnStyle[]
+  readonly sizesOf: (subject: StyleSubject, style: DrawnStyle, modes: number) => readonly string[]
+}
+
+const parse = (read: ReadFile, file: string): ts.SourceFile =>
+  ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true)
 
 /** Under `as const`, `satisfies` and parentheses. */
 function bare(node: ts.Expression): ts.Expression {
@@ -92,8 +99,8 @@ function sizesIn(node: ts.Expression | null, where: string): readonly string[] {
   })
 }
 
-function registrySizes(root: string): ReadonlyMap<string, readonly string[]> {
-  const table = constantIn(parse(root, REGISTRY_FILE), 'CORE_WIDGETS')
+function registrySizes(read: ReadFile): ReadonlyMap<string, readonly string[]> {
+  const table = constantIn(parse(read, REGISTRY_FILE), 'CORE_WIDGETS')
   if (!ts.isObjectLiteralExpression(table)) throw new Error(`${REGISTRY_FILE}: not a table`)
   return new Map(
     table.properties.map((property) => {
@@ -111,8 +118,8 @@ function registrySizes(root: string): ReadonlyMap<string, readonly string[]> {
 }
 
 /** The words of a union of words, such as `type StyleSubject = 'light' | 'lamp'`. */
-function unionIn(root: string, file: string, name: string): readonly string[] {
-  const source = parse(root, file)
+function unionIn(read: ReadFile, file: string, name: string): readonly string[] {
+  const source = parse(read, file)
   const alias = source.statements.find(
     (one): one is ts.TypeAliasDeclaration =>
       ts.isTypeAliasDeclaration(one) && one.name.text === name,
@@ -130,8 +137,8 @@ function wordsIn(node: ts.Node): readonly string[] {
   return node.getChildren().flatMap(wordsIn)
 }
 
-function placedOnlyIds(root: string): ReadonlySet<string> {
-  const offers = constantIn(parse(root, OFFERS_FILE), 'CORE_OFFERS')
+function placedOnlyIds(read: ReadFile): ReadonlySet<string> {
+  const offers = constantIn(parse(read, OFFERS_FILE), 'CORE_OFFERS')
   if (!ts.isArrayLiteralExpression(offers)) throw new Error(`${OFFERS_FILE}: not a list`)
   const placed = offers.elements.flatMap((offer) => {
     if (!ts.isObjectLiteralExpression(offer)) {
@@ -161,55 +168,67 @@ const NEVER_A_TILE: ReadonlySet<string> = new Set(['camera', 'energy', 'weather'
 const isSubject = (word: string, subjects: readonly string[]): word is StyleSubject =>
   subjects.includes(word)
 
-const sizesOfScale = (subject: StyleSubject, style: DrawnStyle, modes: number): readonly string[] =>
-  (scaleOf(subject, style, modes)?.sizes ?? []).map(({ w, h }) => `${w}x${h}`)
+const CODE_RULES: StyleRules = {
+  widgetIds: CoreWidgetIdSchema.options,
+  ownKindOf: (widgetId) =>
+    ownSubjectOf({ id: 'any', source: 'core', widgetId, devices: [], config: {} }),
+  stylesOf,
+  sizesOf: (subject, style, modes) =>
+    (scaleOf(subject, style, modes)?.sizes ?? []).map(({ w, h }) => `${w}x${h}`),
+}
 
-/** What a widget is of whatever its device is, as `sensor-chart` is of a reading; or `null`. */
-const ownKindOf = (widgetId: string): StyleSubject | null =>
-  ownSubjectOf({ id: 'any', source: 'core', widgetId, devices: [], config: {} })
-
-function styledVariants(id: string, subjects: readonly string[]): readonly VariantGroup[] {
+function styledVariants(
+  id: string,
+  subjects: readonly string[],
+  { ownKindOf, stylesOf: drawnStylesOf, sizesOf }: StyleRules,
+): readonly VariantGroup[] {
   const own = ownKindOf(id)
   if (own !== null) {
     // There is one kind of it: the name of the widget says it.
-    return stylesOf(own).map((style) => ({
+    return drawnStylesOf(own).map((style) => ({
       style,
       kind: null,
-      sizes: sizesOfScale(own, style, FEW_MODES),
+      sizes: sizesOf(own, style, FEW_MODES),
     }))
   }
   const kinds = KINDS_OF_WIDGET[id] ?? subjects.filter((one) => !NEVER_A_TILE.has(one))
   return kinds.flatMap((kind) => {
     if (!isSubject(kind, subjects)) throw new Error(`${STYLES_FILE}: no kind "${kind}"`)
-    const drawn = stylesOf(kind).map((style) => ({
+    const drawn = drawnStylesOf(kind).map((style) => ({
       style,
       kind,
-      sizes: sizesOfScale(kind, style, FEW_MODES),
+      sizes: sizesOf(kind, style, FEW_MODES),
     }))
     if (kind !== 'alarm') return drawn
     const many = {
       style: 'control',
       kind: MANY_MODES_KIND,
-      sizes: sizesOfScale(kind, 'control', MANY_MODES),
+      sizes: sizesOf(kind, 'control', MANY_MODES),
     }
     return [...drawn, many]
   })
 }
 
 /** Every widget, style and size the code draws, in the order of the code. */
-export function readDashboardCode(root: string): readonly DashboardWidgetVariants[] {
-  const sizes = registrySizes(root)
-  const subjects = unionIn(root, STYLES_FILE, 'StyleSubject')
-  const styled = new Set(wordsIn(constantIn(parse(root, STYLES_FILE), 'STYLED_WIDGETS')))
-  const placed = placedOnlyIds(root)
-  const missing = CoreWidgetIdSchema.options.filter((id) => !sizes.has(id))
+export function dashboardCodeOf(
+  read: ReadFile,
+  rules: StyleRules,
+): readonly DashboardWidgetVariants[] {
+  const sizes = registrySizes(read)
+  const subjects = unionIn(read, STYLES_FILE, 'StyleSubject')
+  const styled = new Set(wordsIn(constantIn(parse(read, STYLES_FILE), 'STYLED_WIDGETS')))
+  const placed = placedOnlyIds(read)
+  const missing = rules.widgetIds.filter((id) => !sizes.has(id))
   if (missing.length > 0) throw new Error(`${REGISTRY_FILE}: does not have ${missing.join(', ')}`)
-  return CoreWidgetIdSchema.options.map((id) => {
+  return rules.widgetIds.map((id) => {
     const plain: VariantGroup = { style: null, kind: null, sizes: sizes.get(id) ?? [] }
     return {
       id,
       placedOnly: placed.has(id),
-      variants: styled.has(id) ? [...styledVariants(id, subjects), plain] : [plain],
+      variants: styled.has(id) ? [...styledVariants(id, subjects, rules), plain] : [plain],
     }
   })
 }
+
+export const readDashboardCode = (root: string): readonly DashboardWidgetVariants[] =>
+  dashboardCodeOf((file) => readFileSync(path.join(root, file), 'utf8'), CODE_RULES)

@@ -11,6 +11,7 @@
  * sees that no native entry is there twice.
  *
  * To fix: `npm run design:catalogue -- --update-manifest`, then the name and the sample it still asks for.
+ * A table of the code that is not written out cannot be read: the guard fails, and says which.
  */
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -79,18 +80,40 @@ export function nativeProblems(
   ]
 }
 
+const UPDATE = 'npm run design:catalogue -- --update-manifest'
+const FIX = `Run \`${UPDATE}\`, then add the names and samples it asks for (docs/ui/design-workflow.md).`
+const FIX_UNREADABLE =
+  'The code is read as text: write that table out in its file, as it was, or teach ' +
+  `scripts/design/catalogue/code-registry.ts its new form. Then run \`${UPDATE}\` (docs/ui/design-workflow.md).`
+
+export interface CatalogueVerdict {
+  readonly problems: readonly string[]
+  readonly fix: string
+}
+
+export function catalogueVerdict(
+  readCode: () => readonly DashboardWidgetVariants[],
+  manifest: readonly DashboardWidgetVariants[],
+  drawn: readonly string[] | null,
+): CatalogueVerdict {
+  let code: readonly DashboardWidgetVariants[]
+  try {
+    code = readCode()
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    return { problems: [why, ...nativeProblems(drawn)], fix: FIX_UNREADABLE }
+  }
+  return { problems: [...dashboardProblems(code, manifest), ...nativeProblems(drawn)], fix: FIX }
+}
+
 function main(): void {
   const { values } = parseArgs({ options: { native: { type: 'string' } } })
   const drawn = values.native === undefined ? null : picturesIn(values.native)
   const manifest = readDashboardManifest(ROOT)
-  const problems = [
-    ...dashboardProblems(readDashboardCode(ROOT), manifest),
-    ...nativeProblems(drawn),
-  ]
+  const { problems, fix } = catalogueVerdict(() => readDashboardCode(ROOT), manifest, drawn)
   if (problems.length > 0) {
     console.error(
-      `check-design-catalogue: the design catalogue is not what the code draws:\n${problems.map((line) => `  ${line}`).join('\n')}\n` +
-        'Run `npm run design:catalogue -- --update-manifest`, then add the names and samples it asks for (docs/ui/design-workflow.md).',
+      `check-design-catalogue: the design catalogue is not what the code draws:\n${problems.map((line) => `  ${line}`).join('\n')}\n${fix}`,
     )
     process.exitCode = 1
     return

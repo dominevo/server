@@ -2,6 +2,7 @@
 import ts from 'typescript'
 import type { SourceProject } from './project.js'
 import { nameText, propertyOf, textOf } from './scope.js'
+import { placeOf, type UnknownFact } from './surfaces.js'
 import type { Words } from './words.js'
 
 export interface AddonPage {
@@ -88,23 +89,43 @@ export interface Registered {
   readonly component: ts.Expression
 }
 
-/** `{ 'zone-editor': ZoneEditor }`, or with the component in a property of each. */
-export function registeredIn(
-  project: SourceProject,
-  file: string,
-  name: string,
-): readonly Registered[] {
-  const node = project.lookup(file, name)?.node
-  const table = node && ts.isExpression(node) ? node : null
-  if (table === null || !ts.isObjectLiteralExpression(table)) return []
-  return table.properties.flatMap((property): readonly Registered[] => {
-    if (!ts.isPropertyAssignment(property)) return []
-    const id = nameText(property.name)
-    const value = property.initializer
-    const component = ts.isObjectLiteralExpression(value) ? propertyOf(value, 'component') : value
-    return id === null || component === null ? [] : [{ id, component }]
-  })
+export interface Registry {
+  readonly registered: readonly Registered[]
+  /** What is not written out there: said, or its widgets would be missing and nobody would know. */
+  readonly unread: readonly UnknownFact[]
 }
+
+/** `{ 'zone-editor': ZoneEditor }`, or with the component in a property of each. */
+export function registeredIn(project: SourceProject, file: string, name: string): Registry {
+  const node = project.lookup(file, name)?.node ?? null
+  if (node === null || !ts.isObjectLiteralExpression(node)) {
+    const where = node === null ? { file, line: 1 } : placeOf(node)
+    const what = 'a list of widgets that cannot be read'
+    return { registered: [], unread: [{ owner: name, what, where, surface: null }] }
+  }
+  const read = node.properties.map((property) => ({ property, one: registeredBy(property) }))
+  return {
+    registered: read.flatMap(({ one }) => one ?? []),
+    unread: read.flatMap(({ property, one }) =>
+      one === null ? [unreadWidget(property, name)] : [],
+    ),
+  }
+}
+
+function registeredBy(property: ts.ObjectLiteralElementLike): Registered | null {
+  if (!ts.isPropertyAssignment(property)) return null
+  const id = nameText(property.name)
+  const value = property.initializer
+  const component = ts.isObjectLiteralExpression(value) ? propertyOf(value, 'component') : value
+  return id === null || component === null ? null : { id, component }
+}
+
+const unreadWidget = (property: ts.ObjectLiteralElementLike, owner: string): UnknownFact => ({
+  owner,
+  what: `a widget that cannot be read: ${property.getText().replaceAll(/\s+/g, ' ').slice(0, 40)}`,
+  where: placeOf(property),
+  surface: null,
+})
 
 export type SchemaKind = 'addon' | 'node' | 'device' | 'connection' | 'search'
 

@@ -8,7 +8,15 @@ import {
 } from '../../../packages/addon-admin-ui/src/lib/nav-data.js'
 import { METHOD_ACCESS_MAP } from '../../../packages/types/src/generated/method-access-map.js'
 import { METHOD_DESCRIPTIONS } from '../../../packages/types/src/generated/method-descriptions.js'
-import { exposedFile, pagesIn, registeredIn, schemasIn, SCHEMA_WORDS, widgetsIn } from './addons.js'
+import {
+  exposedFile,
+  pagesIn,
+  type Registered,
+  registeredIn,
+  schemasIn,
+  SCHEMA_WORDS,
+  widgetsIn,
+} from './addons.js'
 import { hookAliases } from './api.js'
 import { ADDON_FORMS_AREA, FRAME_AREA } from './areas.js'
 import { assemble, FRAME_KEY, unknownEntries } from './assemble.js'
@@ -221,13 +229,22 @@ class Builder {
     }
   }
 
+  private registry(file: string, name: string): readonly Registered[] {
+    const { registered, unread } = registeredIn(this.project, file, name)
+    for (const fact of unread) {
+      const { where, what } = fact
+      this.walker.unknowns.set(`${where.file}:${where.line}:${what}`, fact)
+    }
+    return registered
+  }
+
   private registered(
     file: string,
     name: string,
     prefix: string,
     shownWhen: readonly string[],
   ): void {
-    for (const { id, component } of registeredIn(this.project, file, name)) {
+    for (const { id, component } of this.registry(file, name)) {
       const key = prefix === '' ? id : `${prefix}/${id}`
       const label = humanize(id.replace(/^.*\//, ''))
       this.widget({ key, name: label, node: component, shownWhen, addon: null }, component)
@@ -236,7 +253,7 @@ class Builder {
 
   private addonWidgets(folder: string, file: string): void {
     const addon = folder.replace('packages/addon-', '')
-    const components = registeredIn(this.project, file, 'default')
+    const components = this.registry(file, 'default')
     const said = filesUnder(this.root, `${folder}/src`)
       .flatMap((one) => this.project.file(one) ?? [])
       .flatMap((source) => widgetsIn(this.project, this.words, source))

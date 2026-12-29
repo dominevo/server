@@ -28,6 +28,7 @@ const LOOSE = entry('form:provider-x:connection', { kind: 'form' })
 const DEVICES = entry('page:/devices', { area: 'devices' })
 
 const todo = (...entries: string[]): Group => ({ to: 'todo', entries })
+const design = (...entries: string[]): Group => ({ to: 'design', entries })
 const check = (
   groups: readonly unknown[],
   found: readonly InventoryEntry[],
@@ -39,7 +40,19 @@ describe('the design inventory guard', () => {
     const found = [HOME, SAVE, WINDOW, RENAME]
     const quiet = { failures: [], notes: [] }
     expect(check([todo(HOME.id, WINDOW.id)], found)).toEqual(quiet)
-    expect(check([todo(HOME.id, WINDOW.id)], found, ['home'])).toEqual(quiet)
+    expect(check([design(HOME.id, WINDOW.id)], found, ['home'])).toEqual(quiet)
+  })
+
+  it('fails on a todo line in a strict area: nobody has decided', () => {
+    const groups = [todo(HOME.id, SAVE.id, LOOSE.id, DEVICES.id), design(WINDOW.id)]
+    const found = [HOME, SAVE, WINDOW, LOOSE, DEVICES]
+    expect(check(groups, found).failures).toEqual([])
+    expect(check(groups, found, ['home'])).toEqual({
+      failures: [HOME, SAVE, LOOSE].map(
+        ({ id }) => `still "todo", nobody has decided: ${id} ("${id}")`,
+      ),
+      notes: [],
+    })
   })
 
   it('fails on a new window in a strict area, and only reports it elsewhere', () => {
@@ -52,30 +65,30 @@ describe('the design inventory guard', () => {
   })
 
   it('never asks a line of a detail that is in a page, tab or window', () => {
-    expect(check([todo(HOME.id)], [HOME, SAVE], ['home']).failures).toEqual([])
+    expect(check([design(HOME.id)], [HOME, SAVE], ['home']).failures).toEqual([])
   })
 
   it('counts the details that are in none, and names them in a strict area', () => {
     expect(check([todo(HOME.id)], [HOME, LOOSE]).notes).toEqual([
       '1 details are in no page, tab or window, and have no line of their own',
     ])
-    const { failures, notes } = check([todo(HOME.id)], [HOME, LOOSE], ['home'])
+    const { failures, notes } = check([design(HOME.id)], [HOME, LOOSE], ['home'])
     expect(failures).toEqual([
       `in no page, tab or window, and without a destination: ${LOOSE.id} ("${LOOSE.id}")`,
     ])
     expect(notes).toEqual([])
-    expect(check([todo(HOME.id, LOOSE.id)], [HOME, LOOSE], ['home']).failures).toEqual([])
+    expect(check([design(HOME.id, LOOSE.id)], [HOME, LOOSE], ['home']).failures).toEqual([])
   })
 
   it('fails on two lines for one thing in a strict area, and only reports them elsewhere', () => {
-    const groups = [todo(HOME.id), { to: 'done', entries: [HOME.id] }]
+    const groups = [design(HOME.id), { to: 'done', entries: [HOME.id] }]
     const said = [`on two lines: ${HOME.id}`]
     expect(check(groups, [HOME])).toEqual({ failures: [], notes: said })
     expect(check(groups, [HOME], ['home'])).toEqual({ failures: said, notes: [] })
   })
 
   it('reports a line for something that is gone', () => {
-    expect(check([todo(HOME.id, 'page:/old')], [HOME], ['home'])).toEqual({
+    expect(check([design(HOME.id), todo('page:/old')], [HOME], ['home'])).toEqual({
       failures: [],
       notes: ['a line for something that is gone: page:/old'],
     })
@@ -83,7 +96,7 @@ describe('the design inventory guard', () => {
 
   it('fails when it cannot know which areas are strict', () => {
     expect(inventoryFindings([HOME], parseChecklist({ groups: [] })).failures).toHaveLength(1)
-    expect(check([todo(HOME.id)], [HOME], ['hoem']).failures).toEqual([
+    expect(check([design(HOME.id)], [HOME], ['hoem']).failures).toEqual([
       '"strict" names an area there is not: hoem',
     ])
   })

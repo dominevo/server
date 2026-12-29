@@ -34,7 +34,7 @@ const GroupSchema = z.discriminatedUnion('to', [
 export type Group = z.infer<typeof GroupSchema>
 export type Destination = Group['to']
 export interface Checklist {
-  /** The areas whose v2 has started: there, something without a destination fails the guard. */
+  /** The areas whose v2 has started: there, something without a destination, or still `todo`, fails the guard. */
   readonly strict: readonly string[]
   readonly groups: readonly Group[]
 }
@@ -128,6 +128,17 @@ export function looseDetails(
   return all.filter((entry) => !isUnit(entry) && entry.parent === null && !named.has(entry.id))
 }
 
+/** What has a line, and the line says that nobody has decided. */
+export function undecided(
+  checklist: Checklist,
+  all: readonly InventoryEntry[],
+): readonly InventoryEntry[] {
+  const open = new Set(
+    checklist.groups.flatMap(({ to, entries }) => (to === 'todo' ? entries : [])),
+  )
+  return all.filter(({ id }) => open.has(id))
+}
+
 /** Lines that name nothing there is. */
 export function staleLines(
   checklist: Checklist,
@@ -147,7 +158,8 @@ type OpenGroup = Extract<Group, { to: 'todo' }>
 
 /**
  * The checklist with each new page, tab and window as `todo`, in the open group of its area, and without the
- * open lines of what is gone. A line somebody decided is never touched.
+ * open lines of what is gone. A line somebody decided is never touched. In a strict area `todo` is not enough:
+ * the guard fails until a person gives the new line a destination.
  */
 export function withNew(checklist: Checklist, all: readonly InventoryEntry[]): Checklist {
   const gone = new Set(staleLines(checklist, all))

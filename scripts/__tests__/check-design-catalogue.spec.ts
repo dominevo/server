@@ -1,16 +1,18 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { dashboardProblems, nativeProblems } from '../check-design-catalogue.js'
+import { catalogueVerdict, dashboardProblems, nativeProblems } from '../check-design-catalogue.js'
 import {
   type DashboardWidgetVariants,
   readDashboardCode,
 } from '../design/catalogue/code-registry.js'
 import { readDashboardManifest } from '../design/catalogue/dashboard-manifest.js'
 import { NATIVE_ENTRIES } from '../design/catalogue/native-entries.js'
+import { itRealTree } from './lib/real-tree.js'
 
 const ROOT = resolve(import.meta.dirname, '../..')
-const code = readDashboardCode(ROOT)
 const manifest = readDashboardManifest(ROOT)
+/** A code that is what the catalogue says. The real one changes without `scripts/`: only `itRealTree` reads it. */
+const code = manifest
 const drawn = NATIVE_ENTRIES.flatMap(({ pictures }) => pictures.map(({ name }) => name))
 
 const without = (
@@ -31,9 +33,24 @@ const without = (
   )
 
 describe('check-design-catalogue (planning#1716)', () => {
-  it('passes on this repository', () => {
-    expect(dashboardProblems(code, manifest)).toEqual([])
-    expect(nativeProblems(drawn)).toEqual([])
+  itRealTree('passes on this repository', () => {
+    expect(dashboardProblems(readDashboardCode(ROOT), manifest)).toEqual([])
+  })
+
+  it('has nothing to say of a code that is what the catalogue says', () => {
+    expect(catalogueVerdict(() => code, manifest, drawn).problems).toEqual([])
+  })
+
+  it('says how to fix a code it cannot read, instead of only stopping', () => {
+    const unreadable = (): never => {
+      throw new Error('registry.ts: "clock" is not written out')
+    }
+    const { problems, fix } = catalogueVerdict(unreadable, manifest, null)
+    expect(problems).toEqual(['registry.ts: "clock" is not written out'])
+    expect(fix).toContain('scripts/design/catalogue/code-registry.ts')
+    expect(catalogueVerdict(() => without(code, 'clock', '6x1'), manifest, null).fix).toMatch(
+      /^Run `npm run design:catalogue -- --update-manifest`/,
+    )
   })
 
   it('names a size, a style and a widget the catalogue does not have', () => {

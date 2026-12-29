@@ -9,7 +9,8 @@
  * pushes (and implies --commit), --comment posts. A label directory that holds
  * files this tool did not produce is refused unless --replace.
  * designDir comes from its flag, else `~/.dominevo/design.json` (`npm run design:setup`).
- * The pictures are of made-up data only: dominevo/design is read from outside.
+ * The pictures are of made-up data only: dominevo/design is read from outside. For the same reason --commit,
+ * --push and --comment stop before anything is written when a name holds private data.
  */
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
@@ -22,6 +23,7 @@ import {
   commitMessage,
   parseIssueArgs,
   parseShots,
+  privateInShots,
   resolveDesignDir,
   scratchDir,
   shotsArgv,
@@ -71,14 +73,20 @@ function main(): void {
   const scratch = scratchDir(ROOT, args.issue, args.label)
   must('npx', ['tsx', 'scripts/ui/shots/cli.ts', ...shotsArgv(args, loaded.value, scratch)], ROOT)
 
+  const files = parseShots(fs.readdirSync(scratch)).map((s) => s.file)
+  const actions = actionsFor(args)
+  const leaks = actions.commit || actions.comment ? privateInShots(args.label, files) : []
+  if (leaks.length > 0)
+    fail(
+      `private data in the label or the file names, nothing written (${leaks.join(', ')}): change --label or --route`,
+    )
+
   if (args.replace) fs.rmSync(dest, { recursive: true, force: true })
   fs.mkdirSync(dest, { recursive: true })
   for (const stale of fs.readdirSync(dest)) fs.rmSync(path.join(dest, stale))
-  const files = parseShots(fs.readdirSync(scratch)).map((s) => s.file)
   for (const f of files) fs.copyFileSync(path.join(scratch, f), path.join(dest, f))
   process.stdout.write(`wrote ${files.length} file(s) to ${dest}\n`)
 
-  const actions = actionsFor(args)
   const rel = path.relative(designDir, dest)
   const message = commitMessage(args.issue, args.label)
   if (actions.commit) {

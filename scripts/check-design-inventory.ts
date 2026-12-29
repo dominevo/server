@@ -5,8 +5,8 @@
  *
  * It REPORTS, and exits 0: a page, tab or window without a line, a line that names nothing any more, a line
  * twice, a group that cannot be read. It FAILS only for an area the file lists as `strict` (its v2 has
- * started): a page, tab or window there without a destination or with two, or a detail that is in none of
- * them and has no line.
+ * started): a page, tab or window there without a destination or with two, a detail that is in none of them
+ * and has no line, or anything whose line is still `todo`: nobody has decided.
  * It also fails when the strict areas cannot be known: the file is no checklist, or names an area there is not.
  *
  * Usage: npx tsx scripts/check-design-inventory.ts
@@ -21,6 +21,7 @@ import {
   newUnits,
   type ParsedChecklist,
   staleLines,
+  undecided,
 } from './design/inventory/checklist.js'
 import { DESTINATIONS_FILE, readDestinations } from './design/inventory/files.js'
 import { type InventoryEntry, isUnit } from './design/inventory/model.js'
@@ -57,6 +58,9 @@ export function inventoryFindings(
       ...loose
         .filter(isStrict)
         .map((entry) => `in no page, tab or window, and without a destination: ${named(entry)}`),
+      ...undecided(checklist, found)
+        .filter(isStrict)
+        .map((entry) => `still "todo", nobody has decided: ${named(entry)}`),
       ...twice.filter((id) => strictIds.has(id)).map(twiceText),
     ],
     notes: [
@@ -92,7 +96,7 @@ function main(): void {
   say(`${failures.length} problem(s)`, failures, (line) => console.error(line))
   if (failures.length === 0) return
   console.error(
-    `How to fix: "npm run design:inventory -- --accept" gives what is new a line as todo in ${DESTINATIONS_FILE}; the rest is corrected there by hand. See docs/ui/design-inventory.md.`,
+    `How to fix: "npm run design:inventory -- --accept" gives a new page, tab or window a line as todo in ${DESTINATIONS_FILE}. In a strict area todo fails too: give each line there a destination by hand (design, merged, dropped, pr or done). See docs/ui/design-inventory.md.`,
   )
   process.exitCode = 1
 }

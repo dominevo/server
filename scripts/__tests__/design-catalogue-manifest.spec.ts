@@ -1,6 +1,11 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readDashboardCode } from '../design/catalogue/code-registry.js'
+import {
+  dashboardCodeOf,
+  MANY_MODES_KIND,
+  readDashboardCode,
+  REGISTRY_FILE,
+} from '../design/catalogue/code-registry.js'
 import { dashboardEntries, staleNames } from '../design/catalogue/dashboard-entries.js'
 import {
   differenceOf,
@@ -11,71 +16,87 @@ import {
 import { duplicatesIn } from '../design/catalogue/model.js'
 import { NATIVE_ENTRIES, nativeDifference } from '../design/catalogue/native-entries.js'
 import { entriesOfSpec } from '../design/catalogue/native-specs.js'
+import { DASHBOARD_FILES, readFrom, STYLE_RULES } from './design-catalogue-fixtures.js'
+import { itRealTree } from './lib/real-tree.js'
 
 const ROOT = resolve(import.meta.dirname, '../..')
-const code = readDashboardCode(ROOT)
+/** Committed with the names and samples it is checked against; the code itself is only for `itRealTree`. */
+const manifest = readDashboardManifest(ROOT)
 
 describe('the dashboard manifest (planning#1716)', () => {
   it('reads widgets, styles, kinds and sizes off the code', () => {
-    const tile = code.find(({ id }) => id === 'device-tile')
-    expect(tile?.variants).toContainEqual({
-      style: 'control',
-      kind: 'climate',
-      sizes: ['2x1', '4x1', '2x2', '2x3', '4x2', '4x3'],
-    })
-    expect(code.find(({ id }) => id === 'clock')?.variants).toEqual([
-      { style: null, kind: null, sizes: ['2x1', '4x1', '6x1'] },
+    const code = dashboardCodeOf(readFrom(), STYLE_RULES)
+    expect(code).toEqual([
+      {
+        id: 'clock',
+        placedOnly: false,
+        variants: [{ style: null, kind: null, sizes: ['2x1', '4x1'] }],
+      },
+      {
+        id: 'device-tile',
+        placedOnly: false,
+        variants: [
+          { style: 'control', kind: 'climate', sizes: ['2x1', '2x2'] },
+          { style: 'control', kind: 'alarm', sizes: ['2x1', '2x2'] },
+          { style: 'control', kind: MANY_MODES_KIND, sizes: ['4x3'] },
+          { style: 'control', kind: 'scene', sizes: ['2x1', '2x2'] },
+          { style: null, kind: null, sizes: ['1x1'] },
+        ],
+      },
+      // Of one thing: its own styles, and no kind. A device has none of those: no "energy" above.
+      {
+        id: 'energy',
+        placedOnly: false,
+        variants: [
+          { style: 'simple', kind: null, sizes: ['2x1', '2x2'] },
+          { style: 'chart', kind: null, sizes: ['2x1', '2x2'] },
+          { style: null, kind: null, sizes: ['4x2'] },
+        ],
+      },
+      {
+        id: 'scene-button',
+        placedOnly: true,
+        variants: [{ style: null, kind: null, sizes: ['2x1'] }],
+      },
     ])
-    expect(code.find(({ id }) => id === 'scene-button')?.placedOnly).toBe(true)
+    expect(parseDashboardManifest(manifestText(code))).toEqual(code)
   })
 
-  it('gives a widget that is of one thing its own styles, and a device none of those', () => {
-    const energy = code.find(({ id }) => id === 'energy')?.variants ?? []
-    expect(energy.map(({ style, kind }) => [style, kind])).toEqual([
-      ['simple', null],
-      ['chart', null],
-      [null, null],
-    ])
-    const kinds = new Set(
-      code.find(({ id }) => id === 'device-tile')?.variants.map(({ kind }) => kind),
+  it('stops at a table it cannot read, and says which', () => {
+    const spread = DASHBOARD_FILES[REGISTRY_FILE]?.replace('clock:', '...MORE, clock:') ?? ''
+    expect(() => dashboardCodeOf(readFrom({ [REGISTRY_FILE]: spread }), STYLE_RULES)).toThrow(
+      `${REGISTRY_FILE}: cannot read "...MORE"`,
     )
-    expect(['reading', 'battery', 'playing', 'other'].filter((kind) => !kinds.has(kind))).toEqual(
-      [],
-    )
-    expect(
-      ['camera', 'energy', 'weather', 'room', 'lamps'].filter((one) => kinds.has(one)),
-    ).toEqual([])
   })
 
-  it('is what the code has, and survives being written and read', () => {
-    expect(differenceOf(code, readDashboardManifest(ROOT))).toEqual({
+  itRealTree('is what the code has', () => {
+    expect(differenceOf(readDashboardCode(ROOT), manifest)).toEqual({
       missing: [],
       gone: [],
       twice: [],
     })
-    expect(parseDashboardManifest(manifestText(code))).toEqual(code)
   })
 
-  it('names every word of the code, and nothing else', () => {
-    expect(staleNames(code)).toEqual([])
-    const entries = dashboardEntries(code).map(({ entry }) => entry)
+  it('names every word of the manifest, and nothing else', () => {
+    expect(staleNames(manifest)).toEqual([])
+    const entries = dashboardEntries(manifest).map(({ entry }) => entry)
     expect(entries.every(({ name, widgetName }) => name !== '' && widgetName !== '')).toBe(true)
   })
 
   it('never gives two entries of a widget the same words', () => {
-    const words = dashboardEntries(code).map(({ entry }) =>
+    const words = dashboardEntries(manifest).map(({ entry }) =>
       [entry.widget, entry.group, entry.name].join(' / '),
     )
     expect(duplicatesIn(words)).toEqual([])
   })
 
   it('stops at a widget without a name', () => {
-    const unnamed = [{ id: 'aquarium', placedOnly: false, variants: code[1]?.variants ?? [] }]
+    const unnamed = [{ id: 'aquarium', placedOnly: false, variants: manifest[1]?.variants ?? [] }]
     expect(() => dashboardEntries(unnamed)).toThrow('"aquarium" has no name')
   })
 
   it('tells what can be chosen from old pages and limit cases', () => {
-    const uses = new Map(dashboardEntries(code).map(({ entry }) => [entry.id, entry.use]))
+    const uses = new Map(dashboardEntries(manifest).map(({ entry }) => [entry.id, entry.use]))
     expect(uses.get('dashboard_device-tile_control_light_2x3')).toBe('choose')
     expect(uses.get('dashboard_device-tile_plain_2x1')).toBe('placed')
     expect(uses.get('dashboard_energy_chart_4x2')).toBe('choose')
