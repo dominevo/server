@@ -1,3 +1,4 @@
+import { MEDIA_CHANNEL_OPEN_MAX_MS } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type Acquired,
@@ -202,6 +203,28 @@ describe('the link to the hub', () => {
     await vi.advanceTimersByTimeAsync(STEADY_MS)
     hub.last().drop(1006)
     expect(link.pauseMs).toBe(0)
+  })
+
+  it.each([
+    ['websocket', 3_000],
+    ['datachannel', MEDIA_CHANNEL_OPEN_MAX_MS + 3_000],
+  ] as const)('gives a %s %i ms from the dial to the welcome', async (kind, limitMs) => {
+    const hub = fakeHub(() => undefined)
+    const dial: FakeHub['dial'] = (events) => ({ ...hub.dial(events), kind })
+    const { link } = linkTo({ ...hub, dial })
+    const ended = vi.fn<(result: Acquired) => void>()
+    void link.acquire().then(ended)
+    await vi.advanceTimersByTimeAsync(limitMs - 1)
+    // One set-up at a time: the hub allows a person few of them.
+    void link.acquire()
+    expect(hub.sockets).toHaveLength(1)
+    expect(ended).not.toHaveBeenCalled()
+    expect(hub.last().closedWith).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(ended).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ok: false, failure: 'no-connection', detail: 'late' }),
+    )
+    expect(hub.last().closedWith).not.toBeNull()
   })
 
   it('makes no attempt for a view that is gone', async () => {

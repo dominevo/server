@@ -2,8 +2,8 @@
  * The one connection of a page to its hub: when it is made, replaced and let go. It outlives the
  * views, so the next camera finds it open. A view asks for it, and is told why it cannot have it.
  */
-import type { MediaFeature } from '@dominevo/types/media-protocol'
-import type { DialCarrier } from './carrier'
+import { MEDIA_CHANNEL_OPEN_MAX_MS, type MediaFeature } from '@dominevo/types/media-protocol'
+import type { CarrierKind, DialCarrier } from './carrier'
 import { type ConnectionEnd, MediaConnection } from './media-connection'
 import { RetryPace, STEADY_MS } from './retry-pace'
 
@@ -75,7 +75,16 @@ export interface AcquireOptions {
 }
 
 export const TICKET_MAX_MS = 1_500
-export const CONNECT_MAX_MS = 3_000
+/** From the dial to the `welcome`. */
+const CONNECT_MAX_MS = 3_000
+/**
+ * A data channel is negotiated first. The hub gives that so long and lets a person have few at once,
+ * so another one sooner would only be refused.
+ */
+const CONNECT_MAX_MS_BY: Readonly<Record<CarrierKind, number>> = {
+  websocket: CONNECT_MAX_MS,
+  datachannel: MEDIA_CHANNEL_OPEN_MAX_MS + CONNECT_MAX_MS,
+}
 /** Long enough to look at another app and come back, short enough to cost no battery. */
 export const HIDDEN_CLOSE_MS = 20_000
 /** A page that comes back asks whether the hub is still there, and waits this long. */
@@ -367,7 +376,7 @@ export class HubLink {
       const timer = setTimeout(() => {
         resolve(failed('no-connection', 'late'))
         connection.close()
-      }, CONNECT_MAX_MS)
+      }, CONNECT_MAX_MS_BY[connection.carrierKind])
       attempt.connection = connection
     })
   }
