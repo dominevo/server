@@ -467,13 +467,6 @@ function pick<K extends NcSystemEventListFilterKey>(
   return supplied !== undefined && supplied.length === 0 ? undefined : supplied
 }
 
-/**
- * Re-seat the kinds while DROPPING the filters that no longer narrow anything.
- *
- * Deselecting `alarm-triggered` must not leave a camera list on the rule: the
- * editor stops showing it, so an operator cannot see it, and a rule nobody can
- * see the whole of is how a rule silently stops firing.
- */
 /** The filters of a condition this editor shows or carries, and has no control to change. */
 type NcCarriedFilters = Pick<
   NcSystemEventCondition,
@@ -498,6 +491,13 @@ function carriedFilters(
   }
 }
 
+/**
+ * Re-seat the kinds while DROPPING the filters that no longer narrow anything.
+ *
+ * Deselecting `alarm-triggered` must not leave a camera list on the rule: the
+ * editor stops showing it, so an operator cannot see it, and a rule nobody can
+ * see the whole of is how a rule silently stops firing.
+ */
 function withKinds(
   value: NcSystemEventCondition | undefined,
   kinds: readonly NcSystemEventKind[],

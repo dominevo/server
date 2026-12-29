@@ -109,7 +109,7 @@ type NcStoredRuleParse =
 
 function parseStoredRule(
   id: string,
-  raw: RuleBody,
+  raw: Readonly<Record<string, unknown>>,
   onProjection?: NcProjectionSink,
   onGroupingRepair?: NcGroupingRepairSink,
   onClassWidening?: NcClassWideningSink,
@@ -750,14 +750,10 @@ export class NcRuleStore {
     // What the row means WITHOUT those keys: a retired key left behind (the other one)
     // still carries its window, a cleared one no longer does. Reading the leftovers off
     // the typed mirror kept the cleared key's window, or dropped the other key's.
-    const { candidate } = projectRawStoredRule(remaining)
-    const parsed = NcRuleSchema.safeParse(
-      typeof candidate === 'object' && candidate !== null
-        ? { ...candidate, id: ruleId }
-        : candidate,
-    )
-    if (!parsed.success) return existing
-    const next = normalizeStoredRule(parsed.data)
+    // The row is read as the load reads it: every projection, or the write would put back an old form.
+    const parsed = parseStoredRule(ruleId, remaining)
+    if (!parsed.ok) return existing
+    const next = normalizeStoredRule(parsed.rule)
     // A records body cannot hold a retired key (the kind's schema strips it on write), so
     // the window the remaining key carries is stored as the explicit `groupingSec`.
     const { id: _omit, ...data } = next

@@ -59,4 +59,25 @@ describe('NcRuleStore.update clear of a retired key (records)', () => {
     expect(stored).not.toHaveProperty('waitForEnhancement')
     expect(stored).not.toHaveProperty('groupingSec')
   })
+
+  it('the row is written with the command names and outcomes of today', async () => {
+    const { store, row } = await worldWith({
+      waitForEnhancement: true,
+      delivery: 'system-event',
+      conditions: {
+        systemEvent: {
+          kinds: ['device-command'],
+          commandActions: ['timedRun.runForSeconds', 'switch.off'],
+          commandOutcomes: ['confirmed'],
+        },
+      },
+    })
+    const read = store.get('r1')?.conditions
+    const result = await store.update('r1', {}, ['waitForEnhancement'])
+    expect(read?.systemEvent?.commandActions).not.toContain('timedRun.runForSeconds')
+    expect(result.conditions).toEqual(read)
+    const stored = await row()
+    expect(stored).not.toHaveProperty('waitForEnhancement')
+    expect(stored?.['conditions']).toEqual(read)
+  })
 })
