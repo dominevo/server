@@ -136,3 +136,21 @@ describe('bundledAddonSourceDirs', () => {
     expect(bundledAddonSourceDirs(path.join(tmp, 'node_modules'))).toEqual([])
   })
 })
+
+describe('stageNativeIntoAddon and nested links', () => {
+  it('stages the `.bin` link of a nested dependency as a real file, never a link', () => {
+    const modules = path.join(tmp, 'modules')
+    const addon = path.join(tmp, 'addon')
+    plant(modules, 'sharp/build/Release/sharp.node')
+    plant(modules, 'sharp/node_modules/semver/bin/semver.js')
+    const bin = path.join(modules, 'sharp/node_modules/.bin')
+    fs.mkdirSync(bin, { recursive: true })
+    fs.symlinkSync('../semver/bin/semver.js', path.join(bin, 'semver'))
+
+    stageNativeIntoAddon(modules, addon, 'sharp')
+
+    const staged = path.join(addon, 'node_modules/sharp/node_modules/.bin/semver')
+    expect(fs.lstatSync(staged).isSymbolicLink()).toBe(false)
+    expect(fs.readFileSync(staged, 'utf8')).toBe('ELF')
+  })
+})

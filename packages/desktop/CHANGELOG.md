@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The desktop app now quits cleanly on SIGTERM/SIGINT and force-kills a node that announces shutdown but never exits, with a trail in shell.log
 - When the agent crashes, shell.log keeps its last error lines next to the exit code
 - Viewer: the certificate trust page now stays up until you accept it, and accepting the certificate pins it and connects instead of showing 'unreachable'
+- The Mac app is signed again: the server files inside it no longer point at the machine that built them.
 
 ## [0.1.0] - 2026-10-27
 

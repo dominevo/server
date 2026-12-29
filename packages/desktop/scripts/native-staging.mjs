@@ -37,6 +37,7 @@
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { copyDereferenced } from './lib/copy-dereferenced.mjs'
 
 /**
  * Native package → platform SIBLING scope dirs that hold its `.node`. Empty for
@@ -140,7 +141,7 @@ export function stageNativeIntoAddon(stageModules, addonCopyDir, nativeName) {
     if (hasDotNode(dst, 6)) return // already present — don't clobber
     fs.rmSync(dst, { recursive: true, force: true })
     fs.mkdirSync(path.dirname(dst), { recursive: true })
-    fs.cpSync(src, dst, { recursive: true, dereference: true })
+    copyDereferenced(src, dst)
     copied.push(dst)
   }
 
