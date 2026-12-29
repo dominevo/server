@@ -441,6 +441,7 @@ export function patchSystemEventFilters(
     : value?.consumableLowPercent
   return {
     kinds: [...kinds],
+    ...carriedFilters(value, kinds),
     ...(deviceIds !== undefined ? { deviceIds: [...deviceIds] } : {}),
     ...(excludeDeviceIds !== undefined ? { excludeDeviceIds: [...excludeDeviceIds] } : {}),
     ...(deviceTypes !== undefined ? { deviceTypes: [...deviceTypes] } : {}),
@@ -473,6 +474,30 @@ function pick<K extends NcSystemEventListFilterKey>(
  * editor stops showing it, so an operator cannot see it, and a rule nobody can
  * see the whole of is how a rule silently stops firing.
  */
+/** The filters of a condition this editor shows or carries, and has no control to change. */
+type NcCarriedFilters = Pick<
+  NcSystemEventCondition,
+  'commandActions' | 'commandOutcomes' | 'commandActorKinds' | 'addonEventKinds'
+>
+
+/**
+ * They are kept: a rule that loses one speaks about more than it was asked to. Only the kind they
+ * are about takes them away.
+ */
+function carriedFilters(
+  value: NcSystemEventCondition | undefined,
+  kinds: readonly NcSystemEventKind[],
+): NcCarriedFilters {
+  const { commandActions, commandOutcomes, commandActorKinds, addonEventKinds } = value ?? {}
+  const command = kinds.includes('device-command')
+  return {
+    ...(command && commandActions !== undefined ? { commandActions } : {}),
+    ...(command && commandOutcomes !== undefined ? { commandOutcomes } : {}),
+    ...(command && commandActorKinds !== undefined ? { commandActorKinds } : {}),
+    ...(kinds.includes('addon-event') && addonEventKinds !== undefined ? { addonEventKinds } : {}),
+  }
+}
+
 function withKinds(
   value: NcSystemEventCondition | undefined,
   kinds: readonly NcSystemEventKind[],
@@ -493,6 +518,7 @@ function withKinds(
   const consumableLowPercent = visible.consumableThreshold ? value?.consumableLowPercent : undefined
   return {
     kinds: [...kinds],
+    ...carriedFilters(value, kinds),
     ...(deviceIds && deviceIds.length > 0 ? { deviceIds: [...deviceIds] } : {}),
     ...(excludeDeviceIds && excludeDeviceIds.length > 0
       ? { excludeDeviceIds: [...excludeDeviceIds] }

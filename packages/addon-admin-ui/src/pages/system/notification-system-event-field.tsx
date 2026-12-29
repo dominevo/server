@@ -24,10 +24,12 @@
 
 import type { NcSystemEventCondition, NcSystemEventFamily } from '@dominevo/types'
 import {
+  commandLabelOfId,
   isSystemEventFamily,
   NC_CONSUMABLE_LOW_PERCENT_DEFAULT,
   NC_SYSTEM_EVENT_FAMILIES,
   ruleKindSpec,
+  vocabTextFor,
 } from '@dominevo/types'
 import { ErrorBox, Input, Select, Button, useDeviceScopeItems } from '@dominevo/ui-library'
 import { useMemo, useState } from 'react'
@@ -118,7 +120,7 @@ export function SystemEventField({
   onChange,
   scheduleOnly = false,
 }: SystemEventFieldProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const kinds = useMemo(() => value?.kinds ?? [], [value])
   // A system rule's devices are EVERY device — liveness, batteries and
   // consumables are device facts, and a vacuum is not a camera (D636).
@@ -133,6 +135,11 @@ export function SystemEventField({
     [cameras],
   )
   const visible = systemEventFilterVisibilityFor(family, kinds)
+  const locale = i18n.language.startsWith('it') ? 'it' : 'en'
+  const commands = (value?.commandActions ?? []).map((id) => {
+    const label = commandLabelOfId(id)
+    return label === undefined ? id : vocabTextFor(locale).text(label)
+  })
   const faultTypes = useFaultTypeOptions(value?.deviceIds, visible.faultCodes)
   const consumableKeys = useConsumableKeyOptions(
     value?.deviceIds,
@@ -469,6 +476,17 @@ export function SystemEventField({
           {savedHadDevices && deviceScope.mode === 'all' && (
             <DevicesWidenWarning noun={isAlarm ? 'camera' : 'device'} />
           )}
+        </div>
+      )}
+
+      {visible.commandActions && commands.length > 0 && (
+        <div>
+          <span className={LABEL_CLASS}>
+            {t('system.notificationSystemEventField.commandActions', 'Only these commands')}
+          </span>
+          <p className={HINT_CLASS} data-testid="system-event-commands">
+            {commands.join(', ')}
+          </p>
         </div>
       )}
 

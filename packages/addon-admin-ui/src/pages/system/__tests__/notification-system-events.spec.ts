@@ -14,6 +14,7 @@ import {
   NC_SYSTEM_EVENT_KIND_GROUP_SPECS,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { NcSystemEventCondition } from '@dominevo/types'
 
 import i18n from '../../../i18n'
 import {
@@ -408,6 +409,33 @@ describe('toggleSystemEventKind', () => {
       'device-events',
     )
     expect(after).toEqual({ kinds: ['device-offline'], deviceIds: [101] })
+  })
+})
+
+describe('filters this editor has no control for', () => {
+  const command: NcSystemEventCondition = {
+    kinds: ['device-command'],
+    commandActions: ['timedRun.runFor'],
+    commandOutcomes: ['failed'],
+    commandActorKinds: ['user'],
+  }
+  const addon: NcSystemEventCondition = { kinds: ['addon-event'], addonEventKinds: ['a.b'] }
+
+  it('are kept on save and by a change of another filter', () => {
+    expect(pruneSystemEventForSave('device-events', command)).toEqual(command)
+    expect(pruneSystemEventForSave('system', addon)).toEqual(addon)
+    for (const value of [command, addon]) {
+      expect(patchSystemEventFilters(value, { deviceIds: [7] })).toEqual({
+        ...value,
+        deviceIds: [7],
+      })
+    }
+  })
+
+  it('go with the kind they are about', () => {
+    expect(
+      pruneSystemEventForSave('device-events', { ...command, kinds: ['device-battery-low'] }),
+    ).toEqual({ kinds: ['device-battery-low'] })
   })
 })
 

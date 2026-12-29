@@ -368,3 +368,24 @@ describe('RuleConditionsEditor — a mixed system rule is never rewritten', () =
     expect(screen.queryByRole('checkbox', { name: 'Node offline' })).toBeNull()
   })
 })
+
+describe('SystemEventField — the commands a rule speaks about (D1315)', () => {
+  const rule: NcSystemEventCondition = {
+    kinds: ['device-command'],
+    commandActions: ['timedRun.runFor', 'timedRun.turnOnFor'],
+    commandOutcomes: ['ok'],
+    commandActorKinds: ['user'],
+  }
+
+  it('says them in words, those of no menu included', () => {
+    renderField('device-events', rule)
+    expect(screen.getByTestId('system-event-commands').textContent).toBe(
+      'Run for a time, Turn on for a time',
+    )
+  })
+
+  it('says nothing for a rule about every command', () => {
+    renderField('device-events', { kinds: ['device-command'] })
+    expect(screen.queryByTestId('system-event-commands')).toBeNull()
+  })
+})
