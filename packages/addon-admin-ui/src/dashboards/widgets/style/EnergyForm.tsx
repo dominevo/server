@@ -76,7 +76,8 @@ function Part({ part, icon }: PartProps): ReactNode {
   )
 }
 
-function Parts({
+/** What the house takes and gives, side by side. */
+export function EnergyParts({
   parts,
   size,
 }: {
@@ -161,7 +162,7 @@ function ChartedEnergy({ status, tile, name, look, size }: KnownProps): ReactNod
       )}
       {parts.length > 0 && (
         <div className={cn('min-h-0 flex-1', hasHeader && 'flex items-center')}>
-          <Parts parts={parts} size={size} />
+          <EnergyParts parts={parts} size={size} />
         </div>
       )}
     </div>

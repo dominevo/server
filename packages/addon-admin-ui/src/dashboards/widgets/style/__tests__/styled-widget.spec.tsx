@@ -42,6 +42,7 @@ import { type PageTiles, PageTilesContext } from '../../../data/page-tiles'
 import type { GridSize } from '../../../model/layout'
 import { type WidgetTaps, WidgetTapsContext } from '../../Tap'
 import { WidgetCell } from '../../WidgetCell'
+import { settlePrompt } from '../../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted((): { client: unknown } => ({ client: null }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -423,12 +424,14 @@ describe('a control in one cell', () => {
     tap()
     await settled()
     const dialog = screen.getByRole('dialog')
+    settlePrompt()
     expect(dialog.textContent).toContain('Alarm: Arm away?')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await settled()
     expect(run).not.toHaveBeenCalled()
     tap()
     await settled()
+    settlePrompt()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Arm away' }))
     await settled()
     expect(run).toHaveBeenCalledTimes(1)
@@ -447,6 +450,7 @@ describe('a control in one cell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Front door: Unlock' }))
     await settled()
     expect(run).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unlock' }))
     await settled()
     expect(run).toHaveBeenCalledTimes(1)
@@ -479,6 +483,7 @@ it('a lock whose state nobody knows asks too', async () => {
     fireEvent.click(press)
     await settled()
     expect(screen.getByRole('dialog')).toBeTruthy()
+    settlePrompt()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     await settled()
   }
@@ -546,6 +551,7 @@ describe('without a style, as those already placed and those of a room', () => {
       fireEvent.click(button)
       await settled()
       const dialog = screen.getByRole('dialog')
+      settlePrompt()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
       await settled()
     }
@@ -635,6 +641,7 @@ describe('a garage, a gate and a motorised door', () => {
         fireEvent.click(press)
         await settled()
         const dialog = screen.getByRole('dialog')
+        settlePrompt()
         fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
         await settled()
         asked.add(label)
@@ -649,6 +656,7 @@ describe('a garage, a gate and a motorised door', () => {
     await draw(tile, SQUARE)
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     await settled()
+    settlePrompt()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open' }))
     await settled()
     expect(run).toHaveBeenCalledTimes(1)

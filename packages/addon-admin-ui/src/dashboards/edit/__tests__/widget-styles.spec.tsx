@@ -102,6 +102,19 @@ function Tiles({ reads, children }: { readonly reads: Reads; readonly children: 
 
 const NEW = widget('tile0001', 'device-tile', [1])
 const BATHROOM = reading(1, 'temperature', 'Bathroom', '21.4°')
+const seriesOf = (key: string, kind: 'gauge' | 'enum') => ({
+  key,
+  scope: '',
+  kind,
+  unit: null,
+  displayName: key,
+  source: 'cap',
+  values: kind === 'enum' ? ['locked', 'unlocked'] : null,
+  firstTs: 0,
+  lastTs: 0,
+})
+const LOCK_STATE = seriesOf('cap:lock-control.state', 'enum')
+const LOCK_BATTERY = seriesOf('cap:battery.level', 'gauge')
 const preview = (): HTMLElement => screen.getByRole('region', { name: /^Preview/ })
 const styles = (): (string | null)[] =>
   screen.queryAllByRole('radio').map(({ textContent }) => textContent)
@@ -255,6 +268,37 @@ describe('adding a device', () => {
     await waitFor(() => expect(hub.listSeries).toHaveBeenCalled())
     await act(async () => undefined)
     expect(styles()).toEqual(['Simple', 'Chart'])
+  })
+
+  it('offers the day of a lock once it is known to keep one, and never starts from it', async () => {
+    adding({ 1: ok(lockLocked(1)) })
+    await act(async () => undefined)
+    expect(styles()).not.toContain('Chart')
+    cleanup()
+    hub.listSeries.mockResolvedValue([LOCK_STATE, LOCK_BATTERY])
+    adding({ 1: ok(lockLocked(1)) })
+    await waitFor(() => expect(styles()).toContain('Chart'))
+    expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
+  })
+
+  it('asks which reading its chart is of, and adds it with that one', async () => {
+    hub.listSeries.mockResolvedValue([LOCK_STATE, LOCK_BATTERY])
+    const { onDone } = adding({ 1: ok(lockLocked(1)) })
+    await waitFor(() => expect(styles()).toContain('Chart'))
+    expect(screen.queryByRole('combobox')).toBeNull()
+    pick('Chart')
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: /battery/i }))
+    fireEvent.click(add())
+    expect(onDone.mock.lastCall?.[0]).toEqual({
+      ...NEW,
+      look: { style: 'chart' },
+      config: { ...NEW.config, series: LOCK_BATTERY.key },
+    })
+    // The reading of one device is not that of the next.
+    pick('Control')
+    fireEvent.click(add())
+    expect(onDone.mock.lastCall?.[0].config).not.toHaveProperty('series')
   })
 
   it('reads no history of what has no chart of it', async () => {
@@ -412,6 +456,20 @@ describe('the settings', () => {
     const { done } = open(chart, { w: 6, h: 3 }, BATHROOM)
     expect(screen.getByRole('radio', { name: 'Chart' })).toBeChecked()
     expect(done()).toMatchObject({ size: { w: 6, h: 3 }, options: { look: { style: 'chart' } } })
+  })
+
+  it('ask which reading a chart is of', async () => {
+    const humidity = seriesOf('cap:humidity-sensor.humidity', 'gauge')
+    hub.listSeries.mockResolvedValue([
+      seriesOf('cap:temperature-sensor.temperature', 'gauge'),
+      humidity,
+    ])
+    const { done } = open({ ...NEW, look: { style: 'chart' } }, { w: 4, h: 2 }, BATHROOM)
+    await act(async () => undefined)
+    const [choice] = screen.getAllByRole('combobox').slice(-1)
+    if (choice) fireEvent.click(choice)
+    fireEvent.click(await screen.findByRole('option', { name: /humidity/i }))
+    expect(done()).toMatchObject({ config: { series: humidity.key } })
   })
 
   it('of a camera ask how the picture fills it only where there is one', () => {

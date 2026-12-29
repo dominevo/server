@@ -1,15 +1,17 @@
 /** What each core widget asks for beside its device and its size. */
+import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { FormField, ScopeList, Select, Textarea, TIMEZONES } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCalendars } from '../data/use-calendars'
-import { useSeriesList } from '../data/use-series'
 import type { GridSize } from '../model/layout'
+import type { StyleSubject } from '../model/style-sizes'
 import { listSetting, textSetting } from '../widgets/widget-props'
 import { HomePlaceField } from './PeopleFields'
 import { PlaceField } from './PlaceField'
 import { RoomField } from './RoomField'
+import { SeriesField } from './SeriesField'
 import type { StyleChoice } from './StyleField'
 import type { withSetting } from './widget-options'
 
@@ -20,34 +22,12 @@ export interface WidgetFieldsProps {
   readonly size: GridSize
   /** Absent for a widget that cannot have a style. */
   readonly drawnIn?: StyleChoice
+  /** What it is of, and the tile of its device; `null` while they are not known. */
+  readonly subject?: StyleSubject | null
+  readonly tile?: DeviceTile | null
   /** Who is asking: what is read belongs to them. */
   readonly callerId: string
   readonly onChange: (key: string, value: Parameters<typeof withSetting>[2]) => void
-}
-
-/** The readings of the device the hub keeps a history of. */
-function SeriesField({ widget, callerId, onChange }: WidgetFieldsProps): ReactNode {
-  const { t } = useTranslation()
-  const list = useSeriesList(callerId, widget.devices[0])
-  const value = textSetting(widget, 'series') ?? ''
-  const kept = (list.data ?? []).filter(({ scope }) => scope === '')
-  // A stored reading stays in the list while it is read, and if the hub keeps it no more.
-  const unknown = value !== '' && !kept.some(({ key }) => key === value)
-  const label = t('dashboards.edit.settings.series')
-  return (
-    <FormField label={label}>
-      <Select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange('series', event.target.value)}
-        options={[
-          { value: '', label: t('dashboards.edit.settings.mainSeries') },
-          ...kept.map(({ key, displayName }) => ({ value: key, label: displayName })),
-          ...(unknown ? [{ value, label: value }] : []),
-        ]}
-      />
-    </FormField>
-  )
 }
 
 /** In one cell there is room for one line. */
@@ -158,9 +138,10 @@ function CalendarsField({ widget, onChange }: WidgetFieldsProps): ReactNode {
 const NOTE_LENGTH = 4000
 
 export function WidgetFields(props: WidgetFieldsProps): ReactNode {
-  const { widget, size, drawnIn } = props
+  const { widget, size, drawnIn, subject } = props
   switch (widget.widgetId) {
     case 'device-tile':
+      if (drawnIn === 'chart') return subject === 'battery' ? null : <SeriesField {...props} />
       // A cell that is a button says what it does.
       return size.w === 1 && drawnIn !== 'control' ? <LineField {...props} /> : null
     case 'camera':

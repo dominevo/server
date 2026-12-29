@@ -25,7 +25,7 @@ import { padCount, TilePads } from './TilePads'
 import { useLargeDetail } from './use-large-detail'
 
 /** The fill of what has no colour of its own to show. */
-const NEUTRAL = 'bg-neutral-fill text-neutral-on'
+export const NEUTRAL = 'bg-neutral-fill text-neutral-on'
 /** More steps than this are drawn as one bar: each must be large enough to press. */
 const MOST_SEGMENTS = 6
 
@@ -214,7 +214,7 @@ export function PositionControl({ tile, commands }: LargeProps): ReactNode {
 }
 
 /** The steps of a fan, when they are few enough to press; `undefined` = one bar. */
-function segmentsOf(step: number | undefined): number | undefined {
+export function segmentsOf(step: number | undefined): number | undefined {
   if (step === undefined || step <= 0) return undefined
   const count = Math.round(100 / step)
   return count >= 2 && count <= MOST_SEGMENTS ? count : undefined

@@ -45,8 +45,8 @@ export function chartSeriesStyle(index: number): ChartSeriesStyle {
   return { token, dash: DASH_LAPS[lap] ?? [] }
 }
 
-/** A token a DOM swatch can wear: a series slot, or the recessive "off" state. */
-export type ChartSwatchToken = ChartSeriesToken | 'border'
+/** A token a DOM swatch can wear: a series slot, the recessive "off" state, or the colours of a control. */
+export type ChartSwatchToken = ChartSeriesToken | 'border' | 'surface-hover' | 'primary-fill'
 
 /** Spelled out so Tailwind finds every class (a built class name emits no rule). */
 const SWATCH_FILL: Readonly<Record<ChartSwatchToken, string>> = {
@@ -59,6 +59,8 @@ const SWATCH_FILL: Readonly<Record<ChartSwatchToken, string>> = {
   'chart-series-g': 'bg-chart-series-g',
   'chart-series-h': 'bg-chart-series-h',
   border: 'bg-border',
+  'surface-hover': 'bg-surface-hover',
+  'primary-fill': 'bg-primary-fill',
 }
 
 const SWATCH_LINE: Readonly<Record<ChartSwatchToken, string>> = {
@@ -71,6 +73,8 @@ const SWATCH_LINE: Readonly<Record<ChartSwatchToken, string>> = {
   'chart-series-g': 'border-chart-series-g',
   'chart-series-h': 'border-chart-series-h',
   border: 'border-border',
+  'surface-hover': 'border-surface-hover',
+  'primary-fill': 'border-primary-fill',
 }
 
 /** The utility that fills a swatch with `token`. */
@@ -90,7 +94,9 @@ export type ChartChromeToken =
   | 'border'
   | 'border-subtle'
   | 'surface'
+  | 'surface-hover'
   | 'primary'
+  | 'primary-fill'
   | 'heat'
   | 'info'
   | 'success'

@@ -102,7 +102,8 @@ describe('every kind of device', () => {
   const at = (kind: TileKind, state: string): DeviceTile => tile(1, { kind, role: kind, state })
 
   it.each(TILE_KINDS)('%s that is away is added in the style the hub has commands for', (kind) => {
-    const first = firstOf(stylesOf(styleSubjectOf(at(kind, 'offline'))))
+    const subject = styleSubjectOf(at(kind, 'offline'))
+    const first = firstOf(subject, stylesOf(subject))
     const watched = kind === 'sensor-measurement' ? 'chart' : 'simple'
     expect(first).toBe(canBeCommanded(kind) ? 'control' : watched)
   })

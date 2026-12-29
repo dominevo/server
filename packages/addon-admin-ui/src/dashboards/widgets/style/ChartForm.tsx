@@ -1,9 +1,11 @@
 /** A reading with the line of its day, in one row or in more. */
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidgetLook } from '@dominevo/types/client'
-import { cn } from '@dominevo/ui-library'
+import { cn, Skeleton } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../../contexts/auth-context'
+import { useSeriesList } from '../../data/use-series'
 import type { GridSize } from '../../model/layout'
 import { DayLine } from '../DayLine'
 import { type ReadingOptions, ReadingTile, useReading } from '../large/ReadingTile'
@@ -11,6 +13,8 @@ import { isLit } from '../TileIcon'
 import { chartedReadingOf } from '../tile-reading'
 import { unknownWordAt } from '../unknown-word'
 import { useElementSize } from '../use-element-size'
+import { historiesOf, isDrawnSeries } from './complete/history-parts'
+import { StatesForm } from './StatesForm'
 
 /** From here the line stands beside its value, and under it in a narrower one. */
 const WIDE = 4
@@ -88,7 +92,47 @@ function ChartStrip(props: ChartStripProps): ReactNode {
   )
 }
 
+/** What the value of their tile is of has a line; of any other device the hub says what it keeps. */
+const HAS_LINE: ReadonlySet<DeviceTile['kind']> = new Set([
+  'sensor-measurement',
+  'climate',
+  'water-heater',
+])
+
 export function ChartForm(props: ChartFormProps): ReactNode {
+  const { tile, deviceId, seriesKey, name, look, size } = props
+  const callerId = useAuth().user?.id ?? ''
+  const isMain = seriesKey === undefined
+  const isAsked = !isMain || !HAS_LINE.has(tile.kind)
+  const list = useSeriesList(callerId, isAsked ? deviceId : undefined)
+  if (!isAsked) return <LineForm {...props} />
+  if (list.isPending) {
+    return (
+      <div className="h-full bg-surface p-3" aria-busy>
+        <Skeleton className="h-full w-full" />
+      </div>
+    )
+  }
+  const kept = list.data ?? []
+  const series = isMain
+    ? historiesOf(tile, kept, null)[0]
+    : kept.filter(isDrawnSeries).find(({ key }) => key === seriesKey)
+  if (series === undefined) return <LineForm {...props} />
+  if (series.kind === 'gauge') return <LineForm {...props} seriesKey={series.key} />
+  return (
+    <StatesForm
+      tile={tile}
+      deviceId={deviceId}
+      series={series}
+      isMain={isMain}
+      name={name}
+      look={look}
+      size={size}
+    />
+  )
+}
+
+function LineForm(props: ChartFormProps): ReactNode {
   const { tile, deviceId, seriesKey, name, look, size } = props
   const { i18n } = useTranslation()
   const reading = { deviceId, seriesKey, ...chartedReadingOf(tile, i18n.language) }

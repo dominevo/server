@@ -67,6 +67,8 @@ export type StyleSubject =
   /** One number the hub keeps the history of, and nothing to command. */
   | 'reading'
   | 'battery'
+  /** One of two states, and nothing to command: a door, a movement. */
+  | 'sensor'
   /** Its picture, and the live view behind it: the widget of a camera, not a tile of one. */
   | 'camera'
   /** A player this person may only look at. */
@@ -93,7 +95,15 @@ const DIMMED: StyleScale = {
 }
 
 /** What has nothing to command. */
-type Watched = 'reading' | 'battery' | 'camera' | 'playing' | 'energy' | 'weather' | 'other'
+type Watched =
+  | 'reading'
+  | 'battery'
+  | 'sensor'
+  | 'camera'
+  | 'playing'
+  | 'energy'
+  | 'weather'
+  | 'other'
 
 const ROOM: StyleScale = {
   sizes: [size(4, 1), size(2, 2), size(4, 2), size(6, 2)],
@@ -157,6 +167,10 @@ const HOURS: StyleScale = { sizes: [size(2, 2), size(4, 2), size(6, 2)], start: 
 const CHART = {
   climate: TREND,
   reading: TREND,
+  sensor: TREND,
+  lock: TREND,
+  camera: TREND,
+  other: TREND,
   battery: LEVEL,
   energy: FLOW,
   weather: HOURS,
@@ -214,7 +228,11 @@ export interface StyleOffer {
 
 /** Their chart is the line of a day. The others are drawn from what is so now. */
 const OF_HISTORY: ReadonlySet<StyleSubject> = new Set(['climate', 'reading'])
-export const chartsHistory = (subject: StyleSubject): boolean => OF_HISTORY.has(subject)
+/** Not every one of these keeps something to draw: the hub says which do. */
+const MAY_KEEP: ReadonlySet<StyleSubject> = new Set(['sensor', 'lock', 'camera', 'other'])
+export const mayKeepHistory = (subject: StyleSubject): boolean => MAY_KEEP.has(subject)
+export const chartsHistory = (subject: StyleSubject): boolean =>
+  OF_HISTORY.has(subject) || mayKeepHistory(subject)
 
 /** The styles one person can choose for a device: none that would only say it is not for them. */
 export const offeredStyles = (
@@ -226,11 +244,14 @@ export const offeredStyles = (
     return style !== 'chart' || !chartsHistory(subject) || readsHistory
   })
 
-const PREFERRED: readonly DrawnStyle[] = ['control', 'chart', 'image', 'simple']
+const PREFERRED: readonly DrawnStyle[] = ['control', 'image', 'chart', 'simple']
 
 /** The style a device is added with: its commands, else more than its state where there is more. */
-export const firstOf = (offered: readonly DrawnStyle[]): DrawnStyle =>
-  PREFERRED.find((style) => offered.includes(style)) ?? 'simple'
+export const firstOf = (subject: StyleSubject, offered: readonly DrawnStyle[]): DrawnStyle =>
+  PREFERRED.find(
+    // What is so now is what these are for; their day is one more thing to choose.
+    (style) => offered.includes(style) && !(style === 'chart' && mayKeepHistory(subject)),
+  ) ?? 'simple'
 
 /**
  * The style it can be drawn in: a device that changed may not have the stored one any more. The same
@@ -284,7 +305,7 @@ export const ownSubjectOf = ({ widgetId }: DashboardWidget): StyleSubject | null
 export function startStyleOf(widget: DashboardWidget): DrawnStyle | null {
   if (!canHaveStyle(widget)) return null
   const own = ownSubjectOf(widget)
-  return own === null ? 'control' : firstOf(stylesOf(own))
+  return own === null ? 'control' : firstOf(own, stylesOf(own))
 }
 
 const NO_SIZES: readonly GridSize[] = []

@@ -61,7 +61,8 @@ function ModePad({ mode, tile, current, action, commands, narrow }: ModePadProps
       words="under"
       pressed={current}
       fill={current === true ? (litFill(tile) ?? 'bg-neutral-fill text-neutral-on') : undefined}
-      className="min-w-0 flex-1"
+      // The word of a mode is never cut: it has the whole width of its pad.
+      className="min-w-0 flex-1 px-0"
       disabled={current === true || action === null || commands.blocked}
       onPress={() => action !== null && askAction(commands, tile, action)}
     />

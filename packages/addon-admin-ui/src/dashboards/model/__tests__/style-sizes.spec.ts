@@ -60,29 +60,41 @@ describe('the sizes of a style', () => {
 describe('the styles of a device', () => {
   it('start with a control where there is something to command', () => {
     expect(stylesOf('light')).toEqual(['simple', 'control', 'full'])
-    expect(firstOf(stylesOf('light'))).toBe('control')
+    expect(firstOf('light', stylesOf('light'))).toBe('control')
     expect(stylesOf('climate')).toEqual(['simple', 'control', 'chart', 'full'])
-    expect(firstOf(stylesOf('climate'))).toBe('control')
-    expect(stylesOf('other')).toEqual(['simple', 'full'])
-    expect(firstOf(stylesOf('other'))).toBe('simple')
+    expect(firstOf('climate', stylesOf('climate'))).toBe('control')
+    expect(stylesOf('other')).toEqual(['simple', 'chart', 'full'])
+    expect(firstOf('other', stylesOf('other'))).toBe('simple')
     expect(stylesOf('scene')).toEqual(['control', 'full'])
-    expect(firstOf(stylesOf('scene'))).toBe('control')
+    expect(firstOf('scene', stylesOf('scene'))).toBe('control')
   })
 
   it('start with the chart where there is only a value', () => {
     for (const subject of ['reading', 'battery'] as const) {
       expect(stylesOf(subject)).toEqual(['simple', 'chart', 'full'])
-      expect(firstOf(stylesOf(subject))).toBe('chart')
+      expect(firstOf(subject, stylesOf(subject))).toBe('chart')
+    }
+  })
+
+  it('have the day of a sensor, a lock and a camera to choose, and never to start with', () => {
+    const starts = { sensor: 'simple', lock: 'control', camera: 'image', other: 'simple' } as const
+    for (const subject of ['sensor', 'lock', 'camera', 'other'] as const) {
+      expect(stylesOf(subject)).toContain('chart')
+      expect(firstOf(subject, stylesOf(subject))).toBe(starts[subject])
+      expect(scaleOf(subject, 'chart', null)).toEqual(scaleOf('reading', 'chart', null))
+      expect(offeredStyles(subject, { readsHistory: false, readsCard: true })).not.toContain(
+        'chart',
+      )
     }
   })
 
   it('start with the picture where that is what there is to see', () => {
     expect(stylesOf('player')).toEqual(['simple', 'control', 'image', 'full'])
-    expect(firstOf(stylesOf('player'))).toBe('control')
-    expect(stylesOf('camera')).toEqual(['simple', 'image'])
+    expect(firstOf('player', stylesOf('player'))).toBe('control')
+    expect(stylesOf('camera')).toEqual(['simple', 'chart', 'image'])
     expect(stylesOf('playing')).toEqual(['simple', 'image', 'full'])
     for (const subject of ['camera', 'playing'] as const) {
-      expect(firstOf(stylesOf(subject))).toBe('image')
+      expect(firstOf(subject, stylesOf(subject))).toBe('image')
     }
   })
 
@@ -90,7 +102,7 @@ describe('the styles of a device', () => {
     const forPerson = (subject: StyleSubject) =>
       offeredStyles(subject, { readsHistory: false, readsCard: false })
     expect(forPerson('reading')).toEqual(['simple'])
-    expect(firstOf(forPerson('reading'))).toBe('simple')
+    expect(firstOf('reading', forPerson('reading'))).toBe('simple')
     expect(forPerson('climate')).toEqual(['simple', 'control'])
     expect(forPerson('battery')).toEqual(['simple', 'chart'])
     // What is so now is no history.

@@ -49,6 +49,11 @@ export interface StateRowDef {
    * bucket drawn in its dominant state); default: summed from the segments.
    */
   readonly totals?: ReadonlyMap<string, number>
+  /**
+   * The states in which nothing is going on: they recede, and every other one is drawn in the colour
+   * of a device that is on. For one row alone; without it each state has a slot of its own.
+   */
+  readonly atRest?: readonly string[]
 }
 
 export interface StateTimelineProps {
@@ -63,12 +68,20 @@ export interface StateTimelineProps {
   readonly pending?: boolean
   readonly emptyMessage?: string
   readonly actions?: ReactNode
+  /** Height of the bands with their hours, in px; default: one fixed band per row. */
+  readonly plotHeight?: number
+  /** As one more control of a card: no head, the bands from edge to edge with round corners. */
+  readonly bare?: boolean
+  /** The times in each state are read out only. */
+  readonly hideTotals?: boolean
   readonly className?: string
 }
 
 /** Pixel height of one row band — matches the `h-5` label cells. */
 const ROW_PX = 20
 const AXIS_PX = 22
+/** Of the bars and buttons it stands among. */
+const BARE_RADIUS_PX = 12
 
 function stateStops(rows: readonly StateRowDef[], from: number, to: number): readonly number[] {
   const found = new Set<number>([from])
@@ -104,11 +117,36 @@ function stateTooltip(rows: readonly StateRowDef[], range: ChartRange): ChartToo
   }
 }
 
+/** Half of an hour's label: closer to an edge than this it would be cut. */
+const HALF_LABEL_PX = 18
+
+/** Without a gutter, an hour at either end of the plot has no room for its label. */
+function edgeToEdgeAxis(range: () => ChartRange): uPlot.Axis {
+  const span = (): number => range().to - range().from
+  const isWhole = (at: number, width: number): boolean => {
+    const x = ((at - range().from) / span()) * width
+    return x >= HALF_LABEL_PX && x <= width - HALF_LABEL_PX
+  }
+  const axis = timeAxis(span)
+  return {
+    ...axis,
+    ticks: {
+      ...axis.ticks,
+      filter: (u, splits) => splits.map((at) => (isWhole(at, u.width) ? at : null)),
+    },
+    values: (u, splits) =>
+      splits.map((at) => (isWhole(at, u.width) ? formatTimeLabel(at, span()) : '')),
+  }
+}
+
 /** The colour role of a state on a row: a categorical slot, or the recessive "off". */
 export function stateStyle(
-  row: Pick<StateRowDef, 'kind' | 'states' | 'colorIndex'>,
+  row: Pick<StateRowDef, 'kind' | 'states' | 'colorIndex' | 'atRest'>,
   state: string,
 ): { readonly token: ChartSwatchToken } {
+  if (row.atRest !== undefined) {
+    return { token: row.atRest.includes(state) ? 'surface-hover' : 'primary-fill' }
+  }
   const base = row.colorIndex ?? 0
   if (row.kind === 'boolean') {
     return state === row.states[1] ? { token: chartSeriesStyle(base).token } : { token: 'border' }
@@ -127,6 +165,9 @@ export function StateTimeline({
   pending = false,
   emptyMessage,
   actions,
+  plotHeight,
+  bare = false,
+  hideTotals = false,
   className,
 }: StateTimelineProps): JSX.Element {
   const t = useUiText()
@@ -139,7 +180,7 @@ export function StateTimeline({
   const empty = rows.every((r) => r.segments.length === 0)
   const labelOf = (row: StateRowDef, s: string): string => row.stateLabel?.(s) ?? s
 
-  const optionsKey = `${rows.map((r) => `${r.id}:${r.states.join('|')}`).join(',')}#${syncKey ?? ''}#${reserveRightAxis === true ? 'R' : ''}`
+  const optionsKey = `${rows.map((r) => `${r.id}:${r.states.join('|')}`).join(',')}#${syncKey ?? ''}#${reserveRightAxis === true ? 'R' : ''}${bare ? 'B' : ''}`
   const data = useMemo<uPlot.AlignedData>(
     () => [
       [range.from, range.to],
@@ -153,13 +194,15 @@ export function StateTimeline({
       ms: 1,
       legend: { show: false },
       // The left gutter lines the bands up with the value axis of a line chart above.
-      padding: plotPadding({
-        synced: syncKey !== undefined,
-        leftAxis: false,
-        rightAxis: false,
-        reserveRightAxis,
-        top: 0,
-      }),
+      padding: bare
+        ? [0, 0, 0, 0]
+        : plotPadding({
+            synced: syncKey !== undefined,
+            leftAxis: false,
+            rightAxis: false,
+            reserveRightAxis,
+            top: 0,
+          }),
       scales: {
         x: {
           time: true,
@@ -168,7 +211,9 @@ export function StateTimeline({
         y: { range: (): uPlot.Range.MinMax => [0, 1] },
       },
       axes: [
-        timeAxis(() => rangeRef.current.to - rangeRef.current.from),
+        bare
+          ? edgeToEdgeAxis(() => rangeRef.current)
+          : timeAxis(() => rangeRef.current.to - rangeRef.current.from),
         { show: false, scale: 'y' },
       ],
       series: [{}, { scale: 'y', stroke: () => 'transparent', points: { show: false } }],
@@ -180,6 +225,13 @@ export function StateTimeline({
             const list = rowsRef.current
             const pr = u.bbox.height / Math.max(1, list.length)
             ctx.save()
+            if (bare) {
+              const { left, top, width, height } = u.bbox
+              ctx.beginPath()
+              const radius = BARE_RADIUS_PX * window.devicePixelRatio
+              ctx.roundRect(left, top + 2, width, height - 4, radius)
+              ctx.clip()
+            }
             list.forEach((row, ri) => {
               const y = u.bbox.top + ri * pr
               ctx.fillStyle = withAlpha(resolveChartColor('foreground-subtle'), 0.06)
@@ -248,7 +300,7 @@ export function StateTimeline({
 
   return (
     <figure className={cn('min-w-0 m-0', className)} data-chart-frame="">
-      <div className="flex items-baseline justify-between gap-2 mb-1 min-w-0">
+      <div className={bare ? 'sr-only' : 'flex items-baseline justify-between gap-2 mb-1 min-w-0'}>
         <figcaption
           className={cn(
             'text-caption uppercase tracking-wider text-foreground-subtle truncate min-w-0',
@@ -287,7 +339,7 @@ export function StateTimeline({
               optionsKey={optionsKey}
               buildOptions={buildOptions}
               data={data}
-              height={rows.length * ROW_PX + AXIS_PX}
+              height={plotHeight ?? rows.length * ROW_PX + AXIS_PX}
               tooltip={tooltip}
               kind="states"
               label={title}
@@ -296,7 +348,7 @@ export function StateTimeline({
         </div>
       )}
       <p className="sr-only">{fullSummary}</p>
-      {placeholder === null && (
+      {placeholder === null && !hideTotals && (
         <ul className="mt-1 space-y-0.5 list-none p-0 m-0">
           {rows.map((row, i) => {
             const now = cursorT === null ? null : stateAt(row.segments, cursorT)

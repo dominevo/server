@@ -20,6 +20,12 @@ import type { HeroRowModel } from '../../../../packages/types/src/device/hero/he
 import { projectDeviceRow } from '../../../../packages/types/src/device/hero/hero-row.ts'
 import { freshTranslations } from '../../../../packages/types/src/i18n/catalog-freshness.ts'
 import type { CatalogFile, CatalogLookup } from '../../../../packages/types/src/i18n/translation.ts'
+import {
+  projectDeviceTile,
+  resolveDeviceTile,
+} from '../../../../packages/types/src/device/tile/project-device-tile.ts'
+import { projectDeviceDetail } from '../../../../packages/types/src/device/tile/project-device-detail.ts'
+import type { DeviceDetail } from '../../../../packages/types/src/device/tile/detail-schema.ts'
 import capsEn from '../../../../packages/types/i18n/caps/en.json'
 import capsIt from '../../../../packages/types/i18n/caps/it.json'
 import capsItSources from '../../../../packages/types/i18n/caps/sources/it.json'
@@ -49,4 +55,21 @@ export function wireHeroRow(input: HeroModelInput): HeroRowModel {
   return resolveHeroRow(projectDeviceRow(buildHeroModel(input)), (locale) =>
     frameworkCatalogLookup(locale),
   )
+}
+
+/** The detail of a device with its tile, as `deviceTiles.getDetail` answers it in one language. */
+export function wireDetail(input: HeroModelInput, locale: string): DeviceDetail {
+  const model = buildHeroModel(input)
+  const lookup = frameworkCatalogLookup(locale)
+  const { id } = input.device
+  const tile = resolveDeviceTile(
+    projectDeviceTile(model, {
+      ref: { kind: 'device', deviceId: id },
+      authority: id,
+      at: input.now,
+      talk: false,
+    }),
+    lookup,
+  )
+  return projectDeviceDetail(model, tile, lookup, input.slices)
 }

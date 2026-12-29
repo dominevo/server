@@ -72,7 +72,7 @@ export type MinRows = ReadonlyMap<string, number>
 
 const NO_MIN_ROWS: MinRows = new Map()
 
-const rowsPx = (rows: number): number => rows * ROW_STEP_PX - GAP_PX
+export const rowsPx = (rows: number): number => rows * ROW_STEP_PX - GAP_PX
 
 /** The fewest rows a cell this tall takes. */
 export const rowsOfHeight = (px: number): number =>

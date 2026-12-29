@@ -249,6 +249,8 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
           widget={{ ...drawn, config, devices }}
           size={cells}
           {...(styling && { drawnIn: drafted.value })}
+          subject={drafted.subject}
+          tile={read?.status === 'ok' ? read.tile : null}
           callerId={editing.callerId}
           onChange={setSetting}
         />

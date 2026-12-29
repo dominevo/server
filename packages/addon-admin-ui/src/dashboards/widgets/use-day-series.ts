@@ -19,7 +19,7 @@ import { DAY_MS, readSeries, SERIES_FRESH_MS, useSeriesList } from '../data/use-
 import { useSeenNow } from './use-seen-now'
 
 /** A day moves slowly: its line is read again this often. */
-const DAY_AGAIN_MS = 5 * 60_000
+export const DAY_AGAIN_MS = 5 * 60_000
 
 export interface DayPoint {
   readonly x: number

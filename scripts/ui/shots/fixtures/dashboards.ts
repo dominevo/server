@@ -36,6 +36,7 @@ import {
   offlineDetail,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/details'
 import {
+  ENERGY_STATUS,
   forecastAt,
   HEAT_PUMP_LINK,
   PLACE_HOUSE,
@@ -52,7 +53,7 @@ import { createAnalyticsWidgetsProvider } from '../../../../packages/addon-post-
 import type { WidgetMetadata } from '../../../../packages/types/src/capabilities/addon-widgets-source.cap'
 import type { DeviceTile, TileText } from '../../../../packages/types/src/index'
 import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
-import { CARD_HANDLERS } from './_dashboard-cards'
+import { CARD_HANDLERS, cardDetails, dayKept, keptOf } from './_dashboard-cards'
 import { defineFixtures } from './_define'
 
 const DAY_MS = 86_400_000
@@ -102,6 +103,7 @@ const measuredByThermostat = { ...series, key: 'cap:climate-control.currentTemp'
 function listSeries({ deviceId }: { readonly deviceId: number }): unknown {
   const failed = failedAs()
   if (failed) return failed
+  if (isComplete()) return keptOf(deviceId)
   if (deviceId === 170) return [charge, series]
   if (deviceId === 181) return [charge]
   if (deviceId === 182 || deviceId === 262) return []
@@ -119,10 +121,12 @@ function failedAs(): object | null {
 }
 
 interface ReadDayInput extends ReadManyInput {
+  readonly key: string
   readonly deviceId: number
 }
 
 function readDay(input: ReadDayInput): unknown {
+  if (isComplete()) return dayKept(input)
   const { deviceId, from } = input
   if (!DAMP.has(deviceId)) return dayOf(input)
   const isMissing = (t: number): boolean =>
@@ -174,6 +178,7 @@ function dayOf(
 /** What only the state of a capability says. */
 const statusOf = ({ deviceId }: { readonly deviceId: number }): unknown =>
   failedAs() ??
+  (isComplete() && deviceId === 269 ? ENERGY_STATUS : null) ??
   LARGE_STATUS.get(deviceId) ??
   STYLE_STATUS.get(deviceId) ??
   READING_STATUS.get(deviceId) ??
@@ -224,10 +229,9 @@ const READINGS = [
   watts(163, 'Dishwasher', 'Kitchen', '520'),
   watts(164, 'Boiler', 'Hall', '80'),
 ]
-const isStyles = (): boolean =>
-  ['styles', 'complete'].includes(
-    new URLSearchParams(window.location.search).get('dashboards') ?? '',
-  )
+const dashboardsAsked = () => new URLSearchParams(window.location.search).get('dashboards')
+const isComplete = (): boolean => dashboardsAsked() === 'complete'
+const isStyles = (): boolean => dashboardsAsked() === 'styles' || isComplete()
 
 /** The page of the styles is of devices of its own. */
 const STYLE_DEVICES = isStyles()
@@ -313,7 +317,7 @@ const asHubWrites = (tile: DeviceTile): DeviceTile => ({
 
 function tileOf(deviceId: number): DeviceTile | null {
   const tile = TILES.get(deviceId)
-  return tile ? asHubWrites(tile) : null
+  return tile ? (isComplete() ? tile : asHubWrites(tile)) : null
 }
 
 function getTiles({ deviceIds }: { readonly deviceIds: readonly number[] }): object {
@@ -442,6 +446,9 @@ const ran = (input: unknown): object => {
   return { status: 'ok', pending: false }
 }
 
+/** The page of the whole cards has devices as the hub describes them, in the language of the page. */
+const WHOLE = isComplete() ? cardDetails(languageAsked() ?? 'en') : []
+
 /** What a press on a device opens for who is not an administrator (`?as=person&detail=<id>`). */
 const DETAILS = new Map([
   [101, detailOf(camera(101))],
@@ -451,6 +458,7 @@ const DETAILS = new Map([
   [117, lampViewOnly(117)],
   [122, offlineDetail(122)],
   ...[...LARGE_DETAILS, ...STYLE_DETAILS].map((detail) => [detail.tile.authority, detail] as const),
+  ...WHOLE.map((detail) => [detail.tile.authority, detail] as const),
 ])
 
 const TILES = new Map([
@@ -458,6 +466,7 @@ const TILES = new Map([
   ...[...LARGE_TILES, ...STYLE_TILES, ...READING_TILES, ...ROOM_TILES, ...PEOPLE_TILES].map(
     (tile) => [tile.authority, tile] as const,
   ),
+  ...WHOLE.map(({ tile }) => [tile.authority, tile] as const),
 ])
 
 /** The automatic widgets were answered once (`?auto=stale`). */

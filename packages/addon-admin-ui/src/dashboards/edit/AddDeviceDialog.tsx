@@ -14,15 +14,17 @@ import {
 import { type ReactNode, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
-import { useHistoryOffer } from '../data/use-history-offer'
+import { useReadsHistory } from '../data/use-history-offer'
 import type { GridSize } from '../model/layout'
 import { refitSize, type StyleScale } from '../model/size-scale'
-import { chartsHistory, type DrawnStyle, firstOf, offeredStyles } from '../model/style-sizes'
+import { type DrawnStyle, firstOf, offeredStyles } from '../model/style-sizes'
 import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
+import { SeriesField } from './SeriesField'
+import { withSetting } from './widget-options'
 
 /** The room held while nothing is known of the device: what most of them start at. */
 const HELD: GridSize = { w: 2, h: 3 }
@@ -100,17 +102,20 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
   const tile = read.status === 'ok' ? read.tile : null
   const title = tile?.name ?? t('dashboards.edit.offer.device-tile.title')
   const [picked, setPicked] = useState<DrawnStyle | null>(null)
+  // A reading belongs to its device.
+  const [series, setSeries] = useState('')
   const scaleOf = useScaleOfTile(tile ? [tile] : [])
 
   const subject = tile && chosenSubjectOf(widget, tile)
-  const readsHistory = useHistoryOffer(
-    callerId,
-    subject && chartsHistory(subject) ? deviceId : undefined,
-  )
+  const readsHistory = useReadsHistory(callerId, deviceId, tile, subject)
   const styles = subject && offeredStyles(subject, { readsHistory, readsCard: isAdmin })
   // A style chosen for one device stays for the next one, where that has it.
-  const style = styles && (styles.find((one) => one === picked) ?? firstOf(styles))
-  const styled = tile && style ? widgetInStyle(widget, tile, style) : null
+  const style = styles && (styles.find((one) => one === picked) ?? firstOf(subject, styles))
+  const drawn = tile && style ? widgetInStyle(widget, tile, style) : null
+  const styled = drawn && {
+    ...drawn,
+    config: withSetting(drawn.config, 'series', style === 'chart' ? series : ''),
+  }
   const scale = tile && style && styled ? scaleOf(styled, tile, style) : null
   const size = scale ? refitSize(scale.sizes, scale.start, columns) : HELD
   const isKnown = read.status === 'failed' || read.status === 'gone'
@@ -147,7 +152,11 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
                   pick="device"
                   clearable={false}
                   value={deviceId === undefined ? null : { deviceId }}
-                  onChange={(next) => next !== null && onDevice(next.deviceId)}
+                  onChange={(next) => {
+                    if (next === null) return
+                    setSeries('')
+                    onDevice(next.deviceId)
+                  }}
                 />
               </FormField>
               {!isKnown && (
@@ -156,6 +165,14 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
                   value={style ?? undefined}
                   subject={subject}
                   onChange={(next) => next !== 'now' && setPicked(next)}
+                />
+              )}
+              {styled && style === 'chart' && subject !== 'battery' && (
+                <SeriesField
+                  widget={styled}
+                  tile={tile}
+                  callerId={callerId}
+                  onChange={(_key, next) => typeof next === 'string' && setSeries(next)}
                 />
               )}
             </div>

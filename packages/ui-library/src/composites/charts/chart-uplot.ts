@@ -23,13 +23,16 @@ function axisFont(): string {
   return `${String(AXIS_FONT_PX)}px ${family}`
 }
 
+/** The height of the hours under a plot. */
+const TIME_AXIS_PX = 22
+
 /** The x axis: wall-clock time under the plot, at the window's precision. */
 export function timeAxis(spanMs: () => number, show = true): uPlot.Axis {
   return {
     show,
     scale: 'x',
     side: 2,
-    size: show ? 22 : 0,
+    size: show ? TIME_AXIS_PX : 0,
     gap: 4,
     font: axisFont(),
     stroke: () => resolveChartColor('foreground-subtle'),
@@ -139,6 +142,15 @@ export function plotPadding(g: PlotGutterInput): [number, number, number, number
   ]
 }
 
+/** The height a value needs for itself. */
+const VALUE_LABEL_PX = 13
+
+/** In a low chart only one line in so many has its value written, so that none touches the next. */
+export function labelEvery(count: number, chartPx: number): number {
+  const room = Math.max(VALUE_LABEL_PX, chartPx - TIME_AXIS_PX)
+  return Math.max(1, Math.ceil((count * VALUE_LABEL_PX) / (room + VALUE_LABEL_PX)))
+}
+
 /** One value axis. `side` 3 = left, 1 = right. */
 export function valueAxis(
   scaleKey: string,
@@ -163,7 +175,10 @@ export function valueAxis(
       width: 1,
     },
     ticks: { show: false },
-    values: (_u, splits) => splits.map((v) => format(v)),
+    values: (u, splits) => {
+      const every = labelEvery(splits.length, u.height)
+      return splits.map((v, i) => (i % every === 0 ? format(v) : ''))
+    },
   }
 }
 

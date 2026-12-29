@@ -12,7 +12,7 @@ import {
   DEMO_USAGE,
 } from '@admin/dashboards/__fixtures__/demo-home'
 import { DEMO_LARGE } from '@admin/dashboards/__fixtures__/demo-large'
-import { DEMO_COMPLETE } from '@admin/dashboards/__fixtures__/demo-complete'
+import { completeHome } from '@admin/dashboards/__fixtures__/demo-complete'
 import { DEMO_STYLES } from '@admin/dashboards/__fixtures__/demo-styles'
 import { DEMO_READINGS } from '@admin/dashboards/__fixtures__/demo-readings'
 import { DEMO_ROOMS } from '@admin/dashboards/__fixtures__/demo-rooms'
@@ -26,9 +26,11 @@ import { HubNotConnectedError } from '@dominevo/sdk'
 import { dashboardEntries } from '../../../../design/catalogue/dashboard-entries'
 import { catalogueHome } from '../../../../design/catalogue/dashboard-home'
 import catalogue from '../../../../design/catalogue/dashboard-manifest.json'
+import { cardDetails } from '../../fixtures/_dashboard-cards'
 
 const CALLER = 'u-admin'
-const wanted = new URLSearchParams(window.location.search).get('dashboards')
+const asked = new URLSearchParams(window.location.search)
+const wanted = asked.get('dashboards')
 const people = [
   { id: CALLER, admin: wanted === 'admin' || wanted === 'catalogue' },
   { id: 'u-guest', admin: true },
@@ -50,7 +52,15 @@ const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
   ['styles', DEMO_STYLES],
-  ['complete', DEMO_COMPLETE],
+  [
+    'complete',
+    completeHome(
+      cardDetails(asked.get('lang') ?? 'en')
+        .map(({ tile }) => tile)
+        .filter(({ authority }) => asked.get('of')?.split(',').includes(`${authority}`) ?? true),
+      asked.get('sizes') === 'start',
+    ),
+  ],
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
 ])

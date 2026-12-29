@@ -2,7 +2,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { useState } from 'react'
-import { useHistoryOffer } from '../data/use-history-offer'
+import { useReadsHistory } from '../data/use-history-offer'
 import type { GridSize } from '../model/layout'
 import { refitSize } from '../model/size-scale'
 import {
@@ -10,7 +10,6 @@ import {
   type DrawnStyle,
   drawnStyleOf,
   fittingStyle,
-  chartsHistory,
   offeredStyles,
   ownSubjectOf,
   type StyleSubject,
@@ -67,10 +66,7 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
   const changed = picked !== stored || (picked !== null && deviceId !== widget.devices[0])
   const drawn = changed && subject && style !== null ? widgetInStyle(widget, tile, style) : null
   const sizes = drawn && style !== null ? scaleOf(drawn, tile, style)?.sizes : undefined
-  const readsHistory = useHistoryOffer(
-    callerId,
-    subject && chartsHistory(subject) ? deviceId : undefined,
-  )
+  const readsHistory = useReadsHistory(callerId, deviceId, tile, subject)
   const offered =
     subject && offeredStyles(subject, { readsHistory, readsCard: isAdmin && canBeCard(widget) })
   return {

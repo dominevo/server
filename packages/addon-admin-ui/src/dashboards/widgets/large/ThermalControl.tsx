@@ -49,6 +49,10 @@ const modeFill = (tile: DeviceTile): string =>
     ? 'bg-neutral-fill text-neutral-on'
     : toneClass(tile.tone, tile.lit === true)
 
+/** Whether each mode has a picture of its own to be pressed by. */
+export const hasModeIcons = ({ options }: ChoicePart): boolean =>
+  options.every(({ value }) => MODE_ICONS.has(value))
+
 export function ModePad(props: ModePadProps): ReactNode {
   const { modes, option, tile, current, commands, words } = props
   const icon = useIcon(MODE_ICONS.get(option.value))
@@ -66,11 +70,11 @@ export function ModePad(props: ModePadProps): ReactNode {
   )
 }
 
-export function ModeList({ modes, commands, tile }: ModeListProps): ReactNode {
+export function ModeList({ modes, commands, tile, name }: ModeListProps): ReactNode {
   const { t } = useTranslation()
   const current = modes.options.find(({ value }) => value === modes.current)
   const Icon = useIcon(current && MODE_ICONS.get(current.value))
-  const label = t('dashboards.large.mode')
+  const label = name ?? t('dashboards.large.mode')
   return (
     // The wrapper of the menu is no wider than its words: here it fills its place.
     <div className="grid min-w-0 flex-1 *:grid">
@@ -109,6 +113,8 @@ export interface ModeListProps {
   readonly commands: TileCommands
   /** Drawn in the colour of the mode it is in, with its icon. */
   readonly tile?: DeviceTile
+  /** What is chosen, where that is not the mode. */
+  readonly name?: string
 }
 
 function ModeRow({ tile, commands }: Pick<LargeProps, 'tile' | 'commands'>): ReactNode {

@@ -34,8 +34,8 @@ const OF_KIND: Readonly<Record<TileKind, StyleSubject>> = {
   'pet-fountain': 'buttons',
   group: 'buttons',
   'sensor-measurement': 'reading',
+  'sensor-binary': 'sensor',
   // Nothing the hub can be asked for on their tile.
-  'sensor-binary': 'other',
   camera: 'other',
   vehicle: 'other',
   energy: 'other',
@@ -62,7 +62,7 @@ const LOOKED_AT: Readonly<Partial<Record<StyleSubject, StyleSubject>>> = {
 export function styleSubjectOf(tile: DeviceTile): StyleSubject {
   const own = OF_KIND[tile.kind]
   if (own === 'reading') return tile.role === 'battery' ? 'battery' : own
-  if (own === 'other' || own === 'scene' || isSilent(tile)) return own
+  if (own === 'other' || own === 'sensor' || own === 'scene' || isSilent(tile)) return own
   // This person may only look at it: it has commands, and none of them is for them.
   if (tile.primaryGated) return LOOKED_AT[own] ?? 'other'
   switch (formOf(tile)) {

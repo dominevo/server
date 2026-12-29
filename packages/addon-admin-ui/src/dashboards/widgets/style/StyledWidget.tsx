@@ -3,6 +3,7 @@ import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget, DashboardWidgetLook } from '@dominevo/types/client'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../../contexts/auth-context'
 import type { GridSize } from '../../model/layout'
 import {
   type DrawnStyle,
@@ -24,10 +25,12 @@ import { mainAction, unitsOf } from '../tile-controls'
 import { useTileCommands } from '../use-tile-commands'
 import { type SizedWidgetProps, textSetting } from '../widget-props'
 import { AlarmForm } from './AlarmForm'
+import { CompleteForm } from './complete/CompleteForm'
 import { CoverForm, FanForm, LightForm } from './BarForms'
 import { BatteryForm } from './BatteryForms'
 import { ButtonsForm } from './ButtonsForm'
 import { CellFace } from './CellFace'
+import { chartDeviceOf } from './chart-device'
 import { ChartForm } from './ChartForm'
 import { ClimateForm } from './ClimateForm'
 import { EnergyForm } from './EnergyForm'
@@ -196,6 +199,9 @@ function ControlTile(props: ControlTileProps): ReactNode {
   )
 }
 
+/** The card of these is their picture: the page of the device draws it. */
+const PICTURED: ReadonlySet<DeviceTile['kind']> = new Set(['camera', 'image'])
+
 interface StyledProps extends StyledTileProps {
   readonly widget: DashboardWidget
   readonly drawnIn: DrawnStyle
@@ -211,14 +217,16 @@ const isOfBattery = (
 
 function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode {
   const { tile, deviceId, title, look, size } = props
+  const isAdmin = useAuth().user?.isAdmin === true
   const subject = widgetSubjectOf(widget, tile)
   const style = fittingStyle(subject, drawnIn)
-  // The card says itself that its device is away or not known.
   if (style === 'full') {
+    // The controls are read for administrators only, and a picture is all there is of one.
+    const Form = isAdmin && !PICTURED.has(tile.kind) ? CompleteForm : WholeCard
     return (
       // It is large enough for its links to be as large as their words.
       <WideLinks.Provider value={false}>
-        <WholeCard deviceId={deviceId} tile={tile} title={title} look={look} asksFirst />
+        <Form deviceId={deviceId} tile={tile} title={title} look={look} size={size} />
       </WideLinks.Provider>
     )
   }
@@ -267,7 +275,7 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
     return (
       <ChartForm
         tile={tile}
-        deviceId={deviceId}
+        deviceId={chartDeviceOf(widget, tile) ?? deviceId}
         seriesKey={textSetting(widget, 'series')}
         name={name}
         look={look}
