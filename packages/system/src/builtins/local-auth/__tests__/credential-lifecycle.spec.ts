@@ -2,12 +2,21 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import type { AddonContext, IUserManagementProvider } from '@dominevo/types'
+import {
+  type AddonContext,
+  type IUserManagementProvider,
+  parseDeviceEnrollmentLink,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getUserManagementInternal,
   type UserManagementInternal,
 } from '../../../auth/user-management-internal.js'
+import {
+  clearProcessHubIdentity,
+  getProcessHubIdentityState,
+  setProcessHubIdentity,
+} from '../../../auth/hub-identity-key.js'
 import { LocalAuthAddon } from '../local-auth.addon.js'
 import { fakeSecrets } from '../../../auth/__tests__/fake-secrets.js'
 import { makeStore } from './memory-settings-store.js'
@@ -36,12 +45,14 @@ describe('local-auth — credential lifecycle', () => {
   let recordsFixture: LocalAuthRecordsFixture
   let removeRulesOf: ReturnType<typeof vi.fn>
   let removeWeatherPlacesOf: ReturnType<typeof vi.fn>
+  let hubAddresses: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-auth-life-'))
     store = makeStore()
     removeRulesOf = vi.fn(async () => ({ unavailable: [] }))
     removeWeatherPlacesOf = vi.fn(async () => ({ removed: 0 }))
+    hubAddresses = vi.fn(async () => null)
     const logger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -66,6 +77,7 @@ describe('local-auth — credential lifecycle', () => {
         settingsStore: store,
         appRules: { removeUser: { mutate: removeRulesOf } },
         weatherForecastAdmin: { removeUser: { mutate: removeWeatherPlacesOf } },
+        localNetwork: { getAddresses: { query: hubAddresses } },
       },
       secrets: { ...fakeSecrets(), forOwner: () => fakeSecrets() },
     } as unknown as AddonContext
@@ -83,6 +95,7 @@ describe('local-auth — credential lifecycle', () => {
 
   afterEach(async () => {
     await addon.shutdown()
+    clearProcessHubIdentity()
     fs.rmSync(dataDir, { recursive: true, force: true })
   })
 
@@ -250,6 +263,45 @@ describe('local-auth — credential lifecycle', () => {
     expect(internal.deviceCredentials.check(enrolled.credentialId)).toBe('revoked')
     expect(internal.deviceCredentials.get(enrolled.credentialId)?.revokedBy).toBe('password-reset')
     expect(internal.sessions.check(opened.session.id).state).toBe('revoked')
+  })
+
+  describe('the link of an enrollment code names the key of the hub (D1313)', () => {
+    const enrollUrl = async (): Promise<string> => {
+      const bob = await um.createUser({ username: 'bob', password: 'bob-pass-1', isAdmin: false })
+      const credentials = providersList.find((p) => p.capability.name === 'device-credentials')
+        ?.provider as import('@dominevo/types').IDeviceCredentialsProvider
+      const started = await credentials.startEnrollment({
+        userId: bob.id,
+        deviceName: 'iPhone',
+        caller: { userId: 'admin-1', isAdmin: true },
+      })
+      return started.enrollUrl
+    }
+    const atHome = {
+      roles: {
+        publicEndpoint: { resolved: 'https://hub.example.com' },
+        appConnections: { resolved: [] },
+      },
+    }
+
+    it('with the fingerprint the addon loaded at start', async () => {
+      hubAddresses.mockResolvedValue(atHome)
+      const state = getProcessHubIdentityState()
+      if (state.state !== 'ready') throw new Error(state.reason)
+      expect(parseDeviceEnrollmentLink(await enrollUrl())).toMatchObject({
+        hub: 'https://hub.example.com',
+        hubKey: state.identity.fingerprint,
+      })
+    })
+
+    it('without one while there is no key', async () => {
+      hubAddresses.mockResolvedValue(atHome)
+      setProcessHubIdentity({ state: 'unavailable', reason: 'locked' })
+      expect(parseDeviceEnrollmentLink(await enrollUrl())).toMatchObject({
+        hub: 'https://hub.example.com',
+        hubKey: null,
+      })
+    })
   })
 
   it("SECURITY: the user's OWN password change also revokes every device credential, ends the other sessions, and keeps only the session that changed it", async () => {

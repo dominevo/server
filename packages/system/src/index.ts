@@ -177,6 +177,13 @@ export {
   FIRST_BOOT_ADMIN_USERNAME,
   UserManager,
 } from './auth/user-manager.js'
+export type { HubIdentity, HubIdentityState } from './auth/hub-identity-key.js'
+export {
+  clearProcessHubIdentity,
+  getProcessHubIdentityState,
+  HUB_IDENTITY_KEY_REF,
+  setProcessHubIdentity,
+} from './auth/hub-identity-key.js'
 export type { JwtSigningKeySource, JwtSigningKeyState } from './auth/jwt-signing-key.js'
 export {
   getProcessJwtSigningKeyState,

@@ -18,6 +18,7 @@ import type { CapabilityRegistry, DataPlaneRegistry } from '@dominevo/server/sys
 import {
   effectiveFeaturesOfScopes,
   FIRST_BOOT_ADMIN_PASSWORD,
+  getProcessHubIdentityState,
   requireAccountFailureGuard,
   setAccountFailureGuard,
 } from '@dominevo/server/system'
@@ -36,6 +37,7 @@ import {
   RedirectLoginMethodSchema,
   PublicHubAddressesSchema,
   ServerNameInfoSchema,
+  SignedInHubIdentitySchema,
   summarizeEffectiveScope,
   UserScopeSchema,
   WidgetLoginMethodSchema,
@@ -47,6 +49,7 @@ import { DEFAULT_AUTH_NETWORK_POLICY } from '../../auth/auth-network-policy.js'
 import { APP_PASSKEY_PATH } from '../../auth/app-passkey-routes.js'
 import { createRateLimiter, type RateLimiter } from '../../auth/auth-rate-limit.js'
 import { isAuthAddonDisabled } from '../../auth/auth-provider-gate.js'
+import { signedInHubIdentity } from '../../auth/hub-public-identity.js'
 import { DeviceEnrollProofs } from '../../auth/device-enroll-proofs.js'
 import { ExternalLinkIntents } from '../../auth/external-link-intents.js'
 import type { NativeLinkCompletions, ParkedNativeLink } from '../../auth/native-link-completions.js'
@@ -83,6 +86,7 @@ import { CliApprovalService } from '../../core/auth/cli-approval.service.js'
 import { createCliLoginProcedures } from './auth-cli-login.procedures.js'
 import { createSocketTicketProcedures } from './auth-socket-ticket.procedures.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
+import type { HubArrivals } from '../health/hub-arrivals.js'
 import type { MediaChannelDoor } from '../data-plane/media-channel-door.js'
 import { createSignInApprovalProcedures } from './auth-signin-approval.procedures.js'
 import { SignInApprovals } from '../../auth/signin-approvals.js'
@@ -174,6 +178,8 @@ export interface AuthRouterOptions {
   readonly cliApprovals?: CliApprovalService
   /** The hub's id and version for `getHubAddresses`; absent: both answer null. */
   readonly hubIdentity?: () => HubIdentity
+  /** How callers reach the hub, for `getHubIdentity`; absent: it says nothing of that. */
+  readonly hubArrivals?: HubArrivals
   /** Pending cross-device sign-in approvals (planning#895), shared with the hub approval page. */
   readonly signInApprovals?: SignInApprovals
 }
@@ -2024,6 +2030,20 @@ export function createAuthRouter(
       .output(PublicHubAddressesSchema)
       .query(async ({ ctx }) => {
         return readHubAddresses(hubAddressesDeps, isLanCaller(network.clientAddress(ctx.req)))
+      }),
+
+    /**
+     * The public half of the hub's identity key (D1313), for an app that is signed in: it keeps the
+     * key, and asks the hub for a proof of it before a later connection. `null`: no key right now.
+     * This call counts among the arrivals it tells of.
+     */
+    getHubIdentity: protectedProcedure
+      .input(z.void())
+      .output(SignedInHubIdentitySchema.nullable())
+      .query(({ ctx }) => {
+        options.hubArrivals?.of(ctx.req)
+        const homeThroughGateway = options.hubArrivals?.homeThroughGateway()
+        return signedInHubIdentity(getProcessHubIdentityState(), homeThroughGateway)
       }),
   })
 }

@@ -14,6 +14,7 @@
  */
 import { z } from 'zod'
 import { AppLoginPathSchema } from './app-flow.js'
+import { HubKeyFingerprintSchema } from './hub-proof.js'
 
 /** Signature algorithm of every device credential: ECDSA, curve P-256, SHA-256. */
 export const DEVICE_CERT_SIGNATURE = 'ecdsa-p256-sha256' as const
@@ -60,22 +61,34 @@ export function buildDeviceSignatureMessage(input: {
 /** The app schemes an enrollment link may carry: the app and its dev client. */
 const ENROLLMENT_PROTOCOLS: readonly string[] = ['dominevo:', 'dominevo.dev:']
 
-/** The deep link a QR carries: `dominevo://enroll?hub=<origin>&code=<code>`. */
+/**
+ * The deep link a QR carries: `dominevo://enroll?hub=<origin>&code=<code>&hk=<fingerprint>`. `hk` is
+ * the fingerprint of the hub's key (D1313): the app asks `hub` for its proof and sends the code only
+ * to the hub that has that key.
+ */
 export function buildDeviceEnrollmentLink(input: {
   readonly hub?: string
   readonly code: string
+  readonly hubKey?: string
   readonly scheme?: string
 }): string {
   const query = new URLSearchParams()
   if (input.hub !== undefined) query.set('hub', input.hub)
   query.set('code', input.code)
+  if (input.hubKey !== undefined) query.set('hk', input.hubKey)
   return `${input.scheme ?? 'dominevo'}://enroll?${query.toString()}`
 }
 
-/** Parse an enrollment deep link; `null` when it is not one. `hub` is absent when the link names none. */
-export function parseDeviceEnrollmentLink(
-  raw: string,
-): { readonly hub: string | null; readonly code: string } | null {
+export interface DeviceEnrollmentLink {
+  /** `null` when the link names no hub. */
+  readonly hub: string | null
+  readonly code: string
+  /** The fingerprint of the hub's key; `null` when the link carries none. */
+  readonly hubKey: string | null
+}
+
+/** Parse an enrollment deep link; `null` when it is not one, a malformed fingerprint included. */
+export function parseDeviceEnrollmentLink(raw: string): DeviceEnrollmentLink | null {
   let url: URL
   try {
     url = new URL(raw)
@@ -86,8 +99,10 @@ export function parseDeviceEnrollmentLink(
   if (url.hostname !== 'enroll') return null
   const code = url.searchParams.get('code')
   if (code === null || code === '') return null
+  const hubKey = url.searchParams.get('hk')
+  if (hubKey !== null && !HubKeyFingerprintSchema.safeParse(hubKey).success) return null
   const hub = url.searchParams.get('hub')
-  return { hub: hub === null || hub === '' ? null : hub, code }
+  return { hub: hub === null || hub === '' ? null : hub, code, hubKey }
 }
 
 export const DevicePlatformSchema = z.enum(['ios', 'android', 'web', 'other'])
@@ -289,7 +304,7 @@ export const StartEnrollmentOutputSchema = z.object({
   /** Shown once; only its hash is kept. */
   code: z.string(),
   expiresAt: z.number(),
-  /** `dominevo://enroll?hub=…&code=…` — what the QR encodes. */
+  /** `dominevo://enroll?hub=…&code=…&hk=…` — what the QR encodes. */
   enrollUrl: z.string(),
   /** The hub origin in the link, or `null` when the hub could not name one (the link then has no `hub`). */
   hubOrigin: z.string().nullable(),

@@ -102,16 +102,20 @@ const GROUP_SALT = randomBytes(16)
 
 let ownAddresses: { readonly at: number; readonly set: ReadonlySet<string> } | null = null
 
-/** The addresses of this host's interfaces, re-read at most every 30 s. */
+/** The addresses of this host's interfaces, read now. */
+export function listOwnAddresses(): ReadonlySet<string> {
+  return new Set(
+    Object.values(networkInterfaces()).flatMap((entries) =>
+      (entries ?? []).map((entry) => normalizeIp(entry.address)),
+    ),
+  )
+}
+
+/** The same, re-read at most every 30 s. */
 export function readOwnAddresses(): ReadonlySet<string> {
   const at = Date.now()
   if (ownAddresses === null || at - ownAddresses.at >= OWN_ADDRESSES_TTL_MS) {
-    const set = new Set(
-      Object.values(networkInterfaces()).flatMap((entries) =>
-        (entries ?? []).map((entry) => normalizeIp(entry.address)),
-      ),
-    )
-    ownAddresses = { at, set }
+    ownAddresses = { at, set: listOwnAddresses() }
   }
   return ownAddresses.set
 }

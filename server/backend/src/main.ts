@@ -34,6 +34,7 @@ import {
   getCredentialUsageRecorder,
   getLoggingGate,
   getMoleculerEventStats,
+  getProcessHubIdentityState,
   getUserManagementInternal,
   HUB_MAIN_HEAP_WATCH_LABEL,
   hubMainRssBudget,
@@ -97,6 +98,9 @@ import {
   registerAdaptiveProbeRoute,
 } from './api/health/adaptive-probe.routes'
 import { registerHealthRoutes } from './api/health/health.routes'
+import { readHubPlaces } from './auth/default-gateways.js'
+import { createHubArrivals } from './api/health/hub-arrivals.js'
+import { registerHubProofRoutes } from './api/health/hub-proof.routes.js'
 import { blankToNull, PRODUCT_VERSION_ENV } from './core/release-identity'
 import { RunnerBootCheckService } from './core/runner-health/runner-boot-check'
 import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url'
@@ -1033,6 +1037,13 @@ async function bootstrap() {
   const appConfirmations = new AppConfirmations()
   // Pending cross-device sign-in approvals: the router asks, the hub page answers (planning#895).
   const signInApprovals = new SignInApprovals()
+  // How callers reach this hub: for the proof of its identity, and for `auth.getHubIdentity` (D1313).
+  const hubArrivals = createHubArrivals({
+    readPlaces: readHubPlaces,
+    network: authNetwork,
+    logger: loggingService.createLogger('hub-proof'),
+  })
+  fastify.addHook('onClose', async () => hubArrivals.stop())
   const nativeLinkMinter = createSessionMinter({
     signer: app.get(AuthService),
     directory: () => capabilityRegistry.getSingleton('user-management'),
@@ -1054,6 +1065,7 @@ async function bootstrap() {
       credentialTokenService,
       handoffCodeService,
       signInApprovals,
+      hubArrivals,
       socketTickets,
       mediaChannel,
       personTickets,
@@ -1238,6 +1250,17 @@ async function bootstrap() {
       runnerBootCheck: () => app.get(RunnerBootCheckService).current(),
     })
     console.log(`[bootstrap] Health routes registered (hub v${hubVersion})`)
+    registerHubProofRoutes(fastify, {
+      identity: getProcessHubIdentityState,
+      readBook: async () => {
+        const provider = capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network')
+        return provider === null ? null : provider.getAddresses({})
+      },
+      isReady: () => trpcRegistered,
+      arrivals: hubArrivals,
+      network: authNetwork,
+      logger: loggingService.createLogger('hub-proof'),
+    })
     registerAdaptiveProbeRoute(fastify, {
       verifier: hubCredentialVerifier({
         authService: app.get(AuthService),

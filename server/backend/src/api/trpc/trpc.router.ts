@@ -1,4 +1,5 @@
 import { enrichInputWithClientKind, type WebrtcClientFacts } from './webrtc-client-kind.js'
+import type { HubArrivals } from '../health/hub-arrivals.js'
 import type { SignInApprovals } from '../../auth/signin-approvals.js'
 import { createIntegrationAddonResolver } from './integration-addon-resolver'
 import * as path from 'node:path'
@@ -136,6 +137,8 @@ export interface RouterServices {
   authNetworkPolicy?: AuthNetworkPolicy
   /** Cross-device sign-in approvals, shared with the hub approval page (planning#895). */
   signInApprovals?: SignInApprovals
+  /** How callers reach the hub (D1313); absent: `auth.getHubIdentity` does not say. */
+  hubArrivals?: HubArrivals
   /** One-shot addon-socket tickets (planning#1247), shared with the hub's upgrade branch. */
   socketTickets?: SocketTicketStore
   /** Who an addon reads as while it answers a person (planning#1665), shared with the data plane. */
@@ -695,6 +698,7 @@ function buildCapabilityRouters(
           ? { signInApprovals: services.signInApprovals }
           : {}),
         credentialTokens: services.credentialTokenService ?? null,
+        ...(services.hubArrivals !== undefined ? { hubArrivals: services.hubArrivals } : {}),
         hubIdentity: () => ({
           hubId: loadOrCreateHubId(
             path.resolve(services.configService.get<string>('server.dataPath') ?? 'dominevo-data'),

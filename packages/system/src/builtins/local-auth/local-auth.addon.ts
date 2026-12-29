@@ -41,6 +41,8 @@ import { DeviceCaStore } from '../../auth/device-ca-store.js'
 import { DeviceCredentialManager } from '../../auth/device-credential-manager.js'
 import { AuthManager } from '../../auth/auth-manager.js'
 import { assertPersonScopes } from './person-scopes.js'
+import { getProcessHubIdentityState } from '../../auth/hub-identity-key.js'
+import { HubIdentityKeyKeeper, type HubIdentityKeyKeeperDeps } from './hub-identity-key-keeper.js'
 import { JwtSigningKeyKeeper } from './jwt-signing-key-keeper.js'
 import { ExternalIdentityManager } from '../../auth/external-identity-manager.js'
 import { AuthAuditLog } from '../../auth/auth-audit-log.js'
@@ -124,6 +126,7 @@ export class LocalAuthAddon extends BaseAddon {
   private totpManager: TotpManager | null = null
   private externalIdentities: ExternalIdentityManager | null = null
   private signingKeyKeeper: JwtSigningKeyKeeper | null = null
+  private hubIdentityKeeper: HubIdentityKeyKeeper | null = null
   private loginSessions: LoginSessionManager | null = null
   private usageUnbinds: (() => void)[] = []
   private auditLog: AuthAuditLog | null = null
@@ -151,6 +154,15 @@ export class LocalAuthAddon extends BaseAddon {
       logger: this.ctx.logger,
     })
     await this.signingKeyKeeper.start()
+
+    // The key the hub proves its identity with (D1313), from the same keychain and by the same
+    // rule: no answer means no proof, never another key.
+    this.hubIdentityKeeper = new HubIdentityKeyKeeper({
+      secrets: forOwner === null ? null : forOwner('system'),
+      ...this.hubKeySettings(),
+      logger: this.ctx.logger,
+    })
+    await this.hubIdentityKeeper.start()
 
     // The session lifetime is the one `auth` value this addon reads: the
     // reader is synchronous, so it is pre-resolved here. Left absent (not
@@ -229,10 +241,7 @@ export class LocalAuthAddon extends BaseAddon {
       const deviceUsers = this.userManager
       this.deviceCa = new DeviceCaStore({
         secrets: forOwner === null ? null : forOwner('system'),
-        readSection: async (section) => (await this.ctx.settings?.getSection(section)) ?? {},
-        writeSection: async (section, patch) => {
-          await this.ctx.settings?.setSection(section, patch)
-        },
+        ...this.hubKeySettings(),
         logger: this.ctx.logger,
       })
       this.deviceCredentials = new DeviceCredentialManager(store, {
@@ -738,6 +747,16 @@ export class LocalAuthAddon extends BaseAddon {
     }
   }
 
+  /** The settings door of the keys whose public half is in the `cluster` section. */
+  private hubKeySettings(): Pick<HubIdentityKeyKeeperDeps, 'readSection' | 'writeSection'> {
+    return {
+      readSection: async (section) => (await this.ctx.settings?.getSection(section)) ?? {},
+      writeSection: async (section, patch) => {
+        await this.ctx.settings?.setSection(section, patch)
+      },
+    }
+  }
+
   /** The admin cap (`device-credentials`): list, enroll-by-QR, revoke, rename, settings. */
   private buildDeviceCredentialsProvider(): IDeviceCredentialsProvider {
     const manager = (): DeviceCredentialManager => {
@@ -788,6 +807,7 @@ export class LocalAuthAddon extends BaseAddon {
         })
         const origins = await hubOrigins()
         const hub = origins[0]
+        const identity = getProcessHubIdentityState()
         await this.auditLog?.record({
           action: 'device-credential-enrolled',
           userId: input.userId,
@@ -799,6 +819,8 @@ export class LocalAuthAddon extends BaseAddon {
           enrollUrl: buildDeviceEnrollmentLink({
             ...(hub !== undefined ? { hub } : {}),
             code: started.code,
+            // While the key cannot be read the link names none.
+            ...(identity.state === 'ready' ? { hubKey: identity.identity.fingerprint } : {}),
           }),
           hubOrigin: hub ?? null,
           hubOrigins: [...origins],
@@ -1178,6 +1200,8 @@ export class LocalAuthAddon extends BaseAddon {
     // everyone out for the seconds it takes to come back.
     this.signingKeyKeeper?.stop()
     this.signingKeyKeeper = null
+    this.hubIdentityKeeper?.stop()
+    this.hubIdentityKeeper = null
     if (this.reapTimer !== null) {
       clearInterval(this.reapTimer)
       this.reapTimer = null

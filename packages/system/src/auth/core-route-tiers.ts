@@ -31,6 +31,7 @@ const AUTHENTICATED_CORE_ROUTES: readonly string[] = [
   'auth.me',
   'auth.setOwnLanguage',
   'auth.deviceAccess',
+  'auth.getHubIdentity',
   'auth.changeOwnPassword',
   'auth.setupOwnTotp',
   'auth.confirmOwnTotp',

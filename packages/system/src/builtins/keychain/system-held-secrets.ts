@@ -7,6 +7,8 @@
  *    offered for deletion as an orphan.
  *  - The mesh CA key is HELD the same way (mesh mTLS issuance); the public
  *    certificate lives in `system-settings` `cluster.meshCa`.
+ *  - The device CA key and the hub's identity key (D1313) are HELD the same way; their public
+ *    halves are `cluster.deviceCa` and `cluster.hubIdentity`.
  *  - No form-owned system secret remains: the cluster secret was removed (D857) and the
  *    mesh certificate is the node identity. A `system/global/clusterSecret` entry left in
  *    the keychain by an older hub is NOT recognised here, so it reads as an orphan the
@@ -15,6 +17,7 @@
 import type { SystemHeldSecretName } from '@dominevo/types'
 import { JWT_SIGNING_KEY_REF, SYSTEM_SECRET_OWNER } from '../../auth/jwt-signing-key.js'
 import { DEVICE_CA_KEY_REF } from '../../auth/device-ca.js'
+import { HUB_IDENTITY_KEY_REF } from '../../auth/hub-identity-key.js'
 import { MESH_CA_KEY_REF } from '../../kernel/moleculer/mesh-mtls/constants.js'
 
 export { SYSTEM_SECRET_OWNER }
@@ -29,6 +32,7 @@ export const PROCESS_HELD_SECRET_REFS: ReadonlySet<string> = new Set([
   JWT_SIGNING_KEY_REF,
   MESH_CA_KEY_REF,
   DEVICE_CA_KEY_REF,
+  HUB_IDENTITY_KEY_REF,
 ])
 
 /** `system-settings` keys that may hold a system-owned secret's marker. */

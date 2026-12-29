@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
   accessTable,
+  hubProofFindings,
   hubWiring,
   judge,
   manyCameraFindings,
@@ -184,6 +185,41 @@ describe('check-viewer-planes-device-gated', () => {
 
   it('the sockets of many cameras are judged in the tree', () => {
     expect(manyCameraFindings()).toEqual([])
+  })
+
+  it.each([
+    ['hub-proof.routes.ts', 'if (limited !== null) return limited', ''],
+    ['hub-proof.routes.ts', 'if (via === null) return', 'if (false) return'],
+    ['hub-proof.routes.ts', "if (verdict !== 'prove') return", 'if (false) return'],
+    ['hub-proof.routes.ts', 'if (!ceiling.allowed) {', 'if (false) {'],
+    [
+      'hub-proof-judge.ts',
+      "case 'unknown':\n      return UNTOLD",
+      "case 'unknown':\n      return direct('lan')",
+    ],
+    ['hub-proof-judge.ts', 'if (places === null) return UNTOLD', ''],
+    [
+      'main.ts',
+      'readPlaces: readHubPlaces,\n    network: authNetwork,',
+      'readPlaces: readHubPlaces,',
+    ],
+    [
+      'main.ts',
+      "network: authNetwork,\n      logger: loggingService.createLogger('hub-proof')",
+      "logger: loggingService.createLogger('hub-proof')",
+    ],
+  ])('a proof of the hub is signed after its judgement: %s without "%s"', (name, line, instead) => {
+    expect(
+      hubProofFindings((file, source) => {
+        if (!file.endsWith(`/${name}`)) return source
+        expect(source).toContain(line)
+        return source.replace(line, instead)
+      }),
+    ).toHaveLength(1)
+  })
+
+  it('a proof of the hub is judged in the tree', () => {
+    expect(hubProofFindings()).toEqual([])
   })
 
   it('the tree is clean, and every recorded-media plane is gated', () => {

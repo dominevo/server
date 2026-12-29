@@ -9,7 +9,7 @@
  */
 
 /** One line of the chain: the file it is in, how it is written, and what is lost without it. */
-interface ChainLink {
+export interface ChainLink {
   readonly file: string
   readonly wants: RegExp
   readonly lost: string

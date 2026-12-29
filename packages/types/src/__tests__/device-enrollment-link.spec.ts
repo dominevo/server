@@ -14,4 +14,32 @@ describe('device enrollment deep link', () => {
     }
     expect(parseDeviceEnrollmentLink('evil://enroll?code=c1')).toBeNull()
   })
+
+  it('carries the fingerprint of the hub key, and an app reads it back (D1313)', () => {
+    const hubKey = 'ab'.repeat(32)
+    const link = buildDeviceEnrollmentLink({ hub: 'https://hub.example.com', code: 'c1', hubKey })
+    expect(new URL(link).searchParams.get('hk')).toBe(hubKey)
+    expect(parseDeviceEnrollmentLink(link)).toEqual({
+      hub: 'https://hub.example.com',
+      code: 'c1',
+      hubKey,
+    })
+  })
+
+  it('a link without a fingerprint says so', () => {
+    const link = buildDeviceEnrollmentLink({ hub: 'https://hub.example.com', code: 'c1' })
+    expect(link).not.toContain('hk=')
+    expect(parseDeviceEnrollmentLink(link)?.hubKey).toBeNull()
+  })
+
+  it.each([
+    '',
+    'ab',
+    'AB'.repeat(32),
+    `${'ab'.repeat(32)}00`,
+  ])('a link with the fingerprint %j is no link: it never reads as one without', (hk) => {
+    expect(
+      parseDeviceEnrollmentLink(`dominevo://enroll?hub=https://hub.example.com&code=c1&hk=${hk}`),
+    ).toBeNull()
+  })
 })

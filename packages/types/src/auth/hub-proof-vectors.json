@@ -1,0 +1,854 @@
+{
+  "about": "Test vectors for the proof of a hub (GET /api/hub-proof): the signed text, the signature (ECDSA P-256 with SHA-256, r || s, base64url without padding) and the spelling of an origin. `verifies` says whether the signature holds for an app that asked with `asked` and keeps the key `key`. `accept` says whether the app may use the address: false also for a good signature whose `via` does not fit the address. The time never decides. Both keys were made for this file and their private halves were never stored: they belong to no hub. Never add them to the keys a program trusts.",
+  "publicKeys": {
+    "vectors-1": {
+      "keyId": "12eff72a5e3ce157",
+      "fingerprint": "12eff72a5e3ce157d4dc72342711f1ba2da148866e463646357441d28e109b64",
+      "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEl1z6UZEeZtWQ8f2_g5C0MbO4Gv81kz2y6PjGKtpbIZ-Vx13WbQA_LtUpC4sDMQLRztGuorqQSurOv_UiRZ255A"
+    },
+    "vectors-2": {
+      "keyId": "3e63ba65d949859b",
+      "fingerprint": "3e63ba65d949859b5c5e1e409f4fc8c2460fa1f129664816fbefe88b63d07a07",
+      "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqyvB04fCqRj5Dgp7koK3poW32lB-k7MGBx4zSiGjMskEpSBd3nfGkYmmoKq_h4JrsNbpy1UFO2fs0Dej9mhVSA"
+    }
+  },
+  "proofs": [
+    {
+      "name": "a home address",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "qWzif2o94Jow6rDWuVbf9DgQUHKZLefPgxPu-t4z3XZXl577Rlaj5-zD-tlnwCg4wmLiyoFjBOm_zz2pwsY8Jw"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nlan",
+      "textSha256": "da724913e9f0a712c79395a165c722f6af2d06c524c7b917f999e57245e63c02",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "s in the upper half of its range",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "1eNkGcxLgq7WYlesRoYwBSeKvU_o2mnum1gniZuS2JHzlaBNOxVVM35Dz_ST6vvpqBPqGDXB18SbC4ypdPIV-Q"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nlan",
+      "textSha256": "da724913e9f0a712c79395a165c722f6af2d06c524c7b917f999e57245e63c02",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a mesh address, reached from the mesh",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://100.64.10.20:4480",
+        "nonce": "__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "vpn",
+        "sig": "MsIfqSuRcjTkJbcmsCOZFDPa-lcGWA9_oDFBcpNMxJ8gXkt8geA1ktg9qmo9tDZge6B1XfTH5p0We8t8zJyi8w"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://100.64.10.20:4480\n__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA\n12eff72a5e3ce157\n1798761600000\nvpn",
+      "textSha256": "9f58e2e7b2a308a3fbb0f820c18f50270da77e9b3fc49636948001d4104e745f",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a public address, reached through a proxy",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "https://hub.example.com",
+        "nonce": "__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "FBM5ZWx1_EGmA8F4vvbygJkucwpBckVsUTgZArV5NSQ_H6php5cDHCXLJTWz5cQdNwlrxfU8fKAKGqTkm-3yyw"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://hub.example.com\n__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA\n12eff72a5e3ce157\n1798761600000\nproxy",
+      "textSha256": "dfc699850c2c59518b90daf45d777473cea2506e381863bae64a62a84fe9e90a",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a public address, reached directly",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "https://hub.example.com",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "other",
+        "sig": "xQ6wMA6u2qkA-ML4lB8n_8xr2IrUp1uQLp-sznx8Jfqs5vHSk6DUc6djag2Ao4cwLuuAUIIidJEM54inPIezcg"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://hub.example.com\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nother",
+      "textSha256": "e3c7fc92345f1ddba21cbad8f8454250469333a32da94e01ab8446b4edf5ecf5",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "an IPv6 address",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "https://[fd00:1234::20]:4443",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "js7u71d4JD1GGYYnPKnmePQg1AKHbp-JYSCB2sLSDLsBzvOd9OrMj3dl6i_0-pRwIw4XCXZ0tTruWkWi_FSuTg"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://[fd00:1234::20]:4443\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nlan",
+      "textSha256": "ac709a3b682b14398eba0b53de33e8ba822b93930cfe5ec0d5152821d4dba762",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a mesh address, reached from home",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://100.64.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "06EecLqA4Ed_VkMhA5LVy9bglPWa07DGt451yY3cWAklI4Wtu7I95gpvszegeu7ovNOKWDTHfmYP_4YXQLmEhg"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://100.64.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nlan",
+      "textSha256": "5b55127f1d1ed8d89a11110275ffd040961736024e18d431238f34bc628e5b53",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a public address, reached from home",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "https://hub.example.com",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "7PqqovgHvKxbj3wYYEVW1Stjx7uP5IooGCt68IajJhFkXZSthjCuuFajZGcQJ6ghweDPHhqvGPoZBWSjCYHUxg"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://hub.example.com\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nlan",
+      "textSha256": "970fc79e1280adaf5688237dd36f88a6f80fa2a862f28e16bb19fe2a8cf96ffd",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "the clock of the hub is years behind",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 946684800000,
+        "via": "lan",
+        "sig": "1L8lr15EmRSCL4Z7RCImbeql-Ze_swPyUQXZVY8zmPJsWnNSnjuyBVR65Othm9FOzntyAkAALmtw6eCkcziQOw"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n946684800000\nlan",
+      "textSha256": "aac01c899484ed98871df488a95f3ff837326a0e888f92682f50688d6d6d9648",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "the clock of the hub is years ahead",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 4102444800000,
+        "via": "lan",
+        "sig": "-dmqrQA8BUfmQcICGy_Yf8wmMCC15fpd5ZXCBqjLWxE3fwYCUp-gYnBsHKS8Z2ml0Va8BtLXJOIrfcGNVJ9__A"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n4102444800000\nlan",
+      "textSha256": "b09c5068be7370bc6bad53af644020dc94bbe5b049bd14b808e61a8a6b39d9c2",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a home address, reached through a proxy",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "F3KipYRJ1jYrAnzEZDxtpjdTD8hCHzYDYQs4rSGjG_49DfyuMR-J26vVmu89qQTB6gybpzHaq498VWniaUYjyw"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nproxy",
+      "textSha256": "123bb7724b3b2ea5878b4ff9bf68b833e3cde89f5bb17933873726dd8b0035a7",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a home address, reached from the mesh",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "vpn",
+        "sig": "rIX7es1i3pntQsUhsfA4V2y6G3c8npxJATD00Oj3QS8RPiAYHH_G_9IZ8U6NkPDSu1hkYT8PzX-WUlJDS6C3ew"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nvpn",
+      "textSha256": "5b6fcaa25a53ee59f6f0bcc0b7c75df8af70ecb28ee9fe416073daac474902f7",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a home address, reached from elsewhere",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "other",
+        "sig": "ygnpu7Z2NtQkbzl_OpwkYkIUucrn5hy7jpeJkFN615V-SZqjC3YuDuH50CNWmXT2OyE28HNOzwKve-C_qyxD0g"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nother",
+      "textSha256": "da932fb1e742e588e57dcceb3860a4ebfd51ecef18d899b23a8b8e5925ab4ea0",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a local-only name, reached through a proxy",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "https://hub.local:4443",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "yv3AjqkyJDtVgGWYGtkxbfsRWkj7pN9vny4kI5Bz-X9ckp7sv2u7bfTPvOG4nhsYDMp0tlnw7cX9_qOqyV7vBQ"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://hub.local:4443\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nproxy",
+      "textSha256": "c2b656b5a560b43ac72a1eff71b5046dfbcbdcb588bcadd7797aefef37b18d81",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a name over http, reached through a proxy",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://hub.example.com",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "r1iu-51uQCAj4Y810RNX30kFfQswJ7-xTgYjkVMDtIdX_hbRFg87znvDE_B8Vc_mNQ7kBEeasDDh-pp8KgDFnw"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://hub.example.com\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nproxy",
+      "textSha256": "6fd261c94b82ab0219d1b9f63c7f6297118ea77c2698fdb17c09c196a7dbc592",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a public IP address over http, reached from elsewhere",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://203.0.113.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "other",
+        "sig": "HGHVB63D7_4j8ZHlmwRPqSzN6-4C_s7NSqTDQOe-L350-a7whyRQ0yUZ_p8HbmszBsPGSTz8eh70uoLD-QysAQ"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://203.0.113.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nother",
+      "textSha256": "7e064ed1f3865a2513c3d6067e530644880dc09a7fd7cac9cd44f343498ecdbd",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a mesh address, reached through a proxy",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://100.64.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "Gxa45KspJxotZUQuwuVacNkKwPZ5nVeg1Qj-4VTWepgN_didzZ3zbiAs1GJ-E73ZgZGSx8qAq8gMf2fuekYBtA"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://100.64.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nproxy",
+      "textSha256": "9745ec523ed7bd5977c5e10004e0f4c2e3f4c878574bf48d35b6d077e194f2e4",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a mesh address, reached from elsewhere",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://100.64.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "other",
+        "sig": "KksV4c6cenNevUgnq9YOGioVEHJAX_xnuxXtTZrk0B0ebDisDAWiW5fcSYYjSyfS_wn2Eniafyv_Pih_ZmWQKA"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://100.64.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n12eff72a5e3ce157\n1798761600000\nother",
+      "textSha256": "c37ee0bb94196201a1006c33af28f2db76270975608916c597b7ee1be01e6ec2",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "another origin was dialled",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.21:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "another scheme was dialled",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "https://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "another port was dialled",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4481",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "another nonce was sent",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the time was changed",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600001,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the way in was changed",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "vpn",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the key id was changed",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "3e63ba65d949859b",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "signed by another key, which it names",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "3e63ba65d949859b",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "FZPpsuoGBBMYQzi7Yh1PyBYuEqe_KeeIPrd0qqG5IKspMvo2KrPsOyKo_930BY2-pQ45T-8WAqn57WEQC0kqfA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "signed by another key, which it does not name",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "8KnooBseG7jrj4haquJeSZoKP5yBQFwE4tT9uuFDvqPwSa_nCEVlULUNzquc9qvSphe0qyYU97xE7hZT0cqM_w"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the key of another hub is kept",
+      "key": "vectors-2",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "one bit of the signature was changed",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECg"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "r and s are swapped",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "R3EMLBj0Rpl3ZdZ6GCRHdP8VeA7qDcNABOMti6iThAsRxRm7d7fXxFaG5gt1tvK2vfOmvfnXB4G8qom9mDdSsQ"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "r and s are zero",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the signature is DER",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "MEUCIQCqkhVezSZnxei4l3nD_fWzzqCDJNRODbSypkO1uyW9_AIgcZRO4wFSOma5UVY1z9XAQpkrjQID4XTSgQtSwtuirQU"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the signature is cut",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOE"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the signature is base64 with padding",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0/xV4DuoNw0AE4y2LqJOECw=="
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the signature is empty",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": ""
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "signed with a line feed at the end",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "mNwOcBqF-s5prd0JfQ4NphPfNxY12f4bBkTAGzdR4wQJgPIpX5hLSfqE48iboLXzBsMKYgn4V-JBtIzuq7K6Xw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "signed with CR LF between the lines",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "2216Lv1osYkHylnN1gnSiLB6SBytzxHMPiU5DXgPZ31N3jXXS196dG-lsL0aCzfTJvc0PojQTtRJFjXJE1kEXA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "signed over another first line",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "y_qC8oponvedB-f7M7qnwcTtqaZ7JTvYQ8e2iTrDNG25XPLmh6XtiG-Nz4if2qoTTZhpoC8E4qoch-gi82Q82g"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the time is a string",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": "1798761600000",
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "another algorithm is named",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "none",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "another version",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 2,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcUZu3e318RWhuYLdbbytr3zpr351weBvKqJvZg3UrFHcQwsGPRGmXdl1noYJEd0_xV4DuoNw0AE4y2LqJOECw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "a way in that does not exist",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "12eff72a5e3ce157",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "home",
+        "sig": "SycQEWFqGwpa2VahsvUVhaVygw7ITidDZgehckHFKrEWhPaIncJRZb10oJl_0Kk3z4u-mVFSMP3C1jhBZplYJQ"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "a refusal",
+      "key": "vectors-1",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "error": "wrong-way-in"
+      },
+      "verifies": false,
+      "accept": false
+    }
+  ],
+  "origins": {
+    "accepted": [
+      "http://192.168.10.20:4480",
+      "http://100.64.10.20:4480",
+      "https://hub.example.com",
+      "https://hub.example.com:4443",
+      "https://[fd00:1234::20]:4443",
+      "http://hub.local:4480",
+      "https://xn--bcher-kva.example"
+    ],
+    "refused": [
+      "",
+      "https://hub.example.com/",
+      "https://hub.example.com:443",
+      "http://192.168.10.20:80",
+      "HTTPS://hub.example.com",
+      "https://Hub.example.com",
+      "https://hub.example.com/viewer",
+      "https://hub.example.com?a=1",
+      "https://user@hub.example.com",
+      " https://hub.example.com",
+      "https://hub.example.com\n",
+      "https://bücher.example",
+      "hub.example.com",
+      "ws://hub.example.com",
+      "ftp://hub.example.com",
+      "null",
+      "http://192.168.010.020:4480",
+      "https://[FD00:1234::20]:4443"
+    ]
+  }
+}

@@ -16,7 +16,9 @@
  *    answer-judged gate to the proxy.
  * 5. A socket that serves many cameras keeps every link of its own judgement
  *    (`scripts/lib/many-camera-planes.ts`).
- * 6. What this guard cannot read is a failure: a level or options that are not written where it can
+ * 6. The proof of the hub (D1313) is signed only after the caller was counted and judged
+ *    (`scripts/lib/hub-proof-chain.ts`).
+ * 7. What this guard cannot read is a failure: a level or options that are not written where it can
  *    find them, a `serve` taken off its object. So is a listed entry that matches nothing.
  *
  * Usage: npx tsx scripts/check-viewer-planes-device-gated.ts
@@ -24,6 +26,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { judgeMethods, methodsOfTree } from './lib/camera-row-methods.js'
+import { HUB_PROOF_CHAIN } from './lib/hub-proof-chain.js'
 import { manyCameraWiring } from './lib/many-camera-planes.js'
 
 const ROOT = resolve(import.meta.dirname ?? __dirname, '..')
@@ -371,6 +374,16 @@ export function manyCameraFindings(
   )
 }
 
+/** What stands before the signature of a hub proof, over the tree or over a changed copy of it. */
+export function hubProofFindings(
+  changed: (file: string, source: string) => string = (_file, source) => source,
+): string[] {
+  return manyCameraWiring(
+    (file) => withoutComments(changed(file, readFileSync(join(ROOT, file), 'utf8'))),
+    HUB_PROOF_CHAIN,
+  )
+}
+
 const PLANE_SERVER = 'server/backend/src/api/data-plane/serve-data-plane.ts'
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -425,6 +438,7 @@ if (process.argv[1]?.endsWith('check-viewer-planes-device-gated.ts')) {
       readFileSync(join(ROOT, PLANE_SERVER), 'utf8'),
     ),
     ...manyCameraFindings(),
+    ...hubProofFindings(),
     ...judgeMethods(methods),
   ]
   if (findings.length > 0) {

@@ -11,6 +11,7 @@ import { KEYCHAIN_SECRETS_COLLECTION, KeychainRepository } from '../keychain-sto
 import { createKeychainUsageCheck } from '../keychain-usage.js'
 import { clearPlatformKeychainKey, setPlatformKeychainKey } from '../platform-key-source.js'
 import { MemoryDoor } from './memory-door.js'
+import { HUB_IDENTITY_KEY_REF } from '../../../auth/hub-identity-key.js'
 import { JWT_SIGNING_KEY_REF } from '../../../auth/jwt-signing-key.js'
 import { buildSecretRef, recordSecretRef } from '@dominevo/types'
 
@@ -429,6 +430,15 @@ describe('system-held secrets (D797)', () => {
     expect(await h.service.resolve('system', [JWT_SIGNING_KEY_REF])).toEqual({
       [JWT_SIGNING_KEY_REF]: { kind: 'value', value: 'signing-key-aaaa', version: 1 },
     })
+  })
+
+  it('the identity key of the hub is always in use, and never an orphan (D1313)', async () => {
+    const h = boot()
+    await h.service.init()
+    await h.service.put('system', HUB_IDENTITY_KEY_REF, 'identity-key-aaaa')
+    const listed = await h.service.listSecrets()
+    expect(listed.find((s) => s.ref === HUB_IDENTITY_KEY_REF)?.usage).toBe('in-use')
+    expect((await h.service.deleteOrphans('u1', [HUB_IDENTITY_KEY_REF])).deleted).toEqual([])
   })
 
   it('a cluster secret left by an older hub is an orphan the operator can delete (D857)', async () => {

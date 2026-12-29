@@ -619,3 +619,32 @@ export type {
   AppBuildSigningText,
 } from './app-builds/app-build-signing.js'
 export { APP_BUILD_SIGNING_HEADER, appBuildSigningText } from './app-builds/app-build-signing.js'
+
+// The proof of a hub (D1313): the text, the answer and the public key, the same for the hub and the apps.
+export type {
+  HubProof,
+  HubProofQuery,
+  HubProofRefusal,
+  HubProofRefusalReason,
+  HubProofTextInput,
+  HubProofVia,
+  HubPublicIdentity,
+  SignedInHubIdentity,
+} from './auth/hub-proof.js'
+export {
+  HUB_IDENTITY_PATH,
+  HUB_PROOF_MAX_ORIGIN_LENGTH,
+  HUB_PROOF_MESSAGE_VERSION,
+  HUB_PROOF_PATH,
+  HubKeyFingerprintSchema,
+  HubKeyIdSchema,
+  HubProofQuerySchema,
+  HubProofRefusalReasonSchema,
+  HubProofRefusalSchema,
+  HubProofSchema,
+  HubProofViaSchema,
+  HubPublicIdentitySchema,
+  SignedInHubIdentitySchema,
+  hubProofText,
+  hubProofViaFits,
+} from './auth/hub-proof.js'

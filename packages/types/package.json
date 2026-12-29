@@ -96,6 +96,7 @@
       "require": "./dist/catalogs/index.js"
     },
     "./app-build-signing-vectors.json": "./src/app-builds/app-build-signing-vectors.json",
+    "./hub-proof-vectors.json": "./src/auth/hub-proof-vectors.json",
     "./i18n/*": "./i18n/*",
     "./package.json": "./package.json"
   },
@@ -108,6 +109,7 @@
     "dist",
     "i18n",
     "src/app-builds/app-build-signing-vectors.json",
+    "src/auth/hub-proof-vectors.json",
     "README.md",
     "CHANGELOG.md"
   ],

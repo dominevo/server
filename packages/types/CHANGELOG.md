@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation that holds a device on for a time can count that time from when an area of a camera is empty
 - Two devices linked to each other: a fast switching back and forth is paused for a minute, then the link follows the state its source has (a link whose result is not known beforehand, such as a toggle, only pauses)
 - Off again when the area is empty: a camera whose count was just rebuilt after a restart is no longer taken as an empty area
+- The contract of the hub proof, with test vectors and what an app checks, address by address; the enrollment link carries the fingerprint of the hub's key
 
 ### Fixed
 
