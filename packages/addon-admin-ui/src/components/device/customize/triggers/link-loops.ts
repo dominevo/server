@@ -174,7 +174,7 @@ export function followersOf(
   return others.filter((other) => changes(link, other.sources) && changes(other, link.sources))
 }
 
-/** Whether `link` leads to no state of its own: the engine does not make up for it after a pause. */
-export function isToggle({ action }: LinkedTriggerActionParams): boolean {
+/** Whether nobody knows beforehand where `link` leads (a toggle): the engine does not make up for it after a pause. */
+export function hasUnknownResult({ action }: LinkedTriggerActionParams): boolean {
   return actionEffect(action.actionId, action.args) === null
 }

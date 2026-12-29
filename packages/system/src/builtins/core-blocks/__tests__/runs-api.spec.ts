@@ -137,7 +137,14 @@ describe('runs api — a block writes only its own row', () => {
 
   it('keeps the paused links of a block across the reports that do not name them', async () => {
     const w = await world()
-    const pause = { deviceId: 30, cap: 'switch', fieldPath: 'on', becomes: true, until: 5_000 }
+    const pause = {
+      deviceId: 30,
+      cap: 'switch',
+      fieldPath: 'on',
+      becomes: true,
+      does: '[]',
+      until: 5_000,
+    }
     await w.api.reportAutomationRun({ blockId: 'b1', linkPauses: [pause], ...asBlock('b1') })
     await w.api.reportAutomationRun({ blockId: 'b1', trace: trace('r1', 'ran'), ...asBlock('b1') })
     const paused = await w.api.getAutomationRunState({ blockId: 'b1', ...asBlock('b1') })

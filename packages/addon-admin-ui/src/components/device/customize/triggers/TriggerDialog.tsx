@@ -110,7 +110,7 @@ export interface TriggerDialogResult extends TriggerConditions {
 export type LinkTogether =
   | { readonly kind: 'apart' }
   /** The two devices start each other; the engine pauses the link if they start to swing. */
-  | { readonly kind: 'follow'; readonly toggles: boolean }
+  | { readonly kind: 'follow'; readonly unknownResult: boolean }
   /** These devices would switch each other for ever: such a link is not saved. */
   | { readonly kind: 'endless'; readonly names: readonly string[] }
   /** Whether it closes a circle is not known: the other links are not read, or could not be. Not saved. */
@@ -401,7 +401,7 @@ export function TriggerDialog({
                 {together.kind === 'follow' && (
                   <p className="text-xs text-foreground-subtle" data-testid="trigger-follow">
                     {t(
-                      `customize.triggers.${together.toggles ? 'toggleEachOther' : 'followEachOther'}`,
+                      `customize.triggers.${together.unknownResult ? 'unknownEachOther' : 'followEachOther'}`,
                     )}
                   </p>
                 )}

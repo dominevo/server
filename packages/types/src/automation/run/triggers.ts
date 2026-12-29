@@ -332,6 +332,7 @@ function armBecomes(leaf: LeafOf<'device-becomes'>, path: string, parts: Trigger
     cap: leaf.cap,
     fieldPath: leaf.fieldPath,
     becomes: leaf.becomes === true,
+    does: braking?.does ?? '',
   }
   const brake =
     braking === null

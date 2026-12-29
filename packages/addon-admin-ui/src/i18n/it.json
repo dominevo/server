@@ -3504,7 +3504,7 @@
       "areaEmptyHint": "Resta acceso finché ciò che rileva è ancora nell'area e si spegne dopo questo tempo da quando l'area è vuota. Se la telecamera non sa dirlo per {{unread}}, si spegne comunque. Non resta mai acceso più di {{max}}.",
       "circlePending": "Non si può ancora salvare: si stanno leggendo gli altri collegamenti, per controllare che questo non giri in tondo.",
       "circleFailed": "Non si può salvare: non è stato possibile leggere gli altri collegamenti, quindi non si sa se questo girerebbe in tondo.",
-      "toggleEachOther": "Questi due dispositivi si avviano a vicenda. Se iniziano ad accendersi e spegnersi di continuo, questo collegamento si ferma per un minuto. Un collegamento che inverte lo stato non fa nulla quando la pausa finisce.",
+      "unknownEachOther": "Questi due dispositivi si avviano a vicenda. Se iniziano ad accendersi e spegnersi di continuo, questo collegamento si ferma per un minuto. Un collegamento di cui non si conosce prima il risultato, come quello che inverte lo stato, non fa nulla quando la pausa finisce.",
       "tryAgain": "Riprova"
     },
     "usedBy": {

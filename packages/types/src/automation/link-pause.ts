@@ -2,11 +2,13 @@
 import { z } from 'zod'
 
 export const LinkPauseSchema = z.object({
-  /** The state the link starts from. It names the pause: a link edited to another one drops it. */
+  /** The state the link starts from. With `does` it names the pause: a link edited in either drops it. */
   deviceId: z.number().int().nonnegative(),
   cap: z.string().min(1),
   fieldPath: z.string().min(1),
   becomes: z.boolean(),
+  /** What the link does: the targets, the action, its args and how long it holds, as JSON. */
+  does: z.string().min(1),
   /** When the pause is over (ms epoch). */
   until: z.number(),
 })

@@ -65,7 +65,7 @@ import {
   type TriggerDialogInitial,
   type TriggerDialogResult,
 } from './TriggerDialog'
-import { canCloseCircle, endlessLoopOf, followersOf, isToggle } from './link-loops'
+import { canCloseCircle, endlessLoopOf, followersOf, hasUnknownResult } from './link-loops'
 import { STATE_CAPS, stateOriginText } from './state-origin-model'
 import {
   EMPTY_DRAFT,
@@ -322,7 +322,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     const followers = followersOf(params, others)
     return followers.length === 0
       ? { kind: 'apart' }
-      : { kind: 'follow', toggles: [params, ...followers].some(isToggle) }
+      : { kind: 'follow', unknownResult: [params, ...followers].some(hasUnknownResult) }
   }
 
   const linkNameOf = (id: number): string => {

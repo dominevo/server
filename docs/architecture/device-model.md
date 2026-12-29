@@ -762,8 +762,8 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
 - **A linked trigger that swings is paused by the engine** (`run/link-brake.ts`):
   two devices that follow each other can chase each other when one answers late,
   so a link from a commandable state that starts more than 6 times in 30 s sends
-  nothing for 60 s, then follows its origin once (a toggle only pauses; the pause
-  survives a stop)
+  nothing for 60 s, then follows its origin once (an action with no known
+  result, such as a toggle, only pauses; the pause survives a stop)
   ([D1314](../decisions/adr-1314-a-link-that-swings-is-paused-by-the-engine.md)).
 
 ## Composed devices: a device built from other devices' fields

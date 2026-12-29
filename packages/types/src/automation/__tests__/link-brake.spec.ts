@@ -17,12 +17,14 @@ import {
   LINK_BRAKE_PAUSE_MS,
   LINK_BRAKE_STAGGER_MS,
   LINK_PAUSE_STALE_MS,
+  linkDoes,
 } from '../run/link-brake.js'
 import { runAutomation } from '../run/run-automation.js'
 import { FakeHost, turn } from './fake-host.js'
 
 const PLUG = 1
 const LAMP = 2
+const SIREN = 3
 const CONTACT = 9
 
 function recipeOf(params: LinkedTriggerActionParams): AutomationRecipe {
@@ -275,7 +277,9 @@ describe('links that follow each other', () => {
       both(PLUG, LAMP),
       50,
       [LAMP],
-      [[{ ...origin, becomes: true, until: 0 }], [{ ...origin, becomes: false, until: 0 }]],
+      both(PLUG, LAMP).map((recipe, i) => [
+        { ...origin, becomes: i === 0, does: linkDoes(recipe), until: 0 },
+      ]),
     )
     await turn(2_000)
     expect(h.state.get(LAMP)).toBe(false)
@@ -284,7 +288,8 @@ describe('links that follow each other', () => {
   })
 
   it('a pause that ended long before the start is dropped: enabling a link switches nothing', async () => {
-    const origin = { deviceId: PLUG, cap: 'switch', fieldPath: 'on', becomes: false }
+    const does = linkDoes(link(PLUG, false, LAMP))
+    const origin = { deviceId: PLUG, cap: 'switch', fieldPath: 'on', becomes: false, does }
     const startWith = async (until: number) => {
       const h = home([link(PLUG, false, LAMP)], 50, [LAMP], [[{ ...origin, until }]])
       await turn(2 * LINK_BRAKE_PAUSE_MS)
@@ -300,12 +305,56 @@ describe('links that follow each other', () => {
     })
   })
 
+  it('disabled, edited and enabled within ten minutes: the pause never fires the new action', async () => {
+    const off = link(PLUG, false, LAMP)
+    const first = home([off], 50)
+    await turn(1_000)
+    await flick(first, 2 * LINK_BRAKE_MAX_STARTS + 2, 1_000)
+    const stored = first.hosts.map(storedIn)
+    expect(stored).toEqual([[expect.any(Object)]])
+    first.end()
+    // disabled: nothing runs while the link is edited
+    await turn(2 * LINK_BRAKE_PAUSE_MS)
+
+    const held = recipeOf({
+      targetDeviceId: LAMP,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 60,
+      sources: [
+        { kind: 'device-becomes', deviceId: PLUG, cap: 'switch', fieldPath: 'on', becomes: false },
+      ],
+    })
+    for (const edited of [link(PLUG, false, SIREN), held]) {
+      const h = home([edited], 50, [LAMP], stored)
+      await turn(2 * LINK_BRAKE_PAUSE_MS)
+      expect(h.sent()).toBe(0)
+      expect(h.hosts.map(storedIn)).toEqual([[]])
+      h.end()
+    }
+    // the same link, enabled again: it still follows, once
+    const same = home([off], 50, [LAMP], stored)
+    await turn(1_000)
+    expect(same.sent()).toBe(1)
+    same.end()
+  })
+
   it('a pause of a link that was edited to start from something else is dropped', async () => {
     const h = home(
       [link(PLUG, false, LAMP)],
       50,
       [LAMP],
-      [[{ deviceId: CONTACT, cap: 'switch', fieldPath: 'on', becomes: false, until: 0 }]],
+      [
+        [
+          {
+            deviceId: CONTACT,
+            cap: 'switch',
+            fieldPath: 'on',
+            becomes: false,
+            does: linkDoes(link(PLUG, false, LAMP)),
+            until: 0,
+          },
+        ],
+      ],
     )
     await turn(2 * LINK_BRAKE_PAUSE_MS)
     expect(h.sent()).toBe(0)

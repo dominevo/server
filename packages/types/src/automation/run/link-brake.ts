@@ -10,7 +10,7 @@
  * {@link LINK_BRAKE_PAUSE_MS}: the chain is broken, and the others come to rest. Then it reads its
  * origin once, and does its action only if the origin is in its state at that moment. The hub keeps
  * a pause ({@link LinkPauses}), so a stop in the middle does not lose what the link still owes. A
- * link that toggles owes nothing: it only pauses.
+ * link whose action has no result known beforehand, such as a toggle, owes nothing: it only pauses.
  *
  * Two links that chase each other in opposite directions can reach the end of the pause together
  * and swap the states again. So a link towards the device with the lower number waits
@@ -51,11 +51,19 @@ function isCommanded(cap: string, field: string): boolean {
 /** How a link from one leaf is braked. */
 export interface LinkBraking {
   readonly pauseMs: number
+  /** What the link does, as a pause names it: another target or action is another link. */
+  readonly does: string
   /**
-   * Whether the link acts once more when the pause is over. A toggle does not: it leads to no state
+   * Whether the link acts once more when the pause is over. One whose action has no result known
+   * beforehand (a toggle, a press, a step up) does not: it leads to no state
    * of its own, so doing it late would leave the target in either.
    */
   readonly follows: boolean
+}
+
+/** Everything the link does, so that a stored pause is followed only by the link that left it. */
+export function linkDoes({ actions }: AutomationRecipe): string {
+  return JSON.stringify(actions)
 }
 
 /** How a link from this leaf is braked; null: it never is. */
@@ -72,6 +80,7 @@ export function linkBrakingOf(
   const downwards = targets.some((id) => id < leaf.deviceId)
   return {
     pauseMs: LINK_BRAKE_PAUSE_MS + (downwards ? LINK_BRAKE_STAGGER_MS : 0),
+    does: linkDoes(recipe),
     follows: commands.every(({ actionId, args }) => actionEffect(actionId, args) !== null),
   }
 }
@@ -152,7 +161,7 @@ export class LinkBrake {
   }
 }
 
-/** The state a link starts from: what names its pause. */
+/** The state a link starts from and what it does: what names its pause. */
 export type LinkOrigin = Omit<LinkPause, 'until'>
 
 function sameOrigin(a: LinkOrigin, b: LinkOrigin): boolean {
@@ -160,7 +169,8 @@ function sameOrigin(a: LinkOrigin, b: LinkOrigin): boolean {
     a.deviceId === b.deviceId &&
     a.cap === b.cap &&
     a.fieldPath === b.fieldPath &&
-    a.becomes === b.becomes
+    a.becomes === b.becomes &&
+    a.does === b.does
   )
 }
 
@@ -188,8 +198,8 @@ export class LinkPauses {
   }
 
   /**
-   * What the hub kept, for a run that started at `startedAt`. A pause of a state no link starts from
-   * any more, or one that ended too long before the start, is forgotten there too.
+   * What the hub kept, for a run that started at `startedAt`. A pause of a link that now starts from
+   * another state or does something else, or one that ended too long before the start, is forgotten there too.
    */
   restore(stored: readonly LinkPause[], startedAt: number): void {
     if (stored.length === 0) return

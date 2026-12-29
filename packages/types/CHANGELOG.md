@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
 - Automations: a switch whose state is not known for a moment no longer counts as turned on or off when it is known again
 - An automation that holds a device on for a time can count that time from when an area of a camera is empty
-- Two devices linked to each other: a fast switching back and forth is paused for a minute, then the link follows the state its source has (a link that toggles only pauses)
+- Two devices linked to each other: a fast switching back and forth is paused for a minute, then the link follows the state its source has (a link whose result is not known beforehand, such as a toggle, only pauses)
 - Off again when the area is empty: a camera whose count was just rebuilt after a restart is no longer taken as an empty area
 
 ### Fixed
