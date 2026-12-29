@@ -325,19 +325,35 @@ export class LlamaSupervisor {
   private async spawnChild(cfg: LlamaStartConfig): Promise<void> {
     const port = await this.pickPort()
     this._port = port
-    this.enter('starting')
-    const child = this.spawnFn(cfg.binaryPath, buildLlamaArgs(cfg, port), { stdio: 'pipe' })
+    let child: ChildProcess
+    try {
+      child = this.spawnFn(cfg.binaryPath, buildLlamaArgs(cfg, port), { stdio: 'pipe' })
+    } catch (err) {
+      this.neverSpawned(err)
+      throw err
+    }
     this.child = child
+    this.enter('starting')
 
     // wrapChild lesson: a late async 'error' event must never crash the process.
     child.on('error', (err) => {
       this.deps.logger.warn('llama-server error event', { meta: { error: String(err) } })
+      // Without a pid there is no process, so no 'exit' will follow.
+      if (child.pid === undefined && this.child === child) this.neverSpawned(err)
     })
     child.stdout?.on('data', (chunk: Buffer) => this.logLines(chunk, false))
     child.stderr?.on('data', (chunk: Buffer) => this.logLines(chunk, true))
     child.on('exit', (code, signal) => this.onExit(code, signal))
 
     this.beginHealthGate(port)
+  }
+
+  /** The program could not be run at all: whoever waits is told why at once. */
+  private neverSpawned(err: unknown): void {
+    this.clearAllTimers()
+    this.child = undefined
+    this.lastError = err instanceof Error ? err.message : String(err)
+    this.enter('crashed')
   }
 
   private logLines(chunk: Buffer, isErr: boolean): void {
@@ -369,8 +385,10 @@ export class LlamaSupervisor {
         this.enter('crashed')
         return
       }
-      const healthy = await this.probeHealth(port)
-      if (this.state !== 'starting') return
+      // A server that takes the question and never answers must not outlive the deadline.
+      const untilDeadline = AbortSignal.timeout(Math.max(1, deadlineAt - this.now()))
+      const healthy = await this.probeHealth(port, untilDeadline)
+      if (this.state !== 'starting' || this._port !== port) return
       if (healthy) {
         this.onReady()
         return
@@ -381,9 +399,9 @@ export class LlamaSupervisor {
     void poll()
   }
 
-  private async probeHealth(port: number): Promise<boolean> {
+  private async probeHealth(port: number, signal?: AbortSignal): Promise<boolean> {
     try {
-      const res = await this.fetchFn(`http://127.0.0.1:${port}/health`)
+      const res = await this.fetchFn(`http://127.0.0.1:${port}/health`, { signal })
       return res.status === 200
     } catch {
       return false
@@ -447,11 +465,14 @@ export class LlamaSupervisor {
     const cfg = this.cfg
     if (cfg === undefined) return
     const respawn = setTimeout(() => {
-      if (this.state !== 'crashed') return
-      void this.spawnChild(cfg).catch((err) => {
-        this.lastError = err instanceof Error ? err.message : String(err)
-        this.enter('crashed')
-      })
+      // In turn with the starts, so that a start and a respawn never both spawn.
+      this.startTurn = this.startTurn
+        .then(async () => {
+          if (this.state === 'crashed') await this.spawnChild(cfg)
+        })
+        .catch((err: unknown) => {
+          this.deps.logger.warn('llama-server respawn failed', { meta: { error: String(err) } })
+        })
     }, decision.backoffMs)
     respawn.unref?.()
   }

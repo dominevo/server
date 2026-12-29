@@ -9,7 +9,7 @@ import {
 import { createTestLogger, makeTestLogger, type TestLoggerHandle } from './support/logger.js'
 
 class FakeChild extends EventEmitter {
-  readonly pid = 4242
+  pid: number | undefined = 4242
   readonly stdout = new PassThrough()
   readonly stderr = new PassThrough()
   readonly signals: string[] = []
@@ -47,6 +47,9 @@ function harness(
     healthPollMs?: number
     killGraceMs?: number
     logger?: TestLoggerHandle
+    /** What spawning does instead of giving a child. */
+    spawn?: () => FakeChild
+    fetch?: typeof fetch
   } = {},
 ): Harness {
   const children: FakeChild[] = []
@@ -54,7 +57,7 @@ function harness(
   let health = opts.health ?? 200
   const spawnFn = ((_cmd: string, args: readonly string[]) => {
     spawnArgs.push([...args])
-    const child = new FakeChild()
+    const child = opts.spawn?.() ?? new FakeChild()
     children.push(child)
     return child
   }) as unknown as typeof import('node:child_process').spawn
@@ -62,7 +65,7 @@ function harness(
   const sup = new LlamaSupervisor({
     logger: opts.logger?.logger ?? makeTestLogger(),
     spawnFn,
-    fetchFn,
+    fetchFn: opts.fetch ?? fetchFn,
     pickPort: async () => 18080,
     startTimeoutMs: opts.startTimeoutMs ?? 120_000,
     healthPollMs: opts.healthPollMs ?? 15_000,
@@ -171,6 +174,41 @@ describe('LlamaSupervisor while it loads', () => {
     const afterAbort = left.sup.waitUntilReady(config(), caller.signal)
     caller.abort()
     expect(await afterAbort).toBe(false)
+  })
+
+  it('a program that cannot be run fails the start, and the next one tries again', async () => {
+    const h = harness({
+      spawn: () => {
+        throw new Error('spawn ENOEXEC')
+      },
+    })
+    await expect(h.sup.start(config())).rejects.toThrow('ENOEXEC')
+    expect(h.sup.status()).toMatchObject({ state: 'crashed', lastError: 'spawn ENOEXEC' })
+    expect(await h.sup.waitUntilReady(config(), NEVER)).toBe(false)
+    await expect(h.sup.start(config())).rejects.toThrow('ENOEXEC')
+  })
+
+  it('a missing program ends the wait at once with its reason', async () => {
+    const child = new FakeChild()
+    child.pid = undefined
+    const h = harness({ health: 503, spawn: () => child })
+    await h.sup.start(config())
+    const wait = h.sup.waitUntilReady(config(), NEVER)
+    child.emit('error', new Error('spawn ENOENT'))
+    expect(await wait).toBe(false)
+    expect(h.sup.status()).toMatchObject({ state: 'crashed', lastError: 'spawn ENOENT' })
+  })
+
+  it('a health question never answered does not outlive the start deadline', async () => {
+    vi.useRealTimers()
+    const silent: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    const h = harness({ fetch: silent, startTimeoutMs: 50 })
+    await h.sup.start(config())
+    expect(await h.sup.waitUntilReady(config(), NEVER)).toBe(false)
+    expect(h.sup.status().lastError).toContain('timed out')
   })
 
   it('a wait for one configuration ends when another one takes the engine', async () => {
