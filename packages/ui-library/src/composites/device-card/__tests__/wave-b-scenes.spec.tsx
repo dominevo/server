@@ -37,6 +37,7 @@ import { DEFAULT_VOLUME_BOUNDS, type MediaCardActions } from '../scenes/media/mo
 import { RobotCard } from '../scenes/robot/RobotCard'
 import type { RobotCardActions } from '../scenes/robot/model'
 import { remoteKeyOf, remotePadRows } from '../shell/remote-keys'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(cleanup)
 
@@ -107,6 +108,7 @@ describe('the appliance scene', () => {
     fireEvent.click(screen.getByTestId('dc-appliance-power'))
     expect(actions.onPower).not.toHaveBeenCalled()
     expect(screen.getByTestId('dc-appliance-power').textContent).toBe('Confirm')
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-appliance-power'))
     expect(actions.onPower).toHaveBeenCalledWith(false)
     cleanup()
@@ -316,6 +318,7 @@ describe('the robot scene', () => {
     const stop = screen.getByTestId('dc-robot-stop')
     fireEvent.click(stop)
     expect(actions.onStop).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(stop)
     expect(actions.onStop).toHaveBeenCalledOnce()
   })

@@ -25,6 +25,7 @@ import { ConnectedValveCard } from '../connected/ConnectedValveCard'
 import { ConnectedWaterHeaterCard } from '../connected/ConnectedWaterHeaterCard'
 import { ConnectedWorkloadCard } from '../connected/ConnectedWorkloadCard'
 import { ConnectedVacuumCard } from '../connected/ConnectedRobotCard'
+import { REQUEST_SETTLE_MS } from '../parts/confirm-request'
 
 const fn = (): ReturnType<typeof vi.fn> => vi.fn().mockResolvedValue(undefined)
 
@@ -111,6 +112,13 @@ const waitOut = (): void => {
   })
 }
 
+/** Long enough for a question to settle, and short of what closes it. */
+const settle = (): void => {
+  act(() => {
+    vi.advanceTimersByTime(REQUEST_SETTLE_MS + 1)
+  })
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   hub.caps = {}
@@ -148,7 +156,7 @@ describe('a read-only viewer or an unbound capability', () => {
 })
 
 describe('a lock with an unknown state', () => {
-  it('offers lock and unlock, confirms the unlock, and does not say locked', async () => {
+  it('offers lock and unlock, confirms both, and does not say locked', async () => {
     const lock = fn()
     const unlock = fn()
     hub.caps = { lockControl: { lock, unlock } }
@@ -158,9 +166,14 @@ describe('a lock with an unknown state', () => {
     expect(screen.getByText('State unknown')).toBeTruthy()
     expect(screen.queryByText('Locked')).toBeNull()
     fireEvent.click(screen.getByTestId('dc-lock-lock'))
+    expect(lock).not.toHaveBeenCalled()
+    settle()
+    fireEvent.click(screen.getByTestId('dc-lock-lock'))
+    await act(async () => {})
     expect(lock).toHaveBeenCalledWith({})
     fireEvent.click(screen.getByTestId('dc-lock-unlock'))
     expect(unlock).not.toHaveBeenCalled()
+    settle()
     fireEvent.click(screen.getByTestId('dc-lock-unlock'))
     expect(unlock).toHaveBeenCalledWith({})
   })
@@ -200,11 +213,13 @@ describe('a cover with an unknown state', () => {
     expect(screen.getByTestId('dc-cover-stop')).toBeTruthy()
     fireEvent.click(screen.getByTestId('dc-cover-open'))
     expect(open).not.toHaveBeenCalled()
+    settle()
     fireEvent.click(screen.getByTestId('dc-cover-open'))
     await act(async () => {})
     expect(open).toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('dc-cover-close'))
     expect(close).not.toHaveBeenCalled()
+    settle()
     fireEvent.click(screen.getByTestId('dc-cover-close'))
     await act(async () => {})
     expect(close).toHaveBeenCalled()

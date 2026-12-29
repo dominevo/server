@@ -22,6 +22,7 @@ import { ConnectedApplianceCard } from '../connected/ConnectedApplianceCard'
 import { ConnectedDishwasherCard } from '../connected/ConnectedDishwasherCard'
 import { ConnectedMediaCard } from '../connected/ConnectedMediaCard'
 import { ConnectedMowerCard, ConnectedVacuumCard } from '../connected/ConnectedRobotCard'
+import { settlePrompt } from './settle-prompt'
 
 const DISH: DishwasherStatus = {
   availability: 'available',
@@ -250,6 +251,7 @@ describe('a supply-fed washer', () => {
     fireEvent.click(power)
     expect(hub.setState).not.toHaveBeenCalled()
     expect(power.textContent).toBe('Confirm')
+    settlePrompt()
     fireEvent.click(power)
     await vi.waitFor(() => expect(hub.setState).toHaveBeenCalledWith({ on: false }))
   })
@@ -363,6 +365,7 @@ describe('a dishwasher that speaks for itself', () => {
     const stop = screen.getByTestId('dc-appliance-stop')
     fireEvent.click(stop)
     expect(hub.dish.stop).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(stop)
     await vi.waitFor(() => expect(hub.dish.stop).toHaveBeenCalledWith({}))
     expect(screen.getByTestId('dc-appliance-program').textContent).toContain('38 min left')
@@ -374,6 +377,7 @@ describe('a dishwasher that speaks for itself', () => {
     const power = screen.getByTestId('dc-appliance-power')
     fireEvent.click(power)
     expect(hub.dish.setPower).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(power)
     await vi.waitFor(() => expect(hub.dish.setPower).toHaveBeenCalledWith({ on: false }))
     cleanup()
@@ -383,6 +387,7 @@ describe('a dishwasher that speaks for itself', () => {
     const paused = screen.getByTestId('dc-appliance-power')
     fireEvent.click(paused)
     expect(hub.dish.setPower).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(paused)
     await vi.waitFor(() => expect(hub.dish.setPower).toHaveBeenCalledWith({ on: false }))
   })
@@ -560,6 +565,7 @@ describe('a robot vacuum', () => {
     const stop = screen.getByTestId('dc-robot-stop')
     fireEvent.click(stop)
     expect(hub.vacuum.stop).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(stop)
     await vi.waitFor(() => expect(hub.vacuum.stop).toHaveBeenCalledWith({}))
     cleanup()

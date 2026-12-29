@@ -11,6 +11,7 @@ import { lampOn } from '../../__fixtures__/tiles'
 import { createFakePort } from '../../data/fake-port'
 import { DashboardsPortContext } from '../../data/use-dashboards'
 import { DashboardPage } from '../DashboardPage'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({ isAdmin: false, getTiles: vi.fn(), getDetail: vi.fn() }))
 vi.mock('../../../contexts/auth-context', () => ({
@@ -85,6 +86,7 @@ it('opens the detail for a person, and Back closes it on the same page', async (
   hub.isAdmin = false
   await open()
   const sheet = await screen.findByRole('dialog')
+  settlePrompt()
   expect(await within(sheet).findByRole('slider', { name: 'Brightness' })).toBeTruthy()
   expect(openCard).not.toHaveBeenCalled()
   const { pathname, search } = window.location

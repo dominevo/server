@@ -6,6 +6,7 @@ import { CardButton } from '../parts/CardButton'
 import { dialFractionAt, dialSnap } from '../parts/Dial'
 import { climateActivityOf, nextChoice } from '../scenes/climate/model'
 import { CardGatingProvider } from '../shell/gating'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(() => {
   cleanup()
@@ -24,6 +25,7 @@ describe('ArmedButton — the one two-step confirmation', () => {
     expect(onConfirm).not.toHaveBeenCalled()
     expect(screen.getByTestId('go').textContent).toContain('Confirm')
     expect(screen.getByTestId('dc-armed-cancel')).toBeTruthy()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('go'))
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('dc-armed-cancel')).toBeNull()

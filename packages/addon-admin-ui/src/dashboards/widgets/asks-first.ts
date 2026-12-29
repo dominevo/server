@@ -4,7 +4,7 @@ import { styleSubjectOf } from './style/style-subject'
 import type { TileAsk } from './use-tile-commands'
 
 /** By its kind too: a panel or a lock whose state is not known offers less than it is. */
-const isGuarded = (tile: DeviceTile): boolean => {
+export const isGuarded = (tile: DeviceTile): boolean => {
   const subject = styleSubjectOf(tile)
   return [subject, tile.kind].some((one) => one === 'lock' || one === 'alarm')
 }

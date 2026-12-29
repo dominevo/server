@@ -8,6 +8,7 @@ import { at, pos, widget } from '../../__fixtures__/documents'
 import { lampOn } from '../../__fixtures__/tiles'
 import { createFakePort, type FakeDashboardsPort } from '../../data/fake-port'
 import { openAt } from './view-host'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 type Listener = (event: { readonly data: unknown }) => void
 const hub = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }))
@@ -171,6 +172,7 @@ it('of a person with the most dashboards, a new one says so', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /Our home/ }))
   fireEvent.click(await screen.findByRole('button', { name: 'New dashboard' }))
   const dialog = await screen.findByRole('dialog')
+  settlePrompt()
   fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'One more' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
   expect(await screen.findByText(/You already have 50 dashboards/)).toBeTruthy()

@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ConfirmDialogProvider, useConfirm, usePrompt } from '../confirm-dialog'
+import { settlePrompt } from '../device-card/__tests__/settle-prompt'
 
 afterEach(cleanup)
 
@@ -23,6 +24,14 @@ function Askers({ onAnswer }: AskersProps) {
       </button>
       <button type="button" onClick={() => void prompt({ title: 'Name?' }).then(onAnswer)}>
         name
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void confirm({ title: 'Lock?', message: 'It is open.', deliberate: true }).then(onAnswer)
+        }
+      >
+        door
       </button>
     </>
   )
@@ -61,5 +70,25 @@ describe('a key that is still held when the question opens', () => {
     expect(at.tagName).toBe('INPUT')
     expect(fireEvent.keyDown(at, { key: 'Enter', repeat: true })).toBe(false)
     expect(fireEvent.keyDown(at, { key: ' ', repeat: true })).toBe(true)
+  })
+})
+
+describe('a question asked of what is pressed in passing', () => {
+  it('is not answered by the second press of a double one, and is by a later press', async () => {
+    const { answers, at } = await ask('door')
+    fireEvent.keyDown(at, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await Promise.resolve()
+    expect(answers).toEqual([])
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    settlePrompt()
+    fireEvent.keyDown(at, { key: 'Enter' })
+    await waitFor(() => expect(answers).toEqual([true]))
+  })
+
+  it('is called off at once', async () => {
+    const { answers } = await ask('door')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(answers).toEqual([false]))
   })
 })

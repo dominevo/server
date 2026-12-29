@@ -32,6 +32,7 @@ import {
   workloadUptime,
 } from '../scenes/workload/model'
 import { WorkloadCard } from '../scenes/workload/WorkloadCard'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(cleanup)
 
@@ -289,6 +290,7 @@ describe('WorkloadCard', () => {
     rerender(<WorkloadCard model={model('running', ALL)} actions={{ onAction }} />)
     fireEvent.click(screen.getByTestId('dc-workload-stop'))
     expect(onAction).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-workload-stop'))
     expect(onAction).toHaveBeenCalledWith('stop')
   })
@@ -336,6 +338,7 @@ describe('WorkloadCard', () => {
     render(<WorkloadCard model={model('running', ALL)} actions={{ onAction }} />)
     fireEvent.click(screen.getByTestId('dc-workload-forceStop'))
     expect(onAction).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-workload-forceStop'))
     expect(onAction).toHaveBeenCalledWith('forceStop')
   })

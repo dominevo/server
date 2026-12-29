@@ -18,6 +18,7 @@ import type { GridSize } from '../../model/layout'
 import { largeFormFor, largeSizesOf } from '../large/large-form'
 import { unitsOf } from '../tile-controls'
 import { WidgetCell } from '../WidgetCell'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted((): { client: unknown } => ({ client: null }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -108,7 +109,10 @@ async function press(target: HTMLElement | undefined, line: number): Promise<num
   await settled()
   const question = screen.queryByRole('dialog')
   const yes = question ? within(question).getAllByRole('button').at(-1) : undefined
-  if (yes) fireEvent.click(yes)
+  if (yes) {
+    settlePrompt()
+    fireEvent.click(yes)
+  }
   const lines = screen.queryAllByRole('menuitem')
   const chosen = lines[line]
   if (chosen) fireEvent.click(chosen)

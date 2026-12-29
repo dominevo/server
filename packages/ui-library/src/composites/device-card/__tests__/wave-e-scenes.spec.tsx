@@ -35,6 +35,7 @@ import { ImageCard } from '../scenes/image/ImageCard'
 import { NotifierCard } from '../scenes/notifier/NotifierCard'
 import { updatePhaseOf, updateStateWordOf } from '../scenes/update/model'
 import { UpdateCard } from '../scenes/update/UpdateCard'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(cleanup)
 
@@ -432,6 +433,7 @@ describe('the scenes', () => {
     )
     fireEvent.click(screen.getByTestId('dc-gateway-reboot'))
     expect(onReboot).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-gateway-reboot'))
     expect(onReboot).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('dc-gateway-admin').getAttribute('href')).toBe(

@@ -32,6 +32,7 @@ import { HeaterCard } from '../scenes/heater/HeaterCard'
 import type { HeaterCardActions } from '../scenes/heater/model'
 import { LightCard } from '../scenes/light/LightCard'
 import type { LightCardActions } from '../scenes/light/model'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(cleanup)
 
@@ -116,6 +117,7 @@ describe('cover card', () => {
     expect(screen.queryByTestId('dc-cover-position')).toBeNull()
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(actions.onOpen).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(actions.onOpen).toHaveBeenCalledTimes(1)
   })
@@ -182,6 +184,7 @@ describe('cover card', () => {
     expect(screen.getAllByText('Closed 60%').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(actions.onOpen).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(actions.onOpen).toHaveBeenCalledTimes(1)
   })

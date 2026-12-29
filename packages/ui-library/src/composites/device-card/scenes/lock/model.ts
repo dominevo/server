@@ -22,6 +22,8 @@ export interface LockCardModel {
   readonly door: LockDoor | null
   /** The door is open: from the linked sensor, or the lock's own `door-open` state. */
   readonly doorOpen: boolean
+  /** Its last command has not been answered: it takes no other. */
+  readonly busy?: boolean
   readonly canLock: boolean
   readonly canUnlock: boolean
   /** The lock can release the latch (`DeviceFeature.LockOpen`). */

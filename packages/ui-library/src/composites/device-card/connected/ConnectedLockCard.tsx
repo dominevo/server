@@ -5,6 +5,7 @@ import { useUiText } from '../../../contexts/ui-text'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
 import { useLockDoorSensor } from '../../../hooks/use-lock-door-sensor'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
+import { type OneShotThunk, useOneShotCommand } from '../../../hooks/use-one-shot-command'
 import { LockCard } from '../scenes/lock/LockCard'
 import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
@@ -35,6 +36,7 @@ export function ConnectedLockCard({
   )
   const display = slice
   const runCommand = useDeviceCommand()
+  const shot = useOneShotCommand()
   const cap = dev?.lockControl
   useAgeTick(display?.lastChangedAt)
   const gate = useCardStateGate({
@@ -44,10 +46,15 @@ export function ConnectedLockCard({
     canActuate,
   })
   if (gate.shell !== null || cap === undefined) return gate.shell
-  const send = reportedCommand(runCommand, {
+  const report = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
+  // One at a time: a second command never overtakes the one still on its way.
+  const send = (command: OneShotThunk): void => {
+    const claimed = shot.claim(command)
+    if (claimed !== null) report(claimed)
+  }
   const has = (method: string): boolean => card.implements('lock-control', method)
   const reading = display === undefined ? UNKNOWN_LOCK : lockReadingOf(display)
   return (
@@ -56,6 +63,7 @@ export function ConnectedLockCard({
       showName={showName}
       model={{
         common: card.common,
+        busy: shot.inFlight,
         activity: reading.activity,
         since: sinceText(display?.lastChangedAt, Date.now(), t) ?? null,
         door,

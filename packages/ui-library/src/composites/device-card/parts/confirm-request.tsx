@@ -72,7 +72,7 @@ export function useConfirmRequest(
   }, [ctx, request, word, enabled, open])
 }
 
-/** A press must start this long after a host-opened prompt appeared to confirm it. */
+/** A press must start this long after a prompt appeared to confirm it: a double press never does. */
 export const REQUEST_SETTLE_MS = 400
 
 /** The slice of a key event the guard reads. */
@@ -82,7 +82,7 @@ export interface GuardKeyEvent {
 }
 
 export interface RequestedPromptGuard {
-  /** The user opened the prompt by a tap: it is theirs, whatever the host asks next. */
+  /** The user opened the prompt with a press: that press is over. */
   readonly opened: () => void
   /** The host opened the prompt just now. Ignored while a prompt is already open. */
   readonly requested: () => void
@@ -90,15 +90,17 @@ export interface RequestedPromptGuard {
   readonly closed: () => void
   /** A pointer went down on the confirming control. */
   readonly pointerDown: () => void
-  /** A key went down on it: only a fresh Enter or Space starts a press; a repeat proves a held key. */
+  /**
+   * A key went down on it: only a fresh Enter or Space starts a press. A held Enter clicks again at each
+   * repeat, so a repeat of it proves a held key; a held Space clicks once, when it is let go, so its
+   * repeats matter only where nobody saw it go down.
+   */
   readonly keyDown: (event: GuardKeyEvent) => void
   /**
-   * May this click confirm? For a prompt the user opened, unless the key that opened it is still held
-   * down and repeats. For a host-opened one only if
-   * its press began after the prompt had settled. A click produced by a key held since before
-   * the prompt is refused until the key is pressed again. With no press seen, only an
-   * assistive-technology click (`detail` 0) after the settle time counts: a pointer click whose
-   * press began elsewhere does not.
+   * May this click confirm? Only if its press began after the prompt had settled, whoever opened it.
+   * A click produced by a key held since before the prompt is refused until the key is pressed again.
+   * With no press seen, only an assistive-technology click (`detail` 0) after the settle time counts:
+   * a pointer click whose press began elsewhere does not.
    */
   readonly clickAllowed: (detail: number) => boolean
 }
@@ -106,7 +108,7 @@ export interface RequestedPromptGuard {
 /** A monotonic clock: a change of the wall clock never settles (or unsettles) a prompt. */
 const now = (): number => performance.now()
 
-/** Keeps a tap or a held key that was already going when a host opened the prompt from confirming it. */
+/** Keeps the press that opened a prompt, or one that was going already, from confirming it. */
 export function useRequestedPromptGuard(): RequestedPromptGuard {
   const open = useRef(false)
   const openedAt = useRef<number | null>(null)
@@ -116,7 +118,8 @@ export function useRequestedPromptGuard(): RequestedPromptGuard {
     () => ({
       opened: () => {
         open.current = true
-        openedAt.current = null
+        openedAt.current = now()
+        startedAt.current = null
         heldKey.current = false
       },
       requested: () => {
@@ -133,11 +136,11 @@ export function useRequestedPromptGuard(): RequestedPromptGuard {
         heldKey.current = false
       },
       keyDown: (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
         if (event.repeat) {
-          heldKey.current = true
+          if (event.key === 'Enter' || startedAt.current === null) heldKey.current = true
           return
         }
-        if (event.key !== 'Enter' && event.key !== ' ') return
         heldKey.current = false
         startedAt.current = now()
       },
@@ -145,12 +148,7 @@ export function useRequestedPromptGuard(): RequestedPromptGuard {
         const opened = openedAt.current
         const started = startedAt.current
         startedAt.current = null
-        if (opened === null) {
-          const held = heldKey.current
-          heldKey.current = false
-          return !held
-        }
-        if (heldKey.current) return false
+        if (opened === null || heldKey.current) return false
         if (started !== null) return started >= opened + REQUEST_SETTLE_MS
         return detail === 0 && now() >= opened + REQUEST_SETTLE_MS
       },

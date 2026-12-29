@@ -22,6 +22,7 @@ import {
 } from '../../__fixtures__/details'
 import { camera, tile } from '../../__fixtures__/tiles'
 import { DeviceDetailView, type DeviceDetailViewProps } from '../DeviceDetailView'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => {
   const allowed = {
@@ -163,6 +164,7 @@ it('a device that cannot be reached takes no command', async () => {
 
 async function answered(question: string, yes: string): Promise<void> {
   const dialog = await screen.findByRole('dialog')
+  settlePrompt()
   expect(dialog.textContent).toContain(question)
   expect(sent()).toEqual([])
   fireEvent.click(within(dialog).getByRole('button', { name: yes }))

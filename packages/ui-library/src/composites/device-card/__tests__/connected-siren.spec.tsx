@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmDialogProvider } from '../../confirm-dialog'
 import { plugFixtures } from '../__fixtures__/plug'
 import { ConnectedSirenCard } from '../connected/ConnectedSirenCard'
+import { settlePrompt } from './settle-prompt'
 
 const never = (): Promise<never> => new Promise(() => undefined)
 
@@ -147,6 +148,7 @@ describe('ConnectedSirenCard', () => {
     mount()
     const sound = screen.getByTestId('dc-siren-sound')
     fireEvent.click(sound)
+    settlePrompt()
     act(() => {
       // Confirm twice in one tick: the second lands before the re-render.
       sound.click()
@@ -203,6 +205,7 @@ describe('ConnectedSirenCard', () => {
     mount()
     const sound = screen.getByTestId('dc-siren-sound')
     fireEvent.click(sound)
+    settlePrompt()
     fireEvent.click(sound)
     expect(hub.setState).toHaveBeenCalledWith({ on: true })
     expect(screen.queryByTestId('dc-siren-seconds')).toBeNull()

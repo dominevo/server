@@ -57,18 +57,25 @@ function Card({ deviceId }: CardProps): ReactNode {
 interface NamedCardProps extends CardProps {
   readonly name: string
   readonly nameHidden: boolean
-  readonly asksFirst: boolean
+  /** It cannot be reached: what the card shows is what it last said. */
+  readonly away: boolean
 }
 
-function NamedCard({ deviceId, name, nameHidden, asksFirst }: NamedCardProps): ReactNode {
+function NamedCard({ deviceId, name, nameHidden, away }: NamedCardProps): ReactNode {
+  const { t } = useTranslation()
   return (
     <section aria-label={name} className="flex h-full flex-col bg-surface px-3 pt-3 pb-2">
       {!nameHidden && (
         <h3 className="truncate pb-1 text-base font-semibold text-foreground">{name}</h3>
       )}
+      {away && (
+        <p role="status" className="pb-1 text-sm text-foreground-muted">
+          {t('dashboards.card.away')}
+        </p>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* Its history is in what a press on the whole widget opens. */}
-        <DeviceCardFrameProvider frame="bare" fill historyView={false} asksFirst={asksFirst}>
+        <DeviceCardFrameProvider frame="bare" fill historyView={false}>
           <Card deviceId={deviceId} />
         </DeviceCardFrameProvider>
       </div>
@@ -81,18 +88,24 @@ export interface WholeCardProps {
   readonly tile: DeviceTile
   readonly title: string | undefined
   readonly look: DashboardWidgetLook | undefined
-  /** Locking and arming ask too. The detail always does. */
-  readonly asksFirst?: boolean
 }
 
-/** All there is of a device this person may see: the same for a widget of its own and for a style. */
-export function WholeCard({ deviceId, tile, title, look, asksFirst = false }: WholeCardProps) {
+/**
+ * All there is of a device this person may see. An administrator has the card of its page: the
+ * "Complete" style draws them its own form instead, but for a device that is only a picture.
+ */
+export function WholeCard({ deviceId, tile, title, look }: WholeCardProps) {
   const { user } = useAuth()
   const name = title ?? tile.name
   const nameHidden = look?.title === 'hidden'
   if (user?.isAdmin === true) {
     return (
-      <NamedCard deviceId={deviceId} name={name} nameHidden={nameHidden} asksFirst={asksFirst} />
+      <NamedCard
+        deviceId={deviceId}
+        name={name}
+        nameHidden={nameHidden}
+        away={tile.state === 'offline'}
+      />
     )
   }
   return (

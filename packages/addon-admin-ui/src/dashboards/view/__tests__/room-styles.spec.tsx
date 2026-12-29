@@ -11,6 +11,7 @@ import { personClient } from '../../__fixtures__/person-client'
 import { lampOn, lockLocked, reading } from '../../__fixtures__/tiles'
 import { type DrawnStyle, scaleOf } from '../../model/style-sizes'
 import { openInCells, roomsWith, settled, slideTo, tilesFrom } from './room-host'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   client: { current: null as unknown },
@@ -221,6 +222,7 @@ describe('a room with a style', () => {
       ...screen.queryAllByRole('dialog'),
       ...screen.queryAllByRole('alertdialog'),
     ].at(-1)
+    settlePrompt()
     fireEvent.click(within(question ?? document.body).getByRole('button', { name: 'Unlock' }))
     await settled()
     expect(hub.run).toHaveBeenCalledTimes(1)

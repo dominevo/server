@@ -306,10 +306,14 @@ describe('a tap already under the finger when the host opens the prompt', () => 
     expect(run).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves a prompt the user armed by a tap exactly as it was', () => {
+  it('protects a prompt the user armed by a tap from the second tap of a double one', () => {
     render(wrap(null))
     fireEvent.pointerDown(screen.getByTestId('b'))
     fireEvent.click(screen.getByTestId('b'))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).not.toHaveBeenCalled()
+    settle()
     fireEvent.pointerDown(screen.getByTestId('b'))
     fireEvent.click(screen.getByTestId('b'))
     expect(run).toHaveBeenCalledTimes(1)
@@ -377,11 +381,12 @@ describe('a tap already under the finger when the host opens the prompt', () => 
     expect(run).not.toHaveBeenCalled()
   })
 
-  it('a host request after the user armed the prompt neither restarts the settle nor drops the tap', () => {
+  it('a host request after the user armed the prompt does not restart the settle', () => {
     const view = render(wrap(null))
     fireEvent.pointerDown(screen.getByTestId('b'))
     fireEvent.click(screen.getByTestId('b'))
     expect(armed('b')).toBe('true')
+    settle()
     view.rerender(wrap(request(1, 'siren')))
     fireEvent.pointerDown(screen.getByTestId('b'))
     fireEvent.click(screen.getByTestId('b'))

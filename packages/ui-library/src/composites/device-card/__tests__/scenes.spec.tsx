@@ -9,6 +9,7 @@ import { ClimateCard } from '../scenes/climate/ClimateCard'
 import type { ClimateCardActions } from '../scenes/climate/model'
 import { PlugCard } from '../scenes/plug/PlugCard'
 import type { PlugCardActions } from '../scenes/plug/model'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -194,6 +195,7 @@ describe('plug scene — the zones of each mockup variant', () => {
     render(<PlugCard model={{ ...fixture.model, powerCycle: true }} actions={actions} />)
     fireEvent.click(screen.getByTestId('dc-plug-restart'))
     expect(actions.onPowerCycle).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-plug-restart'))
     expect(actions.onPowerCycle).toHaveBeenCalledTimes(1)
     expect(actions.onPower).not.toHaveBeenCalled()

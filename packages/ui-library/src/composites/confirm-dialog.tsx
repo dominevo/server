@@ -76,6 +76,7 @@ import {
 } from 'react'
 import { Loader2 } from 'lucide-react'
 import { createSharedContext } from '../lib/shared-context'
+import { REQUEST_SETTLE_MS } from './device-card/parts/confirm-request'
 
 // ---------------------------------------------------------------------------
 // Options
@@ -113,6 +114,11 @@ export interface ConfirmOptions {
    * loader).
    */
   readonly action?: () => Promise<unknown>
+  /**
+   * For what is pressed in passing (a lock on a dashboard): a press that comes with the one that opened
+   * the question, as a double tap or Enter twice, is not an answer.
+   */
+  readonly deliberate?: boolean
 }
 
 export interface AlertOptions {
@@ -337,6 +343,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
   // One dialog resolves ONCE. Native `cancel` and our own key handler can both
   // fire for a single Escape; whichever lands first owns the answer.
   const settled = useRef(false)
+  const [openedAt] = useState(() => performance.now())
   const [value, setValue] = useState(
     state.kind === 'prompt' ? (state.options.defaultValue ?? '') : '',
   )
@@ -376,6 +383,12 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
 
   const accept = useCallback(() => {
     if (settled.current || running || blocked !== null) return
+    if (
+      state.kind === 'confirm' &&
+      state.options.deliberate === true &&
+      performance.now() < openedAt + REQUEST_SETTLE_MS
+    )
+      return
     if (state.kind === 'confirm' && state.options.action !== undefined) {
       const action = state.options.action
       setError(null)
@@ -416,7 +429,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
     settled.current = true
     state.resolve(state.options.readOnly === true ? null : value)
     onClose()
-  }, [state, onClose, value, running, blocked])
+  }, [state, onClose, value, running, blocked, openedAt])
 
   // Escape cancels, Enter takes the DEFAULT action. `stopPropagation` keeps the
   // key from also reaching the window listener of a modal underneath.

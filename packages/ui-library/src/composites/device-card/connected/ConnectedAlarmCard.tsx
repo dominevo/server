@@ -3,6 +3,7 @@ import { useTrpcClient } from '../../../contexts/system-context'
 import { useUiText } from '../../../contexts/ui-text'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
 import { useDeviceCommand } from '../../../hooks/use-device-command'
+import { type OneShotThunk, useOneShotCommand } from '../../../hooks/use-one-shot-command'
 import { AlarmCard } from '../scenes/alarm/AlarmCard'
 import { UNKNOWN_ARM_MODES, UNKNOWN_ALARM, alarmReadingOf } from './alarm-model'
 import { sinceText } from './since-text'
@@ -32,6 +33,7 @@ export function ConnectedAlarmCard({
   )
   const display = slice
   const runCommand = useDeviceCommand()
+  const shot = useOneShotCommand()
   const cap = dev?.alarmPanel
   useAgeTick(display?.lastChangedAt)
   const gate = useCardStateGate({
@@ -41,10 +43,15 @@ export function ConnectedAlarmCard({
     canActuate,
   })
   if (gate.shell !== null || cap === undefined) return gate.shell
-  const send = reportedCommand(runCommand, {
+  const report = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
+  // One at a time: a second command never overtakes the one still on its way.
+  const send = (command: OneShotThunk): void => {
+    const claimed = shot.claim(command)
+    if (claimed !== null) report(claimed)
+  }
   const reading = display === undefined ? UNKNOWN_ALARM : alarmReadingOf(display)
   return (
     <AlarmCard
@@ -52,6 +59,7 @@ export function ConnectedAlarmCard({
       showName={showName}
       model={{
         common: card.common,
+        busy: shot.inFlight,
         activity: reading.activity,
         mode: reading.mode,
         since: sinceText(display?.lastChangedAt, Date.now(), t) ?? null,

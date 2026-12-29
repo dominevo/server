@@ -34,6 +34,7 @@ import { SirenCard } from '../scenes/siren/SirenCard'
 import { ValveCard } from '../scenes/valve/ValveCard'
 import { WeatherCard } from '../scenes/weather/WeatherCard'
 import { compassOf, kmhOf, weatherSkyOf } from '../scenes/weather/model'
+import { settlePrompt } from './settle-prompt'
 
 afterEach(cleanup)
 
@@ -107,6 +108,7 @@ describe('the lock', () => {
     render(<LockCard model={fixture(lockFixtures(), 'lock-locked').model} actions={actions} />)
     fireEvent.click(screen.getByTestId('dc-lock-unlock'))
     expect(actions.onUnlock).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-lock-unlock'))
     expect(actions.onUnlock).toHaveBeenCalledTimes(1)
   })
@@ -131,6 +133,9 @@ describe('the lock', () => {
     render(<LockCard model={model} actions={actions} />)
     expect(screen.getByTestId('dc-scene').getAttribute('data-alert')).toBe('true')
     fireEvent.click(screen.getByTestId('dc-lock-lock'))
+    expect(actions.onLock).not.toHaveBeenCalled()
+    settlePrompt()
+    fireEvent.click(screen.getByTestId('dc-lock-lock'))
     expect(actions.onLock).toHaveBeenCalledTimes(1)
   })
 
@@ -152,6 +157,7 @@ describe('the lock', () => {
     render(<LockCard model={model} actions={actions} />)
     fireEvent.click(screen.getByTestId('dc-lock-open'))
     expect(actions.onOpen).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-lock-open'))
     expect(actions.onOpen).toHaveBeenCalledTimes(1)
   })
@@ -170,12 +176,15 @@ describe('the alarm', () => {
     expect(alarmReadingOf({ state: 'disarmed', targetMode: null }).activity).toBe('disarmed')
   })
 
-  it('arms straight away without a code, but always confirms a disarm', () => {
+  it('confirms arming and disarming, also without a code', () => {
     const disarmed = alarmActions()
     render(
       <AlarmCard model={fixture(alarmFixtures(), 'alarm-disarmed').model} actions={disarmed} />,
     )
     fireEvent.click(screen.getByRole('radio', { name: 'Away' }))
+    expect(disarmed.onArm).not.toHaveBeenCalled()
+    settlePrompt()
+    fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
     expect(disarmed.onArm).toHaveBeenCalledWith('away', null)
     cleanup()
 
@@ -187,6 +196,7 @@ describe('the alarm', () => {
     render(<AlarmCard model={model} actions={armed} />)
     fireEvent.click(screen.getByRole('radio', { name: 'Disarmed' }))
     expect(armed.onDisarm).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
     expect(armed.onDisarm).toHaveBeenCalledWith(null)
   })
@@ -269,6 +279,7 @@ describe('the humidifier, valve and siren', () => {
     )
     fireEvent.click(screen.getByTestId('dc-siren-sound'))
     expect(onTrigger).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-siren-sound'))
     expect(onTrigger).toHaveBeenCalledWith(null)
     cleanup()
@@ -338,6 +349,7 @@ describe('the humidifier, valve and siren', () => {
     expect(screen.getByTestId('dc-siren-seconds').textContent).toBe('60 s')
     expect(screen.getByTestId('dc-siren-plays').textContent).toBe('Plays')
     fireEvent.click(screen.getByTestId('dc-siren-sound'))
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-siren-sound'))
     expect(onTrigger).toHaveBeenCalledWith({ unit: 'seconds', value: 60 })
   })

@@ -1303,7 +1303,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/alarm/AlarmCard.tsx",
-      "summary": "An alarm panel: the shield says the state, and its only control is the row of the modes it declares (Disarmed first). Disarming always asks to confirm; a panel that wants a code asks for it on the pad, for arming too,…",
+      "summary": "An alarm panel: the shield says the state, and its only control is the row of the modes it declares (Disarmed first). Arming and disarming always ask to confirm; a panel that wants a code asks for it on the pad instea…",
       "props": [
         {
           "name": "model",
@@ -6974,12 +6974,6 @@
           "type": "boolean",
           "optional": true,
           "doc": "False: no card below opens its History / Actions view (see )."
-        },
-        {
-          "name": "asksFirst",
-          "type": "boolean",
-          "optional": true,
-          "doc": "True: a lock and an alarm below ask before every command (see `useDeviceCardAsksFirst`). For a host where a card is pressed in passing, such"
         },
         {
           "name": "children",
@@ -14401,7 +14395,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/lock/LockCard.tsx",
-      "summary": "A lock: the linked door on the left, the padlock in the middle, the one command that changes it on the right. Unlock and Open door are armed (a second press confirms). Open door is offered in every state except jammed…",
+      "summary": "A lock: the linked door on the left, the padlock in the middle, the one command that changes it on the right. Every command is armed (a second press confirms). Open door is offered in every state except jammed, unlock…",
       "props": [
         {
           "name": "model",
@@ -18622,7 +18616,7 @@
       "kind": "constant",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
-      "summary": "A press must start this long after a host-opened prompt appeared to confirm it."
+      "summary": "A press must start this long after a prompt appeared to confirm it: a double press never does."
     },
     {
       "name": "resetHubMountForTests",
@@ -22323,6 +22317,24 @@
           "doc": ""
         },
         {
+          "name": "plotHeight",
+          "type": "number",
+          "optional": true,
+          "doc": "Height of the bands with their hours, in px; default: one fixed band per row."
+        },
+        {
+          "name": "bare",
+          "type": "boolean",
+          "optional": true,
+          "doc": "As one more control of a card: no head, the bands from edge to edge with round corners."
+        },
+        {
+          "name": "hideTotals",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The times in each state are read out only."
+        },
+        {
           "name": "className",
           "type": "string",
           "optional": true,
@@ -25707,7 +25719,7 @@
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
-      "summary": "Keeps a tap or a held key that was already going when a host opened the prompt from confirming it."
+      "summary": "Keeps the press that opened a prompt, or one that was going already, from confirming it."
     },
     {
       "name": "useResolvedAddress",

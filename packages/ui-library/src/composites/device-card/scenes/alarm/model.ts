@@ -20,6 +20,8 @@ export interface AlarmCardModel {
   /** Arming and disarming ask for the panel's code. `null` = the panel cannot
    *  tell (D393), and the card asks for a code then too. */
   readonly codeRequired: boolean | null
+  /** Its last command has not been answered: it takes no other. */
+  readonly busy?: boolean
   readonly canArm: boolean
   readonly canDisarm: boolean
 }

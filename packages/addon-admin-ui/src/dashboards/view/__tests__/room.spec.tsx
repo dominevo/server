@@ -7,8 +7,9 @@ import { blind, dimmerOff, dimmerOn, garage, thermostat } from '../../__fixtures
 import { contact } from '../../__fixtures__/demo-rooms'
 import { widget } from '../../__fixtures__/documents'
 import { personClient } from '../../__fixtures__/person-client'
-import { lampOff, lampOn, lockLocked, reading } from '../../__fixtures__/tiles'
+import { lampOff, lockLocked, reading } from '../../__fixtures__/tiles'
 import { openWidget, roomsWith, settled, tilesFrom } from './room-host'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({ client: { current: null as unknown }, run: vi.fn() }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -100,6 +101,7 @@ describe('a room', () => {
     await open()
     fireEvent.click(await screen.findByRole('button', { name: /^Covers, \d of 2 open$/ }))
     const list = within(await screen.findByRole('dialog'))
+    settlePrompt()
     expect(list.getAllByRole('listitem')).toHaveLength(2)
     expect(list.queryByText('Garage door')).toBeNull()
   })
@@ -114,6 +116,7 @@ describe('a room', () => {
     await open()
     fireEvent.click(await screen.findByRole('button', { name: 'Lights, 1 on' }))
     const list = within(await screen.findByRole('dialog'))
+    settlePrompt()
     expect(list.getAllByRole('listitem')).toHaveLength(2)
     fireEvent.click(list.getByRole('button', { name: 'Turn on: Table lamp' }))
     await settled()

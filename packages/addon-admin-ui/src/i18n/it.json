@@ -16850,7 +16850,8 @@
       "none": "Ancora niente di visto"
     },
     "card": {
-      "none": "Questo dispositivo non ha una scheda grande"
+      "none": "Questo dispositivo non ha una scheda grande",
+      "away": "Non raggiungibile: vedi l'ultimo stato noto"
     },
     "auto": {
       "kind": {
@@ -17214,6 +17215,15 @@
       "online": "In linea",
       "tapToSee": "Tocca per vederla dal vivo",
       "playingCell": "Acceso"
+    },
+    "complete": {
+      "white": "Bianco, da caldo a freddo",
+      "commands": "Comandi",
+      "timer": "Spegnimento automatico",
+      "historyOf": "{{word}}, ultime 24 ore",
+      "power": "Accensione",
+      "away": "Non raggiungibile, ultimo dato {{value}}",
+      "options": "Opzioni"
     }
   },
   "apps": {

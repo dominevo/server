@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { usePageTilesContext } from '../data/page-tiles'
 import { sendNow } from '../data/send-now'
-import { askingFirst } from './asks-first'
+import { askingFirst, isGuarded } from './asks-first'
 
 const PROBLEM_SHOWN_MS = 6_000
 
@@ -152,10 +152,12 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
   const { replace, settle, reload, connected } = effects
   const { text: problem, tell } = useProblem()
   const [running, setRunning] = useState(0)
+  const flying = useRef(false)
   const device = tile.ref.kind === 'device' ? tile.ref.deviceId : tile.authority
 
   const run = useCallback(
     async (ask: TileAsk): Promise<string | null> => {
+      flying.current = true
       setRunning((n) => n + 1)
       try {
         const result = await send(tile, ask)
@@ -171,6 +173,7 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
         if (!isHubNotConnectedError(error)) settle()
         return failureText(error, t)
       } finally {
+        flying.current = false
         setRunning((n) => n - 1)
       }
     },
@@ -181,6 +184,8 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
 
   const ask = useCallback(
     async (given: TileAsk): Promise<boolean> => {
+      // The buttons fade one drawing later than the press: a lock or an alarm takes one at a time.
+      if (flying.current && isGuarded(tile)) return false
       const asked = askingFirst(tile, given)
       tell(null)
       if (asked.needsInput === true) {
@@ -196,6 +201,8 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
         title: t(CONFIRMS[asked.confirm], { name: tile.name, action: asked.label }),
         message: t('dashboards.tile.confirm.now', { state: tile.stateText.text }),
         confirmLabel: asked.label,
+        // The press that opened it is often the first of two.
+        deliberate: true,
         action: async () => {
           const refused = await run(asked)
           if (refused !== null) throw new Error(refused)

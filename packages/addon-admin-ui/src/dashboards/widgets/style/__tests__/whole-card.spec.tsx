@@ -1,4 +1,4 @@
-/** The "Complete" style: the card of the device page, in a tile (planning#1695). */
+/** The whole card of a device in a widget: what it is drawn from, and what it asks (planning#1695). */
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import {
@@ -21,6 +21,7 @@ import { lockLocked, offline } from '../../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../../data/page-tiles'
 import type { DeviceDetailViewProps } from '../../../detail/DeviceDetailView'
 import { WidgetCell } from '../../WidgetCell'
+import { settlePrompt } from '../../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   isAdmin: true,
@@ -92,13 +93,17 @@ function Scene({ kind }: { readonly kind: string }) {
   return <p>{`card ${kind}`}</p>
 }
 
-const full = (over: Partial<DashboardWidget> = {}): DashboardWidget => ({
-  ...widget('tile0001', 'device-tile', [1]),
-  look: { style: 'full' },
+const card = (over: Partial<DashboardWidget> = {}): DashboardWidget => ({
+  ...widget('card0001', 'device-card', [1]),
   ...over,
 })
+/** The same device in the "Complete" style. */
+const FULL: DashboardWidget = {
+  ...widget('tile0001', 'device-tile', [1]),
+  look: { style: 'full' },
+}
 
-function draw(tile: DeviceTile, kind: string, one: DashboardWidget = full()): void {
+function draw(tile: DeviceTile, kind: string, one: DashboardWidget = card()): void {
   hub.card.mockReturnValue({ status: 'ok', kind })
   const nothing = (): void => undefined
   const page: PageTiles = {
@@ -131,19 +136,28 @@ describe('the complete style', () => {
     expect(hub.drawn.mock.lastCall?.[0]).toMatchObject({ kind: 'light', deviceId: 1 })
     expect(screen.getByRole('heading', { name: 'Lamp' })).toBeTruthy()
     cleanup()
-    draw(dimmerOn(1), 'light', full({ look: { style: 'full', title: 'hidden' } }))
+    draw(dimmerOn(1), 'light', card({ look: { title: 'hidden' } }))
     expect(screen.queryByRole('heading')).toBeNull()
   })
 
-  it('is the card also of a device that is away: the card says so', () => {
+  it('says that a device is away, over the last thing it said', () => {
     draw(offline(1), 'light')
     expect(screen.getByText('card light')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe(
+      'Not reachable: what you see is what it last said',
+    )
+    cleanup()
+    draw(dimmerOn(1), 'light')
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('shows who may not read the card the detail, and reads nothing of the card for them', () => {
     hub.isAdmin = false
-    draw(dimmerOn(1), 'light')
-    expect(screen.getByText('detail 1 for one')).toBeTruthy()
+    for (const one of [card(), FULL]) {
+      draw(dimmerOn(1), 'light', one)
+      expect(screen.getByText('detail 1 for one')).toBeTruthy()
+      cleanup()
+    }
     expect(hub.card).not.toHaveBeenCalled()
   })
 })
@@ -153,6 +167,7 @@ describe('what lets somebody in, or guards the house, asks before it acts', () =
     draw(lockLocked(1), 'lock')
     fireEvent.click(screen.getByTestId('dc-lock-lock'))
     expect(hub.sent).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-lock-lock'))
     expect(hub.sent).toHaveBeenCalledWith('lock')
   })
@@ -161,6 +176,7 @@ describe('what lets somebody in, or guards the house, asks before it acts', () =
     draw(alarmOff(1), 'alarm')
     fireEvent.click(screen.getByRole('radio', { name: 'Away' }))
     expect(hub.sent).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
     expect(hub.sent).toHaveBeenCalledWith('arm')
   })
@@ -169,13 +185,8 @@ describe('what lets somebody in, or guards the house, asks before it acts', () =
     draw(garage(1), 'cover')
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(hub.sent).not.toHaveBeenCalled()
+    settlePrompt()
     fireEvent.click(screen.getByTestId('dc-cover-main'))
     expect(hub.sent).toHaveBeenCalledTimes(1)
-  })
-
-  it('the card widget from before there were styles stays as it was', () => {
-    draw(lockLocked(1), 'lock', widget('card0001', 'device-card', [1]))
-    fireEvent.click(screen.getByTestId('dc-lock-lock'))
-    expect(hub.sent).toHaveBeenCalledWith('lock')
   })
 })

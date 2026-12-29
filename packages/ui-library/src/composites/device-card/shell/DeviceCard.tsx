@@ -13,7 +13,6 @@ import { useUiText } from '../../../contexts/ui-text'
 import { DEVICE_CARD_CSS } from '../card-css'
 import { ButtonGroup } from '../parts/ButtonGroup'
 import { ValueChip } from '../parts/ValueChip'
-import { DeviceCardAsksFirstContext } from './asks-first'
 import { ConsumablesButton, ReasonLine, SupplyChip } from './BottomLine'
 import {
   BatteryCorner,
@@ -114,11 +113,6 @@ export interface DeviceCardFrameProviderProps {
   readonly fill?: boolean
   /** False: no card below opens its History / Actions view (see {@link DeviceCardProps.historyView}). */
   readonly historyView?: boolean
-  /**
-   * True: a lock and an alarm below ask before every command (see `useDeviceCardAsksFirst`). For a
-   * host where a card is pressed in passing, such as a dashboard.
-   */
-  readonly asksFirst?: boolean
   readonly children: ReactNode
 }
 
@@ -142,16 +136,13 @@ export function DeviceCardFrameProvider({
   frame,
   fill = false,
   historyView = true,
-  asksFirst = false,
   children,
 }: DeviceCardFrameProviderProps): ReactElement {
   return (
     <DeviceCardFrameContext.Provider value={frame}>
       <DeviceCardFillContext.Provider value={fill}>
         <DeviceCardHistoryViewContext.Provider value={historyView}>
-          <DeviceCardAsksFirstContext.Provider value={asksFirst}>
-            {children}
-          </DeviceCardAsksFirstContext.Provider>
+          {children}
         </DeviceCardHistoryViewContext.Provider>
       </DeviceCardFillContext.Provider>
     </DeviceCardFrameContext.Provider>

@@ -81,7 +81,7 @@ export function ArmedButton({
         setArmed(true)
         return
       }
-      // A tap or a held key that was already going when a host opened the prompt is not a confirmation.
+      // The press that opened the prompt, or one that was going already, is not a confirmation.
       if (!guard.clickAllowed(event.detail)) return
       setArmed(false)
       onConfirm()

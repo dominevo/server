@@ -16828,7 +16828,8 @@
       "none": "Nothing seen yet"
     },
     "card": {
-      "none": "This device has no large card"
+      "none": "This device has no large card",
+      "away": "Not reachable: what you see is what it last said"
     },
     "auto": {
       "kind": {
@@ -17192,6 +17193,15 @@
       "online": "Online",
       "tapToSee": "Tap to see it live",
       "playingCell": "Playing"
+    },
+    "complete": {
+      "white": "White, warm to cold",
+      "commands": "Commands",
+      "timer": "Turns off by itself",
+      "historyOf": "{{word}}, last 24 hours",
+      "power": "Power",
+      "away": "Not reachable, last known {{value}}",
+      "options": "Options"
     }
   },
   "apps": {

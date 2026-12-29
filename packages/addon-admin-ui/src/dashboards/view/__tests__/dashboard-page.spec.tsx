@@ -13,6 +13,7 @@ import type { DashboardsPort, DashboardVerdict } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
 import { VIEWER_EMBED_FLAG } from '../../../lib/viewer-embed'
 import { openAt } from './view-host'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   getTiles: vi.fn(),
@@ -126,6 +127,7 @@ describe('without a dashboard to show', () => {
     openAt('/dashboard', newPort())
     fireEvent.click(await screen.findByRole('button', { name: 'New dashboard' }))
     const dialog = await screen.findByRole('dialog')
+    settlePrompt()
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Cottage' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
     expect(await screen.findByRole('heading', { name: 'Cottage' })).toBeTruthy()
@@ -253,6 +255,7 @@ describe('the widgets of a page', () => {
     await openWith([tileWidget(101)], [lockLocked(101)])
     fireEvent.click(await screen.findByRole('button', { name: 'Unlock' }))
     const dialog = await screen.findByRole('dialog')
+    settlePrompt()
     expect(within(dialog).getByText('Unlock Front door?')).toBeTruthy()
     expect(hub.run).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unlock' }))
@@ -314,6 +317,7 @@ describe('the list', () => {
     openAt('/dashboard', port)
     fireEvent.click(await screen.findByRole('button', { name: 'Our home' }))
     const list = await screen.findByRole('dialog')
+    settlePrompt()
     expect(
       within(list)
         .getByRole('button', { name: /^Our home/ })

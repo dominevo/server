@@ -16,7 +16,7 @@ import {
   type PumpCycleStatus,
   type ValveStatus,
 } from '@dominevo/types'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { plugFixtures } from '../__fixtures__/plug'
 import { ConnectedAlarmCard } from '../connected/ConnectedAlarmCard'
@@ -24,6 +24,7 @@ import { ConnectedLockCard } from '../connected/ConnectedLockCard'
 import { ConnectedPetFeederCard } from '../connected/ConnectedPetFeederCard'
 import { ConnectedPetFountainCard } from '../connected/ConnectedPetFountainCard'
 import { ConnectedValveCard } from '../connected/ConnectedValveCard'
+import { REQUEST_SETTLE_MS } from '../parts/confirm-request'
 
 interface DoorReading {
   readonly name: string
@@ -166,12 +167,21 @@ const ALARM: AlarmPanelStatus = {
   lastChangedAt: 0,
 }
 
+/** Presses a button whose question must first settle, then answers it. */
+async function confirmed(open: () => void, confirmTestId: string): Promise<void> {
+  open()
+  await act(() => new Promise((resolve) => setTimeout(resolve, REQUEST_SETTLE_MS + 20)))
+  fireEvent.click(screen.getByTestId(confirmTestId))
+}
+const press = (testId: string) => (): void => {
+  fireEvent.click(screen.getByTestId(testId))
+}
+
 describe('a lock', () => {
   it('unlocks through lock-control after the confirmation', async () => {
     hub.lockSlice = { state: 'locked', lastChangedAt: 0 }
     render(<ConnectedLockCard deviceId={1} />)
-    fireEvent.click(screen.getByTestId('dc-lock-unlock'))
-    fireEvent.click(screen.getByTestId('dc-lock-unlock'))
+    await confirmed(press('dc-lock-unlock'), 'dc-lock-unlock')
     await vi.waitFor(() => expect(hub.lock.unlock).toHaveBeenCalledWith({}))
   })
 
@@ -193,8 +203,7 @@ describe('a lock', () => {
     cleanup()
     hub.features = [DeviceFeature.LockOpen]
     render(<ConnectedLockCard deviceId={1} />)
-    fireEvent.click(screen.getByTestId('dc-lock-open'))
-    fireEvent.click(screen.getByTestId('dc-lock-open'))
+    await confirmed(press('dc-lock-open'), 'dc-lock-open')
     await vi.waitFor(() => expect(hub.lock.open).toHaveBeenCalledWith({}))
   })
 
@@ -211,8 +220,25 @@ describe('a lock', () => {
     hub.lockSlice = { state: 'unlocked', lastChangedAt: 0 }
     hub.door = { name: 'Contatto porta', reading: 'closed' }
     render(<ConnectedLockCard deviceId={1} />)
-    fireEvent.click(screen.getByTestId('dc-lock-lock'))
+    await confirmed(press('dc-lock-lock'), 'dc-lock-lock')
     await vi.waitFor(() => expect(hub.lock.lock).toHaveBeenCalledWith({}))
+  })
+
+  it('sends no second command while the first is on its way', async () => {
+    hub.lockSlice = { state: 'locked', lastChangedAt: 0 }
+    hub.features = [DeviceFeature.LockOpen]
+    let answer: () => void = () => undefined
+    hub.lock.unlock.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)))
+    render(<ConnectedLockCard deviceId={1} />)
+    // Both are asked before the first is sent.
+    fireEvent.click(screen.getByTestId('dc-lock-open'))
+    await confirmed(press('dc-lock-unlock'), 'dc-lock-unlock')
+    expect(hub.lock.unlock).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('dc-lock-open'))
+    expect(hub.lock.open).not.toHaveBeenCalled()
+    await act(async () => answer())
+    fireEvent.click(screen.getByTestId('dc-lock-open'))
+    await vi.waitFor(() => expect(hub.lock.open).toHaveBeenCalledTimes(1))
   })
 })
 
@@ -231,7 +257,10 @@ describe('an alarm panel', () => {
   it('arms a panel that wants no code with the mode alone', async () => {
     hub.alarmSlice = { ...ALARM, state: 'disarmed', codeRequired: false }
     render(<ConnectedAlarmCard deviceId={1} />)
-    fireEvent.click(screen.getByRole('radio', { name: 'Night' }))
+    await confirmed(
+      () => fireEvent.click(screen.getByRole('radio', { name: 'Night' })),
+      'dc-alarm-confirm',
+    )
     await vi.waitFor(() => expect(hub.alarm.arm).toHaveBeenCalledWith({ mode: 'night' }))
   })
 })

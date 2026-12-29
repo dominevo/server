@@ -41,6 +41,7 @@ import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page
 import type { GridSize } from '../../model/layout'
 import { WidgetTapsContext } from '../Tap'
 import { WidgetCell } from '../WidgetCell'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   run: vi.fn(),
@@ -239,6 +240,7 @@ describe('a cover', () => {
     expect(screen.getByRole('meter', { name: 'How far open' })).toBeTruthy()
     fireEvent.click(button('Open'))
     const dialog = await screen.findByRole('dialog')
+    settlePrompt()
     expect(hub.run).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Open' }))
     await waitFor(() => expect(runs()).toEqual([['open', undefined]]))
@@ -555,6 +557,7 @@ describe('an alarm', () => {
     expect(button('Disarmed').disabled).toBe(true)
     fireEvent.click(button('Night'))
     const question = await screen.findByRole('dialog')
+    settlePrompt()
     expect(runs()).toEqual([])
     fireEvent.click(within(question).getByRole('button', { name: 'Arm night' }))
     await waitFor(() => expect(runs()).toEqual([['armNight', undefined]]))
@@ -583,6 +586,7 @@ describe.each([
     draw(one, size)
     fireEvent.click(button(press))
     const dialog = await screen.findByRole('dialog')
+    settlePrompt()
     expect(hub.run).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getAllByRole('button').at(-1) ?? dialog)
     await waitFor(() => expect(runs()).toEqual([[action, undefined]]))
