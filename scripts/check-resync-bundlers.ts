@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * The addons that bundle `resyncThroughAdoption` are named here (D1323).
+ * The addons that bundle `resyncThroughAdoption` are named here (D1327).
  *
  * The helper is compiled into each addon, so a change to it reaches a device only when that addon
  * is published again: an older copy drops the confirmation of a change of form. This guard keeps the
@@ -110,7 +110,7 @@ function main(): void {
     )
     return
   }
-  console.error('check-resync-bundlers: FAILED (D1323)')
+  console.error('check-resync-bundlers: FAILED (D1327)')
   for (const problem of problems) console.error(`  ${problem}`)
   process.exit(1)
 }

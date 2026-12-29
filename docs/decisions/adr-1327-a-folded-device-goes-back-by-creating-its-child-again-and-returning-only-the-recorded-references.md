@@ -1,5 +1,5 @@
 ---
-id: D1323
+id: D1327
 title: A folded device goes back by creating its child again and returning only the recorded references
 status: accepted
 date: 2026-12-29

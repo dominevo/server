@@ -9,7 +9,7 @@ const addon = (more: Partial<AddonFacts> = {}): AddonFacts => ({
   ...more,
 })
 
-describe('check-resync-bundlers (D1323)', () => {
+describe('check-resync-bundlers (D1327)', () => {
   it('accepts a named addon with the server it needs', () => {
     expect(bundlerProblems([addon()], ['addon-a'])).toEqual([])
     expect(bundlerProblems([addon({ server: '0.2.0' })], ['addon-a'])).toEqual([])
