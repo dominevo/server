@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification about a timed "Turn on" names the command in words.
+- Notification rules about the old "Run for" commands work again, for both ways of asking for a timed run
 
 ## [0.1.120] - 2026-12-28
 

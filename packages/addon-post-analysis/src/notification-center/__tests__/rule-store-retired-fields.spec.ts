@@ -369,3 +369,38 @@ describe('NcRuleStore — retired command outcomes are projected on read (D1084)
     expect(stored.systemEvent.commandOutcomes).toEqual(['confirmed', 'already', 'unconfirmed'])
   })
 })
+
+describe('a stored device-command filter on a retired "Run for" action (D1315)', () => {
+  const LINE = 'rule names a retired "Run for" command — read as the commands it is now'
+  const filtered = (commandActions: readonly string[]) => ({
+    delivery: 'system-event',
+    conditions: {
+      systemEvent: { kinds: ['device-command'], commandActions, commandOutcomes: ['ok'] },
+    },
+  })
+  const read = (store: NcRuleStore, id: string) => store.get(id)?.conditions.systemEvent
+
+  it('is read as both commands a run is announced under now, once each, and says so once', async () => {
+    const world = makeNcRecords()
+    seedRule(
+      world,
+      'old',
+      filtered(['timedRun.runForMinutes', 'switch.off', 'timedRun.runForSeconds']),
+    )
+    seedRule(world, 'new', filtered(['switch.off']))
+    const log = makeLogRecorder()
+    const { store, writes } = makeStore(world, log.logger)
+    await store.load()
+    await store.load()
+    expect(read(store, 'old')).toEqual({
+      kinds: ['device-command'],
+      commandActions: ['timedRun.runFor', 'timedRun.turnOnFor', 'switch.off'],
+      commandOutcomes: ['ok'],
+    })
+    expect(read(store, 'new')?.commandActions).toEqual(['switch.off'])
+    expect(writes()).toBe(0)
+    const lines = log.entries.filter((line) => line.message === LINE)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.extras?.meta).toMatchObject({ ruleId: 'old' })
+  })
+})

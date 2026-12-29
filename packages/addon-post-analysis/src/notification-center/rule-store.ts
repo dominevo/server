@@ -62,6 +62,7 @@ import {
 } from './rule-retired-fields.js'
 import { staleIdsDropped, storedTags } from './rule-tags.js'
 import { ncRecordKinds, type RuleBody } from './record-kinds.js'
+import { withCurrentCommandActions } from './rule-command-actions.js'
 import { withCurrentCommandOutcomes } from './rule-command-outcomes.js'
 import { withoutLegacyActions } from './rule-legacy-actions.js'
 import { storedMediaPatch } from './rule-media-conversion.js'
@@ -83,6 +84,7 @@ type NcProjectionSink = (ruleId: string, projection: NcProjectedRule) => void
 type NcRepairedGrouping = Extract<NcGroupingRepair, { readonly kind: 'repaired' }>
 type NcGroupingRepairSink = (ruleId: string, repair: NcRepairedGrouping) => void
 type NcClassWideningSink = (ruleId: string, before: NcRule, after: NcRule) => void
+type NcCommandActionsSink = (ruleId: string, before: NcRule, after: NcRule) => void
 type NcRetiredClearKey = Extract<NcRuleClearableKey, 'waitForEnhancement' | 'groupIdleSec'>
 type NcStoredClearKey = Exclude<NcRuleClearableKey, NcRetiredClearKey>
 
@@ -112,6 +114,7 @@ function parseStoredRule(
   onGroupingRepair?: NcGroupingRepairSink,
   onClassWidening?: NcClassWideningSink,
   onLegacyActions?: (ruleId: string) => void,
+  onCommandActions?: NcCommandActionsSink,
 ): NcStoredRuleParse {
   const projected = projectRawStoredRule(raw)
   const { projection, groupingRepair } = projected
@@ -129,7 +132,9 @@ function parseStoredRule(
   }
   if (projection.kind === 'projected') onProjection?.(id, projection)
   if (groupingRepair.kind === 'repaired') onGroupingRepair?.(id, groupingRepair)
-  const media = withNormalizedMedia(withConvertedMedia(parsed.data, raw['media']))
+  const current = withCurrentCommandActions(parsed.data)
+  if (current !== parsed.data) onCommandActions?.(id, parsed.data, current)
+  const media = withNormalizedMedia(withConvertedMedia(current, raw['media']))
   const widened = withSystemEventClasses(media)
   if (widened !== media) onClassWidening?.(id, media, widened)
   return { ok: true, rule: withSystemEventModes(widened) }
@@ -281,6 +286,7 @@ export class NcRuleStore {
   /** Rules whose class widening (D906) was already logged — once each. */
   private readonly classWideningLogged = new Set<string>()
   private readonly deliveryNormalisedLogged = new Set<string>()
+  private readonly commandActionsLogged = new Set<string>()
 
   constructor(deps: NcRuleStoreDeps) {
     this.logger = deps.logger
@@ -335,6 +341,7 @@ export class NcRuleStore {
           (ruleId, repair) => this.logGroupingRepair(ruleId, repair),
           (ruleId, before, after) => this.logClassWidening(ruleId, before, after),
           (ruleId) => this.logLegacyActions(ruleId),
+          (ruleId, before, after) => this.logCommandActions(ruleId, before, after),
         )
         if (parsed.ok)
           this.logDeliveryNormalised(row.id, row.data['systemEventDelivery'], parsed.rule)
@@ -397,6 +404,20 @@ export class NcRuleStore {
         ruleId,
         rule: after.name,
         added: (after.conditions.systemEvent?.kinds ?? []).filter((kind) => !had.has(kind)),
+      },
+    })
+  }
+
+  /** Say, once per process per rule, that a retired "Run for" command was read as today's (D1315). */
+  private logCommandActions(ruleId: string, before: NcRule, after: NcRule): void {
+    if (this.commandActionsLogged.has(ruleId)) return
+    this.commandActionsLogged.add(ruleId)
+    this.logger.info('rule names a retired "Run for" command — read as the commands it is now', {
+      meta: {
+        ruleId,
+        rule: after.name,
+        from: before.conditions.systemEvent?.commandActions,
+        to: after.conditions.systemEvent?.commandActions,
       },
     })
   }

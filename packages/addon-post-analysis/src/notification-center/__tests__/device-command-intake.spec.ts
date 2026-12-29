@@ -145,6 +145,10 @@ describe('D1022 - device-command', () => {
       commandActions: [id],
     })
     expect(systemEventFamilyProblems(rule('powerSource.forceRestart'))).toEqual([])
+    // the two names a timed run is announced under, which no menu offers (D1315)
+    expect(systemEventFamilyProblems(rule('timedRun.runFor'))).toEqual([])
+    expect(systemEventFamilyProblems(rule('timedRun.turnOnFor'))).toEqual([])
+    expect(systemEventFamilyProblems(rule('timedRun.runForMinutes'))).toHaveLength(1)
     expect(systemEventFamilyProblems(rule('powerSource.nope'))).toEqual([
       { code: 'unknown-command-action', action: 'powerSource.nope' },
     ])
