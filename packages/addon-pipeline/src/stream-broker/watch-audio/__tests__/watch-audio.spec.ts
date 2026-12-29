@@ -9,13 +9,11 @@ import {
   type WatchLiveSession,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
+import type { AudioChild } from '../../aac/aac-encoder-child.js'
 import { JpegFramePlane } from '../../jpeg-live/jpeg-frame-plane.js'
 import { createWatchLiveHandler } from '../../jpeg-live/watch-live-handler.js'
 import { createWatchLiveSessions } from '../../jpeg-live/watch-live-sessions.js'
 import {
-  type AudioChild,
-  buildWatchAudioArgs,
   createWatchAudioEncoders,
   type WatchAudioChunk,
   type WatchAudioEncoders,
@@ -437,7 +435,12 @@ describe('watch audio: the shared encoder', () => {
     expect(rig.subscribed).toEqual([7])
     expect(rig.spawned).toHaveLength(1)
     expect(rig.spawned[0]?.command).toBe('/pinned/ffmpeg')
-    expect(rig.spawned[0]?.args).toEqual(buildWatchAudioArgs({ sampleRate: 16000, channels: 1 }))
+    expect(rig.spawned[0]?.args).toEqual(
+      (
+        '-hide_banner -loglevel warning -f f32le -ar 16000 -ac 1 -i pipe:0 -vn -ac 1 -ar 16000 ' +
+        '-c:a aac -profile:a aac_low -b:a 32k -f adts pipe:1'
+      ).split(' '),
+    )
     expect(rig.encoders.size()).toBe(1)
   })
 

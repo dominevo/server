@@ -8,9 +8,7 @@
  * the wiring is a function a spec can drive with a fake data plane; a failure here is one logged
  * line and no plane, never a stream-broker that does not start.
  */
-import type { SessionConsumerSource } from '../device-consumers.js'
-import { watchSessionConsumers } from './watch-live-consumers.js'
-import { spawn } from 'node:child_process'
+
 import type { AddonDataPlane, IScopedLogger } from '@dominevo/types'
 import {
   errMsg,
@@ -19,6 +17,8 @@ import {
   WATCH_LIVE_AUDIO_WINDOW_SEGMENTS,
   WATCH_LIVE_PLANE_PREFIX,
 } from '@dominevo/types'
+import { type AudioChildSpawn, spawnEncoderChild } from '../aac/aac-encoder-child.js'
+import type { SessionConsumerSource } from '../device-consumers.js'
 import type { ViewerCounts } from '../live-viewers.js'
 import { sessionViewerCounts } from '../live-viewers.js'
 import type {
@@ -26,8 +26,6 @@ import type {
   JpegFrameRequest,
 } from '../stream-broker/egress-transcode-manager.js'
 import {
-  type AudioChild,
-  type AudioChildSpawn,
   createWatchAudioEncoders,
   type WatchAudioEncoders,
   type WatchAudioSourcePort,
@@ -37,6 +35,7 @@ import {
   type WatchAudioAvailability,
   type WatchAudioPlane,
 } from '../watch-audio/watch-audio-plane.js'
+import { watchSessionConsumers } from './watch-live-consumers.js'
 import { createWatchLiveHandler } from './watch-live-handler.js'
 import { createWatchLiveSessions, type WatchLiveSessions } from './watch-live-sessions.js'
 
@@ -89,7 +88,7 @@ export async function serveWatchLive(
   const encoders: WatchAudioEncoders = createWatchAudioEncoders({
     logger: logger.child('watch-audio'),
     source: manager.watchAudioSource,
-    spawn: input.spawnAudio ?? spawnAudioChild,
+    spawn: input.spawnAudio ?? spawnEncoderChild,
     ffmpegPath: () => manager.watchAudioFfmpegPath(),
     segmentMs: WATCH_LIVE_AUDIO_SEGMENT_MS,
     windowSegments: WATCH_LIVE_AUDIO_WINDOW_SEGMENTS,
@@ -149,8 +148,4 @@ export async function serveWatchLive(
     await encoders.dispose()
     return null
   }
-}
-
-function spawnAudioChild(command: string, args: readonly string[]): AudioChild {
-  return spawn(command, [...args], { stdio: ['pipe', 'pipe', 'pipe'] })
 }

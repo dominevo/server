@@ -17,7 +17,7 @@
  */
 
 // AAC sample-rate frequency table (ISO/IEC 14496-3 §1.6.3.4).
-const SAMPLERATE_TABLE: readonly number[] = [
+export const AAC_SAMPLE_RATES: readonly number[] = [
   96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350,
 ]
 
@@ -73,7 +73,7 @@ export function parseAudioSpecificConfig(input: string | Uint8Array): AudioSpeci
   if (sampleRateIndex === 0xf) {
     sampleRate = reader.read(24)
   } else {
-    const v = SAMPLERATE_TABLE[sampleRateIndex]
+    const v = AAC_SAMPLE_RATES[sampleRateIndex]
     if (!v) throw new Error(`audio-codec: invalid samplingFrequencyIndex ${sampleRateIndex}`)
     sampleRate = v
   }
