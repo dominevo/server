@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-
 ### Changed
 
 - Deleting a person also removes their AI accounts with the keys and the models they chose, and what an addon could not remove at once is retried until it is done
 - What belongs to one person, such as the key of their AI account, is not shown on the Secrets page or in the storage browser
 - Deleting a person goes on by itself also after a start in which it could not be read what was left; the settings-store methods of the API do not serve the tables of the keychain, and a refused reveal is in the audit
+
+### Added
+
+- A push names the camera of each live view it carries, and gives up the second live view before any picture when it is too long.
 
 ## [0.1.251] - 2026-12-29
 
@@ -27,9 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A package or model prepared for a node that never collects it leaves the memory of the hub after 5 minutes
 
 ## [0.1.250] - 2026-12-29
-### Added
-
-- A push names the camera of each live view it carries, and gives up the second live view before any picture when it is too long.
 
 ### Changed
 

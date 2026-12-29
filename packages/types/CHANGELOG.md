@@ -7,13 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-
 ### Changed
 
 - What uses a device can now name the day and night setting
 - The weather station can report light, wind chill, heat index, black globe, WBGT, hourly rain and total rain
-### Changed
-
 - ai-assist has the methods of people's own AI accounts and removeUser; a record kind named personal-… is left out of the administrator's generic reads
 - An addon is told whether a person signed in themselves on every data-plane request (ownSession)
 - An addon that predates a method is recognised as lacking it, not as a failed call; the own AI accounts say whether the person may use the assistant and when a typed key has no credit left

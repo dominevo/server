@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1905 shared schemas.**
+**1906 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7756,7 +7756,7 @@ Enum: `"mosaic" \| "each"`
 
 ### `NcLiveOmittedReasonSchema`
 
-Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed" \| "member-missing" \| "member-disabled" \| "member-lookup-failed"`
+Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed" \| "member-missing" \| "member-disabled" \| "member-lookup-failed" \| "no-camera-access"`
 
 ### `NcLiveTransportSchema`
 
@@ -7786,6 +7786,7 @@ Enum: `"clean" \| "crop" \| "none"`
 - `clipSpeed?`: `number`
 - `profile?`: `CamProfileSchema`
 - `linkedCameras?`: `NcLinkedCameraModeSchema`
+- `primaryCameras?`: `NcPrimaryCameraSchema[]`
 - `wakeSleepingCamera?`: `boolean`
 
 ### `NcMintDeviceCommandButtonsInputSchema`
@@ -7839,6 +7840,11 @@ Enum: `"clean" \| "crop" \| "none"`
 
 - `values`: `string[]`
 - `maxDistance?`: `number = 1`
+
+### `NcPrimaryCameraSchema`
+
+- `deviceId`: `number`
+- `cameraId`: `number`
 
 ### `NcProduceTestMediaInputSchema`
 
