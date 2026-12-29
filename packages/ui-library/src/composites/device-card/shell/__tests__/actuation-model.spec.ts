@@ -463,6 +463,25 @@ describe('a core block as the actor', () => {
       NO_NAMES,
     )
     expect(unlabelled.field).toBe('Command: noSuchMethod')
+    const timed = (method: string, args: Readonly<Record<string, unknown>>) =>
+      actuationRow(
+        row({
+          id: 't',
+          at: NOW,
+          capName: 'timed-run',
+          field: '*',
+          from: null,
+          to: null,
+          actor: block,
+          command: { commandId: 't', method, args, requestedAt: NOW },
+        }),
+        NOW,
+        'en',
+        PHRASES,
+        NO_NAMES,
+      ).field
+    expect(timed('runFor', { duration: 5, unit: 'min' })).toBe('Command: Run for a time')
+    expect(timed('turnOnFor', { seconds: 300 })).toBe('Command: Turn on for a time')
     const italian = actuationRow(
       row({
         id: 'e',

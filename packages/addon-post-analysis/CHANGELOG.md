@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- A notification about a timed "Turn on" names the command in words.
 
 ## [0.1.120] - 2026-12-28
 

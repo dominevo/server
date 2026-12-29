@@ -14,18 +14,11 @@ import {
 import type { RemoteBindingAction } from '@dominevo/types'
 import type { CommandStep } from '../../pages/build/flow/command-vocab'
 
-const RUN_UNIT_SECONDS: Readonly<Record<string, number>> = { s: 1, min: 60 }
-
-/**
- * The time of a binding that turns a device on for a while, in seconds. A button saved before
- * D1315 calls `runFor`, which still works; it reads as the same command.
- */
+/** The time of a binding that turns a device on for a while, in seconds. */
 function timedSecondsOf({ cap, method, args }: RemoteBindingAction): number | null {
-  if (cap !== 'timed-run') return null
-  const amount = method === 'turnOnFor' ? args?.['seconds'] : args?.['duration']
-  const unit = method === 'turnOnFor' ? 's' : method === 'runFor' ? args?.['unit'] : undefined
-  const each = typeof unit === 'string' ? RUN_UNIT_SECONDS[unit] : undefined
-  return typeof amount === 'number' && each !== undefined ? amount * each : null
+  if (cap !== 'timed-run' || method !== 'turnOnFor') return null
+  const seconds = args?.['seconds']
+  return typeof seconds === 'number' ? seconds : null
 }
 
 /** The binding as a command step; an unpicked or unknown command is an empty one. */

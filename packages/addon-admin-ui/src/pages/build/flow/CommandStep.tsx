@@ -56,6 +56,11 @@ export interface CommandStepProps {
   /** Exactly one device, never a variable (a remote button binding). */
   readonly singleTarget?: boolean
   /**
+   * False = the picker offers no "Turn off" row: the host stores a command alone and has nowhere
+   * to keep the time (a button of a notification).
+   */
+  readonly withTurnOff?: boolean
+  /**
    * Open the modal on mount when no command is picked yet (a step just added).
    * False = an empty "Choose" row that opens only on click (a selected remote button).
    */
@@ -81,6 +86,7 @@ export function CommandStep({
   variables,
   roundDevices,
   singleTarget = false,
+  withTurnOff = true,
   autoOpen = true,
   onRemoveStep,
   onChange,
@@ -147,6 +153,7 @@ export function CommandStep({
           devices={devices}
           variables={variables}
           singleTarget={singleTarget}
+          withTurnOff={withTurnOff}
           {...(roundDevices === undefined ? {} : { roundDevices })}
           onCancel={() => setOpen(false)}
           onConfirm={(next) => {
@@ -174,6 +181,7 @@ interface CommandPickerDialogProps {
   readonly variables: readonly ScopeVariable[]
   readonly roundDevices?: readonly number[]
   readonly singleTarget: boolean
+  readonly withTurnOff: boolean
   readonly onCancel: () => void
   readonly onConfirm: (next: CommandStepValue) => void
 }
@@ -193,6 +201,7 @@ export function CommandPickerDialog({
   variables,
   roundDevices,
   singleTarget,
+  withTurnOff,
   onCancel,
   onConfirm,
 }: CommandPickerDialogProps) {
@@ -208,7 +217,7 @@ export function CommandPickerDialog({
   )
   const [onFor, setOnFor] = useState(step.onFor)
   const issue = action === undefined ? null : firstArgIssue(action, values)
-  const offable = action !== undefined && canTurnOff(action.id)
+  const offable = withTurnOff && action !== undefined && canTurnOff(action.id)
   const ready = draft.target !== null && action !== undefined && issue === null
   const change = (next: ActionPickDraft): void => {
     if (next.actionId !== draft.actionId) {

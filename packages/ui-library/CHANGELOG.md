@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Charts and sparklines write the value under the pointer with the formatter of the chart
 - New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, and changes quality without going black. Used by the app where it is chosen as the live protocol in the Cameras settings.
 - The live player over the hub's own protocol tries again by itself after a failure, keeping the last picture, and says why; it hands over to WebRTC only for what it does not have yet.
+- The history of a device says a timed "Turn on" in words.
 
 ## [0.1.131] - 2026-12-28
 

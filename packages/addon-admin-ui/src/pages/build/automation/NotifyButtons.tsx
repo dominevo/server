@@ -51,12 +51,13 @@ function commandOf(button: AutomationNotifyButton): CommandStepValue {
 }
 
 /** The picked command as a button, or null when a tap could not run it. */
-function buttonFromCommand(
+export function buttonFromCommand(
   button: AutomationNotifyButton,
   picked: CommandStepValue,
 ): AutomationNotifyButton | null {
   const deviceId = singleDeviceOf(picked)
-  if (deviceId === null) return null
+  // a button stores a command alone: a time it cannot keep is refused, never dropped
+  if (deviceId === null || picked.onFor !== undefined) return null
   if (tapRunnableVocabAction(picked.actionId).status !== 'ok') return null
   return { label: button.label, deviceId, actionId: picked.actionId }
 }
@@ -102,6 +103,7 @@ export function NotifyButtons({
                   devices={devices}
                   variables={variables}
                   singleTarget
+                  withTurnOff={false}
                   autoOpen={false}
                   onChange={(picked) => {
                     const next = buttonFromCommand(button, picked)

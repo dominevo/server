@@ -5,6 +5,9 @@
  * template words, and a timed "Turn on" says when it goes off. Reuses the `build` area's handlers and adds two devices.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
+import type { DeviceInfo, DeviceSearchInput } from '@dominevo/types'
+import { DeviceType } from '@dominevo/types'
+import { searchDevices } from '../../../../packages/system/src/builtins/device-manager/device-search'
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
 import build from './build'
@@ -24,9 +27,21 @@ const BASE = {
   metadata: {},
   integrationId: 'int-ha',
 }
-const BLIND = { ...BASE, id: 301, stableId: 'cover.bedroom', type: 'cover', name: 'Bedroom blind' }
-const LAMP = { ...BASE, id: 302, stableId: 'light.bedroom', type: 'light', name: 'Bedroom lamp' }
-const EXTRA = [BLIND, LAMP]
+const BLIND: DeviceInfo = {
+  ...BASE,
+  id: 301,
+  stableId: 'cover.bedroom',
+  type: DeviceType.Cover,
+  name: 'Bedroom blind',
+}
+const LAMP: DeviceInfo = {
+  ...BASE,
+  id: 302,
+  stableId: 'light.bedroom',
+  type: DeviceType.Light,
+  name: 'Bedroom lamp',
+}
+const EXTRA: readonly DeviceInfo[] = [BLIND, LAMP]
 
 const RECIPE = {
   when: { kind: 'interval' as const, minutes: 480 },
@@ -59,6 +74,8 @@ const BLOCK = {
   lastChangedAt: NOW - 3_600_000,
 }
 
+const capsOf = (id: number): string[] => [id === 301 ? 'cover' : 'switch']
+
 const listAll = build.handlers['deviceManager.listAll']
 const all = [...(Array.isArray(listAll) ? listAll : []), ...EXTRA]
 
@@ -70,6 +87,25 @@ export default defineFixtures({
     'deviceManager.listAll': all,
     'deviceManager.getDevice': (input: { deviceId?: number }) =>
       all.find((d) => d.id === input.deviceId) ?? null,
+    // the lamp offers "Turn on", so the command dialog of its step can be opened
+    'deviceManager.getBindingsBatch': (input: { deviceIds?: readonly number[] }) =>
+      (input.deviceIds ?? []).map((deviceId) => ({
+        deviceId,
+        entries: capsOf(deviceId).map((capName) => ({ capName })),
+      })),
+    'deviceManager.search': (input: DeviceSearchInput) =>
+      searchDevices(
+        {
+          listDevices: async () => EXTRA,
+          boundCaps: async (ids) => new Map(ids.map((id) => [id, capsOf(id)])),
+          fieldsOf: () => null,
+          readStatus: async () => ({}),
+          listAreas: async () => [],
+          integrationLabels: async () => new Map([['int-ha', 'Home']]),
+          logger: { warn: () => undefined },
+        },
+        input,
+      ),
     'schedulers.list': [],
     'template.list': [],
     'auth.listLoginMethods': [],

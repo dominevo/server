@@ -33,7 +33,7 @@ import {
   type DeliveryParam,
   type DeliveryParamValue,
   eventKindLabel,
-  findVocabAction,
+  commandLabelOfId,
   type IScopedLogger,
   type MediaFileBytes,
   NC_CLIP_POST_ROLL_DEFAULT_SEC,
@@ -5963,13 +5963,13 @@ function commandActionLabel(
   actionId: string | undefined,
 ): Record<string, string> {
   if (actionId === undefined) return {}
-  const vocab = findVocabAction(actionId)
-  return vocab === undefined
+  const label = commandLabelOfId(actionId)
+  return label === undefined
     ? {}
     : {
         // A forked addon cannot reach the hub's registry: it reads the catalog files itself.
         actionLabel: vocabTextFor(texts.language, frameworkCatalogLookup(texts.language)).text(
-          vocab.action.label,
+          label,
         ),
       }
 }

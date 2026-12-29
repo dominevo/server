@@ -8,6 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ActionPickDraft } from '../../../../components/device-do-action/ActionPicker'
+import type { CommandStep } from '../../flow/command-vocab'
 import type { AutomationDevice } from '../automation-data'
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -22,7 +23,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
 }))
 
 vi.mock('../../../../components/device-do-action/ActionPicker', () => ({
-  ActionPicker: (props: { readonly onChange: (next: ActionPickDraft) => void }) => (
+  ActionPicker: (props: {
+    readonly value: ActionPickDraft
+    readonly args: ReactNode
+    readonly onChange: (next: ActionPickDraft) => void
+  }) => (
     <div>
       <button
         type="button"
@@ -34,6 +39,14 @@ vi.mock('../../../../components/device-do-action/ActionPicker', () => ({
           })
         }
       />
+      <button
+        type="button"
+        data-testid="pick-switch-on"
+        onClick={() =>
+          props.onChange({ target: { kind: 'devices', ids: [12] }, actionId: 'switch.on' })
+        }
+      />
+      {props.value.actionId === 'switch.on' && props.args}
       <button
         type="button"
         data-testid="pick-blind-position"
@@ -48,7 +61,7 @@ vi.mock('../../../../components/device-do-action/ActionPicker', () => ({
   ),
 }))
 
-import { NotifyButtons } from '../NotifyButtons'
+import { buttonFromCommand, NotifyButtons } from '../NotifyButtons'
 
 const DEVICES: readonly AutomationDevice[] = [
   { id: 5856, name: 'CCU VM', stableId: 'vm.ccu', type: 'workload' },
@@ -102,6 +115,30 @@ describe('NotifyButtons', () => {
     expect(onChange).toHaveBeenCalledWith([
       { label: 'Restart', deviceId: 5856, actionId: 'workload.restart' },
     ])
+  })
+
+  it('offers no "Turn off" row for a "Turn on": a button has nowhere to keep the time', () => {
+    const onChange = mount([{ label: 'On', deviceId: 0, actionId: '' }])
+    fireEvent.click(screen.getByTestId('command-step-change'))
+    fireEvent.click(screen.getByTestId('pick-switch-on'))
+    expect(screen.queryByTestId('command-turn-off')).toBeNull()
+    fireEvent.click(screen.getByTestId('command-picker-confirm'))
+    expect(onChange).toHaveBeenCalledWith([{ label: 'On', deviceId: 12, actionId: 'switch.on' }])
+  })
+
+  it('refuses a step that holds a time instead of dropping it', () => {
+    const button = { label: 'On', deviceId: 0, actionId: '' }
+    const step: CommandStep = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [12] },
+      actionId: 'switch.on',
+    }
+    expect(buttonFromCommand(button, step)).toEqual({
+      ...button,
+      deviceId: 12,
+      actionId: 'switch.on',
+    })
+    expect(buttonFromCommand(button, { ...step, onFor: { seconds: 60 } })).toBeNull()
   })
 
   it('refuses a command that needs a value, and says why', () => {

@@ -1,3 +1,4 @@
+import { RemoteBindingActionSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { bindingOfCommand, commandOfBinding } from '../remote-command'
 
@@ -37,16 +38,19 @@ describe('remote command translation', () => {
     expect(binding === null ? null : commandOfBinding(binding)).toEqual(step)
   })
 
-  it('a button saved with the older timed call reads as the same command', () => {
-    expect(
-      commandOfBinding({
-        kind: 'cap',
-        deviceId: 7,
-        cap: 'timed-run',
-        method: 'runFor',
-        args: { duration: 5, unit: 'min' },
-      }),
-    ).toMatchObject({ actionId: 'switch.on', onFor: { seconds: 300 } })
+  it('a button saved with the older timed call arrives as the same command: the hub reads it so', () => {
+    const stored = RemoteBindingActionSchema.parse({
+      kind: 'cap',
+      deviceId: 7,
+      cap: 'timed-run',
+      method: 'runFor',
+      args: { duration: 5, unit: 'min' },
+    })
+    expect(stored).toMatchObject({ method: 'turnOnFor', args: { seconds: 300 } })
+    expect(commandOfBinding(stored)).toMatchObject({
+      actionId: 'switch.on',
+      onFor: { seconds: 300 },
+    })
   })
 
   it('a picked action becomes its cap method', () => {

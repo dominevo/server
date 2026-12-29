@@ -2,7 +2,7 @@
  * The one-line summary of a step: what it DOES, from its data. Run against the
  * real English catalog, so a key that is missing fails here.
  */
-import type { AutomationAction, AutomationWhen } from '@dominevo/types'
+import type { AutomationAction, AutomationWhen, OnForSpec } from '@dominevo/types'
 import { createInstance } from 'i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import en from '../../../../i18n/en.json'
@@ -63,6 +63,25 @@ describe('stepSummary', () => {
     const text = stepSummary(step, ctx)
     expect(text).toContain('Kitchen light')
     expect(text).not.toContain('{device}')
+  })
+
+  it('says when a "Turn on" goes off again', () => {
+    const on = (onFor?: OnForSpec): AutomationAction => ({
+      kind: 'command',
+      target: { kind: 'devices', ids: [1] },
+      actionId: 'switch.on',
+      ...(onFor === undefined ? {} : { onFor }),
+    })
+    expect(stepSummary(on(), ctx)).toBe('Turn on Kitchen light')
+    expect(stepSummary(on({ seconds: 300 }), ctx)).toBe(
+      'Turn on Kitchen light · off again after 5m',
+    )
+    expect(stepSummary(on({ seconds: 60, whenAreaEmpty: true }), ctx)).toBe(
+      'Turn on Kitchen light · off again 1m after the area is empty',
+    )
+    expect(stepSummary(on({ seconds: { $var: 'minutes' }, unit: 'minutes' }), ctx)).toContain(
+      '{minutes}',
+    )
   })
 
   it('keeps the unit of a number in the sentence and marks device and value', () => {

@@ -15,7 +15,7 @@ import {
   type TransitionFire,
   type TransitionRowOutcome,
   type TransitionValue,
-  vocabActionIdFor,
+  commandLabel,
   vocabTextFor,
 } from '@dominevo/types'
 
@@ -167,11 +167,8 @@ export function actuationCommandLabel(
   args: Readonly<Record<string, unknown>>,
   locale: string,
 ): string {
-  const id = vocabActionIdFor(cap, method, args)
-  const action =
-    id === undefined ? undefined : CAP_VOCABULARY_BY_NAME[cap]?.actions?.find((a) => a.id === id)
-  if (action === undefined) return method
-  return vocabTextFor(vocabLang(locale)).text(action.label)
+  const label = commandLabel(cap, method, args)
+  return label === undefined ? method : vocabTextFor(vocabLang(locale)).text(label)
 }
 
 function formatNumber(value: number, unit: string | undefined): string {

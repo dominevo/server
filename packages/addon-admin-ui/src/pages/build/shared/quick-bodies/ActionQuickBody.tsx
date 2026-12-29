@@ -50,6 +50,11 @@ export function ActionQuickBody({ entry }: ActionQuickBodyProps): ReactNode {
     <>
       <QuickSection title={t('build.quickModal.summary', 'Summary')}>
         <QuickFacts items={facts} />
+        {entry.unreadable !== undefined && (
+          <p className="mt-2 text-xs text-danger">
+            {t('actions.list.unreadable', { reason: entry.unreadable })}
+          </p>
+        )}
         {entry.status.lastError !== null && (
           <p className="mt-2 text-xs text-danger">{entry.status.lastError}</p>
         )}
@@ -58,7 +63,7 @@ export function ActionQuickBody({ entry }: ActionQuickBodyProps): ReactNode {
             type="button"
             variant="outline"
             size="sm"
-            disabled={run.isPending || entry.status.isRunning}
+            disabled={run.isPending || entry.status.isRunning || entry.unreadable !== undefined}
             data-testid="quick-action-run"
             onClick={() => run.mutate({ actionId: entry.id })}
           >

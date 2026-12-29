@@ -20,6 +20,7 @@ import {
   vocabularyFieldLabel,
   vocabularyValueLabel,
 } from '../../../components/device/customize/vocabulary-field-label'
+import { turnOffWords } from '../../../components/device-do-action/turn-off'
 import { type TargetWords } from '../flow/command-phrase'
 import { describeCommandTokens, type SentenceToken, sentenceText } from '../flow/command-phrase'
 import type { AutomationDevice } from './automation-data'
@@ -185,14 +186,17 @@ function commandTokens(
   const target = action.target
   const deviceType =
     target.kind === 'devices' ? ctx.devices.find((d) => d.id === target.ids[0])?.type : undefined
-  return (
-    describeCommandTokens(action, ctx.locale, ctx.words, deviceType) ?? [
+  const sentence = describeCommandTokens(action, ctx.locale, ctx.words, deviceType)
+  if (sentence === null) {
+    return [
       {
         kind: 'text',
         text: ctx.t('automation.stepSummary.pickCommand', 'Choose a device command'),
       },
     ]
-  )
+  }
+  const off = turnOffWords(ctx.t, action.onFor)
+  return off === null ? sentence : [...sentence, { kind: 'text', text: ` · ${off}` }]
 }
 
 function bodyOf(action: AutomationAction, ctx: StepSummaryContext): string {

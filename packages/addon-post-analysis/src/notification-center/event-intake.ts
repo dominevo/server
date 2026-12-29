@@ -38,7 +38,7 @@ import {
   deviceAttentionKind,
   deviceAttentionSeverity,
   DeviceCommandSettledEventSchema,
-  findVocabAction,
+  commandLabelOfId,
   qualifyAddonEventKind,
   splitAddonEventKindId,
   type AddonEventKind,
@@ -1651,7 +1651,7 @@ export function incomingFromSystemEvent(
       const parsed = DeviceCommandSettledEventSchema.safeParse(data)
       if (!parsed.success) return null
       const { deviceId, action, outcome, actor } = parsed.data
-      if (findVocabAction(action) === undefined) return null
+      if (commandLabelOfId(action) === undefined) return null
       const identity = lookup(deviceId)
       const actorLabel = commandActorLabel(actor)
       return systemSubject({

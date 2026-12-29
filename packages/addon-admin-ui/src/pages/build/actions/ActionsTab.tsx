@@ -59,6 +59,9 @@ interface StatusView {
 function useStatusView(): (entry: ActionEntry) => StatusView {
   const { t } = useTranslation()
   return (entry) => {
+    if (entry.unreadable !== undefined) {
+      return { variant: 'danger', label: t('actions.status.unreadable') }
+    }
     if (entry.status.isRunning) {
       return { variant: 'info', label: t('actions.status.running', 'Running') }
     }
@@ -120,7 +123,19 @@ export function ActionsTab({ createRequested = false, onCreateConsumed }: Action
         mobile: 'primary',
         key: 'name',
         header: t('actions.list.name', 'Name'),
-        render: (entry) => <span className="font-medium">{entry.name}</span>,
+        render: (entry) => (
+          <span className="flex flex-col">
+            <span className="font-medium">{entry.name}</span>
+            {entry.unreadable !== undefined && (
+              <span
+                className="max-w-prose whitespace-normal text-xs text-danger"
+                data-testid={`action-unreadable-${entry.id}`}
+              >
+                {t('actions.list.unreadable', { reason: entry.unreadable })}
+              </span>
+            )}
+          </span>
+        ),
         sortValue: (entry) => entry.name,
       },
       {
@@ -170,7 +185,7 @@ export function ActionsTab({ createRequested = false, onCreateConsumed }: Action
             <Button
               variant="outline"
               size="sm"
-              disabled={run.isPending || entry.status.isRunning}
+              disabled={run.isPending || entry.status.isRunning || entry.unreadable !== undefined}
               aria-label={t('actions.list.runAria', 'Run {{name}}', {
                 name: entry.name,
               })}

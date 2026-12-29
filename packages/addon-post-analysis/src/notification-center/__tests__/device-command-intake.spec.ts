@@ -52,6 +52,36 @@ function subjectOf(event: SystemEvent): NcRuleSubject {
   return incoming.subject
 }
 
+function entryOf(systemEvent: NonNullable<NcRuleSubject['systemEvent']>): NcOutboxEntry {
+  return {
+    id: 'r:t',
+    ruleId: 'r',
+    targetId: 't',
+    deviceId: 5383,
+    recordKind: 'system-event',
+    recordId: 'ev-1',
+    trackId: 'x',
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: 0,
+    createdAt: 1,
+    updatedAt: 1,
+    payload: {
+      ruleName: 'Restarts',
+      delivery: 'system-event',
+      priority: 3,
+      media: 'none',
+      subject: {
+        deviceId: 5383,
+        className: 'system',
+        zones: [],
+        timestamp: 1_000,
+        systemEvent,
+      },
+    },
+  }
+}
+
 function ruleWith(filters: Omit<NcSystemEventCondition, 'kinds'>) {
   const input = NcRuleInputSchema.parse({
     name: 'Restarts',
@@ -82,6 +112,14 @@ describe('D1022 - device-command', () => {
 
   it('an action id the index does not know produces nothing', () => {
     expect(incomingFromSystemEvent(settled({ action: 'no.such' }), VELUX)).toBeNull()
+  })
+
+  it('a timed run is told in words, though no menu offers it', () => {
+    const { systemEvent } = subjectOf(settled({ action: 'timedRun.runFor' }))
+    if (systemEvent === undefined) throw new Error('no system event')
+    const words = new NcTextCatalog({ language: 'en' })
+    const vars = buildTemplateVars(words, entryOf(systemEvent), 'Velux', [], 'UTC')
+    expect(vars['actionLabel']).toBe('Run for a time')
   })
 
   it('a rule on powerSource.forceRestart matches it; another action does not', () => {
@@ -115,33 +153,7 @@ describe('D1022 - device-command', () => {
   it('renders the action label in the catalog language, from the frozen action id', () => {
     const systemEvent = subjectOf(settled()).systemEvent
     if (systemEvent === undefined) throw new Error('no system event')
-    const entry: NcOutboxEntry = {
-      id: 'r:t',
-      ruleId: 'r',
-      targetId: 't',
-      deviceId: 5383,
-      recordKind: 'system-event',
-      recordId: 'ev-1',
-      trackId: 'x',
-      status: 'pending',
-      attempts: 0,
-      nextAttemptAt: 0,
-      createdAt: 1,
-      updatedAt: 1,
-      payload: {
-        ruleName: 'Restarts',
-        delivery: 'system-event',
-        priority: 3,
-        media: 'none',
-        subject: {
-          deviceId: 5383,
-          className: 'system',
-          zones: [],
-          timestamp: 1_000,
-          systemEvent,
-        },
-      },
-    }
+    const entry = entryOf(systemEvent)
     const en = buildTemplateVars(new NcTextCatalog({ language: 'en' }), entry, 'Velux', [], 'UTC')
     const it_ = buildTemplateVars(new NcTextCatalog({ language: 'it' }), entry, 'Velux', [], 'UTC')
     const label = findVocabAction('powerSource.forceRestart')?.action.label

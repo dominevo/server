@@ -14504,7 +14504,8 @@
       "source": "Source",
       "status": "Status",
       "statusNotSortable": "Derived from the latest run",
-      "search": "Search actions"
+      "search": "Search actions",
+      "unreadable": "It does not run: its stored steps cannot be read. Open it and save it again. {{reason}}"
     },
     "source": {
       "internal": "Internal",
@@ -14514,7 +14515,8 @@
       "failed": "Failed",
       "neverRan": "Never ran",
       "ok": "OK",
-      "running": "Running"
+      "running": "Running",
+      "unreadable": "Cannot be read"
     },
     "variables": {
       "add": "Variable",
@@ -17346,7 +17348,7 @@
     "time": "After a time",
     "area": "When the area is empty",
     "duration": "Time before it is turned off",
-    "timeHint": "If it is already on because someone turned it on, it is left on. If this already turned it on, the time starts again.",
+    "timeHint": "If it is already on because someone turned it on, it is left on. If this already turned it on, the time starts again. If its state cannot be read, it is turned on and goes off after the time.",
     "areaHint": "Stays on while what the camera detects is still in the area, and goes off this long after the area is empty. If the camera cannot tell for {{unread}}, it goes off anyway. It is never on for longer than {{max}}.",
     "after": "off again after {{time}}",
     "afterArea": "off again {{time}} after the area is empty"

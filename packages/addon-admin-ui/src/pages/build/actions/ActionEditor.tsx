@@ -207,6 +207,9 @@ export function ActionEditor({
           {problemText(check.reason)}
         </p>
       )}
+      {entry?.unreadable !== undefined && (
+        <ErrorBox message={t('actions.list.unreadable', { reason: entry.unreadable })} />
+      )}
       {saveError !== null && <ErrorBox message={refusalSentence(errorMessage(saveError), t)} />}
     </>
   )

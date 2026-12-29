@@ -53,6 +53,29 @@ describe('ActionsTab list states', () => {
     expect(screen.queryByText(/Loading actions/)).toBeNull()
   })
 
+  it('an action whose steps cannot be read is there, says why, and cannot be run', () => {
+    listState = {
+      data: [
+        {
+          id: 'internal:a',
+          name: 'Boiler',
+          addonId: 'core-blocks',
+          source: 'internal',
+          readOnly: false,
+          unreadable: 'steps.0: pick "Turn on"',
+          status: { isRunning: false, lastRunAt: null, lastError: null },
+        },
+      ],
+      error: null,
+    }
+    renderTab()
+    expect(screen.getByTestId('action-unreadable-internal:a').textContent).toContain(
+      'steps.0: pick "Turn on"',
+    )
+    expect(screen.getByText('Cannot be read')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Run Boiler' }).hasAttribute('disabled')).toBe(true)
+  })
+
   it('errored without data: an error, not a spinner', () => {
     listState = { data: undefined, error: new Error('boom') }
     renderTab()

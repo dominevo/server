@@ -16,17 +16,12 @@ import { DurationInput, InfoHint, Select } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatSeconds } from '../../pages/system/notification-digest.helpers'
-import { DEFAULT_ON_FOR_SECONDS } from './turn-off'
+import { DEFAULT_ON_FOR_SECONDS, turnOffVariable, turnOffWords } from './turn-off'
 
 const MIN_SECONDS = 1
 
 const MODES = ['never', 'time', 'area'] as const
 type TurnOffMode = (typeof MODES)[number]
-
-/** The variable that holds the time, when the time is not a fixed one. */
-function variableOf(value: OnForSpec | undefined): string | null {
-  return typeof value?.seconds === 'object' ? value.seconds.$var : null
-}
 
 function modeOf(value: OnForSpec | undefined): TurnOffMode {
   if (value === undefined) return 'never'
@@ -54,7 +49,7 @@ export function TurnOffField({
 }: TurnOffFieldProps): ReactNode {
   const { t } = useTranslation()
   const mode = modeOf(value)
-  const variable = variableOf(value)
+  const variable = turnOffVariable(value)
   const seconds =
     value === undefined || variable !== null
       ? Math.min(DEFAULT_ON_FOR_SECONDS, maxSeconds)
@@ -113,13 +108,8 @@ export function TurnOffField({
   )
 }
 
-/** What a row says after "Turn on ...": when it goes off again; null when it does not. */
+/** {@link turnOffWords} in the language of the page. */
 export function useTurnOffWords(): (value: OnForSpec | undefined) => string | null {
   const { t } = useTranslation()
-  return (value) => {
-    if (value === undefined) return null
-    const variable = variableOf(value)
-    const time = variable === null ? formatSeconds(onForCeilingSeconds(value)) : `{${variable}}`
-    return t(value.whenAreaEmpty === true ? 'turnOff.afterArea' : 'turnOff.after', { time })
-  }
+  return (value) => turnOffWords(t, value)
 }
