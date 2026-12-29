@@ -41,8 +41,8 @@ are a trial, and may be thrown away.
    accepted.**
    The pilot is the frame, Home and Devices. "Not published" is all that it means:
    their code is public in this repository from its first commit, and until then
-   they have `"private": true` in `package.json`, are not on npm and are not
-   installed on any hub.
+   they have `"private": true` in `package.json`, are not on npm and are installed
+   on no hub but a development one, by hand.
 
 ## Consequences
 
