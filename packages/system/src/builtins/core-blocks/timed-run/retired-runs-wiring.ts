@@ -32,7 +32,9 @@ export interface RetiredRunsUpgradeDeps
 export class RetiredRunsUpgrade {
   private readonly stores: RetiredRunsStores
   private readonly units = capUnitResolver(ALL_CAPABILITY_DEFINITIONS)
-  private complete = false
+  /** Every block row was read and written: from then on only the other rows are tried again. */
+  private blocksDone = false
+  private rowsDone = false
 
   constructor(private readonly deps: RetiredRunsUpgradeDeps) {
     const { records } = deps
@@ -46,7 +48,7 @@ export class RetiredRunsUpgrade {
 
   /** Before the block store loads, and again before each retried load. Never throws. */
   async beforeLoad(): Promise<void> {
-    if (!this.complete) await this.convertRows(true)
+    if (!this.blocksDone) await this.convertRows(true)
   }
 
   /** ARMED, never awaited: the registry answers only after boot. Tried a bounded number of times. */
@@ -56,9 +58,9 @@ export class RetiredRunsUpgrade {
       deps.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
     for (let attempt = 1; !deps.isDisposed(); attempt += 1) {
       try {
-        if (!this.complete && (await this.convertRows(false)) > 0) await deps.schedulersChanged()
+        if (!this.rowsDone && (await this.convertRows(false)) > 0) await deps.schedulersChanged()
         await convertStoredFountainRuns({ ...deps, ...this.common() })
-        if (this.complete) return
+        if (this.rowsDone) return
       } catch (error: unknown) {
         if (attempt === RETIRED_RUNS_MAX_ATTEMPTS) {
           deps.logger.warn('timed turn-on: the runs of pet fountains were not converted', {
@@ -82,7 +84,8 @@ export class RetiredRunsUpgrade {
       withBlocks,
       logger: this.deps.logger,
     })
-    this.complete = report.complete
+    this.rowsDone = report.complete
+    if (withBlocks) this.blocksDone = report.complete
     return report.schedulers
   }
 }
