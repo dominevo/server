@@ -458,7 +458,11 @@ jobs:
           build-args: |
             PRODUCT_VERSION=${{ needs.derive-version.outputs.version }}
           platforms: ${{ steps.platforms.outputs.list }}
-          push: true
+          # Pushed with Docker media types: the update check of a container
+          # host may not accept a plain OCI image manifest, and then shows "not
+          # available" for every version. The step after this one asks as such
+          # a host does.
+          outputs: type=image,push=true,oci-mediatypes=false
           # Accel-explicit tags ONLY — no bare `:latest` / `:<version>`. With
           # more than one accelerator target a bare moving tag is ambiguous, so
           # every image is prefixed by its accel target:
@@ -490,6 +494,12 @@ jobs:
             io.dominevo.server.version=${{ needs.derive-version.outputs.server_version }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.variant=${{ matrix.accel }}
+
+      - name: A container host can read the published tags
+        run: |
+          for tag in "${{ matrix.accel }}-${{ needs.derive-version.outputs.version }}" "${{ matrix.accel }}-latest"; do
+            bash scripts/ci/check-image-manifest.sh "${{ steps.repo.outputs.owner }}/${{ matrix.image }}" "$tag"
+          done
 
   # ── Step 3 — Electron desktop bundles (single Dominevo app × Mac/Linux) ──
   build-electron:
