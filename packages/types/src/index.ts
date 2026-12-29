@@ -457,11 +457,14 @@ export type {
   StorageAccess,
   StorageLocationDeclaration,
   StorageLocationDeclarer,
+  StorageWhenFull,
 } from './interfaces/storage-location-declaration.js'
 export {
   STORAGE_ACCESS_FALLBACK,
+  STORAGE_WHEN_FULL_FALLBACK,
   StorageAccessSchema,
   StorageLocationDeclarationSchema,
+  StorageWhenFullSchema,
 } from './interfaces/storage-location-declaration.js'
 export type {
   StorageEvictionPolicy,

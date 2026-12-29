@@ -43,12 +43,14 @@ import {
   modeMayWrite,
   resolveLocationMode,
   STORAGE_ACCESS_FALLBACK,
+  STORAGE_WHEN_FULL_FALLBACK,
   withLocationMode,
 } from '@dominevo/types'
 import { physicalRootOf } from '@dominevo/types/node'
 import type { ResolveRoot } from './location-root-collision.js'
 import { findRootCollision, rootCollisionMessage } from './location-root-collision.js'
 import type { ILocationStore } from './location-store.js'
+import { perNodeConfig, perNodeSaveRefusal } from './per-node-locations.js'
 
 export interface ListLocationsFilter {
   // Open string — location *type* is now a declaration-driven id, not a
@@ -464,6 +466,28 @@ export class StorageOrchestratorService {
     return this.registry ? this.registry.list() : []
   }
 
+  private declarationOf(type: string): StorageLocationDeclaration | undefined {
+    return this.listDeclarations().find((declaration) => declaration.id === type)
+  }
+
+  /** Is the type one whose rows the system keeps, one per node (D1322)? */
+  isPerNode(type: string): boolean {
+    return this.declarationOf(type)?.perNode === true
+  }
+
+  /**
+   * The locations the pressure guard may act on. A type declared `whenFull: 'refuse-writes'` is
+   * never among them: its limit refuses new writes, and nothing of it is ever deleted for space.
+   */
+  evictableLocations(): readonly StorageLocation[] {
+    const refusing = new Set(
+      this.listDeclarations()
+        .filter((d) => (d.whenFull ?? STORAGE_WHEN_FULL_FALLBACK) === 'refuse-writes')
+        .map((d) => d.id),
+    )
+    return this.listLocations().filter((loc) => !refusing.has(loc.type))
+  }
+
   /**
    * Hydrate the in-memory map from the persistence layer. Called once
    * by the addon during `onInitialize`, before the eager seed pass.
@@ -501,6 +525,8 @@ export class StorageOrchestratorService {
   private repairWriteSets(): void {
     const repaired: string[] = []
     for (const type of new Set([...this.locations.values()].map((l) => l.type))) {
+      // Each row of these is one node; a removed node's row does not stand in for the others.
+      if (this.isPerNode(type)) continue
       const ofType = [...this.locations.values()].filter((l) => l.type === type)
       if (ofType.some((l) => isLocationEnabled(l))) continue
       const pick =
@@ -621,6 +647,10 @@ export class StorageOrchestratorService {
     for (const [id, enabled] of enabledByLocationId) {
       const location = nextById.get(id)
       if (!location) throw new Error(`Storage location "${id}" not found`)
+      const declaration = this.declarationOf(location.type)
+      if (declaration?.perNode === true) {
+        throw new Error(`${declaration.displayName} (${id}): the write set is not changed by hand`)
+      }
       if (isLocationEnabled(location) === enabled) continue
       // Enabling joins the write pool; disabling makes the location READ-ONLY —
       // still read, still played back, still age-swept. Never `drain` and never
@@ -678,6 +708,31 @@ export class StorageOrchestratorService {
     )
     if (this.locationStore) await this.locationStore.upsert(updated)
     this.locations.set(id, updated)
+  }
+
+  /** Write a row the system owns ({@link isPerNode}); persisted before it is served. */
+  async writeSystemRow(row: StorageLocation): Promise<void> {
+    if (this.locationStore) await this.locationStore.upsert(row)
+    this.locations.set(row.id, row)
+  }
+
+  /**
+   * The refusal of a save on a type whose rows the system keeps. Separate from `upsertLocation` so
+   * a door that does work BEFORE the write (carrying the bytes of a moved root) can ask first.
+   */
+  refusePerNodeChange(input: Omit<StorageLocation, 'createdAt' | 'updatedAt'>): void {
+    const existing = this.locations.get(input.id)
+    const declaration = this.declarationOf(existing?.type ?? input.type)
+    if (declaration?.perNode !== true) return
+    const modeChanges =
+      existing !== undefined &&
+      resolveUpsertMode(input, existing, true) !== resolveLocationMode(existing)
+    const refusal = perNodeSaveRefusal(declaration, existing, input, modeChanges)
+    if (refusal === null) return
+    this.logger.warn('storage-orchestrator: REFUSED a change of a row the system keeps', {
+      meta: { id: input.id, type: input.type, reason: refusal },
+    })
+    throw new Error(refusal)
   }
 
   /**
@@ -752,6 +807,8 @@ export class StorageOrchestratorService {
   }
 
   upsertLocation(input: Omit<StorageLocation, 'createdAt' | 'updatedAt'>): StorageLocation {
+    this.refusePerNodeChange(input)
+    if (this.isPerNode(input.type)) input = { ...input, config: perNodeConfig(input.config) }
     const now = Date.now()
     const existing = this.locations.get(input.id)
 
@@ -864,6 +921,17 @@ export class StorageOrchestratorService {
     if (!loc) {
       throw new Error(`Storage location "${id}" not found`)
     }
+    const declaration = this.declarationOf(loc.type)
+    if (declaration?.perNode === true) {
+      if (resolveLocationMode(loc) !== 'disabled') {
+        throw new Error(
+          `${declaration.displayName} (${id}): the row goes with its node and cannot be deleted`,
+        )
+      }
+      // The row of a removed node. Its disk is out of reach, so there is nothing left to measure.
+      this.dropRow(id)
+      return
+    }
     const ofType = [...this.locations.values()].filter((l) => l.type === loc.type)
     if (ofType.length <= 1) {
       throw new Error(`Cannot delete "${id}" — it is the only location for type "${loc.type}"`)
@@ -920,6 +988,10 @@ export class StorageOrchestratorService {
         )
       }
     }
+    this.dropRow(id)
+  }
+
+  private dropRow(id: string): void {
     this.locations.delete(id)
     if (this.locationStore) {
       const store = this.locationStore
@@ -1297,6 +1369,8 @@ export class StorageOrchestratorService {
       return path.join(dedicated ?? input.basePath, d.id)
     }
     for (const d of input.declarations) {
+      // The rows of these come from the nodes themselves (`per-node-locations.ts`).
+      if (d.perNode === true) continue
       // Skip ids already covered — first wins / idempotent re-seed.
       if (this.hasAnyLocationOfType(d.id)) {
         this.rememberSeeded(d.id)

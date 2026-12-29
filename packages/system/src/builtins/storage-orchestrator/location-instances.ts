@@ -53,8 +53,9 @@ const MODE_FIELD = 'mode'
 const NODE_FIELD = 'nodeId'
 const MIN_FREE_FIELD = 'minFreePercent'
 const MAX_USED_FIELD = 'maxUsedGb'
+const KEEP_FREE_FIELD = 'minFreeGb'
 /** Config keys the framework owns; a provider never declares them. */
-const FRAMEWORK_NUMBER_KEYS: readonly string[] = [MIN_FREE_FIELD, MAX_USED_FIELD]
+const FRAMEWORK_NUMBER_KEYS: readonly string[] = [MIN_FREE_FIELD, MAX_USED_FIELD, KEEP_FREE_FIELD]
 /** The legacy mirror of the mode; it is derived and never part of a form. */
 const LEGACY_READ_ONLY = 'readOnly'
 const LOCATION_ID_SLUG = /^[a-z0-9-]+$/
@@ -249,6 +250,28 @@ function protectionSection(): ConfigSection {
   }
 }
 
+/** The one setting of a row the system keeps (`perNode`): its limit refuses, it never deletes. */
+function keepFreeSection(): ConfigSection {
+  return {
+    id: 'keep-free',
+    title: 'Free space',
+    titleKey: 'server:keepFreeSection.s_keep-free.title',
+    columns: 1,
+    fields: [
+      {
+        type: 'number',
+        key: KEEP_FREE_FIELD,
+        label: 'Keep free (GB)',
+        labelKey: 'server:keepFreeSection.s_keep-free.minFreeGb.label',
+        description:
+          'A new AI model is not downloaded when less than this would stay free. Nothing is deleted. A model in use may go below it, down to 1 GB.',
+        descriptionKey: 'server:keepFreeSection.s_keep-free.minFreeGb.description',
+        min: 0,
+      },
+    ],
+  }
+}
+
 function stateOf(location: StorageLocation): StorageLocationMode {
   return resolveLocationMode(location)
 }
@@ -274,15 +297,26 @@ export class StorageLocationInstances {
   constructor(private readonly deps: LocationInstancesDeps) {}
 
   private kinds(): readonly IntegrationInstanceKind[] {
-    return this.deps.declarations().map((declaration) => ({
-      id: declaration.id,
-      label: declaration.displayName,
-      functionCap: STORAGE_FUNCTION_CAP,
-      role: 'services' as const,
-      canTest: true,
-      // The folder of a node-local provider is picked by browsing that node's disk.
-      widgets: [{ id: STORAGE_PATH_WIDGET, placement: 'connection' as const }],
-    }))
+    return this.deps.declarations().map((declaration) => {
+      const kind = {
+        id: declaration.id,
+        label: declaration.displayName,
+        functionCap: STORAGE_FUNCTION_CAP,
+        role: 'services' as const,
+      }
+      // The system makes the rows, and the hub cannot probe the disk of another node.
+      if (declaration.perNode === true) return { ...kind, canTest: false, creatable: false }
+      return {
+        ...kind,
+        canTest: true,
+        // The folder of a node-local provider is picked by browsing that node's disk.
+        widgets: [{ id: STORAGE_PATH_WIDGET, placement: 'connection' as const }],
+      }
+    })
+  }
+
+  private isPerNode(type: string): boolean {
+    return this.deps.declarations().some((d) => d.id === type && d.perNode === true)
   }
 
   private viewOf(location: StorageLocation): IntegrationInstance {
@@ -358,6 +392,7 @@ export class StorageLocationInstances {
     }
     const location = this.deps.locations().find((l) => l.id === id)
     if (location === undefined) throw new Error(`storage location '${id}' not found`)
+    if (this.isPerNode(location.type)) return { sections: [keepFreeSection()] }
     const provider = providers.find((p) => p.providerId === location.providerId)
     return {
       sections: [
@@ -445,6 +480,7 @@ export class StorageLocationInstances {
     const type = kind ?? (declared.length === 1 ? declared[0]?.id : undefined)
     if (type === undefined) throw new Error('pick the kind of location first')
     if (!declared.some((d) => d.id === type)) throw new Error(`unknown location kind '${type}'`)
+    if (this.isPerNode(type)) throw new Error('the system makes one of these for each node')
     const providerId = form[PROVIDER_FIELD]
     if (typeof providerId !== 'string' || providerId === '') throw new Error('pick a provider')
     const minted = id ?? (await this.mintId(type, name))

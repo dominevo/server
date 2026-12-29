@@ -59,6 +59,8 @@ export class StorageWritabilityMonitor {
     const types = new Map<string, { displayName: string; addons: string[] }>()
     for (const declarer of loaded) {
       for (const d of declarer.declarations) {
+        // One row per node, made when the node answers: none yet is not a disk to add (D1322).
+        if (d.perNode === true) continue
         const entry = types.get(d.id) ?? { displayName: d.displayName, addons: [] }
         if (declarer.addonId !== null && !entry.addons.includes(declarer.addonId)) {
           entry.addons.push(declarer.addonId)

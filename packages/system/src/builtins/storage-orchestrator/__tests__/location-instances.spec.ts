@@ -118,13 +118,16 @@ function location(over: Partial<StorageLocation> & Pick<StorageLocation, 'id'>):
   }
 }
 
-function harness(initial: readonly StorageLocation[] = []) {
+function harness(
+  initial: readonly StorageLocation[] = [],
+  declarations: readonly StorageLocationDeclaration[] = DECLARATIONS,
+) {
   const rows = [...initial]
   const saves: Array<{ input: LocationSaveInput; clear: readonly string[] }> = []
   const removes: string[] = []
   const instances = new StorageLocationInstances({
     locations: () => rows,
-    declarations: () => DECLARATIONS,
+    declarations: () => declarations,
     providers: async () => [FS, SFTP, WEBDAV],
     save: async (input, clear) => {
       saves.push({ input, clear })
@@ -433,5 +436,49 @@ describe('storage location instances', () => {
       expect(providerSections(undefined)).toEqual([])
       expect(providerSections({ sections: 'x' })).toEqual([])
     })
+  })
+})
+
+describe('a kind the system keeps, one row per node', () => {
+  const MODELS: StorageLocationDeclaration = {
+    id: 'models',
+    displayName: 'AI models',
+    cardinality: 'single',
+    perNode: true,
+    whenFull: 'refuse-writes',
+  }
+  const hubRow = location({
+    id: 'models:default',
+    providerId: 'filesystem-storage',
+    nodeId: 'hub',
+    config: { basePath: '/data/models', minFreeGb: 5 },
+  })
+  const world = () => harness([hubRow], [...DECLARATIONS, MODELS])
+
+  it('is never offered by Add, has no path browser and no connection test', async () => {
+    const { instances, saves } = world()
+    const { kinds } = await instances.describe()
+    const kind = kinds?.find((k) => k.id === 'models')
+    expect(kind).toMatchObject({ creatable: false, canTest: false })
+    expect(kind).not.toHaveProperty('widgets')
+    expect(kinds?.find((k) => k.id === 'recordings')).not.toHaveProperty('creatable')
+    await expect(
+      instances.createInstance({
+        name: 'Mine',
+        kind: 'models',
+        values: { providerId: 'filesystem-storage' },
+      }),
+    ).rejects.toThrow(/system makes one/)
+    expect(saves).toEqual([])
+  })
+
+  it('edits only the space to keep free', async () => {
+    const { instances, saves } = world()
+    const schema = await instances.instanceFormSchema({ id: hubRow.id })
+    expect(schema.sections.flatMap((s) => s.fields.map((f) => f.key))).toEqual(['minFreeGb'])
+    await instances.updateInstance({ id: hubRow.id, values: { minFreeGb: 9 } })
+    expect(saves[0]?.input.config).toEqual({ basePath: '/data/models', minFreeGb: 9 })
+    await instances.updateInstance({ id: hubRow.id, values: { minFreeGb: null } })
+    expect(saves[1]?.input.config).toEqual({ basePath: '/data/models' })
   })
 })

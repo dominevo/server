@@ -1105,7 +1105,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       /* skip failed provider */
     })
     const byProvider = new Map(infos.map((i) => [i.providerId, i]))
-    for (const loc of svc.listLocations()) {
+    for (const loc of svc.evictableLocations()) {
       // ONLY `disabled` is skipped (D385). A `readonly` or `drain` location
       // keeps its threshold: the guard is what the recorder's evictable
       // provider consults, and dropping the entry would make the map say
@@ -1163,7 +1163,9 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     // the durable cap the ratchet would restart at the top of the disk on
     // every boot and delete on a pace nobody chose.
     if (this.resolveDrainStore() === null) {
-      const draining = svc.listLocations().filter((l) => evictionPolicyOfLocation(l) === 'drain')
+      const draining = svc
+        .evictableLocations()
+        .filter((l) => evictionPolicyOfLocation(l) === 'drain')
       if (draining.length > 0 && !this.drainPlanRefusalLogged) {
         this.drainPlanRefusalLogged = true
         this.ctx.logger.warn(
@@ -1174,7 +1176,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       }
       return []
     }
-    const locations = svc.listLocations()
+    const locations = svc.evictableLocations()
     return locations
       .filter((loc) => evictionPolicyOfLocation(loc) === 'drain')
       .map((loc) => ({
@@ -1420,6 +1422,8 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       clearSecrets,
     )
     const next = prepared.config === input.config ? input : { ...input, config: prepared.config }
+    // Before any byte moves: a refused save must not have carried a folder somewhere first.
+    service.refusePerNodeChange(next)
     this.secretStaging.stage(input.id, prepared.staged)
     try {
       // A SINGLETON that changes root carries its bytes with it. It has no second instance to
@@ -1600,7 +1604,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     const out = new Map<string, number>()
     const svc = this.service
     if (!svc) return out
-    for (const loc of svc.listLocations()) {
+    for (const loc of svc.evictableLocations()) {
       // Only `disabled` is skipped (D385) — see `resolveLocationThresholds`.
       if (!mayReadLocation(loc)) continue
       const raw = loc.config['maxUsedGb']

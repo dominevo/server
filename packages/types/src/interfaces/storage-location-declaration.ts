@@ -55,6 +55,19 @@ export type StorageAccess = z.infer<typeof StorageAccessSchema>
  */
 export const STORAGE_ACCESS_FALLBACK: StorageAccess = 'local-path'
 
+/**
+ * What happens to a kind when its disk has less free space than its limit.
+ *
+ * - `'evict'`: the oldest data of the kind may be deleted to make room (recordings).
+ * - `'refuse-writes'`: nothing is ever deleted. The limit only refuses new writes, and the pressure
+ *   manager never sees the kind (AI models: a deleted model is a detector that stops).
+ */
+export const StorageWhenFullSchema = z.enum(['evict', 'refuse-writes'])
+export type StorageWhenFull = z.infer<typeof StorageWhenFullSchema>
+
+/** What an ABSENT `whenFull` means: the behaviour every kind had before the field existed. */
+export const STORAGE_WHEN_FULL_FALLBACK: StorageWhenFull = 'evict'
+
 export const StorageLocationDeclarationSchema = z.object({
   /**
    * Global location identifier, e.g. `recordings` or `recordingsLow`.
@@ -73,7 +86,7 @@ export const StorageLocationDeclarationSchema = z.object({
 
   /**
    * `single` — exactly one instance of this location is allowed system-wide
-   * (e.g. `logs`, `models`). The operator can edit it but not add more.
+   * (e.g. `logs`). The operator can edit it but not add more.
    * `multi`  — the operator may register several instances (e.g. a second
    * `recordings` on a NAS for disk tiering); one is the default at any time.
    */
@@ -118,6 +131,16 @@ export const StorageLocationDeclarationSchema = z.object({
    * regardless of this field. Absent (the common case) is treated as `'data'`.
    */
   defaultRoot: z.enum(['data', 'media', 'backup']).optional(),
+
+  /**
+   * `true`: the system keeps one row per NODE, at the path that node reports. Nobody adds, moves or
+   * deletes one, and the kind is never seeded as `<id>:default` from this declaration. Absent means
+   * an ordinary kind, whose rows belong to the operator.
+   */
+  perNode: z.boolean().optional(),
+
+  /** See {@link StorageWhenFullSchema}. Absent means {@link STORAGE_WHEN_FULL_FALLBACK}. */
+  whenFull: StorageWhenFullSchema.optional(),
 })
 
 /** Inferred TypeScript type for `StorageLocationDeclarationSchema`. */

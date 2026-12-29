@@ -41,6 +41,7 @@ export async function seededLocationRecords(
         providerId: d['provider_id'],
         config: d['config'],
         isSystem: d['is_system'] === 1,
+        ...(d['mode'] === undefined ? {} : { mode: d['mode'] }),
         createdAt: 1,
         updatedAt: 1,
       }),

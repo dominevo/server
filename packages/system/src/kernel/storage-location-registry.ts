@@ -1,5 +1,5 @@
 import type { StorageAccess, StorageLocationDeclaration } from '@dominevo/types'
-import { STORAGE_ACCESS_FALLBACK } from '@dominevo/types'
+import { STORAGE_ACCESS_FALLBACK, STORAGE_WHEN_FULL_FALLBACK } from '@dominevo/types'
 
 /**
  * Read-only view over all aggregated storage-location declarations.
@@ -55,6 +55,8 @@ export interface StorageLocationRegistry {
  *   catastrophic one for a safety constraint — it would let a second addon
  *   silently widen a kind that the first one restricted, which is exactly the
  *   accident this constraint exists to make impossible.
+ * - **`perNode` and `whenFull` conflicts throw** too, compared on their effective values: a second
+ *   declarer must not make a kind evictable that the first one protected.
  *
  * @param perAddon - One entry per addon; each entry is that addon's
  *   `storageLocations` declaration array.
@@ -84,6 +86,23 @@ export function buildStorageLocationRegistry(
               `"${existingAccess}" (first declarer) vs "${declaredAccess}" (later declarer). ` +
               `All addons declaring the same storage location id must agree on access — ` +
               `a later declaration must never widen what an earlier one restricted.`,
+          )
+        }
+        // The same holds for the two fields that protect data: who owns the rows, and whether the
+        // kind may ever be deleted from.
+        if ((existing.perNode ?? false) !== (declaration.perNode ?? false)) {
+          throw new Error(
+            `Storage location perNode conflict for id "${declaration.id}": ` +
+              `all addons declaring the same storage location id must agree on perNode.`,
+          )
+        }
+        const existingWhenFull = existing.whenFull ?? STORAGE_WHEN_FULL_FALLBACK
+        const declaredWhenFull = declaration.whenFull ?? STORAGE_WHEN_FULL_FALLBACK
+        if (existingWhenFull !== declaredWhenFull) {
+          throw new Error(
+            `Storage location whenFull conflict for id "${declaration.id}": ` +
+              `"${existingWhenFull}" (first declarer) vs "${declaredWhenFull}" (later declarer). ` +
+              `All addons declaring the same storage location id must agree on whenFull.`,
           )
         }
         // First declarer wins — skip metadata from later declarations.

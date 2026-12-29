@@ -40,4 +40,17 @@ describe('buildStorageLocationRegistry', () => {
     expect(reg.cardinalityOf('logs')).toBe('single')
     expect(reg.cardinalityOf('nope')).toBeNull()
   })
+  it('throws when a later declarer would make a protected kind evictable, or its rows ordinary', () => {
+    const models = { id: 'models', displayName: 'Models', cardinality: 'single' as const }
+    const kept = { ...models, perNode: true, whenFull: 'refuse-writes' as const }
+    expect(() => buildStorageLocationRegistry([[kept], [{ ...models, perNode: true }]])).toThrow(
+      /whenFull/,
+    )
+    expect(() =>
+      buildStorageLocationRegistry([[kept], [{ ...models, whenFull: 'refuse-writes' }]]),
+    ).toThrow(/perNode/)
+    expect(() =>
+      buildStorageLocationRegistry([[models], [{ ...models, perNode: false, whenFull: 'evict' }]]),
+    ).not.toThrow()
+  })
 })

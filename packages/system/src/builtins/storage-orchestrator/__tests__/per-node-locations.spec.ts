@@ -1,0 +1,298 @@
+/**
+ * The rows of a per-node storage type (planning#1693, D1322): one per node, made by the system from
+ * what the node reports, with only the free space limit in the administrator's hands.
+ */
+import type { StorageLocation, StorageLocationDeclaration } from '@dominevo/types'
+import { DEFAULT_MODELS_KEEP_FREE_GB } from '@dominevo/types/node'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildStorageLocationRegistry } from '../../../kernel/storage-location-registry.js'
+import type { ILocationStore } from '../location-store.js'
+import { type NodeFolderReport, PerNodeLocations } from '../per-node-locations.js'
+import { StorageOrchestratorService } from '../storage-orchestrator.service.js'
+
+const MODELS: StorageLocationDeclaration = {
+  id: 'models',
+  displayName: 'AI models',
+  cardinality: 'single',
+  access: 'local-path',
+  perNode: true,
+  whenFull: 'refuse-writes',
+}
+const RECORDINGS: StorageLocationDeclaration = {
+  id: 'recordings',
+  displayName: 'Recordings',
+  cardinality: 'multi',
+}
+
+const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never
+
+function memoryStore(rows: readonly StorageLocation[]): ILocationStore & {
+  readonly rows: Map<string, StorageLocation>
+} {
+  const held = new Map(rows.map((row) => [row.id, row]))
+  return {
+    rows: held,
+    loadAll: async () => [...held.values()],
+    upsert: async (loc) => void held.set(loc.id, loc),
+    delete: async (id) => void held.delete(id),
+    loadSeededTypes: async () => [],
+    markTypeSeeded: async () => {},
+  }
+}
+
+const row = (patch: Partial<StorageLocation> & Pick<StorageLocation, 'id' | 'type'>) => ({
+  displayName: patch.id,
+  providerId: 'filesystem-storage',
+  config: { basePath: `/data/${patch.type}` },
+  isSystem: false,
+  enabled: true,
+  createdAt: 1,
+  updatedAt: 1,
+  ...patch,
+})
+
+const report = (path: string, patch: Partial<NodeFolderReport> = {}): NodeFolderReport => ({
+  path,
+  totalBytes: 1000,
+  freeBytes: 400,
+  volumeId: null,
+  heldBytes: 30,
+  ...patch,
+})
+
+let online: string[] = []
+let answers: Map<string, NodeFolderReport | null> = new Map()
+let nowMs = 0
+
+async function world(rows: readonly StorageLocation[]) {
+  const store = memoryStore(rows)
+  const service = new StorageOrchestratorService(logger, () => [], store)
+  await service.initialize()
+  service.setRegistry(buildStorageLocationRegistry([[MODELS, RECORDINGS]]))
+  service.setNodeLocalResolver(() => true)
+  service.seedDefaults({
+    providerId: 'filesystem-storage',
+    basePath: '/data',
+    declarations: service.listDeclarations(),
+  })
+  const changed: string[] = []
+  const read = vi.fn(async (nodeId: string) => answers.get(nodeId) ?? null)
+  const nodes = new PerNodeLocations({
+    type: 'models',
+    service,
+    nodes: async () => online,
+    read,
+    logger,
+    now: () => nowMs,
+    onChanged: (location) => changed.push(location.id),
+  })
+  const models = () => service.listLocations({ type: 'models' })
+  return { store, service, nodes, changed, read, models }
+}
+
+const byNode = (rows: readonly StorageLocation[], nodeId: string) =>
+  rows.find((candidate) => candidate.nodeId === nodeId)
+
+beforeEach(() => {
+  nowMs = 1_000_000
+  online = ['hub', 'Living Room_1']
+  answers = new Map([
+    ['hub', report('/data/models')],
+    ['Living Room_1', report('/srv/models')],
+  ])
+})
+afterEach(() => vi.clearAllMocks())
+
+describe('rows of the nodes', () => {
+  it('reach an install that has rows and no seed memory, each with the path of its node', async () => {
+    const { nodes, models, store, changed } = await world([
+      row({ id: 'recordings:default', type: 'recordings', nodeId: 'hub' }),
+    ])
+    expect(models()).toEqual([])
+    await nodes.pass()
+    expect(byNode(models(), 'hub')).toMatchObject({
+      id: 'models:default',
+      mode: 'active',
+      config: { basePath: '/data/models', minFreeGb: DEFAULT_MODELS_KEEP_FREE_GB },
+    })
+    expect(byNode(models(), 'Living Room_1')).toMatchObject({
+      id: 'models:living-room-1',
+      config: { basePath: '/srv/models', minFreeGb: DEFAULT_MODELS_KEEP_FREE_GB },
+    })
+    expect(store.rows.get('models:living-room-1')?.nodeId).toBe('Living Room_1')
+    expect(changed).toEqual(['models:default', 'models:living-room-1'])
+  })
+
+  it('are not seeded from the declaration, which knows no path', async () => {
+    const { models } = await world([])
+    expect(models()).toEqual([])
+  })
+
+  it('keep the edited limit on a second pass, follow a new path, and write nothing otherwise', async () => {
+    const { nodes, service, models, changed } = await world([])
+    await nodes.pass()
+    const hub = byNode(models(), 'hub')
+    if (hub === undefined) throw new Error('no hub row')
+    service.upsertLocation({ ...hub, config: { ...hub.config, minFreeGb: 42 } })
+    changed.length = 0
+    nowMs += 3_600_000
+    await nodes.pass()
+    expect(changed).toEqual([])
+    answers.set('hub', report('/other/models'))
+    nowMs += 3_600_000
+    await nodes.pass()
+    expect(byNode(models(), 'hub')?.config).toEqual({ basePath: '/other/models', minFreeGb: 42 })
+    expect(changed).toEqual(['models:default'])
+  })
+
+  it('stay when their node is offline, with its figures unknown', async () => {
+    const { nodes, models } = await world([])
+    await nodes.pass()
+    expect(nodes.capacityOf('Living Room_1')).toEqual({ totalBytes: 1000, availableBytes: 400 })
+    expect(nodes.ownedOf('Living Room_1')?.bytes).toBe(30)
+    online = ['hub']
+    nodes.nodeOffline('Living Room_1')
+    await nodes.pass()
+    expect(byNode(models(), 'Living Room_1')).toMatchObject({ mode: 'active' })
+    expect(nodes.capacityOf('Living Room_1')).toBeNull()
+    expect(nodes.ownedOf('Living Room_1')).toBeUndefined()
+  })
+
+  it('do not exist for a node that never answered, and one failure stops no other node', async () => {
+    const { nodes, models, read } = await world([])
+    read.mockImplementation(async (nodeId) => {
+      if (nodeId === 'hub') throw new Error('not mounted yet')
+      return report('/srv/models')
+    })
+    await nodes.pass()
+    expect(models().map((location) => location.nodeId)).toEqual(['Living Room_1'])
+  })
+
+  it('take a legacy row of the hub without a node, and drop what the type does not carry', async () => {
+    const { nodes, models } = await world([
+      row({
+        id: 'models:default',
+        type: 'models',
+        config: { basePath: '/old/models', maxUsedGb: 10, minFreePercent: 10 },
+      }),
+    ])
+    await nodes.pass()
+    expect(models()).toHaveLength(2)
+    expect(byNode(models(), 'hub')).toMatchObject({
+      id: 'models:default',
+      config: { basePath: '/data/models', minFreeGb: DEFAULT_MODELS_KEEP_FREE_GB },
+    })
+  })
+
+  it('never share an id: a node called default, and two names with one slug', async () => {
+    online = ['default', 'a.b', 'a-b']
+    answers = new Map(online.map((nodeId) => [nodeId, report(`/${nodeId}`)]))
+    const { nodes, models } = await world([])
+    await nodes.pass()
+    expect(models().map((location) => [location.nodeId, location.id])).toEqual([
+      ['default', 'models:default-2'],
+      ['a.b', 'models:a-b'],
+      ['a-b', 'models:a-b-2'],
+    ])
+  })
+
+  it('come back to work when a node that was removed answers again', async () => {
+    const { nodes, service, models } = await world([])
+    await nodes.pass()
+    await service.disableLocationOfForgottenNode('models:living-room-1')
+    nowMs += 3_600_000
+    await nodes.pass()
+    expect(byNode(models(), 'Living Room_1')?.mode).toBe('active')
+  })
+
+  it('are read at most once per freshness window by a page', async () => {
+    const { nodes, read } = await world([])
+    await nodes.pass()
+    read.mockClear()
+    nodes.serveAndRevalidate()
+    await nodes.settled()
+    expect(read).not.toHaveBeenCalled()
+    nowMs += 61_000
+    nodes.serveAndRevalidate()
+    nodes.serveAndRevalidate()
+    await nodes.settled()
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('what an administrator may change', () => {
+  async function withRows() {
+    const made = await world([
+      row({ id: 'recordings:default', type: 'recordings', nodeId: 'hub' }),
+      row({
+        id: 'recordings:two',
+        type: 'recordings',
+        nodeId: 'hub',
+        config: { basePath: '/two' },
+      }),
+    ])
+    await made.nodes.pass()
+    const hub = made.service.getLocationById('models:default')
+    const recordings = made.service.getLocationById('recordings:default')
+    if (hub === undefined || recordings === undefined) throw new Error('rows missing')
+    return { ...made, hub, recordings }
+  }
+
+  it('the limit and the name, and an emptied limit is the default', async () => {
+    const { service, hub } = await withRows()
+    expect(
+      service.upsertLocation({
+        ...hub,
+        displayName: 'Models here',
+        config: { ...hub.config, minFreeGb: 12 },
+      }),
+    ).toMatchObject({ displayName: 'Models here', config: { minFreeGb: 12 } })
+    expect(service.upsertLocation({ ...hub, config: { basePath: '/data/models' } }).config).toEqual(
+      { basePath: '/data/models', minFreeGb: DEFAULT_MODELS_KEEP_FREE_GB },
+    )
+  })
+
+  it.each([
+    ['drain', { mode: 'drain' as const, enabled: undefined }],
+    ['disabled', { mode: 'disabled' as const, enabled: undefined }],
+    ['the switch off', { mode: undefined, enabled: false }],
+    ['another path', { config: { basePath: '/elsewhere', minFreeGb: 5 } }],
+    ['another node', { nodeId: 'other' }],
+    ['another provider', { providerId: 'sftp-storage' }],
+    ['a cap on the folder', { config: { basePath: '/data/models', maxUsedGb: 5 } }],
+    ['a limit that is not a size', { config: { basePath: '/data/models', minFreeGb: -1 } }],
+    ['another type', { type: 'recordings' }],
+  ])('not %s', async (_name, patch) => {
+    const { service, hub } = await withRows()
+    expect(() => service.upsertLocation({ ...hub, ...patch })).toThrow(/AI models/)
+    expect(service.getLocationById(hub.id)).toEqual(hub)
+  })
+
+  it('an ordinary type still drains, moves and is deleted', async () => {
+    const { service, recordings } = await withRows()
+    service.setOccupancyProbe(async () => 'empty')
+    expect(service.upsertLocation({ ...recordings, mode: 'drain', enabled: undefined }).mode).toBe(
+      'drain',
+    )
+    expect(
+      service.upsertLocation({ ...recordings, config: { basePath: '/moved', maxUsedGb: 5 } })
+        .config,
+    ).toEqual({ basePath: '/moved', maxUsedGb: 5 })
+    await service.deleteLocation(recordings.id)
+    expect(service.getLocationById(recordings.id)).toBeUndefined()
+  })
+
+  it('no new row, no write set change, and no delete unless its node was removed', async () => {
+    const { service, hub, store } = await withRows()
+    service.setOccupancyProbe(async () => 'empty')
+    expect(() => service.upsertLocation({ ...hub, id: 'models:mine', nodeId: 'mine' })).toThrow(
+      /AI models/,
+    )
+    await expect(service.setWriteTargets(new Map([[hub.id, false]]))).rejects.toThrow(/AI models/)
+    await expect(service.deleteLocation(hub.id, { force: true })).rejects.toThrow(/AI models/)
+    await service.disableLocationOfForgottenNode('models:living-room-1')
+    service.setOccupancyProbe(async () => 'unknown')
+    await service.deleteLocation('models:living-room-1')
+    expect(store.rows.has('models:living-room-1')).toBe(false)
+  })
+})

@@ -106,4 +106,20 @@ describe('StorageWritabilityMonitor', () => {
     monitor.evaluate({ authoritative: true, declarers: [loaded, unreadable], locations: [] })
     expect(emitted).toEqual([])
   })
+
+  it('says nothing of a type the system keeps per node: its row comes when the node answers', () => {
+    const { monitor, emitted } = harness()
+    const models = {
+      id: 'models',
+      displayName: 'AI models',
+      cardinality: 'single',
+      perNode: true,
+    } as const
+    monitor.evaluate({
+      authoritative: true,
+      declarers: [{ ...loaded, declarations: [models] }],
+      locations: [],
+    })
+    expect(emitted).toEqual([])
+  })
 })

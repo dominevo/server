@@ -188,6 +188,17 @@
           {
             "name": "node-removal-hook"
           }
+        ],
+        "storageLocations": [
+          {
+            "id": "models",
+            "displayName": "AI models",
+            "description": "The AI models a node has downloaded. One row for each node, kept by the system. The limit refuses downloads; it never deletes a model.",
+            "cardinality": "single",
+            "access": "local-path",
+            "perNode": true,
+            "whenFull": "refuse-writes"
+          }
         ]
       },
       {
