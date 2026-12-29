@@ -168,6 +168,7 @@ export {
   isDefinitiveDeviceRefusal,
   classifyRetrainReview,
   conditionVisibleForKind,
+  isAuthoredEmptyScope,
   createSystemProxy,
   droppedConditionsForKind,
   iconCategoryLabel,

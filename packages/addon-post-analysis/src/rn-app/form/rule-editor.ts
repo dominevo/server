@@ -28,6 +28,7 @@ import {
   NC_GROUPING_DEFAULT_SEC,
   NC_GROUPING_MAX_SEC,
   NC_GROUPING_MIN_SEC,
+  isAuthoredEmptyScope,
   ruleGroupingApplies,
   ruleKindOf,
   ruleKindSpec,
@@ -51,7 +52,6 @@ import {
   NC_CONFIRM_FORM_DEFAULT,
   type NcConfirmFormState,
 } from './rule-confirm-form.js'
-import { isAuthoredEmptyScope } from './recognition-scope.js'
 import { ruleScopeDraftOf, type RuleScopeDraft } from './rule-scope-model.js'
 import { formScopedConditions, splitRuleScopes } from './rule-scope-form.js'
 import { withDeliveryChange } from './rule-kind-nav.js'
@@ -550,7 +550,7 @@ export function isConditionValueEmpty(value: unknown): boolean {
  * []` ("only known faces") and `plates: { values: [] }` ("any readable plate")
  * are empty AND authored, and every save used to drop them — so opening a rule
  * on the phone and tapping Save widened it to "anybody" / "any vehicle" without
- * a word. See `recognition-scope.ts`.
+ * a word. See `isAuthoredEmptyScope`.
  */
 export function buildConditions(
   conditions: NcConditions,

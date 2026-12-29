@@ -16,8 +16,9 @@
  * `isConditionValueEmpty` answers "empty" for BOTH the first two, so the save
  * path used to collapse "only people I know" into "anybody" and "any readable
  * plate" into "any vehicle at all" — a rule that quietly widened itself every
- * time it was opened on a phone. {@link isAuthoredEmptyScope} is the exception
- * those paths consult; nothing else may special-case these keys.
+ * time it was opened on a phone. `isAuthoredEmptyScope`
+ * (`@dominevo/types`, shared with the admin editor) is the exception those paths
+ * consult; nothing else may special-case these keys.
  *
  * The faces are drawn by the scope field since 2026-10-01 (an empty Only list
  * is "any known face" — `identityScopeDraftOf` in `rule-scope-form.ts`); the
@@ -34,38 +35,6 @@ export const NC_RECOGNITION_MODES: readonly NcRecognitionMode[] = ['off', 'anyKn
 /** Narrow a raw segment value to a mode (no cast). */
 export function parseRecognitionMode(value: string): NcRecognitionMode | undefined {
   return NC_RECOGNITION_MODES.find((mode) => mode === value)
-}
-
-/**
- * The `NcConditions` keys whose EMPTY value is authored, not unset.
- *
- * `identitiesExclude` is deliberately NOT here: the hub reads an empty exclude
- * list as "exclude nobody", which is exactly what absence means, so pruning it
- * loses nothing and keeping it would leave a condition the operator emptied
- * stuck on the rule with no way to remove it.
- */
-export const NC_AUTHORED_EMPTY_SCOPE_KEYS = { identities: true, plates: true } as const
-export type NcAuthoredEmptyScopeKey = keyof typeof NC_AUTHORED_EMPTY_SCOPE_KEYS
-
-/** True when `key` is one whose empty value carries meaning. */
-export function isAuthoredEmptyScopeKey(key: string): key is NcAuthoredEmptyScopeKey {
-  return Object.prototype.hasOwnProperty.call(NC_AUTHORED_EMPTY_SCOPE_KEYS, key)
-}
-
-/**
- * True when this `(key, value)` pair is an EMPTY-but-AUTHORED recognition scope
- * — the one case a generic emptiness check must not prune.
- *
- * Shape-checked rather than trusted: `identities` must actually be an array and
- * `plates` an object carrying a `values` array, so a malformed value still falls
- * through to the ordinary prune instead of being written back verbatim.
- */
-export function isAuthoredEmptyScope(key: string, value: unknown): boolean {
-  if (!isAuthoredEmptyScopeKey(key)) return false
-  if (key === 'identities') return Array.isArray(value) && value.length === 0
-  if (value === null || typeof value !== 'object' || !('values' in value)) return false
-  const values = value.values
-  return Array.isArray(values) && values.length === 0
 }
 
 // ── plates: NcPlateMatcher | undefined ──────────────────────────────────────

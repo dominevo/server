@@ -2945,6 +2945,7 @@ export {
   systemFamilyOfKind,
   systemRuleKindOf,
 } from './notification/rule-kinds.js'
+export { isAuthoredEmptyScope } from './notification/authored-empty-scope.js'
 export { groupWithinSecOf } from './notification/group-within.js'
 export {
   defaultDelivery,

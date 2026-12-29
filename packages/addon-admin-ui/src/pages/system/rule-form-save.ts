@@ -20,6 +20,7 @@ import type {
 } from '@dominevo/types'
 import {
   conditionVisibleForKind,
+  isAuthoredEmptyScope,
   NC_CONDITION_CATALOG,
   ruleKindOf,
   ruleKindSpec,
@@ -166,7 +167,8 @@ export function buildConditions(
   for (const [key, value] of Object.entries(conditions)) {
     if (applicableIds !== null && !applicableIds.has(key)) continue
     if (!conditionSupportedByRule(key, conditions)) continue
-    if (isConditionValueEmpty(key, value)) continue
+    // "only known faces" and "any readable plate" are written as an empty list
+    if (isConditionValueEmpty(key, value) && !isAuthoredEmptyScope(key, value)) continue
     out[key] = value
   }
   // Preserve the schema-inferred shape without an `as` cast at the call site.
