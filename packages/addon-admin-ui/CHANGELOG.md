@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.208] - 2026-12-29
+
 ### Changed
 
 - Notification rules and timelapses have an "Opens on" row: the first attachment, the live camera, the clip or GIF, or the debug tools. A destination can choose its own, and a choice that cannot work says why.

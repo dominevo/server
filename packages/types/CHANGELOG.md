@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.180] - 2026-12-29
+
 ### Added
 
 - The live video protocol describes Automatic quality: which quality is shown and why, and the size of the view

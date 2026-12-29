@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.250] - 2026-12-29
+
 ### Changed
 
 - The hub answers an app that asks for its proof at once, also after a pause and on a hub without a tunnel; the addresses on the Network page no longer wait for the tunnel

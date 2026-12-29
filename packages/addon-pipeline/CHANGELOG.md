@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-29
+
 ### Added
 
 - Live video over one connection (off by default) offers Automatic quality: it starts on the lowest quality, goes up only when the connection has proved it can carry more, and goes down when it cannot keep up, without a black picture
