@@ -1,4 +1,5 @@
 /** The chapters of the checklist, in the order a person meets them, and the addresses in each. */
+import { humanize } from './model.js'
 
 export interface Area {
   readonly id: string
@@ -66,3 +67,19 @@ export function areaOfPath(address: string, areas: readonly Area[] = AREAS): str
     .toSorted((one, other) => other.path.length - one.path.length)
   return best?.id ?? OTHER_AREA.id
 }
+
+export const areaName = (area: string): string =>
+  [...AREAS, OTHER_AREA].find(({ id }) => id === area)?.name ??
+  `Addon page: ${humanize(area.replace(/^addon-/, ''))}`
+
+const ORDER = [...AREAS, OTHER_AREA].map(({ id }) => id)
+const rankOf = (area: string): number => {
+  const at = ORDER.indexOf(area)
+  return at === -1 ? ORDER.length : at
+}
+
+/** The areas of these entries, each once, in the order of the checklist; addon pages last. */
+export const areasOf = (entries: readonly { readonly area: string }[]): readonly string[] =>
+  [...new Set(entries.map(({ area }) => area))].toSorted(
+    (one, other) => rankOf(one) - rankOf(other) || (one < other ? -1 : 1),
+  )

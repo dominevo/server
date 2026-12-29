@@ -44,6 +44,7 @@
     "figma-plugin:build": "esbuild tools/figma-plugin/code.ts --bundle --format=iife --target=es2017 --outfile=tools/figma-plugin/dist/code.js",
     "design:setup": "tsx scripts/design/setup.ts",
     "design:doctor": "tsx scripts/design/doctor.ts",
+    "design:inventory": "tsx scripts/design/inventory/cli.ts",
     "docs:subsystems": "tsx scripts/check-subsystem-map.ts",
     "docs:public-stale": "tsx scripts/check-public-docs-staleness.ts",
     "app-tracks": "tsx scripts/app-tracks.ts",

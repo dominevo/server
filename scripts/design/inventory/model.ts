@@ -1,6 +1,6 @@
 /**
  * What the design inventory is made of (planning#1719): one entry for each thing the admin UI lets a
- * person see or do. The design catalogue site reads the same file, so this shape is its contract.
+ * person see or do. It is made from the source when it is needed, and never committed.
  */
 export const ENTRY_KINDS = [
   'page',
@@ -16,6 +16,10 @@ export const ENTRY_KINDS = [
   'unknown',
 ] as const
 export type EntryKind = (typeof ENTRY_KINDS)[number]
+
+/** What the destinations file names one by one: a page, a tab, a window over the page. */
+const UNIT_KINDS: ReadonlySet<EntryKind> = new Set(['page', 'tab', 'dialog'])
+export const isUnit = ({ kind }: { readonly kind: EntryKind }): boolean => UNIT_KINDS.has(kind)
 
 export const KIND_NAMES: Readonly<Record<EntryKind, string>> = {
   page: 'Pages',
@@ -72,10 +76,6 @@ export interface InventoryEntry {
   readonly api?: readonly string[]
   /** The addon that brings it. */
   readonly addon?: string
-}
-
-export interface Inventory {
-  readonly entries: readonly InventoryEntry[]
 }
 
 export const slugOf = (text: string): string =>

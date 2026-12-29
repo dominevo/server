@@ -1,0 +1,648 @@
+{
+  "about": "Kept by hand: where each page, tab and window of the admin UI goes in v2. How: docs/ui/design-inventory.md",
+  "strict": [],
+  "groups": [
+    {
+      "to": "todo",
+      "note": "Sign-in and first start",
+      "entries": [
+        "page:/*",
+        "page:/access-denied",
+        "page:/approve",
+        "page:/change-password",
+        "page:/login"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "The frame: menu, search and navigation",
+      "entries": [
+        "dialog:@AppLayout",
+        "dialog:@DeviceQuickDetailModal",
+        "dialog:@ImageDetailModal",
+        "dialog:@InstanceCreateDialog",
+        "dialog:@ItemFormDialog",
+        "dialog:@Placeholder",
+        "dialog:@TagStyleDialog",
+        "dialog:deviceModule.history",
+        "dialog:integrations.newIntegration",
+        "dialog:integrations.scanNetworkModal.titleScoped",
+        "dialog:providerInstances.createTitle~InstanceEditorDialog",
+        "dialog:remote.hero.title",
+        "dialog:remote.sourceSelect.title",
+        "dialog:serverName.title~ServerNameDialog",
+        "dialog:serverName.title~ServerNamePrompt",
+        "dialog:uiLibrary.deviceLocation.button",
+        "dialog:uiLibrary.lockPanel.openDoorTitle",
+        "page:frame",
+        "tab:@DeviceQuickDetailModal#actions",
+        "tab:@DeviceQuickDetailModal#export",
+        "tab:@DeviceQuickDetailModal#history",
+        "tab:@DeviceQuickDetailModal#info"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Home",
+      "entries": [
+        "dialog:@MultiSelectDropdown",
+        "dialog:cluster.placement.title",
+        "dialog:home.nodes.historyTitle",
+        "dialog:pipeline.clusterRowCells.brokersTitle",
+        "page:/home"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Dashboards",
+      "entries": [
+        "dialog:@AdditionDialog",
+        "dialog:@AddonWidgetSettings",
+        "dialog:@CatalogueSheet",
+        "dialog:@DevicePickDialog",
+        "dialog:@EditorDialogs",
+        "dialog:@KindChip",
+        "dialog:@LiveDialog",
+        "dialog:@NameDialog",
+        "dialog:@NewWidgetDialog",
+        "dialog:@PickDialog",
+        "dialog:@RoomList",
+        "dialog:@RoomPickDialog",
+        "dialog:@RoomPress",
+        "dialog:@SettingsDialog",
+        "dialog:@WidgetSettings",
+        "dialog:@WidgetSettingsDialog",
+        "dialog:dashboards.detail.title",
+        "dialog:dashboards.edit.offer.device-tile.title~AddDeviceDialog",
+        "dialog:dashboards.edit.offer.device-tile.title~StyleStepDialog",
+        "dialog:dashboards.list.title",
+        "page:/dashboard/:id?/:pageId?"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Devices",
+      "entries": [
+        "dialog:@CommandsForm",
+        "dialog:@CustomizeTableBody",
+        "dialog:@FieldRowDialog",
+        "dialog:@FillFromDeviceDialog",
+        "dialog:@ManagedRowDialog",
+        "dialog:@OpenFormulaDialog",
+        "dialog:@SourceSelectorActionsDialog",
+        "dialog:@SourceSelectorDevicesDialog",
+        "dialog:@TriggerDialog",
+        "dialog:@useDeviceLinks",
+        "dialog:build.customDeviceTab.editComposedDevice",
+        "dialog:customize.keyed.changeTitle",
+        "dialog:customize.linked.pickCameraTitle",
+        "dialog:customize.linked.pickTitle",
+        "dialog:customize.linkedActions.pickTitle",
+        "dialog:customize.scalar.changeTitle~EventPulseDialog",
+        "dialog:customize.scalar.changeTitle~EventSpanDialog",
+        "dialog:customize.scalar.changeTitle~ScalarDialogHost",
+        "dialog:customize.scalar.changeTitle~ScalarOverrideDialog",
+        "dialog:customize.table.capLink.pickTitle~CapLinkDialog",
+        "dialog:customize.table.capLink.pickTitle~CustomizeTableBody",
+        "dialog:customize.table.fillTitle",
+        "dialog:customize.triggerHistory.title",
+        "dialog:devices.addDevice.title",
+        "dialog:fanPresets.dialog.title",
+        "dialog:integrations.addDevice~AddDeviceFlowModal",
+        "dialog:integrations.addDevice~AddDeviceModal",
+        "dialog:lockAccess.pin.title",
+        "dialog:lockAccess.who.title",
+        "dialog:remote.commands.title~CommandsDialog",
+        "dialog:remote.commands.title~CommandsEditor",
+        "dialog:remote.dialog.title~RemoteConfigDialog",
+        "dialog:remote.dialog.title~RemoteEditor",
+        "dialog:remote.sources.dialog.addTitle",
+        "dialog:uiLibrary.rebootQuickAction.rebootDeviceQuestion",
+        "dialog:uiLibrary.shareDialog.title",
+        "page:/devices",
+        "page:/devices/:deviceId",
+        "page:/embed/device/:deviceId",
+        "tab:/devices/:deviceId#access",
+        "tab:/devices/:deviceId#advanced",
+        "tab:/devices/:deviceId#alarms",
+        "tab:/devices/:deviceId#analytics",
+        "tab:/devices/:deviceId#audio",
+        "tab:/devices/:deviceId#config",
+        "tab:/devices/:deviceId#consumables",
+        "tab:/devices/:deviceId#customize",
+        "tab:/devices/:deviceId#decoder",
+        "tab:/devices/:deviceId#detection-pipeline",
+        "tab:/devices/:deviceId#engine",
+        "tab:/devices/:deviceId#events",
+        "tab:/devices/:deviceId#general",
+        "tab:/devices/:deviceId#history",
+        "tab:/devices/:deviceId#image",
+        "tab:/devices/:deviceId#light",
+        "tab:/devices/:deviceId#live-stats",
+        "tab:/devices/:deviceId#logs",
+        "tab:/devices/:deviceId#motion",
+        "tab:/devices/:deviceId#navigation",
+        "tab:/devices/:deviceId#network",
+        "tab:/devices/:deviceId#notifications",
+        "tab:/devices/:deviceId#osd",
+        "tab:/devices/:deviceId#overview",
+        "tab:/devices/:deviceId#pipeline",
+        "tab:/devices/:deviceId#ptz",
+        "tab:/devices/:deviceId#recording",
+        "tab:/devices/:deviceId#repl",
+        "tab:/devices/:deviceId#scheduler",
+        "tab:/devices/:deviceId#snapshot",
+        "tab:/devices/:deviceId#state",
+        "tab:/devices/:deviceId#storage",
+        "tab:/devices/:deviceId#stream-broker",
+        "tab:/devices/:deviceId#streaming",
+        "tab:/devices/:deviceId#zones",
+        "tab:integrations.addDevice~AddDeviceModal#manual",
+        "tab:integrations.addDevice~AddDeviceModal#network",
+        "tab:integrations.addDevice~AddDeviceModal#pairing"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Automations",
+      "entries": [
+        "dialog:@BuildQuickModal",
+        "dialog:@ConditionKindPicker",
+        "dialog:@FormulaFieldDialog",
+        "dialog:@GroupedTilePicker",
+        "dialog:@OverrideFieldRow",
+        "dialog:@SourceSelectorDeviceDialog",
+        "dialog:actions.editor.runDialog.title",
+        "dialog:automation.fieldPicker.title",
+        "dialog:automation.leafPicker.title",
+        "dialog:automation.runNow.title",
+        "dialog:build.quickEdit.title",
+        "dialog:build.templates.newAutomationTitle",
+        "dialog:commands.pickTitle",
+        "dialog:compositionEditor.formulaFor",
+        "dialog:customize.override.convertTitle",
+        "dialog:flow.command.dialogTitle",
+        "dialog:preset.pickTitle",
+        "dialog:remote.palette.title",
+        "dialog:remote.templates.new",
+        "dialog:uiLibrary.missingDevice.replaceTitle",
+        "page:/automations",
+        "page:/automations/compositions/new",
+        "tab:/automations#actions",
+        "tab:/automations#automations",
+        "tab:/automations#automations#devices",
+        "tab:/automations#automations#domain",
+        "tab:/automations#custom-device",
+        "tab:/automations#schedulers",
+        "tab:/automations#scripts",
+        "tab:/automations#templates",
+        "tab:@BuildQuickModal#exporters",
+        "tab:@BuildQuickModal#runs",
+        "tab:@BuildQuickModal#settings"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "History",
+      "entries": ["dialog:history.orphans.title", "page:/history"]
+    },
+    {
+      "to": "todo",
+      "note": "Cameras",
+      "entries": ["page:/embed/player", "page:/live"]
+    },
+    {
+      "to": "todo",
+      "note": "Library",
+      "entries": [
+        "dialog:@FaceDetailPanel",
+        "dialog:@PersonFormDialog",
+        "dialog:@PlateDetailPanel",
+        "dialog:@VehicleFormDialog",
+        "dialog:detectionIntelligence.assignDialog.assignFacesToPerson~AssignDialog",
+        "dialog:detectionIntelligence.assignDialog.assignFacesToPerson~SimilarGroupsModal",
+        "dialog:detectionIntelligence.assignPlateDialog.assignPlatesToVehicle",
+        "dialog:detectionIntelligence.photoEnrollDialog.enrolFromPhotos",
+        "dialog:recordings.newExportModal.newExport",
+        "dialog:scenes.scenes",
+        "dialog:scenes.whichCamera",
+        "page:/library",
+        "tab:/library#exports",
+        "tab:/library#people",
+        "tab:/library#scenes",
+        "tab:/library#vehicles"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Recordings",
+      "entries": [
+        "dialog:@ArchiveStorageCards",
+        "dialog:@ClipPlayerDialog",
+        "dialog:@EventDetailPanel",
+        "dialog:@EventDetailPanel~2",
+        "dialog:uiLibrary.sendFrameToTraining.title",
+        "page:/recordings",
+        "tab:/recordings#cameras",
+        "tab:/recordings#cameras#health",
+        "tab:/recordings#cameras#review",
+        "tab:/recordings#cameras#review#importance",
+        "tab:/recordings#cameras#review#time",
+        "tab:/recordings#cameras#settings",
+        "tab:/recordings#overview"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Detection",
+      "entries": [
+        "dialog:@StepDetailDock",
+        "dialog:pipeline.clusterAutoTuneTab.applyAutoTune",
+        "page:/detection",
+        "page:/training/providers",
+        "tab:/detection#assignments",
+        "tab:/detection#auto-tune",
+        "tab:/detection#load-balancing",
+        "tab:/detection#logs",
+        "tab:/detection#palette",
+        "tab:/detection#pipeline",
+        "tab:/detection#roles-nodes",
+        "tab:/detection#settings"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Integrations",
+      "entries": [
+        "dialog:calendarImport.titleCreate",
+        "dialog:providerInstances.createTitle~IntegrationInstanceEditor",
+        "dialog:system.connectivity.devicesDialogTitle",
+        "dialog:uiLibrary.logExport.title~AddonIntegrationsView",
+        "page:/integrations",
+        "page:/integrations/:addonId",
+        "tab:/integrations#integrations",
+        "tab:/integrations#services"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Notifications",
+      "entries": [
+        "dialog:@HistoryDeliveryDialog",
+        "dialog:system.notificationDigestFields.sendARealNotificationNow",
+        "dialog:system.notificationRules.chooseARuleType",
+        "dialog:system.notificationRules.edit",
+        "dialog:system.notificationRules.rule",
+        "dialog:system.notificationSummaryEditor.newSummary",
+        "dialog:system.notificationTestPanel.testTitle",
+        "dialog:system.notificationTimelapseEditor.newTimelapse",
+        "dialog:system.sourceRules.newTitle",
+        "page:/notifications",
+        "tab:/notifications#alarm",
+        "tab:/notifications#history",
+        "tab:/notifications#rules",
+        "tab:/notifications#rules#alarm",
+        "tab:/notifications#rules#all",
+        "tab:/notifications#rules#apps",
+        "tab:/notifications#rules#audio",
+        "tab:/notifications#rules#audio#label",
+        "tab:/notifications#rules#audio#level",
+        "tab:/notifications#rules#detection",
+        "tab:/notifications#rules#device-events",
+        "tab:/notifications#rules#mixed",
+        "tab:/notifications#rules#occupancy",
+        "tab:/notifications#rules#sensor",
+        "tab:/notifications#rules#summaries",
+        "tab:/notifications#rules#system",
+        "tab:/notifications#rules#timelapses",
+        "tab:/notifications#settings",
+        "tab:/notifications#simulate",
+        "tab:/notifications#targets",
+        "tab:/notifications#texts",
+        "tab:system.notificationRules.edit#actions",
+        "tab:system.notificationRules.edit#advanced",
+        "tab:system.notificationRules.edit#conditions",
+        "tab:system.notificationRules.edit#devices",
+        "tab:system.notificationRules.edit#notification",
+        "tab:system.notificationRules.edit#rule",
+        "tab:system.notificationSummaryEditor.newSummary#ai",
+        "tab:system.notificationSummaryEditor.newSummary#content",
+        "tab:system.notificationSummaryEditor.newSummary#delivery",
+        "tab:system.notificationSummaryEditor.newSummary#mosaic",
+        "tab:system.notificationSummaryEditor.newSummary#rule",
+        "tab:system.notificationSummaryEditor.newSummary#window",
+        "tab:system.notificationTimelapseEditor.newTimelapse#delivery",
+        "tab:system.notificationTimelapseEditor.newTimelapse#rule",
+        "tab:system.notificationTimelapseEditor.newTimelapse#sampling",
+        "tab:system.notificationTimelapseEditor.newTimelapse#window"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Calendars",
+      "entries": [
+        "dialog:@EventDetailDialog",
+        "page:/calendars",
+        "tab:/calendars#day",
+        "tab:/calendars#month",
+        "tab:/calendars#week"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Nodes",
+      "entries": [
+        "dialog:clusterUpdate.title",
+        "dialog:pairing.pairingDialog.title",
+        "page:/system/nodes"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addons",
+      "entries": [
+        "dialog:@AddonDetailDialog",
+        "dialog:addons.autoUpdate.title",
+        "dialog:addons.install.title",
+        "dialog:addons.installDialog.title",
+        "page:/system/addons",
+        "tab:/system/addons#installed",
+        "tab:/system/addons#settings",
+        "tab:@AddonDetailDialog#changelog",
+        "tab:@AddonDetailDialog#events",
+        "tab:@AddonDetailDialog#logs",
+        "tab:@AddonDetailDialog#overview",
+        "tab:@AddonDetailDialog#readme",
+        "tab:@AddonDetailDialog#settings",
+        "tab:addons.installDialog.title#changelog",
+        "tab:addons.installDialog.title#readme"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "AI",
+      "entries": [
+        "dialog:@ModelDialog",
+        "dialog:ai.addProvider",
+        "dialog:aiModels.add~AddModelDialog",
+        "dialog:aiModels.add~AddModelForm",
+        "dialog:aiModels.automaticChat",
+        "page:/system/ai",
+        "tab:/system/ai#profiles",
+        "tab:/system/ai#providers",
+        "tab:/system/ai#runtimes",
+        "tab:/system/ai#test",
+        "tab:/system/ai#usage"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Network",
+      "entries": [
+        "dialog:system.egressRoutes.addTitle",
+        "page:/system/network",
+        "tab:/system/network#addresses",
+        "tab:/system/network#diagnostics",
+        "tab:/system/network#egress-routes",
+        "tab:/system/network#local-access",
+        "tab:/system/network#mesh",
+        "tab:/system/network#remote-access",
+        "tab:/system/network#turn"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Users and access",
+      "entries": [
+        "dialog:access.createTokenModal.createToken",
+        "dialog:access.credentialHistory.title",
+        "dialog:admin.system.users.breakGlassMoveTitle",
+        "dialog:admin.system.users.edit",
+        "dialog:auth.reauthDialog.confirmItSYou",
+        "dialog:auth.tokenModals.token",
+        "dialog:certificates.pairDeviceDialog.pairADevice",
+        "dialog:users.externalIdentitiesModal.linkedSignInAccounts",
+        "dialog:users.totpModal.twoFactorAuthentication",
+        "dialog:users.userAccessModal.title",
+        "dialog:users.userSessionsModal.activeSessions",
+        "page:/system/access",
+        "page:/system/my-access",
+        "tab:/system/access#access",
+        "tab:/system/access#access#auth-audit",
+        "tab:/system/access#access#external-identities",
+        "tab:/system/access#access#linked-apps",
+        "tab:/system/access#access#login-sessions",
+        "tab:/system/access#access#tokens",
+        "tab:/system/access#authentication",
+        "tab:/system/access#certificates",
+        "tab:/system/access#permissions",
+        "tab:/system/access#users",
+        "tab:/system/my-access#profile",
+        "tab:/system/my-access#sessions",
+        "tab:/system/my-access#sign-in",
+        "tab:/system/my-access#tokens",
+        "tab:access.createTokenModal.createToken#all",
+        "tab:access.createTokenModal.createToken#scopes",
+        "tab:access.createTokenModal.createToken#view-link"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Storage and backup",
+      "entries": [
+        "dialog:@MigrationDetailDialog",
+        "dialog:@RevealDialog",
+        "dialog:backup.backupEntryModal.editBackupEntry",
+        "dialog:backup.backupNowDialog.backUpNow",
+        "dialog:backup.encryptionCard.yourKey",
+        "dialog:backup.restoreWizard.restoreBackup",
+        "dialog:uiLibrary.recordEntries.addTitle",
+        "dialog:uiLibrary.storageRecords.inspectTitle",
+        "page:/system/storage",
+        "tab:/system/storage#backup",
+        "tab:/system/storage#migrations",
+        "tab:/system/storage#records",
+        "tab:/system/storage#records#deleted-devices",
+        "tab:/system/storage#records#kinds",
+        "tab:/system/storage#retention",
+        "tab:/system/storage#secrets",
+        "tab:/system/storage#secrets#audit",
+        "tab:/system/storage#secrets#values",
+        "tab:/system/storage#storage"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Settings",
+      "entries": [
+        "dialog:@AddManyDialog",
+        "dialog:areas.addDialogTitle",
+        "dialog:areas.edit.createTitle",
+        "dialog:system.places.addTitle",
+        "page:/system/settings",
+        "tab:/system/settings#areas",
+        "tab:/system/settings#general",
+        "tab:/system/settings#places"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Diagnostics",
+      "entries": [
+        "page:/system/diagnostics",
+        "tab:/system/diagnostics#api-explorer",
+        "tab:/system/diagnostics#capabilities",
+        "tab:/system/diagnostics#logs",
+        "tab:/system/diagnostics#terminal"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Pages of addons: how they open",
+      "entries": ["page:/app/:pagePath"]
+    },
+    {
+      "to": "todo",
+      "note": "Widgets",
+      "entries": [
+        "dialog:@ListedChip",
+        "dialog:config.title",
+        "dialog:panel.setTitle",
+        "tab:host/recording-panel#continuous",
+        "tab:host/recording-panel#events",
+        "tab:host/recording-panel#off",
+        "tab:host/recording-panel#on-device-decision"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Parts used on many pages",
+      "entries": [
+        "dialog:@AddonSettingsModal",
+        "dialog:@DataTable",
+        "dialog:@EditDialog",
+        "dialog:@FixedRowSettingsDialog",
+        "dialog:@OptionSelect",
+        "dialog:providerInstances.createTitle~EditorForRecord",
+        "dialog:uiLibrary.deviceTemplateField.functionTitle",
+        "dialog:uiLibrary.deviceTemplateField.insertTitle",
+        "dialog:uiLibrary.imageField.cropTitle",
+        "dialog:uiLibrary.logExport.title~LogExportDialog",
+        "dialog:uiLibrary.nodePath.title",
+        "tab:AlertBell#alerts",
+        "tab:AlertBell#notifications",
+        "tab:StateValuesStream#normalized",
+        "tab:StateValuesStream#raw"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Pages for the people who build it",
+      "entries": [
+        "dialog:@FixtureDialog",
+        "dialog:@SURFACE_ENTRIES",
+        "dialog:@ShowroomPage",
+        "page:/showroom",
+        "page:/system/design-gallery",
+        "tab:/system/design-gallery#one",
+        "tab:/system/design-gallery#three",
+        "tab:/system/design-gallery#two"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Benchmark",
+      "entries": [
+        "page:/addon/benchmark",
+        "tab:/addon/benchmark#audio",
+        "tab:/addon/benchmark#image",
+        "tab:/addon/benchmark#node"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Homematic ccu",
+      "entries": [
+        "dialog:devices.buttonEventsTitle",
+        "dialog:devices.deleteDialogTitle",
+        "dialog:heating.newGroup",
+        "dialog:links.newLink",
+        "dialog:programs.formTitleNew",
+        "dialog:rename.title",
+        "dialog:rooms.channelsTitle",
+        "page:/addon/homematic-ccu",
+        "tab:/addon/homematic-ccu#devices",
+        "tab:/addon/homematic-ccu#heating",
+        "tab:/addon/homematic-ccu#links",
+        "tab:/addon/homematic-ccu#overview",
+        "tab:/addon/homematic-ccu#pairing",
+        "tab:/addon/homematic-ccu#programs",
+        "tab:/addon/homematic-ccu#settings"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Matter network",
+      "entries": [
+        "dialog:uiLibrary.deviceMesh.mapLabel",
+        "dialog:uiLibrary.deviceMesh.nodeDetail",
+        "page:/addon/matter-network"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Model studio",
+      "entries": ["page:/addon/model-studio"]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Net tools",
+      "entries": [
+        "dialog:addHost.title",
+        "dialog:files.infoTitle",
+        "dialog:hostKey.changedTitle",
+        "dialog:identity.title",
+        "dialog:settings.title",
+        "dialog:vault.title",
+        "page:/addon/net-tools",
+        "tab:/addon/net-tools#files",
+        "tab:/addon/net-tools#terminal",
+        "tab:/addon/net-tools#tools",
+        "tab:vault.title#known-hosts",
+        "tab:vault.title#sign-ins"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Osd manager",
+      "entries": [
+        "dialog:@CameraOsdDetail",
+        "dialog:duplicate.title",
+        "dialog:templates.newName",
+        "page:/addon/osd-manager",
+        "tab:/addon/osd-manager#cameras",
+        "tab:/addon/osd-manager#templates",
+        "tab:@CameraOsdDetail#general"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Training",
+      "entries": [
+        "dialog:annotate.title",
+        "dialog:assist.confirm.title",
+        "dialog:corpus.filter.cameras",
+        "dialog:page.addJob",
+        "page:/addon/training",
+        "tab:/addon/training#frames",
+        "tab:/addon/training#jobs",
+        "tab:/addon/training#providers"
+      ]
+    },
+    {
+      "to": "todo",
+      "note": "Addon page: Zigbee network",
+      "entries": ["page:/addon/zigbee-network"]
+    }
+  ]
+}
