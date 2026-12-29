@@ -227,13 +227,34 @@ describe('one that the phone cannot keep, or read', () => {
     await mount()
     await add('leaf', 'cat')
     await send('Che cosa sono?')
-    expect(words('chat-photo-why')).toBe('Una foto non è più su questo dispositivo.')
+    expect(words('chat-photo-why')).toBe(
+      'Una foto non è stata salvata: resta qui finché non chiudi Dominevo.',
+    )
     expect(host.logged).toContainEqual(['chat', 'photos of a chat were not kept', { count: 1 }])
     expect(JSON.stringify(host.logged)).not.toContain('cat')
     host.photos.unkept.clear()
     host.engine.finish('Un basilico e un gatto.')
     await lands()
     expect(view.queryByTestId('chat-photo-why')).toBeNull()
+  })
+
+  it('alone or more of them, and one that is gone is only gone', async () => {
+    host.photos.unkept.add('leaf').add('cat').add('sea')
+    await mount()
+    await add('leaf')
+    await send('Che pianta è?')
+    expect(words('chat-photo-why')).toBe(
+      'La foto non è stata salvata: resta qui finché non chiudi Dominevo.',
+    )
+    host.engine.finish('Un basilico.')
+    await lands()
+    await press('action-new')
+    host.photos.gone.add('sea')
+    await add('leaf', 'cat', 'sea')
+    await send('E queste?')
+    expect(words('chat-photo-why')).toBe(
+      'Una foto non è più su questo dispositivo. 2 foto non sono state salvate: restano qui finché non chiudi Dominevo.',
+    )
   })
 
   it('not kept, of the chat before: the new one says nothing of it', async () => {

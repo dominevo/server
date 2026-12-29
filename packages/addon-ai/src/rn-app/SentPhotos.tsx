@@ -31,8 +31,16 @@ export function SentPhotos({
   const text = useChatText()
   const views = useContext(PhotoViewsContext)
   const states = photos.map(({ id }) => views.of(id)?.state)
-  const gone = photos.filter(({ id }, at) => states[at] === 'gone' || views.unkept(id)).length
-  const unread = states.includes('unread')
+  const gone = states.filter((state) => state === 'gone').length
+  // Still drawn: the viewer deletes it when it is started again.
+  const unkept = photos.filter(({ id }, at) => states[at] === 'here' && views.unkept(id)).length
+  const of = { count: unkept }
+  const unkeptWords = text(photos.length === 1 ? 'chat.photo.unkept.only' : 'chat.photo.unkept', of)
+  const why = [
+    ...(gone === 0 ? [] : [text('chat.photo.gone', { count: gone })]),
+    ...(unkept === 0 ? [] : [unkeptWords]),
+    ...(gone === 0 && states.includes('unread') ? [text('chat.photo.unread')] : []),
+  ].join(' ')
   const lines = photos.flatMap((_photo, at) => (at % 2 === 0 ? [photos.slice(at, at + 2)] : []))
   return (
     <View testID="chat-sent-photos" style={styles.root}>
@@ -49,9 +57,9 @@ export function SentPhotos({
           ))}
         </View>
       ))}
-      {gone === 0 && !unread ? null : (
+      {why === '' ? null : (
         <Text testID="chat-photo-why" style={[styles.why, { color: colors.foregroundMuted }]}>
-          {gone === 0 ? text('chat.photo.unread') : text('chat.photo.gone', { count: gone })}
+          {why}
         </Text>
       )}
     </View>
