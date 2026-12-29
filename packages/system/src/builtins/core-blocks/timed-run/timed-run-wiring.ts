@@ -85,6 +85,18 @@ function actuationOver(api: () => AddonApi | undefined): TimedRunActuation {
       actuator === 'switch'
         ? invoke({ deviceId, cap: 'switch', method: 'setState', args: { on } })
         : invoke({ deviceId, cap: 'pet-fountain', method: 'setPump', args: { on } }),
+    readOn: async (deviceId, actuator) => {
+      const current = api()
+      if (current === undefined) return null
+      // what the device CONFIRMED, not a command still held for it (D1061)
+      const slice = await current.deviceState.getCapSlice.query({
+        deviceId,
+        capName: actuator,
+        confirmed: true,
+      })
+      const on = slice?.[actuator === 'switch' ? 'on' : 'pumpRunning']
+      return typeof on === 'boolean' ? on : null
+    },
   }
 }
 

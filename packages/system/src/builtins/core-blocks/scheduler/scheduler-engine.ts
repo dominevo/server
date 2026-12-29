@@ -40,6 +40,7 @@ import {
   type SiteReading,
   runSteps,
   type TimeSite,
+  timedTurnOnActionIds,
   vocabActionIdFor,
   type AutomationWhen,
   type DaylightPhaseReading,
@@ -752,11 +753,17 @@ export class SchedulerEngine {
 
   /** A device call that a higher priority hold has, in a different state. */
   private edgeRefusal(scheduler: Scheduler, call: CapCall): string | null {
-    const actionId = vocabActionIdFor(call.cap, call.method, call.args)
-    if (actionId === undefined) return null
-    const effect = actionEffect(actionId, call.args)
-    if (effect === null) return null
-    return this.holds.claimAgainst(scheduler, call.deviceId, effect.cap, effect.field, effect.value)
+    const own = vocabActionIdFor(call.cap, call.method, call.args)
+    // "turn on, off after a time" is one call of its own, and it turns the device on
+    const ids = own === undefined ? timedTurnOnActionIds(call.cap, call.method) : [own]
+    for (const id of ids) {
+      const effect = actionEffect(id, call.args)
+      if (effect === null) continue
+      const { cap, field, value } = effect
+      const refusal = this.holds.claimAgainst(scheduler, call.deviceId, cap, field, value)
+      if (refusal !== null) return refusal
+    }
+    return null
   }
 
   private async say(

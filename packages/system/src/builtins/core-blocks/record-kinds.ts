@@ -219,7 +219,7 @@ const _coreBlocksRecordKinds = defineRecordKinds({
     schema: TimedRunRowBodySchema,
     class: 'config',
     writeTrigger:
-      'timed-run.runFor arms a deadline; cancel, a manual off or the deadline removes it',
+      'timed-run.runFor and turnOnFor arm a deadline; cancel, a manual off or the deadline removes it',
     device: 'required',
     at: 'none',
     deviceRemoval: 'delete',

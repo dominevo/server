@@ -624,6 +624,33 @@ describe('scheduler engine — holds', () => {
     expect(w.outcomes(lowId)).toContain('overridden')
     expect(w.outcomes(highId)).toContain('held')
   })
+
+  it('a timed "Turn on" is refused by a higher hold that keeps the device off', async () => {
+    const w = await harness({
+      start: h(9),
+      devices: [{ id: 1 }],
+      seed: new Map([['1|switch', { on: false }]]),
+    })
+    const timed: NarrowActionStep = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [1] },
+      actionId: 'switch.on',
+      onFor: { seconds: 60 },
+    }
+    const lowId = await w.create(
+      scheduler([profile([point('on', 9, 5, 'edge', [timed])])], { priority: 1 }),
+    )
+    await w.create(
+      scheduler(
+        [profile([point('off', 8, 0, 'hold', [turn(false, 1)]), point('end', 10, 0, 'release')])],
+        { priority: 5 },
+      ),
+    )
+    await w.engine.start()
+    await w.advanceTo(h(9, 6))
+    expect(w.outcomes(lowId)).toEqual(['overridden'])
+    expect(w.calls.filter((c) => c.cap === 'timed-run')).toEqual([])
+  })
 })
 
 describe('scheduler engine — a service that is slow, or does not answer (planning#1662)', () => {

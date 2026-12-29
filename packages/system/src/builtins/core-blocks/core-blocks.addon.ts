@@ -150,6 +150,7 @@ import { readComposedDeviceNames, writeComposedDeviceName } from './sync-compose
 import type { TagsService } from './tags-service.js'
 import { buildTagsService } from './tags-wiring.js'
 import type { TimedRunService } from './timed-run/timed-run-service.js'
+import { RetiredRunsUpgrade } from './timed-run/retired-runs-wiring.js'
 import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
 import { serviceLeavesOfBlock, serviceSaveCheckOver } from './service-checks.js'
 import { listServiceMentions } from './service-mentions.js'
@@ -222,6 +223,7 @@ export class CoreBlocksAddon extends BaseAddon {
   private readonly seedFailed = new Set<number>()
   /** The shared integration, or null when this node does not own it. */
   private blocksIntegrationId: string | null = null
+  private retiredRuns: RetiredRunsUpgrade | null = null
   /** The instance record the shared integration keeps (name only); built with the records. */
   private blocksInstances: ReturnType<typeof buildBlocksInstances> | null = null
 
@@ -251,6 +253,10 @@ export class CoreBlocksAddon extends BaseAddon {
           meta: { blockId, refs: [...refs] },
         }),
     })
+    // Before anything reads the rows: a retired "Run for" action no longer parses (D1315).
+    const retiredRuns = this.buildRetiredRunsUpgrade(records)
+    this.retiredRuns = retiredRuns
+    await retiredRuns.beforeLoad()
     await this.store.load()
     this.actions = buildActionsRuntime({
       records,
@@ -326,6 +332,9 @@ export class CoreBlocksAddon extends BaseAddon {
         this.blocksIntegrationId = integrationId
       },
     })
+
+    // ARMED, never awaited: which devices are pet fountains is the registry's answer.
+    void Promise.resolve(reexpanded).then(() => retiredRuns.arm())
 
     this.supervisor = this.buildSupervisor()
     // Not awaited here: only the first pass waits, so that a link whose code moved starts once.
@@ -596,6 +605,21 @@ export class CoreBlocksAddon extends BaseAddon {
       return api
     }
     return powerSourceDevicesOver(requireApi)
+  }
+
+  private buildRetiredRunsUpgrade(
+    records: NonNullable<typeof this.ctx.records>,
+  ): RetiredRunsUpgrade {
+    return new RetiredRunsUpgrade({
+      records,
+      logger: this.ctx.logger.child('timed-run'),
+      isDisposed: () => this.disposed,
+      fountainIds: () =>
+        this.apiOrThrow().deviceManager.listDeviceIdsByCaps.query({ capNames: ['pet-fountain'] }),
+      blocks: () => this.store?.list() ?? [],
+      saveCode: (blockId, code, readAt) => this.saveGeneratedCode(blockId, code, readAt),
+      schedulersChanged: async () => this.schedulers?.engine.reload(),
+    })
   }
 
   private buildRemote(records: NonNullable<typeof this.ctx.records>): RemoteRuntime | null {
@@ -1073,7 +1097,10 @@ export class CoreBlocksAddon extends BaseAddon {
       },
       integrationId: () => this.blocksIntegrationId,
       storeLoaded: () => store.isLoaded(),
-      loadStore: () => store.load(),
+      loadStore: async () => {
+        await this.retiredRuns?.beforeLoad()
+        await store.load()
+      },
     })
   }
 
