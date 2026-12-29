@@ -79,6 +79,7 @@ Already protected, so nothing to do:
 | `stream-broker` | per-device `rtspTokens` | restream tokens | keychain marker (D870) |
 | `homeassistant` | HA notify targets (`config`: `service`, `brokerId`) | none | no credential in the row |
 | `system` | device CA key | PEM | keychain (`DEVICE_CA_KEY_REF`) |
+| `system` | hub identity key | PEM | keychain (`HUB_IDENTITY_KEY_REF`) |
 
 Outside collections (not this guard): mesh / TLS CA key files (owner-only, 0600), HAP pairing store,
 Matter fabric, tailscaled state, the Alexa import session file - the roadmap's "library-owned

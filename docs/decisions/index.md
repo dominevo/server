@@ -4,7 +4,7 @@
 
 # Decisions
 
-1269 architecture decision records. One file per decision, never
+1270 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1284,6 +1284,7 @@ that rots.
 | D1309 | [The brake of live conversions reads detection every two seconds, and lets go slowly](adr-1309-the-brake-of-live-conversions-reads-detection-every-two-seconds-and-lets-go-slowly.md) | ✅ accepted | 2026-12-28 |
 | D1310 | [The live protocol also runs on a data channel, that only a checked caller at home or on the mesh can open](adr-1310-the-live-protocol-also-runs-on-a-data-channel-that-only-a-checked-caller-at-home-or-on-the-mesh-can-open.md) | ✅ accepted | 2026-12-28 |
 | D1311 | [A covered device that does not answer is named when the alarm arms, holds nothing back, and gets no command](adr-1311-a-covered-device-that-does-not-answer-is-named-and-gets-no-command.md) | ✅ accepted | 2026-12-28 |
+| D1313 | [The hub proves its identity with a key of its own, for the address that was dialled and the way the caller came](adr-1313-the-hub-proves-its-identity-with-a-key-of-its-own-for-the-address-and-the-way-a-caller-came.md) | ✅ accepted | 2026-12-28 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

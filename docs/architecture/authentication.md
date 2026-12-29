@@ -16,6 +16,11 @@ applies-to:
   - packages/sdk/src/session-keeper.ts
   - packages/addon-admin-ui/src/lib/admin-session.ts
   - packages/system/src/builtins/local-auth/*.ts
+  - packages/system/src/auth/hub-identity-key.ts
+  - packages/types/src/auth/hub-proof.ts
+  - server/backend/src/api/health/hub-proof*.ts
+  - server/backend/src/api/health/hub-arrivals.ts
+  - server/backend/src/auth/default-gateways.ts
   - packages/system/src/auth/external-identity-manager.ts
   - packages/addon-auth/src/**/*.ts
   - server/backend/src/core/auth/cli-approval.service.ts
@@ -756,6 +761,48 @@ Those pages speak English and Italian (D858 amendment). All prose is the `app.*`
 ### `auth.getHubAddresses`: LAN facts only to a caller provably on the LAN (planning#1230)
 
 Public and rate limited per real client (the ceremony tier). It returns the hub's origins by kind from the `local-network` roles. The public origins go to anyone; the LAN origins (`lanHttps`, `lanHttp`), `hubId` and `version` go only when `isLanCaller` (`api/core/hub-addresses.ts`) holds: the client address is known, classifies `lan` (Tailscale `100.64/10` is `vpn`, not LAN), and was either the socket peer itself or named by a forwarding header of a TRUSTED proxy (loopback or `auth.trustedProxies`). A proxy that forwards no client address resolves to its own address and gets none of them, so a reverse proxy outside `auth.trustedProxies` never leaks the hub's private addresses to the internet. The OIDC provider-refusal branch likewise consumes the pending state only for the browser holding the sign-in's state cookie.
+
+### The hub proves which hub it is (D1313)
+
+An app that knows a hub asks `GET /api/hub-proof?n=<nonce>&o=<origin>` at an address before it sends a
+credential there, and checks the answer under the public key it keeps for that hub. The contract, with
+what an app has to check, is the head of `packages/types/src/auth/hub-proof.ts`; every implementation
+runs `@dominevo/types/hub-proof-vectors.json`.
+
+| Answer | When |
+| --- | --- |
+| 200 `{ v: 1, keyId, alg: "ES256", ts, via, sig }` | the address is the hub's own and the caller came by the way it stands for |
+| 400 `bad-request` | `n` is not 32 bytes in base64url, or `o` is not an origin in its one spelling |
+| 400 `not-my-address` | to a caller at home: the hub does not list this address |
+| 403 `wrong-way-in` | the hub does not speak for this address to a caller who arrived this way, or cannot tell how |
+| 429 `rate-limited`, with `Retry-After` | too many requests |
+| 503 `not-ready`, `identity-unavailable` | the hub is starting; the keychain does not give the key |
+
+A refusal is `{ v: 1, error }`, always. `hub-proof-judge.ts` decides by the kind of address: home (from
+home, directly), mesh (from the mesh or home, directly), public over https (from anywhere, if the way in
+is known). A name counts as public over https when the hub's tunnel has it or when the operator entered
+it. A caller who dials from an address of the hub or from its default gateway
+(`server/backend/src/auth/default-gateways.ts`) is `other`: neither from home nor from the mesh.
+
+The nonce makes an answer fresh; `ts` is the hub's clock, signed, and decides nothing.
+
+`GET /api/hub-identity` gives the public key (`{ v: 1, keyId, alg, publicKeySpki, retired }`), and so
+does `auth.getHubIdentity` to a signed-in caller (`null` while the key cannot be read). `retired`, the ids
+of the earlier keys, is only for callers at home, on the mesh or signed in. `auth.getHubIdentity` alone
+also says `homeThroughGateway`: `true` when calls from home were seen to come through the gateway and
+none directly, `false` when one came directly, absent while the hub has seen none since it started
+(`server/backend/src/api/health/hub-arrivals.ts`). It is no proof of anything. The link in the
+QR code of an enrollment carries the fingerprint as `hk`: the app compares it with the key before it
+sends the code.
+
+What a restore does with the key (the archive holds the settings and the keychain's ciphertext, never
+the master key):
+
+| Case | The key |
+| --- | --- |
+| restore on the same hub, or on another one that has the master key | the one of the backup; apps notice nothing when it is the one they know |
+| restore of a backup made before the hub had a key | a new one: the apps that knew the hub sign in again |
+| restore without the master key | none while the keychain is locked; a new one after the keychain reset (D799), the old one is listed in `retired` |
 
 ### A web viewer on another origin signs in on the hub origin (D1114)
 

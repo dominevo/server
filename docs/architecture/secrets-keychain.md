@@ -21,6 +21,8 @@ covers:
   - packages/addon-admin-ui/src/components/system/secrets/**
   - packages/system/src/auth/jwt-signing-key.ts
   - packages/system/src/builtins/local-auth/jwt-signing-key-keeper.ts
+  - packages/system/src/auth/hub-identity-key.ts
+  - packages/system/src/builtins/local-auth/hub-identity-key-keeper.ts
   - packages/system/src/builtins/keychain/system-held-secrets.ts
   - packages/system/src/builtins/device-manager/removal-cleanup.ts
   - packages/addon-ai/src/profile-store.ts
@@ -125,7 +127,8 @@ file's, or the Secrets page's own) archives every value into
 archive), writes a new master key (the default file; a configured file is used
 as it is), starts a new data key, clears the system-held markers (none remain
 since D857 removed the cluster secret; the list is empty), emits a `delete` per archived ref so every keeper
-reloads (local-auth then generates a new signing key: everyone signs in again),
+reloads (local-auth then generates a new signing key: everyone signs in again; and a new
+identity key: every app trusts the hub again by signing in, D1313),
 and writes a `keychain:resets` row. Data → Secrets shows "Keychain was
 reset: N fields to re-enter" as a notice line whose details list the fields
 still unset (owner, scope, field; `keychain-admin.resetReport`) until an admin
@@ -138,6 +141,7 @@ Owner `system` — values no addon owns, read by hub code in process:
 | Ref | What | Where its marker lives | Loaded by |
 | --- | --- | --- | --- |
 | `secret://system/global/jwtSigningKey` | the session signing key | none — process-held, always "in use" | `local-auth` (`JwtSigningKeyKeeper`) into the process slot every `AuthManager` reads |
+| `secret://system/global/hubIdentityKey` | the key the hub proves its identity with (D1313) | none — process-held; its public half is `cluster.hubIdentity` | `local-auth` (`HubIdentityKeyKeeper`) into the process slot `GET /api/hub-proof` signs from; what it hands out signs and cannot show the key |
 
 There is **no cluster secret** (D857): agents are identified by their mesh certificate and
 paired from the hub, so nothing of that kind is stored. An older hub may have left
