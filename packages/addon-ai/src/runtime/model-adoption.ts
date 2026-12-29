@@ -32,6 +32,10 @@ export class ModelAdoption {
   adopt({ modelId }: ModelPlan, missing: readonly PlannedFile[]): Promise<void> {
     const running = this.running.get(modelId)
     if (running !== undefined) return running
+    // Nothing to take over: a model that never had another name does not wait for one that did.
+    if (!missing.some((file) => file.sha256 !== null && file.formerNames !== undefined)) {
+      return Promise.resolve()
+    }
     const started = this.tail
       .then(() => this.adoptAll(modelId, missing))
       .finally(() => this.running.delete(modelId))

@@ -71,8 +71,8 @@ a sentence that asks an administrator for something the hub can do itself.
 - A caller must expect "not yet" from a model at home. It is not a failure of the
   model, and an automatic choice passes to the next model meanwhile.
 - Each node that runs a model needs internet access to fetch its engine and its models.
-  Without it the preparation fails with the reason `network` or `http`, and waits like any
-  other failure. A model file put in the models folder of the node by hand is used.
+  Without it the preparation fails with the reason `engine` when the engine is missing, else
+  `network` or `http`, and waits like any other failure. A model file put in the models folder of the node by hand is used.
 - Saving a profile can use gigabytes of the line and of the disk of a node without
   another question.
 - A model whose files have no pinned digest, one that an administrator named, is

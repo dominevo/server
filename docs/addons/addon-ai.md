@@ -222,8 +222,9 @@ in the profile's editor repairs it.
 - A model without a pinned digest (one an administrator named by hand) is checked only for having
   arrived whole.
 - Each node downloads its own engine and models, so it needs internet access. The hub never sends
-  them: when the node cannot reach the address, the preparation is `failed`, reason `network` or
-  `http`, and waits as in the table. `model-distributor` is for detection models only.
+  them: when the node cannot reach the address, the preparation is `failed`, reason `engine` when
+  the engine was not there yet, else `network` or `http`, and waits as in the table.
+  `model-distributor` is for detection models only.
 - A model file can also be put in the models folder of the node (`<dataDir>/models`) by hand. A
   built-in model is `ready` when its files are there under their names and at their pinned size;
   their sha256 is not checked. Any other `.gguf` in the folder can be chosen as a file of the node
