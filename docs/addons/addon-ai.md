@@ -260,8 +260,9 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
 - **The conversation goes through the shell's assistant** (`useKitAi`). Who answers, consent, limits and the choice
   of engine are the shell's; the app draws what the kit answers. It has no store, file or log.
 - **What it asks the hub itself.** In `use-home-reader.ts`: `ai-assist.getChatLooks`, what was looked at in
-  the home for an answer, `getHomeConsent`, whether the person's yes stands for one destination, and
-  `answerHomeConsent`, that yes for the online destinations shown, a no, or taking the yes back, and `home-change.answer`, the yes or no to one card. In
+  the home for an answer, `getHomeConsent`, whether the person's yes stands for one destination (`getAvailability` says
+  which there are), `answerHomeConsent`, that yes for the online destinations shown, a no, or taking the yes back,
+  `getChoices` and `setChoice`, who usually answers this person, and `home-change.answer`, the yes or no to one card. In
   `use-home-switches.ts`: the state of the switches it draws, and `switch.setState` for a tap on one. In
   `use-camera-pictures.ts`: `snapshot.getSnapshotLinks`, the signed link to the picture of one camera.
   `__tests__/privacy.spec.ts` fails on any other call, and on a store, a file or a log.
@@ -292,10 +293,9 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
     whole conversation, only while there is a switch in it.
   - **The question about the home.** The kit has no word for it and answers `error`; the app then asks the hub why, asks
     the person, tells the hub, and sends the same message again, once. An answer given after Stop sends nothing.
-  - **Who answers.** While a service online answers through the hub, the line above the conversation names it. While a
-    yes stands, that line opens a sheet of the app (`use-who-sheet.tsx`): what is sent, how long the yes holds, "Stop
-    sending", and the way to the assistant's settings. The settings themselves are a sheet of the shell, which an app
-    can open and not add to.
+  - **The yes is seen and taken back in the app's settings** (`HomeYesRow.tsx`, `use-yes-sheet.tsx`): to whom the data
+    may be sent, what is sent, how long the yes holds, "Stop sending". A hub that does not answer is said as that, never
+    as "no yes was given". An answer written without a part of the home says so above who wrote it (`homeLeftOut`).
 - **Markdown is read and drawn by the app itself** (`markup/`), with no dependency and nothing of the kit above its
   `hostApi`. `blocks.ts`, `inline.ts`, `href.ts` and `table.ts` are pure; the `.tsx` files only draw. The instructions of
   the chat (`chat-instructions.ts`) allow Markdown and forbid HTML and pictures, but nothing relies on the model obeying.
@@ -325,6 +325,14 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
   view, unless the browser already kept the place. What is sent is bounded by the kit, which leaves out the oldest messages and says how many.
 - **Who answers.** While an answer is written the line names the engine of that run; a choice changed meanwhile is for
   the next message. Try again looks again at who can answer, and says why above the field when nobody can.
+  - **A chat keeps who it was given.** `chat-pick.ts` holds the pick: Automatic, or a model by the id the kit and the hub
+    share, never made or read here. The line above the chat opens the list for that chat (`use-pick-sheet.tsx`); the
+    settings (`UsualRow.tsx`) say who answers the new ones, which the hub keeps. The first question fixes the pick of a
+    chat, and it is kept with the chat and its `conversation`. A model that is gone stays the pick, and nobody answers in
+    its place. While the hub has not said who usually answers, no model of the hub is asked. The hub does not keep "this
+    device" as the usual one: it can be picked for one chat only.
+  - **On a viewer older than host API 36** (`chatChoices` is missing) there is no list: no pick and no conversation is
+    passed, and the line opens the assistant's settings on a phone.
 - **`hostApi` 29 is the lowest that fits**: every kit export the app uses is there, and `chat` of `useKitAi` is missing
   at 28. Using a newer export raises the number here, in `CHAT_HOST_API` and in the text of `kit-parts.ts`.
 - **The specs steer a fake assistant** (`__tests__/host-stubs/fake-engine.ts`); the pictures of the app use the same one.

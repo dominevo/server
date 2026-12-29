@@ -76,10 +76,10 @@ declare module 'react-native' {
   }
   export interface AccessibilityProps {
     readonly accessible?: boolean
-    readonly accessibilityRole?: 'button' | 'text' | 'header' | 'link'
+    readonly accessibilityRole?: 'button' | 'text' | 'header' | 'link' | 'radio' | 'radiogroup'
     readonly accessibilityLabel?: string
     readonly accessibilityHint?: string
-    readonly accessibilityState?: { readonly disabled?: boolean }
+    readonly accessibilityState?: { readonly disabled?: boolean; readonly checked?: boolean }
     readonly accessibilityActions?: readonly AccessibilityAction[]
     readonly onAccessibilityAction?: (
       event: NativeSyntheticEvent<{ readonly actionName: string }>,
@@ -87,6 +87,8 @@ declare module 'react-native' {
     readonly 'aria-live'?: 'polite' | 'assertive' | 'off'
     readonly 'aria-busy'?: boolean
     readonly 'aria-hidden'?: boolean
+    readonly 'aria-checked'?: boolean
+    readonly 'aria-disabled'?: boolean
     readonly testID?: string
   }
   export type LayoutEvent = NativeSyntheticEvent<{ readonly layout: { readonly width: number } }>

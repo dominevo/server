@@ -84,6 +84,8 @@ async function appOn(options: AssistWorldOptions = {}, allow = false): Promise<A
       },
       change: async () => null,
     }),
+    newId: () => 'talk',
+    usual: () => 'auto',
     service: () => null,
     askHome: () => Promise.resolve(allow),
     wait: () => new Promise((resolve) => setTimeout(resolve, 5)),

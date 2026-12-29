@@ -6,6 +6,7 @@ import { SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { type Answerer, type Who, whoOf } from './chat-answerer.js'
+import type { ChatPick } from './chat-pick.js'
 import {
   type Note,
   type NoteAction,
@@ -14,13 +15,17 @@ import {
   unavailableNote,
 } from './chat-notes.js'
 import { NoteCard } from './NoteCard.js'
+import { pickName } from './pick-words.js'
 import { COLUMN_WIDTH, CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import type { ChatView } from './use-chat-session.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 
 interface WhoPillProps {
-  readonly who: Who
+  /** `null`: nobody can now. */
+  readonly who: Who | null
+  /** Whom this chat was given. */
+  readonly pick: ChatPick
   /** The name of the service online; `null` = there is none to show. */
   readonly service: string | null
   /** There is something behind it. */
@@ -29,13 +34,15 @@ interface WhoPillProps {
   readonly onPress: () => void
 }
 
-function WhoPill({ who, service, opens, hint, onPress }: WhoPillProps): React.JSX.Element {
+function WhoPill({ who, pick, service, opens, hint, onPress }: WhoPillProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
   const device = useDeviceNoun()
-  const label = sentence(
-    text(`chat.who.${who}`, { device, service: service ?? text('chat.home.online') }),
-  )
+  // Automatic says where the answer comes from; this device has no better name than itself.
+  const model = who === null || (pick !== 'auto' && who !== 'device')
+  const label = model
+    ? text('chat.who.model', { model: pickName(text, pick) })
+    : sentence(text(`chat.who.${who}`, { device, service: service ?? text('chat.home.online') }))
   const pill = (
     <View style={[styles.pill, { backgroundColor: colors.backgroundElevated }]}>
       <Text style={[styles.pillText, { color: colors.foregroundMuted }]}>
@@ -60,19 +67,25 @@ function WhoPill({ who, service, opens, hint, onPress }: WhoPillProps): React.JS
 
 export interface WhoAnswersProps {
   readonly view: ChatView
-  /** What is sent of the home, and the way to take the yes back. */
-  readonly onHome: () => void
+  /** Opens who can be picked for this chat; `null`: nobody can. */
+  readonly onPick: (() => void) | null
 }
 
-export function WhoAnswers({ view, onHome }: WhoAnswersProps): React.JSX.Element {
+export function WhoAnswers({ view, onPick }: WhoAnswersProps): React.JSX.Element {
   const text = useChatText()
   const { late, askAgain, openSettings } = view
-  const { consent } = view.homeConsent
-  const given = consent?.allowed === true
   const { run } = view.state
   // While an answer is written, who writes it; a choice changed meanwhile is for the next one.
   const answerer: Answerer = run === null ? view.answerer : { kind: 'ready', who: whoOf(run.reach) }
-  const act = (action: NoteAction): void => (action === 'retry' ? askAgain() : openSettings())
+  const act = (action: NoteAction): void => {
+    if (action === 'retry') askAgain()
+    else if (action === 'who' && onPick !== null) onPick()
+    else openSettings()
+  }
+  const pick = run?.pick ?? view.pick ?? 'auto'
+  // Whom it was given stays said, and can be changed, also when nobody can answer now.
+  const stuck = answerer.kind === 'none' && onPick !== null
+  const said = answerer.kind === 'ready' || answerer.kind === 'preparing'
   const card = (note: Note, testID: string): React.JSX.Element => (
     <View style={styles.wide}>
       <NoteCard note={note} testID={testID} onAction={act} />
@@ -86,19 +99,20 @@ export function WhoAnswers({ view, onHome }: WhoAnswersProps): React.JSX.Element
         </View>
       ) : null}
       {answerer.kind === 'checking' && late ? card(UNKNOWN_NOTE, 'chat-unknown') : null}
+      {said || stuck ? (
+        <WhoPill
+          who={said ? answerer.who : null}
+          pick={pick}
+          service={view.service}
+          // A browser has no model of its own: without a list there is nothing to open.
+          opens={onPick !== null || Platform.OS !== 'web'}
+          hint={text(onPick === null ? 'chat.who.hint' : 'chat.pick.hint')}
+          onPress={onPick ?? openSettings}
+        />
+      ) : null}
       {answerer.kind === 'none'
         ? card(unavailableNote(answerer.reason, Platform.OS === 'web'), 'chat-unavailable')
         : null}
-      {answerer.kind === 'ready' || answerer.kind === 'preparing' ? (
-        <WhoPill
-          who={answerer.who}
-          service={consent?.destination.provider ?? null}
-          // A browser has no model of its own: there is no choice to open, but a yes can be taken back.
-          opens={given || Platform.OS !== 'web'}
-          hint={text(given ? 'chat.home.given.hint' : 'chat.who.hint')}
-          onPress={given ? onHome : openSettings}
-        />
-      ) : null}
       {answerer.kind === 'preparing' ? card(PREPARING_NOTE, 'chat-preparing') : null}
     </View>
   )

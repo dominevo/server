@@ -1,15 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { partsOf } from '../chat-model.js'
+import type { ChatPick } from '../chat-pick.js'
 import { type ChatSession, createChatSession } from '../chat-session.js'
 import { FakeEngine } from './host-stubs/fake-engine.js'
 
 let engine: FakeEngine
 let session: ChatSession
 let now: number
+let usual: ChatPick | null
 
 beforeEach(() => {
   engine = new FakeEngine()
   now = 0
+  usual = 'auto'
+  let talks = 0
   session = createChatSession({
     ai: () => engine,
     languages: () => ['it'],
@@ -19,6 +23,8 @@ beforeEach(() => {
       answer: () => Promise.resolve(true),
       change: () => Promise.resolve(null),
     }),
+    newId: () => `talk${(talks += 1)}`,
+    usual: () => usual,
     service: () => null,
     askHome: () => Promise.reject(new Error('nobody asked for the home')),
     wait: () => new Promise(() => undefined),
@@ -243,5 +249,99 @@ describe('what is not sent', () => {
     expect(engine.runs).toHaveLength(0)
     expect(session.state().notice).toMatchObject({ kind: 'too-long' })
     expect(session.state().draft).toHaveLength(401)
+  })
+})
+
+describe('who a chat is given', () => {
+  const LOCAL = { id: 'm1', label: 'Quercia 30' }
+  const inputs = () =>
+    engine.runs.map(({ input }) => ({ conversation: input.conversation, choice: input.choice }))
+  const offer = (): void =>
+    engine.offer([
+      engine.model('m1', 'Quercia 30'),
+      engine.model('m2', 'Orizzonte', {
+        reach: 'hub-cloud',
+        availability: { state: 'consent-needed', reach: 'hub-cloud' },
+      }),
+    ])
+
+  it('an older viewer is told of no conversation and no pick', () => {
+    say('ciao')
+    expect(inputs()).toEqual([{ conversation: undefined, choice: undefined }])
+  })
+
+  it('each chat has a name of its own, the same for all its questions', async () => {
+    offer()
+    say('uno')
+    engine.finish('Uno.')
+    await heard()
+    say('due')
+    session.renew()
+    say('tre')
+    const names = inputs().map(({ conversation }) => conversation)
+    expect(names[0]).toBeTruthy()
+    expect(names[1]).toBe(names[0])
+    expect(names[2]).not.toBe(names[0])
+  })
+
+  it('it keeps who it was given at its first question, whoever usually answers later', async () => {
+    offer()
+    usual = LOCAL
+    say('uno')
+    engine.finish('Uno.')
+    await heard()
+    usual = 'auto'
+    say('due')
+    session.renew()
+    say('tre')
+    expect(inputs().map(({ choice }) => choice)).toEqual([
+      { chat: 'm1' },
+      { chat: 'm1' },
+      { chat: 'auto' },
+    ])
+  })
+
+  it('nothing is sent while nobody knows who usually answers', () => {
+    offer()
+    usual = null
+    say('ciao')
+    expect(engine.runs).toEqual([])
+    expect(session.state()).toMatchObject({ draft: 'ciao', notice: { kind: 'nobody' } })
+  })
+
+  it('a model that is gone is not replaced by another', () => {
+    offer()
+    session.pick({ id: 'gone', label: 'Vecchio' })
+    say('ciao')
+    expect(engine.runs).toEqual([])
+    expect(session.state().notice).toEqual({ kind: 'nobody' })
+  })
+
+  it('one that needs a yes is picked with the yes, and not without it', async () => {
+    offer()
+    session.pick(LOCAL)
+    session.pick({ id: 'm2', label: 'Orizzonte' })
+    const { conversation } = session.state()
+    expect(engine.consentsFor).toMatchObject([{ choice: { chat: 'm2' }, conversation }])
+    engine.consent('declined')
+    await heard()
+    expect(session.state().pick).toEqual(LOCAL)
+    session.pick({ id: 'm2', label: 'Orizzonte' })
+    engine.consent('granted')
+    await heard()
+    expect(session.state().pick).toEqual({ id: 'm2', label: 'Orizzonte' })
+  })
+
+  it('an answer keeps who wrote it, and why it did without the home', async () => {
+    offer()
+    say('ciao')
+    engine.finish('Ciao!', {
+      answeredBy: { id: 'm1', label: 'Quercia 30' },
+      homeLeftOut: 'declined',
+    })
+    await heard()
+    expect(session.state().exchanges[0]?.answer).toMatchObject({
+      end: { model: 'Quercia 30', homeLeftOut: 'declined' },
+    })
   })
 })

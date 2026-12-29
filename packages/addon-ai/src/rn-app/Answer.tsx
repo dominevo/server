@@ -19,7 +19,7 @@ import { Markup } from './markup/Markup.js'
 import { type SpokenActions, SpokenActionsContext } from './markup/markup-actions.js'
 import { NoteCard } from './NoteCard.js'
 import { MESSAGE_TEXT, SPACING, TYPOGRAPHY } from './tokens.js'
-import { sentence, useChatText } from './use-chat-text.js'
+import { type ChatText, sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
@@ -28,6 +28,9 @@ import { useStable } from './use-stable.js'
 const SLOW_MS = 3_000
 
 const takesNoAnswer = (): void => undefined
+
+/** What the note under an answer that did not come leads to, besides asking again. */
+export type AnswerStep = Exclude<NoteAction, 'retry'>
 
 export interface AnswerProps {
   readonly answer: ChatAnswer
@@ -38,7 +41,7 @@ export interface AnswerProps {
   readonly onCard: (token: string, confirm: boolean) => void
   /** Only on the last answer, and only while nothing is being written. */
   readonly onRedo?: () => void
-  readonly onSettings: () => void
+  readonly onStep: (step: AnswerStep) => void
   readonly onMenu: () => void
   readonly onCopy: () => void
   readonly onLooks: () => void
@@ -53,6 +56,21 @@ function useSlow(since: number | null): boolean {
     return () => clearTimeout(timer)
   }, [since])
   return since !== null && slowSince === since
+}
+
+/** Who wrote it: the model by its name where the hub gave one, and where it is. */
+function byLine(
+  text: ChatText,
+  { reach, model, service }: Extract<AnswerEnd, { kind: 'done' }>,
+  { device, seconds }: { readonly device: string; readonly seconds: string },
+): string {
+  const who = whoOf(reach)
+  if (who === 'device' || model === null)
+    return text(`chat.by.${who}`, { device, seconds, service: service ?? text('chat.home.online') })
+  if (who === 'hub') return text('chat.by.model.hub', { model, seconds })
+  return service === null
+    ? text('chat.by.model.online', { model, seconds })
+    : text('chat.by.model.service', { model, service, seconds })
 }
 
 interface EndLineProps {
@@ -104,21 +122,20 @@ function EndLine({ end, onRedo }: EndLineProps): React.JSX.Element | null {
           {text('chat.dropped', { count: end.droppedTurns })}
         </Text>
       ) : null}
+      {end.homeLeftOut === null ? null : (
+        <Text testID="chat-left-out" style={muted}>
+          {text(`chat.leftOut.${end.homeLeftOut}`)}
+        </Text>
+      )}
       <Text testID="chat-by" style={muted}>
-        {sentence(
-          text(`chat.by.${whoOf(end.reach)}`, {
-            device,
-            seconds,
-            service: end.service ?? text('chat.home.online'),
-          }),
-        )}
+        {sentence(byLine(text, end, { device, seconds }))}
       </Text>
     </>
   )
 }
 
 export function Answer(props: AnswerProps): React.JSX.Element {
-  const { answer, looks, cards, onCard, onRedo, onSettings, onMenu, onCopy, onLooks } = props
+  const { answer, looks, cards, onCard, onRedo, onStep, onMenu, onCopy, onLooks } = props
   const { colors } = useKitTheme()
   const text = useChatText()
   const locale = useDateLocale()
@@ -127,7 +144,7 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   const ended = answer.phase === 'ended'
   const failed = answer.phase === 'ended' && answer.end.kind === 'failed' ? answer.end : null
   usePassed(failed?.limit ?? null)
-  const act = (action: NoteAction): void => (action === 'retry' ? onRedo?.() : onSettings())
+  const act = (action: NoteAction): void => (action === 'retry' ? onRedo?.() : onStep(action))
   const parts = answer.phase === 'waiting' ? [] : answer.parts
   const redoable = onRedo !== undefined
   // Only under a finished answer: they would move at every word of a growing one.

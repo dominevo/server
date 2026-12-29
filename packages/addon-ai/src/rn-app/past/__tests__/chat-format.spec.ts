@@ -17,6 +17,7 @@ const chat = (exchanges: PastChat['exchanges']): PastChat => ({
   createdAt: T0,
   updatedAt: T0 + 5,
   model: null,
+  conversation: null,
   exchanges,
 })
 const again = (exchange: Exchange) => {

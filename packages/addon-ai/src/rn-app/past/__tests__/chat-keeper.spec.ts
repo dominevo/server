@@ -58,11 +58,14 @@ beforeEach(() => {
   files = new FakeFiles()
   store = storeOf(files)
   let ids = 0
+  let talks = 0
   session = createChatSession({
     ai: () => engine,
     languages: () => ['it'],
     now: () => T0,
     home: () => ({ looks: async () => null, answer: async () => false, change: async () => null }),
+    newId: () => `talk${(talks += 1)}`,
+    usual: () => 'auto',
     service: () => null,
     askHome: async () => false,
     wait: () => new Promise(() => undefined),
@@ -166,6 +169,21 @@ describe('the chat on the screen is saved', () => {
     expect(files.written).toHaveLength(written)
     await talk('E poi?', 'Cuoci.')
     expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
+  })
+
+  it('opened again it has its name and its model still, also one picked after the last answer', async () => {
+    const chosen = { id: 'm1', label: 'Quercia 30' }
+    engine.offer([engine.model('m1', 'Quercia 30')])
+    await talk('Pane?', 'Tre ore.')
+    const { conversation } = session.state()
+    session.pick(chosen)
+    await turn()
+    session.renew()
+    expect(session.state().pick).toBeNull()
+    const chat = await storeOf(files).read('n1')
+    if (chat === null) throw new Error('not kept')
+    keeper.open('n1', chat)
+    expect(session.state()).toMatchObject({ conversation, pick: chosen })
   })
 
   it('once there is a store, if there was none yet', async () => {

@@ -9,11 +9,15 @@
 import type {
   AiAvailability,
   AiChatInput,
+  AiChatRequirement,
   AiChatResult,
+  AiChatTurn,
   AiConsentAnswer,
   AiReach,
   AiRequirement,
   AiRun,
+  KitAi,
+  KitAiSchema,
 } from '@dominevo/viewer-kit'
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js'
 import {
@@ -22,10 +26,12 @@ import {
   canRedo,
   cardOf,
   EMPTY_CHAT,
-  type PastExchange,
+  type OpenedChat,
   reduceChat,
   turnsToAsk,
+  turnsToSend,
 } from './chat-model.js'
+import { type ChatPick, pickId } from './chat-pick.js'
 import type { HomeDestination, HomeLooks } from './home-looks.js'
 import type { HomeReader } from './use-home-reader.js'
 
@@ -34,6 +40,8 @@ export interface ChatAi {
   availability(requirement: AiRequirement): AiAvailability
   requestConsent(requirement: AiRequirement): Promise<AiConsentAnswer>
   chat(input: AiChatInput): AiRun<AiChatResult>
+  /** Absent on an older viewer: nobody can be picked there, and nothing of a pick is said to it. */
+  readonly chatChoices?: KitAi<KitAiSchema>['chatChoices']
 }
 
 export interface ChatSessionDeps {
@@ -44,8 +52,12 @@ export interface ChatSessionDeps {
   readonly now: () => number
   /** What the hub says it looked at in the home. */
   readonly home: () => Pick<HomeReader, 'looks' | 'answer' | 'change'>
-  /** The name of the service online that answers now; `null` = none, or none to show. */
-  readonly service: () => string | null
+  /** Another one each time, never used before: the name of a conversation. */
+  readonly newId: () => string
+  /** Who answers a new chat; `null` = nobody knows yet. */
+  readonly usual: () => ChatPick | null
+  /** The service online behind a model, or, without one, the one that answers now; `null` = none, or none to show. */
+  readonly service: (model: string | null) => string | null
   /** Asks the person whether what is read in the home may go to this service. */
   readonly askHome: (services: readonly HomeDestination[]) => Promise<boolean>
   readonly wait: (ms: number) => Promise<void>
@@ -65,7 +77,9 @@ export interface ChatSession {
   /** Another chat. An answer being written is stopped. */
   readonly renew: () => void
   /** One of the chats kept, to go on with. An answer being written is stopped. */
-  readonly open: (exchanges: readonly PastExchange[]) => void
+  readonly open: (chat: OpenedChat) => void
+  /** Only from a tap: it may open the shell's consent sheet, and after a no the pick stays as it was. */
+  readonly pick: (pick: ChatPick) => void
   /** The app goes: the run is stopped and nothing stays on the screen, the typed text included. */
   readonly leave: () => void
 }
@@ -76,12 +90,25 @@ type Ask = 'sent' | 'redone'
 const LOOKS_MS = 600
 const LOOKS_MOST_MS = 5_000
 
-export function chatRequirement(languages: readonly string[]): AiRequirement {
-  return { task: 'chat', languages }
+/** What is asked about, before and with a question. */
+export interface AskedChat {
+  readonly languages: readonly string[]
+  readonly conversation: string
+  readonly turns: readonly AiChatTurn[]
+  readonly pick: ChatPick
+}
+
+/** An older viewer knows no conversation and no pick, and gets none. */
+export function chatRequirement(
+  ai: Pick<ChatAi, 'chatChoices'>,
+  { languages, conversation, turns, pick }: AskedChat,
+): AiChatRequirement {
+  if (typeof ai.chatChoices !== 'function') return { task: 'chat', languages }
+  return { task: 'chat', languages, conversation, turns, choice: { chat: pickId(pick) } }
 }
 
 export function createChatSession(deps: ChatSessionDeps): ChatSession {
-  let state = EMPTY_CHAT
+  let state: ChatState = { ...EMPTY_CHAT, conversation: deps.newId() }
   let current: AiRun<AiChatResult> | null = null
   const listeners = new Set<() => void>()
 
@@ -143,7 +170,13 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       if (!isGoing(runId)) return
     }
     const lastLook = reach === 'device' ? null : watchHome(runId)
-    const started = deps.ai().chat({
+    const ai = deps.ai()
+    const { conversation } = state
+    const pick = state.run?.pick ?? 'auto'
+    const started = ai.chat({
+      ...(typeof ai.chatChoices === 'function'
+        ? { conversation, choice: { chat: pickId(pick) } }
+        : {}),
       instructions: CHAT_INSTRUCTIONS,
       turns: turnsToAsk(state),
       languages: deps.languages(),
@@ -152,7 +185,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     current = started
     const outcome = await started.result
     const now = deps.now()
-    const service = reach === 'hub-cloud' ? deps.service() : null
+    const picked = pick === 'auto' ? null : pick.id
+    const model = outcome.status === 'done' ? (outcome.answeredBy?.id ?? picked) : picked
+    const went = outcome.status === 'done' ? outcome.reach : reach
+    const service = went === 'hub-cloud' ? deps.service(model) : null
     // The kit has no word for "the hub needs a yes about the home": it says `error`, and the hub is asked why.
     if (outcome.status !== 'error' || lastLook === null) {
       apply({ type: 'settled', runId, outcome, now, service })
@@ -195,9 +231,27 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     start(ask, now.state === 'available' ? now.reach : reach)
   }
 
+  const requirementOf = (turns: readonly AiChatTurn[], pick: ChatPick): AiChatRequirement =>
+    chatRequirement(deps.ai(), {
+      languages: deps.languages(),
+      conversation: state.conversation,
+      turns,
+      pick,
+    })
+
   const ask = (what: Ask): void => {
     if (state.run !== null || state.asking) return
-    const requirement = chatRequirement(deps.languages())
+    const pick = state.pick ?? deps.usual()
+    if (pick === null) {
+      apply({ type: 'noticed', notice: { kind: 'nobody' } })
+      return
+    }
+    // From its first question on a chat keeps who it was given, whoever usually answers later.
+    if (state.pick === null) apply({ type: 'picked', pick })
+    const requirement = requirementOf(
+      what === 'sent' ? turnsToSend(state) : turnsToAsk(state),
+      pick,
+    )
     // Asked at the tap: the shell looks again at an answer that has grown old.
     const availability = deps.ai().availability(requirement)
     if (availability.state === 'consent-needed') {
@@ -215,6 +269,20 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       return
     }
     start(what, availability.reach)
+  }
+
+  const choose = async (pick: ChatPick): Promise<void> => {
+    if (state.asking) return
+    const requirement = requirementOf(turnsToSend(state), pick)
+    if (deps.ai().availability(requirement).state === 'consent-needed') {
+      const { chatId } = state
+      apply({ type: 'asking', asking: true })
+      const answer = await deps.ai().requestConsent(requirement)
+      if (state.chatId !== chatId) return
+      apply({ type: 'asking', asking: false })
+      if (answer !== 'granted') return
+    }
+    apply({ type: 'picked', pick })
   }
 
   const answerCard = async (token: string, confirm: boolean): Promise<void> => {
@@ -246,10 +314,11 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     },
     answerCard: (token, confirm) => void answerCard(token, confirm),
     stop: () => drop({ type: 'stopped' }),
-    renew: () => drop({ type: 'renewed' }),
-    open: (exchanges) => drop({ type: 'opened', exchanges }),
+    renew: () => drop({ type: 'renewed', conversation: deps.newId() }),
+    open: (chat) => drop({ type: 'opened', ...chat }),
+    pick: (pick) => void choose(pick),
     leave: () => {
-      drop({ type: 'renewed' })
+      drop({ type: 'renewed', conversation: deps.newId() })
       apply({ type: 'typed', text: '' })
     },
   }

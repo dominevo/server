@@ -7,7 +7,8 @@ import type { Answerer } from './chat-answerer.js'
 import type { ReachedLimit } from './chat-limit.js'
 import type { ChatNotice, KeptEnd } from './chat-model.js'
 
-export type NoteAction = 'retry' | 'settings'
+/** `who`: another model for this chat. */
+export type NoteAction = 'retry' | 'settings' | 'who'
 
 export interface Note {
   readonly key: string
@@ -36,7 +37,6 @@ const BY_SETTINGS: ReadonlySet<AiUnavailableReason> = new Set([
   'device-not-eligible',
   'language-not-supported',
   'excluded-by-choice',
-  'model-not-available',
   'switched-off',
   'not-supported',
 ])
@@ -52,6 +52,7 @@ const BY_RETRY: ReadonlySet<AiUnavailableReason> = new Set([
 ])
 
 function actionOn(reason: AiUnavailableReason, onWeb: boolean): NoteAction | null {
+  if (reason === 'model-not-available') return 'who'
   if (BY_SETTINGS.has(reason) || (!onWeb && BY_CHOICE.has(reason))) return 'settings'
   return BY_RETRY.has(reason) ? 'retry' : null
 }

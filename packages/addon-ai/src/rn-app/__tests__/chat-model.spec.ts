@@ -89,6 +89,8 @@ describe('the answer', () => {
         truncated: true,
         droppedTurns: 2,
         service: null,
+        model: null,
+        homeLeftOut: null,
       },
     })
   })
@@ -292,8 +294,15 @@ describe('what is sent again with the next message', () => {
 describe('a new chat', () => {
   it('forgets the conversation, keeps the text being typed, and hears nothing of the old run', () => {
     const writing = reduceChat(play(say('uno')), { type: 'typed', text: 'bozza' })
-    const fresh = reduceChat(writing, { type: 'renewed' })
-    expect(fresh).toMatchObject({ draft: 'bozza', exchanges: [], run: null, asking: false })
+    const fresh = reduceChat(writing, { type: 'renewed', conversation: 'two' })
+    expect(fresh).toMatchObject({
+      conversation: 'two',
+      pick: null,
+      draft: 'bozza',
+      exchanges: [],
+      run: null,
+      asking: false,
+    })
     expect(fresh.chatId).not.toBe(writing.chatId)
     const late: ChatEvent = {
       type: 'settled',

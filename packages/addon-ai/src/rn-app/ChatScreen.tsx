@@ -3,12 +3,15 @@
  * approved by the operator; the bar, the consent sheet and the settings are the shell's.
  */
 import { KitScreenScroll, ScreenToolbar, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { Platform, StyleSheet, View, type ViewHandle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import type { AnswerStep } from './Answer.js'
+import { ChatSettings } from './ChatSettings.js'
 import { Composer } from './Composer.js'
 import { canRedo } from './chat-model.js'
 import { noticeNote } from './chat-notes.js'
+import { namesOf } from './home-names.js'
 import { useDateLocale } from './kit-parts.js'
 import { MarkupActionsContext } from './markup/markup-actions.js'
 import { NewChat } from './NewChat.js'
@@ -29,8 +32,7 @@ import { useLooksSheet } from './use-looks-sheet.js'
 import { usePastPage } from './use-past-page.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
-import type { HomeDestination } from './home-looks.js'
-import { useWhoSheet } from './use-who-sheet.js'
+import { usePickSheet } from './use-pick-sheet.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
 /**
@@ -45,15 +47,15 @@ export function ChatScreen(): React.JSX.Element {
   const confirm = useConfirm()
   const insets = useSafeAreaInsets()
   const locale = useDateLocale()
-  const namesOf = (services: readonly HomeDestination[]): string =>
-    [...new Set(services.map(({ provider }) => provider ?? text('chat.home.online')))].join(', ')
   const view = useChatSession((services) => {
     const marked = services.filter(({ usesYourData }) => usesYourData)
     return confirm({
       title: text('chat.home.title'),
       message: [
-        text('chat.home.message', { service: namesOf(services) }),
-        ...(marked.length > 0 ? [text('chat.home.marked', { service: namesOf(marked) })] : []),
+        text('chat.home.message', { service: namesOf(text, services) }),
+        ...(marked.length > 0
+          ? [text('chat.home.marked', { service: namesOf(text, marked) })]
+          : []),
         text('chat.home.until'),
         text('chat.home.no'),
       ].join('\n\n'),
@@ -76,10 +78,17 @@ export function ChatScreen(): React.JSX.Element {
   const looked = useLooksSheet(state)
   const openMenu = useStable(menu.open)
   const copy = useStable(menu.copy)
-  const openSettings = useStable(view.openSettings)
-  const who = useWhoSheet(view.homeConsent, openSettings)
+  const picking = usePickSheet(view)
+  const step = useStable((to: AnswerStep) => {
+    if (to === 'who' && picking.open !== null) picking.open()
+    else view.openSettings()
+  })
+  // Of which chat: when it goes with its person, they go too.
+  const [settingsOf, setSettingsOf] = useState<number | null>(null)
+  const inSettings = settingsOf === state.chatId
   const past = usePastPage(session, view.past, follow.resume)
   const { show } = past
+  const covered = past.page !== null || inSettings
   const send = (): void => {
     follow.resume()
     session.send()
@@ -101,7 +110,7 @@ export function ChatScreen(): React.JSX.Element {
       testID="chat"
       style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
     >
-      {past.page !== null ? null : pages.table === null ? (
+      {covered ? null : pages.table === null ? (
         <ScreenToolbar
           title={text('chat.title')}
           actions={[
@@ -118,6 +127,12 @@ export function ChatScreen(): React.JSX.Element {
                     onPress: () => void past.renew(),
                   },
                 ]),
+            {
+              id: 'app-settings',
+              icon: 'settings',
+              label: text('chat.settings.title'),
+              onPress: () => setSettingsOf(state.chatId),
+            },
           ]}
         />
       ) : (
@@ -134,11 +149,11 @@ export function ChatScreen(): React.JSX.Element {
           ]}
         />
       )}
-      {/* Under the list of the chats this one keeps its place, and is not read. */}
-      <View aria-hidden={past.page !== null} style={styles.body}>
+      {/* Under the list of the chats, and the settings, this one keeps its place, and is not read. */}
+      <View aria-hidden={covered} style={styles.body}>
         {/* Under an opened table the chat keeps its place, and is not read. */}
         <View aria-hidden={pages.table !== null} style={styles.body}>
-          <WhoAnswers view={view} onHome={who.open} />
+          <WhoAnswers view={view} onPick={picking.open} />
           <KitScreenScroll
             ref={follow.ref}
             testID="chat-scroll"
@@ -160,7 +175,7 @@ export function ChatScreen(): React.JSX.Element {
                       redoable={canRedo(state)}
                       onEarlier={follow.shift}
                       onRedo={redo}
-                      onSettings={openSettings}
+                      onStep={step}
                       onMenu={openMenu}
                       onCopy={copy}
                       onLooks={looked.open}
@@ -195,7 +210,8 @@ export function ChatScreen(): React.JSX.Element {
       {menu.sheet}
       {pages.linkSheet}
       {looked.sheet}
-      {who.sheet}
+      {picking.sheet}
+      {inSettings ? <ChatSettings view={view} onClose={() => setSettingsOf(null)} /> : null}
     </View>
   )
 }

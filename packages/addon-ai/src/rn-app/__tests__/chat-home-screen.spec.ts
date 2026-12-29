@@ -238,7 +238,7 @@ describe('the data of the home and a service online', () => {
         title: 'Inviare dati di casa?',
         message:
           "Per rispondere, il tuo hub legge la casa e invia a OpenAI quello che serve: i dispositivi e il loro stato, gli eventi delle telecamere, l'ora dell'ultima immagine di una telecamera, i calendari della casa, i luoghi salvati per il meteo, l'energia. Anche le risposte precedenti di questa chat.\n\n" +
-          'Il sì vale per tutte le domande, finché l\'hub non si riavvia o passa a un altro servizio. Puoi toglierlo quando vuoi: tocca "Risponde…" in alto.\n\n' +
+          "Il sì vale per tutte le domande, finché l'hub non si riavvia o passa a un altro servizio. Puoi toglierlo quando vuoi dalle impostazioni della chat.\n\n" +
           'Se dici no, la risposta arriva senza i dati di casa.',
         confirmLabel: 'Invia',
         cancelLabel: 'Non inviare',
@@ -301,12 +301,14 @@ describe('the data of the home and a service online', () => {
     expect(host.hub).toEqual([])
   })
 
-  it('the yes is taken back behind that line, and is not in force after', async () => {
+  const openYes = async (): Promise<void> => settle(() => press('action-app-settings'))
+
+  it('the yes is seen and taken back in the settings, and is not in force after', async () => {
     await online(true)
-    expect(textOf('chat-who')).toBe('Risponde OpenAI, tramite il tuo hub ›')
-    press('chat-who')
-    expect(host.settingsOpened).toBe(0)
-    const sheet = textOf('chat-who-sheet') ?? ''
+    await openYes()
+    expect(textOf('chat-home-yes-row')).toBe('Dati di casa|Si possono inviare a OpenAI|')
+    press('chat-home-yes-row')
+    const sheet = textOf('chat-yes-sheet') ?? ''
     for (const word of [
       'OpenAI',
       'telecamere',
@@ -316,35 +318,50 @@ describe('the data of the home and a service online', () => {
       'riavvia',
     ])
       expect(sheet).toContain(word)
-    await settle(() => press('chat-who-take-back'))
+    expect(view.getByTestId('chat-yes-take-back').getAttribute('data-kind')).toBe('secondary')
+    await settle(() => press('chat-yes-take-back'))
     expect(consentAnswers()).toEqual([
       {
         call: 'aiAssist.answerHomeConsent',
         input: { destinations: [], answer: 'ask-again' },
       },
     ])
-    expect(view.queryByTestId('chat-who-sheet')).toBeNull()
-    expect(textOf('chat-who')).toBe('Risponde OpenAI, tramite il tuo hub')
+    expect(view.queryByTestId('chat-yes-sheet')).toBeNull()
+    expect(textOf('chat-home-yes-row')).toBe('Dati di casa|Non hai permesso di inviarli|')
+    expect(view.getByTestId('chat-home-yes-row').getAttribute('data-opens')).toBe('false')
   })
 
   it('a hub that does not hear it is said, and the yes is still shown as given', async () => {
     await online(true)
-    press('chat-who')
+    await openYes()
+    press('chat-home-yes-row')
     host.hubFails = true
-    await settle(() => press('chat-who-take-back'))
+    await settle(() => press('chat-yes-take-back'))
     expect(host.notices).toEqual(["L'hub non ha risposto: il permesso vale ancora. Riprova."])
+  })
+
+  it('a hub that does not answer is never "no yes was given", and is asked again on a tap', async () => {
+    await online(true)
+    host.hubFails = true
+    await openYes()
+    expect(textOf('chat-home-yes-row')).toBe("Dati di casa|L'hub non ha risposto.|Riprova")
+    host.hubFails = false
+    await settle(() => press('chat-home-yes-row'))
+    expect(textOf('chat-home-yes-row')).toContain('OpenAI')
   })
 
   it('a yes given in the chat can be taken back at once', async () => {
     await online(false)
-    expect(view.getByTestId('chat-who').getAttribute('data-role')).toBeNull()
     await settle(() => ask('Quanto abbiamo consumato?'))
     host.looks = said([], { homeConsent: [DESTINATION] })
     await settle(() => host.engine.fail({ status: 'error' }))
     host.looks = said([])
     await settle(() => host.engine.finish('Dieci.'))
-    press('chat-who')
-    expect(view.queryByTestId('chat-who-sheet')).not.toBeNull()
+    await openYes()
+    expect(textOf('chat-home-yes-row')).toContain('OpenAI')
+    await settle(() => press('action-back'))
+    expect(view.queryByTestId('chat-settings')).toBeNull()
+    expect(textOf('chat-answer-text')).toBe('Dieci.')
   })
 })
 

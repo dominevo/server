@@ -80,7 +80,7 @@ describe('a search', () => {
       asked.push(id)
       if (id === 'broken') return null
       const exchanges = [said('Ricetta', id === 'pane' ? 'Fai *lievitare*.' : 'Perché no.')]
-      return { title: id, createdAt: T0, updatedAt: T0, model: null, exchanges }
+      return { title: id, createdAt: T0, updatedAt: T0, model: null, conversation: null, exchanges }
     })
     const search = { chats, words, reader, wanted, onFound: (one: FoundChat) => found.push(one) }
     const whole = await searchTexts(search)

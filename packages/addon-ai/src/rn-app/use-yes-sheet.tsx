@@ -1,25 +1,22 @@
 /**
- * use-who-sheet — behind "who answers", while a yes stands to send the data of the home to a service online
- * (planning#1665): what is sent, how long the yes holds, and the way to take it back.
+ * use-yes-sheet — behind the row of the settings that says who gets the data of the home (planning#1665): what is
+ * sent, how long the yes holds, and the way to take it back.
  */
 import { SheetHeader, SheetModal, useKitTheme, useNotice } from '@dominevo/viewer-kit'
 import React, { useState } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from './kit-parts.js'
 import { MESSAGE_TEXT, RADIUS, SPACING } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
-import type { HomeConsentView } from './use-home-consent.js'
 
-export interface WhoSheet {
+export interface YesSheet {
   readonly open: () => void
   readonly sheet: React.JSX.Element
 }
 
-export function useWhoSheet(
-  { consent, takeBack }: HomeConsentView,
-  openSettings: () => void,
-): WhoSheet {
+/** `services`: their names, in words. `null`: no yes stands, and there is nothing to open. */
+export function useYesSheet(services: string | null, takeBack: () => Promise<boolean>): YesSheet {
   const { colors } = useKitTheme()
   const text = useChatText()
   const notice = useNotice()
@@ -27,7 +24,6 @@ export function useWhoSheet(
   const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
   const close = (): void => setShown(false)
-  const service = consent?.destination.provider ?? text('chat.home.online')
   const title = text('chat.home.given.title')
   const back = async (): Promise<void> => {
     setBusy(true)
@@ -41,8 +37,8 @@ export function useWhoSheet(
     open: () => setShown(true),
     sheet: (
       <SheetModal
-        testID="chat-who-sheet"
-        visible={shown && consent?.allowed === true}
+        testID="chat-yes-sheet"
+        visible={shown && services !== null}
         dialogLabel={title}
         onClose={close}
         sheetStyle={[
@@ -51,33 +47,18 @@ export function useWhoSheet(
         ]}
       >
         <SheetHeader title={title} onClose={close} />
-        <Text style={paragraph}>{text('chat.home.given.message', { service })}</Text>
+        <Text style={paragraph}>
+          {text('chat.home.given.message', { service: services ?? text('chat.home.online') })}
+        </Text>
         <Text style={paragraph}>{text('chat.home.given.until')}</Text>
-        <View style={styles.actions}>
-          {/* A browser has no model of its own: there is no choice to open. */}
-          {Platform.OS === 'web' ? null : (
-            <Button
-              testID="chat-who-settings"
-              kind="secondary"
-              size="lg"
-              grow
-              label={text('chat.settings')}
-              onPress={() => {
-                close()
-                openSettings()
-              }}
-            />
-          )}
-          <Button
-            testID="chat-who-take-back"
-            kind="secondary"
-            size="lg"
-            grow
-            busy={busy}
-            label={text('chat.home.given.takeBack')}
-            onPress={() => void back()}
-          />
-        </View>
+        <Button
+          testID="chat-yes-take-back"
+          kind="secondary"
+          size="lg"
+          busy={busy}
+          label={text('chat.home.given.takeBack')}
+          onPress={() => void back()}
+        />
       </SheetModal>
     ),
   }
@@ -90,5 +71,4 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: RADIUS.xl,
     borderTopRightRadius: RADIUS.xl,
   },
-  actions: { flexDirection: 'row', gap: SPACING.lg },
 })

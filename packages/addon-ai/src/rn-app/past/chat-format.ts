@@ -5,9 +5,10 @@
  * id and the time of its picture. A file of another version, or one that cannot be read, is refused whole and never
  * repaired: whoever reads it leaves it where it is.
  */
-import type { AiFailure, AiReach, AiUnavailableReason } from '@dominevo/viewer-kit'
+import type { AiFailure, AiHomeLeftOut, AiReach, AiUnavailableReason } from '@dominevo/viewer-kit'
 import { type Who, whoOf } from '../chat-answerer.js'
 import type { ReachedLimit } from '../chat-limit.js'
+import type { ChatModel } from '../chat-pick.js'
 import type {
   AnswerEnd,
   AnswerPart,
@@ -34,18 +35,15 @@ import {
 export const CHAT_VERSION = 1
 const TITLE_CHARS = 80
 
-/** The model a chat was given, by its opaque id. Nothing chooses one yet. */
-export interface ChatModel {
-  readonly id: string
-  readonly label: string
-}
-
 export interface PastChat {
   readonly title: string
   /** Epoch ms, as `updatedAt`: when it was last written to. */
   readonly createdAt: number
   readonly updatedAt: number
+  /** The model it was given; `null` = Automatic. */
   readonly model: ChatModel | null
+  /** What the kit and the hub know it by; `null` = it was never said to them. */
+  readonly conversation: string | null
   readonly exchanges: readonly PastExchange[]
 }
 
@@ -158,13 +156,15 @@ function lookToKeep({ proposal, ...look }: HomeLook): object {
   return { ...look, proposal: { status: 'not_proposed', reason, about } }
 }
 
-export function writeChat({ title, createdAt, updatedAt, model, exchanges }: PastChat): string {
+export function writeChat(chat: PastChat): string {
+  const { title, createdAt, updatedAt, model, conversation, exchanges } = chat
   return JSON.stringify({
     v: CHAT_VERSION,
     title,
     createdAt,
     updatedAt,
     model,
+    conversation,
     exchanges: exchanges.map(({ question, askedAt, answer, looks }) => ({
       question,
       askedAt,
@@ -190,6 +190,7 @@ const REASONS: ReadonlySet<unknown> = new Set<AiUnavailableReason>([
   'hub-unreachable',
   'hub-session-renewing',
   'excluded-by-choice',
+  'model-not-available',
   'switched-off',
 ])
 const isReason = (value: unknown): value is AiUnavailableReason => REASONS.has(value)
@@ -239,9 +240,13 @@ function readKeptEnd(value: unknown): KeptEnd | null {
   }
 }
 
+const LEFT_OUT: ReadonlySet<unknown> = new Set<AiHomeLeftOut>(['declined', 'nobody-asked', 'other'])
+const isLeftOut = (value: unknown): value is AiHomeLeftOut => LEFT_OUT.has(value)
+
 function readEnd(value: unknown): AnswerEnd | null {
   if (field(value, 'kind') !== 'done') return readKeptEnd(value)
   const reach = field(value, 'reach')
+  const homeLeftOut = field(value, 'homeLeftOut')
   if (!isReach(reach)) return null
   return {
     kind: 'done',
@@ -250,6 +255,8 @@ function readEnd(value: unknown): AnswerEnd | null {
     truncated: field(value, 'truncated') === true,
     droppedTurns: numberOf(field(value, 'droppedTurns')) ?? 0,
     service: textOf(field(value, 'service')),
+    model: textOf(field(value, 'model')),
+    homeLeftOut: isLeftOut(homeLeftOut) ? homeLeftOut : null,
   }
 }
 
@@ -318,5 +325,6 @@ export function readChat(text: string): ReadChat {
   if (updatedAt === null || exchanges === null || exchanges.length === 0)
     return { ok: false, why: 'damaged' }
   const model = readModel(field(value, 'model'))
-  return { ok: true, chat: { title, createdAt, updatedAt, model, exchanges } }
+  const conversation = textOf(field(value, 'conversation'))
+  return { ok: true, chat: { title, createdAt, updatedAt, model, conversation, exchanges } }
 }

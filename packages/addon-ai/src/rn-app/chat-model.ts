@@ -16,9 +16,11 @@ import type {
   AiChatTurn,
   AiDone,
   AiFailure,
+  AiHomeLeftOut,
   AiReach,
 } from '@dominevo/viewer-kit'
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
+import type { ChatPick } from './chat-pick.js'
 import type { ChangeEnding, ChangeResult, HomeLook } from './home-looks.js'
 
 /** An end that may come without a word. */
@@ -42,6 +44,10 @@ export type AnswerEnd =
       readonly droppedTurns: number
       /** The name of the service online that wrote it; `null` = none, or none to show. */
       readonly service: string | null
+      /** The name of the model of the hub that wrote it; `null` = none, or the hub did not say. */
+      readonly model: string | null
+      /** Why it was written without the data of the home; `null` = nothing was left out. */
+      readonly homeLeftOut: AiHomeLeftOut | null
     }
   | KeptEnd
 
@@ -97,6 +103,13 @@ export interface PastExchange extends Pick<Exchange, 'question' | 'askedAt' | 'l
   readonly answer: Extract<Answer, { phase: 'ended' }>
 }
 
+/** One of the chats kept. */
+export interface OpenedChat {
+  readonly conversation: string
+  readonly pick: ChatPick
+  readonly exchanges: readonly PastExchange[]
+}
+
 /** Why a message is back in the field, or was not sent. */
 export type ChatNotice =
   | {
@@ -118,11 +131,17 @@ export interface ChatRun {
   readonly replaced: Exchange | null
   /** Where the engine it was given is, whatever the choice becomes meanwhile. */
   readonly reach: AiReach
+  /** Whom it was given to; a pick changed meanwhile is for the next one. */
+  readonly pick: ChatPick | null
 }
 
 export interface ChatState {
   /** Another one for every new chat. */
   readonly chatId: number
+  /** The name of this conversation, for the kit and the hub: the same when it is opened again. */
+  readonly conversation: string
+  /** Who answers this chat; `null` = nothing was asked or picked yet, and it is whoever usually does. */
+  readonly pick: ChatPick | null
   /** The next id of a run or an exchange; never used twice, also across chats. */
   readonly nextId: number
   /** The text being typed. */
@@ -164,14 +183,18 @@ export type ChatEvent =
   /** The person answered about the data of the home, and the engine starts again: the same run, from its beginning. */
   | { readonly type: 'resumed'; readonly runId: number; readonly now: number }
   | { readonly type: 'stopped' }
-  | { readonly type: 'renewed' }
+  | { readonly type: 'renewed'; readonly conversation: string }
   /** Another chat, one of those kept. */
-  | { readonly type: 'opened'; readonly exchanges: readonly PastExchange[] }
+  | ({ readonly type: 'opened' } & OpenedChat)
+  /** Who answers from the next question on. */
+  | { readonly type: 'picked'; readonly pick: ChatPick }
   | { readonly type: 'asking'; readonly asking: boolean }
   | { readonly type: 'noticed'; readonly notice: ChatNotice }
 
 export const EMPTY_CHAT: ChatState = {
   chatId: 0,
+  conversation: '',
+  pick: null,
   nextId: 1,
   draft: '',
   exchanges: [],
@@ -246,17 +269,25 @@ function isLeftOut({ answer }: Exchange): boolean {
   return status === 'refused' || status === 'too-long'
 }
 
-/** The conversation as it is sent, the last message last. Meant for a state with a run. */
-export function turnsToAsk(state: ChatState): readonly AiChatTurn[] {
-  const last = state.exchanges.at(-1)
-  if (last === undefined) return []
-  const before = state.exchanges.slice(0, -1).filter((exchange) => !isLeftOut(exchange))
-  const turns = before.flatMap<AiChatTurn>(({ question, answer }) => {
+function turnsOf(exchanges: readonly Exchange[]): readonly AiChatTurn[] {
+  const kept = exchanges.filter((exchange) => !isLeftOut(exchange))
+  return kept.flatMap<AiChatTurn>(({ question, answer }) => {
     const text = answerText(answer)
     const asked: AiChatTurn = { role: 'person', text: question }
     return text === '' ? [asked] : [asked, { role: 'assistant', text }]
   })
-  return [...turns, { role: 'person', text: last.question }]
+}
+
+/** The conversation as it is sent, the last message last. Meant for a state with a run. */
+export function turnsToAsk(state: ChatState): readonly AiChatTurn[] {
+  const last = state.exchanges.at(-1)
+  if (last === undefined) return []
+  return [...turnsOf(state.exchanges.slice(0, -1)), { role: 'person', text: last.question }]
+}
+
+/** The conversation as it would be sent with the text being typed. */
+export function turnsToSend({ exchanges, draft }: ChatState): readonly AiChatTurn[] {
+  return [...turnsOf(exchanges), { role: 'person', text: draft }]
 }
 
 function withLastAnswer(state: ChatState, answer: Answer): ChatState {
@@ -326,6 +357,8 @@ function settled(
     truncated: outcome.truncated,
     droppedTurns: outcome.droppedTurns,
     service,
+    model: outcome.answeredBy?.label ?? null,
+    homeLeftOut: outcome.homeLeftOut ?? null,
   }
   return {
     ...withLastAnswer(state, { phase: 'ended', parts: partsOf(outcome.text), end }),
@@ -361,6 +394,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
           redo: false,
           replaced: null,
           reach: event.reach,
+          pick: state.pick,
         },
       }
     }
@@ -381,7 +415,14 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         exchanges: [...state.exchanges.slice(0, -1), asked],
         nextId: state.nextId + 1,
         notice: null,
-        run: { id: state.nextId, startedAt: event.now, redo: true, replaced, reach: event.reach },
+        run: {
+          id: state.nextId,
+          startedAt: event.now,
+          redo: true,
+          replaced,
+          reach: event.reach,
+          pick: state.pick,
+        },
       }
     }
     case 'progress':
@@ -427,6 +468,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
       return {
         ...EMPTY_CHAT,
         chatId: state.chatId + 1,
+        conversation: event.conversation,
         nextId: state.nextId,
         draft: state.draft,
       }
@@ -435,6 +477,8 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
       return {
         ...EMPTY_CHAT,
         chatId: state.chatId + 1,
+        conversation: event.conversation,
+        pick: event.pick,
         nextId: state.nextId + 2 * event.exchanges.length,
         draft: state.draft,
         exchanges: event.exchanges.map((exchange, index) => ({
@@ -444,6 +488,8 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
           cards: {},
         })),
       }
+    case 'picked':
+      return { ...state, pick: event.pick, notice: null }
     case 'asking':
       return state.asking === event.asking ? state : { ...state, asking: event.asking }
     case 'noticed':

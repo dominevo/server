@@ -398,6 +398,29 @@ export function readConsent(value: unknown): HomeConsent | null {
   return { destination, allowed: field(value, 'allowed') === true }
 }
 
+/** Every service online the hub offers for a chat, each once; `null` when it could not say. */
+export function readOffered(value: unknown): readonly HomeDestination[] | null {
+  const chat = field(value, 'chat')
+  if (field(value, 'state') === 'unknown' || typeof field(value, 'state') !== 'string') return null
+  const all = [field(chat, 'text'), field(chat, 'models')].flatMap(
+    (list) => readServices(list) ?? [],
+  )
+  return [...new Map(all.map((service) => [service.destinationId, service])).values()]
+}
+
+/** Who usually answers this person's chats: `auto`, or the id of a model. */
+export interface UsualChoice {
+  readonly chat: string
+  /** Models of their own accounts come before those of the house. */
+  readonly ownFirst: boolean
+}
+
+export function readChoices(value: unknown): UsualChoice | null {
+  const chat = textOf(field(value, 'chat'))
+  if (chat === null || chat === '') return null
+  return { chat, ownFirst: field(value, 'ownFirst') !== false }
+}
+
 /** `null`: the hub knows of no such answer, or does not say it in a way this build reads. */
 export function readLooks(value: unknown): HomeLooks | null {
   const runId = textOf(field(value, 'runId'))

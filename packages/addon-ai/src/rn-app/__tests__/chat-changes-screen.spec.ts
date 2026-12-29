@@ -333,12 +333,4 @@ describe('while the person is asked about the data of the home', () => {
     await settle(() => host.decide(true))
     expect(view.queryByTestId('chat-cursor')).not.toBeNull()
   })
-
-  it('both answers of the sheet that takes the yes back are quiet ones', async () => {
-    host.engine.answer = host.engine.ready({}, 'hub-cloud')
-    host.consent = { destination: DESTINATION, allowed: true }
-    await settle(() => void (view = render(createElement(ChatApp))))
-    press('chat-who')
-    expect(view.getByTestId('chat-who-take-back').getAttribute('data-kind')).toBe('secondary')
-  })
 })

@@ -27,6 +27,10 @@ export interface FakeHost {
   looks: object | null
   /** What the hub says of the service online that answers for it; `null` = none does. */
   consent: { readonly destination: object; readonly allowed: boolean } | null
+  /** Who usually answers, as the hub keeps it. */
+  usual: { readonly chat: string; readonly ownFirst: boolean }
+  /** What the hub answers to another one; `null`: it keeps it. */
+  usualSays: object | null
   /** The hub hears nothing. */
   hubFails: boolean
   /** What the hub answers to the yes or no of a card. */
@@ -107,6 +111,8 @@ const blank = (): FakeHost => ({
   engine: new FakeEngine(),
   looks: null,
   consent: null,
+  usual: { chat: 'auto', ownFirst: true },
+  usualSays: null,
   hubFails: false,
   changeSays: null,
   switches: {},
@@ -170,6 +176,7 @@ interface BoxProps extends Common {
   readonly 'aria-live'?: 'polite' | 'assertive' | 'off'
   readonly 'aria-busy'?: boolean
   readonly 'aria-hidden'?: boolean
+  readonly 'aria-checked'?: boolean
   readonly style?: unknown
   readonly ref?: Ref<{
     measureInWindow: (tell: Measured) => void
@@ -232,6 +239,7 @@ const box =
         'aria-live': props['aria-live'],
         'aria-busy': props['aria-busy'],
         'aria-hidden': props['aria-hidden'],
+        'aria-checked': props['aria-checked'],
         'aria-disabled': live ? undefined : true,
         onClick: live ? props.onPress : undefined,
         // The long press of a finger, as the browser's own.
@@ -325,6 +333,7 @@ function lookUp(catalog: Catalog, key: string, vars: KitTextVars = {}): string {
 const colors: Readonly<Record<string, string>> = new Proxy({}, { get: () => 'gray' })
 
 interface Mutated {
+  readonly choice?: string
   readonly answer?: string
   readonly deviceId?: number
   readonly on?: boolean
@@ -334,8 +343,12 @@ interface Asked {
 }
 function readOf(method: string): object | null {
   if (method === 'getHomeConsent') return host.consent
+  if (method === 'getChoices') return host.usual
   if (method === 'getAvailability') {
-    return { chat: { text: host.consent === null ? [] : [host.consent.destination] } }
+    return {
+      state: 'ready',
+      chat: { text: host.consent === null ? [] : [host.consent.destination] },
+    }
   }
   if (method !== 'getDeviceStatusAggregateBatch') return host.looks
   return Object.fromEntries(
@@ -358,6 +371,12 @@ const client = {
     if (cap === 'switch') {
       if (!host.hubFails) host.switches[String(input?.deviceId)] = input?.on === true
       return hear(`${cap}.${method}`, input, null)
+    }
+    if (method === 'setChoice') {
+      const said = host.usualSays ?? { status: 'saved' }
+      if (host.usualSays === null && !host.hubFails)
+        host.usual = { ...host.usual, chat: input?.choice ?? 'auto' }
+      return hear(`${cap}.${method}`, input, said)
     }
     if (host.consent !== null && !host.hubFails) {
       host.consent = { ...host.consent, allowed: input?.answer === 'allow' }
@@ -396,6 +415,15 @@ interface FormProps {
 interface BarProps extends Common {
   readonly visible?: boolean
   readonly actions: readonly (Action & { readonly disabled?: boolean })[]
+}
+
+interface RowProps {
+  readonly label: string
+  readonly description?: string
+  readonly value?: string
+  readonly testID?: string
+  readonly disabled?: boolean
+  readonly onPress?: () => void
 }
 
 interface TileProps {
@@ -504,6 +532,7 @@ export const kit = {
       availability: engine.availability,
       requestConsent: engine.requestConsent,
       chat: engine.chat,
+      chatChoices: engine.chatChoices,
       openSettings: () => void (host.settingsOpened += 1),
     }
   },
@@ -573,6 +602,17 @@ export const kit = {
               onPress: action.disabled === true ? () => undefined : action.onPress,
             }),
           ),
+    ),
+  Row: (props: RowProps): ReactNode =>
+    createElement(
+      'button',
+      {
+        type: 'button',
+        'data-testid': props.testID,
+        'data-opens': props.onPress !== undefined && props.disabled !== true,
+        onClick: props.disabled === true ? undefined : props.onPress,
+      },
+      [props.label, props.description ?? '', props.value ?? ''].join('|'),
     ),
   waitMs: () => host.settled,
   MODAL_DISMISS_SETTLE_MS: 450,

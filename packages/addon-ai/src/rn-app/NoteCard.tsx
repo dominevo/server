@@ -7,6 +7,12 @@ import { RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 
+const LABELS: Readonly<Record<NoteAction, string>> = {
+  retry: 'chat.retry',
+  settings: 'chat.settings',
+  who: 'chat.pick.change',
+}
+
 export interface NoteCardProps {
   readonly note: Note
   /** Absent: the note is only read (an older answer, whose question is no longer the last). */
@@ -37,7 +43,7 @@ export function NoteCard({ note, onAction, testID }: NoteCardProps): React.JSX.E
           onPress={() => onAction(action)}
         >
           <Text style={[styles.text, styles.actionText, { color: colors.primary }]}>
-            {text(action === 'retry' ? 'chat.retry' : 'chat.settings')}
+            {text(LABELS[action])}
           </Text>
         </Pressable>
       )}

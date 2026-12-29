@@ -11,6 +11,8 @@ export const done = (reach: 'device' | 'hub-local' | 'hub-cloud' = 'hub-local'):
   truncated: false,
   droppedTurns: 0,
   service: null,
+  model: null,
+  homeLeftOut: null,
 })
 
 export const said = (question: string, text = 'Certo.', end = done()): PastExchange => ({

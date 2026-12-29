@@ -39,6 +39,8 @@ beforeEach(() => {
       },
       change: () => Promise.resolve(null),
     }),
+    newId: () => 'talk',
+    usual: () => 'auto',
     service: () => 'OpenAI',
     askHome: (services) => {
       questions.push(...services.map(({ provider }) => String(provider)))

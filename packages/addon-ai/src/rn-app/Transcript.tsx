@@ -2,7 +2,7 @@
 import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { memo, type Ref, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View, type ViewHandle } from 'react-native'
-import { Answer } from './Answer.js'
+import { Answer, type AnswerStep } from './Answer.js'
 import type { Exchange } from './chat-model.js'
 import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
@@ -31,7 +31,7 @@ function Question({ question, ref }: QuestionProps): React.JSX.Element {
 
 interface Actions {
   readonly onRedo: () => void
-  readonly onSettings: () => void
+  readonly onStep: (step: AnswerStep) => void
   readonly onMenu: (exchangeId: number) => void
   readonly onCopy: (exchangeId: number) => void
   readonly onLooks: (exchangeId: number) => void
@@ -54,7 +54,7 @@ const ExchangeRow = memo(function ExchangeRow({
   redoable,
   places,
   onRedo,
-  onSettings,
+  onStep,
   onMenu,
   onCopy,
   onLooks,
@@ -74,7 +74,7 @@ const ExchangeRow = memo(function ExchangeRow({
         cards={exchange.cards}
         onCard={onCard}
         onRedo={redoable ? onRedo : undefined}
-        onSettings={onSettings}
+        onStep={onStep}
         onMenu={() => onMenu(exchange.id)}
         onCopy={() => onCopy(exchange.id)}
         onLooks={() => onLooks(exchange.id)}

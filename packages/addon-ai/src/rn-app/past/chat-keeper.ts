@@ -49,6 +49,8 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
   let id: string | null = null
   /** As they were given to the store, or came from it. */
   let given: readonly Exchange[] = last.exchanges
+  /** Who answered it then. */
+  let givenTo = last.pick
   /** The run whose question was given to it. */
   let begun: number | null = null
   let problem: SaveProblem | null = null
@@ -67,15 +69,21 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     pending = Promise.allSettled([pending, task])
   }
 
-  const put = (to: ChatStore, exchanges: readonly Exchange[]): void => {
+  const put = (to: ChatStore, { exchanges, pick, conversation }: ChatState): void => {
     used = to
     const chat = id ?? newId()
     id = chat
     wait(
-      to.save(chat, { exchanges: exchanges.map(pastExchange) }).then((result) => {
-        // Of a chat left or deleted meanwhile there is nothing to say here.
-        if (id === chat && result !== 'closed') setProblem(result === 'saved' ? null : result)
-      }),
+      to
+        .save(chat, {
+          exchanges: exchanges.map(pastExchange),
+          model: pick === 'auto' ? null : pick,
+          conversation,
+        })
+        .then((result) => {
+          // Of a chat left or deleted meanwhile there is nothing to say here.
+          if (id === chat && result !== 'closed') setProblem(result === 'saved' ? null : result)
+        }),
     )
   }
   /** Its only question is back in the field: there is no chat any more. */
@@ -102,11 +110,13 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     if (run !== null && run.id === begun && !force) return
     begun = run?.id ?? null
     // As it is if the app is closed now: an answer asked again has not lost the one before.
-    const { exchanges } = reduceChat(state, { type: 'stopped' })
-    if (!force && same(exchanges, given)) return
+    const now = reduceChat(state, { type: 'stopped' })
+    const { exchanges, pick } = now
+    if (!force && same(exchanges, given) && pick === givenTo) return
     given = exchanges
+    givenTo = pick
     if (exchanges.length === 0) discard(to)
-    else put(to, exchanges)
+    else put(to, now)
   }
   /** Every run has a higher id than those before it. */
   const lastAsked = (): number => last.exchanges.at(-1)?.runId ?? 0
@@ -124,6 +134,7 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     if (before.run !== null && !muted) keep(reduceChat(before, { type: 'stopped' }), false)
     id = null
     given = last.exchanges
+    givenTo = last.pick
     begun = null
     deleted = false
     setProblem(null)
@@ -144,8 +155,9 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     },
     current: () => (last.exchanges.length === 0 ? null : id),
     deleted: () => deleted,
-    open: (chat, { exchanges }) => {
-      session.open(exchanges)
+    open: (chat, { exchanges, model, conversation }) => {
+      // One kept before conversations had a name is known by its file from now on.
+      session.open({ exchanges, pick: model ?? 'auto', conversation: conversation ?? chat })
       used = store()
       id = chat
     },

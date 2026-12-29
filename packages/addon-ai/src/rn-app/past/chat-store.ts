@@ -13,7 +13,6 @@
 import type { KitFiles, KitFileWriteResult } from '@dominevo/viewer-kit'
 import { field, listOf, numberOf, textOf } from '../home-looks.js'
 import {
-  type ChatModel,
   type ChatWho,
   parseJson,
   type PastChat,
@@ -24,6 +23,7 @@ import {
   whoAnswered,
   writeChat,
 } from './chat-format.js'
+import type { ChatModel } from '../chat-pick.js'
 
 const INDEX = 'index.json'
 const INDEX_VERSION = 1
@@ -77,7 +77,7 @@ export interface Removal {
   readonly all: boolean
 }
 
-export type ChatToSave = Pick<PastChat, 'exchanges'>
+export type ChatToSave = Pick<PastChat, 'exchanges' | 'model' | 'conversation'>
 
 export interface ChatStore {
   readonly list: () => ChatList
@@ -360,7 +360,7 @@ export function createChatStore({ files, now, trouble }: ChatStoreDeps): ChatSto
       return () => void listeners.delete(listener)
     },
     load: () => serial(() => (phase === 'ready' ? readUnread() : readList())),
-    save: (id, { exchanges }) =>
+    save: (id, { exchanges, model, conversation }) =>
       serial(async () => {
         await readList()
         if (closed || deleted.has(id)) return 'closed'
@@ -372,7 +372,8 @@ export function createChatStore({ files, now, trouble }: ChatStoreDeps): ChatSto
           title: before?.title ?? titleOf(exchanges[0]?.question ?? ''),
           createdAt: before?.createdAt ?? at,
           updatedAt: at,
-          model: before?.model ?? null,
+          model,
+          conversation,
           exchanges,
         })
       }),

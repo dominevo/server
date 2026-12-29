@@ -26,7 +26,11 @@ const ready = async (store: ChatStore) => {
 }
 const titles = async (store: ChatStore): Promise<string[]> =>
   (await ready(store)).chats.map(({ title }) => title)
-const chat = (...questions: string[]) => ({ exchanges: questions.map((words) => said(words)) })
+const chat = (...questions: string[]) => ({
+  exchanges: questions.map((words) => said(words)),
+  model: null,
+  conversation: 'c',
+})
 
 describe('saving', () => {
   it('one file per chat; the newest first; there again after the app was closed', async () => {
