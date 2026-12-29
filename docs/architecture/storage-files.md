@@ -140,6 +140,17 @@ secret fields and the guards: [records.md](records.md).
   recreated the shells ON THE HUB. A legacy table is dropped by hand, offline, on the operator's hubs
   (`DROP TABLE` plus its `_collection_declarations` row in the same file).
 
+## The models folder: one location per node (D1322)
+
+`models` is a storage type like the others on the Storage page, with two flags in its declaration.
+`perNode`: one row per node, kept by the orchestrator (`per-node-locations.ts`), whose path and node
+cannot be changed. `whenFull: 'refuse-writes'`: its `minFreeGb` refuses a download and deletes
+nothing, so the row never reaches the eviction, retention or drain passes.
+
+What a row says about its disk comes from the node itself (`filesystem-browse.getModelsFolder`):
+total, free, the volume, and the bytes the folder holds once they are counted. An offline node has
+`capacity: null`. How a download uses the limit: [detection execution](detection-execution.md).
+
 ## What is not here
 
 - **P5 (2026-10):** `vector-store` and sqlite-vec tables (`vec_indexes`, …) are

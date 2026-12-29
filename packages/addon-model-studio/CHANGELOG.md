@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Imports, uploads and conversions are refused when they do not fit above the free space limit of the models folder.
+
 ## [0.1.7] - 2026-12-15
 
 ### Changed

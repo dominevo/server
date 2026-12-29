@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chat says when the model is still being prepared
 - Each node downloads its own engine and models and needs internet access for it: the hub no longer passes model files on, and a download that cannot reach the address says why
 - The Chat says the name of the model that looks at your photos when the one answering cannot
+- A home model is downloaded only when it fits above the free space limit of the models folder of its node, instead of a fixed share of the disk.
 
 ### Fixed
 

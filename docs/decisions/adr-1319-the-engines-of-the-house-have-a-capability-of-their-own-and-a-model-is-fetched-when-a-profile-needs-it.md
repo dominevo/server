@@ -55,7 +55,7 @@ a sentence that asks an administrator for something the hub can do itself.
    checked. After a failure a use waits, from one minute doubling to one hour, before
    it tries again; a save or an explicit install tries at once. After a file that was
    not the pinned one no use tries again, because the same address serves the same file.
-   A download leaves 5 GiB or 5 % of the volume free, whichever is more.
+   A download leaves the free space limit of the node's models folder (amended by D1322).
    The node downloads the files itself; the hub never sends them.
 8. **Removing a model in use needs a confirmation.** The first answer names the enabled
    profiles that run on it and removes nothing. Once removed it is fetched again only

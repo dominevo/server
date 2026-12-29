@@ -669,6 +669,18 @@ or the detail plane jumping it): no pool loads a model for an unanswered step. S
 boot window made it the pool's active variant for the process's life — ArcFace
 for faces, until D651.
 
+### A model is fetched only when its disk has room (D1322)
+
+Every download into the models folder asks one rule (`packages/types/src/util/model-room.ts`) before
+the first byte and as the file grows. A model detection, audio or text search needs now may go below
+the limit of the folder, down to 1 GiB free, with a warning. A model a person asked for (the download
+button, Model Studio, the home AI) keeps the limit in full.
+
+A refused model fails like any failed download: its step and the steps under it are dropped, the
+others go on, and the per-model back-off asks again, so freeing space heals it without a restart. It
+is not retried three times at once. When only the newer revision does not fit, the complete copy on
+the disk stays in use.
+
 ### A model an operator can SELECT must be loadable end-to-end
 
 [D208](../decisions/adr-0208-every-model-resolution-surface-consults-the-custom-registry.md):

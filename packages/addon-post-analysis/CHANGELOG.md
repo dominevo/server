@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification about a device linked to several cameras, and the alarm's own notification, now send one picture per camera to phones and notifiers with room for all of them. The others get one combined picture. A new setting brings the combined picture back for every rule that does not choose.
+### Changed
+
+- The text search model is downloaded only when the disk of its node has room for it.
 
 ## [0.1.122] - 2026-12-29
 

@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that predates a method is recognised as lacking it, not as a failed call; the own AI accounts say whether the person may use the assistant and when a typed key has no credit left
 
 ## [0.1.181] - 2026-12-29
+### Added
+
+- One rule for the room a model download needs (modelRoomsFor), and storage types with one location per node that refuse writes when they are full.
 
 ### Changed
 

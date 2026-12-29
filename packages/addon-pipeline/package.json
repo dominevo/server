@@ -303,7 +303,7 @@
       "werift"
     ],
     "requires": {
-      "server": ">=0.1.250"
+      "server": ">=0.1.252"
     }
   },
   "scripts": {

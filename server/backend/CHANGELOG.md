@@ -20,10 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting a person goes on by itself also after a start in which it could not be read what was left; the settings-store methods of the API do not serve the tables of the keychain, and a refused reveal is in the audit
 
 ## [0.1.251] - 2026-12-29
+### Added
+
+- The models folder of every node is a storage location: its size, the free space of its disk and a limit on the space to keep free, which stops downloads and never deletes a model.
 
 ### Changed
 
 - The API serves ai-engines and ai-engine-runtime in place of the engine methods of llm
+- A model sent to a node is refused before anything is written when it does not fit above the free space limit of that node.
 
 ### Fixed
 
