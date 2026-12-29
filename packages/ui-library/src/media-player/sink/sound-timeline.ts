@@ -1,12 +1,14 @@
 /**
  * Where the frames of one source of sound go in its media, which starts at 0 with the first of them.
  * Frames that follow each other are placed by counting samples: their times are whole milliseconds,
- * and a hole of a rounded one would stop the playhead. What was lost leaves a hole.
+ * or worse, and a hole of a rounded one would stop the playhead. What was lost leaves a hole.
  */
 import type { AacFraming } from '../fmp4'
 
 /** Frames that were left out or repeated are far behind the playhead by then. */
 const REMEMBERED = 100
+/** Up to here a frame is only badly timed. The hub corrects its own times from there on. */
+const BADLY_TIMED_MS = 100
 
 /** The time of the stream and that of the media run together within one. */
 interface Piece {
@@ -35,9 +37,11 @@ export class SoundTimeline {
   /** @returns where the frame starts, in samples. */
   place(timeMs: number): number {
     const { sampleRate, samplesPerFrame } = this.framing
+    // The media only goes on: what follows is measured from here.
+    if (this.endMs - timeMs > BADLY_TIMED_MS) this.join(timeMs, 0)
     const { last } = this
     const passed = ((timeMs - last.startMs) * sampleRate) / 1000
-    const isNext = passed - last.length < samplesPerFrame / 2
+    const isNext = timeMs - this.endMs <= BADLY_TIMED_MS
     const from = isNext ? last.length : Math.round(passed)
     this.pieces = [...this.pieces.slice(0, -1), { ...last, length: from + samplesPerFrame }]
     return last.start + from
@@ -45,12 +49,12 @@ export class SoundTimeline {
 
   /** The next frame is not played: what follows it comes that much earlier. */
   leaveOut(): void {
-    this.join(this.frameMs, 0)
+    this.join(this.endMs + this.frameMs, 0)
   }
 
   /** The last frame is played once more: what follows comes that much later. @returns as `place`. */
   again(): number {
-    return this.join(-this.frameMs, this.framing.samplesPerFrame)
+    return this.join(this.endMs - this.frameMs, this.framing.samplesPerFrame)
   }
 
   /** Where that moment of the stream is, in media seconds. */
@@ -70,6 +74,11 @@ export class SoundTimeline {
     return this.pieces.at(-1) ?? { startMs: 0, start: 0, length: 0 }
   }
 
+  /** Of the stream, after the last frame. */
+  private get endMs(): number {
+    return this.last.startMs + this.msOf(this.last.length)
+  }
+
   private msOf(samples: number): number {
     return (samples * 1000) / this.framing.sampleRate
   }
@@ -79,10 +88,8 @@ export class SoundTimeline {
     return (this.msOf(start) + timeMs - startMs) / 1000
   }
 
-  private join(laterMs: number, length: number): number {
-    const { last } = this
-    const start = last.start + last.length
-    const startMs = last.startMs + this.msOf(last.length) + laterMs
+  private join(startMs: number, length: number): number {
+    const start = this.last.start + this.last.length
     this.pieces = [...this.pieces.slice(1 - REMEMBERED), { startMs, start, length }]
     return start
   }

@@ -1,7 +1,7 @@
 /** "Automatic" on a hub that decides the quality itself (D1316). */
 import type { HubMessage, MediaFeature, MediaViewSize } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { VIEW_STEADY_MS } from '../live-session'
+import { VIEW_STEADY_MS } from '../quality-choice'
 import { accepts, delivers, flush, type Rig, rig, type RigOptions } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())

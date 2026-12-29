@@ -7,14 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The live player lets the hub decide the "Automatic" quality where the hub can: it says how large the view is, answers questions about codecs, and tells when the link is too slow for more.
+- The live player of the hub's own protocol plays the camera's sound, kept at the picture; it starts muted (planning#1368)
+- The live player gives a data channel its own, longer time to connect (planning#1368)
+- The live player's sound starts with a touch where the browser asks for one, says why when it cannot be played, and stays with the picture also when the hub has to convert it (planning#1368)
+
 ## [0.1.137] - 2026-12-29
 
 ### Changed
 
 - The own live connection shows its picture in the iPhone app, and a player that fails waits before it tries again
-- The live player lets the hub decide the "Automatic" quality where the hub can: it says how large the view is, answers questions about codecs, and tells when the link is too slow for more.
-- The live player of the hub's own protocol plays the camera's sound, kept at the picture; it starts muted (planning#1368)
-- The live player gives a data channel its own, longer time to connect (planning#1368)
 
 ## [0.1.136] - 2026-12-29
 

@@ -1,6 +1,6 @@
 /** The sound of a whole view: what the hub is asked for, and what the owner hears of it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FakeSocket } from '../../connection/__tests__/fake-hub'
+import { AAC_16K, type FakeSocket } from '../../connection/__tests__/fake-hub'
 import { fakeSpeaker, type FakeSpeaker } from '../../sink/__tests__/fake-speaker'
 import type { SoundNews } from '../sound-news'
 import { accepts, delivers, flush, type Rig, rig, type RigOptions } from './view-rig'
@@ -23,8 +23,16 @@ interface Listening {
   readonly said: () => readonly boolean[]
 }
 
+interface ListeningOptions extends RigOptions {
+  /** Whether the hub says how a stream sounds: each time it is asked, `once` for a stream, or not. */
+  readonly configs?: 'once' | boolean
+  /** So long after its picture the sound arrives. */
+  readonly lateMs?: number
+}
+
 /** A camera with sound; the hub sends it only while it was asked for. */
-function listening(options: RigOptions = {}): Listening {
+function listening(given: ListeningOptions = {}): Listening {
+  const { configs = true, lateMs = 0, ...options } = given
   const speaker = fakeSpeaker()
   const isSent = new Map<FakeSocket, Map<number, boolean>>()
   const sent = (socket: FakeSocket): Map<number, boolean> => {
@@ -34,9 +42,10 @@ function listening(options: RigOptions = {}): Listening {
   }
   const starts = (socket: FakeSocket, stream: number, on: boolean): void => {
     if ((sent(socket).get(stream) ?? false) === on) return
+    const isFirst = !sent(socket).has(stream)
     sent(socket).set(stream, on)
     socket.say({ t: 'audio', stream, on, reason: on ? null : 'not-asked' })
-    if (on) socket.soundConfig(stream)
+    if (on && (configs === true || (configs === 'once' && isFirst))) socket.soundConfig(stream)
   }
   const view = rig({
     speaker,
@@ -48,23 +57,28 @@ function listening(options: RigOptions = {}): Listening {
     ...options,
   })
   let at = 80
+  let isBurst = lateMs > 0
   const pictures = 40
   const goesOn = async (ms: number): Promise<void> => {
     for (let passed = 0; passed < ms; passed += pictures) {
       const socket = view.hub.last()
       const asked = socket.said('setAudio')
+      // As much as a hub sends at once.
+      for (; isBurst && at < 200; at += pictures) socket.picture(1, at + pictures)
+      isBurst = false
       at += pictures
       for (const stream of view.openStreams()) {
         const on = asked.findLast((one) => one.stream === stream)?.on
         if (on !== undefined) starts(socket, stream, on)
         socket.picture(stream, at)
-        const isDue = Math.floor(at / FRAME_MS) !== Math.floor((at - pictures) / FRAME_MS)
-        const frame = Math.floor(at / FRAME_MS) * FRAME_MS
-        if (isDue && sent(socket).get(stream) === true) socket.sound(stream, frame)
+        const soundAt = at - lateMs
+        const isDue = Math.floor(soundAt / FRAME_MS) !== Math.floor((soundAt - pictures) / FRAME_MS)
+        const frame = Math.floor(soundAt / FRAME_MS) * FRAME_MS
+        if (isDue && frame >= 0 && sent(socket).get(stream) === true) socket.sound(stream, frame)
       }
       await flush(pictures)
       const { video } = view.screen
-      view.screen.draw(video.currentTime + pictures / 1000)
+      view.screen.draw(video.currentTime + (pictures * video.playbackRate) / 1000)
       speaker.passes(pictures)
     }
   }
@@ -83,7 +97,7 @@ function listening(options: RigOptions = {}): Listening {
   }
 }
 
-const begun = async (options: RigOptions = {}): Promise<Listening> => {
+const begun = async (options: ListeningOptions = {}): Promise<Listening> => {
   const made = listening(options)
   made.view.session.start()
   await made.view.drawn()
@@ -269,13 +283,168 @@ describe('sound that is not heard', () => {
     expect(view.opens()).toHaveLength(1)
   })
 
-  it('because the device cannot decode it: that is not tried again', async () => {
+  it('because the device cannot decode it: said once, and the picture goes on', async () => {
     const made = await begun({ isMuted: false, canPlay: (mime) => !mime.startsWith('audio') })
-    expect(made.last()).toMatchObject({ state: 'failed', reason: 'codec' })
-    await made.goesOn(40_000)
-    expect(made.states().filter((state) => state === 'failed')).toHaveLength(1)
-    expect(made.said()).toEqual([false])
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'codec' })
+    await made.goesOn(20_000)
+    expect(made.states().filter((state) => state === 'silent')).toHaveLength(1)
+    expect(made.states()).not.toContain('failed')
     expect(made.view.events.trouble).not.toHaveBeenCalled()
+  })
+
+  it('because its config cannot be read: said once, until a good one comes', async () => {
+    const made = await begun({ isMuted: false })
+    made.view.hub.last().soundConfig(1, { ...AAC_16K, specificConfig: Uint8Array.of(0) })
+    await made.goesOn(1_000)
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'no usable config' })
+    expect(made.states().filter((state) => state === 'silent')).toHaveLength(1)
+    made.view.hub.last().soundConfig(1)
+    await made.goesOn(1_000)
+    expect(made.last()).toMatchObject({ state: 'heard', reason: null })
+  })
+
+  it('because its config is no config at all', async () => {
+    const made = await begun({ isMuted: false })
+    made.view.hub.last().brokenSoundConfig(1)
+    await made.goesOn(1_000)
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'no usable config' })
+  })
+
+  it('because no config came before it: said once, until there is one', async () => {
+    const made = await begun({ isMuted: false, configs: false })
+    await made.goesOn(1_000)
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'no config' })
+    expect(made.states().filter((state) => state === 'silent')).toHaveLength(1)
+    made.view.hub.last().soundConfig(1)
+    await made.goesOn(1_000)
+    expect(made.last()?.state).toBe('heard')
+  })
+
+  it('because the device is too slow: said, and tried again after longer and longer pauses', async () => {
+    const made = await begun()
+    made.speaker.startsAfterMs = Number.POSITIVE_INFINITY
+    made.view.session.setMuted(false)
+    await made.goesOn(60_000)
+    const failures = made.view.events.sound.mock.calls.filter(([{ state }]) => state === 'failed')
+    expect(failures[0]?.[0].reason).toBe('cannot keep up')
+    expect(failures.length).toBeGreaterThan(1)
+    expect(failures.length).toBeLessThan(12)
+    expect(made.view.events.trouble).not.toHaveBeenCalled()
+    made.speaker.startsAfterMs = 0
+    await made.goesOn(40_000)
+    expect(made.last()?.state).toBe('heard')
+  })
+})
+
+describe('a hub that says the config of a stream only once', () => {
+  it('is heard after muting and unmuting', async () => {
+    const made = await begun({ isMuted: false, configs: 'once' })
+    expect(made.last()?.state).toBe('heard')
+    made.view.session.setMuted(true)
+    await made.goesOn(500)
+    made.view.session.setMuted(false)
+    await made.goesOn(1_500)
+    expect(made.last()?.state).toBe('heard')
+  })
+
+  it('is heard again after the element broke', async () => {
+    const made = await begun({ isMuted: false, configs: 'once' })
+    made.speaker.audio.dispatchEvent(new Event('error'))
+    expect(made.last()?.state).toBe('failed')
+    await made.goesOn(4_000)
+    expect(made.last()?.state).toBe('heard')
+  })
+})
+
+describe('sound that the hub has to convert first, 180 ms late', () => {
+  /** A frame is sent when all of it is there. */
+  const LATE_MS = 180 + FRAME_MS
+
+  /** Newest picture against the one on the screen. */
+  const lagOf = ({ view }: Listening): number => {
+    const buffered = view.screen.source().buffer?.buffered
+    const newest = buffered?.end(buffered.length - 1) ?? 0
+    return Math.round((newest - view.screen.video.currentTime) * 1000)
+  }
+
+  it('is at its picture, which is shown a little later for it and never stands', async () => {
+    const made = await begun({ lateMs: LATE_MS })
+    const before = lagOf(made)
+    made.view.session.setMuted(false)
+    const rates = new Set<number>()
+    for (let passed = 0; passed < 8_000; passed += 40) {
+      const { currentTime } = made.view.screen.video
+      await made.goesOn(40)
+      expect(made.view.screen.video.currentTime).toBeGreaterThan(currentTime + 0.035)
+      rates.add(made.view.screen.video.playbackRate)
+    }
+    expect([...rates].sort()).toEqual([0.95, 1])
+    expect(lagOf(made) - before).toBeGreaterThan(40)
+    expect(lagOf(made) - before).toBeLessThanOrEqual(150)
+    expect(made.last()?.state).toBe('heard')
+    made.view.session.setMuted(true)
+    expect(Math.abs(made.last()?.report.offsetMs ?? 999)).toBeLessThan(60)
+    expect(made.last()?.report.restarts).toBe(0)
+    await made.goesOn(4_000)
+    expect(Math.abs(lagOf(made) - before)).toBeLessThanOrEqual(80)
+    expect(made.view.screen.video.playbackRate).toBe(1)
+  })
+
+  it('costs a muted view nothing', async () => {
+    const made = await begun({ lateMs: LATE_MS })
+    const before = lagOf(made)
+    await made.goesOn(5_000)
+    expect(lagOf(made)).toBe(before)
+  })
+
+  it('costs nothing either when it is not late', async () => {
+    const made = await begun({ isMuted: false })
+    const before = lagOf(made)
+    await made.goesOn(5_000)
+    expect(lagOf(made)).toBe(before)
+  })
+
+  it('is heard also when it is later than any picture was shown before', async () => {
+    const made = await begun({ lateMs: 400 })
+    made.view.session.setMuted(false)
+    await made.goesOn(8_000)
+    expect(made.last()?.state).toBe('heard')
+    expect(lagOf(made)).toBeLessThanOrEqual(480)
+  })
+
+  it('holds the picture back only so far, however late it is', async () => {
+    const made = await begun({ lateMs: 700 })
+    const before = lagOf(made)
+    made.view.session.setMuted(false)
+    await made.goesOn(20_000)
+    expect(lagOf(made) - before).toBeLessThanOrEqual(190)
+    expect(made.view.events.trouble).not.toHaveBeenCalled()
+  })
+})
+
+describe('what does not touch the sound that plays', () => {
+  it('its config, said again with a later epoch', async () => {
+    const { view, speaker, goesOn, states } = await begun({ isMuted: false })
+    const source = speaker.source()
+    for (let epoch = 2; epoch < 6; epoch += 1) {
+      view.hub.last().soundConfig(1, AAC_16K, 1, epoch)
+      await goesOn(500)
+    }
+    expect(speaker.source()).toBe(source)
+    expect(states().at(-1)).toBe('heard')
+    expect(states().filter((state) => state === 'heard')).toHaveLength(1)
+  })
+
+  it('another quality of the pictures, decided by the hub', async () => {
+    const { view, speaker, goesOn, states } = await begun({ isMuted: false })
+    const source = speaker.source()
+    const socket = view.hub.last()
+    socket.config(1, 'avc1.640028', 2)
+    socket.picture(1, 1_060, { keyframe: true })
+    await goesOn(2_000)
+    expect(speaker.source()).toBe(source)
+    expect(states().at(-1)).toBe('heard')
+    expect(states().filter((state) => state === 'heard')).toHaveLength(1)
   })
 })
 
@@ -303,6 +472,25 @@ describe('what the person chose stays', () => {
     expect(made.last()).toMatchObject({ state: 'silent', reason: 'failed' })
   })
 
+  it('while a stream that is not shown yet has sound that cannot be played', async () => {
+    const made = await begun({ isMuted: false })
+    const { view } = made
+    view.session.setQuality('high')
+    await flush()
+    view.hub.last().brokenSoundConfig(2)
+    view.hub.last().sound(2, 0)
+    expect(made.last()?.state).toBe('heard')
+    await made.goesOn(2_000)
+    expect(view.openStreams()).toEqual([2])
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'no usable config' })
+    // The one that is shown next has good sound.
+    view.session.setQuality('mid')
+    await flush()
+    await made.goesOn(2_000)
+    expect(view.openStreams()).toEqual([3])
+    expect(made.last()?.state).toBe('heard')
+  })
+
   it('with another connection', async () => {
     const { view, goesOn, last } = await begun({ isMuted: false })
     view.hub.last().drop(1006)
@@ -327,15 +515,52 @@ describe('the end', () => {
     expect(speaker.audio.paused).toBe(true)
   })
 
-  it('of the right to see the camera: what was sent already is not heard any more', async () => {
-    const { view, speaker, goesOn } = await begun({ isMuted: false })
-    const before = speaker.source()
-    const socket = view.hub.last()
+  it('of the right to see the camera: nothing is heard, or runs, until there is a stream', async () => {
+    const made = await begun({ isMuted: false })
+    const { view, speaker, goesOn } = made
+    const loses = async (stream: number): Promise<void> => {
+      view.session.setQuality(stream === 2 ? 'high' : 'mid')
+      await flush()
+      const reason = 'scope'
+      const refusal = { t: 'refused', stream, command: 'open', reason, fallback: false } as const
+      view.hub.last().say(refusal)
+    }
+    await loses(2)
+    expect(speaker.source()).toBeNull()
+    expect(speaker.audio.paused).toBe(true)
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'no-picture' })
+    const plays = speaker.plays()
+    const timers = vi.getTimerCount()
+    await flush(60_000)
+    expect(speaker.plays()).toBe(plays)
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(timers)
+    // Nor by muting and unmuting: there is nothing to hear.
+    view.session.setMuted(true)
+    view.session.setMuted(false)
+    expect(speaker.plays()).toBe(plays)
+    expect(made.last()).toMatchObject({ state: 'silent', reason: 'no-picture' })
+    view.session.reconnect()
+    // An element begins at 0 with each source it is given.
+    view.screen.video.currentTime = 0
+    await flush()
+    await view.drawn()
+    await goesOn(2_000)
+    expect(made.last()?.state).toBe('heard')
+  })
+
+  it('of that right while the element is broken: it is not made again either', async () => {
+    const { view, speaker, last } = await begun({ isMuted: false })
+    speaker.audio.dispatchEvent(new Event('error'))
     view.session.setQuality('high')
     await flush()
-    socket.say({ t: 'refused', stream: 2, command: 'open', reason: 'scope', fallback: false })
-    expect(speaker.source()).not.toBe(before)
-    await goesOn(200)
-    expect(speaker.audio.currentTime).toBe(0)
+    const refusal = { t: 'refused', stream: 2, command: 'open', reason: 'scope' } as const
+    view.hub.last().say({ ...refusal, fallback: false })
+    const sources = speaker.sources()
+    expect(last()).toMatchObject({ state: 'silent', reason: 'no-picture' })
+    // The pause of that failure is over as well: one stream, one start.
+    view.session.reconnect()
+    view.screen.video.currentTime = 0
+    await flush(5_000)
+    expect(speaker.sources()).toBe(sources + 1)
   })
 })

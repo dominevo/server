@@ -18,8 +18,6 @@ import { NO_SOUND_YET, type SoundNews, type SoundReport, type SoundWord } from '
 const TOUCHES = ['pointerup', 'touchend', 'click', 'keydown'] as const
 /** An element that broke at once would break again at once. */
 const FAILED_LEAST_MS = 1_000
-/** The device does not play it: another element would not either. */
-const CANNOT: ReadonlySet<string> = new Set<SoundLimit>(['codec', 'no usable config'])
 
 export interface ViewSoundInput {
   /** `null`: this browser has no media source, and the view is not shown here at all. */
@@ -28,6 +26,8 @@ export interface ViewSoundInput {
   readonly makeElement: () => HTMLAudioElement
   /** What is on the screen. */
   readonly pictureNow: () => PictureMoment | null
+  /** The sound comes so much too late for the picture. `null`: it does not matter any more. */
+  readonly holdPicture: (ms: number | null) => void
   /** Sound is wanted, or not any more: the streams of the view tell the hub. */
   readonly changed: () => void
   readonly tell: (news: SoundNews) => void
@@ -47,6 +47,12 @@ export class ViewSound {
   private readonly pace: RetryPace
   private againTimer: ReturnType<typeof setTimeout> | null = null
   private failure: string | null = null
+  /** How each stream sounds. Said once by the hub, and told to every sink; `null`: it was unusable. */
+  private readonly configs = new WeakMap<PicturePart, AudioConfig | null>()
+  /** Why frames of a stream are not played by the sink that is there now. */
+  private limits = new WeakMap<PicturePart, SoundLimit>()
+  /** The view has no stream, and nothing to hear. */
+  private isAlone = false
   private word: SoundWord = { isThere: null, isSent: null, reason: null }
   private isHeard = false
   private isBlocked = false
@@ -94,19 +100,35 @@ export class ViewSound {
     if (this.hasBegun) this.tell()
   }
 
-  config(part: PicturePart, config: AudioConfig): void {
-    this.sink?.config(part, config)
+  /** @param config `null`: the hub sent one that cannot be read. */
+  config(part: PicturePart, config: AudioConfig | null): void {
+    this.configs.set(part, config)
+    if (this.sink === null) return
+    this.introduces(this.sink, part)
+    this.tell()
   }
 
   frame(part: PicturePart, timeMs: number, payload: Uint8Array): void {
-    this.sink?.frame(part, timeMs, payload)
+    const { sink } = this
+    if (sink === null) return
+    if (!sink.knows(part) && !this.limits.has(part)) this.introduces(sink, part)
+    sink.frame(part, timeMs, payload)
+    this.tell()
   }
 
-  /** What was sent already is not heard any more. What is sent later is. */
+  /** The view lost its streams for good: nothing is heard, and nothing runs until there is another. */
   silence(): void {
-    if (this.sink === null) return
-    this.dropSink()
-    this.makeSink()
+    if (!this.hasBegun || this.isOver) return
+    this.isAlone = true
+    this.stops()
+    this.tell()
+  }
+
+  /** The view has a stream. */
+  streams(): void {
+    if (!this.isAlone || this.isOver) return
+    this.isAlone = false
+    if (!this.isMuted) this.makeSink()
     this.tell()
   }
 
@@ -131,11 +153,25 @@ export class ViewSound {
     this.againTimer = null
     this.failure = null
     this.dropSink()
+    this.input.holdPicture(null)
+  }
+
+  private introduces(sink: SoundSink, part: PicturePart): void {
+    const config = this.configs.get(part)
+    const limit = config === undefined ? 'no config' : sink.config(part, config)
+    if (limit === null) this.limits.delete(part)
+    else this.limits.set(part, limit)
+  }
+
+  /** Of the stream on the screen: one that is not shown yet may be another matter. */
+  private get limit(): SoundLimit | null {
+    const part = this.input.pictureNow()?.part
+    return part === undefined ? null : (this.limits.get(part) ?? null)
   }
 
   private makeSink(): void {
     const { choice, makeElement, pictureNow, now } = this.input
-    if (choice === null) return
+    if (choice === null || this.isAlone) return
     this.element ??= makeElement()
     this.sink = new SoundSink(
       this.element,
@@ -144,6 +180,7 @@ export class ViewSound {
       {
         heard: (isHeard) => this.onHeard(isHeard),
         blocked: (isBlocked) => this.onBlocked(isBlocked),
+        late: (ms) => this.input.holdPicture(ms),
         failed: (detail) => this.onFailed(detail),
       },
       now,
@@ -154,6 +191,7 @@ export class ViewSound {
     this.measured()
     const { sink } = this
     this.sink = null
+    this.limits = new WeakMap()
     this.isHeard = false
     this.heardSince = null
     this.waitsForTouch(false)
@@ -197,7 +235,6 @@ export class ViewSound {
     // Nobody listens until then.
     this.input.changed()
     this.tell()
-    if (CANNOT.has(detail)) return
     this.againTimer = setTimeout(() => {
       this.againTimer = null
       this.failure = null
@@ -219,11 +256,14 @@ export class ViewSound {
 
   private get now(): Said {
     if (this.isMuted) return { state: 'muted', reason: null }
+    if (this.isAlone) return { state: 'silent', reason: 'no-picture' }
     if (this.failure !== null) return { state: 'failed', reason: this.failure }
     if (this.word.isThere === false) return { state: 'silent', reason: 'no-track' }
     const { isSent, reason } = this.word
     // `not-asked` is the answer to what was asked before.
     if (isSent === false && reason !== 'not-asked') return { state: 'silent', reason }
+    const { limit } = this
+    if (limit !== null) return { state: 'silent', reason: limit }
     if (this.isBlocked) return { state: 'blocked', reason: null }
     return { state: this.isHeard ? 'heard' : 'waiting', reason: null }
   }

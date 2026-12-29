@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type ClimbInput, climbTarget } from '../climb'
 import { failureOf, isQuietEnd, isStaleAnswer, verdictOf } from '../reasons'
-import { signOfLifeWithin } from '../live-session'
+import { signOfLifeWithin } from '../sign-of-life'
 
 describe('the climb of "Automatic"', () => {
   const home: ClimbInput = {

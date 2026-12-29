@@ -1,16 +1,60 @@
 import { describe, expect, it } from 'vitest'
 import { DecoderAnswers, findMediaSource } from '../media-source'
+import { HOLD_MAX_MS, HOLD_RATE, PictureHold } from '../picture-hold'
 import { StallWatch } from '../stalls'
-import { steer, type SteeringInput } from '../steering'
+import { LIVE_TARGET_S, steer, type SteeringInput } from '../steering'
 import { type PictureOrigin, SinkTimeline } from '../timeline'
 
-describe('where the playhead belongs', () => {
-  const live: SteeringInput = {
-    at: 9.75,
-    ranges: [{ start: 0, end: 10 }],
-    phase: 'live',
-    takeoverAt: null,
+const live: SteeringInput = {
+  at: 9.75,
+  ranges: [{ start: 0, end: 10 }],
+  phase: 'live',
+  takeoverAt: null,
+  targetS: LIVE_TARGET_S,
+}
+
+describe('a picture that is held back for its sound', () => {
+  const later = (hold: PictureHold, lagS: number): readonly number[] => {
+    const rates: number[] = []
+    for (let now = 0; now < 5_000; now += 100) rates.push(hold.rate(now, lagS))
+    return rates
   }
+
+  it('plays slower until it is so much later, and once for each wish', () => {
+    const hold = new PictureHold()
+    hold.moreBy(50, 0.25)
+    hold.moreBy(50, 0.25)
+    expect(hold.targetS).toBeCloseTo(0.3)
+    expect(later(hold, 0.25).filter((rate) => rate === HOLD_RATE)).toHaveLength(10)
+  })
+
+  it('goes no further than it may, wherever it is', () => {
+    const hold = new PictureHold()
+    hold.moreBy(900, 0.25)
+    expect(hold.targetS).toBeCloseTo((250 + HOLD_MAX_MS) / 1000)
+    expect(later(hold, 0.25).filter((rate) => rate === HOLD_RATE)).toHaveLength(30)
+    const there = new PictureHold()
+    there.moreBy(100, 0.4)
+    expect(later(there, 0.4)).not.toContain(HOLD_RATE)
+  })
+
+  it('is as live as before once it is let go', () => {
+    const hold = new PictureHold()
+    hold.moreBy(100, 0.25)
+    hold.letGo()
+    expect(hold.targetS).toBe(LIVE_TARGET_S)
+    expect(hold.rate(0, 0.35)).toBeGreaterThan(1)
+    expect(hold.rate(100, 0.25)).toBe(1)
+    expect(hold.rate(200, 0.35)).toBe(1)
+  })
+})
+
+describe('where the playhead belongs', () => {
+  it('is further behind where sound needs it', () => {
+    expect(steer({ ...live, phase: 'caught-up', at: 5, targetS: 0.4 }).seekTo).toBeCloseTo(9.6)
+    expect(steer({ ...live, at: 9.45, targetS: 0.4 }).rate).toBe(1)
+  })
+
   const stay = { seekTo: null, rate: 1, trimBefore: null }
   it.each<[string, Partial<SteeringInput>, Partial<ReturnType<typeof steer>>]>([
     ['nothing is buffered', { ranges: [] }, stay],

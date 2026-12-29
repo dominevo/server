@@ -48,6 +48,16 @@ describe('where a frame of sound goes', () => {
     expect(timeline.at(1_300)).toBeCloseTo(0.3)
   })
 
+  it('takes a badly timed frame for the next one, but no more than that', () => {
+    const timeline = begun()
+    // It should be 1128.
+    expect(timeline.place(1_064)).toBe(2_048)
+    expect(timeline.place(1_290)).toBe(3_072)
+    // Half a second back: it is played next, and found where it is.
+    expect(timeline.place(700)).toBe(4_096)
+    expect(timeline.at(710)).toBeCloseTo(0.266)
+  })
+
   it('goes on without a hole after a frame that is left out: later sound comes earlier', () => {
     const timeline = begun()
     timeline.leaveOut()
@@ -92,6 +102,7 @@ describe('keeping the sound at the picture', () => {
       sinceStartMs: 10_000,
       isCorrecting: false,
       means: 'speed',
+      startIsLateMs: 0,
       ...more,
     })
 
@@ -107,6 +118,12 @@ describe('keeping the sound at the picture', () => {
 
   it('starts once, and judges it before the next one', () => {
     expect(steer(-400, { sinceStartMs: START_SETTLES_MS - 1 }).restarts).toBe(false)
+  })
+
+  it('does not start again when that would be as late', () => {
+    expect(steer(-300, { startIsLateMs: 250 })).toMatchObject({ restarts: false, rate: 1.06 })
+    expect(steer(-400, { startIsLateMs: 250 }).restarts).toBe(true)
+    expect(steer(300, { startIsLateMs: 250 }).restarts).toBe(true)
   })
 
   it('goes with a picture that catches up', () => {
@@ -136,7 +153,7 @@ describe('keeping the sound at the picture', () => {
   })
 
   it('stays a little behind when the sound arrives late, never too far, and comes back', () => {
-    const delay = new SoundDelay()
+    const delay = new SoundDelay('frames')
     delay.note(0, 300)
     expect(delay.behindMs).toBe(0)
     delay.note(100, 20)
@@ -146,6 +163,23 @@ describe('keeping the sound at the picture', () => {
     // The source stopped: that says nothing.
     delay.note(4_000, -2_000)
     delay.note(4_000, 300)
+    expect(delay.behindMs).toBe(0)
+  })
+
+  it.each([
+    ['frames', 80],
+    ['speed', 140],
+  ] as const)('wishes for a later picture where %s need %i ms at hand', (means, neededMs) => {
+    const delay = new SoundDelay(means)
+    delay.note(0, neededMs - 50)
+    // Too soon to say.
+    expect(delay.wishMs(100)).toBeNull()
+    delay.note(600, neededMs + 10)
+    expect(delay.wishMs(600)).toBe(50)
+    delay.gained(50)
+    expect(delay.wishMs(600)).toBeNull()
+    expect(delay.behindMs).toBe(50)
+    delay.note(700, neededMs + 60)
     expect(delay.behindMs).toBe(0)
   })
 })

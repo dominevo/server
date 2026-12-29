@@ -5,6 +5,8 @@ import type { PicturePart } from './timeline'
 
 /** Some seconds: a stream whose picture is not shown yet has its sound here. */
 const KEPT_MAX = 300
+/** So far back it is another recording, or another clock. Less is the same sound, badly timed. */
+const BACK_MS = 1_000
 
 /** Frames that one decoder plays one after the other: another object, another source. */
 export interface SoundSeries {
@@ -29,6 +31,15 @@ export class SoundFrames {
   private readonly series = new WeakMap<PicturePart, SoundSeries>()
   private frames: readonly SoundFrame[] = []
 
+  has(part: PicturePart): boolean {
+    return this.series.has(part)
+  }
+
+  /** Its frames cannot be played any more, until there is another config. */
+  forget(part: PicturePart): void {
+    this.series.delete(part)
+  }
+
   /** @returns what a media source is asked about, or `null`: nothing can be made of this config. */
   config(part: PicturePart, config: AudioConfig): string | null {
     const framing = aacFramingOf(config.specificConfig)
@@ -47,8 +58,7 @@ export class SoundFrames {
     const known = this.series.get(part)
     if (known === undefined) return null
     const last = this.newest(part)
-    // Back in time: what is there already is not written over.
-    const isBack = last?.series === known && timeMs <= last.timeMs
+    const isBack = last?.series === known && timeMs < last.timeMs - BACK_MS
     const series = isBack ? { ...known } : known
     if (isBack) this.series.set(part, series)
     const frame = { part, series, timeMs, payload: payload.slice() }

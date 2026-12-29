@@ -17,7 +17,7 @@ const SPS = [0x67, 0x64, 0x00, 0x0b, 0xac, 0xb2, 0x02, 0x83, 0x3f]
 const PPS = [0x68, 0xeb, 0xc3, 0xcb]
 
 /** One channel at 16 kHz: a frame is 64 ms. */
-const AAC_16K: AudioConfig = {
+export const AAC_16K: AudioConfig = {
   codec: 'aac',
   channels: 1,
   sampleRate: 16_000,
@@ -76,9 +76,13 @@ export class FakeSocket {
     const payload = joinNalUnits([new Uint8Array(size).fill(1)])
     this.media({ kind: 'video-unit', timeMs, epoch: 1, run, stream, flags }, payload)
   }
-  soundConfig(stream: number, config: AudioConfig = AAC_16K, run = 1): void {
-    const header = { kind: 'audio-config', timeMs: 0, epoch: 1, run, stream } as const
+  soundConfig(stream: number, config: AudioConfig = AAC_16K, run = 1, epoch = 1): void {
+    const header = { kind: 'audio-config', timeMs: 0, epoch, run, stream } as const
     this.media(header, encodeAudioConfig(config))
+  }
+  /** One that cannot be read. */
+  brokenSoundConfig(stream: number, run = 1): void {
+    this.media({ kind: 'audio-config', timeMs: 0, epoch: 1, run, stream }, Uint8Array.of(0))
   }
   sound(stream: number, timeMs: number, run = 1): void {
     this.media({ kind: 'audio-frame', timeMs, epoch: 1, run, stream }, Uint8Array.of(1, 2, 3))

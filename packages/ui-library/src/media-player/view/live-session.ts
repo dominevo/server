@@ -4,7 +4,7 @@
  * here, never for a failure. It draws nothing and knows no framework.
  */
 import type { MediaQuality } from '@dominevo/types/media-protocol'
-import { type Acquired, type ConnectionEnd, type MediaConnection, RetryPace } from '../connection'
+import type { Acquired, ConnectionEnd, MediaConnection } from '../connection'
 import {
   DecoderAnswers,
   findMediaSource,
@@ -12,7 +12,8 @@ import {
   type MediaSourceChoice,
   type StandingPicture,
 } from '../sink'
-import { type ClimbReport, climbTarget, isTile, START_PROFILE } from './climb'
+import { type ClimbReport, climbTarget, START_PROFILE } from './climb'
+import { decidesItself, QualityChoice } from './quality-choice'
 import {
   type Failure,
   failureOf,
@@ -25,50 +26,29 @@ import {
   UNKNOWN_LEAST_MS,
   verdictOf,
 } from './reasons'
+import { openedWith } from './opened-with'
 import {
   type ChangeCause,
   type LiveSessionInput,
   NOTHING_YET,
   type OpeningReport,
 } from './session-types'
+import { asksForSignOfLife, isTaken } from './sign-of-life'
 import { TroubleLog, type TryingAgain } from './trouble-log'
 import { type OpenedPicture, type StreamFailure, ViewStream, type WaitingFor } from './view-stream'
 import { ViewSound } from './view-sound'
 import { WAKING_ASK_MS, WakePass } from './wake-pass'
 
-/** A tap on a connection that may be dead: no sign of life by then, and another one is made. */
-export const SIGN_OF_LIFE_MS = 300
-/** The most a dead connection may cost a tap, however far away the hub is. */
-export const SIGN_OF_LIFE_MAX_MS = 1_500
-/** Twice the way there and back. A way that was not measured yet may be a long one. */
-export const signOfLifeWithin = (roundTripMs: number | null): number =>
-  roundTripMs === null
-    ? SIGN_OF_LIFE_MAX_MS
-    : Math.min(SIGN_OF_LIFE_MAX_MS, Math.max(SIGN_OF_LIFE_MS, 2 * roundTripMs))
-
-/** A view that is turned or opened passes many sizes on the way. */
-export const VIEW_STEADY_MS = 1_000
-
-const decidesItself = ({ features }: MediaConnection): boolean => features.includes('auto')
-
 export class LiveSession {
   private readonly now: () => number
   private readonly startedAt: number
   private readonly trouble: TroubleLog
-  /** Of a quality the hub refuses. That the old picture plays meanwhile says nothing of it. */
-  private readonly qualityPace: RetryPace
   private readonly answers: DecoderAnswers
   private readonly choice: MediaSourceChoice | null
   private readonly stopMoving: () => void
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
   private sink: LiveSink | null = null
-  /** What the person chose, whatever plays. */
-  private quality: MediaQuality
-  /**
-   * The chosen quality is not the one that plays, and the hub may be asked for it again after so long.
-   * `null`: it plays, or this device cannot show it.
-   */
-  private choiceLeastMs: number | null = null
+  private readonly wanted: QualityChoice
   /** Asked of the hub for the stream that is shown, or being opened to be. */
   private profile: MediaQuality
   private main: ViewStream | null = null
@@ -81,8 +61,6 @@ export class LiveSession {
   private attempt = 0
   /** Ends the wait for the connection of an attempt that is over. */
   private attaching: AbortController | null = null
-  /** Until the size of the view counts as steady. */
-  private viewTimer: ReturnType<typeof setTimeout> | null = null
   /** Until the next attempt. */
   private againTimer: ReturnType<typeof setTimeout> | null = null
   private wasDrawn = false
@@ -102,7 +80,8 @@ export class LiveSession {
   constructor(private readonly input: LiveSessionInput) {
     this.now = input.now ?? ((): number => performance.now())
     this.startedAt = this.now()
-    this.quality = input.quality
+    const { quality, viewSize, random } = input
+    this.wanted = new QualityChoice({ quality, viewSize: () => viewSize(), random })
     this.profile = input.quality
     const { mediaSource } = input
     this.choice = mediaSource === undefined ? findMediaSource() : mediaSource
@@ -110,12 +89,12 @@ export class LiveSession {
       input.answers ?? new DecoderAnswers((mime) => this.choice?.canPlay(mime) === true)
     this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
     this.wake = new WakePass(this.now)
-    this.qualityPace = new RetryPace(input.random)
     this.sound = new ViewSound({
       choice: this.choice,
       isMuted: input.isMuted !== false,
       makeElement: input.makeAudioElement ?? ((): HTMLAudioElement => new Audio()),
       pictureNow: () => this.sink?.moment ?? null,
+      holdPicture: (ms) => this.sink?.waitsForSound(ms),
       changed: () => {
         this.main?.fitsSound()
         this.next?.stream.fitsSound()
@@ -164,16 +143,15 @@ export class LiveSession {
 
   /** What is known of the opening so far; whole from `drawn` on. */
   get opening(): OpeningReport {
-    return this.wasDrawn || this.main === null ? this.report : this.openingOn(this.main)
+    if (this.wasDrawn || this.main === null) return this.report
+    return { ...this.report, ...openedWith(this.main, this.since) }
   }
 
   /** A person chose a quality: another one, or again the one that was refused. */
   setQuality(quality: MediaQuality): void {
-    if (this.isOver || (quality === this.quality && !this.isChoiceMissing)) return
-    this.quality = quality
-    this.choiceLeastMs = null
+    if (this.isOver || (quality === this.wanted.quality && !this.isChoiceMissing)) return
+    this.wanted.chosen(quality)
     this.climb = 'none'
-    this.qualityPace.reset()
     // It was for the quality before.
     if (this.main !== null) this.stopAsking()
     if (this.main?.isShown !== true) {
@@ -182,9 +160,9 @@ export class LiveSession {
       if (this.main !== null || this.hasEnded) void this.attach()
       return
     }
-    if (quality !== 'auto' || this.isHubsToDecide) {
+    if (quality !== 'auto' || decidesItself(this.main.connection)) {
       this.wake.asked()
-      this.choiceLeastMs = 0
+      this.wanted.leastMs = 0
       return this.askForChoice()
     }
     // What is shown stays until the link was measured.
@@ -200,41 +178,29 @@ export class LiveSession {
   }
 
   private get isChoiceMissing(): boolean {
-    if (this.quality !== 'auto') return this.quality !== this.profile
-    return this.isHubsToDecide && (this.profile !== 'auto' || this.isOfOldSize)
-  }
-
-  private get isHubsToDecide(): boolean {
-    return this.main !== null && decidesItself(this.main.connection)
-  }
-
-  /** The hub was told of a tile that is a large view now, or the other way round. */
-  private get isOfOldSize(): boolean {
-    const size = this.input.viewSize()
-    if (this.main?.profile !== 'auto' || size === null) return false
-    return isTile(size) !== isTile(this.main.view)
+    return this.wanted.isMissing(this.profile, this.main)
   }
 
   /** The view is drawn in another size. The hub hears of it when that changes what it would do. */
   resized(): void {
-    if (this.isOver) return
-    if (this.viewTimer !== null) clearTimeout(this.viewTimer)
-    this.viewTimer = setTimeout(() => this.fitsView(), VIEW_STEADY_MS)
+    if (!this.isOver) this.wanted.resized(() => this.fitsView())
   }
 
   private fitsView(): void {
     // Whatever is on its way is looked at when it is shown.
     if (this.isOver || this.main?.isShown !== true || this.next !== null) return
-    if (this.quality !== 'auto' || this.againTimer !== null || !this.isOfOldSize) return
-    this.choiceLeastMs = 0
+    const { wanted } = this
+    if (this.againTimer !== null || !wanted.isOfOldSize(this.main)) return
+    wanted.leastMs = 0
     this.askForChoice()
   }
 
   private askForChoice(): void {
     if (this.isAway(() => this.askForChoice())) return
     // Without a picture that one comes first, and the choice after it.
-    if (this.main?.isShown !== true || (this.quality === 'auto' && !this.isChoiceMissing)) return
-    this.change(this.quality, 'quality')
+    const { quality } = this.wanted
+    if (this.main?.isShown !== true || (quality === 'auto' && !this.isChoiceMissing)) return
+    this.change(quality, 'quality')
   }
 
   /** @param isAsked by a person. Else the app came back, or its network: no camera is woken for that. */
@@ -297,7 +263,7 @@ export class LiveSession {
     this.stopMoving()
     this.stopAsking()
     this.attaching?.abort()
-    if (this.viewTimer !== null) clearTimeout(this.viewTimer)
+    this.wanted.close()
     this.stopWaitingForEnd?.()
     this.trouble.close()
     for (const timer of this.timers) clearTimeout(timer)
@@ -377,7 +343,7 @@ export class LiveSession {
     this.unknownOn = connection
     this.stopWaitingForEnd = connection.onEnd(() => this.attachUnlessAway())
     const isStale = isStaleAnswer('not-found', this.now() - connection.since)
-    if (!this.askedAgain && isStale && !this.isTaken(connection)) {
+    if (!this.askedAgain && isStale && !isTaken(connection)) {
       this.askedAgain = true
       // The picture is gone already, and the answer may take long.
       this.input.events.state({ state: 'connecting', waitingFor: null })
@@ -391,13 +357,9 @@ export class LiveSession {
     const failure = { reason: 'refused', detail: 'not-found', leastMs: UNKNOWN_LEAST_MS } as const
     this.askAgainIn(this.trouble.pauseAfter(failure), () => {
       // Other views play on it, and are not cut for this one.
-      if (this.isTaken(this.unknownOn)) return this.asksOnAnother()
+      if (isTaken(this.unknownOn)) return this.asksOnAnother()
       this.attachUnlessAway()
     })
-  }
-
-  private isTaken(connection: MediaConnection | null): boolean {
-    return connection !== null && connection.isOpen && connection.openStreams > 0
   }
 
   private leavesUnknown(): void {
@@ -405,7 +367,7 @@ export class LiveSession {
     this.stopWaitingForEnd?.()
     this.stopWaitingForEnd = null
     this.unknownOn = null
-    if (unknownOn?.isOpen === true && !this.isTaken(unknownOn)) this.input.link.giveUp(unknownOn)
+    if (unknownOn?.isOpen === true && !isTaken(unknownOn)) this.input.link.giveUp(unknownOn)
   }
 
   /** Over until a person asks. */
@@ -415,9 +377,7 @@ export class LiveSession {
     this.input.events.state({ state: 'error', reason, isFinal })
   }
 
-  private since(at: number = this.now()): number {
-    return Math.round(at - this.startedAt)
-  }
+  private readonly since = (at: number = this.now()): number => Math.round(at - this.startedAt)
 
   private after(ms: number, run: () => void): void {
     const timer = setTimeout(() => {
@@ -473,7 +433,10 @@ export class LiveSession {
         carrier: connection.carrierKind,
       }
     }
-    if (warm) this.wantsSignOfLife(connection)
+    if (warm) {
+      const within = asksForSignOfLife(connection, this.now)
+      this.after(within.ms, () => within.isMissing() && this.input.link.giveUp(connection))
+    }
     const stream = this.streamOf(connection, this.profile)
     this.main = stream
     stream?.open()
@@ -485,23 +448,9 @@ export class LiveSession {
     this.failed({ reason: taken.failure, detail: taken.detail, leastMs: 0 }, 'link')
   }
 
-  private wantsSignOfLife(connection: MediaConnection): void {
-    const askedAt = this.now()
-    connection.ping()
-    this.after(signOfLifeWithin(connection.roundTripMs), () => {
-      if (connection.isOpen && connection.heardAt < askedAt) this.input.link.giveUp(connection)
-    })
-  }
-
-  /** What this hub is asked for: "Automatic" is its own where it can, and climbed here where not. */
-  private askedOn(connection: MediaConnection, profile: MediaQuality): MediaQuality {
-    if (decidesItself(connection)) return this.quality === 'auto' ? 'auto' : profile
-    return profile === 'auto' ? START_PROFILE : profile
-  }
-
   private streamOf(connection: MediaConnection, asked: MediaQuality): ViewStream | null {
     const { answers, now, input, choice } = this
-    const profile = this.askedOn(connection, asked)
+    const profile = this.wanted.askedOn(connection, asked)
     if (choice === null) return null
     this.sink ??= this.sinkOf(choice)
     const { sink } = this
@@ -516,7 +465,10 @@ export class LiveSession {
       intent: this.wake.intentOn(connection),
       now,
       events: {
-        opened: () => this.wake.opened(),
+        opened: () => {
+          this.wake.opened()
+          this.sound.streams()
+        },
         waiting: (waitedFor) => this.onWaiting(stream, waitedFor),
         served: (picture) => this.onServed(stream, picture),
         sound: () => {
@@ -569,9 +521,10 @@ export class LiveSession {
 
   /** The picture came back in another quality than the chosen one. */
   private asksForChoiceLater(): void {
-    if (this.choiceLeastMs === null || !this.isChoiceMissing) return
+    const { leastMs } = this.wanted
+    if (leastMs === null || !this.isChoiceMissing) return
     if (this.next !== null || this.againTimer !== null) return
-    this.askAgainIn(this.qualityPace.next(this.choiceLeastMs), () => this.askForChoice())
+    this.askAgainIn(this.wanted.nextPause(leastMs), () => this.askForChoice())
   }
 
   private isShowing(): void {
@@ -580,26 +533,19 @@ export class LiveSession {
   }
 
   private climbFrom(shown: ViewStream): void {
-    if (this.quality !== 'auto' || this.climb !== 'none' || decidesItself(shown.connection)) return
+    if (this.wanted.quality !== 'auto' || this.climb !== 'none' || decidesItself(shown.connection))
+      return
     void this.tryToClimb(shown)
   }
 
   private firstDrawn(stream: ViewStream): void {
-    this.report = { ...this.openingOn(stream), drawnMs: this.since() }
+    this.report = {
+      ...this.report,
+      ...openedWith(stream, this.since),
+      drawnMs: this.since(),
+    }
     this.wasDrawn = true
     this.input.events.drawn(this.report)
-  }
-
-  private openingOn({ openedAt, firstPictureAt, codec, picture }: ViewStream): OpeningReport {
-    return {
-      ...this.report,
-      openedMs: openedAt === null ? null : this.since(openedAt),
-      firstPictureMs: firstPictureAt === null ? null : this.since(firstPictureAt),
-      codec,
-      codecPath: picture?.codecPath ?? null,
-      reduced: picture?.reduced ?? null,
-      served: picture?.served ?? null,
-    }
   }
 
   /** The other stream is on the screen: the one before it goes at once. */
@@ -839,14 +785,14 @@ export class LiveSession {
     const failure = failureOf(failed)
     const { reason, detail } = failure
     const mayAsk = failed.kind !== 'refused' || verdictOf(failed.refusal.reason) === 'failure'
-    this.choiceLeastMs = mayAsk ? failure.leastMs : null
+    this.wanted.leastMs = mayAsk ? failure.leastMs : null
     if (main !== null) this.profile = main.profile
     // The stream that failed had taken the screen already.
     if (main === null || sink?.activeFeed !== main.feed.id) return this.failed(failure)
     // They have a picture. What asks for the quality from now on is the view, not the person.
     this.wake.lapse()
     if (!mayAsk) return
-    const againInMs = this.qualityPace.next(failure.leastMs)
+    const againInMs = this.wanted.nextPause(failure.leastMs)
     this.input.events.trouble({ reason, detail, failures: 1, againInMs })
     this.askAgainIn(againInMs, () => this.askForChoice())
   }

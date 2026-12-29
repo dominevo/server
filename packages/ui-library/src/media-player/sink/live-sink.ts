@@ -11,6 +11,7 @@ import { giveSource } from './element-source'
 import type { MediaSourceChoice } from './media-source'
 import type { PictureMoment } from './sound-sink'
 import { type StandingPicture, StallWatch } from './stalls'
+import { PictureHold } from './picture-hold'
 import { steer } from './steering'
 import { type PicturePart, SinkTimeline } from './timeline'
 import { watchPictures } from './watch-pictures'
@@ -81,6 +82,7 @@ export class LiveSink {
   private lastFeed = 0
   private fragments = 0
   private takeoverAt: number | null = null
+  private readonly hold = new PictureHold()
   /** The playhead was brought to the live edge since the last start of the pictures. */
   private isSettled = false
   private hasFailed = false
@@ -171,6 +173,15 @@ export class LiveSink {
     if (this.isClosed || !this.isSettled || video.seeking) return null
     const shown = this.timeline.timeAt(video.currentTime)
     return shown === null ? null : { ...shown, rate: video.playbackRate }
+  }
+
+  /**
+   * The sound is so much too late for the picture: it is shown a little later, up to a limit. `null`:
+   * there is no sound any more.
+   */
+  waitsForSound(ms: number | null): void {
+    if (ms === null) return this.hold.letGo()
+    if (this.isSettled) this.hold.moreBy(ms, this.bufferMs / 1000)
   }
 
   /** What stands between now and the picture is known: do not count it as a stall. */
@@ -275,12 +286,21 @@ export class LiveSink {
     const phase = this.phase(isIdle)
     // The old picture stays until all of the new one is here.
     const takeoverAt = isIdle ? this.takeoverAt : null
-    const { seekTo, rate, trimBefore } = steer({ at: video.currentTime, ranges, phase, takeoverAt })
+    const { targetS } = this.hold
+    const steering = steer({ at: video.currentTime, ranges, phase, takeoverAt, targetS })
+    const { seekTo, trimBefore } = steering
+    const rate = phase === 'live' && seekTo === null ? this.heldRate(steering.rate) : steering.rate
     if (phase === 'caught-up') this.isSettled = true
     if (seekTo !== null) video.currentTime = seekTo
     if (video.playbackRate !== rate) video.playbackRate = rate
     if (trimBefore !== null) this.queue.trimBefore(trimBefore)
     if (video.paused) this.play()
+  }
+
+  private heldRate(rate: number): number {
+    if (rate === 1) return this.hold.rate(this.now(), this.bufferMs / 1000)
+    this.hold.interrupted()
+    return rate
   }
 
   private phase(isIdle: boolean): 'opening' | 'catching-up' | 'caught-up' | 'live' {

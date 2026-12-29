@@ -287,7 +287,8 @@ export class ViewStream {
     const { sound } = this.input
     if (kind === 'audio-frame') return sound.frame(this.feed.part, timeMs, payload)
     const config = decodeAudioConfig(payload)
-    if (!config.ok) return
+    // The owner hears why there is no sound.
+    if (!config.ok) return sound.config(this.feed.part, null)
     const specificConfig = config.value.specificConfig.slice()
     sound.config(this.feed.part, { ...config.value, specificConfig })
   }

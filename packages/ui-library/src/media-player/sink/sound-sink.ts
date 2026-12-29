@@ -11,7 +11,17 @@ import type { AudioConfig } from '@dominevo/types/media-protocol'
 import type { MediaSourceChoice } from './media-source'
 import { frameMsOf, type SoundFrame, SoundFrames } from './sound-frames'
 import { SoundRun } from './sound-run'
-import { FrameFixer, meansOf, SoundDelay, type SoundMeans, steerSound } from './sound-steering'
+import {
+  FrameFixer,
+  meansOf,
+  RestartLimit,
+  SoundDelay,
+  type SoundMeans,
+  START_MAX_MS,
+  START_SETTLES_MS,
+  StartLead,
+  steerSound,
+} from './sound-steering'
 import type { PicturePart } from './timeline'
 
 const TICK_MS = 100
@@ -19,6 +29,8 @@ const TICK_MS = 100
 const STANDING_MS = 300
 /** The sound did not. */
 const QUIET_MS = 1_000
+/** It never starts, or is late again after each start. */
+const TOO_SLOW = 'cannot keep up'
 
 /** What is on the screen, for the sound to follow. */
 export interface PictureMoment {
@@ -28,14 +40,16 @@ export interface PictureMoment {
   readonly rate: number
 }
 
-/** What another element would not play either. */
-export type SoundLimit = 'codec' | 'no usable config'
+/** Why the sound of a stream cannot be played: another element would not either. */
+export type SoundLimit = 'codec' | 'no usable config' | 'no config'
 
 export interface SoundSinkEvents {
   /** Sound comes out of the element, or does not any more. */
   heard(isHeard: boolean): void
   /** The browser wants a touch first (`true`), or allows it now. */
   blocked(isBlocked: boolean): void
+  /** It arrives too late for the picture on the screen, by so much. Said until that is better. */
+  late(ms: number): void
   /** This sink is over. */
   failed(detail: string): void
 }
@@ -45,18 +59,27 @@ const wantsTouch = (error: unknown): boolean =>
 
 export class SoundSink {
   private readonly frames = new SoundFrames()
-  private readonly delay = new SoundDelay()
+  private readonly delay: SoundDelay
   private readonly fixer = new FrameFixer()
+  private readonly lead = new StartLead()
+  private readonly limit = new RestartLimit()
   private readonly means: SoundMeans
   private readonly tick: ReturnType<typeof setInterval>
   private run: SoundRun
   private startedAt = 0
-  private starts = 0
+  /** What plays was made for this one. */
+  private startedOn: PicturePart | null = null
+  private hasBegun = false
+  private measuredAt = 0
+  private restartCount = 0
   private picture: { readonly moment: PictureMoment; readonly since: number } | null = null
   private isCorrecting = false
   private lastAtS = 0
   private movedAt: number | null = null
+  /** Said to the owner, until something is heard. */
   private isBlocked = false
+  /** The last call was turned down: nothing is prepared before the next one. */
+  private isRefused = false
   private plays = 0
   private isOver = false
   private offMs: number | null = null
@@ -69,6 +92,7 @@ export class SoundSink {
     private readonly now: () => number = () => performance.now(),
   ) {
     this.means = meansOf(choice)
+    this.delay = new SoundDelay(this.means)
     audio.muted = false
     // Now, in the touch that asked for it if there was one: later the browser may refuse.
     this.run = this.opened()
@@ -82,14 +106,19 @@ export class SoundSink {
 
   /** Times it started again to be at the picture. */
   get restarts(): number {
-    return Math.max(0, this.starts - 1)
+    return this.restartCount
   }
 
-  config(part: PicturePart, config: AudioConfig): void {
-    if (this.isOver) return
-    const mime = this.frames.config(part, config)
-    if (mime === null) return this.cannot('no usable config')
-    if (!this.choice.canPlay(mime)) this.cannot('codec')
+  knows(part: PicturePart): boolean {
+    return this.frames.has(part)
+  }
+
+  /** @param config `null`: it could not be read. @returns why frames of it are not taken. */
+  config(part: PicturePart, config: AudioConfig | null): SoundLimit | null {
+    const mime = config === null ? null : this.frames.config(part, config)
+    if (mime !== null && this.choice.canPlay(mime)) return null
+    this.frames.forget(part)
+    return mime === null ? 'no usable config' : 'codec'
   }
 
   frame(part: PicturePart, timeMs: number, payload: Uint8Array): void {
@@ -99,9 +128,14 @@ export class SoundSink {
     if (frame !== null && frame.series === this.run.series) this.add(frame)
   }
 
-  /** A person touched the page, or asks again. */
+  /**
+   * A person touched the page, or asks again. One touch is several events, and only some of them
+   * count for the browser: each is used.
+   */
   tryAgain(): void {
-    if (this.isBlocked) this.reopen()
+    if (!this.isBlocked) return
+    if (this.isRefused && this.run.series !== null) this.reopen()
+    else this.play()
   }
 
   close(): void {
@@ -111,10 +145,6 @@ export class SoundSink {
     this.audio.muted = true
     this.audio.pause()
     this.run.close()
-  }
-
-  private cannot(limit: SoundLimit): void {
-    this.fail(limit)
   }
 
   private fail(detail: string): void {
@@ -146,15 +176,19 @@ export class SoundSink {
   private play(): void {
     this.plays += 1
     const call = this.plays
-    const settled = (isBlocked: boolean): void => {
-      if (this.isOver || call !== this.plays || this.isBlocked === isBlocked) return
+    // It is answered only once there is something to play, so that must not wait for the answer.
+    this.isRefused = false
+    const settled = (isBlocked: boolean, isRefused = false): void => {
+      if (this.isOver || call !== this.plays) return
+      this.isRefused = isRefused
+      if (this.isBlocked === isBlocked) return
       this.isBlocked = isBlocked
       this.events.blocked(isBlocked)
     }
     this.audio.play().then(
       () => settled(false),
       // Anything else is an interruption by the next call; an element that broke says so itself.
-      (error: unknown) => settled(wantsTouch(error) || this.isBlocked),
+      (error: unknown) => settled(wantsTouch(error) || this.isBlocked, wantsTouch(error)),
     )
   }
 
@@ -170,34 +204,49 @@ export class SoundSink {
     this.listens()
     const moment = this.pictureNow()
     // It is being moved: what plays goes on until it is known where to.
-    if (moment === null || this.isBlocked) return
+    if (moment === null || this.isRefused) return
     const stoodMs = this.stoodMs(moment)
     if (stoodMs >= STANDING_MS) return this.stopsWithIt()
     // Whether it goes on is not known: the sound is not measured against it.
     if (stoodMs > TICK_MS / 2) return this.fixer.sees(null)
     const { part, timeMs } = moment
-    const leftMs = this.frames.leftMs(part, timeMs)
-    if (leftMs !== null) this.delay.note(this.now(), leftMs)
+    this.measures(moment)
     const wantedMs = timeMs - this.delay.behindMs
     const due = this.frames.dueAt(part, wantedMs)
-    if (due !== null && due.series !== this.run.series) return this.startWith(due)
-    this.steer(moment, wantedMs, due)
+    if (due !== null && due.series !== this.run.series) return this.changes(moment, wantedMs)
+    this.steer(moment, wantedMs, due !== null)
     this.run.trim()
   }
 
-  private steer(
-    { rate: pictureRate }: PictureMoment,
-    wantedMs: number,
-    due: SoundFrame | null,
-  ): void {
+  /** Another stream, or other sound in the same one. */
+  private changes(moment: PictureMoment, wantedMs: number): void {
+    const isAgain = this.run.series !== null && this.startedOn === moment.part
+    if (!isAgain) return this.startAt(moment, wantedMs)
+    if (this.now() - this.startedAt >= START_SETTLES_MS) this.restart(moment, wantedMs)
+  }
+
+  private steer(moment: PictureMoment, wantedMs: number, isHere: boolean): void {
     const { audio } = this
     const { timeline } = this.run
     if (timeline === null) return
     const offMs = (audio.currentTime - timeline.at(wantedMs)) * 1000
     const sinceStartMs = this.now() - this.startedAt
+    if (!this.hasBegun) {
+      if (isHere && sinceStartMs >= START_MAX_MS) this.fail(TOO_SLOW)
+      return
+    }
+    this.lead.began(offMs)
     const { means, isCorrecting } = this
-    const next = steerSound({ offMs, sinceStartMs, pictureRate, isCorrecting, means })
-    if (next.restarts && due !== null) return this.startWith(due)
+    const next = steerSound({
+      offMs,
+      sinceStartMs,
+      // One that is held back comes to where the sound is already.
+      pictureRate: Math.max(1, moment.rate),
+      isCorrecting,
+      means,
+      startIsLateMs: this.lead.lateMs(this.leadLeftMs(moment.part, wantedMs)),
+    })
+    if (next.restarts && isHere) return this.restart(moment, wantedMs)
     this.isCorrecting = next.isCorrecting
     if (audio.playbackRate !== next.rate) audio.playbackRate = next.rate
     if (!this.isPlaying) return this.fixer.sees(null)
@@ -206,18 +255,49 @@ export class SoundSink {
     this.fixer.sees(means === 'frames' ? nextOffMs : null)
   }
 
-  private startWith(first: SoundFrame): void {
+  private restart(moment: PictureMoment, wantedMs: number): void {
+    if (!this.limit.allows(this.now())) return this.fail(TOO_SLOW)
+    this.restartCount += 1
+    this.startAt(moment, wantedMs)
+  }
+
+  private startAt({ part }: PictureMoment, wantedMs: number): void {
+    const due = this.frames.dueAt(part, wantedMs)
+    if (due === null) return
+    const leadMs = this.lead.forStart(this.leadLeftMs(part, wantedMs))
+    const later = this.frames.dueAt(part, wantedMs + leadMs)
+    const first = later?.series === due.series ? later : due
     if (this.run.series !== null) this.reopen()
     this.startedAt = this.now()
-    this.starts += 1
+    this.startedOn = part
+    this.hasBegun = false
     this.run.start(first)
     for (const frame of this.frames.from(first)) this.run.add(frame)
+  }
+
+  /** So far ahead of that moment a start can be: one frame is needed there. */
+  private leadLeftMs(part: PicturePart, timeMs: number): number {
+    const last = this.frames.dueAt(part, timeMs)
+    const leftMs = this.frames.leftMs(part, timeMs)
+    return last === null || leftMs === null ? 0 : leftMs - frameMsOf(last)
   }
 
   /** The picture stands: its sound is over, and starts again with it. */
   private stopsWithIt(): void {
     if (this.run.series === null) return
     this.reopen()
+  }
+
+  /** How late the sound is, and how much later the picture had to be for it. */
+  private measures({ part, timeMs, rate }: PictureMoment): void {
+    const now = this.now()
+    if (rate < 1) this.delay.gained((now - this.measuredAt) * (1 - rate))
+    this.measuredAt = now
+    const leftMs = this.frames.leftMs(part, timeMs)
+    if (leftMs === null) return
+    this.delay.note(now, leftMs)
+    const wishMs = rate === 1 ? this.delay.wishMs(now) : null
+    if (wishMs !== null) this.events.late(wishMs)
   }
 
   /** How long the picture did not move. */
@@ -241,8 +321,10 @@ export class SoundSink {
     const wasPlaying = this.movedAt !== null
     const isMoving = !paused && currentTime > this.lastAtS
     this.lastAtS = currentTime
-    if (isMoving) this.movedAt = this.now()
-    else if (!this.isPlaying) this.movedAt = null
+    if (isMoving) {
+      this.movedAt = this.now()
+      this.hasBegun = true
+    } else if (!this.isPlaying) this.movedAt = null
     if (wasPlaying !== (this.movedAt !== null)) this.events.heard(!wasPlaying)
   }
 }

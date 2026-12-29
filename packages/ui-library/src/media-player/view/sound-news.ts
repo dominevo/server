@@ -3,8 +3,9 @@
 /**
  * `muted`: none is asked for. `waiting`: it is on its way. `heard`: it comes out of the element.
  * `blocked`: the browser wants a touch in the page first; the next one, or the next `setMuted(false)`,
- * tries again. `silent`: the hub sends none, `reason` says why. `failed`: the element broke, and the
- * view makes another one in a while. `ended`: the view is over.
+ * tries again. `silent`: none is sent, or none that can be played, `reason` says why; it may come back by
+ * itself. `failed`: the element broke or cannot keep up, and the view makes another one in a while.
+ * `ended`: the view is over.
  */
 export type SoundState = 'muted' | 'waiting' | 'heard' | 'blocked' | 'silent' | 'failed' | 'ended'
 

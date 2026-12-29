@@ -5,12 +5,17 @@ import type { MediaSourceChoice } from '../media-source'
 import { fakeScreen } from './fake-media'
 import { fakeSpeaker, type FakeSpeaker } from './fake-speaker'
 
-const aac = (sampleRate: 16_000 | 48_000): AudioConfig => ({
+type Rate = 16_000 | 32_000 | 48_000
+
+/** Its own: low complexity, one channel. */
+const SPECIFIC = { 16_000: [0x14, 0x08], 32_000: [0x12, 0x88], 48_000: [0x11, 0x88] } as const
+
+const aac = (sampleRate: Rate): AudioConfig => ({
   codec: 'aac',
   channels: 1,
   sampleRate,
   codecString: 'mp4a.40.2',
-  specificConfig: sampleRate === 16_000 ? Uint8Array.of(0x14, 0x08) : Uint8Array.of(0x11, 0x88),
+  specificConfig: Uint8Array.from(SPECIFIC[sampleRate]),
 })
 const STEP_MS = 20
 
@@ -38,15 +43,18 @@ interface RoomOptions {
   readonly canPlay?: (mime: string) => boolean
   readonly config?: AudioConfig
   readonly api?: Api
+  readonly needsTouch?: boolean
 }
 
 /** Says which frame of the stream it is. */
 const marked = (index: number): Uint8Array => Uint8Array.of(index >> 8, index & 0xff)
 
-function room({ canPlay, config = aac(16_000), api = 'managed' }: RoomOptions = {}): Room {
+function room(options: RoomOptions = {}): Room {
+  const { canPlay, config = aac(16_000), api = 'managed', needsTouch = false } = options
   const choice = { ...fakeScreen(canPlay).choice, api }
   const speaker = fakeSpeaker()
-  const events = { heard: vi.fn(), blocked: vi.fn(), failed: vi.fn() }
+  speaker.needsTouch = needsTouch
+  const events = { heard: vi.fn(), blocked: vi.fn(), late: vi.fn(), failed: vi.fn() }
   const samples = (1024 * 1000) / config.sampleRate
   let sent = 0
   const made: Room = {
@@ -89,7 +97,7 @@ afterEach(() => {
 })
 
 describe.each<Api>(['managed', 'plain'])('the sound of a picture (%s source)', (api) => {
-  it.each([16_000, 48_000] as const)('is heard at %i Hz, at its picture', async (rate) => {
+  it.each([16_000, 32_000, 48_000] as const)('is heard at %i Hz, at its picture', async (rate) => {
     const { runs, offMs, events, sink } = room({ api, config: aac(rate) })
     await runs(300)
     const seen: number[] = []
@@ -160,6 +168,19 @@ describe.each<Api>(['managed', 'plain'])('the sound of a picture (%s source)', (
     expect(quietMs).toBeLessThan(100)
     expect(made.offMs()).toBeGreaterThan(-150)
     expect(made.sink.offsetMs).toBeLessThan(-30)
+  })
+
+  it('begins with the first sound there is, after pictures without any', async () => {
+    const made = room({ api })
+    made.sends = false
+    await made.runs(4_000)
+    expect(made.events.heard).not.toHaveBeenCalled()
+    made.sends = true
+    await made.runs(1_000)
+    expect(made.events.heard.mock.calls).toEqual([[true]])
+    expect(Math.abs(made.offMs())).toBeLessThan(50)
+    expect(made.sink.restarts).toBe(0)
+    expect(made.events.failed).not.toHaveBeenCalled()
   })
 
   it('waits for its picture when it is there first', async () => {
@@ -242,6 +263,124 @@ describe.each<Api>(['managed', 'plain'])('the sound of a picture (%s source)', (
     expect(Math.abs(made.offMs())).toBeLessThan(50)
   })
 
+  it.each([200, 350])('is at its picture also where a start takes %i ms', async (startsAfterMs) => {
+    const made = room({ api })
+    made.aheadMs = 600
+    made.speaker.startsAfterMs = startsAfterMs
+    await made.runs(4_000)
+    const { restarts } = made.sink
+    expect(restarts).toBeLessThanOrEqual(1)
+    const seen: number[] = []
+    await made.runs(20_000, () => seen.push(Math.abs(made.offMs())))
+    expect(Math.max(...seen)).toBeLessThan(130)
+    expect(made.sink.restarts).toBe(restarts)
+    expect(made.events.failed).not.toHaveBeenCalled()
+  })
+
+  it('gives up on an element that never starts, and says so', async () => {
+    const made = room({ api })
+    made.speaker.startsAfterMs = Number.POSITIVE_INFINITY
+    await made.runs(30_000)
+    expect(made.events.failed).toHaveBeenCalledExactlyOnceWith('cannot keep up')
+    expect(made.speaker.sources()).toBeLessThanOrEqual(5)
+    expect(made.events.heard).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { startsAfterMs: 0, startsWithMs: 400 },
+    { startsAfterMs: 500, startsWithMs: 0 },
+  ])('catches up on the way where no start can be in time (%o)', async (how) => {
+    const made = room({ api })
+    made.aheadMs = 150
+    Object.assign(made.speaker, how)
+    await made.runs(14_000)
+    // Another start would be as late.
+    expect(made.sink.restarts).toBeLessThanOrEqual(1)
+    const seen: number[] = []
+    await made.runs(10_000, () => seen.push(Math.abs(made.offMs())))
+    expect(Math.max(...seen)).toBeLessThan(130)
+    expect(made.events.failed).not.toHaveBeenCalled()
+  })
+
+  it('gives up on an element that takes another time for each start, and says so', async () => {
+    const made = room({ api })
+    made.aheadMs = 1_500
+    await made.runs(30_000, () => {
+      made.speaker.startsAfterMs = made.speaker.sources() % 2 === 0 ? 200 : 900
+    })
+    expect(made.events.failed).toHaveBeenCalledExactlyOnceWith('cannot keep up')
+    expect(made.speaker.sources()).toBeLessThanOrEqual(6)
+  })
+
+  it('goes on through two frames of the same millisecond', async () => {
+    const made = room({ api })
+    made.sends = false
+    let index = 0
+    await made.runs(30_000, () => {
+      const upTo = (made.picture?.timeMs ?? 0) + 300
+      for (; index * 64 <= upTo; index += 1) {
+        made.sink.frame(part, Math.floor(index / 2) * 128, marked(index))
+      }
+    })
+    expect(made.sink.restarts).toBe(0)
+    expect(Math.abs(made.offMs())).toBeLessThan(130)
+  })
+
+  it('goes on through frames whose time is some steps back', async () => {
+    const made = room({ api })
+    made.sends = false
+    let index = 0
+    await made.runs(10_000, () => {
+      const upTo = (made.picture?.timeMs ?? 0) + 300
+      for (; index * 64 <= upTo; index += 1) {
+        // Every tenth is badly timed.
+        const backMs = index % 10 === 9 ? 90 : 0
+        made.sink.frame(part, index * 64 - backMs, marked(index))
+      }
+    })
+    expect(made.sink.restarts).toBe(0)
+    expect(made.speaker.sources()).toBeLessThanOrEqual(2)
+    expect(Math.abs(made.offMs())).toBeLessThan(130)
+  })
+
+  it('plays on at its speed while the picture is held back for it', async () => {
+    const made = room({ api })
+    made.aheadMs = 20
+    await made.runs(3_000)
+    const [wishMs = 0] = made.events.late.mock.lastCall ?? []
+    expect(wishMs).toBeGreaterThan(60)
+    made.picture = { part, timeMs: made.picture?.timeMs ?? 0, rate: 0.95 }
+    const rates = new Set<number>()
+    await made.runs(1_000, () => {
+      made.aheadMs += STEP_MS * 0.05
+      rates.add(made.speaker.audio.playbackRate)
+    })
+    expect(rates).toContain(1)
+    expect(rates).not.toContain(0.95)
+    // What it gained is not wished for again.
+    made.picture = { part, timeMs: made.picture?.timeMs ?? 0, rate: 1 }
+    made.events.late.mockClear()
+    await made.runs(100)
+    const [nextMs = 0] = made.events.late.mock.lastCall ?? []
+    expect(nextMs).toBeLessThan(wishMs - 40)
+    expect(made.sink.restarts).toBe(0)
+  })
+
+  it('does not start over and over when the time goes back again and again', async () => {
+    const made = room({ api })
+    await made.runs(1_000)
+    made.sends = false
+    let count = 0
+    await made.runs(20_000, () => {
+      const { timeMs = 0 } = made.picture ?? {}
+      count += 1
+      // Two sources that take turns, far apart.
+      made.sink.frame(part, timeMs - (count % 2) * 5_000, marked(1))
+    })
+    expect(made.speaker.sources()).toBeLessThanOrEqual(8)
+    expect(made.events.failed).toHaveBeenCalledExactlyOnceWith('cannot keep up')
+  })
+
   it('does not grow: what was heard long ago is taken out', async () => {
     const made = room({ api })
     await made.runs(60_000)
@@ -265,10 +404,35 @@ describe('an element that does not play', () => {
     next.tryAgain()
     await runs(20)
     expect(events.blocked).toHaveBeenCalledTimes(1)
-    speaker.needsTouch = false
-    next.tryAgain()
-    await runs(20)
-    expect(events.blocked.mock.calls).toEqual([[true], [false]])
+    // Nothing was thrown away: there is nothing in the source yet.
+    expect(speaker.sources()).toBe(2)
+    next.close()
+  })
+
+  it('because the touch was refused as well: the next one is used', async () => {
+    const made = room({ needsTouch: true })
+    await made.runs(500)
+    made.sink.tryAgain()
+    await made.runs(500)
+    made.speaker.needsTouch = false
+    made.sink.tryAgain()
+    await made.runs(400)
+    expect(made.events.blocked.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('because the browser wants a touch: the touch starts it, at its picture', async () => {
+    const made = room({ needsTouch: true })
+    await made.runs(2_000)
+    expect(made.events.blocked.mock.calls).toEqual([[true]])
+    made.speaker.needsTouch = false
+    // One touch is several events, and any of them may be the one that counts.
+    made.sink.tryAgain()
+    made.sink.tryAgain()
+    await made.runs(400)
+    expect(made.events.blocked.mock.calls).toEqual([[true], [false]])
+    expect(made.events.heard.mock.calls).toEqual([[true]])
+    expect(Math.abs(made.offMs())).toBeLessThan(50)
+    expect(made.speaker.sources()).toBe(1)
   })
 
   it('because it broke: said once, and nothing is left behind', async () => {
@@ -284,7 +448,10 @@ describe('an element that does not play', () => {
   })
 
   it('because the device has no decoder for it', () => {
-    const { events } = room({ canPlay: () => false })
-    expect(events.failed).toHaveBeenCalledExactlyOnceWith('codec')
+    const { sink, events } = room({ canPlay: () => false })
+    expect(sink.config(part, aac(16_000))).toBe('codec')
+    expect(sink.knows(part)).toBe(false)
+    expect(sink.config(part, null)).toBe('no usable config')
+    expect(events.failed).not.toHaveBeenCalled()
   })
 })
