@@ -6,7 +6,7 @@
  * What it holds belongs to one chat. `forget` is for the conversation of a person who is gone: it is emptied and nothing
  * of it is written, whoever the store belongs to by now.
  */
-import { type ChatState, type Exchange, reduceChat } from '../chat-model.js'
+import { type ChatState, type Exchange, photoIdsOf, reduceChat } from '../chat-model.js'
 import type { ChatSession } from '../chat-session.js'
 import { type PastChat, pastExchange } from './chat-format.js'
 import type { ChatStore, Removal, SaveProblem } from './chat-store.js'
@@ -39,12 +39,19 @@ export interface ChatKeeperDeps {
   /** `null`: nothing is kept here. */
   readonly store: () => ChatStore | null
   readonly newId: () => string
+  readonly photos: () => KeptPhotos
+}
+
+/** The photos of the person on this phone. One that is not kept is deleted when the app starts again. */
+export interface KeptPhotos {
+  readonly keep: (ids: readonly string[]) => Promise<unknown>
+  readonly discard: (ids: readonly string[]) => void
 }
 
 const same = (a: readonly Exchange[], b: readonly Exchange[]): boolean =>
   a.length === b.length && a.every((exchange, index) => exchange === b[index])
 
-export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): ChatKeeper {
+export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDeps): ChatKeeper {
   let last = session.state()
   let id: string | null = null
   /** As they were given to the store, or came from it. */
@@ -69,6 +76,13 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     pending = Promise.allSettled([pending, task])
   }
 
+  /** Deletes those that nothing on the screen needs: a message handed back still has its own. */
+  const dropPhotos = (ids: readonly string[]): void => {
+    const needed = new Set(photoIdsOf(session.state()))
+    const free = ids.filter((photo) => !needed.has(photo))
+    if (free.length > 0) photos().discard(free)
+  }
+
   const put = (to: ChatStore, { exchanges, pick, conversation }: ChatState): void => {
     used = to
     const chat = id ?? newId()
@@ -80,7 +94,10 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
           model: pick === 'auto' ? null : pick,
           conversation,
         })
-        .then((result) => {
+        .then(async (result) => {
+          const ids = exchanges.flatMap((exchange) => exchange.photos.map((photo) => photo.id))
+          // Only what a file names is kept, so none stays that no chat could delete.
+          if (result === 'saved' && ids.length > 0) await photos().keep(ids)
           // Of a chat left or deleted meanwhile there is nothing to say here.
           if (id === chat && result !== 'closed') setProblem(result === 'saved' ? null : result)
         }),
@@ -92,7 +109,8 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
     const chat = id
     if (chat === null) return
     wait(
-      to.remove([chat]).then(({ gone }) => {
+      to.remove([chat]).then(({ gone, photos: named }) => {
+        dropPhotos(named)
         // Still there, it is the file of the next question; gone, one sent meanwhile needs another.
         if (id !== chat || !gone.includes(chat)) return
         id = null
@@ -131,6 +149,8 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
       keep(last, false)
       return
     }
+    // Its file is gone already, and it was not gone on with.
+    if (deleted) dropPhotos(photoIdsOf(before))
     if (before.run !== null && !muted) keep(reduceChat(before, { type: 'stopped' }), false)
     id = null
     given = last.exchanges
@@ -173,6 +193,7 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
       const asked = lastAsked()
       const removal = await removing()
       if (id === null || !removal.gone.includes(id)) {
+        dropPhotos(removal.photos)
         retry()
         return removal
       }
@@ -180,10 +201,13 @@ export function createChatKeeper({ session, store, newId }: ChatKeeperDeps): Cha
       const goneOn = lastAsked() > asked
       if (!writing && !goneOn) {
         empty(session.renew)
+        dropPhotos(removal.photos)
         return removal
       }
       id = null
       setProblem(null)
+      // Those of the chat on the screen stay with it.
+      dropPhotos(removal.photos)
       if (goneOn) keep(last, true)
       else deleted = true
       return removal

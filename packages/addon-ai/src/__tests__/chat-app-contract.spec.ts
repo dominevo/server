@@ -89,6 +89,7 @@ async function appOn(options: AssistWorldOptions = {}, allow = false): Promise<A
     usual: () => 'auto',
     service: () => null,
     askHome: () => Promise.resolve(allow),
+    photos: () => ({ gone: async () => [], discard: () => undefined }),
     wait: () => new Promise((resolve) => setTimeout(resolve, 5)),
   })
   const end = (): AnswerEnd | null => {

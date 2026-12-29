@@ -69,12 +69,19 @@ export function chatDetail(
   return who === null ? sentence(when) : `${whoText(text, who, device)} · ${when}`
 }
 
+/** What a chat is called in the list; its first message may have been only photos. */
+export const chatName = (text: ChatText, { title }: Pick<ChatSummary, 'title'>): string =>
+  title === '' ? text('chat.photo.title') : title
+
 /** The whole chat, to be pasted elsewhere: who said what, the answers as they were written. */
 export function chatAsText(text: ChatText, exchanges: readonly PastExchange[]): string {
   return exchanges
-    .flatMap(({ question, answer }) => {
+    .flatMap(({ question, photos, answer }) => {
       const words = answerText(answer)
-      const asked = `${text('chat.past.you')}: ${question}`
+      const shown =
+        photos.length === 0 ? [] : [`[${text('chat.photo.count', { count: photos.length })}]`]
+      const said = [...shown, ...(question === '' ? [] : [question])].join(' ')
+      const asked = `${text('chat.past.you')}: ${said}`
       return words === '' ? [asked] : [asked, `${text('chat.answer')}: ${words}`]
     })
     .join('\n\n')

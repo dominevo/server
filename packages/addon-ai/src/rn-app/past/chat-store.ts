@@ -16,6 +16,7 @@ import {
   type ChatWho,
   parseJson,
   type PastChat,
+  photosNamedIn,
   readChat,
   readModel,
   titleOf,
@@ -75,6 +76,8 @@ export interface Removal {
   readonly gone: readonly string[]
   /** `false`: some are still there. */
   readonly all: boolean
+  /** The ids of the photos the chats named: nothing keeps them any more but the chat on the screen. */
+  readonly photos: readonly string[]
 }
 
 export type ChatToSave = Pick<PastChat, 'exchanges' | 'model' | 'conversation'>
@@ -325,18 +328,21 @@ export function createChatStore({ files, now, trouble }: ChatStoreDeps): ChatSto
 
   const removeChats = async (ids: readonly string[]): Promise<Removal> => {
     const gone: string[] = []
+    const photos: string[] = []
     let freed = false
     for (const id of ids) {
       const name = fileOf(id)
       if (closed) break
       // One that was never written frees nothing.
       if (sizes.has(name)) {
+        const found = await files.read(name)
         const removed = await files.remove(name)
         if (!removed.ok) {
           trouble({ what: 'remove', why: removed.reason })
           continue
         }
         freed = true
+        if (found.ok) photos.push(...photosNamedIn(found.text))
         setSize(name, null)
         setEntry(id, null)
         skipped = new Map([...skipped].filter(([known]) => known !== id))
@@ -350,7 +356,7 @@ export function createChatStore({ files, now, trouble }: ChatStoreDeps): ChatSto
       if (!closed) await writeIndex()
       tell()
     }
-    return { gone, all: gone.length === ids.length }
+    return { gone, all: gone.length === ids.length, photos }
   }
 
   return {

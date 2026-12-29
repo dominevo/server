@@ -6,6 +6,7 @@ import type { AiFailure, AiUnavailableReason, KitTextVars } from '@dominevo/view
 import type { Answerer } from './chat-answerer.js'
 import type { ReachedLimit } from './chat-limit.js'
 import type { ChatNotice, KeptEnd } from './chat-model.js'
+import { MOST_PHOTOS } from './photo-kit.js'
 
 /** `who`: another model for this chat. */
 export type NoteAction = 'retry' | 'settings' | 'who'
@@ -52,6 +53,12 @@ const BY_RETRY: ReadonlySet<AiUnavailableReason> = new Set([
   'model-preparing',
 ])
 
+/** What another model for this chat changes. */
+const BY_PICK: ReadonlySet<AiUnavailableReason> = new Set([
+  'model-not-available',
+  'images-not-supported',
+])
+
 /** Where a note is read. */
 export interface NotePlace {
   /** A browser has no model of its own, and always the app of its hub: there is nothing to update. */
@@ -61,7 +68,7 @@ export interface NotePlace {
 }
 
 function actionOn(reason: AiUnavailableReason, { onWeb, canPick }: NotePlace): NoteAction | null {
-  if (reason === 'model-not-available') return canPick ? 'who' : 'settings'
+  if (BY_PICK.has(reason)) return canPick ? 'who' : 'settings'
   if (BY_SETTINGS.has(reason) || (!onWeb && BY_CHOICE.has(reason))) return 'settings'
   return BY_RETRY.has(reason) ? 'retry' : null
 }
@@ -69,14 +76,12 @@ function actionOn(reason: AiUnavailableReason, { onWeb, canPick }: NotePlace): N
 /** What the next step is called where it is not the same everywhere. */
 function nextOf(reason: AiUnavailableReason, { onWeb, canPick }: NotePlace): string {
   if (reason === 'not-supported' && onWeb) return '.web'
-  return reason === 'model-not-available' && !canPick ? '.settings' : ''
+  return BY_PICK.has(reason) && !canPick ? '.settings' : ''
 }
 
 export function unavailableNote(reason: AiUnavailableReason, place: NotePlace): Note {
-  // The chat has no photos; a host that says so anyway is told as the plain "nobody can".
-  const told = reason === 'images-not-supported' ? 'not-supported' : reason
-  const key = `chat.none.${told}`
-  return { key, nextKey: `${key}.next${nextOf(told, place)}`, action: actionOn(told, place) }
+  const key = `chat.none.${reason}`
+  return { key, nextKey: `${key}.next${nextOf(reason, place)}`, action: actionOn(reason, place) }
 }
 
 export interface FailedRun {
@@ -151,6 +156,8 @@ export function noticeNote(
 ): Note | null {
   if (notice.kind === 'nobody') return nobodyNote(answerer, place)
   if (notice.kind === 'kept') return keptNote(notice.end, now, locale, place)
+  if (notice.kind === 'photo')
+    return { key: `chat.photo.${notice.problem}`, vars: { max: MOST_PHOTOS }, action: null }
   if (notice.kind === 'consent') return { key: 'chat.notice.consent', action: null }
   if (notice.maxChars === null) return { key: 'chat.notice.tooLongFor', action: null }
   return { key: 'chat.notice.tooLong', vars: { max: notice.maxChars }, action: null }

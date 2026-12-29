@@ -26,4 +26,13 @@ describe('kit-parts', () => {
     vi.doMock('@dominevo/viewer-kit', () => ({ ...kit, ...said }))
     expect((await import('../kit-parts.js')).PAST !== null).toBe(kept)
   })
+  it.each([
+    ['does not have them', {}, false],
+    ['has something else by that name', { useKitImages: true }, false],
+    ['has them', { useKitImages: () => ({ sources: [] }) }, true],
+  ])('the photos of a viewer that %s', async (_name, said, there) => {
+    vi.resetModules()
+    vi.doMock('@dominevo/viewer-kit', () => ({ ...kit, ...said }))
+    expect((await import('../kit-parts.js')).useKitPhotos() !== null).toBe(there)
+  })
 })

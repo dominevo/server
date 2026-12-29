@@ -140,7 +140,7 @@ describe('a file that cannot be read', () => {
     expect(await titles(store)).toEqual(['Pane'])
     expect(troubles).toEqual([{ what: 'skipped', file: 'c-b.json', why }])
     await store.save('c', chat('Piante'))
-    expect(await store.remove(['a'])).toEqual({ gone: ['a'], all: true })
+    expect(await store.remove(['a'])).toEqual({ gone: ['a'], all: true, photos: [] })
     const { store: last } = open(files)
     expect(await titles(last)).toEqual(['Pane'])
     expect(files.disk.get('c-b.json')).toBe(text)
@@ -239,7 +239,7 @@ describe('no room', () => {
     expect((await ready(store)).full).toBe(true)
     files.refuses = null
     // One that was never written makes no room.
-    expect(await store.remove(['c'])).toEqual({ gone: ['c'], all: true })
+    expect(await store.remove(['c'])).toEqual({ gone: ['c'], all: true, photos: [] })
     expect((await ready(store)).full).toBe(true)
     await store.remove(['b'])
     expect((await ready(store)).full).toBe(false)
@@ -284,7 +284,7 @@ describe('deleting', () => {
     await store.save('a', chat('Pane'))
     const removing = store.remove(['a'])
     const late = store.save('a', chat('Pane', 'E poi?'))
-    expect(await removing).toEqual({ gone: ['a'], all: true })
+    expect(await removing).toEqual({ gone: ['a'], all: true, photos: [] })
     expect(await late).toBe('closed')
     expect(files.chats()).toEqual([])
     expect(await titles(open(files).store)).toEqual([])
@@ -295,10 +295,10 @@ describe('deleting', () => {
     const { store } = open(files)
     await store.save('a', chat('Pane'))
     files.removeFails = true
-    expect(await store.remove(['a'])).toEqual({ gone: [], all: false })
+    expect(await store.remove(['a'])).toEqual({ gone: [], all: false, photos: [] })
     expect(await titles(store)).toEqual(['Pane'])
     expect(await store.save('a', chat('Pane', 'E poi?'))).toBe('saved')
-    expect(await store.removeAll()).toEqual({ gone: [], all: false })
+    expect(await store.removeAll()).toEqual({ gone: [], all: false, photos: [] })
   })
 
   it('all of them: also what this app cannot read', async () => {
@@ -309,7 +309,7 @@ describe('deleting', () => {
     const { store: next } = open(files)
     await next.load()
     expect(next.list()).toMatchObject({ unreadable: 1 })
-    expect(await next.removeAll()).toEqual({ gone: ['a', 'b'], all: true })
+    expect(await next.removeAll()).toEqual({ gone: ['a', 'b'], all: true, photos: [] })
     expect(files.chats()).toEqual([])
     expect(next.list()).toMatchObject({ chats: [], unreadable: 0 })
   })

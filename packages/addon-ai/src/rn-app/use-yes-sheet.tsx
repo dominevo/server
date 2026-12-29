@@ -30,7 +30,11 @@ export function useYesSheet(services: string | null, takeBack: () => Promise<boo
     const heard = await takeBack()
     setBusy(false)
     if (heard) close()
-    else notice({ title: text('chat.home.given.failed') })
+    // Without a yes that is known, nobody can say that one still holds.
+    else
+      notice({
+        title: text(services === null ? 'chat.home.given.unheard' : 'chat.home.given.failed'),
+      })
   }
   const paragraph = [MESSAGE_TEXT, { color: colors.foreground }]
   return {

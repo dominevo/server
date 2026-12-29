@@ -22,10 +22,12 @@ import type {
 import { CHAT_INSTRUCTIONS } from './chat-instructions.js'
 import {
   type ChatEvent,
+  type ChatPhoto,
   type ChatState,
   canRedo,
   cardOf,
   EMPTY_CHAT,
+  type ChatNotice,
   type OpenedChat,
   reduceChat,
   turnsToAsk,
@@ -61,12 +63,28 @@ export interface ChatSessionDeps {
   /** Asks the person whether what is read in the home may go to this service. */
   readonly askHome: (services: readonly HomeDestination[]) => Promise<boolean>
   readonly wait: (ms: number) => Promise<void>
+  readonly photos: () => SessionPhotos
+}
+
+/** The photos of the person on this phone. */
+export interface SessionPhotos {
+  /** Which of these are not there any more. */
+  readonly gone: (ids: readonly string[]) => Promise<readonly string[]>
+  /** Deletes these, which nothing needs. */
+  readonly discard: (ids: readonly string[]) => void
 }
 
 export interface ChatSession {
   readonly state: () => ChatState
   readonly subscribe: (listener: () => void) => () => void
   readonly type: (text: string) => void
+  /** Photos for the message being written. */
+  readonly attach: (photos: readonly ChatPhoto[]) => void
+  /** One of them is not to be sent: it is deleted. */
+  readonly detach: (id: string) => void
+  /** These are not on the phone any more. */
+  readonly lost: (ids: readonly string[]) => void
+  readonly notice: (notice: ChatNotice) => void
   /** Only from a tap: it may open the shell's consent sheet. */
   readonly send: () => void
   /** Only from a tap. Asks the last question again; its answer is replaced. */
@@ -160,8 +178,26 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     }
   }
 
+  /** A photo that is gone must not be named: the run would fail. `false`: nothing is left to ask, or it was stopped. */
+  const withoutLost = async (runId: number): Promise<boolean> => {
+    const ids = turnsToAsk(state).flatMap(({ images = [] }) => images)
+    if (ids.length > 0) apply({ type: 'lost', ids: await deps.photos().gone(ids) })
+    if (!isGoing(runId)) return false
+    if (turnsToAsk(state).length > 0) return true
+    apply({
+      type: 'settled',
+      runId,
+      outcome: { status: 'error' },
+      now: deps.now(),
+      service: null,
+    })
+    return false
+  }
+
   /** One run of the engine. `asked`: the person has already been asked about the home for this message. */
   const converse = async (runId: number, reach: AiReach, asked: boolean): Promise<void> => {
+    if (turnsToAsk(state).some(({ images }) => images !== undefined) && !(await withoutLost(runId)))
+      return
     if (reach !== 'device') {
       // The hub reads the home for a service online only for an app that can ask the person: asking first says so.
       const told = deps.home().looks(turnsToAsk(state).at(-1)?.text ?? '')
@@ -306,8 +342,17 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       return () => void listeners.delete(listener)
     },
     type: (text) => apply({ type: 'typed', text }),
+    attach: (photos) => {
+      if (photos.length > 0) apply({ type: 'photos', photos: [...state.photos, ...photos] })
+    },
+    detach: (id) => {
+      apply({ type: 'photos', photos: state.photos.filter((photo) => photo.id !== id) })
+      deps.photos().discard([id])
+    },
+    lost: (ids) => apply({ type: 'lost', ids }),
+    notice: (notice) => apply({ type: 'noticed', notice }),
     send: () => {
-      if (state.draft.trim() !== '') ask('sent')
+      if (state.draft.trim() !== '' || state.photos.length > 0) ask('sent')
     },
     redo: () => {
       if (canRedo(state)) ask('redone')
@@ -318,8 +363,11 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     open: (chat) => drop({ type: 'opened', ...chat }),
     pick: (pick) => void choose(pick),
     leave: () => {
+      const unsent = state.photos.map(({ id }) => id)
       drop({ type: 'renewed', conversation: deps.newId() })
       apply({ type: 'typed', text: '' })
+      apply({ type: 'photos', photos: [] })
+      if (unsent.length > 0) deps.photos().discard(unsent)
     },
   }
 }

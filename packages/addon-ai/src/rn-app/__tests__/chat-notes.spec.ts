@@ -74,6 +74,12 @@ describe('every state has its words, in both languages', () => {
       { kind: 'too-long', maxChars: null },
       { kind: 'too-long', maxChars: 10 },
       { kind: 'nobody' },
+      { kind: 'photo', problem: 'permission-denied' },
+      { kind: 'photo', problem: 'type-not-supported' },
+      { kind: 'photo', problem: 'too-large' },
+      { kind: 'photo', problem: 'too-many' },
+      { kind: 'photo', problem: 'storage-full' },
+      { kind: 'photo', problem: 'failed' },
       { kind: 'kept', end: { kind: 'stopped' } },
       ...FAILURES.map((failure) => ({
         kind: 'kept' as const,

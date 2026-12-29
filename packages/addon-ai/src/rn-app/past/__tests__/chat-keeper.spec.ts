@@ -13,6 +13,7 @@ let files: FakeFiles
 let store: ChatStore | null
 let session: ChatSession
 let keeper: ChatKeeper
+let photos: { readonly kept: string[]; readonly gone: string[] }
 
 const storeOf = (of: FakeFiles): ChatStore =>
   createChatStore({ files: of, now: () => T0, trouble: () => undefined })
@@ -69,8 +70,16 @@ beforeEach(() => {
     service: () => null,
     askHome: async () => false,
     wait: () => new Promise(() => undefined),
+    photos: () => ({ gone: async () => [], discard: (of) => void photos.gone.push(...of) }),
   })
-  keeper = createChatKeeper({ session, store: () => store, newId: () => `n${(ids += 1)}` })
+  photos = { kept: [], gone: [] }
+  const discard = (of: readonly string[]): void => void photos.gone.push(...of)
+  keeper = createChatKeeper({
+    session,
+    store: () => store,
+    newId: () => `n${(ids += 1)}`,
+    photos: () => ({ keep: async (of) => photos.kept.push(...of), discard }),
+  })
 })
 
 describe('the chat on the screen is saved', () => {
@@ -392,9 +401,61 @@ describe('what must not be written', () => {
     files.removeFails = true
     const removing = deleteAll()
     engine.finish('Cuoci.')
-    expect(await removing).toEqual({ gone: [], all: false })
+    expect(await removing).toEqual({ gone: [], all: false, photos: [] })
     await turn()
     expect(shown()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
     expect(await kept()).toEqual([['Pane?', 'Tre ore.', 'E poi?', 'Cuoci.']])
+  })
+})
+
+describe('the photos of a chat', () => {
+  const LEAF = { id: 'leaf', width: 4, height: 3 }
+  const askWithPhoto = async (): Promise<void> => {
+    session.attach([LEAF])
+    await ask('Che pianta è?')
+    await turn()
+  }
+
+  it('are kept once a file names them, and not when it could not be written', async () => {
+    files.refuses = { ok: false, reason: 'io-error', message: 'no' }
+    await askWithPhoto()
+    expect(photos.kept).toEqual([])
+    files.refuses = null
+    engine.finish('Un basilico.')
+    await turn()
+    await keeper.settled()
+    expect(photos.kept).toEqual(['leaf'])
+  })
+
+  it('go with it, open on the screen or not', async () => {
+    await askWithPhoto()
+    engine.finish('Un basilico.')
+    await turn()
+    await deleteAll()
+    expect(photos.gone).toEqual(['leaf'])
+    session.attach([{ ...LEAF, id: 'cat' }])
+    await talk('E questo?', 'Un gatto.')
+    session.renew()
+    await deleteAll()
+    expect(photos.gone).toEqual(['leaf', 'cat'])
+  })
+
+  it('stay while the answer about them is on the screen, and go when that is left', async () => {
+    await askWithPhoto()
+    await deleteAll()
+    expect(keeper.deleted()).toBe(true)
+    expect(photos.gone).toEqual([])
+    session.renew()
+    expect(photos.gone).toEqual(['leaf'])
+  })
+
+  it('stay with a message that is handed back', async () => {
+    await askWithPhoto()
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud' })
+    await turn()
+    await keeper.settled()
+    expect(files.chats()).toEqual([])
+    expect(session.state().photos).toEqual([LEAF])
+    expect(photos.gone).toEqual([])
   })
 })

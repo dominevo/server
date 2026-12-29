@@ -13,7 +13,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { type Answerer, answererOf } from './chat-answerer.js'
-import { type ChatState, turnsToSend } from './chat-model.js'
+import { type ChatState, photoIdsOf, turnsToSend } from './chat-model.js'
 import { type ChatPick, pickOf } from './chat-pick.js'
 import {
   type ChatAi,
@@ -22,9 +22,12 @@ import {
   chatRequirement,
   createChatSession,
 } from './chat-session.js'
-import { useKitAi } from './kit-parts.js'
+import { useKitAi, useKitPhotos } from './kit-parts.js'
+import { photoEyeOf } from './photo-eye.js'
+import { type KitPhotos, type PhotoEye, readPhotoEye } from './photo-kit.js'
 import { type HomeReader, useHomeReader } from './use-home-reader.js'
 import { type Past, usePastChats } from './use-past-chats.js'
+import { type PhotoDesk, photoDeskOf } from './photo-desk.js'
 import { useOnlineService } from './use-online-service.js'
 import { usePersonGone } from './use-person-gone.js'
 import { type UsualView, useUsualChoice } from './use-usual-choice.js'
@@ -47,6 +50,10 @@ export interface ChatView {
   readonly availabilityOf: (pick: ChatPick) => AiAvailability
   /** The service online that answers under Automatic; `null` = none, or none to show. */
   readonly service: string | null
+  /** The photos of this phone; `null`: this viewer has none. */
+  readonly photos: KitPhotos | null
+  /** Who looks at the photos of this chat, when it is not who answers; `null` also while there is no photo. */
+  readonly photoEye: PhotoEye | null
   /** Nobody has said who answers for too long. */
   readonly late: boolean
   /** Asks who answers again. */
@@ -61,6 +68,7 @@ interface Latest {
   readonly askHome: ChatSessionDeps['askHome']
   readonly service: ChatSessionDeps['service']
   readonly usual: ChatPick | null
+  readonly photos: PhotoDesk
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -96,6 +104,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   const kitAi = useKitAi()
   const { resolved } = useKitLanguage()
   const home = useHomeReader()
+  const kitPhotos = useKitPhotos()
   const latest = useRef<Latest>({
     ai: kitAi,
     language: resolved,
@@ -103,6 +112,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     askHome,
     service: () => null,
     usual: null,
+    photos: photoDeskOf(kitPhotos),
   })
 
   const [session] = useState(() =>
@@ -116,11 +126,15 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
       service: (model) => latest.current.service(model),
       askHome: (services) => latest.current.askHome(services),
       wait,
+      photos: () => latest.current.photos,
     }),
   )
   const state = useSyncExternalStore(session.subscribe, session.state, session.state)
   useEffect(() => () => session.leave(), [session])
-  const { past, forget } = usePastChats(session)
+  const { past, forget } = usePastChats(
+    session,
+    useCallback(() => latest.current.photos, []),
+  )
 
   const canPick = typeof kitAi.chatChoices === 'function'
   const usual = useUsualChoice(home, canPick, String(state.chatId), kitAi.revision)
@@ -165,10 +179,11 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
       home,
       askHome,
       usual: given,
+      photos: photoDeskOf(kitPhotos),
       service: (model) =>
         model === null ? service : (choices?.find(({ id }) => id === model)?.provider ?? null),
     }
-  }, [kitAi, resolved, home, askHome, service, given, choices])
+  }, [kitAi, resolved, home, askHome, service, given, choices, kitPhotos])
 
   const checking = answerer.kind === 'checking'
   const [lateFor, setLateFor] = useState<number | null>(null)
@@ -199,6 +214,11 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     usual,
     availabilityOf: (of) => kitAi.availability(chatRequirement(kitAi, { ...asking, pick: of })),
     service,
+    photos: kitPhotos,
+    photoEye:
+      photoIdsOf(state).every((id) => state.lost.includes(id)) || pick === null
+        ? null
+        : photoEyeOf(pick, choices ?? [], readPhotoEye(listed)),
     late: checking && lateFor === asked,
     askAgain,
     openSettings: () => kitAi.openSettings(),

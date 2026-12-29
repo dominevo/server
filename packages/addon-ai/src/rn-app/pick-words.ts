@@ -10,6 +10,13 @@ export function pickName(text: ChatText, pick: ChatPick): string {
 
 /** `isPhone`: this device is one. */
 export function pickDetail(text: ChatText, option: PickOption, isPhone: boolean): string {
+  const place = pickPlace(text, option, isPhone)
+  const sees = option.why === null && (option.choice?.images ?? null) !== null
+  if (!sees) return place
+  return place === '' ? text('chat.pick.sees') : `${place} · ${text('chat.pick.sees')}`
+}
+
+function pickPlace(text: ChatText, option: PickOption, isPhone: boolean): string {
   const { pick, why, choice } = option
   if (why !== null) return text(`chat.pick.why.${why}`)
   if (pick === 'auto') return text('chat.pick.auto.note')

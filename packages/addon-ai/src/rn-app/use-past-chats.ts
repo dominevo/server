@@ -6,7 +6,7 @@ import { type KitFiles, logger } from '@dominevo/viewer-kit'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChatSession } from './chat-session.js'
 import { PAST } from './kit-parts.js'
-import { type ChatKeeper, createChatKeeper } from './past/chat-keeper.js'
+import { type ChatKeeper, createChatKeeper, type KeptPhotos } from './past/chat-keeper.js'
 import { type ChatStore, createChatStore } from './past/chat-store.js'
 
 export type Past =
@@ -33,7 +33,7 @@ const useFiles: () => KitFiles | null =
 const newId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`
 
-export function usePastChats(session: ChatSession): PastChats {
+export function usePastChats(session: ChatSession, photos: () => KeptPhotos): PastChats {
   const files = useFiles()
   const store = useMemo(
     () =>
@@ -49,7 +49,7 @@ export function usePastChats(session: ChatSession): PastChats {
   )
   const now = useRef<ChatStore | null>(store)
   const [keeper] = useState(() =>
-    PAST === null ? null : createChatKeeper({ session, store: () => now.current, newId }),
+    PAST === null ? null : createChatKeeper({ session, store: () => now.current, newId, photos }),
   )
   const forget = useCallback(
     () => (keeper === null ? session.leave() : keeper.forget()),

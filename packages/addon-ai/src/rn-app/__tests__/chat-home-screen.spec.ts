@@ -351,6 +351,11 @@ describe('the data of the home and a service online', () => {
     press('chat-home-yes-row')
     expect(textOf('chat-yes-sheet')).toContain('un servizio che ora non è disponibile')
     expect(textOf('chat-yes-sheet')).not.toContain('Hai permesso di inviare')
+    host.hubFails = true
+    await settle(() => press('chat-yes-take-back'))
+    // No yes is known, so none is said to hold.
+    expect(host.notices).toEqual(["L'hub non ha risposto. Riprova."])
+    host.hubFails = false
     await settle(() => press('chat-yes-take-back'))
     expect(consentAnswers().at(-1)?.input).toEqual({ destinations: [], answer: 'ask-again' })
     expect(view.queryByTestId('chat-yes-sheet')).toBeNull()

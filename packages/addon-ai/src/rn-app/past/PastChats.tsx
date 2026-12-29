@@ -25,7 +25,7 @@ import { ChatRow } from './ChatRow.js'
 import type { ChatKeeper } from './chat-keeper.js'
 import type { FoundChat } from './chat-search.js'
 import type { ChatStore, ChatSummary, Removal } from './chat-store.js'
-import { chatDetail, groupChats, type RowWords } from './chat-words.js'
+import { chatDetail, groupChats, type RowWords, chatName } from './chat-words.js'
 import { ListNotice, type ListNoticeProps } from './ListNotice.js'
 import { useChatList, usePastSearch } from './use-past-list.js'
 import { usePastMenu } from './use-past-menu.js'
@@ -133,7 +133,7 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
     chosen === null ? (
       <ChatRow
         key={chat.id}
-        title={chat.title}
+        title={chatName(text, chat)}
         detail={chatDetail(words, chat, found !== null)}
         marked={found?.title ?? null}
         passage={found?.passage ?? null}
@@ -145,7 +145,7 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
       <DataListRow
         key={chat.id}
         testID="chat-past-pick"
-        title={chat.title}
+        title={chatName(text, chat)}
         subtitle={chatDetail(words, chat, false)}
         selection={{
           shown: true,

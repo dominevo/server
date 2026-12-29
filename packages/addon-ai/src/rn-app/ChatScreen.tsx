@@ -3,7 +3,7 @@
  * approved by the operator; the bar, the consent sheet and the settings are the shell's.
  */
 import { KitScreenScroll, ScreenToolbar, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
-import React, { useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { StyleSheet, View, type ViewHandle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { AnswerStep } from './Answer.js'
@@ -20,6 +20,7 @@ import { SpokenStatus } from './SpokenStatus.js'
 import { TablePage } from './TablePage.js'
 import { Transcript } from './Transcript.js'
 import { COLUMN_WIDTH, SCREEN_GUTTER, SPACING } from './tokens.js'
+import { useAddPhotos } from './use-add-photos.js'
 import { useAnswerMenu } from './use-answer-menu.js'
 import { useAnswerPages } from './use-answer-pages.js'
 import { CameraPicturesProvider } from './use-camera-pictures.js'
@@ -33,6 +34,7 @@ import { CanPickContext, notePlace } from './use-note-place.js'
 import { usePastPage } from './use-past-page.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
+import { PhotoViewsContext, usePhotoViews } from './use-photo-views.js'
 import { usePickSheet } from './use-pick-sheet.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
@@ -81,6 +83,16 @@ export function ChatScreen(): React.JSX.Element {
   const copy = useStable(menu.copy)
   const picking = usePickSheet(view)
   const canPick = picking.open !== null
+  const adding = useAddPhotos(view)
+  const shownPhotos = useMemo(
+    () => [...state.photos, ...state.exchanges.flatMap(({ photos }) => photos)],
+    [state.photos, state.exchanges],
+  )
+  const photoViews = usePhotoViews({
+    kit: view.photos,
+    shown: shownPhotos,
+    onLost: session.lost,
+  })
   const step = useStable((to: AnswerStep) => {
     if (to === 'who' && picking.open !== null) picking.open()
     else view.openSettings()
@@ -103,119 +115,128 @@ export function ChatScreen(): React.JSX.Element {
     said === null ? unsaved : noticeNote(said, answerer, Date.now(), locale, notePlace(canPick))
   const fresh = state.exchanges.length === 0
   const nobody = answerer.kind === 'none' || view.late
-  const canSend = answerer.kind === 'ready' && !state.asking && state.draft.trim() !== ''
+  const written = state.draft.trim() !== '' || state.photos.length > 0
+  const canSend = answerer.kind === 'ready' && !state.asking && !adding.adding && written
   const paddingBottom = Math.max(keyboard, insets.bottom) + SPACING.lg
 
   return (
     <CanPickContext value={canPick}>
-      <View
-        ref={root}
-        testID="chat"
-        style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
-      >
-        {covered ? null : pages.table === null ? (
-          <ScreenToolbar
-            title={text('chat.title')}
-            actions={[
-              ...(show === null
-                ? []
-                : [{ id: 'list', icon: 'list', label: text('chat.past.list'), onPress: show }]),
-              ...(fresh
-                ? []
-                : [
-                    {
-                      id: 'new',
-                      icon: 'plus',
-                      label: text('chat.new'),
-                      onPress: () => void past.renew(),
-                    },
-                  ]),
-              {
-                id: 'app-settings',
-                icon: 'settings',
-                label: text('chat.settings.title'),
-                onPress: () => setSettingsOf(state.chatId),
-              },
-            ]}
-          />
-        ) : (
-          <ScreenToolbar
-            title={text('chat.table.title')}
-            onBack={pages.closeTable}
-            actions={[
-              {
-                id: 'copy-table',
-                icon: 'copy',
-                label: text('chat.table.copy'),
-                onPress: pages.copyTable,
-              },
-            ]}
-          />
-        )}
-        {/* Under the list of the chats, and the settings, this one keeps its place, and is not read. */}
-        <View aria-hidden={covered} style={styles.body}>
-          {/* Under an opened table the chat keeps its place, and is not read. */}
-          <View aria-hidden={pages.table !== null} style={styles.body}>
-            <WhoAnswers view={view} onPick={picking.open} />
-            <KitScreenScroll
-              ref={follow.ref}
-              testID="chat-scroll"
-              style={styles.scroll}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              scrollEventThrottle={16}
-              maintainVisibleContentPosition={KEEP_PLACE}
-              onScroll={follow.onScroll}
-              onContentSizeChange={follow.onResize}
-              onLayout={follow.onResize}
-            >
-              {fresh ? null : (
-                <MarkupActionsContext value={pages.actions}>
-                  <HomeSwitchesContext value={switches}>
-                    <CameraPicturesProvider key={state.chatId}>
-                      <Transcript
-                        exchanges={state.exchanges}
-                        redoable={canRedo(state)}
-                        onEarlier={follow.shift}
-                        onRedo={redo}
-                        onStep={step}
-                        onMenu={openMenu}
-                        onCopy={copy}
-                        onLooks={looked.open}
-                        onCard={session.answerCard}
-                      />
-                    </CameraPicturesProvider>
-                  </HomeSwitchesContext>
-                </MarkupActionsContext>
-              )}
-              {fresh && !nobody && view.past.kind === 'none' ? <NewChat /> : null}
-            </KitScreenScroll>
-            <View style={styles.composer}>
-              <Composer
-                draft={state.draft}
-                note={notice}
-                writing={state.run !== null}
-                canSend={canSend}
-                onType={session.type}
-                onSend={send}
-                onStop={session.stop}
-              />
-            </View>
-          </View>
-          {pages.table === null ? null : (
-            <MarkupActionsContext value={pages.actions}>
-              <TablePage table={pages.table} onClose={pages.closeTable} />
-            </MarkupActionsContext>
+      <PhotoViewsContext value={photoViews}>
+        <View
+          ref={root}
+          testID="chat"
+          style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
+        >
+          {covered ? null : pages.table === null ? (
+            <ScreenToolbar
+              title={text('chat.title')}
+              actions={[
+                ...(show === null
+                  ? []
+                  : [{ id: 'list', icon: 'list', label: text('chat.past.list'), onPress: show }]),
+                ...(fresh
+                  ? []
+                  : [
+                      {
+                        id: 'new',
+                        icon: 'plus',
+                        label: text('chat.new'),
+                        onPress: () => void past.renew(),
+                      },
+                    ]),
+                {
+                  id: 'app-settings',
+                  icon: 'settings',
+                  label: text('chat.settings.title'),
+                  onPress: () => setSettingsOf(state.chatId),
+                },
+              ]}
+            />
+          ) : (
+            <ScreenToolbar
+              title={text('chat.table.title')}
+              onBack={pages.closeTable}
+              actions={[
+                {
+                  id: 'copy-table',
+                  icon: 'copy',
+                  label: text('chat.table.copy'),
+                  onPress: pages.copyTable,
+                },
+              ]}
+            />
           )}
+          {/* Under the list of the chats, and the settings, this one keeps its place, and is not read. */}
+          <View aria-hidden={covered} style={styles.body}>
+            {/* Under an opened table the chat keeps its place, and is not read. */}
+            <View aria-hidden={pages.table !== null} style={styles.body}>
+              <WhoAnswers view={view} onPick={picking.open} />
+              <KitScreenScroll
+                ref={follow.ref}
+                testID="chat-scroll"
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={16}
+                maintainVisibleContentPosition={KEEP_PLACE}
+                onScroll={follow.onScroll}
+                onContentSizeChange={follow.onResize}
+                onLayout={follow.onResize}
+              >
+                {fresh ? null : (
+                  <MarkupActionsContext value={pages.actions}>
+                    <HomeSwitchesContext value={switches}>
+                      <CameraPicturesProvider key={state.chatId}>
+                        <Transcript
+                          exchanges={state.exchanges}
+                          redoable={canRedo(state)}
+                          onEarlier={follow.shift}
+                          onRedo={redo}
+                          onStep={step}
+                          onMenu={openMenu}
+                          onCopy={copy}
+                          onLooks={looked.open}
+                          onCard={session.answerCard}
+                        />
+                      </CameraPicturesProvider>
+                    </HomeSwitchesContext>
+                  </MarkupActionsContext>
+                )}
+                {fresh && !nobody && view.past.kind === 'none' ? <NewChat /> : null}
+              </KitScreenScroll>
+              <View style={styles.composer}>
+                <Composer
+                  draft={state.draft}
+                  note={notice}
+                  writing={state.run !== null}
+                  canSend={canSend}
+                  onType={session.type}
+                  onSend={send}
+                  onStop={session.stop}
+                  photos={state.photos}
+                  adding={adding.adding}
+                  onAdd={adding.open}
+                  addDisabled={adding.disabled}
+                  onRemovePhoto={session.detach}
+                />
+              </View>
+            </View>
+            {pages.table === null ? null : (
+              <MarkupActionsContext value={pages.actions}>
+                <TablePage table={pages.table} onClose={pages.closeTable} />
+              </MarkupActionsContext>
+            )}
+          </View>
+          <SpokenStatus state={state} notice={notice} />
+          {past.page}
+          {menu.sheet}
+          {pages.linkSheet}
+          {looked.sheet}
+          {picking.sheet}
+          {adding.sheet}
+          {inSettings ? <ChatSettings view={view} onClose={() => setSettingsOf(null)} /> : null}
         </View>
-        <SpokenStatus state={state} notice={notice} />
-        {past.page}
-        {menu.sheet}
-        {pages.linkSheet}
-        {looked.sheet}
-        {picking.sheet}
-        {inSettings ? <ChatSettings view={view} onClose={() => setSettingsOf(null)} /> : null}
-      </View>
+      </PhotoViewsContext>
     </CanPickContext>
   )
 }

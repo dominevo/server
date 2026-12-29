@@ -19,7 +19,11 @@ const LOADING =
 describe('what an answer can make the app do', () => {
   it('nothing by itself: no source draws a page or a picture an answer names, and one alone opens an address', () => {
     const drawing = SOURCES.filter((name) => LOADING.test(readFileSync(`${DIR}/${name}`, 'utf8')))
-    expect(drawing.toSorted()).toEqual(['CameraPictures.tsx', 'host-modules-ambient.ts'])
+    expect(drawing.toSorted()).toEqual([
+      'CameraPictures.tsx',
+      'PhotoView.tsx',
+      'host-modules-ambient.ts',
+    ])
     const opening = SOURCES.filter((name) =>
       readFileSync(`${DIR}/${name}`, 'utf8').includes('openURL'),
     )
@@ -36,6 +40,22 @@ describe('what an answer can make the app do', () => {
       readFileSync(`${DIR}/${name}`, 'utf8').includes('CameraPictures.js'),
     )
     expect(using).toEqual(['HomeResults.tsx'])
+  })
+})
+
+describe('the photos of the person', () => {
+  it('are drawn from where the kit says this phone has them, and nowhere else', () => {
+    const drawn = readFileSync(`${DIR}/PhotoView.tsx`, 'utf8')
+    expect(drawn.match(/<Image\b/g)).toHaveLength(1)
+    expect(drawn).toContain('source={{ uri }}')
+    expect(drawn).toContain("const uri = place?.state === 'here' ? place.uri : null")
+  })
+
+  it('one source reaches for them, by the name of the kit', () => {
+    const naming = (word: string): string[] =>
+      SOURCES.filter((name) => readFileSync(`${DIR}/${name}`, 'utf8').includes(word)).toSorted()
+    expect(naming("'useKitImages'")).toEqual(['kit-parts.ts'])
+    expect(naming('useKitPhotos()')).toEqual(['use-chat-session.ts'])
   })
 })
 

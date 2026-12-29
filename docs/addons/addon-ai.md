@@ -311,7 +311,7 @@ The gates, the reach rules, the bounds and the chat's wire are in
 
 ## The Chat app (`src/rn-app`)
 
-The Chat of the viewer, where one writes and reads text: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
+The Chat of the viewer, where one writes, adds photos and reads text: a React Native plugin (`docs/architecture/native-apps.md`) this addon builds into
 `dist/rn-app/` and declares through `app-source`, on the hub only.
 
 - **Declared by one flag.** `CHAT_APP_READY` in `src/app-source.ts` is `true`; set to `false`, `listApps` answers
@@ -360,6 +360,14 @@ The Chat of the viewer, where one writes and reads text: a React Native plugin (
   - **The yes is seen and taken back in the app's settings** (`HomeYesRow.tsx`, `use-yes-sheet.tsx`): to whom the data
     may be sent, what is sent, how long the yes holds, "Stop sending". A hub that does not answer is said as that, never
     as "no yes was given". An answer written without a part of the home says so above who wrote it (`homeLeftOut`).
+- **Photos** go through the kit (`useKitImages`), looked for by its name (`photo-kit.ts`): a viewer without it shows no
+  button. The shell shrinks each photo and takes its place and other details out before the app has it; the app holds
+  ids, never bytes.
+  - `photo-desk.ts` says how long one lives: it is kept once the chat that names it is saved, and removed with that chat,
+    when taken back, or when the app is left without sending. One that is gone stays in its place with the words for it,
+    and is not sent again, because the hub refuses a run that names it.
+  - `photo-eye.ts` names who looks at them when the model of the chat cannot. The yes for a service online is the
+    shell's own sheet. Four photos at most in one conversation, the hub's own limit.
 - **Markdown is read and drawn by the app itself** (`markup/`), with no dependency and nothing of the kit above its
   `hostApi`. `blocks.ts`, `inline.ts`, `href.ts` and `table.ts` are pure; the `.tsx` files only draw. The instructions of
   the chat (`chat-instructions.ts`) allow Markdown and forbid HTML and pictures, but nothing relies on the model obeying.

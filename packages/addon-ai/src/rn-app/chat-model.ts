@@ -8,6 +8,7 @@
  * - An answer is never lost to a redo that brings none: it comes back, and the reason is said at the field.
  * - What was looked at in the home belongs to the run that looked: it goes when the answer is asked again, and comes
  *   back with the answer that comes back.
+ * - A photo is only its id here. One that is not on the phone any more is left out of what is sent: a run with it fails.
  * - Nothing here is stored, logged or sent.
  */
 import type {
@@ -21,6 +22,7 @@ import type {
 } from '@dominevo/viewer-kit'
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
 import type { ChatPick } from './chat-pick.js'
+import type { PhotoProblem } from './photo-kit.js'
 import type { ChangeEnding, ChangeResult, HomeLook } from './home-looks.js'
 
 /** An end that may come without a word. */
@@ -83,10 +85,19 @@ export type CardState =
   | { readonly kind: 'answering'; readonly confirm: boolean; readonly before: CardState }
   | ({ readonly kind: 'ended' } & ChangeEnding)
 
+/** A photo of the person, by the id the kit knows it by. Its size is there before it is drawn. */
+export interface ChatPhoto {
+  readonly id: string
+  readonly width: number
+  readonly height: number
+}
+
 /** A message of the person and the answer to it. */
 export interface Exchange {
   readonly id: number
+  /** Empty: only photos. */
   readonly question: string
+  readonly photos: readonly ChatPhoto[]
   /** Epoch ms; of the last time, when it was asked again: what was looked at in the home is of then. */
   readonly askedAt: number
   readonly answer: Answer
@@ -99,7 +110,7 @@ export interface Exchange {
 }
 
 /** An exchange of a chat opened again: ended, whatever it was. */
-export interface PastExchange extends Pick<Exchange, 'question' | 'askedAt' | 'looks'> {
+export interface PastExchange extends Pick<Exchange, 'question' | 'photos' | 'askedAt' | 'looks'> {
   readonly answer: Extract<Answer, { phase: 'ended' }>
 }
 
@@ -118,6 +129,8 @@ export type ChatNotice =
       readonly maxChars: number | null
     }
   | { readonly kind: 'consent' }
+  /** A photo was not added. */
+  | { readonly kind: 'photo'; readonly problem: PhotoProblem }
   /** Nobody can answer right now: the words come from who could, as it is when they are drawn. */
   | { readonly kind: 'nobody' }
   /** The answer asked again did not come, and the one before is back. */
@@ -146,6 +159,10 @@ export interface ChatState {
   readonly nextId: number
   /** The text being typed. */
   readonly draft: string
+  /** The photos that go with it. */
+  readonly photos: readonly ChatPhoto[]
+  /** The ids of the photos of this chat that are not on the phone any more. */
+  readonly lost: readonly string[]
   readonly exchanges: readonly Exchange[]
   /** The answer being written: always that of the last exchange. */
   readonly run: ChatRun | null
@@ -156,6 +173,9 @@ export interface ChatState {
 
 export type ChatEvent =
   | { readonly type: 'typed'; readonly text: string }
+  /** All the photos of the message being written. */
+  | { readonly type: 'photos'; readonly photos: readonly ChatPhoto[] }
+  | { readonly type: 'lost'; readonly ids: readonly string[] }
   | { readonly type: 'sent'; readonly now: number; readonly reach: AiReach }
   | { readonly type: 'redone'; readonly now: number; readonly reach: AiReach }
   | { readonly type: 'progress'; readonly runId: number; readonly progress: AiChatProgress }
@@ -197,6 +217,8 @@ export const EMPTY_CHAT: ChatState = {
   pick: null,
   nextId: 1,
   draft: '',
+  photos: [],
+  lost: [],
   exchanges: [],
   run: null,
   asking: false,
@@ -248,8 +270,29 @@ function afterAnswer(card: CardState, result: ChangeResult | null): CardState {
   return { kind: 'ended', result, maybe: result.end === 'gone' && unheard }
 }
 
+type Asked = Pick<Exchange, 'question' | 'photos'>
+
+/** `null`: it had no word, and its photos are gone. */
+function askedTurn({ question, photos }: Asked, lost: readonly string[]): AiChatTurn | null {
+  const images = photos.map(({ id }) => id).filter((id) => !lost.includes(id))
+  if (images.length > 0) return { role: 'person', text: question, images }
+  return question === '' ? null : { role: 'person', text: question }
+}
+
+/** Something of the last message can still be sent. */
+function hasLast({ exchanges, lost }: ChatState): boolean {
+  const last = exchanges.at(-1)
+  return last !== undefined && askedTurn(last, lost) !== null
+}
+
 export function canRedo(state: ChatState): boolean {
-  return state.run === null && !state.asking && state.exchanges.length > 0
+  return state.run === null && !state.asking && hasLast(state)
+}
+
+/** Every photo this chat still needs, those of the message being written included. */
+export function photoIdsOf({ photos, exchanges, run }: ChatState): readonly string[] {
+  const all = [...exchanges, ...(run?.replaced ? [run.replaced] : [])]
+  return [...photos, ...all.flatMap((exchange) => exchange.photos)].map(({ id }) => id)
 }
 
 /** What an engine wrote, as parts. */
@@ -269,25 +312,28 @@ function isLeftOut({ answer }: Exchange): boolean {
   return status === 'refused' || status === 'too-long'
 }
 
-function turnsOf(exchanges: readonly Exchange[]): readonly AiChatTurn[] {
+function turnsOf(exchanges: readonly Exchange[], lost: readonly string[]): readonly AiChatTurn[] {
   const kept = exchanges.filter((exchange) => !isLeftOut(exchange))
-  return kept.flatMap<AiChatTurn>(({ question, answer }) => {
-    const text = answerText(answer)
-    const asked: AiChatTurn = { role: 'person', text: question }
+  return kept.flatMap<AiChatTurn>((exchange) => {
+    const text = answerText(exchange.answer)
+    const asked = askedTurn(exchange, lost)
+    // An answer without its question would open the conversation, which some models refuse.
+    if (asked === null) return []
     return text === '' ? [asked] : [asked, { role: 'assistant', text }]
   })
 }
 
-/** The conversation as it is sent, the last message last. Meant for a state with a run. */
-export function turnsToAsk(state: ChatState): readonly AiChatTurn[] {
-  const last = state.exchanges.at(-1)
-  if (last === undefined) return []
-  return [...turnsOf(state.exchanges.slice(0, -1)), { role: 'person', text: last.question }]
+/** The conversation as it is sent, the last message last; empty when nothing of that is left. Meant for a state with a run. */
+export function turnsToAsk({ exchanges, lost }: ChatState): readonly AiChatTurn[] {
+  const last = exchanges.at(-1)
+  const asked = last === undefined ? null : askedTurn(last, lost)
+  return asked === null ? [] : [...turnsOf(exchanges.slice(0, -1), lost), asked]
 }
 
 /** The conversation as it would be sent with the text being typed. */
-export function turnsToSend({ exchanges, draft }: ChatState): readonly AiChatTurn[] {
-  return [...turnsOf(exchanges), { role: 'person', text: draft }]
+export function turnsToSend({ exchanges, draft, photos, lost }: ChatState): readonly AiChatTurn[] {
+  const asked = askedTurn({ question: draft, photos }, lost) ?? { role: 'person', text: draft }
+  return [...turnsOf(exchanges, lost), asked]
 }
 
 function withLastAnswer(state: ChatState, answer: Answer): ChatState {
@@ -321,10 +367,12 @@ function handedBack(state: ChatState, run: ChatRun, failure: AiFailure): ChatSta
   const notice = noticeOf(failure)
   const last = state.exchanges.at(-1)
   if (notice === null || last === undefined || run.redo) return null
-  if (state.draft.trim() !== '' || answerText(last.answer) !== '') return null
+  if (state.draft.trim() !== '' || state.photos.length > 0) return null
+  if (answerText(last.answer) !== '') return null
   return {
     ...state,
     draft: last.question,
+    photos: last.photos,
     exchanges: state.exchanges.slice(0, -1),
     run: null,
     notice,
@@ -370,12 +418,20 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
   switch (event.type) {
     case 'typed':
       return { ...state, draft: event.text, notice: null }
+    case 'photos':
+      return { ...state, photos: event.photos, notice: null }
+    case 'lost': {
+      const fresh = event.ids.filter((id) => !state.lost.includes(id))
+      return fresh.length === 0 ? state : { ...state, lost: [...state.lost, ...fresh] }
+    }
     case 'sent': {
       const question = state.draft.trim()
-      if (question === '' || state.run !== null) return state
+      const { photos } = state
+      if ((question === '' && photos.length === 0) || state.run !== null) return state
       const exchange: Exchange = {
         id: state.nextId,
         question,
+        photos,
         askedAt: event.now,
         answer: { phase: 'waiting', since: event.now },
         runId: state.nextId + 1,
@@ -386,6 +442,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         ...state,
         nextId: state.nextId + 2,
         draft: '',
+        photos: [],
         notice: null,
         exchanges: [...state.exchanges, exchange],
         run: {
@@ -471,6 +528,8 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         conversation: event.conversation,
         nextId: state.nextId,
         draft: state.draft,
+        photos: state.photos,
+        lost: state.lost,
       }
     case 'opened':
       // One id for the exchange and one for its run, as when it was asked: no event of any run finds it.
@@ -481,6 +540,8 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
         pick: event.pick,
         nextId: state.nextId + 2 * event.exchanges.length,
         draft: state.draft,
+        photos: state.photos,
+        lost: state.lost,
         exchanges: event.exchanges.map((exchange, index) => ({
           ...exchange,
           id: state.nextId + 2 * index,

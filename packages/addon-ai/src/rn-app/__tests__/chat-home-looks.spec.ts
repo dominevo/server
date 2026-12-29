@@ -48,6 +48,7 @@ beforeEach(() => {
         decide = resolve
       })
     },
+    photos: () => ({ gone: async () => [], discard: () => undefined }),
     wait: () =>
       new Promise((resolve) => {
         tick = resolve

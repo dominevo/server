@@ -6,6 +6,7 @@
  * disagree, and failing at load with the name beats a blank screen.
  */
 import * as kit from '@dominevo/viewer-kit'
+import { isPhotosHook, type KitPhotos } from './photo-kit.js'
 
 function part<T>(value: T | undefined, name: string): T {
   if (value === undefined)
@@ -33,6 +34,13 @@ const noOpenDevice = (): null => null
 /** Host API 34. `null` on an older viewer, which cannot open a device. Decided once, as every hook has to be. */
 export const useOpenDevice: () => kit.KitOpenDevice | null =
   typeof kit.useKitOpenDevice === 'function' ? kit.useKitOpenDevice : noOpenDevice
+
+const noPhotos = (): null => null
+const kitImages: unknown = 'useKitImages' in kit ? Reflect.get(kit, 'useKitImages') : undefined
+/** `null` on an older viewer: there no photo can be added, and nothing says it could. Decided once, as every hook has to be. */
+export const useKitPhotos: () => KitPhotos | null = isPhotosHook(kitImages)
+  ? () => kitImages('photos')
+  : noPhotos
 
 /** The pieces the list of past chats is drawn and kept with, all of host API 33 or older. */
 export interface PastParts {

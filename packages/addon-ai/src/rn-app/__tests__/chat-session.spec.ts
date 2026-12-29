@@ -27,6 +27,7 @@ beforeEach(() => {
     usual: () => usual,
     service: () => null,
     askHome: () => Promise.reject(new Error('nobody asked for the home')),
+    photos: () => ({ gone: async () => [], discard: () => undefined }),
     wait: () => new Promise(() => undefined),
   })
 })

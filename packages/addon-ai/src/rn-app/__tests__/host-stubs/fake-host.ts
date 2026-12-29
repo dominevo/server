@@ -15,6 +15,7 @@ import {
 } from 'react'
 import { FakeEngine } from './fake-engine.js'
 import { FakeFiles } from './fake-files.js'
+import { FakePhotos } from './fake-photos.js'
 
 interface Common {
   readonly children?: ReactNode
@@ -83,6 +84,8 @@ export interface FakeHost {
   person: string | null
   /** The files of each person. */
   files: (person: string) => FakeFiles
+  /** The photos on this phone. */
+  photos: FakePhotos
   /** What was written in the log. */
   logged: unknown[][]
   /** When a closing sheet is gone. */
@@ -146,6 +149,7 @@ const blank = (): FakeHost => ({
   top: () => 0,
   person: 'anna',
   files: filesOfEach(),
+  photos: new FakePhotos(),
   logged: [],
   settled: Promise.resolve(),
   drawn: {},
@@ -501,6 +505,9 @@ const button = ({ id, label, onPress }: Action): ReactNode =>
 
 /** Of a viewer that deletes an app's files with their person: only there is a chat kept. */
 export const KEEPS = { KIT_FILES_END_WITH_PERSON: true }
+
+/** Of a viewer that lets an app take photos. */
+export const WITH_PHOTOS = { useKitImages: (): FakePhotos => host.photos }
 
 export const kit = {
   useKitTheme: () => ({ mode: 'dark', colors }),

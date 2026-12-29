@@ -2,7 +2,7 @@
  * chat-format — one chat as it is kept on the phone, written and read field by field (planning#1665). Pure.
  *
  * Never written: the token of a proposed change, a consent, the bytes or the link of a picture. A camera is kept by its
- * id and the time of its picture. A file of another version, or one that cannot be read, is refused whole and never
+ * id and the time of its picture, a photo of the person by its id and size: the photo itself is the viewer's to keep. A file of another version, or one that cannot be read, is refused whole and never
  * repaired: whoever reads it leaves it where it is.
  */
 import type { AiFailure, AiHomeLeftOut, AiReach, AiUnavailableReason } from '@dominevo/viewer-kit'
@@ -13,6 +13,7 @@ import type {
   AnswerEnd,
   AnswerPart,
   CardState,
+  ChatPhoto,
   Exchange,
   KeptEnd,
   PastExchange,
@@ -117,13 +118,15 @@ function pastBlock(block: HomeResult | null, askedAt: number): HomeResult | null
 /** An exchange as it is when its chat is opened again. */
 export function pastExchange({
   question,
+  photos,
   askedAt,
   answer,
   looks,
   cards,
-}: Pick<Exchange, 'question' | 'askedAt' | 'answer' | 'looks' | 'cards'>): PastExchange {
+}: Pick<Exchange, 'question' | 'photos' | 'askedAt' | 'answer' | 'looks' | 'cards'>): PastExchange {
   return {
     question,
+    photos,
     askedAt,
     answer:
       answer.phase === 'ended'
@@ -165,8 +168,12 @@ export function writeChat(chat: PastChat): string {
     updatedAt,
     model,
     conversation,
-    exchanges: exchanges.map(({ question, askedAt, answer, looks }) => ({
+    exchanges: exchanges.map(({ question, photos, askedAt, answer, looks }) => ({
       question,
+      // Left out when there is none: an app from before photos reads the chat as it is.
+      ...(photos.length === 0
+        ? {}
+        : { photos: photos.map(({ id, width, height }) => ({ id, width, height })) }),
       askedAt,
       parts: answer.parts,
       end: answer.end,
@@ -194,6 +201,7 @@ const REASONS: ReadonlySet<unknown> = new Set<AiUnavailableReason>([
   'model-preparing',
   'images-not-supported',
   'switched-off',
+  'images-not-supported',
 ])
 const isReason = (value: unknown): value is AiUnavailableReason => REASONS.has(value)
 
@@ -285,6 +293,24 @@ function readKeptLook(value: unknown, askedAt: number): readonly HomeLook[] {
   return [{ ...look, block: pastBlock(look.block, askedAt), proposal }]
 }
 
+function readPhoto(value: unknown): ChatPhoto | null {
+  const id = textOf(field(value, 'id'))
+  const width = numberOf(field(value, 'width'))
+  const height = numberOf(field(value, 'height'))
+  if (id === null || width === null || height === null || width <= 0 || height <= 0) return null
+  return { id, width, height }
+}
+
+/** Every photo a chat file names, also of one that cannot be read: they are deleted with it. */
+export function photosNamedIn(text: string): readonly string[] {
+  // A quote inside a text of the chat is written with a backslash, so no message can look like this.
+  return [...text.matchAll(/"photos":(\[[^\]]*\])/g)].flatMap(([, list = '']) => {
+    const photos = parseJson(list)
+    if (!Array.isArray(photos)) return []
+    return photos.flatMap((photo: unknown) => textOf(field(photo, 'id')) ?? [])
+  })
+}
+
 function readExchange(value: unknown): PastExchange | null {
   const question = textOf(field(value, 'question'))
   const askedAt = numberOf(field(value, 'askedAt'))
@@ -294,6 +320,7 @@ function readExchange(value: unknown): PastExchange | null {
   if (question === null || askedAt === null || parts === null || end === null) return null
   return {
     question,
+    photos: listOf(field(value, 'photos'), readPhoto) ?? [],
     askedAt,
     answer: { phase: 'ended', parts, end },
     looks: Array.isArray(looks) ? looks.flatMap((look) => readKeptLook(look, askedAt)) : [],

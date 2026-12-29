@@ -15,6 +15,7 @@ import {
   unavailableNote,
 } from './chat-notes.js'
 import { NoteCard } from './NoteCard.js'
+import { photoEyeWords } from './photo-eye.js'
 import { pickName } from './pick-words.js'
 import { COLUMN_WIDTH, CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import type { ChatView } from './use-chat-session.js'
@@ -73,6 +74,7 @@ export interface WhoAnswersProps {
 }
 
 export function WhoAnswers({ view, onPick }: WhoAnswersProps): React.JSX.Element {
+  const { colors } = useKitTheme()
   const text = useChatText()
   const { late, askAgain, openSettings } = view
   const { run } = view.state
@@ -111,6 +113,11 @@ export function WhoAnswers({ view, onPick }: WhoAnswersProps): React.JSX.Element
           onPress={onPick ?? openSettings}
         />
       ) : null}
+      {said && view.photoEye !== null ? (
+        <Text testID="chat-photo-eye" style={[styles.eye, { color: colors.foregroundMuted }]}>
+          {photoEyeWords(text, view.photoEye)}
+        </Text>
+      ) : null}
       {answerer.kind === 'none'
         ? card(unavailableNote(answerer.reason, notePlace(onPick !== null)), 'chat-unavailable')
         : null}
@@ -141,6 +148,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
   },
   pillText: { fontSize: TYPOGRAPHY.size.sm },
+  eye: { fontSize: TYPOGRAPHY.size.sm, lineHeight: SPACING.xl, textAlign: 'center' },
   // The kit's box fills its parent unless it is told to take part in the layout.
   skeleton: { position: 'relative', width: 168, height: PILL_HEIGHT, borderRadius: RADIUS.pill },
 })

@@ -5,6 +5,7 @@ import type { HomeProposal } from '../../home-looks.js'
 import {
   type PastChat,
   pastExchange,
+  photosNamedIn,
   readChat,
   titleOf,
   whoAnswered,
@@ -42,6 +43,30 @@ describe('the title', () => {
   it('is the first message on one line, 80 characters at most, no half letter', () => {
     expect(titleOf('  Come preparo\n il   pane? ')).toBe('Come preparo il pane?')
     expect(Array.from(titleOf('🍞'.repeat(100)))).toHaveLength(80)
+  })
+})
+
+describe('the photos of a message', () => {
+  const PHOTOS = [
+    { id: 'p/1', width: 4, height: 3 },
+    { id: 'p/2', width: 3, height: 4 },
+  ]
+  it('are there again, by their id and size; without any the file is as before photos', () => {
+    expect(again(live('Che cosa sono?', { photos: PHOTOS }))?.photos).toEqual(PHOTOS)
+    expect(again(live('Pane?'))?.photos).toEqual([])
+    expect(writeChat(chat([said('Pane?')]))).not.toContain('photos')
+  })
+  it('one that cannot be read does not take the chat with it', () => {
+    const text = writeChat(chat([{ ...said('Pane?'), photos: PHOTOS }]))
+    const read = readChat(text.replace('"width":4', '"width":0'))
+    expect(read.ok && read.chat.exchanges[0]).toMatchObject({ question: 'Pane?', photos: [] })
+  })
+  it('are found also in a file that is cut or of a later version, and never in what was written', () => {
+    const words = '"photos":[{"id":"no"}]'
+    const text = writeChat(chat([{ ...said(words), photos: PHOTOS }]))
+    expect(photosNamedIn(text.slice(0, -20))).toEqual(['p/1', 'p/2'])
+    expect(photosNamedIn(text.replace('"v":1', '"v":9'))).toEqual(['p/1', 'p/2'])
+    expect(photosNamedIn(writeChat(chat([said(words)])))).toEqual([])
   })
 })
 

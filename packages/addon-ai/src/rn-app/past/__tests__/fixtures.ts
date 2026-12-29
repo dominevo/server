@@ -17,6 +17,7 @@ export const done = (reach: 'device' | 'hub-local' | 'hub-cloud' = 'hub-local'):
 
 export const said = (question: string, text = 'Certo.', end = done()): PastExchange => ({
   question,
+  photos: [],
   askedAt: T0,
   answer: { phase: 'ended', parts: text === '' ? [] : [{ kind: 'markup', text }], end },
   looks: [],

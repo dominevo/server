@@ -3,28 +3,36 @@ import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { memo, type Ref, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View, type ViewHandle } from 'react-native'
 import { Answer, type AnswerStep } from './Answer.js'
-import type { Exchange } from './chat-model.js'
+import type { ChatPhoto, Exchange } from './chat-model.js'
+import { SentPhotos } from './SentPhotos.js'
 import { MESSAGE_TEXT, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
 
 interface QuestionProps {
+  /** Empty: only photos. */
   readonly question: string
+  readonly photos: readonly ChatPhoto[]
   readonly ref: Ref<ViewHandle>
 }
 
-function Question({ question, ref }: QuestionProps): React.JSX.Element {
+function Question({ question, photos, ref }: QuestionProps): React.JSX.Element {
   const { colors, mode } = useKitTheme()
   const text = useChatText()
   const backgroundColor = mode === 'dark' ? colors.neutralFill : colors.border
   return (
-    <View ref={ref} style={[styles.question, { backgroundColor }]}>
-      <Text
-        selectable
-        accessibilityLabel={text('chat.said', { text: question })}
-        style={[MESSAGE_TEXT, { color: colors.foreground }]}
-      >
-        {question}
-      </Text>
+    <View ref={ref} testID="chat-question" style={styles.said}>
+      {photos.length === 0 ? null : <SentPhotos photos={photos} />}
+      {question === '' ? null : (
+        <View style={[styles.question, { backgroundColor }]}>
+          <Text
+            selectable
+            accessibilityLabel={text('chat.said', { text: question })}
+            style={[MESSAGE_TEXT, { color: colors.foreground }]}
+          >
+            {question}
+          </Text>
+        </View>
+      )}
     </View>
   )
 }
@@ -67,7 +75,7 @@ const ExchangeRow = memo(function ExchangeRow({
   )
   return (
     <>
-      <Question ref={place} question={exchange.question} />
+      <Question ref={place} question={exchange.question} photos={exchange.photos} />
       <Answer
         answer={exchange.answer}
         looks={exchange.looks}
@@ -167,9 +175,8 @@ const styles = StyleSheet.create({
     lineHeight: TYPOGRAPHY.size.xl,
     fontWeight: TYPOGRAPHY.weight.medium,
   },
+  said: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '80%', gap: SPACING.md },
   question: {
-    alignSelf: 'flex-end',
-    maxWidth: '80%',
     borderRadius: BUBBLE_RADIUS,
     borderBottomRightRadius: RADIUS.sm,
     paddingHorizontal: SPACING.xl,

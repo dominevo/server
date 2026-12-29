@@ -18,7 +18,7 @@ import { MODAL_DISMISS_SETTLE_MS, useKitClipboard, waitMs } from '../kit-parts.j
 import { RADIUS, SPACING } from '../tokens.js'
 import { useChatText } from '../use-chat-text.js'
 import type { ChatStore, ChatSummary } from './chat-store.js'
-import { chatAsText } from './chat-words.js'
+import { chatAsText, chatName } from './chat-words.js'
 
 export interface PastMenu {
   readonly open: (chat: ChatSummary) => void
@@ -59,14 +59,14 @@ export function usePastMenu(
     const copied = kept !== null && (await clipboard.copy(chatAsText(text, kept.exchanges)))
     if (!copied) notice({ title: text('chat.copyFailed') })
   }
-  const remove = async ({ id, title }: ChatSummary): Promise<void> => {
+  const remove = async (of: ChatSummary): Promise<void> => {
     const sure = await confirm({
-      title: text('chat.past.deleteConfirm.title', { title }),
+      title: text('chat.past.deleteConfirm.title', { title: chatName(text, of) }),
       message: text('chat.past.deleteConfirm.message'),
       confirmLabel: text('chat.past.delete'),
       destructive: true,
     })
-    if (sure) await onDelete([id])
+    if (sure) await onDelete([of.id])
   }
   const rename = async (): Promise<void> => {
     if (renaming === null || renaming.busy || renaming.name.trim() === '') return
@@ -85,14 +85,14 @@ export function usePastMenu(
         <SheetModal
           testID="chat-past-menu"
           visible={menu?.open === true}
-          dialogLabel={chat?.title ?? ''}
+          dialogLabel={chat === null ? '' : chatName(text, chat)}
           onClose={close}
           sheetStyle={[
             styles.sheet,
             { backgroundColor: colors.background, paddingBottom: insets.bottom + SPACING.xl },
           ]}
         >
-          <SheetHeader title={chat?.title ?? ''} onClose={close} />
+          <SheetHeader title={chat === null ? '' : chatName(text, chat)} onClose={close} />
           <View
             style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
