@@ -301,6 +301,7 @@ describe('the data of the home and a service online', () => {
     expect(host.hub).toEqual([])
   })
 
+  const NOBODY_NOW = 'Nessun servizio disponibile ora ha il tuo permesso'
   const openYes = async (): Promise<void> => settle(() => press('action-app-settings'))
 
   it('the yes is seen and taken back in the settings, and is not in force after', async () => {
@@ -327,8 +328,32 @@ describe('the data of the home and a service online', () => {
       },
     ])
     expect(view.queryByTestId('chat-yes-sheet')).toBeNull()
-    expect(textOf('chat-home-yes-row')).toBe('Dati di casa|Non hai permesso di inviarli|')
-    expect(view.getByTestId('chat-home-yes-row').getAttribute('data-opens')).toBe('false')
+    expect(textOf('chat-home-yes-row')).toBe(`Dati di casa|${NOBODY_NOW}|`)
+  })
+
+  it('each service is asked about by itself, and only those with a yes are named', async () => {
+    const other = { ...DESTINATION, destinationId: 'd2', provider: 'Groq' }
+    const third = { ...DESTINATION, destinationId: 'd3', provider: 'Mistral' }
+    host.others = [
+      { destination: other, allowed: true },
+      { destination: third, allowed: false },
+    ]
+    await online(false)
+    await openYes()
+    expect(textOf('chat-home-yes-row')).toBe('Dati di casa|Si possono inviare a Groq|')
+  })
+
+  it('a yes for a service not offered now is never denied, and is taken back with the others', async () => {
+    await settle(() => void (view = render(createElement(ChatApp))))
+    await openYes()
+    // The hub names only what it offers: that no yes stands is not known.
+    expect(textOf('chat-home-yes-row')).toBe(`Dati di casa|${NOBODY_NOW}|`)
+    press('chat-home-yes-row')
+    expect(textOf('chat-yes-sheet')).toContain('un servizio che ora non è disponibile')
+    expect(textOf('chat-yes-sheet')).not.toContain('Hai permesso di inviare')
+    await settle(() => press('chat-yes-take-back'))
+    expect(consentAnswers().at(-1)?.input).toEqual({ destinations: [], answer: 'ask-again' })
+    expect(view.queryByTestId('chat-yes-sheet')).toBeNull()
   })
 
   it('a hub that does not hear it is said, and the yes is still shown as given', async () => {

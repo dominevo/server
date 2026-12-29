@@ -13,7 +13,14 @@ export interface PickSheetView {
   readonly sheet: React.JSX.Element | null
 }
 
-export function usePickSheet({ state, session, pick, choices, usual }: ChatView): PickSheetView {
+export function usePickSheet({
+  state,
+  session,
+  pick,
+  choices,
+  usual,
+  availabilityOf,
+}: ChatView): PickSheetView {
   const text = useChatText()
   // Of which chat: with another one it is closed.
   const [openFor, setOpenFor] = useState<number | null>(null)
@@ -34,7 +41,12 @@ export function usePickSheet({ state, session, pick, choices, usual }: ChatView)
         visible={openFor === state.chatId}
         title={text('chat.pick.title')}
         note={text('chat.pick.note')}
-        options={pickOptions({ choices: choices ?? [], picked: pick, ownFirst })}
+        options={pickOptions({
+          choices: choices ?? [],
+          picked: pick,
+          now: availabilityOf(pick),
+          ownFirst,
+        })}
         onClose={() => setOpenFor(null)}
         onPick={(next) => void choose(next)}
       />

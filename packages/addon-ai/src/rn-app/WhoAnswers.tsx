@@ -20,6 +20,7 @@ import { COLUMN_WIDTH, CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } fro
 import type { ChatView } from './use-chat-session.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
+import { notePlace } from './use-note-place.js'
 
 interface WhoPillProps {
   /** `null`: nobody can now. */
@@ -111,7 +112,7 @@ export function WhoAnswers({ view, onPick }: WhoAnswersProps): React.JSX.Element
         />
       ) : null}
       {answerer.kind === 'none'
-        ? card(unavailableNote(answerer.reason, Platform.OS === 'web'), 'chat-unavailable')
+        ? card(unavailableNote(answerer.reason, notePlace(onPick !== null)), 'chat-unavailable')
         : null}
       {answerer.kind === 'preparing' ? card(PREPARING_NOTE, 'chat-preparing') : null}
     </View>

@@ -23,6 +23,8 @@ const REASONS: Readonly<Record<AiUnavailableReason, true>> = {
   'switched-off': true,
 }
 const NOW = new Date(2026, 11, 25, 18, 0, 0).getTime()
+const IN_APP = { onWeb: false, canPick: true }
+const IN_BROWSER = { onWeb: true, canPick: true }
 const LIMITS = { contextTokens: null, maxInputChars: 1, maxOutputChars: 1, maxBatch: 1 }
 const FAILURES: readonly AiFailure[] = [
   { status: 'cancelled' },
@@ -45,18 +47,21 @@ const hasWords = (note: Note): void => {
 describe('every state has its words, in both languages', () => {
   it('each reason why nobody can answer, with its next step', () => {
     for (const reason of Object.keys(REASONS) as readonly AiUnavailableReason[]) {
-      for (const onWeb of [true, false]) {
-        const note = unavailableNote(reason, onWeb)
-        expect(note.nextKey).toBeDefined()
-        hasWords(note)
-      }
+      for (const onWeb of [true, false])
+        for (const canPick of [true, false]) {
+          const note = unavailableNote(reason, { onWeb, canPick })
+          expect(note.nextKey).toBeDefined()
+          hasWords(note)
+          // A button never offers a list that is not there.
+          if (!canPick) expect(note.action).not.toBe('who')
+        }
     }
   })
 
   it('each way a run fails, and each notice at the field', () => {
     for (const failure of FAILURES)
       for (const partial of [true, false])
-        hasWords(failureNote({ failure, limit: null, partial }, NOW, 'it', false))
+        hasWords(failureNote({ failure, limit: null, partial }, NOW, 'it', IN_APP))
     for (const notice of [
       { kind: 'consent' },
       { kind: 'too-long', maxChars: null },
@@ -68,7 +73,7 @@ describe('every state has its words, in both languages', () => {
         end: { kind: 'failed' as const, failure, limit: null },
       })),
     ] as const) {
-      const note = noticeNote(notice, { kind: 'checking' }, NOW, 'it', false)
+      const note = noticeNote(notice, { kind: 'checking' }, NOW, 'it', IN_APP)
       expect(note).not.toBeNull()
       if (note !== null) hasWords(note)
     }
@@ -76,7 +81,7 @@ describe('every state has its words, in both languages', () => {
 
   it('a refusal and a message too long are not asked again as they are', () => {
     for (const failure of FAILURES) {
-      const { action } = failureNote({ failure, limit: null, partial: false }, NOW, 'it', false)
+      const { action } = failureNote({ failure, limit: null, partial: false }, NOW, 'it', IN_APP)
       const same = failure.status === 'refused' || failure.status === 'too-long'
       expect(action).toBe(same ? null : 'retry')
     }
@@ -163,23 +168,23 @@ describe('which limit was reached, and when it starts again', () => {
 describe('what can be done when nobody can answer', () => {
   it('the hub has nobody for this person: the settings may choose another one, where there is one', () => {
     for (const reason of ['hub-not-configured', 'hub-not-permitted'] as const) {
-      expect(unavailableNote(reason, false).action).toBe('settings')
-      expect(unavailableNote(reason, true).action).toBeNull()
+      expect(unavailableNote(reason, IN_APP).action).toBe('settings')
+      expect(unavailableNote(reason, IN_BROWSER).action).toBeNull()
     }
   })
 
   it('no model for the chat at the hub: nothing is said about the device, which may be able to', () => {
     for (const onWeb of [true, false])
       for (const catalog of catalogs)
-        expect(catalog[unavailableNote('hub-not-configured', onWeb).key]).not.toContain(
-          '{{device}}',
-        )
+        expect(
+          catalog[unavailableNote('hub-not-configured', { onWeb, canPick: true }).key],
+        ).not.toContain('{{device}}')
   })
 
   it('nobody here: first the choice, then the model of the hub, and the app last, never in a browser', () => {
     const next = (onWeb: boolean): readonly string[] =>
       catalogs.map((catalog) => {
-        const note = unavailableNote('not-supported', onWeb)
+        const note = unavailableNote('not-supported', { onWeb, canPick: true })
         expect(note.action).toBe('settings')
         return catalog[note.nextKey ?? ''] ?? ''
       })

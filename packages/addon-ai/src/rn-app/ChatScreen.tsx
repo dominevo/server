@@ -4,7 +4,7 @@
  */
 import { KitScreenScroll, ScreenToolbar, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import React, { useRef, useState } from 'react'
-import { Platform, StyleSheet, View, type ViewHandle } from 'react-native'
+import { StyleSheet, View, type ViewHandle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { AnswerStep } from './Answer.js'
 import { ChatSettings } from './ChatSettings.js'
@@ -29,6 +29,7 @@ import { useFollow } from './use-follow.js'
 import { HomeSwitchesContext, useHomeSwitches } from './use-home-switches.js'
 import { useKeyboardOverlap } from './use-keyboard-overlap.js'
 import { useLooksSheet } from './use-looks-sheet.js'
+import { CanPickContext, notePlace } from './use-note-place.js'
 import { usePastPage } from './use-past-page.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
@@ -79,6 +80,7 @@ export function ChatScreen(): React.JSX.Element {
   const openMenu = useStable(menu.open)
   const copy = useStable(menu.copy)
   const picking = usePickSheet(view)
+  const canPick = picking.open !== null
   const step = useStable((to: AnswerStep) => {
     if (to === 'who' && picking.open !== null) picking.open()
     else view.openSettings()
@@ -98,121 +100,123 @@ export function ChatScreen(): React.JSX.Element {
   usePassed(said?.kind === 'kept' && said.end.kind === 'failed' ? said.end.limit : null)
   const unsaved = past.problem === null ? null : unsavedNote(past.problem)
   const notice =
-    said === null ? unsaved : noticeNote(said, answerer, Date.now(), locale, Platform.OS === 'web')
+    said === null ? unsaved : noticeNote(said, answerer, Date.now(), locale, notePlace(canPick))
   const fresh = state.exchanges.length === 0
   const nobody = answerer.kind === 'none' || view.late
   const canSend = answerer.kind === 'ready' && !state.asking && state.draft.trim() !== ''
   const paddingBottom = Math.max(keyboard, insets.bottom) + SPACING.lg
 
   return (
-    <View
-      ref={root}
-      testID="chat"
-      style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
-    >
-      {covered ? null : pages.table === null ? (
-        <ScreenToolbar
-          title={text('chat.title')}
-          actions={[
-            ...(show === null
-              ? []
-              : [{ id: 'list', icon: 'list', label: text('chat.past.list'), onPress: show }]),
-            ...(fresh
-              ? []
-              : [
-                  {
-                    id: 'new',
-                    icon: 'plus',
-                    label: text('chat.new'),
-                    onPress: () => void past.renew(),
-                  },
-                ]),
-            {
-              id: 'app-settings',
-              icon: 'settings',
-              label: text('chat.settings.title'),
-              onPress: () => setSettingsOf(state.chatId),
-            },
-          ]}
-        />
-      ) : (
-        <ScreenToolbar
-          title={text('chat.table.title')}
-          onBack={pages.closeTable}
-          actions={[
-            {
-              id: 'copy-table',
-              icon: 'copy',
-              label: text('chat.table.copy'),
-              onPress: pages.copyTable,
-            },
-          ]}
-        />
-      )}
-      {/* Under the list of the chats, and the settings, this one keeps its place, and is not read. */}
-      <View aria-hidden={covered} style={styles.body}>
-        {/* Under an opened table the chat keeps its place, and is not read. */}
-        <View aria-hidden={pages.table !== null} style={styles.body}>
-          <WhoAnswers view={view} onPick={picking.open} />
-          <KitScreenScroll
-            ref={follow.ref}
-            testID="chat-scroll"
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            scrollEventThrottle={16}
-            maintainVisibleContentPosition={KEEP_PLACE}
-            onScroll={follow.onScroll}
-            onContentSizeChange={follow.onResize}
-            onLayout={follow.onResize}
-          >
-            {fresh ? null : (
-              <MarkupActionsContext value={pages.actions}>
-                <HomeSwitchesContext value={switches}>
-                  <CameraPicturesProvider key={state.chatId}>
-                    <Transcript
-                      exchanges={state.exchanges}
-                      redoable={canRedo(state)}
-                      onEarlier={follow.shift}
-                      onRedo={redo}
-                      onStep={step}
-                      onMenu={openMenu}
-                      onCopy={copy}
-                      onLooks={looked.open}
-                      onCard={session.answerCard}
-                    />
-                  </CameraPicturesProvider>
-                </HomeSwitchesContext>
-              </MarkupActionsContext>
-            )}
-            {fresh && !nobody && view.past.kind === 'none' ? <NewChat /> : null}
-          </KitScreenScroll>
-          <View style={styles.composer}>
-            <Composer
-              draft={state.draft}
-              note={notice}
-              writing={state.run !== null}
-              canSend={canSend}
-              onType={session.type}
-              onSend={send}
-              onStop={session.stop}
-            />
-          </View>
-        </View>
-        {pages.table === null ? null : (
-          <MarkupActionsContext value={pages.actions}>
-            <TablePage table={pages.table} onClose={pages.closeTable} />
-          </MarkupActionsContext>
+    <CanPickContext value={canPick}>
+      <View
+        ref={root}
+        testID="chat"
+        style={[styles.root, { backgroundColor: colors.background, paddingBottom }]}
+      >
+        {covered ? null : pages.table === null ? (
+          <ScreenToolbar
+            title={text('chat.title')}
+            actions={[
+              ...(show === null
+                ? []
+                : [{ id: 'list', icon: 'list', label: text('chat.past.list'), onPress: show }]),
+              ...(fresh
+                ? []
+                : [
+                    {
+                      id: 'new',
+                      icon: 'plus',
+                      label: text('chat.new'),
+                      onPress: () => void past.renew(),
+                    },
+                  ]),
+              {
+                id: 'app-settings',
+                icon: 'settings',
+                label: text('chat.settings.title'),
+                onPress: () => setSettingsOf(state.chatId),
+              },
+            ]}
+          />
+        ) : (
+          <ScreenToolbar
+            title={text('chat.table.title')}
+            onBack={pages.closeTable}
+            actions={[
+              {
+                id: 'copy-table',
+                icon: 'copy',
+                label: text('chat.table.copy'),
+                onPress: pages.copyTable,
+              },
+            ]}
+          />
         )}
+        {/* Under the list of the chats, and the settings, this one keeps its place, and is not read. */}
+        <View aria-hidden={covered} style={styles.body}>
+          {/* Under an opened table the chat keeps its place, and is not read. */}
+          <View aria-hidden={pages.table !== null} style={styles.body}>
+            <WhoAnswers view={view} onPick={picking.open} />
+            <KitScreenScroll
+              ref={follow.ref}
+              testID="chat-scroll"
+              style={styles.scroll}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              maintainVisibleContentPosition={KEEP_PLACE}
+              onScroll={follow.onScroll}
+              onContentSizeChange={follow.onResize}
+              onLayout={follow.onResize}
+            >
+              {fresh ? null : (
+                <MarkupActionsContext value={pages.actions}>
+                  <HomeSwitchesContext value={switches}>
+                    <CameraPicturesProvider key={state.chatId}>
+                      <Transcript
+                        exchanges={state.exchanges}
+                        redoable={canRedo(state)}
+                        onEarlier={follow.shift}
+                        onRedo={redo}
+                        onStep={step}
+                        onMenu={openMenu}
+                        onCopy={copy}
+                        onLooks={looked.open}
+                        onCard={session.answerCard}
+                      />
+                    </CameraPicturesProvider>
+                  </HomeSwitchesContext>
+                </MarkupActionsContext>
+              )}
+              {fresh && !nobody && view.past.kind === 'none' ? <NewChat /> : null}
+            </KitScreenScroll>
+            <View style={styles.composer}>
+              <Composer
+                draft={state.draft}
+                note={notice}
+                writing={state.run !== null}
+                canSend={canSend}
+                onType={session.type}
+                onSend={send}
+                onStop={session.stop}
+              />
+            </View>
+          </View>
+          {pages.table === null ? null : (
+            <MarkupActionsContext value={pages.actions}>
+              <TablePage table={pages.table} onClose={pages.closeTable} />
+            </MarkupActionsContext>
+          )}
+        </View>
+        <SpokenStatus state={state} notice={notice} />
+        {past.page}
+        {menu.sheet}
+        {pages.linkSheet}
+        {looked.sheet}
+        {picking.sheet}
+        {inSettings ? <ChatSettings view={view} onClose={() => setSettingsOf(null)} /> : null}
       </View>
-      <SpokenStatus state={state} notice={notice} />
-      {past.page}
-      {menu.sheet}
-      {pages.linkSheet}
-      {looked.sheet}
-      {picking.sheet}
-      {inSettings ? <ChatSettings view={view} onClose={() => setSettingsOf(null)} /> : null}
-    </View>
+    </CanPickContext>
   )
 }
 

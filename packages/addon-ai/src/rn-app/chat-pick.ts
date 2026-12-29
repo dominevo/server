@@ -4,7 +4,7 @@
  * Automatic is a pick like the others, and the first. The ids are the kit's and the hub's own, handed back as they
  * came: none is made, read or shown here. A model that is gone stays the pick, and nobody takes its place.
  */
-import type { AiChatChoice, AiUnavailableReason } from '@dominevo/viewer-kit'
+import type { AiAvailability, AiChatChoice, AiUnavailableReason } from '@dominevo/viewer-kit'
 
 export interface ChatModel {
   readonly id: string
@@ -22,20 +22,22 @@ export function pickOf(id: string, choices: readonly AiChatChoice[]): ChatPick {
   return { id, label: choices.find((choice) => choice.id === id)?.label ?? '' }
 }
 
-/** Why an entry cannot be picked: a reason of the kit, or it is not in the list any more. */
+/** Why an entry cannot be picked: a reason of the kit, or its hub answered and does not offer it any more. */
 export type WhyNot = AiUnavailableReason | 'gone'
 
 export interface PickOption {
   readonly pick: ChatPick
   readonly picked: boolean
   readonly why: WhyNot | null
-  /** `null`: Automatic, or a model that is gone. */
+  /** `null`: Automatic, or a model that is not in the list. */
   readonly choice: AiChatChoice | null
 }
 
 export interface PickList {
   readonly choices: readonly AiChatChoice[]
   readonly picked: ChatPick
+  /** What the kit says of `picked`: it may be missing from the list because its hub is not reached. */
+  readonly now: AiAvailability
   /** Models of the person's own accounts come before those of the house. */
   readonly ownFirst: boolean
 }
@@ -48,21 +50,27 @@ function inOrder(choices: readonly AiChatChoice[], ownFirst: boolean): readonly 
   return [...of(null), ...sides.flat()]
 }
 
-export function pickOptions({ choices, picked, ownFirst }: PickList): readonly PickOption[] {
-  const now = pickId(picked)
+/** Of one missing from the list: only a hub that answered can say that it is gone. */
+function whyMissing(now: AiAvailability): WhyNot | null {
+  if (now.state !== 'unavailable') return null
+  return now.reason === 'model-not-available' ? 'gone' : now.reason
+}
+
+export function pickOptions({ choices, picked, now, ownFirst }: PickList): readonly PickOption[] {
+  const pickedId = pickId(picked)
   const listed = inOrder(choices, ownFirst).map((choice): PickOption => {
     const { id, label, availability } = choice
     return {
       pick: { id, label },
-      picked: id === now,
+      picked: id === pickedId,
       why: availability.state === 'unavailable' ? availability.reason : null,
       choice,
     }
   })
-  const isGone = picked !== 'auto' && !choices.some(({ id }) => id === now)
+  const isMissing = picked !== 'auto' && !choices.some(({ id }) => id === pickedId)
   return [
     { pick: 'auto', picked: picked === 'auto', why: null, choice: null },
     ...listed,
-    ...(isGone ? [{ pick: picked, picked: true, why: 'gone', choice: null } as const] : []),
+    ...(isMissing ? [{ pick: picked, picked: true, why: whyMissing(now), choice: null }] : []),
   ]
 }

@@ -15,7 +15,7 @@ export interface YesSheet {
   readonly sheet: React.JSX.Element
 }
 
-/** `services`: their names, in words. `null`: no yes stands, and there is nothing to open. */
+/** `services`: their names, in words. `null`: none of those the hub offers now has a yes; one it does not may. */
 export function useYesSheet(services: string | null, takeBack: () => Promise<boolean>): YesSheet {
   const { colors } = useKitTheme()
   const text = useChatText()
@@ -38,7 +38,7 @@ export function useYesSheet(services: string | null, takeBack: () => Promise<boo
     sheet: (
       <SheetModal
         testID="chat-yes-sheet"
-        visible={shown && services !== null}
+        visible={shown}
         dialogLabel={title}
         onClose={close}
         sheetStyle={[
@@ -47,10 +47,14 @@ export function useYesSheet(services: string | null, takeBack: () => Promise<boo
         ]}
       >
         <SheetHeader title={title} onClose={close} />
-        <Text style={paragraph}>
-          {text('chat.home.given.message', { service: services ?? text('chat.home.online') })}
-        </Text>
-        <Text style={paragraph}>{text('chat.home.given.until')}</Text>
+        {services === null ? null : (
+          <>
+            <Text style={paragraph}>{text('chat.home.given.message', { service: services })}</Text>
+            <Text style={paragraph}>{text('chat.home.given.until')}</Text>
+          </>
+        )}
+        {/* The hub names only what it offers now, and takes back every yes. */}
+        <Text style={paragraph}>{text('chat.home.given.others')}</Text>
         <Button
           testID="chat-yes-take-back"
           kind="secondary"

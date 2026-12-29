@@ -34,6 +34,7 @@ import {
 import { homePort, rounds, wants, withTicket } from './support/home-port.js'
 import { failureForApp, HubKit, lineOf } from './support/hub-kit.js'
 
+const IN_APP = { onWeb: false, canPick: true }
 const LIMITS = { contextTokens: null, maxInputChars: 6000, maxOutputChars: 4000, maxBatch: 1 }
 
 interface App {
@@ -111,7 +112,7 @@ async function appOn(options: AssistWorldOptions = {}, allow = false): Promise<A
     note: () => {
       const last = end()
       return last?.kind === 'failed'
-        ? failureNote({ ...last, partial: false }, world.w.now(), 'en-GB', false)
+        ? failureNote({ ...last, partial: false }, world.w.now(), 'en-GB', IN_APP)
         : null
     },
   }
@@ -355,7 +356,7 @@ describe('a hub that changed under the app', () => {
 
 describe('nobody can answer', () => {
   const above = (availability: AiAvailability, onWeb: boolean): Note | null =>
-    nobodyNote(answererOf(availability), onWeb)
+    nobodyNote(answererOf(availability), { onWeb, canPick: true })
 
   it('a hub without a model for the apps', async () => {
     const app = await appOn({ profile: null })
@@ -391,10 +392,10 @@ describe('every end the route has', () => {
       if (line.type !== 'error') return []
       const failure = failureForApp(line, LIMITS)
       const wait = failure.status === 'limit-reached' ? reachedLimit(failure.retryAfterMs, 0) : null
-      hasWords(failureNote({ failure, limit: wait, partial: false }, 0, 'en', false))
+      hasWords(failureNote({ failure, limit: wait, partial: false }, 0, 'en', IN_APP))
       return [line.failure]
     })
     expect(new Set(told).size).toBe(9)
-    hasWords(unavailableNote('language-not-supported', false))
+    hasWords(unavailableNote('language-not-supported', IN_APP))
   })
 })

@@ -4,7 +4,7 @@
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { useEffect, useMemo, useState } from 'react'
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Cursor } from './Cursor.js'
 import { whoOf } from './chat-answerer.js'
 import { ChangeCard } from './ChangeCard.js'
@@ -21,6 +21,7 @@ import { NoteCard } from './NoteCard.js'
 import { MESSAGE_TEXT, SPACING, TYPOGRAPHY } from './tokens.js'
 import { type ChatText, sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
+import { useNotePlace } from './use-note-place.js'
 import { usePassed } from './use-passed.js'
 import { useStable } from './use-stable.js'
 
@@ -139,6 +140,7 @@ export function Answer(props: AnswerProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
   const locale = useDateLocale()
+  const place = useNotePlace()
   const slow = useSlow(answer.phase === 'waiting' ? answer.since : null)
   const words = answerText(answer)
   const ended = answer.phase === 'ended'
@@ -248,12 +250,7 @@ export function Answer(props: AnswerProps): React.JSX.Element {
         <View style={styles.note}>
           <NoteCard
             testID="chat-failed"
-            note={failureNote(
-              { ...failed, partial: words !== '' },
-              Date.now(),
-              locale,
-              Platform.OS === 'web',
-            )}
+            note={failureNote({ ...failed, partial: words !== '' }, Date.now(), locale, place)}
             onAction={onRedo === undefined ? undefined : act}
           />
         </View>

@@ -19,7 +19,7 @@ export interface ChatSettingsProps {
 export function ChatSettings({ view, onClose }: ChatSettingsProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
-  const { choices, usual, home } = view
+  const { choices, usual, home, availabilityOf } = view
   // A model that is gone can be left here too. Where nobody can be picked there is no row.
   const chosen = usual.choice !== null && usual.choice.chat !== 'auto'
   const usually = choices !== null || chosen
@@ -39,7 +39,9 @@ export function ChatSettings({ view, onClose }: ChatSettingsProps): React.JSX.El
         style={styles.scroll}
         contentContainerStyle={styles.content}
       >
-        {usually ? <UsualRow usual={usual} choices={choices ?? []} /> : null}
+        {usually ? (
+          <UsualRow usual={usual} choices={choices ?? []} availabilityOf={availabilityOf} />
+        ) : null}
         <HomeYesRow home={home} />
       </KitScreenScroll>
     </View>

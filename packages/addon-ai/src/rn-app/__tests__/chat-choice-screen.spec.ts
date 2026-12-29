@@ -105,6 +105,26 @@ describe('for this chat', () => {
     expect(view.queryByTestId('chat-unavailable')).toBeNull()
   })
 
+  it('a hub that is not reached does not make the picked model gone', async () => {
+    offer()
+    host.usual = { chat: 'm1', ownFirst: true }
+    await mount()
+    press('chat-who')
+    await pick('m2')
+    const { engine } = host
+    await settle(() => {
+      engine.offer([engine.model('device', 'Questo telefono', { owner: null, reach: 'device' })])
+      engine.unlisted = { state: 'unavailable', reason: 'hub-unreachable' }
+      bump()
+    })
+    press('chat-who')
+    expect(picks().at(-1)).toBe('OrizzonteIl tuo hub non è raggiungibile')
+    await settle(() => press('action-app-settings'))
+    press('chat-usual-chat')
+    expect(textOf('chat-usual-sheet')).toContain('Il tuo hub non è raggiungibile')
+    expect(textOf('chat-usual-sheet')).not.toContain('Non è più disponibile')
+  })
+
   it('a long list is drawn a page at a time, the picked one always', async () => {
     const { engine } = host
     engine.offer(Array.from({ length: 50 }, (_one, at) => engine.model(`n${at}`, `Modello ${at}`)))
@@ -126,6 +146,16 @@ describe('for this chat', () => {
     expect(host.settingsOpened).toBe(1)
     expect(view.queryByTestId('chat-pick-sheet')).toBeNull()
     expect(host.hub.map(({ call }) => call)).not.toContain('aiAssist.getChoices')
+  })
+
+  it('on an older viewer a model that is gone is told with the settings, where they lead', async () => {
+    host.engine.answer = { state: 'unavailable', reason: 'model-not-available' }
+    await mount()
+    expect(textOf('chat-unavailable')).toContain('Nelle impostazioni puoi scegliere chi risponde.')
+    expect(textOf('chat-unavailable')).not.toContain('in questa chat')
+    expect(textOf('chat-unavailable-action')).toBe('Apri impostazioni')
+    press('chat-unavailable-action')
+    expect(host.settingsOpened).toBe(1)
   })
 })
 
@@ -193,6 +223,61 @@ describe('for the new chats', () => {
     expect(view.queryByTestId('chat-who')).toBeNull()
     await ask('ciao')
     expect(host.engine.runs).toEqual([])
+  })
+
+  it('until then this device may answer, and keeps the chat it answered', async () => {
+    offer()
+    const { engine } = host
+    engine.answer = engine.ready({}, 'device')
+    host.hubFails = true
+    await mount()
+    expect(textOf('chat-who')).toBe('Risponde questo dispositivo ›')
+    await ask('ciao')
+    await settle(() => engine.finish('Ciao!'))
+    await settle(() => {
+      host.hubFails = false
+      host.usual = { chat: 'm1', ownFirst: true }
+      engine.answer = engine.ready({}, 'hub-cloud')
+      bump()
+    })
+    expect(textOf('chat-who')).toBe('Risponde questo dispositivo ›')
+    await ask('e poi?')
+    await settle(() => engine.finish('Poi basta.'))
+    await settle(() => press('action-new'))
+    await ask('un altra')
+    expect(choices()).toEqual(['device', 'device', 'm1'])
+  })
+
+  it('it is read again when the hub is there again, and not at each change of the kit', async () => {
+    offer()
+    const { engine } = host
+    const reads = () => host.hub.filter(({ call }) => call === 'aiAssist.getChoices').length
+    host.usual = { chat: 'm1', ownFirst: true }
+    host.hubFails = true
+    engine.answer = { state: 'unavailable', reason: 'hub-unreachable' }
+    await mount()
+    expect(textOf('chat-unavailable')).toContain('hub')
+    expect(reads()).toBe(1)
+    await settle(() => {
+      host.hubFails = false
+      engine.answer = engine.ready()
+      bump()
+    })
+    expect(textOf('chat-who')).toBe('Risponde Quercia 30 ›')
+    expect(reads()).toBe(2)
+    await settle(bump)
+    expect(reads()).toBe(2)
+  })
+
+  it('also when the hub came back before the read that failed had ended', async () => {
+    offer()
+    host.usual = { chat: 'm1', ownFirst: true }
+    host.hubFails = true
+    view = render(createElement(ChatApp))
+    host.hubFails = false
+    act(bump)
+    await settle(() => undefined)
+    expect(textOf('chat-who')).toBe('Risponde Quercia 30 ›')
   })
 
   it('no row where nobody can be picked', async () => {

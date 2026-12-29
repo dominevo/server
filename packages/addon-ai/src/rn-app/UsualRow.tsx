@@ -2,7 +2,7 @@
  * UsualRow — who answers the new chats of this person (planning#1665): the row, its list, and what the hub did not
  * keep. A pick is saved as soon as it is made, as drawn; until the hub has it, the row says the one before.
  */
-import type { AiChatChoice } from '@dominevo/viewer-kit'
+import type { AiAvailability, AiChatChoice } from '@dominevo/viewer-kit'
 import { Section, useKitTheme } from '@dominevo/viewer-kit'
 import React, { useState } from 'react'
 import { StyleSheet, Text } from 'react-native'
@@ -24,9 +24,10 @@ interface Unsaved {
 export interface UsualRowProps {
   readonly usual: UsualView
   readonly choices: readonly AiChatChoice[]
+  readonly availabilityOf: (pick: ChatPick) => AiAvailability
 }
 
-export function UsualRow({ usual, choices }: UsualRowProps): React.JSX.Element {
+export function UsualRow({ usual, choices, availabilityOf }: UsualRowProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
   const [open, setOpen] = useState(false)
@@ -74,7 +75,12 @@ export function UsualRow({ usual, choices }: UsualRowProps): React.JSX.Element {
           visible={open}
           title={text('chat.title')}
           note={text('chat.usual.sheetNote')}
-          options={pickOptions({ choices: kept, picked, ownFirst: choice.ownFirst })}
+          options={pickOptions({
+            choices: kept,
+            picked,
+            now: availabilityOf(picked),
+            ownFirst: choice.ownFirst,
+          })}
           onClose={() => setOpen(false)}
           onPick={(pick) => void save(pick)}
         />

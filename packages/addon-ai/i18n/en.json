@@ -209,6 +209,7 @@
   "chat.none.hub-session-renewing.next": "Try again in a moment.",
   "chat.none.model-not-available": "The model chosen for this chat is not available now.",
   "chat.none.model-not-available.next": "Another one is never used in its place. You can choose who answers this chat.",
+  "chat.none.model-not-available.next.settings": "Another one is never used in its place. In the settings you can choose who answers.",
   "chat.none.excluded-by-choice": "With the choice you made nobody can answer.",
   "chat.none.excluded-by-choice.next": "In the settings you can choose who answers.",
   "chat.none.switched-off": "The assistant is switched off.",
@@ -293,6 +294,7 @@
   "chat.home.given.title": "Data of the home",
   "chat.home.given.message": "You allowed sending {{service}} what is needed to answer you: your devices and their state, the events of the cameras, when a camera's last picture was taken, the calendars of the home, the places saved for the weather, energy, and the earlier answers of the chat.",
   "chat.home.given.until": "It holds until the hub restarts or moves to another service. If you take it back, you are asked again next time.",
+  "chat.home.given.others": "If you also allowed a service that is not offered now, it is not shown here. \"Stop sending\" takes that back too.",
   "chat.home.given.takeBack": "Stop sending",
   "chat.home.given.failed": "The hub did not answer: the permission still holds. Try again.",
   "chat.state.on": "On",
@@ -492,7 +494,7 @@
   "chat.usual.unsaved.unheard": "Chat: choice not saved. The hub did not answer.",
   "chat.usual.unsaved.gone": "Chat: choice not saved. That model is not offered now.",
   "chat.home.yes.to": "May be sent to {{service}}",
-  "chat.home.yes.none": "You have not allowed sending it",
+  "chat.home.yes.none": "No service offered now has your permission",
   "chat.pick.auto.note": "Chooses by itself",
   "chat.pick.online.by": "Online, {{service}}"
 }

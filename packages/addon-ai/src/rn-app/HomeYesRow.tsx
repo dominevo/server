@@ -33,7 +33,7 @@ export function HomeYesRow({ home }: { readonly home: HomeReader }): React.JSX.E
           value={unread ? text('chat.retry') : undefined}
           action={unread}
           last
-          onPress={unread ? readAgain : services === null ? undefined : open}
+          onPress={unread ? readAgain : yes.kind === 'read' ? open : undefined}
         />
       </Section>
       {sheet}

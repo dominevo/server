@@ -39,6 +39,8 @@ export class FakeEngine implements ChatAi {
   consentsFor: AiRequirement[] = []
   /** Absent, as on an older viewer, until `offer`. */
   chatChoices?: () => readonly AiAbilityChoices[]
+  /** What is said of a model that is not in the list. */
+  unlisted: AiAvailability = { state: 'unavailable', reason: 'model-not-available' }
   private offered: readonly AiChatChoice[] = []
   private giveConsent: (answer: AiConsentAnswer) => void = () => undefined
 
@@ -81,7 +83,7 @@ export class FakeEngine implements ChatAi {
     const picked = requirement?.task === 'chat' ? (requirement.choice?.chat ?? 'auto') : 'auto'
     if (picked === 'auto') return this.answer
     const found = this.offered.find(({ id }) => id === picked)
-    return found?.availability ?? { state: 'unavailable', reason: 'model-not-available' }
+    return found?.availability ?? this.unlisted
   }
 
   requestConsent = (requirement?: AiRequirement): Promise<AiConsentAnswer> => {

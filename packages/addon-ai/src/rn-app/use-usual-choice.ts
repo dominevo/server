@@ -1,8 +1,9 @@
 /**
  * use-usual-choice — who answers a new chat of this person, kept on the hub (planning#1665). Read when the app opens
- * and at each new chat; what is known stays while it is read again. An open chat never follows a change of it.
+ * and at each new chat, and after a read that did not go well when the kit says that something changed, as when the hub
+ * is there again; what is known stays while it is read again. An open chat never follows a change of it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { UsualChoice } from './home-looks.js'
 import type { HomeReader, UsualSaved } from './use-home-reader.js'
 
@@ -17,10 +18,20 @@ export interface UsualView {
   readonly forget: () => void
 }
 
-/** `asked`: this viewer can pick at all. `moment` changes when to read again. */
-export function useUsualChoice(reader: HomeReader, asked: boolean, moment: string): UsualView {
+/** `asked`: this viewer can pick at all. `moment` changes when to read again. `revision`: the kit's. */
+export function useUsualChoice(
+  reader: HomeReader,
+  asked: boolean,
+  moment: string,
+  revision: number,
+): UsualView {
   const [choice, setChoice] = useState<UsualChoice | null>(null)
-  const [failed, setFailed] = useState(false)
+  /** The revision at which the last read, if it did not go well, began. */
+  const [failedAt, setFailedAt] = useState<number | null>(null)
+  const latest = useRef(revision)
+  useLayoutEffect(() => {
+    latest.current = revision
+  }, [revision])
   const [again, setAgain] = useState(0)
   /** A read that began before the newest save or person says how it was. */
   const turn = useRef(0)
@@ -29,15 +40,20 @@ export function useUsualChoice(reader: HomeReader, asked: boolean, moment: strin
     if (!asked) return
     turn.current += 1
     const mine = turn.current
+    const beganAt = latest.current
     void reader.usual().then((said) => {
       if (turn.current !== mine) return
-      setFailed(said === null)
+      setFailedAt(said === null ? beganAt : null)
       if (said !== null) setChoice(said)
     })
   }, [reader, asked, moment, again])
   useEffect(() => () => void (turn.current += 1), [])
 
   const readAgain = useCallback(() => setAgain((count) => count + 1), [])
+  // Also when it rose while that read was still waiting. Each rise is worth one read.
+  useEffect(() => {
+    if (failedAt !== null && failedAt !== revision) readAgain()
+  }, [failedAt, revision, readAgain])
   const save = useCallback(
     async (chat: string): Promise<UsualSaved> => {
       turn.current += 1
@@ -54,9 +70,10 @@ export function useUsualChoice(reader: HomeReader, asked: boolean, moment: strin
   const forget = useCallback(() => {
     turn.current += 1
     setChoice(null)
-    setFailed(false)
+    setFailedAt(null)
     readAgain()
   }, [readAgain])
+  const failed = failedAt !== null
   return useMemo(
     () => ({ choice, failed, readAgain, save, forget }),
     [choice, failed, readAgain, save, forget],

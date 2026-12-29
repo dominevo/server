@@ -51,19 +51,31 @@ const BY_RETRY: ReadonlySet<AiUnavailableReason> = new Set([
   'hub-session-renewing',
 ])
 
-function actionOn(reason: AiUnavailableReason, onWeb: boolean): NoteAction | null {
-  if (reason === 'model-not-available') return 'who'
+/** Where a note is read. */
+export interface NotePlace {
+  /** A browser has no model of its own, and always the app of its hub: there is nothing to update. */
+  readonly onWeb: boolean
+  /** The list of who answers can be opened: not on an older viewer. */
+  readonly canPick: boolean
+}
+
+function actionOn(reason: AiUnavailableReason, { onWeb, canPick }: NotePlace): NoteAction | null {
+  if (reason === 'model-not-available') return canPick ? 'who' : 'settings'
   if (BY_SETTINGS.has(reason) || (!onWeb && BY_CHOICE.has(reason))) return 'settings'
   return BY_RETRY.has(reason) ? 'retry' : null
 }
 
-/** `onWeb`: a browser has no model of its own, and always the app of its hub: there is nothing to update. */
-export function unavailableNote(reason: AiUnavailableReason, onWeb: boolean): Note {
+/** What the next step is called where it is not the same everywhere. */
+function nextOf(reason: AiUnavailableReason, { onWeb, canPick }: NotePlace): string {
+  if (reason === 'not-supported' && onWeb) return '.web'
+  return reason === 'model-not-available' && !canPick ? '.settings' : ''
+}
+
+export function unavailableNote(reason: AiUnavailableReason, place: NotePlace): Note {
   // The chat has no photos; a host that says so anyway is told as the plain "nobody can".
   const told = reason === 'images-not-supported' ? 'not-supported' : reason
   const key = `chat.none.${told}`
-  const web = onWeb && told === 'not-supported' ? '.web' : ''
-  return { key, nextKey: `${key}.next${web}`, action: actionOn(told, onWeb) }
+  return { key, nextKey: `${key}.next${nextOf(told, place)}`, action: actionOn(told, place) }
 }
 
 export interface FailedRun {
@@ -77,7 +89,7 @@ export function failureNote(
   { failure, limit, partial }: FailedRun,
   now: number,
   locale: string,
-  onWeb: boolean,
+  place: NotePlace,
 ): Note {
   switch (failure.status) {
     case 'refused':
@@ -95,7 +107,7 @@ export function failureNote(
         return { key: partial ? 'chat.failed.lost' : 'chat.failed.lostEmpty', action: 'retry' }
       if (failure.reason === 'hub-session-renewing')
         return { key: 'chat.failed.session', action: 'retry' }
-      return unavailableNote(failure.reason, onWeb)
+      return unavailableNote(failure.reason, place)
     default:
       return { key: partial ? 'chat.failed.errorPart' : 'chat.failed.error', action: 'retry' }
   }
@@ -109,7 +121,7 @@ export const UNKNOWN_NOTE: Note = {
 export const PREPARING_NOTE: Note = { key: 'chat.preparing', action: null }
 
 /** Why nothing can be sent now, or `null` when somebody can answer. */
-export function nobodyNote(answerer: Answerer, onWeb: boolean): Note | null {
+export function nobodyNote(answerer: Answerer, place: NotePlace): Note | null {
   switch (answerer.kind) {
     case 'ready':
       return null
@@ -118,14 +130,14 @@ export function nobodyNote(answerer: Answerer, onWeb: boolean): Note | null {
     case 'preparing':
       return PREPARING_NOTE
     case 'none':
-      return unavailableNote(answerer.reason, onWeb)
+      return unavailableNote(answerer.reason, place)
   }
 }
 
 /** Why the answer asked again did not come: the one before is still there. */
-function keptNote(end: KeptEnd, now: number, locale: string, onWeb: boolean): Note {
+function keptNote(end: KeptEnd, now: number, locale: string, place: NotePlace): Note {
   if (end.kind === 'stopped') return { key: 'chat.stopped', action: null }
-  return failureNote({ ...end, partial: false }, now, locale, onWeb)
+  return failureNote({ ...end, partial: false }, now, locale, place)
 }
 
 /** Why a message was not sent, or not answered again; `null` once the reason has passed. */
@@ -134,10 +146,10 @@ export function noticeNote(
   answerer: Answerer,
   now: number,
   locale: string,
-  onWeb: boolean,
+  place: NotePlace,
 ): Note | null {
-  if (notice.kind === 'nobody') return nobodyNote(answerer, onWeb)
-  if (notice.kind === 'kept') return keptNote(notice.end, now, locale, onWeb)
+  if (notice.kind === 'nobody') return nobodyNote(answerer, place)
+  if (notice.kind === 'kept') return keptNote(notice.end, now, locale, place)
   if (notice.kind === 'consent') return { key: 'chat.notice.consent', action: null }
   if (notice.maxChars === null) return { key: 'chat.notice.tooLongFor', action: null }
   return { key: 'chat.notice.tooLong', vars: { max: notice.maxChars }, action: null }

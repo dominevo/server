@@ -21,12 +21,19 @@ interface Common {
   readonly testID?: string
 }
 
+interface FakeConsent {
+  readonly destination: { readonly destinationId: string }
+  readonly allowed: boolean
+}
+
 export interface FakeHost {
   engine: FakeEngine
   /** What the hub says it looked at, as it says it; `null`: nothing, or a hub that cannot say it. */
   looks: object | null
   /** What the hub says of the service online that answers for it; `null` = none does. */
-  consent: { readonly destination: object; readonly allowed: boolean } | null
+  consent: FakeConsent | null
+  /** The other services online it offers. */
+  others: readonly FakeConsent[]
   /** Who usually answers, as the hub keeps it. */
   usual: { readonly chat: string; readonly ownFirst: boolean }
   /** What the hub answers to another one; `null`: it keeps it. */
@@ -111,6 +118,7 @@ const blank = (): FakeHost => ({
   engine: new FakeEngine(),
   looks: null,
   consent: null,
+  others: [],
   usual: { chat: 'auto', ownFirst: true },
   usualSays: null,
   hubFails: false,
@@ -335,19 +343,29 @@ const colors: Readonly<Record<string, string>> = new Proxy({}, { get: () => 'gra
 interface Mutated {
   readonly choice?: string
   readonly answer?: string
+  readonly destinations?: readonly { readonly destinationId: string }[]
   readonly deviceId?: number
   readonly on?: boolean
 }
 interface Asked {
+  readonly destinationId?: string
   readonly targets?: readonly { readonly deviceId: number }[]
 }
-function readOf(method: string): object | null {
-  if (method === 'getHomeConsent') return host.consent
+const services = (): readonly FakeConsent[] =>
+  host.consent === null ? host.others : [host.consent, ...host.others]
+
+function readOf(method: string, input: Asked | undefined): object | null {
+  if (method === 'getHomeConsent') {
+    const named = input?.destinationId
+    // As the hub: without a name it is the first of Automatic; one not offered is nobody.
+    if (named === undefined) return host.consent
+    return services().find(({ destination }) => destination.destinationId === named) ?? null
+  }
   if (method === 'getChoices') return host.usual
   if (method === 'getAvailability') {
     return {
       state: 'ready',
-      chat: { text: host.consent === null ? [] : [host.consent.destination] },
+      chat: { text: services().map(({ destination }) => destination) },
     }
   }
   if (method !== 'getDeviceStatusAggregateBatch') return host.looks
@@ -360,7 +378,7 @@ function readOf(method: string): object | null {
 const client = {
   query: (cap: string, method: string, input?: Asked) => {
     const call = `${cap}.${method}`
-    if (call !== 'snapshot.getSnapshotLinks') return hear(call, input, readOf(method))
+    if (call !== 'snapshot.getSnapshotLinks') return hear(call, input, readOf(method, input))
     const links = (input?.targets ?? []).map(({ deviceId }) => host.pictureLink(deviceId))
     if (!links.includes(null)) return hear(call, input, links)
     host.hub.push({ call, input })
@@ -378,8 +396,14 @@ const client = {
         host.usual = { ...host.usual, chat: input?.choice ?? 'auto' }
       return hear(`${cap}.${method}`, input, said)
     }
-    if (host.consent !== null && !host.hubFails) {
-      host.consent = { ...host.consent, allowed: input?.answer === 'allow' }
+    if (method === 'answerHomeConsent' && !host.hubFails) {
+      const named = input?.destinations?.map(({ destinationId }) => destinationId) ?? []
+      const answered = (one: FakeConsent): FakeConsent =>
+        input?.answer === 'ask-again' || named.includes(one.destination.destinationId)
+          ? { ...one, allowed: input?.answer === 'allow' }
+          : one
+      host.consent = host.consent === null ? null : answered(host.consent)
+      host.others = host.others.map(answered)
     }
     return hear(`${cap}.${method}`, input, null)
   },
@@ -533,6 +557,7 @@ export const kit = {
       requestConsent: engine.requestConsent,
       chat: engine.chat,
       chatChoices: engine.chatChoices,
+      revision,
       openSettings: () => void (host.settingsOpened += 1),
     }
   },

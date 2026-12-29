@@ -186,6 +186,15 @@ describe('the chat on the screen is saved', () => {
     expect(session.state()).toMatchObject({ conversation, pick: chosen })
   })
 
+  it('one kept without a name for its conversation gets the name of its file', async () => {
+    await talk('Pane?', 'Tre ore.')
+    const chat = await storeOf(files).read('n1')
+    if (chat === null) throw new Error('not kept')
+    session.renew()
+    keeper.open('n1', { ...chat, conversation: null })
+    expect(session.state().conversation).toBe('n1')
+  })
+
   it('once there is a store, if there was none yet', async () => {
     store = null
     await talk('Pane?', 'Tre ore.')

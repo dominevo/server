@@ -2,7 +2,7 @@
  * use-chat-session — the conversation of this mount, and who answers it. Leaving the app unmounts this, and
  * signing out or another person empties it: the run stops. What is kept of it is `use-past-chats`' to say.
  */
-import { type AiChatChoice, useKitLanguage } from '@dominevo/viewer-kit'
+import { type AiAvailability, type AiChatChoice, useKitLanguage } from '@dominevo/viewer-kit'
 import {
   useCallback,
   useEffect,
@@ -43,6 +43,8 @@ export interface ChatView {
   /** Who may be picked, Automatic apart; `null`: nobody can be, this viewer is older or none of them can answer. */
   readonly choices: readonly AiChatChoice[] | null
   readonly usual: UsualView
+  /** What the kit says of a pick for this chat. */
+  readonly availabilityOf: (pick: ChatPick) => AiAvailability
   /** The service online that answers under Automatic; `null` = none, or none to show. */
   readonly service: string | null
   /** Nobody has said who answers for too long. */
@@ -71,7 +73,8 @@ const newId = (): string =>
 
 /**
  * Who answers a new chat. While the hub has not said whom the person chose, no other model of the hub takes that
- * place; when it was not heard, this device may, as nothing leaves it, and so may the reason why nobody can.
+ * place; when it was not heard, this device may, as nothing leaves it. It is then given by its own name and never as
+ * Automatic, which the chat would keep, and which goes online as soon as the hub is there again.
  */
 function usualPick(
   { choice, failed }: UsualView,
@@ -79,9 +82,14 @@ function usualPick(
   automatic: Answerer,
 ): ChatPick | null {
   if (choice !== null) return pickOf(choice.chat, choices)
-  if (!failed || automatic.kind === 'checking') return null
-  return automatic.kind === 'none' || automatic.who === 'device' ? 'auto' : null
+  if (!failed || automatic.kind !== 'ready' || automatic.who !== 'device') return null
+  const device = choices.find(({ reach }) => reach === 'device')
+  return device === undefined ? null : { id: device.id, label: device.label }
 }
+
+/** Nobody can answer now, or not yet: that is said also while who usually answers is not known, and nothing is sent. */
+const isReason = (automatic: Answerer): boolean =>
+  automatic.kind === 'none' || (automatic.kind === 'preparing' && automatic.who === 'device')
 
 /** `askHome`: asks the person whether what is read in the home may go to a service online. */
 export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
@@ -115,7 +123,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   const { past, forget } = usePastChats(session)
 
   const canPick = typeof kitAi.chatChoices === 'function'
-  const usual = useUsualChoice(home, canPick, String(state.chatId))
+  const usual = useUsualChoice(home, canPick, String(state.chatId), kitAi.revision)
   const { forget: forgetUsual } = usual
   usePersonGone(
     useCallback(() => {
@@ -137,9 +145,9 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   const automatic = chatRequirement(kitAi, { ...asking, pick: 'auto' })
   const listed = kitAi.chatChoices?.(automatic).find(({ ability }) => ability === 'chat')
   const choices = listed?.choices ?? null
-  const pick =
-    state.pick ??
-    (canPick ? usualPick(usual, choices ?? [], answererOf(kitAi.availability(automatic))) : 'auto')
+  const byItself = answererOf(kitAi.availability(automatic))
+  const given = state.pick ?? (canPick ? usualPick(usual, choices ?? [], byItself) : 'auto')
+  const pick = given ?? (usual.failed && isReason(byItself) ? 'auto' : null)
   const requirement = chatRequirement(kitAi, { ...asking, pick: pick ?? 'auto' })
   const answerer: Answerer =
     pick === null ? { kind: 'checking' } : answererOf(kitAi.availability(requirement))
@@ -156,11 +164,11 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
       language: resolved,
       home,
       askHome,
-      usual: pick,
+      usual: given,
       service: (model) =>
         model === null ? service : (choices?.find(({ id }) => id === model)?.provider ?? null),
     }
-  }, [kitAi, resolved, home, askHome, service, pick, choices])
+  }, [kitAi, resolved, home, askHome, service, given, choices])
 
   const checking = answerer.kind === 'checking'
   const [lateFor, setLateFor] = useState<number | null>(null)
@@ -176,8 +184,8 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   const askAgain = (): void => {
     setAsked((count) => count + 1)
     // The shell reads again only when it is asked from a tap; a render repeats what it knows.
-    if (pick === null) usual.readAgain()
-    else if (checking) void kitAi.requestConsent(requirement)
+    if (given === null) usual.readAgain()
+    if (pick !== null && checking) void kitAi.requestConsent(requirement)
   }
 
   return {
@@ -189,6 +197,7 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     pick,
     choices,
     usual,
+    availabilityOf: (of) => kitAi.availability(chatRequirement(kitAi, { ...asking, pick: of })),
     service,
     late: checking && lateFor === asked,
     askAgain,
