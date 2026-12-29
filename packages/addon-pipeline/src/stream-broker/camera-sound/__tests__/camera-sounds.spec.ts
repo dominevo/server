@@ -1,0 +1,194 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
+import { aacLcConfig } from '../../aac/audio-config.js'
+import { FakeClock } from '../../media-session/__tests__/fixtures/fake-clock.js'
+import { SoundTaps, type SoundTrack } from '../../stream-broker/sound-tap.js'
+import { CameraSounds } from '../camera-sounds.js'
+import type { SilenceReason, SoundFrame, SoundListening } from '../sound-frame.js'
+import { type FakeEncoders, fakeEncoders } from './fixtures/fake-encoder.js'
+
+const DEVICE = 7
+const G711: SoundTrack = { kind: 'g711', encoding: 'mulaw', sampleRate: 8_000, channels: 1 }
+const AAC: SoundTrack = {
+  kind: 'aac',
+  config: aacLcConfig({ sampleRate: 16_000, channels: 1 })!,
+}
+
+class Ear {
+  readonly frames: SoundFrame[] = []
+  readonly silences: SilenceReason[] = []
+  onFrame = (frame: SoundFrame): void => void this.frames.push(frame)
+  onSilence = (reason: SilenceReason): void => void this.silences.push(reason)
+}
+
+let clock: FakeClock
+let encoders: FakeEncoders
+let brokers: Record<string, SoundTaps>
+let demand: ReturnType<typeof vi.fn<() => void>>
+let letGo: ReturnType<typeof vi.fn<(deviceId: number, camStreamId: string) => void>>
+let sounds: CameraSounds
+
+beforeEach(() => {
+  clock = new FakeClock()
+  encoders = fakeEncoders()
+  demand = vi.fn<() => void>()
+  letGo = vi.fn<(deviceId: number, camStreamId: string) => void>()
+  brokers = { high: new SoundTaps(demand), low: new SoundTaps(demand) }
+  sounds = new CameraSounds({
+    ...{ logger: specLogger(), spawn: encoders.spawn, ffmpegPath: () => 'ffmpeg' },
+    ...{ clock, brokerOf: async (_device, id) => brokers[id] ?? null, letGo },
+  })
+})
+
+const settle = async (): Promise<void> => {
+  for (let n = 0; n < 5; n += 1) await Promise.resolve()
+}
+
+const listen = async (stream = 'low'): Promise<{ ear: Ear; on: SoundListening }> => {
+  const ear = new Ear()
+  const on = sounds.listen(DEVICE, stream, ear)
+  await settle()
+  return { ear, on }
+}
+
+/** 64 ms of sound on these streams, `count` times. */
+function speak(count: number, on: readonly string[] = ['low', 'high']): void {
+  for (let n = 0; n < count; n += 1) {
+    clock.advance(64)
+    for (const id of on) brokers[id]?.push([Buffer.alloc(512, 0x55)], clock.now())
+  }
+}
+
+function track(kind: SoundTrack): void {
+  for (const taps of Object.values(brokers)) taps.setTrack(kind)
+}
+
+it('starts nothing for a camera that nobody listens to, whoever asks if it has sound', async () => {
+  track(G711)
+  expect(await sounds.presence(DEVICE, 'low', new AbortController().signal)).toBe('available')
+  speak(20)
+  expect(encoders.made).toHaveLength(0)
+  expect(demand).not.toHaveBeenCalled()
+})
+
+it('encodes once for two listeners on two qualities, and ends with the last one', async () => {
+  track(G711)
+  const first = await listen('low')
+  const second = await listen('high')
+  speak(4)
+  expect(encoders.made).toHaveLength(1)
+  encoders.made[0]?.puts(4)
+  expect(first.ear.frames).toHaveLength(3)
+  expect(second.ear.frames).toEqual(first.ear.frames)
+  first.on.close()
+  expect(encoders.alive).toHaveLength(1)
+  second.on.close()
+  expect(encoders.alive).toHaveLength(0)
+  expect(sounds.size).toBe(0)
+  await settle()
+  expect([brokers.low?.listening, brokers.high?.listening]).toEqual([0, 0])
+})
+
+it('says when the samples of a frame were heard, without the delay of the encoder', async () => {
+  track(G711)
+  const { ear } = await listen()
+  speak(4)
+  encoders.made[0]?.puts(3)
+  expect(ear.frames.map(({ heardAtMs }) => heardAtMs)).toEqual([0, 64])
+})
+
+it('forwards AAC as it is, with what was held, and starts no encoder', async () => {
+  track(AAC)
+  speak(5)
+  const { ear, on } = await listen()
+  expect(on.held()).toHaveLength(5)
+  expect(ear.frames).toHaveLength(5)
+  speak(2)
+  expect(ear.frames.map(({ heardAtMs }) => heardAtMs)).toEqual([0, 64, 128, 192, 256, 320, 384])
+  expect(ear.frames[0]?.data).toEqual(Buffer.alloc(512, 0x55))
+  expect(encoders.made).toHaveLength(0)
+})
+
+it('lets go of a stream that only its sound would keep, without a frame twice or a gap', async () => {
+  track(AAC)
+  const first = await listen('high')
+  const second = await listen('low')
+  speak(5)
+  first.on.close()
+  speak(1)
+  await settle()
+  speak(5)
+  expect([brokers.high?.listening, brokers.low?.listening]).toEqual([0, 1])
+  expect(second.ear.frames.map(({ heardAtMs }) => heardAtMs)).toEqual(
+    Array.from({ length: 11 }, (_, n) => n * 64),
+  )
+})
+
+it('says that the sound stopped, and goes on when it is back', async () => {
+  track(AAC)
+  const { ear } = await listen()
+  speak(3)
+  clock.advance(5_000)
+  expect(ear.silences).toEqual(['failed'])
+  speak(1)
+  expect(ear.frames).toHaveLength(4)
+  brokers.low?.setTrack(null)
+  brokers.low?.setTrack({ kind: 'unsupported' })
+  expect(ear.silences).toEqual(['failed', 'no-track', 'unsupported-codec'])
+})
+
+it('asks again for a source that ended', async () => {
+  track(AAC)
+  const { ear } = await listen()
+  const old = brokers.low
+  brokers = { ...brokers, low: new SoundTaps(demand) }
+  old?.end()
+  expect(ear.silences).toEqual(['failed'])
+  clock.advance(5_000)
+  await settle()
+  track(AAC)
+  speak(1)
+  expect(ear.frames).toHaveLength(1)
+})
+
+it('starts an encoder that died again, a few times only', async () => {
+  track(G711)
+  const { ear } = await listen()
+  for (let n = 0; n < 6; n += 1) {
+    speak(1)
+    encoders.made.at(-1)?.dies()
+    clock.advance(6_000)
+  }
+  expect(encoders.made).toHaveLength(3)
+  expect(ear.silences.length).toBeGreaterThan(0)
+})
+
+it('gives back a source that was prepared for a listener who left', async () => {
+  const on = sounds.listen(DEVICE, 'low', new Ear())
+  on.close()
+  await settle()
+  clock.advance(5_000)
+  expect(letGo).toHaveBeenCalledWith(DEVICE, 'low')
+  expect(brokers.low?.listening).toBe(0)
+})
+
+it('counts as demand while somebody listens, and is decoded only then', async () => {
+  track({ kind: 'decoded' })
+  expect(brokers.low?.wantsDecoded).toBe(false)
+  const { on } = await listen()
+  expect(brokers.low?.wantsDecoded).toBe(true)
+  expect(demand).toHaveBeenCalledTimes(1)
+  on.close()
+  expect(brokers.low?.wantsDecoded).toBe(false)
+  expect(demand).toHaveBeenCalledTimes(2)
+})
+
+it('a camera muted by the operator has no sound to ask for, and none that was held', async () => {
+  track(AAC)
+  speak(5)
+  brokers.low?.setMuted(true)
+  const { ear } = await listen()
+  speak(2)
+  expect(ear.frames).toHaveLength(0)
+  expect(ear.silences).toEqual(['no-track'])
+})
