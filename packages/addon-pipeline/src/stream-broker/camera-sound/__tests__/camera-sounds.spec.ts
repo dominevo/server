@@ -192,3 +192,13 @@ it('a camera muted by the operator has no sound to ask for, and none that was he
   expect(ear.frames).toHaveLength(0)
   expect(ear.silences).toEqual(['no-track'])
 })
+
+it('a source that shows pictures and names no sound has none', async () => {
+  const asked = sounds.presence(DEVICE, 'low', new AbortController().signal)
+  await settle()
+  brokers.low?.sawPicture(0)
+  brokers.low?.sawPicture(900)
+  expect(brokers.low?.soundPresence).toBe('unknown')
+  brokers.low?.sawPicture(1_000)
+  expect(await asked).toBe('no-track')
+})

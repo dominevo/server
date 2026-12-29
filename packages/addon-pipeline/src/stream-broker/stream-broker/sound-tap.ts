@@ -88,6 +88,8 @@ interface SoundHolder {
 /** Of AAC only: a view that opens starts with the sound of its first picture (planning#1368). */
 const HELD_MAX_MS = 10_000
 const HELD_MAX_BYTES = 256 * 1024
+/** A source with pictures that does not name its sound for this long has none. */
+const NAMES_SOUND_WITHIN_MS = 1_000
 
 /**
  * The compressed sound of one broker (planning#1368). It decodes nothing: with nobody listening it
@@ -98,6 +100,7 @@ export class SoundTaps implements TappableSound {
   private readonly watchers = new Set<(presence: SoundPresence) => void>()
   /** `undefined`: not known yet; `null`: the source has none. */
   private track: SoundTrack | null | undefined = undefined
+  private firstPictureAt: number | null = null
   private muted = false
   private held: readonly SoundPacket[] = []
   private heldBytes = 0
@@ -139,6 +142,13 @@ export class SoundTaps implements TappableSound {
       this.muted = muted
       if (muted) this.forgetHeld()
     })
+  }
+
+  /** For the sources that never say that they have no sound. */
+  sawPicture(now: number): void {
+    if (this.track !== undefined) return
+    this.firstPictureAt ??= now
+    if (now - this.firstPictureAt >= NAMES_SOUND_WITHIN_MS) this.setTrack(null)
   }
 
   /** The units of ONE packet of the source: they were heard one after the other, the last one now. */

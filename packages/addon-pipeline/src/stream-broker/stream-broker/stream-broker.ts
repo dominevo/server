@@ -22,14 +22,13 @@ interface EncodedSubscriberEntry {
 
 const UNKNOWN_ATTRIBUTION: BrokerConsumerAttribution = { kind: 'unknown' }
 
-import { absorbSignal, holdIsLive, NO_HOLD, type WakeHold } from './wake-hold.js'
 import type { AudioSubscribeOptions, SubscribeAudioChunksResult } from '@dominevo/types'
 import {
   createDebugEmitter,
+  type DebugEmitter,
   errMsg,
   G711_SCALE_CORRECTION_DB,
   maskUrlCredentials,
-  type DebugEmitter,
 } from '@dominevo/types'
 import {
   type ChildCostClaimHandle,
@@ -37,7 +36,6 @@ import {
   NO_COST_CLAIM,
 } from '@dominevo/types/node'
 import { CH_RTP } from '../log-channels.js'
-import { capPreRollRequestMs, type PrebufferConfig, prebufferRetentionMs } from '../prebuffer.js'
 import {
   type PreRollBudget,
   type PreRollMark,
@@ -45,6 +43,7 @@ import {
   RTP_RING_MAX_BYTES,
   selectPreRollStart,
 } from '../pre-roll.js'
+import { capPreRollRequestMs, type PrebufferConfig, prebufferRetentionMs } from '../prebuffer.js'
 import { RtmpReader } from '../rtmp/rtmp-reader.js'
 import {
   depacketizeRfc3640,
@@ -57,53 +56,61 @@ import { AudioRtpDecoder, G711_SAMPLE_RATE } from '../rtsp/audio-rtp-decoder.js'
 import { deviceIdFromBrokerId } from '../rtsp/broker-device-id.js'
 import { FfmpegSourceReader } from '../rtsp/ffmpeg-source-reader.js'
 import { buildFfmpegSourceReaderArgs } from '../rtsp/ffmpeg-source-reader-args.js'
+import { refusedRelayReason } from '../rtsp/restream-intent.js'
 import { Rfc4571Reader } from '../rtsp/rfc4571-reader.js'
+import { RtpAccessUnitTracker } from '../rtsp/rtp-access-unit-tracker.js'
 import type { DepacketizedNal, RtpPacketClass } from '../rtsp/rtp-depacketizer.js'
 import { classifyRtpPacket, RtpDepacketizer } from '../rtsp/rtp-depacketizer.js'
-import { RtpAccessUnitTracker } from '../rtsp/rtp-access-unit-tracker.js'
-import type { AssembledAccessUnit } from './access-unit-assembler.js'
-import { AccessUnitAssembler } from './access-unit-assembler.js'
 import { NativeRtspClient } from '../rtsp/rtsp-client.js'
 import {
   DEFAULT_PRIME_BURST_BOUND,
   type PrimeBurstBound,
   RtspRestreamer,
 } from '../rtsp/rtsp-restreamer.js'
-import { rtpPayloadOf } from './rtp-payload.js'
+import type { AssembledAccessUnit } from './access-unit-assembler.js'
+import { AccessUnitAssembler } from './access-unit-assembler.js'
 import { AudioChunkPlane } from './audio-chunk-plane.js'
 import type { AudioCodecCapApi } from './audio-codec-proxy.js'
-import { refusedRelayReason } from '../rtsp/restream-intent.js'
 import { AudioCodecSession } from './audio-codec-session.js'
-import { type AudioClipFormat, audioRingMaxBytes } from './event-audio-clip.js'
+import { type BrokerMemSample, reportConsumerEvent } from './broker-mem-probe'
 import { EncodedRingBuffer } from './encoded-ring-buffer'
+import { type AudioClipFormat, audioRingMaxBytes } from './event-audio-clip.js'
+import { alawToPcm, downsampleUlaw, mulawToPcm, pcmToMulaw } from './g711-mulaw.js'
+import { CurrentGop } from './gop-attach/current-gop.js'
 import {
   type AttachDelivery,
-  GopAttachment,
   type GopAttachHandle,
   type GopAttachHandlers,
+  GopAttachment,
   HELD_GOP_MAX_SILENCE_MS,
   type HeldGop,
   NOTHING_HELD,
 } from './gop-attach/gop-attachment.js'
-import { CurrentGop } from './gop-attach/current-gop.js'
-import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
-import { PacketSlabPool, holdPacket, releasePackets } from './slab-pool'
-import { type BrokerMemSample, reportConsumerEvent } from './broker-mem-probe'
-import { alawToPcm, downsampleUlaw, mulawToPcm, pcmToMulaw } from './g711-mulaw.js'
 import { isDerivedOnDemandSource, shouldDeferBrokerStart } from './lazy-dial-sources.js'
-import { LAZY_URL_SENTINEL } from './sentry-plan.js'
 import {
   type EncodedOpusFrame,
   encodeOpusSilenceFrame,
   OpusEncodeSession,
 } from './opus-encode-session.js'
+import { backingStoreBytes, type PacketAllocator } from './owned-buffer'
 import {
   getPlaceholderFrame,
   type PlaceholderCodec,
   type PlaceholderKind,
 } from './placeholder-frames.js'
-import { SentryPump, type SentryProvider } from './sentry-pump.js'
+import { rtpPayloadOf } from './rtp-payload.js'
+import { LAZY_URL_SENTINEL } from './sentry-plan.js'
+import { type SentryProvider, SentryPump } from './sentry-pump.js'
+import { holdPacket, PacketSlabPool, releasePackets } from './slab-pool'
+import {
+  type SoundPresence,
+  type SoundTap,
+  type SoundTapListener,
+  SoundTaps,
+  soundTrackOf,
+} from './sound-tap.js'
 import { StreamPipeServer } from './stream-pipe-server'
+import { absorbSignal, holdIsLive, NO_HOLD, type WakeHold } from './wake-hold.js'
 
 /**
  * RTSP reconnect backoff — CONSTANTS, and there is no operator knob.
@@ -286,6 +293,8 @@ export class StreamBroker implements IStreamBroker {
    * it to every freshly created broker for the same reason.
    */
   private audioMuted = false
+  /** The compressed sound of this source, for the live streams of our own protocol. */
+  private readonly soundTaps = new SoundTaps(() => this.checkDemand())
   /** Audio units dropped by the mute since the current dial. Surfaced in stats. */
   private audioMutedDropped = 0
   /**
@@ -1064,6 +1073,7 @@ export class StreamBroker implements IStreamBroker {
       this.encodedCallbacks.size +
       this.rtpVideoCallbacks.size +
       this.audioChunkPlane.subscriberCount +
+      this.soundTaps.listening +
       this.rtspRestreamer.getLiveIntentSessionCount() +
       this.pipeServer.getClientCount() +
       (this.prebufferHold !== null ? 1 : 0) +
@@ -1628,6 +1638,7 @@ export class StreamBroker implements IStreamBroker {
     this.annexBAssembler.reset()
     this.encodedCallbacks.clear()
     this.audioChunkPlane.dispose()
+    this.soundTaps.end()
     this.resetRtpPreBuffer()
     this.packetPool.dispose()
   }
@@ -1717,6 +1728,7 @@ export class StreamBroker implements IStreamBroker {
     this.audioMuted = muted
     this.audioMutedDropped = 0
     this.audioMutedDropLogged = false
+    this.soundTaps.setMuted(muted)
     const closedPulls = this.rtspRestreamer.setAudioMuted(muted)
     this.logger?.info(
       muted
@@ -1747,6 +1759,19 @@ export class StreamBroker implements IStreamBroker {
    */
   hasAudioTrack(): boolean {
     return this.audioTrackInfo !== null
+  }
+
+  /** See {@link SoundTaps}. */
+  get soundPresence(): SoundPresence {
+    return this.soundTaps.soundPresence
+  }
+
+  watchSoundPresence(told: (presence: SoundPresence) => void): () => void {
+    return this.soundTaps.watchSoundPresence(told)
+  }
+
+  tapSound(listener: SoundTapListener): SoundTap {
+    return this.soundTaps.tapSound(listener)
   }
 
   /**
@@ -1917,6 +1942,7 @@ export class StreamBroker implements IStreamBroker {
     // stale "X seconds ago" chip in the UI even though the camera is
     // online and audible. Mirrors video demand semantics.
     if (this.audioChunkPlane.subscriberCount > 0) return true
+    if (this.soundTaps.listening > 0) return true
     // SENTRY sessions are fed but are NOT intent. A continuous-pull client
     // holds one open for ever, and counting it here would keep a battery
     // camera awake for ever — the exact thing the battery is for (D173). The
@@ -1960,7 +1986,11 @@ export class StreamBroker implements IStreamBroker {
    * egress needs decoded PCM); `audioChunkPlane` covers the analyzer.
    */
   private hasAudioConsumer(): boolean {
-    return this.encodedCallbacks.size > 0 || this.audioChunkPlane.subscriberCount > 0
+    return (
+      this.encodedCallbacks.size > 0 ||
+      this.audioChunkPlane.subscriberCount > 0 ||
+      this.soundTaps.wantsDecoded
+    )
   }
 
   /**
@@ -2323,6 +2353,7 @@ export class StreamBroker implements IStreamBroker {
       this.audioTrackInfo = null
       this.audioClipFormat = null
       this.audioClipRfc3640 = null
+      this.soundTaps.setTrack(null)
       return
     }
 
@@ -2341,6 +2372,10 @@ export class StreamBroker implements IStreamBroker {
       channels: info.channels,
       supported: true,
     }
+
+    // Of the sources that come here, only a pushed one is decoded.
+    const decodes = this.audioCodecApi !== null && this.source?.type === 'push'
+    this.soundTaps.setTrack(soundTrackOf({ ...info, codec, decodes }))
 
     // Native G.711 — no codec cap needed; pushEncodedPacket fans out
     // directly to encodedCallbacks.
@@ -2381,7 +2416,7 @@ export class StreamBroker implements IStreamBroker {
       cfg,
       this.buildAudioCodecEmitCallback(),
       this.logger?.child('audio-codec'),
-      () => this.encodedCallbacks.size > 0,
+      () => this.encodedCallbacks.size > 0 || this.soundTaps.wantsDecoded,
     )
     this.logger?.info('push-audio: decode session armed', {
       meta: {
@@ -2440,6 +2475,8 @@ export class StreamBroker implements IStreamBroker {
       return
     }
 
+    if (packet.type === 'audio') this.soundTaps.push([packet.data], performance.now())
+    else if (packet.isPlaceholder !== true) this.soundTaps.sawPicture(performance.now())
     // Event-clip audio ring: after the mute guard, before the demand gate below.
     if (packet.type === 'audio' && this.source?.type === 'push') {
       this.retainAudioFrame(packet.data)
@@ -3487,6 +3524,16 @@ export class StreamBroker implements IStreamBroker {
     // authority over it is the prebuffer switch (D62), and a kill the next
     // reconcile silently undoes is the second disagreeing knob this record
     // exists to remove.
+    for (const { id, since } of this.soundTaps.holders) {
+      encoded.push({
+        id,
+        channel: 'annexb',
+        attribution: { kind: 'ws-live', media: 'audio' },
+        subscribedAt: since,
+        packetsDelivered: 0,
+      })
+    }
+
     const hold = this.prebufferHold
     if (hold) {
       encoded.push({
@@ -3665,11 +3712,21 @@ export class StreamBroker implements IStreamBroker {
         sampleRate: audioTrack.clockRate,
         channels: audioTrack.channels,
       }
+      this.soundTaps.setTrack(soundTrackOf({ ...this.audioClipFormat, codec, decodes: false }))
       return
     }
     const cfg = this.buildAudioCodecSessionConfig(audioTrack)
     if (cfg?.codec === 'aac' && cfg.rfc3640) {
       this.audioClipRfc3640 = cfg.rfc3640
+      this.soundTaps.setTrack(
+        soundTrackOf({
+          codec: 'aac',
+          sampleRate: cfg.sourceSampleRate,
+          channels: cfg.sourceChannels,
+          extraData: cfg.extraData,
+          decodes: this.audioCodecApi !== null,
+        }),
+      )
       this.audioClipFormat = {
         codec: 'aac',
         sampleRate: cfg.sourceSampleRate,
@@ -3683,6 +3740,8 @@ export class StreamBroker implements IStreamBroker {
       sampleRate: audioTrack.clockRate,
       channels: audioTrack.channels,
     }
+    const decodes = this.audioCodecApi !== null
+    this.soundTaps.setTrack(soundTrackOf({ ...this.audioClipFormat, codec, decodes }))
   }
 
   /** Retained audio frames (arrival wall clock in `pts`), oldest first. */
@@ -3728,17 +3787,14 @@ export class StreamBroker implements IStreamBroker {
    */
   retainAudioRtp(rtpData: Buffer): void {
     const format = this.audioClipFormat
-    if (!this.audioClipBuffer || format === null) return
+    if (format === null) return
     const payload = rtpPayloadOf(rtpData)
     if (payload === null) return
-    if (format.codec === 'aac') {
-      if (this.audioClipRfc3640 === null) return
-      for (const unit of depacketizeRfc3640(payload, this.audioClipRfc3640)) {
-        this.retainAudioFrame(unit)
-      }
-      return
-    }
-    this.retainAudioFrame(payload)
+    const rfc3640 = format.codec === 'aac' ? this.audioClipRfc3640 : undefined
+    if (rfc3640 === null) return
+    const units = rfc3640 === undefined ? [payload] : depacketizeRfc3640(payload, rfc3640)
+    this.soundTaps.push(units, performance.now())
+    for (const unit of units) this.retainAudioFrame(unit)
   }
 
   /**
@@ -4013,6 +4069,7 @@ export class StreamBroker implements IStreamBroker {
 
         // Switch restreamer to RTP passthrough mode
         this.rtspRestreamer.setCameraSdp(sdpText, track.codec, track.codecParams)
+        if (!/^m=audio/m.test(sdpText)) this.soundTaps.setTrack(null)
       },
 
       onVideoRtp: (rtpData) => {
@@ -4219,7 +4276,7 @@ export class StreamBroker implements IStreamBroker {
               capCfg,
               this.buildAudioCodecEmitCallback(),
               this.logger?.child('audio-codec'),
-              () => this.encodedCallbacks.size > 0,
+              () => this.encodedCallbacks.size > 0 || this.soundTaps.wantsDecoded,
             )
             this.logger?.info('audio-codec: decode session armed', {
               meta: {
@@ -5419,6 +5476,7 @@ export class StreamBroker implements IStreamBroker {
       // window to give the sound classifier a stable input length, so
       // we hand the big chunk over to the audio-chunk plane unchanged.
       this.audioChunkPlane.fanout(chunk)
+      this.soundTaps.pushDecoded(chunk, performance.now())
       if (this.encodedCallbacks.size > 0) {
         const f32 = new Float32Array(
           chunk.data.buffer,
