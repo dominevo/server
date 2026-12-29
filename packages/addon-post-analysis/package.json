@@ -163,7 +163,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.252"
+      "server": ">=0.1.253"
     }
   },
   "scripts": {
