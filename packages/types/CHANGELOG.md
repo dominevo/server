@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.179] - 2026-12-29
 ### Added
 
 - The live video protocol describes Automatic quality: which quality is shown and why, and the size of the view
 - The live video protocol names what the hub offers when a connection opens
+
+### Changed
+
+- The test vectors of the hub proof also cover the form of the key id and the time, fields that are unknown or come twice, signatures and keys out of range, and mesh IPv6 addresses
+- The public key of a hub has one form (P-256, 91 bytes, the point uncompressed), and an address that is not in its one spelling fits no way in
+
+## [0.1.179] - 2026-12-29
 
 ### Changed
 
@@ -20,10 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A light held until an area is empty always goes off again, whatever moment its timer ran out
 - An "until the area is empty" light whose second "on" failed, or was reported late, always goes off when the area is empty
 - A notification rule can say what the opened notification shows first (opensOn: live, clip or debug), with an override per destination
-### Changed
-
-- The test vectors of the hub proof also cover the form of the key id and the time, fields that are unknown or come twice, signatures and keys out of range, and mesh IPv6 addresses
-- The public key of a hub has one form (P-256, 91 bytes, the point uncompressed), and an address that is not in its one spelling fits no way in
 
 ## [0.1.178] - 2026-12-29
 

@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub answers an app that asks for its proof at once, also after a pause and on a hub without a tunnel; the addresses on the Network page no longer wait for the tunnel
+- A tunnel event always wins over a status answer that was asked before it, and a change of the hub's addresses during a read of them is read a few seconds after it
+
 ## [0.1.249] - 2026-12-29
 
 ### Changed
 
 - The card of an action asked for in chat says when what it turns on goes off again.
-- The hub answers an app that asks for its proof at once, also after a pause and on a hub without a tunnel; the addresses on the Network page no longer wait for the tunnel
-- A tunnel event always wins over a status answer that was asked before it, and a change of the hub's addresses during a read of them is read a few seconds after it
 
 ## [0.1.248] - 2026-12-29
 
