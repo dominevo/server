@@ -211,6 +211,11 @@ export class LlamaSupervisor {
   private lastActivity = 0
   private intentionalStop = false
 
+  /** Starts run one after the other: two at once would each spawn a process, and lose one. */
+  private startTurn: Promise<void> = Promise.resolve()
+  /** Told at every change of state (see {@link waitUntilReady}). */
+  private readonly stateListeners = new Set<() => void>()
+
   private healthGateTimer: ReturnType<typeof setTimeout> | undefined
   private startDeadlineTimer: ReturnType<typeof setTimeout> | undefined
   private healthPollTimer: ReturnType<typeof setInterval> | undefined
@@ -268,8 +273,45 @@ export class LlamaSupervisor {
     )
   }
 
-  async start(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
-    if (this.state === 'ready' && this.sameConfig(cfg)) return this.status()
+  private enter(state: RuntimeState): void {
+    this.state = state
+    for (const listener of [...this.stateListeners]) listener()
+  }
+
+  /** Start the engine, or join it when it runs or loads with this very configuration. */
+  start(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
+    const started = this.startTurn.then(() => this.startNow(cfg))
+    this.startTurn = started.then(
+      () => undefined,
+      () => undefined,
+    )
+    return started
+  }
+
+  /**
+   * Wait for the engine started with `cfg` to finish loading. False when it stops, fails, is replaced
+   * by another configuration, or the signal aborts; the start deadline bounds the wait.
+   */
+  waitUntilReady(cfg: LlamaStartConfig, signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      const settle = (ready: boolean): void => {
+        this.stateListeners.delete(check)
+        signal.removeEventListener('abort', check)
+        resolve(ready)
+      }
+      const check = (): void => {
+        if (signal.aborted || !this.sameConfig(cfg)) settle(false)
+        else if (this.state !== 'starting') settle(this.state === 'ready')
+      }
+      this.stateListeners.add(check)
+      signal.addEventListener('abort', check, { once: true })
+      check()
+    })
+  }
+
+  private async startNow(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
+    const up = this.state === 'ready' || this.state === 'starting'
+    if (up && this.sameConfig(cfg)) return this.status()
     if (this.child !== undefined) await this.stop()
 
     this.cfg = cfg
@@ -283,7 +325,7 @@ export class LlamaSupervisor {
   private async spawnChild(cfg: LlamaStartConfig): Promise<void> {
     const port = await this.pickPort()
     this._port = port
-    this.state = 'starting'
+    this.enter('starting')
     const child = this.spawnFn(cfg.binaryPath, buildLlamaArgs(cfg, port), { stdio: 'pipe' })
     this.child = child
 
@@ -324,7 +366,7 @@ export class LlamaSupervisor {
         this.deps.logger.warn(this.lastError)
         this.intentionalStop = true
         this.killChild('SIGKILL')
-        this.state = 'crashed'
+        this.enter('crashed')
         return
       }
       const healthy = await this.probeHealth(port)
@@ -350,7 +392,7 @@ export class LlamaSupervisor {
 
   private onReady(): void {
     this.clearStartTimers()
-    this.state = 'ready'
+    this.enter('ready')
     this.lastError = undefined
     this.noteActivity()
     this.startHealthPoll()
@@ -391,24 +433,24 @@ export class LlamaSupervisor {
     this.clearAllTimers()
     this.child = undefined
     if (this.intentionalStop) {
-      this.state = 'stopped'
+      this.enter('stopped')
       return
     }
     this.deps.logger.warn('llama-server exited unexpectedly', { meta: { code, signal } })
     const decision = this.crashPolicy.recordCrash(this.supervisorId, this.now())
     if (decision.action === 'failed') {
-      this.state = 'failed'
+      this.enter('failed')
       this.lastError = `crash breaker tripped (${decision.crashesInWindow} crashes)`
       return
     }
-    this.state = 'crashed'
+    this.enter('crashed')
     const cfg = this.cfg
     if (cfg === undefined) return
     const respawn = setTimeout(() => {
       if (this.state !== 'crashed') return
       void this.spawnChild(cfg).catch((err) => {
         this.lastError = err instanceof Error ? err.message : String(err)
-        this.state = 'crashed'
+        this.enter('crashed')
       })
     }, decision.backoffMs)
     respawn.unref?.()
@@ -424,7 +466,7 @@ export class LlamaSupervisor {
     this.crashPolicy.reset(this.supervisorId)
     const child = this.child
     if (child === undefined) {
-      this.state = 'stopped'
+      this.enter('stopped')
       return
     }
     child.kill('SIGTERM')
@@ -440,7 +482,7 @@ export class LlamaSupervisor {
       })
     })
     this.child = undefined
-    this.state = 'stopped'
+    this.enter('stopped')
   }
 
   private clearStartTimers(): void {

@@ -61,6 +61,7 @@ function readySupervisor(): RuntimeSupervisor {
       boots.push(cfg)
       return status()
     },
+    waitUntilReady: async () => true,
     stop: async () => undefined,
     status,
     noteActivity: () => undefined,

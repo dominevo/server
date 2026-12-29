@@ -123,6 +123,68 @@ describe('LlamaSupervisor.start', () => {
   })
 })
 
+describe('LlamaSupervisor while it loads', () => {
+  const NEVER = new AbortController().signal
+
+  it('a second start with the same configuration joins the first', async () => {
+    const h = harness({ health: 503 })
+    await h.sup.start(config())
+    await h.sup.start(config())
+    expect(h.children).toHaveLength(1)
+    expect(h.children[0]!.signals).toEqual([])
+  })
+
+  it('two starts at once spawn one process', async () => {
+    const h = harness({ health: 503 })
+    await Promise.all([h.sup.start(config()), h.sup.start(config())])
+    expect(h.children).toHaveLength(1)
+  })
+
+  it('waits until the engine answers its health check', async () => {
+    const h = harness({ health: 503 })
+    await h.sup.start(config())
+    let ready: boolean | undefined
+    void h.sup.waitUntilReady(config(), NEVER).then((r) => (ready = r))
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(ready).toBeUndefined()
+    h.setHealth(200)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(ready).toBe(true)
+  })
+
+  it('stops waiting when the start deadline passes, the process exits, or the caller gives up', async () => {
+    const late = harness({ health: 503, startTimeoutMs: 2_000 })
+    await late.sup.start(config())
+    const afterDeadline = late.sup.waitUntilReady(config(), NEVER)
+    await vi.advanceTimersByTimeAsync(2_500)
+    expect(await afterDeadline).toBe(false)
+
+    const dead = harness({ health: 503 })
+    await dead.sup.start(config())
+    const afterExit = dead.sup.waitUntilReady(config(), NEVER)
+    dead.children[0]!.emit('exit', 1, null)
+    expect(await afterExit).toBe(false)
+
+    const left = harness({ health: 503 })
+    await left.sup.start(config())
+    const caller = new AbortController()
+    const afterAbort = left.sup.waitUntilReady(config(), caller.signal)
+    caller.abort()
+    expect(await afterAbort).toBe(false)
+  })
+
+  it('a wait for one configuration ends when another one takes the engine', async () => {
+    const h = harness({ health: 503, killGraceMs: 10 })
+    await h.sup.start(config())
+    const first = h.sup.waitUntilReady(config(), NEVER)
+    const second = h.sup.start(config({ modelPath: '/models/other.gguf' }))
+    await vi.advanceTimersByTimeAsync(50)
+    await second
+    expect(await first).toBe(false)
+    expect(h.children).toHaveLength(2)
+  })
+})
+
 describe('LlamaSupervisor crash policy', () => {
   it('unexpected exit while ready schedules a respawn after backoff', async () => {
     const h = harness({ health: 200 })

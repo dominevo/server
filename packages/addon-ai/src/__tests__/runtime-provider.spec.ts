@@ -9,7 +9,7 @@ import type {
   LlmGenerateResult,
   ManagedRuntimeConfig,
 } from '@dominevo/types'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LlmCallRequest, LlmClient } from '../client/llm-client.js'
 import type { LlamaStartConfig } from '../runtime/llama-supervisor.js'
 import { catalogById } from '../runtime/llm-model-catalog.js'
@@ -43,6 +43,9 @@ class FakeSupervisor {
   private _state: AiEngineRuntimeStatus['state'] = 'stopped'
   loadedModelPath: string | undefined
   activities = 0
+  /** Whether a started engine finishes loading; a spec may hold the answer. */
+  loading: Promise<boolean> = Promise.resolve(true)
+  lastError: string | undefined
 
   async start(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
     this.starts.push(cfg)
@@ -50,6 +53,9 @@ class FakeSupervisor {
     this._state = 'ready'
     this.loadedModelPath = cfg.modelPath
     return this.status()
+  }
+  waitUntilReady(): Promise<boolean> {
+    return this.loading
   }
   async stop(): Promise<void> {
     this._state = 'stopped'
@@ -60,6 +66,7 @@ class FakeSupervisor {
       nodeId: 'hub',
       state: this._state,
       ...(this.loadedModelPath !== undefined ? { modelPath: this.loadedModelPath } : {}),
+      ...(this.lastError !== undefined ? { lastError: this.lastError } : {}),
       crashesInWindow: 0,
     }
   }
@@ -165,6 +172,32 @@ describe('ai-engine-runtime provider', () => {
     expect(supervisor.starts).toHaveLength(1)
     expect(calls[0]!.profile.providerConfig.baseUrl).toBe('http://127.0.0.1:18080/v1')
     expect(supervisor.activities).toBe(1)
+  })
+
+  it('a question asked while the engine loads waits for it', async () => {
+    const supervisor = new FakeSupervisor()
+    let loaded: (ready: boolean) => void = () => undefined
+    supervisor.loading = new Promise((resolve) => {
+      loaded = resolve
+    })
+    const { client, calls } = scriptedClient()
+    const answer = provider({ supervisor, client }).complete(completeInput())
+    await vi.waitFor(() => expect(supervisor.starts).toHaveLength(1))
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(calls).toHaveLength(0)
+    loaded(true)
+    expect(await answer).toMatchObject({ ok: true, text: 'local answer' })
+  })
+
+  it('an engine that does not come up is unavailable, with its reason and no question sent', async () => {
+    const supervisor = new FakeSupervisor()
+    supervisor.loading = Promise.resolve(false)
+    supervisor.lastError = 'health gate timed out after 120000ms'
+    const { client, calls } = scriptedClient()
+    const result = await provider({ supervisor, client }).complete(completeInput())
+    expect(result).toMatchObject({ ok: false, code: 'unavailable' })
+    expect(result.ok ? '' : result.message).toContain('health gate timed out')
+    expect(calls).toHaveLength(0)
   })
 
   it('a built-in model that sees threads its own projector into the start config', async () => {

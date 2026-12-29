@@ -75,6 +75,9 @@ class FakeSupervisor {
     this.starts.push(cfg)
     return this.status()
   }
+  async waitUntilReady(): Promise<boolean> {
+    return true
+  }
   async stop(): Promise<void> {}
   status(): AiEngineRuntimeStatus {
     return { nodeId: 'hub', state: 'stopped', crashesInWindow: 0 }

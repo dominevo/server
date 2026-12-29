@@ -37,7 +37,7 @@ import type { ModelPreparations } from './model-preparations.js'
  *  can supply one without a cast. */
 export type RuntimeSupervisor = Pick<
   LlamaSupervisor,
-  'start' | 'stop' | 'status' | 'noteActivity' | 'port'
+  'start' | 'waitUntilReady' | 'stop' | 'status' | 'noteActivity' | 'port'
 >
 
 /** The slice of `ModelPreparations` this provider drives. */
@@ -164,15 +164,13 @@ export function createAiEngineRuntimeProvider(
     }
   }
 
-  async function ensureStartedInternal(
-    runtime: ManagedRuntimeConfig,
-  ): Promise<AiEngineRuntimeStatus> {
+  async function startConfigOf(runtime: ManagedRuntimeConfig): Promise<LlamaStartConfig> {
     // Before the binary: a duplicated flag is a config error and must not cost a spawn to discover.
     const argCheck = checkExtraArgs(runtime.extraArgs)
     if (!argCheck.ok) throw new Error(argCheck.message)
     const binaryPath = await deps.ensureBinary()
     const paths = resolvePaths(runtime)
-    const startCfg: LlamaStartConfig = {
+    return {
       nodeId: deps.nodeId,
       modelId: paths.modelId,
       modelPath: paths.modelPath,
@@ -192,7 +190,6 @@ export function createAiEngineRuntimeProvider(
       idleStopMinutes: runtime.idleStopMinutes,
       binaryPath,
     }
-    return deps.supervisor.start(startCfg)
   }
 
   /** The engine as it is, and what is being fetched for it. */
@@ -214,8 +211,18 @@ export function createAiEngineRuntimeProvider(
     input: AiEngineRuntimeCompleteInput,
     signal: AbortSignal,
   ): Promise<LlmGenerateResult> {
-    await ensureStartedInternal(input.runtime)
+    const startCfg = await startConfigOf(input.runtime)
+    await deps.supervisor.start(startCfg)
+    const ready = await deps.supervisor.waitUntilReady(startCfg, signal)
     if (signal.aborted) return CANCELLED_RESULT
+    if (!ready) {
+      const why = deps.supervisor.status().lastError ?? 'it stopped while it was loading'
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: `the engine of model ${startCfg.modelId} on node ${deps.nodeId} did not start: ${why}`,
+      }
+    }
     const port = deps.supervisor.port
     if (port === undefined) {
       return { ok: false, code: 'unavailable', message: 'llama-server has no port' }
@@ -332,7 +339,7 @@ export function createAiEngineRuntimeProvider(
             : { lastError: notReadyMessage(modelId, deps.nodeId, now) }),
         }
       }
-      return ensureStartedInternal(runtime)
+      return deps.supervisor.start(await startConfigOf(runtime))
     },
 
     stop: async () => {

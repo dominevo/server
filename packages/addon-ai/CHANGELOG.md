@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A downloaded model file that is not the expected one is not downloaded again at every use, only when the profile is saved or the model is installed
 - An engine that starts with the hub also starts when its node comes up later
 - Chat: add photos to a message, taken or chosen from the library; the photo is shrunk on the device and loses its place and other details, and the chat says who looks at it (needs the updated viewer)
+- A question asked while a home model is loading waits for it, and no longer makes the loading start again
 
 ## [0.1.19] - 2026-12-29
 
