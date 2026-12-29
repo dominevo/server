@@ -1137,6 +1137,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.duty': 'Motion share (%)',
   'v2.nc.templateVars.energy': 'Cycle energy',
   'v2.nc.templateVars.etaDate': 'Estimated empty date',
+  'v2.nc.templateVars.etaDay': 'Estimated empty day, in words',
   'v2.nc.templateVars.eventKind': 'Event kind',
   'v2.nc.templateVars.eventLabel': 'Addon event label',
   'v2.nc.templateVars.eventType': 'Event type',

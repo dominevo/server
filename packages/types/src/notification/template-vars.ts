@@ -1090,6 +1090,17 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     systemEventKinds: ['storage-drain-progress'],
   },
   {
+    // The same day in words when it is near: "tomorrow (Wed, Dec 2)"; the date otherwise (planning#1740).
+    name: 'etaDay',
+    label: 'Estimated empty day, in words',
+    example: 'tomorrow (Wed, Dec 2)',
+    group: 'system',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['system'],
+    systemEventKinds: ['storage-drain-progress'],
+  },
+  {
     name: 'freePercent',
     label: 'Free space (%)',
     example: '12',

@@ -1168,6 +1168,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.duty': 'Quota di movimento (%)',
   'v2.nc.templateVars.energy': 'Energia del ciclo',
   'v2.nc.templateVars.etaDate': 'Data stimata di svuotamento',
+  'v2.nc.templateVars.etaDay': 'Giorno stimato di svuotamento, a parole',
   'v2.nc.templateVars.eventKind': 'Tipo di evento di sistema',
   'v2.nc.templateVars.eventLabel': 'Etichetta dell’evento dell’addon',
   'v2.nc.templateVars.eventType': 'Tipo di evento',
