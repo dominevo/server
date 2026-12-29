@@ -722,7 +722,8 @@ describe('configure_notification_rule_save', () => {
     }
     const { ctx, calls } = fakeHub({
       ...hubReads,
-      'notificationRules.getRule': stored,
+      // The envelope the cap answers with, not the bare rule.
+      'notificationRules.getRule': { rule: stored },
       'notificationRules.updateRule': { id: 'r1' },
     })
     const writable = withWrites(ctx)
@@ -740,6 +741,60 @@ describe('configure_notification_rule_save', () => {
         },
       },
       clear: ['schedule'],
+    })
+  })
+
+  it('an update of a rule the hub does not have is refused, and nothing is sent', async () => {
+    const { ctx, calls } = fakeHub({ ...hubReads, 'notificationRules.getRule': { rule: null } })
+    const out = await saveRule(withWrites(ctx), { rule: ruleBase, ruleId: 'gone' }, undefined)
+    expect(JSON.stringify(out)).toMatch(/no rule gone/)
+    expect(calls.some((c) => c.path === 'notificationRules.updateRule')).toBe(false)
+  })
+
+  describe('what the opened notification shows first', () => {
+    const stored = {
+      id: 'r1',
+      name: 'old',
+      conditions: { classes: ['person'] },
+      opensOn: 'live',
+      targetOverrides: { 'tg-1': { attachment: 'gif', opensOn: 'debug' }, 'tg-2': { priority: 2 } },
+    }
+    const patchOf = async (rule: typeof ruleBase & Record<string, unknown>): Promise<unknown> => {
+      const { ctx, calls } = fakeHub({
+        ...hubReads,
+        'notificationRules.getRule': { rule: stored },
+        'notificationRules.updateRule': { id: 'r1' },
+      })
+      const writable = withWrites(ctx)
+      const preview = await saveRule(writable, { rule, ruleId: 'r1' }, undefined)
+      if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+      await saveRule(writable, { rule, ruleId: 'r1' }, preview.confirm_token)
+      const sent = calls.find((c) => c.path === 'notificationRules.updateRule')?.input
+      if (typeof sent !== 'object' || sent === null || !('patch' in sent)) {
+        throw new Error('no update was sent')
+      }
+      return sent.patch
+    }
+
+    it('an update that does not name it leaves the stored choice alone', async () => {
+      const patch = await patchOf(ruleBase)
+      expect(patch).not.toHaveProperty('opensOn')
+      expect(patch).not.toHaveProperty('targetOverrides')
+    })
+
+    it('an update that names it sends it', async () => {
+      expect(await patchOf({ ...ruleBase, opensOn: 'clip' })).toMatchObject({ opensOn: 'clip' })
+    })
+
+    it('an override is merged into the stored map: the patch replaces that map whole', async () => {
+      expect(
+        await patchOf({ ...ruleBase, targetOverrides: { 'tg-1': { opensOn: null } } }),
+      ).toMatchObject({
+        targetOverrides: {
+          'tg-1': { attachment: 'gif', opensOn: null },
+          'tg-2': { priority: 2 },
+        },
+      })
     })
   })
 

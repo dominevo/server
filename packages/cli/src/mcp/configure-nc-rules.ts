@@ -15,6 +15,7 @@ import {
   NC_SYSTEM_EVENT_FAMILIES,
   NcRuleInputSchema,
   NcScheduleSchema,
+  NcTargetOverridesSchema,
   SunEventSchema,
   describeSystemEventFamilyProblem,
   systemEventFamilyProblems,
@@ -28,6 +29,7 @@ import {
   type NcRuleInput,
   type NcSchedule,
   type NcSystemEventKind,
+  type NcTargetOverrides,
   type SunEvent,
   type TimeSpec,
 } from '@dominevo/types'
@@ -645,7 +647,11 @@ const StoredRuleSchema = z.looseObject({
   name: z.string().optional(),
   conditions: z.record(z.string(), z.unknown()).optional(),
   schedule: z.unknown().optional(),
+  targetOverrides: z.record(z.string(), z.looseObject({})).optional(),
 })
+
+/** What `notificationRules.getRule` answers: an envelope, `null` when the hub has no such rule. */
+const GetRuleAnswerSchema = z.object({ rule: StoredRuleSchema.nullable() })
 
 /** The condition keys the interview authors; everything else on a stored rule is kept. */
 const AUTHORED_CONDITION_KEYS: readonly string[] = [
@@ -662,7 +668,27 @@ export interface UpdatePlan {
   readonly clear: readonly 'schedule'[]
 }
 
-/** The patch an update sends: the FULL conditions (stored keys kept, authored keys replaced). */
+/**
+ * The per-target settings an update sends. The patch replaces the stored map WHOLE, so an entry
+ * the caller names is laid over the stored one and every other destination is sent back as it was.
+ */
+function mergedOverrides(
+  stored: z.infer<typeof StoredRuleSchema>,
+  asked: NcTargetOverrides,
+): NcTargetOverrides {
+  const before = stored.targetOverrides ?? {}
+  return NcTargetOverridesSchema.parse({
+    ...before,
+    ...Object.fromEntries(
+      Object.entries(asked).map(([targetId, own]) => [targetId, { ...before[targetId], ...own }]),
+    ),
+  })
+}
+
+/**
+ * The patch an update sends: the FULL conditions (stored keys kept, authored keys replaced), and
+ * `opensOn` / `targetOverrides` only when the caller named them: absent keeps the stored value.
+ */
 export function planUpdate(
   stored: z.infer<typeof StoredRuleSchema>,
   rule: NcRuleInput,
@@ -680,6 +706,10 @@ export function planUpdate(
     targets: rule.targets,
     throttle: rule.throttle,
     ...(rule.schedule !== undefined ? { schedule: rule.schedule } : {}),
+    ...(rule.opensOn !== undefined ? { opensOn: rule.opensOn } : {}),
+    ...(rule.targetOverrides !== undefined
+      ? { targetOverrides: mergedOverrides(stored, rule.targetOverrides) }
+      : {}),
   }
   const clearSchedule =
     rule.schedule === undefined && stored.schedule !== undefined && stored.schedule !== null
@@ -762,7 +792,7 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
         client,
         'notificationRules.getRule',
         { ruleId: args.ruleId },
-        StoredRuleSchema,
+        GetRuleAnswerSchema,
       )
       if (!stored.ok)
         return {
@@ -771,17 +801,30 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
             problem: `could not read rule ${args.ruleId}: ${stored.reason}`,
           },
         }
-      const plan = planUpdate(stored.value, parsed.data)
+      const before = stored.value.rule
+      if (before === null)
+        return {
+          confirmable: false,
+          describe: { problem: `the hub has no rule ${args.ruleId}` },
+        }
+      const plan = planUpdate(before, parsed.data)
       return {
         confirmable: true,
         describe: {
           action: 'update notification rule',
           ruleId: args.ruleId,
           before: {
-            name: stored.value.name,
-            conditions: stored.value.conditions,
+            name: before.name,
+            conditions: before.conditions,
           },
-          after: { name: plan.patch.name, conditions: plan.patch.conditions },
+          after: {
+            name: plan.patch.name,
+            conditions: plan.patch.conditions,
+            ...(plan.patch.opensOn !== undefined ? { opensOn: plan.patch.opensOn } : {}),
+            ...(plan.patch.targetOverrides !== undefined
+              ? { targetOverrides: plan.patch.targetOverrides }
+              : {}),
+          },
           clears: plan.clear,
           note: 'the full conditions are sent; keys this interview does not author are kept',
         },
@@ -796,7 +839,9 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
       const stored = await client.call('GET', 'notificationRules.getRule', {
         ruleId: args.ruleId,
       })
-      const plan = planUpdate(StoredRuleSchema.parse(stored), parsed)
+      const before = GetRuleAnswerSchema.parse(stored).rule
+      if (before === null) throw new Error(`the hub has no rule ${args.ruleId}`)
+      const plan = planUpdate(before, parsed)
       const updated = await client.call('POST', 'notificationRules.updateRule', {
         ruleId: args.ruleId,
         patch: plan.patch,
