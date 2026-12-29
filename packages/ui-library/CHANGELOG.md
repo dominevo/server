@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.133] - 2026-12-29
+
 ### Changed
 
 - The history of a device says a timed "Turn on" in words.

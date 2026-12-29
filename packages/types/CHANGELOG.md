@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.179] - 2026-12-29
+
 ### Changed
 
 - "Run for minutes" and "Run for seconds" are one action now: "Turn on", which can turn the device off again after a time or when the area is empty.

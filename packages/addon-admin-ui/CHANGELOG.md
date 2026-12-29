@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.207] - 2026-12-29
+
 ### Changed
 
 - "Turn on" has one "Turn off" row: never, after a time, or when the area is empty. "Run for minutes" and "Run for seconds" are gone from the menus of links, automations, templates and remote buttons.

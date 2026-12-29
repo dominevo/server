@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.122] - 2026-12-29
+
 ### Changed
 
 - A notification about a timed "Turn on" names the command in words.
