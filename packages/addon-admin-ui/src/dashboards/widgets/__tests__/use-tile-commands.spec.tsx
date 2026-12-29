@@ -70,7 +70,10 @@ function waiting(): () => void {
   return () => answer({ status: 'ok', tile: null, pending: false })
 }
 
-beforeEach(() => hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false }))
+beforeEach(() => {
+  // In braces: what this returned would run as the cleanup of each test, and the mock with it.
+  hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
