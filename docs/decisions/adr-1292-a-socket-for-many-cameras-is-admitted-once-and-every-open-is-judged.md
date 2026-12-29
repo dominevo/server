@@ -46,7 +46,9 @@ A plane that serves many cameras declares `mediaReach`. For such a plane the hub
    is admitted. It follows at most 64 connections of one person and 512 in total, answers the next
    one 429, and destroys the socket of an upgrade that the plane refused;
 4. judges every open connection again every 30 s, by the same function. One that lost a camera
-   ends with `access-changed`, and the page connects again with the reach of now. A review
+   ends with `access-changed`, and the page connects again with the reach of now. One that gained
+   cameras ends the same way once two reviews in a row found the same new ones, so cameras added
+   together cost one new connection. A review
    acts only on a complete read, and ten in a row without one (five minutes) end the connection,
    also with `access-changed`. A session that ends takes its connections with it at once.
 

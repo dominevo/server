@@ -550,7 +550,8 @@ the same limits and the same review.
   whose live picture, recordings and clips this person may watch. `mediaReach` on the plane asks
   for all of this, and `server/backend/src/auth/open-media-connections.ts` does it.
 - **While it is open** the hub judges it again every 30 s. A lost camera ends the connection with
-  `bye access-changed` and close code 4001; a sign-out ends it at once, and ten reviews
+  `bye access-changed` and close code 4001, and so do new cameras once two reviews in a row found the
+  same ones; a sign-out ends it at once, and ten reviews
   in a row without a complete read end it too. The hub tells the addon on the addon's own listener,
   and cuts the socket itself 5 s later.
 - **Limits.** Settings: 4 streams per connection, 8 connections per person, 64 per hub, 32 streams

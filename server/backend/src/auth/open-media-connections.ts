@@ -5,8 +5,10 @@
  * on the upgrade, and the plane judges every request against them. This registry computes that stamp,
  * and judges every open connection again at the interval of the open media sessions
  * (`open-media-review.ts`). One whose person lost a camera, signed out, or whose credential expired is
- * ended with that reason; the client connects again and gets the reach of now. A review acts only on a
- * complete read, and {@link UNJUDGED_REVIEWS_MAX} in a row without one end the connection.
+ * ended with that reason; the client connects again and gets the reach of now. One whose person gained
+ * cameras is ended the same way, once two reviews in a row found the same new ones: cameras added
+ * together cost one new connection. A review acts only on a complete read, and
+ * {@link UNJUDGED_REVIEWS_MAX} in a row without one end the connection.
  */
 import { randomUUID } from 'node:crypto'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -76,6 +78,13 @@ interface Followed extends FollowedConnection {
   ending: boolean
   /** Reviews since the last complete answer about it. */
   unjudged: number
+  /** The reach the last review found with cameras this connection does not have, else `null`. */
+  widerReach: string | null
+}
+
+interface Verdict {
+  readonly end: HubConnectionEnd | null
+  readonly widerReach: string | null
 }
 
 export class OpenMediaConnections {
@@ -131,7 +140,7 @@ export class OpenMediaConnections {
   follow(connection: FollowedConnection): (() => void) | null {
     const { principal } = connection.admission
     if (this.isFull(principal.subjectId)) return null
-    const followed: Followed = { ...connection, ending: false, unjudged: 0 }
+    const followed: Followed = { ...connection, ending: false, unjudged: 0, widerReach: null }
     this.open.add(followed)
     const untrack = this.deps.sessions.trackSocket(
       { close: () => void this.end(followed, 'signed-out') },
@@ -168,9 +177,12 @@ export class OpenMediaConnections {
       [...this.open].map(async (connection) => {
         const verdict = await this.verdict(connection, judge, fleet)
         if (verdict === 'unreadable') return this.endUnjudged([connection])
+        const settled = verdict.widerReach !== null && verdict.widerReach === connection.widerReach
         connection.unjudged = 0
-        if (verdict === null) return 0
-        await this.end(connection, verdict)
+        connection.widerReach = verdict.widerReach
+        const reason = verdict.end ?? (settled ? 'access-changed' : null)
+        if (reason === null) return 0
+        await this.end(connection, reason)
         return 1
       }),
     )
@@ -191,17 +203,22 @@ export class OpenMediaConnections {
     connection: Followed,
     judge: PrincipalJudge,
     fleet: ReadonlySet<number>,
-  ): Promise<HubConnectionEnd | 'unreadable' | null> {
+  ): Promise<Verdict | 'unreadable'> {
     const { principal, reach } = connection.admission
     const now = await judge(principal)
     if (now.kind === 'unreadable') return 'unreadable'
-    if (now.kind === 'gone') return now.reason
+    if (now.kind === 'gone') return { end: now.reason, widerReach: null }
     const reachNow = this.reachOf(now.principal)
     // A device the hub no longer has is no loss of a grant.
     const lost = MEDIA_REACH_KINDS.some((kind) =>
       [...reach[kind]].some((id) => fleet.has(id) && !reachNow[kind].has(id)),
     )
-    return lost ? 'access-changed' : null
+    if (lost) return { end: 'access-changed', widerReach: null }
+    const gained = MEDIA_REACH_KINDS.some((kind) =>
+      [...reachNow[kind]].some((id) => !reach[kind].has(id)),
+    )
+    // A reach too long to stamp would not be admitted again, so the connection stays as it is.
+    return { end: null, widerReach: gained ? encodeMediaReach(reachNow) : null }
   }
 
   private async end(connection: Followed, reason: HubConnectionEnd): Promise<void> {

@@ -4,7 +4,7 @@
  * Disarm: `verdict` answering null -> "ended with access-changed"; one probe for the three lists ->
  * "three answers"; `trackSocket` left out -> "with its login session"; no `destroy` when the plane
  * does not know the connection -> "loses its socket"; no `unjudged` -> "cannot be judged for long"; the
- * bounds left out of `follow` -> "so many at once".
+ * bounds left out of `follow` -> "so many at once"; no `widerReach` -> "gained cameras".
  */
 import { EventEmitter } from 'node:events'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -242,12 +242,42 @@ describe('an open media connection is judged again', () => {
     expect(end.mock.calls).toEqual([['access-changed']])
   })
 
-  it('stays when a camera is added, when one was removed from the hub, and on a failed read', async () => {
+  it('gained cameras: ended once, with access-changed, when two reviews in a row find the same', async () => {
     const { ann, world, connections, open } = rig()
     const { end } = await open(session())
-    world.fleet = [{ id: A }, { id: B }, { id: 33 }]
+    world.fleet = [{ id: A }, { id: B }, { id: 33 }, { id: 34 }]
     world.users = [{ ...ann, scopes: grants(A, B, 33) }]
     expect(await connections.review()).toBe(0)
+    world.users = [{ ...ann, scopes: grants(A, B, 33, 34) }]
+    expect(await connections.review()).toBe(0)
+    expect(await connections.review()).toBe(1)
+    await connections.review()
+    expect(end.mock.calls).toEqual([['access-changed']])
+    const again = await open(session())
+    expect(again.admission.stamp).toBe('live=31-34;recordings=31-34;clips=31-34')
+    await connections.review()
+    await connections.review()
+    expect(again.end).not.toHaveBeenCalled()
+  })
+
+  it('stays when a camera came and went, and when what it gained is no camera', async () => {
+    const { ann, world, connections, open } = rig()
+    const { end } = await open(session())
+    const with33 = [{ id: A }, { id: B }, { id: 33 }]
+    world.users = [{ ...ann, scopes: grants(A, B, 33, PLUG) }]
+    for (const fleet of [with33, [{ id: A }, { id: B }], with33]) {
+      world.fleet = fleet
+      expect(await connections.review()).toBe(0)
+    }
+    world.fleet = [{ id: A }, { id: B }, { id: PLUG }]
+    await connections.review()
+    expect(await connections.review()).toBe(0)
+    expect(end).not.toHaveBeenCalled()
+  })
+
+  it('stays when one was removed from the hub, and on a failed read', async () => {
+    const { ann, world, connections, open } = rig()
+    const { end } = await open(session())
     world.fleet = [{ id: A }]
     world.users = [{ ...ann, scopes: grants(A) }]
     expect(await connections.review()).toBe(0)
