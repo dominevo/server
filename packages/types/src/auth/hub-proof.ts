@@ -47,8 +47,12 @@
  * ECDSA on P-256 with SHA-256 over the UTF-8 bytes of the text, as the 64 bytes `r || s` (the form of
  * WebCrypto and CryptoKit, not DER), base64url without padding (86 characters). `s` may be in the
  * upper half of its range.
+ *
+ * The public key has one form too: 91 bytes of DER, the point uncompressed. An app keeps no other, and
+ * takes the key only from an answer that parses with {@link HubPublicIdentitySchema}.
  */
 import { z } from 'zod'
+import { hubOriginParts } from './hub-origin-parts.js'
 
 export const HUB_PROOF_PATH = '/api/hub-proof'
 export const HUB_IDENTITY_PATH = '/api/hub-identity'
@@ -70,6 +74,15 @@ export type HubProofVia = z.infer<typeof HubProofViaSchema>
 export const HubKeyIdSchema = z.string().regex(/^[0-9a-f]{16}$/)
 /** SHA-256 of the public key (SubjectPublicKeyInfo, DER), 64 lower-case hex digits: what an app keeps. */
 export const HubKeyFingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/)
+
+/**
+ * The one form of the public key: a P-256 key as SubjectPublicKeyInfo, DER, with an uncompressed point
+ * (91 bytes), in base64url without padding (122 characters). It begins with the same 27 bytes in every
+ * key. Whether the point is on the curve is for the library that verifies.
+ */
+const HubPublicKeySpkiSchema = z
+  .string()
+  .regex(/^MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE[A-Za-z0-9_-]{85}[AQgw]$/)
 
 export const HubProofQuerySchema = z.object({
   n: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
@@ -120,11 +133,7 @@ export const HubPublicIdentitySchema = z.object({
   v: z.literal(1),
   keyId: HubKeyIdSchema,
   alg: z.literal('ES256'),
-  /** SubjectPublicKeyInfo, DER, base64url without padding. */
-  publicKeySpki: z
-    .string()
-    .max(256)
-    .regex(/^[A-Za-z0-9_-]+$/),
+  publicKeySpki: HubPublicKeySpkiSchema,
   /**
    * Keys this hub had before. A statement of the hub, not a proof: it changes only what a message
    * says. Only a caller at home, on the mesh or signed in is told; absent means "not told".
@@ -196,9 +205,6 @@ const FITTING: Readonly<Record<HubAddressReach, ReadonlySet<HubProofVia>>> = {
   public: new Set<HubProofVia>(HubProofViaSchema.options),
 }
 
-/** An origin in its one spelling. Read without `URL`: not every JavaScript engine has a whole one. */
-const ORIGIN = /^(https?):\/\/(\[[0-9a-f:]+\]|[^/:?#@[\]]+)(?::\d+)?$/
-
 function reachOfIpv4(ip: string): HubAddressReach {
   const [a = 0, b = 0] = ip.split('.').map(Number)
   if (a === 100 && b >= 64 && b <= 127) return 'mesh'
@@ -228,12 +234,10 @@ function reachOfHost(host: string, isHttps: boolean): HubAddressReach {
 
 /** What an origin is to the app that dialled it; `null` when it is not in its one spelling. */
 export function hubAddressReach(origin: string): HubAddressReach | null {
-  const parts = ORIGIN.exec(origin)
-  const [, scheme, host] = parts ?? []
-  if (scheme === undefined || host === undefined) return null
-  const isHttps = scheme === 'https'
-  const reach = reachOfHost(host, isHttps)
-  return reach === 'public' && !isHttps ? 'home' : reach
+  const parts = hubOriginParts(origin)
+  if (parts === null) return null
+  const reach = reachOfHost(parts.host, parts.isHttps)
+  return reach === 'public' && !parts.isHttps ? 'home' : reach
 }
 
 /** Does `via` fit the origin the app dialled? The table is at the head of this file, point 3. */

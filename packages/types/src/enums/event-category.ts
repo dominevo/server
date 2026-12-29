@@ -888,7 +888,8 @@ export enum EventCategory {
   NetworkTunnelStarted = 'network.tunnel.started',
   NetworkTunnelStopped = 'network.tunnel.stopped',
   /** Fired by the `local-network` cap when the host's interface set
-   *  changes (new IP from DHCP, VPN connect, docker bridge added). */
+   *  changes (new IP from DHCP, VPN connect, docker bridge added), or when it
+   *  learns of a tunnel change that no tunnel event told. */
   LocalNetworkChanged = 'network.local.changed',
   /**
    * Fired by a `mesh-network` provider (Tailscale, …) when its

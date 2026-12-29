@@ -15,7 +15,7 @@ import { createAuthRouter } from '../auth.router.js'
 const IDENTITY: HubIdentity = {
   keyId: '0123456789abcdef',
   fingerprint: '0123456789abcdef'.repeat(4),
-  publicKeySpki: 'A'.repeat(122),
+  publicKeySpki: `MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE${'A'.repeat(86)}`,
   retired: ['fedcba9876543210'],
   sign: () => 'unused',
 }

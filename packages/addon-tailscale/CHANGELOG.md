@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub is told of the tailnet address only when it changes, no longer at every status check
+
 ## [0.1.5] - 2026-12-06
 
 ### Changed

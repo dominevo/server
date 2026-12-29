@@ -20,8 +20,20 @@ export const HUB_PROOF_CHAIN: readonly ChainLink[] = [
   {
     file: ROUTES,
     wants:
-      /const arrival = deps\.arrivals\.of\(request\)[\s\S]*?const \{ via \} = arrival\s+if \(via === null\) return refuse\([\s\S]*?const verdict = judgeHubProof\(addresses, origin, via\)\s+if \(verdict !== 'prove'\) return refuse\([\s\S]*?\bsign\(hubProofText\(/,
+      /const arrival = deps\.arrivals\.of\(request\)[\s\S]*?const \{ via \} = arrival\s+if \(via === null\) return refuse\([\s\S]*?const verdict = await verdictOn\(origin, via\)\s+if \(verdict !== 'prove'\) return refuse\([\s\S]*?\bsign\(hubProofText\(/,
     lost: 'a proof is signed without asking how the caller arrived and for which address',
+  },
+  {
+    file: ROUTES,
+    wants:
+      /const verdictOn = async \([^)]*\)[^{]*\{\s+const atHand = book\.latest\(\)\s+if \(atHand !== null && judgeHubProof\(atHand, origin, via\) === 'prove'\) return 'prove'\s/,
+    lost: 'the address book at hand proves an address without the judgement',
+  },
+  {
+    file: ROUTES,
+    wants:
+      /const verdictOn = async \((?:(?!\n {2}\}\n)[\s\S])*?const fresh = await book\.fresh\(\)\s+return fresh === null \? 'not-ready' : judgeHubProof\(fresh, origin, via\)\n {2}\}\n/,
+    lost: 'the address book just read proves an address without the judgement',
   },
   {
     file: ROUTES,

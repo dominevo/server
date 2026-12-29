@@ -776,13 +776,18 @@ runs `@dominevo/types/hub-proof-vectors.json`.
 | 400 `not-my-address` | to a caller at home: the hub does not list this address |
 | 403 `wrong-way-in` | the hub does not speak for this address to a caller who arrived this way, or cannot tell how |
 | 429 `rate-limited`, with `Retry-After` | too many requests |
-| 503 `not-ready`, `identity-unavailable` | the hub is starting; the keychain does not give the key |
+| 503 `not-ready` | the hub is starting, or it cannot read its addresses now and has none at hand that prove this one |
+| 503 `identity-unavailable` | the keychain does not give the key |
 
 A refusal is `{ v: 1, error }`, always. `hub-proof-judge.ts` decides by the kind of address: home (from
 home, directly), mesh (from the mesh or home, directly), public over https (from anywhere, if the way in
 is known). A name counts as public over https when the hub's tunnel has it or when the operator entered
 it. A caller who dials from an address of the hub or from its default gateway
 (`server/backend/src/auth/default-gateways.ts`) is `other`: neither from home nor from the mesh.
+
+The address book is read once when the API is up, and then behind the requests. A proof is given at once
+from a book up to 60 s old; an address is refused only by a book read in the last 2 s
+(`server/backend/src/api/health/bounded-reader.ts`).
 
 The nonce makes an answer fresh; `ts` is the hub's clock, signed, and decides nothing.
 

@@ -100,7 +100,7 @@ import {
 import { registerHealthRoutes } from './api/health/health.routes'
 import { readHubPlaces } from './auth/default-gateways.js'
 import { createHubArrivals } from './api/health/hub-arrivals.js'
-import { registerHubProofRoutes } from './api/health/hub-proof.routes.js'
+import { type HubProofRoutes, registerHubProofRoutes } from './api/health/hub-proof.routes.js'
 import { blankToNull, PRODUCT_VERSION_ENV } from './core/release-identity'
 import { RunnerBootCheckService } from './core/runner-health/runner-boot-check'
 import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url'
@@ -856,6 +856,7 @@ async function bootstrap() {
   // and the distributed metrics-provider capability — no manual wiring needed.
 
   let trpcRegistered = false
+  let hubProofRoutes: HubProofRoutes | null = null
   let appRouter: ReturnType<typeof buildAppRouter> | null = null
 
   // The one token store (D892, D895): rows in the `core-auth` records — admin
@@ -1250,7 +1251,7 @@ async function bootstrap() {
       runnerBootCheck: () => app.get(RunnerBootCheckService).current(),
     })
     console.log(`[bootstrap] Health routes registered (hub v${hubVersion})`)
-    registerHubProofRoutes(fastify, {
+    hubProofRoutes = registerHubProofRoutes(fastify, {
       identity: getProcessHubIdentityState,
       readBook: async () => {
         const provider = capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network')
@@ -1395,6 +1396,7 @@ async function bootstrap() {
       },
     })
     trpcRegistered = true
+    hubProofRoutes?.readBookAhead()
 
     // Register addon-pages static file endpoint
     const addonPagesService = app.get(AddonPagesService)

@@ -31,9 +31,12 @@ async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
 }
 
 export interface BoundedReader<T> {
-  /** The answer, after the read that is due or runs. */
+  /**
+   * An answer younger than `ttlMs`, after the read that is due or runs. `null` when that read gave
+   * none: an older answer does not stand in for it.
+   */
   fresh(): Promise<T | null>
-  /** The last answer, at once. A read that is due starts behind it. */
+  /** The last answer younger than `maxAgeMs`, at once. A read that is due starts behind it. */
   latest(): T | null
 }
 
@@ -62,16 +65,17 @@ export function createBoundedReader<T>(options: BoundedReaderOptions<T>): Bounde
       inFlight = null
     })
   }
-  const latest = (): T | null => {
-    startWhenDue()
-    return last !== null && now() - last.at < options.maxAgeMs ? last.value : null
-  }
+  const youngerThan = (ageMs: number): T | null =>
+    last !== null && now() - last.at < ageMs ? last.value : null
   return {
-    latest,
+    latest: () => {
+      startWhenDue()
+      return youngerThan(options.maxAgeMs)
+    },
     fresh: async () => {
       startWhenDue()
       if (inFlight !== null) await inFlight
-      return latest()
+      return youngerThan(options.ttlMs)
     },
   }
 }

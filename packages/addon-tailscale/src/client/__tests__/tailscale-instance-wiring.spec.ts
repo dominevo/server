@@ -6,10 +6,16 @@
  * Only the CLI is faked: it records the `up` calls.
  */
 import type { AddonContext, IMeshNetworkProvider, IScopedLogger } from '@dominevo/types'
-import { makeInMemoryRecords, meshNetworkCapability } from '@dominevo/types'
+import { EventCategory, makeInMemoryRecords, meshNetworkCapability } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const cliCalls = vi.hoisted(() => ({ up: [] as { authKey: string; hostname?: string }[] }))
+interface DaemonState {
+  readonly BackendState: string
+  readonly Self?: { readonly TailscaleIPs: readonly string[]; readonly DNSName: string }
+}
+const NEEDS_LOGIN: DaemonState = { BackendState: 'NeedsLogin' }
+const daemon = vi.hoisted(() => ({ read: (): unknown => ({ BackendState: 'NeedsLogin' }) }))
 vi.mock('../tailscale-cli.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../tailscale-cli.js')>()
   class FakeCli {
@@ -17,7 +23,7 @@ vi.mock('../tailscale-cli.js', async (importOriginal) => {
       return '1.78.0'
     }
     async status() {
-      return { BackendState: 'NeedsLogin' }
+      return daemon.read()
     }
     async up(input: { authKey: string; hostname?: string }) {
       cliCalls.up.push(input)
@@ -53,7 +59,13 @@ async function world(seed: { authKey?: string; hostname: string } | null) {
   }
   const stored: Record<string, unknown> = {}
   const writes: Record<string, unknown>[] = []
-  const boot = async () => {
+  const emit = vi.fn<(event: { readonly category: string; readonly data: unknown }) => void>()
+  /** What was told of the mesh, in order. */
+  const told = () =>
+    emit.mock.calls
+      .filter(([event]) => event.category === EventCategory.MeshNetworkChanged)
+      .map(([event]) => event.data)
+  const boot = async (again?: TailscaleClientAddon) => {
     const ctx = {
       id: 'tailscale-client',
       logger: logger(),
@@ -67,7 +79,7 @@ async function world(seed: { authKey?: string; hostname: string } | null) {
           Object.assign(stored, patch)
         }),
       },
-      eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => undefined) },
+      eventBus: { emit, subscribe: vi.fn(() => () => undefined) },
       kernel: { localNodeId: 'hub' },
       api: {
         // The registry answers with no rows: an instance nobody switched off reads on.
@@ -86,13 +98,13 @@ async function world(seed: { authKey?: string; hostname: string } | null) {
         },
       },
     } as unknown as AddonContext
-    const addon = new TailscaleClientAddon()
+    const addon = again ?? new TailscaleClientAddon()
     const result = await addon.initialize(ctx)
     const registrations = Array.isArray(result) ? result : (result?.providers ?? [])
     const mesh = registrations.find((r) => r.capability.name === meshNetworkCapability.name)
     return { addon, mesh: mesh?.provider as IMeshNetworkProvider }
   }
-  return { handle, writes, boot }
+  return { handle, writes, boot, told }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
@@ -172,5 +184,76 @@ describe('TailscaleClientAddon: the tailnet instance carries the key', () => {
       authKey: OLD,
       hostname: 'renamed',
     })
+  })
+})
+
+describe('TailscaleClientAddon: a change of the mesh is told once', () => {
+  const running = (name: string): DaemonState => ({
+    BackendState: 'Running',
+    Self: { TailscaleIPs: ['100.64.0.1'], DNSName: `${name}.` },
+  })
+  const HUB = { host: 'hub.example.ts.net', port: expect.any(Number), protocol: 'https' }
+  const addons = new Set<TailscaleClientAddon>()
+
+  afterEach(async () => {
+    await settle()
+    for (const a of addons) await a.shutdown()
+    addons.clear()
+    daemon.read = () => NEEDS_LOGIN
+  })
+
+  async function started() {
+    const w = await world(null)
+    const { addon, mesh } = await w.boot()
+    addons.add(addon)
+    await settle()
+    return { ...w, addon, mesh }
+  }
+
+  it('the first status is told, the same one again is not', async () => {
+    daemon.read = () => running('hub.example.ts.net')
+    const { mesh, told } = await started()
+    await mesh.getStatus()
+    await mesh.getStatus()
+    await mesh.getStatus()
+    expect(told()).toEqual([HUB])
+  })
+
+  it('another name and a leave are told, each once', async () => {
+    daemon.read = () => running('hub.example.ts.net')
+    const { mesh, told } = await started()
+    await mesh.getStatus()
+    for (const state of [running('other.example.ts.net'), NEEDS_LOGIN]) {
+      daemon.read = () => state
+      await mesh.getStatus()
+      await mesh.getStatus()
+    }
+    expect(told()).toEqual([HUB, { ...HUB, host: 'other.example.ts.net' }, { ...HUB, host: '' }])
+  })
+
+  it('the same mesh is told again after a status that failed', async () => {
+    daemon.read = () => running('hub.example.ts.net')
+    const { mesh, told } = await started()
+    await mesh.getStatus()
+    daemon.read = () => {
+      throw new Error('daemon down')
+    }
+    expect((await mesh.getStatus()).joined).toBe(false)
+    daemon.read = () => running('hub.example.ts.net')
+    await mesh.getStatus()
+    await mesh.getStatus()
+    expect(told()).toEqual([HUB, HUB])
+  })
+
+  it('the same mesh is told again after a restart of the addon', async () => {
+    daemon.read = () => running('hub.example.ts.net')
+    const { addon, mesh, told, boot } = await started()
+    await mesh.getStatus()
+    await addon.shutdown()
+    const next = await boot(addon)
+    await settle()
+    await next.mesh.getStatus()
+    await next.mesh.getStatus()
+    expect(told()).toEqual([HUB, HUB])
   })
 })

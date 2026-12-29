@@ -191,6 +191,13 @@ describe('check-viewer-planes-device-gated', () => {
     ['hub-proof.routes.ts', 'if (limited !== null) return limited', ''],
     ['hub-proof.routes.ts', 'if (via === null) return', 'if (false) return'],
     ['hub-proof.routes.ts', "if (verdict !== 'prove') return", 'if (false) return'],
+    [
+      'hub-proof.routes.ts',
+      'const verdict = await verdictOn(origin, via)',
+      "const verdict = 'prove'",
+    ],
+    ['hub-proof.routes.ts', "judgeHubProof(atHand, origin, via) === 'prove'", 'true'],
+    ['hub-proof.routes.ts', ': judgeHubProof(fresh, origin, via)', ": 'prove'"],
     ['hub-proof.routes.ts', 'if (!ceiling.allowed) {', 'if (false) {'],
     [
       'hub-proof-judge.ts',

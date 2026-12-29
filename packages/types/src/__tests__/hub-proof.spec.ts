@@ -1,5 +1,12 @@
 /** The vectors are the contract: the hub that signs and every app that verifies run the same file. */
-import { createHash, createPublicKey, verify, webcrypto } from 'node:crypto'
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  type KeyObject,
+  verify,
+  webcrypto,
+} from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -9,6 +16,7 @@ import {
   HubKeyIdSchema,
   HubProofQuerySchema,
   HubProofSchema,
+  HubPublicIdentitySchema,
   hubAddressReach,
   hubProofText,
   hubProofViaFits,
@@ -22,12 +30,16 @@ const KeySchema = z.strictObject({
   fingerprint: HubKeyFingerprintSchema,
   publicKeySpki: z.string(),
 })
+/** The answer as the text that arrives; there only when it has a field twice. */
+const RawSchema = z.string().optional()
 const VectorSchema = z.discriminatedUnion('verifies', [
   z.strictObject({
     name: z.string(),
     key: z.string(),
     asked: AskedSchema,
-    answer: HubProofSchema.strict(),
+    /** `note` stands for the field an app does not know. */
+    answer: HubProofSchema.extend({ note: z.string().optional() }).strict(),
+    raw: RawSchema,
     text: z.string(),
     textSha256: z.string(),
     verifies: z.literal(true),
@@ -38,6 +50,7 @@ const VectorSchema = z.discriminatedUnion('verifies', [
     key: z.string(),
     asked: AskedSchema,
     answer: z.record(z.string(), z.union([z.string(), z.number()])),
+    raw: RawSchema,
     verifies: z.literal(false),
     accept: z.literal(false),
   }),
@@ -56,6 +69,30 @@ const { publicKeys, proofs, origins } = VectorsSchema.parse(
     readFileSync(fileURLToPath(new URL('../auth/hub-proof-vectors.json', import.meta.url)), 'utf8'),
   ),
 )
+
+/** Is what is kept in the one form of a key? Both libraries take other forms too. */
+function isInForm(vector: Vector): boolean {
+  const { publicKeySpki } = HubPublicIdentitySchema.shape
+  return publicKeySpki.safeParse(publicKeys[vector.key]?.publicKeySpki).success
+}
+
+/** `null` when no key can be made of what is kept: then nothing holds. */
+function nodeKeyOf(vector: Vector): KeyObject | null {
+  if (!isInForm(vector)) return null
+  try {
+    return createPublicKey({ key: spkiOf(vector), type: 'spki', format: 'der' })
+  } catch {
+    return null
+  }
+}
+
+async function webKeyOf(vector: Vector): Promise<webcrypto.CryptoKey | null> {
+  if (!isInForm(vector)) return null
+  const algorithm = { name: 'ECDSA', namedCurve: 'P-256' }
+  return webcrypto.subtle
+    .importKey('spki', spkiOf(vector), algorithm, false, ['verify'])
+    .catch(() => null)
+}
 
 function spkiOf(vector: Vector): Buffer {
   const key = publicKeys[vector.key]
@@ -82,21 +119,20 @@ function signedOf({ asked, answer }: Vector): Signed | null {
 describe('hub proof vectors', () => {
   it.each(proofs)('$name: verifies = $verifies (node)', (vector) => {
     const signed = signedOf(vector)
-    const key = createPublicKey({ key: spkiOf(vector), type: 'spki', format: 'der' })
+    const key = nodeKeyOf(vector)
     const verified =
       signed !== null &&
+      key !== null &&
       verify('sha256', signed.text, { key, dsaEncoding: 'ieee-p1363' }, signed.signature)
     expect(verified).toBe(vector.verifies)
   })
 
   it.each(proofs)('$name: verifies = $verifies (WebCrypto)', async (vector) => {
     const signed = signedOf(vector)
-    const algorithm = { name: 'ECDSA', namedCurve: 'P-256' }
-    const key = await webcrypto.subtle.importKey('spki', spkiOf(vector), algorithm, false, [
-      'verify',
-    ])
+    const key = await webKeyOf(vector)
     const verified =
       signed !== null &&
+      key !== null &&
       (await webcrypto.subtle.verify(
         { name: 'ECDSA', hash: 'SHA-256' },
         key,
@@ -104,6 +140,30 @@ describe('hub proof vectors', () => {
         signed.text,
       ))
     expect(verified).toBe(vector.verifies)
+  })
+
+  it('of the keys only two cannot be used: off the curve, and compressed', async () => {
+    for (const vector of proofs) {
+      const isKey = vector.key !== 'off-curve' && vector.key !== 'compressed'
+      expect(nodeKeyOf(vector) !== null, vector.name).toBe(isKey)
+      expect((await webKeyOf(vector)) !== null, vector.name).toBe(isKey)
+    }
+  })
+
+  it('of a field that comes twice the last counts', () => {
+    const twice = proofs.filter((vector) => vector.raw !== undefined)
+    expect(twice).toHaveLength(2)
+    expect(new Set(twice.map((vector) => vector.verifies))).toEqual(new Set([true, false]))
+    for (const { name, raw = '', answer } of twice) {
+      expect(JSON.parse(raw), name).toEqual(answer)
+      expect(raw.match(/"via":/g), name).toHaveLength(2)
+    }
+  })
+
+  it('a field that is not known changes nothing, and is dropped', () => {
+    const [vector] = proofs.filter(({ answer }) => 'note' in answer)
+    expect(vector?.accept).toBe(true)
+    expect(HubProofSchema.parse(vector?.answer)).not.toHaveProperty('note')
   })
 
   it('an app uses the address when the signature holds and the way in fits: `accept`', () => {
@@ -174,8 +234,85 @@ describe('what an origin is to an app', () => {
     expect(hubAddressReach(origin)).toBe(reach)
   })
 
+  it.each(origins.refused)('%j is nothing: it is not in the one spelling', (origin) => {
+    expect(hubAddressReach(origin)).toBeNull()
+  })
+
+  it.each([
+    ...origins.accepted,
+    'https://hub.example.com:0',
+    'https://hub.example.com:65535',
+    'https://hub.example.com:65536',
+    'https://hub.example.com:04443',
+    'http://hub.example.com:443',
+    'https://hub.example.com:80',
+    'https://hub.example.com:',
+    'https://hub_1.example.com.',
+    'https://hub example.com',
+    'https://hub%2eexample.com',
+    'https://192.168.10.256',
+    'https://192.168.10',
+    'https://192.168.10.20.',
+    'https://0x7f.1',
+    'https://hub.0x7f',
+    'https://[::]',
+    'https://[::1]',
+    'https://[1::]',
+    'https://[0:0:0:0:0:0:0:1]',
+    'https://[fd00:0:1:2:3:4:5:6]',
+    'https://[fd00::1:2:3:4:5:6]',
+    'https://[fd00:0:0:1:2:3:4:5]',
+    'https://[fd00::1:0:0:2:3]',
+    'https://[fd00:0:0:1::2]',
+    'https://[fd00:0:0:1::2:3]',
+    'https://[fd00:1:2::0:0:0]',
+    'https://[fd00::0:1]',
+    'https://[fd00::01]',
+    'https://[fd00::1::2]',
+    'https://[fd00:1:2:3:4:5:6]',
+    'https://[fd00:1:2:3:4:5:6:7:8]',
+    'https://[fd00:12345::1]',
+    'https://[::ffff:192.0.2.1]',
+    'https://[fd00::1',
+    'https://fd00::1',
+  ])('has something to say of %s exactly when `URL` writes it so', (origin) => {
+    const isCanonical = HubProofQuerySchema.shape.o.safeParse(origin).success
+    expect(hubAddressReach(origin) !== null).toBe(isCanonical)
+  })
+
   it('nothing fits an origin that cannot be read', () => {
     expect(hubProofViaFits('https://hub.example.com/', 'lan')).toBe(false)
+  })
+})
+
+describe('the public key', () => {
+  const { publicKeySpki } = HubPublicIdentitySchema.shape
+  const good = publicKeys['vectors-1']?.publicKeySpki ?? ''
+
+  it('is the 91 bytes of a P-256 key with an uncompressed point, in one spelling', () => {
+    expect(publicKeySpki.safeParse(good).success).toBe(true)
+    expect(Buffer.from(good, 'base64url')).toHaveLength(91)
+    const der = Buffer.from(good, 'base64url')
+    const other = (at: number, value: number): string => {
+      const bytes = Buffer.from(der)
+      bytes[at] = value
+      return bytes.toString('base64url')
+    }
+    const p384 = generateKeyPairSync('ec', { namedCurve: 'P-384' }).publicKey
+    for (const bad of [
+      '',
+      publicKeys.compressed?.publicKeySpki,
+      p384.export({ type: 'spki', format: 'der' }).toString('base64url'),
+      other(26, 0x06),
+      other(22, 0x06),
+      good.slice(0, -1),
+      `${good}A`,
+      `${good}\n`,
+      `${good.slice(0, -1)}B`,
+      der.toString('base64'),
+    ]) {
+      expect(publicKeySpki.safeParse(bad).success, bad).toBe(false)
+    }
   })
 })
 

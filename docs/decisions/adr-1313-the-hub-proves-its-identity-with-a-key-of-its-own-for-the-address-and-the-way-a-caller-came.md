@@ -6,6 +6,7 @@ date: 2026-12-28
 supersedes:
 applies-to:
   - packages/types/src/auth/hub-proof.ts
+  - packages/types/src/auth/hub-origin-parts.ts
   - packages/system/src/auth/hub-identity-key.ts
   - packages/system/src/builtins/local-auth/hub-identity-key-keeper.ts
   - server/backend/src/api/health/hub-proof-judge.ts
@@ -59,9 +60,25 @@ The hub has one EC P-256 key that signs hub proofs and nothing else.
 6. **Bounds:** requests per client and signatures per second are bounded, counted apart for home or mesh
    and the others. A gateway has a larger count, for all the clients behind it. They are counted by a
    clock that only goes forward; the address book is read for many requests at once, with a timeout and
-   a greatest age.
-7. **The public key** is `GET /api/hub-identity`, and `auth.getHubIdentity` for a signed-in caller. The
-   ids of the earlier keys are for callers at home, on the mesh or signed in. The link of an enrollment
+   a greatest age. The hub proves an address from the book it has at hand, up to that age (60 s), and
+   reads the next one behind. It refuses an address only from a book it read in the last 2 s; when it
+   cannot read one, the answer is `not-ready`, to every caller and for every address it does not prove.
+
+   The 60 s are the age of the book, not the time since an address changed. An address the operator
+   removed can be proved for up to 60 s more. So can the address of a tunnel that stopped, counted from
+   when the hub knows of the stop: at once by the event, and by the pull of the tunnel's status when the
+   event is lost, which adds up to about 32 s (a pull every 30 s that may take 2 s; some seconds more when
+   a read of the addresses asked just before). While the pull keeps failing, the last known address of the
+   tunnel stays: a failed read says nothing about the tunnel.
+
+   This is accepted. The address was the hub's own until then, and the proof is for that address and one
+   nonce only. In return an app gets its answer without waiting for a read of the addresses.
+
+7. **The public key** is `GET /api/hub-identity`, and `auth.getHubIdentity` for a signed-in caller. It
+   has one form: SubjectPublicKeyInfo in DER with the point uncompressed, 91 bytes, in base64url without
+   padding. Every other form of a key is refused, a compressed point included, so that all apps keep the
+   same bytes and the same fingerprint. The ids of the earlier keys are for callers at home, on the mesh
+   or signed in. The link of an enrollment
    code carries the fingerprint of the key (`hk`). `auth.getHubIdentity`, and only it, also says whether
    calls from home were seen to reach the hub through its gateway (`homeThroughGateway`): a fact about
    the hub's network for a choice of its owner, and no proof of anything.
@@ -80,4 +97,5 @@ The hub has one EC P-256 key that signs hub proofs and nothing else.
 `hub-proof.spec.ts` (types) runs the vectors on Node's crypto and on WebCrypto.
 `hub-identity-key.spec.ts` and `hub-identity-key-keeper.spec.ts` hold when a key is made, and that its
 private half is in the keychain only. `hub-proof.routes.spec.ts` holds who gets a proof for what.
-`check-viewer-planes-device-gated` fails when the route no longer judges the caller before it signs.
+`check-viewer-planes-device-gated` fails when the route no longer judges the caller
+before it signs, or judges only one of the two books: the one at hand and the one just read.

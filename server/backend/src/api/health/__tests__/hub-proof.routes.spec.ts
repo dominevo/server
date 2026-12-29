@@ -1,21 +1,21 @@
 /** `GET /api/hub-proof` and `GET /api/hub-identity` (D1313): who gets a proof, for which address, and who does not. */
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
+import type { HubIdentity, HubIdentityState } from '@dominevo/server/system'
 import {
   type HubAddressBook,
   type HubProof,
   HubProofRefusalSchema,
   HubProofSchema,
+  HubPublicIdentitySchema,
   hubProofText,
   hubProofViaFits,
-  HubPublicIdentitySchema,
 } from '@dominevo/types'
-import type { HubIdentity, HubIdentityState } from '@dominevo/server/system'
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAuthNetworkPolicy } from '../../../auth/auth-network-policy.js'
 import { createHubArrivals, type HubArrivals, type HubPlaces } from '../hub-arrivals.js'
-import { reachOfOwnAddress } from '../hub-proof-judge.js'
 import { type HubProofRouteDeps, registerHubProofRoutes } from '../hub-proof.routes.js'
+import { reachOfOwnAddress } from '../hub-proof-judge.js'
 
 const NONCE = Buffer.alloc(32, 7).toString('base64url')
 const NOW = 1_798_761_600_000
@@ -25,6 +25,7 @@ const HOME_NAME = 'https://hub.local:4443'
 const LISTENER_NAME = 'https://hub.home.example.net:4443'
 const MESH = 'http://100.64.10.20:4480'
 const MESH_NAME = 'https://hub.tail-abc.ts.net'
+const MESH_V6 = 'https://[fd7a:115c:a1e0::20]:4443'
 const TUNNEL = 'https://hub.example.com'
 const CUSTOM = 'https://cams.example.org:8443'
 const CUSTOM_HTTP = 'http://cams.example.org:8080'
@@ -76,6 +77,7 @@ const BOOK = book(
     row(HOME_NAME, 'custom', 'other'),
     row(MESH, 'public', 'vpn'),
     row(MESH_NAME, 'public', 'vpn'),
+    row(MESH_V6, 'custom', 'other'),
     row(TUNNEL, 'public', 'public'),
     row(CUSTOM, 'custom', 'other'),
     row(CUSTOM_HTTP, 'custom', 'other'),
@@ -131,7 +133,7 @@ function hub({ readPlaces, ...over }: Over = {}) {
     logger,
   })
   watching.push(arrivals)
-  registerHubProofRoutes(app, {
+  const { readBookAhead } = registerHubProofRoutes(app, {
     identity: (): HubIdentityState => ({ state: 'ready', identity }),
     readBook,
     isReady: () => true,
@@ -142,7 +144,7 @@ function hub({ readPlaces, ...over }: Over = {}) {
     monotonic: () => 0,
     ...over,
   })
-  return { app, readBook, logger, arrivals }
+  return { app, readBook, logger, arrivals, readBookAhead }
 }
 
 interface Caller {
@@ -151,6 +153,7 @@ interface Caller {
 }
 const LAN: Caller = { from: '192.168.10.31' }
 const VPN: Caller = { from: '100.64.10.31' }
+const VPN_V6: Caller = { from: 'fd7a:115c:a1e0::31' }
 const INTERNET: Caller = { from: '203.0.113.7' }
 const TUNNELLED: Caller = { from: '127.0.0.1', headers: { 'x-forwarded-for': '203.0.113.7' } }
 const TUNNELLED_HOME: Caller = {
@@ -228,6 +231,8 @@ describe('GET /api/hub-proof', () => {
     ['a name only the listeners have, from home', LAN, LISTENER_NAME, 'lan'],
     ['mesh, from the mesh', VPN, MESH, 'vpn'],
     ['mesh, from home', LAN, MESH, 'lan'],
+    ['mesh over IPv6, from the mesh', VPN_V6, MESH_V6, 'vpn'],
+    ['mesh over IPv6, from home', LAN, MESH_V6, 'lan'],
     ['a mesh name, from the mesh', VPN, MESH_NAME, 'vpn'],
     ['public, from the internet', INTERNET, CUSTOM, 'other'],
     ['public, through the tunnel', TUNNELLED, TUNNEL, 'proxy'],
@@ -259,6 +264,7 @@ describe('GET /api/hub-proof', () => {
     ['a name only the listeners have, through the tunnel', TUNNELLED, LISTENER_NAME],
     ['mesh, from the internet', INTERNET, MESH],
     ['mesh, through the tunnel', TUNNELLED, MESH],
+    ['mesh over IPv6, through the tunnel', TUNNELLED, MESH_V6],
     ['a mesh name, through the tunnel', TUNNELLED, MESH_NAME],
     ['a name over plain http, through the tunnel', TUNNELLED, CUSTOM_HTTP],
     ['a name over plain http, from the internet', INTERNET, CUSTOM_HTTP],
@@ -423,9 +429,64 @@ describe('GET /api/hub-proof', () => {
     await Promise.all([ask(app, LAN, HOME), ask(app, LAN, MESH), ask(app, VPN, MESH)])
     expect(readBook).toHaveBeenCalledTimes(1)
     now += 2_000
-    readBook.mockResolvedValue(book([]))
-    expect(refusalOf(await ask(app, LAN, HOME))).toEqual([400, 'not-my-address'])
+    await ask(app, LAN, HOME)
     expect(readBook).toHaveBeenCalledTimes(2)
+  })
+
+  it('proves an address from the book at hand, and reads the next one behind', async () => {
+    let now = 0
+    const { app, readBook } = hub({ monotonic: () => now })
+    await ask(app, LAN, HOME)
+    readBook.mockReturnValue(new Promise(() => undefined))
+    now = 59_999
+    expect((await ask(app, LAN, HOME)).statusCode).toBe(200)
+    expect(readBook).toHaveBeenCalledTimes(2)
+  })
+
+  it('proves nothing from a book of its greatest age: it waits for the next', async () => {
+    let now = 0
+    const { app, readBook } = hub({ monotonic: () => now })
+    await ask(app, LAN, HOME)
+    readBook.mockResolvedValue(book([]))
+    now = 60_000
+    expect(refusalOf(await ask(app, LAN, HOME))).toEqual([400, 'not-my-address'])
+  })
+
+  it('the first caller finds the book that was read ahead', async () => {
+    const { app, readBook, readBookAhead } = hub()
+    readBookAhead()
+    expect(readBook).toHaveBeenCalledTimes(1)
+    expect((await ask(app, LAN, HOME)).statusCode).toBe(200)
+    expect(readBook).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['at home', LAN, 'http://192.168.10.77:4480'],
+    ['elsewhere', INTERNET, 'https://new.example.com'],
+  ])('a caller %s gets a proof for an address the hub has since the last read', async (_name, caller, origin) => {
+    let now = 0
+    const { app, readBook } = hub({ monotonic: () => now })
+    await ask(app, LAN, HOME)
+    readBook.mockResolvedValue(book([row(origin, 'custom', 'other')]))
+    now = 2_000
+    expect((await ask(app, caller, origin)).statusCode).toBe(200)
+  })
+
+  it('says of no address that it is not its own when the book could not be read again', async () => {
+    let now = 0
+    const { app, readBook } = hub({ monotonic: () => now })
+    await ask(app, LAN, HOME)
+    readBook.mockRejectedValue(new Error('down'))
+    now = 2_000
+    const foreign = 'http://192.168.10.21:4480'
+    expect(refusalOf(await ask(app, LAN, foreign))).toEqual([503, 'not-ready'])
+    expect((await ask(app, LAN, HOME)).statusCode).toBe(200)
+    for (const caller of [VPN, INTERNET, TUNNELLED]) {
+      const has = await ask(app, caller, HOME)
+      const hasNot = await ask(app, caller, foreign)
+      expect(refusalOf(has)).toEqual([503, 'not-ready'])
+      expect(hasNot.body).toBe(has.body)
+    }
   })
 })
 

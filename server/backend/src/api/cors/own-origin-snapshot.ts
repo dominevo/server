@@ -12,6 +12,10 @@
  *    address or a role flag has no event. Rate-limited and never awaited — the
  *    refused request stays refused, the next one sees the new snapshot.
  *
+ * One read runs at a time, and the next one starts at least `OWN_ORIGIN_READ_GAP_MS` after it ended:
+ * a read may itself make a source tell a change. A `refresh()` in the meantime is served by one read
+ * at the end of the gap, however many asked, so the last change is always read.
+ *
  * A failed read changes nothing: the last snapshot stays.
  */
 import { advertisedHubOrigins, EventCategory, type HubAddressBook } from '@dominevo/types'
@@ -27,6 +31,9 @@ export const OWN_ORIGIN_REFRESH_CATEGORIES: readonly EventCategory[] = [
 /** Minimum gap between two miss-triggered refreshes. */
 export const OWN_ORIGIN_MISS_REFRESH_MS = 30_000
 
+/** Minimum gap between the end of a read and the next one, whoever asks. */
+export const OWN_ORIGIN_READ_GAP_MS = 3_000
+
 export interface OwnOriginSnapshotDeps {
   /** The palette, or `null` while `local-network` is not registered. */
   readonly readBook: () => Promise<HubAddressBook | null>
@@ -38,7 +45,7 @@ export interface OwnOriginSnapshotDeps {
 export interface OwnOriginSnapshot {
   /** The current snapshot; the same array reference until it changes. */
   origins(): readonly string[]
-  /** Re-read the palette now. Never rejects. */
+  /** Re-read the palette, at once or at the end of the gap. Ends with that read. Never rejects. */
   refresh(): Promise<void>
   /** A verdict refused an origin: refresh in the background, rate-limited. */
   noteMiss(): void
@@ -48,6 +55,9 @@ export function createOwnOriginSnapshot(deps: OwnOriginSnapshotDeps): OwnOriginS
   const gap = deps.missRefreshMs ?? OWN_ORIGIN_MISS_REFRESH_MS
   let current: readonly string[] = []
   let inFlight: Promise<void> | null = null
+  /** The read that waits for the end of the gap. */
+  let queued: Promise<void> | null = null
+  let lastEndedAt = Number.NEGATIVE_INFINITY
   let lastAttemptAt = Number.NEGATIVE_INFINITY
 
   const run = async (): Promise<void> => {
@@ -65,18 +75,39 @@ export function createOwnOriginSnapshot(deps: OwnOriginSnapshotDeps): OwnOriginS
     }
   }
 
-  const refresh = (): Promise<void> => {
-    inFlight ??= run().finally(() => {
+  const start = (): Promise<void> => {
+    inFlight = run().then(() => {
       inFlight = null
+      lastEndedAt = deps.now()
     })
     return inFlight
+  }
+
+  /** What is left of the gap; never more than all of it, also when the clock was set back. */
+  const gapLeft = (): number =>
+    Math.min(OWN_ORIGIN_READ_GAP_MS, Math.max(0, lastEndedAt + OWN_ORIGIN_READ_GAP_MS - deps.now()))
+
+  const startAfterGap = async (running: Promise<void> | null): Promise<void> => {
+    await running
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, gapLeft()).unref()
+    })
+    queued = null
+    await start()
+  }
+
+  const refresh = (): Promise<void> => {
+    if (queued !== null) return queued
+    if (inFlight === null && gapLeft() === 0) return start()
+    queued = startAfterGap(inFlight)
+    return queued
   }
 
   return {
     origins: () => current,
     refresh,
     noteMiss() {
-      if (inFlight !== null || deps.now() - lastAttemptAt < gap) return
+      if (inFlight !== null || queued !== null || deps.now() - lastAttemptAt < gap) return
       void refresh()
     },
   }

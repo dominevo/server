@@ -31,7 +31,7 @@ import { publicHubIdentity } from '../../auth/hub-public-identity.js'
 import { extractClientIp } from '../trpc/client-ip.js'
 import { createBoundedReader } from './bounded-reader.js'
 import type { HubArrivals } from './hub-arrivals.js'
-import { type Arrival, judgeHubProof } from './hub-proof-judge.js'
+import { type Arrival, type HubProofVerdict, judgeHubProof } from './hub-proof-judge.js'
 
 /** Requests of one client in 10 s, on each of the two routes: a race of all its addresses, several times. */
 const PER_CLIENT = { windowMs: 10_000, max: 30 } as const
@@ -39,7 +39,10 @@ const PER_CLIENT = { windowMs: 10_000, max: 30 } as const
 const PER_SHARED_ADDRESS = { windowMs: 10_000, max: 600 } as const
 /** Signatures a second, counted apart for callers at home or on the mesh and for all the others. */
 const PER_HUB = { windowMs: 1_000, max: 2_000 } as const
-/** How often the address book of the hub is read. */
+/**
+ * How often the address book of the hub is read, and how old it may be. A proof is given from a book
+ * younger than `maxAgeMs`; a refusal only from one younger than `ttlMs`.
+ */
 const BOOK_READS = { ttlMs: 2_000, retryMs: 2_000, maxAgeMs: 60_000, timeoutMs: 2_000 } as const
 const isNear = (via: HubProofVia | null): boolean => via === 'lan' || via === 'vpn'
 
@@ -80,7 +83,15 @@ interface ClientLimit {
   readonly ofShared: RateLimiter
 }
 
-export function registerHubProofRoutes(fastify: FastifyInstance, deps: HubProofRouteDeps): void {
+export interface HubProofRoutes {
+  /** Reads the address book behind, so that the first caller finds one. */
+  readBookAhead(): void
+}
+
+export function registerHubProofRoutes(
+  fastify: FastifyInstance,
+  deps: HubProofRouteDeps,
+): HubProofRoutes {
   const wallClock = deps.now ?? Date.now
   const now = deps.monotonic ?? (() => performance.now())
   const book = createBoundedReader({
@@ -128,6 +139,20 @@ export function registerHubProofRoutes(fastify: FastifyInstance, deps: HubProofR
     return refuse(reply, 'rate-limited')
   }
 
+  /**
+   * The book at hand is enough to prove an address of the hub. Every other verdict waits for a fresh
+   * one, whatever the address: an address may be new, and a read that failed says nothing of it.
+   */
+  const verdictOn = async (
+    origin: string,
+    via: HubProofVia,
+  ): Promise<HubProofVerdict | 'not-ready'> => {
+    const atHand = book.latest()
+    if (atHand !== null && judgeHubProof(atHand, origin, via) === 'prove') return 'prove'
+    const fresh = await book.fresh()
+    return fresh === null ? 'not-ready' : judgeHubProof(fresh, origin, via)
+  }
+
   fastify.get(HUB_PROOF_PATH, async (request, reply): Promise<HubProof | HubProofRefusal> => {
     reply.header('cache-control', 'no-store')
     const arrival = deps.arrivals.of(request)
@@ -139,10 +164,8 @@ export function registerHubProofRoutes(fastify: FastifyInstance, deps: HubProofR
 
     const { via } = arrival
     if (via === null) return refuse(reply, 'wrong-way-in')
-    const addresses = await book.fresh()
-    if (addresses === null) return refuse(reply, 'not-ready')
     const { o: origin, n: nonce } = query.data
-    const verdict = judgeHubProof(addresses, origin, via)
+    const verdict = await verdictOn(origin, via)
     if (verdict !== 'prove') return refuse(reply, verdict)
 
     const state = deps.identity()
@@ -171,4 +194,6 @@ export function registerHubProofRoutes(fastify: FastifyInstance, deps: HubProofR
       )
     },
   )
+
+  return { readBookAhead: () => void book.latest() }
 }

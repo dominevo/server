@@ -68,8 +68,20 @@ describe('createBoundedReader', () => {
     await h.get()
     read = later
     h.clock.now = 59_999
-    expect(await h.get()).toBe('book')
+    expect(h.latest()).toBe('book')
     h.clock.now = 60_000
+    expect(h.latest()).toBeNull()
+  })
+
+  it('an older answer does not stand in for a fresh one that did not come', async () => {
+    let read = (): Promise<string | null> => Promise.resolve('book')
+    const h = harness(() => read())
+    await h.get()
+    read = () => Promise.reject(new Error('down'))
+    h.clock.now = 1_999
+    expect(await h.get()).toBe('book')
+    h.clock.now = 2_000
     expect(await h.get()).toBeNull()
+    expect(h.latest()).toBe('book')
   })
 })

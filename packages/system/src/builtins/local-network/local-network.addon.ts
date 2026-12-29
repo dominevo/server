@@ -40,6 +40,7 @@ import type {
   IMeshNetworkProvider,
   LocalInterface,
   MeshStatus,
+  NetworkAccessStatus,
   NotificationEndpoint,
   ProviderRegistration,
   RoleEndpoints,
@@ -57,6 +58,7 @@ import {
   addressRoleSourceCapability,
   egressRoutesCapability,
   localNetworkCapability,
+  networkAccessCapability,
   NetworkTunnelStartedDataSchema,
   pickAppLinkHub,
   resolveAppConnections,
@@ -184,7 +186,7 @@ interface RawIface {
 }
 
 const POLL_INTERVAL_MS = 30_000
-/** A tunnel-status pull is skipped when one ran this recently (the event is the fast path). */
+/** The tunnel's status is not pulled again this soon (the event is the fast path). */
 const TUNNEL_RECONCILE_MIN_INTERVAL_MS = 5_000
 /** A tunnel-status pull that does not answer in this time changes nothing. */
 const TUNNEL_RECONCILE_TIMEOUT_MS = 2_000
@@ -309,6 +311,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
    */
   private meshEndpoint: MeshEndpointCache | null = null
   private lastTunnelReconcileAt = 0
+  /** Raised by every tunnel event, whatever it says: a pull asked before it is older than it. */
+  private tunnelEvents = 0
+  /** The pull that runs now. An address read never waits for it; a write of the book does. */
+  private tunnelReconcile: Promise<void> | null = null
   private mdns: HubMdnsAdvertiser | null = null
   private discoveryWatcher: DiscoveryWatcher | null = null
   private egress: EgressRoutesService | null = null
@@ -350,7 +356,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   }> {
     const port = (await this.resolveAdvertisedListenPort(null)).port
     await this.reconcileMeshEndpoint()
-    await this.reconcileTunnelHostname()
+    void this.reconcileTunnelHostname()
     const http = this.endpointsNow(false, false, 'http', port)
     const https = this.endpointsNow(false, false, 'https', port)
     return {
@@ -476,15 +482,15 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   }
 
   /**
-   * Does the capability registry list no provider of `address-role-source`? Only an
-   * ANSWER of "zero providers" is absence: a registry that does not answer, or a call that
-   * failed while a provider is registered (boot race, respawn), proves nothing (D49, D315).
+   * Does the capability registry list no provider of `name`? Only an ANSWER of "zero providers"
+   * is absence: a registry that does not answer, or a call that failed while a provider is
+   * registered (boot race, respawn), proves nothing (D49, D315).
    */
-  private async roleSourceAbsent(): Promise<boolean> {
+  private async hasNoProvider(name: string): Promise<boolean> {
     const registry = this.ctx.api?.capabilities
     if (registry === undefined) return false
     try {
-      const info = await registry.getCapability.query({ name: addressRoleSourceCapability.name })
+      const info = await registry.getCapability.query({ name })
       return info !== null && info.providers.length === 0
     } catch {
       return false
@@ -509,7 +515,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     }
     // Ask the registry first: the in-process link waits for a provider to appear, so
     // asking an empty collection would stall every poll.
-    if (await this.roleSourceAbsent()) {
+    if (await this.hasNoProvider(addressRoleSourceCapability.name)) {
       this.noteRoleSource('absent', () =>
         this.ctx.logger.info('local-network: no addon declares address roles (none registered)'),
       )
@@ -582,6 +588,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       const check = checkDeclaredRoleAddress(target)
       if (!check.ok) throw new Error(check.reason)
       target = check.baseUrl
+      await this.reconcileTunnelHostname()
       const { httpWithTwins, httpsWithTwins } = await this.palettes()
       const state = this.addressState([...httpWithTwins, ...httpsWithTwins])
       const rows = this.declaredRoleRows(httpWithTwins, httpsWithTwins, state)
@@ -674,11 +681,13 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
 
   /**
    * Apply one change to the address book and persist it, normalised (a flag
-   * naming an address in no row becomes a custom address in the same write).
+   * naming an address in no row becomes a custom address in the same write). It waits for
+   * the tunnel's status, so that the tunnel's address is a row and not taken for a custom one.
    */
   private async changeAddressBook(
     change: (state: AddressBookState, ctx: AddressChangeContext) => AddressBookState,
   ): Promise<void> {
+    await this.reconcileTunnelHostname()
     const { httpWithTwins, httpsWithTwins } = await this.palettes()
     const detected = [...httpWithTwins, ...httpsWithTwins]
     const detectedUrls = new Set(detected.map((e) => e.baseUrl))
@@ -783,7 +792,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     httpsPort: number,
   ): Promise<ConnectionEndpoint[]> {
     await this.reconcileMeshEndpoint()
-    await this.reconcileTunnelHostname()
+    void this.reconcileTunnelHostname()
     const detected = withLanHttpsCounterparts(
       this.endpointsNow(includeLoopback, ipv4Only, scheme, httpsPort),
       httpsPort,
@@ -1032,7 +1041,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     // change event on boot.
     this.lastSnapshotKey = snapshotKey(this.enumerate())
 
-    this.pollTimer = setInterval(() => this.detectChanges(), POLL_INTERVAL_MS)
+    this.pollTimer = setInterval(() => {
+      this.detectChanges()
+      void this.reconcileTunnelHostname()
+    }, POLL_INTERVAL_MS)
     this.pollTimer.unref?.()
     this.allowlistTimer = setInterval(() => {
       void this.persistReconciledAllowlist()
@@ -1043,6 +1055,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     // lifecycle events that every tunnel provider already emits. We
     // can't import cross-package so the parsing stays defensive.
     this.ctx.eventBus?.subscribe({ category: EventCategory.NetworkTunnelStarted }, (event) => {
+      this.tunnelEvents += 1
       const parsed = NetworkTunnelStartedDataSchema.safeParse(event.data ?? {})
       if (!parsed.success) return
       const addonId =
@@ -1051,9 +1064,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
           : undefined
       this.adoptTunnelUrl(parsed.data.url, parsed.data.stable, addonId)
     })
-    this.ctx.eventBus?.subscribe({ category: EventCategory.NetworkTunnelStopped }, () =>
-      this.setPublicHostname(''),
-    )
+    this.ctx.eventBus?.subscribe({ category: EventCategory.NetworkTunnelStopped }, () => {
+      this.tunnelEvents += 1
+      this.setPublicHostname('')
+    })
 
     // Track the mesh-reachable host (Tailscale MagicDNS / 100.x) by
     // tailing the `MeshNetworkChanged` event a `mesh-network` provider
@@ -1067,6 +1081,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       this.setMeshEndpoint(host && port > 0 ? { host, port } : null)
       void this.mdns?.sync()
     })
+    void this.reconcileTunnelHostname()
 
     this.ctx.logger.info('local-network initialized', {
       meta: { interfaceCount: this.enumerate().length },
@@ -1296,16 +1311,16 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
    * Other hub addons (e.g. cloudflare-tunnel) signal the active public
    * FQDN by emitting `NetworkTunnelStarted` on the bus — handled in
    * `onInitialize`. This setter exists for tests + future direct
-   * callers; cleared by passing an empty string.
+   * callers; cleared by passing an empty string. Says whether anything changed.
    */
-  setPublicHostname(hostname: string, stable = true, addonId?: string): void {
+  setPublicHostname(hostname: string, stable = true, addonId?: string): boolean {
     const addon = hostname === '' ? '' : (addonId ?? this.publicHostnameAddon)
     if (
       this.publicHostname === hostname &&
       this.publicHostnameStable === stable &&
       this.publicHostnameAddon === addon
     )
-      return
+      return false
     this.publicHostname = hostname
     this.publicHostnameStable = stable
     this.publicHostnameAddon = addon
@@ -1314,43 +1329,67 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     })
     // The advert carries the public endpoint: a tunnel start / stop re-announces it.
     void this.mdns?.sync()
+    return true
   }
 
   /**
    * Adopt a tunnel URL as the public hostname. Ignores the pre-FQDN placeholders a tunnel
    * reports before its real name is known, and a malformed URL (cache left as-is).
    */
-  private adoptTunnelUrl(url: string, stable: boolean | undefined, addonId?: string): void {
+  private adoptTunnelUrl(url: string, stable: boolean | undefined, addonId?: string): boolean {
     try {
       const hostname = new URL(url).hostname
       if (hostname && !hostname.endsWith('.placeholder') && !hostname.startsWith('pending.')) {
-        this.setPublicHostname(hostname, stable !== false, addonId)
+        return this.setPublicHostname(hostname, stable !== false, addonId)
       }
     } catch {
       // Malformed URL — leave the cached hostname as-is.
     }
+    return false
   }
 
   /**
    * Pull-reconcile the public tunnel hostname from the `network-access` provider (the start
-   * event is lossy — D8/D49). `connected` + endpoint adopts it, `connected: false` clears it, a
-   * FAILED read (throw, no provider, timeout) changes nothing. Throttled and time-boxed so a
-   * slow provider cannot hold up a palette build.
+   * event is lossy — D8/D49). It runs at start, with the interface poll and behind every address
+   * read, at most once per {@link TUNNEL_RECONCILE_MIN_INTERVAL_MS}. A read of the addresses does
+   * not wait for it: what it finds is in the next read, and a change is told like a change of the
+   * interfaces. The promise ends with the pull that runs; it never rejects.
    */
-  private async reconcileTunnelHostname(): Promise<void> {
+  private reconcileTunnelHostname(): Promise<void> {
+    if (this.tunnelReconcile !== null) return this.tunnelReconcile
+    const now = Date.now()
+    if (now - this.lastTunnelReconcileAt < TUNNEL_RECONCILE_MIN_INTERVAL_MS) {
+      return Promise.resolve()
+    }
+    this.lastTunnelReconcileAt = now
+    this.tunnelReconcile = this.pullTunnelHostname().finally(() => {
+      this.tunnelReconcile = null
+    })
+    return this.tunnelReconcile
+  }
+
+  /**
+   * One pull. `connected` + endpoint adopts it, `connected: false` clears it. No provider, or a
+   * FAILED read (throw, timeout), changes nothing. Neither does an answer when a tunnel event came
+   * after the question, also one that left the hostname as it was: the event is the newer word.
+   */
+  private async pullTunnelHostname(): Promise<void> {
     const api = this.ctx.api
     if (api === undefined) return
-    const now = Date.now()
-    if (now - this.lastTunnelReconcileAt < TUNNEL_RECONCILE_MIN_INTERVAL_MS) return
-    this.lastTunnelReconcileAt = now
     let timer: NodeJS.Timeout | undefined
     try {
+      // Ask the registry first: the in-process link waits for a provider to appear.
+      const read = async (): Promise<NetworkAccessStatus | null> =>
+        (await this.hasNoProvider(networkAccessCapability.name))
+          ? null
+          : api.networkAccess.getStatus.query()
+      const eventsBefore = this.tunnelEvents
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('timeout')), TUNNEL_RECONCILE_TIMEOUT_MS)
       })
-      const status = await Promise.race([api.networkAccess.getStatus.query(), timeout])
-      if (!status.connected) this.setPublicHostname('')
-      else if (status.endpoint) this.adoptTunnelUrl(status.endpoint.url, status.endpoint.stable)
+      const status = await Promise.race([read(), timeout])
+      if (status === null || this.tunnelEvents !== eventsBefore) return
+      if (this.applyTunnelStatus(status)) this.announceAddressChange(this.enumerate().length)
     } catch (err: unknown) {
       this.ctx.logger.debug('local-network: tunnel reconcile skipped', {
         meta: { error: err instanceof Error ? err.message : String(err) },
@@ -1358,6 +1397,12 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     } finally {
       if (timer) clearTimeout(timer)
     }
+  }
+
+  /** Says whether the hostname changed. */
+  private applyTunnelStatus({ connected, endpoint }: NetworkAccessStatus): boolean {
+    if (!connected) return this.setPublicHostname('')
+    return endpoint ? this.adoptTunnelUrl(endpoint.url, endpoint.stable) : false
   }
 
   /**
@@ -1595,13 +1640,17 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
 
     void this.persistReconciledAllowlist(interfaces)
     void this.mdns?.sync()
+    this.announceAddressChange(interfaces.length)
+  }
 
+  /** Tells whoever keeps the hub's addresses to read them again. */
+  private announceAddressChange(count: number): void {
     this.ctx.eventBus?.emit({
       id: `local-network-changed-${Date.now()}`,
       timestamp: new Date(),
       source: { type: 'core', id: 'local-network' },
       category: EventCategory.LocalNetworkChanged,
-      data: { count: interfaces.length },
+      data: { count },
     })
   }
 }

@@ -1,5 +1,5 @@
 {
-  "about": "Test vectors for the proof of a hub (GET /api/hub-proof): the signed text, the signature (ECDSA P-256 with SHA-256, r || s, base64url without padding) and the spelling of an origin. `verifies` says whether the signature holds for an app that asked with `asked` and keeps the key `key`. `accept` says whether the app may use the address: false also for a good signature whose `via` does not fit the address. The time never decides. Both keys were made for this file and their private halves were never stored: they belong to no hub. Never add them to the keys a program trusts.",
+  "about": "Test vectors for the proof of a hub (GET /api/hub-proof): the signed text, the signature (ECDSA P-256 with SHA-256, r || s, base64url without padding) and the spelling of an origin. `verifies` says whether the signature holds for an app that asked with `asked` and keeps the key `key`. `accept` says whether the app may use the address: false also for a good signature whose `via` does not fit the address. The time never decides. `raw`, when it is there, is the answer as the text that arrives, with a field twice: the last one counts, and `answer` is what it reads as. Every key was made for this file and no private half was stored: they belong to no hub. Two of them are no keys to use: `off-curve` is not a point of the curve, `compressed` is not in the one form of a key (91 bytes, the point uncompressed). Never add them to the keys a program trusts.",
   "publicKeys": {
     "vectors-1": {
       "keyId": "12eff72a5e3ce157",
@@ -10,6 +10,21 @@
       "keyId": "3e63ba65d949859b",
       "fingerprint": "3e63ba65d949859b5c5e1e409f4fc8c2460fa1f129664816fbefe88b63d07a07",
       "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqyvB04fCqRj5Dgp7koK3poW32lB-k7MGBx4zSiGjMskEpSBd3nfGkYmmoKq_h4JrsNbpy1UFO2fs0Dej9mhVSA"
+    },
+    "vectors-3": {
+      "keyId": "60718d5b0a259571",
+      "fingerprint": "60718d5b0a2595716cbc2d61770bcb759fb9822b349f23af7408034e0875663f",
+      "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqvg4Gy1HP3yHDrZEptul7pUII5ERxDpEcLPbLn47fC71iTd46BDmLXtpmD_LamFYlCQp8KDXjUPHxTgFHZoqQA"
+    },
+    "off-curve": {
+      "keyId": "b94f6fd56dc8a0a6",
+      "fingerprint": "b94f6fd56dc8a0a69268a6438f6b4864f6331e10a44266ffdf9f8102e1cb1da2",
+      "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqvg4Gy1HP3yHDrZEptul7pUII5ERxDpEcLPbLn47fC71iTd46BDmLXtpmD_LamFYlCQp8KDXjUPHxTgFHZoqQQ"
+    },
+    "compressed": {
+      "keyId": "efd6c6aee2c28b64",
+      "fingerprint": "efd6c6aee2c28b642fe6dde23aa172002e3e74a483ffce34ffb9975ac3d51330",
+      "publicKeySpki": "MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADHJDe6nccSQEt1si8DrAnZtt7g2WOq99aTBTwCEyQZ10"
     }
   },
   "proofs": [
@@ -818,6 +833,413 @@
       },
       "verifies": false,
       "accept": false
+    },
+    {
+      "name": "a mesh IPv6 address, reached from the mesh",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "https://[fd7a:115c:a1e0::20]:4443",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "vpn",
+        "sig": "RVahYlKqwSP7S4vHVS-WvG0Y9JYp7yKV80u0HgNtEKuZ7gX9y17_W9uEU_EeeVUwkSmhqjsE_CLy_M2dRsE9rQ"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://[fd7a:115c:a1e0::20]:4443\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n60718d5b0a259571\n1798761600000\nvpn",
+      "textSha256": "6078a67ebe8e23afda3c981f30dac1ece9bd8f80a374a75995af3d029012b0cf",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a mesh IPv6 address, reached from home",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "https://[fd7a:115c:a1e0::20]:4443",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "95lDAm7Nf0JuWgGYZY7PqbtDqROOXfTmd2YA3V3HCyVd0DWi2tAo9-KrvPxGljoLUjLkwRAgSUQPtg9QVyomwQ"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://[fd7a:115c:a1e0::20]:4443\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n60718d5b0a259571\n1798761600000\nlan",
+      "textSha256": "fdd0c394bfbaa8354420dfe33da7c01663c81154ace1458dba2a7150f4ac392f",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a mesh IPv6 address, reached through a proxy",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "https://[fd7a:115c:a1e0::20]:4443",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "y_kf3p2ydDwx7j6jLX8yFIKta_CcXGnyxlCA6y5aMq5LgTvLt4HFVKyGW7RNs-kMsqb5KqHW5djJqSIMF8meeg"
+      },
+      "text": "dominevo-hub-proof-v1\nhttps://[fd7a:115c:a1e0::20]:4443\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n60718d5b0a259571\n1798761600000\nproxy",
+      "textSha256": "4e22af4168223f035afd97d17e47ffc71b69f77f23934fd64bb3a5bd2c3ec46a",
+      "verifies": true,
+      "accept": false
+    },
+    {
+      "name": "a field that is not known",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "qAPccKmtdc3XyrOQ5IOXCMBOtvg9OK1QWd-0GnymKkU__MXb-a5TB3KLE8FijfxrRo_LeED9u19LHP3HrR7m5Q",
+        "note": "a later version"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n60718d5b0a259571\n1798761600000\nlan",
+      "textSha256": "25669222235507ec1761840f3edc6578008e06e367edd446442a01df313ad39f",
+      "verifies": true,
+      "accept": true
+    },
+    {
+      "name": "a field twice, the last is the one that was signed",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "wWof-1T6mrfipwZtr3kFjIed1mrhjhYTMtfrGeLqAdLPIGWgyiZ2WD6CHNCiHyD35FB0sJUf4xsHe490_B6NGQ"
+      },
+      "text": "dominevo-hub-proof-v1\nhttp://192.168.10.20:4480\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n60718d5b0a259571\n1798761600000\nlan",
+      "textSha256": "25669222235507ec1761840f3edc6578008e06e367edd446442a01df313ad39f",
+      "verifies": true,
+      "accept": true,
+      "raw": "{\"via\":\"proxy\",\"v\":1,\"keyId\":\"60718d5b0a259571\",\"alg\":\"ES256\",\"ts\":1798761600000,\"via\":\"lan\",\"sig\":\"wWof-1T6mrfipwZtr3kFjIed1mrhjhYTMtfrGeLqAdLPIGWgyiZ2WD6CHNCiHyD35FB0sJUf4xsHe490_B6NGQ\"}"
+    },
+    {
+      "name": "a field twice, the first is the one that was signed",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "proxy",
+        "sig": "zj41qixNht4bw-HrOTRkerxnybPYet5OPHp_fe3UowMc6gl-1IDBiazRcjhzLqy0HbDr7T7zrvAoKcVhiTruwg"
+      },
+      "verifies": false,
+      "accept": false,
+      "raw": "{\"via\":\"lan\",\"v\":1,\"keyId\":\"60718d5b0a259571\",\"alg\":\"ES256\",\"ts\":1798761600000,\"via\":\"proxy\",\"sig\":\"zj41qixNht4bw-HrOTRkerxnybPYet5OPHp_fe3UowMc6gl-1IDBiazRcjhzLqy0HbDr7T7zrvAoKcVhiTruwg\"}"
+    },
+    {
+      "name": "the key id in upper case, signed so",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718D5B0A259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "pCziUJQByBT9rvHyYeM0Oe-7XJvipy7JxYCJM5wt3r_PXPz6IHp6yaXByFmVm5l9jCL5D4b0U-rclM24hvWMxw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the key id in upper case, signed in lower case",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718D5B0A259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "adBi4We8uIdQteydaYdkw25iGLuJA28sQsz48yWuoZCh2tFa-2QQtdMDS8RjmBa-Owh0pFVyUCAB6iMvIoQ4cA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "no time, signed as zero",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "via": "lan",
+        "sig": "Ie9AI4iuWULH9meqGCsB9lO_UVVZo00SCuCyS4RaPg7LBIbolKSNY5StD8cpW_J3zWs85l245071n1n3maXeAA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "no time, signed as the word undefined",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "via": "lan",
+        "sig": "hxgIl89mGKQ87oOmE1LeRglqs0xQHNLOrjI47FqWGxfA3Df3ragpyXIVgfqsMwdTStHNxRUawgBifTykUAarUg"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the time is zero",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 0,
+        "via": "lan",
+        "sig": "WaWf7ENmowSUzeeW6UDMX2LxXckdM5RUYOKY36zX0JPh08mSYMUfQ5uxESkwBRpKRenkSvQzuHK0eO7tXZkpiA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the time is negative",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": -1,
+        "via": "lan",
+        "sig": "tILiImuWQmVWnNogpJbSbMPqzkfBnR6akRaKkSC7qweo56SO0KYfr-tQ0EZkAOGswRotgfHAYoJHjZxcvAv-Tw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the time is a fraction",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000.5,
+        "via": "lan",
+        "sig": "eFNUfKC1qiDVE48z5lntlnyjGjvcIKvX4Rbbr3r40011M8yJiZ4LwdnA2A-D1noOVmHivtfA0mWBo2dkygfMyw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the time is 2^53",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 9007199254740992,
+        "via": "lan",
+        "sig": "nhoE3LiA6rZ0iZfg_YvolF1kmazm1zUvhfVTLjweHKR1LzEk30g1FxNlJO15oMp_0YzGBZsgnPQ5vXvfCo7YgA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "r is zero",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB2qaoakqia6acVGiRwFNV0IND3AAL4PEF33-0Lwyv-DA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "s is zero",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcN4A5fv3J6FxMyztuP2Ms_QEKKwFkmDXt4-uxVu0ZcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "r is the order of the curve",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "_____wAAAAD__________7zm-q2nF56E87nKwvxjJVF2qaoakqia6acVGiRwFNV0IND3AAL4PEF33-0Lwyv-DA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "s is the order of the curve",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcN4A5fv3J6FxMyztuP2Ms_QEKKwFkmDXt4-uxVu0Zf_____AAAAAP__________vOb6racXnoTzucrC_GMlUQ"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "r is above the order of the curve",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "__________________________________________92qaoakqia6acVGiRwFNV0IND3AAL4PEF33-0Lwyv-DA"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "s is above the order of the curve",
+      "key": "vectors-3",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "EcN4A5fv3J6FxMyztuP2Ms_QEKKwFkmDXt4-uxVu0Zf__________________________________________w"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the key that is kept is not a point of the curve",
+      "key": "off-curve",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "60718d5b0a259571",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "quxWo_d0MGXvkwXn1JDszvGHLPPzypSUhBVIsf-ZQfDmn1SirSCw0kSNLT7UqcvYkz_3WVFnDjmnF-MnAV0psw"
+      },
+      "verifies": false,
+      "accept": false
+    },
+    {
+      "name": "the key that is kept has its point in the compressed form",
+      "key": "compressed",
+      "asked": {
+        "origin": "http://192.168.10.20:4480",
+        "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      },
+      "answer": {
+        "v": 1,
+        "keyId": "efd6c6aee2c28b64",
+        "alg": "ES256",
+        "ts": 1798761600000,
+        "via": "lan",
+        "sig": "GcHysmUfL4IlFViOEO72ACYuviHJvm7a28xAbIek2dXH2A-SlO7L_dxZPyzQDgnWq2b62-yV4OCbATte0F9spw"
+      },
+      "verifies": false,
+      "accept": false
     }
   ],
   "origins": {
@@ -828,7 +1250,8 @@
       "https://hub.example.com:4443",
       "https://[fd00:1234::20]:4443",
       "http://hub.local:4480",
-      "https://xn--bcher-kva.example"
+      "https://xn--bcher-kva.example",
+      "https://[fd7a:115c:a1e0::20]:4443"
     ],
     "refused": [
       "",
@@ -848,7 +1271,10 @@
       "ftp://hub.example.com",
       "null",
       "http://192.168.010.020:4480",
-      "https://[FD00:1234::20]:4443"
+      "https://[FD00:1234::20]:4443",
+      "http://hub.example.com:80",
+      "https://[fd7a:115c:a1e0::20]:443",
+      "http://HUB.LOCAL:4480"
     ]
   }
 }

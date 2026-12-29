@@ -162,6 +162,9 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
    */
   private loginInFlight = false
 
+  /** What the last `MeshNetworkChanged` told; `null` when the next status is told whatever it is. */
+  private lastToldMesh: string | null = null
+
   /** Onboard daemon — non-null only while `clientMode === 'onboard'`. */
   private daemon: TailscaledDaemon | null = null
   /** Socket + CLI path of the onboard daemon — null in host mode.
@@ -238,6 +241,7 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
     this.onboardError = null
     this.onboardHandle = null
     this.cli = null
+    this.lastToldMesh = null
 
     // Onboard mode: download + spawn a private tailscaled, then point
     // the CLI at its socket + downloaded binary. Host mode: the CLI
@@ -546,6 +550,8 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
       }
       return status
     } catch (err) {
+      // Who reads this status drops the mesh address: the next good one is told again.
+      this.lastToldMesh = null
       return {
         joined: false,
         meshIp: '',
@@ -639,6 +645,9 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
    * pull-reconciles from this provider's `getStatus` on `$node.connected`.
    * When not joined we emit an empty host so the consumer clears its
    * cached mesh endpoint (leave / daemon-down / not-yet-joined).
+   *
+   * Only a change of the joined state, the host or the port is told: `getStatus` is a poll target,
+   * and who hears the event reads the addresses, which asks for the status again.
    */
   private emitMeshNetworkChanged(
     joined: boolean,
@@ -649,6 +658,9 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
     if (!this.ctx.eventBus) return
     // Prefer MagicDNS (cert-matching) over the raw mesh IP.
     const host = joined ? magicDnsHostname || meshIp : ''
+    const mesh = JSON.stringify([joined, host, port])
+    if (mesh === this.lastToldMesh) return
+    this.lastToldMesh = mesh
     this.ctx.eventBus.emit({
       id: `mesh-network-changed-${Date.now()}`,
       timestamp: new Date(),

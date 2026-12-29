@@ -152,11 +152,16 @@ How `local-network` learns the tunnel hostname:
 
 1. Fast path: the `NetworkTunnelStarted` event. Placeholder hostnames
    (`*.placeholder`, `pending.*`) are ignored.
-2. Pull-reconcile from `network-access.getStatus` before each palette build
-   (throttled to one pull per 5 s, time-boxed to 2 s). `connected` with an
-   endpoint adopts it; `connected: false` clears it; a failed read (throw, no
-   provider, timeout) changes nothing. Events are lossy, so the pull is the
-   authority.
+2. Pull-reconcile from `network-access.getStatus`: at start, every 30 s and behind
+   each palette build (at most one pull per 5 s, time-boxed to 2 s). `connected` with
+   an endpoint adopts it; `connected: false` clears it; a failed read (throw, no
+   provider, timeout) changes nothing, and neither does an answer that a tunnel event
+   overtook. Events are lossy, so the pull is the
+   authority. A read of the addresses never waits for the pull: what it finds is in
+   the next read, and a change it finds is told with `LocalNetworkChanged`. A write of
+   the address book (a role flag, a custom address) does wait, so the tunnel's address
+   is a detected row and is not stored as a custom one. While the capability registry
+   lists no `network-access` provider, nothing is asked.
 
 How it learns the mesh endpoint: the `MeshNetworkChanged` event, plus a pull from
 the `tailscale-client` provider's `getStatus` (host is the MagicDNS name, else the
