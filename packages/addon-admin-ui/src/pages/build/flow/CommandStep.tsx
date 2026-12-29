@@ -3,7 +3,8 @@
  * with a Change button. Change opens the one device modal (`SourceSelector`,
  * `intent: 'action'`): pick the target and the command, fill its open args,
  * Confirm. The step is stored by vocabulary action id (D983):
- * `{ kind: 'command', target, actionId, args }`.
+ * `{ kind: 'command', target, actionId, args }`, with `onFor` when a "Turn on" is
+ * turned off again (`TurnOffField`).
  *
  * Inside a repeat over devices (#500) the modal also offers "the device of this
  * round", with the commands EVERY device of the loop has.
@@ -23,6 +24,8 @@ import {
   type ActionPickDraft,
   ActionPicker,
 } from '../../../components/device-do-action/ActionPicker'
+import { canTurnOff } from '../../../components/device-do-action/turn-off'
+import { TurnOffField, useTurnOffWords } from '../../../components/device-do-action/TurnOffField'
 import type { AutomationDevice } from '../automation/automation-data'
 import { ArgField, type ScopeVariable } from './ArgField'
 import { BUILD_EXCLUDED_TYPES } from './build-device-filters'
@@ -88,6 +91,7 @@ export function CommandStep({
   const [open, setOpen] = useState(autoOpen && step.actionId === '')
   const named = step.target.kind === 'devices' ? step.target.ids : []
   const missing = useMissingDeviceIds(named)
+  const turnOff = useTurnOffWords()(step.onFor)
   const sentence = describeCommandTokens(step, locale, words, deviceTypeOf(step.target, devices))
   // A missing device is taken out before the picker opens: it can never be picked again.
   const withoutMissing: CommandStepValue =
@@ -106,7 +110,15 @@ export function CommandStep({
         {sentence === null ? (
           <span className="text-foreground-subtle">{t('flow.command.pickCommand')}</span>
         ) : (
-          <SentenceText tokens={sentence} />
+          <>
+            <SentenceText tokens={sentence} />
+            {turnOff !== null && (
+              <span className="text-foreground-muted" data-testid="command-step-turn-off">
+                {' · '}
+                {turnOff}
+              </span>
+            )}
+          </>
         )}
       </p>
       <Button
@@ -194,7 +206,9 @@ export function CommandPickerDialog({
   const [values, setValues] = useState<StepArgValues>(() =>
     action === undefined ? {} : (matchCommand([action], step)?.values ?? defaultArgValues(action)),
   )
+  const [onFor, setOnFor] = useState(step.onFor)
   const issue = action === undefined ? null : firstArgIssue(action, values)
+  const offable = action !== undefined && canTurnOff(action.id)
   const ready = draft.target !== null && action !== undefined && issue === null
   const change = (next: ActionPickDraft): void => {
     if (next.actionId !== draft.actionId) {
@@ -203,6 +217,7 @@ export function CommandPickerDialog({
           ? undefined
           : resolvedActionById(next.actionId, deviceTypeOf(next.target, devices))
       setValues(picked === undefined ? {} : defaultArgValues(picked))
+      setOnFor(undefined)
     }
     setDraft(next)
   }
@@ -224,7 +239,8 @@ export function CommandPickerDialog({
             data-testid="command-picker-confirm"
             onClick={() => {
               if (draft.target === null || action === undefined || issue !== null) return
-              onConfirm(buildCommandStep(action, draft.target, values))
+              const next = buildCommandStep(action, draft.target, values)
+              onConfirm(offable && onFor !== undefined ? { ...next, onFor } : next)
             }}
           >
             {t('flow.command.use')}
@@ -249,6 +265,13 @@ export function CommandPickerDialog({
               locale={locale}
               variables={variables}
               onChange={setValues}
+            />
+          ) : offable ? (
+            <TurnOffField
+              value={onFor}
+              byArea={false}
+              testId="command-turn-off"
+              onChange={setOnFor}
             />
           ) : null
         }

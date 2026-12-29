@@ -195,6 +195,12 @@ const written = async (from: typeof create | typeof update) => {
 }
 const LAMP_DEVICE = device(LAMP, 'Lamp')
 
+/** Pick in the "Turn off" row of the open dialog. */
+function turnOff(name: string): void {
+  fireEvent.click(screen.getByTestId('trigger-turn-off'))
+  fireEvent.click(screen.getByRole('option', { name }))
+}
+
 describe('a camera link limited to areas', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
@@ -245,9 +251,16 @@ describe('a camera link limited to areas', () => {
     fireEvent.click(dialog().getByRole('radio', { name: /Yard camera/ }))
     expect(areaBox().getByText(/the whole picture counts/i)).toBeInTheDocument()
     expect(areaBox().queryByRole('button', { name: 'Line' })).toBeNull()
-    expect(dialog().queryByTestId('trigger-area-empty')).toBeNull()
+    const offered = (): readonly (string | null)[] => {
+      fireEvent.click(dialog().getByTestId('trigger-turn-off'))
+      const names = screen.getAllByRole('option').map((o) => o.textContent)
+      fireEvent.click(dialog().getByTestId('trigger-turn-off'))
+      return names
+    }
+    expect(offered()).toEqual(['Never', 'After a time'])
     fireEvent.click(chip('Road'))
-    fireEvent.click(dialog().getByTestId('trigger-area-empty'))
+    expect(offered()).toEqual(['Never', 'After a time', 'When the area is empty'])
+    turnOff('When the area is empty')
     saveDialog()
     const params = await written(create)
     expect(params?.sources).toEqual([camera([YARD], ['road'])])

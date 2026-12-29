@@ -14,7 +14,6 @@ import {
   type LinkedTriggerSource,
   linkedTriggerActionParamsOf,
   linkedTriggerActionValues,
-  onForActionOf,
   type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
@@ -26,11 +25,9 @@ import {
   audioMatchStored,
   DEFAULT_AUDIO_MATCH,
 } from '../../../../pages/build/automation/audio-match-model'
+import { canTurnOff, DEFAULT_ON_FOR_SECONDS } from '../../../device-do-action/turn-off'
 import { hasAreas, type LinkArea, linkAreaOf, withCameraAreas, withRowZones } from './link-areas'
 import { type StateOrigin, stateOriginOf, stateSourceOf } from './state-origin-model'
-
-/** The time a new "on for" starts with. */
-export const DEFAULT_ON_FOR_SECONDS = 300
 
 /** The classes a camera source may fire on, in the order they are offered. */
 export const DETECTION_CLASSES = ['person', 'vehicle', 'animal', 'package'] as const
@@ -68,7 +65,7 @@ export interface TriggerRow {
   readonly deviceId: number
   /** The vocabulary action the target is sent, with the args it opens. */
   readonly action: TemplateActionValue
-  /** With `switch.on`: held on for this long, then turned off. Null: a plain action. */
+  /** With a turn-on action: turned off after this long. Null: never. */
   readonly onForSeconds: number | null
   /** The time counts from when the area is empty, not from the event. */
   readonly onForAreaEmpty: boolean
@@ -225,11 +222,6 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
     }
   }
   return { rows, unreadable }
-}
-
-/** Whether the action can be held on for a time. */
-export function canHold(actionId: string): boolean {
-  return onForActionOf(actionId) !== null
 }
 
 /** The instance limited by a condition tree, or with the limit removed (undefined). */
@@ -508,7 +500,7 @@ export function newTriggerParams(
   return {
     targetDeviceId,
     action,
-    ...(canHold(action.actionId) ? { onForSeconds: DEFAULT_ON_FOR_SECONDS } : {}),
+    ...(canTurnOff(action.actionId) ? { onForSeconds: DEFAULT_ON_FOR_SECONDS } : {}),
     sources: [source],
   }
 }
@@ -646,7 +638,7 @@ export function withActionHold(
   areaEmpty: boolean,
 ): LinkedTriggerActionParams {
   const { onForSeconds: _held, onForAreaEmpty: _empty, ...plain } = params
-  if (!canHold(action.actionId) || holdSeconds === null) return { ...plain, action }
+  if (!canTurnOff(action.actionId) || holdSeconds === null) return { ...plain, action }
   return {
     ...plain,
     action,

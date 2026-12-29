@@ -3,21 +3,14 @@
  * "Controls" link the device is picked here first, with the same selector the
  * source half uses, and its actions follow the pick.
  */
-import {
-  type ActionTarget,
-  AREA_UNREAD_LIMIT_MS,
-  type AutomationCommandStep,
-} from '@dominevo/types'
-import { InfoHint, Switch } from '@dominevo/ui-library'
+import { type ActionTarget, type AutomationCommandStep, onForCeilingSeconds } from '@dominevo/types'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionEditor } from '../../../../pages/build/templates/TemplateActionPicker'
-import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
+import { TurnOffField } from '../../../device-do-action/TurnOffField'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { SourceSelector } from '../source-selector/SourceSelector'
-import { DEFAULT_ON_FOR_SECONDS } from './linked-triggers-model'
-import { OnForField } from './OnForField'
 import type { LinkActionDraft } from './use-link-action'
 
 export interface LinkActionSectionProps {
@@ -26,7 +19,7 @@ export interface LinkActionSectionProps {
   readonly targets: Known<readonly AssignmentCandidate[]> | null
   /** How many other devices fire this same link: an edit here changes it for them too. */
   readonly otherSources: number
-  /** An area of a camera limits the link, so its time can count from when the area is empty. */
+  /** An area of a camera limits the link, so it can be turned off when the area is empty. */
   readonly byArea: boolean
   readonly busy: boolean
 }
@@ -78,6 +71,8 @@ export function LinkActionSection({
           target={commandTarget}
           value={step}
           devices={[target]}
+          // the link keeps its time in its own input: the row below
+          ownTurnOff
           disabled={busy}
           testId="trigger-action-select"
           onChange={(next) => {
@@ -95,47 +90,21 @@ export function LinkActionSection({
         />
       )}
       {holdable && (
-        <label className="flex items-center gap-2 text-xs text-foreground-muted">
-          <Switch
-            aria-label={t('customize.triggers.holdOff')}
-            checked={hold !== null}
-            disabled={busy}
-            data-testid="trigger-hold"
-            onCheckedChange={(next) => draft.pickHold(next ? DEFAULT_ON_FOR_SECONDS : null)}
-          />
-          {t('customize.triggers.holdOff')}
-        </label>
-      )}
-      {holdable && hold !== null && (
-        <OnForField
-          seconds={hold}
-          label={t('customize.triggers.holdOff')}
-          hint={t('customize.triggers.onForHint')}
-          disabled={busy}
-          testId="trigger-on-for"
+        <TurnOffField
+          value={
+            hold === null
+              ? undefined
+              : { seconds: hold, ...(byArea && draft.areaEmpty ? { whenAreaEmpty: true } : {}) }
+          }
+          byArea={byArea}
           maxSeconds={draft.maxOnForSeconds}
-          onChange={draft.pickHold}
+          disabled={busy}
+          testId="trigger-turn-off"
+          onChange={(next) => {
+            draft.pickHold(next === undefined ? null : onForCeilingSeconds(next))
+            draft.pickAreaEmpty(next?.whenAreaEmpty === true)
+          }}
         />
-      )}
-      {holdable && hold !== null && byArea && (
-        <span className="flex items-center gap-1">
-          <label className="flex items-center gap-2 text-xs text-foreground-muted">
-            <Switch
-              aria-label={t('customize.triggers.areaEmpty')}
-              checked={draft.areaEmpty}
-              disabled={busy}
-              data-testid="trigger-area-empty"
-              onCheckedChange={draft.pickAreaEmpty}
-            />
-            {t('customize.triggers.areaEmpty')}
-          </label>
-          <InfoHint side="top">
-            {t('customize.triggers.areaEmptyHint', {
-              max: formatSeconds(draft.maxOnForSeconds),
-              unread: formatSeconds(AREA_UNREAD_LIMIT_MS / 1000),
-            })}
-          </InfoHint>
-        </span>
       )}
     </section>
   )

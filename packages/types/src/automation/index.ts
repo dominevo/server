@@ -387,6 +387,7 @@ export {
   onForActionOf,
   onForCeilingSeconds,
   timedTurnOnActionIds,
+  timedTurnOnCall,
 } from './on-for.js'
 export type { RetiredRunsConversion } from './retired-timed-runs.js'
 export {

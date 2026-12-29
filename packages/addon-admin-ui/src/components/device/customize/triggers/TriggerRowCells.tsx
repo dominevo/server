@@ -20,7 +20,8 @@ import { areaView, type LinkArea } from './link-areas'
 import type { LinkSideState, TriggerTableLine, TriggerTableRow } from './link-lines'
 import type { LinkSide } from './link-sides'
 import { linkVocabularyOf } from './link-vocabulary'
-import { canHold, filterSummary } from './linked-triggers-model'
+import { canTurnOff } from '../../../device-do-action/turn-off'
+import { filterSummary } from './linked-triggers-model'
 import { TriggerHistory } from './TriggerHistory'
 import { useCameraAreas } from './use-camera-areas'
 
@@ -265,21 +266,16 @@ function TriggerAction({
   readonly state: LinkSideState
 }): ReactNode {
   const { t } = useTranslation()
-  const hold = row.onForSeconds !== null && canHold(row.action.actionId)
+  const hold = row.onForSeconds !== null && canTurnOff(row.action.actionId)
   return (
     <span className="min-w-0 break-words text-xs text-foreground-muted">
       {state.actionLabelOf(row)}
       {row.onForSeconds !== null && hold && (
         <span className="ml-1 text-foreground-subtle">
           ·{' '}
-          {t(
-            row.onForAreaEmpty && row.area !== null
-              ? 'customize.triggers.heldForArea'
-              : 'customize.triggers.heldFor',
-            {
-              time: formatSeconds(row.onForSeconds),
-            },
-          )}
+          {t(row.onForAreaEmpty && row.area !== null ? 'turnOff.afterArea' : 'turnOff.after', {
+            time: formatSeconds(row.onForSeconds),
+          })}
         </span>
       )}
     </span>

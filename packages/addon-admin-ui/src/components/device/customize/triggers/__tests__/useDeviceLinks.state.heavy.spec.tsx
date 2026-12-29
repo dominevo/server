@@ -188,6 +188,12 @@ const written = async (from: typeof create | typeof update) => {
   return link === undefined ? null : linkedTriggerActionParamsOf(link.values)
 }
 
+/** Pick in the "Turn off" row of the open dialog. */
+function turnOff(name: string): void {
+  fireEvent.click(screen.getByTestId('trigger-turn-off'))
+  fireEvent.click(screen.getByRole('option', { name }))
+}
+
 describe('a link that starts from a two-state reading', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
@@ -252,7 +258,7 @@ describe('a link that starts from a two-state reading', () => {
     show(device(LAMP, 'Lamp'))
     expect(screen.getAllByTestId('line').at(-1)?.textContent).toContain('When Front door opens')
     fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Front door/ }))
-    fireEvent.click(screen.getByTestId('trigger-hold'))
+    turnOff('Never')
     fireEvent.click(save())
     expect(await written(update)).toEqual({
       targetDeviceId: LAMP,
@@ -302,7 +308,7 @@ describe('a link that starts from a two-state reading', () => {
     addFrom(/Plug/)
     fireEvent.click(screen.getByText('When Plug turns off'))
     expect(screen.queryByTestId('trigger-endless')).toBeNull()
-    fireEvent.click(screen.getByTestId('trigger-hold'))
+    turnOff('After a time')
     const said = screen.getByTestId('trigger-endless').textContent ?? ''
     expect(said).toContain('Lamp')
     expect(said).toContain('Plug')
@@ -345,7 +351,7 @@ describe('a link that starts from a two-state reading', () => {
     show(device(LAMP, 'Lamp'))
     fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Front door/ }))
     expect(screen.queryByTestId('trigger-endless')).toBeNull()
-    fireEvent.click(screen.getByTestId('trigger-hold'))
+    turnOff('After a time')
     expect(screen.getByTestId('trigger-endless')).toBeTruthy()
     expect(save()).toHaveProperty('disabled', true)
   })

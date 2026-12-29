@@ -1,6 +1,6 @@
 /**
  * The action half of the link dialog: the commanded device, which of its actions
- * the link runs and how long it is held on. "Triggered by" fixes the device to
+ * the link runs and when it is turned off again. "Triggered by" fixes the device to
  * the page's; "Controls" lets the operator pick it, and a new pick starts from
  * that device's own default action, never from another device's.
  */
@@ -9,7 +9,8 @@ import { useState } from 'react'
 import { deviceActions } from '../../../device-do-action/action-picker-model'
 import { defaultActionOf } from '../../../device-do-action/default-action'
 import { useDevicesBoundCaps } from '../../../device-do-action/use-device-bound-caps'
-import { canHold, DEFAULT_ON_FOR_SECONDS, type TriggerSourceKind } from './linked-triggers-model'
+import { canTurnOff, DEFAULT_ON_FOR_SECONDS } from '../../../device-do-action/turn-off'
+import type { TriggerSourceKind } from './linked-triggers-model'
 
 /** The commanded device, as far as its actions and its run limit need it. */
 export interface LinkTargetDevice {
@@ -89,7 +90,7 @@ export function useLinkAction({
     targetId,
     target,
     action,
-    holdable: action !== null && canHold(action.actionId),
+    holdable: action !== null && canTurnOff(action.actionId),
     hold,
     maxOnForSeconds:
       target === null

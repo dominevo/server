@@ -5,6 +5,7 @@ import {
 } from '@dominevo/types'
 import { defaultActionOf } from '../../../../device-do-action/default-action'
 import { deviceActions } from '../../../../device-do-action/action-picker-model'
+import { canTurnOff } from '../../../../device-do-action/turn-off'
 import { describe, expect, it } from 'vitest'
 import {
   chipIds,
@@ -13,7 +14,6 @@ import {
   eventsNeed,
   FIRED_LIST_MAX,
   savedFired,
-  canHold,
   dialogMissing,
   withActionHold,
   filterSummary,
@@ -238,10 +238,10 @@ describe('what a device can be commanded with', () => {
   })
 
   it('only switch.on can be held', () => {
-    expect(canHold('switch.on')).toBe(true)
-    expect(['switch.off', 'switch.toggle', 'fan.oscillateOn', 'button.press'].some(canHold)).toBe(
-      false,
-    )
+    expect(canTurnOff('switch.on')).toBe(true)
+    expect(
+      ['switch.off', 'switch.toggle', 'fan.oscillateOn', 'button.press'].some(canTurnOff),
+    ).toBe(false)
   })
 })
 

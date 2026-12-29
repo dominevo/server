@@ -3993,6 +3993,7 @@ export {
   onForActionOf,
   onForCeilingSeconds,
   timedTurnOnActionIds,
+  timedTurnOnCall,
   changeConcerns,
   LEAF_SERVICE_REF_FIELD,
   mirrorSourceKey,

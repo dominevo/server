@@ -2,7 +2,7 @@
  * Build → automation editor with a cover step and a light step
  * (`/automations?tab=automations&block=blk-sentence`): the step sentences
  * carry the unit of a number and tell device names and values apart from the
- * template words. Reuses the `build` area's handlers and adds two devices.
+ * template words, and a timed "Turn on" says when it goes off. Reuses the `build` area's handlers and adds two devices.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'
@@ -41,6 +41,7 @@ const RECIPE = {
       kind: 'command' as const,
       target: { kind: 'devices' as const, ids: [302] },
       actionId: 'switch.on',
+      onFor: { seconds: 1800 },
     },
   ],
   runMode: { mode: 'cooldown' as const, minutes: 60 },

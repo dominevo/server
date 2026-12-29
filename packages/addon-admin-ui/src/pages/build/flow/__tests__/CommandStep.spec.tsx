@@ -88,7 +88,53 @@ const FRESH: CommandStepValue = {
   actionId: '',
 }
 
+/** Pick in the "Turn off" row of the open dialog. */
+function turnOff(name: string): void {
+  fireEvent.click(screen.getByTestId('command-turn-off'))
+  fireEvent.click(screen.getByRole('option', { name }))
+}
+
 describe('CommandStep', () => {
+  const ON: CommandStepValue = {
+    kind: 'command',
+    target: { kind: 'devices', ids: [12] },
+    actionId: 'switch.on',
+    onFor: { seconds: 120 },
+  }
+
+  it('a timed "Turn on" says when it goes off, and keeps its time through the dialog', () => {
+    const onChange = mount(ON)
+    expect(screen.getByTestId('command-step-turn-off').textContent).toContain('2m')
+    fireEvent.click(screen.getByTestId('command-step-change'))
+    fireEvent.click(screen.getByTestId('command-picker-confirm'))
+    expect(onChange).toHaveBeenCalledWith(ON)
+  })
+
+  it('"Turn on" offers never and a time; another command drops the time', () => {
+    const onChange = mount(FRESH)
+    fireEvent.click(screen.getByTestId('pick-trigger-on'))
+    turnOff('After a time')
+    fireEvent.change(screen.getByTestId('command-turn-off-for-minutes'), {
+      target: { value: '7' },
+    })
+    fireEvent.click(screen.getByTestId('command-picker-confirm'))
+    expect(onChange).toHaveBeenLastCalledWith({
+      kind: 'command',
+      target: { kind: 'var', name: 'deviceId' },
+      actionId: 'switch.on',
+      onFor: { seconds: 420 },
+    })
+  })
+
+  it('a command that is no "Turn on" has no "Turn off" row and never keeps a time', () => {
+    const onChange = mount(ON)
+    fireEvent.click(screen.getByTestId('command-step-change'))
+    fireEvent.click(screen.getByTestId('pick-feeder-feed'))
+    expect(screen.queryByTestId('command-turn-off')).toBeNull()
+    fireEvent.click(screen.getByTestId('command-picker-confirm'))
+    for (const [next] of onChange.mock.calls) expect(next).not.toHaveProperty('onFor')
+  })
+
   it('reads a stored step as its sentence, with the device and the arg filled in', () => {
     mount({
       kind: 'command',

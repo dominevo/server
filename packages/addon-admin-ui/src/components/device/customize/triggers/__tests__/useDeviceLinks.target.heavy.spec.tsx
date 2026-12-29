@@ -349,6 +349,12 @@ beforeEach(() => {
   for (const fn of [create, update, remove, setEnabled]) fn.mockClear()
 })
 
+/** Pick in the "Turn off" row of the open dialog. */
+function turnOff(name: string): void {
+  fireEvent.click(screen.getByTestId('trigger-turn-off'))
+  fireEvent.click(screen.getByRole('option', { name }))
+}
+
 describe('Triggered by rows', () => {
   it('shows the stored trigger as one row: source, event and parts, action', () => {
     render(wrap(<Harness device={LIGHT} />))
@@ -509,13 +515,13 @@ describe('Triggered by rows', () => {
     ).toHaveProperty('disabled', false)
   })
 
-  it('holding a turned-on device for five minutes is a checkbox of switch.on only, written with the same partial update', async () => {
+  it('turning a device off after five minutes is offered with a turn-on action only, written with the same partial update', async () => {
     render(wrap(<Harness device={LIGHT} />))
     editRow()
-    // a toggle cannot be held: no checkbox
-    expect(screen.queryByTestId('trigger-hold')).toBeNull()
+    // a toggle has no way back: no row
+    expect(screen.queryByTestId('trigger-turn-off')).toBeNull()
     await pickAction(/turn on/i)
-    fireEvent.click(screen.getByTestId('trigger-hold'))
+    turnOff('After a time')
     await saveDialog()
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
@@ -536,7 +542,7 @@ describe('Triggered by rows', () => {
     expect(screen.getByText('Motion detected')).toBeTruthy()
     expect(screen.getByText(/off again after 5m/)).toBeTruthy()
     editRow(/Termometro/i)
-    const minutes = screen.getByTestId('trigger-on-for-minutes')
+    const minutes = screen.getByTestId('trigger-turn-off-for-minutes')
     expect(minutes).toHaveProperty('value', '5')
     fireEvent.change(minutes, { target: { value: '10' } })
     fireEvent.blur(minutes)
@@ -557,7 +563,7 @@ describe('Triggered by rows', () => {
     }
     render(wrap(<Harness device={LIGHT} />))
     editRow(/Termometro/i)
-    const minutes = screen.getByTestId('trigger-on-for-minutes')
+    const minutes = screen.getByTestId('trigger-turn-off-for-minutes')
     fireEvent.change(minutes, { target: { value: '0' } })
     fireEvent.blur(minutes)
     await saveDialog()
@@ -573,7 +579,7 @@ describe('Triggered by rows', () => {
     // A siren may be held on for ten minutes at most.
     render(wrap(<Harness device={{ ...LIGHT, role: 'siren' }} />))
     editRow(/Termometro/i)
-    const minutes = screen.getByTestId('trigger-on-for-minutes')
+    const minutes = screen.getByTestId('trigger-turn-off-for-minutes')
     fireEvent.change(minutes, { target: { value: '30' } })
     fireEvent.blur(minutes)
     await saveDialog()

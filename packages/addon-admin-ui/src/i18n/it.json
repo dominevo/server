@@ -3433,7 +3433,6 @@
       "notCommandable": "Questo dispositivo non ha nulla che un trigger possa comandare.",
       "templateMissing": "I trigger collegati non sono disponibili su questo hub.",
       "blockName": "{{source}} → {{target}}",
-      "onForHint": "Acceso solo se è spento, e spento di nuovo allo scadere del tempo. Un nuovo evento fa ripartire il tempo.",
       "motionDetected": "Movimento rilevato",
       "classes": {
         "person": "Persona",
@@ -3451,11 +3450,9 @@
       "addTitle": "Aggiungi un comando",
       "eventsRequired": "Scegli almeno un evento che attiva questo collegamento.",
       "conditionLabel": "Solo mentre vale questo",
-      "holdOff": "Spegni dopo",
       "sourceSection": "Sorgente",
       "actionSection": "Azione",
       "actionIntro": "Cosa fa questo dispositivo quando la sorgente scatta.",
-      "heldFor": "poi si spegne dopo {{time}}",
       "missing": "Manca ancora: {{what}}",
       "missingWhat": {
         "source": "un dispositivo sorgente",
@@ -3499,9 +3496,6 @@
       "areaGoneHint": "L'area è stata eliminata, quindi il collegamento non parte. Scegli un'altra area, oppure toglila per usare tutta l'immagine.",
       "areaGoneSomeHint": "Una delle aree è stata eliminata. Il collegamento parte ancora dalle altre.",
       "inAreas": "in {{areas}}",
-      "heldForArea": "si spegne {{time}} dopo che l'area è vuota",
-      "areaEmpty": "Conta il tempo da quando l'area è vuota",
-      "areaEmptyHint": "Resta acceso finché ciò che rileva è ancora nell'area e si spegne dopo questo tempo da quando l'area è vuota. Se la telecamera non sa dirlo per {{unread}}, si spegne comunque. Non resta mai acceso più di {{max}}.",
       "circlePending": "Non si può ancora salvare: si stanno leggendo gli altri collegamenti, per controllare che questo non giri in tondo.",
       "circleFailed": "Non si può salvare: non è stato possibile leggere gli altri collegamenti, quindi non si sa se questo girerebbe in tondo.",
       "unknownEachOther": "Questi due dispositivi si avviano a vicenda. Se iniziano ad accendersi e spegnersi di continuo, questo collegamento si ferma per un minuto. Un collegamento di cui non si conosce prima il risultato, come quello che inverte lo stato, non fa nulla quando la pausa finisce.",
@@ -17367,5 +17361,16 @@
     "checkShort": "Controlla",
     "changedMeanwhile": "Non salvato: nel frattempo qualcuno ha cambiato queste impostazioni. Ora le vedi come sono: controlla e salva di nuovo.",
     "homeDataToo": "Anche i dati di casa vanno online, con il sì di ogni persona. Puoi toglierlo in \"Modelli online\"."
+  },
+  "turnOff": {
+    "label": "Spegni",
+    "never": "Mai",
+    "time": "Dopo un certo tempo",
+    "area": "Quando l'area è vuota",
+    "duration": "Tempo prima dello spegnimento",
+    "timeHint": "Se è già acceso perché l'ha acceso qualcuno, resta acceso. Se l'ha già acceso questa azione, il tempo riparte.",
+    "areaHint": "Resta acceso finché ciò che la telecamera rileva è ancora nell'area e si spegne dopo questo tempo da quando l'area è vuota. Se la telecamera non sa dirlo per {{unread}}, si spegne comunque. Non resta mai acceso più di {{max}}.",
+    "after": "poi si spegne dopo {{time}}",
+    "afterArea": "si spegne {{time}} dopo che l'area è vuota"
   }
 }

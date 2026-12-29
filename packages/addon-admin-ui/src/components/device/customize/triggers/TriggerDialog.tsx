@@ -3,7 +3,7 @@
  * Source: the device through `SourceSelector kind="device"`, the conditions of that
  * source (its events and parts, a camera's classes, or what a camera hears) and when the link may run (the
  * automation editor's own condition tree). Action: what the commanded device does,
- * one of its own actions with its args, held on for a time only for `switch.on`. The page's
+ * one of its own actions with its args, turned off again only after a turn-on action. The page's
  * device is fixed on its own side: commanded under "Triggered by", the source under
  * "Controls" (D1251). It owns a local draft and hands the result to the section on Save; it
  * writes nothing.
@@ -100,7 +100,7 @@ export interface TriggerDialogResult extends TriggerConditions {
   readonly targetDeviceId: number
   readonly kind: TriggerSourceKind
   readonly action: TemplateActionValue
-  /** Held on for this long; null: not held. Only ever set on an action that can be held. */
+  /** Turned off after this long; null: never. Only ever set on a turn-on action. */
   readonly onForSeconds: number | null
   /** The time counts from when the area is empty. */
   readonly onForAreaEmpty: boolean

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a player that plays is "In riproduzione" in Italian, the lights of a room say how many are on in the same words at every size, and a state nobody knows is no longer cut in a small chart
 - Dashboards: the numbers of a chart have the decimal comma in Italian, also at the point under the pointer
 - Dashboards: a widget added from the catalogue has a style from the start, and a camera of "Create from a room" its picture
+- "Turn on" has one "Turn off" row: never, after a time, or when the area is empty. "Run for minutes" and "Run for seconds" are gone from the menus of links, automations, templates and remote buttons.
 
 ## [0.1.205] - 2026-12-28
 

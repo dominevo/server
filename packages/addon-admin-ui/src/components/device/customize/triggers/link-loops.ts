@@ -18,7 +18,7 @@ import {
   type LinkedTriggerActionParams,
   type LinkedTriggerSource,
 } from '@dominevo/types'
-import { canHold } from './linked-triggers-model'
+import { canTurnOff } from '../../../device-do-action/turn-off'
 
 /** A field of a device in one of its two states. */
 interface StateNode {
@@ -65,7 +65,7 @@ function causedBy({ targetDeviceId, action, onForSeconds }: LinkedTriggerActionP
   if (effect !== null) {
     if (typeof effect.value !== 'boolean') return NOTHING
     const node = { deviceId: targetDeviceId, cap: effect.cap, field: effect.field }
-    const held = onForSeconds !== undefined && canHold(actionId)
+    const held = onForSeconds !== undefined && canTurnOff(actionId)
     const states = new Set([
       keyOf({ ...node, value: effect.value }),
       ...(held ? [keyOf({ ...node, value: !effect.value })] : []),

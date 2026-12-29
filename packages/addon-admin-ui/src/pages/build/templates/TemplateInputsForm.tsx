@@ -44,7 +44,7 @@ import {
   useDeviceStateGetCapSlice,
 } from '@dominevo/ui-library'
 import { Plus, Trash2, X } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { createContext, Fragment, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type AutomationDevice, useAutomationDevices } from '../automation/automation-data'
 import { ConditionEditor, EMPTY_CONDITION, isEmptyCondition } from '../automation/ConditionEditor'
@@ -100,6 +100,8 @@ function actionValueOf(value: TemplateInputValue | undefined): TemplateActionVal
   return parsed.success ? parsed.data : undefined
 }
 
+const OwnTurnOff = createContext(false)
+
 function ProblemLines({
   problems,
 }: {
@@ -119,31 +121,35 @@ export function TemplateInputsForm({
   disabled = false,
   onChange,
 }: TemplateInputsFormProps): ReactNode {
+  // A template that asks for the time itself: its action input has no "Turn off" row.
+  const ownTurnOff = payload.bindings.some((b) => 'path' in b && b.path.includes('onFor'))
   return (
-    <div className="space-y-4" data-testid="template-inputs-form">
-      {payload.inputs.map((input) =>
-        input.kind === 'group' ? (
-          <GroupField
-            key={input.key}
-            group={input}
-            values={values}
-            problems={problems}
-            disabled={disabled}
-            onChange={onChange}
-          />
-        ) : (
-          <ScalarField
-            key={input.key}
-            input={input}
-            siblingValues={values}
-            address={input.key}
-            problems={problems}
-            disabled={disabled}
-            onChange={(next) => onChange(withValue(values, input.key, next))}
-          />
-        ),
-      )}
-    </div>
+    <OwnTurnOff.Provider value={ownTurnOff}>
+      <div className="space-y-4" data-testid="template-inputs-form">
+        {payload.inputs.map((input) =>
+          input.kind === 'group' ? (
+            <GroupField
+              key={input.key}
+              group={input}
+              values={values}
+              problems={problems}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          ) : (
+            <ScalarField
+              key={input.key}
+              input={input}
+              siblingValues={values}
+              address={input.key}
+              problems={problems}
+              disabled={disabled}
+              onChange={(next) => onChange(withValue(values, input.key, next))}
+            />
+          ),
+        )}
+      </div>
+    </OwnTurnOff.Provider>
   )
 }
 
@@ -590,6 +596,7 @@ function ScalarControl({
   onChange,
 }: ScalarControlProps): ReactNode {
   const { t } = useTranslation()
+  const ownTurnOff = useContext(OwnTurnOff)
   const devices = useAutomationDevices()
   switch (input.kind) {
     case 'device': {
@@ -698,9 +705,11 @@ function ScalarControl({
                   target,
                   actionId: stored.actionId,
                   ...(stored.args === undefined ? {} : { args: stored.args }),
+                  ...(stored.onFor === undefined ? {} : { onFor: stored.onFor }),
                 }
           }
           disabled={disabled}
+          ownTurnOff={ownTurnOff}
           testId={`template-input-${address}`}
           onChange={(step) =>
             onChange(
@@ -709,6 +718,7 @@ function ScalarControl({
                 : {
                     actionId: step.actionId,
                     ...(step.args === undefined ? {} : { args: step.args }),
+                    ...(step.onFor === undefined ? {} : { onFor: step.onFor }),
                   },
             )
           }

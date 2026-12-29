@@ -4,15 +4,39 @@
  * automation step (`{ kind: 'command', target, actionId, args }`). These two
  * functions translate at the editor's edge, through the vocabulary index.
  */
-import { findVocabAction, vocabActionIdFor, vocabCall } from '@dominevo/types'
+import {
+  findVocabAction,
+  onForCeilingSeconds,
+  timedTurnOnCall,
+  vocabActionIdFor,
+  vocabCall,
+} from '@dominevo/types'
 import type { RemoteBindingAction } from '@dominevo/types'
 import type { CommandStep } from '../../pages/build/flow/command-vocab'
+
+const RUN_UNIT_SECONDS: Readonly<Record<string, number>> = { s: 1, min: 60 }
+
+/**
+ * The time of a binding that turns a device on for a while, in seconds. A button saved before
+ * D1315 calls `runFor`, which still works; it reads as the same command.
+ */
+function timedSecondsOf({ cap, method, args }: RemoteBindingAction): number | null {
+  if (cap !== 'timed-run') return null
+  const amount = method === 'turnOnFor' ? args?.['seconds'] : args?.['duration']
+  const unit = method === 'turnOnFor' ? 's' : method === 'runFor' ? args?.['unit'] : undefined
+  const each = typeof unit === 'string' ? RUN_UNIT_SECONDS[unit] : undefined
+  return typeof amount === 'number' && each !== undefined ? amount * each : null
+}
 
 /** The binding as a command step; an unpicked or unknown command is an empty one. */
 export function commandOfBinding(action: RemoteBindingAction): CommandStep {
   const target: CommandStep['target'] = {
     kind: 'devices',
     ids: action.deviceId > 0 ? [action.deviceId] : [],
+  }
+  const seconds = timedSecondsOf(action)
+  if (seconds !== null) {
+    return { kind: 'command', target, actionId: 'switch.on', onFor: { seconds } }
   }
   const actionId =
     action.cap === '' ? undefined : vocabActionIdFor(action.cap, action.method, action.args)
@@ -35,7 +59,10 @@ export function bindingOfCommand(step: CommandStep): RemoteBindingAction | null 
   const deviceId = step.target.ids[0]
   // A step whose action is not chosen yet is no binding: nothing to translate, nothing to throw.
   if (deviceId === undefined || findVocabAction(step.actionId) === undefined) return null
-  const call = vocabCall(step.actionId, step.args)
+  const call =
+    step.onFor === undefined
+      ? vocabCall(step.actionId, step.args)
+      : timedTurnOnCall(onForCeilingSeconds(step.onFor))
   return {
     kind: 'cap',
     deviceId,

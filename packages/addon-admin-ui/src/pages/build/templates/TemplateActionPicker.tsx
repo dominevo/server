@@ -31,6 +31,8 @@ import {
 } from '../../../components/device-do-action/action-picker-model'
 import { useDevicesBoundCaps } from '../../../components/device-do-action/use-device-bound-caps'
 import type { AutomationDevice } from '../automation/automation-data'
+import { canTurnOff } from '../../../components/device-do-action/turn-off'
+import { TurnOffField, useTurnOffWords } from '../../../components/device-do-action/TurnOffField'
 import { CommandArgs } from '../flow/CommandStep'
 import {
   buildCommandStep,
@@ -98,9 +100,11 @@ export interface ActionEditorProps extends DeviceActionEditorProps {
   readonly devices: readonly AutomationDevice[]
   readonly disabled?: boolean
   readonly testId?: string
+  /** The host has its own input for when the device is turned off: the row is not drawn here. */
+  readonly ownTurnOff?: boolean
 }
 
-/** One select over what the target offers, and the open args of the pick. */
+/** One select over what the target offers, the open args of the pick and, for a "Turn on", its way back. */
 export function ActionEditor({
   target,
   value,
@@ -108,6 +112,7 @@ export function ActionEditor({
   devices,
   disabled = false,
   testId = 'template-action-select',
+  ownTurnOff = false,
 }: ActionEditorProps) {
   const { t, i18n } = useTranslation()
   const locale = vocabLocale(i18n.language)
@@ -164,6 +169,18 @@ export function ActionEditor({
           onChange={(next) => store(picked.id, next)}
         />
       )}
+      {!ownTurnOff && picked !== undefined && value !== undefined && canTurnOff(picked.id) && (
+        <TurnOffField
+          value={value.onFor}
+          byArea={false}
+          disabled={disabled}
+          testId={`${testId}-turn-off`}
+          onChange={(onFor) => {
+            const { onFor: _old, ...rest } = value
+            onChange(onFor === undefined ? rest : { ...rest, onFor })
+          }}
+        />
+      )}
     </>
   )
 }
@@ -181,12 +198,15 @@ export interface TemplateActionPickerProps {
 export function TemplateActionPicker({ devices, ...props }: TemplateActionPickerProps) {
   const { i18n } = useTranslation()
   const locale = vocabLocale(i18n.language)
+  const turnOffWords = useTurnOffWords()
   const useEntryLabel = (step: AutomationCommandStep): DeviceActionEntryLabel => {
     const where = useActionTargetLabel(step.target)
     const { known, actions } = useOfferedActions(step.target, devices)
     const offered = actions.find((a) => a.id === step.actionId)
+    const off = turnOffWords(step.onFor)
+    const name = offered === undefined ? step.actionId : vocabTextFor(locale).text(offered.label)
     return {
-      label: `${offered === undefined ? step.actionId : vocabTextFor(locale).text(offered.label)} · ${where}`,
+      label: [name, where, ...(off === null ? [] : [off])].join(' · '),
       warning: known && offered === undefined,
     }
   }
