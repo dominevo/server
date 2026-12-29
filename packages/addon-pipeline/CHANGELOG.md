@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Live video over one connection (off by default) shows recordings too: it can start at a moment in the past, go from live to a recording and back, be dragged along the timeline, paused, stepped and played at another speed
+### Changed
+
+- Live view over the hub's own protocol can carry the camera's sound, and a camera that lives on another node now has sound there and in the WebRTC view.
 
 ## [0.1.46] - 2026-12-29
 

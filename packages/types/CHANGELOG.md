@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The live and playback protocol says in its welcome whether the hub serves recordings
+### Changed
+
+- The live protocol tells an app that this hub serves sound.
 
 ## [0.1.182] - 2026-12-29
 

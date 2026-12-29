@@ -559,7 +559,7 @@ the same limits and the same review.
   changed limit holds for the next connection. Fixed: 8 streams of one camera for one person, 64 KB per message, 2000 messages at once and
   then 500 a second, 1 MB waiting for one client whatever it confirmed, and a client that does not
   even answer a ping for a whole period of 30 s is cut.
-- **What it serves.** The camera's stream, or a conversion of it (below). Recordings as well (below). No sound, no talk and
+- **What it serves.** The camera's stream, or a conversion of it (below), with its sound. Recordings as well (below). No talk and
   no clips yet: a start in a clip is refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
   `play`; a `glance` of one that is awake is a consumer like any other, as on the JPEG and LL-HLS
   planes. A camera that is switched off or removed, on this node or another, ends its streams with
@@ -643,6 +643,30 @@ runs the same actions on both hosts.
 - Log: `media stream shows a recording`, `media stream: a recording is refused`, `media stream: nothing was recorded there`, each with
   the command, the reason, the bytes and the time since the command.
 
+**Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always
+AAC, the same on both transports; `welcome.features` has the word `sound`.
+
+- **Once per camera.** The first listener taps the broker (`stream-broker/sound-tap.ts`), the last one ends
+  it. AAC goes on as the camera sends it. Anything else goes through one ffmpeg child per camera, 32 kHz
+  mono: a frame is 1024 samples and the encoder holds two back, so this rate halves the delay of the
+  16 kHz that a watch gets. Measured from the first sample of a frame to the frame: 147 ms, p95 178 ms,
+  with about 1.5 % of one core and 20 MB. A view without sound starts neither.
+- **`opened.audio`** is true when the camera has sound that can be given. A source that is not known yet is
+  waited for 0.7 s at most, while the picture is looked for.
+- **When it begins.** With `open.audio` at the first picture, from what is held (AAC only, 10 s and 256 KB at
+  most) or from when the encoder runs. After `setAudio on` from that moment. Never with older sound.
+- **`audio {on, reason}`** when it starts and stops. `not-asked` is the answer to `setAudio off`; every other
+  reason is for the person: `no-track`, `unsupported-codec`, `failed`.
+- **`audio-config`** comes before the first frame, after every `setAudio on`, after every `run`, and when it changes.
+- **Time.** On the clock of the pictures, `run.atMs + time`. Counted samples drive it from the first packet, and one step
+  sets it right when it is off by more than 100 ms. The delay of our encoder is taken off. Within a run the time
+  only grows: what a clock was ahead by is left out. A frame after a hole has `discontinuity`.
+- **A slow line** drops pictures and not sound. Sound that waits over 1 s or 64 KB, or that has 1.5 s on its way
+  without a confirmation, is thrown away.
+- **Automatic quality** changes the pictures only: the sound stays on the stream it began with.
+- Log: `media stream sound started`, `… stopped`, `… cannot be given` with the reason, and `sound: { sent, shed }` on
+  `media stream ended`.
+
 **Automatic quality on the live protocol** (`profile: 'auto'`,
 [D1316](../decisions/adr-1316-automatic-quality-on-the-live-protocol-is-the-ladder-of-the-webrtc-view-and-climbs-only-on-a-link-that-proved-it.md)).
 `media-session/auto-stream.ts` drives the `AdaptiveController` of the WebRTC view; `media-socket/quality-steps.ts`
@@ -694,6 +718,14 @@ strings (`accept`), WebRTC from the offer; a string the page was never asked abo
 camera from the node that owns it re-encodes nothing and re-times nothing, so the
 live-edge rule and the span bound do not apply to that dial; the packet ceiling
 does. It asks for no history. The dial of every other consumer is unchanged.
+
+**Its sound comes on a dial of its own, `/sound-relay`**
+([D1324](../decisions/adr-1324-the-sound-of-a-relayed-camera-has-a-dial-of-its-own-that-is-there-while-somebody-listens.md),
+`rtsp/relay-sound-leg.ts`). What the camera has is asked once, when the relay is made and whenever its pictures begin again;
+the sound is carried only while a WebRTC session or a listener of the live protocol is there. This dial never opens the
+camera. An owner on an older version answers 404: the pictures go on without sound, and
+`no sound from the node that owns this camera` says why, once. A camera whose pictures are pushed to its broker without RTP has no
+sound in the restream, and so none here.
 
 **A long-lived ring owns the backing store of every entry, and its budget
 charges what an entry pins.** Node serves `Buffer.from` / `allocUnsafe` /

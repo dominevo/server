@@ -95,7 +95,7 @@ it('says when the samples of a frame were heard, without the delay of the encode
   const { ear } = await listen()
   speak(4)
   encoders.made[0]?.puts(3)
-  expect(ear.frames.map(({ heardAtMs }) => heardAtMs)).toEqual([0, 64])
+  expect(ear.frames.map(({ heardAtMs }) => heardAtMs)).toEqual([0, 32])
 })
 
 it('forwards AAC as it is, with what was held, and starts no encoder', async () => {
