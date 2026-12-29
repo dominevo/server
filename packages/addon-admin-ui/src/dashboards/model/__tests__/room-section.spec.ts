@@ -23,7 +23,7 @@ describe('a section made from a room', () => {
     expect(section.widgets.map(({ widgetId, devices }) => [widgetId, ...devices])).toEqual([
       ['device-tile', 101],
       ['camera', 102],
-      ['device-tile', 103],
+      ['device-tile', 104],
     ])
     expect(DashboardSectionSchema.safeParse(section).success).toBe(true)
   })
@@ -33,9 +33,26 @@ describe('a section made from a room', () => {
     expect(looks).toEqual(['control', 'image', 'control'])
   })
 
-  it('has one widget for a container, also if its children are listed with it', () => {
-    const room = { ...KITCHEN, deviceIds: [103, 104, 105, 103] }
-    expect(sectionFromRoom(room, HOME).widgets.map(({ devices }) => devices)).toEqual([[103]])
+  describe('of a container', () => {
+    const devicesOf = (deviceIds: number[], primaryChildId: number | null) =>
+      sectionFromRoom(
+        { ...KITCHEN, deviceIds },
+        { ...HOME, containers: [{ id: 103, primaryChildId, childIds: [104, 105] }] },
+      ).widgets.flatMap(({ devices }) => devices)
+
+    it('has the main child the hub names, also when it is not the first of its children', () => {
+      expect(devicesOf([101, 103], 104)).toEqual([101, 104])
+      expect(devicesOf([101, 103], 105)).toEqual([101, 105])
+    })
+
+    it('has the container itself when it has no main child', () => {
+      expect(devicesOf([101, 103], null)).toEqual([101, 103])
+    })
+
+    it('has the main child once, also when the room lists it beside its container', () => {
+      expect(devicesOf([103, 104, 105, 103], 104)).toEqual([104])
+      expect(devicesOf([104, 101, 103], 104)).toEqual([104, 101])
+    })
   })
 
   it('is a copy: what the room becomes later does not change it', () => {

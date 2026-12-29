@@ -7,12 +7,25 @@ import { newId } from './new-id'
 const DEVICE_LOOK = { style: 'control' } as const satisfies DashboardWidgetLook
 const CAMERA_LOOK = { style: 'image' } as const satisfies DashboardWidgetLook
 
-/** One widget for each device; a container is listed in place of its children, so it gets one too. */
+/**
+ * One widget for each device. A room lists a container in place of its children: its widget is on the
+ * main child, which the hub names (the operator's own choice first), or on the container when it has
+ * none.
+ */
 export function sectionFromRoom(
   room: TileLocation,
   { cameras, containers }: Pick<TileSections, 'cameras' | 'containers'>,
 ): DashboardSection {
-  const folded = new Set(containers.flatMap((container) => container.childIds))
+  const mainChildOf = new Map(
+    containers.map(({ id, primaryChildId }) => [id, primaryChildId ?? id] as const),
+  )
+  const mainChildren = new Set(mainChildOf.values())
+  const folded = new Set(
+    containers.flatMap(({ childIds }) => childIds.filter((id) => !mainChildren.has(id))),
+  )
+  const deviceIds = new Set(
+    room.deviceIds.filter((id) => !folded.has(id)).map((id) => mainChildOf.get(id) ?? id),
+  )
   const widgetOf = (deviceId: number): DashboardWidget => {
     const isCamera = cameras.includes(deviceId)
     return {
@@ -28,6 +41,6 @@ export function sectionFromRoom(
     id: newId(),
     title: room.name,
     icon: room.icon,
-    widgets: [...new Set(room.deviceIds)].filter((id) => !folded.has(id)).map(widgetOf),
+    widgets: [...deviceIds].map(widgetOf),
   }
 }

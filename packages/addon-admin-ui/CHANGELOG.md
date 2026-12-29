@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Dashboards: a section made from a room puts the main child of a container on the page, the operator's own choice first, instead of the container
+
 ## [0.1.211] - 2026-12-29
 
 ### Changed

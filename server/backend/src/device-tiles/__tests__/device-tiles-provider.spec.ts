@@ -181,6 +181,8 @@ interface Opts {
   readonly tileAt?: number
   /** A container with two children, and one with none, in the device list. */
   readonly containers?: boolean
+  /** The child the operator chose for the container. */
+  readonly containerPick?: string
   /** Containers with a camera child, and one without an area whose children have one. */
   readonly mixed?: boolean
   /** A host of a non-container type (a switch) with a port child, and a role-less child of an NVR. */
@@ -443,6 +445,9 @@ function world(opts: Opts = {}) {
               areaId: 'a-shed',
               type: 'container',
               stableId: 'ac',
+              ...(opts.containerPick === undefined
+                ? {}
+                : { primaryChildEntityId: opts.containerPick }),
             },
             // The switch is listed BEFORE the climate: the rule, not the order, picks.
             {
@@ -1657,6 +1662,12 @@ describe('listSections — containers (planning#1361)', () => {
       primaryChildId: AC_CLIMATE,
       childIds: [AC_SWITCH, AC_CLIMATE],
     })
+  })
+
+  it('names the child the operator chose before the one the rule would pick', async () => {
+    const { provider } = world({ containers: true, containerPick: 'ac-xfan' })
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.containers.find((c) => c.id === AC)?.primaryChildId).toBe(AC_SWITCH)
   })
 
   it('a container without visible non-camera children is a plain device, not a container', async () => {
