@@ -198,4 +198,13 @@ describe('the children of the weather station', () => {
     live = sensors
     expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown', known: [] })
   })
+
+  it('a replaced child is still to be retired: the kernel is not told the list is complete', async () => {
+    const { device } = await station()
+    live = [reading('8E:0x02'), solar()]
+    ecowittFacades.holdChildren(GW)
+    expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown', known: [] })
+    ecowittFacades.releaseChildren(GW)
+    expect(device.getAccessoryChildren()).toEqual([])
+  })
 })

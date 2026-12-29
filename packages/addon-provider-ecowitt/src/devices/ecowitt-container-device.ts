@@ -138,6 +138,9 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
     const known = this.childSpecs(childEntriesForGroup(sensors, deviceGroup, live))
     // A child the station's slice replaced goes only once the slice carries its reading: an
     // empty or failed poll supplies nothing, and must not remove a device (D49).
+    if (ecowittFacades.childrenHeld(this.gatewayId)) {
+      return { kind: 'unknown', reason: 'a replaced sensor is still to be retired', known }
+    }
     if (this.station) {
       const { status } = stationFromLive(live)
       const waiting = entriesForGroup(sensors, deviceGroup, live).some(

@@ -14,6 +14,8 @@ import type { Ecowitt, Sensor } from '@apocaliss92/nodewitt'
  */
 export class EcowittFacadeResolver {
   readonly #facades: Map<string, Ecowitt> = new Map()
+  /** Gateways with a sensor child the retire scan has not removed yet (`ecowitt-child-retirer.ts`). */
+  readonly #heldChildren = new Set<string>()
   /**
    * Per-gateway snapshot fan-out. Container + sensor children subscribe here
    * instead of attaching directly to the nodewitt facade's EventEmitter — a
@@ -66,6 +68,20 @@ export class EcowittFacadeResolver {
     return this.#facades.get(gatewayId) ?? null
   }
 
+  /** A child of this gateway is still to be retired: its Containers do not answer a complete list. */
+  holdChildren(gatewayId: string): void {
+    this.#heldChildren.add(gatewayId)
+  }
+
+  /** Nothing is left to retire under this gateway. */
+  releaseChildren(gatewayId: string): void {
+    this.#heldChildren.delete(gatewayId)
+  }
+
+  childrenHeld(gatewayId: string): boolean {
+    return this.#heldChildren.has(gatewayId)
+  }
+
   /** All current sensors for a gateway, or [] when unknown. */
   getSensors(gatewayId: string): readonly Sensor[] {
     return this.#facades.get(gatewayId)?.getSensors() ?? []
@@ -80,6 +96,7 @@ export class EcowittFacadeResolver {
   clear(): void {
     this.#facades.clear()
     this.#snapshotSubs.clear()
+    this.#heldChildren.clear()
   }
 }
 

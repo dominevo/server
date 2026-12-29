@@ -119,6 +119,14 @@ export function findStationReadingChildren(
   return { retired, waiting }
 }
 
+/** The weather station among the rows of one gateway; null when it has none. */
+export function findWeatherStationId(rows: readonly DuplicateScanRow[]): number | null {
+  const station = rows.find(
+    (row) => isEcowittGroupType(row.type) && configDeviceGroup(row.config) === 'weather-station',
+  )
+  return station?.id ?? null
+}
+
 /** A persisted row as far as the restore-time scan needs it. */
 export interface RestoredRow {
   readonly config: Record<string, unknown>

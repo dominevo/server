@@ -10,7 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The weather station carries its light level, more of its readings and its own battery; the separate light sensor is removed
+- The weather station carries its light level, wind chill, heat index, hourly and total rain, and the battery of its main hardware
+- The light, wind chill, heat index, hourly rain and total rain sensors that were separate devices are removed once the station gives their reading: they are now readings of the station
+- The history recorded by those separate sensors is not moved to the station, which starts its own
+- A light sensor, or another of those sensors, that was exported to another system is no longer exported, because a weather station is not exported
+- A day and night setting that reads the separate light sensor is moved to the light level of the station, with the same threshold, before the sensor is removed; if it cannot be moved the sensor stays
 
 ## [0.1.6] - 2026-12-24
 
