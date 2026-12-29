@@ -2338,7 +2338,7 @@
 
 ### `ai-engines` → `aiEngines.*`
 
-- **Source:** `packages/types/src/capabilities/ai-engines.cap.ts:89`
+- **Source:** `packages/types/src/capabilities/ai-engines.cap.ts:91`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAiEnginesProvider`
@@ -4689,7 +4689,7 @@
 
 ### `model-distributor` → `modelDistributor.*`
 
-- **Source:** `packages/types/src/capabilities/model-distributor.cap.ts:39`
+- **Source:** `packages/types/src/capabilities/model-distributor.cap.ts:50`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `IModelDistributorProvider`

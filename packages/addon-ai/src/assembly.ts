@@ -16,7 +16,6 @@ import {
   integrationInstancesCapability,
   isHydrationPending,
   llmCapability,
-  type ManagedModelRef,
   nodeRemovalHookCapability,
   type ProviderRegistration,
   type RecordsAccess,
@@ -33,7 +32,7 @@ import { createLlmClient, type LlmClient } from './client/llm-client.js'
 import { type AlertsPort, DefaultWatch } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
 import { createEnginesProvider } from './engines/engines-provider.js'
-import { ModelPreparer } from './engines/model-preparer.js'
+import { type DistributeModel, ModelPreparer } from './engines/model-preparer.js'
 import { createLlmInstances } from './instances.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import { ProfileStore } from './profile-store.js'
@@ -42,10 +41,11 @@ import { ProviderAccounts } from './provider-accounts.js'
 import { QuotaBook } from './quota/quota-book.js'
 import { aiRecordKinds } from './record-kinds.js'
 import type { AppleFmBackend } from './runtime/apple/afm-backend.js'
+import { residentBytesOf } from './runtime/engine-memory.js'
 import type { LlamaSupervisor } from './runtime/llama-supervisor.js'
 import { LLM_MODEL_CATALOG } from './runtime/llm-model-catalog.js'
 import { ModelPreparations } from './runtime/model-preparations.js'
-import { readNodeFacts } from './runtime/node-facts.js'
+import { readDiskSpace, readNodeFacts } from './runtime/node-facts.js'
 import { createAiEngineRuntimeProvider } from './runtime/runtime-provider.js'
 import { createRuntimeClient, type RuntimeApi } from './runtime-client.js'
 import { ChatStore } from './test-chat/chat-store.js'
@@ -59,14 +59,14 @@ export interface AiAssemblyDeps {
   /** The hub's `ctx.records`, with the AI kinds already declared. Required on the hub; agents carry none. */
   readonly records?: Pick<RecordsAccess, 'kind' | 'owner'>
   readonly supervisor: LlamaSupervisor
-  readonly ensureEngine: (engine: AiEngineId) => Promise<string>
+  readonly ensureEngine: (engine: AiEngineId, signal?: AbortSignal) => Promise<string>
   /** Memory an allocation could get on this node now; `null` = not measured. */
   readonly availableRamBytes: () => Promise<number | null>
   /** Overridable so a test can assert the request BODY the library emits. */
   readonly client?: LlmClient
   /** Present on the hub — the runtime client + distributor relay ride it. */
   readonly runtimeApi?: RuntimeApi
-  readonly distributeModel?: (nodeId: string, model: ManagedModelRef) => Promise<void>
+  readonly distributeModel?: DistributeModel
   /** The hub's alert centre, where administrators are told that a default does not work. */
   readonly alerts?: AlertsPort
   /** The hub's doors to read the home as the person a chat answers. Absent = chats without the home. */
@@ -99,12 +99,15 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   // built per profile inside it.
   const client = deps.client ?? createLlmClient()
   const runtimeLogger = deps.logger.child('ai-engine-runtime')
+  const machine = { nodeId: deps.nodeId, modelsDir: deps.modelsDir, logger: runtimeLogger }
   const facts = () =>
     readNodeFacts({
-      nodeId: deps.nodeId,
-      modelsDir: deps.modelsDir,
-      logger: runtimeLogger,
+      ...machine,
       availableRamBytes: deps.availableRamBytes,
+      engineMemoryBytes: async () => {
+        const { pid } = deps.supervisor.status()
+        return pid === undefined ? 0 : residentBytesOf(pid)
+      },
     })
   const runtimeProvider = createAiEngineRuntimeProvider({
     nodeId: deps.nodeId,
@@ -113,11 +116,10 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     supervisor: deps.supervisor,
     facts,
     preparations: new ModelPreparations({
-      nodeId: deps.nodeId,
-      modelsDir: deps.modelsDir,
-      logger: runtimeLogger,
+      ...machine,
       ensureEngine: deps.ensureEngine,
       facts,
+      disk: () => readDiskSpace(machine),
     }),
     client,
     logger: runtimeLogger,

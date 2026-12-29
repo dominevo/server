@@ -1,11 +1,13 @@
 import * as fs from 'node:fs'
 import * as fsp from 'node:fs/promises'
+import { createServer } from 'node:http'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   acceleratorsOf,
   cachedBinaryPath,
+  downloadArchive,
   type EngineTarget,
   type EnsureEngineBinaryDeps,
   engineAsset,
@@ -78,6 +80,67 @@ describe('where a machine gets an engine', () => {
     expect(await engineSource(LINUX, async () => false)).toBe('managed')
     expect(await engineSource(WINDOWS, async () => true)).toBe('system')
     expect(await engineSource(WINDOWS, async () => false)).toBeNull()
+  })
+})
+
+describe('a download nobody waits for any more', () => {
+  function held() {
+    const signals: AbortSignal[] = []
+    const { deps: d } = deps({
+      download: (_url, _dest, signal) =>
+        new Promise((_resolve, reject) => {
+          signals.push(signal)
+          signal.addEventListener('abort', () => reject(new Error('stopped')))
+        }),
+    })
+    return { d, signals }
+  }
+  const started = (signals: readonly AbortSignal[], count = 1) =>
+    vi.waitFor(() => expect(signals).toHaveLength(count))
+
+  it('is stopped, and the next one starts over', async () => {
+    const { d, signals } = held()
+    const leaving = new AbortController()
+    const one = ensureEngineBinary(LINUX, d, leaving.signal)
+    await started(signals)
+    leaving.abort()
+    await expect(one).rejects.toThrow()
+    expect(signals[0]?.aborted).toBe(true)
+    expect(await ensureEngineBinary(LINUX, deps().deps)).toBe(cachedBinaryPath(binDir, 'llama-cpp'))
+  })
+
+  it('goes on while somebody else waits for it', async () => {
+    const { d, signals } = held()
+    const [first, second] = [new AbortController(), new AbortController()]
+    const one = ensureEngineBinary(LINUX, d, first.signal)
+    const two = ensureEngineBinary(LINUX, d, second.signal)
+    await started(signals)
+    first.abort()
+    await expect(one).rejects.toThrow()
+    expect(signals[0]?.aborted).toBe(false)
+    second.abort()
+    await expect(two).rejects.toThrow()
+    expect(signals).toHaveLength(1)
+    expect(signals[0]?.aborted).toBe(true)
+  })
+
+  it('leaves no part of the archive behind', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { 'content-length': '1000' })
+      res.write('some')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no port')
+    const stop = new AbortController()
+    const dest = path.join(binDir, 'engine.tgz')
+    const fetching = downloadArchive(`http://127.0.0.1:${String(address.port)}/`, dest, stop.signal)
+    await vi.waitFor(() => expect(fs.existsSync(`${dest}.partial`)).toBe(true))
+    stop.abort()
+    await expect(fetching).rejects.toThrow()
+    expect(fs.readdirSync(binDir)).toEqual([])
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
   })
 })
 

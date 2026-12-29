@@ -85,6 +85,13 @@ import { allowAllBudgetGate, type BudgetGate, type UsageRecorder } from './usage
 
 export const AI_ADDON_ID = 'ai'
 
+/** The nodes that run models. */
+export interface RuntimeNodes {
+  readonly current: readonly string[]
+  /** On a version from before `ai-engine-runtime`: they cannot be asked until they are updated. */
+  readonly outdated: readonly string[]
+}
+
 /** Node-side runtime seam — implemented over nodePin in Task 17. */
 export interface RuntimeClient {
   complete(nodeId: string, input: AiEngineRuntimeCompleteInput): Promise<LlmGenerateResult>
@@ -109,7 +116,13 @@ export interface RuntimeClient {
   deleteModel(nodeId: string, file: string): Promise<void>
   listLocalModels(nodeId: string): Promise<LlmNodeModel[]>
   getDiskUsage(nodeId: string): Promise<AiEngineRuntimeDiskUsage>
-  listRuntimeNodeIds(): Promise<string[]>
+  /** From the topology walk, which is slow. */
+  listRuntimeNodes(): Promise<RuntimeNodes>
+  /**
+   * Whether the node runs a version that has no `ai-engine-runtime` yet. Asks the registry first and
+   * walks the topology only for a node that is not in it.
+   */
+  needsUpdate(nodeId: string): Promise<boolean>
   /** From the capability REGISTRY (a local read) — not the topology walk. */
   listRegisteredRuntimeNodeIds(): Promise<string[] | null>
 }

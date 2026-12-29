@@ -25,6 +25,12 @@ export const ModelDistributeInputSchema = z.object({
   modelId: z.string(),
   format: z.enum(MODEL_FORMATS),
   entry: ModelCatalogEntrySchema,
+  /**
+   * Files of the model the node already has, by the name they have on disk: they
+   * are not sent again. The caller compares them; the distributor cannot see the
+   * node's disk.
+   */
+  skipFiles: z.array(z.string()).optional(),
 })
 
 export const ModelDistributeResultSchema = z.object({
@@ -34,6 +40,11 @@ export const ModelDistributeResultSchema = z.object({
   bytes: z.number(),
   /** The target node's modelsDir the artifact landed in. */
   path: z.string(),
+  /**
+   * Files of the model that were neither sent nor listed in `skipFiles`, because
+   * the hub does not have them. The model is not whole on the node.
+   */
+  missingFiles: z.array(z.string()),
 })
 
 export const modelDistributorCapability = {

@@ -1,4 +1,5 @@
 /** The built-in models as one node sees them, and the one mark per ability. */
+import * as path from 'node:path'
 import type { AiNodeFacts } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { catalogOfNode } from '../engines/node-catalog.js'
@@ -51,6 +52,27 @@ describe('the catalogue of a node', () => {
       ])
       expect(builds.every(({ speed }) => speed === null)).toBe(true)
     }
+  })
+
+  it('the model that is running fits, whatever the memory is now', () => {
+    const id = CATALOG[0]?.id ?? ''
+    const facts = roomyNode({ availableRamBytes: 1 })
+    const fits = (runningModelId?: string) =>
+      catalogOfNode(CATALOG, facts, [], runningModelId)
+        .find((model) => model.id === id)
+        ?.builds.some(({ fit }) => fit.fits)
+    expect(fits()).toBe(false)
+    expect(fits(id)).toBe(true)
+  })
+
+  it('a projector under the name it was published with is here', () => {
+    const model = CATALOG.find(({ abilities }) => abilities.includes('pictures'))
+    const files = model?.builds[0]?.files ?? []
+    const installed = files.map(({ url, sizeBytes }) => ({ file: path.basename(url), sizeBytes }))
+    expect(files[1]?.filename).not.toBe(installed[1]?.file)
+    const facts = roomyNode({ freeDiskBytes: 0 })
+    const entry = catalogOfNode(CATALOG, facts, installed).find(({ id }) => id === model?.id)
+    expect(entry?.builds.some(({ fit }) => fit.fits)).toBe(true)
   })
 
   it('a model whose files are here needs no room on the disk', () => {

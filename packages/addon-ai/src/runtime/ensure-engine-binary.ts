@@ -17,6 +17,7 @@ import * as path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { AiAccelerator, AiEngineId, IScopedLogger } from '@dominevo/types'
+import { orStop } from './or-stop.js'
 import { fileSha256 as defaultFileSha256 } from './sha256.js'
 
 /** Which engine, for which machine. */
@@ -111,7 +112,7 @@ export interface EnsureEngineBinaryDeps {
   /** The PATH candidate to probe (default: the engine's binary); null = skip the PATH. */
   readonly pathBinary?: string | null
   readonly probe?: (bin: string) => Promise<boolean>
-  readonly download?: (url: string, dest: string) => Promise<void>
+  readonly download?: (url: string, dest: string, signal: AbortSignal) => Promise<void>
   readonly extract?: (archive: string, destBin: string) => Promise<void>
   readonly fileSha256?: (filePath: string) => Promise<string>
 }
@@ -128,12 +129,22 @@ async function defaultProbe(bin: string): Promise<boolean> {
   })
 }
 
-async function defaultDownload(url: string, dest: string): Promise<void> {
-  const res = await fetch(url, { redirect: 'follow' })
+/** Fetch an archive whole to `dest`, or throw and leave nothing there. */
+export async function downloadArchive(
+  url: string,
+  dest: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const res = await fetch(url, { redirect: 'follow', signal })
   if (!res.ok || res.body === null) throw new Error(`download ${url} → ${res.status}`)
   const partial = `${dest}.partial`
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(partial))
-  await fsp.rename(partial, dest)
+  try {
+    await pipeline(Readable.fromWeb(res.body), createWriteStream(partial), { signal })
+    await fsp.rename(partial, dest)
+  } catch (err) {
+    await fsp.rm(partial, { force: true })
+    throw err
+  }
 }
 
 async function defaultExtract(archive: string, destBin: string): Promise<void> {
@@ -150,25 +161,59 @@ async function defaultExtract(archive: string, destBin: string): Promise<void> {
   })
 }
 
-const inflight = new Map<string, Promise<string>>()
+interface Preparing {
+  readonly path: Promise<string>
+  readonly controller: AbortController
+  waiting: number
+}
 
+const inflight = new Map<string, Preparing>()
+
+function prepare(key: string, target: EngineTarget, deps: EnsureEngineBinaryDeps): Preparing {
+  const existing = inflight.get(key)
+  if (existing !== undefined && !existing.controller.signal.aborted) return existing
+  const controller = new AbortController()
+  // One that was stopped still has its partial file to remove.
+  const stopped = existing?.path.catch(() => undefined) ?? Promise.resolve()
+  const started: Preparing = {
+    path: stopped.then(() => resolve(target, deps, controller.signal)),
+    controller,
+    waiting: 0,
+  }
+  inflight.set(key, started)
+  started.path.catch(() => {
+    if (inflight.get(key) === started) inflight.delete(key)
+  })
+  return started
+}
+
+/**
+ * The engine of a machine, fetched if it is not there: once however many ask. `signal`: the caller
+ * stops waiting; the download stops with the last one who waits for it.
+ */
 export function ensureEngineBinary(
   target: EngineTarget,
   deps: EnsureEngineBinaryDeps,
+  signal?: AbortSignal,
 ): Promise<string> {
-  const key = cachedBinaryPath(deps.binDir, target.engine)
-  const existing = inflight.get(key)
-  if (existing !== undefined) return existing
-  const promise = resolve(target, deps)
-  inflight.set(key, promise)
-  promise.catch(() => inflight.delete(key))
-  return promise
+  const preparing = prepare(cachedBinaryPath(deps.binDir, target.engine), target, deps)
+  preparing.waiting += 1
+  if (signal === undefined) return preparing.path
+  return orStop(signal, preparing.path).catch((err: unknown) => {
+    preparing.waiting -= 1
+    if (signal.aborted && preparing.waiting === 0) preparing.controller.abort()
+    throw err
+  })
 }
 
-async function resolve(target: EngineTarget, deps: EnsureEngineBinaryDeps): Promise<string> {
+async function resolve(
+  target: EngineTarget,
+  deps: EnsureEngineBinaryDeps,
+  signal: AbortSignal,
+): Promise<string> {
   const { engine } = target
   const probe = deps.probe ?? defaultProbe
-  const download = deps.download ?? defaultDownload
+  const download = deps.download ?? downloadArchive
   const extract = deps.extract ?? defaultExtract
   const sha256 = deps.fileSha256 ?? defaultFileSha256
   const pathBinary = deps.pathBinary === undefined ? ENGINES[engine].binary : deps.pathBinary
@@ -197,7 +242,8 @@ async function resolve(target: EngineTarget, deps: EnsureEngineBinaryDeps): Prom
   const archivePath = path.join(path.dirname(cached), asset.fileName)
   await fsp.mkdir(path.dirname(archivePath), { recursive: true })
   deps.logger.info('downloading an engine', { meta: { engine, url: asset.url } })
-  await download(asset.url, archivePath)
+  await download(asset.url, archivePath, signal)
+  signal.throwIfAborted()
 
   const digest = await sha256(archivePath)
   if (digest !== asset.sha256) {

@@ -389,7 +389,7 @@ describe('apple-foundation profile rows', () => {
 
   it('every runtime node reports its Apple state', async () => {
     const { runtime } = fakeRuntimeClient({
-      listRuntimeNodeIds: async () => ['mac', 'hub'],
+      listRuntimeNodes: async () => ({ current: ['mac', 'hub'], outdated: [] }),
       appleAvailability: async (nodeId) => {
         if (nodeId === 'hub') throw new Error('timeout')
         return {

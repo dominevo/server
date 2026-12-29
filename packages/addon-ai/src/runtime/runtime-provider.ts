@@ -43,7 +43,7 @@ export type RuntimeSupervisor = Pick<
 /** The slice of `ModelPreparations` this provider drives. */
 export type NodePreparations = Pick<
   ModelPreparations,
-  'state' | 'forUse' | 'install' | 'remove' | 'current' | 'lastFailure'
+  'state' | 'adopt' | 'forUse' | 'install' | 'remove' | 'current' | 'lastFailure'
 >
 
 export interface AiEngineRuntimeProviderDeps {
@@ -343,7 +343,10 @@ export function createAiEngineRuntimeProvider(
 
     facts: () => deps.facts(),
 
-    modelState: async ({ model }) => deps.preparations.state(model),
+    modelState: async ({ model }) => {
+      await deps.preparations.adopt(model)
+      return deps.preparations.state(model)
+    },
 
     installModel: ({ model, verifyExisting }) =>
       deps.preparations.install(model, verifyExisting === true),

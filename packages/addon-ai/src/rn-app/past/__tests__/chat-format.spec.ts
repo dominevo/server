@@ -65,6 +65,14 @@ describe('written and read again', () => {
         limit: null,
       } as const,
     ],
+    [
+      'a model on its way',
+      {
+        kind: 'failed',
+        failure: { status: 'unavailable', reason: 'model-preparing' },
+        limit: null,
+      } as const,
+    ],
   ])('%s is the same', (_name, end) => {
     const kept = chat([said('ciao', '**Ciao**', end), said('e poi?', '')])
     expect(readChat(writeChat(kept))).toEqual({ ok: true, chat: kept })

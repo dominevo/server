@@ -5,11 +5,13 @@
  * at most half of the memory available now, because the node has its own work to do. When none is
  * that small, the smallest that fits. Size stands for quality until builds are measured.
  */
+import * as path from 'node:path'
 import type {
   AiNodeFacts,
   AiNodeModelEntry,
   ManagedModel,
   ManagedModelBuild,
+  ManagedModelFile,
 } from '@dominevo/types'
 import { buildFit } from '../runtime/build-fit.js'
 
@@ -47,12 +49,16 @@ export function catalogOfNode(
   catalog: readonly ManagedModel[],
   facts: AiNodeFacts,
   installed: readonly FileOnNode[],
+  runningModelId?: string,
 ): AiNodeModelEntry[] {
   const present = new Map(installed.map(({ file, sizeBytes }) => [file, sizeBytes]))
+  // Under the name it was published with too: the node renames such a file when it next looks at it.
+  const isHere = ({ filename, url, sizeBytes }: ManagedModelFile): boolean =>
+    [filename, path.basename(url)].some((name) => present.get(name) === sizeBytes)
   const models = catalog.map((model) => ({
     ...model,
     builds: model.builds.map((build) => {
-      const missing = build.files.filter((f) => present.get(f.filename) !== f.sizeBytes)
+      const missing = model.id === runningModelId ? [] : build.files.filter((file) => !isHere(file))
       return { ...build, fit: buildFit(build, facts, missing), speed: null }
     }),
   }))

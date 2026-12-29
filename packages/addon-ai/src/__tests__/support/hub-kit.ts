@@ -60,8 +60,8 @@ export function failureForApp(line: ChatErrorLine, own: AiLimits): AiFailure {
     case 'images-not-supported':
       return { status: 'unavailable', reason: 'images-not-supported' }
     case 'unavailable':
-      // The app never names a model here, and a model that runs on a node never answers a chat.
-      return line.reason === 'model-not-available' || line.reason === 'model-preparing'
+      // The app never names a model here.
+      return line.reason === 'model-not-available'
         ? { status: 'error' }
         : { status: 'unavailable', reason: line.reason }
   }

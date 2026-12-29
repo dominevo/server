@@ -712,8 +712,8 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
       },
 
       /**
-       * Pull a staged model tarball from the hub and untar it into this node's
-       * `<dataDir>/models` (Model Studio P2). Reuses the agent-pull machinery:
+       * Pull a staged model tarball from the hub and put its files, once whole,
+       * into this node's `<dataDir>/models` (Model Studio P2). Reuses the agent-pull machinery:
        * `fetchBundleFromHub` verifies bytes + sha256 before extraction. The
        * existing `isModelDownloaded` then reports the model present, so the
        * detection-pipeline can load it locally.
@@ -735,22 +735,12 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             modelsDir,
             fetchBundle: (s) => fetchBundleFromHub(s),
             extract: async (tgz, destDir) => {
-              const tmp = path.join(
-                destDir,
-                `.dist-${Date.now()}-${Math.random().toString(36).slice(2)}.tgz`,
-              )
-              fs.writeFileSync(tmp, tgz)
-              try {
-                await execFileAsync('tar', ['-xzf', tmp, '-C', destDir], { timeout: 60000 })
-              } finally {
-                try {
-                  fs.unlinkSync(tmp)
-                } catch {
-                  /* best-effort temp cleanup */
-                }
-              }
+              // `destDir` is the relay's own staging folder, removed whole on a failure.
+              const archive = path.join(destDir, '.bundle.tgz')
+              fs.writeFileSync(archive, tgz)
+              await execFileAsync('tar', ['-xzf', archive, '-C', destDir], { timeout: 60000 })
+              fs.unlinkSync(archive)
             },
-            mkdirp: (dir) => fs.mkdirSync(dir, { recursive: true }),
           }
           return applyModelDistribution(seam, params)
         },

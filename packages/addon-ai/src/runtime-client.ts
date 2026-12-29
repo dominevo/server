@@ -20,7 +20,7 @@ import {
   type ManagedRuntimeConfig,
   nodePin,
 } from '@dominevo/types'
-import type { RuntimeClient } from './provider.js'
+import type { RuntimeClient, RuntimeNodes } from './provider.js'
 
 interface PinOpts {
   readonly context: Readonly<Record<string, string>>
@@ -92,7 +92,30 @@ export interface RuntimeApi {
 
 const AI_ENGINE_RUNTIME_CAP = 'ai-engine-runtime'
 
+/** What nodes had before it. Read only to recognise a node that has not been updated yet. */
+const FORMER_RUNTIME_CAP = 'llm-runtime'
+
+const hasCap = ({ addons }: TopologyNode, cap: string): boolean =>
+  addons.some(({ capabilities }) => capabilities.includes(cap))
+
 export function createRuntimeClient(api: RuntimeApi): RuntimeClient {
+  async function listRegisteredRuntimeNodeIds(): Promise<string[] | null> {
+    const info = await api.capabilities.getCapability.query({ name: AI_ENGINE_RUNTIME_CAP })
+    // No entry is "no answer", not "no nodes": an empty list here would
+    // declare every Apple node offline on a registry that is still booting.
+    if (info === null || info.perNode === undefined) return null
+    return info.perNode.map((n) => n.nodeId)
+  }
+
+  async function listRuntimeNodes(): Promise<RuntimeNodes> {
+    const topology = await api.nodes.topology.query()
+    const current = topology.filter((node) => hasCap(node, AI_ENGINE_RUNTIME_CAP))
+    const outdated = topology.filter(
+      (node) => hasCap(node, FORMER_RUNTIME_CAP) && !hasCap(node, AI_ENGINE_RUNTIME_CAP),
+    )
+    return { current: current.map(({ id }) => id), outdated: outdated.map(({ id }) => id) }
+  }
+
   return {
     complete: (nodeId, input) => api.aiEngineRuntime.complete.mutate(input, nodePin(nodeId)),
     completeApple: (nodeId, input) =>
@@ -112,22 +135,12 @@ export function createRuntimeClient(api: RuntimeApi): RuntimeClient {
       api.aiEngineRuntime.deleteModel.mutate({ file }, nodePin(nodeId)),
     listLocalModels: (nodeId) => api.aiEngineRuntime.listLocalModels.query({}, nodePin(nodeId)),
     getDiskUsage: (nodeId) => api.aiEngineRuntime.getDiskUsage.query({}, nodePin(nodeId)),
-    listRegisteredRuntimeNodeIds: async () => {
-      const info = await api.capabilities.getCapability.query({ name: AI_ENGINE_RUNTIME_CAP })
-      // No entry is "no answer", not "no nodes": an empty list here would
-      // declare every Apple node offline on a registry that is still booting.
-      if (info === null || info.perNode === undefined) return null
-      return info.perNode.map((n) => n.nodeId)
-    },
-    listRuntimeNodeIds: async () => {
-      const topology = await api.nodes.topology.query()
-      const ids = new Set<string>()
-      for (const node of topology) {
-        if (node.addons.some((a) => a.capabilities.includes(AI_ENGINE_RUNTIME_CAP))) {
-          ids.add(node.id)
-        }
-      }
-      return [...ids]
+    listRegisteredRuntimeNodeIds,
+    listRuntimeNodes,
+    needsUpdate: async (nodeId) => {
+      const registered = await listRegisteredRuntimeNodeIds()
+      if (registered === null || registered.includes(nodeId)) return false
+      return (await listRuntimeNodes()).outdated.includes(nodeId)
     },
   }
 }

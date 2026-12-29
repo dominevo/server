@@ -1,7 +1,13 @@
 /** What installing a model means on disk: its files, under the names a node keeps them. */
 import * as path from 'node:path'
 import type { AiEngineId, ManagedModel, ManagedModelRef } from '@dominevo/types'
-import { catalogById, entryForRef, fileNameOf, LLM_MODEL_CATALOG } from './llm-model-catalog.js'
+import {
+  catalogById,
+  entryForRef,
+  extraFilenameOf,
+  fileNameOf,
+  LLM_MODEL_CATALOG,
+} from './llm-model-catalog.js'
 
 export interface PlannedFile {
   readonly url: string
@@ -10,6 +16,14 @@ export interface PlannedFile {
   readonly sizeBytes: number | null
   /** `null` = not pinned: the file cannot be checked. */
   readonly sha256: string | null
+  /** Names an earlier version kept it under. The file there may be another model's. */
+  readonly formerNames?: readonly string[]
+}
+
+function withFormerNames(file: PlannedFile, stored: readonly string[] = []): PlannedFile {
+  const names = new Set([...stored, fileNameOf(file.url)])
+  names.delete(file.filename)
+  return names.size === 0 ? file : { ...file, formerNames: [...names] }
 }
 
 export interface ModelPlan {
@@ -29,7 +43,12 @@ export function planOf(ref: ManagedModelRef): ModelPlan | null {
     const model = catalogById(ref.catalogId)?.meta
     const [build] = model?.builds ?? []
     if (model === undefined || build === undefined) return null
-    return { modelId: model.id, engine: build.engine, files: build.files, model }
+    return {
+      modelId: model.id,
+      engine: build.engine,
+      files: build.files.map((file) => withFormerNames(file)),
+      model,
+    }
   }
   const resolution = entryForRef(ref)
   if (resolution === null) return null
@@ -44,12 +63,17 @@ export function planOf(ref: ManagedModelRef): ModelPlan | null {
         sizeBytes: ref.sizeBytes ?? null,
         sha256: ref.sha256 ?? null,
       },
-      ...(ref.extraFiles ?? []).map((extra) => ({
-        url: extra.url,
-        filename: path.basename(extra.filename),
-        sizeBytes: extra.sizeBytes,
-        sha256: extra.sha256 ?? null,
-      })),
+      ...(ref.extraFiles ?? []).map((extra) =>
+        withFormerNames(
+          {
+            url: extra.url,
+            filename: extraFilenameOf(ref.url, extra.filename),
+            sizeBytes: extra.sizeBytes,
+            sha256: extra.sha256 ?? null,
+          },
+          [path.basename(extra.filename)],
+        ),
+      ),
     ],
   }
 }

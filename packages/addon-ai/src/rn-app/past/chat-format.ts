@@ -191,6 +191,8 @@ const REASONS: ReadonlySet<unknown> = new Set<AiUnavailableReason>([
   'hub-session-renewing',
   'excluded-by-choice',
   'model-not-available',
+  'model-preparing',
+  'images-not-supported',
   'switched-off',
 ])
 const isReason = (value: unknown): value is AiUnavailableReason => REASONS.has(value)

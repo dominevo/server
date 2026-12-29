@@ -11,6 +11,7 @@ export function roomyNode(overrides: Partial<AiNodeFacts> = {}): AiNodeFacts {
     totalRamBytes: 64_000_000_000,
     availableRamBytes: 64_000_000_000,
     freeDiskBytes: 500_000_000_000,
+    totalDiskBytes: 1_000_000_000_000,
     accelerators: ['cpu'],
     engines: [{ engine: 'llama-cpp', source: 'managed' }],
     ...overrides,
@@ -39,6 +40,7 @@ export function fakePreparations(overrides: Partial<NodePreparations> = {}): Fak
     },
     current: () => null,
     lastFailure: () => undefined,
+    adopt: async () => undefined,
     ...overrides,
   }
   return { preparations, removed, installed }

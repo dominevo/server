@@ -62,8 +62,11 @@ export const AiNodeFactsSchema = z.object({
   platform: z.string(),
   arch: z.string(),
   totalRamBytes: z.number(),
+  /** What a model could get now, counting what a running engine would give back when it is replaced. */
   availableRamBytes: z.number().nullable(),
   freeDiskBytes: z.number().nullable(),
+  /** The size of the volume the models are on: how much of it stays free depends on it. */
+  totalDiskBytes: z.number().nullable(),
   accelerators: z.array(AiAcceleratorSchema),
   /**
    * The engines it can run. `managed`: the hub's own pinned files exist for this platform.
@@ -84,14 +87,18 @@ export type AiFitUnknown = z.infer<typeof AiFitUnknownSchema>
 /**
  * Whether a build runs on a node now. An unknown never refuses: it is listed in `unknown`. With no
  * measured memory figure a build is refused for memory only when its files alone are larger than the
- * memory the node has available.
+ * memory the node has available. Only what is missing is judged: a build whose files are all on the
+ * node is never refused for memory or disk.
  */
 export const AiBuildFitSchema = z.discriminatedUnion('fits', [
   z.object({ fits: z.literal(true), unknown: z.array(AiFitUnknownSchema) }),
   z.object({
     fits: z.literal(false),
     reason: AiFitReasonSchema,
+    /** For the disk: what is still to be fetched. */
     needBytes: z.number().optional(),
+    /** For the disk: what a download leaves free on the volume, on top of `needBytes`. */
+    keepFreeBytes: z.number().optional(),
     haveBytes: z.number().optional(),
   }),
 ])
@@ -129,6 +136,8 @@ export const AiModelCatalogSchema = z.discriminatedUnion('status', [
     models: z.array(AiNodeModelEntrySchema),
   }),
   z.object({ status: z.literal('not-reachable'), nodeId: z.string(), error: z.string() }),
+  /** The node runs a version from before it could be asked. */
+  z.object({ status: z.literal('needs-update'), nodeId: z.string() }),
 ])
 export type AiModelCatalog = z.infer<typeof AiModelCatalogSchema>
 
@@ -150,7 +159,10 @@ export const LlmDownloadProgressSchema = z.object({
 })
 export type LlmDownloadProgress = z.infer<typeof LlmDownloadProgressSchema>
 
-/** Why the last download of a model ended without it. `engine`: the engine's own files. */
+/**
+ * Why the last download of a model ended without it. `engine`: the engine's own files.
+ * `node-outdated`: the node runs a version that cannot be asked for one.
+ */
 export const AiPreparationFailureSchema = z.enum([
   'network',
   'http',
@@ -158,6 +170,7 @@ export const AiPreparationFailureSchema = z.enum([
   'checksum',
   'interrupted',
   'engine',
+  'node-outdated',
   'error',
 ])
 export type AiPreparationFailure = z.infer<typeof AiPreparationFailureSchema>
@@ -182,14 +195,18 @@ export const AiModelPreparationSchema = z.discriminatedUnion('state', [
     state: z.literal('failed'),
     reason: AiPreparationFailureSchema,
     message: z.string(),
-    /** 0 = the next use tries again at once. */
-    retryAfterMs: z.number().int().min(0),
+    /**
+     * 0 = the next use tries again at once. `null` = no use does, because the same files would fail
+     * again: only a save of the profile or an install asked for by an administrator.
+     */
+    retryAfterMs: z.number().int().min(0).nullable(),
   }),
   z.object({
     state: z.literal('refused'),
     reason: AiFitReasonSchema,
     message: z.string(),
     needBytes: z.number().optional(),
+    keepFreeBytes: z.number().optional(),
     haveBytes: z.number().optional(),
   }),
 ])

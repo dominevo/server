@@ -68,6 +68,7 @@ export function fakeRuntimeClient(overrides: Partial<RuntimeClient> = {}): FakeR
       totalRamBytes: 32_000_000_000,
       availableRamBytes: 32_000_000_000,
       freeDiskBytes: 500_000_000_000,
+      totalDiskBytes: 1_000_000_000_000,
       accelerators: ['cpu'],
       engines: [{ engine: 'llama-cpp', source: 'managed' }],
     }),
@@ -76,7 +77,8 @@ export function fakeRuntimeClient(overrides: Partial<RuntimeClient> = {}): FakeR
     deleteModel: async () => undefined,
     listLocalModels: async () => [],
     getDiskUsage: async (nodeId) => ({ nodeId, modelsBytes: 0 }),
-    listRuntimeNodeIds: async () => ['agent-1'],
+    listRuntimeNodes: async () => ({ current: ['agent-1'], outdated: [] }),
+    needsUpdate: async () => false,
     listRegisteredRuntimeNodeIds: async () => ['agent-1', 'mac'],
     ...overrides,
   }

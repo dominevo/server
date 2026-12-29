@@ -145,6 +145,12 @@ describe('runtimeStateTone', () => {
     expect(runtimeStateLabelKey(node({ reachable: false }))).toBe('ai.unreachable')
   })
 
+  it('a node of an earlier version is not lost: it waits for its update', () => {
+    const behind = node({ reachable: false, needsUpdate: true })
+    expect(runtimeStateLabelKey(behind)).toBe('ai.needsUpdate')
+    expect(runtimeStateTone(behind)).toBe('warning')
+  })
+
   it('only READY is success; work in progress is info; unreachable is danger', () => {
     expect(runtimeStateTone(status('ready'))).toBe('success')
     expect(runtimeStateTone(status('downloading'))).toBe('info')

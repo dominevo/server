@@ -49,6 +49,7 @@ const BY_CHOICE: ReadonlySet<AiUnavailableReason> = new Set([
 const BY_RETRY: ReadonlySet<AiUnavailableReason> = new Set([
   'hub-unreachable',
   'hub-session-renewing',
+  'model-preparing',
 ])
 
 /** Where a note is read. */

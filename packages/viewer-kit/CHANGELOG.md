@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Apps can say that the model of an answer is still being prepared (model-preparing)
+
 ## [0.1.23] - 2026-12-28
 
 ### Changed

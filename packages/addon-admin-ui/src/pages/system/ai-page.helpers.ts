@@ -211,11 +211,13 @@ const STATE_LABEL_KEY: Readonly<Record<RuntimeState, string>> = {
 }
 
 export function runtimeStateLabelKey(node: AiEngineRuntimeNode): string {
+  if (node.needsUpdate === true) return 'ai.needsUpdate'
   if (!node.reachable) return 'ai.unreachable'
   return node.status === undefined ? 'ai.stateReady' : STATE_LABEL_KEY[node.status.state]
 }
 
 export function runtimeStateTone(node: AiEngineRuntimeNode): RuntimeTone {
+  if (node.needsUpdate === true) return 'warning'
   if (!node.reachable) return 'danger'
   // Reachable with no status reads as "ready" (the label the table draws).
   return node.status === undefined ? 'success' : STATE_TONE[node.status.state]

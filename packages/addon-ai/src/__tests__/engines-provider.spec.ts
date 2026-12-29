@@ -1,16 +1,14 @@
 /** `ai-engines`: the engines and models of the house, over each node's runtime. */
 import type { ManagedModelRef } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import {
-  autoStartEngines,
-  createEnginesProvider,
-  type EnginesProviderDeps,
-} from '../engines/engines-provider.js'
+import { AutoStart } from '../engines/auto-start.js'
+import { createEnginesProvider, type EnginesProviderDeps } from '../engines/engines-provider.js'
 import { ModelPreparer } from '../engines/model-preparer.js'
 import type { RuntimeClient } from '../provider.js'
 import { catalogById, LLM_MODEL_CATALOG } from '../runtime/llm-model-catalog.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { createTestLogger } from './support/logger.js'
+import { roomyNode } from './support/node-models.js'
 import { makeProfile } from './support/profile.js'
 
 const MODEL_ID = 'llm-qwen3-vl-2b-instruct-q4'
@@ -91,21 +89,54 @@ describe('listModelCatalog', () => {
       error: 'offline',
     })
   })
+
+  it('a node from before it could be asked is said to need its update', async () => {
+    const { engines } = world([], {
+      facts: async () => {
+        throw new Error('no provider')
+      },
+      needsUpdate: async (nodeId) => nodeId === 'old',
+    })
+    expect(await engines.listModelCatalog({ targetNodeId: 'old' })).toEqual({
+      status: 'needs-update',
+      nodeId: 'old',
+    })
+  })
+
+  it('the model that is running fits a node it left no memory on', async () => {
+    const { engines } = world([], {
+      facts: async (nodeId) => roomyNode({ nodeId, availableRamBytes: 1 }),
+      status: async (nodeId) => ({
+        nodeId,
+        state: 'ready',
+        crashesInWindow: 0,
+        modelId: MODEL_ID,
+      }),
+    })
+    const answer = await engines.listModelCatalog({ targetNodeId: 'agent-1' })
+    if (answer.status !== 'ok') throw new Error(answer.status)
+    const fitting = answer.models.filter(({ builds }) => builds.some(({ fit }) => fit.fits))
+    expect(fitting.map(({ id }) => id)).toEqual([MODEL_ID])
+  })
 })
 
 describe('listRuntimeNodes', () => {
   it('a node that does not answer is listed, not reachable', async () => {
     const { engines } = world([], {
-      listRuntimeNodeIds: async () => ['agent-1', 'agent-bad'],
+      listRuntimeNodes: async () => ({
+        current: ['agent-1', 'agent-bad'],
+        outdated: ['agent-old'],
+      }),
       status: async (nodeId) => {
         if (nodeId === 'agent-bad') throw new Error('unreachable')
         return { nodeId, state: 'ready', crashesInWindow: 0 }
       },
     })
     const nodes = await engines.listRuntimeNodes({})
-    expect(nodes.map(({ nodeId, reachable }) => [nodeId, reachable])).toEqual([
-      ['agent-1', true],
-      ['agent-bad', false],
+    expect(nodes.map((node) => [node.nodeId, node.reachable, node.needsUpdate])).toEqual([
+      ['agent-1', true, undefined],
+      ['agent-bad', false, undefined],
+      ['agent-old', false, true],
     ])
   })
 })
@@ -172,13 +203,62 @@ describe('the engine of a profile', () => {
 describe('at the start of the hub', () => {
   it('an engine whose model is on its node is started', async () => {
     const w = world([managed('a'), managed('off', { enabled: false })])
-    await autoStartEngines(w)
+    await new AutoStart(w).start()
     expect(w.started).toHaveLength(1)
   })
 
   it('a model that was removed is not fetched again', async () => {
     const w = world([managed('a')], { modelState: async () => ({ state: 'missing' }) })
-    await autoStartEngines(w)
+    await new AutoStart(w).start()
     expect(w.started).toEqual([])
+  })
+
+  it('one whose node did not answer is started when the node appears, once', async () => {
+    let up = false
+    const w = world([managed('a'), managed('b', {}, 'agent-2')], {
+      modelState: async (nodeId) => {
+        if (nodeId === 'agent-1' && !up) throw new Error('no provider')
+        return { state: 'ready' }
+      },
+    })
+    const auto = new AutoStart(w)
+    await auto.start()
+    expect(w.started).toHaveLength(1)
+    // Its first words may come before it can answer.
+    await auto.nodeReady('agent-1')
+    expect(w.started).toHaveLength(1)
+    up = true
+    await auto.nodeReady('agent-2')
+    expect(w.started).toHaveLength(1)
+    // The node says it is there again and again.
+    await Promise.all([auto.nodeReady('agent-1'), auto.nodeReady('agent-1')])
+    await auto.nodeReady('agent-1')
+    expect(w.started).toHaveLength(2)
+  })
+
+  it('but not a profile switched off in the meantime, nor an engine that would not start', async () => {
+    let up = false
+    let tries = 0
+    const profiles = [managed('a')]
+    const w = world(profiles, {
+      modelState: async () => {
+        if (!up) throw new Error('no provider')
+        return { state: 'ready' }
+      },
+      ensureStarted: async () => {
+        tries += 1
+        throw new Error('will not start')
+      },
+    })
+    const auto = new AutoStart(w)
+    await auto.start()
+    up = true
+    profiles[0] = managed('a', { enabled: false })
+    await auto.nodeReady('agent-1')
+    expect(tries).toBe(0)
+    profiles[0] = managed('a')
+    await auto.start()
+    await auto.nodeReady('agent-1')
+    expect(tries).toBe(1)
   })
 })

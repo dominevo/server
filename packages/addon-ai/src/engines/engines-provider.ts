@@ -61,19 +61,28 @@ export function createEnginesProvider(deps: EnginesProviderDeps): IAiEnginesProv
     listModelCatalog: async ({ targetNodeId: nodeId }) => {
       const runtime = requireRuntime()
       try {
-        const [facts, installed] = await Promise.all([
+        const [facts, installed, { modelId, state }] = await Promise.all([
           runtime.facts(nodeId),
           runtime.listLocalModels(nodeId),
+          runtime.status(nodeId),
         ])
-        return { status: 'ok', facts, models: catalogOfNode(deps.catalog, facts, installed) }
+        const running = state === 'ready' || state === 'starting' ? modelId : undefined
+        return {
+          status: 'ok',
+          facts,
+          models: catalogOfNode(deps.catalog, facts, installed, running),
+        }
       } catch (err) {
+        if (await runtime.needsUpdate(nodeId).catch(() => false)) {
+          return { status: 'needs-update', nodeId }
+        }
         return { status: 'not-reachable', nodeId, error: messageOf(err) }
       }
     },
 
     listRuntimeNodes: async () => {
       const runtime = requireRuntime()
-      const nodeIds = await runtime.listRuntimeNodeIds()
+      const { current: nodeIds, outdated } = await runtime.listRuntimeNodes()
       const nodes = await Promise.all(
         nodeIds.map(async (nodeId): Promise<AiEngineRuntimeNode> => {
           const [statusRes, diskRes, appleRes] = await Promise.allSettled([
@@ -103,7 +112,8 @@ export function createEnginesProvider(deps: EnginesProviderDeps): IAiEnginesProv
           }
         }),
       )
-      return nodes
+      const behind = outdated.map((nodeId) => ({ nodeId, reachable: false, needsUpdate: true }))
+      return [...nodes, ...behind]
     },
 
     listNodeModels: ({ targetNodeId }) => requireRuntime().listLocalModels(targetNodeId),
@@ -210,31 +220,5 @@ export function createEnginesProvider(deps: EnginesProviderDeps): IAiEnginesProv
       const { nodeId } = await managedConfigOf(profileId)
       await requireRuntime().stopRuntime(nodeId)
     },
-  }
-}
-
-/**
- * At the start of the hub: warm up the engines of the profiles that ask for it. One whose model is
- * not on its node is left alone, because nobody saved or used it: it may have been removed.
- */
-export async function autoStartEngines(
-  deps: Pick<EnginesProviderDeps, 'store' | 'logger'> & { readonly runtime: RuntimeClient },
-): Promise<void> {
-  for (const profile of await deps.store.list()) {
-    const managed = profile.enabled ? managedRuntimeOf(profile) : null
-    if (managed === null || !managed.autoStart) continue
-    const meta = { profileId: profile.id, nodeId: managed.nodeId }
-    try {
-      const { state } = await deps.runtime.modelState(managed.nodeId, managed.model)
-      if (state === 'ready') await deps.runtime.ensureStarted(managed.nodeId, managed)
-      else
-        deps.logger.info('engine not started with the hub: its model is not ready', {
-          meta: { ...meta, state },
-        })
-    } catch (err) {
-      deps.logger.warn('engine not started with the hub', {
-        meta: { ...meta, error: messageOf(err) },
-      })
-    }
   }
 }

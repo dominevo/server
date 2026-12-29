@@ -54,12 +54,16 @@ export interface ModelDistributorSeam {
     nodeId: string,
     payload: { modelId: string; format: ModelFormat; source: unknown },
   ): Promise<{ path?: string }>
+  /** Files the model needs, the node lacks and the hub does not have to send. */
+  reportMissing(files: readonly string[]): void
 }
 
 /**
  * Core distribution logic (pure orchestration over the seam):
  * precondition-check → collect → tar → stage → trigger the agent pull.
- * `nodeId === 'hub'` is a no-op (the artifact is already resident).
+ * `nodeId === 'hub'` is a no-op (the artifact is already resident), and so is a
+ * node that already has every file (`skipFiles`). A file the hub does not have
+ * is named in the answer, never dropped in silence.
  */
 export async function distributeModelWith(
   seam: ModelDistributorSeam,
@@ -67,19 +71,37 @@ export async function distributeModelWith(
 ): Promise<ModelDistributeResult> {
   const { targetNodeId, modelId, format, entry } = input
   if (targetNodeId === 'hub') {
-    return { ok: true, sha256: '', bytes: 0, path: seam.modelsDir }
+    return { ok: true, sha256: '', bytes: 0, path: seam.modelsDir, missingFiles: [] }
   }
-  if (!seam.isPresent(entry, format)) {
+  const skipped = new Set(input.skipFiles)
+  const needed = collectModelFiles(entry, format)
+  const wanted = needed.filter((f) => !skipped.has(f))
+  if (skipped.size > 0 && wanted.length === 0) {
+    return { ok: true, sha256: '', bytes: 0, path: '', missingFiles: [] }
+  }
+  // The check looks at the main file, which the node may be the one to have.
+  const mainOnNode = needed[0] !== undefined && skipped.has(needed[0])
+  if (!mainOnNode && !seam.isPresent(entry, format)) {
     throw new Error(`model ${modelId}/${format} not present on hub — download or convert it first`)
   }
-  const files = collectModelFiles(entry, format).filter((f) => seam.fileExists(f))
+  const files = wanted.filter((f) => seam.fileExists(f))
+  const missingFiles = wanted.filter((f) => !files.includes(f))
+  if (missingFiles.length > 0) seam.reportMissing(missingFiles)
   if (files.length === 0) {
-    throw new Error(`model ${modelId}/${format} resolved no files to distribute`)
+    throw new Error(
+      `model ${modelId}/${format}: the hub has none of the files to send (${missingFiles.join(', ')})`,
+    )
   }
   const tgz = await seam.tar(files)
   const source = await seam.stage(tgz)
   const res = await seam.callAgent(targetNodeId, { modelId, format, source })
-  return { ok: true, sha256: source.sha256, bytes: source.bytes, path: res.path ?? '' }
+  return {
+    ok: true,
+    sha256: source.sha256,
+    bytes: source.bytes,
+    path: res.path ?? '',
+    missingFiles,
+  }
 }
 
 /**
@@ -111,6 +133,8 @@ export function buildModelDistributorProvider(
       })
       return (raw ?? {}) as { path?: string }
     },
+    reportMissing: (files) =>
+      logger.warn('Model files the hub does not have were not sent', { meta: { files } }),
   }
   return {
     distributeModel: async (input) => {

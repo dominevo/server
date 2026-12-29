@@ -19,6 +19,7 @@ const REASONS: Readonly<Record<AiUnavailableReason, true>> = {
   'hub-unreachable': true,
   'images-not-supported': true,
   'model-not-available': true,
+  'model-preparing': true,
   'excluded-by-choice': true,
   'switched-off': true,
 }
@@ -56,6 +57,12 @@ describe('every state has its words, in both languages', () => {
           if (!canPick) expect(note.action).not.toBe('who')
         }
     }
+  })
+
+  it('a model on its way is worth asking again, and the list says so too', () => {
+    expect(unavailableNote('model-preparing', IN_APP).action).toBe('retry')
+    for (const catalog of catalogs)
+      expect(catalog['chat.pick.why.model-preparing']).toEqual(expect.any(String))
   })
 
   it('each way a run fails, and each notice at the field', () => {

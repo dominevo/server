@@ -5,16 +5,24 @@
  * ## No half file is ever taken for a good one
  *
  * A file is fetched as `<name>.part`, checked against its pinned sha256, and only then given its
- * name. A restart in the middle therefore leaves a `.part` and no model. A pinned file already under
- * its name counts only at its pinned size: a relay writes straight to the final name.
+ * name. A restart in the middle therefore leaves a `.part` and no model, and the next preparation
+ * removes it before it judges the room. A pinned file already under its name counts only at its
+ * pinned size.
+ *
+ * ## The disk is never filled
+ *
+ * A download leaves `keepFreeOf` free: judged before it starts, when the server says how large the
+ * file is, and again while it is written, because others write to the same disk.
  *
  * ## Never in a tight loop
  *
  * After a failure a USE of the model waits before it starts another download, longer each time. An
- * install somebody asked for, and the save of a profile, try at once.
+ * install somebody asked for, and the save of a profile, try at once. A file that is not the pinned
+ * one waits for them however long: the same address would serve the same file. That is remembered
+ * beside the file, so a restart does not fetch it again either.
  */
-import { existsSync, statSync } from 'node:fs'
-import { rename, rm } from 'node:fs/promises'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readdir, rename, rm, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { downloadFile, isModelDownloadHttpError } from '@dominevo/server/system/addon-utils'
 import type {
@@ -27,19 +35,30 @@ import type {
   LlmDownloadProgress,
   ManagedModelRef,
 } from '@dominevo/types'
-import { planFit } from './build-fit.js'
+import { keepFreeOf, planFit } from './build-fit.js'
+import { ModelAdoption } from './model-adoption.js'
 import { catalogPlanOfFile, type ModelPlan, type PlannedFile, planOf } from './model-plan.js'
+import type { DiskSpace } from './node-facts.js'
+import { orStop } from './or-stop.js'
 import { fileSha256 as defaultFileSha256 } from './sha256.js'
 
 const PART = '.part'
 /** What `downloadFile` writes before it renames. */
 const PART_SUFFIXES = [PART, `${PART}.downloading`]
+/** Beside the file that was fetched and refused; its content is the sha256 that was pinned. */
+const REJECTED = '.rejected'
+const DISK_CHECK_EVERY_BYTES = 64 * 1024 * 1024
 const FIRST_WAIT_MS = 60_000
 const LONGEST_WAIT_MS = 60 * 60_000
 
 export interface FetchFileOptions {
   readonly onProgress: (downloadedBytes: number, totalBytes: number) => void
   readonly signal: AbortSignal
+  /**
+   * Asked before the first byte is written (`written` 0) and again as the file grows. `total`: what
+   * the server announced. A throw ends the download.
+   */
+  readonly beforeWrite: (written: number, total: number | null) => Promise<void>
 }
 /** Fetch one file whole to `dest`, or throw and leave nothing there. */
 export type FetchFile = (url: string, dest: string, options: FetchFileOptions) => Promise<void>
@@ -48,11 +67,15 @@ export interface ModelPreparationsDeps {
   readonly nodeId: string
   readonly modelsDir: string
   readonly logger: IScopedLogger
-  readonly ensureEngine: (engine: AiEngineId) => Promise<string>
+  /** `signal`: nobody waits for it any more. */
+  readonly ensureEngine: (engine: AiEngineId, signal: AbortSignal) => Promise<string>
   readonly facts: () => Promise<AiNodeFacts>
+  /** The volume of the models now; `null` = it could not be read, which refuses nothing. */
+  readonly disk: () => Promise<DiskSpace | null>
   readonly fetchFile?: FetchFile
   readonly fileSha256?: (filePath: string) => Promise<string>
   readonly now?: () => number
+  readonly diskCheckEveryBytes?: number
 }
 
 interface Job {
@@ -69,10 +92,13 @@ interface JobProgress {
 }
 
 interface Failure {
+  /** What failed, so removing one of its files finds it. */
+  readonly plan: ModelPlan
   readonly reason: AiPreparationFailure
   readonly message: string
   readonly count: number
-  readonly retryAt: number
+  /** `null` = no use tries again. */
+  readonly retryAt: number | null
 }
 
 /** A failure whose reason is known where it is thrown. */
@@ -89,9 +115,10 @@ const NOT_KNOWN_YET: JobProgress = { progress: null }
 const MISSING: AiModelPreparation = { state: 'missing' }
 const READY: AiModelPreparation = { state: 'ready' }
 
-const defaultFetchFile: FetchFile = async (url, dest, { onProgress, signal }) => {
+const defaultFetchFile: FetchFile = async (url, dest, { onProgress, signal, beforeWrite }) => {
   await downloadFile(url, dest, {
     onProgress,
+    beforeWrite,
     fetchImpl: (input, init) => fetch(input, { ...init, signal }),
   })
 }
@@ -127,8 +154,19 @@ export class ModelPreparations {
   private readonly failures = new Map<string, Failure>()
   /** One model at a time: two multi-GB downloads would fight for the same disk and line. */
   private tail: Promise<unknown> = Promise.resolve()
+  /** The partial file being written now: every other one is a leftover. */
+  private writing: string | null = null
+  private readonly adoption: ModelAdoption
 
-  constructor(private readonly deps: ModelPreparationsDeps) {}
+  constructor(private readonly deps: ModelPreparationsDeps) {
+    const { nodeId, modelsDir, logger } = deps
+    this.adoption = new ModelAdoption({
+      nodeId,
+      modelsDir,
+      logger,
+      sha256: (file) => this.sha256(file),
+    })
+  }
 
   /** How ready a model is now. Starts nothing. */
   state(ref: ManagedModelRef): AiModelPreparation {
@@ -139,8 +177,16 @@ export class ModelPreparations {
     if (this.missingOf(plan).length === 0) return READY
     const failure = this.failures.get(plan.modelId)
     if (failure !== undefined) {
-      const { reason, message, retryAt } = failure
-      return { state: 'failed', reason, message, retryAfterMs: Math.max(0, retryAt - this.now()) }
+      return this.failed(failure)
+    }
+    const rejected = this.missingOf(plan).find((file) => this.wasRejected(file))
+    if (rejected !== undefined) {
+      return {
+        state: 'failed',
+        reason: 'checksum',
+        message: `the file downloaded for ${rejected.filename} was not the pinned one`,
+        retryAfterMs: null,
+      }
     }
     if (this.hasLeftover(plan)) {
       return {
@@ -153,6 +199,12 @@ export class ModelPreparations {
     return MISSING
   }
 
+  /** Takes over the files of the model an earlier version kept under other names. */
+  async adopt(ref: ManagedModelRef): Promise<void> {
+    const plan = planOf(ref)
+    if (plan !== null && !this.jobs.has(plan.modelId)) await this.adoptInto(plan)
+  }
+
   /**
    * Somebody uses the model. A missing one starts its download, unless one failed a moment ago, and
    * the answer comes at once: it never waits for the files.
@@ -160,9 +212,10 @@ export class ModelPreparations {
   async forUse(ref: ManagedModelRef): Promise<AiModelPreparation> {
     const plan = planOf(ref)
     if (plan === null) return this.unknownModel()
+    await this.adopt(ref)
     const now = this.state(ref)
     if (now.state === 'ready' || now.state === 'preparing' || now.state === 'refused') return now
-    if (now.state === 'failed' && now.retryAfterMs > 0) return now
+    if (now.state === 'failed' && now.retryAfterMs !== 0) return now
     // A fit that could not be read ends the job, which keeps why.
     const refused = await this.start(plan, false).admitted.catch(() => null)
     return refused ?? this.state(ref)
@@ -194,13 +247,17 @@ export class ModelPreparations {
     )
     for (const job of running) job.controller.abort()
     await Promise.all(running.map(({ done }) => done))
-    const known = catalogPlanOfFile(name) ?? running[0]?.plan
+    const failed = [...this.failures.values()].flatMap(({ plan }) =>
+      plan.files.some(({ filename }) => filename === name) ? [plan] : [],
+    )
+    const known = catalogPlanOfFile(name) ?? running[0]?.plan ?? failed[0]
     const names = new Set([name, ...(known?.files.map(({ filename }) => filename) ?? [])])
     for (const each of names) {
       await rm(this.pathOf(each), { force: true })
       await this.dropParts(each)
+      await rm(this.rejectedPathOf(each), { force: true })
     }
-    if (known !== undefined) this.failures.delete(known.modelId)
+    for (const { modelId } of failed) this.failures.delete(modelId)
     this.deps.logger.info('model removed from the node', {
       meta: { nodeId: this.deps.nodeId, files: [...names], stopped: running.length > 0 },
     })
@@ -231,7 +288,7 @@ export class ModelPreparations {
     return job
   }
 
-  /** Never rejects. */
+  /** Never rejects, and ends at once when the model is removed, whatever it was waiting for. */
   private async run(
     plan: ModelPlan,
     signal: AbortSignal,
@@ -243,17 +300,16 @@ export class ModelPreparations {
     const meta = { nodeId, modelId: plan.modelId }
     const startedAt = this.now()
     try {
-      const refused = await admitted
+      const refused = await orStop(signal, admitted)
       if (refused !== null) return refused
-      await turn
-      if (signal.aborted) return MISSING
+      await orStop(signal, turn)
       // The disk and the memory were judged before the models ahead of this one took theirs.
-      const refusedNow = await this.admit(plan)
+      const refusedNow = await orStop(signal, this.admit(plan))
       if (refusedNow !== null) return refusedNow
       logger.info('model preparation started', {
         meta: { ...meta, files: this.missingOf(plan).map(({ filename }) => filename) },
       })
-      await this.ensureEngine(plan.engine)
+      await this.ensureEngine(plan.engine, signal)
       await this.fetchMissing(plan, signal, verifyExisting)
       this.failures.delete(plan.modelId)
       logger.info('model ready', { meta: { ...meta, elapsedMs: this.now() - startedAt } })
@@ -263,23 +319,25 @@ export class ModelPreparations {
         logger.info('model preparation stopped: the model was removed', { meta })
         return MISSING
       }
-      const failure = this.noteFailure(plan.modelId, err)
+      const failure = this.noteFailure(plan, err)
       logger.error('model preparation failed', {
         meta: { ...meta, reason: failure.reason, attempt: failure.count, error: failure.message },
       })
-      return {
-        state: 'failed',
-        reason: failure.reason,
-        message: failure.message,
-        retryAfterMs: Math.max(0, failure.retryAt - this.now()),
-      }
+      return this.failed(failure)
     }
+  }
+
+  private failed({ reason, message, retryAt }: Failure): AiModelPreparation {
+    const retryAfterMs = retryAt === null ? null : Math.max(0, retryAt - this.now())
+    return { state: 'failed', reason, message, retryAfterMs }
   }
 
   /** `null` = go on. A model whose files are all here is never judged again. */
   private async admit(plan: ModelPlan): Promise<AiModelPreparation | null> {
+    await this.adoptInto(plan)
     const missing = this.missingOf(plan)
     if (missing.length === 0) return null
+    await this.dropLeftovers()
     const fit = planFit(plan, await this.deps.facts(), missing)
     if (fit.fits) return null
     const message = refusalOf(plan.modelId, this.deps.nodeId, fit)
@@ -289,9 +347,29 @@ export class ModelPreparations {
     return { state: 'refused', ...sizesOf(fit), reason: fit.reason, message }
   }
 
-  private async ensureEngine(engine: AiEngineId): Promise<void> {
+  private async adoptInto(plan: ModelPlan): Promise<void> {
+    const missing = this.missingOf(plan)
+    if (missing.length > 0) await this.adoption.adopt(plan, missing)
+  }
+
+  /** What a crash left of any model takes room nobody will use. */
+  private async dropLeftovers(): Promise<void> {
+    const names = await readdir(this.deps.modelsDir).catch((): string[] => [])
+    const leftovers = names.filter(
+      (name) =>
+        PART_SUFFIXES.some((suffix) => name.endsWith(suffix)) &&
+        (this.writing === null || !name.startsWith(this.writing)),
+    )
+    if (leftovers.length === 0) return
+    for (const name of leftovers) await rm(this.pathOf(name), { force: true })
+    this.deps.logger.info('what interrupted downloads left was removed', {
+      meta: { nodeId: this.deps.nodeId, files: leftovers },
+    })
+  }
+
+  private async ensureEngine(engine: AiEngineId, signal: AbortSignal): Promise<void> {
     try {
-      await this.deps.ensureEngine(engine)
+      await orStop(signal, this.deps.ensureEngine(engine, signal))
     } catch (err) {
       throw new PreparationError('engine', messageOf(err))
     }
@@ -302,7 +380,7 @@ export class ModelPreparations {
     signal: AbortSignal,
     verifyExisting: boolean,
   ): Promise<void> {
-    if (verifyExisting) await this.dropBadFiles(plan)
+    if (verifyExisting) await orStop(signal, this.dropBadFiles(plan))
     const missing = this.missingOf(plan)
     const known = missing.every(({ sizeBytes }) => sizeBytes !== null)
     const total = known ? missing.reduce((sum, f) => sum + (f.sizeBytes ?? 0), 0) : undefined
@@ -313,18 +391,45 @@ export class ModelPreparations {
       const note = this.reporter(plan.modelId, at)
       const part = `${this.pathOf(file.filename)}${PART}`
       note(carried, total)
-      await (this.deps.fetchFile ?? defaultFetchFile)(file.url, part, {
-        signal,
-        onProgress: (bytes, contentLength) =>
-          note(
-            carried + bytes,
-            total ?? (missing.length === 1 && contentLength > 0 ? contentLength : undefined),
-          ),
-      })
-      await this.checkPart(plan.modelId, file, part, at)
-      signal.throwIfAborted()
+      await rm(this.rejectedPathOf(file.filename), { force: true })
+      this.writing = path.basename(part)
+      try {
+        await (this.deps.fetchFile ?? defaultFetchFile)(file.url, part, {
+          signal,
+          beforeWrite: this.diskGuard(file),
+          onProgress: (bytes, contentLength) =>
+            note(
+              carried + bytes,
+              total ?? (missing.length === 1 && contentLength > 0 ? contentLength : undefined),
+            ),
+        })
+        await orStop(signal, this.checkPart(plan.modelId, file, part, at))
+      } finally {
+        this.writing = null
+      }
       carried += statSync(part).size
       await rename(part, this.pathOf(file.filename))
+    }
+  }
+
+  /** Ends a download that would leave less than `keepFreeOf` on the volume. */
+  private diskGuard({ filename, sizeBytes }: PlannedFile): FetchFileOptions['beforeWrite'] {
+    const every = this.deps.diskCheckEveryBytes ?? DISK_CHECK_EVERY_BYTES
+    let nextCheck = 0
+    return async (written, announced) => {
+      if (written < nextCheck) return
+      nextCheck = written + every
+      const disk = await this.deps.disk()
+      if (disk === null) return
+      const total = announced ?? sizeBytes
+      const remaining = total === null ? 0 : Math.max(0, total - written)
+      const keepFree = keepFreeOf(disk.totalBytes)
+      if (remaining + keepFree <= disk.freeBytes) return
+      const room = roomOf(remaining, keepFree, disk.freeBytes)
+      throw new PreparationError(
+        'disk-full',
+        `no room for ${filename} on node ${this.deps.nodeId}: ${room}`,
+      )
     }
   }
 
@@ -343,6 +448,7 @@ export class ModelPreparations {
     const digest = await this.sha256(part)
     if (digest === file.sha256) return
     await rm(part, { force: true })
+    await this.noteRejected(file.filename, file.sha256)
     throw new PreparationError(
       'checksum',
       `sha256 mismatch for ${file.filename}: expected ${file.sha256}, got ${digest}`,
@@ -396,14 +502,37 @@ export class ModelPreparations {
     }
   }
 
-  private noteFailure(modelId: string, err: unknown): Failure {
+  private rejectedPathOf(filename: string): string {
+    return `${this.pathOf(filename)}${REJECTED}`
+  }
+
+  private async noteRejected(filename: string, sha256: string): Promise<void> {
+    try {
+      await writeFile(this.rejectedPathOf(filename), sha256)
+    } catch (err) {
+      this.deps.logger.warn('a refused download could not be noted; a restart may repeat it', {
+        meta: { nodeId: this.deps.nodeId, file: filename, error: messageOf(err) },
+      })
+    }
+  }
+
+  /** Whether the file was fetched and was not the one pinned NOW: a new pin is worth a new try. */
+  private wasRejected({ filename, sha256 }: PlannedFile): boolean {
+    const note = this.rejectedPathOf(filename)
+    return sha256 !== null && existsSync(note) && readFileSync(note, 'utf8') === sha256
+  }
+
+  private noteFailure(plan: ModelPlan, err: unknown): Failure {
+    const { modelId } = plan
     const count = (this.failures.get(modelId)?.count ?? 0) + 1
     const wait = Math.min(FIRST_WAIT_MS * 2 ** (count - 1), LONGEST_WAIT_MS)
+    const reason = reasonOf(err)
     const failure: Failure = {
-      reason: reasonOf(err),
+      plan,
+      reason,
       message: messageOf(err),
       count,
-      retryAt: this.now() + wait,
+      retryAt: reason === 'checksum' ? null : this.now() + wait,
     }
     this.failures.delete(modelId)
     this.failures.set(modelId, failure)
@@ -447,12 +576,20 @@ export class ModelPreparations {
 
 type Refusal = Extract<AiBuildFit, { fits: false }>
 
-function sizesOf({ needBytes, haveBytes }: Refusal): Pick<Refusal, 'needBytes' | 'haveBytes'> {
+function sizesOf({
+  needBytes,
+  keepFreeBytes,
+  haveBytes,
+}: Refusal): Pick<Refusal, 'needBytes' | 'keepFreeBytes' | 'haveBytes'> {
   return {
     ...(needBytes !== undefined ? { needBytes } : {}),
+    ...(keepFreeBytes !== undefined ? { keepFreeBytes } : {}),
     ...(haveBytes !== undefined ? { haveBytes } : {}),
   }
 }
+
+const roomOf = (missing: number, keepFree: number, free: number): string =>
+  `${gb(missing)} to fetch, ${gb(keepFree)} kept free, ${gb(free)} available`
 
 function refusalOf(modelId: string, nodeId: string, fit: Refusal): string {
   const sizes = `${gb(fit.needBytes ?? 0)} needed, ${gb(fit.haveBytes ?? 0)} available`
@@ -465,6 +602,10 @@ function refusalOf(modelId: string, nodeId: string, fit: Refusal): string {
     case 'memory':
       return `model ${modelId} does not fit the memory of node ${nodeId}: ${sizes}`
     case 'disk':
-      return `model ${modelId} does not fit the disk of node ${nodeId}: ${sizes}`
+      return `model ${modelId} does not fit the disk of node ${nodeId}: ${roomOf(
+        fit.needBytes ?? 0,
+        fit.keepFreeBytes ?? 0,
+        fit.haveBytes ?? 0,
+      )}`
   }
 }

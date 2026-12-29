@@ -17,11 +17,25 @@ import { planOf } from '../runtime/model-plan.js'
 
 const HUB_NODE_ID = 'hub'
 
+/** What the hub could not send, because it does not have it. */
+export interface RelayOutcome {
+  readonly missingFiles: readonly string[]
+}
+
+/** Sends a model the hub has to a node that could not fetch it. `skipFiles`: the node has them. */
+export type DistributeModel = (
+  nodeId: string,
+  model: ManagedModelRef,
+  skipFiles: readonly string[],
+) => Promise<RelayOutcome>
+
 export interface ModelPreparerDeps {
-  readonly runtime: Pick<RuntimeClient, 'installModel'>
+  readonly runtime: Pick<
+    RuntimeClient,
+    'installModel' | 'modelState' | 'listLocalModels' | 'needsUpdate'
+  >
   readonly logger: IScopedLogger
-  /** Sends a model the hub has to a node that could not fetch it. */
-  readonly distributeModel?: (nodeId: string, model: ManagedModelRef) => Promise<void>
+  readonly distributeModel?: DistributeModel
 }
 
 /** What the provider and the instances need of it. */
@@ -73,7 +87,18 @@ export class ModelPreparer {
       meta: { nodeId, reason: outcome.reason, error: outcome.message },
     })
     try {
-      await distributeModel(nodeId, model)
+      // The hub's own copy may still have the names of an earlier version: looking at it renames it.
+      await this.deps.runtime.modelState(HUB_NODE_ID, model)
+      const { missingFiles } = await distributeModel(
+        nodeId,
+        model,
+        await this.filesOnNode(nodeId, model),
+      )
+      if (missingFiles.length > 0) {
+        logger.warn('the hub does not have every file of the model either', {
+          meta: { nodeId, model: planOf(model)?.modelId, missingFiles },
+        })
+      }
     } catch (err) {
       // The hub may not have the model either: what the node said is the reason worth reading.
       logger.warn('the hub could not send the model to the node', {
@@ -82,6 +107,16 @@ export class ModelPreparer {
       return outcome
     }
     return this.askNode(nodeId, model, true)
+  }
+
+  /** The files of the model the node already has whole, by the only sign the hub sees: their size. */
+  private async filesOnNode(nodeId: string, model: ManagedModelRef): Promise<string[]> {
+    const installed = await this.deps.runtime.listLocalModels(nodeId)
+    return (planOf(model)?.files ?? []).flatMap(({ filename, sizeBytes }) =>
+      installed.some((file) => file.file === filename && file.sizeBytes === sizeBytes)
+        ? [filename]
+        : [],
+    )
   }
 
   private async askNode(
@@ -98,9 +133,15 @@ export class ModelPreparer {
       }
       return outcome
     } catch (err) {
-      const message = `node "${nodeId}" did not answer: ${messageOf(err)}`
-      this.deps.logger.warn('a model could not be prepared', { meta: { nodeId, error: message } })
-      return { state: 'failed', reason: 'error', message, retryAfterMs: 0 }
+      const outdated = await this.deps.runtime.needsUpdate(nodeId).catch(() => false)
+      const message = outdated
+        ? `node "${nodeId}" needs an update before it can be asked for a model`
+        : `node "${nodeId}" did not answer: ${messageOf(err)}`
+      this.deps.logger.warn('a model could not be prepared', {
+        meta: { nodeId, outdated, error: messageOf(err) },
+      })
+      const reason = outdated ? 'node-outdated' : 'error'
+      return { state: 'failed', reason, message, retryAfterMs: 0 }
     }
   }
 }

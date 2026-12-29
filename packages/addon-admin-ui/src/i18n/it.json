@@ -2568,7 +2568,9 @@
     "usesData": "Usa quello che riceve",
     "usesDataHint": "Per esempio per migliorare i suoi modelli. Le persone lo vedono, e quando cambia viene chiesto di nuovo.",
     "freeOnlyOff": "Se è spento, i suoi modelli possono costare, anche quelli già in Automatico",
-    "nodeNotReachable": "{{node}} non ha risposto: {{error}}"
+    "nodeNotReachable": "{{node}} non ha risposto: {{error}}",
+    "nodeNeedsUpdate": "{{node}} ha una versione precedente: aggiornalo per usare i modelli su quel nodo.",
+    "needsUpdate": "Da aggiornare"
   },
   "logging": {
     "levels": {

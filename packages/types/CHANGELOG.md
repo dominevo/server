@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The test vectors of the hub proof also cover the form of the key id and the time, fields that are unknown or come twice, signatures and keys out of range, and mesh IPv6 addresses
 - The public key of a hub has one form (P-256, 91 bytes, the point uncompressed), and an address that is not in its one spelling fits no way in
 - The engines of AI models at home move from llm to the new capability ai-engines, and llm-runtime is now ai-engine-runtime; a use of a model still being downloaded is answered with a reason of its own
+- A node says how large the disk of its models is, and why a download will not be tried again
 
 ## [0.1.178] - 2026-12-29
 

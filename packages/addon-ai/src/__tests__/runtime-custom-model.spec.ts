@@ -113,7 +113,7 @@ describe('starting an engine on a resolved Hugging Face reference', () => {
     // `--mmproj` a file that is not a projector.
     const h = harness()
     await h.provider.ensureStarted({ runtime: runtimeCfg(customRef()) })
-    expect(h.supervisor.starts[0]?.mmprojPath).toBe('/models/mmproj-F16.gguf')
+    expect(h.supervisor.starts[0]?.mmprojPath).toBe('/models/X-mmproj-F16.gguf')
   })
 
   it('passes a projector whose name CONTAINS the mmproj token (Prism ML shape)', async () => {

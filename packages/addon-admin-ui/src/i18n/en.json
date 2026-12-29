@@ -2489,7 +2489,9 @@
     "usesData": "It uses what it is sent",
     "usesDataHint": "For example to improve its models. People see it, and are asked again when it changes.",
     "freeOnlyOff": "Off, its models can cost money, also the ones already in Automatic",
-    "nodeNotReachable": "{{node}} did not answer: {{error}}"
+    "nodeNotReachable": "{{node}} did not answer: {{error}}",
+    "nodeNeedsUpdate": "{{node}} runs an earlier version: update it to run models there.",
+    "needsUpdate": "Needs an update"
   },
   "logging": {
     "levels": {

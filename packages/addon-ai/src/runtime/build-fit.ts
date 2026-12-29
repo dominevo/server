@@ -8,32 +8,52 @@
 import type { AiBuildFit, AiFitUnknown, AiNodeFacts, ManagedModelBuild } from '@dominevo/types'
 import type { ModelPlan, PlannedFile } from './model-plan.js'
 
-const sumOf = (files: readonly Pick<PlannedFile, 'sizeBytes'>[]): number =>
+/** What a download leaves free on the volume: this much, or this share of it when that is more. */
+export const MIN_FREE_DISK_BYTES = 5 * 1024 ** 3
+export const MIN_FREE_DISK_SHARE = 0.05
+
+/** `null` = the size of the volume is not known. */
+export function keepFreeOf(totalDiskBytes: number | null): number {
+  return Math.max(MIN_FREE_DISK_BYTES, Math.ceil((totalDiskBytes ?? 0) * MIN_FREE_DISK_SHARE))
+}
+
+type SizedFile = Pick<PlannedFile, 'filename' | 'sizeBytes'>
+
+const sumOf = (files: readonly SizedFile[]): number =>
   files.reduce((sum, { sizeBytes }) => sum + (sizeBytes ?? 0), 0)
 
 interface SizeNeed {
-  readonly fileBytes: number
-  /** What still has to be fetched. */
-  readonly missingBytes: number
+  /** The weights first. */
+  readonly files: readonly SizedFile[]
+  readonly missing: readonly SizedFile[]
   readonly minRamBytes?: number | undefined
 }
 
-function sizeFit(need: SizeNeed, facts: AiNodeFacts): AiBuildFit {
+/** Only what is missing is judged: a model that is on the node stays usable however full it gets. */
+function sizeFit({ files, missing, minRamBytes }: SizeNeed, facts: AiNodeFacts): AiBuildFit {
   const { availableRamBytes, freeDiskBytes } = facts
   const unknown: AiFitUnknown[] = []
-  if (need.minRamBytes === undefined) unknown.push('memory-needed')
+  if (minRamBytes === undefined) unknown.push('memory-needed')
   if (availableRamBytes === null) unknown.push('memory-available')
   if (freeDiskBytes === null) unknown.push('disk-free')
 
-  const ram = need.minRamBytes ?? need.fileBytes
-  if (availableRamBytes !== null && ram > availableRamBytes) {
+  const weightsMissing = missing.some(({ filename }) => filename === files[0]?.filename)
+  const ram = minRamBytes ?? sumOf(files)
+  if (weightsMissing && availableRamBytes !== null && ram > availableRamBytes) {
     return { fits: false, reason: 'memory', needBytes: ram, haveBytes: availableRamBytes }
   }
-  if (freeDiskBytes !== null && need.missingBytes > freeDiskBytes) {
+  const missingBytes = sumOf(missing)
+  const keepFreeBytes = keepFreeOf(facts.totalDiskBytes)
+  if (
+    missing.length > 0 &&
+    freeDiskBytes !== null &&
+    missingBytes + keepFreeBytes > freeDiskBytes
+  ) {
     return {
       fits: false,
       reason: 'disk',
-      needBytes: need.missingBytes,
+      needBytes: missingBytes,
+      keepFreeBytes,
       haveBytes: freeDiskBytes,
     }
   }
@@ -44,7 +64,7 @@ function sizeFit(need: SizeNeed, facts: AiNodeFacts): AiBuildFit {
 export function buildFit(
   build: ManagedModelBuild,
   facts: AiNodeFacts,
-  missing: readonly Pick<PlannedFile, 'sizeBytes'>[] = build.files,
+  missing: readonly SizedFile[] = build.files,
 ): AiBuildFit {
   const source = facts.engines.find(({ engine }) => engine === build.engine)?.source
   // An engine the machine brought itself runs the files wherever they were published for.
@@ -57,14 +77,7 @@ export function buildFit(
       return { fits: false, reason: 'accelerator' }
     }
   }
-  return sizeFit(
-    {
-      fileBytes: sumOf(build.files),
-      missingBytes: sumOf(missing),
-      minRamBytes: build.minRamBytes,
-    },
-    facts,
-  )
+  return sizeFit({ files: build.files, missing, minRamBytes: build.minRamBytes }, facts)
 }
 
 /** The build a node would run, else the reason of the one closest to it. */
@@ -77,7 +90,7 @@ export function planFit(
     if (!facts.engines.some(({ engine }) => engine === plan.engine)) {
       return { fits: false, reason: 'engine' }
     }
-    return sizeFit({ fileBytes: sumOf(plan.files), missingBytes: sumOf(missing) }, facts)
+    return sizeFit({ files: plan.files, missing }, facts)
   }
   const fits = plan.model.builds.map((build) => buildFit(build, facts, missing))
   return (

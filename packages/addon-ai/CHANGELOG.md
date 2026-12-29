@@ -14,11 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chat: choose who answers each chat and who usually answers new ones, with the reason when a model cannot; each answer says which model wrote it and when data of the home was left out; the permission to send data of the home is seen and taken back in the settings of Chat
 - A model at home is downloaded by itself: saving or enabling a profile, or using one whose model is missing, starts the download of the model and its engine on the node, and the answer says how far it is
 - The models to run at home say whether they fit the chosen node and why not, and one is recommended for each ability; the engines are managed by the new capability ai-engines
+- Chat says when the model is still being prepared
 
 ### Fixed
 
 - Two models at home that see pictures no longer share one projector file on a node
 - A download at home that was cut off or arrived damaged is never taken for a good model
+- Removing a model at home that is waiting or whose engine is being downloaded stops it at once, and a custom model that failed no longer leaves its error behind
+- A download of a model leaves 5 GB or 5 % of the disk free, and what an interrupted download left is removed first
+- A model already installed is kept after the update: its files are recognised and not downloaded or judged again
+- A downloaded model file that is not the expected one is not downloaded again at every use, only when the profile is saved or the model is installed
+- An engine that starts with the hub also starts when its node comes up later
 
 ## [0.1.18] - 2026-12-28
 

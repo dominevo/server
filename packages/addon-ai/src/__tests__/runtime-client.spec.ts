@@ -135,7 +135,7 @@ describe('createRuntimeClient', () => {
     expect(await createRuntimeClient(empty).listRegisteredRuntimeNodeIds()).toBeNull()
   })
 
-  it('listRuntimeNodeIds filters topology to ai-engine-runtime hosts and dedups', async () => {
+  it('listRuntimeNodes: the hosts of the runtime, and those that still have the one before it', async () => {
     const { api } = fakeApi([
       { id: 'hub', addons: [{ capabilities: ['llm', 'ai-engine-runtime'] }] },
       {
@@ -143,9 +143,41 @@ describe('createRuntimeClient', () => {
         addons: [{ capabilities: ['ai-engine-runtime'] }, { capabilities: ['decoder'] }],
       },
       { id: 'agent-2', addons: [{ capabilities: ['decoder'] }] },
+      { id: 'agent-old', addons: [{ capabilities: ['llm-runtime'] }] },
     ])
     const client = createRuntimeClient(api)
-    const ids = await client.listRuntimeNodeIds()
-    expect(ids.sort()).toEqual(['agent-1', 'hub'])
+    expect(await client.listRuntimeNodes()).toEqual({
+      current: ['hub', 'agent-1'],
+      outdated: ['agent-old'],
+    })
+  })
+
+  it('needsUpdate walks the topology only for a node the registry answered without', async () => {
+    let walks = 0
+    const { api } = fakeApi()
+    const client = createRuntimeClient({
+      ...api,
+      nodes: {
+        topology: {
+          query: async () => {
+            walks += 1
+            return [
+              { id: 'old', addons: [{ capabilities: ['llm-runtime'] }] },
+              { id: 'other', addons: [] },
+            ]
+          },
+        },
+      },
+    })
+    expect(await client.needsUpdate('hub')).toBe(false)
+    expect(walks).toBe(0)
+    expect(await client.needsUpdate('old')).toBe(true)
+    expect(await client.needsUpdate('other')).toBe(false)
+    expect(await client.needsUpdate('unknown')).toBe(false)
+    const silent = createRuntimeClient({
+      ...api,
+      capabilities: { getCapability: { query: async () => null } },
+    })
+    expect(await silent.needsUpdate('old')).toBe(false)
   })
 })

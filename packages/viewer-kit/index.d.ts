@@ -2187,6 +2187,8 @@ export type AiUnavailableReason =
   | 'images-not-supported'
   /** Host API 36. The model picked for this conversation (`choice`) is not one the hub offers this person now. Another is never used in its place. */
   | 'model-not-available'
+  /** The model runs at home and is being fetched to its node. It is there later: the person asks again. */
+  | 'model-preparing'
   /** The person's engine choice and the app's reach limit leave nothing. */
   | 'excluded-by-choice'
   /** The person switched the assistant off. */

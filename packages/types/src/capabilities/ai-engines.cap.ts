@@ -62,6 +62,8 @@ export type HfModelResolution = z.infer<typeof HfModelResolutionSchema>
 export const AiEngineRuntimeNodeSchema = z.object({
   nodeId: z.string(),
   reachable: z.boolean(),
+  /** The node runs a version from before it could be asked: it answers after its update. */
+  needsUpdate: z.boolean().optional(),
   status: AiEngineRuntimeStatusSchema.optional(),
   disk: AiEngineRuntimeDiskUsageSchema.optional(),
   error: z.string().optional(),

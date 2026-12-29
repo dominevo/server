@@ -396,6 +396,14 @@ describe('every end the route has', () => {
       return [line.failure]
     })
     expect(new Set(told).size).toBe(9)
+    const onItsWay = lineOf(
+      '{"type":"error","failure":"unavailable","reason":"model-preparing","progress":0.4}',
+    )
+    if (onItsWay.type !== 'error') throw new Error('no end')
+    const failure = failureForApp(onItsWay, LIMITS)
+    const note = failureNote({ failure, limit: null, partial: false }, 0, 'en', IN_APP)
+    expect(note.key).toBe('chat.none.model-preparing')
+    hasWords(note)
     hasWords(unavailableNote('language-not-supported', IN_APP))
   })
 })

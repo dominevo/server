@@ -38,6 +38,7 @@ function baseSeam(over: Partial<ModelDistributorSeam> = {}): ModelDistributorSea
       bytes: 3,
     }),
     callAgent: async () => ({ path: '/data/models' }),
+    reportMissing: () => undefined,
     ...over,
   }
 }
@@ -56,7 +57,13 @@ describe('distributeModelWith', () => {
       ...input,
       targetNodeId: 'hub',
     })
-    expect(res).toEqual({ ok: true, sha256: '', bytes: 0, path: '/data/models' })
+    expect(res).toEqual({
+      ok: true,
+      sha256: '',
+      bytes: 0,
+      path: '/data/models',
+      missingFiles: [],
+    })
     expect(callAgent).not.toHaveBeenCalled()
   })
 
@@ -76,7 +83,44 @@ describe('distributeModelWith', () => {
       format: 'openvino',
       source: expect.objectContaining({ sha256: 'abc', bytes: 3 }),
     })
-    expect(res).toEqual({ ok: true, sha256: 'abc', bytes: 3, path: '/agent/data/models' })
+    expect(res).toEqual({
+      ok: true,
+      sha256: 'abc',
+      bytes: 3,
+      path: '/agent/data/models',
+      missingFiles: [],
+    })
+  })
+})
+
+describe('a file the hub does not have, or the node already does', () => {
+  const [XML, BIN] = ['dominevo-ov-model.xml', 'dominevo-ov-model.bin']
+
+  it('names the absent file in the answer and in the log, and sends the others', async () => {
+    const tar = vi.fn(async () => Buffer.from('tgz'))
+    const reportMissing = vi.fn()
+    const seam = baseSeam({ tar, reportMissing, fileExists: (rel) => rel !== BIN })
+    expect(await distributeModelWith(seam, input)).toMatchObject({ missingFiles: [BIN] })
+    expect(tar).toHaveBeenCalledWith([XML])
+    expect(reportMissing).toHaveBeenCalledWith([BIN])
+  })
+
+  it('does not send again what the node has', async () => {
+    const tar = vi.fn(async () => Buffer.from('tgz'))
+    const seam = baseSeam({ tar, isPresent: () => false, fileExists: (rel) => rel === BIN })
+    const res = await distributeModelWith(seam, { ...input, skipFiles: [XML] })
+    expect(tar).toHaveBeenCalledWith([BIN])
+    expect(res.missingFiles).toEqual([])
+  })
+
+  it('a node that has them all is not called', async () => {
+    const callAgent = vi.fn()
+    const res = await distributeModelWith(baseSeam({ callAgent }), {
+      ...input,
+      skipFiles: [XML, BIN],
+    })
+    expect(res).toMatchObject({ ok: true, bytes: 0, missingFiles: [] })
+    expect(callAgent).not.toHaveBeenCalled()
   })
 })
 

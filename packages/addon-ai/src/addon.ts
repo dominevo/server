@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url'
 import {
   type AddonApi,
   type AddonDataPlaneHandle,
+  aiEngineRuntimeCapability,
   appSourceCapability,
   BaseAddon,
   type ConfigUISchema,
-  type ManagedModelRef,
   type MediaFileKind,
   type ModelCatalogEntry,
   nodePin,
@@ -26,7 +26,8 @@ import { assembleAi } from './assembly.js'
 import { CHAT_PREFIX } from './assist/chat-contract.js'
 import { chatPlaneOptions } from './assist/chat-plane.js'
 import type { AssistRunner } from './assist/run.js'
-import { autoStartEngines } from './engines/engines-provider.js'
+import { AutoStart } from './engines/auto-start.js'
+import type { DistributeModel } from './engines/model-preparer.js'
 import { aiRecordKinds } from './record-kinds.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
 import { createAppleFmBackend } from './runtime/apple/afm-backend.js'
@@ -78,7 +79,8 @@ interface DistributorApi {
         modelId: string
         format: 'gguf'
         entry: ModelCatalogEntry
-      }): Promise<unknown>
+        skipFiles: string[]
+      }): Promise<{ readonly missingFiles: readonly string[] }>
     }
   }
 }
@@ -198,8 +200,12 @@ export class AiAddon extends BaseAddon<AiConfig> {
       modelsDir,
       ...(records !== undefined ? { records } : {}),
       supervisor,
-      ensureEngine: (engine) =>
-        ensureEngineBinary(thisMachine(engine), { binDir, logger: logger.child('engine-bin') }),
+      ensureEngine: (engine, signal) =>
+        ensureEngineBinary(
+          thisMachine(engine),
+          { binDir, logger: logger.child('engine-bin') },
+          signal,
+        ),
       availableRamBytes: async () => {
         const metrics = await api?.metricsProvider.getCached.query(undefined, nodePin(ownNodeId))
         return metrics?.memory.availableBytes ?? null
@@ -266,18 +272,17 @@ export class AiAddon extends BaseAddon<AiConfig> {
     return api as RuntimeApi
   }
 
-  private makeDistributeModel(
-    api: unknown,
-  ): (nodeId: string, model: ManagedModelRef) => Promise<void> {
+  private makeDistributeModel(api: unknown): DistributeModel {
     const distributor = api as DistributorApi
-    return async (nodeId, model) => {
+    return async (nodeId, model, skipFiles) => {
       const resolution = entryForRef(model)
       if (resolution === null) throw new Error('unknown model reference for distribution')
-      await distributor.modelDistributor.distributeModel.mutate({
+      return distributor.modelDistributor.distributeModel.mutate({
         targetNodeId: nodeId,
         modelId: resolution.entry.id,
         format: 'gguf',
         entry: resolution.entry,
+        skipFiles: [...skipFiles],
       })
     }
   }
@@ -424,15 +429,25 @@ export class AiAddon extends BaseAddon<AiConfig> {
   }
 
   private schedulePostBoot(assembly: Awaited<ReturnType<typeof assembleAi>>): void {
+    const { store, runtimeClient: runtime } = assembly
+    const autoStart =
+      store !== undefined && runtime !== undefined
+        ? new AutoStart({ store, runtime, logger: this.ctx.logger.child('ai-engines') })
+        : null
+    const report = (err: unknown): void =>
+      this.ctx.logger.warn('the engines that start with the hub could not be read', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    this.watchCapability(aiEngineRuntimeCapability.name, {
+      onReady: (nodeId) => void autoStart?.nodeReady(nodeId).catch(report),
+    })
     const kick = setTimeout(() => {
       void assembly.chats?.pruneAll(this.chatRetention()).catch(() => undefined)
       const interval = setInterval(() => {
         void assembly.chats?.pruneAll(this.chatRetention()).catch(() => undefined)
       }, PRUNE_INTERVAL_MS)
       interval.unref?.()
-      const { store, runtimeClient: runtime } = assembly
-      if (store === undefined || runtime === undefined) return
-      void autoStartEngines({ store, runtime, logger: this.ctx.logger.child('ai-engines') })
+      void autoStart?.start().catch(report)
     }, POST_BOOT_DELAY_MS)
     kick.unref?.()
     this.timers.push(kick)

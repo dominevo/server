@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A tunnel event always wins over a status answer that was asked before it, and a change of the hub's addresses during a read of them is read a few seconds after it
 - The API serves ai-engines and ai-engine-runtime in place of the engine methods of llm
 
+### Fixed
+
+- A model sent to a node gets its name there only when all of it has arrived; files the node already has are not sent, and a file the hub lacks is named in the log
+
 ## [0.1.248] - 2026-12-29
 
 ### Changed

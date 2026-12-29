@@ -18,6 +18,7 @@
  * re-verify, a `contextSizeDefault`, and a place in the recommendation.
  */
 import { createHash } from 'node:crypto'
+import * as path from 'node:path'
 import type {
   ManagedModel,
   ManagedModelFile,
@@ -306,6 +307,11 @@ export function fileNameOf(url: string): string {
   return url.slice(url.lastIndexOf('/') + 1)
 }
 
+/** The name an extra file of a custom model is kept under, whatever its reference stored. */
+export function extraFilenameOf(weightsUrl: string, stored: string): string {
+  return projectorFilename(fileNameOf(weightsUrl), path.basename(stored))
+}
+
 export interface RefResolution {
   readonly entry: ModelCatalogEntry
   readonly localPathOverride?: string
@@ -326,7 +332,7 @@ export function entryForRef(ref: ManagedModelRef): RefResolution | null {
     // extras, which is exactly what llama.cpp expects to find beside it.
     const extraFiles: readonly ModelExtraFile[] = (ref.extraFiles ?? []).map((f) => ({
       url: f.url,
-      filename: f.filename,
+      filename: extraFilenameOf(ref.url, f.filename),
       sizeMB: mb(f.sizeBytes),
     }))
     return {

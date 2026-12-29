@@ -595,7 +595,7 @@ Enum: `"hub-local" \| "hub-cloud"`
 ### `AiBuildFitSchema`
 
 - `{ fits: true; unknown: AiFitUnknownSchema[] }`
-- `{ fits: false; reason: AiFitReasonSchema; needBytes?: number; haveBytes?: number }`
+- `{ fits: false; reason: AiFitReasonSchema; needBytes?: number; keepFreeBytes?: number; haveBytes?: number }`
 
 ### `AiBuildSpeedSchema`
 
@@ -660,6 +660,7 @@ Enum: `"llama-cpp"`
 
 - `nodeId`: `string`
 - `reachable`: `boolean`
+- `needsUpdate?`: `boolean`
 - `status?`: `AiEngineRuntimeStatusSchema`
 - `disk?`: `AiEngineRuntimeDiskUsageSchema`
 - `error?`: `string`
@@ -696,6 +697,7 @@ Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
 
 - `{ status: "ok"; facts: AiNodeFactsSchema; models: AiNodeModelEntrySchema[] }`
 - `{ status: "not-reachable"; nodeId: string; error: string }`
+- `{ status: "needs-update"; nodeId: string }`
 
 ### `AiModelDeleteResultSchema`
 
@@ -707,8 +709,8 @@ Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
 - `{ state: "ready" }`
 - `{ state: "missing" }`
 - `{ state: "preparing"; progress: number \| null; download?: LlmDownloadProgressSchema }`
-- `{ state: "failed"; reason: AiPreparationFailureSchema; message: string; retryAfterMs: number }`
-- `{ state: "refused"; reason: AiFitReasonSchema; message: string; needBytes?: number; haveBytes?: number }`
+- `{ state: "failed"; reason: AiPreparationFailureSchema; message: string; retryAfterMs: number \| null }`
+- `{ state: "refused"; reason: AiFitReasonSchema; message: string; needBytes?: number; keepFreeBytes?: number; haveBytes?: number }`
 
 ### `AiModelUserSchema`
 
@@ -736,6 +738,7 @@ Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
 - `totalRamBytes`: `number`
 - `availableRamBytes`: `number \| null`
 - `freeDiskBytes`: `number \| null`
+- `totalDiskBytes`: `number \| null`
 - `accelerators`: `AiAcceleratorSchema[]`
 - `engines`: `({ engine: AiEngineIdSchema; source: "managed" \| "system" })[]`
 
@@ -752,7 +755,7 @@ Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
 
 ### `AiPreparationFailureSchema`
 
-Enum: `"network" \| "http" \| "disk-full" \| "checksum" \| "interrupted" \| "engine" \| "error"`
+Enum: `"network" \| "http" \| "disk-full" \| "checksum" \| "interrupted" \| "engine" \| "node-outdated" \| "error"`
 
 ### `AiProfileAbilitySchema`
 
@@ -6959,6 +6962,7 @@ Enum: `"off" \| "on" \| "not-offered" \| "unreachable"`
 - `modelId`: `string`
 - `format`: `"onnx" \| "coreml" \| "openvino" \| "tflite" \| "pt" \| "gguf"`
 - `entry`: `{ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: { weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } }`
+- `skipFiles?`: `string[]`
 
 ### `ModelDistributeResultSchema`
 
@@ -6966,6 +6970,7 @@ Enum: `"off" \| "on" \| "not-offered" \| "unreachable"`
 - `sha256`: `string`
 - `bytes`: `number`
 - `path`: `string`
+- `missingFiles`: `string[]`
 
 ### `ModelSubstitutionSchema`
 

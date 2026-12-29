@@ -1,7 +1,7 @@
 /** Whether a model runs on a node: a typed reason when it does not, and what nobody knows when it does. */
 import type { AiNodeFacts, ManagedModelBuild } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { buildFit } from '../runtime/build-fit.js'
+import { buildFit, keepFreeOf, MIN_FREE_DISK_BYTES } from '../runtime/build-fit.js'
 import { roomyNode } from './support/node-models.js'
 
 const build = (overrides: Partial<ManagedModelBuild> = {}): ManagedModelBuild => ({
@@ -56,16 +56,52 @@ describe('buildFit', () => {
     ],
     [
       'no room on the disk',
-      { freeDiskBytes: 10 },
+      { freeDiskBytes: 10, totalDiskBytes: 1_000_000 },
       {},
-      { reason: 'disk', needBytes: 1000, haveBytes: 10 },
+      { reason: 'disk', needBytes: 1000, keepFreeBytes: MIN_FREE_DISK_BYTES, haveBytes: 10 },
+    ],
+    [
+      'room for the files alone, and none left for the rest of the machine',
+      { freeDiskBytes: MIN_FREE_DISK_BYTES + 999, totalDiskBytes: 1_000_000 },
+      {},
+      {
+        reason: 'disk',
+        needBytes: 1000,
+        keepFreeBytes: MIN_FREE_DISK_BYTES,
+        haveBytes: MIN_FREE_DISK_BYTES + 999,
+      },
     ],
   ])('%s', (_name, facts, of, expected) => {
     expect(fit(facts, of)).toEqual({ fits: false, ...expected })
   })
 
-  it('a file already here needs no room', () => {
-    expect(buildFit(build(), roomyNode({ freeDiskBytes: 0 }), [])).toMatchObject({ fits: true })
+  it('files and the space kept free, to the byte', () => {
+    expect(
+      fit({ freeDiskBytes: MIN_FREE_DISK_BYTES + 1000, totalDiskBytes: 1_000_000 }),
+    ).toMatchObject({ fits: true })
+  })
+
+  it('keeps 5 GiB or 5 % of the volume free, whichever is more', () => {
+    expect(keepFreeOf(null)).toBe(5 * 1024 ** 3)
+    expect(keepFreeOf(20_000_000_000)).toBe(5 * 1024 ** 3)
+    expect(keepFreeOf(4_000_000_000_000)).toBe(200_000_000_000)
+  })
+
+  it('a model that is here is never judged on memory or disk again', () => {
+    const full = roomyNode({ freeDiskBytes: 0, availableRamBytes: 0 })
+    expect(buildFit(build(), full, [])).toMatchObject({ fits: true })
+    expect(buildFit(build({ minRamBytes: 2000 }), full, [])).toMatchObject({ fits: true })
+  })
+
+  it('weights that are here are not judged on memory because their projector is missing', () => {
+    const node = roomyNode({ availableRamBytes: 0 })
+    const projector = { filename: 'm-mmproj.gguf', sizeBytes: 10 }
+    expect(buildFit(build(), node, [projector])).toMatchObject({ fits: true })
+    expect(buildFit(build(), roomyNode({ freeDiskBytes: 5 }), [projector])).toMatchObject({
+      fits: false,
+      reason: 'disk',
+      needBytes: 10,
+    })
   })
 
   it('an engine the machine brought itself runs a build published for another platform', () => {

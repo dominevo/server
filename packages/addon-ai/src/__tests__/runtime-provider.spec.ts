@@ -221,6 +221,18 @@ describe('ai-engine-runtime provider', () => {
     })
   })
 
+  it('modelState takes over the files of an earlier version before it answers', async () => {
+    let adopted = false
+    const { preparations } = fakePreparations({
+      adopt: async () => {
+        adopted = true
+      },
+      state: () => (adopted ? { state: 'ready' } : { state: 'missing' }),
+    })
+    const { model } = runtimeCfg()
+    expect(await provider({ preparations }).modelState({ model })).toEqual({ state: 'ready' })
+  })
+
   it('installModel hands the model on and answers its outcome', async () => {
     const { preparations, installed } = fakePreparations()
     const model = runtimeCfg().model

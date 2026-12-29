@@ -4,7 +4,15 @@
  * port; nothing reaches the network.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
@@ -12,7 +20,8 @@ import * as path from 'node:path'
 import { resolveFormatRevision } from '@dominevo/server/system/addon-utils'
 import type { AiModelPreparation, AiNodeFacts, ManagedModelRef } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LLM_MODEL_CATALOG } from '../runtime/llm-model-catalog.js'
+import { MIN_FREE_DISK_BYTES } from '../runtime/build-fit.js'
+import { entryForRef, LLM_MODEL_CATALOG } from '../runtime/llm-model-catalog.js'
 import {
   type FetchFile,
   ModelPreparations,
@@ -52,7 +61,13 @@ beforeEach(async () => {
       res.write(MAIN.subarray(0, cutMainAfter), () => res.socket?.destroy())
       return
     }
-    if (req.url === '/mmproj-F16.gguf') {
+    if (req.url === '/unsaid.gguf') {
+      // No length announced: the size is known only as it arrives.
+      res.writeHead(200, { 'transfer-encoding': 'chunked' })
+      res.write(MAIN.subarray(0, 1024), () => res.end(MAIN.subarray(1024)))
+      return
+    }
+    if (req.url?.endsWith('/mmproj-F16.gguf') === true) {
       res.writeHead(200, { 'content-length': String(PROJECTOR.length) }).end(PROJECTOR)
       return
     }
@@ -117,6 +132,7 @@ function world(
       return '/bin/engine'
     },
     facts: async () => roomyNode(),
+    disk: async () => ({ freeBytes: 500_000_000_000, totalBytes: 1_000_000_000_000 }),
     now: () => clock.now,
     ...overrides,
   })
@@ -165,7 +181,7 @@ describe('install', () => {
   it('follows a redirect, lands every file under its name and leaves nothing else', async () => {
     const w = world()
     expect(await w.models.install(pinned())).toEqual({ state: 'ready' })
-    expect(files()).toEqual(['main.gguf', 'mmproj-F16.gguf'])
+    expect(files()).toEqual(['main-mmproj-F16.gguf', 'main.gguf'])
     expect(readFileSync(path.join(dir, 'main.gguf')).equals(MAIN)).toBe(true)
     expect(w.engines).toEqual(['llama-cpp'])
     expect(w.models.state(pinned())).toEqual({ state: 'ready' })
@@ -204,7 +220,7 @@ describe('install', () => {
       ],
     })
     expect(await w.models.install(model)).toMatchObject({ state: 'failed', reason: 'checksum' })
-    expect(files()).toEqual(['main.gguf'])
+    expect(files()).toEqual(['main-mmproj-F16.gguf.rejected', 'main.gguf'])
     expect(w.models.current()).toBeNull()
   })
 
@@ -339,8 +355,13 @@ describe('no fit, no download', () => {
     ],
     [
       'disk',
-      { freeDiskBytes: 1000 },
-      { reason: 'disk', needBytes: MAIN.length + PROJECTOR.length, haveBytes: 1000 },
+      { freeDiskBytes: 1000, totalDiskBytes: 1_000_000 },
+      {
+        reason: 'disk',
+        needBytes: MAIN.length + PROJECTOR.length,
+        keepFreeBytes: MIN_FREE_DISK_BYTES,
+        haveBytes: 1000,
+      },
     ],
     ['engine', { engines: [] }, { reason: 'engine' }],
   ]
@@ -422,6 +443,57 @@ describe('remove', () => {
     expect(w.models.state(pinned())).toEqual({ state: 'missing' })
   })
 
+  const promptly = <T>(work: Promise<T>): Promise<T | 'still waiting'> =>
+    Promise.race([
+      work,
+      new Promise<'still waiting'>((resolve) => setTimeout(() => resolve('still waiting'), 500)),
+    ])
+
+  it('a model waiting for its turn goes at once, and the one ahead goes on', async () => {
+    const held = heldFetch()
+    const w = world({ fetchFile: held.fetchFile })
+    const first = w.models.install(pinned({ extraFiles: [] }))
+    await until(() => held.urls.length === 1)
+    const second = w.models.install({ kind: 'url', url: `${base}/other.gguf` })
+    // Judged by now, and waiting for the one ahead.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(await promptly(w.models.remove('other.gguf'))).toBeUndefined()
+    expect(await promptly(second)).toEqual({ state: 'missing' })
+    held.release()
+    expect(await first).toEqual({ state: 'ready' })
+    expect(held.urls).toHaveLength(1)
+  })
+
+  it('does not wait for the engine, whose download is told to stop', async () => {
+    let signal: AbortSignal | undefined
+    const w = world({
+      ensureEngine: (_engine, given) => {
+        signal = given
+        return new Promise(() => undefined)
+      },
+    })
+    const installing = w.models.install(pinned())
+    await until(() => signal !== undefined)
+    expect(await promptly(w.models.remove('main.gguf'))).toBeUndefined()
+    expect(signal?.aborted).toBe(true)
+    expect(await promptly(installing)).toEqual({ state: 'missing' })
+  })
+
+  it('a custom model whose download failed takes its failure along', async () => {
+    const w = world({
+      fetchFile: async (url, dest) => {
+        if (url.includes('mmproj')) throw new TypeError('fetch failed')
+        writeFileSync(dest, MAIN)
+      },
+    })
+    await w.models.install(pinned())
+    expect(w.models.lastFailure()).toBeDefined()
+    await w.models.remove('main.gguf')
+    expect(w.models.lastFailure()).toBeUndefined()
+    expect(w.models.state(pinned())).toEqual({ state: 'missing' })
+    expect(files()).toEqual([])
+  })
+
   it('takes the projector of a built-in model along', async () => {
     const model = LLM_MODEL_CATALOG.find(({ meta }) => meta.abilities.includes('pictures'))
     const names = model?.meta.builds[0]?.files.map(({ filename }) => filename) ?? []
@@ -429,6 +501,221 @@ describe('remove', () => {
     for (const name of names) writeFileSync(path.join(dir, name), 'x')
     await world().models.remove(names[0] ?? '')
     expect(files()).toEqual([])
+  })
+})
+
+describe('room on the disk', () => {
+  it('the refusal says what is fetched, what is kept free and what there is', async () => {
+    const w = world({
+      facts: async () => roomyNode({ freeDiskBytes: 6_000_000_000, totalDiskBytes: 200e9 }),
+    })
+    expect(await w.models.install(pinned())).toMatchObject({
+      state: 'refused',
+      message: expect.stringMatching(/to fetch, 10\.0 GB kept free, 6\.0 GB available/),
+    })
+  })
+
+  it('a size nobody pinned counts from what the server announces, before a byte is written', async () => {
+    const free = MIN_FREE_DISK_BYTES + MAIN.length - 1
+    const w = world({
+      facts: async () => roomyNode({ freeDiskBytes: free, totalDiskBytes: null }),
+      disk: async () => ({ freeBytes: free, totalBytes: null }),
+    })
+    expect(await w.models.install(unpinned())).toMatchObject({
+      state: 'failed',
+      reason: 'disk-full',
+      message: expect.stringContaining('kept free'),
+    })
+    expect(mainRequests).toBe(1)
+    expect(files()).toEqual([])
+  })
+
+  it('a size nobody says is judged on the space kept free, before and while it is written', async () => {
+    const model: ManagedModelRef = { kind: 'url', url: `${base}/unsaid.gguf` }
+    const answers = [MIN_FREE_DISK_BYTES, MIN_FREE_DISK_BYTES - 1]
+    const w = world({
+      diskCheckEveryBytes: 1024,
+      disk: async () => ({
+        freeBytes: answers.shift() ?? MIN_FREE_DISK_BYTES - 1,
+        totalBytes: null,
+      }),
+    })
+    expect(await w.models.install(model)).toMatchObject({ state: 'failed', reason: 'disk-full' })
+    expect(answers).toEqual([])
+    expect(files()).toEqual([])
+
+    const roomy = world({
+      disk: async () => ({ freeBytes: MIN_FREE_DISK_BYTES, totalBytes: null }),
+    })
+    expect(await roomy.models.install(model)).toEqual({ state: 'ready' })
+  })
+
+  it('a disk that cannot be read refuses nothing', async () => {
+    const w = world({ disk: async () => null })
+    expect(await w.models.install(unpinned())).toEqual({ state: 'ready' })
+  })
+
+  it('what a crash left is removed before the room is judged', async () => {
+    writeFileSync(path.join(dir, 'main.gguf.part.downloading'), Buffer.alloc(4096))
+    writeFileSync(path.join(dir, 'another.gguf.part'), Buffer.alloc(4096))
+    const w = world({
+      facts: async () => {
+        const left = files().some((name) => name.includes('.part'))
+        return roomyNode(left ? { freeDiskBytes: 0 } : {})
+      },
+    })
+    expect((await w.models.forUse(pinned())).state).toBe('preparing')
+    await until(() => w.models.state(pinned()).state === 'ready')
+    expect(files()).toEqual(['main-mmproj-F16.gguf', 'main.gguf'])
+  })
+
+  it('but not the file another model is being written to', async () => {
+    const part = path.join(dir, 'main.gguf.part')
+    let release: () => void = () => undefined
+    const w = world({
+      fetchFile: async (_url, dest) => {
+        writeFileSync(dest, MAIN)
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      },
+    })
+    const first = w.models.install(pinned({ extraFiles: [] }))
+    await until(() => existsSync(part))
+    void w.models.forUse({ kind: 'url', url: `${base}/other.gguf` })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(existsSync(part)).toBe(true)
+    release()
+    expect(await first).toEqual({ state: 'ready' })
+    release()
+    await w.models.remove('other.gguf')
+  })
+})
+
+describe('a model an earlier version put on the node', () => {
+  const OLD = 'mmproj-F16.gguf'
+  const NEW = 'main-mmproj-F16.gguf'
+  const full = () =>
+    world({ facts: async () => roomyNode({ availableRamBytes: 0, freeDiskBytes: 0 }) })
+
+  it('keeps its projector under the new name, and is never judged again', async () => {
+    writeFileSync(path.join(dir, 'main.gguf'), MAIN)
+    writeFileSync(path.join(dir, OLD), PROJECTOR)
+    const w = full()
+    expect(await w.models.forUse(pinned())).toEqual({ state: 'ready' })
+    expect(files()).toEqual([NEW, 'main.gguf'])
+    expect(w.logs.entries.some(({ message }) => message.includes('kept'))).toBe(true)
+  })
+
+  it('the same when it is only looked at', async () => {
+    writeFileSync(path.join(dir, 'main.gguf'), MAIN)
+    writeFileSync(path.join(dir, OLD), PROJECTOR)
+    const w = full()
+    await w.models.adopt(pinned())
+    expect(w.models.state(pinned())).toEqual({ state: 'ready' })
+  })
+
+  it('another projector of that name and size is left alone, and read once', async () => {
+    writeFileSync(path.join(dir, 'main.gguf'), MAIN)
+    writeFileSync(path.join(dir, OLD), Buffer.alloc(PROJECTOR.length, 1))
+    const hashed: string[] = []
+    const w = world({
+      fetchFile: async () => {
+        throw new TypeError('fetch failed')
+      },
+      fileSha256: async (file) => {
+        hashed.push(path.basename(file))
+        return shaOf(readFileSync(file))
+      },
+    })
+    await w.models.install(pinned())
+    await w.models.install(pinned())
+    expect(files()).toEqual(['main.gguf', OLD])
+    expect(hashed).toEqual([OLD])
+  })
+
+  it('two models of one repository both keep the projector they shared', async () => {
+    for (const name of ['a.gguf', 'b.gguf']) writeFileSync(path.join(dir, name), MAIN)
+    writeFileSync(path.join(dir, OLD), PROJECTOR)
+    const w = full()
+    expect(await w.models.forUse(pinned({ url: `${base}/a.gguf` }))).toEqual({ state: 'ready' })
+    expect(await w.models.forUse(pinned({ url: `${base}/b.gguf` }))).toEqual({ state: 'ready' })
+    expect(files()).toEqual(['a-mmproj-F16.gguf', 'a.gguf', 'b-mmproj-F16.gguf', 'b.gguf'])
+    // One file on the disk under two names, not two copies.
+    const inode = (name: string): number => statSync(path.join(dir, name)).ino
+    expect(inode('a-mmproj-F16.gguf')).toBe(inode('b-mmproj-F16.gguf'))
+  })
+})
+
+describe('two custom models whose projectors have one name', () => {
+  it('each keeps its own: going back and forth fetches nothing', async () => {
+    const urls: string[] = []
+    const w = world({
+      fetchFile: async (url, dest) => {
+        urls.push(url)
+        writeFileSync(
+          dest,
+          url.includes('/two/') ? Buffer.alloc(99, 3) : url.includes('mmproj') ? PROJECTOR : MAIN,
+        )
+      },
+    })
+    const one = pinned({ url: `${base}/one.gguf` })
+    const other = Buffer.alloc(99, 3)
+    const two: ManagedModelRef = {
+      kind: 'url',
+      url: `${base}/two/two.gguf`,
+      sizeBytes: 99,
+      sha256: shaOf(other),
+      extraFiles: [
+        {
+          url: `${base}/two/mmproj-F16.gguf`,
+          filename: 'mmproj-F16.gguf',
+          sizeBytes: 99,
+          sha256: shaOf(other),
+        },
+      ],
+    }
+    for (const model of [one, two, one, two]) {
+      expect(await w.models.install(model)).toEqual({ state: 'ready' })
+    }
+    expect(urls).toHaveLength(4)
+    // The files the engine is started on are the files that were fetched.
+    const extras = [one, two].map((model) => entryForRef(model)?.entry.extraFiles?.[0]?.filename)
+    expect(extras).toEqual(['one-mmproj-F16.gguf', 'two-mmproj-F16.gguf'])
+    for (const name of extras) expect(files()).toContain(name)
+  })
+})
+
+describe('a file that is not the pinned one', () => {
+  const bad = () => pinned({ sha256: 'd'.repeat(64), extraFiles: [] })
+  const REJECTED = { state: 'failed', reason: 'checksum', retryAfterMs: null }
+
+  it('is not fetched again by a use, however long after, nor after a restart', async () => {
+    const w = world()
+    expect(await w.models.install(bad())).toMatchObject(REJECTED)
+    w.now += 24 * 60 * 60_000
+    expect(await w.models.forUse(bad())).toMatchObject(REJECTED)
+    const restarted = world()
+    expect(restarted.models.state(bad())).toMatchObject(REJECTED)
+    expect(await restarted.models.forUse(bad())).toMatchObject(REJECTED)
+    expect(mainRequests).toBe(1)
+  })
+
+  it('is when an administrator asks, and once good nothing is left of it', async () => {
+    const w = world()
+    await w.models.install(bad())
+    await w.models.install(bad())
+    expect(mainRequests).toBe(2)
+    expect(await w.models.install(pinned({ extraFiles: [] }))).toEqual({ state: 'ready' })
+    expect(files()).toEqual(['main.gguf'])
+  })
+
+  it('and is forgotten when the model is removed', async () => {
+    const w = world()
+    await w.models.install(bad())
+    await w.models.remove('main.gguf')
+    expect(files()).toEqual([])
+    expect(world().models.state(bad())).toEqual({ state: 'missing' })
   })
 })
 

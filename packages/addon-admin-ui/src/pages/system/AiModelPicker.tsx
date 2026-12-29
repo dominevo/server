@@ -238,6 +238,15 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
           })}
         />
       )}
+      {catalogQuery.data?.status === 'needs-update' && (
+        <ErrorBox
+          message={t(
+            'ai.nodeNeedsUpdate',
+            '{{node}} runs an earlier version: update it to run models there.',
+            { node: nodeId },
+          )}
+        />
+      )}
 
       <FormField
         label={t('ai.hfTitle', 'Add a model from Hugging Face')}

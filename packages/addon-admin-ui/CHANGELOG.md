@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saving a notification rule keeps "only known faces" and "any readable plate"; before, the rule was silently widened to everybody and every vehicle
 - Saving or duplicating a rule keeps what its notifications open on, for the rule and for each destination
 - AI: the test of a model that is still being downloaded to its node says so, with how far it is
+- AI: a node that runs an earlier version says that it needs an update
 
 ### Fixed
 

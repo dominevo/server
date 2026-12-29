@@ -1,11 +1,13 @@
 /** The hub's side of a download: one per node and model, in the background, relayed when cut off. */
 import type { AiModelPreparation, ManagedModelRef } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { ModelPreparer } from '../engines/model-preparer.js'
+import { ModelPreparer, type ModelPreparerDeps } from '../engines/model-preparer.js'
+import { catalogById } from '../runtime/llm-model-catalog.js'
 import { createTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
 
 const MODEL: ManagedModelRef = { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' }
+const PICTURES = { kind: 'catalog', catalogId: 'llm-qwen3-vl-2b-instruct-q4' } as const
 const NO_NETWORK: AiModelPreparation = {
   state: 'failed',
   reason: 'network',
@@ -20,7 +22,8 @@ interface NodeCall {
 
 function world(
   answers: readonly (AiModelPreparation | Error)[] = [],
-  distributeModel?: (nodeId: string) => Promise<void>,
+  distributeModel?: ModelPreparerDeps['distributeModel'],
+  runtime: Partial<ModelPreparerDeps['runtime']> = {},
 ) {
   const calls: NodeCall[] = []
   const logs = createTestLogger()
@@ -33,6 +36,10 @@ function world(
         if (answer instanceof Error) throw answer
         return answer
       },
+      modelState: async () => ({ state: 'ready' }),
+      listLocalModels: async () => [],
+      needsUpdate: async () => false,
+      ...runtime,
     },
     logger: logs.logger,
     ...(distributeModel !== undefined ? { distributeModel } : {}),
@@ -78,6 +85,7 @@ describe('ModelPreparer', () => {
     const sent: string[] = []
     const w = world([NO_NETWORK], async (nodeId) => {
       sent.push(nodeId)
+      return { missingFiles: [] }
     })
     expect(await w.preparer.install('agent-1', MODEL)).toEqual({ state: 'ready' })
     expect(sent).toEqual(['agent-1'])
@@ -94,13 +102,55 @@ describe('ModelPreparer', () => {
 
   it('never relays a model the node refused, nor to the hub itself', async () => {
     const sent: string[] = []
-    const relay = async (nodeId: string): Promise<void> => {
+    const relay: ModelPreparerDeps['distributeModel'] = async (nodeId) => {
       sent.push(nodeId)
+      return { missingFiles: [] }
     }
     const refused: AiModelPreparation = { state: 'refused', reason: 'memory', message: 'no' }
     expect(await world([refused], relay).preparer.install('agent-1', MODEL)).toEqual(refused)
     expect(await world([NO_NETWORK], relay).preparer.install('hub', MODEL)).toEqual(NO_NETWORK)
     expect(sent).toEqual([])
+  })
+
+  it('sends only what the node lacks, once its own copy has the names of today', async () => {
+    const [weights, projector] = catalogById(PICTURES.catalogId)?.meta.builds[0]?.files ?? []
+    if (weights === undefined || projector === undefined) throw new Error('no picture model')
+    const order: string[] = []
+    const w = world(
+      [NO_NETWORK],
+      async (_nodeId, _model, skipFiles) => {
+        order.push(`send without ${skipFiles.join()}`)
+        return { missingFiles: [] }
+      },
+      {
+        modelState: async (nodeId) => {
+          order.push(`look on ${nodeId}`)
+          return { state: 'ready' }
+        },
+        listLocalModels: async () => [
+          { file: weights.filename, sizeBytes: weights.sizeBytes, path: '' },
+          { file: projector.filename, sizeBytes: 5, path: '' },
+        ],
+      },
+    )
+    await w.preparer.install('agent-1', PICTURES)
+    expect(order).toEqual(['look on hub', `send without ${weights.filename}`])
+  })
+
+  it('says which files the hub does not have either', async () => {
+    const w = world([NO_NETWORK, NO_NETWORK], async () => ({ missingFiles: ['p.gguf'] }))
+    expect(await w.preparer.install('agent-1', MODEL)).toEqual(NO_NETWORK)
+    const said = w.logs.entries.filter(({ level }) => level === 'warn')
+    expect(JSON.stringify(said)).toContain('p.gguf')
+  })
+
+  it('a node from before it could be asked needs its update', async () => {
+    const w = world([new Error('no provider')], undefined, { needsUpdate: async () => true })
+    expect(await w.preparer.install('agent-1', MODEL)).toMatchObject({
+      state: 'failed',
+      reason: 'node-outdated',
+      message: expect.stringContaining('update'),
+    })
   })
 
   it('a node that does not answer is an outcome and a log line, never a rejection', async () => {

@@ -33,6 +33,7 @@ function makeMockProvider(
       totalRamBytes: 1,
       availableRamBytes: null,
       freeDiskBytes: null,
+      totalDiskBytes: null,
       accelerators: ['cpu'],
       engines: [],
     }),
