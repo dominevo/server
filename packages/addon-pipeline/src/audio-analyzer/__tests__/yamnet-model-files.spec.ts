@@ -75,7 +75,11 @@ describe('YAMNet model files ride the catalog download path', () => {
       keepFreeBytes: 1,
       freeBytes: 0,
     })
-    const room = { ensure: async () => Promise.reject(full), keptOldCopy: () => {} }
+    const room = {
+      use: 'running' as const,
+      ensure: async () => Promise.reject(full),
+      keptOldCopy: () => {},
+    }
     await expect(ensureYamnetFiles(modelsDir, room)).rejects.toBe(full)
     expect(asked.filter((u) => u.endsWith('.onnx'))).toEqual([])
     expect(fs.readdirSync(modelsDir)).toEqual([])

@@ -139,6 +139,7 @@ it('serves a row per node with the figures of that node', async () => {
   const [hub, attic] = await models()
   expect(hub).toMatchObject({
     id: 'models:default',
+    displayName: 'AI models (Hub)',
     nodeId: 'hub',
     mode: 'active',
     config: { basePath: '/hub/models', minFreeGb: 5 },

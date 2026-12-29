@@ -55,6 +55,9 @@ export type StorageAccess = z.infer<typeof StorageAccessSchema>
  */
 export const STORAGE_ACCESS_FALLBACK: StorageAccess = 'local-path'
 
+/** The kind of the AI models folders: one row per node, kept by the hub (D1322). */
+export const MODELS_LOCATION_TYPE = 'models'
+
 /**
  * What happens to a kind when its disk has less free space than its limit.
  *

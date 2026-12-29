@@ -1493,6 +1493,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
    * (`ensureModelsForSteps`/`downloadWithRetry`), specialised to the
    * provisioning format by temporarily projecting the current engine onto
    * `format` for the download fan-out.
+   *
+   * A model the disk has no room for costs its own step, never the engine (D1322): each dispatch
+   * drops that step and asks for its model again under the per-model back-off.
    */
   private async ensureModelsForCurrentSteps(format: ModelFormat): Promise<void> {
     const steps = await this.nodeDefaultSteps()
@@ -1502,7 +1505,22 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       const modelEntry = await this.resolveModelEntry(step.addonId, step.modelId)
       if (!modelEntry) continue
       if (isModelDownloaded(this.modelsDir, modelEntry, format)) continue
-      await this.downloadWithRetry(modelEntry, format, 3, 'running')
+      try {
+        await this.downloadWithRetry(modelEntry, format, 3, 'running')
+      } catch (err) {
+        if (!isModelFolderFullError(err)) throw err
+        const { nodeId, needBytes, keepFreeBytes, freeBytes } = err
+        this.log.warn('no room for the model of a step: the engine starts without it', {
+          meta: {
+            step: step.addonId,
+            modelId: modelEntry.id,
+            nodeId,
+            needBytes,
+            keepFreeBytes,
+            freeBytes,
+          },
+        })
+      }
     }
   }
 
@@ -3875,9 +3893,12 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         await ensureModel(this.modelsDir, entry, format, onProgress, room)
-        this.log.info('Model downloaded successfully', {
-          meta: { modelId: entry.id },
-        })
+        // Without room for an update the older copy stays, and the room has already said so.
+        if (isModelDownloaded(this.modelsDir, entry, format)) {
+          this.log.info('Model downloaded successfully', {
+            meta: { modelId: entry.id },
+          })
+        }
         return
       } catch (err: unknown) {
         if (isModelFolderFullError(err)) throw err

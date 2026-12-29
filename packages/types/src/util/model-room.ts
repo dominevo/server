@@ -9,10 +9,9 @@ import { mkdir, statfs } from 'node:fs/promises'
 import { nodePin, toNodeId, type NodePinnedRequestOptions } from '../cap-call-context.js'
 import type { AddonContext } from '../interfaces/addon.js'
 import type { IScopedLogger } from '../interfaces/logging.js'
+import { MODELS_LOCATION_TYPE } from '../interfaces/storage-location-declaration.js'
 import { gbToBytes } from '../interfaces/storage-location.js'
 
-/** The storage location type of the models folders: one row per node, kept by the hub. */
-export const MODELS_LOCATION_TYPE = 'models'
 /** The limit of a node nobody edited, in the unit of the Storage page. */
 export const DEFAULT_MODELS_KEEP_FREE_GB = 5
 export const DEFAULT_MODELS_KEEP_FREE_BYTES = gbToBytes(DEFAULT_MODELS_KEEP_FREE_GB)
@@ -102,9 +101,11 @@ export async function readModelsDisk(
 
 /** What one download asks. */
 export interface ModelRoom {
+  /** Only a model in use falls back to the copy it has; one somebody asked for is told refused. */
+  readonly use: ModelUse
   /** Throws {@link ModelFolderFullError} when `needBytes` more would leave too little free. */
   readonly ensure: (needBytes: number) => Promise<void>
-  /** An update had no room and the complete copy that was there stays in use. */
+  /** What was missing had no room, and the complete copy that was there stays in use. */
   readonly keptOldCopy: (file: string, err: ModelFolderFullError) => void
 }
 
@@ -119,6 +120,7 @@ export function createModelRoom(deps: ModelRoomDeps, use: ModelUse, model: strin
   const { nodeId, logger } = deps
   let warned = false
   return {
+    use,
     ensure: async (needBytes) => {
       const disk = await deps.disk()
       if (disk === null) return
@@ -135,7 +137,7 @@ export function createModelRoom(deps: ModelRoomDeps, use: ModelUse, model: strin
       })
     },
     keptOldCopy: (file, err) =>
-      logger.warn('no room for the newer model: the copy on this node stays in use', {
+      logger.warn('no room to bring a model up to date: the copy on this node stays in use', {
         meta: { nodeId, model, file, error: err.message },
       }),
   }
@@ -198,12 +200,27 @@ export function createModelRooms(deps: ModelRoomsDeps): ModelRooms {
   let known: number | null = null
   let askedAt: number | null = null
   let asking: Promise<void> | null = null
+  let asked = 0
+  let answered = 0
+
+  /** Takes a late answer too, unless a newer question was answered before it. */
+  const read = async (): Promise<void> => {
+    const question = ++asked
+    const rows = await deps.locations(nodePin('hub'))
+    const row = rows.find((candidate) => candidate.nodeId === nodeId)
+    if (row === undefined || question < answered) return
+    answered = question
+    known = keepFreeBytesOfRow(row)
+  }
 
   const ask = async (): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // A hub that does not answer must not hold a download: what is known is used.
+    const bound = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('no answer in time')), waitMs)
+    })
     try {
-      const rows = await deps.locations(nodePin('hub'))
-      const row = rows.find((candidate) => candidate.nodeId === nodeId)
-      if (row !== undefined) known = keepFreeBytesOfRow(row)
+      await Promise.race([read(), bound])
     } catch (err) {
       deps.logger.warn('the free space limit of the models folder could not be read from the hub', {
         meta: {
@@ -213,23 +230,15 @@ export function createModelRooms(deps: ModelRoomsDeps): ModelRooms {
         },
       })
     } finally {
+      clearTimeout(timer)
       askedAt = now()
+      asking = null
     }
   }
 
   const keepFreeBytes = async (): Promise<number> => {
-    if (askedAt === null || now() - askedAt >= LIMIT_FRESH_MS) {
-      asking ??= ask().finally(() => {
-        asking = null
-      })
-      // A hub that does not answer must not hold a download: what is known is used.
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const bound = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, waitMs)
-      })
-      await Promise.race([asking, bound])
-      clearTimeout(timer)
-    }
+    if (askedAt === null || now() - askedAt >= LIMIT_FRESH_MS) asking ??= ask()
+    if (asking !== null) await asking
     return known ?? DEFAULT_MODELS_KEEP_FREE_BYTES
   }
 

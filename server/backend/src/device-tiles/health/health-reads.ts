@@ -12,6 +12,7 @@ import {
   type InferProvider,
   type IScopedLogger,
   type Locale,
+  MODELS_LOCATION_TYPE,
   type NcStandingState,
   type NodeDirectory,
   type recordingArchiveCapability,
@@ -19,7 +20,6 @@ import {
   SYSTEM_SUMMARY_WORST_MAX,
   SYSTEM_WIDGET_ROWS_MAX,
 } from '@dominevo/types'
-import { MODELS_LOCATION_TYPE } from '@dominevo/types/node'
 import type { FleetSnapshot } from '../fleet-snapshot.js'
 import type { SharedReadClock } from '../shared-read.js'
 import {

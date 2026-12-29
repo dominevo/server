@@ -169,4 +169,31 @@ describe('the limit of a node', () => {
     const { keepFreeBytes } = rooms(() => new Promise(() => {}), { limitWaitMs: 5 })
     expect(await keepFreeBytes()).toBe(DEFAULT_MODELS_KEEP_FREE_BYTES)
   })
+
+  it('waits once for a silent hub, then asks again only after a while', async () => {
+    let now = 0
+    const answers: ((rows: readonly ModelsLocationRow[]) => void)[] = []
+    const { keepFreeBytes, warn } = rooms(
+      () => new Promise((resolve) => void answers.push(resolve)),
+      { limitWaitMs: 5, now: () => now },
+    )
+    // Two downloads at once share the one wait.
+    await Promise.all([keepFreeBytes(), keepFreeBytes()])
+    expect(answers).toHaveLength(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+    const waits = vi.spyOn(globalThis, 'setTimeout')
+    expect(await keepFreeBytes()).toBe(DEFAULT_MODELS_KEEP_FREE_BYTES)
+    expect(waits).not.toHaveBeenCalled()
+    waits.mockRestore()
+    // The call that never ended does not stop the next one.
+    now += 60_000
+    await keepFreeBytes()
+    expect(answers).toHaveLength(2)
+    // An answer that comes late is still the limit; an older one does not replace it.
+    answers[1]?.([row('garage', 30)])
+    await Promise.resolve()
+    answers[0]?.([row('garage', 20)])
+    await Promise.resolve()
+    expect(await keepFreeBytes()).toBe(30 * GIB)
+  })
 })

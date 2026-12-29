@@ -34,6 +34,12 @@ export interface NodeFolderReport {
   readonly heldBytes: number | null
 }
 
+/** A node, with the name people gave it. */
+export interface StorageNode {
+  readonly id: string
+  readonly name: string
+}
+
 export type LocationDraft = Omit<StorageLocation, 'createdAt' | 'updatedAt'>
 
 const nodeOf = (row: Pick<StorageLocation, 'nodeId'>): string =>
@@ -80,6 +86,18 @@ export function perNodeConfig(
   return { [PATH_KEY]: config[PATH_KEY], [LIMIT_KEY]: limitOf(config) }
 }
 
+/** `AI models (Attic)`; a name an administrator gave is kept. */
+function nameFor(
+  { displayName }: StorageLocationDeclaration,
+  existing: StorageLocation | undefined,
+  { id, name }: StorageNode,
+): string {
+  // Made by the system while the name of the node was not known.
+  const unnamed = [displayName, `${displayName} (${id})`]
+  if (existing !== undefined && !unnamed.includes(existing.displayName)) return existing.displayName
+  return `${displayName} (${name})`
+}
+
 function freeIdFor(type: string, nodeId: string, taken: ReadonlySet<string>): string {
   const reserved = `${type}:default`
   if (nodeId === HUB_NODE_ID && !taken.has(reserved)) return reserved
@@ -98,15 +116,18 @@ function freeIdFor(type: string, nodeId: string, taken: ReadonlySet<string>): st
 function rowFor(
   declaration: StorageLocationDeclaration,
   rows: readonly StorageLocation[],
-  nodeId: string,
+  node: StorageNode,
   path: string,
   now: number,
 ): StorageLocation | null {
+  const nodeId = node.id
   const existing = rows.find((row) => nodeOf(row) === nodeId)
   const config = perNodeConfig({ ...existing?.config, [PATH_KEY]: path })
+  const displayName = nameFor(declaration, existing, node)
   if (
     existing !== undefined &&
     existing.nodeId === nodeId &&
+    existing.displayName === displayName &&
     existing.providerId === NODE_DISK_PROVIDER &&
     resolveLocationMode(existing) === 'active' &&
     Object.keys(existing.config).length === Object.keys(config).length &&
@@ -118,7 +139,7 @@ function rowFor(
     {
       id: existing?.id ?? freeIdFor(declaration.id, nodeId, new Set(rows.map((row) => row.id))),
       type: declaration.id,
-      displayName: existing?.displayName ?? declaration.displayName,
+      displayName,
       providerId: NODE_DISK_PROVIDER,
       nodeId,
       config,
@@ -135,15 +156,18 @@ export interface PerNodeRowStore {
   readonly locationsAuthoritative: () => boolean
   readonly listDeclarations: () => readonly StorageLocationDeclaration[]
   readonly listLocations: (filter: { readonly type: string }) => readonly StorageLocation[]
-  /** Write a row the system owns; persisted before it is served. */
-  readonly writeSystemRow: (row: StorageLocation) => Promise<void>
+  /** Write the row `build` makes from the rows as they are at that moment; `null` = none written. */
+  readonly writeSystemRow: (
+    type: string,
+    build: (rows: readonly StorageLocation[]) => StorageLocation | null,
+  ) => Promise<StorageLocation | null>
 }
 
 export interface PerNodeLocationsDeps {
   readonly type: string
   readonly service: PerNodeRowStore
   /** The nodes that can answer now, the hub included. */
-  readonly nodes: () => Promise<readonly string[]>
+  readonly nodes: () => Promise<readonly StorageNode[]>
   readonly read: (nodeId: string) => Promise<NodeFolderReport | null>
   readonly logger: Pick<IScopedLogger, 'debug' | 'info' | 'warn'>
   readonly onChanged: (row: StorageLocation) => void
@@ -228,11 +252,12 @@ export class PerNodeLocations {
       const declaration = service.listDeclarations().find((one) => one.id === type)
       // Rows written before the store answered could shadow the administrator's (D49).
       if (declaration?.perNode !== true || !service.locationsAuthoritative()) return
+      const departures = new Map(this.departures)
       const nodes = await this.deps.nodes()
-      const reports = await Promise.all(nodes.map((nodeId) => this.readNode(nodeId)))
-      for (const [index, nodeId] of nodes.entries()) {
+      const reports = await Promise.all(nodes.map(({ id }) => this.readNode(id, departures)))
+      for (const [index, node] of nodes.entries()) {
         const report = reports[index] ?? null
-        if (report !== null) await this.keepRow(declaration, nodeId, report)
+        if (report !== null) await this.keepRow(declaration, node, report, departures)
       }
       this.passedAt = this.now()
     } catch (err) {
@@ -242,8 +267,14 @@ export class PerNodeLocations {
     }
   }
 
-  private async readNode(nodeId: string): Promise<NodeFolderReport | null> {
-    const departures = this.departures.get(nodeId) ?? 0
+  private hasLeft(nodeId: string, since: ReadonlyMap<string, number>): boolean {
+    return this.departures.get(nodeId) !== since.get(nodeId)
+  }
+
+  private async readNode(
+    nodeId: string,
+    departures: ReadonlyMap<string, number>,
+  ): Promise<NodeFolderReport | null> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const report = await Promise.race([
@@ -252,7 +283,7 @@ export class PerNodeLocations {
           timer = setTimeout(() => reject(new Error('no answer in time')), READ_WAIT_MS)
         }),
       ])
-      if ((this.departures.get(nodeId) ?? 0) !== departures) return null
+      if (this.hasLeft(nodeId, departures)) return null
       if (report === null) this.readings.delete(nodeId)
       else this.readings.set(nodeId, { report, atMs: this.now() })
       return report
@@ -267,29 +298,40 @@ export class PerNodeLocations {
     }
   }
 
+  /**
+   * The reads of the other nodes may have taken a while: a node that was removed meanwhile must not
+   * get its row back, which would be in use again and could not be deleted.
+   */
   private async keepRow(
     declaration: StorageLocationDeclaration,
-    nodeId: string,
+    node: StorageNode,
     report: NodeFolderReport,
+    departures: ReadonlyMap<string, number>,
   ): Promise<void> {
     const { service, logger, type } = this.deps
-    const row = rowFor(
-      declaration,
-      service.listLocations({ type }),
-      nodeId,
-      report.path,
-      this.now(),
-    )
-    if (row === null) return
+    const build = (rows: readonly StorageLocation[]): StorageLocation | null =>
+      this.hasLeft(node.id, departures)
+        ? null
+        : rowFor(declaration, rows, node, report.path, this.now())
     try {
-      await service.writeSystemRow(row)
+      if (build(service.listLocations({ type })) === null) return
+      // Its offline event may have been lost, so the node list is asked too.
+      const online = await this.deps.nodes()
+      if (!online.some(({ id }) => id === node.id)) {
+        logger.debug('storage-orchestrator: a node left before its row was written', {
+          meta: { type, nodeId: node.id },
+        })
+        return
+      }
+      const row = await service.writeSystemRow(type, build)
+      if (row === null) return
       logger.info('storage-orchestrator: the row of a node was written', {
-        meta: { id: row.id, nodeId, path: report.path },
+        meta: { id: row.id, nodeId: node.id, path: report.path },
       })
       this.deps.onChanged(row)
     } catch (err) {
       logger.warn('storage-orchestrator: the row of a node could not be saved', {
-        meta: { id: row.id, nodeId, error: messageOf(err) },
+        meta: { type, nodeId: node.id, error: messageOf(err) },
       })
     }
   }

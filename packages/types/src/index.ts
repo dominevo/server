@@ -460,6 +460,7 @@ export type {
   StorageWhenFull,
 } from './interfaces/storage-location-declaration.js'
 export {
+  MODELS_LOCATION_TYPE,
   STORAGE_ACCESS_FALLBACK,
   STORAGE_WHEN_FULL_FALLBACK,
   StorageAccessSchema,

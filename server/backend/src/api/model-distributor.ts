@@ -6,13 +6,14 @@ import {
   type IModelDistributorProvider,
   type IScopedLogger,
   type IStorageCapProvider,
+  MODELS_LOCATION_TYPE,
   type ModelCatalogEntry,
   type ModelDistributeInput,
   type ModelDistributeResult,
   type ModelFormat,
   userError,
 } from '@dominevo/types'
-import { keepFreeBytesOfRow, MODELS_LOCATION_TYPE } from '@dominevo/types/node'
+import { keepFreeBytesOfRow } from '@dominevo/types/node'
 import type { LoggingService } from '../core/logging/logging.service'
 import type { MoleculerService } from '../core/moleculer/moleculer.service'
 import { buildHubHttpSource } from './addon-upload.js'

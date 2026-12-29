@@ -710,10 +710,24 @@ export class StorageOrchestratorService {
     this.locations.set(id, updated)
   }
 
-  /** Write a row the system owns ({@link isPerNode}); persisted before it is served. */
-  async writeSystemRow(row: StorageLocation): Promise<void> {
-    if (this.locationStore) await this.locationStore.upsert(row)
-    this.locations.set(row.id, row)
+  /**
+   * Write a row the system owns ({@link isPerNode}); persisted before it is served. `build` makes
+   * it from the rows as they are now, and again when the row changed while it was being persisted,
+   * so an edit made meanwhile is kept. `null` from `build` = nothing to write.
+   */
+  async writeSystemRow(
+    type: string,
+    build: (rows: readonly StorageLocation[]) => StorageLocation | null,
+  ): Promise<StorageLocation | null> {
+    for (;;) {
+      const row = build(this.listLocations({ type }))
+      if (row === null) return null
+      const before = this.locations.get(row.id)
+      if (this.locationStore) await this.locationStore.upsert(row)
+      if (this.locations.get(row.id) !== before) continue
+      this.locations.set(row.id, row)
+      return row
+    }
   }
 
   /**

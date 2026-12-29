@@ -3,7 +3,12 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { ModelCatalogEntry } from '@dominevo/types'
-import { createModelRoom, ModelFolderFullError, type ModelRoom } from '@dominevo/types/node'
+import {
+  createModelRoom,
+  ModelFolderFullError,
+  type ModelRoom,
+  type ModelUse,
+} from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModelDownloadService } from '../model-download-service.js'
 import { ensureModel, revisionRecordPath } from '../model-downloader.js'
@@ -45,7 +50,10 @@ const bundle: ModelCatalogEntry = {
 }
 
 /** `keepFree` of nothing, so `free` is what may be written. */
-function roomOf(free: number): ModelRoom & { readonly warn: ReturnType<typeof vi.fn> } {
+function roomOf(
+  free: number,
+  use: ModelUse = 'requested',
+): ModelRoom & { readonly warn: ReturnType<typeof vi.fn> } {
   const warn = vi.fn()
   const deps = {
     nodeId: 'garage',
@@ -53,7 +61,7 @@ function roomOf(free: number): ModelRoom & { readonly warn: ReturnType<typeof vi
     disk: async () => ({ freeBytes: free, totalBytes: null }),
     keepFreeBytes: async () => 0,
   }
-  return { ...createModelRoom(deps, 'requested', 'm'), warn }
+  return { ...createModelRoom(deps, use, 'm'), warn }
 }
 
 describe('ensureModel and the room of the folder', () => {
@@ -90,11 +98,43 @@ describe('ensureModel and the room of the folder', () => {
     expect(fs.readdirSync(dir)).toEqual([])
   })
 
-  it('returns the old complete copy when the newer one has no room, and says so', async () => {
+  function oldCopy(): string {
     const file = path.join(dir, 'm.onnx')
     fs.writeFileSync(file, 'old bytes')
     fs.writeFileSync(revisionRecordPath(file), 'r1\n')
+    return file
+  }
+
+  it('refuses an update somebody asked for, and leaves the old copy where it is', async () => {
+    const file = oldCopy()
     const room = roomOf(MIB)
+    await expect(ensureModel(dir, single, 'onnx', undefined, room)).rejects.toBeInstanceOf(
+      ModelFolderFullError,
+    )
+    expect(fs.readFileSync(file, 'utf8')).toBe('old bytes')
+    expect(room.warn).not.toHaveBeenCalled()
+  })
+
+  it('a small extra file without room does not cost a complete model in use', async () => {
+    const labelled: ModelCatalogEntry = {
+      ...single,
+      formats: { onnx: { url: 'https://example.com/m.onnx', sizeMB: 10 } },
+      extraFiles: [{ url: 'https://example.com/m.json', filename: 'm.json', sizeMB: 0 }],
+    }
+    // The extra comes first: without the model on the disk its refusal is the answer.
+    await expect(
+      ensureModel(dir, labelled, 'onnx', undefined, roomOf(8, 'running')),
+    ).rejects.toBeInstanceOf(ModelFolderFullError)
+    const file = path.join(dir, 'm.onnx')
+    fs.writeFileSync(file, 'the model')
+    const room = roomOf(8, 'running')
+    expect(await ensureModel(dir, labelled, 'onnx', undefined, room)).toBe(file)
+    expect(room.warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns the old complete copy of a model in use without room for the newer one', async () => {
+    const file = oldCopy()
+    const room = roomOf(MIB, 'running')
     expect(await ensureModel(dir, single, 'onnx', undefined, room)).toBe(file)
     expect(fs.readFileSync(file, 'utf8')).toBe('old bytes')
     // Still recorded as the older one: the next call asks again.

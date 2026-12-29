@@ -4,7 +4,7 @@
  * No React here, so every rule is specced without a render.
  */
 import type { Alert, TopologyNode } from '@dominevo/types'
-import { resolveLocationMode } from '@dominevo/types'
+import { MODELS_LOCATION_TYPE, resolveLocationMode } from '@dominevo/types'
 
 /** The part of a react-query result Home reads. */
 export interface QueryLike<T> {
@@ -139,6 +139,7 @@ export function openAlerts(alerts: readonly Alert[]): readonly Alert[] {
 
 export interface LocationRow {
   readonly id: string
+  readonly type: string
   readonly displayName: string
   readonly config: Record<string, unknown>
   readonly enabled?: boolean
@@ -153,11 +154,12 @@ export interface LocationOccupancy {
   readonly usedPercent: number | null
 }
 
+/** The models folders are left out: one per node, on disks the other rows already tell. */
 export function summariseLocations(
   locations: readonly LocationRow[],
 ): readonly LocationOccupancy[] {
   return locations
-    .filter((l) => resolveLocationMode(l) !== 'disabled')
+    .filter((l) => l.type !== MODELS_LOCATION_TYPE && resolveLocationMode(l) !== 'disabled')
     .map((l) => {
       const capacity = l.capacity
       const usedPercent =

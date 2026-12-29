@@ -250,7 +250,6 @@ export {
   MODEL_IN_USE_FLOOR_BYTES,
   ModelFolderFullError,
   modelRoomsFor,
-  MODELS_LOCATION_TYPE,
   readModelsDisk,
   roomBeforeWrite,
 } from './util/model-room.js'

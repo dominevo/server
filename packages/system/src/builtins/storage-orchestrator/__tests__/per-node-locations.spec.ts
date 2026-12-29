@@ -61,6 +61,7 @@ const report = (path: string, patch: Partial<NodeFolderReport> = {}): NodeFolder
 })
 
 let online: string[] = []
+let names: ReadonlyMap<string, string> = new Map()
 let answers: Map<string, NodeFolderReport | null> = new Map()
 let nowMs = 0
 
@@ -80,7 +81,7 @@ async function world(rows: readonly StorageLocation[]) {
   const nodes = new PerNodeLocations({
     type: 'models',
     service,
-    nodes: async () => online,
+    nodes: async () => online.map((id) => ({ id, name: names.get(id) ?? id })),
     read,
     logger,
     now: () => nowMs,
@@ -96,6 +97,10 @@ const byNode = (rows: readonly StorageLocation[], nodeId: string) =>
 beforeEach(() => {
   nowMs = 1_000_000
   online = ['hub', 'Living Room_1']
+  names = new Map([
+    ['hub', 'Main'],
+    ['Living Room_1', 'Living room'],
+  ])
   answers = new Map([
     ['hub', report('/data/models')],
     ['Living Room_1', report('/srv/models')],
@@ -203,6 +208,78 @@ describe('rows of the nodes', () => {
     nowMs += 3_600_000
     await nodes.pass()
     expect(byNode(models(), 'Living Room_1')?.mode).toBe('active')
+  })
+
+  it.each([
+    ['its offline event came', true],
+    ['its offline event was lost', false],
+  ])('do not come back for a node removed during a slow read: %s', async (_name, announced) => {
+    const { nodes, service, read, models } = await world([])
+    await nodes.pass()
+    let answer: (value: NodeFolderReport) => void = () => {}
+    read.mockImplementation(async (nodeId) =>
+      nodeId === 'hub'
+        ? new Promise<NodeFolderReport>((resolve) => {
+            answer = resolve
+          })
+        : report('/srv/models'),
+    )
+    const pass = nodes.pass()
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4))
+    // Its own answer is in; the hub's is not. The node is removed now.
+    await new Promise((resolve) => setImmediate(resolve))
+    if (announced) nodes.nodeOffline('Living Room_1')
+    else online = ['hub']
+    await service.disableLocationOfForgottenNode('models:living-room-1')
+    answer(report('/data/models'))
+    await pass
+    expect(byNode(models(), 'Living Room_1')?.mode).toBe('disabled')
+    await service.deleteLocation('models:living-room-1')
+    expect(models()).toHaveLength(1)
+  })
+
+  it('keep a limit edited while a pass is writing the row', async () => {
+    const { nodes, service, store, models } = await world([])
+    await nodes.pass()
+    answers.set('hub', report('/other/models'))
+    const save = store.upsert
+    let edited = false
+    store.upsert = async (location) => {
+      await save(location)
+      if (edited) return
+      edited = true
+      const current = service.getLocationById('models:default')
+      if (current === undefined) throw new Error('no hub row')
+      service.upsertLocation({ ...current, config: { ...current.config, minFreeGb: 42 } })
+    }
+    await nodes.pass()
+    const expected = { basePath: '/other/models', minFreeGb: 42 }
+    expect(byNode(models(), 'hub')?.config).toEqual(expected)
+    expect(store.rows.get('models:default')?.config).toEqual(expected)
+  })
+
+  it('carry the name of their node, and keep one an administrator gave', async () => {
+    const { nodes, service, models } = await world([
+      row({ id: 'models:default', type: 'models', nodeId: 'hub', displayName: 'AI models' }),
+    ])
+    names = new Map()
+    await nodes.pass()
+    // The node list could not be read: the id stands for the name until it can.
+    expect(byNode(models(), 'hub')?.displayName).toBe('AI models (hub)')
+    names = new Map([
+      ['hub', 'Main'],
+      ['Living Room_1', 'Living room'],
+    ])
+    await nodes.pass()
+    expect(models().map((location) => location.displayName)).toEqual([
+      'AI models (Main)',
+      'AI models (Living room)',
+    ])
+    const hub = byNode(models(), 'hub')
+    if (hub === undefined) throw new Error('no hub row')
+    service.upsertLocation({ ...hub, displayName: 'Mine' })
+    await nodes.pass()
+    expect(byNode(models(), 'hub')?.displayName).toBe('Mine')
   })
 
   it('are read at most once per freshness window by a page', async () => {

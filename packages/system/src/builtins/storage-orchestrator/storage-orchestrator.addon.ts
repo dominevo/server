@@ -49,6 +49,7 @@ import {
   isSecretMarker,
   mayReadLocation,
   mayWriteToLocation,
+  MODELS_LOCATION_TYPE,
   normalizeNodeId,
   resolveSecretMarkers,
   StorageCleanupJobSchema,
@@ -60,7 +61,6 @@ import {
   nodeRemovalHookCapability,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { MODELS_LOCATION_TYPE } from '@dominevo/types/node'
 import { buildStorageLocationRegistry } from '../../kernel/storage-location-registry.js'
 import { LocationRepointer, type RepointTarget } from './location-repointer.js'
 import { canProbeOccupancyLocally, resolveRefusalFor } from './access-guards.js'
@@ -112,7 +112,7 @@ import {
   StorageOrchestratorService,
 } from './storage-orchestrator.service.js'
 import { createNodeRemovalHook } from './node-removal.js'
-import { PerNodeLocations } from './per-node-locations.js'
+import { PerNodeLocations, type StorageNode } from './per-node-locations.js'
 import type { DrainPlanEntry } from './storage-pressure-manager.js'
 import { drainCompletionOf, StoragePressureManager } from './storage-pressure-manager.js'
 import {
@@ -1625,16 +1625,20 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
   }
 
   /** The hub and every agent online now. An unread node list leaves the hub, which is always here. */
-  private async answeringNodes(): Promise<readonly string[]> {
+  private async answeringNodes(): Promise<readonly StorageNode[]> {
     try {
       const { nodes } = await this.ctx.api.nodes.directory.query()
-      const agents = nodes.filter((node) => node.isOnline && !node.isHub).map((node) => node.id)
-      return [HUB_NODE_ID, ...agents]
+      const hub = nodes.find((node) => node.isHub)
+      const agents = nodes.filter((node) => node.isOnline && !node.isHub)
+      return [
+        { id: HUB_NODE_ID, name: hub?.name ?? HUB_NODE_ID },
+        ...agents.map(({ id, name }) => ({ id, name })),
+      ]
     } catch (err) {
       this.ctxIfReady?.logger.debug('storage-orchestrator: the node list could not be read', {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
-      return [HUB_NODE_ID]
+      return [{ id: HUB_NODE_ID, name: HUB_NODE_ID }]
     }
   }
 

@@ -699,8 +699,9 @@ const BYTES_PER_MODEL_MB = 1024 * 1024
  * skip if already on disk. Returns the local model path.
  *
  * `room` is asked for the whole model before the first byte, and for each file as it is written
- * (D1322). When an UPDATE has no room, the complete copy that is on disk is returned: its record
- * still names the older revision, so the next call asks again.
+ * (D1322). When a model IN USE has no room for its update or for an extra file, the complete copy
+ * that is on disk is returned: its record still names the older revision, so the next call asks
+ * again. A download somebody asked for is refused instead, and the copy stays where it is.
  */
 export async function ensureModel(
   modelsDir: string,
@@ -716,6 +717,32 @@ export async function ensureModel(
     )
   }
 
+  const filename = formatEntry.url.split('/').pop() ?? `${entry.id}.${format}`
+  const modelPath = path.join(modelsDir, filename)
+  try {
+    await fetchModel(modelsDir, modelPath, entry, formatEntry, onProgress, room)
+  } catch (err) {
+    if (
+      room?.use !== 'running' ||
+      !isModelFolderFullError(err) ||
+      !isCompleteCopy(modelsDir, modelPath, formatEntry)
+    ) {
+      throw err
+    }
+    room.keptOldCopy(modelPath, err)
+  }
+  return modelPath
+}
+
+/** Fetch what `modelPath` and the extra files still miss, and record the revision fetched. */
+async function fetchModel(
+  modelsDir: string,
+  modelPath: string,
+  entry: ModelCatalogEntry,
+  formatEntry: ModelFormatEntry,
+  onProgress: DownloadProgressCallback | undefined,
+  room: ModelRoom | undefined,
+): Promise<void> {
   // Extras (labels, dicts) — independent of format.
   if (entry.extraFiles) {
     for (const extra of entry.extraFiles) {
@@ -723,8 +750,6 @@ export async function ensureModel(
     }
   }
 
-  const filename = formatEntry.url.split('/').pop() ?? `${entry.id}.${format}`
-  const modelPath = path.join(modelsDir, filename)
   const siblings = siblingFilesFor(formatEntry)
 
   let outdated = false
@@ -743,7 +768,7 @@ export async function ensureModel(
       isCurrentRevision(modelPath, formatEntry) ||
       (await adoptByHash(modelsDir, modelPath, formatEntry))
     ) {
-      return modelPath
+      return
     } else {
       // Complete, but these are not the bytes the revision names: the mirror
       // replaced them in place since this node fetched them (D743).
@@ -753,49 +778,33 @@ export async function ensureModel(
 
   fs.mkdirSync(modelsDir, { recursive: true })
 
-  try {
-    // Only a sibling is missing next to a current main file: that file is judged on its own.
-    if (outdated || !fs.existsSync(modelPath)) {
-      await room?.ensure(formatEntry.sizeMB * BYTES_PER_MODEL_MB)
-    }
-    if (formatEntry.isDirectory) {
-      // Staged in `<bundle>.downloading` and swapped in whole: an outdated
-      // bundle keeps serving until the new one is complete.
-      await downloadDirectory(formatEntry.url, modelPath, formatEntry.files, onProgress, room)
-    } else if (outdated) {
-      await replaceSingleFileFormat(
-        formatEntry.url,
-        modelPath,
-        modelsDir,
-        siblings,
-        onProgress,
-        room,
+  // Only a sibling is missing next to a current main file: that file is judged on its own.
+  if (outdated || !fs.existsSync(modelPath)) {
+    await room?.ensure(formatEntry.sizeMB * BYTES_PER_MODEL_MB)
+  }
+  if (formatEntry.isDirectory) {
+    // Staged in `<bundle>.downloading` and swapped in whole: an outdated
+    // bundle keeps serving until the new one is complete.
+    await downloadDirectory(formatEntry.url, modelPath, formatEntry.files, onProgress, room)
+  } else if (outdated) {
+    await replaceSingleFileFormat(formatEntry.url, modelPath, modelsDir, siblings, onProgress, room)
+  } else {
+    await downloadFile(formatEntry.url, modelPath, {
+      ...guardOf(room),
+      onProgress: mainFileProgress(onProgress),
+    })
+    // Sibling files (no separate progress: the UI treats the set as one
+    // model download keyed on the main file).
+    for (const sibling of siblings) {
+      await downloadFile(
+        siblingUrl(formatEntry.url, sibling),
+        path.join(modelsDir, sibling),
+        guardOf(room),
       )
-    } else {
-      await downloadFile(formatEntry.url, modelPath, {
-        ...guardOf(room),
-        onProgress: mainFileProgress(onProgress),
-      })
-      // Sibling files (no separate progress: the UI treats the set as one
-      // model download keyed on the main file).
-      for (const sibling of siblings) {
-        await downloadFile(
-          siblingUrl(formatEntry.url, sibling),
-          path.join(modelsDir, sibling),
-          guardOf(room),
-        )
-      }
     }
-  } catch (err) {
-    if (!isModelFolderFullError(err) || !isCompleteCopy(modelsDir, modelPath, formatEntry)) {
-      throw err
-    }
-    room?.keptOldCopy(modelPath, err)
-    return modelPath
   }
 
   writeRevisionRecord(modelPath, resolveFormatRevision(formatEntry))
-  return modelPath
 }
 
 /** What {@link adoptModelRevisions} found: `<modelId>/<format>` keys. */

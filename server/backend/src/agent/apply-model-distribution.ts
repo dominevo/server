@@ -81,7 +81,7 @@ export async function applyModelDistribution(
   return { success: true, modelId: params.modelId, format: params.format, path: modelsDir }
 }
 
-/** Nothing is fetched and no folder is made when the model does not fit (D1322). */
+/** A model that does not fit is refused before it is fetched, and nothing is unpacked (D1322). */
 async function ensureRoom(
   { disk, logger, nodeId }: ModelDistributionSeam,
   { modelId, source, unpackedBytes, keepFreeBytes }: DistributeModelParams,
