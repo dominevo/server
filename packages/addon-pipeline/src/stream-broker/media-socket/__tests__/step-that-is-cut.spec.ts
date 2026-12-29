@@ -1,6 +1,6 @@
 /**
  * A stream with automatic quality that ends while a better step is being opened, on real connections:
- * whoever ended it, no source stays open (D1316).
+ * whoever ended it, no source stays open and no other step is tried (D1316).
  */
 import type { MediaCarrierKind } from '../../media-session/index.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,7 @@ import { openLive } from '../../media-session/__tests__/fixtures/session-rig.js'
 import { type MediaClient, SocketRig } from './fixtures/socket-rig.js'
 
 const CAMERA = 101
-const slotOf = (profile: 'high' | 'low') => ({
+const slotOf = (profile: 'high' | 'mid' | 'low') => ({
   ...{ deviceId: CAMERA, profile, sourceCamStreamId: profile },
   ...{ brokerId: `${String(CAMERA)}/${profile}`, status: 'streaming' as const },
 })
@@ -20,6 +20,8 @@ describe.each<MediaCarrierKind>(['web-socket', 'data-channel'])('on a %s', (carr
   let client: MediaClient
   /** The source of the better step is there. */
   let arrives = (): void => {}
+  /** It cannot be had after all. */
+  let fails = (): void => {}
   /** Everything that was ever attached to the camera, to look at it or to show it. */
   let handles: GopAttachHandle[] = []
 
@@ -40,13 +42,14 @@ describe.each<MediaCarrierKind>(['web-socket', 'data-channel'])('on a %s', (carr
         return handle
       },
     }
-    vi.mocked(slots).mockResolvedValue([slotOf('high'), slotOf('low')])
+    vi.mocked(slots).mockResolvedValue([slotOf('high'), slotOf('mid'), slotOf('low')])
     vi.mocked(brokerOf).mockImplementation((_camera, id) =>
-      id === 'low'
-        ? Promise.resolve(broker)
-        : new Promise((resolve) => {
+      id === 'high'
+        ? new Promise((resolve, reject) => {
             arrives = () => resolve(broker)
-          }),
+            fails = () => reject(new Error('the camera hung up'))
+          })
+        : Promise.resolve(broker),
     )
     client = await rig.dial()
     client.page.say({ ...openLive(1, CAMERA), profile: 'auto' })
@@ -56,10 +59,11 @@ describe.each<MediaCarrierKind>(['web-socket', 'data-channel'])('on a %s', (carr
     await rig.stop()
   })
 
-  const nothingStays = async (): Promise<void> => {
-    arrives()
+  const nothingStays = async (settles = arrives): Promise<void> => {
     await vi.waitFor(() => expect(rig.watching(CAMERA)).toBe(0))
+    settles()
     await new Promise((done) => setTimeout(done, 100))
+    expect(rig.sources.broker).not.toHaveBeenCalledWith(CAMERA, 'mid')
     expect(rig.cameras).toHaveLength(1)
     expect(handles.map(({ phase }) => phase).filter((phase) => phase !== 'closed')).toEqual([])
     expect(rig.lines('media stream ended')).toHaveLength(1)
@@ -78,5 +82,19 @@ describe.each<MediaCarrierKind>(['web-socket', 'data-channel'])('on a %s', (carr
     )
     await nothingStays()
     expect(client.page.said('profile')).toEqual([])
+  })
+  it.each([
+    ['the viewer left', () => client.leave()],
+    [
+      'the person may not see the camera any more',
+      () => rig.plane?.mediaReach?.end(client.connectionId, 'access-changed'),
+    ],
+    ['the page closed the stream', () => client.page.say({ t: 'close', stream: 1 })],
+  ])('%s, and then the better step fails: the next one is not tried', async (_who, ends) => {
+    ends()
+    await nothingStays(fails)
+    // It is no step of a stream any more.
+    const refused = 'media stream: automatic quality stays, the step cannot be had'
+    expect(rig.lines(refused)).toEqual([])
   })
 })

@@ -449,6 +449,39 @@ describe('what a stream does to the rest of the connection', () => {
     expect(rig.clock.pending).toBe(0)
   })
 
+  it('a source that comes when its stream is closed is released, and not attached', async () => {
+    const { rig, steps } = autoRig('web-socket', link(20_000), (fake) => {
+      fake.late = 'high'
+    })
+    await rig.run(5_000)
+    expect(steps.asked).toEqual(['high'])
+    rig.page.say({ t: 'close', stream: 1 })
+    await rig.run(1_000)
+    expect(steps.released).toBe(0)
+    steps.arrives()
+    await rig.run(1_000)
+    expect([steps.released, steps.openSources]).toEqual([1, 0])
+    expect(steps.asked).toEqual(['high'])
+  })
+
+  it.each([
+    'web-socket',
+    'data-channel',
+  ] as const)('a %s that breaks while the page is told of a refusal: no other step is asked for', async (carrier) => {
+    const { rig, steps } = autoRig(carrier, link(20_000), (fake) => {
+      fake.late = 'high'
+      refuses('high', 'detection-busy')(fake)
+    })
+    // The probe has left the link by then: what is said goes out at once.
+    await rig.run(5_000)
+    rig.breakAt('profile')
+    steps.arrives()
+    await rig.run(10_000)
+    expect(rig.lines('media session ended')[0]?.meta).toMatchObject({ reason: 'carrier-lost' })
+    expect(steps.asked).toEqual(['high'])
+    expect([steps.openSources, steps.brakeWaiting]).toEqual([0, 0])
+  })
+
   it('every line about it names the camera', async () => {
     const { rig } = autoRig('web-socket', tooSlow(30_000))
     await rig.run(60_000, 5)

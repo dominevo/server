@@ -85,7 +85,14 @@ The vectors are in `packages/types/src/media-protocol/__tests__`.
 - A climb is later than it could be by as long as the next probe waits, one minute at most.
 - While a better quality exists, a slow link is filled for a second (two on a long path) after 15 s, 30 s, and then
   every minute, however many streams the connection has, and once more for each stream that opens.
-- A quality the camera got, or a stream it was given, since the view opened is there from the next step on.
+- The streams of the camera are read when a step is opened, and at no other time. A quality the camera got since
+  the view opened is known only after the next step that is asked for: a view that stays on the best quality it
+  knows does not learn of a better one until it is opened again, or has taken another step.
+- A quality whose codec the device does not take is left out for as long as the view is open, and one whose codec
+  the device was not asked about until the page answers for that codec. This holds for the quality, not for its
+  stream: another stream given to it meanwhile does not bring it back before the view is opened again.
+- A device too slow for a quality that its link carries stays on it and keeps standing still: pictures left out
+  because of the page move no step (Decision 2). Such a viewer chooses a lower quality by hand.
 - While the picture to begin with is still being converted, or waits for the brake, no step is taken.
 
 ## Enforcement
@@ -93,5 +100,6 @@ The vectors are in `packages/types/src/media-protocol/__tests__`.
 `media-session/__tests__/auto-quality-traces.spec.ts` feeds the same links to both transports: on a steady link
 as good as WebRTC within two seconds and then no change; on a link that falls and comes back, never lower for longer than
 it is higher; on one that goes up and down, at most three more climbs in five minutes, at least 30 s apart. `auto-stream.spec.ts`,
-`link-probe.spec.ts` and `quality-steps.spec.ts` have the rest, `adaptive-controller-neutral.spec.ts` each option
+`link-probe.spec.ts` and `quality-steps.spec.ts` have the rest, `what-the-link-cost.spec.ts` what counts as lost,
+`step-that-is-cut.spec.ts` a step whose stream has ended, `adaptive-controller-neutral.spec.ts` each option
 beside the ladder without it.

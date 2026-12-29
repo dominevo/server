@@ -26,6 +26,9 @@ export class FakeSteps implements QualitySteps {
   onAnswered: () => void = () => {}
   /** The source of this step neither comes nor fails. */
   silent: QualityStep | null = null
+  /** This step is answered when {@link arrives} is called. */
+  late: QualityStep | null = null
+  arrives: () => void = () => {}
   /** The pictures of this step cannot be attached. */
   broken: QualityStep | null = null
   private readonly brakeWaits = new Set<(isOver: boolean) => void>()
@@ -42,6 +45,11 @@ export class FakeSteps implements QualitySteps {
   open(step: QualityStep): Promise<StepOpening> {
     this.asked.push(step)
     if (step === this.silent) return new Promise(() => {})
+    if (step === this.late) {
+      return new Promise((resolve) => {
+        this.arrives = () => resolve(this.answer(step) ?? this.picturesOf(step))
+      })
+    }
     return Promise.resolve(this.answer(step) ?? this.picturesOf(step))
   }
 
@@ -52,8 +60,16 @@ export class FakeSteps implements QualitySteps {
   untilNotBusy(signal: AbortSignal): Promise<boolean> {
     return new Promise((resolve) => {
       this.brakeWaits.add(resolve)
-      signal.addEventListener('abort', () => resolve(false))
+      signal.addEventListener('abort', () => {
+        this.brakeWaits.delete(resolve)
+        resolve(false)
+      })
     })
+  }
+
+  /** Who waits for the brake now. */
+  get brakeWaiting(): number {
+    return this.brakeWaits.size
   }
 
   brakeGoesOff(): void {

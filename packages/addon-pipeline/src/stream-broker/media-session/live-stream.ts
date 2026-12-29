@@ -422,7 +422,7 @@ export class LiveStream implements MediaStream {
    */
   private drop(reason: StandStillReason): void {
     this.counts = { ...this.counts, drops: this.counts.drops + 1 }
-    // Judged before anything is taken out: what waits is what says that the link is behind.
+    // Judged before they are marked: one that was given up does not say that the link is behind.
     if (!this.standsStill(reason)) return
     const gone = this.giveUpWaiting((item) => item.first || item.jumped)
     this.notSent(gone.flatMap(({ due }) => (due === null ? [] : [due])))

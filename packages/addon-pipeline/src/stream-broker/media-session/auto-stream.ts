@@ -187,6 +187,8 @@ export class AutoStream implements MediaStream {
     this.cancelProbe?.()
     this.busy?.abort()
     this.move?.abort.abort()
+    // Whatever its source answers now, nothing follows from it.
+    this.move = null
     const { shown: step, ups, downs } = this
     return { ...this.context.live.close(), auto: { step, ups, downs } }
   }
@@ -474,7 +476,6 @@ export class AutoStream implements MediaStream {
     this.withheld.set(step, forGood ? Infinity : this.now + STEP_AGAIN_MS)
     if (refusal.why === 'detection-busy') {
       this.tell({ step: this.shown, why: refusal.why })
-      this.waitForBrake(step)
     }
     if (refusal.why === 'codec-unasked') {
       const codec = refusal.codec.toLowerCase()
@@ -483,6 +484,9 @@ export class AutoStream implements MediaStream {
       }
       this.tell({ step: this.shown, why: refusal.why, codec: refusal.codec })
     }
+    // The carrier may break at any message, and then this stream is closed by now.
+    if (this.closed) return
+    if (refusal.why === 'detection-busy') this.waitForBrake(step)
     this.goOn(step, why, otherwise)
   }
 
