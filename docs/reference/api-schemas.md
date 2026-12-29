@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1870 shared schemas.**
+**1871 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -12310,6 +12310,10 @@ Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-valu
 - `id`: `string`
 - `name`: `string`
 - `deviceIds`: `number[]`
+
+### `TimedOffReleaseSchema`
+
+- `released`: `boolean`
 
 ### `TimedRunOptionsSchema`
 

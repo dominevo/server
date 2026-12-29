@@ -1124,7 +1124,9 @@ form), bounded by the type's maximum. See D1020.
 
 "Turn on" with "Turn off after a time" is `timedRun.turnOnFor` for every runner (links,
 automations, actions, schedules): the deadline is a stored row, it replaces one already pending,
-and a device that is on with none pending was turned on by a person and is left alone. See
+and a device known to be on with none pending was turned on by a person and is left alone; one
+whose state cannot be read is turned on, with its off. A hold until an area is empty takes a
+pending deadline over (`timedRun.releaseOff`). See
 [D1315](../decisions/adr-1315-a-timed-turn-on-is-one-action-its-deadline-is-stored-and-it-never-turns-off-what-a-person-turned-on.md).
 
 A timed run (the Run button) is offered on EVERY device that has a `switch` (D1097): the

@@ -34,32 +34,47 @@ is empty. On the wire the step carries `onFor: { seconds, unit?, whenAreaEmpty? 
 - **What was on is judged by who turned it on.** Off: a row is stored, the device is turned on, the
   off is armed. On with an off pending: the deadline is replaced and nothing is sent. On with none
   pending: a person turned it on, so nothing is sent and nothing is armed.
-- **An unknown state** with an off pending sends the on again and restarts the time, so it is never
-  left on for ever. With none pending nothing is sent and the step fails, so nothing is turned off
-  that a person may have turned on.
+- **An unknown state** sends the on and arms the off, with an off pending or without, and says so in
+  the log. "A person turned it on" is said only of a device known to be on. An area hold keeps
+  D1092's rule: with a state it cannot read and nothing pending it sends nothing.
+- **An area takes a pending off over.** A hold until the area is empty that starts while a timed off
+  is pending stores itself, then releases the deadline (`timedRun.releaseOff`): the device goes off
+  when the area is empty. If the off left meanwhile the device is turned on again; if the deadline
+  cannot be dropped both stand, and the earlier one turns it off. The other way round the time is
+  ignored: a device held for an area is on, and stays with the area.
 - Requests for one device are taken one at a time. A reading that arrives just after a command and
   still shows the state before it is that command's echo, not a person.
 - A time over the maximum of the device is cut to it, with a warning. `runFor` still refuses.
 - `runFor`, `cancel` and the timers of the device cards are a person's own request and are
-  unchanged. `runFor` is no longer in any menu (D1097 offered it there).
+  unchanged. `runFor` is no longer in any menu (D1097 offered it there). `runFor` and `turnOnFor`
+  keep a name in the vocabulary (`spokenCommands`): they are commands whose author is recorded and
+  whose device is read again (D1062), and a history says them in words.
 - The actions with a way back are a closed table (`switch.on`, `petFountain.pumpOn`). A cover, a
   lock, a gate or a door is not in it.
 
 Stored recipes, links, actions, schedules and templates are converted when the hub starts, before
 anything reads them. Generated code is generated again; code edited by hand is left as it is and
-named in the log. A failed read converts nothing of its kind and is tried again.
+named in the log. Each row stands alone: one that cannot be moved is named with the reason, and
+stops neither the others nor the start. A failed read or write is tried again while the hub runs;
+a block already loaded is then rewritten through the store that holds it. The binding of a remote
+button is read in the new form by its schema. A save that still names a retired action, from a page
+opened before the upgrade, is refused with what to do.
 
 ## Consequences
 
 A card run a person started counts as a pending off: a link that fires meanwhile replaces its
-deadline. A device held by an area link and turned on by a timed action is kept by both, and the
-earlier of the two turns it off. Notification buttons carry no values, so there "Turn on" has no
-time. An automation somebody ejected to code that still names a retired action keeps failing at
-that step until it is edited; the log says which.
+deadline, and an area link takes it over. Notification buttons carry no values, so there "Turn on"
+has no time and its picker does not offer one. An automation somebody ejected to code that still
+names a retired action keeps failing at that step until it is edited; the log says which. An Action
+whose steps cannot be read stays in the list with the reason (`unreadable`) and does not run. An
+Action with a timed "Turn on" of a plain lamp or plug can be started from a chat card, which says
+when it goes off; what a card may not turn on is unchanged.
 
 ## Enforcement
 
 `core-blocks/__tests__/timed-run-service.spec.ts` (who turned it on, unknown state, two requests at
 one instant, echoes), `retired-runs-conversion.spec.ts` (a marked field survives, a second pass
 writes nothing, a failed page converts nothing, a hand edit is left), `retired-timed-runs.spec.ts`,
-the automation parity specs, and `TurnOffField.spec.tsx`.
+`retired-runs-start.spec.ts` (through the addon: a bad row, the order, a late read, an old page),
+`retired-runs-upgrade.spec.ts`, `on-for-area.spec.ts` (who takes over from whom), the automation
+parity specs, and `TurnOffField.spec.tsx`.

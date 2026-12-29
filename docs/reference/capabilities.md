@@ -124,7 +124,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `switch` | 5 | ✓ | ✓ | 1 series | — | — |
 | `tamper` | 1 | ✓ | ✓ | 1 series | — | — |
 | `temperature-sensor` | 1 | ✓ | ✓ | 1 series | — | — |
-| `timed-run` | 6 | ✓ | ✓ | none | — | `core-blocks` |
+| `timed-run` | 7 | ✓ | ✓ | none | — | `core-blocks` |
 | `update` | 2 | ✓ | ✓ | none | — | `provider-homeassistant` |
 | `vacuum-control` | 7 | ✓ | ✓ | 2 series | — | `provider-homeassistant` |
 | `valve` | 5 | ✓ | ✓ | 1 series | — | `provider-homeassistant` |
