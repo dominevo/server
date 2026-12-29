@@ -31,7 +31,9 @@ again at once.
 1. **`models` is a storage type with one row per node** (`perNode`). The rows are
    seeded from the nodes the hub knows. The path, the node and the provider are
    facts, not settings: a person edits the name and the free space to keep, and
-   nothing else. A row is deleted only after its node was removed.
+   nothing else. A row is named after its node until a person renames it. It is
+   deleted only after its node was removed, and a pass that was still reading other
+   nodes does not write it again.
 2. **Its limit refuses, and never deletes** (`whenFull: 'refuse-writes'`). No
    eviction, retention or drain pass ever receives a row of this type.
 3. **One rule decides whether a model fits**: `hasRoomFor`, asked before the first
@@ -42,13 +44,19 @@ again at once.
    down to 1 GiB, and the log says so. A model a person asked for keeps the
    limit in full.
 5. **An update never costs the model that works.** Without room for a newer
-   revision, the complete copy on the disk stays in use. Any other failure of an
-   update is still a failure.
+   revision or for a small extra file, a model in use keeps running on the complete
+   copy on the disk. An update a person asked for is refused with its reason, and
+   never reported as downloaded; the copy stays where it is. Any other failure of
+   an update is still a failure.
 6. **The hub holds the limit.** An addon reads it with a call pinned to the hub: an
    agent has a `storage` of its own, whose rows are defaults. The hub sends the
    limit along with a model it relays, and the node checks the number and the room
-   before it touches its folder. Without an answer, the last known limit is used,
-   or the default.
+   before it unpacks anything. Without an answer, the last known limit is used,
+   or the default: a silent hub is waited for once, for five seconds, and asked
+   again only after half a minute.
+7. **A refused model costs its own step, never the engine.** The engine starts with
+   the models that are there and a warning names the one that has no room. Any other
+   failure to fetch a model still keeps the engine from starting.
 
 ## Consequences
 
@@ -57,7 +65,8 @@ again at once.
   space heals it without a restart.
 - A writer has to ask. A new one takes a room from `modelRoomsFor(ctx, modelsDir)`.
 - The disk of a node that is offline is unknown (`capacity: null`), never zero, and
-  the health tile leaves this type out: the other types already tell those disks.
+  the health tile and Admin Home leave this type out: the other types already tell those
+  disks.
 - A disk that cannot be read refuses nothing. A failed reading is not a full disk.
 - Moving the folder to another disk is not possible here. Its path is derived in
   several places and engines hold its files open.
@@ -71,4 +80,5 @@ again at once.
   their own specs.
 - `models-never-evicted.spec.ts`, `per-node-locations.spec.ts`,
   `model-room.spec.ts`, `model-downloader-room.spec.ts`,
+  `model-room-on-download.spec.ts`, `home-model.spec.ts`,
   `models-limit-from-the-hub.spec.ts`, `apply-model-distribution.test.ts`.

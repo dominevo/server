@@ -676,10 +676,12 @@ the first byte and as the file grows. A model detection, audio or text search ne
 the limit of the folder, down to 1 GiB free, with a warning. A model a person asked for (the download
 button, Model Studio, the home AI) keeps the limit in full.
 
-A refused model fails like any failed download: its step and the steps under it are dropped, the
-others go on, and the per-model back-off asks again, so freeing space heals it without a restart. It
-is not retried three times at once. When only the newer revision does not fit, the complete copy on
-the disk stays in use.
+A refused model costs its step and the steps under it. The engine starts without it, with a warning
+that names the step, the model, the node and the space (any other failed download still keeps the
+engine from starting). Each dispatch goes on with the other steps, and the per-model back-off asks
+again, so freeing space heals it without a restart. It is not retried three times at once. When only
+the newer revision or a small extra file does not fit, a model in use stays on the complete copy on
+the disk. A download a person asked for is refused instead, and is never reported as done.
 
 ### A model an operator can SELECT must be loadable end-to-end
 
