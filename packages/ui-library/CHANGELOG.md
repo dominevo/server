@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.132] - 2026-12-29
+
 ### Changed
 
 - TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart

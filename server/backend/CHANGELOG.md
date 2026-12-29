@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.248] - 2026-12-29
+
 ### Changed
 
 - An app that shows live cameras also gets the cameras its person is given meanwhile, without being opened again

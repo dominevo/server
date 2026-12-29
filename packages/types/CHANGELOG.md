@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.178] - 2026-12-29
+
 ### Changed
 
 - A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.206] - 2026-12-29
+
 ### Changed
 
 - Customize: a link can start from any device with a two-state reading (a door opens or closes, smoke, a leak, a plug turning on or off), and the row says which state starts it

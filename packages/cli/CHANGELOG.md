@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.113] - 2026-12-29
+
 ### Changed
 
 - The API catalogue says that an automation can hold a device on until an area of a camera is empty
