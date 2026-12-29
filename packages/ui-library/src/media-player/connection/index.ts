@@ -11,6 +11,7 @@ export {
   type AcquireOptions,
   HubLink,
   type HubLinkDeps,
+  type HubWord,
   type LinkFailure,
   type LinkLimit,
   type Ticket,

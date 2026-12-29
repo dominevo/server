@@ -4,9 +4,11 @@
  */
 import {
   type HubMessage,
+  type MediaAutoState,
   type MediaHeader,
   type MediaQuality,
   type MediaRefusalWord,
+  type MediaViewSize,
   decodeVideoConfig,
 } from '@dominevo/types/media-protocol'
 import type {
@@ -26,7 +28,10 @@ const CODEC_QUESTIONS_MAX = 8
 export type ServedPicture = Pick<
   Extract<HubMessage, { t: 'opened' }>,
   'served' | 'codecPath' | 'reduced'
->
+> & {
+  /** Where "Automatic" of the hub stands, and why. `null`: a fixed quality, or an older hub. */
+  readonly auto: MediaAutoState | null
+}
 export type OpenedPicture = ServedPicture & Pick<Extract<HubMessage, { t: 'opened' }>, 'profiles'>
 export type AttachCost = Omit<Extract<HubMessage, { t: 'attach' }>, 't' | 'stream'>
 export type WaitingFor = 'waking' | 'converting'
@@ -60,7 +65,10 @@ export interface ViewStreamInput {
   readonly sink: LiveSink
   readonly answers: DecoderAnswers
   readonly camera: number
-  readonly profile: Exclude<MediaQuality, 'auto'>
+  /** `auto`: only on a hub that decides. */
+  readonly profile: MediaQuality
+  /** For `auto`: how large the view is drawn. `null`: not laid out. */
+  readonly view: MediaViewSize | null
   /** `play`: a person asked for it, a sleeping camera may be woken. */
   readonly intent: 'play' | 'glance'
   readonly events: ViewStreamEvents
@@ -75,7 +83,8 @@ interface Run {
 }
 
 export class ViewStream {
-  readonly profile: Exclude<MediaQuality, 'auto'>
+  readonly profile: MediaQuality
+  readonly view: MediaViewSize | null
   readonly intent: ViewStreamInput['intent']
   readonly feed: PictureFeed
   readonly connection: MediaConnection
@@ -90,11 +99,14 @@ export class ViewStream {
   private handle: MediaStreamHandle | null = null
   private run: Run | null = null
   private questions = 0
+  /** The hub takes one answer for each. */
+  private readonly answered = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private isOver = false
 
   constructor(private readonly input: ViewStreamInput) {
     this.profile = input.profile
+    this.view = input.view
     this.intent = input.intent
     this.connection = input.connection
     this.feed = input.sink.feed()
@@ -121,7 +133,17 @@ export class ViewStream {
     this.wait(PICTURE_MAX_MS, 'no answer')
     const start = { kind: 'live', intent } as const
     const { accept } = answers
-    this.handle.send({ t: 'open', camera, start, profile, accept, audio: false, talk: false })
+    const { view } = this
+    this.handle.send({
+      t: 'open',
+      camera,
+      start,
+      profile,
+      accept,
+      ...(profile === 'auto' && view !== null ? { view } : {}),
+      audio: false,
+      talk: false,
+    })
   }
 
   /** The picture is on the screen. */
@@ -146,11 +168,11 @@ export class ViewStream {
         this.openedAt = now()
         this.wait(PICTURE_MAX_MS, 'no picture')
         this.input.events.opened()
-        this.serves(message)
+        this.serves(message, message.profiles)
         return
       }
       case 'profile':
-        return this.serves({ ...message, profiles: this.picture?.profiles ?? [] })
+        return this.serves(message, this.picture?.profiles ?? [])
       case 'state': {
         if (message.state !== 'waking' && message.state !== 'converting') {
           if (message.state === 'live') this.waitingFor = null
@@ -176,9 +198,21 @@ export class ViewStream {
     }
   }
 
-  private serves({ profiles, served, codecPath, reduced }: OpenedPicture): void {
-    this.picture = { profiles, served, codecPath, reduced }
+  private serves(message: ServedMessage, profiles: OpenedPicture['profiles']): void {
+    const { served, codecPath, reduced, auto = null } = message
+    this.picture = { profiles, served, codecPath, reduced, auto }
+    this.answersFor(auto)
     this.input.events.served(this.picture)
+  }
+
+  /** "Automatic" would go up, and the hub does not know whether the device can show that. */
+  private answersFor(auto: MediaAutoState | null): void {
+    if (auto?.why !== 'codec-unasked' || auto.codec === undefined) return
+    const { codec } = auto
+    if (this.answered.has(codec)) return
+    this.answered.add(codec)
+    const canPlay = this.input.answers.ask(codec)
+    this.handle?.send({ t: 'accept', yes: canPlay ? [codec] : [], no: canPlay ? [] : [codec] })
   }
 
   private refused({ command, reason, codec, retryAfterS }: RefusedMessage): void {
@@ -235,4 +269,5 @@ export class ViewStream {
   }
 }
 
+type ServedMessage = Extract<HubMessage, { t: 'opened' | 'profile' }>
 type RefusedMessage = Extract<HubMessage, { t: 'refused' }>

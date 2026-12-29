@@ -100,6 +100,25 @@ it('tries again at once when the network is back', async () => {
   expect(tryNow).toHaveBeenCalledTimes(1)
 })
 
+it('tells its session when it is drawn in another size', async () => {
+  let told = (): void => undefined
+  const disconnect = vi.fn()
+  class Observer {
+    constructor(callback: () => void) {
+      told = callback
+    }
+    readonly observe = vi.fn()
+    readonly disconnect = disconnect
+  }
+  vi.stubGlobal('ResizeObserver', Observer)
+  const { page, session } = mounted(rig())
+  const resized = vi.spyOn(session, 'resized')
+  told()
+  expect(resized).toHaveBeenCalledTimes(1)
+  page.unmount()
+  expect(disconnect).toHaveBeenCalledTimes(1)
+})
+
 it('wakes a camera for a person only: opened by one, and asked again by one', async () => {
   const intents = (view: Rig): readonly unknown[] =>
     view.opens().map(({ start }) => 'intent' in start && start.intent)

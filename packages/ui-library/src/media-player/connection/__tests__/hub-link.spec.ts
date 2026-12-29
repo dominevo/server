@@ -47,6 +47,38 @@ describe('the link to the hub', () => {
     expect(await early.link.acquire()).toMatchObject({ ok: true, warm: true })
   })
 
+  it('keeps the last word of the hub, and tells it for each connection with its address', async () => {
+    let features: readonly 'auto'[] | null = null
+    const hub = fakeHub((message, socket) => {
+      const welcome = { t: 'welcome', limits: { streams: 8 } } as const
+      if (message.t !== 'hello') return
+      socket.say(features === null ? welcome : { ...welcome, features: [...features] })
+    })
+    const onHubWord = vi.fn<NonNullable<HubLinkDeps['onHubWord']>>()
+    const mintTicket = async (): Promise<Ticket> => ({ ok: true, ticket: 'one' })
+    const link = new HubLink(
+      { mintTicket, dialerOf: () => hub.dial, random: () => 0, onHubWord },
+      HUB,
+    )
+    expect(link.hubWord).toBeNull()
+    await link.acquire()
+    expect(link.hubWord).toEqual({ hubUrl: HUB, features: [] })
+    // The hub was updated.
+    features = ['auto']
+    hub.last().drop(1006)
+    expect(link.hubWord).toEqual({ hubUrl: HUB, features: [] })
+    await link.acquire()
+    expect(link.hubWord).toEqual({ hubUrl: HUB, features: ['auto'] })
+    link.moveTo('https://other.example')
+    expect(link.hubWord).toBeNull()
+    await link.acquire()
+    expect(onHubWord.mock.calls.map(([word]) => word)).toEqual([
+      { hubUrl: HUB, features: [] },
+      { hubUrl: HUB, features: ['auto'] },
+      { hubUrl: 'https://other.example', features: ['auto'] },
+    ])
+  })
+
   it('takes a new ticket for each connection', async () => {
     const hub = fakeHub()
     const { link, mintTicket } = linkTo(hub)

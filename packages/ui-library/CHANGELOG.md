@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The own live connection shows its picture in the iPhone app, and a player that fails waits before it tries again
+- The live player lets the hub decide the "Automatic" quality where the hub can: it says how large the view is, answers questions about codecs, and tells when the link is too slow for more.
 
 ## [0.1.136] - 2026-12-29
 

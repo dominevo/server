@@ -9,6 +9,7 @@ import {
   type HubMessage,
   MEDIA_CLOSE_CODES,
   type MediaByeReason,
+  type MediaFeature,
   mediaByeReasonOf,
   type MediaHeader,
   type MediaLimits,
@@ -81,6 +82,7 @@ export class MediaConnection {
   private pongTimer: ReturnType<typeof setTimeout> | null = null
   private isLeaving = false
   private limitsNow: MediaLimits | null = null
+  private featuresNow: readonly MediaFeature[] = []
   private roundTripNow: number | null = null
   private lastStream = 0
   private lastPing = 0
@@ -107,6 +109,11 @@ export class MediaConnection {
   /** `null` until the hub said them. */
   get limits(): MediaLimits | null {
     return this.limitsNow
+  }
+
+  /** What this hub serves beside the first version. Empty until it said so, and for an older hub. */
+  get features(): readonly MediaFeature[] {
+    return this.featuresNow
   }
 
   /** Of the last ping that was answered. `null`: none was yet. */
@@ -211,6 +218,7 @@ export class MediaConnection {
     if (message.t === 'welcome') {
       if (this.limitsNow !== null) return
       this.limitsNow = message.limits
+      this.featuresNow = message.features ?? []
       this.events.ready(message.limits)
       // How far the hub is, before anybody has to judge its silence.
       this.ping()

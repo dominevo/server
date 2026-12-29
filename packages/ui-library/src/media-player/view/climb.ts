@@ -1,9 +1,11 @@
 /**
- * "Automatic" until the hub climbs by itself. The view starts on the smallest quality, as the
- * WebRTC view does, and goes once to the one that view settles on: by the measured link, never on
- * a tile. Where the WebRTC view is not adaptive (away from home), nobody asks for this.
+ * "Automatic" on a hub that does not decide it itself (`features` without `auto`). The view starts
+ * on the smallest quality, as the WebRTC view does, and goes once to the one that view settles on:
+ * by the measured link, never on a tile. Where the WebRTC view is not adaptive (away from home),
+ * nobody asks for this.
  */
 import type { CamProfile } from '@dominevo/types'
+import type { MediaViewSize } from '@dominevo/types/media-protocol'
 import {
   createDownlinkProbe,
   measureDownlinkMbps,
@@ -18,6 +20,10 @@ export const START_PROFILE = 'low' as const
 const TILE_MAX_PX = 240
 /** Same as the WebRTC view: an answer is good for a minute, and nobody measures twice at once. */
 const MEASURED_FOR_MS = 60_000
+
+/** The hub's rule for `open.view`, in CSS px: a tile stays on the smallest quality. No size: no tile. */
+export const isTile = (view: MediaViewSize | null): boolean =>
+  view !== null && Math.max(view.width, view.height) < TILE_MAX_PX
 
 const BEST_FIRST: readonly CamProfile[] = ['high', 'mid', 'low']
 

@@ -3,7 +3,6 @@
  * connection or the decoder lets it down. It hands over to the other transport for what is missing
  * here, never for a failure. It draws nothing and knows no framework.
  */
-import type { CamProfile } from '@dominevo/types'
 import type { MediaQuality } from '@dominevo/types/media-protocol'
 import { type Acquired, type ConnectionEnd, type MediaConnection, RetryPace } from '../connection'
 import {
@@ -13,7 +12,7 @@ import {
   type MediaSourceChoice,
   type StandingPicture,
 } from '../sink'
-import { type ClimbReport, climbTarget, START_PROFILE } from './climb'
+import { type ClimbReport, climbTarget, isTile, START_PROFILE } from './climb'
 import {
   type Failure,
   failureOf,
@@ -46,8 +45,10 @@ export const signOfLifeWithin = (roundTripMs: number | null): number =>
     ? SIGN_OF_LIFE_MAX_MS
     : Math.min(SIGN_OF_LIFE_MAX_MS, Math.max(SIGN_OF_LIFE_MS, 2 * roundTripMs))
 
-const startOf = (quality: MediaQuality): CamProfile =>
-  quality === 'auto' ? START_PROFILE : quality
+/** A view that is turned or opened passes many sizes on the way. */
+export const VIEW_STEADY_MS = 1_000
+
+const decidesItself = ({ features }: MediaConnection): boolean => features.includes('auto')
 
 export class LiveSession {
   private readonly now: () => number
@@ -68,7 +69,7 @@ export class LiveSession {
    */
   private choiceLeastMs: number | null = null
   /** Asked of the hub for the stream that is shown, or being opened to be. */
-  private profile: CamProfile
+  private profile: MediaQuality
   private main: ViewStream | null = null
   private next: { readonly stream: ViewStream; readonly cause: ChangeCause } | null = null
   private report = NOTHING_YET
@@ -79,6 +80,8 @@ export class LiveSession {
   private attempt = 0
   /** Ends the wait for the connection of an attempt that is over. */
   private attaching: AbortController | null = null
+  /** Until the size of the view counts as steady. */
+  private viewTimer: ReturnType<typeof setTimeout> | null = null
   /** Until the next attempt. */
   private againTimer: ReturnType<typeof setTimeout> | null = null
   private wasDrawn = false
@@ -98,7 +101,7 @@ export class LiveSession {
     this.now = input.now ?? ((): number => performance.now())
     this.startedAt = this.now()
     this.quality = input.quality
-    this.profile = startOf(input.quality)
+    this.profile = input.quality
     const { mediaSource } = input
     this.choice = mediaSource === undefined ? findMediaSource() : mediaSource
     this.answers =
@@ -157,12 +160,12 @@ export class LiveSession {
     // It was for the quality before.
     if (this.main !== null) this.stopAsking()
     if (this.main?.isShown !== true) {
-      this.profile = startOf(quality)
+      this.profile = quality
       this.wake.asked()
       if (this.main !== null || this.hasEnded) void this.attach()
       return
     }
-    if (quality !== 'auto') {
+    if (quality !== 'auto' || this.isHubsToDecide) {
       this.wake.asked()
       this.choiceLeastMs = 0
       return this.askForChoice()
@@ -172,13 +175,41 @@ export class LiveSession {
   }
 
   private get isChoiceMissing(): boolean {
-    return this.quality !== 'auto' && this.quality !== this.profile
+    if (this.quality !== 'auto') return this.quality !== this.profile
+    return this.isHubsToDecide && (this.profile !== 'auto' || this.isOfOldSize)
+  }
+
+  private get isHubsToDecide(): boolean {
+    return this.main !== null && decidesItself(this.main.connection)
+  }
+
+  /** The hub was told of a tile that is a large view now, or the other way round. */
+  private get isOfOldSize(): boolean {
+    const size = this.input.viewSize()
+    if (this.main?.profile !== 'auto' || size === null) return false
+    return isTile(size) !== isTile(this.main.view)
+  }
+
+  /** The view is drawn in another size. The hub hears of it when that changes what it would do. */
+  resized(): void {
+    if (this.isOver) return
+    if (this.viewTimer !== null) clearTimeout(this.viewTimer)
+    this.viewTimer = setTimeout(() => this.fitsView(), VIEW_STEADY_MS)
+  }
+
+  private fitsView(): void {
+    // Whatever is on its way is looked at when it is shown.
+    if (this.isOver || this.main?.isShown !== true || this.next !== null) return
+    if (this.quality !== 'auto' || this.againTimer !== null || !this.isOfOldSize) return
+    this.choiceLeastMs = 0
+    this.askForChoice()
   }
 
   private askForChoice(): void {
     if (this.isAway(() => this.askForChoice())) return
     // Without a picture that one comes first, and the choice after it.
-    if (this.quality !== 'auto' && this.main?.isShown === true) this.change(this.quality, 'quality')
+    if (this.main?.isShown !== true || (this.quality === 'auto' && !this.isChoiceMissing)) return
+    this.change(this.quality, 'quality')
   }
 
   /** @param isAsked by a person. Else the app came back, or its network: no camera is woken for that. */
@@ -240,6 +271,7 @@ export class LiveSession {
     this.stopMoving()
     this.stopAsking()
     this.attaching?.abort()
+    if (this.viewTimer !== null) clearTimeout(this.viewTimer)
     this.stopWaitingForEnd?.()
     this.trouble.close()
     for (const timer of this.timers) clearTimeout(timer)
@@ -434,8 +466,15 @@ export class LiveSession {
     })
   }
 
-  private streamOf(connection: MediaConnection, profile: CamProfile): ViewStream | null {
+  /** What this hub is asked for: "Automatic" is its own where it can, and climbed here where not. */
+  private askedOn(connection: MediaConnection, profile: MediaQuality): MediaQuality {
+    if (decidesItself(connection)) return this.quality === 'auto' ? 'auto' : profile
+    return profile === 'auto' ? START_PROFILE : profile
+  }
+
+  private streamOf(connection: MediaConnection, asked: MediaQuality): ViewStream | null {
     const { answers, now, input, choice } = this
+    const profile = this.askedOn(connection, asked)
     if (choice === null) return null
     this.sink ??= this.sinkOf(choice)
     const { sink } = this
@@ -445,6 +484,7 @@ export class LiveSession {
       answers,
       camera: input.camera,
       profile,
+      view: profile === 'auto' ? input.viewSize() : null,
       intent: this.wake.intentOn(connection),
       now,
       events: {
@@ -493,6 +533,7 @@ export class LiveSession {
     if (!this.wasDrawn) this.firstDrawn(main)
     this.climbFrom(main)
     this.asksForChoiceLater()
+    this.fitsView()
   }
 
   /** The picture came back in another quality than the chosen one. */
@@ -508,7 +549,8 @@ export class LiveSession {
   }
 
   private climbFrom(shown: ViewStream): void {
-    if (this.quality === 'auto' && this.climb === 'none') void this.tryToClimb(shown)
+    if (this.quality !== 'auto' || this.climb !== 'none' || decidesItself(shown.connection)) return
+    void this.tryToClimb(shown)
   }
 
   private firstDrawn(stream: ViewStream): void {
@@ -538,11 +580,14 @@ export class LiveSession {
     stream.nowShown()
     this.isShowing()
     if (stream.picture !== null) this.input.events.served(stream.picture)
-    if (cause !== 'climb') return this.climbFrom(stream)
+    if (cause !== 'climb') {
+      this.climbFrom(stream)
+      return this.fitsView()
+    }
     this.climbOver(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
   }
 
-  private change(profile: CamProfile, cause: ChangeCause): void {
+  private change(profile: MediaQuality, cause: ChangeCause): void {
     if (this.isOver) return
     // Another address in the middle of a climb: it is tried from there.
     if (cause === 'new-address' && this.next?.cause === 'climb') this.climb = 'none'
@@ -564,7 +609,7 @@ export class LiveSession {
     this.openBeside(connection, profile, cause)
   }
 
-  private async moveOver(profile: CamProfile): Promise<void> {
+  private async moveOver(profile: MediaQuality): Promise<void> {
     const { attempt } = this
     const taken = await this.input.link.acquire()
     if (attempt !== this.attempt || this.isOver || !taken.ok || this.main === null) return
@@ -573,7 +618,7 @@ export class LiveSession {
     void this.attach()
   }
 
-  private openBeside(connection: MediaConnection, profile: CamProfile, cause: ChangeCause): void {
+  private openBeside(connection: MediaConnection, profile: MediaQuality, cause: ChangeCause): void {
     const stream = this.streamOf(connection, profile)
     if (stream === null) return
     this.next = { stream, cause }
@@ -614,9 +659,10 @@ export class LiveSession {
     stream: ViewStream | null = this.next?.stream ?? null,
   ): void {
     this.climb = outcome === 'up' ? 'up' : 'over'
+    const to = stream?.profile ?? null
     this.input.events.climbed({
       atMs: this.since(outcome === 'stalled' ? this.now() : this.climbAskedAt),
-      to: stream?.profile ?? null,
+      to: to === 'auto' ? null : to,
       outcome,
       detail,
       mbps: this.climbMbps,
@@ -679,7 +725,7 @@ export class LiveSession {
     if (main === null || !main.isShown || main.feed.id !== feed) return
     if (this.next?.cause === 'step-back') return
     // One without a smaller picture to go to is left alone: it moves again, or it is frozen.
-    if (this.climb !== 'up') return
+    if (this.climb !== 'up' || decidesItself(main.connection)) return
     this.climbOver('stalled', null, main)
     this.change(START_PROFILE, 'step-back')
   }

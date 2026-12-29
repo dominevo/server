@@ -192,6 +192,7 @@ describe('what a failure says of the codec', () => {
       answers,
       measureLink: view.measureLink,
       surfacePx: () => 1_179,
+      viewSize: () => null,
       events: view.events,
     })
     session.start()
@@ -281,6 +282,7 @@ describe('what a failure says of the codec', () => {
         answers,
         measureLink: refuses.measureLink,
         surfacePx: () => 1_179,
+        viewSize: () => null,
         events: refuses.events,
       }).start()
       await flush()

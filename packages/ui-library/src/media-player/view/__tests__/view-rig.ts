@@ -1,5 +1,11 @@
 /** A whole view against a hub that is a script and a browser without a decoder. */
-import type { HubMessage, MediaQuality, PageMessage } from '@dominevo/types/media-protocol'
+import type {
+  HubMessage,
+  MediaFeature,
+  MediaQuality,
+  MediaViewSize,
+  PageMessage,
+} from '@dominevo/types/media-protocol'
 import { type Mock, vi } from 'vitest'
 import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
 import { HubLink, type Ticket } from '../../connection'
@@ -30,6 +36,9 @@ export interface RigOptions {
   readonly roundTripMs?: number
   /** `false`: the view opens itself, nobody asked. */
   readonly isAsked?: boolean
+  /** What the hub names in its `welcome`. By default nothing: an older hub. */
+  readonly features?: () => readonly MediaFeature[]
+  readonly viewSize?: () => MediaViewSize | null
 }
 
 export const served = (stream: number, more: Partial<Opened> = {}): Opened => ({
@@ -47,8 +56,8 @@ export const served = (stream: number, more: Partial<Opened> = {}): Opened => ({
 
 export function accepts(open: Open, socket: FakeSocket, more: Partial<Opened> = {}): void {
   const { stream, profile } = open
-  if (profile === 'auto') throw new Error('this hub does not climb')
-  socket.say(served(stream, { served: profile, ...more }))
+  const auto = { served: 'low', auto: { step: 'low', why: 'start' } } as const
+  socket.say(served(stream, { ...(profile === 'auto' ? auto : { served: profile }), ...more }))
 }
 
 /** What follows `opened` when the camera delivers: a burst that has caught up. */
@@ -87,10 +96,16 @@ export function rig(options: RigOptions = {}): Rig {
     if (options.answers?.() === false) return
     if (message.t === 'hello') {
       options.onHello?.(socket)
-      socket.say({ t: 'welcome', limits: { streams } })
+      const features = options.features?.()
+      const welcome = { t: 'welcome', limits: { streams } } as const
+      socket.say(features === undefined ? welcome : { ...welcome, features: [...features] })
     }
     if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
-    if (message.t === 'open') onOpen(message, socket)
+    if (message.t !== 'open') return
+    if (message.profile === 'auto' && options.features?.().includes('auto') !== true) {
+      throw new Error('this hub does not climb')
+    }
+    onOpen(message, socket)
   }
   const { roundTripMs } = options
   const hub: FakeHub = fakeHub((message, socket) => {
@@ -127,6 +142,7 @@ export function rig(options: RigOptions = {}): Rig {
       mediaSource: noMediaSource ? null : on.choice,
       measureLink,
       surfacePx: () => 1_179,
+      viewSize: options.viewSize ?? ((): MediaViewSize => ({ width: 393, height: 221 })),
       events,
       random: () => 0,
       ...(options.isAsked === undefined ? {} : { isAsked: options.isAsked }),

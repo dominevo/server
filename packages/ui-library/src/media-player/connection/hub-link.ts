@@ -2,6 +2,7 @@
  * The one connection of a page to its hub: when it is made, replaced and let go. It outlives the
  * views, so the next camera finds it open. A view asks for it, and is told why it cannot have it.
  */
+import type { MediaFeature } from '@dominevo/types/media-protocol'
 import type { DialCarrier } from './carrier'
 import { type ConnectionEnd, MediaConnection } from './media-connection'
 import { RetryPace, STEADY_MS } from './retry-pace'
@@ -25,10 +26,20 @@ export type Ticket =
 /** `reconnect`: the last try failed, or the connection ended. It is worth asking the hub why. */
 export type TicketReason = 'warm-up' | 'open' | 'reconnect' | 'new-address'
 
+/** What a hub said of itself when it was reached. Good until it is heard again: it may be updated. */
+export interface HubWord {
+  /** The address it was reached at. */
+  readonly hubUrl: string
+  /** Empty: an older hub. */
+  readonly features: readonly MediaFeature[]
+}
+
 export interface HubLinkDeps {
   readonly mintTicket: (reason: TicketReason) => Promise<Ticket>
   /** `null`: a page cannot connect to this address. */
   readonly dialerOf: (hubUrl: string, ticket: string | null) => DialCarrier | null
+  /** Each time a connection is made. The owner keeps it per hub, to choose before the next one. */
+  readonly onHubWord?: (word: HubWord) => void
   readonly now?: () => number
   /** Of the pauses between attempts, 0 to 1. */
   readonly random?: () => number
@@ -108,6 +119,7 @@ export class HubLink {
   private readonly waiting = new Set<() => void>()
   /** The last try failed, or the connection ended by itself. */
   private hasFailed = false
+  private wordNow: HubWord | null = null
   private closeTimer: ReturnType<typeof setTimeout> | null = null
   private readonly movedTold = new Set<() => void>()
   private readonly now: () => number
@@ -124,6 +136,11 @@ export class HubLink {
   /** What keeps any view at this address from this protocol. */
   get limit(): LinkLimit | null {
     return this.deps.dialerOf(this.hubUrl, null) === null ? 'insecure-address' : null
+  }
+
+  /** The last word of the hub at this address, also when the connection is gone. `null`: none yet. */
+  get hubWord(): HubWord | null {
+    return this.wordNow
   }
 
   /** Until the next attempt. 0: it may be made now. */
@@ -182,6 +199,7 @@ export class HubLink {
   moveTo(hubUrl: string): void {
     if (hubUrl === this.hubUrl) return
     this.hubUrl = hubUrl
+    this.wordNow = null
     this.hasFailed = false
     this.pace.reset()
     this.notBefore = 0
@@ -229,6 +247,11 @@ export class HubLink {
     this.current = null
     old?.connection?.close()
     for (const connection of [...this.leaving]) connection.close()
+  }
+
+  private heard(word: HubWord): void {
+    if (word.hubUrl === this.hubUrl) this.wordNow = word
+    this.deps.onHubWord?.(word)
   }
 
   private failedOnce(leastMs = 0): void {
@@ -334,6 +357,7 @@ export class HubLink {
             isReady = true
             if (this.current === attempt) this.hasFailed = false
             clearTimeout(timer)
+            this.heard({ hubUrl: attempt.hubUrl, features: connection.features })
             resolve({ ok: true, connection, warm: false })
           },
           ended,

@@ -1,5 +1,5 @@
 /** What a live view is given, and what it says. */
-import type { MediaQuality } from '@dominevo/types/media-protocol'
+import type { MediaQuality, MediaViewSize } from '@dominevo/types/media-protocol'
 import type { HubLink } from '../connection'
 import type { DecoderAnswers, MediaSourceChoice } from '../sink'
 import type { ClimbReport } from './climb'
@@ -67,9 +67,12 @@ export interface LiveSessionInput {
   readonly mediaSource?: MediaSourceChoice | null
   /** Shared by the views of a page: the device answers the same for each. */
   readonly answers?: DecoderAnswers
-  /** The link to the hub, for the climb of "Automatic". */
+  /** The link to the hub, for the climb of "Automatic" on a hub that does not decide it. */
   readonly measureLink: () => Promise<number | undefined>
+  /** The longer side in device pixels, for the same. */
   readonly surfacePx: () => number | null
+  /** In CSS px, for a hub that decides. `null`: not laid out. */
+  readonly viewSize: () => MediaViewSize | null
   readonly events: LiveSessionEvents
   readonly now?: () => number
   /** Of the pauses between attempts, 0 to 1. */

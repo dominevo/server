@@ -4,7 +4,7 @@
  * the last picture and is tried again here. For what is missing here it hands over, once, and its
  * owner draws the other player over the last picture.
  */
-import type { MediaQuality } from '@dominevo/types/media-protocol'
+import type { MediaQuality, MediaViewSize } from '@dominevo/types/media-protocol'
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import type { HubLink } from '../connection'
 import type { DecoderAnswers } from '../sink'
@@ -22,6 +22,7 @@ export interface MediaLivePlayerProps {
   /** The numeric device id. */
   readonly camera: number
   readonly quality: MediaQuality
+  /** Asked only on a hub that does not decide "Automatic" itself. */
   readonly measureLink: () => Promise<number | undefined>
   /** Shared by the players of a page. */
   readonly answers?: DecoderAnswers
@@ -52,6 +53,11 @@ export interface MediaLivePlayerProps {
 const surfaceOf = (video: HTMLVideoElement): number | null => {
   const { width, height } = video.getBoundingClientRect()
   return width > 0 ? Math.max(width, height) * window.devicePixelRatio : null
+}
+
+const sizeOf = (video: HTMLVideoElement): MediaViewSize | null => {
+  const { width, height } = video.getBoundingClientRect()
+  return width > 0 && height > 0 ? { width, height } : null
 }
 
 /** The last is WebKit's own, for both ways. */
@@ -101,6 +107,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       ...(answers === undefined ? {} : { answers }),
       measureLink: () => latest.current.measureLink(),
       surfacePx: () => surfaceOf(video),
+      viewSize: () => sizeOf(video),
       events: {
         state: (state) => {
           if (state.state === 'playing') {
@@ -140,11 +147,15 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     const { signal } = listeners
     document.addEventListener('visibilitychange', onVisibility, { signal })
     for (const event of OUTSIDE_EVENTS) video.addEventListener(event, onOutside, { signal })
+    const sizes =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => session.resized())
+    sizes?.observe(video)
     window.addEventListener('online', () => session.tryNow(), { signal })
     onVisibility()
     session.start()
     return () => {
       listeners.abort()
+      sizes?.disconnect()
       sessionRef.current = null
       latest.current.onSession?.(null)
       session.close()
