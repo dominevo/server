@@ -9,7 +9,7 @@
  * keeps the hold itself, in {@link OnForHolds}, OUTSIDE any run: the run mode, a
  * restart of the run and the end of the run do not touch it (D1092, D1312).
  *
- * The rules of a hold (`timed-run.turnOnFor` keeps the same ones):
+ * The rules of a hold (`timed-run.turnOnFor` has its own, in its capability):
  *  - the device is read at the event. Off: it is turned on and a hold is
  *    taken. On, with no hold: nothing is sent and nothing is taken — what was
  *    on before stays on after;
@@ -20,6 +20,7 @@
  *  - a new event while the device has not yet reported our own on (ON_FOR_SETTLE_MS)
  *    extends the hold and sends nothing: one command, not one per source event;
  *  - a state that cannot be read starts no hold (D49); inside a hold the command is sent;
+ *  - on with an off pending in the hub's `timed-run`: the hold takes that off over ({@link TimedOff});
  *  - with `whenAreaEmpty` the deadline is the most the device may be held on for, and
  *    `area-presence.ts` ends the hold ({@link OnForHolds.endNow}) before it.
  *
@@ -158,6 +159,7 @@ export function onForActionOfCap(cap: string): OnForAction | null {
 
 export type OnForOutcome =
   | 'turned-on'
+  | 'taken-over'
   | 'extended'
   | 'already-on'
   | 'in-flight'
@@ -169,6 +171,13 @@ export interface OnForTimers<H> {
   readonly set: (fn: () => void, ms: number) => H
   readonly clear: (handle: H) => void
   readonly now: () => number
+}
+
+export interface TimedOff {
+  /** Is an off pending for the device? */
+  readonly pending: (deviceId: number) => Promise<boolean>
+  /** Forget it, the device staying as it is; false when it was no longer pending. */
+  readonly release: (deviceId: number) => Promise<boolean>
 }
 
 export interface OnForDeps<H> {
@@ -189,6 +198,11 @@ export interface OnForDeps<H> {
   readonly onLimitUnknown?: (deviceId: number) => void
   /** A hold cut to the device's limit: what was asked for, and what it was cut to (ms). */
   readonly onClamped?: (deviceId: number, askedMs: number, limitMs: number) => void
+  /**
+   * The off the hub's own timer owes a device (`timed-run`). A hold that starts takes it over, so
+   * the device goes off when the hold ends and not before. Absent: there is no such timer.
+   */
+  readonly timedOff?: TimedOff
   /** A hold given up without its off having been sent. */
   readonly onDropped?: (hold: OnForHold, reason: string) => void
 }
@@ -337,29 +351,63 @@ export class OnForHolds<H> {
       if (settling) return 'in-flight'
       return back ? 'turned-on' : 'extended'
     }
-    if (on === null) return 'unknown'
-    if (on) return 'already-on'
+    // on for a time of the hub's: it is not a person's, and from now on this hold owes its off
+    const timed = await this.timedOffPending(deviceId)
+    if (this.disposed) return 'unknown'
+    if (on === null && !timed) return 'unknown'
+    if (on === true && !timed) return 'already-on'
     // the hold is durable BEFORE the device is touched: a crash between the two must not leave it on with no hold
     const entry: Entry<H> = {
       hold: { deviceId, cap: action.cap, deadline },
       handle: undefined,
-      seenOn: false,
+      seenOn: on === true,
       retries: 0,
     }
     this.entries.set(deviceId, entry)
-    await this.changed(deviceId)
-    try {
-      await this.deps.send(deviceId, actionId)
-    } catch (err: unknown) {
-      this.release(entry)
-      await this.changed(deviceId)
-      this.fail(deviceId, 'could not turn the device on', err)
-      return 'failed'
+    const stored = await this.changed(deviceId)
+    if (on !== true) {
+      try {
+        await this.deps.send(deviceId, actionId)
+      } catch (err: unknown) {
+        this.release(entry)
+        await this.changed(deviceId)
+        this.fail(deviceId, 'could not turn the device on', err)
+        return 'failed'
+      }
+      entry.sentAt = this.deps.timers.now()
     }
-    entry.sentAt = this.deps.timers.now()
-    if (this.disposed || this.entries.get(deviceId) !== entry) return 'turned-on'
+    if (timed && stored) await this.takeOver(entry, actionId)
+    const outcome = timed ? 'taken-over' : 'turned-on'
+    if (this.disposed || this.entries.get(deviceId) !== entry) return outcome
     this.arm(entry)
-    return 'turned-on'
+    return outcome
+  }
+
+  private async timedOffPending(deviceId: number): Promise<boolean> {
+    try {
+      return (await this.deps.timedOff?.pending(deviceId)) ?? false
+    } catch (err: unknown) {
+      this.fail(deviceId, 'whether a timed off is pending could not be read', err)
+      return false
+    }
+  }
+
+  /**
+   * The hub's timer gives its off up, only once this hold is stored: were it the other way round, a
+   * crash between the two would leave the device on for ever. A timer that will not give it up
+   * keeps it, and the device goes off at the earlier of the two.
+   */
+  private async takeOver(entry: Entry<H>, actionId: string): Promise<void> {
+    const { deviceId } = entry.hold
+    try {
+      if ((await this.deps.timedOff?.release(deviceId)) !== false) return
+      // it fired between the two readings: what it turned off is turned on again
+      await this.deps.send(deviceId, actionId)
+      entry.seenOn = false
+      entry.sentAt = this.deps.timers.now()
+    } catch (err: unknown) {
+      this.fail(deviceId, 'the timed off could not be taken over', err)
+    }
   }
 
   /** The device reported its state. */
@@ -400,12 +448,15 @@ export class OnForHolds<H> {
     if (this.entries.get(entry.hold.deviceId) === entry) this.entries.delete(entry.hold.deviceId)
   }
 
-  private async changed(deviceId?: number): Promise<void> {
-    if (this.disposed) return
+  /** Whether the holds are stored as they are now. */
+  private async changed(deviceId?: number): Promise<boolean> {
+    if (this.disposed) return false
     try {
       await this.deps.persist(this.list())
+      return true
     } catch (err: unknown) {
       this.fail(deviceId ?? -1, 'could not store the holds', err)
+      return false
     }
   }
 

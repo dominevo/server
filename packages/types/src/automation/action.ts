@@ -241,6 +241,11 @@ export const ActionEntrySchema = z
     tags: TagsFieldSchema.optional(),
     /** The tag ids (D1089); `tags` is kept beside them for one release. */
     tagIds: TagIdsFieldSchema.optional(),
+    /**
+     * Internal only: why the stored steps cannot be read, in place of the steps. The entry is
+     * listed so it can be opened and saved again; a run of it is refused with this reason.
+     */
+    unreadable: z.string().min(1).optional(),
     status: ActionStatusSchema,
   })
   .superRefine((entry, ctx) => {

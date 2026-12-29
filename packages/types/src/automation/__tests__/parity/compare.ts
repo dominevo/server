@@ -17,6 +17,20 @@ function isAtTheDoor(deed: Deed): boolean {
   return AT_THE_DOOR.some((what) => deed.what.startsWith(what))
 }
 
+/** The read of the off the hub's timer owes a device, and the line that says it failed. */
+const TIMED_OFF_READ: ReadonlySet<string> = new Set([
+  'timedRun.getStatus',
+  'log error: on-for: whether a timed off is pending could not be read',
+])
+
+/**
+ * The one thing a block asks today that the previous one could not: before it holds a device until
+ * an area is empty, whether the hub's timer already owes that device an off (D1315). The scripted
+ * hub owes none, so nothing that follows may change: only the read itself is set aside.
+ */
+export const withoutTimedOffReads = (deeds: readonly Deed[]): readonly Deed[] =>
+  deeds.filter((deed) => !TIMED_OFF_READ.has(deed.what))
+
 export interface Lanes {
   readonly door: readonly Deed[]
   readonly run: readonly Deed[]

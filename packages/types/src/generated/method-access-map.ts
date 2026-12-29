@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2068 method paths across 272 capabilities.
+ * Coverage: 2069 method paths across 272 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1950,6 +1950,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'timedRun.cancel': { capName: "timed-run", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'timedRun.getOptions': { capName: "timed-run", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'timedRun.getStatus': { capName: "timed-run", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
+  'timedRun.releaseOff': { capName: "timed-run", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'timedRun.runFor': { capName: "timed-run", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'timedRun.setSettings': { capName: "timed-run", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'timedRun.turnOnFor': { capName: "timed-run", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,

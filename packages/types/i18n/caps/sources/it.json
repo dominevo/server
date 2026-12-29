@@ -1076,6 +1076,8 @@
   "timed-run.actions.timedRun.cancel.label": "5bcafd51",
   "timed-run.actions.timedRun.cancel.phrase": "39f007c0",
   "timed-run.noun": "4967bc75",
+  "timed-run.spokenCommands.runFor.label": "432b5217",
+  "timed-run.spokenCommands.turnOnFor.label": "cfe32ef0",
   "update.actions.update.install.label": "a04e1f01",
   "update.actions.update.install.phrase": "c3a5f5e8",
   "update.noun": "96988845",

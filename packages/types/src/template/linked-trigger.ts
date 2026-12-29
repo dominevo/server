@@ -26,6 +26,7 @@ import type { LooseVocabAction, LooseVocabOpenArg } from '../device/cap-vocabula
 import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
 import { unitDimension, unitsForDimension, unitsForQuantity } from '../units/index.js'
 import { ON_FOR_MAX_SECONDS, onForActionOf } from '../automation/on-for.js'
+import { retiredRunRefusal } from '../automation/retired-timed-runs.js'
 import {
   TemplateActionValueSchema,
   TemplateConditionValueSchema,
@@ -273,7 +274,9 @@ export const LinkedTriggerActionParamsSchema = z
     if (found === undefined) {
       ctx.addIssue({
         code: 'custom',
-        message: `"${params.action.actionId}" is not a vocabulary action`,
+        message:
+          retiredRunRefusal(params.action.actionId) ??
+          `"${params.action.actionId}" is not a vocabulary action`,
         path: ['action', 'actionId'],
       })
       return

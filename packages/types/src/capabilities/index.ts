@@ -728,6 +728,8 @@ export {
   TimedRunStatusSchema,
   type TimedRunUnit,
   TimedRunUnitSchema,
+  type TimedOffRelease,
+  TimedOffReleaseSchema,
   type TimedTurnOnResult,
   TimedTurnOnResultSchema,
   timedRunCapability,

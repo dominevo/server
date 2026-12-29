@@ -1924,6 +1924,9 @@ export {
   commandEffect,
   commandEffects,
   commandHoldMs,
+  commandIdOf,
+  commandLabel,
+  commandLabelOfId,
   effectConditionHolds,
   resolveSideEffect,
   findVocabAction,
@@ -3978,6 +3981,7 @@ export type { RetiredRunsConversion } from './automation/index.js'
 export {
   convertFountainRuns,
   convertRetiredRuns,
+  RETIRED_RUN_REFUSAL,
   namesRetiredRun,
   AREA_UNREAD_LIMIT_MS,
   LINK_PAUSES_MAX,

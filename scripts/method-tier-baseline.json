@@ -1813,6 +1813,7 @@
   "terminalSession.writeInput": "admin",
   "timedRun.cancel": "protected",
   "timedRun.getOptions": "protected",
+  "timedRun.releaseOff": "protected",
   "timedRun.runFor": "protected",
   "timedRun.setSettings": "protected",
   "timedRun.turnOnFor": "protected",

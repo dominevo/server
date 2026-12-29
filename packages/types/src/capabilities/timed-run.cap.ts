@@ -152,6 +152,10 @@ export const TimedTurnOnResultSchema = z.object({
 })
 export type TimedTurnOnResult = z.infer<typeof TimedTurnOnResultSchema>
 
+/** Whether an off was still pending when it was taken over. */
+export const TimedOffReleaseSchema = z.object({ released: z.boolean() })
+export type TimedOffRelease = z.infer<typeof TimedOffReleaseSchema>
+
 export const TimedRunStatusSchema = z.object({
   /** Epoch ms the pending off is due; `null` while nothing is armed. */
   activeUntil: z.number().nullable(),
@@ -229,19 +233,20 @@ export const timedRunCapability = {
         auth: 'protected',
         notOperatorFacing:
           'the Run button and the timers of a device card: a person starting a run; in a menu it is "Turn on" with its "Turn off" option (D1315)',
+        spoken: 'Run for a time',
       },
     ),
     /**
      * "Turn on, and off again after `seconds`": what an automation, a link, an action or a
-     * scheduler asks for (D1315). `runFor` is a PERSON's request and always runs; this one reads
-     * the device first, because what somebody turned on is not taken off them:
+     * scheduler asks for. A device that somebody turned on is left alone.
+     *
+     * `runFor` is a PERSON's request and always runs; this one reads the device first (D1315):
      *
      *  - off: it is turned on and its off is armed;
      *  - on, with an off already pending: the time starts again;
      *  - on, with none pending: nothing is sent and nothing is armed;
-     *  - its state cannot be read: with an off pending it is turned on and the time starts again;
-     *    with none, nothing is sent and the call FAILS. It is never left on with nobody to turn it
-     *    off, and never turned off without knowing who turned it on.
+     *  - its state cannot be read: it is turned on and its off is armed, as "Run for" always did.
+     *    "Already on" is only said of a device that is KNOWN to be on.
      *
      * A time above the device's maximum is cut to it (and logged): nobody is there to be refused.
      * It THROWS when it could not do what was asked, so the step that called it is traced failed.
@@ -257,8 +262,22 @@ export const timedRunCapability = {
         auth: 'protected',
         notOperatorFacing:
           'how a "Turn on" step with a time runs; the action an operator picks is "Turn on" (D1315)',
+        spoken: 'Turn on for a time',
       },
     ),
+    /**
+     * Forget the pending off and leave the device as it is: whoever asks owes the off from now on.
+     * An automation that holds a device until an area is empty takes over a timed run this way,
+     * once its own hold is stored. `released` is false when no off was pending any more.
+     *
+     * D1315.
+     */
+    releaseOff: method(z.object({ deviceId: z.number().int() }), TimedOffReleaseSchema, {
+      kind: 'mutation',
+      auth: 'protected',
+      notOperatorFacing:
+        'an automation taking the switch-off over; an operator picks "Cancel the timer" (D1315)',
+    }),
     /** Stop the run: switch the device off (once) and forget the pending off. Nothing armed: nothing is sent. */
     cancel: method(z.object({ deviceId: z.number().int() }), z.void(), {
       kind: 'mutation',

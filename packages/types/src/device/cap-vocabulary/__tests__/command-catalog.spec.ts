@@ -10,6 +10,9 @@ import { actionEffect, allVocabActions } from '../action-index.js'
 import {
   auditedFields,
   commandEffect,
+  commandLabel,
+  commandLabelOfId,
+  commandIdOf,
   commandEffects,
   commandHoldMs,
   isCommand,
@@ -22,6 +25,23 @@ describe('the command catalogue', () => {
     expect(isCommand('switch', 'setState')).toBe(true)
     expect(isCommand('switch', 'getState')).toBe(false)
     expect(isCommand('no-such-cap', 'setState')).toBe(false)
+  })
+
+  it('a timed run is a command with words, and is in no menu (D1315)', () => {
+    for (const method of ['runFor', 'turnOnFor']) {
+      expect(isCommand('timed-run', method)).toBe(true)
+      const args = method === 'runFor' ? { duration: 5, unit: 'min' } : { seconds: 300 }
+      const label = commandLabel('timed-run', method, args)
+      expect(label?.key).toBe(`caps:timed-run.spokenCommands.${method}.label`)
+      expect(label?.en).toMatch(/for a time/)
+      const id = commandIdOf('timed-run', method, args)
+      expect(id).toBe(`timedRun.${method}`)
+      expect(commandLabelOfId(id ?? '')).toEqual(label)
+      expect(allVocabActions().map(({ action }) => action.id)).not.toContain(id)
+    }
+    expect(isCommand('timed-run', 'setSettings')).toBe(false)
+    expect(commandLabel('switch', 'setState', { on: true })?.en).toBe('Turn on')
+    expect(commandLabel('switch', 'getState', {})).toBeUndefined()
   })
 
   it('resolves the effect of a literal action and of an argument-carried one', () => {

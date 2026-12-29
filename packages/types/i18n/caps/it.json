@@ -1076,6 +1076,8 @@
   "timed-run.actions.timedRun.cancel.label": "Annulla il timer",
   "timed-run.actions.timedRun.cancel.phrase": "Annulla lo spegnimento programmato di {device}",
   "timed-run.noun": "Esecuzione a tempo",
+  "timed-run.spokenCommands.runFor.label": "Accendi per un certo tempo",
+  "timed-run.spokenCommands.turnOnFor.label": "Accendi per un certo tempo",
   "update.actions.update.install.label": "Installa l’aggiornamento",
   "update.actions.update.install.phrase": "Installa l’aggiornamento disponibile su {device}",
   "update.noun": "Aggiornamento firmware",

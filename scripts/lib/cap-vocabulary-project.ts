@@ -69,6 +69,17 @@ function projectExcuses(def: CapabilityDefinition): Readonly<Record<string, stri
   )
 }
 
+/** The commands no menu offers and that are still told by name (D1315). */
+function projectSpoken(
+  def: CapabilityDefinition,
+): Readonly<Record<string, { readonly label: string }>> {
+  return Object.fromEntries(
+    methodsOf(def).flatMap(([method, { spoken }]) =>
+      spoken === undefined ? [] : [[method, { label: spoken }]],
+    ),
+  )
+}
+
 type EventEntry = DeclaredVocabEventTrigger | { readonly notOperatorFacing: string }
 
 function projectEvents(def: CapabilityDefinition): Readonly<Record<string, EventEntry>> {
@@ -105,12 +116,14 @@ export function projectCapVocabulary(def: CapabilityDefinition): ProjectedVocabu
     throw new CapVocabularyDeclarationError(`${def.name}: a device cap's vocabulary needs a noun`)
   const actions = projectActions(def)
   const excuses = projectExcuses(def)
+  const spoken = projectSpoken(def)
   const events = projectEvents(def)
   const entry: DeclaredCapVocabularyEntry = {
     scope: 'device',
     noun: decl.noun,
     ...(actions.length > 0 ? { actions } : {}),
     ...(Object.keys(excuses).length > 0 ? { notOperatorFacing: excuses } : {}),
+    ...(Object.keys(spoken).length > 0 ? { spokenCommands: spoken } : {}),
     ...(decl.state !== undefined ? { state: decl.state } : {}),
     ...(Object.keys(events).length > 0 ? { events } : {}),
     ...(decl.extraEvents !== undefined ? { extraEvents: decl.extraEvents } : {}),

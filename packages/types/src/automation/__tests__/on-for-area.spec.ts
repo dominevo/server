@@ -10,7 +10,18 @@ const CAMERA = 9
 const LAMP = 616
 const MIN = 60_000
 
-const recipe = (whenAreaEmpty: boolean, zones: readonly string[] | null = ['gate']) =>
+const turnOn = (whenAreaEmpty: boolean) => ({
+  kind: 'command',
+  target: { kind: 'devices', ids: [LAMP] },
+  actionId: 'switch.on',
+  onFor: { seconds: 120, ...(whenAreaEmpty ? { whenAreaEmpty: true } : {}) },
+})
+
+const recipe = (
+  whenAreaEmpty: boolean,
+  zones: readonly string[] | null = ['gate'],
+  more: readonly object[] = [],
+) =>
   AutomationRecipeSchema.parse({
     when: {
       kind: 'any',
@@ -30,14 +41,7 @@ const recipe = (whenAreaEmpty: boolean, zones: readonly string[] | null = ['gate
         },
       ],
     },
-    actions: [
-      {
-        kind: 'command',
-        target: { kind: 'devices', ids: [LAMP] },
-        actionId: 'switch.on',
-        onFor: { seconds: 120, ...(whenAreaEmpty ? { whenAreaEmpty: true } : {}) },
-      },
-    ],
+    actions: [turnOn(whenAreaEmpty), ...more],
   })
 
 describe('on for, until the area is empty', () => {
@@ -255,6 +259,84 @@ describe('on for, until the area is empty', () => {
     expect(r.sent()).toEqual([false])
     stop()
     r.end()
+  })
+
+  describe('with a timed off of the hub on the same device (D1315)', () => {
+    const timed = (r: ReturnType<typeof setup>, activeUntil: number | null) =>
+      r.host.answers.set('timedRun.getStatus', { activeUntil })
+    const released = (r: ReturnType<typeof setup>) => r.host.inputsOf('timedRun.releaseOff')
+
+    it('area second: it takes the light over, and the light waits for the empty area', async () => {
+      const r = setup(true)
+      timed(r, 10_000_000 + MIN)
+      r.host.answers.set('timedRun.releaseOff', { released: true })
+      const stop = runAutomation(r.host.host(), recipe(true))
+      await turn(2_000)
+      r.people(1)
+      await r.enter('t1')
+      expect(released(r)).toEqual([{ deviceId: LAMP }])
+      // on already: nothing is sent, and the hold was stored before the deadline was dropped
+      expect(r.sent()).toEqual([])
+      const order = r.host.calls.map(({ what }) => what)
+      const stored = r.host.calls.findIndex(
+        ({ what, input }) =>
+          what.startsWith('coreBlocks.') && Object(Object(input)['onForHolds'])['length'] === 1,
+      )
+      expect(stored).toBeGreaterThan(-1)
+      expect(stored).toBeLessThan(order.indexOf('timedRun.releaseOff'))
+      await turn(30 * MIN)
+      expect(r.sent()).toEqual([])
+      r.people(0)
+      await turn(3 * MIN)
+      expect(r.sent()).toEqual([false])
+      stop()
+      r.end()
+    })
+
+    it('a timed off that fired meanwhile: the light is turned on again', async () => {
+      const r = setup(true)
+      timed(r, 10_000_000 + 2_000)
+      r.host.answers.set('timedRun.releaseOff', { released: false })
+      const stop = runAutomation(r.host.host(), recipe(true))
+      await turn(2_000)
+      r.people(1)
+      await r.enter('t1')
+      expect(r.sent()).toEqual([true])
+      stop()
+      r.end()
+    })
+
+    it('a timed off that cannot be dropped stays: nothing is left on for ever', async () => {
+      const r = setup(true)
+      timed(r, 10_000_000 + MIN)
+      r.host.refused.add('timedRun.releaseOff')
+      const stop = runAutomation(r.host.host(), recipe(true))
+      await turn(2_000)
+      r.people(1)
+      await r.enter('t1')
+      expect(r.host.inputsOf('error: on-for: the timed off')).toHaveLength(1)
+      r.people(0)
+      await turn(3 * MIN)
+      expect(r.sent()).toEqual([false])
+      stop()
+      r.end()
+    })
+
+    it('area first: a time asked by the same automation is ignored', async () => {
+      const r = setup()
+      const stop = runAutomation(r.host.host(), recipe(true, ['gate'], [turnOn(false)]))
+      await turn(2_000)
+      r.people(1)
+      await r.enter('t1')
+      await turn(30 * MIN)
+      expect(r.sent()).toEqual([true])
+      expect(r.host.inputsOf('timedRun.turnOnFor')).toEqual([])
+      r.people(0)
+      await turn(3 * MIN)
+      expect(r.sent()).toEqual([true, false])
+      stop()
+      r.end()
+    })
   })
 
   it('an area that was deleted never starts it, and never widens to the whole picture', async () => {

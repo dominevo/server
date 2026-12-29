@@ -115,6 +115,22 @@ describe('the step schemas accept a binding where a number goes', () => {
     }
     expect(validateRecipeBounds(recipe)).toMatch(/needs an action/)
   })
+
+  it('an automation may take the time of "Turn off" from its run, as its arguments do (D1315)', () => {
+    const turnOn: AutomationRecipe['actions'][number] = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [4] },
+      actionId: 'switch.on',
+      onFor: { seconds: { $var: 'score' }, unit: 'minutes' },
+    }
+    expect(validateRecipeBounds({ when: IF, actions: [turnOn] })).toBeNull()
+    expect(
+      validateRecipeBounds({
+        when: IF,
+        actions: [turnOn, { kind: 'wait', seconds: { $var: 'm' } }],
+      }),
+    ).toMatch(/step 2: .*needs an action/)
+  })
 })
 
 describe('an action entry', () => {

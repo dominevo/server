@@ -11,6 +11,7 @@
  */
 import { actionEffect, allVocabActions, findVocabAction, vocabActionIdFor } from './action-index.js'
 import { CAP_VOCABULARY_BY_NAME } from './vocabulary.js'
+import type { Phrase } from '../../i18n/phrase.js'
 import type {
   LooseVocabActionHold,
   LooseVocabOpenArg,
@@ -36,8 +37,50 @@ let fieldsByCap: ReadonlyMap<string, ReadonlySet<string>> | undefined
 const NO_FIELDS: ReadonlySet<string> = new Set()
 
 function commands(): ReadonlySet<string> {
-  commandKeys ??= new Set(allVocabActions().map(({ cap, action }) => `${cap}.${action.method}`))
+  commandKeys ??= new Set([
+    ...allVocabActions().map(({ cap, action }) => `${cap}.${action.method}`),
+    ...Object.entries(CAP_VOCABULARY_BY_NAME).flatMap(([cap, entry]) =>
+      Object.keys(entry.spokenCommands ?? {}).map((method) => `${cap}.${method}`),
+    ),
+  ])
   return commandKeys
+}
+
+/** The id a command that is in no menu is told by: `timedRun.runFor`. Never the action of a step. */
+const spokenId = (cap: string, method: string): string =>
+  `${cap.replace(/-([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase())}.${method}`
+
+/** The one id of the command `cap.method(args)`: its vocabulary action's, or its spoken one. */
+export function commandIdOf(
+  cap: string,
+  method: string,
+  args: Readonly<Record<string, unknown>> | undefined,
+): string | undefined {
+  return CAP_VOCABULARY_BY_NAME[cap]?.spokenCommands?.[method] === undefined
+    ? vocabActionIdFor(cap, method, args)
+    : spokenId(cap, method)
+}
+
+/** The words of the command with this id ({@link commandIdOf}). */
+export function commandLabelOfId(id: string): Phrase | undefined {
+  const action = findVocabAction(id)?.action
+  if (action !== undefined) return action.label
+  for (const [cap, entry] of Object.entries(CAP_VOCABULARY_BY_NAME)) {
+    for (const [method, spoken] of Object.entries(entry.spokenCommands ?? {})) {
+      if (spokenId(cap, method) === id) return spoken?.label
+    }
+  }
+  return undefined
+}
+
+/** The words of the command `cap.method(args)`: "Turn on", "Run for a time". */
+export function commandLabel(
+  cap: string,
+  method: string,
+  args: Readonly<Record<string, unknown>> | undefined,
+): Phrase | undefined {
+  const id = commandIdOf(cap, method, args)
+  return id === undefined ? undefined : commandLabelOfId(id)
 }
 
 function buildAuditedFields(): ReadonlyMap<string, ReadonlySet<string>> {
@@ -60,7 +103,7 @@ function buildAuditedFields(): ReadonlyMap<string, ReadonlySet<string>> {
   return byCap
 }
 
-/** Is `cap.method` a vocabulary action of a device-scope cap? */
+/** Is `cap.method` a command: a vocabulary action, or one that is only told by name (D1315)? */
 export function isCommand(cap: string, method: string): boolean {
   return commands().has(`${cap}.${method}`)
 }

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { AutomationTemplatePayloadSchema } from '../../template/automation-template.js'
-import { linkedTriggerActionParamsOf } from '../../template/linked-trigger.js'
-import { AutomationRecipeSchema } from '../recipe.js'
-import { convertFountainRuns, convertRetiredRuns, namesRetiredRun } from '../retired-timed-runs.js'
+import {
+  LinkedTriggerActionParamsSchema,
+  linkedTriggerActionParamsOf,
+} from '../../template/linked-trigger.js'
+import { ActionStepSchema, AutomationRecipeSchema, NarrowActionStepSchema } from '../recipe.js'
+import {
+  convertFountainRuns,
+  convertRetiredRuns,
+  namesRetiredRun,
+  RETIRED_RUN_REFUSAL,
+} from '../retired-timed-runs.js'
 import { TemplateInputValuesSchema } from '../template-link.js'
 
 const target = { kind: 'devices', ids: [7] }
@@ -212,5 +220,22 @@ describe('convertFountainRuns', () => {
       ...link,
       values: { ...link.values, action: { actionId: 'petFountain.pumpOn' } },
     })
+  })
+})
+
+describe('a page from before the change saves the old form (D1315)', () => {
+  it('an action, a schedule and a link say what to do instead', () => {
+    const step = minutes(5)
+    const link = LinkedTriggerActionParamsSchema.safeParse({
+      targetDeviceId: 7,
+      action: { actionId: 'timedRun.runForMinutes', args: { duration: 5 } },
+      sources: [{ kind: 'device-event', deviceId: 3, category: 'motion.on-motion-changed' }],
+    })
+    expect(link.error?.issues.map(({ message }) => message)).toContain(RETIRED_RUN_REFUSAL)
+    for (const schema of [ActionStepSchema, NarrowActionStepSchema]) {
+      const parsed = schema.safeParse(step)
+      expect(parsed.error?.issues[0]?.message).toBe(RETIRED_RUN_REFUSAL)
+    }
+    expect(RETIRED_RUN_REFUSAL).toMatch(/"Turn on".*"Turn off"/)
   })
 })

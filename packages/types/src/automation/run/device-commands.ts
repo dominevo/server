@@ -181,7 +181,8 @@ export class DeviceCommands {
   /**
    * "Turn on" with a "Turn off" option (D1315). After a time: the hub's `timed-run` is asked, and
    * it keeps the deadline. When the area is empty: held here, outside the run. A device this
-   * automation still holds from before is taken through its own hold, so two offs are never owed.
+   * automation still holds from before is taken through its own hold, so two offs are never owed;
+   * one it holds until an area is empty goes on waiting for the area, and the time is ignored.
    */
   async turnOnWithOff(
     scope: StepScope,
@@ -193,6 +194,13 @@ export class DeviceCommands {
     if (onFor.whenAreaEmpty === true) return this.holdOn(scope, target, actionId, onFor, vars)
     const seconds = onForSeconds(onFor, (name) => vars[name])
     await this.onEachDevice(scope, target, actionId, vars, async (deviceId) => {
+      if (this.areas.watching(deviceId)) {
+        this.log.info('on-for: held until the area is empty — the time asked here is ignored', {
+          tags: { deviceId },
+        })
+        scope.setArgs({ seconds, outcome: 'held-for-area' })
+        return
+      }
       if (this.isHeld(deviceId)) {
         await this.holdDevice(scope, deviceId, actionId, seconds * 1000, false, [])
         return
@@ -247,6 +255,9 @@ export class DeviceCommands {
     switch (outcome) {
       case 'turned-on':
         this.log.info(`on-for: turned on, ${off}`, tags)
+        return
+      case 'taken-over':
+        this.log.info(`on-for: on for a time already, taken over: ${off}`, tags)
         return
       case 'extended':
         this.log.info(`on-for: the time restarts, ${off}`, tags)
@@ -404,6 +415,14 @@ export class DeviceCommands {
         this.log.info(`on-for: sent ${actionId}`, { tags: { deviceId } })
       },
       persist: (holds) => ledger.persistHolds(holds),
+      timedOff: {
+        pending: async (deviceId) => {
+          const status = await this.host.api.timedRun.getStatus.query({ deviceId })
+          return typeof memberOf(status, 'activeUntil') === 'number'
+        },
+        release: async (deviceId) =>
+          (await this.host.api.timedRun.releaseOff.mutate({ deviceId })).released,
+      },
       // a hold never outlasts what the device may be kept on for: cut at arming, stored holds too
       limitSecondsOf: (deviceId) => this.limitSecondsOf(deviceId),
       onLimitUnknown: (deviceId) =>

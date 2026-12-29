@@ -21,7 +21,7 @@ import {
   AutomationRunModeSchema,
 } from '../../recipe.js'
 import { LEAF_DEVICE_ID_FIELD } from '../../when.js'
-import { lanesOf, sameDeeds, sameLanes } from './compare.js'
+import { lanesOf, sameDeeds, sameLanes, withoutTimedOffReads } from './compare.js'
 import { COVERAGE_RECIPES } from './coverage-recipes.js'
 import { DISTURBANCES, type Disturbance } from './disturbances.js'
 import { generateAutomationBlock as generatePreviousBlock } from './previous-codegen.js'
@@ -171,12 +171,16 @@ describe('the previous blocks and runAutomation do the same things', () => {
     'recipe %i %s',
     async (_at, _text, recipe) => {
       const [before, after] = await pairOf(recipe)
+      const holdsForArea = JSON.stringify(recipe).includes('"whenAreaEmpty":true')
       for (const seed of SEEDS) {
         const expected = await playSeed(before, recipe, seed)
         const actual = await playSeed(after, recipe, seed)
-        if (!sameDeeds(actual.deeds, expected.deeds)) {
+        const deeds = withoutTimedOffReads(actual.deeds)
+        // a block that holds nothing until an area is empty asks nothing more than before
+        if (!holdsForArea) expect(deeds).toHaveLength(actual.deeds.length)
+        if (!sameDeeds(deeds, expected.deeds)) {
           totals.interleaved += 1
-          expect(lanesOf(actual.deeds)).toEqual(lanesOf(expected.deeds))
+          expect(lanesOf(deeds)).toEqual(lanesOf(expected.deeds))
         }
         // what the call returns ends everything the call made
         expect(actual).toMatchObject({ timersLeft: 0, subscriptionsLeft: 0 })
@@ -217,7 +221,7 @@ describe('the harness sees a disturbance', () => {
         for (const seed of SEEDS) {
           const expected = await recordOf(recipe, at, seed)
           const actual = await playSeed(after, recipe, seed)
-          if (!sameLanes(actual.deeds, expected)) return
+          if (!sameLanes(withoutTimedOffReads(actual.deeds), expected)) return
         }
       }
       expect.fail('no scenario noticed')

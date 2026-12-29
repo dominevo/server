@@ -647,6 +647,10 @@ export function checkCapVocabulary(input: CapVocabularyCheckInput): CapVocabular
       if (!nonEmpty(reason))
         problems.push(`${def.name}.${method}: notOperatorFacing needs a reason`)
     }
+    for (const method of Object.keys(entry.spokenCommands ?? {})) {
+      if (excuses[method] === undefined)
+        problems.push(`${def.name}.${method}: spoken words are for a command no menu offers`)
+    }
     const offered = new Set(actions.map((a) => a.method))
     for (const [methodName, method] of Object.entries(def.methods)) {
       const access = input.accessOf(def.name, methodName)

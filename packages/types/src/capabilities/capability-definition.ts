@@ -271,6 +271,11 @@ export interface CapabilityMethodSchema<
   /** Why this mutation is never a step (D1050) — the alternative to `actions`. */
   readonly notOperatorFacing?: string
   /**
+   * With `notOperatorFacing`: the words this command is told in ("Run for a time"). It is in no
+   * menu, but it IS a command: the history names it and who asked for it (D1022, D1315).
+   */
+  readonly spoken?: string
+  /**
    * What the method does, in plain text. Optional: codegen takes the first
    * paragraph of the JSDoc above the method when this is unset
    * (`METHOD_DESCRIPTIONS`); an explicit value wins over the JSDoc.
@@ -1799,6 +1804,11 @@ export interface CapabilityMethodOptions<
   readonly actions?: readonly MethodActionDecl<z.input<NoInfer<TIn>>>[]
   /** Why this mutation is never a step (D1050) — the alternative to `actions`. */
   readonly notOperatorFacing?: string
+  /**
+   * With `notOperatorFacing`: the words this command is told in ("Run for a time"). It is in no
+   * menu, but it IS a command: the history names it and who asked for it (D1022, D1315).
+   */
+  readonly spoken?: string
   /** What the method does, plain text. Wins over the JSDoc codegen would otherwise take. */
   readonly description?: string
   /** Opt-in: this method is an MCP tool (planning#1392); see {@link McpToolDecl}. */
@@ -1870,6 +1880,7 @@ export function method<
     ...(options?.notOperatorFacing !== undefined
       ? { notOperatorFacing: options.notOperatorFacing }
       : {}),
+    ...(options?.spoken !== undefined ? { spoken: options.spoken } : {}),
     ...(options?.description !== undefined ? { description: options.description } : {}),
     ...(options?.mcp !== undefined ? { mcp: options.mcp } : {}),
     timeoutMs: options?.timeoutMs,

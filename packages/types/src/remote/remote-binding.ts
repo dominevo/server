@@ -5,8 +5,9 @@
  * the remote's layout.
  */
 import { z } from 'zod'
+import { timedRunSeconds, TimedRunUnitSchema } from '../capabilities/timed-run.cap.js'
 
-export const RemoteBindingActionSchema = z.object({
+const RemoteBindingCallSchema = z.object({
   kind: z.literal('cap'),
   deviceId: z.number().int().nonnegative(),
   cap: z.string().min(1),
@@ -15,7 +16,28 @@ export const RemoteBindingActionSchema = z.object({
   /** The unit the person picked per arg (display only); `args` always hold the cap's own unit. */
   argUnits: z.record(z.string(), z.string().min(1)).optional(),
 })
-export type RemoteBindingAction = z.infer<typeof RemoteBindingActionSchema>
+export type RemoteBindingAction = z.infer<typeof RemoteBindingCallSchema>
+
+const RunForArgsSchema = z.object({
+  duration: z.number().positive().finite(),
+  unit: TimedRunUnitSchema,
+})
+
+/** A button that ran a device for a time, as "Turn on" with its time; any other call as it is. */
+function withTurnOnTime(call: RemoteBindingAction): RemoteBindingAction {
+  if (call.cap !== 'timed-run' || call.method !== 'runFor') return call
+  const run = RunForArgsSchema.safeParse(call.args)
+  if (!run.success) return call
+  const { argUnits: _units, ...rest } = call
+  const seconds = timedRunSeconds(run.data.duration, run.data.unit)
+  return { ...rest, method: 'turnOnFor', args: { seconds } }
+}
+
+/**
+ * A binding holds a call, so the old "Run for" of a button is read as today's "Turn on" with a
+ * time HERE (D1315): a stored map and a save from an older page meet the same schema.
+ */
+export const RemoteBindingActionSchema = RemoteBindingCallSchema.overwrite(withTurnOnTime)
 
 export const RemoteBindingSchema = z.object({
   action: RemoteBindingActionSchema,

@@ -1261,6 +1261,7 @@ export function createDeviceProxy(
     setSettings: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('timed-run', 'timedRun', 'setSettings', 'mutation', input, undefined, options),
     runFor: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('timed-run', 'timedRun', 'runFor', 'mutation', input, undefined, options),
     turnOnFor: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('timed-run', 'timedRun', 'turnOnFor', 'mutation', input, undefined, options),
+    releaseOff: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('timed-run', 'timedRun', 'releaseOff', 'mutation', input, undefined, options),
     cancel: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('timed-run', 'timedRun', 'cancel', 'mutation', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('timed-run', 'timedRun', 'getStatus', 'query', input, undefined, options),
   }

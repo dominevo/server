@@ -4491,6 +4491,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       setSettings: 'the one-tap duration next to the Run button — a preference, the run itself is runFor',
       runFor: 'the Run button and the timers of a device card: a person starting a run; in a menu it is "Turn on" with its "Turn off" option (D1315)',
       turnOnFor: 'how a "Turn on" step with a time runs; the action an operator picks is "Turn on" (D1315)',
+      releaseOff: 'an automation taking the switch-off over; an operator picks "Cancel the timer" (D1315)',
+    },
+    spokenCommands: {
+      runFor: { label: { key: 'caps:timed-run.spokenCommands.runFor.label', en: 'Run for a time' } },
+      turnOnFor: {
+        label: { key: 'caps:timed-run.spokenCommands.turnOnFor.label', en: 'Turn on for a time' },
+      },
     },
   },
   'do-not-disturb': {

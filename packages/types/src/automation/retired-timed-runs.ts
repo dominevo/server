@@ -35,6 +35,15 @@ export function namesRetiredRun(text: string): boolean {
   return Object.keys(RETIRED_RUNS).some((id) => text.includes(id))
 }
 
+/** What a save that still names a retired action is told: only a page from before D1315 writes one. */
+export const RETIRED_RUN_REFUSAL =
+  '"Run for" is now "Turn on" with a "Turn off" time: pick "Turn on" (if it is not there, reload the page or update the app)'
+
+/** {@link RETIRED_RUN_REFUSAL} for a retired id, null for any other. */
+export function retiredRunRefusal(actionId: string): string | null {
+  return retiredUnitOf(actionId) === undefined ? null : RETIRED_RUN_REFUSAL
+}
+
 type Json = Readonly<Record<string, unknown>>
 type OnForValue = {
   readonly seconds?: number | { readonly $var: string }

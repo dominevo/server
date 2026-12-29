@@ -5177,6 +5177,9 @@ export const useTimedRunRunFor: typeof trpc.timedRun.runFor.useMutation = /*#__P
 /** Generated alias around `trpc.timedRun.turnOnFor.useMutation`. */
 export const useTimedRunTurnOnFor: typeof trpc.timedRun.turnOnFor.useMutation = /*#__PURE__*/ alias(() => trpc.timedRun.turnOnFor.useMutation)
 
+/** Generated alias around `trpc.timedRun.releaseOff.useMutation`. */
+export const useTimedRunReleaseOff: typeof trpc.timedRun.releaseOff.useMutation = /*#__PURE__*/ alias(() => trpc.timedRun.releaseOff.useMutation)
+
 /** Generated alias around `trpc.timedRun.cancel.useMutation`. */
 export const useTimedRunCancel: typeof trpc.timedRun.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.timedRun.cancel.useMutation)
 

@@ -42,6 +42,7 @@
  * every instance when a template changes, with the same function.
  */
 import { z } from 'zod'
+import { retiredRunRefusal } from '../automation/retired-timed-runs.js'
 import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
 import {
   AutomationBranchStepSchema,
@@ -571,7 +572,8 @@ function valueProblem(input: TemplateScalarInput, value: TemplateInputValue): st
       const parsed = TemplateActionValueSchema.safeParse(value)
       if (!parsed.success) return 'pick an action'
       return findVocabAction(parsed.data.actionId) === undefined
-        ? `"${parsed.data.actionId}" is not a vocabulary action`
+        ? (retiredRunRefusal(parsed.data.actionId) ??
+            `"${parsed.data.actionId}" is not a vocabulary action`)
         : null
     }
     case 'number':

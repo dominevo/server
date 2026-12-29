@@ -323,7 +323,7 @@ function withoutAddedRoles(cap: string, entry: unknown): unknown {
 /** Methods declared after the snapshot with an excuse (`notOperatorFacing`), by cap. */
 const ADDED_EXCUSES: Readonly<Record<string, readonly string[]>> = {
   switch: ['powerCycle'],
-  'timed-run': ['setSettings', 'runFor', 'turnOnFor'],
+  'timed-run': ['setSettings', 'runFor', 'turnOnFor', 'releaseOff'],
   'pipeline-analytics': ['setTrackFavourite'],
 }
 
@@ -461,6 +461,13 @@ function withoutAdditions(cap: string, current: unknown, before: unknown): unkno
   }
 }
 
+/** The entry without the words of the commands no menu offers (D1315), added after the snapshot. */
+function withoutSpoken(entry: unknown): unknown {
+  if (!isRecord(entry)) return entry
+  const { spokenCommands: _s, ...rest } = entry
+  return rest
+}
+
 /** Actions the snapshot has and the vocabulary no longer offers, by cap (D1315: one "Turn on"). */
 const REMOVED_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   'timed-run': ['timedRun.runForMinutes', 'timedRun.runForSeconds'],
@@ -495,7 +502,7 @@ describe('the generated cap vocabulary', () => {
     for (const cap of Object.keys(before)) {
       expect({
         cap,
-        entry: withoutAdditions(cap, now[cap], before[cap]),
+        entry: withoutSpoken(withoutAdditions(cap, now[cap], before[cap])),
       }).toEqual({
         cap,
         entry: withoutRemovals(cap, before[cap]),

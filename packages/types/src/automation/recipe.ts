@@ -42,6 +42,7 @@ import {
   waitUnitSeconds,
 } from './numeric-input.js'
 import { type OnForSpec, OnForSpecSchema, onForActionOf } from './on-for.js'
+import { retiredRunRefusal } from './retired-timed-runs.js'
 import { AutomationTemplateLinkSchema } from './template-link.js'
 import {
   AutomationConditionOperatorSchema,
@@ -174,7 +175,8 @@ function refineKnownAction(
   if (findVocabAction(step.actionId) === undefined) {
     ctx.addIssue({
       code: 'custom',
-      message: `"${step.actionId}" is not a vocabulary action id`,
+      message:
+        retiredRunRefusal(step.actionId) ?? `"${step.actionId}" is not a vocabulary action id`,
       path: ['actionId'],
     })
   }
@@ -1005,6 +1007,12 @@ function boundIn(path: string, input: NumericInput | undefined): NumericBindingR
   return input !== undefined && isNumericVarRef(input) ? [{ path, ref: input }] : []
 }
 
+/**
+ * Where a "Turn on" keeps its time. An automation MAY bind it: it was an argument of the action
+ * before D1315, and a run fills an argument from what started it (`score`) or from a `set` step.
+ */
+const ON_FOR_SECONDS_PATH = 'onFor.seconds'
+
 /** The bound numbers of ONE step, not of the steps it holds (its `else` leaves are its own). */
 function ownNumericBindings(step: AutomationAction): NumericBindingRef[] {
   const own = ((): NumericBindingRef[] => {
@@ -1014,7 +1022,7 @@ function ownNumericBindings(step: AutomationAction): NumericBindingRef[] {
       case 'wait-until':
         return boundIn('timeoutS', step.timeoutS)
       case 'command':
-        return boundIn('onFor.seconds', step.onFor?.seconds)
+        return boundIn(ON_FOR_SECONDS_PATH, step.onFor?.seconds)
       case 'probe':
         return [
           ...boundIn('port', step.port),
@@ -1116,7 +1124,7 @@ export function validateRecipeBounds(recipe: AutomationRecipe): string | null {
   const inRules = triggeredByIssue(recipe.when, ids, 'the rules')
   if (inRules !== null) return inRules
   for (const [index, action] of recipe.actions.entries()) {
-    if (numericBindingsOf(action).length > 0) {
+    if (numericBindingsOf(action).some(({ path }) => !path.endsWith(ON_FOR_SECONDS_PATH))) {
       return `step ${index + 1}: ${NUMERIC_NEEDS_ACTION}`
     }
     for (const condition of stepConditionsOf(action)) {

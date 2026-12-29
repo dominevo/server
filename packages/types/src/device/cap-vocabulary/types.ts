@@ -450,6 +450,11 @@ export interface VocabOverrides<C extends VocabCapName> {
   readonly byRole?: { readonly [R in DeviceRole]?: VocabWording<C> }
 }
 
+/** How a command is told when it is not an action of any menu (D1315). */
+export interface VocabSpokenCommand {
+  readonly label: Phrase
+}
+
 // ── Entries ────────────────────────────────────────────────────────────
 
 type DeviceEventsBlock<C extends VocabCapName> = [CapEventName<C>] extends [never]
@@ -469,6 +474,8 @@ export type DeviceCapVocabulary<C extends VocabCapName> = {
   readonly actions?: readonly VocabAction<C>[]
   /** Operate methods deliberately NOT offered, with the reason. */
   readonly notOperatorFacing?: { readonly [M in CapMethodName<C>]?: string }
+  /** The commands no menu offers and that are still told by name: a history row, an announcement. */
+  readonly spokenCommands?: { readonly [M in CapMethodName<C>]?: VocabSpokenCommand }
   readonly state?: readonly VocabStateTrigger<C>[]
   /** Bus events the cap's devices emit with no declared cap event behind them. */
   readonly extraEvents?: readonly VocabEventTrigger[]
@@ -637,6 +644,7 @@ export interface LooseCapVocabularyEntry {
   readonly noun?: Phrase
   readonly actions?: readonly LooseVocabAction[]
   readonly notOperatorFacing?: string | Readonly<Record<string, string | undefined>>
+  readonly spokenCommands?: Readonly<Record<string, VocabSpokenCommand | undefined>>
   readonly state?: readonly LooseVocabStateTrigger[]
   readonly events?: Readonly<Record<string, VocabEventTrigger | VocabEventExcused>>
   readonly extraEvents?: readonly VocabEventTrigger[]

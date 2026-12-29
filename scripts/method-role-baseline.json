@@ -1848,6 +1848,7 @@
   "timedRun.cancel": "device",
   "timedRun.getOptions": "device",
   "timedRun.getStatus": "device",
+  "timedRun.releaseOff": "device",
   "timedRun.runFor": "device",
   "timedRun.setSettings": "device",
   "timedRun.turnOnFor": "device",
