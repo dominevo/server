@@ -25,6 +25,7 @@ import {
   type LocalAuthRecordsFixture,
 } from './support/local-auth-records-context.js'
 import { localAuthPreferencesRecordKinds } from '../preferences-record-kinds.js'
+import { personRemovalRecordKinds } from '../person-removal-record-kinds.js'
 
 /**
  * What ends a user's access, and when (security plan §5.1): a deleted user's
@@ -45,6 +46,7 @@ describe('local-auth — credential lifecycle', () => {
   let recordsFixture: LocalAuthRecordsFixture
   let removeRulesOf: ReturnType<typeof vi.fn>
   let removeWeatherPlacesOf: ReturnType<typeof vi.fn>
+  let removeAiAccountsOf: ReturnType<typeof vi.fn>
   let hubAddresses: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
@@ -52,6 +54,7 @@ describe('local-auth — credential lifecycle', () => {
     store = makeStore()
     removeRulesOf = vi.fn(async () => ({ unavailable: [] }))
     removeWeatherPlacesOf = vi.fn(async () => ({ removed: 0 }))
+    removeAiAccountsOf = vi.fn(async () => ({ removed: 0 }))
     hubAddresses = vi.fn(async () => null)
     const logger = {
       info: vi.fn(),
@@ -77,6 +80,7 @@ describe('local-auth — credential lifecycle', () => {
         settingsStore: store,
         appRules: { removeUser: { mutate: removeRulesOf } },
         weatherForecastAdmin: { removeUser: { mutate: removeWeatherPlacesOf } },
+        aiAssist: { removeUser: { mutate: removeAiAccountsOf } },
         localNetwork: { getAddresses: { query: hubAddresses } },
       },
       secrets: { ...fakeSecrets(), forOwner: () => fakeSecrets() },
@@ -194,6 +198,23 @@ describe('local-auth — credential lifecycle', () => {
     await um.deleteUser({ id: alice.id })
     expect(removeWeatherPlacesOf).toHaveBeenCalledWith({ userId: alice.id })
     expect((await um.listUsers()).map((user) => user.id)).not.toContain(alice.id)
+  })
+
+  it('deleting a user drops their AI accounts, asked once they are gone, and what failed is still written down', async () => {
+    const { alice } = await aliceWithSessions()
+    let stillThere = true
+    removeAiAccountsOf.mockImplementationOnce(async () => {
+      stillThere = (await um.listUsers()).some((user) => user.id === alice.id)
+      throw new Error('down')
+    })
+    await um.deleteUser({ id: alice.id })
+    expect(removeAiAccountsOf).toHaveBeenCalledWith({ userId: alice.id })
+    expect(stillThere).toBe(false)
+    const kind = recordsFixture.records.kind(personRemovalRecordKinds['person-removals'])
+    const left = await kind.query({ order: 'id', limit: 10 })
+    expect(left.records.map(({ id, data }) => [id, data.left])).toEqual([
+      [alice.id, ['AI accounts']],
+    ])
   })
 
   it("an admin's password reset ends every session of that user", async () => {

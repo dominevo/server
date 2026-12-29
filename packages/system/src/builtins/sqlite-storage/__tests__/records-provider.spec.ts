@@ -232,6 +232,16 @@ describe('records provider', () => {
     ).rejects.toBeInstanceOf(UnknownRecordKindError)
   })
 
+  it("SECURITY: an administrator does not read the rows of people's own kinds, there or not", async () => {
+    const { provider } = makeProvider()
+    await provider.declareKinds(stamped('a', { kinds: { 'personal-things': declaration({}) } }))
+    for (const kind of ['personal-things', 'personal-ghost']) {
+      await expect(provider.readRecords({ owner: 'a', kind, limit: 1 })).rejects.toThrow(
+        'belongs to the people',
+      )
+    }
+  })
+
   it("deleteDevice fans out to every file that holds the owner's kinds", async () => {
     const { provider } = makeProvider()
     await provider.declareKinds(

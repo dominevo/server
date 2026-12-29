@@ -3,6 +3,22 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { AI_CHOICE_ABILITIES, AiAbilityWordSchema, AiModelRefSchema } from './ai-abilities.js'
 import { AiJsonValueSchema, AiSchema } from './ai-assist-schema.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
+import {
+  AI_OWN_MAX_SERVICES,
+  AiOwnAccountInputSchema,
+  AiOwnAccountsSchema,
+  AiOwnAddInputSchema,
+  AiOwnAddResultSchema,
+  AiOwnKeyChangeInputSchema,
+  AiOwnKeyChangeSchema,
+  AiOwnKeyInputSchema,
+  AiOwnKeyTestSchema,
+  AiOwnOverviewSchema,
+  AiOwnPassedOverSchema,
+  AiOwnRetryResultSchema,
+  AiOwnUpdateInputSchema,
+  AiOwnUpdateResultSchema,
+} from './ai-own-accounts.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { HomeProposalSchema } from './home-change.cap.js'
 import { HomeAnswerSchema } from './home-read.cap.js'
@@ -78,11 +94,14 @@ export type AiAssistDestinationMark = z.infer<typeof AiAssistDestinationMarkSche
 /** The most destinations one list holds: as many as an Automatic list. */
 export const AI_ASSIST_MAX_DESTINATIONS = 20
 
+/** The most destinations one person is offered: an Automatic list, and an account of theirs per service. */
+export const AI_ASSIST_MAX_OFFERED_DESTINATIONS = AI_ASSIST_MAX_DESTINATIONS + AI_OWN_MAX_SERVICES
+
 /** One destination Automatic may use, in the order of use. */
 export const AiAssistCandidateSchema = AiAssistChatDestinationSchema.extend({
   /** Always `false` for a model of the house. */
   usesYourData: z.boolean(),
-  /** Whose account it is. `mine` is for accounts of a person's own, which nobody has yet. */
+  /** Whose account it is. `mine`: the caller's own, and nobody else is offered it. */
   owner: z.enum(['house', 'mine']),
   /** The account has used up what it may: it is passed over until it has room again. */
   resting: z.boolean(),
@@ -143,13 +162,13 @@ export const AiAssistChatSchema = z.object({
   maxTotalChars: z.number().int().positive(),
   maxOutputChars: z.number().int().positive(),
   /** What Automatic uses, in order: the first one available answers. `[]` = no chat. */
-  text: z.array(AiAssistCandidateSchema).max(AI_ASSIST_MAX_DESTINATIONS),
+  text: z.array(AiAssistCandidateSchema).max(AI_ASSIST_MAX_OFFERED_DESTINATIONS),
   /** The first of them that can look at pictures; `null` = none can (`images-not-supported`). */
   images: AiAssistChatImagesSchema.nullable(),
   /** Why there is none. */
   imagesUnavailable: z.enum(['no-vision-model', 'cloud-not-allowed']).optional(),
-  /** The models a person may pick. One that needs their yes is in it. */
-  models: z.array(AiAssistChatModelSchema).max(50).optional(),
+  /** The models THIS person may pick, their own accounts' included. One that needs their yes is in it. */
+  models: z.array(AiAssistChatModelSchema).max(400).optional(),
   /** Always empty: a request cannot name a tool. */
   tools: z.array(z.string()).max(0),
 })
@@ -188,7 +207,10 @@ const RunBaseShape = {
    * online of the list, and no other when it rests. Never a provider that may use what it is sent:
    * that one is only ever accepted by name.
    */
-  accepted: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS).optional(),
+  accepted: z
+    .array(AiAssistDestinationMarkSchema)
+    .max(AI_ASSIST_MAX_OFFERED_DESTINATIONS)
+    .optional(),
   /** The app that asked. A claim written to the usage row; no gate reads it. */
   appId: z
     .string()
@@ -233,7 +255,7 @@ export const AiAssistConsentNeededSchema = z.object({
   status: z.literal('consent-needed'),
   reach: AiAssistReachSchema,
   for: z.enum(['text', 'images', 'home']),
-  destinations: z.array(AiAssistConsentDestinationSchema).max(AI_ASSIST_MAX_DESTINATIONS),
+  destinations: z.array(AiAssistConsentDestinationSchema).max(AI_ASSIST_MAX_OFFERED_DESTINATIONS),
 })
 export type AiAssistConsentNeeded = z.infer<typeof AiAssistConsentNeededSchema>
 
@@ -479,6 +501,16 @@ export const AiAssistPeopleUsageRowSchema = z.object({
 })
 export type AiAssistPeopleUsageRow = z.infer<typeof AiAssistPeopleUsageRowSchema>
 
+/** What every method of the person's own accounts shares: who asks comes from the session. */
+const OWN = {
+  auth: 'protected',
+  role: { feature: AI_ASSIST_FEATURE },
+  caller: 'required',
+} as const
+
+/** The same, and theirs whoever may use the assistant: which accounts they have, and removing one. */
+const ALWAYS_OWN = { ...OWN, role: 'baseline' } as const
+
 /** What the two runs share. `kind` stays on each method: the codegen reads it from the call. */
 const RUN = {
   auth: 'protected',
@@ -533,9 +565,17 @@ export const AiAssistChatLooksSchema = z.object({
   ageMs: z.number().int().nonnegative(),
   looks: z.array(AiAssistChatLookSchema),
   /** The run stopped before it read the home: these are what it may go to, with those it needs a yes for. */
-  homeConsent: z.array(AiAssistConsentDestinationSchema).max(AI_ASSIST_MAX_DESTINATIONS).nullable(),
+  homeConsent: z
+    .array(AiAssistConsentDestinationSchema)
+    .max(AI_ASSIST_MAX_OFFERED_DESTINATIONS)
+    .nullable(),
   /** One of `AI_ASSIST_HOME_LEFT_OUT`, or a newer word; `null` = the answer has it all, or is not over. */
   homeLeftOut: AiAbilityWordSchema.nullable(),
+  /**
+   * The caller's own accounts that Automatic tried, or skipped, before another model answered.
+   * Reasons: `key-refused`, `quota-over`, `no-answer`, or a newer word. Absent = none.
+   */
+  ownPassedOver: z.array(AiOwnPassedOverSchema).optional(),
 })
 export type AiAssistChatLooks = z.infer<typeof AiAssistChatLooksSchema>
 
@@ -546,7 +586,7 @@ export const AiAssistHomeConsentAnswerSchema = z
      * A model at home needs none and is never what the question is about. `ask-again` needs none
      * named: it is about every yes of the person.
      */
-    destinations: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS),
+    destinations: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_OFFERED_DESTINATIONS),
     /**
      * `allow` stands until it is taken back, the hub restarts or the destination moves.
      * `not-this-time`: the next run is without the home, and the one after asks again.
@@ -711,6 +751,57 @@ export const aiAssistCapability = {
       role: { feature: AI_ASSIST_FEATURE },
       caller: 'required',
     }),
+    /** The caller's own accounts, as the hub knows them. It asks no service. */
+    getOwnAccounts: method(z.object({}).strict(), AiOwnAccountsSchema, {
+      kind: 'query',
+      ...ALWAYS_OWN,
+    }),
+    /**
+     * Try a key, and save nothing. A mutation, so that a key is in a request body and never in an
+     * address or a cache.
+     */
+    testOwnKey: method(AiOwnKeyInputSchema, AiOwnKeyTestSchema, { kind: 'mutation', ...OWN }),
+    /** Link an account. The hub tries the key again itself, and saves only one that works. */
+    addOwnAccount: method(AiOwnAddInputSchema, AiOwnAddResultSchema, { kind: 'mutation', ...OWN }),
+    /** The old key stays until the new one has passed. */
+    changeOwnKey: method(AiOwnKeyChangeInputSchema, AiOwnKeyChangeSchema, {
+      kind: 'mutation',
+      ...OWN,
+    }),
+    /** Which models are ticked, and whether the service uses what it is sent. Never the key. */
+    updateOwnAccount: method(AiOwnUpdateInputSchema, AiOwnUpdateResultSchema, {
+      kind: 'mutation',
+      ...OWN,
+    }),
+    /** Ask the service again whether the key works. */
+    retryOwnAccount: method(AiOwnAccountInputSchema, AiOwnRetryResultSchema, {
+      kind: 'mutation',
+      ...OWN,
+    }),
+    /** Always possible, also without the feature or with accounts not allowed. A repeat is harmless. */
+    removeOwnAccount: method(AiOwnAccountInputSchema, z.object({ status: z.literal('removed') }), {
+      kind: 'mutation',
+      ...ALWAYS_OWN,
+    }),
+    /** Who linked an account with which service. No key, state, model or time of theirs. */
+    getOwnAccountsOverview: method(z.object({}).strict(), AiOwnOverviewSchema, {
+      kind: 'query',
+      auth: 'admin',
+    }),
+    /** Whether people may use accounts of their own. Off also stops the runs in progress on them. */
+    setOwnAccountsAllowed: method(z.object({ allowed: z.boolean() }).strict(), z.void(), {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /**
+     * A person was deleted: their own accounts with the keys, their choices and what they agreed to
+     * go. Refused while the person still exists: it is no way to remove somebody's account.
+     */
+    removeUser: method(
+      z.object({ userId: z.string().min(1) }).strict(),
+      z.object({ removed: z.number().int().min(0) }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
     /** The policy and what it amounts to right now. */
     getPolicy: method(z.object({}).strict(), AiAssistPolicyViewSchema, {
       kind: 'query',

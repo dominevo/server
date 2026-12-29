@@ -64,10 +64,31 @@ export class ChoicesStore {
     return this.change(userId, (stored) => ({ ...stored, ownFirst }))
   }
 
+  /** Models that are gone: whoever picked one of them is on Automatic again. */
+  forgetModels(userId: string, gone: ReadonlySet<string>): Promise<void> {
+    return this.inTurn(async () => {
+      const stored = await this.read(userId)
+      const left = Object.entries(stored.choices).filter(([, choice]) => !gone.has(choice))
+      if (left.length === Object.keys(stored.choices).length) return
+      await this.kind.put({ id: userId, data: { ...stored, choices: Object.fromEntries(left) } })
+    })
+  }
+
+  /** A person the hub no longer has. A repeat is harmless. */
+  removePerson(userId: string): Promise<void> {
+    return this.inTurn(async () => {
+      await this.kind.delete(userId)
+    })
+  }
+
   private change(userId: string, next: (stored: StoredChoices) => StoredChoices): Promise<void> {
-    const written = this.turn.then(async () => {
+    return this.inTurn(async () => {
       await this.kind.put({ id: userId, data: next(await this.read(userId)) })
     })
+  }
+
+  private inTurn(write: () => Promise<void>): Promise<void> {
+    const written = this.turn.then(write)
     this.turn = written.catch(() => undefined)
     return written
   }

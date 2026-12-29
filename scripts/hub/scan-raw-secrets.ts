@@ -216,12 +216,15 @@ async function scanTable(
  */
 const RECORDS_ENGINE_TABLES: readonly string[] = ['records', '_record_kinds', '_record_sequences']
 
+/** The keychain keeps ciphertext, and the API does not serve its tables (D1320). */
+const KEYCHAIN_TABLES = 'keychain:'
+
 export async function scanHub(
   call: HubCall,
   opts: ScanOptions = DEFAULT_SCAN_OPTIONS,
 ): Promise<ScanReport> {
   const tables = parseTables(await call('storageAdmin.listTables', {})).filter(
-    (t) => !RECORDS_ENGINE_TABLES.includes(t.name),
+    (t) => !RECORDS_ENGINE_TABLES.includes(t.name) && !t.name.startsWith(KEYCHAIN_TABLES),
   )
   const findings: Finding[] = []
   const skipped: SkippedTable[] = []

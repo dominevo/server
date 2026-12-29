@@ -16,12 +16,15 @@ import {
   type AiAssistProfileVerdict,
   type AiModelRef,
   abilityIsOn,
+  type CapCaller,
   type IScopedLogger,
   type LlmProfile,
 } from '@dominevo/types'
 import { type AppleNodeView, withAppleVision } from '../apple-profile.js'
 import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
 import { appleNodeIdOf } from '../kinds/provider-config.js'
+import { NO_OWN, type OwnServed, type ServedLimits } from '../own/own-models-served.js'
+import type { OwnAccountName } from '../own/own-calls.js'
 import type { AutomaticMember } from './automatic.js'
 import { chatDestinationOf, streamsFromHub } from './chat-offer.js'
 import {
@@ -36,6 +39,7 @@ import {
   withdrawStaleConsents,
 } from './cloud-consent.js'
 import { modelIdOf, modelLabelOf, refOf } from './model-ids.js'
+import { isPersonHere } from './may-use.js'
 import type { AssistPolicyAccess } from './policy-store.js'
 import { reachOfProfile } from './reach.js'
 
@@ -74,6 +78,8 @@ export interface ServedDeps {
   readonly appleNodes?: Pick<AppleNodeView, 'get'>
   /** Absent = no account is known to rest or to use what it is sent. */
   readonly accounts?: AccountStates
+  /** What a person's own accounts serve THEIR conversations with. Absent = nobody has any. */
+  readonly own?: (userId: string, salt: string, limits: ServedLimits) => Promise<OwnServed>
 }
 
 /** One model of an Automatic list that can answer people. */
@@ -87,6 +93,8 @@ export interface ServedModel extends AutomaticMember {
   readonly contextTokens: number | null
   /** What else the administrator lets it do for people. */
   readonly features: readonly AiAbilityWord[]
+  /** The account of a person it runs on; absent = the house's. */
+  readonly own?: OwnAccountName
 }
 
 /** A model of the chat list whose answer the hub can stream, with the destination it is told by. */
@@ -100,6 +108,8 @@ export interface Served {
   readonly models: readonly ServedModel[]
   /** Why the first of the list is not served; `null` = the list is empty, or someone is served. */
   readonly blockedBy: BlockedBy | null
+  /** The caller's own accounts. Empty for everything that is not a conversation of a person's. */
+  readonly own: OwnServed
 }
 
 interface ModelFacts {
@@ -201,7 +211,21 @@ export async function resolveServed(deps: ServedDeps): Promise<Served> {
     policy: policyOf(stored),
     models,
     blockedBy: models.length === 0 ? (blocked[0] ?? null) : null,
+    own: NO_OWN,
   }
+}
+
+/**
+ * What the conversations of ONE person are served with: the same, and their own accounts. Whoever
+ * did not sign in themselves (a token, a device, an addon) is served with the house's alone.
+ */
+export async function resolveServedFor(deps: ServedDeps, caller: CapCaller): Promise<Served> {
+  const served = await resolveServed(deps)
+  if (deps.own === undefined || !isPersonHere(caller)) return served
+  const { maxInputChars, maxOutputChars, maxBatch } = served.policy
+  const salt = await fingerprintSaltOf(deps.policy)
+  const own = await deps.own(caller.userId, salt, { maxInputChars, maxOutputChars, maxBatch })
+  return { ...served, own }
 }
 
 interface ModelParts {
@@ -232,7 +256,6 @@ function modelOf(
         : {
             ...told,
             usesYourData: reach === 'hub-cloud' && account.usesYourData,
-            // Accounts of a person's own do not exist yet.
             owner: 'house',
             resting: account.resting,
             restingUntil: account.resting ? account.restingUntil : null,
@@ -247,6 +270,16 @@ function modelOf(
       maxBatch: stored.maxBatch,
     },
   }
+}
+
+/** What Automatic answers a conversation with, in order: the person's own first, if they want that. */
+export function automaticModelsOf({ models, own }: Pick<Served, 'models' | 'own'>): ChatModel[] {
+  return chatModelsOf([...(own.first ? own.models : []), ...models])
+}
+
+/** Every model the person may pick: their own ones also when Automatic does not use them. */
+export function offeredModelsOf({ models, own }: Pick<Served, 'models' | 'own'>): ChatModel[] {
+  return chatModelsOf([...own.models, ...models])
 }
 
 /** The models a conversation may run on: the hub names where they go, and holds their stream. */

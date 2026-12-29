@@ -39,6 +39,7 @@ describe('callerHeadersOf', () => {
       'x-dominevo-user': 'al%20ice',
       'x-dominevo-user-id': 'u%2Falice',
       'x-dominevo-user-admin': '0',
+      'x-dominevo-user-session': '1',
     })
     expect(dataPlaneCallerOf({ headers })).toEqual({
       kind: 'person',
@@ -46,9 +47,22 @@ describe('callerHeadersOf', () => {
       username: 'al ice',
       isAdmin: false,
       deviceBinding: null,
+      ownSession: true,
       feature: null,
       ticket: null,
     })
+  })
+
+  it('says it is their own session for a person and an administrator, and for nobody else', () => {
+    const own = (caller: Partial<VerifiedCaller>, share: Record<string, string> | null = null) =>
+      callerHeadersOf(share, { ...ALICE, ...caller }, 'ai.assist')['x-dominevo-user-session']
+    expect(own({})).toBe('1')
+    expect(own({ isAdmin: true })).toBe('1')
+    expect(own({ interactive: false })).toBeUndefined()
+    expect(own({ interactive: false, isAdmin: true })).toBeUndefined()
+    expect(own({ deviceBinding: 31 })).toBeUndefined()
+    expect(own({ subjectId: '' })).toBeUndefined()
+    expect(own({}, { 'x-dominevo-share-kind': 'grid-view' })).toBeUndefined()
   })
 
   it('writes the device binding of a device credential (planning#1285)', () => {

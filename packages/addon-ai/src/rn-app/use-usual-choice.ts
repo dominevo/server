@@ -14,6 +14,8 @@ export interface UsualView {
   readonly failed: boolean
   readonly readAgain: () => void
   readonly save: (chat: string) => Promise<UsualSaved>
+  /** The hub took this word about their own accounts. */
+  readonly tookFirst: (ownFirst: boolean) => void
   /** The person it was of is gone. */
   readonly forget: () => void
 }
@@ -67,6 +69,11 @@ export function useUsualChoice(
     },
     [reader, readAgain],
   )
+  const tookFirst = useCallback((ownFirst: boolean) => {
+    // A read that began before says how it was.
+    turn.current += 1
+    setChoice((now) => (now === null ? null : { ...now, ownFirst }))
+  }, [])
   const forget = useCallback(() => {
     turn.current += 1
     setChoice(null)
@@ -75,7 +82,7 @@ export function useUsualChoice(
   }, [readAgain])
   const failed = failedAt !== null
   return useMemo(
-    () => ({ choice, failed, readAgain, save, forget }),
-    [choice, failed, readAgain, save, forget],
+    () => ({ choice, failed, readAgain, save, tookFirst, forget }),
+    [choice, failed, readAgain, save, tookFirst, forget],
   )
 }

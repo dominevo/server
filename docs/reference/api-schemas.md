@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1886 shared schemas.**
+**1905 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -382,6 +382,7 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `looks`: `AiAssistChatLookSchema[]`
 - `homeConsent`: `AiAssistConsentDestinationSchema[] \| null`
 - `homeLeftOut`: `string \| null`
+- `ownPassedOver?`: `AiOwnPassedOverSchema[]`
 
 ### `AiAssistChatModelSchema`
 
@@ -753,6 +754,148 @@ Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
 - `license`: `{ weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }`
 - `builds`: `AiNodeBuildSchema[]`
 - `recommendedFor`: `string[]`
+
+### `AiOwnAccountInputSchema`
+
+- `accountId`: `string`
+
+### `AiOwnAccountSchema`
+
+- `service`: `string`
+- `name`: `string`
+- `company`: `string`
+- `keysUrl`: `string`
+- `accountId`: `string`
+- `limitsUrl`: `string`
+- `state`: `AiOwnStateSchema`
+- `since`: `number \| null`
+- `until`: `number \| null`
+- `lastAnswerAt`: `number \| null`
+- `usesYourData`: `boolean`
+- `models`: `AiOwnModelSchema[]`
+
+### `AiOwnAccountsSchema`
+
+- `allowed`: `boolean`
+- `mayUse`: `boolean`
+- `services`: `AiOwnServiceSchema[]`
+- `accounts`: `AiOwnAccountSchema[]`
+
+### `AiOwnAddInputSchema`
+
+- `service`: `string`
+- `key`: `string`
+- `models`: `string[]`
+- `usesYourData`: `boolean`
+
+### `AiOwnAddResultSchema`
+
+- `{ status: "saved"; accountId: string }`
+- `{ status: "key-refused" }`
+- `{ status: "not-reached" }`
+- `{ status: "too-many"; retryAfterMs: number }`
+- `{ status: "not-allowed" }`
+- `{ status: "already-there" }`
+- `{ status: "locked" }`
+- `{ status: "gone" }`
+- `{ status: "quota-over" }`
+
+### `AiOwnFoundModelSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `images`: `boolean`
+- `suggested`: `boolean`
+
+### `AiOwnKeyChangeInputSchema`
+
+- `accountId`: `string`
+- `key`: `string`
+
+### `AiOwnKeyChangeSchema`
+
+- `{ status: "saved" }`
+- `{ status: "key-refused" }`
+- `{ status: "not-reached" }`
+- `{ status: "too-many"; retryAfterMs: number }`
+- `{ status: "not-allowed" }`
+- `{ status: "already-there" }`
+- `{ status: "locked" }`
+- `{ status: "gone" }`
+- `{ status: "quota-over" }`
+
+### `AiOwnKeyInputSchema`
+
+- `service`: `string`
+- `key`: `string`
+
+### `AiOwnKeyTestSchema`
+
+- `{ status: "works"; models: AiOwnFoundModelSchema[] }`
+- `{ status: "key-refused" }`
+- `{ status: "not-reached" }`
+- `{ status: "too-many"; retryAfterMs: number }`
+- `{ status: "not-allowed" }`
+- `{ status: "already-there" }`
+- `{ status: "locked" }`
+- `{ status: "gone" }`
+- `{ status: "quota-over" }`
+
+### `AiOwnModelSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `images`: `boolean`
+- `picked`: `boolean`
+
+### `AiOwnOverviewPersonSchema`
+
+- `userId`: `string`
+- `name`: `string`
+- `services`: `string[]`
+
+### `AiOwnOverviewSchema`
+
+- `allowed`: `boolean`
+- `people`: `AiOwnOverviewPersonSchema[]`
+
+### `AiOwnPassedOverSchema`
+
+- `name`: `string`
+- `reason`: `string`
+
+### `AiOwnRetryResultSchema`
+
+- `{ status: "asked"; state: AiOwnStateSchema; until: number \| null }`
+- `{ status: "key-refused" }`
+- `{ status: "not-reached" }`
+- `{ status: "too-many"; retryAfterMs: number }`
+- `{ status: "not-allowed" }`
+- `{ status: "already-there" }`
+- `{ status: "locked" }`
+- `{ status: "gone" }`
+
+### `AiOwnServiceSchema`
+
+- `service`: `string`
+- `name`: `string`
+- `company`: `string`
+- `keysUrl`: `string`
+
+### `AiOwnStateSchema`
+
+Enum: `"works" \| "key-refused" \| "quota-over" \| "unknown"`
+
+### `AiOwnUpdateInputSchema`
+
+- `accountId`: `string`
+- `models?`: `string[]`
+- `usesYourData?`: `boolean`
+
+### `AiOwnUpdateResultSchema`
+
+- `{ status: "saved" }`
+- `{ status: "gone" }`
 
 ### `AiPreparationFailureSchema`
 
@@ -5561,7 +5704,7 @@ Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unava
 
 ### `KeychainAuditActionSchema`
 
-Enum: `"put" \| "delete" \| "reveal" \| "rotate-master-key" \| "purge-retired-keys" \| "download-recovery-key" \| "delete-orphans" \| "reset" \| "acknowledge-reset" \| "initialize"`
+Enum: `"put" \| "delete" \| "reveal" \| "reveal-refused" \| "rotate-master-key" \| "purge-retired-keys" \| "download-recovery-key" \| "delete-orphans" \| "reset" \| "acknowledge-reset" \| "initialize"`
 
 ### `KeychainAuditEntrySchema`
 

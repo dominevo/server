@@ -84,7 +84,7 @@ keychain stores strings. Hidden state an addon writes itself is declared in
 - **`keychain`** — a hub-only, in-process builtin in the infrastructure boot
   pass, right after the settings door. Tables `keychain:secrets` (ciphertext,
   one row per ref), `keychain:keys` (the wrapped data key) and
-  `keychain:audit` (writes, deletes, rotations, reveals, recovery downloads;
+  `keychain:audit` (writes, deletes, rotations, reveals and refused ones, recovery downloads;
   90 days / 20k rows). Reads are not audited per row: a coarse `lastReadAt`
   (at most hourly) is all.
 - **Envelope.** AES-256-GCM under a data key (DEK); the DEK is wrapped by the
@@ -183,7 +183,9 @@ nothing: its grouped addons read their secrets as "stored, unavailable" until it
 `keychain-admin` (System → Secrets) is admin-only: status, the list (with
 usage: `in-use` / `orphan` / `unknown` — an unreadable owner blob is never
 called an orphan), the audit, an audited reveal, orphan deletion, rotation,
-the recovery key and, when the key is lost, reset.
+the recovery key and, when the key is lost, reset. A secret of a `personal-…` kind belongs to one
+person: it is not listed, not revealed and not to be re-entered here, and the audit has its entry
+without the ref ([D1320](../decisions/adr-1320-a-person-links-an-ai-account-of-their-own-and-only-their-conversations-use-it.md)).
 
 The page (`pages/system/Secrets.tsx`, parts in `components/system/secrets/`;
 the fourth tab of Data, `/system/storage?tab=secrets`, sub-view `?secretsView=audit`)
@@ -302,7 +304,7 @@ their owner's schema, with ONE copy each:
 - **Waste.** `args` is typed by the catalog; the credential keys are named in `waste-secrets.ts`
   and a catalog-walking spec keeps the list complete. The list view shows the redaction token.
 - **Finding what no code writes.** `scripts/hub/scan-raw-secrets.ts --server <host>` is a
-  read-only walk of every table that reports table, row id and field path of any credential-named
+  read-only walk of every table, except the keychain's own and those of the records, that reports table, row id and field path of any credential-named
   field holding a raw string - never a value - including orphan rows (a legacy broker row that
   outlived its migration). It is a step of the records adoption dry run: clean before a
   collection is adopted, clean after its migration. A table over `--max-rows` is listed as NOT checked.

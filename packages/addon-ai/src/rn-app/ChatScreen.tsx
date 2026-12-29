@@ -44,6 +44,13 @@ import { WhoAnswers } from './WhoAnswers.js'
  */
 const KEEP_PLACE = { minIndexForVisible: 1 }
 
+interface OpenSettings {
+  /** Of which chat: when it goes with its person, they go too. */
+  readonly chatId: number
+  /** The account they were opened at. */
+  readonly account: string | null
+}
+
 export function ChatScreen(): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
@@ -97,11 +104,13 @@ export function ChatScreen(): React.JSX.Element {
   })
   const step = useStable((to: AnswerStep) => {
     if (to === 'who' && picking.open !== null) picking.open()
+    else if (to === 'account') openAccount(null)
     else view.openSettings()
   })
-  // Of which chat: when it goes with its person, they go too.
-  const [settingsOf, setSettingsOf] = useState<number | null>(null)
-  const inSettings = settingsOf === state.chatId
+  const [settings, setSettings] = useState<OpenSettings | null>(null)
+  const inSettings = settings?.chatId === state.chatId
+  const openAccount = (account: string | null): void =>
+    setSettings({ chatId: state.chatId, account })
   const { show } = past
   const covered = past.page !== null || inSettings
   const send = (): void => {
@@ -149,7 +158,7 @@ export function ChatScreen(): React.JSX.Element {
                   id: 'app-settings',
                   icon: 'settings',
                   label: text('chat.settings.title'),
-                  onPress: () => setSettingsOf(state.chatId),
+                  onPress: () => openAccount(null),
                 },
               ]}
             />
@@ -171,7 +180,7 @@ export function ChatScreen(): React.JSX.Element {
           <View aria-hidden={covered} style={styles.body}>
             {/* Under an opened table the chat keeps its place, and is not read. */}
             <View aria-hidden={pages.table !== null} style={styles.body}>
-              <WhoAnswers view={view} onPick={picking.open} />
+              <WhoAnswers view={view} onPick={picking.open} onAccount={openAccount} />
               <KitScreenScroll
                 ref={follow.ref}
                 testID="chat-scroll"
@@ -235,7 +244,13 @@ export function ChatScreen(): React.JSX.Element {
           {looked.sheet}
           {picking.sheet}
           {adding.sheet}
-          {inSettings ? <ChatSettings view={view} onClose={() => setSettingsOf(null)} /> : null}
+          {inSettings ? (
+            <ChatSettings
+              view={view}
+              account={settings.account}
+              onClose={() => setSettings(null)}
+            />
+          ) : null}
         </View>
       </PhotoViewsContext>
     </CanPickContext>

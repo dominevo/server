@@ -20,6 +20,7 @@ import * as path from 'node:path'
 import {
   EventCategory,
   formatSecretScope,
+  isPersonalSecretRef,
   type KeychainAuditAction,
   type KeychainAuditEntry,
   type KeychainKeySource,
@@ -150,6 +151,15 @@ interface Locked {
 type Unlock = Unlocked | Locked
 
 const NOT_INITIALIZED: Locked = { state: 'locked', reason: 'not-initialized' }
+
+/**
+ * A person's own secret is theirs: no administrator reads one here or writes one in its place.
+ * The answer is the same whether the ref has a value or not.
+ */
+function assertNotPersonal(ref: string): void {
+  if (!isPersonalSecretRef(ref)) return
+  throw new Error('keychain: this secret belongs to a person and is not handled here')
+}
 
 /**
  * Refs `importSecret` accepts for operator migration (D870): restream tokens and
@@ -566,7 +576,7 @@ export class KeychainService {
   }
 
   async listSecrets(): Promise<readonly (KeychainSecretMeta & { usage: KeychainSecretUsage })[]> {
-    const rows = await this.deps.repo.listSecrets()
+    const rows = (await this.deps.repo.listSecrets()).filter(({ ref }) => !isPersonalSecretRef(ref))
     const usage = await this.deps.usage(rows).catch(() => new Map<string, KeychainSecretUsage>())
     return rows.map((row) => ({ ...toMeta(row), usage: usage.get(row.ref) ?? 'unknown' }))
   }
@@ -602,6 +612,7 @@ export class KeychainService {
         `keychain: "${ref}" is not an importable ref (restream tokens or record row secrets)`,
       )
     }
+    assertNotPersonal(ref)
     if ((await this.deps.repo.getSecrets([ref])).has(ref)) {
       throw new Error(`keychain: a value is already stored at ${ref} - import refuses to overwrite`)
     }
@@ -610,11 +621,19 @@ export class KeychainService {
     return this.put(parts.owner, ref, value, `user:${userId}`)
   }
 
+  /** Every entry stays; one about a person's own secret does not say which. */
   async listAudit(limit: number): Promise<readonly KeychainAuditEntry[]> {
-    return this.deps.repo.listAudit(limit)
+    return (await this.deps.repo.listAudit(limit)).map((entry) =>
+      entry.ref !== null && isPersonalSecretRef(entry.ref) ? { ...entry, ref: null } : entry,
+    )
   }
 
   async reveal(userId: string, ref: string): Promise<{ value: string; version: number }> {
+    if (isPersonalSecretRef(ref)) {
+      // Who asked, and not for whose: the ref would say that.
+      await this.audit('reveal-refused', `user:${userId}`, null, null)
+    }
+    assertNotPersonal(ref)
     const unlocked = this.requireReady()
     const row = (await this.deps.repo.getSecrets([ref])).get(ref)
     if (row === undefined) throw new Error(`keychain: no value stored at ${ref}`)
@@ -849,6 +868,7 @@ export class KeychainService {
     const live = await this.deps.repo.getSecrets(archived.map((r) => r.ref))
     const pendingReentry = archived
       .filter((r) => !live.has(r.ref) && !PROCESS_HELD_SECRET_REFS.has(r.ref))
+      .filter((r) => !isPersonalSecretRef(r.ref))
       .map(toMeta)
     return { reset, pendingReentry }
   }

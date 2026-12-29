@@ -53,6 +53,7 @@ import { DefaultsStore } from './defaults-store.js'
 import type { ModelStarter } from './engines/model-preparer.js'
 import { mergeHeaders, redactHeaders } from './header-secrets.js'
 import { descriptorOf } from './kinds/descriptors.js'
+import { isOwnProfileId } from './own/own-ids.js'
 import {
   httpConnectionFrom,
   httpConnectionOf,
@@ -442,6 +443,14 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     images: readonly LlmImage[] | undefined,
     noRedirect = false,
   ): Promise<LlmGenerateResult> {
+    // Whoever asks: a person's own account answers its person's conversations, and through no path here.
+    if (isOwnProfileId(profile.id)) {
+      return {
+        ok: false,
+        code: 'adapter-error',
+        message: 'the account of a person runs nothing here',
+      }
+    }
     if (input.requestId !== undefined && earlyCancels.takeTombstone(input.requestId)) {
       return { ok: false, code: 'timeout', message: 'the call was cancelled' }
     }
@@ -1022,6 +1031,8 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     cancel: (requestId) => provider.cancel({ requestId }),
     stream: async (request, opts) => {
       const { profile } = request
+      // A person's own account is reached through `own-calls.ts`, for its person, or not at all.
+      if (isOwnProfileId(profile.id)) return { kind: 'unsupported' }
       if (runsOnNode(profile)) return { kind: 'unsupported' }
       const lock = secretLockOf(profile)
       if (lock !== null) {

@@ -9,7 +9,7 @@
 import { promises as fsp } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { buildSecretRef, KEYCHAIN_RESET_TRIGGER_ACTOR } from '@dominevo/types'
+import { buildSecretRef, KEYCHAIN_RESET_TRIGGER_ACTOR, recordSecretRef } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { JWT_SIGNING_KEY_REF } from '../../../auth/jwt-signing-key.js'
 import { buildKeySourceCandidates, defaultKeyFilePath } from '../key-sources.js'
@@ -23,6 +23,8 @@ import { MemoryDoor } from './memory-door.js'
 
 // A cluster secret an older hub left in the keychain (D857 removed the feature): the code no
 // longer knows it, so it is an ordinary system-owned value the operator deletes by hand.
+/** A person's own: archived with the rest, and theirs to enter again, not the administrator's. */
+const PERSONAL_REF = recordSecretRef('ai', 'personal-ai-accounts', 'o-1', 'apiKey')
 const LEGACY_CLUSTER_SECRET_REF = buildSecretRef({
   owner: 'system',
   scope: { kind: 'global' },
@@ -70,6 +72,7 @@ async function lockedHubWithValues(): Promise<KeychainService> {
   await first.put('cloudflare-tunnel', REF, 'token-value-aaaa')
   await first.put('system', JWT_SIGNING_KEY_REF, 'signing-key-aaaa-bbbb')
   await first.put('system', LEGACY_CLUSTER_SECRET_REF, 'cluster-secret-1')
+  await first.put('ai', PERSONAL_REF, 'made-up-own-key')
   await fsp.writeFile(defaultKeyFilePath(dataDir), encodeKeyMaterial(generateKey()))
   const locked = boot()
   expect(await locked.init()).toEqual({ state: 'locked', reason: 'wrong-key' })
@@ -114,7 +117,7 @@ describe('RESET_KEYCHAIN trigger file', () => {
     const outcome = await applyKeychainResetTrigger({ service: locked, dataDir, logger })
     expect(outcome.kind).toBe('absent')
     expect(locked.getState()).toEqual({ state: 'locked', reason: 'wrong-key' })
-    expect((await locked.status()).secretCount).toBe(3)
+    expect((await locked.status()).secretCount).toBe(4)
   })
 
   it('locked + file: archives every value, starts a new master and data key, clears the system markers, and removes the file', async () => {
@@ -155,7 +158,7 @@ describe('RESET_KEYCHAIN trigger file', () => {
     expect(status.lastReset).toMatchObject({
       actor: KEYCHAIN_RESET_TRIGGER_ACTOR,
       lockedReason: 'wrong-key',
-      archived: 3,
+      archived: 4,
       clearedSettingsKeys: [],
       acknowledgedAt: null,
     })

@@ -62,14 +62,28 @@ export function accepts(member: AutomaticMember, accepted: Accepted): boolean {
     : !isNewTo(member.candidate, accepted.pairs)
 }
 
+/** Each account of the person once, whichever of its models may answer: they say yes to an account. */
+export function destinationsOf(members: readonly AutomaticMember[]): AiAssistCandidate[] {
+  const seen = new Set<string>()
+  return members.flatMap(({ candidate }) => {
+    if (candidate === null) return []
+    if (candidate.owner === 'mine') {
+      if (seen.has(candidate.destinationId)) return []
+      seen.add(candidate.destinationId)
+    }
+    return [candidate]
+  })
+}
+
 /** Everything the run may use, with what is new: one yes then covers the whole list. */
 export function consentListOf(
   members: readonly AutomaticMember[],
   pairs: readonly AiAssistDestinationMark[],
 ): AiAssistConsentDestination[] {
-  return members.flatMap(({ candidate }) =>
-    candidate === null ? [] : [{ ...candidate, isNew: isNewTo(candidate, pairs) }],
-  )
+  return destinationsOf(members).map((candidate) => ({
+    ...candidate,
+    isNew: isNewTo(candidate, pairs),
+  }))
 }
 
 export function consentNeeded(
@@ -94,7 +108,7 @@ export interface WalkAsk {
   readonly tried: ReadonlySet<string>
   /** The destination online this run was sent to first; `null` = none so far. */
   readonly onlineAsked: string | null
-  /** How long until the person's day turns; `null` = it has room, or no limit. */
+  /** How long until the person's day turns; `null` = it has room, or no limit. It is the house's. */
   readonly dayOverMs: number | null
   readonly now: number
 }
@@ -115,6 +129,11 @@ function soleOnlineOf(members: readonly AutomaticMember[], ask: WalkAsk): string
   return first?.candidate?.destinationId ?? null
 }
 
+/** The day of a person is what they may spend of the house's accounts, not of their own. */
+export function countsInDay({ reach, candidate }: AutomaticMember): boolean {
+  return reach === 'hub-cloud' && candidate?.owner !== 'mine'
+}
+
 export function nextOf<M extends AutomaticMember>(
   members: readonly M[],
   ask: WalkAsk,
@@ -131,7 +150,7 @@ export function nextOf<M extends AutomaticMember>(
     }
     // It rests or it failed: a yes that named nobody opens the way to no other one online.
     if (sole !== null && member.reach === 'hub-cloud' && candidate?.destinationId !== sole) continue
-    if (member.reach === 'hub-cloud' && ask.dayOverMs !== null) {
+    if (countsInDay(member) && ask.dayOverMs !== null) {
       dayOver = true
       continue
     }

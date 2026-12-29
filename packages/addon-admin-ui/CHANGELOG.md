@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Of a weather station, the day and night setting offers only the light level
 - The day and night setting can take its light level from a weather station
+### Changed
+
+- AI > Providers: allow or stop personal AI accounts, and see who linked which provider; no key is shown
+- The audit of the secrets shows a refused reveal
+- AI > Providers > Personal accounts: says when the AI addon must be updated, and a failed read can be tried again
 
 ## [0.1.209] - 2026-12-29
 

@@ -13,6 +13,7 @@ import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
+  CALLER_OWN_SESSION_HEADER,
   CALLER_USER_ID_HEADER,
 } from '@dominevo/types'
 import { createChatPlaneHandler } from '../../assist/chat-plane.js'
@@ -61,6 +62,16 @@ export const personHeaders = (userId: string): Record<string, string> => ({
   [CALLER_USER_ID_HEADER]: userId,
   [CALLER_IS_ADMIN_HEADER]: '0',
   [CALLER_FEATURE_HEADER]: AI_ASSIST_FEATURE,
+  [CALLER_OWN_SESSION_HEADER]: '1',
+})
+/** An administrator, who needs no feature: signed in themselves, or a token of theirs. */
+export const adminHeaders = (
+  userId: string,
+  by: 'session' | 'token' = 'session',
+): Record<string, string> => ({
+  [CALLER_USER_ID_HEADER]: userId,
+  [CALLER_IS_ADMIN_HEADER]: '1',
+  ...(by === 'session' ? { [CALLER_OWN_SESSION_HEADER]: '1' } : {}),
 })
 /** A token made by this user: the hub names the user and no feature. */
 export const tokenHeaders = (userId: string): Record<string, string> => ({

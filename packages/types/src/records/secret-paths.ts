@@ -14,7 +14,7 @@
  *
  * Pure and browser-safe. Nothing here mutates: every transform returns a new value.
  */
-import { arrayItemFieldPath, buildSecretRef } from '../keychain/secret-ref.js'
+import { arrayItemFieldPath, buildSecretRef, parseSecretRef } from '../keychain/secret-ref.js'
 import { RECORD_SECRET_COLLECTION_PREFIX } from './constants.js'
 import { InvalidRecordError } from './errors.js'
 
@@ -199,6 +199,25 @@ export function recordSecretRef(
     scope: { kind: 'row', collection: recordSecretCollection(kind), rowId },
     fieldPath: concretePath,
   })
+}
+
+/**
+ * A kind named so holds what belongs to ONE person (planning#1699): their addon answers for it to
+ * them, and the administrator's generic doors to rows and secrets do not open it.
+ */
+export const PERSONAL_RECORD_KIND_PREFIX = 'personal-'
+
+export function isPersonalRecordKind(kind: string): boolean {
+  return kind.startsWith(PERSONAL_RECORD_KIND_PREFIX)
+}
+
+/** Whether a keychain ref is the secret of a row of such a kind. */
+export function isPersonalSecretRef(ref: string): boolean {
+  const scope = parseSecretRef(ref)?.scope
+  return (
+    scope?.kind === 'row' &&
+    scope.collection.startsWith(recordSecretCollection(PERSONAL_RECORD_KIND_PREFIX))
+  )
 }
 
 /** A concrete path built from a flat array item, re-exported for adoption tooling. */

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**273 capabilities · 2071 methods.**
+**273 capabilities · 2081 methods.**
 
 ## Method index
 
@@ -92,6 +92,16 @@
 | `aiAssist.getChoices` | query | protected | ai-assist |
 | `aiAssist.setChoice` | mutation | protected | ai-assist |
 | `aiAssist.setOwnFirst` | mutation | protected | ai-assist |
+| `aiAssist.getOwnAccounts` | query | protected | ai-assist |
+| `aiAssist.testOwnKey` | mutation | protected | ai-assist |
+| `aiAssist.addOwnAccount` | mutation | protected | ai-assist |
+| `aiAssist.changeOwnKey` | mutation | protected | ai-assist |
+| `aiAssist.updateOwnAccount` | mutation | protected | ai-assist |
+| `aiAssist.retryOwnAccount` | mutation | protected | ai-assist |
+| `aiAssist.removeOwnAccount` | mutation | protected | ai-assist |
+| `aiAssist.getOwnAccountsOverview` | query | admin | ai-assist |
+| `aiAssist.setOwnAccountsAllowed` | mutation | admin | ai-assist |
+| `aiAssist.removeUser` | mutation | admin | ai-assist |
 | `aiAssist.getPolicy` | query | admin | ai-assist |
 | `aiAssist.setPolicy` | mutation | admin | ai-assist |
 | `aiAssist.getPeopleUsage` | query | admin | ai-assist |
@@ -2292,7 +2302,7 @@
 
 ### `ai-assist` → `aiAssist.*`
 
-- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:601`
+- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:641`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAiAssistProvider`
@@ -2309,6 +2319,16 @@
 | getChoices | `aiAssist.getChoices` | query | protected | `{}` | `AiAssistChoicesSchema` |
 | setChoice | `aiAssist.setChoice` | mutation | protected | `{ ability: string; choice: AiAssistChoiceSchema }` | `AiAssistSetChoiceResultSchema` |
 | setOwnFirst | `aiAssist.setOwnFirst` | mutation | protected | `{ ownFirst: boolean }` | `void` |
+| getOwnAccounts | `aiAssist.getOwnAccounts` | query | protected | `{}` | `AiOwnAccountsSchema` |
+| testOwnKey | `aiAssist.testOwnKey` | mutation | protected | `AiOwnKeyInputSchema` | `AiOwnKeyTestSchema` |
+| addOwnAccount | `aiAssist.addOwnAccount` | mutation | protected | `AiOwnAddInputSchema` | `AiOwnAddResultSchema` |
+| changeOwnKey | `aiAssist.changeOwnKey` | mutation | protected | `AiOwnKeyChangeInputSchema` | `AiOwnKeyChangeSchema` |
+| updateOwnAccount | `aiAssist.updateOwnAccount` | mutation | protected | `AiOwnUpdateInputSchema` | `AiOwnUpdateResultSchema` |
+| retryOwnAccount | `aiAssist.retryOwnAccount` | mutation | protected | `AiOwnAccountInputSchema` | `AiOwnRetryResultSchema` |
+| removeOwnAccount | `aiAssist.removeOwnAccount` | mutation | protected | `AiOwnAccountInputSchema` | `{ status: "removed" }` |
+| getOwnAccountsOverview | `aiAssist.getOwnAccountsOverview` | query | admin | `{}` | `AiOwnOverviewSchema` |
+| setOwnAccountsAllowed | `aiAssist.setOwnAccountsAllowed` | mutation | admin | `{ allowed: boolean }` | `void` |
+| removeUser | `aiAssist.removeUser` | mutation | admin | `{ userId: string }` | `{ removed: number }` |
 | getPolicy | `aiAssist.getPolicy` | query | admin | `{}` | `AiAssistPolicyViewSchema` |
 | setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ automatic: AiAssistAutomaticSchema; features: Record<string, string[]>; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number \| null; maxInputChars: number; maxOutputChars: number; maxBatch: number; revision: string; onlineDestinations: Record<string, AiAssistDestinationSchema> }` | `AiAssistPolicyWriteResultSchema` |
 | getPeopleUsage | `aiAssist.getPeopleUsage` | query | admin | `{ since?: number; until?: number }` | `AiAssistPeopleUsageRowSchema[]` |
@@ -4218,7 +4238,7 @@
 
 ### `keychain-admin` → `keychainAdmin.*`
 
-- **Source:** `packages/types/src/capabilities/keychain-admin.cap.ts:158`
+- **Source:** `packages/types/src/capabilities/keychain-admin.cap.ts:159`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IKeychainAdminProvider`

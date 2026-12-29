@@ -136,12 +136,20 @@ export interface HomeConsent {
   readonly allowed: boolean
 }
 
+/** An account of the person that was asked before another one answered (planning#1699). */
+export interface PassedOver {
+  readonly name: string
+  readonly reason: Word
+}
+
 export interface HomeLooks {
   readonly runId: string
   readonly ageMs: number
   readonly looks: readonly HomeLook[]
   /** The hub waits for the person's yes to these before it sends anything of the home. */
   readonly consent: readonly HomeDestination[] | null
+  /** The person's own accounts that were asked first and did not answer. */
+  readonly passedOver: readonly PassedOver[]
 }
 
 export function field(value: unknown, name: string): unknown {
@@ -421,13 +429,28 @@ export function readChoices(value: unknown): UsualChoice | null {
   return { chat, ownFirst: field(value, 'ownFirst') !== false }
 }
 
+export function readPassedOver(value: unknown): readonly PassedOver[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item: unknown) => {
+    const name = textOf(field(item, 'name'))
+    const reason = textOf(field(item, 'reason'))
+    return name === null || name === '' || reason === null ? [] : [{ name, reason }]
+  })
+}
+
 /** `null`: the hub knows of no such answer, or does not say it in a way this build reads. */
 export function readLooks(value: unknown): HomeLooks | null {
   const runId = textOf(field(value, 'runId'))
   const ageMs = numberOf(field(value, 'ageMs'))
   const looks = listOf(field(value, 'looks'), readLook)
   if (runId === null || ageMs === null || looks === null) return null
-  return { runId, ageMs, looks, consent: readServices(field(value, 'homeConsent')) }
+  return {
+    runId,
+    ageMs,
+    looks,
+    consent: readServices(field(value, 'homeConsent')),
+    passedOver: readPassedOver(field(value, 'ownPassedOver')),
+  }
 }
 
 /** The cards of an answer, in the order they were proposed. */

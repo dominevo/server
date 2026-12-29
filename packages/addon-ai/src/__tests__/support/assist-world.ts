@@ -35,9 +35,11 @@ import { AssistRunner } from '../../assist/run.js'
 import type { AccountStates } from '../../assist/served.js'
 import type { LlmCallRequest, LlmClient, OpenStreamOptions } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
+import type { OwnCalls } from '../../own/own-calls.js'
+import { assembleOwn, type OwnAssemblyDeps } from '../../own/own-assembly.js'
 import { ProfileStore } from '../../profile-store.js'
 import { accountsOver } from './accounts.js'
-import { buildLlmProvider, type RuntimeClient } from '../../provider.js'
+import { buildLlmProvider, type PeopleOps, type RuntimeClient } from '../../provider.js'
 import type { OpenStreamOutcome } from '../../stream/model-stream.js'
 import type { PeopleUsageReader, UsageRecorder } from '../../usage/usage-port.js'
 import { UsageStore } from '../../usage/usage-store.js'
@@ -50,6 +52,13 @@ import { QUIET_WATCH } from './quiet-watch.js'
 export const ALICE: CapCaller = { userId: 'alice', isAdmin: false, features: [AI_ASSIST_FEATURE] }
 export const BOB: CapCaller = { userId: 'bob', isAdmin: false, features: [AI_ASSIST_FEATURE] }
 export const CAROL: CapCaller = { userId: 'carol', isAdmin: false, features: [AI_ASSIST_FEATURE] }
+
+/** Everybody the hub knows, unless a spec says otherwise. */
+export const EVERYBODY = [
+  { id: 'alice', name: 'Alice' },
+  { id: 'bob', name: 'Bob' },
+  { id: 'carol', name: 'Carol' },
+]
 
 /** 2026-01-15 10:00:00 UTC: fourteen hours before the day turns. */
 export const T0 = Date.UTC(2026, 0, 15, 10, 0, 0)
@@ -136,6 +145,10 @@ export interface AssistWorldOptions {
   /** The hub's doors to read the home; absent = a hub without them. */
   readonly home?: HomeFunctionsPort
   readonly homeTimeoutMs?: number
+  /** The services people link accounts with: a fake one, never a real address. */
+  readonly ownWire?: Pick<OwnAssemblyDeps, 'fetchImpl' | 'connectImpl'>
+  /** Everybody the hub knows. Default: Alice, Bob and Carol. */
+  readonly people?: OwnAssemblyDeps['people']
   /** What the nodes answer, for a model that runs on one. */
   readonly runtime?: RuntimeClient
   /** Wraps the usage reader, to make a read fail. */
@@ -153,6 +166,9 @@ export interface AssistWorld {
   /** The administrator's `llm` surface over the same engine. */
   readonly llm: ILlmProvider
   readonly runner: AssistRunner
+  /** The two ways to a model: the profiles of the house, and the accounts of people. */
+  readonly people: PeopleOps
+  readonly ownCalls: OwnCalls
   readonly calls: LlmCallRequest[]
   /** The chats that reached the model. */
   readonly streams: LlmCallRequest[]
@@ -285,7 +301,22 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   const reader = options.usageReader?.(usage) ?? usage
 
   const build = (): AssistWorld => {
+    const own = assembleOwn({
+      records: world.records,
+      secrets: world.keychain.access,
+      choices,
+      salt: () => fingerprintSaltOf(policy),
+      people: options.people ?? (async () => EVERYBODY),
+      logger,
+      now,
+      // A spec that names no service reaches none.
+      fetchImpl: options.ownWire?.fetchImpl ?? (() => Promise.reject(new Error('no service'))),
+      ...(options.ownWire?.connectImpl !== undefined
+        ? { connectImpl: options.ownWire.connectImpl }
+        : {}),
+    })
     const served = {
+      own: own.served,
       policy: policyAccess,
       profiles,
       logger,
@@ -296,6 +327,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     const runner = new AssistRunner({
       ...served,
       people,
+      ownCalls: own.calls,
       bounds: new AssistBounds({ usage: reader, now }),
       usage,
       now,
@@ -319,11 +351,14 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       runner,
       usage: reader,
       choices,
+      ownMethods: own.methodsFor(runner),
     })
     return {
       provider,
       llm,
       runner,
+      people,
+      ownCalls: own.calls,
       calls,
       streams,
       logs: entries,

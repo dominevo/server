@@ -18,12 +18,25 @@ describe('dataPlaneCallerOf', () => {
       username: 'ann b',
       isAdmin: false,
       deviceBinding: null,
+      ownSession: false,
       feature: null,
       ticket: null,
     })
     expect(
       of({ ...PERSON, 'x-dominevo-user-admin': '1', 'x-dominevo-device-binding': '31' }),
     ).toMatchObject({ isAdmin: true, deviceBinding: 31 })
+  })
+
+  it('says their own session only on the exact word of the hub', () => {
+    const own = (value: string | undefined) => {
+      const read = of({
+        ...PERSON,
+        ...(value === undefined ? {} : { 'x-dominevo-user-session': value }),
+      })
+      return read.kind === 'person' ? read.ownSession : null
+    }
+    expect(own('1')).toBe(true)
+    for (const other of [undefined, '0', '', 'true']) expect(own(other)).toBe(false)
   })
 
   it('a share link is a link, not the user who minted it, though the hub names both', () => {
@@ -59,6 +72,7 @@ describe('isHubOwnedRequestHeader', () => {
       'x-dominevo-user',
       'X-Dominevo-User-Id',
       'x-dominevo-user-admin',
+      'x-dominevo-user-session',
       'x-dominevo-device-binding',
       'x-dominevo-share-kind',
       'x-dominevo-share-devices',

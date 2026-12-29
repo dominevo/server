@@ -16,6 +16,7 @@ import { cardsOf, type HomeLook, resultsOf } from './home-looks.js'
 import { useDateLocale } from './kit-parts.js'
 import { LookLines } from './LookLines.js'
 import { Markup } from './markup/Markup.js'
+import { passedOverText } from './own/own-words.js'
 import { type SpokenActions, SpokenActionsContext } from './markup/markup-actions.js'
 import { NoteCard } from './NoteCard.js'
 import { MESSAGE_TEXT, SPACING, TYPOGRAPHY } from './tokens.js'
@@ -131,6 +132,11 @@ function EndLine({ end, onRedo }: EndLineProps): React.JSX.Element | null {
       <Text testID="chat-by" style={muted}>
         {sentence(byLine(text, end, { device, seconds }))}
       </Text>
+      {(end.passedOver ?? []).map((one) => (
+        <Text key={one.name} testID="chat-passed-over" style={muted}>
+          {passedOverText(text, one)}
+        </Text>
+      ))}
     </>
   )
 }

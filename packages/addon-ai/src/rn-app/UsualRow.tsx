@@ -3,14 +3,14 @@
  * keep. A pick is saved as soon as it is made, as drawn; until the hub has it, the row says the one before.
  */
 import type { AiAvailability, AiChatChoice } from '@dominevo/viewer-kit'
-import { Section, useKitTheme } from '@dominevo/viewer-kit'
+import { Section } from '@dominevo/viewer-kit'
 import React, { useState } from 'react'
-import { StyleSheet, Text } from 'react-native'
 import { type ChatPick, pickId, pickOf, pickOptions } from './chat-pick.js'
 import { Row } from './kit-parts.js'
+import { type OwnAccounts, ownChoices } from './own/own-accounts.js'
 import { PickSheet } from './PickSheet.js'
-import { pickName } from './pick-words.js'
-import { SPACING, TYPOGRAPHY } from './tokens.js'
+import { automaticOrder, pickName } from './pick-words.js'
+import { CardNote } from './SettingsText.js'
 import { UnsavedNotice } from './UnsavedNotice.js'
 import { useChatText } from './use-chat-text.js'
 import type { UsualSaved } from './use-home-reader.js'
@@ -24,11 +24,13 @@ interface Unsaved {
 export interface UsualRowProps {
   readonly usual: UsualView
   readonly choices: readonly AiChatChoice[]
+  /** The person's own accounts; `null` = not known, or this hub has none of that. */
+  readonly own: OwnAccounts | null
   readonly availabilityOf: (pick: ChatPick) => AiAvailability
 }
 
-export function UsualRow({ usual, choices, availabilityOf }: UsualRowProps): React.JSX.Element {
-  const { colors } = useKitTheme()
+export function UsualRow(props: UsualRowProps): React.JSX.Element {
+  const { usual, choices, own, availabilityOf } = props
   const text = useChatText()
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -36,7 +38,8 @@ export function UsualRow({ usual, choices, availabilityOf }: UsualRowProps): Rea
   const { choice, failed } = usual
   // The hub keeps only its own models: this device is a pick of one chat.
   const kept = choices.filter(({ owner }) => owner !== null)
-  const picked = choice === null ? null : pickOf(choice.chat, choices)
+  const mine = ownChoices(own, Date.now())
+  const picked = choice === null ? null : pickOf(choice.chat, choices, mine)
 
   const save = async (pick: ChatPick): Promise<void> => {
     setSaving(true)
@@ -66,20 +69,20 @@ export function UsualRow({ usual, choices, availabilityOf }: UsualRowProps): Rea
           onPress={unread ? usual.readAgain : () => setOpen(true)}
         />
       </Section>
-      <Text style={[styles.note, { color: colors.foregroundMuted }]}>
-        {text('chat.usual.note')}
-      </Text>
+      <CardNote>{text('chat.usual.note')}</CardNote>
       {picked === null || choice === null ? null : (
         <PickSheet
           testID="chat-usual-sheet"
           visible={open}
           title={text('chat.title')}
           note={text('chat.usual.sheetNote')}
+          automatic={automaticOrder(own, choice.ownFirst)}
           options={pickOptions({
             choices: kept,
             picked,
             now: availabilityOf(picked),
             ownFirst: choice.ownFirst,
+            own: mine,
           })}
           onClose={() => setOpen(false)}
           onPick={(pick) => void save(pick)}
@@ -88,13 +91,3 @@ export function UsualRow({ usual, choices, availabilityOf }: UsualRowProps): Rea
     </>
   )
 }
-
-const styles = StyleSheet.create({
-  note: {
-    fontSize: TYPOGRAPHY.size.sm,
-    lineHeight: SPACING.xl,
-    paddingHorizontal: SPACING.xs,
-    // Close to the card it is about.
-    marginTop: -SPACING.md,
-  },
-})

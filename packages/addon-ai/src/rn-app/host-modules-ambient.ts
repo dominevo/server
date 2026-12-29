@@ -12,6 +12,7 @@ declare module 'react-native' {
   export interface ViewStyle {
     readonly flex?: number
     readonly flexDirection?: 'row' | 'column'
+    readonly flexWrap?: 'wrap'
     readonly flexGrow?: number
     readonly flexShrink?: number
     readonly width?: Size
@@ -76,7 +77,14 @@ declare module 'react-native' {
   }
   export interface AccessibilityProps {
     readonly accessible?: boolean
-    readonly accessibilityRole?: 'button' | 'text' | 'header' | 'link' | 'radio' | 'radiogroup'
+    readonly accessibilityRole?:
+      | 'button'
+      | 'text'
+      | 'header'
+      | 'link'
+      | 'radio'
+      | 'radiogroup'
+      | 'checkbox'
     readonly accessibilityLabel?: string
     readonly accessibilityHint?: string
     readonly accessibilityState?: { readonly disabled?: boolean; readonly checked?: boolean }
@@ -181,6 +189,15 @@ declare module 'react-native' {
     readonly placeholderTextColor?: string
     readonly multiline?: boolean
     readonly rows?: number
+    /** Drawn as dots, kept out of the keyboard's memory and of a picture of the screen. */
+    readonly secureTextEntry?: boolean
+    readonly editable?: boolean
+    readonly autoCapitalize?: 'none'
+    readonly autoCorrect?: boolean
+    readonly spellCheck?: boolean
+    readonly autoComplete?: 'off'
+    /** iOS: what the field is not, so nothing is offered for it. */
+    readonly textContentType?: 'none'
   }
 
   export const View: ComponentType<ViewProps>
@@ -231,6 +248,8 @@ declare module 'expo-image' {
     readonly cachePolicy?: 'memory' | 'none'
     readonly recyclingKey?: string
     readonly accessibilityIgnoresInvertColors?: boolean
+    /** One colour for a picture that is only a shape. */
+    readonly tintColor?: string
     /** The picture could not be loaded. */
     readonly onError?: () => void
   }

@@ -3,6 +3,7 @@ import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
+  CALLER_OWN_SESSION_HEADER,
   CALLER_TICKET_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
@@ -37,6 +38,8 @@ export type DataPlaneCaller =
       readonly isAdmin: boolean
       /** The personal device the credential is bound to; `null` for any other credential. */
       readonly deviceBinding: number | null
+      /** They signed in themselves: not a token of theirs, a device credential or an account link. */
+      readonly ownSession: boolean
       /**
        * The feature the plane declares, when the hub found this person's own session to hold it;
        * `null` for an administrator, for a token and for any other credential.
@@ -97,6 +100,7 @@ export function dataPlaneCallerOf(req: Pick<IncomingMessage, 'headers'>): DataPl
     username: decoded(headers[CALLER_USERNAME_HEADER]) ?? null,
     isAdmin: admin === '1',
     deviceBinding: binding === undefined ? null : Number(binding),
+    ownSession: headers[CALLER_OWN_SESSION_HEADER] === '1',
     feature: decoded(headers[CALLER_FEATURE_HEADER]) ?? null,
     ticket: decoded(headers[CALLER_TICKET_HEADER]) ?? null,
   }

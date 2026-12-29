@@ -9,7 +9,7 @@ import type { PickOption } from './chat-pick.js'
 import { pickId } from './chat-pick.js'
 import { Button } from './kit-parts.js'
 import { SMALL_TEXT } from './markup/look.js'
-import { pickDetail, pickName } from './pick-words.js'
+import { type AutomaticOrder, pickDetail, pickName } from './pick-words.js'
 import { CONTROL, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useChatText } from './use-chat-text.js'
 import { useIsPhone } from './use-device-noun.js'
@@ -17,18 +17,29 @@ import { useIsPhone } from './use-device-noun.js'
 /** The most entries drawn at once; the others when the person asks. */
 const PAGE = 20
 
+/** From an account of the person, not of the house. */
+function MineBadge({ color }: { readonly color: string }): React.JSX.Element {
+  const text = useChatText()
+  return (
+    <View style={[styles.badge, { borderColor: color }]}>
+      <Text style={[styles.badgeText, { color }]}>{text('chat.pick.mine')}</Text>
+    </View>
+  )
+}
+
 interface PickRowProps {
   readonly option: PickOption
+  readonly automatic: AutomaticOrder
   readonly first: boolean
   readonly onPick: () => void
 }
 
-function PickRow({ option, first, onPick }: PickRowProps): React.JSX.Element {
+function PickRow({ option, automatic, first, onPick }: PickRowProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
-  const { pick, picked, why } = option
+  const { pick, picked, why, mine } = option
   const title = pickName(text, pick)
-  const detail = pickDetail(text, option, useIsPhone())
+  const detail = pickDetail(text, option, useIsPhone(), automatic)
   const disabled = why !== null
   const ink = disabled ? colors.foregroundDisabled : colors.foreground
   const ring = picked
@@ -40,7 +51,9 @@ function PickRow({ option, first, onPick }: PickRowProps): React.JSX.Element {
     <Pressable
       testID={`chat-pick-${pickId(pick)}`}
       accessibilityRole="radio"
-      accessibilityLabel={detail === '' ? title : `${title}, ${detail}`}
+      accessibilityLabel={[title, ...(mine ? [text('chat.pick.mine')] : []), detail]
+        .filter((words) => words !== '')
+        .join(', ')}
       accessibilityState={{ checked: picked, disabled }}
       aria-checked={picked}
       aria-disabled={disabled}
@@ -50,7 +63,10 @@ function PickRow({ option, first, onPick }: PickRowProps): React.JSX.Element {
     >
       <View style={[styles.ring, picked ? styles.full : null, { borderColor: ring }]} />
       <View style={styles.words}>
-        <Text style={[SMALL_TEXT, styles.title, { color: ink }]}>{title}</Text>
+        <View style={styles.name}>
+          <Text style={[SMALL_TEXT, styles.title, { color: ink }]}>{title}</Text>
+          {mine ? <MineBadge color={disabled ? ink : colors.foregroundMuted} /> : null}
+        </View>
         {detail === '' ? null : (
           <Text
             style={[
@@ -68,11 +84,13 @@ function PickRow({ option, first, onPick }: PickRowProps): React.JSX.Element {
 
 export interface PickRowsProps {
   readonly options: readonly PickOption[]
+  readonly automatic: AutomaticOrder
   readonly label: string
   readonly onPick: (option: PickOption) => void
 }
 
-export function PickRows({ options, label, onPick }: PickRowsProps): React.JSX.Element {
+export function PickRows(props: PickRowsProps): React.JSX.Element {
+  const { options, automatic, label, onPick } = props
   const { colors } = useKitTheme()
   const text = useChatText()
   const [drawn, setDrawn] = useState(PAGE)
@@ -93,6 +111,7 @@ export function PickRows({ options, label, onPick }: PickRowsProps): React.JSX.E
           <PickRow
             key={pickId(option.pick)}
             option={option}
+            automatic={automatic}
             first={index === 0}
             onPick={() => onPick(option)}
           />
@@ -130,6 +149,9 @@ const styles = StyleSheet.create({
   },
   full: { borderWidth: 6 },
   words: { flex: 1 },
-  title: { fontWeight: TYPOGRAPHY.weight.medium },
+  name: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  title: { flexShrink: 1, fontWeight: TYPOGRAPHY.weight.medium },
+  badge: { borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm },
+  badgeText: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.bold },
   detail: { fontSize: TYPOGRAPHY.size.sm, lineHeight: SPACING.xl },
 })

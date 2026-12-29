@@ -20,6 +20,7 @@ import {
   type IScopedLogger,
   type IStorageAdminProvider,
   InvalidRecordError,
+  isPersonalRecordKind,
   NoCallerError,
   normalizeSecretOwner,
   type RecordKindDeclaration,
@@ -328,6 +329,11 @@ export class RecordsProvider implements IRecordsProvider, AdminRecords {
     this.logger.info('records: admin read', {
       meta: { owner: input.owner, kind: input.kind, limit: input.limit },
     })
+    if (isPersonalRecordKind(input.kind)) {
+      throw new Error(
+        `records: "${input.kind}" belongs to the people themselves and is not read here`,
+      )
+    }
     const file = await this.fileOf(input.owner, input.kind)
     return file.records('query', input)
   }

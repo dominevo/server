@@ -151,15 +151,17 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
   const watchHome = (runId: number): (() => Promise<HomeLooks | null>) => {
     const question = turnsToAsk(state).at(-1)?.text ?? ''
     const beganAt = deps.now()
-    let shown = '[]'
+    let shown = '[[],[]]'
     let watching = true
     const read = async (last: boolean): Promise<HomeLooks | null> => {
       const view = await deps.home().looks(question)
       // An older run of the same words is not this one; an answer that comes late says less than the last read.
       if (view === null || view.ageMs > deps.now() - beganAt || (!last && !watching)) return null
-      const looks = JSON.stringify(view.looks)
-      if (looks !== shown) apply({ type: 'looked', runId, looks: view.looks, now: deps.now() })
-      shown = looks
+      const { looks, passedOver } = view
+      // Who was passed over is said under the answer: what was heard before it ended is told again then.
+      const news = JSON.stringify([looks, last ? passedOver : []])
+      if (news !== shown) apply({ type: 'looked', runId, looks, passedOver, now: deps.now() })
+      shown = news
       return view
     }
     const watch = async (): Promise<void> => {

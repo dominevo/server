@@ -21,6 +21,7 @@ import {
   type ChatPlaneDeps,
   chatPlaneOptions,
 } from '../../../../../../packages/addon-ai/src/assist/chat-plane.js'
+import { isPersonHere } from '../../../../../../packages/addon-ai/src/assist/may-use.js'
 import { proxyToUpstream } from '../../../../../../packages/system/src/http/reverse-proxy.js'
 import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 import { authorizeAddonBearer } from '../../../auth/addon-route-auth.js'
@@ -61,10 +62,12 @@ const SESSIONS: Readonly<Record<string, TokenPayload>> = {
 }
 const ROWS: Readonly<Record<string, VerifiedTokenRow>> = {
   'jti-routes-000000': { id: 't-1', subjectId: 'u-admin', label: 'routes', scopes: [ROUTES] },
+  'jti-admin-0000000': { id: 't-3', subjectId: 'u-admin', label: 'all', scopes: ['*'] },
   'jti-addon-0000000': { id: 't-2', subjectId: 'u-admin', label: 'addon', scopes: [ADDON_AI] },
 }
 const TOKENS: Readonly<Record<string, CredentialTokenClaims>> = {
   'tok-routes': { kind: 'credential', sub: 'u-admin', jti: 'jti-routes-000000', scopes: [ROUTES] },
+  'tok-admin': { kind: 'credential', sub: 'u-admin', jti: 'jti-admin-0000000', scopes: ['*'] },
   'tok-addon': { kind: 'credential', sub: 'u-admin', jti: 'jti-addon-0000000', scopes: [ADDON_AI] },
 }
 
@@ -181,6 +184,19 @@ describe('the hub gate and the chat handler together', () => {
       expect((await ask(h.url, bearer)).status).toBe(200)
     }
     expect(h.reached.map((c) => c.userId)).toEqual(['u-ann', 'u-admin'])
+  })
+
+  it('a session is the person themselves; an administrator’s token is not, whatever it says', async () => {
+    const h = await hub()
+    for (const bearer of ['jwt-ann', 'jwt-admin', 'tok-admin']) {
+      const response = await ask(h.url, bearer, { 'X-Dominevo-User-Session': '1' })
+      expect(response.status).toBe(200)
+    }
+    expect(h.reached.map((c) => [c.userId, isPersonHere(c)])).toEqual([
+      ['u-ann', true],
+      ['u-admin', true],
+      ['u-admin', false],
+    ])
   })
 
   it('a person without the feature is refused by the hub, in the hub’s own words', async () => {

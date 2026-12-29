@@ -95,7 +95,7 @@ const NAMES_FUNCTIONS =
   /\b(?:tools?|functions?|tool[_ -]?(?:choice|calls?|use)|function[_ -]?calls?)\b/i
 /** A request that was too long, which counts the functions among what made it so. */
 const NAMES_LENGTH = /\b(?:context|tokens?|too (?:long|large)|length)\b/i
-const namesFunctions = (message: string): boolean =>
+export const namesFunctions = (message: string): boolean =>
   NAMES_FUNCTIONS.test(message) && !NAMES_LENGTH.test(message)
 
 const isHighSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff

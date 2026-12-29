@@ -76,6 +76,7 @@ async function boot(world: FakeRecords, enabled: boolean): Promise<Hub> {
       setSection: async () => {},
     },
     records: world.records,
+    secrets: world.keychain.access,
     dataPlane: {
       serve: async (options: AddonDataPlaneServeOptions) => {
         served.push(options)

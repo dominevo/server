@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2056 of 2071 methods.
+ * Coverage: 2066 of 2081 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -78,19 +78,29 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "adminUi.getVersion": "The version of the admin UI build served by the hub.",
   "aiActions.listActions": "List the AI draft actions the providers offer, each with its availability.",
   "aiActions.runAction": "Run one action on a description and return a draft of the entity. Saves nothing.",
+  "aiAssist.addOwnAccount": "Link an account. The hub tries the key again itself, and saves only one that works.",
   "aiAssist.answerHomeConsent": "The caller's own yes or no to sending what is read in the home to models online. Apart from the consent to chat with them. Kept in memory only: after a restart the hub asks again. Only a person who signed in is heard, no token of theirs, and only about what they are offered now.",
   "aiAssist.cancel": "Stop the caller's own run. Never throws; an id that is not theirs changes nothing.",
+  "aiAssist.changeOwnKey": "The old key stays until the new one has passed.",
   "aiAssist.generate": "Text in, text or a validated value out, on the first available profile of the chat list.",
   "aiAssist.getAvailability": "What the hub offers this person, read before any text is sent: no input, so none can travel. A person without the feature reads hub-not-permitted here, as a value.",
   "aiAssist.getChatLooks": "What the caller's newest run of a question looked at in the home; null = none is known. question is chatQuestionKey of the person's last turn. Only for a person who signed in.",
   "aiAssist.getChoices": "The caller's own choice of a model for each ability.",
   "aiAssist.getHomeConsent": "One destination of the caller's chats; absent = the first of Automatic. null: it is not one they are offered now, no chat is offered, or the caller did not sign in themselves.",
+  "aiAssist.getOwnAccounts": "The caller's own accounts, as the hub knows them. It asks no service.",
+  "aiAssist.getOwnAccountsOverview": "Who linked an account with which service. No key, state, model or time of theirs.",
   "aiAssist.getPeopleUsage": "Calls and tokens per person, day and app.",
   "aiAssist.getPolicy": "The policy and what it amounts to right now.",
+  "aiAssist.removeOwnAccount": "Always possible, also without the feature or with accounts not allowed. A repeat is harmless.",
+  "aiAssist.removeUser": "A person was deleted: their own accounts with the keys, their choices and what they agreed to go. Refused while the person still exists: it is no way to remove somebody's account.",
+  "aiAssist.retryOwnAccount": "Ask the service again whether the key works.",
   "aiAssist.setChoice": "Choose who answers for one ability: Automatic, or a model of the caller's offer.",
+  "aiAssist.setOwnAccountsAllowed": "Whether people may use accounts of their own. Off also stops the runs in progress on them.",
   "aiAssist.setOwnFirst": "Whether the caller's own accounts come before the administrator's list.",
   "aiAssist.setPolicy": "Replace the policy: the ordered lists people are served from, what each profile may do, the bounds. An online profile is accepted only with the destination the administrator was shown.",
+  "aiAssist.testOwnKey": "Try a key, and save nothing. A mutation, so that a key is in a request body and never in an address or a cache.",
   "aiAssist.translate": "A batch of texts from one language to another: every text or none.",
+  "aiAssist.updateOwnAccount": "Which models are ticked, and whether the service uses what it is sent. Never the key.",
   "aiEngineRuntime.appleAvailability": "This node's Apple Foundation Models state, answered from a mirror the node refreshes in the background — it never waits on a probe.",
   "aiEngineRuntime.cancel": "Stop a node-side generation started with a requestId — complete or completeApple. The hub's llm.cancel forwards here with the same nodePin the generation took; before this existed a cancelled managed-local generation kept running on the node to its own timeout. Idempotent: an unknown or finished id is a no-op.",
   "aiEngineRuntime.complete": "Run one completion on the local language model of a node. For the hub's own use: call the methods of llm instead, which choose the profile and the node.",

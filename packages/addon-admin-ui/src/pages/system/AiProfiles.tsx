@@ -18,6 +18,7 @@ import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 
 import { navChromeForPath } from '../../lib/nav-items'
 import { AiProvidersSection } from './AiProviders'
+import { OwnAccountsCard } from './OwnAccountsCard'
 import { AiRuntimesPage } from './AiRuntimes'
 import { AiUsagePage } from './AiUsage'
 import { MODEL_PARAMS, ModelsSection } from './ai-models/ModelsSection'
@@ -78,7 +79,12 @@ export function AiProfilesPage() {
         {
           id: 'providers',
           label: t('ai.tabProviders', 'Providers'),
-          content: <AiProvidersSection />,
+          content: (
+            <div className="space-y-4">
+              <AiProvidersSection />
+              <OwnAccountsCard />
+            </div>
+          ),
         },
         {
           id: 'profiles',

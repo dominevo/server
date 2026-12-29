@@ -203,6 +203,7 @@ const AUDIT_ACTIONS: ReadonlySet<string> = new Set<KeychainAuditAction>([
   'put',
   'delete',
   'reveal',
+  'reveal-refused',
   'rotate-master-key',
   'purge-retired-keys',
   'download-recovery-key',

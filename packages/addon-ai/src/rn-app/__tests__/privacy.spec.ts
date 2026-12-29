@@ -17,17 +17,37 @@ const LOADING =
   /\b(Image|ImageBackground|MediaViewer|KitRichText|WebView|XMLHttpRequest|dangerouslySetInnerHTML)\b/
 
 describe('what an answer can make the app do', () => {
-  it('nothing by itself: no source draws a page or a picture an answer names, and one alone opens an address', () => {
+  it('nothing by itself: no source draws a page or a picture an answer names, and an address opens from two: a link that was asked about, and the hub’s own list of services', () => {
     const drawing = SOURCES.filter((name) => LOADING.test(readFileSync(`${DIR}/${name}`, 'utf8')))
     expect(drawing.toSorted()).toEqual([
       'CameraPictures.tsx',
       'PhotoView.tsx',
       'host-modules-ambient.ts',
+      'own/ServiceMark.tsx',
     ])
     const opening = SOURCES.filter((name) =>
       readFileSync(`${DIR}/${name}`, 'utf8').includes('openURL'),
     )
-    expect(opening.toSorted()).toEqual(['host-modules-ambient.ts', 'use-answer-pages.tsx'])
+    expect(opening.toSorted()).toEqual([
+      'host-modules-ambient.ts',
+      'own/use-open-site.ts',
+      'use-answer-pages.tsx',
+    ])
+    const sites = SOURCES.filter((name) =>
+      readFileSync(`${DIR}/${name}`, 'utf8').includes('useOpenSite()'),
+    )
+    expect(sites.toSorted()).toEqual([
+      'own/AccountPage.tsx',
+      'own/KeyPage.tsx',
+      'own/use-open-site.ts',
+    ])
+  })
+
+  it('the mark of a service is one of a closed list, whatever the hub calls it', () => {
+    const drawn = readFileSync(`${DIR}/own/ServiceMark.tsx`, 'utf8')
+    expect(drawn.match(/<Image\b/g)).toHaveLength(1)
+    expect(drawn).toContain('!MARKS.has(service)')
+    expect(drawn).toContain('/api/addon-assets/ai/assets/providers/${service}.svg')
   })
 
   it('the pictures of the cameras are the hub’s own links, never an address of an answer', () => {
@@ -84,11 +104,12 @@ describe('what the app keeps', () => {
       expect(readFileSync(`${DIR}/${name}`, 'utf8'), name).not.toMatch(FORBIDDEN)
   })
 
-  it('three sources ask the hub something themselves: the words of the chat, the switches of its cards and the links to the pictures', () => {
+  it('four sources ask the hub something themselves: the words of the chat, the switches of its cards, the links to the pictures and the own accounts', () => {
     const asking = SOURCES.filter((name) =>
       readFileSync(`${DIR}/${name}`, 'utf8').includes('useCapClient'),
     )
     expect(asking.toSorted()).toEqual([
+      'own/use-own-hub.ts',
       'use-camera-pictures.ts',
       'use-home-reader.ts',
       'use-home-switches.ts',
@@ -118,6 +139,32 @@ describe('what the app keeps', () => {
       'switch.setState',
     ])
     expect(switches.match(/hub\./g)).toHaveLength(2)
+  })
+
+  it('a key goes only into the three calls that need it, each a write: what is read may be logged', () => {
+    const source = readFileSync(`${DIR}/own/use-own-hub.ts`, 'utf8')
+    const calls = [...source.matchAll(/hub\.(\w+)\(CAP, '(\w+)', (\{[^}]*\})/g)]
+    expect(calls).toHaveLength(source.match(/hub\./g)?.length ?? 0)
+    expect(calls.map(([, kind, method]) => `${kind} ${method}`)).toEqual([
+      'query getOwnAccounts',
+      'mutate testOwnKey',
+      'mutate addOwnAccount',
+      'mutate changeOwnKey',
+      'mutate updateOwnAccount',
+      'mutate updateOwnAccount',
+      'mutate retryOwnAccount',
+      'mutate removeOwnAccount',
+      'mutate setOwnFirst',
+    ])
+    const carrying = calls.flatMap(([, , method, input = '']) =>
+      /\bkey\b|\.\.\.account/.test(input) ? [method] : [],
+    )
+    expect(carrying).toEqual(['testOwnKey', 'addOwnAccount', 'changeOwnKey'])
+    // Held by the pages that type it, in their own state.
+    const holding = SOURCES.filter((name) =>
+      readFileSync(`${DIR}/${name}`, 'utf8').includes('setKey'),
+    )
+    expect(holding.toSorted()).toEqual(['own/AccountPage.tsx', 'own/AddAccount.tsx'])
   })
 
   it('the per-person store is only a sign of who is there: one source names it', () => {

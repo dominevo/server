@@ -25,6 +25,8 @@ import {
 import { useKitAi, useKitPhotos } from './kit-parts.js'
 import { photoEyeOf } from './photo-eye.js'
 import { type KitPhotos, type PhotoEye, readPhotoEye } from './photo-kit.js'
+import { type OwnChoice, type OwnTrouble, ownChoices, troubleOf } from './own/own-accounts.js'
+import { type OwnView, useOwnAccounts } from './own/use-own-accounts.js'
 import { type HomeReader, useHomeReader } from './use-home-reader.js'
 import { type Past, usePastChats } from './use-past-chats.js'
 import { type PhotoDesk, photoDeskOf } from './photo-desk.js'
@@ -46,6 +48,10 @@ export interface ChatView {
   /** Who may be picked, Automatic apart; `null`: nobody can be, this viewer is older or none of them can answer. */
   readonly choices: readonly AiChatChoice[] | null
   readonly usual: UsualView
+  /** The person's own accounts. */
+  readonly accounts: OwnView
+  /** Why the model of this chat cannot answer, when it is of one of them; `null` = nothing is known to be wrong. */
+  readonly trouble: OwnTrouble | null
   /** What the kit says of a pick for this chat. */
   readonly availabilityOf: (pick: ChatPick) => AiAvailability
   /** The service online that answers under Automatic; `null` = none, or none to show. */
@@ -89,9 +95,10 @@ const newId = (): string =>
 function usualPick(
   { choice, failed }: UsualView,
   choices: readonly AiChatChoice[],
+  own: readonly OwnChoice[],
   automatic: Answerer,
 ): ChatPick | null {
-  if (choice !== null) return pickOf(choice.chat, choices)
+  if (choice !== null) return pickOf(choice.chat, choices, own)
   if (!failed || automatic.kind !== 'ready' || automatic.who !== 'device') return null
   const device = choices.find(({ reach }) => reach === 'device')
   return device === undefined ? null : { id: device.id, label: device.label }
@@ -100,6 +107,13 @@ function usualPick(
 /** Nobody can answer now, or not yet: that is said also while who usually answers is not known, and nothing is sent. */
 const isReason = (automatic: Answerer): boolean =>
   automatic.kind === 'none' || (automatic.kind === 'preparing' && automatic.who === 'device')
+
+/** A model of theirs that cannot answer is asked nothing, whatever the list of the kit still says of it. */
+function whoCan(trouble: OwnTrouble | null, said: AiAvailability | null): Answerer {
+  if (said === null) return { kind: 'checking' }
+  if (trouble !== null) return { kind: 'none', reason: 'model-not-available' }
+  return answererOf(said)
+}
 
 /** `askHome`: asks the person whether what is read in the home may go to a service online. */
 export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
@@ -140,12 +154,16 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
 
   const canPick = typeof kitAi.chatChoices === 'function'
   const usual = useUsualChoice(home, canPick, String(state.chatId), kitAi.revision)
+  // After each answer too: it is where a key is refused, and where a quota ends.
+  const accounts = useOwnAccounts(`${state.chatId}:${state.run?.id ?? 'still'}`, kitAi.revision)
+  const { own, forget: forgetOwn } = accounts
   const { forget: forgetUsual } = usual
   usePersonGone(
     useCallback(() => {
       forget()
       forgetUsual()
-    }, [forget, forgetUsual]),
+      forgetOwn()
+    }, [forget, forgetUsual, forgetOwn]),
   )
 
   // Asked in every render, as the kit wants it.
@@ -162,11 +180,14 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
   const listed = kitAi.chatChoices?.(automatic).find(({ ability }) => ability === 'chat')
   const choices = listed?.choices ?? null
   const byItself = answererOf(kitAi.availability(automatic))
-  const given = state.pick ?? (canPick ? usualPick(usual, choices ?? [], byItself) : 'auto')
+  const given =
+    state.pick ??
+    (canPick ? usualPick(usual, choices ?? [], ownChoices(own, Date.now()), byItself) : 'auto')
   const pick = given ?? (usual.failed && isReason(byItself) ? 'auto' : null)
   const requirement = chatRequirement(kitAi, { ...asking, pick: pick ?? 'auto' })
-  const answerer: Answerer =
-    pick === null ? { kind: 'checking' } : answererOf(kitAi.availability(requirement))
+  // What the hub offers may be older than what it says of the account.
+  const trouble = troubleOf(pick, own, Date.now())
+  const answerer = whoCan(trouble, pick === null ? null : kitAi.availability(requirement))
 
   const online =
     pick === 'auto' &&
@@ -220,6 +241,8 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     pick,
     choices,
     usual,
+    accounts,
+    trouble,
     availabilityOf: (of) => kitAi.availability(chatRequirement(kitAi, { ...asking, pick: of })),
     service,
     photos: kitPhotos,

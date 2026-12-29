@@ -2588,7 +2588,24 @@
     "freeOnlyOff": "Se è spento, i suoi modelli possono costare, anche quelli già in Automatico",
     "nodeNotReachable": "{{node}} non ha risposto: {{error}}",
     "nodeNeedsUpdate": "{{node}} ha una versione precedente: aggiornalo per usare i modelli su quel nodo.",
-    "needsUpdate": "Da aggiornare"
+    "needsUpdate": "Da aggiornare",
+    "ownAccounts": "Account personali",
+    "ownAllow": "Permetti account personali di IA",
+    "ownAllowHint": "Ognuno può collegare il proprio dall'app Chat. Lo usa solo lui, e lo paga lui.",
+    "ownPerson": "Persona",
+    "ownNobody": "Nessuno ha ancora collegato un account.",
+    "ownPrivate": "Le chiavi e le chat non si vedono da nessuna parte.",
+    "ownFailed": "Non è stato possibile leggere gli account personali.",
+    "ownNotSaved": "La modifica non è stata salvata.",
+    "ownOffTitle": "Non permettere account personali di IA?",
+    "ownOffPeople_one": "{{people}} non potrà più usare il suo account nella chat.",
+    "ownOffPeople_other": "{{people}} non potranno più usare i loro account nella chat.",
+    "ownOffNobody": "Nessuno potrà collegare un account proprio.",
+    "ownOffKeys": "Le chiavi restano salvate ma ferme. Se riaccendi, tornano a funzionare.",
+    "ownOffConfirm": "Non permettere",
+    "ownMore_one": "{{count}} altra persona",
+    "ownMore_other": "altre {{count}} persone",
+    "ownOutdated": "Gli account personali richiedono un addon AI più recente. Aggiorna l'addon AI; se è già aggiornato, aggiorna il server."
   },
   "logging": {
     "levels": {

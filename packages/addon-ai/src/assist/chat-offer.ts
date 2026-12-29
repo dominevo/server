@@ -17,7 +17,14 @@ import {
 } from '@dominevo/types'
 import { providerTypeOf } from '../catalog/provider-types.js'
 import { CHAT_MAX_TURNS } from './chat-contract.js'
-import type { ChatModel } from './served.js'
+import { destinationsOf } from './automatic.js'
+import {
+  automaticModelsOf,
+  type ChatModel,
+  chatModelsOf,
+  offeredModelsOf,
+  type Served,
+} from './served.js'
 
 /**
  * Whether the hub itself holds this model's stream. A model on a node is asked through one
@@ -68,14 +75,16 @@ export function seesPictures({ profile }: Pick<ChatModel, 'profile'>): boolean {
   return abilityIsOn(profile.abilities, 'pictures')
 }
 
-/** The model that looks at pictures when the person picked none that can: the first with room. */
+/**
+ * The model that looks at pictures when the person picked none that can: the first with room.
+ * `models` are the house's: an account of the person's own looks only when they picked its model.
+ */
 export function picturesModelOf(models: readonly ChatModel[]): ChatModel | null {
   const seeing = models.filter(seesPictures)
   return seeing.find(({ candidate }) => !candidate.resting) ?? seeing[0] ?? null
 }
 
-export interface ChatOfferInput {
-  readonly models: readonly ChatModel[]
+export type ChatOfferInput = Pick<Served, 'models' | 'own'> & {
   readonly policy: Pick<AiAssistPolicy, 'maxInputChars' | 'maxOutputChars'>
 }
 
@@ -97,17 +106,20 @@ function offeredModelOf(model: ChatModel): AiAssistChatModel {
   }
 }
 
-export function chatOfferOf({ models, policy }: ChatOfferInput): AiAssistChat {
-  const pictures = picturesModelOf(models)
+/** `null` = no model can hold a conversation. */
+export function chatOfferOf({ policy, ...served }: ChatOfferInput): AiAssistChat | null {
+  const offered = offeredModelsOf(served)
+  if (offered.length === 0) return null
+  const pictures = picturesModelOf(chatModelsOf(served.models))
   return {
     maxTurns: CHAT_MAX_TURNS,
     maxTotalChars: policy.maxInputChars,
     maxOutputChars: policy.maxOutputChars,
-    text: models.map(({ candidate }) => candidate),
+    text: destinationsOf(automaticModelsOf(served)),
     images:
       pictures === null ? null : { ...pictures.candidate, label: pictures.label, ...imageLimits() },
     ...(pictures === null ? { imagesUnavailable: 'no-vision-model' } : {}),
-    models: models.map(offeredModelOf),
+    models: offered.map(offeredModelOf),
     tools: [],
   }
 }

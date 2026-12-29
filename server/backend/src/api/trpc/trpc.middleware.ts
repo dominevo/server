@@ -17,6 +17,7 @@ import {
   NON_ADMIN_CONFIG_REDACTED_METHODS,
 } from './device-config-secret-redaction.js'
 import { projectAddonPagesResponse, projectListAllForPrincipal } from './principal-visibility.js'
+import { namesKeychainTable } from './keychain-tables.js'
 import { LOCALIZED_SCHEMA_PATHS } from './localized-schema-paths.js'
 import {
   authorize,
@@ -178,6 +179,12 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
       logPersonWithoutViewer(ctx.logger, user.id)
     }
     throw new TRPCError({ code: 'FORBIDDEN', message: verdict.reason })
+  }
+  if (namesKeychainTable(path, await getRawInput())) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'The tables of the keychain are not served here; use the methods of the keychain',
+    })
   }
   // Spread+reassign of `user` narrows downstream ctx from `User | null` to
   // `User` so `adminProcedure` can read fields without re-checking.

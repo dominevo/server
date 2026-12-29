@@ -158,7 +158,7 @@ Singleton or collection providers, addressed without a device.
 | `address-role-source` | 1 | — | — | — | ✓ | `media-library` |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
-| `ai-assist` | 13 | — | — | — | — | `ai` |
+| `ai-assist` | 23 | — | — | — | — | `ai` |
 | `ai-engine-runtime` | 13 | — | — | — | ✓ | `ai` |
 | `ai-engines` | 9 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |

@@ -1,6 +1,6 @@
 ---
 title: AI for people — a person asks the hub's model
-last-verified: 2026-12-28
+last-verified: 2026-12-29
 applies-to:
   - packages/types/src/capabilities/ai-assist.cap.ts
   - packages/types/src/capabilities/ai-assist-schema.ts
@@ -25,6 +25,10 @@ applies-to:
   - packages/addon-admin-ui/src/pages/system/ai-models/OnlineModelsCard.tsx
   - packages/addon-admin-ui/src/pages/system/ai-models/use-ability-tests.ts
   - packages/addon-admin-ui/src/pages/system/ai-provider-terms.helpers.ts
+  - packages/addon-ai/src/own/own-calls.ts
+  - packages/addon-ai/src/own/own-accounts.ts
+  - packages/addon-ai/src/own/own-models-served.ts
+  - packages/addon-ai/src/own/service-answer.ts
 covers:
   - packages/addon-ai/src/abilities/derive.ts
   - packages/addon-ai/src/abilities/migrate.ts
@@ -345,6 +349,30 @@ and starts at zero.
 `freeOnly` stops every call of the account, those of the hub included, at the
 declared limit, while it rests, and when no limit is declared. Any other account
 goes on past a declared limit, and the provider decides.
+
+## A person's own accounts
+
+A person may link an AI account of their own ([D1320](../decisions/adr-1320-a-person-links-an-ai-account-of-their-own-and-only-their-conversations-use-it.md)):
+one per service of a closed list (`own/services.ts`), with a key that is kept in the keychain. It
+answers their conversations and nothing else: `generate` and `translate` never see it.
+
+- **In the list.** `served.ts` puts the ticked models of the person's accounts before the list of the
+  house, for the verb `chat` only. Automatic goes through them first, each account in the order it was
+  added; with `ownFirst` off they are used only when picked. They need the same yes as any service
+  online, and the yes is for the account, whichever of its models answers.
+- **At the call.** `OwnCalls` is the only way out. It is asked with the caller, and reads the switch,
+  the owner, the ticked model and the key again before every call.
+- **When it does not answer.** The service's answer is read for one word: the key was refused, the
+  account is used up, or neither. The first two are written on the account. A refused one leaves the
+  offer until the person tries it again; a used-up one rests until the time the service gave, or for
+  an hour. In Automatic the next model answers, and the chat says which account did not
+  (`ownPassedOver`).
+- **Bounds.** The runs of a minute count them. The tokens of a day do not, and no usage row is written.
+- **The administrator** may turn them off for everybody (System → AI → Providers), which stops the
+  runs in progress on them, and sees who linked which service.
+- **Removed with the person.** `ai-assist.removeUser` is a step of what `local-auth` does when a
+  person is deleted (`person-removals.ts`): written down before, repeated until it ends. The models
+  they chose go in the same step.
 
 ## Reach
 
@@ -818,6 +846,9 @@ person cannot push out another's.
 over in-memory records with a scripted transport. Each gate has a test that
 also asserts the transport was not called; `assist-no-text.spec.ts` puts a
 sentinel in every text field and searches every log entry and stored row.
+
+`support/fake-service.ts` stands in for the online services of people's own accounts: a key it does
+not take is repeated in its error text, which the specs then search for in every log, row and answer.
 
 `support/chat-world.ts` puts the chat's real handler on a loopback socket;
 `chat-wire.spec.ts` adds the real model client and a provider on a socket of its

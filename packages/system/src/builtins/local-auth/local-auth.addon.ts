@@ -79,6 +79,8 @@ import {
   userError,
 } from '@dominevo/types'
 import { sharingRecordKinds } from './sharing-record-kinds.js'
+import { personRemovalRecordKinds } from './person-removal-record-kinds.js'
+import { PERSON_REMOVAL_TICK_MS, PersonRemovals, type RemovalStep } from './person-removals.js'
 import { notificationTargetOwner } from './share-owners.js'
 import { buildAuditProvider, buildAuditSourceProvider } from './audit-provider.js'
 import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
@@ -123,6 +125,8 @@ export class LocalAuthAddon extends BaseAddon {
   private userManager: UserManager | null = null
   private oauthSessionManager: OauthSessionManager | null = null
   private reapTimer: ReturnType<typeof setInterval> | null = null
+  private removals: PersonRemovals | null = null
+  private removalTimer: ReturnType<typeof setInterval> | null = null
   private totpManager: TotpManager | null = null
   private externalIdentities: ExternalIdentityManager | null = null
   private signingKeyKeeper: JwtSigningKeyKeeper | null = null
@@ -210,6 +214,15 @@ export class LocalAuthAddon extends BaseAddon {
         this.authManager,
         this.ctx.logger,
       )
+      await records.declare(personRemovalRecordKinds)
+      const people = this.userManager
+      this.removals = new PersonRemovals({
+        rows: records.kind(personRemovalRecordKinds['person-removals']),
+        steps: (userId) => this.stepsToRemove(userId),
+        exists: async (userId) => (await people.findById(userId)) !== null,
+        logger: this.ctx.logger,
+        now: () => Date.now(),
+      })
       this.oauthSessionManager = new OauthSessionManager({
         oauthSessionsKind: authStores.oauthSessions,
       })
@@ -308,6 +321,13 @@ export class LocalAuthAddon extends BaseAddon {
         }, AUTH_REAP_INTERVAL_MS)
         // Never hold the process open for a retention sweep.
         this.reapTimer.unref?.()
+        // Not awaited: an addon that keeps something of a person may start after this one. What
+        // this reading did not get to the end of, the timer reads again.
+        this.keepRemoving(() => this.removals?.resume())
+        this.removalTimer = setInterval(() => {
+          this.keepRemoving(() => this.removals?.tick())
+        }, PERSON_REMOVAL_TICK_MS)
+        this.removalTimer.unref?.()
       } catch (err: unknown) {
         // Surface the underlying cause loudly: AddonRegistry catches
         // and skips on throw, leaving auth.login to return the opaque
@@ -454,13 +474,14 @@ export class LocalAuthAddon extends BaseAddon {
       },
       deleteUser: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
-        await this.userManager.delete(input.id)
+        if (!this.removals) throw new Error('User management not available')
         // Everything that let this user in ends in the same call — sessions,
         // scoped tokens, OAuth links, the 2FA row. They used to survive until
         // the next restart's orphan sweep. D782: the sign-in links go too — a
         // stale link would sign the identity in as nobody (or, after an id
-        // reuse, as somebody else).
-        await this.endAllAccess(input.id)
+        // reuse, as somebody else). What fails is retried until it ends.
+        const users = this.userManager
+        await this.removals.remove(input.id, () => users.delete(input.id))
         return { success: true as const }
       },
       renameUser: async (input) => {
@@ -1008,12 +1029,12 @@ export class LocalAuthAddon extends BaseAddon {
   /**
    * End every way `userId` could still get in: login sessions (and the
    * pre-session tokens, via the cutoff), scoped tokens, OAuth account links,
-   * the TOTP row and the external sign-in links. Each step is attempted even
-   * if an earlier one fails, and a failure is logged — a half-cleaned user is
-   * worse than a loud one.
+   * the TOTP row and the external sign-in links; then all that is kept for them.
+   * `PersonRemovals` attempts each step even if an earlier one fails, and repeats
+   * one that failed until it ends: every step here may run twice.
    */
-  private async endAllAccess(userId: string): Promise<void> {
-    const steps: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
+  private stepsToRemove(userId: string): readonly RemovalStep[] {
+    return [
       [
         'sessions',
         async () =>
@@ -1058,19 +1079,18 @@ export class LocalAuthAddon extends BaseAddon {
         'weather places',
         async () => this.ctx.api.weatherForecastAdmin.removeUser.mutate({ userId }),
       ],
+      // The AI accounts they linked, with the keys, and the models they chose (planning#1699).
+      ['AI accounts', async () => this.ctx.api.aiAssist.removeUser.mutate({ userId })],
     ]
-    for (const [what, step] of steps) {
-      try {
-        await step()
-      } catch (err: unknown) {
-        this.ctx.logger.error(`deleting a user: could not remove its ${what}`, {
-          meta: {
-            userId,
-            error: err instanceof Error ? err.message : String(err),
-          },
-        })
-      }
-    }
+  }
+
+  /** On a clock of its own, so a failure ends here: what is left stays written down. */
+  private keepRemoving(work: () => Promise<void> | undefined): void {
+    void Promise.resolve(work()).catch((err: unknown) => {
+      this.ctx.logger.warn('the removal of deleted users could not go on', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    })
   }
 
   /**
@@ -1206,6 +1226,11 @@ export class LocalAuthAddon extends BaseAddon {
       clearInterval(this.reapTimer)
       this.reapTimer = null
     }
+    if (this.removalTimer !== null) {
+      clearInterval(this.removalTimer)
+      this.removalTimer = null
+    }
+    this.removals = null
     this.featureUnsubscribe?.()
     this.featureUnsubscribe = null
     if (this.featurePolicy !== null) clearFeaturePolicy(this.featurePolicy)

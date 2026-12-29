@@ -9,6 +9,7 @@ import type {
   AiAssistChatLooks,
   AiAssistConsentDestination,
   AiAssistHomeLeftOut,
+  AiOwnPassedOver,
 } from '@dominevo/types'
 import { chatQuestionKey } from './question-key.js'
 
@@ -33,6 +34,8 @@ export interface RunLooks {
   readonly look: (look: AiAssistChatLook) => void
   readonly needsConsent: (destinations: AiAssistConsentDestination[]) => void
   readonly leftOut: (why: AiAssistHomeLeftOut) => void
+  /** The person's own accounts that did not answer, before the one that did. */
+  readonly passedOver: (accounts: AiOwnPassedOver[]) => void
 }
 
 export class ChatLooks {
@@ -65,6 +68,9 @@ export class ChatLooks {
       leftOut: (homeLeftOut) => {
         seen.view = { ...seen.view, homeLeftOut }
       },
+      passedOver: (ownPassedOver) => {
+        if (ownPassedOver.length > 0) seen.view = { ...seen.view, ownPassedOver }
+      },
     }
   }
 
@@ -85,6 +91,12 @@ export class ChatLooks {
     const seen = (this.byPerson.get(userId) ?? []).findLast((one) => one.key === key)
     if (seen === undefined) return null
     return { ...seen.view, ageMs: Math.max(0, Math.round(this.now() - seen.beganAt)) }
+  }
+
+  /** A person the hub no longer has. */
+  forget(userId: string): void {
+    this.byPerson.delete(userId)
+    this.asked.delete(userId)
   }
 
   private prune(): void {

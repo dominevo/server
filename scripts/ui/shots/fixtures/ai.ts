@@ -75,6 +75,16 @@ const MODEL_CATALOG = {
   ],
 }
 
+/** Invented people with an AI account of their own. */
+const OWN_ACCOUNTS = {
+  allowed: true,
+  people: [
+    { userId: 'u-anna', name: 'Anna', services: ['anthropic'] },
+    { userId: 'u-marco', name: 'Marco', services: ['openai', 'google'] },
+    { userId: 'u-sara', name: 'Sara', services: ['openai'] },
+  ],
+}
+
 /** Invented accounts and machines: one account has declared limits, the other one rests. */
 export const PROVIDERS = [
   {
@@ -377,6 +387,8 @@ export default defineFixtures({
     ],
     // Variants of the models page: `ai-models-*.ts`.
     'aiAssist.getPolicy': POLICY_VIEW,
+    'aiAssist.getOwnAccountsOverview': OWN_ACCOUNTS,
+    'mut:aiAssist.setOwnAccountsAllowed': null,
     'mut:integrationInstances.createInstance': { id: 'p-new' },
     'mut:integrationInstances.deleteInstance': { ok: true },
     'mut:llm.declareAbility': (i: { ability: string; on: boolean }) => ({

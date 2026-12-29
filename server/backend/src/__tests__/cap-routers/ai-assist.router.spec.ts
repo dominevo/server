@@ -51,6 +51,26 @@ const HOME_ANSWER = {
   answer: 'allow',
 }
 const CHOICE = { ability: 'chat', choice: 'auto' }
+const KEY = 'made-up-key-0123456789'
+const OWN_ADD = { service: 'mistral', key: KEY, models: ['m1'], usesYourData: false }
+const OWN_ID = { accountId: 'o-1' }
+/** What a person does with accounts of their own (planning#1699). */
+const OWN: readonly (readonly [string, Record<string, unknown>])[] = [
+  ['getOwnAccounts', {}],
+  ['testOwnKey', { service: 'mistral', key: KEY }],
+  ['addOwnAccount', OWN_ADD],
+  ['changeOwnKey', { ...OWN_ID, key: KEY }],
+  ['updateOwnAccount', { ...OWN_ID, usesYourData: true }],
+  ['retryOwnAccount', OWN_ID],
+  ['removeOwnAccount', OWN_ID],
+]
+/** The two a person keeps without the feature: which accounts they have, and removing one. */
+const ALWAYS_OWN: ReadonlySet<string> = new Set(['getOwnAccounts', 'removeOwnAccount'])
+const OWN_ADMIN: readonly (readonly [string, Record<string, unknown>])[] = [
+  ['getOwnAccountsOverview', {}],
+  ['setOwnAccountsAllowed', { allowed: false }],
+  ['removeUser', { userId: 'u1' }],
+]
 const RUNS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.generate', GENERATE],
   ['aiAssist.translate', TRANSLATE],
@@ -61,8 +81,12 @@ const RUNS: readonly (readonly [string, unknown])[] = [
   ['aiAssist.getChoices', {}],
   ['aiAssist.setChoice', CHOICE],
   ['aiAssist.setOwnFirst', { ownFirst: false }],
+  ...OWN.filter(([method]) => !ALWAYS_OWN.has(method)).map(
+    ([method, input]) => [`aiAssist.${method}`, input] as const,
+  ),
 ]
 const ADMIN_PATHS: readonly (readonly [string, unknown])[] = [
+  ...OWN_ADMIN.map(([method, input]) => [`aiAssist.${method}`, input] as const),
   ['aiAssist.getPolicy', {}],
   ['aiAssist.getPeopleUsage', {}],
   [
@@ -133,6 +157,45 @@ function recordingProvider(seen: Seen[]): IAiAssistProvider {
     setOwnFirst: async (input) => {
       seen.push({ method: 'setOwnFirst', input })
     },
+    getOwnAccounts: async (input) => {
+      seen.push({ method: 'getOwnAccounts', input })
+      return { allowed: true, mayUse: true, services: [], accounts: [] }
+    },
+    testOwnKey: async (input) => {
+      seen.push({ method: 'testOwnKey', input })
+      return { status: 'key-refused' }
+    },
+    addOwnAccount: async (input) => {
+      seen.push({ method: 'addOwnAccount', input })
+      return { status: 'key-refused' }
+    },
+    changeOwnKey: async (input) => {
+      seen.push({ method: 'changeOwnKey', input })
+      return { status: 'key-refused' }
+    },
+    updateOwnAccount: async (input) => {
+      seen.push({ method: 'updateOwnAccount', input })
+      return { status: 'gone' }
+    },
+    retryOwnAccount: async (input) => {
+      seen.push({ method: 'retryOwnAccount', input })
+      return { status: 'gone' }
+    },
+    removeOwnAccount: async (input) => {
+      seen.push({ method: 'removeOwnAccount', input })
+      return { status: 'removed' }
+    },
+    getOwnAccountsOverview: async (input) => {
+      seen.push({ method: 'getOwnAccountsOverview', input })
+      return { allowed: true, people: [] }
+    },
+    setOwnAccountsAllowed: async (input) => {
+      seen.push({ method: 'setOwnAccountsAllowed', input })
+    },
+    removeUser: async (input) => {
+      seen.push({ method: 'removeUser', input })
+      return { removed: 0 }
+    },
     getPolicy: async () => {
       throw new Error('not reached')
     },
@@ -188,6 +251,16 @@ describe('ai-assist: the ai.assist feature gates the runs (D1132)', () => {
     expect(checkScopeAccess(grants(ALL, REVOKED), 'aiAssist.getAvailability', {}, lookup).ok).toBe(
       true,
     )
+  })
+
+  it('a person whose feature was revoked still sees and removes their own accounts', () => {
+    for (const [method, input] of OWN) {
+      const verdict = checkScopeAccess(grants(ALL, REVOKED), `aiAssist.${method}`, input, lookup)
+      expect([method, verdict.ok]).toEqual([method, ALWAYS_OWN.has(method)])
+      if (!ALWAYS_OWN.has(method)) continue
+      const device: readonly UserScope[] = DEVICE_EXTENSION_GRANTS
+      expect(checkScopeAccess(device, `aiAssist.${method}`, input, lookup).ok).toBe(false)
+    }
   })
 
   it('a person is refused the policy and the per-person usage', () => {
@@ -316,6 +389,56 @@ describe('ai-assist: what the router hands the provider', () => {
     for (const method of ['getPolicy', 'getPeopleUsage']) {
       const outcome = await invokeProcedure(router, method, makeCtx('user'), {})
       expect(outcome.ok).toBe(false)
+    }
+  })
+})
+
+describe("ai-assist: a person's own accounts at the router (planning#1699)", () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  it('the person is the one of the session, and no input can name another', async () => {
+    for (const [method, input] of OWN) {
+      const seen: Seen[] = []
+      const router = buildCapRouterForTest('ai-assist', () => recordingProvider(seen))
+      expect((await invokeProcedure(router, method, makeCtx('user'), input)).ok).toBe(true)
+      expect(callerOf(seen)?.userId).toBe('user-user')
+      for (const extra of [{ userId: 'someone-else' }, { baseUrl: 'https://elsewhere.example' }]) {
+        const outcome = await invokeProcedure(router, method, makeCtx('user'), {
+          ...input,
+          ...extra,
+        })
+        expect(outcome).toMatchObject({ ok: false, code: 'BAD_REQUEST' })
+      }
+      expect(seen).toHaveLength(1)
+    }
+  })
+
+  it('a refused input is not told with the key that was in it', async () => {
+    const router = buildCapRouterForTest('ai-assist', () => recordingProvider([]))
+    const planted = 'made-up key with a space 0123456789'
+    for (const [method, input] of OWN.filter(([, one]) => 'key' in one)) {
+      for (const key of [planted, `${KEY}\n${KEY}`, KEY.repeat(40), { nested: KEY }, [KEY]]) {
+        const outcome = await invokeProcedure(router, method, makeCtx('user'), { ...input, key })
+        expect(outcome).toMatchObject({ ok: false, code: 'BAD_REQUEST' })
+        const told = JSON.stringify(outcome)
+        expect(told).not.toContain(KEY)
+        expect(told).not.toContain('made-up')
+      }
+    }
+  })
+
+  it('the overview, the switch and the removal of a person are for an administrator', async () => {
+    for (const [method, input] of OWN_ADMIN) {
+      const seen: Seen[] = []
+      const router = buildCapRouterForTest('ai-assist', () => recordingProvider(seen))
+      for (const who of ['user', 'anonymous'] as const) {
+        expect((await invokeProcedure(router, method, makeCtx(who), input)).ok).toBe(false)
+      }
+      expect(seen).toEqual([])
+      expect((await invokeProcedure(router, method, makeCtx('admin'), input)).ok).toBe(true)
     }
   })
 })

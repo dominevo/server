@@ -28,7 +28,7 @@ export function keychainAuditRow(entry: KeychainAuditEntry): AuditRow {
     action: entry.action,
     actorUserId: isUser ? entry.actor.slice(USER_ACTOR_PREFIX.length) : AUDIT_SYSTEM_ACTOR,
     ...(entry.ref !== null ? { subject: { kind: 'secret', id: entry.ref } } : {}),
-    outcome: 'ok',
+    outcome: entry.action === 'reveal-refused' ? 'failed' : 'ok',
     detail,
   }
 }

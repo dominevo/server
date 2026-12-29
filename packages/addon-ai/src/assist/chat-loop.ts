@@ -9,6 +9,7 @@
  */
 import type { AiAssistChatLook, AiAssistConsentNeeded, LlmProfile } from '@dominevo/types'
 import type { LlmFunctionStep } from '../client/llm-client.js'
+import { isOwnProfileId } from '../own/own-ids.js'
 import {
   CHAT_TOTAL_MS,
   type ChatFailure,
@@ -125,7 +126,9 @@ async function runWithin(loop: BoundLoop): Promise<ChatLoopOutcome> {
       if (cutBefore !== null) return cutBefore
       const plain = await withoutHome(loop, answer, again)
       if (plain.status === 'done') {
-        loop.functions?.noteRefused(modelKey(profile), profile.model, outcome.why)
+        // Which models a person has on an account of their own is theirs: a line names the account.
+        const named = isOwnProfileId(profile.id) ? profile.id : profile.model
+        loop.functions?.noteRefused(modelKey(profile), named, outcome.why)
       }
       return plain
     }

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2071 method paths across 273 capabilities.
+ * Coverage: 2081 method paths across 273 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -99,19 +99,29 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'adminUi.getVersion': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiActions.listActions': { capName: "ai-actions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiActions.runAction': { capName: "ai-actions", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'aiAssist.addOwnAccount': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.answerHomeConsent': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.cancel': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.changeOwnKey': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.generate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getAvailability': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'aiAssist.getChatLooks': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getChoices': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.getHomeConsent': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.getOwnAccounts': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'aiAssist.getOwnAccountsOverview': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.getPeopleUsage': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.getPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'aiAssist.removeOwnAccount': { capName: "ai-assist", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
+  'aiAssist.removeUser': { capName: "ai-assist", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
+  'aiAssist.retryOwnAccount': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.setChoice': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.setOwnAccountsAllowed': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'aiAssist.setOwnFirst': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.setPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'aiAssist.testOwnKey': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiAssist.translate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
+  'aiAssist.updateOwnAccount': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist", adminGate: false } as const,
   'aiEngineRuntime.appleAvailability': { capName: "ai-engine-runtime", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'aiEngineRuntime.cancel': { capName: "ai-engine-runtime", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'aiEngineRuntime.complete': { capName: "ai-engine-runtime", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,

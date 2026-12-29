@@ -12,7 +12,13 @@ import {
   type ChatRequest,
 } from './chat-contract.js'
 import { CHAT_IMAGE_LIMITS, picturesModelOf, seesPictures } from './chat-offer.js'
-import { type ChatModel, chatModelsOf, type Served } from './served.js'
+import {
+  automaticModelsOf,
+  type ChatModel,
+  chatModelsOf,
+  offeredModelsOf,
+  type Served,
+} from './served.js'
 
 /** What a run may be answered by, and what the person said yes to. */
 export interface Offered<M> {
@@ -43,14 +49,18 @@ export function chatMembersFor(
   served: Served,
   current?: AiModelRef,
 ): Offered<ChatModel> | ChatFailure {
-  const models = chatModelsOf(served.models)
-  const [first] = models
-  if (first === undefined) return { status: 'unavailable', reason: 'hub-not-configured' }
-  const named = models.find(({ id }) => id === request.model)
-  if (request.model !== undefined && named === undefined) {
+  const models = automaticModelsOf(served)
+  const offered = offeredModelsOf(served)
+  if (offered.length === 0) return { status: 'unavailable', reason: 'hub-not-configured' }
+  const named = offered.find(({ id }) => id === request.model)
+  // One of their own that has used up its account is not waited for: the app says why, and for how long.
+  const resting = named?.own !== undefined && named.candidate.resting
+  if (request.model !== undefined && (named === undefined || resting)) {
     return { status: 'unavailable', reason: 'model-not-available' }
   }
-  const { limits } = named ?? first
+  const [first] = named === undefined ? models : [named]
+  if (first === undefined) return { status: 'unavailable', reason: 'hub-not-configured' }
+  const { limits } = first
   const tooLong =
     request.turns.length > CHAT_MAX_TURNS ||
     (request.instructions?.length ?? 0) > CHAT_MAX_INSTRUCTIONS_CHARS
@@ -65,9 +75,11 @@ export function chatMembersFor(
   // One that was named and cannot look leaves the picture to the one the offer says looks at them.
   // An answer under way stays with the model it began on: its account may rest since, and the offer
   // names another one now, which the person was not asked about.
-  const under = models.find((model) => model.ref === current && seesPictures(model))
+  // The models of the house only: one of the person's own looks when they picked it, and not for another.
+  const house = chatModelsOf(served.models)
+  const under = house.find((model) => model.ref === current && seesPictures(model))
   const looking =
-    named !== undefined && seesPictures(named) ? named : (under ?? picturesModelOf(models))
+    named !== undefined && seesPictures(named) ? named : (under ?? picturesModelOf(house))
   if (looking === null) return { status: 'images-not-supported' }
   return (
     picturesRefused(pictures, limits) ?? {

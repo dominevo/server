@@ -19,11 +19,13 @@ import {
   nodeRemovalHookCapability,
   type ProviderRegistration,
   type RecordsAccess,
+  type SecretsAccess,
 } from '@dominevo/types'
 import { migrateToAbilities } from './abilities/migrate.js'
 import { AppleNodeMirror } from './apple-node-mirror.js'
 import { createAiAssistProvider } from './assist/assist-provider.js'
 import { AssistBounds } from './assist/bounds.js'
+import { fingerprintSaltOf } from './assist/cloud-consent.js'
 import { ChoicesStore } from './assist/choices-store.js'
 import { HomeFunctions, type HomeFunctionsPort } from './assist/home-functions.js'
 import { AssistPolicyStore } from './assist/policy-store.js'
@@ -35,6 +37,7 @@ import { createEnginesProvider } from './engines/engines-provider.js'
 import { ModelPreparer } from './engines/model-preparer.js'
 import { createLlmInstances } from './instances.js'
 import { createNodeRemovalHook } from './node-removal.js'
+import { assembleOwn, type OwnAssemblyDeps } from './own/own-assembly.js'
 import { ProfileStore } from './profile-store.js'
 import { buildLlmProvider, type RuntimeClient } from './provider.js'
 import { ProviderAccounts } from './provider-accounts.js'
@@ -58,6 +61,12 @@ export interface AiAssemblyDeps {
   readonly modelsDir: string
   /** The hub's `ctx.records`, with the AI kinds already declared. Required on the hub; agents carry none. */
   readonly records?: Pick<RecordsAccess, 'kind' | 'owner'>
+  /** The hub's keychain door, which also removes the keys of people's own accounts. Required on the hub. */
+  readonly secrets?: Pick<SecretsAccess, 'delete'>
+  /** The hub's people, by id and name. Throws when they cannot be read. */
+  readonly people?: OwnAssemblyDeps['people']
+  /** Overridable so a test can stand in for the services people link accounts with. */
+  readonly ownWire?: Pick<OwnAssemblyDeps, 'fetchImpl' | 'connectImpl'>
   readonly supervisor: LlamaSupervisor
   readonly ensureEngine: (engine: AiEngineId, signal?: AbortSignal) => Promise<string>
   /** Memory an allocation could get on this node now; `null` = not measured. */
@@ -218,7 +227,22 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   // usage rows are the hub's, and a person's text never chooses the node it runs on.
   const assistLogger = deps.logger.child('ai-assist')
   const assistPolicy = AssistPolicyStore.of(records, assistLogger)
+  const choices = ChoicesStore.of(records)
+  const { secrets } = deps
+  if (secrets === undefined) throw new Error('addon-ai (hub) needs ctx.secrets')
+  const own = assembleOwn({
+    records,
+    secrets,
+    choices,
+    salt: () => fingerprintSaltOf(assistPolicy),
+    people:
+      deps.people ?? (() => Promise.reject(new Error('the people of the hub cannot be read'))),
+    logger: assistLogger,
+    now: Date.now,
+    ...deps.ownWire,
+  })
   const served = {
+    own: own.served,
     policy: assistPolicy,
     profiles: store,
     accounts,
@@ -228,6 +252,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const assist = new AssistRunner({
     ...served,
     people,
+    ownCalls: own.calls,
     usage,
     bounds: new AssistBounds({ usage }),
     ...(deps.homeFunctions !== undefined
@@ -246,7 +271,8 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
       ...served,
       usage,
       runner: assist,
-      choices: ChoicesStore.of(records),
+      choices,
+      ownMethods: own.methodsFor(assist),
     }),
   })
   registrations.push({

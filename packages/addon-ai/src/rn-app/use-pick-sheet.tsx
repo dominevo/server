@@ -3,6 +3,8 @@ import React, { useState } from 'react'
 import { Platform } from 'react-native'
 import { type ChatPick, pickOptions } from './chat-pick.js'
 import { MODAL_DISMISS_SETTLE_MS, waitMs } from './kit-parts.js'
+import { ownChoices } from './own/own-accounts.js'
+import { automaticOrder } from './pick-words.js'
 import { PickSheet } from './PickSheet.js'
 import type { ChatView } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
@@ -19,6 +21,7 @@ export function usePickSheet({
   pick,
   choices,
   usual,
+  accounts: { own },
   availabilityOf,
   looking,
 }: ChatView): PickSheetView {
@@ -42,11 +45,13 @@ export function usePickSheet({
         visible={openFor === state.chatId}
         title={text('chat.pick.title')}
         note={text('chat.pick.note')}
+        automatic={automaticOrder(own, ownFirst)}
         options={pickOptions({
           choices: choices ?? [],
           picked: pick,
           now: availabilityOf(pick),
           ownFirst,
+          own: ownChoices(own, Date.now()),
           looking,
         })}
         onClose={() => setOpenFor(null)}

@@ -4,7 +4,7 @@
  * which a reader that does not know it ignores.
  */
 import {
-  AI_ASSIST_MAX_DESTINATIONS,
+  AI_ASSIST_MAX_OFFERED_DESTINATIONS,
   AiAssistDestinationMarkSchema,
   type AiAssistFailure,
   type AiAssistHomeLeftOut,
@@ -64,11 +64,14 @@ export const ChatRequestSchema = z
     /** `hub-local` keeps the run in the house whatever else was accepted. Absent = what is named below. */
     acceptedReach: AiAssistReachSchema.optional(),
     /** The destinations online the person said yes to, each with the mark they were shown. */
-    accepted: z.array(AiAssistDestinationMarkSchema).max(AI_ASSIST_MAX_DESTINATIONS).optional(),
+    accepted: z
+      .array(AiAssistDestinationMarkSchema)
+      .max(AI_ASSIST_MAX_OFFERED_DESTINATIONS)
+      .optional(),
     /** The same for the pictures in the turns: only when the yes covers every one of them. */
     acceptedImages: z
       .array(AiAssistDestinationMarkSchema)
-      .max(AI_ASSIST_MAX_DESTINATIONS)
+      .max(AI_ASSIST_MAX_OFFERED_DESTINATIONS)
       .optional(),
   })
   .strict()

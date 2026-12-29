@@ -304,6 +304,7 @@ jobs:
             scripts/check-durable-state-declared.ts \
             scripts/check-physical-tables-ratchet.ts \
             scripts/check-records-index-served.ts \
+            scripts/check-personal-kinds-named.ts \
             scripts/check-records-no-unindexed-where.ts \
             scripts/check-device-settings-standard.ts \
             scripts/check-device-identifiers-declared.ts \

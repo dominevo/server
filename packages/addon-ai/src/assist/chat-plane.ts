@@ -78,7 +78,9 @@ function startLines(res: ServerResponse): void {
 }
 
 /**
- * The person as the runner's gate reads one: the feature is what the HUB says this session holds.
+ * The person as the runner's gate reads one: the feature, and that they signed in themselves, are what
+ * the HUB says of this request. An administrator has no feature, so only the second tells one from
+ * a token of theirs.
  * The hub's own gate is not enough, because it also admits a token scoped to an addon's routes, and
  * `ai-assist` serves no token.
  */
@@ -86,6 +88,7 @@ function capCallerOf(caller: Extract<DataPlaneCaller, { kind: 'person' }>): CapC
   return {
     userId: caller.userId,
     isAdmin: caller.isAdmin,
+    ...(caller.ownSession ? { interactive: true } : {}),
     features: caller.feature === null ? [] : [caller.feature],
     ...(caller.deviceBinding !== null ? { deviceBinding: caller.deviceBinding } : {}),
   }

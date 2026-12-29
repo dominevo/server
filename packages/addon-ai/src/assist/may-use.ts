@@ -13,11 +13,19 @@ export function mayUse(caller: CapCaller): boolean {
 }
 
 /**
+ * Somebody who signed in themselves, whatever they may use. The hub stamps an administrator who did;
+ * anybody else who did has a feature list, empty or not, and a token has neither.
+ */
+export function isSignedInHere(caller: CapCaller): boolean {
+  if (caller.deviceBinding !== undefined || caller.shareView === true) return false
+  if (caller.viaToken === true) return false
+  return caller.isAdmin ? caller.interactive === true : caller.features !== undefined
+}
+
+/**
  * {@link mayUse}, and signed in themselves: what the chats of a person looked at in their home, and
- * their yes or no to sending it away, are theirs and no token's. The hub stamps an administrator who
- * signed in; anybody else who did has a feature list, and a token has neither.
+ * their yes or no to sending it away, are theirs and no token's.
  */
 export function isPersonHere(caller: CapCaller): boolean {
-  if (!mayUse(caller) || caller.shareView === true || caller.viaToken === true) return false
-  return !caller.isAdmin || caller.interactive === true
+  return mayUse(caller) && isSignedInHere(caller)
 }

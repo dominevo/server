@@ -130,7 +130,7 @@ export interface SystemProxy {
   readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets' | 'getDashboardCatalog'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
-  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getChoices' | 'setChoice' | 'setOwnFirst' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
+  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getChoices' | 'setChoice' | 'setOwnFirst' | 'getOwnAccounts' | 'testOwnKey' | 'addOwnAccount' | 'changeOwnKey' | 'updateOwnAccount' | 'retryOwnAccount' | 'removeOwnAccount' | 'getOwnAccountsOverview' | 'setOwnAccountsAllowed' | 'removeUser' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly aiEngines: Pick<InferProvider<typeof aiEnginesCapability>, 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
@@ -335,6 +335,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getChoices: (input?: unknown) => dispatch('aiAssist', 'getChoices', 'query', input),
     setChoice: (input?: unknown) => dispatch('aiAssist', 'setChoice', 'mutation', input),
     setOwnFirst: (input?: unknown) => dispatch('aiAssist', 'setOwnFirst', 'mutation', input),
+    getOwnAccounts: (input?: unknown) => dispatch('aiAssist', 'getOwnAccounts', 'query', input),
+    testOwnKey: (input?: unknown) => dispatch('aiAssist', 'testOwnKey', 'mutation', input),
+    addOwnAccount: (input?: unknown) => dispatch('aiAssist', 'addOwnAccount', 'mutation', input),
+    changeOwnKey: (input?: unknown) => dispatch('aiAssist', 'changeOwnKey', 'mutation', input),
+    updateOwnAccount: (input?: unknown) => dispatch('aiAssist', 'updateOwnAccount', 'mutation', input),
+    retryOwnAccount: (input?: unknown) => dispatch('aiAssist', 'retryOwnAccount', 'mutation', input),
+    removeOwnAccount: (input?: unknown) => dispatch('aiAssist', 'removeOwnAccount', 'mutation', input),
+    getOwnAccountsOverview: (input?: unknown) => dispatch('aiAssist', 'getOwnAccountsOverview', 'query', input),
+    setOwnAccountsAllowed: (input?: unknown) => dispatch('aiAssist', 'setOwnAccountsAllowed', 'mutation', input),
+    removeUser: (input?: unknown) => dispatch('aiAssist', 'removeUser', 'mutation', input),
     getPolicy: (input?: unknown) => dispatch('aiAssist', 'getPolicy', 'query', input),
     setPolicy: (input?: unknown) => dispatch('aiAssist', 'setPolicy', 'mutation', input),
     getPeopleUsage: (input?: unknown) => dispatch('aiAssist', 'getPeopleUsage', 'query', input),

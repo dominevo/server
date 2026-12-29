@@ -283,6 +283,10 @@ no retry, under a request id the hub mints.
   (`old-policy-fields.spec.ts`).
 - `assist-choices` is one row per person: the models they chose. One that is
   not offered now stays their choice and is marked (`notAvailable`); the hub substitutes nothing.
+- `personal-ai-accounts` is one row per person and service, with the key in the keychain
+  (`src/own/`, [D1320](../../docs/decisions/adr-1320-a-person-links-an-ai-account-of-their-own-and-only-their-conversations-use-it.md)).
+  A call on one goes through `own-calls.ts`, asked with its person, and through no other path;
+  `own-accounts-switch` is the administrator's switch, absent means allowed.
 - `provider-accounts.ts` holds what is true of a provider and its key: the mark and the quota
   (`quota/`, free of any model type). Every call goes through `accounts.metered(client)`, so a new
   path to a model uses the assembly's client, never one of its own.

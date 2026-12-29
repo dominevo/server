@@ -176,7 +176,8 @@ the three `backup_*` tables lost their fallback paths that way
 ([D902](../decisions/adr-0902-five-system-tables-are-records-only-and-device-runtime-state-stays-a-settings-door-table.md));
 `device-runtime-state` is a settings-door collection, not a records candidate.
 
-`storageAdmin.readRecords` reads any owner's kind, redacted, for diagnosis;
+`storageAdmin.readRecords` reads any owner's kind, redacted, for diagnosis, except one named
+`personal-…`: its rows belong to one person each ([D1320](../decisions/adr-1320-a-person-links-an-ai-account-of-their-own-and-only-their-conversations-use-it.md));
 `storageAdmin.listKinds` feeds System -> Data.
 
 ## Guards

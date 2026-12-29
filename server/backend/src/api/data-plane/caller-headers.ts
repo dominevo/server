@@ -10,6 +10,7 @@ import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
+  CALLER_OWN_SESSION_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
   type CredentialScope,
@@ -39,6 +40,14 @@ function holdsFeature(caller: VerifiedCaller, feature: string): boolean {
   return items !== null && effectiveFeaturesOfItems(items).has(feature)
 }
 
+/** Signed in themselves, on this request: what a token, a device and a link never are. */
+function isOwnSession(
+  shareHeaders: Readonly<Record<string, string>> | null,
+  caller: VerifiedCaller,
+): boolean {
+  return shareHeaders === null && caller.interactive && caller.deviceBinding === undefined
+}
+
 /** `declaredFeature`: the one the plane declares; `undefined` = it declares none. */
 export function callerHeadersOf(
   shareHeaders: Readonly<Record<string, string>> | null,
@@ -54,6 +63,7 @@ export function callerHeadersOf(
       ? {
           [CALLER_USER_ID_HEADER]: encodeURIComponent(caller.subjectId),
           [CALLER_IS_ADMIN_HEADER]: caller.isAdmin ? '1' : '0',
+          ...(isOwnSession(shareHeaders, caller) ? { [CALLER_OWN_SESSION_HEADER]: '1' } : {}),
           ...(declaredFeature !== undefined && holdsFeature(caller, declaredFeature)
             ? { [CALLER_FEATURE_HEADER]: encodeURIComponent(declaredFeature) }
             : {}),

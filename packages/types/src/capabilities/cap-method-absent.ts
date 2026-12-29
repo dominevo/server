@@ -16,12 +16,14 @@ export const CAP_METHOD_NOT_IMPLEMENTED = 'CAP_METHOD_NOT_IMPLEMENTED'
 const UNKNOWN_PROCEDURE = 'No procedure found on path'
 /** `device-call-redirect` / `device-collection-dispatch`: a provider that lacks the method. */
 const PROVIDER_LACKS_METHOD = 'does not implement'
+/** `child-cap-dispatch` / `addon-service-factory`: an addon that predates a method the hub mounts. */
+const METHOD_NOT_ON_PROVIDER = /\bmethod ['"][^'"]+['"] not found on provider\b/i
 
 /**
  * The typed code first: the hub cap router's `NOT_IMPLEMENTED` on `data.code`.
  * A forked provider's refusal crosses the UDS hop as a plain message, so it is
- * matched by the dispatcher's prefix (`CAP_METHOD_NOT_IMPLEMENTED`); the last
- * two are the routing layer's own wording.
+ * matched by the dispatcher's prefix (`CAP_METHOD_NOT_IMPLEMENTED`); the others
+ * are the routing layer's own wording.
  */
 export function isCapMethodAbsent(err: unknown): boolean {
   const data: unknown =
@@ -30,6 +32,7 @@ export function isCapMethodAbsent(err: unknown): boolean {
     typeof data === 'object' && data !== null ? Reflect.get(data, 'code') : undefined
   if (code === 'NOT_IMPLEMENTED') return true
   const message = err instanceof Error ? err.message : String(err)
+  if (METHOD_NOT_ON_PROVIDER.test(message)) return true
   return [CAP_METHOD_NOT_IMPLEMENTED, UNKNOWN_PROCEDURE, PROVIDER_LACKS_METHOD].some((marker) =>
     message.includes(marker),
   )

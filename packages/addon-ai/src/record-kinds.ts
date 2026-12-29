@@ -20,6 +20,7 @@ import {
 import { z } from 'zod'
 import { StoredChoicesSchema } from './assist/choices-schema.js'
 import { StoredAssistPolicySchema } from './assist/cloud-consent.js'
+import { StoredOwnAccountSchema, StoredOwnSwitchSchema } from './own/own-schema.js'
 import { StoredQuotaSchema } from './quota/quota-schema.js'
 import { StoredConversationSchema } from './test-chat/chat-schema.js'
 
@@ -193,8 +194,29 @@ export const aiRecordKinds = defineRecordKinds({
     device: 'none',
     at: 'none',
     retention: {
-      none: 'one small row per person who picked something',
+      none: 'one small row per person who picked something; it goes when the person is removed',
     },
+  },
+  // The name begins with `personal-`: what it holds is one person's, and no administrator reads it.
+  'personal-ai-accounts': {
+    schema: StoredOwnAccountSchema,
+    class: 'config',
+    writeTrigger:
+      'a person links an account of their own with an AI service, changes its key, models or mark, or tries it again; and the hub itself, when the service says that the key or the quota does not hold, and once a minute at most while it answers',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'person', fields: ['userId', 'service'] }],
+    retention: {
+      none: 'one row per person and service, at most eight per person; it goes with its key when they remove the account, or when the person is removed',
+    },
+  },
+  'own-accounts-switch': {
+    schema: StoredOwnSwitchSchema,
+    class: 'config',
+    writeTrigger: 'an administrator says whether people may use AI accounts of their own',
+    device: 'none',
+    at: 'none',
+    retention: { none: 'one row for the hub; absent means that they may' },
   },
   'account-quotas': {
     schema: StoredQuotaSchema,

@@ -32,6 +32,7 @@ import {
   readChangeResult,
   readLook,
   textOf,
+  readPassedOver,
 } from '../home-looks.js'
 
 export const CHAT_VERSION = 1
@@ -266,6 +267,7 @@ function readEnd(value: unknown): AnswerEnd | null {
   if (field(value, 'kind') !== 'done') return readKeptEnd(value)
   const reach = field(value, 'reach')
   const homeLeftOut = field(value, 'homeLeftOut')
+  const passedOver = readPassedOver(field(value, 'passedOver'))
   if (!isReach(reach)) return null
   return {
     kind: 'done',
@@ -276,6 +278,7 @@ function readEnd(value: unknown): AnswerEnd | null {
     service: textOf(field(value, 'service')),
     model: textOf(field(value, 'model')),
     homeLeftOut: isLeftOut(homeLeftOut) ? homeLeftOut : null,
+    ...(passedOver.length === 0 ? {} : { passedOver }),
   }
 }
 
@@ -339,7 +342,9 @@ function readExchange(value: unknown): PastExchange | null {
 export function readModel(value: unknown): ChatModel | null {
   const id = textOf(field(value, 'id'))
   const label = textOf(field(value, 'label'))
-  return id === null || label === null ? null : { id, label }
+  const own = textOf(field(value, 'own'))
+  if (id === null || label === null) return null
+  return { id, label, ...(own === null ? {} : { own }) }
 }
 
 /** `undefined`: not JSON. */

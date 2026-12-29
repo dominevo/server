@@ -3,6 +3,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_BACKUP_LOCATIONS } from '../../system-backup/system-backup.service.js'
+import { keychainAuditRow } from '../keychain-audit-source.js'
 import { buildKeySourceCandidates, defaultKeyFilePath } from '../key-sources.js'
 import { mountKey } from './mounted-key.js'
 import { encodeKeyMaterial, generateKey } from '../keychain-crypto.js'
@@ -274,6 +275,42 @@ describe('values', () => {
       { ref: REF, owner: 'cloudflare-tunnel', version: null, change: 'delete' },
     ])
     expect(JSON.stringify(h.events)).not.toContain('token-value-aaaa')
+  })
+
+  it("SECURITY: a person's own secret is not shown, listed, named or replaced by an administrator", async () => {
+    const h = boot()
+    await h.service.init()
+    const own = recordSecretRef('ai', 'personal-ai-accounts', 'o-1', 'apiKey')
+    const house = recordSecretRef('ai', 'llm-providers', 'p-1', 'apiKey')
+    await h.service.put('ai', own, 'made-up-own-key')
+    await h.service.put('ai', house, 'made-up-house-key')
+
+    await expect(h.service.reveal('admin-1', own)).rejects.toThrow('belongs to a person')
+    await expect(
+      h.service.importSecret('admin-1', own.replace('o-1', 'o-2'), 'planted-key'),
+    ).rejects.toThrow('belongs to a person')
+    expect((await h.service.listSecrets()).map(({ ref }) => ref)).toEqual([house])
+    const audit = await h.service.listAudit(50)
+    expect(JSON.stringify(audit)).not.toContain('personal-ai-accounts')
+    expect(audit.filter(({ action }) => action === 'put')).toHaveLength(2)
+    // The addon that keeps it still reads it, and the house's own is shown as before.
+    expect((await h.service.resolve('ai', [own]))[own]).toMatchObject({ value: 'made-up-own-key' })
+    expect((await h.service.reveal('admin-1', house)).value).toBe('made-up-house-key')
+  })
+
+  it('SECURITY: a refused reveal is written down, with who asked and nothing of the secret', async () => {
+    const h = boot()
+    await h.service.init()
+    const own = recordSecretRef('ai', 'personal-ai-accounts', 'o-1', 'apiKey')
+    await h.service.put('ai', own, 'made-up-own-key')
+    await expect(h.service.reveal('admin-1', own)).rejects.toThrow('belongs to a person')
+
+    const refused = (await h.service.listAudit(50)).filter(({ actor }) => actor === 'user:admin-1')
+    expect(refused).toMatchObject([{ action: 'reveal-refused', ref: null, detail: null }])
+    expect(JSON.stringify(refused)).not.toMatch(/made-up|o-1|apiKey/)
+    expect(refused.map(keychainAuditRow)).toMatchObject([
+      { action: 'reveal-refused', actorUserId: 'admin-1', outcome: 'failed' },
+    ])
   })
 
   it('writes, deletes and reveals are audited; reads are not', async () => {

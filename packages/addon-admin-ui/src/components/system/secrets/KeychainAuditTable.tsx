@@ -19,6 +19,7 @@ export const KEYCHAIN_AUDIT_PAGE_SIZE = 25
 /** Actions that hand out material or change the key are the ones worth spotting. */
 const LOUD: ReadonlySet<KeychainAuditAction> = new Set([
   'reveal',
+  'reveal-refused',
   'download-recovery-key',
   'rotate-master-key',
   'reset',

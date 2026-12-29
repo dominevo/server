@@ -1197,6 +1197,86 @@ export function createCapRouter_aiAssist(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setOwnFirst(input as any)
       }),
+    getOwnAccounts: protectedProcedure
+      .input(aiAssistCapability.methods.getOwnAccounts.input.loose())
+      .output(aiAssistCapability.methods.getOwnAccounts.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOwnAccounts(input as any)
+      }),
+    testOwnKey: protectedProcedure
+      .input(aiAssistCapability.methods.testOwnKey.input.loose())
+      .output(aiAssistCapability.methods.testOwnKey.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.testOwnKey(input as any)
+      }),
+    addOwnAccount: protectedProcedure
+      .input(aiAssistCapability.methods.addOwnAccount.input.loose())
+      .output(aiAssistCapability.methods.addOwnAccount.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.addOwnAccount(input as any)
+      }),
+    changeOwnKey: protectedProcedure
+      .input(aiAssistCapability.methods.changeOwnKey.input.loose())
+      .output(aiAssistCapability.methods.changeOwnKey.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.changeOwnKey(input as any)
+      }),
+    updateOwnAccount: protectedProcedure
+      .input(aiAssistCapability.methods.updateOwnAccount.input.loose())
+      .output(aiAssistCapability.methods.updateOwnAccount.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updateOwnAccount(input as any)
+      }),
+    retryOwnAccount: protectedProcedure
+      .input(aiAssistCapability.methods.retryOwnAccount.input.loose())
+      .output(aiAssistCapability.methods.retryOwnAccount.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.retryOwnAccount(input as any)
+      }),
+    removeOwnAccount: protectedProcedure
+      .input(aiAssistCapability.methods.removeOwnAccount.input.loose())
+      .output(aiAssistCapability.methods.removeOwnAccount.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeOwnAccount(input as any)
+      }),
+    getOwnAccountsOverview: adminProcedure
+      .input(aiAssistCapability.methods.getOwnAccountsOverview.input.loose())
+      .output(aiAssistCapability.methods.getOwnAccountsOverview.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOwnAccountsOverview(input as any)
+      }),
+    setOwnAccountsAllowed: adminProcedure
+      .input(aiAssistCapability.methods.setOwnAccountsAllowed.input.loose())
+      .output(aiAssistCapability.methods.setOwnAccountsAllowed.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setOwnAccountsAllowed(input as any)
+      }),
+    removeUser: adminProcedure
+      .input(aiAssistCapability.methods.removeUser.input.loose())
+      .output(aiAssistCapability.methods.removeUser.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeUser(input as any)
+      }),
     getPolicy: adminProcedure
       .input(aiAssistCapability.methods.getPolicy.input.loose())
       .output(aiAssistCapability.methods.getPolicy.output)

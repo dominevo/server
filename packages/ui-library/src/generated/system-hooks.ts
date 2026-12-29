@@ -239,6 +239,36 @@ export const useAiAssistSetChoice: typeof trpc.aiAssist.setChoice.useMutation = 
 /** Generated alias around `trpc.aiAssist.setOwnFirst.useMutation`. */
 export const useAiAssistSetOwnFirst: typeof trpc.aiAssist.setOwnFirst.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.setOwnFirst.useMutation)
 
+/** Generated alias around `trpc.aiAssist.getOwnAccounts.useQuery`. */
+export const useAiAssistGetOwnAccounts: typeof trpc.aiAssist.getOwnAccounts.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getOwnAccounts.useQuery)
+
+/** Generated alias around `trpc.aiAssist.testOwnKey.useMutation`. */
+export const useAiAssistTestOwnKey: typeof trpc.aiAssist.testOwnKey.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.testOwnKey.useMutation)
+
+/** Generated alias around `trpc.aiAssist.addOwnAccount.useMutation`. */
+export const useAiAssistAddOwnAccount: typeof trpc.aiAssist.addOwnAccount.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.addOwnAccount.useMutation)
+
+/** Generated alias around `trpc.aiAssist.changeOwnKey.useMutation`. */
+export const useAiAssistChangeOwnKey: typeof trpc.aiAssist.changeOwnKey.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.changeOwnKey.useMutation)
+
+/** Generated alias around `trpc.aiAssist.updateOwnAccount.useMutation`. */
+export const useAiAssistUpdateOwnAccount: typeof trpc.aiAssist.updateOwnAccount.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.updateOwnAccount.useMutation)
+
+/** Generated alias around `trpc.aiAssist.retryOwnAccount.useMutation`. */
+export const useAiAssistRetryOwnAccount: typeof trpc.aiAssist.retryOwnAccount.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.retryOwnAccount.useMutation)
+
+/** Generated alias around `trpc.aiAssist.removeOwnAccount.useMutation`. */
+export const useAiAssistRemoveOwnAccount: typeof trpc.aiAssist.removeOwnAccount.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.removeOwnAccount.useMutation)
+
+/** Generated alias around `trpc.aiAssist.getOwnAccountsOverview.useQuery`. */
+export const useAiAssistGetOwnAccountsOverview: typeof trpc.aiAssist.getOwnAccountsOverview.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getOwnAccountsOverview.useQuery)
+
+/** Generated alias around `trpc.aiAssist.setOwnAccountsAllowed.useMutation`. */
+export const useAiAssistSetOwnAccountsAllowed: typeof trpc.aiAssist.setOwnAccountsAllowed.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.setOwnAccountsAllowed.useMutation)
+
+/** Generated alias around `trpc.aiAssist.removeUser.useMutation`. */
+export const useAiAssistRemoveUser: typeof trpc.aiAssist.removeUser.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.removeUser.useMutation)
+
 /** Generated alias around `trpc.aiAssist.getPolicy.useQuery`. */
 export const useAiAssistGetPolicy: typeof trpc.aiAssist.getPolicy.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getPolicy.useQuery)
 

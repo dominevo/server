@@ -4,6 +4,7 @@ import React from 'react'
 import { ScrollView, StyleSheet, Text } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ChatPick, PickOption } from './chat-pick.js'
+import type { AutomaticOrder } from './pick-words.js'
 import { PickRows } from './PickRows.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 
@@ -13,13 +14,14 @@ export interface PickSheetProps {
   readonly title: string
   readonly note: string
   readonly options: readonly PickOption[]
+  readonly automatic: AutomaticOrder
   readonly onClose: () => void
   /** Another one than now. */
   readonly onPick: (pick: ChatPick) => void
 }
 
 export function PickSheet(props: PickSheetProps): React.JSX.Element {
-  const { testID, visible, title, note, options, onClose, onPick } = props
+  const { testID, visible, title, note, options, automatic, onClose, onPick } = props
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
   return (
@@ -38,6 +40,7 @@ export function PickSheet(props: PickSheetProps): React.JSX.Element {
       <ScrollView style={styles.list} contentContainerStyle={styles.content}>
         <PickRows
           options={options}
+          automatic={automatic}
           label={title}
           onPick={({ pick, picked }) => {
             onClose()

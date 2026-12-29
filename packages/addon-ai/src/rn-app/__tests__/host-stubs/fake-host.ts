@@ -41,13 +41,19 @@ export interface FakeHost {
   usualSays: object | null
   /** The hub hears nothing. */
   hubFails: boolean
+  /** The person's own accounts, as the hub tells them; `null`: this hub knows no such call. */
+  own: object | null
+  /** What it answers to each call about them, by its name; without one it did what was asked. */
+  ownSays: Readonly<Record<string, object>>
   /** What the hub answers to the yes or no of a card. */
   changeSays: object | null
   /** What the switches of the home are, by device; what a tap does to them is written here. */
   switches: Record<string, boolean>
   /** The link to the picture of a camera, as the hub signs it; `null`: it refuses. */
   pictureLink: (deviceId: number) => object | null
-  /** Each thing asked of the hub itself. */
+  /** How often the hub was asked for the accounts. */
+  ownReads: number
+  /** Each other thing asked of the hub itself. */
   hub: { readonly call: string; readonly input: object | undefined }[]
   /** The words of each question put to the person. */
   questions: object[]
@@ -125,10 +131,13 @@ const blank = (): FakeHost => ({
   usual: { chat: 'auto', ownFirst: true },
   usualSays: null,
   hubFails: false,
+  own: null,
+  ownSays: {},
   changeSays: null,
   switches: {},
   pictureLink: () => null,
   hub: [],
+  ownReads: 0,
   questions: [],
   settingsOpened: 0,
   copied: [],
@@ -265,6 +274,7 @@ interface InputProps {
   readonly testID?: string
   readonly value?: string
   readonly placeholder?: string
+  readonly secureTextEntry?: boolean
   readonly onChangeText?: (text: string) => void
   readonly onKeyPress?: (event: unknown) => void
   readonly ref?: Ref<{ focus: () => void }>
@@ -274,6 +284,7 @@ function TextInput({
   testID,
   value,
   placeholder,
+  secureTextEntry,
   onChangeText,
   onKeyPress,
 }: InputProps): ReactNode {
@@ -281,6 +292,7 @@ function TextInput({
     'data-testid': testID,
     value,
     placeholder,
+    'data-secure': secureTextEntry,
     onChange: (event: { readonly target: { readonly value: string } }) =>
       onChangeText?.(event.target.value),
     onKeyDown: onKeyPress,
@@ -346,6 +358,7 @@ const colors: Readonly<Record<string, string>> = new Proxy({}, { get: () => 'gra
 
 interface Mutated {
   readonly choice?: string
+  readonly ownFirst?: boolean
   readonly answer?: string
   readonly destinations?: readonly { readonly destinationId: string }[]
   readonly deviceId?: number
@@ -378,10 +391,28 @@ function readOf(method: string, input: Asked | undefined): object | null {
   )
 }
 
+/** As the hub's own router says it. */
+const noSuchCall = (call: string): Error =>
+  Object.assign(new Error(`No procedure found on path "${call}"`), { data: { code: 'NOT_FOUND' } })
+
+const OWN_DONE: Readonly<Record<string, string>> = {
+  testOwnKey: 'works',
+  addOwnAccount: 'saved',
+  changeOwnKey: 'saved',
+  updateOwnAccount: 'saved',
+  retryOwnAccount: 'asked',
+  removeOwnAccount: 'removed',
+}
+
 /** One client for the life of the app, as the kit's. */
 const client = {
   query: (cap: string, method: string, input?: Asked) => {
     const call = `${cap}.${method}`
+    if (method === 'getOwnAccounts') {
+      host.ownReads += 1
+      if (host.hubFails) return Promise.reject(new Error('not connected'))
+      return host.own === null ? Promise.reject(noSuchCall(call)) : Promise.resolve(host.own)
+    }
     if (call !== 'snapshot.getSnapshotLinks') return hear(call, input, readOf(method, input))
     const links = (input?.targets ?? []).map(({ deviceId }) => host.pictureLink(deviceId))
     if (!links.includes(null)) return hear(call, input, links)
@@ -389,6 +420,10 @@ const client = {
     return Promise.reject(new Error('FORBIDDEN'))
   },
   mutate: (cap: string, method: string, input?: Mutated) => {
+    if (method in OWN_DONE)
+      return hear(`${cap}.${method}`, input, host.ownSays[method] ?? { status: OWN_DONE[method] })
+    if (method === 'setOwnFirst' && !host.hubFails && input?.ownFirst !== undefined)
+      host.usual = { ...host.usual, ownFirst: input.ownFirst }
     if (cap === 'homeChange') return hear(`${cap}.${method}`, input, host.changeSays)
     if (cap === 'switch') {
       if (!host.hubFails) host.switches[String(input?.deviceId)] = input?.on === true

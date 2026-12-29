@@ -217,7 +217,8 @@ verify of a session-grade token; an open WebSocket re-checks it on every call
   (`UserManagementInternal.setPassword`); an admin password reset ends all;
   deleting a user ends sessions, OAuth links, the TOTP row and sign-in links in
   one call, and removes what is personal to them (account preferences, dashboards,
-  notification rules, weather places); a token whose subject is gone is refused at its next verify.
+  notification rules, weather places, AI accounts). What is left is written down first and repeated until it
+  ends, also after a restart (`person-removals.ts`, [D1320](../decisions/adr-1320-a-person-links-an-ai-account-of-their-own-and-only-their-conversations-use-it.md)); a token whose subject is gone is refused at its next verify.
 - **Revoking ends what the session holds.** Every revoke path of the table
   (`revoke`, `revokeAllForUser`, `revokeByCredential` — logout, sign out
   everywhere, admin revoke, password change or reset, user deletion,

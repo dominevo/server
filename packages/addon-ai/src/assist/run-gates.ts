@@ -10,14 +10,22 @@
 import type { AiAssistFailure, AiAssistPolicy, AiModelRef, CapCaller } from '@dominevo/types'
 import { AI_ASSIST_CONSUMER, type PeopleOps } from '../provider.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
-import { accepts, consentNeeded, nextOf, type WalkStep } from './automatic.js'
+import type { OwnAccountName } from '../own/own-calls.js'
+import type { OwnStop } from '../own/own-accounts.js'
+import { accepts, consentNeeded, countsInDay, nextOf, type WalkStep } from './automatic.js'
 import { type AssistBounds, isBoundRefusal } from './bounds.js'
 import type { ChatFailure } from './chat-contract.js'
 import type { Offered } from './chat-members.js'
 import type { EarlyCancels } from './early-cancels.js'
 import { mayUse } from './may-use.js'
 import { isPreparing, type LiveRun, newAttempt } from './run-ledger.js'
-import { resolveServed, type Served, type ServedDeps, type ServedModel } from './served.js'
+import {
+  resolveServed,
+  resolveServedFor,
+  type Served,
+  type ServedDeps,
+  type ServedModel,
+} from './served.js'
 
 export type AssistVerb = 'generate' | 'translate' | 'chat'
 
@@ -87,7 +95,7 @@ export class RunGates {
     { model, policy }: Turn<ServedModel>,
     run: LiveRun,
   ): ChatFailure | null {
-    if (model.reach === 'hub-local') return null
+    if (!countsInDay(model)) return null
     const { inputTokens, outputTokens } = run.attempt.tokens
     const retryAfterMs = this.deps.bounds.dayIsOver(userId, policy, inputTokens + outputTokens)
     if (retryAfterMs === null) return null
@@ -114,6 +122,21 @@ export class RunGates {
         meta: { userId: input.caller.userId, error: err instanceof Error ? err.name : 'unknown' },
       })
     }
+  }
+
+  /** Stops every run that is on one of these accounts now. The next one reads that it may not be used. */
+  stopOwn(stop: OwnStop): void {
+    for (const run of this.live.values()) {
+      if (run.own === null || !isOf(run.own, stop)) continue
+      run.withdrawn = true
+      run.cancelled = true
+      run.stop?.()
+    }
+  }
+
+  /** The person's own accounts serve their conversations and nothing else. */
+  private served({ verb, caller }: RunFrame): Promise<Served> {
+    return verb === 'chat' ? resolveServedFor(this.deps, caller) : resolveServed(this.deps)
   }
 
   /** Who is next. Pictures have a yes of their own, asked for before the one for the text. */
@@ -145,19 +168,18 @@ export class RunGates {
 
   /** What may answer now, with the person's day read when it counts for any of it. */
   private async offer<M extends ServedModel, TFailure>(
+    frame: RunFrame,
     choose: Choose<M, TFailure>,
   ): Promise<OfferRead<M, TFailure>> {
     let served: Served
     try {
-      served = await resolveServed(this.deps)
+      served = await this.served(frame)
     } catch (err) {
       return { kind: 'unread', stage: 'policy-read', error: nameOf(err) }
     }
     const offered = choose(served)
     if (!isOffered(offered)) return { kind: 'refused', failure: offered, served }
-    const counted =
-      served.policy.dailyTokensPerPerson !== null &&
-      offered.members.some(({ reach }) => reach === 'hub-cloud')
+    const counted = served.policy.dailyTokensPerPerson !== null && offered.members.some(countsInDay)
     if (counted) {
       try {
         await this.deps.bounds.seedDay()
@@ -185,7 +207,7 @@ export class RunGates {
     if (!mayUse(frame.caller)) {
       return this.refused(frame, { status: 'unavailable', reason: 'hub-not-permitted' }, {})
     }
-    const read = await this.offer(choose)
+    const read = await this.offer(frame, choose)
     if (read.kind === 'unread') {
       return this.refused(frame, { status: 'error' }, { stage: read.stage, error: read.error })
     }
@@ -230,11 +252,22 @@ export class RunGates {
       attempt: newAttempt(),
       settled: false,
       onlineAsked: null,
+      own: null,
+      withdrawn: false,
     }
     this.live.set(key, run)
     try {
       const first = { model: step.member, members: read.offered.members, policy }
-      return await this.walk(frame, choose, execute, run, first, mayTakeOver)
+      const result = await this.walk(frame, choose, execute, run, first, mayTakeOver)
+      // Nobody of theirs stopped it: the account it was on may not be used any more.
+      if (run.withdrawn && result.status === 'cancelled') {
+        return this.refused(
+          frame,
+          { status: 'unavailable', reason: 'model-not-available' },
+          { stage: 'own-account-withdrawn' },
+        )
+      }
+      return result
     } finally {
       this.live.delete(key)
       slot.release()
@@ -269,7 +302,7 @@ export class RunGates {
       tried.add(model.ref)
       busyAtHome ||= model.reach === 'hub-local' && result.status === 'busy'
       homeWasRead ||= run.attempt.functions.length > 0
-      const read = await this.offer(choose)
+      const read = await this.offer(frame, choose)
       if (read.kind === 'unread') return { status: 'error' }
       if (read.kind === 'refused') return read.failure
       const { policy } = read.served
@@ -310,6 +343,7 @@ export class RunGates {
     execute: (turn: Turn<M>, run: LiveRun) => Promise<TResult | AiAssistFailure>,
   ): Promise<TResult | AiAssistFailure> {
     run.attempt = newAttempt()
+    run.own = turn.model.own ?? null
     if (turn.model.reach === 'hub-cloud') {
       run.onlineAsked ??= turn.model.candidate?.destinationId ?? null
     }
@@ -330,12 +364,13 @@ export class RunGates {
   /** One usage row for a model that was reached, and what went online against the person's day. */
   private async account(
     frame: RunFrame,
-    { profile, reach }: ServedModel,
+    model: ServedModel,
     { attempt }: LiveRun,
     startedAt: number,
     status: string,
   ): Promise<void> {
     const userId = frame.caller.userId
+    const { profile, reach } = model
     if (status !== 'done') {
       this.deps.logger.info('ai-assist run ended without a result', {
         meta: {
@@ -348,7 +383,8 @@ export class RunGates {
         },
       })
     }
-    if (attempt.calls === 0) return
+    // On an account of their own the person pays: it is in no table of the administrator's.
+    if (attempt.calls === 0 || model.own !== undefined) return
     const { inputTokens, outputTokens } = attempt.tokens
     if (reach === 'hub-cloud') this.deps.bounds.charge(userId, inputTokens + outputTokens)
     const ok = status === 'done'
@@ -422,7 +458,7 @@ export class RunGates {
     }
     let now: Served
     try {
-      now = await resolveServed(this.deps)
+      now = await this.served(frame)
     } catch (err) {
       const failure: AiAssistFailure = { status: 'error' }
       return stopped({ stage: 'policy-read', error: nameOf(err) }, failure)
@@ -451,6 +487,12 @@ export class RunGates {
     if (still.reach === 'hub-cloud') run.onlineAsked ??= still.candidate?.destinationId ?? null
     return still
   }
+}
+
+function isOf(own: OwnAccountName, stop: OwnStop): boolean {
+  if (stop.kind === 'everybody') return true
+  if (own.userId !== stop.userId) return false
+  return stop.kind === 'person' || own.accountId === stop.accountId
 }
 
 /** The same offer with the one model only: none, when it is served no more. */

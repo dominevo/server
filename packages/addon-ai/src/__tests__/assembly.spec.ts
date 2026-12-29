@@ -71,7 +71,11 @@ describe('assembleAi', () => {
 
   it('the hub registers ai-engine-runtime, ai-engines, llm and the people surface, and seeds the template', async () => {
     const world = await makeAiRecords()
-    const assembly = await assembleAi({ ...baseDeps(true), records: world.records })
+    const assembly = await assembleAi({
+      ...baseDeps(true),
+      records: world.records,
+      secrets: world.keychain.access,
+    })
     expect(assembly.registrations.map((r) => r.capability.name).sort()).toEqual([
       'ai-assist',
       'ai-engine-runtime',
@@ -98,7 +102,7 @@ describe('assembleAi', () => {
         },
       },
     })
-    await assembleAi({ ...baseDeps(true), records: world.records })
+    await assembleAi({ ...baseDeps(true), records: world.records, secrets: world.keychain.access })
     const stored = JSON.stringify(world.tables.get('llm-providers')?.get('prov-old')?.data)
     expect(stored).toContain('X-Gateway')
     expect(stored).not.toContain('fake-gateway-token')
@@ -125,6 +129,7 @@ describe('assembleAi', () => {
     const assembly = await assembleAi({
       ...baseDeps(true),
       records: world.records,
+      secrets: world.keychain.access,
       alerts: { emit: async (alert) => void alerts.push(alert.id), complete: async () => {} },
     })
     expect(await assembly.store?.getById('old')).toMatchObject({ providerId: 'prov' })
@@ -147,6 +152,7 @@ describe('assembleAi', () => {
       const assembly = await assembleAi({
         ...baseDeps(true),
         records: world.records,
+        secrets: world.keychain.access,
         alerts: { emit: async (alert) => void alerts.push(alert.id), complete: async () => {} },
       })
       const ask = () => assembly.llmProvider?.generate({ consumer: 'a-feature', prompt: 'q' })
@@ -172,7 +178,11 @@ describe('assembleAi', () => {
     world.seed('llm-providers', { id: 'prov', data: DESK })
     world.seed('llm-profiles', { id: 'p', data: deskProfile(false) })
     world.seed('llm-profiles', { id: 'other', data: deskProfile(sees) })
-    const assembly = await assembleAi({ ...baseDeps(true), records: world.records })
+    const assembly = await assembleAi({
+      ...baseDeps(true),
+      records: world.records,
+      secrets: world.keychain.access,
+    })
     const provider = assembly.registrations.find((r) => r.capability.name === 'ai-assist')?.provider
     if (!isAiAssist(provider)) throw new Error('ai-assist is not registered')
     await provider.setPolicy({
@@ -214,7 +224,12 @@ describe('assembleAi', () => {
         return { kind: 'unsupported' }
       },
     }
-    const assembly = await assembleAi({ ...baseDeps(true), records: world.records, client })
+    const assembly = await assembleAi({
+      ...baseDeps(true),
+      records: world.records,
+      secrets: world.keychain.access,
+      client,
+    })
     for (const profileId of ['cloud', 'home']) {
       await assembly.llmProvider?.generate({ consumer: 'x', prompt: 'hello', profileId })
       const profile = await assembly.store?.getById(profileId)

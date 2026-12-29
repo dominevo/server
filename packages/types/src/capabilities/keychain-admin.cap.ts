@@ -123,6 +123,7 @@ export const KeychainAuditActionSchema = z.enum([
   'put',
   'delete',
   'reveal',
+  'reveal-refused',
   'rotate-master-key',
   'purge-retired-keys',
   'download-recovery-key',

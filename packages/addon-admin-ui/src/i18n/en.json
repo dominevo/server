@@ -2509,7 +2509,24 @@
     "freeOnlyOff": "Off, its models can cost money, also the ones already in Automatic",
     "nodeNotReachable": "{{node}} did not answer: {{error}}",
     "nodeNeedsUpdate": "{{node}} runs an earlier version: update it to run models there.",
-    "needsUpdate": "Needs an update"
+    "needsUpdate": "Needs an update",
+    "ownAccounts": "Personal accounts",
+    "ownAllow": "Allow personal AI accounts",
+    "ownAllowHint": "Anyone can link their own from the Chat app. Only they use it, and they pay for it.",
+    "ownPerson": "Person",
+    "ownNobody": "Nobody has linked an account yet.",
+    "ownPrivate": "Keys and chats are not shown anywhere.",
+    "ownFailed": "The personal accounts could not be read.",
+    "ownNotSaved": "The change was not saved.",
+    "ownOffTitle": "Do not allow personal AI accounts?",
+    "ownOffPeople_one": "{{people}} will no longer be able to use their account in the chat.",
+    "ownOffPeople_other": "{{people}} will no longer be able to use their accounts in the chat.",
+    "ownOffNobody": "Nobody will be able to link an account of their own.",
+    "ownOffKeys": "The keys stay saved but are not used. If you allow them again, they work again.",
+    "ownOffConfirm": "Do not allow",
+    "ownMore_one": "{{count}} other person",
+    "ownMore_other": "{{count}} other people",
+    "ownOutdated": "Personal accounts need a newer AI addon. Update the AI addon; if it is up to date, update the server."
   },
   "logging": {
     "levels": {

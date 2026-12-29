@@ -23,7 +23,13 @@ import type {
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
 import type { ChatPick } from './chat-pick.js'
 import type { PhotoProblem } from './photo-kit.js'
-import { type ChangeEnding, type ChangeResult, field, type HomeLook } from './home-looks.js'
+import {
+  type ChangeEnding,
+  type ChangeResult,
+  field,
+  type HomeLook,
+  type PassedOver,
+} from './home-looks.js'
 
 /** Which photo could not be read when it was to be sent. */
 export interface UnreadPhoto {
@@ -61,6 +67,8 @@ export type AnswerEnd =
       readonly model: string | null
       /** Why it was written without the data of the home; `null` = nothing was left out. */
       readonly homeLeftOut: AiHomeLeftOut | null
+      /** The person's own accounts that did not answer before it; absent = none. */
+      readonly passedOver?: readonly PassedOver[]
     }
   | KeptEnd
 
@@ -203,6 +211,7 @@ export type ChatEvent =
       readonly type: 'looked'
       readonly runId: number
       readonly looks: readonly HomeLook[]
+      readonly passedOver?: readonly PassedOver[]
       readonly now: number
     }
   /** The person tapped a card. */
@@ -234,6 +243,13 @@ export const EMPTY_CHAT: ChatState = {
   run: null,
   asking: false,
   notice: null,
+}
+
+/** Said under an answer that came: while it is written nobody knows yet who it will be from. */
+function withPassedOver(answer: Answer, passedOver: readonly PassedOver[]): Answer {
+  if (passedOver.length === 0 || answer.phase !== 'ended' || answer.end.kind !== 'done')
+    return answer
+  return { ...answer, end: { ...answer.end, passedOver } }
 }
 
 /** A card not seen before waits from now on. */
@@ -526,6 +542,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
           exchange.runId === event.runId
             ? {
                 ...exchange,
+                answer: withPassedOver(exchange.answer, event.passedOver ?? []),
                 looks: event.looks,
                 cards: withCards(exchange.cards, event.looks, event.now),
               }

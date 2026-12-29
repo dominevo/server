@@ -174,6 +174,17 @@ describe('scanHub', () => {
     expect(report.tables).toBe(0)
   })
 
+  it('the tables of the keychain are not asked for: they hold ciphertext and the API does not serve them', async () => {
+    const hub = fakeHub({
+      'keychain:secrets': [{ id: 's', data: { value: 'sealed' } }],
+      'keychain:secrets-orphaned-1700000000000': [],
+    })
+    const report = await scanHub(hub.call, OPTS)
+    expect(report.skipped).toEqual([])
+    expect(report.findings).toEqual([])
+    expect(hub.routes).toEqual(['storageAdmin.listTables'])
+  })
+
   it('an unreadable table is reported by name, without the error text', async () => {
     const hub = fakeHub({ bad: [{ id: 'r', data: {} }] }, { failing: ['bad'] })
     const report = await scanHub(hub.call, OPTS)

@@ -42,7 +42,7 @@ failure. A place of somebody else answers `place-not-found`, exactly as one that
 
 A removed place takes its kept forecasts with it, from memory and from disk, unless the home, the house or
 another person has a place at the same rounded position. Deleting a person removes their whole row the
-same way (`weather-forecast-admin.removeUser`, called by `local-auth`).
+same way (`weather-forecast-admin.removeUser`, called by `local-auth`, which repeats it until it ends).
 
 `listPlaces` answers also when the position of the home cannot be read: the home then has
 `hasPosition: null` and `timeZone: null`, which is not `false` ("nobody set it").

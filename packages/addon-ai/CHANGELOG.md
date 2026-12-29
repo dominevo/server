@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Chat: each person can connect their own AI account (Claude, OpenAI, Gemini and others), choose its models and remove it. The section appears once the hub supports it.
+- Each person can link an AI account of their own for their chats: the hub keeps the key in the keychain, uses it only for them, and shows when a key is refused or an account is used up
+- An administrator's own AI account answers their chats too; removing an account also ends a chat that began meanwhile, and a person can always see and remove their accounts, also when they may not use the assistant any more
+- Chat: a try again of a saved key says what happened to it, a key without credit says so, and a used up account is offered again when the hub asks it again
+- Chat: a person the assistant is not turned on for is told that, not that the administrator turned personal accounts off
+
 ## [0.1.20] - 2026-12-29
 
 ### Changed

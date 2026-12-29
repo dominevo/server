@@ -24,6 +24,9 @@ import {
   toJsonSchema,
   validateAgainstAiSchema,
 } from '@dominevo/types'
+import type { OwnStop } from '../own/own-accounts.js'
+import type { OwnCalls } from '../own/own-calls.js'
+import { PassedOver } from '../own/passed-over.js'
 import type { PeopleOps } from '../provider.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import { cutText, type Parsed, parseJsonObject, parseTranslations } from './answers.js'
@@ -64,8 +67,9 @@ import { type Choose, type RunFrame, RunGates, type Turn } from './run-gates.js'
 import { type LiveRun, noteCall, preparingFailure } from './run-ledger.js'
 import {
   type ChatModel,
-  chatModelsOf,
-  resolveServed,
+  offeredModelsOf,
+  resolveServedFor,
+  automaticModelsOf,
   type ServedDeps,
   type ServedModel,
 } from './served.js'
@@ -76,6 +80,8 @@ export interface AssistRunDeps extends ServedDeps {
   readonly usage: Pick<UsageRecorder, 'record'>
   /** What a chat may read the home with; absent = it answers without. */
   readonly home?: HomeFunctions
+  /** How a conversation runs on an account of its person's own. Absent = none does. */
+  readonly ownCalls?: Pick<OwnCalls, 'for'>
   readonly now?: () => number
   /** Mints the engine's request id and the prompt markers. */
   readonly mintId?: () => string
@@ -283,8 +289,11 @@ export class AssistRunner {
       requestedOutputChars: request.maxOutputChars ?? null,
       pictures: pictures.size,
     }
-    const choose: Choose<ChatModel, ChatFailure> = (served, current) =>
-      chatMembersFor(request, pictures, served, current)
+    const passed = new PassedOver()
+    const choose: Choose<ChatModel, ChatFailure> = (served, current) => {
+      passed.knows(served)
+      return chatMembersFor(request, pictures, served, current)
+    }
     /** Once for the run, whichever of its models answers. */
     let begun: ChatBegun | null = null
     const begin = (members: readonly ChatModel[]): ChatBegun => {
@@ -315,7 +324,12 @@ export class AssistRunner {
       if (outcome.status === 'consent-needed' && outcome.for === 'home') {
         seen.needsConsent(outcome.destinations)
       }
-      if (outcome.status !== 'done') return outcome
+      if (outcome.status !== 'done') {
+        passed.triedWithout(turn.model)
+        return outcome
+      }
+      if (request.model === undefined && pictures.size === 0)
+        seen.passedOver(passed.before(turn.model))
       if (outcome.homeLeftOut !== undefined) seen.leftOut(outcome.homeLeftOut)
       return { ...outcome, reach: turn.model.reach, model: nameOf(turn.model) }
     }
@@ -392,7 +406,7 @@ export class AssistRunner {
       },
       requestWithoutHome: { ...request, turns: joinedTurns(free) },
       mintId: this.mintId,
-      people: this.deps.people,
+      people: this.peopleFor(input.caller, model),
       profile: model.profile,
       request: { ...request, turns: joinedTurns(turns) },
       pictures: input.pictures,
@@ -433,9 +447,9 @@ export class AssistRunner {
     if (input.answer === 'not-this-time') this.homeConsents.withdraw(userId, input.destinations)
     const heard = this.homeConsents.hear(userId, input.destinations)
     try {
-      const { models } = await resolveServed(this.deps)
+      const served = await resolveServedFor(this.deps, input.caller)
       const offered = new Set(
-        chatModelsOf(models).flatMap(({ reach, candidate }) =>
+        offeredModelsOf(served).flatMap(({ reach, candidate }) =>
           reach === 'hub-local' ? [] : [candidate.destinationId],
         ),
       )
@@ -460,11 +474,11 @@ export class AssistRunner {
     destinationId?: string,
   ): Promise<AiAssistHomeConsent | null> {
     if (!isPersonHere(caller)) return null
-    const models = chatModelsOf((await resolveServed(this.deps)).models)
+    const served = await resolveServedFor(this.deps, caller)
     const model =
       destinationId === undefined
-        ? models[0]
-        : models.find(({ candidate }) => candidate.destinationId === destinationId)
+        ? automaticModelsOf(served)[0]
+        : offeredModelsOf(served).find(({ candidate }) => candidate.destinationId === destinationId)
     if (model === undefined) return null
     return {
       destination: model.candidate,
@@ -474,6 +488,31 @@ export class AssistRunner {
 
   cancel(input: { readonly requestId: string; readonly caller: CapCaller }): Promise<void> {
     return this.gates.cancel(input)
+  }
+
+  /** Runs in progress on accounts that may not be used any more. */
+  stopOwn(stop: OwnStop): void {
+    this.gates.stopOwn(stop)
+  }
+
+  /** What they agreed to for this destination was agreed to under another mark. */
+  takeBackHomeConsent(userId: string, destinationId: string): void {
+    this.homeConsents.withdraw(userId, [{ destinationId, usesYourData: true }])
+  }
+
+  /** A person the hub no longer has: nothing they said or looked at stays in memory. */
+  forgetPerson(userId: string): void {
+    this.homeConsents.takeBackAll(userId)
+    this.looks.forget(userId)
+  }
+
+  /** A model of a person's own account runs only for a caller, and only through that account. */
+  private peopleFor(caller: CapCaller, { own }: ChatModel): PeopleOps {
+    if (own === undefined) return this.deps.people
+    if (this.deps.ownCalls === undefined || !isPersonHere(caller)) {
+      throw new Error('an account of a person only answers its person')
+    }
+    return this.deps.ownCalls.for(caller.userId, own)
   }
 
   /** One model call, under an engine id of the hub's own. */

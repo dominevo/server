@@ -12,6 +12,7 @@ import type {
   IAiAssistProvider,
 } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
+import type { OwnMethods } from '../own/own-provider.js'
 import { chatOfferOf } from './chat-offer.js'
 import { type ChoicesStore, choicesFor, isChoiceAbility, NO_CHOICES } from './choices-store.js'
 import {
@@ -22,12 +23,13 @@ import {
 } from './cloud-consent.js'
 import { isPersonHere, mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
-import { chatModelsOf, resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
+import { offeredModelsOf, resolvePolicyView, resolveServedFor, type ServedDeps } from './served.js'
 
 export interface AssistProviderDeps extends ServedDeps {
   readonly runner: AssistRunner
   readonly usage: PeopleUsageReader
   readonly choices: ChoicesStore
+  readonly ownMethods: OwnMethods
 }
 
 /** The policy, field by field, as an administrator sent it. */
@@ -48,10 +50,11 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
   const getAvailability = async (caller: CapCaller): Promise<AiAssistAvailability> => {
     if (!mayUse(caller)) return { state: 'unavailable', reason: 'hub-not-permitted' }
     try {
-      const { models, policy } = await resolveServed(deps)
-      const [first] = models
+      const { models, own, policy } = await resolveServedFor(deps, caller)
+      // Without a model of the house there is still a conversation for whoever has one of their own.
+      const first = models[0] ?? own.models[0]
       if (first === undefined) return { state: 'unavailable', reason: 'hub-not-configured' }
-      const chat = chatModelsOf(models)
+      const chat = chatOfferOf({ models, own, policy })
       return {
         state: 'available',
         // The first of the list is who answers while nothing rests; a run asks before it goes further.
@@ -60,7 +63,7 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
         // The hub checks the answer and asks once more; it cannot prove an endpoint constrains it.
         capabilities: { structured: 'validated', incremental: false, offline: false },
         languages: first.languages === null ? null : [...first.languages],
-        ...(chat.length > 0 ? { chat: chatOfferOf({ models: chat, policy }) } : {}),
+        ...(chat !== null ? { chat } : {}),
       }
     } catch (err) {
       // A read that failed is not "not configured" (D315): the app keeps what it knew and asks again.
@@ -71,9 +74,9 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     }
   }
 
-  /** The ids this person may pick now. The hub offers everybody the same list. */
-  const offeredIds = async (): Promise<ReadonlySet<string>> =>
-    new Set(chatModelsOf((await resolveServed(deps)).models).map(({ id }) => id))
+  /** The ids THIS person may pick now: one of somebody else's account is no model at all. */
+  const offeredIds = async (caller: CapCaller): Promise<ReadonlySet<string>> =>
+    new Set(offeredModelsOf(await resolveServedFor(deps, caller)).map(({ id }) => id))
 
   return {
     getAvailability: ({ caller }) => getAvailability(caller),
@@ -87,13 +90,13 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
       deps.runner.answerHomeConsent({ destinations, answer, caller }),
     getChoices: async ({ caller }) => {
       if (!isPersonHere(caller)) return choicesFor(NO_CHOICES, new Set())
-      return choicesFor(await deps.choices.read(caller.userId), await offeredIds())
+      return choicesFor(await deps.choices.read(caller.userId), await offeredIds(caller))
     },
     setChoice: async ({ ability, choice, caller }) => {
       const refused = { status: 'refused', reason: 'model-not-available' } as const
       if (!isPersonHere(caller) || !isChoiceAbility(ability)) return refused
       // Only a conversation has models to pick from.
-      if (choice !== 'auto' && (ability !== 'chat' || !(await offeredIds()).has(choice))) {
+      if (choice !== 'auto' && (ability !== 'chat' || !(await offeredIds(caller)).has(choice))) {
         return refused
       }
       await deps.choices.setChoice(caller.userId, ability, choice)
@@ -102,6 +105,7 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     setOwnFirst: async ({ ownFirst, caller }) => {
       if (isPersonHere(caller)) await deps.choices.setOwnFirst(caller.userId, ownFirst)
     },
+    ...deps.ownMethods,
     getPolicy: () => resolvePolicyView(deps),
     setPolicy: async (sent) => {
       // An online model is stored with the destination the administrator was shown, while everything

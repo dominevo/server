@@ -6,6 +6,7 @@ import type {
   LlmErrorCode,
 } from '@dominevo/types'
 import { NOTHING_SPENT, type SpentTokens } from './bounds.js'
+import type { OwnAccountName } from '../own/own-calls.js'
 import type { HomeCallRan } from './home-functions.js'
 
 /** One model asked by a run: it has a usage row of its own. */
@@ -32,6 +33,10 @@ export interface LiveRun {
   settled: boolean
   /** The destination online it was sent to first: a yes that named none covers no other. */
   onlineAsked: string | null
+  /** The account of the person's own it runs on now; `null` = one of the house. */
+  own: OwnAccountName | null
+  /** The account may not be used any more: nobody of the person's stopped it. */
+  withdrawn: boolean
 }
 
 export function newAttempt(): Attempt {
@@ -76,7 +81,7 @@ export function noteCall(
       outputTokens: attempt.tokens.outputTokens + spent.outputTokens,
     },
     lastErrorCode: errorCode,
-    passed: passes(reach, errorCode),
+    passed: run.own === null ? passes(reach, errorCode) : passesFromOwn(errorCode),
   }
 }
 
@@ -88,4 +93,12 @@ export function noteCall(
 function passes(reach: AiAssistReach, code: LlmErrorCode | null): boolean {
   if (code === 'preparing') return true
   return code === 'rate-limited' || (code === 'unavailable' && reach === 'hub-local')
+}
+
+/**
+ * An account of the person's own that did not answer leaves the question to the next one, however it
+ * failed: they are told which was passed over (`ownPassedOver`). A refusal is an answer.
+ */
+function passesFromOwn(code: LlmErrorCode | null): boolean {
+  return code !== null && code !== 'refusal'
 }

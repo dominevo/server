@@ -180,6 +180,16 @@ export class AiAddon extends BaseAddon<AiConfig> {
       logger,
       modelsDir,
       ...(records !== undefined ? { records } : {}),
+      ...(ctx.secrets !== undefined ? { secrets: ctx.secrets } : {}),
+      ...(isHub && api !== undefined
+        ? {
+            people: async () =>
+              (await api.userManagement.listUsers.query()).map(({ id, username, displayName }) => ({
+                id,
+                name: displayName ?? username,
+              })),
+          }
+        : {}),
       supervisor,
       ensureEngine: (engine, signal) =>
         ensureEngineBinary(

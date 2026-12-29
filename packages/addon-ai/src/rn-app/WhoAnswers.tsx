@@ -14,7 +14,9 @@ import {
   UNKNOWN_NOTE,
   unavailableNote,
 } from './chat-notes.js'
+import { useDateLocale } from './kit-parts.js'
 import { NoteCard } from './NoteCard.js'
+import { troubleNote } from './own/own-words.js'
 import { photoEyeWords } from './photo-eye.js'
 import { pickName } from './pick-words.js'
 import { COLUMN_WIDTH, CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
@@ -71,18 +73,23 @@ export interface WhoAnswersProps {
   readonly view: ChatView
   /** Opens who can be picked for this chat; `null`: nobody can. */
   readonly onPick: (() => void) | null
+  /** Opens one of the person's own accounts. */
+  readonly onAccount: (accountId: string) => void
 }
 
-export function WhoAnswers({ view, onPick }: WhoAnswersProps): React.JSX.Element {
+export function WhoAnswers({ view, onPick, onAccount }: WhoAnswersProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const text = useChatText()
-  const { late, askAgain, openSettings } = view
+  const { late, askAgain, openSettings, trouble } = view
+  const locale = useDateLocale()
   const { run } = view.state
   // While an answer is written, who writes it; a choice changed meanwhile is for the next one.
   const answerer: Answerer = run === null ? view.answerer : { kind: 'ready', who: whoOf(run.reach) }
   const act = (action: NoteAction): void => {
     if (action === 'retry') askAgain()
     else if (action === 'who' && onPick !== null) onPick()
+    else if (action === 'account' && trouble !== null && 'account' in trouble)
+      onAccount(trouble.account.accountId)
     else openSettings()
   }
   const pick = run?.pick ?? view.pick ?? 'auto'
@@ -118,7 +125,18 @@ export function WhoAnswers({ view, onPick }: WhoAnswersProps): React.JSX.Element
           {photoEyeWords(text, view.photoEye)}
         </Text>
       ) : null}
-      {answerer.kind === 'none'
+      {answerer.kind === 'none' && trouble !== null
+        ? card(
+            troubleNote(
+              { text, locale, now: Date.now() },
+              trouble,
+              pickName(text, pick),
+              onPick !== null,
+            ),
+            'chat-own-trouble',
+          )
+        : null}
+      {answerer.kind === 'none' && trouble === null
         ? card(unavailableNote(answerer.reason, notePlace(onPick !== null)), 'chat-unavailable')
         : null}
       {answerer.kind === 'preparing' ? card(PREPARING_NOTE, 'chat-preparing') : null}

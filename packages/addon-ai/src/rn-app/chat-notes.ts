@@ -8,8 +8,8 @@ import type { ReachedLimit } from './chat-limit.js'
 import type { ChatNotice, KeptEnd, UnreadPhoto } from './chat-model.js'
 import { MOST_PHOTOS } from './photo-kit.js'
 
-/** `who`: another model for this chat. */
-export type NoteAction = 'retry' | 'settings' | 'who'
+/** `who`: another model for this chat. `account`: the person's own account behind the one it has. */
+export type NoteAction = 'retry' | 'settings' | 'who' | 'account'
 
 export interface Note {
   readonly key: string
@@ -17,6 +17,8 @@ export interface Note {
   /** The next step in words. */
   readonly nextKey?: string
   readonly action: NoteAction | null
+  /** Another way out, beside it. */
+  readonly also?: NoteAction
 }
 
 /** Which limit was reached, and when it starts again: a time of the clock here, with the day when it is not today. */
