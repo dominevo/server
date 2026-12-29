@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A light sensor, or another of those sensors, that was exported to another system is no longer exported, because a weather station is not exported
 - A day and night setting that reads the separate light sensor is moved to the light level of the station, with the same threshold, before the sensor is removed; if it cannot be moved the sensor stays
 
+### Fixed
+
+- The change of a device's form now passes on the confirmation of its preview; a hub that asks for it refuses an older version of this addon and says to update it
+
 ## [0.1.6] - 2026-12-24
 
 ### Changed
