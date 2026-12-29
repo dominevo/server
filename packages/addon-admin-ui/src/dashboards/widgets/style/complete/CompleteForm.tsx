@@ -113,19 +113,26 @@ function PowerSwitch({ power, tile, commands }: PowerSwitchProps): ReactNode {
   )
 }
 
-/** The readings of a device with a history; the first is `null` while they are not known. */
-function useHistories(detail: DeviceDetail, deviceId: number): readonly HistoryPart[] {
+interface Histories {
+  /** None only when the hub answered that it keeps none. */
+  readonly parts: readonly HistoryPart[]
+  readonly retry: () => void
+}
+
+function useHistories(detail: DeviceDetail, deviceId: number): Histories {
   const { i18n } = useTranslation()
   const callerId = useAuth().user?.id ?? ''
   const { tile } = detail
   const list = useSeriesList(callerId, drawnDevice(tile, deviceId))
-  if (list.isError) return []
-  if (!list.data) return [null]
-  return historiesOf(tile, list.data, chartedReadingOf(tile, i18n.language).shown?.key ?? null)
+  const retry = (): void => void list.refetch()
+  // What was read before stays when a later read fails.
+  if (!list.data) return { parts: [list.isError ? 'failed' : 'pending'], retry }
+  const shown = chartedReadingOf(tile, i18n.language).shown?.key ?? null
+  return { parts: historiesOf(tile, list.data, shown), retry }
 }
 
 const isDrawnSeries = (series: HistoryPart): series is DrawnSeries =>
-  series !== null && series.kind !== 'counter'
+  typeof series !== 'string' && series.kind !== 'counter'
 
 function useHistoryLabel(): (series: HistoryPart) => string {
   const { t, i18n } = useTranslation()
@@ -141,9 +148,10 @@ function useHistoryLabel(): (series: HistoryPart) => string {
 interface ColumnProps extends PartProps {
   readonly column: Column
   readonly isAlone: boolean
+  readonly onReadHistory: () => void
 }
 
-function PartColumn({ column, isAlone, ...props }: ColumnProps): ReactNode {
+function PartColumn({ column, isAlone, onReadHistory, ...props }: ColumnProps): ReactNode {
   const labelOf = useHistoryLabel()
   const isOnlyRead =
     isAlone && column.parts.every(({ type }) => type === 'history' || type === 'facts')
@@ -178,6 +186,10 @@ function PartColumn({ column, isAlone, ...props }: ColumnProps): ReactNode {
                       totals={isOnlyRead}
                       label={`${props.name}, ${labelOf(part.series)}`}
                     />
+                  ) : part.series === 'failed' ? (
+                    <p className="text-xs text-foreground-muted">
+                      <NotReadLink onPress={onReadHistory} />
+                    </p>
                   ) : (
                     <Skeleton className="h-full w-full" />
                   )}
@@ -217,7 +229,11 @@ function Known(props: KnownProps): ReactNode {
     width: measured?.width ?? (wide ? 2 * NARROWEST_PX : NARROWEST_PX),
     height: measured?.height ?? rowsPx(size.h) - AROUND_PX - HEADER_PX,
   }
-  const parts = partsOf(detail, { colour: light.offer, histories, said: line })
+  const parts = partsOf(detail, {
+    colour: light.offer,
+    histories: histories.parts,
+    said: line,
+  })
   const columns = fitParts(parts, room, wide)
   const icon = <TileIcon tile={tile} look={look} unknown={tile.state === 'unknown'} />
   const name = title ?? tile.name
@@ -248,6 +264,7 @@ function Known(props: KnownProps): ReactNode {
             key={at}
             column={column}
             isAlone={columns.length === 1}
+            onReadHistory={histories.retry}
             deviceId={deviceId}
             tile={tile}
             commands={commands}

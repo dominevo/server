@@ -26,6 +26,7 @@ import { useTileCommands } from '../use-tile-commands'
 import { type SizedWidgetProps, textSetting } from '../widget-props'
 import { AlarmForm } from './AlarmForm'
 import { CompleteForm } from './complete/CompleteForm'
+import { wholeCardOf } from './complete/whole-card-kinds'
 import { CoverForm, FanForm, LightForm } from './BarForms'
 import { BatteryForm } from './BatteryForms'
 import { ButtonsForm } from './ButtonsForm'
@@ -199,9 +200,6 @@ function ControlTile(props: ControlTileProps): ReactNode {
   )
 }
 
-/** The card of these is their picture: the page of the device draws it. */
-const PICTURED: ReadonlySet<DeviceTile['kind']> = new Set(['camera', 'image'])
-
 interface StyledProps extends StyledTileProps {
   readonly widget: DashboardWidget
   readonly drawnIn: DrawnStyle
@@ -221,12 +219,13 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   const subject = widgetSubjectOf(widget, tile)
   const style = fittingStyle(subject, drawnIn)
   if (style === 'full') {
-    // The controls are read for administrators only, and a picture is all there is of one.
-    const Form = isAdmin && !PICTURED.has(tile.kind) ? CompleteForm : WholeCard
+    // The controls are read for administrators only; everyone else has the detail in its place.
+    const whole = isAdmin ? wholeCardOf(tile, deviceId) : deviceId
+    const Form = whole === null ? CompleteForm : WholeCard
     return (
       // It is large enough for its links to be as large as their words.
       <WideLinks.Provider value={false}>
-        <Form deviceId={deviceId} tile={tile} title={title} look={look} size={size} />
+        <Form deviceId={whole ?? deviceId} tile={tile} title={title} look={look} size={size} />
       </WideLinks.Provider>
     )
   }

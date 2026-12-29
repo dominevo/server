@@ -93,7 +93,160 @@ const lamp = (level: number) => ({
   brightness: { level, lastChangedAt: NOW },
 })
 
+const WORKLOAD = {
+  state: 'running',
+  since: NOW - 3 * 24 * H,
+  hostDeviceId: null,
+  image: 'ghcr.io/example/media-server:1.40',
+  os: null,
+  version: '1.40.2',
+  autostart: true,
+  resources: {
+    cpuPercent: 23.4,
+    memoryUsedBytes: 6_442_450_944,
+    memoryPercent: 75,
+    memoryLimitBytes: 8_589_934_592,
+    vcpus: 4,
+    diskUsedBytes: null,
+    diskTotalBytes: null,
+    netRxKbps: 1840,
+    netTxKbps: 312,
+    load1: null,
+    temperature: null,
+  },
+  ports: [],
+  addresses: ['192.0.2.41'],
+  updateAvailable: false,
+  lastFetchedAt: NOW,
+}
+const WORKLOAD_OPTIONS = {
+  supportsStart: true,
+  supportsStop: true,
+  supportsRestart: true,
+  supportsPause: true,
+  supportsForceStop: false,
+  hasResources: true,
+  hasPorts: false,
+  hasAddresses: true,
+  hasAutostart: true,
+  hasUpdateCheck: true,
+}
+
+/** What the detail of the hub has fewer commands of than their card. */
+const WITH_MORE: readonly (readonly [number, Card])[] = [
+  [
+    274,
+    {
+      name: 'Media server',
+      it: 'Server multimediale',
+      type: 'workload',
+      role: 'app-container',
+      caps: { workload: WORKLOAD },
+    },
+  ],
+  [
+    275,
+    { name: 'Bridge', it: 'Ponte', type: 'gateway', caps: { reboot: {}, 'device-admin-link': {} } },
+  ],
+  [
+    276,
+    {
+      name: 'Family phones',
+      it: 'Telefoni',
+      type: 'notifier',
+      caps: {
+        notifier: {
+          lastSentAt: NOW - H,
+          lastError: null,
+          queueDepth: 0,
+          supports: {
+            image: true,
+            priority: false,
+            data: false,
+            actions: false,
+            recipients: false,
+          },
+        },
+      },
+    },
+  ],
+  [
+    277,
+    {
+      name: 'Feeder',
+      it: 'Mangiatoia',
+      type: 'pet-feeder',
+      caps: {
+        'pet-feeder': {
+          foodLevel: 70,
+          bowlFood: null,
+          eating: false,
+          supportsMarkRefilled: true,
+          food1: null,
+          food2: null,
+          lowFood: false,
+          batteryPower: null,
+          powerSource: 'mains',
+          desiccantLeftDays: 12,
+          feeding: false,
+          status: 'normal',
+          error: null,
+          errorCode: null,
+          isDualHopper: false,
+          childLock: false,
+          indicatorLight: true,
+          feedSound: true,
+          volume: 5,
+          lastFeedGrams: 20,
+          lastFeedHopper1: null,
+          lastFeedHopper2: null,
+          lastFetchedAt: NOW,
+        },
+      },
+    },
+  ],
+  [
+    278,
+    {
+      name: 'Fountain',
+      it: 'Fontanella',
+      type: 'pet-fountain',
+      caps: {
+        'pet-fountain': {
+          waterLevel: 64,
+          waterVolume: 1.2,
+          empty: false,
+          pumpRunning: true,
+          error: null,
+          lastFetchedAt: NOW,
+        },
+        'pump-cycle': { enabled: true, onTime: 900, offTime: 1800, lastFetchedAt: NOW },
+      },
+    },
+  ],
+  [
+    279,
+    {
+      name: 'Bedroom',
+      it: 'Camera',
+      type: 'climate',
+      role: 'climate-thermostat',
+      caps: {
+        'climate-control': {
+          ...CLIMATE,
+          mode: 'heat_cool',
+          availableModes: ['off', 'heat', 'cool', 'heat_cool'],
+          target: null,
+          targetLow: 19,
+          targetHigh: 24,
+        },
+      },
+    },
+  ],
+]
+
 const CARDS: ReadonlyMap<number, Card> = new Map<number, Card>([
+  ...WITH_MORE,
   // The first light of the picker.
   [111, { name: 'Sofa lamp', it: 'Lampada divano', type: 'light', caps: lamp(70) }],
   [
@@ -565,6 +718,13 @@ const colourOf = ({ deviceId }: Asked): object | null => slicesOf(deviceId)['col
 
 export const CARD_HANDLERS = {
   'color.getStatus': colourOf,
+  'workload.getOptions': WORKLOAD_OPTIONS,
+  'deviceAdminLink.getAdminLink': {
+    url: 'https://192.0.2.10/',
+    label: 'Bridge',
+    host: '192.0.2.10',
+    target: 'device',
+  },
   'mut:color.setColor': null,
   'deviceManager.getDevice': ({ deviceId }: Asked) => {
     const card = CARDS.get(deviceId)

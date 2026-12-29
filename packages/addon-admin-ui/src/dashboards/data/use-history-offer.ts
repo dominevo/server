@@ -13,16 +13,16 @@ import { useSeriesList } from './use-series'
 export interface HistoryOffer {
   /** Not answered yet, or a read that failed, is not a "no". */
   readonly allowed: boolean
-  /** The device keeps something that can be drawn; not until the hub said so. */
-  readonly kept: boolean
+  /** The device keeps something that can be drawn; `null` until the hub answers which readings it has. */
+  readonly kept: boolean | null
 }
 
 /** Without a device nothing is asked. */
 export function useHistoryOffer(callerId: string, deviceId: number | undefined): HistoryOffer {
-  const { data = [], isError, error } = useSeriesList(callerId, deviceId)
+  const { data, isError, error } = useSeriesList(callerId, deviceId)
   return {
     allowed: !isError || callFailureOf(error).code !== 'no-access',
-    kept: data.some(isDrawnSeries),
+    kept: data === undefined ? null : data.some(isDrawnSeries),
   }
 }
 
@@ -38,5 +38,6 @@ export function useReadsHistory(
     callerId,
     asked ? (tile ? drawnDevice(tile, deviceId) : deviceId) : undefined,
   )
-  return allowed && (kept || subject === null || !mayKeepHistory(subject))
+  // Only a device that answered with nothing has no chart: one nobody could ask may have one.
+  return allowed && (kept !== false || subject === null || !mayKeepHistory(subject))
 }

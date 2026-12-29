@@ -193,6 +193,23 @@ describe('the parts of the other kinds', () => {
     const facts = parts.find((part) => part.type === 'facts')
     expect(facts?.type === 'facts' && facts.facts.map(({ id }) => id)).toEqual(['since'])
   })
+
+  it('are all said, also two that read the same', () => {
+    const percent = { icon: 'droplets', text: text('48%'), tone: 'muted' } as const
+    const detail = detailOf(blind(1), {
+      facts: [
+        { ...percent, id: 'battery' },
+        { ...percent, id: 'humidity' },
+        { ...percent, id: 'humidity' },
+      ],
+    })
+    const parts = partsOf(detail, { colour: NO_COLOUR, histories: [], said: '' })
+    const facts = parts.find((part) => part.type === 'facts')
+    expect(facts?.type === 'facts' && facts.facts.map(({ id }) => id)).toEqual([
+      'battery',
+      'humidity',
+    ])
+  })
 })
 
 describe('the day that is drawn', () => {

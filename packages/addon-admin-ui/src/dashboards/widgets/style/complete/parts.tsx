@@ -212,16 +212,18 @@ function ActionPress({ control, tile, commands }: OfControl<'action'>): ReactNod
 }
 
 function TogglePress({ control, tile, commands }: OfControl<'toggle'>): ReactNode {
-  const icon = useIcon(control.on === true ? 'check' : 'circle')
+  const { on } = control
+  const icon = useIcon(on === null ? 'circle-question-mark' : on ? 'check' : 'circle')
   const label = control.label.text
-  const value = control.on === true ? 'off' : 'on'
+  const value = on === true ? 'off' : 'on'
   return (
     <Pad
       icon={icon}
       label={label}
       words="beside"
-      pressed={control.on === true}
-      fill={control.on === true ? NEUTRAL : undefined}
+      // Nobody knows which way it is: neither on nor off.
+      {...(on !== null && { pressed: on })}
+      fill={on === true ? NEUTRAL : undefined}
       // On is not a state it cannot be asked for: what takes no command is faded either way.
       className={cn(EACH, 'disabled:opacity-50')}
       disabled={commands.blocked}

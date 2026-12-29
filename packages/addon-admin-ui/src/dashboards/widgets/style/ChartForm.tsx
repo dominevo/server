@@ -106,7 +106,9 @@ export function ChartForm(props: ChartFormProps): ReactNode {
   const isAsked = !isMain || !HAS_LINE.has(tile.kind)
   const list = useSeriesList(callerId, isAsked ? deviceId : undefined)
   if (!isAsked) return <LineForm {...props} />
-  if (list.isPending) {
+  // Once it failed the line stays and says so: what reads it again there would otherwise bring this
+  // back, and its end the line, over and over.
+  if (!list.isFetched) {
     return (
       <div className="h-full bg-surface p-3" aria-busy>
         <Skeleton className="h-full w-full" />

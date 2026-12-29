@@ -94,7 +94,7 @@ export function partPx(part: CompletePart, width: number): number {
       return LABEL_PX + rowsPx(pressRows(part.presses, width).length, CONTROL_PX, PRESS_GAP_PX)
     case 'history': {
       if (!part.main) return LABEL_PX + NEXT_LINE_PX
-      const isLine = part.series === null || part.series.kind === 'gauge'
+      const isLine = typeof part.series === 'string' || part.series.kind === 'gauge'
       return LABEL_PX + (isLine ? LINE_PX : STATES_PX)
     }
     default:

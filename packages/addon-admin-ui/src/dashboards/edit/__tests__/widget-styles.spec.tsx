@@ -226,9 +226,9 @@ describe('adding a device', () => {
     expect(onDone).toHaveBeenCalledWith({ ...NEW, look: { style: 'chart' } }, { w: 4, h: 2 })
   })
 
-  it('adds the picture of a camera as its own widget, and without it a tile', () => {
+  it('adds the picture of a camera as its own widget, and without it a tile', async () => {
     const { onDone } = adding({ 1: ok(camera(1)) })
-    expect(styles()).toEqual(['Simple', 'Image'])
+    await waitFor(() => expect(styles()).toEqual(['Simple', 'Image']))
     expect(screen.getByRole('radio', { name: 'Image' })).toBeChecked()
     expect(screen.getByRole('dialog').textContent).toContain('Tap it to see it live.')
     fireEvent.click(add())
@@ -270,15 +270,27 @@ describe('adding a device', () => {
     expect(styles()).toEqual(['Simple', 'Chart'])
   })
 
-  it('offers the day of a lock once it is known to keep one, and never starts from it', async () => {
+  it('offers the day of a lock unless the hub answers that it keeps none, and never starts from it', async () => {
     adding({ 1: ok(lockLocked(1)) })
-    await act(async () => undefined)
-    expect(styles()).not.toContain('Chart')
+    // Not answered yet is not a no.
+    expect(styles()).toContain('Chart')
+    await waitFor(() => expect(styles()).not.toContain('Chart'))
     cleanup()
     hub.listSeries.mockResolvedValue([LOCK_STATE, LOCK_BATTERY])
     adding({ 1: ok(lockLocked(1)) })
     await waitFor(() => expect(styles()).toContain('Chart'))
     expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
+  })
+
+  it('takes a list of readings that was not read for neither a yes nor a no', async () => {
+    hub.listSeries.mockRejectedValue(new Error('no answer'))
+    adding({ 1: ok(lockLocked(1)) })
+    pick('Chart')
+    const again = (await screen.findAllByRole('button', { name: /again/i })).at(-1)
+    expect(styles()).toContain('Chart')
+    const asked = hub.listSeries.mock.calls.length
+    if (again) fireEvent.click(again)
+    await waitFor(() => expect(hub.listSeries.mock.calls.length).toBeGreaterThan(asked))
   })
 
   it('asks which reading its chart is of, and adds it with that one', async () => {
@@ -321,7 +333,7 @@ describe('adding a device', () => {
     expect(preview().textContent).toContain('Front door')
   })
 
-  it('offers the whole card to administrators, whose the hub gives what is on it', () => {
+  it('offers the whole card to administrators, whose the hub gives what is on it', async () => {
     const { onDone } = adding({ 1: ok(dimmerOn(1)) }, 4, true)
     expect(styles()).toEqual(['Simple', 'Control', 'Complete'])
     expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
@@ -333,7 +345,7 @@ describe('adding a device', () => {
     cleanup()
     // Its picture is what a camera has.
     adding({ 1: ok(camera(1)) }, 4, true)
-    expect(styles()).toEqual(['Simple', 'Image'])
+    await waitFor(() => expect(styles()).toEqual(['Simple', 'Image']))
   })
 
   it('goes in a narrow section at a size that fits it', () => {
@@ -472,11 +484,11 @@ describe('the settings', () => {
     expect(done()).toMatchObject({ config: { series: humidity.key } })
   })
 
-  it('of a camera ask how the picture fills it only where there is one', () => {
+  it('of a camera ask how the picture fills it only where there is one', async () => {
     const one = widget('tile0001', 'camera', [1])
     const fit = (): HTMLElement | null => screen.queryByRole('combobox', { name: 'Image' })
     open({ ...one, look: { style: 'image' } }, { w: 4, h: 2 }, camera(1))
-    expect(styles()).toEqual(['Simple', 'Image'])
+    await waitFor(() => expect(styles()).toEqual(['Simple', 'Image']))
     expect(fit()).not.toBeNull()
     pick('Simple')
     expect(fit()).toBeNull()
@@ -504,9 +516,9 @@ describe('the settings', () => {
       })
     })
 
-    it('make a tile of it its picture', () => {
+    it('make a tile of it its picture', async () => {
       const { done } = open(simple, { w: 1, h: 1 }, camera(1))
-      expect(styles()).toEqual(['Simple', 'Image'])
+      await waitFor(() => expect(styles()).toEqual(['Simple', 'Image']))
       pick('Image')
       expect(screen.getByRole('combobox', { name: 'Image' })).toBeTruthy()
       const change = done()

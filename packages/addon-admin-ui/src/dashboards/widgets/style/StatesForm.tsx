@@ -1,4 +1,4 @@
-/** The states a device was in for the last 24 hours, with the one it is in now. */
+/** The states a device was in for the last 24 hours, under the one its tile says it is in now. */
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidgetLook } from '@dominevo/types/client'
 import { cn } from '@dominevo/ui-library'
@@ -8,9 +8,10 @@ import type { GridSize } from '../../model/layout'
 import { wordOf } from '../large/ReadingTile'
 import { TileFrame } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
-import { DayHistory, useStateLabel } from './complete/DayHistory'
+import { currentState } from '../tile-reading'
+import { unknownWordAt } from '../unknown-word'
+import { DayHistory } from './complete/DayHistory'
 import type { DrawnSeries } from './complete/history-parts'
-import { useDayStates } from './complete/use-day-states'
 
 /** From here the bands stand beside the state, and under it in a narrower one. */
 const WIDE = 4
@@ -19,7 +20,7 @@ export interface StatesFormProps {
   readonly tile: DeviceTile
   readonly deviceId: number
   readonly series: DrawnSeries
-  /** The reading was not chosen: the state is that of the device, and needs no other name. */
+  /** The reading was not chosen: it is of the state of the device, which the tile says. */
   readonly isMain: boolean
   readonly name: string
   readonly look: DashboardWidgetLook | undefined
@@ -29,12 +30,10 @@ export interface StatesFormProps {
 export function StatesForm(props: StatesFormProps): ReactNode {
   const { tile, deviceId, series, isMain, name, look, size } = props
   const { t, i18n } = useTranslation()
-  const labelOf = useStateLabel(series)
-  const day = useDayStates(deviceId, series)
-  const state = day.status === 'ok' ? (day.row.segments.at(-1)?.state ?? null) : null
-  const now = state === null ? '' : labelOf(state)
-  const word = wordOf(series, i18n.language)
-  const line = isMain ? now : now === '' ? word : `${word}: ${now}`
+  // The history is minutes behind: it says what the bands are of, and never how the device is now.
+  const line = isMain
+    ? (currentState(tile) ?? t(unknownWordAt(size.w)))
+    : wordOf(series, i18n.language)
   const nameHidden = look?.title === 'hidden'
   const history = (
     <DayHistory

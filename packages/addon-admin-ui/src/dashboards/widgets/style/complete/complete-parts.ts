@@ -53,8 +53,8 @@ export type CompletePart =
   /** `main`: the one there is always room for. */
   | { readonly type: 'history'; readonly series: HistoryPart; readonly main: boolean }
 
-/** `null` = which readings it keeps is not known yet, or could not be read. */
-export type HistoryPart = DeviceHistorySeriesInfo | null
+/** `pending` and `failed`: which readings it keeps is not known. One that keeps none has no such part. */
+export type HistoryPart = DeviceHistorySeriesInfo | 'pending' | 'failed'
 
 /** The main switch of a device, at the end of its header. */
 export type Power =
@@ -183,7 +183,11 @@ function factsOf(detail: DeviceDetail, said: string, hasBar: boolean): readonly 
       icon !== 'palette' &&
       !(tile.kind === 'media' && SAID_BY_PLAYER.has(id)),
   )
-  return all.filter(({ text }, at) => all.findIndex((one) => one.text.text === text.text) === at)
+  // Two different readings can be the same number.
+  return all.filter(
+    ({ id, text }, at) =>
+      all.findIndex((one) => one.id === id && one.text.text === text.text) === at,
+  )
 }
 
 export interface PartsOptions {
@@ -270,7 +274,7 @@ export function partKey(part: CompletePart): string {
     case 'sweep':
       return `sweep-${part.axis.axis}`
     case 'history':
-      return `history-${part.series?.key ?? ''}`
+      return `history-${typeof part.series === 'string' ? part.series : part.series.key}`
     default:
       return part.type
   }

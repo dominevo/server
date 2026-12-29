@@ -7,7 +7,8 @@ import type { GridSize } from '../model/layout'
 import { ACROSS, COLUMNS, packed, pageOf, type PlacedSection, type Wanted } from './demo-styles'
 
 const COMPLETE = [
-  240, 241, 243, 242, 244, 247, 248, 250, 273, 249, 268, 269, 270, 271, 272, 246, 267, 252,
+  240, 241, 243, 242, 244, 247, 248, 250, 273, 249, 268, 269, 270, 271, 272, 246, 267, 252, 274,
+  275, 276, 277, 278, 279,
 ]
 const cardSizesOf = (tile: DeviceTile, fits: (size: GridSize) => boolean): readonly Wanted[] =>
   cardScaleOf(tile)

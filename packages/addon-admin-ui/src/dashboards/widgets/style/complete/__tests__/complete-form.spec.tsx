@@ -1,17 +1,17 @@
 /** A device in the "Complete" style, drawn for an administrator, and what a press on it sends. */
 import type { DeviceDetail, DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { ConfirmDialogProvider, loadIconGlyphs } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settlePrompt } from '../../../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import '../../../../../i18n'
-import { colourDetail, dimmerOn } from '../../../../__fixtures__/controls'
-import { lockDetail, offlineDetail } from '../../../../__fixtures__/details'
+import { colourDetail, dimmerOn, thermostat } from '../../../../__fixtures__/controls'
+import { detailOf, lockDetail, offlineDetail } from '../../../../__fixtures__/details'
 import { widget } from '../../../../__fixtures__/documents'
-import { lockLocked, offline } from '../../../../__fixtures__/tiles'
+import { lockLocked, offline, text } from '../../../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../../../data/page-tiles'
 import type { GridSize } from '../../../../model/layout'
 import { WidgetCell } from '../../../WidgetCell'
@@ -119,9 +119,39 @@ describe('a light', () => {
     const [first] = screen.getAllByRole('button', { name: /^RGB/ })
     if (first) fireEvent.click(first)
     await settled()
-    expect(hub.colour).toHaveBeenCalledWith(
-      expect.objectContaining({ deviceId: 1, color: expect.objectContaining({ mode: 'rgb' }) }),
-    )
+    expect(hub.colour.mock.lastCall?.[0]).toMatchObject({ deviceId: 1, color: { mode: 'rgb' } })
+  })
+
+  it('takes one colour at a time, and ends on the last one pressed', async () => {
+    const answers: (() => void)[] = []
+    hub.colour.mockImplementation(() => new Promise<void>((done) => answers.push(done)))
+    await draw(dimmerOn(1), colourDetail(1), { w: 4, h: 5 })
+    const swatches = screen.getAllByRole('button', { name: /^RGB/ })
+    for (const one of swatches.slice(0, 3)) fireEvent.click(one)
+    await settled()
+    // The second press waits for the light, and the third takes its place.
+    expect(hub.colour).toHaveBeenCalledTimes(1)
+    answers[0]?.()
+    await settled()
+    expect(hub.colour).toHaveBeenCalledTimes(2)
+    answers[1]?.()
+    await settled()
+    expect(hub.colour).toHaveBeenCalledTimes(2)
+    const { r, g, b } = hub.colour.mock.lastCall?.[0].color.rgb
+    expect(`RGB ${r} ${g} ${b}`).toBe(swatches[2]?.getAttribute('aria-label'))
+  })
+
+  it('still ends on the last one when the one before was not set', async () => {
+    let refuse: (error: Error) => void = () => undefined
+    hub.colour.mockImplementationOnce(() => new Promise<void>((_, no) => (refuse = no)))
+    await draw(dimmerOn(1), colourDetail(1), { w: 4, h: 5 })
+    const [first, second] = screen.getAllByRole('button', { name: /^RGB/ })
+    if (first) fireEvent.click(first)
+    if (second) fireEvent.click(second)
+    await settled()
+    refuse(new Error('not now'))
+    await settled()
+    expect(hub.colour).toHaveBeenCalledTimes(2)
   })
 
   it('goes off by its switch', async () => {
@@ -160,4 +190,54 @@ it('one whose detail was not read keeps its main commands, and can be read again
   fireEvent.click(screen.getByRole('button', { name: /again/i }))
   await settled()
   expect(hub.detail.mock.calls.length).toBeGreaterThan(asked)
+})
+
+describe('its history', () => {
+  it('that was not read says so and can be read again', async () => {
+    hub.series.mockRejectedValue(new Error('not now'))
+    await draw(lockLocked(1), lockDetail(1), { w: 4, h: 4 })
+    const part = document.querySelector<HTMLElement>('[data-part^="history"]')
+    if (!part) throw new Error('nothing is said of the history')
+    const asked = hub.series.mock.calls.length
+    fireEvent.click(within(part).getByRole('button', { name: /again/i }))
+    await settled()
+    expect(hub.series.mock.calls.length).toBeGreaterThan(asked)
+  })
+
+  it('that the hub does not keep is not mentioned', async () => {
+    await draw(lockLocked(1), lockDetail(1), { w: 4, h: 4 })
+    expect(document.querySelector('[data-part^="history"]')).toBeNull()
+  })
+})
+
+describe('a switch among its controls', () => {
+  const withToggle = (on: boolean | null): DeviceDetail =>
+    detailOf(thermostat(1, 'heating'), {
+      rows: [
+        {
+          id: 'lock',
+          icon: 'lock',
+          label: null,
+          status: null,
+          pills: [],
+          controls: [{ kind: 'toggle', id: 'child-lock.toggle', label: text('Child lock'), on }],
+        },
+      ],
+    })
+  const press = (): HTMLElement => screen.getByRole('button', { name: 'Child lock' })
+
+  it('is on or off, and neither while nobody knows', async () => {
+    await loadIconGlyphs()
+    const icons = new Map([
+      [true, 'lucide-check'],
+      [false, 'lucide-circle'],
+      [null, 'lucide-circle-question-mark'],
+    ])
+    for (const [on, icon] of icons) {
+      await draw(thermostat(1, 'heating'), withToggle(on), { w: 4, h: 5 })
+      expect(press().getAttribute('aria-pressed')).toBe(on === null ? null : String(on))
+      await waitFor(() => expect(press().querySelector(`svg.${icon}`)).not.toBeNull())
+      cleanup()
+    }
+  })
 })

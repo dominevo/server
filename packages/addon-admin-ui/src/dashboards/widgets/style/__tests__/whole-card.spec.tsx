@@ -15,9 +15,9 @@ import { alarmFixtures } from '../../../../../../ui-library/src/composites/devic
 import { coverFixtures } from '../../../../../../ui-library/src/composites/device-card/__fixtures__/cover'
 import { lockFixtures } from '../../../../../../ui-library/src/composites/device-card/__fixtures__/lock'
 import '../../../../i18n'
-import { alarmOff, dimmerOn, garage } from '../../../__fixtures__/controls'
+import { alarmOff, dimmerOn, garage, thermostat } from '../../../__fixtures__/controls'
 import { widget } from '../../../__fixtures__/documents'
-import { lockLocked, offline } from '../../../__fixtures__/tiles'
+import { lockLocked, offline, tile as tileOf } from '../../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../../data/page-tiles'
 import type { DeviceDetailViewProps } from '../../../detail/DeviceDetailView'
 import { WidgetCell } from '../../WidgetCell'
@@ -38,6 +38,8 @@ vi.mock('../../../detail/DeviceDetailView', () => ({
     <p>{`detail ${deviceId} for ${callerId}`}</p>
   ),
 }))
+// Its own form has a spec of its own.
+vi.mock('../complete/CompleteForm', () => ({ CompleteForm: () => <p>own form</p> }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useConnectedCard: (): ConnectedCardRead => hub.card(),
@@ -159,6 +161,47 @@ describe('the complete style', () => {
       cleanup()
     }
     expect(hub.card).not.toHaveBeenCalled()
+  })
+})
+
+describe('a device with commands its own form does not have keeps the whole card', () => {
+  it.each([
+    'workload',
+    'gateway',
+    'notifier',
+    'pet-feeder',
+    'pet-fountain',
+  ] as const)('a %s', (kind) => {
+    draw(tileOf(1, { kind, role: kind }), kind, FULL)
+    expect(screen.getByText(`card ${kind}`)).toBeTruthy()
+    expect(screen.queryByText('own form')).toBeNull()
+  })
+
+  it('and it is the card of the device that is drawn, for one in a container', () => {
+    const feeder = tileOf(7, { kind: 'pet-feeder', role: 'feeder' })
+    draw(feeder, 'pet-feeder', FULL)
+    expect(hub.drawn.mock.lastCall?.[0]).toMatchObject({ deviceId: 7 })
+  })
+
+  it('a thermostat between a low and a high one, and not one with a single target', () => {
+    const one = thermostat(1, 'heating')
+    const between: DeviceTile = {
+      ...one,
+      thermal: { current: 21, target: null, targetRange: { low: 19, high: 24 }, unit: '°C' },
+    }
+    draw(between, 'climate', FULL)
+    expect(screen.getByText('card climate')).toBeTruthy()
+    cleanup()
+    draw(one, 'climate', FULL)
+    expect(screen.getByText('own form')).toBeTruthy()
+  })
+
+  it('every other one has its own form', () => {
+    for (const tile of [dimmerOn(1), lockLocked(1), alarmOff(1), garage(1)]) {
+      draw(tile, 'light', FULL)
+      expect(screen.getByText('own form')).toBeTruthy()
+      cleanup()
+    }
   })
 })
 

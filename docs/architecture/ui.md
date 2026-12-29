@@ -2207,9 +2207,10 @@ something else (`placed-widgets.spec.tsx`).
 What the catalogue adds without asking for a style starts with the one of `startStyleOf`: the commands,
 else the chart, else the picture of what it is.
 **The chart style** is for a thermostat, a sensor and a battery (`ChartForm.tsx`, `BatteryForms.tsx`), and for a
-contact, a lock, a camera or any other device the hub keeps a history of (`mayKeepHistory`): offered once the hub
-said it keeps one, and never the first choice. Which reading it is of is the setting `series` (`SeriesField.tsx`);
-a reading of states is drawn as bands (`StatesForm.tsx`). The first two draw the value and the line of its day with the hooks of `sensor-chart`; a thermostat the temperature it
+contact, a lock, a camera or any other device the hub keeps a history of (`mayKeepHistory`): offered unless the hub
+answers that it keeps none, and never the first choice. Which reading it is of is the setting `series` (`SeriesField.tsx`);
+a reading of states is drawn as bands (`StatesForm.tsx`), under the state the tile says: the history is minutes
+behind and never says what is so now. The first two draw the value and the line of its day with the hooks of `sensor-chart`; a thermostat the temperature it
 measures, never the one asked of it. From six by three the line is the library's `TimeSeriesChart`, with values
 and hours at its sides. The hub gives the history of a device to whoever may view it, so that chart is offered on
 its answer to `listSeries` (`useHistoryOffer`): a refusal takes it out of the choice, an answer that has not come
@@ -2232,7 +2233,11 @@ style and the charts of the library. `fitParts` (`complete-fit.ts`) takes them i
 larger widget shows more, what does not fit is left out whole and nothing scrolls. Those that stay share the height
 that is left; from six cells the history stands in a second column. A light also reads its colour status and its
 features, because the detail has only a few whites and colours as buttons (`use-light-colour.ts`). A device that is
-away says so with the last value it gave, and its controls are drawn blocked. What is on it the hub gives to
+away says so with the last value it gave, and its controls are drawn blocked. A history nobody could read is a part
+that says so and can be read again; only a device the hub answered nothing for has no such part. A device whose card
+has commands `getDetail` does not offer keeps that card (`WholeCard`, chosen by `complete/whole-card-kinds.ts`): a
+workload, a gateway, a notifier, a pet feeder, a pet fountain, and a thermostat with no single target, such as one
+between a low and a high one. What is on it the hub gives to
 administrators only, so only they are offered the style, and whoever else opens the dashboard sees
 `DeviceDetailView` in its place. Its sizes are by what the device is (`model/card-scales.ts`); a camera has none.
 The older `device-card` widget is still the card of the device page (`WholeCard` in `DeviceCardWidget.tsx`).
@@ -2246,10 +2251,12 @@ nobody knows is a dash, an old forecast says its age, and the credit of its sour
 widgets without a style read (`widgets/room/`). They have no card, so what a press, or a long one on a cell that
 is a button, opens is `RoomList`, the devices they are of (`RoomPress.tsx`). Each row there keeps its own command
 and its question. The chips of a room only open their list; the lights take one command for all.
-**A lock and an alarm never act on one press**, on a dashboard, on the Devices page or wherever their card is drawn:
-the library's `LockCard` and `AlarmCard` always ask, and on a tile `askingFirst` (`widgets/asks-first.ts`) adds the
-question where it has none, because arming and locking have none in the tile. The question takes no answer in its
-first moments (`REQUEST_SETTLE_MS`), so a double press does not answer it, and while a command of theirs runs a
+**A lock and an alarm never act on one press**, on a dashboard, in a row of the Devices table, on their page or
+wherever their card is drawn, locking and arming included: the library's `LockCard` and `AlarmCard` always ask, the
+controls of a row (`LockPanel`, `AlarmInlineControl`) ask through `useGuardedQuestion`, and on a tile `askingFirst`
+(`widgets/asks-first.ts`) adds the question where it has none, because arming and locking have none in the tile. An
+alarm that wants a code, or does not say whether it does, asks for the code and nothing else. The question takes no
+answer in its first moments (`REQUEST_SETTLE_MS`), so a double press does not answer it, and while a command of theirs runs a
 second one is not sent. `useCommands` passes every command through it: tiles, automatic lists and the detail. `?dashboards=styles` of `ui:shots` draws every style at every size.
 **Size is the form of a device tile without a style** (planning#1675). There is no widget of its own for a large
 control: `device-tile` in one cell is an icon with one line under it (`CompactTile`, the setting
