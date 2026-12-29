@@ -589,7 +589,7 @@
         },
         "warning": "{{reason}} Until that changes it opens on the first attachment."
       },
-      "linkedCamerasHelp": "When a device is seen by several cameras. Who can receive a single picture sees the mosaic.",
+      "linkedCamerasHelp": "When a device is seen by several cameras. Who cannot receive them all sees the mosaic.",
       "primaryCamera": {
         "label": "Primary camera",
         "of": "Primary camera of {{device}}",
@@ -598,7 +598,7 @@
         "automatic": "Automatic",
         "automaticNamed": "Automatic ({{camera}})",
         "automaticLine": "The first linked camera.",
-        "help": "Its picture comes first, and the live view and the controls open on it. \"Opens on\" stays as it is.",
+        "help": "Its picture comes first, and the live view and the controls open on it. Who may not see it is not notified. \"Opens on\" stays as it is.",
         "onlyThese": "Only the devices of the rule seen by several cameras are listed here.",
         "stale": "{{camera}} is no longer linked to this device. For now {{used}} is used.",
         "staleNone": "{{camera}} is no longer linked to this device, and no other camera is.",

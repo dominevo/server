@@ -174,6 +174,17 @@ describe('an alarm several cameras saw', () => {
     expect(h.sends[0]?.notification.attachments?.map((a) => a.name)).toEqual(['mosaic.jpg'])
   })
 
+  it('shows every camera of a match in the mosaic, whichever picture the match carried', () => {
+    const ofOneCamera: NcRuleFireRef = { ...SOURCE, trackId: OWNERS[101] }
+    const ofAMarker: NcRuleFireRef = { ...SOURCE, trackId: 'marker-track', eventId: 'e-7' }
+    for (const source of [ofOneCamera, ofAMarker]) {
+      const event = { ...alarmEvent([detection(201, TRACK_201)]), alarmSource: source }
+      const members = alarmIncidentGroup(event, T0 + 200)?.members
+      expect(members?.map(({ trackId }) => trackId)).toEqual([MOSAIC, TRACK_201])
+      expect(members?.[0]).not.toHaveProperty('eventId')
+    }
+  })
+
   it('gives each member of a group what it takes', async () => {
     const group = groupOf(SEVERAL, ONE_PICTURE)
     const h = await picturesHarness({ targets: [group, SEVERAL, ONE_PICTURE], owners: OWNERS_ALL })

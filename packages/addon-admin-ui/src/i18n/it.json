@@ -589,7 +589,7 @@
         },
         "warning": "{{reason}} Finché è così si apre sul primo allegato."
       },
-      "linkedCamerasHelp": "Quando un dispositivo è visto da più telecamere. Chi può ricevere una sola foto vede il mosaico.",
+      "linkedCamerasHelp": "Quando un dispositivo è visto da più telecamere. Chi non può riceverle tutte vede il mosaico.",
       "primaryCamera": {
         "label": "Telecamera principale",
         "of": "Telecamera principale di {{device}}",
@@ -598,7 +598,7 @@
         "automatic": "Automatica",
         "automaticNamed": "Automatica ({{camera}})",
         "automaticLine": "La prima telecamera collegata.",
-        "help": "La sua foto arriva per prima, e su di lei si aprono la diretta e i controlli. «Si apre su» resta com'è.",
+        "help": "La sua foto arriva per prima, e su di lei si aprono la diretta e i controlli. Chi non può vederla non riceve la notifica. «Si apre su» resta com'è.",
         "onlyThese": "Qui compaiono solo i dispositivi della regola visti da più telecamere.",
         "stale": "{{camera}} non è più collegata a questo dispositivo. Per ora si usa {{used}}.",
         "staleNone": "{{camera}} non è più collegata a questo dispositivo, e non ce ne sono altre.",

@@ -48,6 +48,20 @@ export function alarmMemberOf(ref: NcRuleFireRef, trackId: string): NcOutboxGrou
 }
 
 /**
+ * The picture of one match: of every camera linked to its device when there are several, whatever
+ * single picture the match itself carried (D1321), else the match's own.
+ */
+function incidentMemberOf(ref: NcRuleFireRef): NcOutboxGroupMemberV2 | undefined {
+  const { linkedMedia, trackId } = ref
+  if (linkedMedia === undefined || linkedMedia.cameras.length < 2)
+    return trackId === undefined ? undefined : alarmMemberOf(ref, trackId)
+  if (trackId === linkedMedia.mosaicOwnerId) return alarmMemberOf(ref, trackId)
+  // The event is of the picture the match carried, which is not the one shown.
+  const { eventId: _eventId, ...match } = ref
+  return alarmMemberOf(match, linkedMedia.mosaicOwnerId)
+}
+
+/**
  * The members of the incident: source first, then the followers in arrival
  * order, each subject once (a track, or a shelf owner, appears once).
  */
@@ -58,10 +72,10 @@ function alarmIncidentMembers(
   const seen = new Set<string>()
   const members: NcOutboxGroupMemberV2[] = []
   for (const ref of [source, ...followers]) {
-    const trackId = ref.trackId
-    if (trackId === undefined || seen.has(trackId)) continue
-    seen.add(trackId)
-    members.push(alarmMemberOf(ref, trackId))
+    const member = incidentMemberOf(ref)
+    if (member === undefined || seen.has(member.trackId)) continue
+    seen.add(member.trackId)
+    members.push(member)
   }
   return members
 }
