@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { LockPanel } from '../lock-panel'
+import { answer, ASKING } from './answer-question'
 import { DeviceFeature } from '@dominevo/types'
 
 const lock = vi.fn(() => Promise.resolve(undefined))
@@ -19,34 +20,26 @@ beforeEach(() => {
     slice: { state: 'locked', lastChangedAt: 0 },
     available: true,
   }
-  // jsdom does not implement <dialog>.showModal()/close(); stub them so the
-  // Dialog primitive's open/close effect runs without throwing.
-  if (!HTMLDialogElement.prototype.showModal) {
-    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
-      this.open = true
-    }
-  }
-  if (!HTMLDialogElement.prototype.close) {
-    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
-      this.open = false
-    }
-  }
 })
 
 describe('LockPanel', () => {
-  it('shows Unlock when locked and calls unlock', () => {
-    render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="full" />)
+  it('shows Unlock when locked, asks, and calls unlock', async () => {
+    render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="full" />, ASKING)
     fireEvent.click(screen.getByLabelText('Unlock'))
+    expect(unlock).not.toHaveBeenCalled()
+    await answer('Unlock')
     expect(unlock).toHaveBeenCalledWith({})
   })
-  it('shows Lock when unlocked and calls lock', () => {
+  it('shows Lock when unlocked, asks, and calls lock', async () => {
     mockResult = {
       cap: { lock, unlock, open },
       slice: { state: 'unlocked', lastChangedAt: 0 },
       available: true,
     }
-    render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="full" />)
+    render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="full" />, ASKING)
     fireEvent.click(screen.getByLabelText('Lock'))
+    expect(lock).not.toHaveBeenCalled()
+    await answer('Lock')
     expect(lock).toHaveBeenCalledWith({})
   })
   it('renders nothing when unbound', () => {
@@ -74,9 +67,14 @@ describe('LockPanel', () => {
     )
     expect(screen.getByLabelText('Open door')).toBeDefined()
   })
-  it('calls cap.open when Open door button is clicked', () => {
-    render(<LockPanel trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} layout="full" />)
+  it('asks when Open door is clicked, and calls cap.open', async () => {
+    render(
+      <LockPanel trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} layout="full" />,
+      ASKING,
+    )
     fireEvent.click(screen.getByLabelText('Open door'))
+    expect(open).not.toHaveBeenCalled()
+    await answer('Open door')
     expect(open).toHaveBeenCalledWith({})
   })
   it('does not show Open door button when feature is present but unrelated features only', () => {
@@ -91,75 +89,22 @@ describe('LockPanel', () => {
     expect(screen.queryByLabelText('Open door')).toBeNull()
   })
 
-  describe('compact (table inline) confirm gating', () => {
-    it('does NOT call unlock on click — it opens a confirm modal instead', () => {
-      const { container } = render(
-        <LockPanel trpc={trpc} deviceId={1} features={undefined} layout="compact" />,
-      )
-      fireEvent.click(screen.getByLabelText('Unlock'))
-      expect(unlock).not.toHaveBeenCalled()
-      expect(screen.getByText('Unlock device?')).toBeTruthy()
-      expect(container.ownerDocument.querySelector('dialog')?.open).toBe(true)
-    })
-
-    it('calls unlock once only after the operator confirms', () => {
-      render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="compact" />)
-      fireEvent.click(screen.getByLabelText('Unlock'))
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm unlock' }))
-      expect(unlock).toHaveBeenCalledTimes(1)
-      expect(unlock).toHaveBeenCalledWith({})
-    })
-
-    it('does NOT unlock when the operator cancels', () => {
-      render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="compact" />)
-      fireEvent.click(screen.getByLabelText('Unlock'))
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(unlock).not.toHaveBeenCalled()
-    })
-
-    it('does NOT call open on click — it opens a confirm modal instead', () => {
-      const { container } = render(
-        <LockPanel trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} layout="compact" />,
-      )
-      fireEvent.click(screen.getByLabelText('Open door'))
-      expect(open).not.toHaveBeenCalled()
-      expect(screen.getByText('Open door?')).toBeTruthy()
-      expect(container.ownerDocument.querySelector('dialog')?.open).toBe(true)
-    })
-
-    it('calls open once only after the operator confirms', () => {
-      render(
-        <LockPanel trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} layout="compact" />,
-      )
-      fireEvent.click(screen.getByLabelText('Open door'))
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm open' }))
-      expect(open).toHaveBeenCalledTimes(1)
-      expect(open).toHaveBeenCalledWith({})
-    })
-
-    it('does NOT open the door when the operator cancels', () => {
-      render(
-        <LockPanel trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} layout="compact" />,
-      )
-      fireEvent.click(screen.getByLabelText('Open door'))
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(open).not.toHaveBeenCalled()
-    })
-
-    it('locks (secure) immediately with no confirm modal', () => {
+  // What each of its commands asks, and what a double press does: `lock-alarm-row-confirm.test.tsx`.
+  describe('compact (table inline)', () => {
+    it('locking asks too: a no sends nothing', async () => {
       mockResult = {
         cap: { lock, unlock, open },
         slice: { state: 'unlocked', lastChangedAt: 0 },
         available: true,
       }
-      const { container } = render(
-        <LockPanel trpc={trpc} deviceId={1} features={undefined} layout="compact" />,
-      )
+      render(<LockPanel trpc={trpc} deviceId={1} features={undefined} layout="compact" />, ASKING)
       fireEvent.click(screen.getByLabelText('Lock'))
-      expect(lock).toHaveBeenCalledWith({})
-      // No confirm modal was opened (the <dialog> stays closed).
-      const dialog = container.ownerDocument.querySelector('dialog')
-      expect(dialog?.open ?? false).toBe(false)
+      expect(lock).not.toHaveBeenCalled()
+      await answer('Cancel')
+      expect(lock).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByLabelText('Lock'))
+      await answer('Lock')
+      expect(lock).toHaveBeenCalledExactlyOnceWith({})
     })
 
     it('stops propagation so clicking unlock does not trigger the row', () => {
@@ -168,8 +113,10 @@ describe('LockPanel', () => {
         <div onClick={rowClick}>
           <LockPanel trpc={trpc} deviceId={1} features={undefined} layout="compact" />
         </div>,
+        ASKING,
       )
       fireEvent.click(screen.getByLabelText('Unlock'))
+      expect(screen.getByRole('dialog')).toBeTruthy()
       expect(rowClick).not.toHaveBeenCalled()
     })
   })

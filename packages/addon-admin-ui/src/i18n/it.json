@@ -9132,16 +9132,9 @@
     "lockPanel": {
       "unlock": "Sblocca",
       "lock": "Blocca",
-      "openDoorTitle": "Aprire la porta?",
-      "unlockTitle": "Sbloccare il dispositivo?",
-      "openDoorBody": "Questo rilascerà il chiavistello e aprirà la porta.",
-      "unlockBody": "Questo sbloccherà il dispositivo.",
-      "confirmOpen": "Conferma apertura",
-      "confirmUnlock": "Conferma sblocco",
       "jammed": "Inceppata",
       "openDoor": "Apri la porta",
       "open": "Apri",
-      "cancel": "Annulla",
       "closeDoorFirst": "Chiudi prima la porta"
     },
     "deviceItemActions": {

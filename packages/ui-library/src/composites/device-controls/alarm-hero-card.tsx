@@ -2,11 +2,14 @@ import { Select } from '../../primitives/select'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
 import { UNKNOWN_ARM_MODES } from '../device-card/connected/alarm-model'
 import { useControlState, useKeyedCommand } from './use-unknown-state'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Shield, ShieldCheck, ShieldAlert, ShieldOff } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../primitives/dialog'
+import { CodePad } from '../device-card/parts/CodePad'
+import { useGuardedQuestion } from '../hero-model/use-guarded-question'
 import type { AlarmPanelStatus, AlarmState, AlarmArmMode } from '@dominevo/types'
 import type { DeviceControlProps } from './control-registry'
 
@@ -233,6 +236,45 @@ function AlarmSegments({
   )
 }
 
+// ── What is asked before a command ──────────────────────────────────────────
+
+type AlarmCommand =
+  | { readonly kind: 'disarm' }
+  | { readonly kind: 'arm'; readonly mode: AlarmArmMode }
+
+function commandLabel(command: AlarmCommand, t: UiTextFn): string {
+  return command.kind === 'disarm'
+    ? t('uiLibrary.alarmHeroCard.disarm', 'Disarm')
+    : `${t('uiLibrary.deviceCard.alarm.arm', 'Arm')} · ${armModeLabel(command.mode, t)}`
+}
+
+interface CodeDialogProps {
+  readonly name: string | undefined
+  readonly command: AlarmCommand
+  readonly onCode: (code: string) => void
+  readonly onClose: () => void
+}
+
+/** The code of a panel that wants one: it is the confirmation, nothing else is asked. */
+function CodeDialog({ name, command, onCode, onClose }: CodeDialogProps): ReactNode {
+  const t = useUiText()
+  const label = commandLabel(command, t)
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent width="sm" onClick={(e: MouseEvent) => e.stopPropagation()}>
+        <DialogHeader>
+          <DialogTitle>
+            {name === undefined || name === '' ? label : `${name}: ${label}`}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex justify-center pt-3">
+          <CodePad testId="alarm-code" submitLabel={label} onSubmit={onCode} onCancel={onClose} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // ── Shared cap subscription + handlers ──────────────────────────────────────
 
 interface UseAlarmControl {
@@ -245,6 +287,8 @@ interface UseAlarmControl {
   readonly busy: boolean
   readonly handleDisarm: () => void
   readonly handleArm: (mode: AlarmArmMode) => void
+  /** The pad, while the code of the command just pressed is typed. */
+  readonly codeDialog: ReactNode
   /** The message of the last rejected arm/disarm, or null once cleared. */
   readonly error: string | null
   /** Dismiss the current error without waiting for the next slice change. */
@@ -260,6 +304,9 @@ function messageOf(err: unknown): string {
  * over the served slice (D1061). Both the hero and the inline control consume
  * this, so the cap is never double-subscribed.
  *
+ * Neither runs on the press: it asks first (`useGuardedQuestion`), or takes the code of a panel
+ * that wants one or does not say, as the card does (D393).
+ *
  * A rejected `arm`/`disarm` (the panel refusing, per D630) is never swallowed:
  * the rejection's message is surfaced through `error`, which callers render. `error` also
  * clears on its own the next time a real slice arrives — a fresh server push
@@ -270,7 +317,14 @@ function messageOf(err: unknown): string {
  * the first press's eventual rejection must not error over the second press
  * — the token check makes a stale rejection a no-op instead.
  */
-function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): UseAlarmControl {
+function useAlarmControl({
+  trpc,
+  deviceId,
+  name,
+}: Pick<DeviceControlProps, 'trpc' | 'deviceId' | 'name'>): UseAlarmControl {
+  const t = useUiText()
+  const question = useGuardedQuestion(name)
+  const [coding, setCoding] = useState<AlarmCommand | null>(null)
   const { cap, slice, available, online } = useDeviceCapability<AlarmPanelCap, AlarmPanelStatus>({
     trpc,
     deviceId,
@@ -295,7 +349,8 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
   }, [slice])
 
   const stateKind = useControlState(deviceId, cap !== undefined, slice !== undefined)
-  const busy = !(slice === undefined ? online : available)
+  const wantsCode = slice?.codeRequired !== false
+  const busy = !(slice === undefined ? online : available) || !(wantsCode || question.canAsk)
   // With no state, a repeat of the command in flight is dropped; a different one goes through.
   const keyed = useKeyedCommand()
 
@@ -312,14 +367,22 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
     command().catch(fail)
   }
 
-  const handleDisarm = (): void => {
-    if (cap === undefined || busy) return
-    send('disarm', () => cap.disarm({}))
+  const run = (command: AlarmCommand, code: string | null): void => {
+    if (cap === undefined) return
+    const given = code === null ? {} : { code }
+    if (command.kind === 'disarm') send('disarm', () => cap.disarm(given))
+    else send(`arm:${command.mode}`, () => cap.arm({ mode: command.mode, ...given }))
   }
 
-  const handleArm = (mode: AlarmArmMode): void => {
+  const choose = (command: AlarmCommand): void => {
     if (cap === undefined || busy) return
-    send(`arm:${mode}`, () => cap.arm({ mode }))
+    if (wantsCode) {
+      setCoding(command)
+      return
+    }
+    void question.ask(commandLabel(command, t)).then((yes) => {
+      if (yes) run(command, null)
+    })
   }
 
   return {
@@ -328,14 +391,40 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
     stateUnknown: stateKind === 'unknown',
     loading: stateKind === 'loading',
     busy,
-    handleDisarm,
-    handleArm,
+    handleDisarm: () => choose({ kind: 'disarm' }),
+    handleArm: (mode) => choose({ kind: 'arm', mode }),
+    codeDialog: coding !== null && (
+      <CodeDialog
+        name={name}
+        command={coding}
+        onCode={(code) => {
+          setCoding(null)
+          run(coding, code)
+        }}
+        onClose={() => setCoding(null)}
+      />
+    ),
     error,
     clearError,
   }
 }
 
 // ── AlarmInlineControl (row-sized) ──────────────────────────────────────────
+
+/** Why the last command was refused, in a badge that never makes the row taller. */
+function InlineRefusal({ error }: { readonly error: string | null }): ReactNode {
+  if (error === null) return null
+  return (
+    <span
+      data-testid="alarm-inline-error"
+      role="alert"
+      title={error}
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger"
+    >
+      <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+    </span>
+  )
+}
 
 /**
  * Row-sized alarm control: the shared Disarm + arm-mode segment strip only —
@@ -361,10 +450,19 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
  * pattern as `OfflineBadge`) appended after the select. It never grows the
  * row past one line.
  */
-export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): ReactNode {
+export function AlarmInlineControl({ trpc, deviceId, name }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { display, capPresent, stateUnknown, loading, busy, handleDisarm, handleArm, error } =
-    useAlarmControl(trpc, deviceId)
+  const {
+    display,
+    capPresent,
+    stateUnknown,
+    loading,
+    busy,
+    handleDisarm,
+    handleArm,
+    codeDialog,
+    error,
+  } = useAlarmControl({ trpc, deviceId, name })
 
   if (!capPresent || loading) return null
   if (display === undefined) {
@@ -388,6 +486,8 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
           onDisarm={handleDisarm}
           onArm={handleArm}
         />
+        <InlineRefusal error={error} />
+        {codeDialog}
       </div>
     ) : null
   }
@@ -430,16 +530,8 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
           </option>
         ))}
       </Select>
-      {error !== null && (
-        <span
-          data-testid="alarm-inline-error"
-          role="alert"
-          title={error}
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger"
-        >
-          <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-        </span>
-      )}
+      <InlineRefusal error={error} />
+      {codeDialog}
     </div>
   )
 }
@@ -457,15 +549,13 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
  *    segment is highlighted; transitioning states highlight none.
  *
  * Cap-gated on `alarm-panel` — returns null when the device lacks the cap.
- * PIN entry (when `codeRequired` is not `false`) is deferred to a later task; the segments
- * call arm/disarm without a code, and the provider rejects when a code is
- * required — surfaced upstream.
+ * A segment asks before it runs, or takes the code when `codeRequired` is not `false`.
  *
  * A refusal (D630: an open device, a required code, …) is never a swallowed
  * promise — `useAlarmControl` hands the rejection's message back as
  * `error`, rendered below the segments.
  */
-export function AlarmHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode {
+export function AlarmHeroCard({ trpc, deviceId, name }: DeviceControlProps): ReactNode {
   const t = useUiText()
   const {
     display,
@@ -475,9 +565,10 @@ export function AlarmHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode
     busy,
     handleDisarm,
     handleArm,
+    codeDialog,
     error,
     clearError,
-  } = useAlarmControl(trpc, deviceId)
+  } = useAlarmControl({ trpc, deviceId, name })
 
   if (!capPresent || loading) return null
   if (display === undefined) {
@@ -505,6 +596,7 @@ export function AlarmHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode
           onDisarm={handleDisarm}
           onArm={handleArm}
         />
+        {codeDialog}
         {error !== null && (
           <div
             data-testid="alarm-error"
@@ -552,6 +644,7 @@ export function AlarmHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode
         onDisarm={handleDisarm}
         onArm={handleArm}
       />
+      {codeDialog}
 
       {/* ── Refusal (D630) — never a swallowed rejection ────────────────────── */}
       {error !== null && (

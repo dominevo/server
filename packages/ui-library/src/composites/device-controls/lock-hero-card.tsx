@@ -3,8 +3,8 @@ import { Lock, LockOpen, DoorOpen } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useUiText } from '../../contexts/ui-text'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
-import { useControlState, useKeyedCommand } from './use-unknown-state'
-import { useDeviceCommand } from '../../hooks/use-device-command'
+import { useControlState } from './use-unknown-state'
+import { useGuardedQuestion } from '../hero-model/use-guarded-question'
 import { cn } from '../../lib/cn'
 import type { LockControlStatus, LockState } from '@dominevo/types'
 import { DeviceFeature } from '@dominevo/types'
@@ -197,6 +197,7 @@ function OpenButton({ busy, onOpen }: OpenButtonProps): ReactNode {
 
 interface UnknownLockHeroProps {
   readonly cap: LockControlCap
+  readonly name: string | undefined
   readonly available: boolean
   readonly features: DeviceControlProps['features']
 }
@@ -206,11 +207,10 @@ interface UnknownLockHeroProps {
  * the state word, and Lock and Unlock as two separate slides — never one slide
  * whose direction is guessed. Open stays when the device implements it.
  */
-function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): ReactNode {
-  // A repeat of the command in flight is dropped; a refusal reaches the operator as the shared alert.
-  const { send } = useKeyedCommand()
+function UnknownLockHero({ cap, name, available, features }: UnknownLockHeroProps): ReactNode {
+  const { canAsk, ask } = useGuardedQuestion(name)
   const t = useUiText()
-  const busy = !available
+  const busy = !available || !canAsk
   const supportsOpen = features?.includes(DeviceFeature.LockOpen) === true
   return (
     <div
@@ -234,7 +234,7 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
           neutral
           on={false}
           targetLabel={t('uiLibrary.lockPanel.lock', 'Lock')}
-          onConfirm={() => send('lock', () => cap.lock({}))}
+          onConfirm={() => void ask(t('uiLibrary.lockPanel.lock', 'Lock'), () => cap.lock({}))}
         />
       </div>
       <div className={cn(busy && 'pointer-events-none opacity-40')}>
@@ -242,12 +242,19 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
           neutral
           on
           targetLabel={t('uiLibrary.lockPanel.unlock', 'Unlock')}
-          onConfirm={() => send('unlock', () => cap.unlock({}))}
+          onConfirm={() =>
+            void ask(t('uiLibrary.lockPanel.unlock', 'Unlock'), () => cap.unlock({}))
+          }
         />
       </div>
       {supportsOpen && (
         <div className="flex justify-center">
-          <OpenButton busy={busy} onOpen={() => send('open', () => cap.open({}))} />
+          <OpenButton
+            busy={busy}
+            onOpen={() =>
+              void ask(t('uiLibrary.lockPanel.openDoor', 'Open door'), () => cap.open({}))
+            }
+          />
         </div>
       )}
     </div>
@@ -260,13 +267,14 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
  * Renders:
  *  - Padlock glyph: state-colored (locked=green, unlocked=amber, jammed=red)
  *  - SlideToggle (safety gesture): thumb must be dragged past threshold to
- *    confirm lock/unlock — a plain tap never triggers the action (Spec §3).
+ *    ask for lock/unlock — a plain tap never does (Spec §3). What it asks for, and Open,
+ *    run only after the shared question (`useGuardedQuestion`).
  *  - Open (unlatch) button: rendered ONLY when device.features includes
  *    DeviceFeature.LockOpen ('lock-open'). Absent otherwise.
  *
  * Cap-gated: returns null when the device has no lockControl cap.
  */
-export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
+export function LockHeroCard({ trpc, deviceId, name, features }: DeviceControlProps): ReactNode {
   const { cap, slice, available, online } = useDeviceCapability<LockControlCap, LockControlStatus>({
     trpc,
     deviceId,
@@ -275,7 +283,7 @@ export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): 
   })
 
   const display = slice
-  const runCommand = useDeviceCommand()
+  const question = useGuardedQuestion(name)
   const door = useLockDoorSensor(trpc, deviceId)
   const t = useUiText()
 
@@ -285,7 +293,7 @@ export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): 
   if (cap === undefined) return null
   if (stateKind === 'loading') return null
   if (display === undefined) {
-    return <UnknownLockHero cap={cap} available={online} features={features} />
+    return <UnknownLockHero cap={cap} name={name} available={online} features={features} />
   }
   // A slice with no lock state (a helper lock group has none) has nothing to draw.
   if (!(display.state in LOCK_STATE_GLYPH)) return null
@@ -293,29 +301,28 @@ export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): 
   const locked = isLockedState(display.state)
   const jammed = isJammedState(display.state)
   // Busy during jammed (motor failure) or when not available (no connection/cap offline)
-  const busy = jammed || !available
+  const busy = jammed || !available || !question.canAsk
 
   const supportsOpen = features?.includes(DeviceFeature.LockOpen) === true
 
   // The hub refuses lock() while the door is open; say so instead of offering it.
   const doorBlocksLock = display.state === 'door-open'
 
+  // The slide says what the gesture asks for (the target state).
+  const slideTargetLabel = locked
+    ? t('uiLibrary.lockPanel.unlock', 'Unlock')
+    : t('uiLibrary.lockPanel.lock', 'Lock')
+
   const handleToggle = (): void => {
     if (busy || doorBlocksLock) return
-    if (locked) {
-      runCommand(() => cap.unlock({}))
-    } else {
-      runCommand(() => cap.lock({}))
-    }
+    if (locked) void question.ask(slideTargetLabel, () => cap.unlock({}))
+    else void question.ask(slideTargetLabel, () => cap.lock({}))
   }
 
   const handleOpen = (): void => {
     if (busy) return
-    runCommand(() => cap.open({}))
+    void question.ask(t('uiLibrary.lockPanel.openDoor', 'Open door'), () => cap.open({}))
   }
-
-  // The slide label indicates what action the gesture will perform (the target state).
-  const slideTargetLabel = locked ? 'Unlock' : 'Lock'
 
   return (
     <div className="flex flex-col items-stretch gap-4 rounded-lg border border-border bg-surface p-4">

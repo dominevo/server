@@ -37,7 +37,8 @@ export function unknownBusy(slice: unknown, available: boolean, online: boolean)
 /**
  * Sends a command through the shared refusal alert. A command in flight blocks only a REPEAT of
  * itself (same `key`: method and payload): a different command always goes through at once, so
- * Stop, Pause, Cancel, Disarm, Off and Lock are never held back by the command before them.
+ * Stop, Pause, Cancel and Off are never held back by the command before them. (A lock and an alarm
+ * ask before anything is sent, `useGuardedQuestion`.)
  * A late refusal of an older command is dropped when a newer command was sent since, so it
  * never overwrites what the newer one shows.
  */

@@ -25,6 +25,7 @@ vi.mock('../../../hooks/use-lock-door-sensor', () => ({
 }))
 
 import { LockHeroCard } from '../lock-hero-card'
+import { answer, ASKING } from './answer-question'
 
 const trpc = {} as never
 
@@ -41,9 +42,10 @@ const lockingSlice = { state: 'locking' as const, lastChangedAt: 0 }
 const unlockingSlice = { state: 'unlocking' as const, lastChangedAt: 0 }
 
 beforeEach(() => {
-  lock.mockReset()
-  unlock.mockReset()
-  open.mockReset()
+  for (const fn of [lock, unlock, open]) {
+    fn.mockReset()
+    fn.mockResolvedValue(undefined)
+  }
   mockResult = { cap: baseCap, slice: lockedSlice, available: true }
   mockDoor = null
 })
@@ -140,23 +142,27 @@ describe('LockHeroCard', () => {
     expect(unlock).not.toHaveBeenCalled()
   })
 
-  it('calls cap.unlock after a slide gesture past threshold when locked', () => {
-    render(<LockHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+  it('asks after a slide past the threshold when locked, then unlocks', async () => {
+    render(<LockHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     const thumb = screen.getByTestId('slide-thumb')
     fireEvent.pointerDown(thumb, { clientX: 0, pointerId: 1 })
     fireEvent.pointerMove(thumb, { clientX: 60, pointerId: 1 })
     fireEvent.pointerUp(thumb, { clientX: 60, pointerId: 1 })
+    expect(unlock).not.toHaveBeenCalled()
+    await answer('Unlock')
     expect(unlock).toHaveBeenCalledWith({})
     expect(lock).not.toHaveBeenCalled()
   })
 
-  it('calls cap.lock after a slide gesture past threshold when unlocked', () => {
+  it('asks after a slide past the threshold when unlocked, then locks', async () => {
     mockResult = { cap: baseCap, slice: unlockedSlice, available: true }
-    render(<LockHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<LockHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     const thumb = screen.getByTestId('slide-thumb')
     fireEvent.pointerDown(thumb, { clientX: 0, pointerId: 1 })
     fireEvent.pointerMove(thumb, { clientX: 60, pointerId: 1 })
     fireEvent.pointerUp(thumb, { clientX: 60, pointerId: 1 })
+    expect(lock).not.toHaveBeenCalled()
+    await answer('Lock')
     expect(lock).toHaveBeenCalledWith({})
     expect(unlock).not.toHaveBeenCalled()
   })
@@ -216,9 +222,11 @@ describe('LockHeroCard', () => {
     expect(screen.getByRole('button', { name: /open/i })).toBeTruthy()
   })
 
-  it('calls cap.open when the Open button is clicked', () => {
-    render(<LockHeroCard trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} />)
+  it('asks when the Open button is clicked, then opens', async () => {
+    render(<LockHeroCard trpc={trpc} deviceId={1} features={[DeviceFeature.LockOpen]} />, ASKING)
     fireEvent.click(screen.getByRole('button', { name: /open/i }))
+    expect(open).not.toHaveBeenCalled()
+    await answer('Open door')
     expect(open).toHaveBeenCalledWith({})
   })
 })

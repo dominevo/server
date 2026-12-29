@@ -9110,16 +9110,9 @@
     "lockPanel": {
       "unlock": "Unlock",
       "lock": "Lock",
-      "openDoorTitle": "Open door?",
-      "unlockTitle": "Unlock device?",
-      "openDoorBody": "This will release the latch and open the door.",
-      "unlockBody": "This will unlock the device.",
-      "confirmOpen": "Confirm open",
-      "confirmUnlock": "Confirm unlock",
       "jammed": "Jammed",
       "openDoor": "Open door",
       "open": "Open",
-      "cancel": "Cancel",
       "closeDoorFirst": "Close the door first"
     },
     "deviceItemActions": {

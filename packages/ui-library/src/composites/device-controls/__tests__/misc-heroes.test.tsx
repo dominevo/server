@@ -66,6 +66,7 @@ vi.mock('../../../hooks/use-device-capability', () => ({
 }))
 
 import { AlarmHeroCard, AlarmInlineControl } from '../alarm-hero-card'
+import { answer, ASKING } from './answer-question'
 
 const trpc = {} as never
 
@@ -137,21 +138,23 @@ describe('AlarmHeroCard', () => {
     expect(screen.queryByRole('button', { name: /^away$/i })).toBeNull()
   })
 
-  it('calls arm({ mode: "home" }) when Home is clicked', () => {
+  it('calls arm({ mode: "home" }) when Home is clicked', async () => {
     slots = alarmSlots()
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     fireEvent.click(screen.getByRole('button', { name: /^home$/i }))
+    await answer('Arm · Home')
     expect(alarmCap.arm).toHaveBeenCalledWith({ mode: 'home' })
   })
 
-  it('calls arm({ mode: "away" }) when Away is clicked', () => {
+  it('calls arm({ mode: "away" }) when Away is clicked', async () => {
     slots = alarmSlots()
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     fireEvent.click(screen.getByRole('button', { name: /^away$/i }))
+    await answer('Arm · Away')
     expect(alarmCap.arm).toHaveBeenCalledWith({ mode: 'away' })
   })
 
-  it('calls disarm({}) when Disarm is clicked', () => {
+  it('calls disarm({}) when Disarm is clicked', async () => {
     slots = alarmSlots({
       alarmPanel: {
         cap: alarmCap,
@@ -159,8 +162,9 @@ describe('AlarmHeroCard', () => {
         available: true,
       },
     })
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     fireEvent.click(screen.getByRole('button', { name: /disarm/i }))
+    await answer('Disarm')
     expect(alarmCap.disarm).toHaveBeenCalledWith({})
   })
 
@@ -223,7 +227,7 @@ describe('AlarmInlineControl', () => {
     expect(container.querySelector('.p-6')).toBeNull()
   })
 
-  it('calls arm({ mode: "home" }) / disarm({}) from the select', () => {
+  it('calls arm({ mode: "home" }) / disarm({}) from the select', async () => {
     slots = alarmSlots({
       alarmPanel: {
         cap: alarmCap,
@@ -231,13 +235,14 @@ describe('AlarmInlineControl', () => {
         available: true,
       },
     })
-    render(<AlarmInlineControl trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmInlineControl trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     const select = screen.getByRole('combobox', { name: /alarm mode/i })
     selectOption(select, 'home')
+    await answer('Arm · Home')
     expect(alarmCap.arm).toHaveBeenCalledWith({ mode: 'home' })
   })
 
-  it('calls disarm({}) when the Disarm row is picked from an armed state', () => {
+  it('calls disarm({}) when the Disarm row is picked from an armed state', async () => {
     slots = alarmSlots({
       alarmPanel: {
         cap: alarmCap,
@@ -245,9 +250,10 @@ describe('AlarmInlineControl', () => {
         available: true,
       },
     })
-    render(<AlarmInlineControl trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmInlineControl trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     // The empty value is Disarm — it must not read as "no selection".
     selectOption(screen.getByRole('combobox', { name: /alarm mode/i }), '')
+    await answer('Disarm')
     expect(alarmCap.disarm).toHaveBeenCalledWith({})
   })
 })

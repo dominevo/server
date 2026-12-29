@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The history of a device says a timed "Turn on" in words.
 ### Changed
 
-- Locks and alarms ask before every command wherever their card is, on the Devices page too, locking and arming included; neither a double press nor a held key answers the question
+- Locks and alarms ask before every command, locking and arming included, on their card and in the rows of the Devices table, also on a phone; an alarm that wants a code asks only for the code, and neither a double press nor a held key answers the question
 
 ## [0.1.132] - 2026-12-29
 

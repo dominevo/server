@@ -14477,7 +14477,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-controls/lock-panel.tsx",
-      "summary": ""
+      "summary": "The row of a lock: every command, locking included, asks first (`useGuardedQuestion`)."
     },
     {
       "name": "lockReadingOf",

@@ -119,10 +119,17 @@ function useLockCapGuard(trpc: DeviceControlProps['trpc'], deviceId: number): bo
   return cap !== undefined
 }
 
-export function LockInlineControl({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
+export function LockInlineControl({
+  trpc,
+  deviceId,
+  name,
+  features,
+}: DeviceControlProps): ReactNode {
   const hasLock = useLockCapGuard(trpc, deviceId)
   if (!hasLock) return null
-  return <LockPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
+  return (
+    <LockPanel trpc={trpc} deviceId={deviceId} name={name} features={features} layout="compact" />
+  )
 }
 
 // ── Light ─────────────────────────────────────────────────────────────────────

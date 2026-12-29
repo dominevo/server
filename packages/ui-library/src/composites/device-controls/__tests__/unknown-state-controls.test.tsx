@@ -38,6 +38,7 @@ import { HumidifierHeroCard, HumidifierInlineControl } from '../humidifier-contr
 import { LightHeroCard } from '../light-hero-card'
 import { LockHeroCard } from '../lock-hero-card'
 import { LockPanel } from '../lock-panel'
+import { answer, ASKING, typeCode } from './answer-question'
 import { AutomationHeroCard, ScriptHeroCard } from '../script-automation-controls'
 import { SwitchPanel } from '../switch-panel'
 
@@ -120,20 +121,19 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
     expect(second.container.firstChild).toBeNull()
   })
 
-  it('lock panel: Lock acts at once, Unlock waits for its confirmation in the compact layout', () => {
-    render(<LockPanel trpc={trpc} deviceId={1} layout="compact" features={undefined} />)
+  it.each([
+    'compact',
+    'full',
+  ] as const)('lock panel, %s: Lock and Unlock both ask', async (layout) => {
+    render(<LockPanel trpc={trpc} deviceId={1} layout={layout} features={undefined} />, ASKING)
     fireEvent.click(screen.getByTestId('lock-panel-lock'))
+    expect(lock).not.toHaveBeenCalled()
+    await answer('Lock')
     expect(lock).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByTestId('lock-panel-unlock'))
     expect(unlock).not.toHaveBeenCalled()
-    expect(screen.getByText('Unlock device?')).toBeTruthy()
-  })
-
-  it('lock panel in the full layout sends unlock directly', () => {
-    render(<LockPanel trpc={trpc} deviceId={1} layout="full" features={undefined} />)
-    fireEvent.click(screen.getByTestId('lock-panel-unlock'))
+    await answer('Unlock')
     expect(unlock).toHaveBeenCalledTimes(1)
-    expect(lock).not.toHaveBeenCalled()
   })
 
   it('fan hero: On and Off as two commands, no speed readout', () => {
@@ -188,16 +188,18 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('alarm hero and inline: Disarm and every arm mode, none pressed', () => {
+  it('alarm hero and inline: Disarm and every arm mode, none pressed, each with the code', async () => {
     const hero = render(<AlarmHeroCard trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.getByText('State unknown')).toBeTruthy()
     for (const name of ['Disarm', 'Home', 'Away', 'Night']) {
       expect(screen.getByLabelText(name).getAttribute('aria-pressed')).toBe('false')
     }
     fireEvent.click(screen.getByLabelText('Away'))
-    expect(arm).toHaveBeenCalledWith({ mode: 'away' })
+    expect(arm).not.toHaveBeenCalled()
+    await typeCode('12', 'Arm · Away')
+    expect(arm).toHaveBeenCalledWith({ mode: 'away', code: '12' })
     fireEvent.click(screen.getByLabelText('Disarm'))
-    expect(disarm).toHaveBeenCalledTimes(1)
+    expect(disarm).not.toHaveBeenCalled()
     hero.unmount()
     render(<AlarmInlineControl trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.getByTestId('alarm-inline-unknown')).toBeTruthy()

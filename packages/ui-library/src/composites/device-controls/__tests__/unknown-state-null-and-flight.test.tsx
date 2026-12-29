@@ -34,7 +34,6 @@ vi.mock('../../confirm-dialog', async (importOriginal) => ({
   useAlertIfAvailable: () => alertSpy,
 }))
 
-import { AlarmHeroCard } from '../alarm-hero-card'
 import { AutomationHeroCard, ScriptHeroCard } from '../script-automation-controls'
 import { CoverHeroCard } from '../cover-hero-card'
 import { CoverPanel } from '../cover-panel'
@@ -42,7 +41,6 @@ import { DishwasherInlineControl } from '../dishwasher-control'
 import { FanHeroCard } from '../fan-hero-card'
 import { HeaterHeroCard } from '../heater-control'
 import { LightHeroCard } from '../light-hero-card'
-import { LockPanel } from '../lock-panel'
 import { MediaPlayerPanel } from '../media-player-panel'
 import { SwitchPanel } from '../switch-panel'
 
@@ -61,10 +59,7 @@ const withSlice = (cap: unknown, slice: unknown): CapResult => ({
 })
 
 const setState = vi.fn()
-const lock = vi.fn()
-const unlock = vi.fn()
 const start = vi.fn()
-const arm = vi.fn()
 const previous = vi.fn()
 const next = vi.fn()
 const play = vi.fn()
@@ -76,7 +71,7 @@ const tap = async (el: HTMLElement): Promise<void> => {
 }
 
 beforeEach(() => {
-  for (const fn of [setState, lock, unlock, start, arm, previous, next, play, alertSpy]) {
+  for (const fn of [setState, start, previous, next, play, alertSpy]) {
     fn.mockReset()
     fn.mockResolvedValue(undefined)
   }
@@ -211,18 +206,6 @@ describe('a command in flight blocks only a repeat of itself', () => {
   const lockOther = vi.fn()
   const rows: readonly Row[] = [
     {
-      name: 'lock panel: Lock then Unlock',
-      setup: () => {
-        results.lockControl = noSlice({ lock, unlock, open: never })
-        return {
-          first: () => screen.getByTestId('lock-panel-lock'),
-          other: () => screen.getByTestId('lock-panel-unlock'),
-        }
-      },
-      spies: () => ({ first: lock, other: unlock }),
-      render: () => <LockPanel trpc={trpc} deviceId={1} layout="full" features={undefined} />,
-    },
-    {
       name: 'fan hero: On then Off',
       setup: () => {
         results.switch = noSlice({ setState })
@@ -246,18 +229,6 @@ describe('a command in flight blocks only a repeat of itself', () => {
       },
       spies: () => ({ first: start, other: lockOther }),
       render: () => <DishwasherInlineControl trpc={trpc} deviceId={1} features={[]} />,
-    },
-    {
-      name: 'alarm: Arm then Disarm',
-      setup: () => {
-        results.alarmPanel = noSlice({ arm, disarm: lockOther })
-        return {
-          first: () => screen.getByLabelText('Away'),
-          other: () => screen.getByLabelText('Disarm'),
-        }
-      },
-      spies: () => ({ first: arm, other: lockOther }),
-      render: () => <AlarmHeroCard trpc={trpc} deviceId={1} features={[]} />,
     },
     {
       name: 'media player: Play then Pause',

@@ -18,6 +18,7 @@ vi.mock('../../../hooks/use-device-capability', () => ({
 }))
 
 import { AlarmHeroCard, AlarmInlineControl } from '../alarm-hero-card'
+import { answer, ASKING } from './answer-question'
 import type { UseDeviceProxyTrpc } from '../../../hooks/use-device-proxy'
 
 // `useDeviceCapability` is mocked above, so `useDeviceProxy` (which this
@@ -40,6 +41,7 @@ const baseCap = { arm, disarm }
 const disarmedSlice = {
   state: 'disarmed' as const,
   availableModes: ['home', 'away'] as const,
+  codeRequired: false,
   lastChangedAt: 1000,
 }
 
@@ -67,12 +69,13 @@ beforeEach(() => {
 describe('AlarmHeroCard — arm refusal (D630)', () => {
   it('surfaces the refusal message and keeps showing the served state', async () => {
     arm.mockRejectedValue(new Error('arm refused — open: Porch'))
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
 
     const stateGlyph = screen.getByTestId('alarm-state')
     expect(stateGlyph.getAttribute('data-state')).toBe('disarmed')
 
     fireEvent.click(screen.getByRole('button', { name: 'Away' }))
+    await answer('Arm · Away')
 
     // The served slice decides the state (D1061): no client-side "arming".
     expect(stateGlyph.getAttribute('data-state')).toBe('disarmed')
@@ -91,15 +94,17 @@ describe('AlarmHeroCard — arm refusal (D630)', () => {
       slice: {
         state: 'armed_away' as const,
         availableModes: ['home', 'away'],
+        codeRequired: false,
         lastChangedAt: 1000,
       },
       available: true,
     }
     disarm.mockRejectedValue(new Error('disarm refused — code required'))
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
 
     const stateGlyph = screen.getByTestId('alarm-state')
     fireEvent.click(screen.getByRole('button', { name: 'Disarm' }))
+    await answer('Disarm')
     expect(stateGlyph.getAttribute('data-state')).toBe('armed_away')
 
     await waitFor(() => {
@@ -110,9 +115,13 @@ describe('AlarmHeroCard — arm refusal (D630)', () => {
 
   it('clears a stale error once a new slice arrives from the server', async () => {
     arm.mockRejectedValue(new Error('arm refused — open: Porch'))
-    const { rerender } = render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    const { rerender } = render(
+      <AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />,
+      ASKING,
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'Away' }))
+    await answer('Arm · Away')
     await waitFor(() => {
       expect(screen.getByText('arm refused — open: Porch')).toBeTruthy()
     })
@@ -124,6 +133,7 @@ describe('AlarmHeroCard — arm refusal (D630)', () => {
         slice: {
           state: 'disarmed' as const,
           availableModes: ['home', 'away'],
+          codeRequired: false,
           lastChangedAt: 2000,
         },
         available: true,
@@ -135,7 +145,7 @@ describe('AlarmHeroCard — arm refusal (D630)', () => {
   })
 
   it('does not render an error message before any refusal', () => {
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     expect(screen.queryByTestId('alarm-error')).toBeNull()
   })
 
@@ -144,15 +154,17 @@ describe('AlarmHeroCard — arm refusal (D630)', () => {
     const second = deferred<void>()
     arm.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise)
 
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={undefined} />, ASKING)
     const stateGlyph = screen.getByTestId('alarm-state')
 
     // First press: Away — call #1 in flight.
     fireEvent.click(screen.getByRole('button', { name: 'Away' }))
+    await answer('Arm · Away')
     expect(arm).toHaveBeenNthCalledWith(1, { mode: 'away' })
 
     // Second press, before #1 settles: Home — supersedes #1.
     fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    await answer('Arm · Home')
     expect(arm).toHaveBeenNthCalledWith(2, { mode: 'home' })
 
     // Call #1 (stale) rejects. Must be a no-op: no error.
@@ -178,11 +190,12 @@ describe('AlarmHeroCard — arm refusal (D630)', () => {
 describe('AlarmInlineControl — arm refusal (D630)', () => {
   it('surfaces a compact refusal badge that carries the message in its title', async () => {
     arm.mockRejectedValue(new Error('arm refused — open: Porch'))
-    render(<AlarmInlineControl trpc={trpc} deviceId={1} features={undefined} />)
+    render(<AlarmInlineControl trpc={trpc} deviceId={1} features={undefined} />, ASKING)
 
     expect(screen.queryByTestId('alarm-inline-error')).toBeNull()
 
     selectOption(screen.getByRole('combobox', { name: /alarm mode/i }), 'away')
+    await answer('Arm · Away')
     expect(arm).toHaveBeenCalledWith({ mode: 'away' })
 
     await waitFor(() => {
