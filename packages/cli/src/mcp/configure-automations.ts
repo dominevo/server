@@ -24,6 +24,7 @@ import {
   AutomationStopStepSchema,
   AutomationWaitStepSchema,
   MACRO_LABELS,
+  OnForSpecSchema,
   capUnitResolver,
   convertLegacyWhen,
   countWhenLeaves,
@@ -43,6 +44,7 @@ import {
   type AutomationWhen,
   type LegacyCondition,
   type LegacyTrigger,
+  type OnForSpec,
   type UnitResolver,
 } from '@dominevo/types'
 import type { DryRunOutcome, GatedToolSpec, HubClient } from '@dominevo/develop'
@@ -124,6 +126,8 @@ export const ActionAnswerSchema = z.discriminatedUnion('kind', [
         .optional(),
       /** A quantity argument is `{ value, unit }`; a bare number is stamped with the declared unit. */
       args: z.record(z.string(), z.unknown()).optional(),
+      /** When a turn-on action (`switch.on`) is turned off again: `{ seconds }`, or that long after the area is empty. */
+      onFor: OnForSpecSchema.optional(),
       /** The run goes on when this step fails; the trace marks it `failed-continued`. */
       continueOnError: z.literal(true).optional(),
     })
@@ -675,6 +679,7 @@ function toActions(actions: readonly ActionAnswer[]): AutomationAction[] {
       target: targetOfAnswer(a),
       actionId: a.actionId,
       ...(a.args !== undefined ? { args: a.args } : {}),
+      ...(a.onFor === undefined ? {} : { onFor: a.onFor }),
       ...(a.continueOnError === true ? { continueOnError: true } : {}),
     }
   })
@@ -707,6 +712,14 @@ function quantityNotes(recipe: AutomationRecipe): QuantityNote[] {
     }
   })
   return notes
+}
+
+/** The "turn off" option of a step in the summary; nothing when it is never turned off. */
+function offText(onFor: OnForSpec | undefined): string {
+  if (onFor === undefined) return ''
+  const amount = typeof onFor.seconds === 'number' ? onFor.seconds : onFor.seconds.$var
+  const when = onFor.whenAreaEmpty === true ? ' after the area is empty' : ''
+  return `, off after ${amount} ${onFor.unit ?? 'seconds'}${when}`
 }
 
 function summarize(
@@ -744,7 +757,7 @@ function summarize(
             ? `device $${t.name}`
             : `every device that can ${a.actionId}${t.areaId === undefined ? '' : ` in area ${t.areaId}`}${t.deviceType === undefined ? '' : ` of type ${t.deviceType}`}`
       lines.push(
-        `  then ${a.actionId} on ${who}${a.args ? ` with ${JSON.stringify(a.args)}` : ''}${a.continueOnError === true ? ' (continue if it fails)' : ''}`,
+        `  then ${a.actionId} on ${who}${a.args ? ` with ${JSON.stringify(a.args)}` : ''}${offText(a.onFor)}${a.continueOnError === true ? ' (continue if it fails)' : ''}`,
       )
     }
   }

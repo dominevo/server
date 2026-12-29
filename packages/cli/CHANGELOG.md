@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue says that an automation can hold a device on until an area of a camera is empty
 - The API catalogue has the paused links in the run state of an automation (coreBlocks.reportAutomationRun, coreBlocks.getAutomationRunState)
+- The assistant writes "Turn on" with an optional time after which the device is turned off, instead of two "Run for" actions.
 
 ## [0.1.112] - 2026-12-28
 

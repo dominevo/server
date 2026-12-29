@@ -220,6 +220,25 @@ describe('configure_automation_questionnaire', () => {
     expect(ready.summary.join('\n')).toMatch(/continue if it fails/)
   })
 
+  it('takes a turn-on with its turn-off time, and refuses one on an action that has no way back', async () => {
+    const reads = {
+      ...hubReads,
+      'deviceManager.getBindings': { entries: [{ capName: 'switch' }] },
+    }
+    const answers = (actionId: string) => ({
+      name: 'Light for five minutes',
+      trigger: { kind: 'schedule' as const, time: '07:30' },
+      conditions: [],
+      actions: [{ kind: 'command' as const, deviceId: 7, actionId, onFor: { seconds: 300 } }],
+    })
+    const ready = await automationQuestionnaire(fakeHub(reads).ctx, answers('switch.on'))
+    if (ready.status !== 'ready') throw new Error(JSON.stringify(ready))
+    expect(ready.recipe.actions[0]).toMatchObject({ actionId: 'switch.on', onFor: { seconds: 300 } })
+    expect(ready.summary.join('\n')).toMatch(/off after 300 seconds/)
+    const refused = await automationQuestionnaire(fakeHub(reads).ctx, answers('switch.off'))
+    expect(refused.status).toBe('need-answers')
+  })
+
   it("takes a wait for a condition, with the editor's six-hour ceiling", async () => {
     const { ctx } = fakeHub(hubReads)
     const until = {
