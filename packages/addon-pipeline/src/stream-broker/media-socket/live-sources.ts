@@ -1,4 +1,5 @@
 import type { EncodeProfile, ProfileSlot } from '@dominevo/types'
+import type { CameraSoundSources } from '../camera-sound/camera-sounds.js'
 import type {
   JpegAdmission,
   JpegAdmissionInput,
@@ -21,4 +22,5 @@ export interface MediaLiveSources {
   /** What a stream takes, in kbit/s, as this node measured it; `null` when it did not. */
   rungKbps(deviceId: number, camStreamId: string): number | null
   readonly conversions: ViewConversions
+  readonly sounds: CameraSoundSources
 }

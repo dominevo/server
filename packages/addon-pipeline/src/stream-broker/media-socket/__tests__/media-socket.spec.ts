@@ -10,6 +10,8 @@
  */
 import { MEDIA_CLOSE_CODES, MEDIA_REACH_HEADER, MEDIA_SUBPROTOCOL } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aacLcConfig } from '../../aac/audio-config.js'
+import { openLive } from '../../media-session/__tests__/fixtures/session-rig.js'
 import { HELLO_MAX_MS, PEER_STALLED_MS } from '../../media-session/limits.js'
 import {
   CAMERA_STREAMS_PER_PERSON,
@@ -94,6 +96,25 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
       expect(rig.plane).toMatchObject({ prefix: 'live-ws', access: 'viewer', websocket: true })
       expect(rig.plane?.mediaReach).toBeDefined()
     })
+  })
+
+  it('carries the sound of a camera, and none of one the person may not see', async () => {
+    rig.sounds.available.add('low')
+    const client = await rig.dial({ reach: reachOf(101) })
+    client.page.say({ ...openLive(1, 101), audio: true })
+    client.page.say({ ...openLive(2, 102), audio: true })
+    await vi.waitFor(() => expect(client.page.units(1).length).toBeGreaterThan(5))
+    expect(client.page.said('opened')).toMatchObject([{ stream: 1, audio: true }])
+    expect(rig.sounds.streams).toEqual(['low'])
+    const config = aacLcConfig({ sampleRate: 16_000, channels: 1 })
+    if (config === null) throw new Error('no config')
+    const heardAtMs = performance.now()
+    rig.sounds.gives({ data: Uint8Array.from([7, 7, 7]), config, heardAtMs, durationMs: 64 })
+    await vi.waitFor(() => expect(client.page.sound(1)).toHaveLength(2))
+    expect(client.page.sound(1)[1]?.payload).toEqual(Buffer.from([7, 7, 7]))
+    expect(client.page.said('audio')).toEqual([{ t: 'audio', stream: 1, on: true, reason: null }])
+    client.leave()
+    await vi.waitFor(() => expect(rig.sounds.streams).toEqual([]))
   })
 
   describe('the right to a camera', () => {

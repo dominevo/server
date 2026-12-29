@@ -37,6 +37,7 @@ beforeEach(() => {
   sounds = new CameraSounds({
     ...{ logger: specLogger(), spawn: encoders.spawn, ffmpegPath: () => 'ffmpeg' },
     ...{ clock, brokerOf: async (_device, id) => brokers[id] ?? null, letGo },
+    brokerIfAny: (_device, id) => brokers[id] ?? null,
   })
 })
 
@@ -65,7 +66,7 @@ function track(kind: SoundTrack): void {
 
 it('starts nothing for a camera that nobody listens to, whoever asks if it has sound', async () => {
   track(G711)
-  expect(await sounds.presence(DEVICE, 'low', new AbortController().signal)).toBe('available')
+  expect(await sounds.find(DEVICE, ['low'], new AbortController().signal)).toBe('low')
   speak(20)
   expect(encoders.made).toHaveLength(0)
   expect(demand).not.toHaveBeenCalled()
@@ -194,11 +195,14 @@ it('a camera muted by the operator has no sound to ask for, and none that was he
 })
 
 it('a source that shows pictures and names no sound has none', async () => {
-  const asked = sounds.presence(DEVICE, 'low', new AbortController().signal)
+  const asked = sounds.find(DEVICE, ['low', 'high'], new AbortController().signal)
   await settle()
   brokers.low?.sawPicture(0)
-  brokers.low?.sawPicture(900)
+  brokers.low?.sawPicture(400)
   expect(brokers.low?.soundPresence).toBe('unknown')
-  brokers.low?.sawPicture(1_000)
-  expect(await asked).toBe('no-track')
+  brokers.low?.sawPicture(500)
+  expect(await asked).toBeNull()
+  // Another quality may be known to have some.
+  brokers.high?.setTrack(AAC)
+  expect(await sounds.find(DEVICE, ['low', 'high'], new AbortController().signal)).toBe('high')
 })

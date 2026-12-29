@@ -3,9 +3,8 @@ import { createHash } from 'node:crypto'
 import type {
   AddonApi,
   AddonNodeStreams,
+  BatteryPresence,
   BrokerStats,
-  DerivedSourceProbe,
-  PreviewDerivedEncodeResult,
   CameraStream,
   CamProfile,
   CamStreamDescriptor,
@@ -16,6 +15,8 @@ import type {
   ConfigSubTabDefinitionWithValue,
   ConfigUISchemaWithValues,
   DecodedAudioChunk,
+  DerivedSourceProbe,
+  DeviceConsumer,
   EncodedPacket,
   EventMediaArtifact,
   EventMediaKind,
@@ -27,29 +28,25 @@ import type {
   IScopedLogger,
   IStreamBroker,
   LiveViewerCount,
-  RecentWebrtcConnectFailure,
   NcClipRetentionAsk,
   PlaceholderReason,
+  PreviewDerivedEncodeResult,
   ProfileSlot,
   ProfileSlotStatus,
   PushAudioInfo,
+  RecentWebrtcConnectFailure,
   RtpSource,
   StreamFormat,
-  BatteryPresence,
   StreamHealthReason,
   StreamSource,
   SubscribeAudioChunksInput,
   SubscribeAudioChunksResult,
   SystemEvent,
-  DeviceConsumer,
 } from '@dominevo/types'
 import {
-  LowPowerSleepStatusSchema,
-  lowPowerSleepCapability,
   CAM_PROFILE_ORDER,
   createHwAccelCache,
   DeviceFeature,
-  type StreamSignal,
   DeviceType,
   type EgressTranscode,
   type EgressTranscodeRequest,
@@ -57,56 +54,33 @@ import {
   EncodeProfileSchema,
   EventCategory,
   errMsg,
-  type HwAccelCache,
-  isEvent,
-  LIVE_HLS_PART_TARGET_MS,
-  type JpegRelayOfferInput,
   type HlsRelayOfferInput,
   type HlsRelayOfferReply,
+  type HwAccelCache,
+  isEvent,
+  type JpegRelayOfferInput,
   type JpegRelayOfferReply,
+  LIVE_HLS_PART_TARGET_MS,
+  LowPowerSleepStatusSchema,
+  lowPowerSleepCapability,
   makeProfileBrokerId,
   makeSourceBrokerId,
   nodePin,
   type ProfileRtspEntry,
   resolveEgressDecodeHwAccel,
+  type StreamSignal,
   type VideoEncode,
 } from '@dominevo/types'
 import { type CameraLoad, type ChildCostRegistry, cameraLoadsOf } from '@dominevo/types/node'
 import { z } from 'zod'
-import { mergeViewerCounts, type ViewerCounts } from '../live-viewers.js'
-import { createJpegRelayClient, type JpegRelayClient } from '../jpeg-live/jpeg-relay-client.js'
-import { createJpegRelayOfferer, type JpegRelayOfferer } from '../jpeg-live/jpeg-relay-offerer.js'
-import { createEgressLiveHlsSource } from '../live-hls/egress-live-hls-source.js'
-import { createHlsRelayOfferer, type HlsRelayOfferer } from '../live-hls/live-hls-relay-offerer.js'
-import { deviceIdFromBrokerId } from '../rtsp/broker-device-id.js'
 import { rankDecodeHwAccels } from '../../shared/ffmpeg-decode-args.js'
-import { sourceWaitState } from './egress-source-readiness.js'
-import { healthEventIsOperatorFacing } from './stream-health-scope.js'
-import {
-  isStreamOutageReason,
-  judgeStaleStream,
-  STREAM_STALE_TIMEOUT_MS,
-  WAKE_DEMAND_BOUND_MS,
-  type BatterySleepFacts,
-  type StaleStreamVerdict,
-} from './stream-health-policy.js'
-import {
-  decideConnectionErrorHold,
-  DeviceStreamOutages,
-  type DeviceOutage,
-} from './device-stream-outages.js'
-import { decideJpegAdmission } from '../jpeg-live/jpeg-live-admission.js'
-import type { MediaLiveSources } from '../media-socket/live-sources.js'
-import { viewEncodeProfile } from '../encode-profile-resolver.js'
-import { DetectionBrake } from './detection-brake.js'
-import { createViewConversions, type ViewConversions } from './view-conversions.js'
-import { sentryEligible } from './sentry-eligibility.js'
-import { nextEnabledSignals } from './sentry-signal-selection.js'
-import { DEFAULT_WAKE_HOLD_MS } from './wake-hold.js'
+import { spawnEncoderChild } from '../aac/aac-encoder-child.js'
 import {
   BatteryStreamUnavailableError,
   BatteryWakeOnPlaySingleFlight,
 } from '../battery-wake-on-play.js'
+import { CameraSounds } from '../camera-sound/camera-sounds.js'
+import { type CatalogAbsenceMarks, judgeCatalogAbsence } from '../catalog-absence.js'
 import { type DerivedGraph, wouldCycle } from '../derived/cycle-check.js'
 import {
   type ActiveDerivedFeeder,
@@ -121,18 +95,36 @@ import { DerivedStreamFeeder } from '../derived/derived-stream-feeder.js'
 import {
   computeDerivedEncode,
   type DerivedEffectiveEncode,
+  type DerivedSourceResolution,
   describeEffectiveEncode,
   normalizeVideoCodec,
-  type DerivedSourceResolution,
 } from '../derived/derived-transcode-args.js'
+import {
+  flattenBrokerClients,
+  type SessionConsumerSource,
+  sortDeviceConsumers,
+} from '../device-consumers.js'
+import { viewEncodeProfile } from '../encode-profile-resolver.js'
 import { fillEmptyProfileSlots } from '../fill-empty-profile-slots.js'
 import { rankInitialAssignment } from '../initial-assignment.js'
+import { decideJpegAdmission } from '../jpeg-live/jpeg-live-admission.js'
+import { createJpegRelayClient, type JpegRelayClient } from '../jpeg-live/jpeg-relay-client.js'
+import { createJpegRelayOfferer, type JpegRelayOfferer } from '../jpeg-live/jpeg-relay-offerer.js'
+import type { LiveHlsEgressPort } from '../live-hls/egress-live-hls-source.js'
+import { createEgressLiveHlsSource } from '../live-hls/egress-live-hls-source.js'
+import type { LiveHlsAdmitInput } from '../live-hls/live-hls-plane.js'
+import { createHlsRelayOfferer, type HlsRelayOfferer } from '../live-hls/live-hls-relay-offerer.js'
+import { mergeViewerCounts, type ViewerCounts } from '../live-viewers.js'
+import { CH_WEBRTC } from '../log-channels.js'
+import { systemClock } from '../media-session/session-clock.js'
+import type { MediaLiveSources } from '../media-socket/live-sources.js'
 import {
   DEFAULT_PREBUFFER_SEC,
   PREBUFFER_MAX_SEC,
   type PrebufferConfig,
   resolvePrebuffer,
 } from '../prebuffer.js'
+import { deviceIdFromBrokerId } from '../rtsp/broker-device-id.js'
 import { HTTP_MJPEG_H264_OUTPUT_ARGS } from '../rtsp/ffmpeg-source-reader-args.js'
 import {
   JOIN_BURST_MAX_SPAN_LIMIT_MS,
@@ -142,25 +134,16 @@ import {
 import { RTSP_DESCRIBE_WARMUP_ATTRIBUTION, RtspListenServer } from '../rtsp/rtsp-listen-server.js'
 import { type RtspRestreamEntry, RtspRestreamProviderImpl } from '../rtsp/rtsp-restream-provider.js'
 import { RtspRestreamer } from '../rtsp/rtsp-restreamer.js'
+import type { WatchAudioSourcePort } from '../watch-audio/watch-audio-encoder.js'
 import {
   type CreateStreamBroker,
   type IStreamBrokerWithSourceProvider,
   RemoteEncodedSourceBroker,
 } from '../webrtc/remote-encoded-source-broker.js'
-import { RemoteSourceUse } from './remote-source-use.js'
-import type { WatchAudioSourcePort } from '../watch-audio/watch-audio-encoder.js'
 import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
-import type { LiveHlsEgressPort } from '../live-hls/egress-live-hls-source.js'
-import type { LiveHlsAdmitInput } from '../live-hls/live-hls-plane.js'
 import { expectedRungKbps } from '../webrtc/rung-bitrate.js'
 import { resolveWebrtcSourceMode } from '../webrtc/webrtc-source-mode.js'
 import { buildAudioCodecCapApi } from './audio-codec-proxy.js'
-import type { CatalogPullFailureState, CatalogReconcileTrigger } from './catalog-pull-backoff.js'
-import {
-  catalogPullRetryDelayMs,
-  mayAttemptPolledCatalogPull,
-  nextCatalogPullFailureState,
-} from './catalog-pull-backoff.js'
 import {
   AUDIO_PLANE_MAX_REDIALS,
   AUDIO_PLANE_REDIAL_COOLDOWN_MS,
@@ -169,23 +152,38 @@ import {
   decideAudioPlaneAction,
   EMPTY_AUDIO_PLANE_STATE,
 } from './audio-plane-reconcile.js'
+import type { CatalogPullFailureState, CatalogReconcileTrigger } from './catalog-pull-backoff.js'
+import {
+  catalogPullRetryDelayMs,
+  mayAttemptPolledCatalogPull,
+  nextCatalogPullFailureState,
+} from './catalog-pull-backoff.js'
 import {
   createDeadDecodeBackends,
   type DeadDecodeBackends,
   resolveWithQuarantine,
 } from './dead-decode-backends.js'
-import type { EgressChild, EgressChildSpec, EgressPushSink } from './egress-transcode-manager.js'
+import { DetectionBrake } from './detection-brake.js'
+import {
+  type DeviceOutage,
+  DeviceStreamOutages,
+  decideConnectionErrorHold,
+} from './device-stream-outages.js'
+import { sourceWaitState } from './egress-source-readiness.js'
 import type {
+  EgressChild,
+  EgressChildSpec,
+  EgressPushSink,
   JpegAdmission,
   JpegAdmissionInput,
   JpegFrameHandle,
   JpegFrameRequest,
 } from './egress-transcode-manager.js'
 import { EgressTranscodeManager, normaliseSourceCodec } from './egress-transcode-manager.js'
+import { audioWindowOf, produceEventAudio } from './event-audio-clip.js'
 import { EventMediaStore } from './event-media-store.js'
 import type { FfmpegHwAccelSetting, FfmpegSystemConfig } from './ffmpeg-invocation.js'
 import { FFMPEG_HW_ACCEL_SETTINGS, requireBrokerFfmpeg } from './ffmpeg-invocation.js'
-import { audioWindowOf, produceEventAudio } from './event-audio-clip.js'
 import { GIF_SPEED, gifDeriveSpeed, gifFromMp4 } from './gif-from-mp4.js'
 import {
   type ClipCoverage,
@@ -204,27 +202,34 @@ import {
   type ProbedSnapshot,
   type ProbedSnapshotMap,
 } from './probed-summary.js'
+import { buildProfileRtspEntries, computeProfileRestreamerActions } from './profile-restreamers.js'
+import { RemoteSourceUse } from './remote-source-use.js'
+import { substituteRtspHost } from './rtsp-host.js'
+import { sentryEligible } from './sentry-eligibility.js'
 import { encodePrestreamIdr } from './sentry-encode.js'
 import { composePrestreamPicture } from './sentry-picture.js'
 import { planPrestream, type SentryPlan } from './sentry-plan.js'
 import type { SentryFrame, SentryProvider } from './sentry-pump.js'
-import { buildProfileRtspEntries, computeProfileRestreamerActions } from './profile-restreamers.js'
-import { substituteRtspHost } from './rtsp-host.js'
+import { nextEnabledSignals } from './sentry-signal-selection.js'
 import {
   resolveSourceParser,
   type SourceParserSetting,
   sourceParserOptionsFor,
 } from './source-parser.js'
-import { CH_WEBRTC } from '../log-channels.js'
-import { judgeCatalogAbsence, type CatalogAbsenceMarks } from '../catalog-absence.js'
-import { StreamBroker, type SourceRefreshReason } from './stream-broker'
-import type { EgressChannel } from './transcode-egress.js'
+import { type SourceRefreshReason, StreamBroker } from './stream-broker'
 import {
-  flattenBrokerClients,
-  sortDeviceConsumers,
-  type SessionConsumerSource,
-} from '../device-consumers.js'
+  type BatterySleepFacts,
+  isStreamOutageReason,
+  judgeStaleStream,
+  STREAM_STALE_TIMEOUT_MS,
+  type StaleStreamVerdict,
+  WAKE_DEMAND_BOUND_MS,
+} from './stream-health-policy.js'
+import { healthEventIsOperatorFacing } from './stream-health-scope.js'
+import type { EgressChannel } from './transcode-egress.js'
 import { TranscodePipelineManager } from './transcode-pipeline.js'
+import { createViewConversions, type ViewConversions } from './view-conversions.js'
+import { DEFAULT_WAKE_HOLD_MS } from './wake-hold.js'
 
 interface StreamPreBuffer {
   readonly enabled: boolean
@@ -1214,6 +1219,8 @@ export class StreamBrokerManager {
    * tear down a derived feeder.
    */
   private readonly remoteBrokerAdapters = new Map<string, RemoteEncodedSourceBroker>()
+  /** Sound for the streams of our own protocol: each camera once, whoever listens (planning#1368). */
+  private readonly sounds: CameraSounds
   /** Who uses those of {@link remoteBrokerAdapters}: none is let go while somebody does. */
   private readonly remoteSourceUse = new RemoteSourceUse({
     beingMade: (brokerId) => this.remoteAdapterEnsures.has(brokerId),
@@ -1347,6 +1354,16 @@ export class StreamBrokerManager {
 
   constructor(logger: IScopedLogger) {
     this.logger = logger
+    this.sounds = new CameraSounds({
+      logger: this.logger.child('camera-sound'),
+      spawn: spawnEncoderChild,
+      ffmpegPath: () => this.watchAudioFfmpegPath(),
+      clock: systemClock,
+      brokerOf: (deviceId, camStreamId) => this.mediaBroker(deviceId, camStreamId),
+      brokerIfAny: (deviceId, camStreamId) =>
+        this.brokers.get(makeSourceBrokerId(deviceId, camStreamId)) ?? null,
+      letGo: (deviceId, camStreamId) => void this.releaseUnusedMediaBroker(deviceId, camStreamId),
+    })
     this.rtspServer.setLogger(logger.child('rtsp-listen'))
     this.rtspProvider = new RtspRestreamProviderImpl(this.rtspServer, logger.child('rtsp-restream'))
     this.detectionBrake = new DetectionBrake({
@@ -2009,18 +2026,9 @@ export class StreamBrokerManager {
     return {
       slots: (deviceId) => this.slotsWhereHeld(deviceId),
       admit: (input) => this.admitJpegLive(input),
-      broker: async (deviceId, camStreamId) => {
-        const brokerId = makeSourceBrokerId(deviceId, camStreamId)
-        await this.ensureBrokerForWebrtcSession(deviceId, brokerId, camStreamId)
-        const remote = this.remoteBrokerAdapters.get(brokerId)
-        if (remote !== undefined) this.remoteSourceUse.prepare(brokerId)
-        return this.brokers.get(brokerId) ?? (await remote?.getBroker()) ?? null
-      },
-      releaseUnused: async (deviceId, camStreamId) => {
-        const brokerId = makeSourceBrokerId(deviceId, camStreamId)
-        this.remoteSourceUse.giveUp(brokerId)
-        await this.releaseRemoteBrokerIfUnused(brokerId)
-      },
+      broker: (deviceId, camStreamId) => this.mediaBroker(deviceId, camStreamId),
+      releaseUnused: (deviceId, camStreamId) =>
+        this.releaseUnusedMediaBroker(deviceId, camStreamId),
       viewProfile: (deviceId, camStreamId) =>
         viewEncodeProfile(this.getCameraStreamProbedParams(deviceId, camStreamId)),
       rungKbps: (deviceId, camStreamId) => {
@@ -2028,7 +2036,26 @@ export class StreamBrokerManager {
         return broker === undefined ? null : expectedRungKbps(broker.getStats())
       },
       conversions: this.viewConversions(),
+      sounds: this.sounds,
     }
+  }
+
+  /** For {@link sounds}: the same source as {@link mediaLiveSources} gives for the picture. */
+  private async mediaBroker(
+    deviceId: number,
+    camStreamId: string,
+  ): Promise<IStreamBrokerWithSourceProvider | null> {
+    const brokerId = makeSourceBrokerId(deviceId, camStreamId)
+    await this.ensureBrokerForWebrtcSession(deviceId, brokerId, camStreamId)
+    const remote = this.remoteBrokerAdapters.get(brokerId)
+    if (remote !== undefined) this.remoteSourceUse.prepare(brokerId)
+    return this.brokers.get(brokerId) ?? (await remote?.getBroker()) ?? null
+  }
+
+  private async releaseUnusedMediaBroker(deviceId: number, camStreamId: string): Promise<void> {
+    const brokerId = makeSourceBrokerId(deviceId, camStreamId)
+    this.remoteSourceUse.giveUp(brokerId)
+    await this.releaseRemoteBrokerIfUnused(brokerId)
   }
 
   /** Conversions for people who watch, over either transport (D1293). The brake watches from now on. */

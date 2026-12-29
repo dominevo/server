@@ -89,7 +89,7 @@ interface SoundHolder {
 const HELD_MAX_MS = 10_000
 const HELD_MAX_BYTES = 256 * 1024
 /** A source with pictures that does not name its sound for this long has none. */
-const NAMES_SOUND_WITHIN_MS = 1_000
+const NAMES_SOUND_WITHIN_MS = 500
 
 /**
  * The compressed sound of one broker (planning#1368). It decodes nothing: with nobody listening it

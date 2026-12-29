@@ -501,3 +501,59 @@ describe('while detection is slow', () => {
     expect(conversions.reduced).toEqual([])
   })
 })
+
+describe('the sound of a stream that is opened', () => {
+  const plain = { yes: yes(MAIN_4K, SUB) }
+  const camera = (): Streams => ({ high: new FakeBroker(MAIN_4K), low: new FakeBroker(SUB) })
+  const LISTENER = { onFrame: () => {}, onSilence: () => {} }
+
+  it('muted: it is said that there is some, and nothing is started for it', async () => {
+    const { open, sources } = rig(camera())
+    sources.sounds.available.add('cam-high')
+    const opening = await open(request(plain))
+    expect(opening).toMatchObject({ ok: true, opened: { audio: true } })
+    expect(sources.sounds.asked).toBe(0)
+    if (opening.ok) opening.sound?.listen(LISTENER)
+    expect(sources.sounds.streams).toEqual(['cam-high'])
+  })
+
+  it('with sound: the source begins before the stream does, and is handed over to it', async () => {
+    const { open, sources } = rig(camera())
+    sources.sounds.available.add('cam-high')
+    const opening = await open(request(plain, { audio: true }))
+    expect(sources.sounds.streams).toEqual(['cam-high'])
+    if (!opening.ok) throw new Error('refused')
+    const listening = opening.sound?.listen(LISTENER)
+    expect([...sources.sounds.listeners.keys()]).toEqual([LISTENER])
+    listening?.close()
+    opening.sound?.release()
+    expect(sources.sounds.streams).toEqual([])
+  })
+
+  it('nobody attaches: what was started for the sound ends too', async () => {
+    const { open, sources } = rig(camera())
+    sources.sounds.available.add('cam-low')
+    const opening = await open(request(plain, { audio: true, profile: 'auto' }))
+    expect(sources.sounds.streams).toEqual(['cam-low'])
+    if (opening.ok) opening.release()
+    expect(sources.sounds.streams).toEqual([])
+  })
+
+  it('of another quality when the one shown has none; none at all is said', async () => {
+    const { open, sources } = rig(camera())
+    expect(await open(request(plain, { audio: true }))).toMatchObject({ opened: { audio: false } })
+    expect(sources.sounds.asked).toBe(0)
+    sources.sounds.available.add('cam-low')
+    expect(await open(request(plain, { audio: true }))).toMatchObject({ opened: { audio: true } })
+    expect(sources.sounds.streams).toEqual(['cam-low'])
+  })
+
+  it('a camera that is refused is not listened to', async () => {
+    const { open, sources } = rig(camera(), {
+      admit: async () => ({ admit: false, reason: 'battery-asleep', detail: 'x' }),
+    })
+    sources.sounds.available.add('cam-high')
+    expect(await open(request(plain, { audio: true }))).toMatchObject({ ok: false })
+    expect(sources.sounds.asked).toBe(0)
+  })
+})

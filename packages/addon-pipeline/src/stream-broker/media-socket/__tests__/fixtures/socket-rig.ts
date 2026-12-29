@@ -13,6 +13,7 @@ import {
 import { vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
+import { FakeSounds } from '../../../camera-sound/__tests__/fixtures/fake-sounds.js'
 import type { ViewerCounts } from '../../../live-viewers.js'
 import {
   ChannelCaller,
@@ -20,7 +21,6 @@ import {
   realWerift,
 } from '../../../media-channel/__tests__/fixtures/channel-client.js'
 import { ownAddresses } from '../../../media-channel/own-addresses.js'
-import type { MediaCarrierKind } from '../../../media-session/index.js'
 import { FakeClock } from '../../../media-session/__tests__/fixtures/fake-clock.js'
 import { PageModel } from '../../../media-session/__tests__/fixtures/page-model.js'
 import {
@@ -33,6 +33,7 @@ import {
   LOW,
   SyntheticCamera,
 } from '../../../media-session/__tests__/fixtures/synthetic-camera.js'
+import type { MediaCarrierKind } from '../../../media-session/index.js'
 import { WEBRTC_FALLBACK_PROFILE } from '../../../webrtc/webrtc-fallback-profile.js'
 import { MEDIA_SOCKET_DEFAULTS, type MediaSocketSettings } from '../../limits.js'
 import type { MediaLiveSources } from '../../live-sources.js'
@@ -190,6 +191,7 @@ export class SocketRig {
   readonly cameras: SyntheticCamera[] = []
   readonly attributions: unknown[] = []
   readonly sources: MediaLiveSources
+  readonly sounds = new FakeSounds()
   settings: MediaSocketSettings = { ...MEDIA_SOCKET_DEFAULTS, enabled: true }
   counts: (() => ViewerCounts) | null = null
   addresses: () => readonly string[] = ownAddresses
@@ -235,6 +237,7 @@ export class SocketRig {
       viewProfile: () => WEBRTC_FALLBACK_PROFILE,
       rungKbps: () => this.rungKbps,
       conversions: new FakeConversions(),
+      sounds: this.sounds,
     }
   }
 

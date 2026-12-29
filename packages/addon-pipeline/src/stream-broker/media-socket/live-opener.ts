@@ -27,6 +27,7 @@ import { chooseCodec, refusedByDevice } from './codec-table.js'
 import { convertedPictures, type ViewRequests, viewRequestsOf } from './converted-pictures.js'
 import { createSourceHolder, type HeldSource } from './held-source.js'
 import type { MediaLiveSources } from './live-sources.js'
+import { openSound } from './opening-sound.js'
 import {
   autoRequestsOf,
   createQualitySteps,
@@ -112,6 +113,7 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     opened: {
       profiles: [...profilesOf(slots)],
       ...served,
+      // Said by {@link withSound}.
       audio: false,
       talk: false,
       recorded: false,
@@ -340,6 +342,29 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     )
   }
 
+  /** The sound of the same camera, once its picture was found: whoever may see it may hear it. */
+  const withSound = async (
+    { camera: deviceId, audio: wanted }: LiveOpenRequest,
+    slots: readonly ProfileSlot[],
+    opening: LiveOpening,
+    signal: AbortSignal,
+  ): Promise<LiveOpening> => {
+    if (!opening.ok) return opening
+    const { served } = opening.opened
+    const isServed = ({ profile }: ProfileSlot): boolean => profile === served
+    const [first, ...others] = [...slots.filter(isServed), ...slots.filter((s) => !isServed(s))]
+      .flatMap(({ sourceCamStreamId: id }) => (id === null ? [] : [id]))
+      .filter((id, at, all) => all.indexOf(id) === at)
+    if (first === undefined) return opening
+    const asked = { deviceId, camStreamIds: [first, ...others], wanted } as const
+    const { audio, sound } = await openSound(sources.sounds, asked, logger, signal)
+    const release = (): void => {
+      sound.release()
+      opening.release()
+    }
+    return { ...opening, opened: { ...opening.opened, audio }, sound, release }
+  }
+
   const open: LiveOpener['open'] = async (request: LiveOpenRequest, onWait, signal) => {
     const { camera: deviceId, profile, accept } = request
     const slots = await sources.slots(deviceId)
@@ -348,12 +373,16 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     const asked = { deviceId, accept, slots, onWait, signal }
     if (profile !== 'auto') {
       const slot = resolveTierSlot(slots, deviceId, profile)
-      return slot === null ? NO_SOURCE : openSlot({ ...asked, slot, auto: false }, liveIntent)
+      if (slot === null) return NO_SOURCE
+      const opening = await openSlot({ ...asked, slot, auto: false }, liveIntent)
+      return withSound(request, slots, opening, signal)
     }
     const ladder = qualityLadder(slots, deviceId)
     if (ladder === null) return NO_SOURCE
     const opening = await openSlot({ ...asked, slot: lowestOf(ladder), auto: true }, liveIntent)
-    return opening.ok ? { ...opening, auto: stepsOf(request, ladder, opening.opened) } : opening
+    if (!opening.ok) return opening
+    const auto = stepsOf(request, ladder, opening.opened)
+    return withSound(request, slots, { ...opening, auto }, signal)
   }
   return { open }
 }

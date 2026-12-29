@@ -1,6 +1,7 @@
 import type { EgressTranscodeRequest, ProfileSlot } from '@dominevo/types'
 import { egressTranscodeSharingKey } from '@dominevo/types/node'
 import { vi } from 'vitest'
+import { FakeSounds } from '../../../camera-sound/__tests__/fixtures/fake-sounds.js'
 import { viewEncodeProfile } from '../../../encode-profile-resolver.js'
 import { codecStringOf } from '../../../media-session/codec-string.js'
 import type { AttachableBroker } from '../../../stream-broker/gop-attach/attachable-broker.js'
@@ -212,12 +213,13 @@ export type Streams = Readonly<Partial<Record<ProfileSlot['profile'], FakeBroker
 
 export interface FakeSources extends MediaLiveSources {
   readonly conversions: FakeConversions
+  readonly sounds: FakeSounds
 }
 
 /** A camera with these streams; the size of each is known. */
 export function fakeSources(
   streams: Streams,
-  over: Partial<Omit<MediaLiveSources, 'conversions'>> = {},
+  over: Partial<Omit<MediaLiveSources, 'conversions' | 'sounds'>> = {},
 ): FakeSources {
   const slots = (['high', 'mid', 'low'] as const).map((profile) => ({
     deviceId: DEVICE,
@@ -239,6 +241,7 @@ export function fakeSources(
       }),
     rungKbps: () => null,
     conversions: new FakeConversions(),
+    sounds: new FakeSounds(),
     ...over,
   }
 }

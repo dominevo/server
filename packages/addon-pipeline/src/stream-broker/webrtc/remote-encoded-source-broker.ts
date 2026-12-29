@@ -45,6 +45,7 @@ import type {
   GopAttachHandle,
   GopAttachHandlers,
 } from '../stream-broker/gop-attach/gop-attachment.js'
+import type { TappableSound } from '../stream-broker/sound-tap.js'
 
 /** Deps handed to the injected `StreamBroker` factory — mirrors the ctor args this leg actually needs. */
 export interface RemoteEncodedBrokerDeps {
@@ -64,7 +65,7 @@ export interface RemoteEncodedBrokerDeps {
  * stored broker field are typed against this narrower extension instead of
  * casting.
  */
-export interface IStreamBrokerWithSourceProvider extends IStreamBroker {
+export interface IStreamBrokerWithSourceProvider extends IStreamBroker, TappableSound {
   setSourceProvider(provider: () => StreamSource | null): void
   /**
    * Observe demand transitions. Fires `true` when the broker first gains
