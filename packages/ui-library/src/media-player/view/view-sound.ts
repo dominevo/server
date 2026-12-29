@@ -132,6 +132,16 @@ export class ViewSound {
     this.tell()
   }
 
+  /** The page is back: what failed in the background is no measure for now. */
+  tryNow(): void {
+    this.pace.reset()
+    if (this.againTimer === null) return
+    this.stops()
+    this.makeSink()
+    this.input.changed()
+    this.tell()
+  }
+
   close(): void {
     if (this.isOver) return
     this.stops()

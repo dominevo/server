@@ -182,4 +182,12 @@ describe('keeping the sound at the picture', () => {
     delay.note(700, neededMs + 60)
     expect(delay.behindMs).toBe(0)
   })
+
+  it('wishes for nothing because of one hole in sound that is on time', () => {
+    const delay = new SoundDelay('speed')
+    for (let at = 0; at <= 3_000; at += 60) {
+      delay.note(at, at >= 1_500 && at < 2_000 ? -300 : 200)
+      expect(delay.wishMs(at)).toBeNull()
+    }
+  })
 })

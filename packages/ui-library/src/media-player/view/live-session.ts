@@ -235,6 +235,7 @@ export class LiveSession {
     this.isHidden = false
     if (this.isOver) return
     this.sink?.resume()
+    this.sound.tryNow()
     const { whenVisible } = this
     this.whenVisible = null
     if (whenVisible === 'the picture') {
@@ -374,6 +375,7 @@ export class LiveSession {
   private ends(reason: string, isFinal: boolean): void {
     this.hasEnded = true
     this.trouble.excused()
+    this.sound.silence()
     this.input.events.state({ state: 'error', reason, isFinal })
   }
 

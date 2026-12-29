@@ -173,7 +173,10 @@ export class SoundDelay {
   /** So much later the picture should be shown. `null`: not known yet, or not worth it. */
   wishMs(now: number): number | null {
     if (this.since === null || now - this.since < WISH_AFTER_MS) return null
-    return this.missingMs > WISH_FROM_MS ? this.missingMs : null
+    // One hole is no lateness: a third of what was seen has to miss as much.
+    const left = this.seen.map((one) => one.leftMs).sort((a, b) => a - b)
+    const missing = NEEDED_MS[this.means] - (left[Math.floor(left.length / 3)] ?? 0)
+    return missing > WISH_FROM_MS ? missing : null
   }
 
   private get missingMs(): number {

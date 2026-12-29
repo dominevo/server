@@ -23,7 +23,10 @@ export interface SoundReport {
 
 export interface SoundNews {
   readonly state: SoundState
-  /** Why it is `silent` or `failed`. */
+  /**
+   * Why it is `silent`: the hub's own word, `no-track` (the camera has none), `no-picture`, `codec`,
+   * `no config` or `no usable config`. Why it `failed`: `cannot keep up`, or what the element said.
+   */
   readonly reason: string | null
   /** The camera has sound that can be asked for. `null`: the hub has not said yet. */
   readonly isThere: boolean | null

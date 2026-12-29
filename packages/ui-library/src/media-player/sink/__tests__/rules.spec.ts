@@ -47,6 +47,27 @@ describe('a picture that is held back for its sound', () => {
     expect(hold.rate(100, 0.25)).toBe(1)
     expect(hold.rate(200, 0.35)).toBe(1)
   })
+
+  it.each([
+    // The usual catching up stops there.
+    ['many pictures come at once meanwhile', 0.25, 0.45, 0.6],
+    ['it was asked for while hardly any were there', 0.02, 0.23, 0.41],
+  ])('is never slower and faster by turns, nor too late: %s', (_name, startS, extraS, endS) => {
+    const hold = new PictureHold()
+    hold.moreBy(HOLD_MAX_MS, startS)
+    const rates: number[] = []
+    let lagS = startS
+    for (let now = 0; now < 30_000; now += 40) {
+      if (now === 400) lagS += extraS
+      const steered = steer({ ...live, at: 10 - lagS, targetS: hold.targetS }).rate
+      if (steered !== 1) hold.interrupted()
+      const rate = steered === 1 ? hold.rate(now, lagS) : steered
+      if (rate !== rates.at(-1)) rates.push(rate)
+      lagS += (1 - rate) * 0.04
+    }
+    expect(rates.length).toBeLessThanOrEqual(5)
+    expect(lagS).toBeLessThanOrEqual(endS)
+  })
 })
 
 describe('where the playhead belongs', () => {

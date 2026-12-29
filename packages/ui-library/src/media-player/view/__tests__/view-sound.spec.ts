@@ -334,6 +334,35 @@ describe('sound that is not heard', () => {
     await made.goesOn(40_000)
     expect(made.last()?.state).toBe('heard')
   })
+
+  it('while the page was in the background: tried again as soon as it is back', async () => {
+    const made = await begun()
+    made.speaker.startsAfterMs = Number.POSITIVE_INFINITY
+    made.view.session.setMuted(false)
+    made.view.session.hidden()
+    await made.goesOn(60_000)
+    while (made.last()?.state !== 'failed') await made.goesOn(40)
+    made.speaker.startsAfterMs = 0
+    made.view.session.visible()
+    await made.goesOn(1_500)
+    expect(made.last()?.state).toBe('heard')
+    // The pause of the last failure is over as well.
+    const sources = made.speaker.sources()
+    await made.goesOn(40_000)
+    expect(made.speaker.sources()).toBe(sources)
+  })
+
+  it('because the hub refuses the camera for good: said, and nothing runs', async () => {
+    const refusal = { t: 'refused', command: 'open', reason: 'codec-unsupported' } as const
+    const { view, last } = listening({
+      isMuted: false,
+      onOpen: ({ stream }, socket) => socket.say({ ...refusal, stream, fallback: false }),
+    })
+    view.session.start()
+    await flush(1_000)
+    expect(view.events.state).toHaveBeenLastCalledWith(expect.objectContaining({ isFinal: true }))
+    expect(last()).toMatchObject({ state: 'silent', reason: 'no-picture' })
+  })
 })
 
 describe('a hub that says the config of a stream only once', () => {

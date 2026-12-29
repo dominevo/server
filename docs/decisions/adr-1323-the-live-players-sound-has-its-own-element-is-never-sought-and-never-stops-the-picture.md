@@ -41,8 +41,8 @@ when it is muted.
 - After a hole in the sound, or a change of its source, up to half a second can be silent or off.
 - An unmuted view with late sound is up to 150 ms less live than a muted one.
 - The view keeps the config of each stream, so a new sink does not depend on the hub to repeat it.
-- Every reason for silence is told once: the hub's own, `codec`, `no usable config`, `no config`,
-  `no-picture`. A stream that is not shown yet cannot silence the one that is.
+- Every reason for silence is told once: the hub's own, `no-track`, `codec`, `no usable config`,
+  `no config`, `no-picture`. A stream that is not shown yet cannot silence the one that is.
 - Another way to correct the sound has to be measured on both kinds of media source first.
 
 ## Enforcement

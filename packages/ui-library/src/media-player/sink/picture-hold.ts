@@ -43,6 +43,8 @@ export class PictureHold {
   /** Of a picture that would play at normal speed otherwise. */
   rate(now: number, lagS: number): number {
     if (this.slowSince !== null) this.leftMs -= (now - this.slowSince) * (1 - HOLD_RATE)
+    // It got there by itself: pictures came late, or many at once.
+    if (lagS * 1000 >= LIVE_TARGET_S * 1000 + HOLD_MAX_MS) this.leftMs = 0
     this.slowSince = this.leftMs > 0 ? now : null
     if (this.slowSince !== null) return HOLD_RATE
     this.isReturning &&= lagS > LIVE_TARGET_S
