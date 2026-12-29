@@ -7,11 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.19] - 2026-12-29
-
 ### Changed
 
-- Chat: choose who answers each chat and who usually answers new ones, with the reason when a model cannot; each answer says which model wrote it and when data of the home was left out; the permission to send data of the home is seen and taken back in the settings of Chat
 - A model at home is downloaded by itself: saving or enabling a profile, or using one whose model is missing, starts the download of the model and its engine on the node, and the answer says how far it is
 - The models to run at home say whether they fit the chosen node and why not, and one is recommended for each ability; the engines are managed by the new capability ai-engines
 - Chat says when the model is still being prepared
@@ -27,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A downloaded model file that is not the expected one is not downloaded again at every use, only when the profile is saved or the model is installed
 - An engine that starts with the hub also starts when its node comes up later
 - Chat: add photos to a message, taken or chosen from the library; the photo is shrunk on the device and loses its place and other details, and the chat says who looks at it (needs the updated viewer)
+
+## [0.1.19] - 2026-12-29
+
+### Changed
+
+- Chat: choose who answers each chat and who usually answers new ones, with the reason when a model cannot; each answer says which model wrote it and when data of the home was left out; the permission to send data of the home is seen and taken back in the settings of Chat
 
 ## [0.1.18] - 2026-12-28
 

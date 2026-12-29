@@ -4,7 +4,7 @@
 
 # Decisions
 
-1275 architecture decision records. One file per decision, never
+1276 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1290,6 +1290,7 @@ that rots.
 | D1315 | [A timed "Turn on" is one action, its deadline is stored, and it never turns off what a person turned on](adr-1315-a-timed-turn-on-is-one-action-its-deadline-is-stored-and-it-never-turns-off-what-a-person-turned-on.md) | ✅ accepted | 2026-12-29 |
 | D1316 | [Automatic quality on the live protocol is the ladder of the WebRTC view, and climbs only on a link that proved it](adr-1316-automatic-quality-on-the-live-protocol-is-the-ladder-of-the-webrtc-view-and-climbs-only-on-a-link-that-proved-it.md) | ✅ accepted | 2026-12-29 |
 | D1318 | [Admin UI v2 is a document of its own beside v1, built on the free HeroUI only, and not published before its pilot is accepted](adr-1318-admin-ui-v2-is-a-document-of-its-own-beside-v1.md) | ✅ accepted | 2026-12-29 |
+| D1319 | [The engines of the house have a capability of their own, and a model is fetched when a profile needs it](adr-1319-the-engines-of-the-house-have-a-capability-of-their-own-and-a-model-is-fetched-when-a-profile-needs-it.md) | ✅ accepted | 2026-12-29 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

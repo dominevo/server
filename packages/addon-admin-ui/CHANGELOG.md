@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- AI: the test of a model that is still being downloaded to its node says so, with how far it is
+- AI: a node that runs an earlier version says that it needs an update
+- Dashboards: the "Complete" style puts the controls of a device and its last 24 hours in a widget (for administrators), or its whole card where that has more commands (a workload, a gateway, a notifier, a pet feeder or fountain, a thermostat between two temperatures), and the catalogue has one "Device" entry in place of the separate chart, reading, battery, player and card ones; widgets already placed stay as they are
+- Dashboards: the chart of a device can be of any of its readings (humidity, the battery of a lock or a contact), and a contact, a lock or a camera can have one too
+
+### Fixed
+
+- AI: a node that does not answer is said to be not reachable instead of showing no models
+
 ## [0.1.208] - 2026-12-29
 
 ### Changed
@@ -22,16 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor shows which commands a rule speaks about, and saving a rule no longer drops its command or addon event filters
 - Saving a notification rule keeps "only known faces" and "any readable plate"; before, the rule was silently widened to everybody and every vehicle
 - Saving or duplicating a rule keeps what its notifications open on, for the rule and for each destination
-- AI: the test of a model that is still being downloaded to its node says so, with how far it is
-- AI: a node that runs an earlier version says that it needs an update
-
-### Fixed
-
-- AI: a node that does not answer is said to be not reachable instead of showing no models
-### Changed
-
-- Dashboards: the "Complete" style puts the controls of a device and its last 24 hours in a widget (for administrators), or its whole card where that has more commands (a workload, a gateway, a notifier, a pet feeder or fountain, a thermostat between two temperatures), and the catalogue has one "Device" entry in place of the separate chart, reading, battery, player and card ones; widgets already placed stay as they are
-- Dashboards: the chart of a device can be of any of its readings (humidity, the battery of a lock or a contact), and a contact, a lock or a camera can have one too
 
 ## [0.1.206] - 2026-12-29
 

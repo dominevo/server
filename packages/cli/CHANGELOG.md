@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The bundled API list has ai-engines and ai-engine-runtime in place of the engine methods of llm
+
 ## [0.1.114] - 2026-12-29
 
 ### Changed
 
 - The assistant writes "Turn on" with an optional time after which the device is turned off, instead of two "Run for" actions.
 - The assistant's rule update keeps the conditions and the schedule the rule already had (a schedule goes only when `clear` names it), and can set or clear what the opened notification shows first
-- The bundled API list has ai-engines and ai-engine-runtime in place of the engine methods of llm
 
 ## [0.1.113] - 2026-12-29
 

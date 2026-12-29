@@ -35,7 +35,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | --- | --- | --- | --- | --- |
 | `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.208 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
 | `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.132 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
-| `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.19 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
+| `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.19 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles), `ai-engines` for the engines and models of the house, and the per-node `ai-engine-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.11 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.8 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
 | `@dominevo/addon-cloudflare` | `packages/addon-cloudflare` | 0.1.8 | addons dir | Cloudflare bundle — Tunnel (network-access) + TURN relay (turn-provider). Multi-entry npm package shipping 2 addons under a single bundle. |
