@@ -5,6 +5,7 @@
  * Disarm: drop the owner registration in `liveGrantOf` -> the index does not know the owner and
  * the lookup is refused; drop the kind check -> the kind-not-supported case ships a reference.
  */
+import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   type LogLine,
@@ -73,6 +74,8 @@ async function deliver(opts: {
   targets?: readonly NcTargetRef[]
   row?: NcOutboxEntry
   logs?: LogLine[]
+  /** What the directory says of the device; a camera unless a case says otherwise. */
+  isCamera?: boolean
 }) {
   const sends: NcSendInput[] = []
   const index = new NcDeliveryIndex(() => T0)
@@ -85,6 +88,12 @@ async function deliver(opts: {
     },
     getMediaForOwner: async () => [],
     getDeviceName: async () => 'Gate',
+    deviceIdentity: (deviceId) => ({
+      deviceId,
+      type: opts.isCamera === false ? DeviceType.Sensor : DeviceType.Camera,
+      name: 'Gate',
+      isCamera: opts.isCamera !== false,
+    }),
     deliveryIndex: index,
     now: () => T0,
     sleep: async () => undefined,
@@ -104,7 +113,10 @@ describe('live view reference at send', () => {
       ok: true,
       record: { cameraDeviceId: 101 },
     })
-    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob')).toMatchObject({
+      ok: false,
+      reason: 'not-owner',
+    })
   })
 
   it.each([
@@ -128,6 +140,58 @@ describe('live view reference at send', () => {
     const { sends, result } = await deliver({ row })
     expect(sends[0]?.notification.attachments ?? []).toEqual([])
     expect(result).not.toHaveProperty('liveOmitted')
+  })
+})
+
+/** The rule sends no live link of its own, but the notification is to open on the live view. */
+const opensLive: NcOutboxEntry = {
+  ...entry,
+  payload: { ...entry.payload, mediaLive: undefined, targetSettings: { opensOn: 'live' } },
+}
+
+describe('a notification that opens on the live view brings it along (planning#1715)', () => {
+  const live = { mediaType: 'live-grant' }
+
+  it('carries the reference without the live link of the rule', async () => {
+    const { sends, index } = await deliver({ row: opensLive })
+    expect(sends[0]?.notification.attachments).toEqual([
+      { ...live, url: `live/${index.refOf(entry.id)}` },
+    ])
+    expect(sends[0]?.notification.opensOn).toBe('live')
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-alice').ok).toBe(true)
+  })
+
+  it('reaches the phones of a group', async () => {
+    const group: NcTargetRef = {
+      ...app,
+      kind: 'group',
+      ownerUserId: undefined,
+      memberIds: ['phone-a'],
+    }
+    const { sends } = await deliver({
+      row: opensLive,
+      targets: [group, phone('phone-a', { ownerUserId: 'u-alice' })],
+    })
+    expect(sends[0]?.notification.memberAttachments?.['phone-a']).toEqual([
+      expect.objectContaining(live),
+    ])
+  })
+
+  it('is no omission for a target that cannot show one', async () => {
+    const { sends, result } = await deliver({
+      row: opensLive,
+      targets: [{ ...app, liveGrant: undefined }],
+    })
+    expect(sends[0]?.notification.attachments ?? []).toEqual([])
+    expect(result).not.toHaveProperty('liveOmitted')
+  })
+
+  it.each([
+    ['a device that is no camera', { row: opensLive, isCamera: false }],
+    ['a summary of several cameras', { row: { ...opensLive, recordKind: 'ai-summary' as const } }],
+  ])('brings none for %s', async (_what, options) => {
+    const { sends } = await deliver(options)
+    expect(sends[0]?.notification.attachments ?? []).toEqual([])
   })
 })
 
@@ -222,6 +286,9 @@ describe('media through a group (planning#1285)', () => {
     expect(sent?.attachments?.map((a) => a.artifactId)).toEqual([STILL_ID])
     expect(index.lookup(index.refOf(entry.id) ?? '', 'u-alice').ok).toBe(true)
     expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob').ok).toBe(true)
-    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-carol')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-carol')).toMatchObject({
+      ok: false,
+      reason: 'not-owner',
+    })
   })
 })

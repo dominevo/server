@@ -29,7 +29,11 @@ export function takesSeveralImages(target: NcTargetRef): boolean {
 /** The live view and the controls, for a target that takes them: they share the app's entries. */
 function referencesOf(entry: NcOutboxEntry, target: NcTargetRef): number {
   if (target.ownerUserId === undefined) return 0
-  const live = entry.payload.mediaLive === true && target.liveGrant === true
+  // Opening on the live view brings it along (`bringsLiveToOpen`). Whether the device is a camera is not asked:
+  // the room kept for nothing costs a picture only past the limit.
+  const { mediaLive, targetSettings } = entry.payload
+  const live =
+    target.liveGrant === true && (mediaLive === true || targetSettings?.opensOn === 'live')
   const controls =
     entry.payload.mediaDevices !== false && target.controlsGrant === true && entry.deviceId > 0
   return (live ? 1 : 0) + (controls ? 1 : 0)

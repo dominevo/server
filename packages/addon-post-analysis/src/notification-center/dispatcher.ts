@@ -80,7 +80,7 @@ import { confirmPictureOf } from './confirm-picture.js'
 import { liveCamerasOf } from './live-cameras.js'
 import { type NcMemberLists, joinedMemberLists, memberListOf } from './member-attachments.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
-import { opensOnField } from './opens-on-field.js'
+import { bringsLiveToOpen, opensOnField } from './opens-on-field.js'
 import { reviewFieldOf } from './review-plane.js'
 import { bodyOverContent, systemBodyKey, systemTitleKey } from './body-over-content.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
@@ -2703,22 +2703,28 @@ export class NcDispatcher {
     entry: NcOutboxEntry,
     target: NcTargetRef,
   ): Promise<LiveGrantResult> {
-    const wantsLive = entry.payload.mediaLive === true
+    const wantsLive = this.wantsLive(entry, target)
     const wantsDevices = entry.payload.mediaDevices !== false
     if (!wantsLive && !wantsDevices) return { attachments: [] }
     if (target.memberIds !== undefined) return this.groupLiveGrants(entry, target)
     return this.referencesOf(entry, target)
   }
 
+  /** The rule sends the live view, or this target opens on it (planning#1715). */
+  private wantsLive(entry: NcOutboxEntry, target: NcTargetRef): boolean {
+    if (entry.payload.mediaLive === true) return true
+    const isCamera = (id: number): boolean => isCameraIdentity(this.deps.deviceIdentity?.(id))
+    return bringsLiveToOpen({ entry, isCamera }, target)
+  }
+
   /**
-   * The exchange references ONE target gets: the live view when the rule asked for it, and the
+   * The exchange references ONE target gets: the live view when it is wanted, and the
    * linked devices unless the rule switched them off. Independent of each other.
    */
   private async referencesOf(entry: NcOutboxEntry, target: NcTargetRef): Promise<LiveGrantResult> {
-    const live =
-      entry.payload.mediaLive === true
-        ? await this.liveGrantOf(entry, target)
-        : ({ attachments: [] } satisfies LiveGrantResult)
+    const live = this.wantsLive(entry, target)
+      ? await this.liveGrantOf(entry, target)
+      : ({ attachments: [] } satisfies LiveGrantResult)
     const controls = await this.controlsGrantOf(entry, target)
     return {
       attachments: [...live.attachments, ...controls],

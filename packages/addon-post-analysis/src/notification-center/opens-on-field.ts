@@ -39,8 +39,23 @@ function hasWhatItNames(chosen: NotificationOpensOn, facts: OpensOnFacts): boole
   }
 }
 
+/**
+ * Opening on the live view needs its reference in the push, whether or not the rule sends the live
+ * link: the choice alone is enough. `liveGrant` is the target's: one that shows no live view is asked for none.
+ */
+export function bringsLiveToOpen(
+  facts: Pick<OpensOnFacts, 'entry' | 'isCamera'>,
+  target: { readonly liveGrant?: boolean },
+): boolean {
+  return (
+    facts.entry.payload.targetSettings?.opensOn === 'live' &&
+    target.liveGrant === true &&
+    isAboutOneCamera(facts)
+  )
+}
+
 /** A summary of several cameras is only FILED under the first one: it has no camera to open. */
-function isAboutOneCamera({ entry, isCamera }: OpensOnFacts): boolean {
+function isAboutOneCamera({ entry, isCamera }: Pick<OpensOnFacts, 'entry' | 'isCamera'>): boolean {
   if (entry.recordKind === 'ai-summary') return false
   return isCamera(entry.deviceId)
 }

@@ -4760,6 +4760,9 @@ sends one.
   review path. Otherwise the field is left out and the `notification delivered`
   line says `opensOnDropped`. It is never an error, nothing waits for it, and no
   camera is read or woken: live connects when the person opens the notification.
+- **`live` brings its live view.** A target that opens on it is sent the live
+  reference even when the rule does not send the live link (`bringsLiveToOpen`),
+  and `recipient-room.ts` keeps an entry for it. The choice is enough on its own.
 - **Only the hub's own app gets it** (`Notification.opensOn`, then `opensOn` in the
   encrypted push payload, kept until the last shrink step). A group hands it to its
   app members alone, and `clip` only to one whose own list has a clip. A member that

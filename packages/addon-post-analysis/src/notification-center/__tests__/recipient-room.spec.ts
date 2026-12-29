@@ -2,6 +2,7 @@
  * A recipient that takes several pictures, but fewer than there are cameras, gets the mosaic
  * (D1321): no camera is left out by the room of its notifier. Judged per recipient and per member.
  */
+import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { cappedAppEntries } from '../app-entry-cap.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
@@ -72,6 +73,12 @@ async function sendApp(
   return send(row, targets, {
     deliveryIndex: new NcDeliveryIndex(() => T0),
     usersWhoSeeDevice: async (_id, userIds) => userIds,
+    deviceIdentity: (deviceId) => ({
+      deviceId,
+      type: DeviceType.Camera,
+      name: `cam-${String(deviceId)}`,
+      isCamera: true,
+    }),
     indexArtifact: async () => {
       next += 1
       return { url: null, artifactId: `art-${String(next)}` }
@@ -192,6 +199,17 @@ describe('the app', () => {
   it('gives up its second live view before any picture', async () => {
     const { sent } = await sendApp(rowOfCameras(APP, 6, { mediaLive: true }), [APP])
     expect(kinds(sent?.attachments)).toEqual([...times(6, 'image'), 'live-grant', 'controls-grant'])
+  })
+
+  it('keeps room for the live view a notification opens on (planning#1715)', async () => {
+    const row = rowOfCameras(APP, 7, { targetSettings: { opensOn: 'live' } })
+    const { sent } = await sendApp(row, [APP])
+    expect(kinds(sent?.attachments)).toEqual([
+      'image',
+      'live-grant',
+      'live-grant',
+      'controls-grant',
+    ])
   })
 
   it('gets the mosaic when one live view and the controls leave no room', async () => {
