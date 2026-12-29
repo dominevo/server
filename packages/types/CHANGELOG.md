@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.181] - 2026-12-29
+
 ### Changed
 
 - The engines of AI models at home move from llm to the new capability ai-engines, and llm-runtime is now ai-engine-runtime; a use of a model still being downloaded is answered with a reason of its own

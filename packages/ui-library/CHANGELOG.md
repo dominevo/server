@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.135] - 2026-12-29
+
 ### Changed
 
 - Locks and alarms ask before every command, locking and arming included, on their card and in the rows of the Devices table, also on a phone; an alarm that wants a code asks only for the code, and neither a double press nor a held key answers the question

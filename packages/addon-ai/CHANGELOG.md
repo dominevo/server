@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-29
+
 ### Changed
 
 - A model at home is downloaded by itself: saving or enabling a profile, or using one whose model is missing, starts the download of the model and its engine on the node, and the answer says how far it is

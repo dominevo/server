@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.250 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.251 | the update itself | — |
 
 ## Framework (4)
 
@@ -22,10 +22,10 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/develop` | `packages/develop` | 0.1.29 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
+| `@dominevo/develop` | `packages/develop` | 0.1.30 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
 | `@dominevo/sdk` | `packages/sdk` | 0.1.5 | `@dominevo/server` closure | — |
-| `@dominevo/types` | `packages/types` | 0.1.180 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
-| `@dominevo/ui-library` | `packages/ui-library` | 0.1.134 | `@dominevo/server` closure | — |
+| `@dominevo/types` | `packages/types` | 0.1.181 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
+| `@dominevo/ui-library` | `packages/ui-library` | 0.1.135 | `@dominevo/server` closure | — |
 
 ## Addons (60)
 
@@ -33,9 +33,9 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.208 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
-| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.132 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
-| `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.19 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles), `ai-engines` for the engines and models of the house, and the per-node `ai-engine-runtime` managed executor. |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.209 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.133 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
+| `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.20 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles), `ai-engines` for the engines and models of the house, and the per-node `ai-engine-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.11 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.8 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
 | `@dominevo/addon-cloudflare` | `packages/addon-cloudflare` | 0.1.8 | addons dir | Cloudflare bundle — Tunnel (network-access) + TURN relay (turn-provider). Multi-entry npm package shipping 2 addons under a single bundle. |
@@ -100,10 +100,10 @@ Build, dev and CLI packages. Not loaded at runtime.
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `dominevo` | `packages/cli` | 0.1.114 | npm, standalone tool | CLI tool for managing and running Dominevo server |
+| `dominevo` | `packages/cli` | 0.1.115 | npm, standalone tool | CLI tool for managing and running Dominevo server |
 | `@dominevo/desktop` | `packages/desktop` | _private_ | not published (private) | Dominevo — single desktop app (hub or agent, chosen at first run) |
 | `@dominevo/mcp-develop` | `packages/mcp-develop` | 0.1.7 | npm, standalone tool | Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired. |
 | `@dominevo/node-root` | `packages/node-root` | _private_ | not published (private) | Dominevo shared node-root boot core — zero-dep starter machinery (state schema/IO, boot plan, semver compare, workspace detect, root update service) bundled INTO each node starter at build time. Never published; never a runtime dependency. |
 | `@dominevo/nx-plugin` | `packages/nx-plugin` | 0.1.1 | npm, standalone tool | Nx plugin for Dominevo addon authors — `deploy` executor and `addon` generator. Drop into any Nx workspace to package + push addons to a running Dominevo hub from the CLI. |
-| `@dominevo/viewer-kit` | `packages/viewer-kit` | 0.1.23 | npm, standalone tool | Types of the viewer's plugin host API: what an addon's React Native app may import from @dominevo/viewer-kit. Types only; the viewer provides the module at runtime. |
+| `@dominevo/viewer-kit` | `packages/viewer-kit` | 0.1.24 | npm, standalone tool | Types of the viewer's plugin host API: what an addon's React Native app may import from @dominevo/viewer-kit. Types only; the viewer provides the module at runtime. |
 | `@dominevo/werift-turn-fix` | `packages/werift-turn-fix` | _private_ | not published (private) | Automated acceptance test scaffold for verifying the werift TURN/NAT relay bug and its patch |
