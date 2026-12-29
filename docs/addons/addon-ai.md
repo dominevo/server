@@ -182,11 +182,23 @@ in the profile's editor repairs it.
 - **Catalogue.** `src/runtime/llm-model-catalog.ts` holds the built-in models as builds with
   pinned files. `src/engines/node-catalog.ts` applies it to the facts of one node
   (`src/runtime/node-facts.ts`) and marks the recommended model of each ability.
-- **Two models never share a file name.** Projectors are often published under one
-  (`mmproj-F16.gguf`), so an entry names its own.
+- **A projector is kept under the name of its weights.** Projectors are often published under one
+  name (`mmproj-F16.gguf`), so both a built-in model and a stored custom reference get
+  `<weights>-mmproj-F16.gguf` on disk, whatever name the reference stored. The weights keep the
+  last part of their address: two custom models whose weights are published under the same file
+  name still share one file.
+- **A file of an earlier version is taken over, not fetched again**
+  (`src/runtime/model-adoption.ts`): a projector under its former name is renamed when its size
+  and sha256 are the pinned ones. A projector two models of one repository shared ends up as one
+  file with two names. An unpinned one cannot be recognised and is fetched.
 - **Fit** (`src/runtime/build-fit.ts`) is one rule, read by the hub for the catalogue and by
-  the node before a download. An unknown never refuses. No build has a measured `minRamBytes`
-  today: files larger than the memory available now are refused, nothing else is, on memory.
+  the node before a download. An unknown never refuses, and only what is missing is judged: a model
+  that is on the node, or running, always fits. No build has a measured `minRamBytes` today: files
+  larger than the memory available now are refused, nothing else is, on memory. What the running
+  engine holds (`src/runtime/engine-memory.ts`) counts as available, because it is stopped first.
+- **The disk keeps a margin.** A download leaves 5 GiB or 5 % of the volume free, whichever is more
+  (`MIN_FREE_DISK_BYTES`, `MIN_FREE_DISK_SHARE`). It is judged before the download, again with the
+  size the server announces, and while the file is written.
 - **An engine is a row** of `src/runtime/ensure-engine-binary.ts`: a version and, per platform
   and accelerator, a release file with its sha256. An engine already on the PATH wins.
 
@@ -197,17 +209,24 @@ in the profile's editor repairs it.
 | --- | --- |
 | A profile that runs at home is created, changed or enabled | starts at once, in the background |
 | A model is used and is missing | starts; the use is answered `preparing` at once |
-| The same after a failure | waits 1 minute, doubling to 1 hour, then starts at the next use |
+| The same after a file that was not the pinned one | none, also after a restart: only a save or an install tries again |
+| The same after any other failure | waits 1 minute, doubling to 1 hour, then starts at the next use |
 | An administrator installs a model | starts, or joins the one running, and waits for the outcome |
-| The hub starts | nothing is fetched: engines start only where the model is already there |
+| The hub starts | nothing is fetched: engines start only where the model is already there, and on a node that did not answer when it registers its `ai-engine-runtime` |
 
 - One download per model on a node, one model at a time. A file is `<name>.part` until its sha256
   matches, so a restart leaves no half file taken for a good one: the state is then `failed`,
-  reason `interrupted`, and the next use starts over.
+  reason `interrupted`, and the next use starts over. What was left is removed before the room is
+  judged.
+- Removing a model ends its preparation at once, also while it waits for its turn or for the engine.
 - A model without a pinned digest (one an administrator named by hand) is checked only for having
   arrived whole.
 - A node with no way out to the internet gets the files from the hub through `model-distributor`,
-  when the hub has them; the node then checks them (`verifyExisting`).
+  when the hub has them; the node then checks them (`verifyExisting`). Files the node already has
+  are not sent, a file the hub lacks is named in the answer and in the log, and the node gives the
+  files their names only when all are unpacked.
+- A node of a version without `ai-engine-runtime` is `needs-update` in the catalogue, `needsUpdate`
+  in the list of nodes and `node-outdated` as the reason of a preparation, never just unreachable.
 - `deleteModel` on a model that enabled profiles use answers `in-use` with their names and removes
   nothing; `confirm: true` removes it.
 - `llm.generate` answers `ok: false`, `code: 'preparing'`, with `preparation.progress`. In

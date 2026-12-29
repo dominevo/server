@@ -53,7 +53,9 @@ a sentence that asks an administrator for something the hub can do itself.
 7. **The node owns the rules of a download.** One per model however many ask. Fit is
    judged before anything is fetched. A file gets its name only after its sha256 is
    checked. After a failure a use waits, from one minute doubling to one hour, before
-   it tries again; a save or an explicit install tries at once.
+   it tries again; a save or an explicit install tries at once. After a file that was
+   not the pinned one no use tries again, because the same address serves the same file.
+   A download leaves 5 GiB or 5 % of the volume free, whichever is more.
 8. **Removing a model in use needs a confirmation.** The first answer names the enabled
    profiles that run on it and removes nothing. Once removed it is fetched again only
    when one of those profiles is saved or used, not when the hub starts.
@@ -75,7 +77,12 @@ a sentence that asks an administrator for something the hub can do itself.
   node, but one already installed is never judged again.
 - The projector of a model that sees pictures is stored under a name of its own. The
   built-in models shared one file name, so the second one installed used the projector
-  of the first. A projector stored under the old name is fetched once more.
+  of the first. A projector stored under the old name is renamed when its size and
+  sha256 are the pinned ones, and fetched otherwise.
+- Fit counts the memory of the running engine as available, because one engine runs on a
+  node and it is stopped before the next one starts.
+- A node that has not been updated yet cannot be asked. It is told apart from one that is
+  out of reach by the capability it still has.
 
 ## Alternatives rejected
 
