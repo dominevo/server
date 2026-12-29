@@ -40,6 +40,7 @@ const READING_TEST_ID: Readonly<Record<StationReadingId, string>> = {
   event: 'dc-station-rain-event',
   solar: 'dc-station-solar',
   uv: 'dc-station-uv',
+  light: 'dc-station-light',
   pressure: 'dc-station-pressure',
 }
 
@@ -101,6 +102,8 @@ function readingName(id: StationReadingId, t: UiTextFn): string {
       return t('uiLibrary.deviceCard.weatherStation.solar', 'Solar')
     case 'uv':
       return t('uiLibrary.deviceCard.weatherStation.uv', 'UV')
+    case 'light':
+      return t('uiLibrary.deviceCard.weatherStation.light', 'Light')
     case 'pressure':
       return t('uiLibrary.deviceCard.weatherStation.pressure', 'Pressure')
   }
@@ -131,6 +134,8 @@ function readingValue(
       return textOf(value, (n) => formatQuantity(n, 'irradiance', preferences, 0))
     case 'uv':
       return textOf(value, (n) => String(Math.round(n * 10) / 10))
+    case 'light':
+      return textOf(value, (n) => formatQuantity(n, 'illuminance', preferences, 0))
     case 'pressure':
       return textOf(value, (n) => formatQuantity(n, 'pressure', preferences, 0))
   }

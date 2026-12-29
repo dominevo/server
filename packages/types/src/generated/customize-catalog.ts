@@ -1961,6 +1961,258 @@ export const CAP_CUSTOMIZE_CATALOG = {
           },
         ],
       },
+      {
+        id: 'illuminance',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'illuminance',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: 'lx',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'illuminance',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
+      {
+        id: 'windChill',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'windChill',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: '°C',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'windChill',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
+      {
+        id: 'heatIndex',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'heatIndex',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: '°C',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'heatIndex',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
+      {
+        id: 'blackGlobe',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'blackGlobe',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: '°C',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'blackGlobe',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
+      {
+        id: 'wbgt',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'wbgt',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: '°C',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'wbgt',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
+      {
+        id: 'rainHourly',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'rainHourly',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: 'mm',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'rainHourly',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
+      {
+        id: 'rainTotal',
+        cardinality: 'scalar',
+        deviceTypes: [DeviceType.WeatherStation],
+        apply: 'add',
+        vocabularyCap: 'weather-station',
+        vocabularyStateField: 'rainTotal',
+        sources: [
+          {
+            kind: 'numeric',
+            requiredUnit: 'mm',
+            transformKinds: [
+              'identity',
+            ],
+            transforms: [
+              {
+                kind: 'identity',
+              },
+            ],
+          },
+        ],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
+        path: 'rainTotal',
+        valueKind: 'number',
+        nullable: true,
+        companions: [
+          {
+            kind: 'clock',
+            path: 'lastFetchedAt',
+            when: 'add',
+          },
+        ],
+      },
     ],
     overridable: [
       {
@@ -2042,6 +2294,34 @@ export const CAP_CUSTOMIZE_CATALOG = {
       {
         path: 'rainYearly',
         by: 'rainYearly',
+      },
+      {
+        path: 'illuminance',
+        by: 'illuminance',
+      },
+      {
+        path: 'windChill',
+        by: 'windChill',
+      },
+      {
+        path: 'heatIndex',
+        by: 'heatIndex',
+      },
+      {
+        path: 'blackGlobe',
+        by: 'blackGlobe',
+      },
+      {
+        path: 'wbgt',
+        by: 'wbgt',
+      },
+      {
+        path: 'rainHourly',
+        by: 'rainHourly',
+      },
+      {
+        path: 'rainTotal',
+        by: 'rainTotal',
       },
     ],
   },

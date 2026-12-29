@@ -13420,6 +13420,13 @@ Enum: `"not-found" \| "duplicate" \| "person-limit" \| "hub-limit" \| "house-lim
 - `rainWeekly?`: `number \| null = null`
 - `rainMonthly?`: `number \| null = null`
 - `rainYearly?`: `number \| null = null`
+- `illuminance?`: `number \| null = null`
+- `windChill?`: `number \| null = null`
+- `heatIndex?`: `number \| null = null`
+- `blackGlobe?`: `number \| null = null`
+- `wbgt?`: `number \| null = null`
+- `rainHourly?`: `number \| null = null`
+- `rainTotal?`: `number \| null = null`
 - `lastFetchedAt`: `number`
 
 ### `WeatherStatusSchema`

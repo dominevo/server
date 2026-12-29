@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**321 units · 12739 source files · 310 units claimed by at least one document (12698 files).**
+**321 units · 12741 source files · 310 units claimed by at least one document (12700 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -93,6 +93,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-velux` | 28 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0976-a-physical-bridge-box-is-a-gateway-device-type-not-a-hub-container-or-parent-of-its-products.md`, `decisions/adr-1013-one-instance-model.md`, +1 more | 2026-11-26 |
 | `packages/types/src/addon` | 28 | `kernel`, `secrets` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1013-one-instance-model.md`, `architecture/secrets-keychain.md`, +18 more, 1 ADR | 2026-10-18 |
 | `packages/ui-library/src/lib` | 28 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +6 more, 2 ADRs | 2026-12-29 |
+| `packages/addon-provider-ecowitt` | 27 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/addon-provider-reolink/src/clips` | 27 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +20 more | 2026-11-26 |
 | `packages/desktop` | 27 | `secrets`, `tooling` | `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, `architecture/update-and-release.md`, `decisions/adr-0236-the-electron-bundle-seeds-addons-from-its-own-closure.md`, +7 more | 2026-12-24 |
 | `server/backend/src/device-tiles` | 27 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md`, `architecture/system-widgets.md`, `decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md`, +2 more, 4 ADRs | 2026-12-27 |
@@ -102,7 +103,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-export-alexa/src/endpoints` | 25 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, +16 more, 2 ADRs | 2026-08-26 |
 | `packages/addon-export-onvif` | 25 | — | `decisions/adr-1013-one-instance-model.md` | — |
 | `packages/addon-osd-manager` | 25 | `device-surfaces` | `addons/addon-osd-manager.md` _(covers)_, `architecture/osd-manager.md`, `decisions/adr-1013-one-instance-model.md`, +2 more, 1 ADR | 2026-11-10 |
-| `packages/addon-provider-ecowitt` | 25 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `server/backend` | 25 | `api-surface` | `decisions/adr-0693-a-live-database-is-backed-up-by-its-owner-never-copied-as-files.md`, `design/2026-08-13-single-copy-addons-first-boot-install.md`, `architecture/overview.md`, +23 more, 6 ADRs | 2026-12-07 |
 | `packages/addon-export-google` | 24 | `ecosystem-exports` | `addons/addon-export-google.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-google-home-camera-streaming.md` _(covers)_, +6 more | 2026-08-28 |
 | `packages/addon-net-tools/src/reach` | 24 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, `decisions/adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md`, +3 more | — |

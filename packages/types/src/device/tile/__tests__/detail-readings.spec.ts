@@ -65,6 +65,13 @@ const FULL: WeatherStationStatus = {
   rainWeekly: 12,
   rainMonthly: 48.5,
   rainYearly: 612,
+  illuminance: 53214,
+  windChill: 16.2,
+  heatIndex: 18.6,
+  blackGlobe: 31.4,
+  wbgt: 19.7,
+  rainHourly: 0.8,
+  rainTotal: 2140.5,
   lastFetchedAt: NOW,
 }
 const NOTHING: WeatherStationStatus = {
@@ -82,6 +89,8 @@ describe('the detail of a weather station', () => {
     expect(lines(station(FULL))).toEqual([
       'Temperature: 18.4°C',
       'Feels like: 17.9°C',
+      'Wind chill: 16.2°C',
+      'Heat index: 18.6°C',
       'Dew point: 10.5°C',
       'Humidity: 60%',
       'Pressure: 1013.2 hPa',
@@ -92,13 +101,18 @@ describe('the detail of a weather station', () => {
       'Avg bearing: 210°',
       'Rain rate: 1.2 mm/h',
       'Rain event: 3.1 mm',
+      'Rain hour: 0.8 mm',
       'Rain today: 4.6 mm',
       'Rain 24 h: 5.4 mm',
       'Rain week: 12.0 mm',
       'Rain month: 48.5 mm',
       'Rain year: 612.0 mm',
+      'Rain total: 2140.5 mm',
       'Solar: 420 W/m²',
+      'Light: 53214 lx',
       'UV: 3.0',
+      'Black globe: 31.4°C',
+      'WBGT: 19.7°C',
       'VPD: 0.85 kPa',
     ])
   })

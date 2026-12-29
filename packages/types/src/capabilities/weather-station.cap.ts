@@ -95,6 +95,52 @@ export const WeatherStationReadingsSchema = z.object({
     .nullable()
     .default(null)
     .meta(readingMeta('precipitation', { precision: 1 })),
+  /**
+   * Light level in lux. A station that measures irradiance only has it converted by its provider
+   * (an approximation, good for a day / night threshold); one set to a light unit reports it.
+   */
+  illuminance: z
+    .number()
+    .min(0)
+    .nullable()
+    .default(null)
+    .meta(readingMeta('illuminance', { precision: 0 })),
+  /** Wind chill, the cold a person feels in the wind. */
+  windChill: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta(readingMeta('temperature', { precision: 1 })),
+  /** Heat index, the heat a person feels in humid air. */
+  heatIndex: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta(readingMeta('temperature', { precision: 1 })),
+  /** Black globe temperature (a globe thermometer in the sun). */
+  blackGlobe: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta(readingMeta('temperature', { precision: 1 })),
+  /** Wet bulb globe temperature, the heat-stress index. */
+  wbgt: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta(readingMeta('temperature', { precision: 1 })),
+  /** Rain of the current hour. */
+  rainHourly: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta(readingMeta('precipitation', { precision: 1 })),
+  /** All the rain since the station was installed; it never restarts with the calendar. */
+  rainTotal: z
+    .number()
+    .nullable()
+    .default(null)
+    .meta(readingMeta('precipitation', { precision: 1 })),
 })
 
 export const WeatherStationStatusSchema = WeatherStationReadingsSchema.extend({
@@ -109,7 +155,7 @@ const numeric = (
   quantity: string,
   label: string,
   unit: string,
-  icon: 'thermometer' | 'droplets' | 'gauge' | 'wind' | 'cloud-sun',
+  icon: 'thermometer' | 'droplets' | 'gauge' | 'wind' | 'cloud-sun' | 'sun',
 ) => ({
   kind: 'numeric' as const,
   field,
@@ -141,6 +187,13 @@ const STATION_FIELD_UNITS = {
   rainWeekly: 'mm',
   rainMonthly: 'mm',
   rainYearly: 'mm',
+  illuminance: 'lx',
+  windChill: '°C',
+  heatIndex: '°C',
+  blackGlobe: '°C',
+  wbgt: '°C',
+  rainHourly: 'mm',
+  rainTotal: 'mm',
 } as const satisfies Record<keyof z.infer<typeof WeatherStationReadingsSchema>, string>
 
 type StationField = keyof typeof STATION_FIELD_UNITS
@@ -202,8 +255,10 @@ export const weatherStationCapability = {
   runtimeState: WeatherStationStatusSchema,
   /**
    * History (D850): the station records its own readings. Rain totals that
-   * reset (event, day, week, month, year) and the sliding 24 h total are
-   * levels, so `gauge`; `counter` is for a monotonic meter only.
+   * reset (event, hour, day, week, month, year) and the sliding 24 h total are
+   * levels, so `gauge`; `counter` is for a monotonic meter only, which the total
+   * since installation is. The light level has the wide range of
+   * `ambient-light-sensor`, and its relative deadband.
    */
   history: {
     primary: 'temperature',
@@ -241,6 +296,13 @@ export const weatherStationCapability = {
       rainWeekly: { kind: 'gauge', unit: 'mm', deadband: 0.1 },
       rainMonthly: { kind: 'gauge', unit: 'mm', deadband: 0.1 },
       rainYearly: { kind: 'gauge', unit: 'mm', deadband: 0.1 },
+      illuminance: { kind: 'gauge', unit: 'lx', deadbandPct: 10, minIntervalMs: 60000 },
+      windChill: { group: 'temperature', kind: 'gauge', unit: '°C', deadband: 0.1 },
+      heatIndex: { group: 'temperature', kind: 'gauge', unit: '°C', deadband: 0.1 },
+      blackGlobe: { group: 'heat-stress', kind: 'gauge', unit: '°C', deadband: 0.1 },
+      wbgt: { group: 'heat-stress', kind: 'gauge', unit: '°C', deadband: 0.1 },
+      rainHourly: { kind: 'gauge', unit: 'mm', deadband: 0.1 },
+      rainTotal: { kind: 'counter', unit: 'mm', deadband: 0.1 },
     },
   },
   customize: weatherStationCustomize,
@@ -275,6 +337,13 @@ export const weatherStationCapability = {
       numeric('rainWeekly', 'the rain this week', 'Rain week', 'mm', 'droplets'),
       numeric('rainMonthly', 'the rain this month', 'Rain month', 'mm', 'droplets'),
       numeric('rainYearly', 'the rain this year', 'Rain year', 'mm', 'droplets'),
+      numeric('illuminance', 'the outdoor light level', 'Light', 'lx', 'sun'),
+      numeric('windChill', 'the wind chill', 'Wind chill', '°C', 'thermometer'),
+      numeric('heatIndex', 'the heat index', 'Heat index', '°C', 'thermometer'),
+      numeric('blackGlobe', 'the black globe temperature', 'Black globe', '°C', 'thermometer'),
+      numeric('wbgt', 'the wet bulb globe temperature', 'WBGT', '°C', 'thermometer'),
+      numeric('rainHourly', 'the rain this hour', 'Rain hour', 'mm', 'droplets'),
+      numeric('rainTotal', 'the rain since installation', 'Rain total', 'mm', 'droplets'),
     ],
   },
 } as const satisfies CapabilityDefinition

@@ -5,9 +5,9 @@ import {
   type EcowittDeviceGroup,
 } from './ecowitt-mapping.js'
 import {
-  isGatewayPressureSensorId,
-  isSolarRadiationSensorId,
+  isBorrowedReadingSensorId,
   isStationReadingSensorId,
+  stationFieldOf,
 } from './station-reading.js'
 import type { EcowittSensorEntry } from './devices/ecowitt-container-device.js'
 
@@ -115,13 +115,20 @@ export function childEntriesForGroup(
     return own.filter((entry) => !isStationReadingSensorId(entry.sensorId))
   }
   // A gateway whose live set has a weather station does not spawn a station reading either: the
-  // station carries it. A gateway with no station keeps its readings. The live set is in memory,
-  // so no fallible read gates this (D49).
+  // station carries it. A gateway with no station keeps its readings, and so does hardware of its
+  // own (a rain gauge) whose reading the station does not have. The live set is in memory, so no
+  // fallible read gates this (D49).
   if (group === 'gateway' && hasWeatherStation(live)) {
-    return own.filter(
-      (entry) =>
-        !isStationReadingSensorId(entry.sensorId) || isGatewayPressureSensorId(entry.sensorId),
+    const carried = new Set(
+      live
+        .filter((s) => deviceGroupForSensor(s.category, s.channel) === 'weather-station')
+        .map((s) => stationFieldOf(s.id)),
     )
+    return own.filter((entry) => {
+      const field = stationFieldOf(entry.sensorId)
+      if (field === null || isBorrowedReadingSensorId(entry.sensorId)) return true
+      return sensorOwnerOf(entry.sensorId) !== 'gateway' && !carried.has(field)
+    })
   }
   return own
 }
@@ -129,26 +136,4 @@ export function childEntriesForGroup(
 /** True when the live sensors of a gateway include one the weather-station group owns. */
 function hasWeatherStation(live: readonly Sensor[]): boolean {
   return live.some((s) => deviceGroupForSensor(s.category, s.channel) === 'weather-station')
-}
-
-/**
- * The weather station's solar radiation reading, offered as an `illuminance` child (lux derived
- * from W/m2): an operator threshold on "is it dark" needs an `ambient-light-sensor`, and the
- * station slice carries irradiance only. Other groups spawn none.
- */
-export function illuminanceEntriesForGroup(
-  entries: readonly EcowittSensorEntry[],
-  group: EcowittDeviceGroup,
-  live: readonly Sensor[],
-): readonly EcowittSensorEntry[] {
-  if (group !== 'weather-station') return []
-  return entriesForGroup(entries, group, live)
-    .filter((entry) => isSolarRadiationSensorId(entry.sensorId))
-    .slice(0, 1)
-    .map((entry) => ({
-      sensorId: entry.sensorId,
-      quantity: 'illuminance',
-      ...(entry.channel !== undefined ? { channel: entry.channel } : {}),
-      name: 'Illuminance',
-    }))
 }

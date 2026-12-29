@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The weather station carries its light level, more of its readings and its own battery; the separate light sensor is removed
+
 ## [0.1.6] - 2026-12-24
 
 ### Changed

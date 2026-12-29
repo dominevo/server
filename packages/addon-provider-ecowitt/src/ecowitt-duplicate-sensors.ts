@@ -1,6 +1,6 @@
 import { DeviceType } from '@dominevo/types'
 import { isEcowittGroupType } from './ecowitt-mapping.js'
-import { isGatewayPressureSensorId, isStationReadingSensorId } from './station-reading.js'
+import { isBorrowedReadingSensorId, isStationReadingSensorId } from './station-reading.js'
 import { configDeviceGroup, sensorKeyOf, sensorOwnerOf } from './ecowitt-sensor-groups.js'
 
 /** One persisted device of this addon, as the cleanup reads it. */
@@ -61,6 +61,14 @@ export function findDuplicateGatewaySensors(rows: readonly DuplicateScanRow[]): 
   }
 }
 
+/** The outcome of one retire scan over the children the station's slice replaces. */
+export interface StationReadingChildren {
+  /** Devices to retire: the station carries their reading. */
+  readonly retired: readonly number[]
+  /** Sensor ids of the children kept until the station carries their reading. */
+  readonly waiting: readonly string[]
+}
+
 /**
  * Sensor children of a weather-station Container whose reading the station now supplies on its
  * own slice (with history). They are retired once, through the normal device removal. Only a
@@ -68,8 +76,14 @@ export function findDuplicateGatewaySensors(rows: readonly DuplicateScanRow[]): 
  * child of the same Container stays. The same reading minted under the gateway Container of a
  * gateway that has a station is retired too (nothing else carries it); a gateway without a
  * station keeps its readings.
+ *
+ * `supplied` says whether the station carries the reading of a sensor id NOW. A child whose reading
+ * it does not carry is `waiting`, not retired: an empty or failed poll must never remove a device.
  */
-export function findStationReadingChildren(rows: readonly DuplicateScanRow[]): readonly number[] {
+export function findStationReadingChildren(
+  rows: readonly DuplicateScanRow[],
+  supplied: (sensorId: string) => boolean,
+): StationReadingChildren {
   const stations = new Set<number>()
   const stationGateways = new Set<string>()
   for (const row of rows) {
@@ -90,19 +104,19 @@ export function findStationReadingChildren(rows: readonly DuplicateScanRow[]): r
       gatewayContainers.add(row.id)
     }
   }
-  const ids: number[] = []
+  const retired: number[] = []
+  const waiting: string[] = []
   for (const row of rows) {
     if (row.type !== DeviceType.Sensor || row.parentDeviceId === null) continue
     if (!retiring.has(row.parentDeviceId)) continue
     const sensorId = str(row.config, 'sensorId')
-    // The derived illuminance child shares the solar sensor id and stays.
-    if (str(row.config, 'quantity') === 'illuminance') continue
     if (sensorId === null || !isStationReadingSensorId(sensorId)) continue
-    // The gateway console's own barometer stays a device of its own (the station only borrows it).
-    if (gatewayContainers.has(row.parentDeviceId) && isGatewayPressureSensorId(sensorId)) continue
-    ids.push(row.id)
+    // A borrowed reading (the console's barometer, the black globe) keeps its own device.
+    if (gatewayContainers.has(row.parentDeviceId) && isBorrowedReadingSensorId(sensorId)) continue
+    if (supplied(sensorId)) retired.push(row.id)
+    else waiting.push(sensorId)
   }
-  return ids
+  return { retired, waiting }
 }
 
 /** A persisted row as far as the restore-time scan needs it. */

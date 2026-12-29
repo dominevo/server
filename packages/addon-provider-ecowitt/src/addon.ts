@@ -60,6 +60,8 @@ import {
   type DuplicateScanRow,
 } from './ecowitt-duplicate-sensors.js'
 import { bucketSensorsByGroup, configDeviceGroup, sensorsEqual } from './ecowitt-sensor-groups.js'
+import { stationFromLive } from './station-live.js'
+import { stationSupplies } from './station-reading.js'
 import { EcowittReconciler, type IntegrationLifecycleKind } from './ecowitt-reconciler.js'
 import {
   buildEcowittInstances,
@@ -283,13 +285,20 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
     if (!reg || !devices) return
     const byGroup = bucketSensorsByGroup(sensors)
     const changed = await this.reconcileEachContainer(gatewayKey, byGroup)
-    if (changed || !this.duplicatesChecked.has(gatewayKey)) {
+    const { status } = stationFromLive(sensors)
+    const supplied = (this.waitingReadings.get(gatewayKey) ?? []).some((sensorId) =>
+      stationSupplies(status, sensorId),
+    )
+    if (changed || supplied || !this.duplicatesChecked.has(gatewayKey)) {
       await this.removeDuplicateGatewaySensors(gatewayKey)
     }
   }
 
   /** Gateway keys whose duplicate scan already saw spawned sensor children (idempotent anyway). */
   private readonly duplicatesChecked = new Set<string>()
+
+  /** Sensor ids of the children kept until the station carries their reading, per gateway. */
+  private readonly waitingReadings = new Map<string, readonly string[]>()
 
   /** Ids this process already removed, so a later scan over the restore snapshot skips them. */
   private readonly retiredIds = new Set<number>()
@@ -339,9 +348,20 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
     }
     const { duplicates, scanned } = findDuplicateGatewaySensors(rows)
     if (scanned > 0) this.duplicatesChecked.add(gatewayKey)
-    const retired = findStationReadingChildren(rows)
+    const { status } = stationFromLive(ecowittFacades.getSensors(gatewayKey))
+    const { retired, waiting } = findStationReadingChildren(rows, (sensorId) =>
+      stationSupplies(status, sensorId),
+    )
+    this.waitingReadings.set(gatewayKey, waiting)
     this.ctx.logger.info('Ecowitt: retire scan', {
-      meta: { gatewayKey, rows: rows.length, scanned, duplicates, stationReadings: retired },
+      meta: {
+        gatewayKey,
+        rows: rows.length,
+        scanned,
+        duplicates,
+        stationReadings: retired,
+        waiting,
+      },
     })
     for (const id of [...duplicates, ...retired.filter((r) => !duplicates.includes(r))]) {
       try {

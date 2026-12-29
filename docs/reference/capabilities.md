@@ -133,7 +133,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `videoclips` | 7 | — | — | — | — | `export-hap` `recorder` `provider-amcrest` `provider-hikvision` `provider-reolink` |
 | `water-heater` | 4 | ✓ | ✓ | 3 series | — | `bosch-homecom` `provider-homeassistant` |
 | `weather` | 1 | ✓ | ✓ | 4 series | — | `provider-homeassistant` |
-| `weather-station` | 1 | ✓ | ✓ | 20 series | — | `provider-ecowitt` |
+| `weather-station` | 1 | ✓ | ✓ | 27 series | — | `provider-ecowitt` |
 | `webrtc-session` | 11 | — | — | — | — | `stream-broker` |
 | `workload` | 8 | ✓ | ✓ | 7 series | — | — |
 | `zone-analytics` | 5 | — | ✓ | none | — | `pipeline-analytics` |

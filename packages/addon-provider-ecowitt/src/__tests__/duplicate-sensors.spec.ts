@@ -7,11 +7,7 @@ import {
   type DuplicateScanRow,
 } from '../ecowitt-duplicate-sensors.js'
 import type { Sensor } from '@apocaliss92/nodewitt'
-import {
-  childEntriesForGroup,
-  entriesForGroup,
-  illuminanceEntriesForGroup,
-} from '../ecowitt-sensor-groups.js'
+import { childEntriesForGroup, entriesForGroup } from '../ecowitt-sensor-groups.js'
 
 const GW = 'ecowitt:192-168-20-181'
 const container = (
@@ -111,6 +107,9 @@ describe('the container spawns only sensors of its own group', () => {
   })
 })
 
+/** The station carries every reading. */
+const all = (): boolean => true
+
 describe('sensor children whose reading the station now supplies', () => {
   const rows: DuplicateScanRow[] = [
     container(290, 'gateway'),
@@ -127,16 +126,18 @@ describe('sensor children whose reading the station now supplies', () => {
   ]
 
   it('tombstones the station readings once and keeps every other child', () => {
-    expect([...findStationReadingChildren(rows)].sort()).toEqual([3900, 3903, 3907, 3918])
+    expect([...findStationReadingChildren(rows, all).retired].sort()).toEqual([
+      3900, 3903, 3907, 3918,
+    ])
   })
 
   it('is idempotent: nothing is left once they are gone', () => {
     const left = rows.filter((r) => ![3900, 3903, 3907, 3918].includes(r.id))
-    expect(findStationReadingChildren(left)).toEqual([])
+    expect(findStationReadingChildren(left, all).retired).toEqual([])
   })
 
   it('never touches the gateway indoor readings nor a channel sensor', () => {
-    const ids = findStationReadingChildren(rows)
+    const ids = findStationReadingChildren(rows, all).retired
     for (const keep of [291, 293, 4177, 3950]) expect(ids).not.toContain(keep)
   })
 })
@@ -184,48 +185,26 @@ describe('the gateways a restore brings back', () => {
   })
 })
 
-describe('the derived illuminance child of the weather station', () => {
-  const entries = [
-    { sensorId: '8E:0x15', quantity: 'irradiance', name: 'Solar Radiation' },
-    { sensorId: '8E:0x02', quantity: 'temperature' },
-  ] as const
-  const live = (category: Sensor['category']): Sensor[] =>
-    entries.map((e) => ({
-      id: e.sensorId,
-      quantity: 'temperature',
-      value: 1,
-      unit: '',
-      raw: '1',
-      lastUpdated: 0,
-      category,
-    }))
+describe('the light-sensor child the station replaces', () => {
+  const rows = [
+    container(295, 'weather-station'),
+    {
+      id: 4000,
+      type: DeviceType.Sensor,
+      parentDeviceId: 295,
+      config: { sensorId: '8E:0x15', gatewayId: GW, quantity: 'illuminance' },
+    },
+  ] satisfies DuplicateScanRow[]
 
-  it('the station spawns one illuminance child from its solar radiation reading', () => {
-    const out = illuminanceEntriesForGroup(entries, 'weather-station', live('weather-station'))
-    expect(out).toEqual([{ sensorId: '8E:0x15', quantity: 'illuminance', name: 'Illuminance' }])
+  it('is retired once the station carries the reading', () => {
+    expect(findStationReadingChildren(rows, all)).toEqual({ retired: [4000], waiting: [] })
   })
 
-  it('another group spawns none', () => {
-    expect(illuminanceEntriesForGroup(entries, 'gateway', live('gateway'))).toEqual([])
-  })
-
-  it('the retire scan keeps the illuminance child of a solar sensor id', () => {
-    const rows = [
-      container(295, 'weather-station'),
-      {
-        id: 4000,
-        type: DeviceType.Sensor,
-        parentDeviceId: 295,
-        config: { sensorId: '8E:0x15', gatewayId: GW, quantity: 'illuminance' },
-      },
-      {
-        id: 4001,
-        type: DeviceType.Sensor,
-        parentDeviceId: 295,
-        config: { sensorId: '8E:0x15', gatewayId: GW, quantity: 'irradiance' },
-      },
-    ] satisfies DuplicateScanRow[]
-    expect(findStationReadingChildren(rows)).toEqual([4001])
+  it('waits, and is not removed, while the station carries nothing', () => {
+    expect(findStationReadingChildren(rows, () => false)).toEqual({
+      retired: [],
+      waiting: ['8E:0x15'],
+    })
   })
 })
 
@@ -240,12 +219,12 @@ describe('station readings minted under the gateway container', () => {
       gw(5101, 290, 'gateway:0x0E'),
       container(295, 'weather-station'),
     ]
-    expect([...findStationReadingChildren(rows)].sort()).toEqual([5100, 5101])
+    expect([...findStationReadingChildren(rows, all).retired].sort()).toEqual([5100, 5101])
   })
 
   it('keeps it when the gateway has no weather station', () => {
     const rows = [container(290, 'gateway'), gw(5100, 290, 'gateway:0x0B')]
-    expect(findStationReadingChildren(rows)).toEqual([])
+    expect(findStationReadingChildren(rows, all)).toEqual({ retired: [], waiting: [] })
   })
 
   it('keeps it when only ANOTHER gateway has a station', () => {
@@ -256,7 +235,7 @@ describe('station readings minted under the gateway container', () => {
       config: { gatewayId: 'ecowitt:10-0-0-2', deviceGroup: 'weather-station' },
     }
     const rows = [container(290, 'gateway'), gw(5100, 290, 'gateway:0x0B'), other]
-    expect(findStationReadingChildren(rows)).toEqual([])
+    expect(findStationReadingChildren(rows, all)).toEqual({ retired: [], waiting: [] })
   })
 
   it('keeps a non station-reading sensor under the gateway', () => {
@@ -266,7 +245,7 @@ describe('station readings minted under the gateway container', () => {
       sensor(5103, 290, 'gateway:tempinf'),
       container(295, 'weather-station'),
     ]
-    expect(findStationReadingChildren(rows)).toEqual([])
+    expect(findStationReadingChildren(rows, all)).toEqual({ retired: [], waiting: [] })
   })
 })
 
@@ -297,5 +276,18 @@ describe('the gateway container does not spawn station readings when a station e
       (e) => e.sensorId,
     )
     expect(ids).toEqual(['gateway:0x0B', 'gateway:wh68batt'])
+  })
+  it('keeps a black globe, and a rain gauge of its own when the station has no rain', () => {
+    const own = [
+      { sensorId: 'C1:0x0E', quantity: 'precipitation_rate' },
+      { sensorId: 'C1:0x14', quantity: 'precipitation' },
+      { sensorId: 'B2:0xA1', quantity: 'temperature' },
+    ] as const
+    const ids = (station: readonly Sensor[]): readonly string[] =>
+      childEntriesForGroup(own, 'gateway', station).map((e) => e.sensorId)
+    expect(ids([live('weather-station', '8E:0x02')])).toEqual(['C1:0x0E', 'C1:0x14', 'B2:0xA1'])
+    expect(ids([live('weather-station', '8E:0x0E'), live('weather-station', '8E:0x14')])).toEqual([
+      'B2:0xA1',
+    ])
   })
 })

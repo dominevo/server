@@ -28,6 +28,7 @@ const BLANK: Omit<WeatherStationCardModel, 'common'> = {
   rainEvent: null,
   uv: null,
   solarRadiation: null,
+  illuminance: null,
   dewPoint: null,
 }
 
@@ -60,6 +61,7 @@ describe('weather station modules', () => {
   it('draws the sun module from solar or UV, never from the vendor', () => {
     expect(stationModules(station({ solarRadiation: 100 }))).toEqual(['sun'])
     expect(stationModules(station({ uv: 3 }))).toEqual(['sun'])
+    expect(stationModules(station({ illuminance: 0 }))).toEqual(['sun'])
     expect(stationModules(station({ temperature: 12 }))).not.toContain('sun')
     expect(stationModules(station({ temperature: 12 }))).not.toContain('anemometer')
   })
@@ -91,6 +93,12 @@ describe('weather station categories', () => {
     const wind = stationCategories(station({ windSpeed: 3 })).find((cat) => cat.id === 'wind')
     expect(wind?.readings.map((reading) => reading.id)).toEqual(['speed', 'gust', 'bearing'])
     expect(wind?.readings.find((reading) => reading.id === 'gust')?.value).toBeNull()
+  })
+
+  it('a gateway set to lux still has its sun row: the light level, with a dash for the radiation', () => {
+    render(<WeatherStationCard model={station({ illuminance: 38000 })} />)
+    expect(screen.getByTestId('dc-station-light').textContent).toContain('38')
+    expect(screen.getByTestId('dc-station-solar').textContent).toContain('—')
   })
 
   it('draws no category when the station reports nothing', () => {

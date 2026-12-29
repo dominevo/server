@@ -25,6 +25,7 @@ const full: Omit<WeatherStationCardModel, 'common'> = {
   rainEvent: 2.1,
   uv: 4.2,
   solarRadiation: 640,
+  illuminance: 81088,
   dewPoint: 11.1,
 }
 
@@ -41,6 +42,7 @@ const sparse: Omit<WeatherStationCardModel, 'common'> = {
   rainEvent: null,
   uv: null,
   solarRadiation: null,
+  illuminance: null,
   dewPoint: null,
 }
 

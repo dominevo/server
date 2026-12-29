@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   isStationReadingSensorId,
-  stationSliceWithGatewayPressure,
+  mainStationSensorId,
+  stationSupplies,
+  stationSliceWithBorrowed,
   stationSliceFromSensors,
   type StationSensorSample,
 } from '../station-reading.js'
@@ -164,13 +166,13 @@ describe('the station borrows the gateway barometer', () => {
   ]
 
   it('fills pressure from the relative barometer and never touches indoor temperature', () => {
-    const { status } = stationSliceWithGatewayPressure(outdoor, gateway)
+    const { status } = stationSliceWithBorrowed(outdoor, gateway)
     expect(status.pressure).toBe(1013)
     expect(status.temperature).toBe(20)
   })
 
   it('falls back to the absolute barometer', () => {
-    const { status } = stationSliceWithGatewayPressure(outdoor, gateway.slice(0, 1))
+    const { status } = stationSliceWithBorrowed(outdoor, gateway.slice(0, 1))
     expect(status.pressure).toBe(990)
   })
 
@@ -179,7 +181,7 @@ describe('the station borrows the gateway barometer', () => {
       sensor({ id: 'gateway:baromrelin', quantity: 'pressure', value: null, unit: 'hPa' }),
       gateway[0],
     ].filter((s) => s !== undefined)
-    expect(stationSliceWithGatewayPressure(outdoor, noRelative).status.pressure).toBe(990)
+    expect(stationSliceWithBorrowed(outdoor, noRelative).status.pressure).toBe(990)
   })
 
   it('a station relative barometer with no value falls through to its absolute one', () => {
@@ -193,7 +195,7 @@ describe('the station borrows the gateway barometer', () => {
   it('a borrowed gateway sample does not move the station clock', () => {
     const stamped = gateway.map((g) => ({ ...g, lastUpdated: 9_999 }))
     const own = [{ ...outdoor[0]!, lastUpdated: 100 }]
-    expect(stationSliceWithGatewayPressure(own, stamped).status.lastFetchedAt).toBe(100)
+    expect(stationSliceWithBorrowed(own, stamped).status.lastFetchedAt).toBe(100)
   })
 
   it('the station own barometer wins', () => {
@@ -201,10 +203,127 @@ describe('the station borrows the gateway barometer', () => {
       ...outdoor,
       sensor({ id: '8E:0x09', quantity: 'pressure', value: 1000, unit: 'hPa' }),
     ]
-    expect(stationSliceWithGatewayPressure(own, gateway).status.pressure).toBe(1000)
+    expect(stationSliceWithBorrowed(own, gateway).status.pressure).toBe(1000)
   })
 
   it('stays null without any barometer', () => {
-    expect(stationSliceWithGatewayPressure(outdoor, []).status.pressure).toBeNull()
+    expect(stationSliceWithBorrowed(outdoor, []).status.pressure).toBeNull()
+  })
+})
+
+describe('the readings that had no place on the station', () => {
+  const read = (id: string, quantity: string, value: number, unit: string, name?: string) =>
+    stationSliceFromSensors([sensor({ id, quantity, value, unit, ...(name ? { name } : {}) })])
+      .status
+
+  it.each([
+    ['8E:0x04', 'temperature', 'Wind Chill', 'windChill'],
+    ['8E:0x05', 'temperature', 'Heat Index', 'heatIndex'],
+    ['8E:0xA1', 'temperature', 'Black Globe Temperature', 'blackGlobe'],
+    ['8E:0xA2', 'temperature', 'WBGT', 'wbgt'],
+  ] as const)('%s fills its own field and never the temperature', (id, quantity, name, field) => {
+    const status = read(id, quantity, 50, '°F', name)
+    expect(status[field]).toBeCloseTo(10, 5)
+    expect(status.temperature).toBeNull()
+  })
+
+  it.each([
+    ['8E:0x14', 'rainTotal'],
+    ['8E:totalrainin', 'rainTotal'],
+    ['8E:hourlyrainin', 'rainHourly'],
+    ['8E:hrain_piezo', 'rainHourly'],
+  ] as const)('%s fills %s', (id, field) => {
+    expect(read(id, 'precipitation', 3, 'mm')[field]).toBe(3)
+  })
+
+  it('a UV radiation is not the solar radiation', () => {
+    const status = read('8E:0x16', 'irradiance', 40, 'µW/m²', 'UV Radiation')
+    expect(status.solarRadiation).toBeNull()
+    expect(status.illuminance).toBeNull()
+    expect(isStationReadingSensorId('8E:0x16')).toBe(false)
+  })
+
+  it('what the station does not report is null, never 0', () => {
+    const { status } = stationSliceFromSensors([
+      sensor({ id: '8E:0x02', quantity: 'temperature', value: 20, unit: '°C' }),
+    ])
+    for (const field of [
+      'illuminance',
+      'windChill',
+      'heatIndex',
+      'blackGlobe',
+      'wbgt',
+      'rainHourly',
+      'rainTotal',
+    ] as const)
+      expect(status[field], field).toBeNull()
+  })
+})
+
+describe('the solar sensor and the unit the gateway is set to', () => {
+  const solar = (value: number | null, unit: string) =>
+    stationSliceFromSensors([sensor({ id: '8E:0x15', quantity: 'irradiance', value, unit })])
+
+  it('in W/m2 it gives the radiation, and the light level the child used to show', () => {
+    const { status } = solar(300, 'W/m2')
+    expect(status.solarRadiation).toBe(300)
+    expect(status.illuminance).toBeCloseTo(300 * 126.7, 5)
+  })
+
+  it.each([
+    [38, 'Klux', 38_000],
+    [500, 'lux', 500],
+    [2, 'Kfc', 21_527.8],
+  ])('%d %s is a light level, not a refused radiation', (value, unit, lux) => {
+    const { status, refused } = solar(value, unit)
+    expect(status.illuminance).toBeCloseTo(lux, 3)
+    expect(status.solarRadiation).toBeNull()
+    expect(refused).toEqual([])
+  })
+
+  it('a night of 0 is a reading, a missing value is not', () => {
+    expect(solar(0, 'W/m²').status.illuminance).toBe(0)
+    expect(solar(null, 'W/m²').status.illuminance).toBeNull()
+  })
+
+  it('supplies its sensor in either unit, and not without a value', () => {
+    expect(stationSupplies(solar(300, 'W/m²').status, '8E:0x15')).toBe(true)
+    expect(stationSupplies(solar(38, 'Klux').status, '8E:0x15')).toBe(true)
+    expect(stationSupplies(solar(null, 'W/m²').status, '8E:0x15')).toBe(false)
+    expect(stationSupplies(stationSliceFromSensors([]).status, '8E:0x15')).toBe(false)
+  })
+})
+
+describe('the black globe thermometer', () => {
+  it('is shown by the station and stays hardware of its own', () => {
+    const own = [sensor({ id: '8E:0x02', quantity: 'temperature', value: 20, unit: '°C' })]
+    const globe = [
+      sensor({ id: 'B2:0xA1', quantity: 'temperature', value: 41, unit: '°C' }),
+      sensor({ id: 'B2:0xA2', quantity: 'temperature', value: 27, unit: '°C' }),
+    ]
+    const { status } = stationSliceWithBorrowed(own, globe)
+    expect(status.blackGlobe).toBe(41)
+    expect(status.wbgt).toBe(27)
+    expect(status.temperature).toBe(20)
+  })
+})
+
+describe('the main hardware of a station made of several pieces', () => {
+  const id = (key: string, quantity: string) => ({ id: key, quantity, unit: '' })
+
+  it('is the one that gives the outdoor temperature', () => {
+    expect(mainStationSensorId([id('W5:0x0B', 'wind_speed'), id('T8:0x02', 'temperature')])).toBe(
+      'T8:0x02',
+    )
+  })
+
+  it('without a thermometer it is the next outdoor reading', () => {
+    expect(
+      mainStationSensorId([id('W5:0x0E', 'precipitation_rate'), id('W6:0x0B', 'wind_speed')]),
+    ).toBe('W6:0x0B')
+  })
+
+  it('is unknown when nothing outdoor is reported', () => {
+    expect(mainStationSensorId([])).toBeNull()
   })
 })

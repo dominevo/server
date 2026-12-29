@@ -29,6 +29,8 @@ type StationReading = keyof typeof WeatherStationReadingsSchema.shape
 const STATION_ORDER: readonly StationReading[] = [
   'temperature',
   'feelsLike',
+  'windChill',
+  'heatIndex',
   'dewPoint',
   'humidity',
   'pressure',
@@ -39,13 +41,18 @@ const STATION_ORDER: readonly StationReading[] = [
   'windBearingAvg',
   'rainRate',
   'rainEvent',
+  'rainHourly',
   'rainDaily',
   'rain24h',
   'rainWeekly',
   'rainMonthly',
   'rainYearly',
+  'rainTotal',
   'solarRadiation',
+  'illuminance',
   'uv',
+  'blackGlobe',
+  'wbgt',
 ]
 
 export interface DetailReading {

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The test vectors of the hub proof also cover the form of the key id and the time, fields that are unknown or come twice, signatures and keys out of range, and mesh IPv6 addresses
 - The public key of a hub has one form (P-256, 91 bytes, the point uncompressed), and an address that is not in its one spelling fits no way in
+- The weather station can report light, wind chill, heat index, black globe, WBGT, hourly rain and total rain
 
 ## [0.1.179] - 2026-12-29
 

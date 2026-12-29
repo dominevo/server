@@ -3,6 +3,7 @@ import {
   BaseDevice,
   DeviceFeature,
   DeviceType,
+  type AccessoryChildrenAnswer,
   type AccessoryChildSpec,
   type DeviceContext,
   type IDevice,
@@ -13,22 +14,16 @@ import {
   resyncThroughAdoption,
 } from '@dominevo/types'
 import { ecowittFacades } from '../ecowitt-gateway.js'
-import {
-  childEntriesForGroup,
-  entriesForGroup,
-  illuminanceEntriesForGroup,
-} from '../ecowitt-sensor-groups.js'
+import { EcowittBattery } from '../ecowitt-battery.js'
+import { childEntriesForGroup, entriesForGroup } from '../ecowitt-sensor-groups.js'
 import {
   capForQuantity,
   ecowittGroupDeviceType,
   roleForQuantity,
   sensorLabel,
 } from '../ecowitt-mapping.js'
-import {
-  isGatewayPressureSensorId,
-  stationSliceWithGatewayPressure,
-  type StationSensorSample,
-} from '../station-reading.js'
+import { mainStationSensor, stationFromLive } from '../station-live.js'
+import { isStationReadingSensorId, stationSupplies } from '../station-reading.js'
 import { EcowittSensorDevice } from './ecowitt-sensor-device.js'
 
 /** One sensor entry persisted on the gateway container — drives a child spawn. */
@@ -69,8 +64,9 @@ export type EcowittContainerConfig = z.infer<typeof ecowittContainerSchema>
 
 /**
  * One gateway-group Container for an Ecowitt station. A CHILD of the gateway Hub
- * (standalone mode). Owns no caps itself — it declares `getAccessoryChildren()`
- * so the kernel auto-spawns one {@link EcowittSensorDevice} per sensor in the
+ * (standalone mode). The weather station owns its readings (`weather-station`) and
+ * the `battery` of its main hardware; the other groups own no caps. It declares
+ * `getAccessoryChildren()` so the kernel auto-spawns one {@link EcowittSensorDevice} per sensor in the
  * LIVE `sensors[]` config and reconciles additions/removals when the gateway
  * re-persists the list via `applyDerivedSpec`. Mirrors `HaContainerDevice` (which
  * reads its `entities[]` live and is re-derived on reconcile).
@@ -81,6 +77,7 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
   private readonly gatewayId: string
   private readonly integrationId: string | undefined
   private readonly station: boolean
+  private readonly battery: EcowittBattery
   private snapshotUnsub: (() => void) | null = null
 
   constructor(ctx: DeviceContext) {
@@ -96,6 +93,7 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
     this.gatewayId = cfg.gatewayId
     this.integrationId = cfg.integrationId
     this.station = cfg.deviceGroup === 'weather-station'
+    this.battery = new EcowittBattery(ctx, this.runtimeState)
     this.online = ecowittFacades.get(this.gatewayId) !== null
     void this.updateSourceInfo({ id: this.gatewayId, system: 'ecowitt' })
   }
@@ -132,16 +130,27 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
     }
   }
 
-  override getAccessoryChildren(): readonly AccessoryChildSpec[] {
+  override getAccessoryChildren(): AccessoryChildrenAnswer {
     // Read the LIVE config so an additive reconcile (re-persisted `sensors[]`
     // via applyDerivedSpec) spawns new children + removes orphaned ones.
     const live = ecowittFacades.getSensors(this.gatewayId)
-    const group = this.config.values.deviceGroup
-    const own = [
-      ...childEntriesForGroup(this.config.values.sensors, group, live),
-      ...illuminanceEntriesForGroup(this.config.values.sensors, group, live),
-    ]
-    return own.map((sensor) => {
+    const { sensors, deviceGroup } = this.config.values
+    const known = this.childSpecs(childEntriesForGroup(sensors, deviceGroup, live))
+    // A child the station's slice replaced goes only once the slice carries its reading: an
+    // empty or failed poll supplies nothing, and must not remove a device (D49).
+    if (this.station) {
+      const { status } = stationFromLive(live)
+      const waiting = entriesForGroup(sensors, deviceGroup, live).some(
+        (entry) =>
+          isStationReadingSensorId(entry.sensorId) && !stationSupplies(status, entry.sensorId),
+      )
+      if (waiting) return { kind: 'unknown', reason: 'station readings not supplied yet', known }
+    }
+    return known
+  }
+
+  private childSpecs(entries: readonly EcowittSensorEntry[]): readonly AccessoryChildSpec[] {
+    return entries.map((sensor) => {
       const meta: AccessoryChildSpec['meta'] = {
         type: DeviceType.Sensor,
         role: roleForQuantity(sensor.quantity),
@@ -158,8 +167,7 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
         ...(this.integrationId !== undefined ? { integrationId: this.integrationId } : {}),
       }
       return {
-        stableIdSuffix:
-          sensor.quantity === 'illuminance' ? `${sensor.sensorId}:illuminance` : sensor.sensorId,
+        stableIdSuffix: sensor.sensorId,
         meta,
         config,
         factory: (childCtx: DeviceContext): IDevice => new EcowittSensorDevice(childCtx),
@@ -168,12 +176,13 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
   }
 
   private readStation(): WeatherStationStatus {
-    return this.stationFromLive().status
+    return stationFromLive(ecowittFacades.getSensors(this.gatewayId)).status
   }
 
   /** The outdoor group's live sensors, the same snapshot the children read. */
   private publishStation(): void {
-    const { status, refused } = this.stationFromLive()
+    const live = ecowittFacades.getSensors(this.gatewayId)
+    const { status, refused } = stationFromLive(live)
     for (const refusal of refused) {
       this.ctx.logger.warn('ecowitt station: reading refused', {
         tags: { deviceId: this.id },
@@ -185,31 +194,7 @@ export class EcowittContainerDevice extends BaseDevice<typeof ecowittContainerSc
       })
     }
     this.runtimeState.setCapState(weatherStationCapability.name, status)
-  }
-
-  private stationFromLive(): ReturnType<typeof stationSliceWithGatewayPressure> {
-    const live = ecowittFacades.getSensors(this.gatewayId)
-    const ownIds = new Set(
-      entriesForGroup(this.config.values.sensors, 'weather-station', live).map(
-        (entry) => entry.sensorId,
-      ),
-    )
-    const samples: StationSensorSample[] = []
-    const gatewaySamples: StationSensorSample[] = []
-    for (const sensor of live) {
-      const own = ownIds.has(sensor.id)
-      if (!own && !isGatewayPressureSensorId(sensor.id)) continue
-      const target = own ? samples : gatewaySamples
-      target.push({
-        id: sensor.id,
-        quantity: String(sensor.quantity),
-        name: sensor.name,
-        value:
-          typeof sensor.value === 'number' && Number.isFinite(sensor.value) ? sensor.value : null,
-        unit: typeof sensor.unit === 'string' ? sensor.unit : '',
-        lastUpdated: sensor.lastUpdated > 0 ? sensor.lastUpdated : Date.now(),
-      })
-    }
-    return stationSliceWithGatewayPressure(samples, gatewaySamples)
+    const main = mainStationSensor(live)
+    if (main !== null) this.battery.publish(main)
   }
 }

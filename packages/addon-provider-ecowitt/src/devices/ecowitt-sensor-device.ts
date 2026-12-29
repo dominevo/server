@@ -1,9 +1,6 @@
 import type { Sensor } from '@apocaliss92/nodewitt'
 import {
-  ambientLightSensorCapability,
   BaseDevice,
-  type BatteryStatus,
-  batteryCapability,
   type DeviceContext,
   type DeviceFeature,
   errMsg,
@@ -17,15 +14,15 @@ import {
   temperatureSensorCapability,
 } from '@dominevo/types'
 import { z } from 'zod'
+import { EcowittBattery } from '../ecowitt-battery.js'
 import { ecowittFacades } from '../ecowitt-gateway.js'
 import {
-  batteryModeForUnit,
   capForQuantity,
-  irradianceToLux,
   readingQuantityFor,
   type EcowittSensorCap,
   valueFieldForCap,
 } from '../ecowitt-mapping.js'
+import { isMainStationHardware } from '../station-live.js'
 
 /**
  * Persisted config every Ecowitt sensor child carries. `sensorId` resolves the
@@ -47,7 +44,6 @@ const SUPPORTED_CAPS: ReadonlySet<EcowittSensorCap> = new Set([
   'temperature-sensor',
   'humidity-sensor',
   'pressure-sensor',
-  'ambient-light-sensor',
   'numeric-sensor',
 ])
 
@@ -57,15 +53,8 @@ const SUPPORTED_CAPS: ReadonlySet<EcowittSensorCap> = new Set([
  * reports a battery — an additional `battery` cap. The slice is fed from the
  * live facade reading on each `sensorChanged` push (and seeded on activate).
  *
- * Battery convention (plan §6.8): Ecowitt sensors carry per-sensor battery, so a
- * separate cap is registered per child (vs the vacuum's embedded field). The
- * library discriminates two battery forms via `batteryUnit`:
- *   - `'%'` (binary/bar batteries, already decoded to a percent) → the typed
- *     `battery` cap (which models a 0..100 percentage).
- *   - `'V'` (raw voltage, e.g. WS90/WH90/WS85 capacitor + soil/leaf push) →
- *     `battery.voltage`. A voltage has no honest percentage, so `level`
- *     stays null. The field lives on `battery`, so a numeric primary sensor
- *     and a voltage battery do not share a slice.
+ * The `battery` cap (`EcowittBattery`) follows the hardware: a sensor registers its own,
+ * except one read from the weather station's main hardware, whose battery is the station's.
  */
 export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> {
   readonly features: readonly DeviceFeature[] = []
@@ -75,21 +64,14 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   private readonly capName: EcowittSensorCap
   private readonly valueKey: string
   private readonly ecowittQuantity: string
-  /**
-   * Which battery cap (if any) was registered for this sensor:
-   *   - `'percent'` → the typed `battery` cap (percentage),
-   *   - `'voltage'` → `battery.voltage` (level stays null),
-   *   - `'none'`    → no battery cap.
-   */
-  private batteryMode: 'percent' | 'voltage' | 'none' = 'none'
+  private readonly battery: EcowittBattery
 
   private snapshotUnsub: (() => void) | null = null
-  /** The illuminance sensor is absent from the snapshot: logged once, again when it returns. */
-  private readingMissing = false
 
   constructor(ctx: DeviceContext) {
     const persisted = ecowittSensorSchema.parse(ctx.persistedConfig ?? {})
     super(ctx, ecowittSensorSchema, { type: ctx.deviceMeta.type })
+    this.battery = new EcowittBattery(ctx, this.runtimeState)
     this.sensorId = persisted.sensorId
     this.gatewayId = persisted.gatewayId
     const cap = capForQuantity(persisted.quantity)
@@ -115,7 +97,6 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
     // replay the current value (mirrors the HA / Dreame ordering: registerNativeCap
     // first so the slice schema is installed before any setCapState).
     this.registerSensorCap()
-    this.maybeRegisterBatteryCap()
     this.attachSnapshotListener()
     this.recomputeSlice()
   }
@@ -152,20 +133,7 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   /** Recompute + write this sensor's typed cap slice (+ battery) from the live reading. */
   private recomputeSlice(): void {
     const sensor = this.resolveSensor()
-    if (sensor === null) {
-      if (this.ecowittQuantity === 'illuminance' && !this.readingMissing) {
-        this.readingMissing = true
-        this.ctx.logger.warn('illuminance reading missing — keeping the previous value', {
-          tags: { deviceId: this.id },
-          meta: { sensorId: this.sensorId },
-        })
-      }
-      return
-    }
-    if (this.readingMissing) {
-      this.readingMissing = false
-      this.ctx.logger.info('illuminance reading back', { tags: { deviceId: this.id } })
-    }
+    if (sensor === null) return
     const lastFetchedAt = sensor.lastUpdated || Date.now()
     const stored = this.toBase(sensor.value, sensor.unit)
     const slice: Record<string, unknown> = {
@@ -174,34 +142,10 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
     }
     this.runtimeState.setCapState(this.capName, slice)
 
-    if (
-      this.batteryMode === 'percent' &&
-      sensor.batteryUnit === '%' &&
-      typeof sensor.battery === 'number'
-    ) {
-      const next: BatteryStatus = {
-        level: Math.max(0, Math.min(100, sensor.battery)),
-        charging: 'none',
-        sleeping: false,
-        lastUpdated: lastFetchedAt,
-      }
-      this.runtimeState.setCapState('battery', next)
-    }
-
-    if (
-      this.batteryMode === 'voltage' &&
-      sensor.batteryUnit === 'V' &&
-      typeof sensor.battery === 'number' &&
-      Number.isFinite(sensor.battery)
-    ) {
-      const next: BatteryStatus = {
-        level: null,
-        voltage: sensor.battery,
-        charging: 'none',
-        sleeping: false,
-        lastUpdated: lastFetchedAt,
-      }
-      this.runtimeState.setCapState('battery', next)
+    if (isMainStationHardware(sensor, ecowittFacades.getSensors(this.gatewayId))) {
+      this.battery.retract()
+    } else {
+      this.battery.publish(sensor)
     }
   }
 
@@ -234,16 +178,6 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
         this.runtimeState.setCapState(this.capName, COLD)
         return
       }
-      case 'ambient-light-sensor': {
-        // No reading yet is null, never 0 lx: a 0 reads as night to the daylight authority (D393).
-        const COLD = { illuminance: null, lastFetchedAt: 0 }
-        const provider: InferNativeProvider<typeof ambientLightSensorCapability> = {
-          getStatus: async () => this.readSlice(COLD),
-        }
-        this.ctx.registerNativeCap(ambientLightSensorCapability, provider)
-        this.runtimeState.setCapState(this.capName, COLD)
-        return
-      }
       case 'numeric-sensor': {
         const COLD = { value: 0, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof numericSensorCapability> = {
@@ -256,78 +190,12 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
     }
   }
 
-  /**
-   * Register the `battery` cap. Percent batteries fill `level`. Voltage
-   * batteries fill `voltage` and leave `level` null.
-   */
-  private maybeRegisterBatteryCap(): void {
-    const sensor = this.resolveSensor()
-    if (sensor === null) return
-    const mode = batteryModeForUnit(sensor.batteryUnit)
-    if (mode === 'percent') {
-      this.registerPercentBatteryCap()
-    } else if (mode === 'voltage') {
-      this.registerVoltageBatteryCap()
-    }
-  }
-
-  /** Register the typed `battery` (percentage) cap for a `%`-unit battery. */
-  private registerPercentBatteryCap(): void {
-    const COLD: BatteryStatus = {
-      level: 0,
-      charging: 'none',
-      sleeping: false,
-      lastUpdated: 0,
-    }
-    const provider: InferNativeProvider<typeof batteryCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<BatteryStatus>('battery') ?? COLD,
-    }
-    this.ctx.registerNativeCap(batteryCapability, provider)
-    this.runtimeState.setCapState('battery', COLD)
-    this.batteryMode = 'percent'
-  }
-
-  /** Voltage batteries share the `battery` cap. `level` stays unknown. */
-  private registerVoltageBatteryCap(): void {
-    const COLD: BatteryStatus = {
-      level: null,
-      voltage: null,
-      charging: 'unknown',
-      sleeping: false,
-      lastUpdated: 0,
-    }
-    const provider: InferNativeProvider<typeof batteryCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<BatteryStatus>('battery') ?? COLD,
-    }
-    this.ctx.registerNativeCap(batteryCapability, provider)
-    this.runtimeState.setCapState('battery', COLD)
-    this.batteryMode = 'voltage'
-  }
-
   private readSlice<T extends Record<string, unknown>>(fallback: T): T {
     return this.runtimeState.getCapState<T>(this.capName) ?? fallback
   }
 
-  /** The station's solar radiation in W/m2 (any unit it reports) to approximate lux. */
-  private luxFromIrradiance(value: number, unit: string): number | null {
-    const result = ingestReading({
-      value,
-      rawUnit: unit.length > 0 ? unit : undefined,
-      quantity: 'irradiance',
-    })
-    if (!result.ok) {
-      this.ctx.logger.warn('numeric reading refused', {
-        tags: { deviceId: this.id },
-        meta: { quantity: 'irradiance', unit, reason: result.reason },
-      })
-      return null
-    }
-    return irradianceToLux(result.value)
-  }
-
   /** Station number → the quantity's base. An unknown unit publishes null. */
   private toBase(value: number, unit: string): number | null {
-    if (this.ecowittQuantity === 'illuminance') return this.luxFromIrradiance(value, unit)
     const named = readingQuantityFor(this.ecowittQuantity)
     const fromUnit = unit.length === 0 ? undefined : quantityFromUnit(unit)
     const quantity: ReadingQuantity | null =
@@ -358,10 +226,9 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   }
 }
 
-/** Clamp a raw SI value to the cap's slice constraints (humidity/lux are bounded). */
+/** Clamp a raw SI value to the cap's slice constraints (humidity is bounded). */
 function clampForCap(cap: EcowittSensorCap, value: number): number {
   if (!Number.isFinite(value)) return 0
   if (cap === 'humidity-sensor') return Math.max(0, Math.min(100, value))
-  if (cap === 'ambient-light-sensor') return Math.max(0, value)
   return value
 }

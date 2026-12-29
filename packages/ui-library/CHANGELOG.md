@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An option of a Select can carry a second line that wraps: what it does or, when it is disabled, why.
+- The weather station card shows the outdoor light level beside the solar radiation
 
 ## [0.1.133] - 2026-12-29
 

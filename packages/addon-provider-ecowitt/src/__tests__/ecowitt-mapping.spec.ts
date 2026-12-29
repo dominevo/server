@@ -47,7 +47,6 @@ describe('valueFieldForCap', () => {
     expect(valueFieldForCap('temperature-sensor')).toBe('temperature')
     expect(valueFieldForCap('humidity-sensor')).toBe('humidity')
     expect(valueFieldForCap('pressure-sensor')).toBe('pressure')
-    expect(valueFieldForCap('ambient-light-sensor')).toBe('illuminance')
     expect(valueFieldForCap('numeric-sensor')).toBe('value')
   })
 })
@@ -416,10 +415,6 @@ describe('settingsToEcowittConfig', () => {
 })
 
 describe('derived illuminance (solar radiation as lux)', () => {
-  it('maps the derived quantity to the ambient-light cap and role', () => {
-    expect(capForQuantity('illuminance')).toBe('ambient-light-sensor')
-    expect(roleForQuantity('illuminance')).toBe(DeviceRole.AmbientLightSensor)
-  })
   it('converts W/m2 to lux at 126.7 lx per W/m2', () => {
     expect(LUX_PER_WM2).toBe(126.7)
     expect(irradianceToLux(0)).toBe(0)

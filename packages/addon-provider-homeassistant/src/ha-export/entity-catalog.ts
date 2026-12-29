@@ -2590,9 +2590,9 @@ export const CAPS_NOT_EXPORTED: readonly UnexportedCap[] = [
   {
     cap: 'weather-station',
     reason:
-      'A physical station aggregate. Every reading is already a sensor child of the ' +
-      'same device, which the export maps. Exporting the aggregate would duplicate ' +
-      'each entity. Templates read the station slice directly.',
+      'A physical station aggregate: some twenty readings on one slice, with no sensor ' +
+      'children beside it. One entity per reading needs a multi-field mapping the ' +
+      'export does not have yet. Templates read the station slice directly.',
   },
   {
     cap: 'do-not-disturb',

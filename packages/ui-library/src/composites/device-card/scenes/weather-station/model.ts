@@ -13,6 +13,7 @@ export interface StationReadings {
   readonly rainEvent: number | null
   readonly uv: number | null
   readonly solarRadiation: number | null
+  readonly illuminance: number | null
   readonly dewPoint: number | null
 }
 
@@ -72,7 +73,7 @@ function hasRain(readings: StationReadings): boolean {
 }
 
 function hasSun(readings: StationReadings): boolean {
-  return readings.solarRadiation !== null || readings.uv !== null
+  return readings.solarRadiation !== null || readings.uv !== null || readings.illuminance !== null
 }
 
 export function stationModules(readings: StationReadings): readonly StationModule[] {
@@ -101,6 +102,7 @@ export type StationReadingId =
   | 'event'
   | 'solar'
   | 'uv'
+  | 'light'
   | 'pressure'
 
 export interface StationReadingSlot {
@@ -142,6 +144,7 @@ export function stationCategories(readings: StationReadings): readonly StationCa
     category('sun', [
       { id: 'solar', value: readings.solarRadiation },
       { id: 'uv', value: readings.uv },
+      { id: 'light', value: readings.illuminance },
     ]),
     category('pressure', [{ id: 'pressure', value: readings.pressure }]),
   ]

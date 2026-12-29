@@ -39,7 +39,11 @@ import { usePageSaveSection } from './page-save'
 
 const DAYLIGHT_KEY = [['daylightPhase']]
 const LUX_BASE = baseUnitForQuantity('illuminance')
-const SENSOR_REQUIRES = { caps: ['ambient-light-sensor'] } as const
+// A weather station reports its light level on its own slice, with no light sensor beside it.
+const SENSOR_REQUIRES = {
+  caps: ['ambient-light-sensor', 'weather-station'],
+  mode: 'any',
+} as const
 
 export function DaylightPhaseCard() {
   const { t } = useTranslation()

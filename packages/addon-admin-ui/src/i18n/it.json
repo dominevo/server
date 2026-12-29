@@ -12117,7 +12117,8 @@
         "catPressure": "Pressione",
         "temperature": "Temperatura",
         "speed": "Velocità",
-        "direction": "Direzione"
+        "direction": "Direzione",
+        "light": "Luce"
       },
       "fault": "Guasto",
       "workload": {

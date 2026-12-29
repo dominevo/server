@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The export list says why a weather station is not exported
+
 ## [0.1.23] - 2026-12-28
 
 ### Changed

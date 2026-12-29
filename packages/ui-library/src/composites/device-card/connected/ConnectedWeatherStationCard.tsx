@@ -48,6 +48,7 @@ export function ConnectedWeatherStationCard({
         rainEvent: status.rainEvent,
         uv: status.uv,
         solarRadiation: status.solarRadiation,
+        illuminance: status.illuminance,
         dewPoint: status.dewPoint,
       }}
     />

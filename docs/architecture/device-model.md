@@ -83,6 +83,12 @@ commit the base: the operator's number is converted once, on the write.
 Every device-native number declares a quantity, or `none` when it is
 dimensionless. A second reading (Ecowitt battery voltage) is its own field
 (`battery.voltage`), not a companion sensor.
+**A weather station has no child of its own hardware.** Every reading of the
+station is a nullable field of `weather-station` (null = not reported, never 0),
+and the `battery` of the hardware that gives its outdoor temperature is a cap of
+the station itself. Other hardware (a lightning detector, a black globe) stays a
+device with its own battery, even when the station also shows its reading. An
+older child is removed only once the station's slice carries its reading.
 **A field is named after its QUANTITY, never its unit (D957):** `power`, not
 `watts`; `level`, not `percentage`. `scripts/check-device-field-quantity-names.ts`
 refuses a unit name or suffix on a device-scoped status or history field.

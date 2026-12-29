@@ -11,7 +11,7 @@ import { DeviceType } from '../device/device-type.js'
 
 /**
  * Cap history catalog, projected from every `*.cap.ts` `history` block.
- * 53 caps with series (169 series), 37 caps answered `'none'`.
+ * 53 caps with series (176 series), 37 caps answered `'none'`.
  * Field keys are `runtimeState` paths (`a.b` into fixed objects only).
  */
 export const HISTORY_CATALOG: Readonly<Record<string, Readonly<Record<string, CapabilityHistoryField>>>> = {
@@ -280,6 +280,13 @@ export const HISTORY_CATALOG: Readonly<Record<string, Readonly<Record<string, Ca
     'rainWeekly': { kind: 'gauge', unit: 'mm', deadband: 0.1 },
     'rainMonthly': { kind: 'gauge', unit: 'mm', deadband: 0.1 },
     'rainYearly': { kind: 'gauge', unit: 'mm', deadband: 0.1 },
+    'illuminance': { kind: 'gauge', unit: 'lx', deadbandPct: 10, minIntervalMs: 60000 },
+    'windChill': { group: 'temperature', kind: 'gauge', unit: '°C', deadband: 0.1 },
+    'heatIndex': { group: 'temperature', kind: 'gauge', unit: '°C', deadband: 0.1 },
+    'blackGlobe': { group: 'heat-stress', kind: 'gauge', unit: '°C', deadband: 0.1 },
+    'wbgt': { group: 'heat-stress', kind: 'gauge', unit: '°C', deadband: 0.1 },
+    'rainHourly': { kind: 'gauge', unit: 'mm', deadband: 0.1 },
+    'rainTotal': { kind: 'counter', unit: 'mm', deadband: 0.1 },
   },
   'workload': {
     'resources.temperature': { kind: 'gauge', unit: '°C', deadband: 0.5, displayName: 'Temperature' },

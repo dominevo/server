@@ -21,7 +21,6 @@ export type EcowittSensorCap =
   | 'temperature-sensor'
   | 'humidity-sensor'
   | 'pressure-sensor'
-  | 'ambient-light-sensor'
   | 'numeric-sensor'
 
 /**
@@ -34,6 +33,24 @@ export const LUX_PER_WM2 = 126.7
 /** Solar radiation in W/m2 to the approximate illuminance in lux. */
 export function irradianceToLux(wattsPerSquareMetre: number): number {
   return wattsPerSquareMetre * LUX_PER_WM2
+}
+
+/** Lux per unit, for the light units a gateway can be set to in place of W/m2. */
+const LUX_PER_LIGHT_UNIT: Readonly<Record<string, number>> = {
+  lx: 1,
+  lux: 1,
+  klx: 1000,
+  klux: 1000,
+  fc: 10.7639,
+  kfc: 10763.9,
+}
+
+/** Lux per one `unit`, or null when the unit is not a light unit (W/m2, none, unknown). */
+export function luxPerUnit(unit: string): number | null {
+  const key = unit.trim().toLowerCase()
+  return Object.prototype.hasOwnProperty.call(LUX_PER_LIGHT_UNIT, key)
+    ? (LUX_PER_LIGHT_UNIT[key] ?? null)
+    : null
 }
 
 /**
@@ -53,9 +70,6 @@ export function capForQuantity(quantity: Quantity | string): EcowittSensorCap {
       return 'humidity-sensor'
     case 'pressure':
       return 'pressure-sensor'
-    // The illuminance the station derives from its solar radiation reading.
-    case 'illuminance':
-      return 'ambient-light-sensor'
     // ── Everything else → generic numeric (unit/precision live in the slice);
     //    the typed DeviceRole supplies the icon/label/canonical unit. ──
     default:
@@ -118,8 +132,6 @@ export function roleForQuantity(quantity: Quantity | string): DeviceRole {
       return DeviceRole.RainSensor
     case 'uv':
       return DeviceRole.UvSensor
-    case 'illuminance':
-      return DeviceRole.AmbientLightSensor
     case 'irradiance':
       // Solar irradiance (W/m²) is a power-flux density, not photometric lux —
       // a solar-radiation role, distinct from ambient-light.
@@ -161,8 +173,6 @@ export function valueFieldForCap(cap: EcowittSensorCap): string {
       return 'humidity'
     case 'pressure-sensor':
       return 'pressure'
-    case 'ambient-light-sensor':
-      return 'illuminance'
     case 'numeric-sensor':
       return 'value'
   }

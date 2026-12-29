@@ -3,6 +3,7 @@
  * that feeds the children. A sensor the station does not have stays null.
  */
 import { ingestReading, type ReadingQuantity, type WeatherStationStatus } from '@dominevo/types'
+import { irradianceToLux, luxPerUnit } from './ecowitt-mapping.js'
 
 export type StationField = Exclude<keyof WeatherStationStatus, 'lastFetchedAt'>
 
@@ -47,6 +48,13 @@ const EMPTY: Record<StationField, null> = {
   rainWeekly: null,
   rainMonthly: null,
   rainYearly: null,
+  illuminance: null,
+  windChill: null,
+  heatIndex: null,
+  blackGlobe: null,
+  wbgt: null,
+  rainHourly: null,
+  rainTotal: null,
 }
 
 /** Field-key → station field. A lower rank wins when two sensors share a field. */
@@ -98,6 +106,14 @@ const BY_KEY: Readonly<Record<string, { readonly field: StationField; readonly r
   '0x13': { field: 'rainYearly', rank: 0 },
   yearlyrainin: { field: 'rainYearly', rank: 0 },
   yrain_piezo: { field: 'rainYearly', rank: 1 },
+  '0x04': { field: 'windChill', rank: 0 },
+  '0x05': { field: 'heatIndex', rank: 0 },
+  '0xA1': { field: 'blackGlobe', rank: 0 },
+  '0xA2': { field: 'wbgt', rank: 0 },
+  hourlyrainin: { field: 'rainHourly', rank: 0 },
+  hrain_piezo: { field: 'rainHourly', rank: 1 },
+  '0x14': { field: 'rainTotal', rank: 0 },
+  totalrainin: { field: 'rainTotal', rank: 0 },
 }
 
 const QUANTITY_OF: Readonly<Record<StationField, ReadingQuantity>> = {
@@ -122,6 +138,13 @@ const QUANTITY_OF: Readonly<Record<StationField, ReadingQuantity>> = {
   rainWeekly: 'precipitation',
   rainMonthly: 'precipitation',
   rainYearly: 'precipitation',
+  illuminance: 'illuminance',
+  windChill: 'temperature',
+  heatIndex: 'temperature',
+  blackGlobe: 'temperature',
+  wbgt: 'temperature',
+  rainHourly: 'precipitation',
+  rainTotal: 'precipitation',
 }
 
 function fieldKeyOf(sensorId: string): string {
@@ -137,12 +160,27 @@ export function isStationReadingSensorId(sensorId: string): boolean {
   return Object.prototype.hasOwnProperty.call(BY_KEY, fieldKeyOf(sensorId))
 }
 
-/** True when the sensor id is the station's solar radiation reading. */
-export function isSolarRadiationSensorId(sensorId: string): boolean {
-  return BY_KEY[fieldKeyOf(sensorId)]?.field === 'solarRadiation'
+/** The station field a sensor id fills by its key, or null when the key table does not know it. */
+export function stationFieldOf(sensorId: string): StationField | null {
+  return isStationReadingSensorId(sensorId) ? (BY_KEY[fieldKeyOf(sensorId)]?.field ?? null) : null
 }
 
-function fieldFromName(sensor: StationSensorSample): { field: StationField; rank: number } | null {
+/**
+ * True when `status` really carries the reading of this sensor id. The solar sensor gives the
+ * solar radiation or the light level, depending on the unit the gateway is set to.
+ */
+export function stationSupplies(status: WeatherStationStatus, sensorId: string): boolean {
+  const field = stationFieldOf(sensorId)
+  if (field === null) return false
+  return status[field] !== null || (field === 'solarRadiation' && status.illuminance !== null)
+}
+
+/** What a sensor is, apart from the value it carries. */
+type StationSensorIdentity = Pick<StationSensorSample, 'id' | 'quantity' | 'name' | 'unit'>
+
+function fieldFromName(
+  sensor: StationSensorIdentity,
+): { field: StationField; rank: number } | null {
   const name = (sensor.name ?? '').toLowerCase()
   if (name.includes('dew')) return { field: 'dewPoint', rank: 2 }
   switch (sensor.quantity) {
@@ -163,19 +201,26 @@ function fieldFromName(sensor: StationSensorSample): { field: StationField; rank
     case 'precipitation':
       if (name.includes('daily')) return { field: 'rainDaily', rank: 2 }
       if (name.includes('event')) return { field: 'rainEvent', rank: 2 }
+      if (name.includes('hourly')) return { field: 'rainHourly', rank: 2 }
+      if (name.includes('total')) return { field: 'rainTotal', rank: 2 }
       return null
     case 'uv':
       return { field: 'uv', rank: 2 }
     case 'irradiance':
-      return { field: 'solarRadiation', rank: 2 }
+      // The UV radiation (0x16) is an irradiance too, and never the solar one.
+      return name.includes('uv') ? null : { field: 'solarRadiation', rank: 2 }
     default:
       return null
   }
 }
 
-function classify(sensor: StationSensorSample): { field: StationField; rank: number } | null {
-  const keyed = BY_KEY[fieldKeyOf(sensor.id)]
-  return keyed ?? fieldFromName(sensor)
+function classify(sensor: StationSensorIdentity): { field: StationField; rank: number } | null {
+  const hit = BY_KEY[fieldKeyOf(sensor.id)] ?? fieldFromName(sensor)
+  // A gateway set to a light unit sends lux (or foot-candles) on the solar sensor.
+  if (hit?.field === 'solarRadiation' && luxPerUnit(sensor.unit) !== null) {
+    return { field: 'illuminance', rank: hit.rank }
+  }
+  return hit
 }
 
 function storedValue(
@@ -191,6 +236,11 @@ function storedValue(
       quantity: 'pressure',
     })
     return hpa.ok ? { ok: true, value: hpa.value / 10 } : { ok: false, reason: hpa.reason }
+  }
+  if (field === 'illuminance') {
+    const factor = luxPerUnit(sensor.unit)
+    if (factor === null) return { ok: false, reason: 'unknown-unit' }
+    return { ok: true, value: Math.max(0, sensor.value * factor) }
   }
   const result = ingestReading({
     value: sensor.value,
@@ -238,41 +288,92 @@ export function stationSliceFromSensors(
       break
     }
   }
-  return { status: { ...readings, lastFetchedAt }, refused }
+  // In W/m2 the light level is only an approximation of the solar radiation (`LUX_PER_WM2`).
+  const illuminance =
+    readings.illuminance ??
+    (readings.solarRadiation === null
+      ? null
+      : Math.max(0, irradianceToLux(readings.solarRadiation)))
+  return { status: { ...readings, illuminance, lastFetchedAt }, refused }
 }
 
-/** Barometer keys of the gateway console (relative first); the station's own array may lack one. */
-const GATEWAY_PRESSURE_KEYS: ReadonlySet<string> = new Set([
+/**
+ * Readings the station shows and does not own. They belong to the gateway's group, and their
+ * devices stay there: the console's barometer (relative first), and the black globe thermometer,
+ * hardware of its own with its own battery.
+ */
+const BORROWED_KEYS: ReadonlySet<string> = new Set([
   'baromrelin',
   'baromabsin',
   '0x09',
   '0x08',
+  '0xA1',
+  '0xA2',
 ])
 
-/** True for a barometer reading the gateway console itself carries. */
-export function isGatewayPressureSensorId(sensorId: string): boolean {
-  return GATEWAY_PRESSURE_KEYS.has(fieldKeyOf(sensorId))
+/** The station fields that can be borrowed. */
+const BORROWED_FIELDS = ['pressure', 'blackGlobe', 'wbgt'] as const
+
+/** True for a reading of the gateway's group that the station only shows. */
+export function isBorrowedReadingSensorId(sensorId: string): boolean {
+  return BORROWED_KEYS.has(fieldKeyOf(sensorId))
 }
 
 /**
- * The station slice, with `pressure` borrowed from the gateway console's barometer (relative,
- * else absolute) when the station's own sensors carry none. The gateway sensors stay devices of
- * their own: this only reads them.
+ * The station slice, with each borrowed field the station's own sensors leave empty filled from
+ * the gateway's group. This only reads those sensors, and `lastFetchedAt` stays the station's own
+ * clock: a gateway sample is not a station fetch.
  */
-export function stationSliceWithGatewayPressure(
+export function stationSliceWithBorrowed(
   own: readonly StationSensorSample[],
   gateway: readonly StationSensorSample[],
 ): StationSliceResult {
   const result = stationSliceFromSensors(own)
-  if (result.status.pressure !== null) return result
-  const borrowed = stationSliceFromSensors(gateway.filter((s) => isGatewayPressureSensorId(s.id)))
-  if (borrowed.status.pressure === null) return result
+  const borrowed = stationSliceFromSensors(gateway.filter((s) => isBorrowedReadingSensorId(s.id)))
+  const missing = BORROWED_FIELDS.filter(
+    (field) => result.status[field] === null && borrowed.status[field] !== null,
+  )
+  if (missing.length === 0) return result
   return {
     status: {
       ...result.status,
-      // lastFetchedAt stays the station's own clock: a gateway sample is not a station fetch.
-      pressure: borrowed.status.pressure,
+      ...Object.fromEntries(missing.map((field) => [field, borrowed.status[field]])),
     },
     refused: [...result.refused, ...borrowed.refused],
   }
+}
+
+/**
+ * The order in which a reading names the station's main hardware. A station can be made of several
+ * pieces (a wind and light head beside a wind and rain one): the one that gives the outdoor
+ * temperature stands for the station, and without a thermometer the next reading in the list does.
+ */
+const MAIN_HARDWARE_FIELDS: readonly StationField[] = [
+  'temperature',
+  'humidity',
+  'windSpeed',
+  'windGust',
+  'windBearing',
+  'solarRadiation',
+  'illuminance',
+  'uv',
+  'rainRate',
+  'rainDaily',
+]
+
+/**
+ * The id of the sensor that stands for the station's main hardware, or null when none gives an
+ * outdoor reading. Judged on which sensors exist, not on their values, so a reading that drops out
+ * for one poll does not move the battery to other hardware.
+ */
+export function mainStationSensorId(own: readonly StationSensorIdentity[]): string | null {
+  const hits = own.flatMap((sensor) => {
+    const hit = classify(sensor)
+    return hit === null ? [] : [{ id: sensor.id, ...hit }]
+  })
+  for (const field of MAIN_HARDWARE_FIELDS) {
+    const best = hits.filter((hit) => hit.field === field).toSorted((a, b) => a.rank - b.rank)[0]
+    if (best !== undefined) return best.id
+  }
+  return null
 }
