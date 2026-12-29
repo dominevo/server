@@ -173,6 +173,7 @@ export function setSessionStatus(status: HmSessionStatus): void {
       name: 'CCU',
       kind: 'homematic',
       status,
+      interfaces: [],
       info: {},
       lastCheckedAt: null,
       error: null,

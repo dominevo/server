@@ -118,6 +118,7 @@ class FakeSession {
       name: 'Casa CCU',
       kind: 'homematic',
       status: this.status,
+      interfaces: [],
       info: {},
       lastCheckedAt: null,
       error: null,

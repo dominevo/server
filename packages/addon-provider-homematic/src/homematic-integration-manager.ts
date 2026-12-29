@@ -1,6 +1,7 @@
 import { Homematic, type ConnectionEvent, type HomematicEventMap } from 'nodehomematic'
 import type { IScopedLogger } from '@dominevo/types'
-import { type HomematicConfig, toHomematicOptions } from './config.js'
+import { enabledInterfaces, type HomematicConfig, toHomematicOptions } from './config.js'
+import { type HmInterfaceState, interfaceNameOf } from './homematic-interface-link.js'
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -14,7 +15,10 @@ export interface HmSessionInfo {
   readonly id: string
   readonly name: string
   readonly kind: 'homematic'
+  /** `connected` while at least one interface is; a device is judged on its own ({@link interfaces}). */
   readonly status: HmSessionStatus
+  /** The connection of every interface; empty when no library runs. */
+  readonly interfaces: readonly HmInterfaceState[]
   readonly info: Record<string, unknown>
   readonly lastCheckedAt: number | null
   readonly error: string | null
@@ -148,6 +152,8 @@ export class HmIntegrationManager {
 
   #facade: HmFacadeLike | null = null
   #status: HmSessionStatus = 'disconnected'
+  /** Interface name to "connected". The library starts only when every interface answered. */
+  #interfaces: ReadonlyMap<string, boolean> = new Map()
   #deviceCount = 0
   #namesAvailable = true
   #lastCheckedAt: number | null = null
@@ -208,6 +214,7 @@ export class HmIntegrationManager {
       name: this.#name,
       kind: 'homematic',
       status: this.#status,
+      interfaces: [...this.#interfaces].map(([name, connected]) => ({ name, connected })),
       info: {
         host: this.#connection.host,
         tls: this.#connection.tls,
@@ -237,6 +244,7 @@ export class HmIntegrationManager {
 
     this.#status = 'connecting'
     this.#error = null
+    this.#interfaces = new Map(enabledInterfaces(this.#connection).map((name) => [name, true]))
 
     const facade = this.#makeFacade(this.#connection)
     this.#facade = facade
@@ -270,10 +278,12 @@ export class HmIntegrationManager {
     // `connection` event, and exposes no getter for the current state. The
     // live session sat on `connecting` for 18 minutes with 47 devices
     // enumerated (2026-09-05). A later `connection` event stays the authority
-    // for every transition after this one.
-    this.#status = 'connected'
+    // for every transition after this one. An interface lost while the start was
+    // still finishing was told already, and stays lost.
     this.#error = null
-    this.#onConnected(this.#id)
+    this.#status = this.#anyInterfaceUp() ? 'connected' : 'disconnected'
+    if (this.#status === 'connected') this.#onConnected(this.#id)
+    else this.#onDisconnected(this.#id)
     this.#onStateChanged(this.#id)
     this.#logger.info('HmIntegrationManager: facade started', {
       tags: { integrationId: this.#id },
@@ -290,6 +300,7 @@ export class HmIntegrationManager {
     const facade = this.#facade
     this.#facade = null
     this.#status = 'disconnected'
+    this.#interfaces = new Map()
     this.#onStateChanged(this.#id)
 
     if (facade) {
@@ -317,6 +328,17 @@ export class HmIntegrationManager {
 
   // ── Private helpers ─────────────────────────────────────────────────────
 
+  #anyInterfaceUp(): boolean {
+    return this.#interfaces.size === 0 || [...this.#interfaces.values()].some(Boolean)
+  }
+
+  /** Record what one interface reports, under its name (its raw id when no setting names it). */
+  #noteInterface(interfaceId: string, connected: boolean): void {
+    const names = enabledInterfaces(this.#connection)
+    const name = interfaceNameOf(interfaceId, names) ?? interfaceId
+    this.#interfaces = new Map([...this.#interfaces, [name, connected]])
+  }
+
   /** Wire facade event listeners and collect their disposers. */
   #attachListeners(facade: HmFacadeLike): void {
     // The `HmFacadeLike.on` callback is typed as `(arg: unknown) => void`,
@@ -330,6 +352,7 @@ export class HmIntegrationManager {
         // connected state — see nodehomematic ConnectionStateMachine.
         if (!isConnectionArg(arg)) return
         this.#lastCheckedAt = Date.now()
+        this.#noteInterface(arg.interfaceId, arg.state === 'CONNECTED')
         if (arg.state === 'CONNECTED') {
           this.#status = 'connected'
           this.#error = null
@@ -340,12 +363,15 @@ export class HmIntegrationManager {
           this.#onConnected(this.#id)
           this.#onStateChanged(this.#id)
         } else {
-          this.#status = 'disconnected'
           this.#logger.info('HmIntegrationManager: interface disconnected', {
             tags: { integrationId: this.#id },
             meta: { interfaceId: arg.interfaceId, state: arg.state },
           })
-          this.#onDisconnected(this.#id)
+          // The others still answer: the devices of this one learn it from the state change.
+          if (!this.#anyInterfaceUp()) {
+            this.#status = 'disconnected'
+            this.#onDisconnected(this.#id)
+          }
           this.#onStateChanged(this.#id)
         }
       }),

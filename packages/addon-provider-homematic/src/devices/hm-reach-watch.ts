@@ -1,11 +1,12 @@
 import type { DeviceStatus, IDeviceRuntimeState, IScopedLogger } from '@dominevo/types'
-import type { Homematic, ValueChangedEvent } from 'nodehomematic'
+import type { HmDevice, Homematic, ValueChangedEvent } from 'nodehomematic'
 import {
   type HmReachability,
   REACHABILITY_PARAM,
   readReachability,
 } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
+import { deviceLink } from '../homematic-interface-link.js'
 
 /** The device a {@link HmReachWatch} speaks for: a container, a folded one, or a child. */
 export interface HmReachOwner {
@@ -15,12 +16,15 @@ export interface HmReachOwner {
   markOnline(online: boolean): void
 }
 
-/** `not-listed`: the CCU is connected and does not know the device. */
-type HmReachReading = HmReachability | 'not-listed'
+/**
+ * `not-listed`: the CCU is connected and does not know the device. `interface-down`: the CCU lost
+ * the interface the device is on, so what it last said of the device is old.
+ */
+type HmReachReading = HmReachability | 'not-listed' | 'interface-down'
 
 /**
- * The ONE place that decides whether a Homematic device answers: the CCU is connected AND the CCU
- * can reach the device. The container, a folded device and every child own one, so they cannot
+ * The ONE place that decides whether a Homematic device answers: the interface of the CCU it is on
+ * is connected AND the CCU can reach the device. The container, a folded device and every child own one, so they cannot
  * disagree (planning#1717).
  *
  * The owner passes every `markOnline(true)` through {@link verdict}, so the sweep of a CCU that
@@ -32,6 +36,7 @@ export class HmReachWatch {
   private facadeUnsubs: readonly (() => void)[] = []
   private snapshotUnsub: (() => void) | null = null
   private lastLogged: HmReachReading | null = null
+  private unidentifiedLogged = false
 
   constructor(
     private readonly owner: HmReachOwner,
@@ -63,6 +68,10 @@ export class HmReachWatch {
    */
   verdict(): boolean | null {
     const reading = this.reading()
+    if (reading === 'interface-down') {
+      this.log(reading, 'homematic device: offline, its CCU interface is not connected')
+      return false
+    }
     if (reading === 'unreachable' || reading === 'not-listed') {
       this.log(reading, 'homematic device: offline, the CCU cannot reach it')
       return false
@@ -81,7 +90,10 @@ export class HmReachWatch {
 
   private refresh(): void {
     this.bind()
-    if (this.sessionStatus() === 'connected') this.owner.markOnline(true)
+    // An interface that is down takes its devices offline whatever the session says.
+    if (this.sessionStatus() === 'connected' || this.reading() === 'interface-down') {
+      this.owner.markOnline(true)
+    }
   }
 
   /** Listen on the library of the session; a no-op while there is none, or on the same one. */
@@ -137,8 +149,27 @@ export class HmReachWatch {
     if (devices.length === 0) return 'not-read'
     const device = devices.find((candidate) => candidate.address === this.address)
     if (device === undefined) return 'not-listed'
+    if (this.interfaceDown(device)) return 'interface-down'
     const reachability = readReachability(device)
     return reachability !== 'unreachable' && this.stateUnread() ? 'not-read' : reachability
+  }
+
+  /**
+   * Whether the CCU lost the interface of the device. A device that names no interface cannot be
+   * placed: it is not vouched for while any interface is down.
+   */
+  private interfaceDown(device: HmDevice): boolean {
+    const interfaces = homematicFacades.getSession(this.integrationId)?.getInfo().interfaces ?? []
+    if (!interfaces.some((state) => !state.connected)) return false
+    const link = deviceLink(device, interfaces)
+    if (link === 'unidentified' && !this.unidentifiedLogged) {
+      this.unidentifiedLogged = true
+      this.owner.ctx.logger.warn(
+        'homematic device: its CCU interface is not known, it follows every interface',
+        { tags: { deviceId: this.owner.id }, meta: { address: this.address } },
+      )
+    }
+    return link !== 'up'
   }
 
   private presume(): void {

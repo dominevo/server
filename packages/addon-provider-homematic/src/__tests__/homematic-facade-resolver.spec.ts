@@ -31,6 +31,7 @@ function makeSession(host: string): HmSessionView {
       name: 'CCU',
       kind: 'homematic',
       status: 'connected',
+      interfaces: [],
       info: {},
       lastCheckedAt: null,
       error: null,

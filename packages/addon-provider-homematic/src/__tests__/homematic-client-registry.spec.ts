@@ -67,6 +67,7 @@ function makeFake(opts: ManagerFactoryOptions, failStarts: { left: number }): Fa
       name: opts.name,
       kind: 'homematic' as const,
       status: 'connected' as const,
+      interfaces: [],
       info: {},
       lastCheckedAt: 1,
       error: null,
