@@ -68,9 +68,31 @@ export interface AudioAccessUnit {
   readonly ptsMs: number
 }
 
+/** One picture with its place on the timeline of the recording. */
+export interface PlacedUnit {
+  readonly data: Uint8Array
+  readonly codec: 'H264' | 'H265'
+  readonly keyframe: boolean
+  /** The moment it was recorded, in ms; a fraction where the file says so. */
+  readonly epochMs: number
+  /** The speed it is played at, 0 while paused. */
+  readonly rate: number
+  /**
+   * `play`: paced, or the picture a seek lands on. `still`: to be shown and to stay. `prime`: only so
+   * that the ones after it can be decoded. `travel`: a picture on the way to another position.
+   */
+  readonly role: 'play' | 'still' | 'prime' | 'travel'
+  /** It does not follow the picture before it: a seek or a step back, or a jump of the finger. */
+  readonly cut: 'seek' | 'scrub' | null
+}
+
 /** Sink that accepts re-stamped Annex-B video + (optional) audio units. */
 export interface FeederSink {
   pushAccessUnit(annexB: Uint8Array, rtpTs90k: number, codec: 'H264' | 'H265'): void
+  /** In place of {@link pushAccessUnit}, for a host that places pictures by their own moment. */
+  pushPlacedUnit?(unit: PlacedUnit): void
+  /** Asked before each paced item: a promise holds the pace until the viewer has taken more. */
+  ready?(): Promise<void> | null
   /** Push one re-stamped PCMU audio frame (8 kHz). Optional: video-only sinks omit it. */
   pushAudioPcmu?(pcmu: Uint8Array, rtpTs8k: number): void
   /**
@@ -218,6 +240,10 @@ export interface RecordedFeederDeps {
    * feeder itself never changes tier. Absent ⇒ the drag holds, as before.
    */
   onScrubTierMiss?(miss: ScrubTierMiss): void
+  /** Optional: a position of the finger without footage near it, each time. `nextMs`: where it goes on. */
+  onScrubNoFootage?(epochMs: number, nextMs: number | null): void
+  /** Optional: asked before each read that nobody waits for. Absent: always. */
+  mayReadAhead?(): boolean
   /**
    * Optional: the viewer session's cumulative PLI/FIR counts. Present ⇒ each
    * land is followed by one `recorded:seek-pli` line saying whether the viewer
@@ -2140,6 +2166,7 @@ export class RecordedFeeder {
         if (!this.warmLoopAlive(dragGen) || fillGen !== this.scrubWarmGen) return null
       }
       if (!(await this.waitForTickReadIdle(fillGen))) return null
+      if (this.deps.mayReadAhead?.() === false) return null
       const loc = await this.withTimeout(
         this.deps.locate({
           deviceId: this.deps.deviceId,
@@ -2605,7 +2632,7 @@ export class RecordedFeeder {
       // own stamp; the jump's own discontinuity then separates the target.
       for (const s of jumpTravel) {
         if (this.clockHasAdvanced) this.clock.markDiscontinuity(SEEK_DISCONTINUITY_MS)
-        this.deps.sink.pushAccessUnit(s.au.data, this.clock.stamp(s.au.ptsMs), s.au.codec)
+        this.push(s.seg, s.au, this.clock.stamp(s.au.ptsMs), 'travel', 'scrub')
         this.clockHasAdvanced = true
         this.deps.onPosition(this.clampIntoSegment(s.seg, s.tMs))
       }
@@ -2614,8 +2641,10 @@ export class RecordedFeeder {
       } else if (crossesFragment && this.clockHasAdvanced) {
         this.clock.markSeek()
       }
+      const cutsAt = mode === 'jump' || rewind ? aus[0] : null
       for (const au of aus) {
-        this.deps.sink.pushAccessUnit(au.data, this.clock.stamp(au.ptsMs), au.codec)
+        const role = au === lastAu ? 'still' : 'prime'
+        this.push(seg, au, this.clock.stamp(au.ptsMs), role, au === cutsAt ? 'scrub' : null)
       }
       // ONE push, ONE credit, settled by the FIRST ack that names it. `frames`
       // is what went on the wire (a sweep is ~25 AUs, a jump is 1) and is
@@ -2805,6 +2834,7 @@ export class RecordedFeeder {
             }
             this.deps.onScrubTierMiss?.({ epochMs: target, dragId: this.scrubDragId })
           }
+          this.deps.onScrubNoFootage?.(target, loc.nearestEdgeMs)
           return null
         }
         const snapStartMs = performance.now()
@@ -2829,6 +2859,7 @@ export class RecordedFeeder {
             })
             this.deps.onScrubTierMiss?.({ epochMs: target, dragId: this.scrubDragId })
           }
+          this.deps.onScrubNoFootage?.(target, null)
           return null
         }
         this.deps.onLog?.('scrub-feeder:snapped', {
@@ -3170,11 +3201,7 @@ export class RecordedFeeder {
         // Every still is an independent cut — same stamp as a scrub jump, so
         // the receiver can never smear one still's deltas onto another's refs.
         if (this.clockHasAdvanced) this.clock.markDiscontinuity(SEEK_DISCONTINUITY_MS)
-        this.deps.sink.pushAccessUnit(
-          still.au.data,
-          this.clock.stamp(still.au.ptsMs),
-          still.au.codec,
-        )
+        this.push(still.seg, still.au, this.clock.stamp(still.au.ptsMs), 'travel', 'scrub')
         this.clockHasAdvanced = true
         // The playhead travels WITH the stills — the label reads as motion.
         this.deps.onPosition(this.clampIntoSegment(still.seg, tMs))
@@ -3485,7 +3512,7 @@ export class RecordedFeeder {
     const au = seg.aus[idx]
     const first = seg.aus[0]
     if (!au || !first) return
-    this.deps.sink.pushAccessUnit(au.data, this.clock.stamp(au.ptsMs), au.codec)
+    this.push(seg, au, this.clock.stamp(au.ptsMs), 'still', null)
     this.clockHasAdvanced = true
     this.lastFedVideoIdx = idx
     this.cursorMs = this.clampIntoSegment(seg, seg.startMs + (au.ptsMs - first.ptsMs))
@@ -3516,7 +3543,7 @@ export class RecordedFeeder {
     }
     for (let i = fromIdx; i <= targetIdx; i++) {
       const au = seg.aus[i]
-      if (au) this.pushPrefixAu(au, i === targetIdx)
+      if (au) this.pushPrefixAu(seg, au, i === targetIdx, i === fromIdx)
     }
     this.clockHasAdvanced = true
     this.lastFedVideoIdx = targetIdx
@@ -3530,14 +3557,37 @@ export class RecordedFeeder {
    * receiver shows the target and not the GOP rolling toward it. At rate > 0
    * the prefix keeps its source schedule (the advance loop paces the rest).
    */
-  private pushPrefixAu(au: AccessUnit, isTarget: boolean): void {
+  private pushPrefixAu(
+    seg: StepSegment,
+    au: AccessUnit,
+    isTarget: boolean,
+    isFirst: boolean,
+  ): void {
     const rtp =
       this.rate !== 0
         ? this.clock.stamp(au.ptsMs)
         : isTarget
           ? this.clock.stampBurstTarget(au.ptsMs)
           : this.clock.stampBurstPrime(au.ptsMs)
-    this.deps.sink.pushAccessUnit(au.data, rtp, au.codec)
+    const shown = this.rate === 0 ? 'still' : 'play'
+    this.push(seg, au, rtp, isTarget ? shown : 'prime', isFirst ? 'seek' : null)
+  }
+
+  /** The one way out for a picture: by its RTP time, or placed on the timeline. */
+  private push(
+    seg: StepSegment,
+    au: AccessUnit,
+    rtpTs90k: number,
+    role: PlacedUnit['role'],
+    cut: PlacedUnit['cut'],
+  ): void {
+    const { sink } = this.deps
+    if (sink.pushPlacedUnit === undefined) {
+      return sink.pushAccessUnit(au.data, rtpTs90k, au.codec)
+    }
+    const { data, codec, keyframe, ptsMs } = au
+    const epochMs = seg.startMs + (ptsMs - (seg.aus[0]?.ptsMs ?? ptsMs))
+    sink.pushPlacedUnit({ data, codec, keyframe, epochMs, rate: this.rate, role, cut })
   }
 
   /**
@@ -3561,7 +3611,8 @@ export class RecordedFeeder {
       Math.max(requestedEpochMs, loc.startMs),
       loc.startMs + loc.durMs - 1,
     )
-    this.currentSegment = { startMs: loc.startMs, durMs: loc.durMs, aus }
+    const seg: StepSegment = { startMs: loc.startMs, durMs: loc.durMs, aus }
+    this.currentSegment = seg
     const first = aus[0]
     if (!first) {
       this.lastFedVideoIdx = -1
@@ -3578,7 +3629,7 @@ export class RecordedFeeder {
     const burstStart = performance.now()
     for (let i = 0; i <= lastIdx; i++) {
       const au = aus[i]
-      if (au) this.pushPrefixAu(au, i === lastIdx)
+      if (au) this.pushPrefixAu(seg, au, i === lastIdx, i === 0)
     }
     const burstMs = performance.now() - burstStart
     this.clockHasAdvanced = true
@@ -3764,7 +3815,7 @@ export class RecordedFeeder {
     // Pacing baseline: the resume point when resuming (so the first remaining
     // AU lands after its real cadence gap), else the schedule's min PTS.
     const baselinePtsMs = resumeAfterPtsMs ?? schedule[0]!.ptsMs
-    const segmentStartWall = performance.now()
+    let segmentStartWall = performance.now()
     let pushedVideo = false
     for (const item of schedule) {
       // Delivery delay scales with rate: at 2× a 40 ms source gap is 20 ms of
@@ -3773,15 +3824,18 @@ export class RecordedFeeder {
       // Drift-free wait: re-derive remaining each iteration against the absolute
       // target so per-frame setTimeout error never accumulates across the segment.
       if (await this.sleepUntil(targetWall, gen)) return true
+      const held = this.deps.sink.ready?.() ?? null
+      if (held !== null) {
+        // The pace goes on from here: what was held is not caught up with.
+        const heldSince = performance.now()
+        await held
+        segmentStartWall += performance.now() - heldSince
+      }
       // Re-check guards BEFORE each push — a seek/dispose/pause during the wait
       // must abort cleanly (mirror the loop's gen === advanceToken check).
       if (this.disposed || gen !== this.advanceToken || this.rate === 0) return true
       if (item.video) {
-        this.deps.sink.pushAccessUnit(
-          item.video.data,
-          this.clock.stamp(item.video.ptsMs),
-          item.video.codec,
-        )
+        this.push(prepared, item.video, this.clock.stamp(item.video.ptsMs), 'play', null)
         pushedVideo = true
         // Media-time cursor: position reports track the FED frame, so the
         // playhead advances at rate × wall time automatically.

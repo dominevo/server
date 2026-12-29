@@ -156,6 +156,11 @@ export interface TimelineSessionDeps {
    */
   warm?(profile: string, epochMs: number): void
   /**
+   * `true`: a position whose quality is still being looked up gives way to whatever moved the pointer
+   * after it. Absent: whichever lookup answers last lands.
+   */
+  readonly newestPositionWins?: boolean
+  /**
    * Builds a feeder whose byte source is ONE CLIP FILE (D575) — the same
    * `RecordedFeeder`, the same demux, the same push sink, on a file-relative
    * axis. Absent ⇒ this session cannot play clips, and `playClip` is REFUSED
@@ -325,6 +330,7 @@ export class TimelineSession {
         break
       }
       case 'scrubStart': {
+        this.pointerTurn += 1
         // EXPERIMENTAL feeder-scrub: entering scrub implies recorded mode.
         const feeder = this.mode === 'recorded' && this.feeder ? this.feeder : this.enterRecorded()
         feeder.beginScrub(msg.dragId)
@@ -699,7 +705,9 @@ export class TimelineSession {
   ): Promise<void> {
     this.deps.session.takeVideoWireRtpTs?.()
     this.lastSeekEpochMs = epochMs
+    const turn = (this.pointerTurn += 1)
     const profile = await this.resolveProfile(requestedProfile, epochMs)
+    if (this.deps.newestPositionWins === true && turn !== this.pointerTurn) return
     this.reportServedProfile(profile, requestedProfile)
     const profileChanged = profile !== this.profile
     this.profile = profile
@@ -781,6 +789,9 @@ export class TimelineSession {
     return withFootage ?? requested
   }
 
+  /** Counts what moves the pointer: a seek, a drag, the way back to live. */
+  private pointerTurn = 0
+
   /** Where the last seek asked to land; the pointer before any position is shown. */
   private lastSeekEpochMs: number | null = null
 
@@ -808,7 +819,9 @@ export class TimelineSession {
     if (this.clip || this.mode !== 'recorded') return
     const stale = this.feeder
     const requested = this.requestedProfile
+    const turn = this.pointerTurn
     const served = await this.resolveProfile(requested, miss.epochMs)
+    if (this.deps.newestPositionWins === true && turn !== this.pointerTurn) return
     // The drag ended, or another feeder took over, while the locate ran.
     if (this.feeder !== stale || this.mode !== 'recorded') return
     if (served === this.profile) return
@@ -849,6 +862,7 @@ export class TimelineSession {
   }
 
   private goLive(): void {
+    this.pointerTurn += 1
     this.clip = null
     this.feeder?.dispose()
     this.feeder = null
@@ -906,6 +920,7 @@ export class TimelineSession {
   }
 
   dispose(): void {
+    this.pointerTurn += 1
     this.feeder?.dispose()
     this.feeder = null
     this.deps.session.setRecordedFeederProbe?.(null)

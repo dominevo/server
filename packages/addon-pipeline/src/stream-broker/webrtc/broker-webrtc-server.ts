@@ -48,30 +48,20 @@ import {
 } from '../recorded/clip-stream-feeder.js'
 import { createHttpClipStreamOpener } from '../recorded/clip-stream-http.js'
 import { parseControlMessage } from '../recorded/control-protocol.js'
-import {
-  demuxSegmentPreferJsOffThread,
-  setDemuxWorkerLogger,
-} from '../recorded/demux-off-thread.js'
-import { DemuxPathTally } from '../recorded/demux-path-tally.js'
+import { setDemuxWorkerLogger } from '../recorded/demux-off-thread.js'
 import type { Fmp4AudioCodec } from '../recorded/fmp4-stream-demux.js'
 import type { FeederStateTransition } from '../recorded/recorded-feeder.js'
-import {
-  type FeederSink,
-  type LocateResult,
-  type ReadGopFn,
-  RecordedFeeder,
-} from '../recorded/recorded-feeder.js'
+import { type FeederSink, type LocateResult, RecordedFeeder } from '../recorded/recorded-feeder.js'
+import { createRecordedReading } from '../recorded/recorded-reading.js'
 import { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
 import { demuxSegmentToPcmu } from '../recorded/segment-audio.js'
 import { demuxSegmentAudioOpusPreferJs } from '../recorded/segment-audio-js.js'
-import { type AccessUnit, FfmpegFallbackRefusedError } from '../recorded/segment-demux.js'
 import {
   type ClipPlaybackHandle,
   type MakeClipFeederArgs,
   TimelineSession,
   type TimelineSessionClipFeeder,
 } from '../recorded/timeline-session.js'
-import { warmFragment } from '../recorded/warm-fragment.js'
 import { reportConsumerEvent } from '../stream-broker/broker-mem-probe.js'
 import {
   BackingTally,
@@ -2610,67 +2600,34 @@ export class BrokerWebrtcServer {
         { tags: { deviceId }, meta: { sessionId, what } },
       )
     }
-    // WHICH video demux served each fragment, for this whole session: the
-    // off-thread mp4box parse (worker_threads inside this runner) or the
-    // ffmpeg subprocess. Counting BOTH is the point — the previous
-    // once-per-session warn said a fallback happened and never how often, so
-    // "is the ffmpeg fallback the real cost of a scrub?" could not be
-    // answered. The feeder diffs this per drag; the throttled line below
-    // carries the reason.
-    const demuxTally = new DemuxPathTally()
     // Recorded-audio Opus JS→ffmpeg fallback (legacy pre-A1 AAC fragments only).
     let audioOpusFallbackLogged = false
     if (locateRecorded && readRecorded) {
-      // Video demux, hoisted to SESSION scope: the warm-up path and every
-      // feeder this session builds share one implementation, so a fragment
-      // demuxed before the first drag is byte-identical to one demuxed during
-      // it (the cache would otherwise be a second demux path in disguise).
-      const demuxVideo = (b: Uint8Array): Promise<AccessUnit[]> =>
-        demuxSegmentPreferJsOffThread(b, {
-          ffmpegPath: resolveFfmpeg(),
-          deviceId,
-          onDemuxPath: (outcome) => {
-            const report = demuxTally.record(outcome, Date.now())
-            if (!report) return
-            // Throttled, not once-per-session: a fallback RATE that changes
-            // mid-session is exactly what a once/session line hides, and
-            // `suppressed` says how many this line stands for.
-            sessionLogger.warn(
-              'recorded playback: JS full demux failed — ffmpeg subprocess fallback',
-              {
-                tags: { deviceId },
-                meta: {
-                  sessionId,
-                  deviceId,
-                  reason: report.reason,
-                  ffmpegTotal: report.ffmpegTotal,
-                  suppressed: report.suppressed,
-                },
-              },
-            )
-          },
-        }).catch((err: unknown) => {
-          if (err instanceof FfmpegFallbackRefusedError) reportNoPinnedFfmpeg('video')
-          throw err
-        })
+      // Hoisted to SESSION scope: the warm-up path and every feeder this session builds share one
+      // implementation (the cache would otherwise be a second demux path in disguise).
+      const readGopAccessor = this.readRecordedGopBytes
+      const {
+        demux: demuxVideo,
+        demuxTally,
+        readGop,
+        warm,
+      } = createRecordedReading({
+        deviceId,
+        access: {
+          locate: locateRecorded,
+          readBytes: readRecorded,
+          ...(readGopAccessor ? { readGop: readGopAccessor } : {}),
+        },
+        ffmpegPath: resolveFfmpeg,
+        onNoFfmpeg: () => reportNoPinnedFfmpeg('video'),
+        logger: sessionLogger,
+        meta: { sessionId },
+      })
       // ONE fragment cache per WebRTC session: the timeline warm-up fills it
       // before any feeder exists, and it survives the feeder rebuilds that
       // enterRecorded performs — which is the whole point of hoisting it.
       const scrubCache = new ScrubFragmentCache()
       const initialLiveProfile = this.profileTierResolver?.(brokerId) ?? null
-      const readGopAccessor = this.readRecordedGopBytes
-      const readGop: ReadGopFn | undefined = readGopAccessor
-        ? async (args) => {
-            const res = await readGopAccessor({
-              deviceId: args.deviceId,
-              profile: args.profile,
-              startMs: args.segmentStartMs,
-              segmentDurMs: args.segmentDurMs,
-              epochMs: args.epochMs,
-            })
-            return { gopStartMs: res.gopStartMs, gopDurMs: res.gopDurMs, bytes: res.data }
-          }
-        : undefined
       const readClip = this.readClipBytes
       const dialClip = this.dialClipStream
       const openClipStream = createHttpClipStreamOpener()
@@ -2916,32 +2873,7 @@ export class BrokerWebrtcServer {
           opts.caller === undefined ? camera === deviceId : callerMayView(opts.caller, camera),
         locate: locateRecorded,
         ...(initialLiveProfile !== null ? { initialLiveProfile } : {}),
-        warm: readGop
-          ? (profile, epochMs) => {
-              void warmFragment(
-                {
-                  deviceId,
-                  locate: locateRecorded,
-                  readGop,
-                  demux: demuxVideo,
-                  cache: scrubCache,
-                  onLog: (msg, data) =>
-                    sessionLogger.info(msg, {
-                      tags: { deviceId },
-                      meta: { sessionId, deviceId, ...data },
-                    }),
-                },
-                profile,
-                epochMs,
-              ).catch((err) => {
-                // A failed warm costs nothing but the head start — but it LOGS:
-                // a silent warm failure reads exactly like a warm that worked.
-                sessionLogger.warn('recorded: warm failed', {
-                  meta: { sessionId, deviceId, profile, epochMs, error: errMsg(err) },
-                })
-              })
-            }
-          : undefined,
+        warm: warm ? (profile, epochMs) => void warm(scrubCache, profile, epochMs) : undefined,
         makeFeeder: (profile) => buildFeeder(profile, null),
         // A clip source is wired only when this broker can actually reach a
         // clip — by file or by stream. Absent ⇒ `playClip` is refused by name
