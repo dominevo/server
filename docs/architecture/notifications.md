@@ -1256,8 +1256,10 @@ the Linked-cameras picker on such a rule.
 When the hub settles a vocabulary command (`device.command-settled`), the
 `device-command` kind (family `device-events`) lets a rule speak about it. The
 command is identified ONLY by its vocabulary action id (D983). Filters:
-`commandActions` (action ids; the hub refuses an id the action index does not
-know with `unknown-command-action`), `commandOutcomes`
+`commandActions` (action ids, and the ids of the commands only told by name,
+`timedRun.runFor` and `timedRun.turnOnFor`; the hub refuses any other with
+`unknown-command-action`, and reads a stored id of the retired "Run for" actions
+as both of these, D1315), `commandOutcomes`
 (`ok|failed`) and `commandActorKinds`
 (`user|addon|action|scheduler|composition|node`). Template variables
 `actionLabel`, `actorLabel`, `outcomeLabel`. The kind was held back from an old

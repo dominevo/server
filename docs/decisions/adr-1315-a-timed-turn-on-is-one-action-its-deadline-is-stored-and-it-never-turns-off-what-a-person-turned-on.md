@@ -39,9 +39,12 @@ is empty. On the wire the step carries `onFor: { seconds, unit?, whenAreaEmpty? 
   D1092's rule: with a state it cannot read and nothing pending it sends nothing.
 - **An area takes a pending off over.** A hold until the area is empty that starts while a timed off
   is pending stores itself, then releases the deadline (`timedRun.releaseOff`): the device goes off
-  when the area is empty. If the off left meanwhile the device is turned on again; if the deadline
-  cannot be dropped both stand, and the earlier one turns it off. The other way round the time is
-  ignored: a device held for an area is on, and stays with the area.
+  when the area is empty. An off that is due, or stored and not read back yet, counts as pending. If
+  the off left meanwhile the device is turned on again, unless somebody already did; if the deadline
+  cannot be dropped both stand, and the earlier one turns it off. While the timer is asked, a report
+  of "off" does not end the hold: it is judged with the answer, so no order of off, report and answer
+  leaves the device on with nobody owing its off. The other way round the time is ignored: a device
+  held for an area is on, and stays with the area.
 - Requests for one device are taken one at a time. A reading that arrives just after a command and
   still shows the state before it is that command's echo, not a person.
 - A time over the maximum of the device is cut to it, with a warning. `runFor` still refuses.
@@ -57,7 +60,9 @@ anything reads them. Generated code is generated again; code edited by hand is l
 named in the log. Each row stands alone: one that cannot be moved is named with the reason, and
 stops neither the others nor the start. A failed read or write is tried again while the hub runs;
 a block already loaded is then rewritten through the store that holds it. The binding of a remote
-button is read in the new form by its schema. A save that still names a retired action, from a page
+button is read in the new form by its schema. A notification rule whose command filter names a
+retired action is read as naming both `timedRun.runFor` and `timedRun.turnOnFor`, and the log says
+so. A save that still names a retired action, from a page
 opened before the upgrade, is refused with what to do.
 
 ## Consequences
@@ -76,5 +81,6 @@ when it goes off; what a card may not turn on is unchanged.
 one instant, echoes), `retired-runs-conversion.spec.ts` (a marked field survives, a second pass
 writes nothing, a failed page converts nothing, a hand edit is left), `retired-timed-runs.spec.ts`,
 `retired-runs-start.spec.ts` (through the addon: a bad row, the order, a late read, an old page),
-`retired-runs-upgrade.spec.ts`, `on-for-area.spec.ts` (who takes over from whom), the automation
+`retired-runs-upgrade.spec.ts`, `on-for-area.spec.ts` (who takes over from whom),
+`on-for-takeover.spec.ts` (every order of off, report and answer), the automation
 parity specs, and `TurnOffField.spec.tsx`.
