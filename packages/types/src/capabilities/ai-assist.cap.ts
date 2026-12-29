@@ -106,9 +106,11 @@ export const AiAssistChatImageLimitsSchema = z.object({
 export type AiAssistChatImageLimits = z.infer<typeof AiAssistChatImageLimitsSchema>
 
 /** Where a run WITH pictures goes when the chosen model cannot look at them, and what it may carry. */
-export const AiAssistChatImagesSchema = AiAssistCandidateSchema.extend(
-  AiAssistChatImageLimitsSchema.shape,
-)
+export const AiAssistChatImagesSchema = AiAssistCandidateSchema.extend({
+  ...AiAssistChatImageLimitsSchema.shape,
+  /** The name of the model that looks at them, as in the list of `models`. */
+  label: z.string().min(1).max(60),
+})
 export type AiAssistChatImages = z.infer<typeof AiAssistChatImagesSchema>
 
 /** A model a person may pick for a conversation. */

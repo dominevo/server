@@ -2292,7 +2292,7 @@
 
 ### `ai-assist` → `aiAssist.*`
 
-- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:599`
+- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:601`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAiAssistProvider`

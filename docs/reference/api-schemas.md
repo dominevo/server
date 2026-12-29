@@ -361,6 +361,7 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `maxBytes`: `number`
 - `maxTotalBytes`: `number`
 - `mimeTypes`: `string[]`
+- `label`: `string`
 
 ### `AiAssistChatLookSchema`
 

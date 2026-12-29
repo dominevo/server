@@ -132,7 +132,7 @@ describe('chat: what is offered', () => {
       maxTotalBytes: 8 * 1024 * 1024,
       mimeTypes: ['image/jpeg'],
     }
-    expect(chat.images).toEqual({ ...chat.text[0], ...limits })
+    expect(chat.images).toEqual({ ...chat.text[0], label: chat.models?.[0]?.label, ...limits })
     expect(chat.models?.[0]).toMatchObject({ images: limits, abilities: ['chat', 'pictures'] })
     expect(chat).not.toHaveProperty('imagesUnavailable')
   })

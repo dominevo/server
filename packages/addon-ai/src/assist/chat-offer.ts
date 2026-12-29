@@ -104,7 +104,8 @@ export function chatOfferOf({ models, policy }: ChatOfferInput): AiAssistChat {
     maxTotalChars: policy.maxInputChars,
     maxOutputChars: policy.maxOutputChars,
     text: models.map(({ candidate }) => candidate),
-    images: pictures === null ? null : { ...pictures.candidate, ...imageLimits() },
+    images:
+      pictures === null ? null : { ...pictures.candidate, label: pictures.label, ...imageLimits() },
     ...(pictures === null ? { imagesUnavailable: 'no-vision-model' } : {}),
     models: models.map(offeredModelOf),
     tools: [],

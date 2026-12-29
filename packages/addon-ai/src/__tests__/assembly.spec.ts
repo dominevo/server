@@ -187,6 +187,9 @@ describe('assembleAi', () => {
     const chat = read.state === 'available' ? read.chat : undefined
     expect(chat?.text).toHaveLength(2)
     expect(chat?.images?.destinationId).toBe(sees ? chat?.text[1]?.destinationId : undefined)
+    const looking = chat?.models?.find(({ images }) => images !== null)
+    expect(chat?.images?.label).toBe(looking?.label)
+    expect(chat?.images?.label).toBe(sees ? deskProfile(true).name : undefined)
     expect(chat?.imagesUnavailable).toBe(sees ? undefined : 'no-vision-model')
   })
 

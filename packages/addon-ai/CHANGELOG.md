@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The models to run at home say whether they fit the chosen node and why not, and one is recommended for each ability; the engines are managed by the new capability ai-engines
 - Chat says when the model is still being prepared
 - Each node downloads its own engine and models and needs internet access for it: the hub no longer passes model files on, and a download that cannot reach the address says why
+- The Chat says the name of the model that looks at your photos when the one answering cannot
 
 ### Fixed
 
