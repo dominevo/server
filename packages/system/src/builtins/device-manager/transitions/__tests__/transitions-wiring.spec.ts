@@ -139,6 +139,23 @@ describe('device command audit wiring (D1022, D1084)', () => {
     await w.handle.stop()
   })
 
+  it.each([
+    ['runFor', { duration: 5, unit: 'min' }],
+    ['turnOnFor', { seconds: 300 }],
+  ])('a timed %s is a command: who asked for it is written and announced', async (method, args) => {
+    const w = setup()
+    getCommandObserverRegistry().observe(
+      command({ capName: 'timed-run', method, args: { deviceId: 7, ...args } }),
+    )
+    w.t.tick()
+    await flush()
+    expect(w.recorded.flat()).toEqual([
+      expect.objectContaining({ capName: 'timed-run', actor: command().actor, outcome: 'ok' }),
+    ])
+    expect(w.settled.map(({ action }) => action)).toEqual([`timedRun.${method}`])
+    await w.handle.stop()
+  })
+
   it('a call that threw writes failed, with its message scrubbed, and announces failed', async () => {
     const w = setup()
     const failure = Promise.reject(new Error('device unreachable'))

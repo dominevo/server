@@ -54,6 +54,14 @@ export interface LinksRepoint {
   readonly moved: number
 }
 
+/** What one read of the internal actions found. */
+export interface ActionRowsRead {
+  readonly entries: ActionEntry[]
+  /** Rows that do not parse: no steps, and the reason in `unreadable`. */
+  readonly unreadable: ActionEntry[]
+  readonly complete: boolean
+}
+
 export interface ActionsStoreOptions {
   readonly actions: RecordKindHandle<ActionRowBody>
   readonly links: RecordKindHandle<ActionLinksRowBody>
@@ -112,52 +120,70 @@ export class ActionsStore {
   }
 
   /**
-   * A stored row is served only while it still parses. A row written under an
-   * older step shape (a `cap` step, from before steps were stored by action id)
-   * is skipped and logged, so it cannot break the list or reach a run; it stays
-   * on disk until the operator saves the action again from the editor, which
+   * A stored row is served with its steps only while it still parses. A row written
+   * under an older step shape (a `cap` step, from before steps were stored by action
+   * id) never reaches a run: it is logged and listed with the reason in place of its
+   * steps, and stays on disk until the operator saves the action again from the editor, which
    * overwrites it without reading its steps (`update`).
    */
-  private readable(id: string, data: unknown): ActionEntry | null {
+  private readable(id: string, data: unknown): ActionEntry {
     const parsed = ActionRowBodySchema.safeParse(withCanonicalStepTargets(data))
     if (parsed.success) return ActionsStore.entryOf(id, parsed.data)
-    this.logger?.warn('internal action skipped — its stored body no longer parses; save it again', {
-      meta: {
-        actionId: internalActionId(id),
-        reason: parsed.error.issues
-          .slice(0, 3)
-          .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-          .join('; '),
+    const reason = parsed.error.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ')
+    this.logger?.warn(
+      'internal action not usable — its stored body no longer parses; save it again',
+      {
+        meta: { actionId: internalActionId(id), reason },
       },
-    })
-    return null
+    )
+    return {
+      id: internalActionId(id),
+      name: storedName(data) ?? internalActionId(id),
+      addonId: CORE_BLOCKS_ADDON_ID,
+      source: 'internal',
+      readOnly: false,
+      unreadable: reason,
+      status: IDLE_ACTION_STATUS,
+    }
   }
 
   async list(): Promise<ActionEntry[]> {
     return (await this.read()).entries
   }
 
-  /** The readable rows, and whether that is every row there is. */
-  async read(): Promise<{ readonly entries: ActionEntry[]; readonly complete: boolean }> {
+  /** The readable rows, whether that is every row there is, and the ones that do not parse. */
+  async read(): Promise<ActionRowsRead> {
     const entries: ActionEntry[] = []
-    let complete = true
+    const unreadable: ActionEntry[] = []
     let cursor: string | undefined
     do {
       const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
       for (const row of page.records) {
         const entry = this.readable(row.id, row.data)
-        if (entry === null) complete = false
-        else entries.push(entry)
+        if (entry.unreadable === undefined) entries.push(entry)
+        else unreadable.push(entry)
       }
       cursor = page.nextCursor ?? undefined
     } while (cursor !== undefined)
-    return { entries, complete }
+    return { entries, unreadable, complete: unreadable.length === 0 }
   }
 
   async get(actionId: string): Promise<ActionEntry | null> {
     if (!isInternalActionId(actionId)) return null
     const row = await this.actions.get(uuidOf(actionId))
-    return row === null ? null : this.readable(row.id, row.data)
+    if (row === null) return null
+    const entry = this.readable(row.id, row.data)
+    return entry.unreadable === undefined ? entry : null
+  }
+
+  /** Why the row stored under this id cannot be used, or null when it can (or there is none). */
+  async unreadableReason(actionId: string): Promise<string | null> {
+    if (!isInternalActionId(actionId)) return null
+    const row = await this.actions.get(uuidOf(actionId))
+    return row === null ? null : (this.readable(row.id, row.data).unreadable ?? null)
   }
 
   /** Whether a row is stored under this id, readable or not. */
@@ -423,6 +449,12 @@ export class ActionsStore {
       return { actionIds: unique, notificationHiddenActionIds: hidden, updatedAt }
     })
   }
+}
+
+/** The name of a row that does not parse, when it still has one that can be shown. */
+function storedName(data: unknown): string | null {
+  const name = data !== null && typeof data === 'object' ? Reflect.get(data, 'name') : null
+  return typeof name === 'string' && name.length > 0 && name.length <= 120 ? name : null
 }
 
 /** A stored row with any retired device type (D1033) in its step targets rewritten to its canonical one. */

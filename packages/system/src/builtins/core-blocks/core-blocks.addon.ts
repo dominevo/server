@@ -150,6 +150,7 @@ import { readComposedDeviceNames, writeComposedDeviceName } from './sync-compose
 import type { TagsService } from './tags-service.js'
 import { buildTagsService } from './tags-wiring.js'
 import type { TimedRunService } from './timed-run/timed-run-service.js'
+import { retiredRunSaveRefusal } from './timed-run/retired-runs-conversion.js'
 import { RetiredRunsUpgrade } from './timed-run/retired-runs-wiring.js'
 import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
 import { serviceLeavesOfBlock, serviceSaveCheckOver } from './service-checks.js'
@@ -616,6 +617,7 @@ export class CoreBlocksAddon extends BaseAddon {
       isDisposed: () => this.disposed,
       fountainIds: () =>
         this.apiOrThrow().deviceManager.listDeviceIdsByCaps.query({ capNames: ['pet-fountain'] }),
+      blocksLoaded: () => this.store?.isLoaded() === true,
       blocks: () => this.store?.list() ?? [],
       saveCode: (blockId, code, readAt) => this.saveGeneratedCode(blockId, code, readAt),
       schedulersChanged: async () => this.schedulers?.engine.reload(),
@@ -1100,6 +1102,8 @@ export class CoreBlocksAddon extends BaseAddon {
       loadStore: async () => {
         await this.retiredRuns?.beforeLoad()
         await store.load()
+        // what the rows could not give before is converted through the store that holds them now
+        if (store.isLoaded()) void this.retiredRuns?.arm()
       },
     })
   }
@@ -1204,6 +1208,13 @@ export class CoreBlocksAddon extends BaseAddon {
       throw new Error('core-blocks: the compiler is unavailable — refusing to store unchecked code')
     }
     const normalized = normalizeCoreBlockWrite(input)
+    const retired = [normalized.code, ...Object.values(normalized.files ?? {})]
+      .map(retiredRunSaveRefusal)
+      .find((reason) => reason !== null)
+    if (retired !== undefined) {
+      this.ctx.logger.warn('core block write refused: it holds a retired "Run for" action')
+      throw new Error(`core-blocks: ${retired}`)
+    }
     const source =
       normalized.files !== undefined
         ? { files: normalized.files, entry: normalized.entry }

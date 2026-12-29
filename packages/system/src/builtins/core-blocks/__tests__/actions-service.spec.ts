@@ -1,5 +1,6 @@
 import {
   type ActionEntry,
+  ActionEntrySchema,
   ActionInputSchema,
   type ActionRunChanged,
   type ActionStep,
@@ -1247,20 +1248,49 @@ describe('actions — a row stored with a step shape this version no longer read
     updatedAt: 500,
   }
 
-  it('lists the other actions, skips the old row and logs its id and the reason', async () => {
+  it('lists the old row last with the reason and no steps, and logs its id', async () => {
     const w = await world()
     const { action: good } = await w.service.create({ action: { name: 'Porch', steps: [STEP(7)] } })
     await w.putRaw('legacy', LEGACY_BODY)
 
-    const listed = await w.service.list()
-    expect(listed.map((e) => e.id)).toEqual([good.id])
+    const [first, old, ...others] = await w.service.list()
+    expect(first?.id).toBe(good.id)
+    expect(others).toEqual([])
+    expect(old).toMatchObject({ id: 'internal:legacy', name: 'Feed the cat', readOnly: false })
+    expect(old?.steps).toBeUndefined()
+    expect(old?.unreadable).toContain('steps.0')
+    expect(ActionEntrySchema.safeParse(old).success).toBe(true)
     expect((await w.store.read()).complete).toBe(false)
     expect((await w.service.get({ actionId: 'internal:legacy', caller: ADMIN })).action).toBeNull()
 
-    const skipped = w.log.lines.filter((l) => l.message.startsWith('internal action skipped'))
-    expect(skipped.length).toBeGreaterThan(0)
-    expect(skipped[0]?.extras?.meta?.['actionId']).toBe('internal:legacy')
-    expect(String(skipped[0]?.extras?.meta?.['reason'])).toContain('steps.0')
+    const said = w.log.lines.filter((l) => l.message.startsWith('internal action not usable'))
+    expect(said[0]?.extras?.meta?.['actionId']).toBe('internal:legacy')
+    expect(String(said[0]?.extras?.meta?.['reason'])).toContain('steps.0')
+  })
+
+  it('a "Run for" the upgrade could not convert is listed with what to do, and its run says it', async () => {
+    const w = await world()
+    await w.putRaw('long', {
+      ...LEGACY_BODY,
+      name: 'Boiler',
+      steps: [
+        {
+          kind: 'command',
+          target: { kind: 'devices', ids: [7] },
+          actionId: 'timedRun.runForMinutes',
+          args: { duration: 2_000 },
+        },
+      ],
+    })
+    const [entry] = await w.service.list()
+    expect(entry).toMatchObject({ name: 'Boiler' })
+    expect(entry?.unreadable).toContain('"Run for" is now "Turn on"')
+    await expect(w.service.run({ actionId: 'internal:long', caller: ADMIN })).rejects.toThrow(
+      /invalid-steps.*"Run for" is now/,
+    )
+    await expect(w.service.run({ actionId: 'internal:nope', caller: ADMIN })).rejects.toThrow(
+      /not-found/,
+    )
   })
 
   it('is overwritten by a save with a name and command steps, under the same id', async () => {

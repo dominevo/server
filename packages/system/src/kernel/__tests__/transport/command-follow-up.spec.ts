@@ -24,6 +24,10 @@ interface MutateApi {
     readonly setState: { mutate: (input: unknown) => Promise<unknown> }
     readonly getStatus: { query: (input: unknown) => Promise<unknown> }
   }
+  readonly timedRun: {
+    readonly runFor: { mutate: (input: unknown) => Promise<unknown> }
+    readonly turnOnFor: { mutate: (input: unknown) => Promise<unknown> }
+  }
 }
 
 describe('the UDS parent awaits the command follow-up (D1062)', () => {
@@ -72,7 +76,7 @@ describe('the UDS parent awaits the command follow-up (D1062)', () => {
       declaration,
       tmpDir,
     )
-    // documented test boundary: the generated AddonApi narrowed to the two procedures driven, as in cap-usage-observation.spec
+    // documented test boundary: the generated AddonApi narrowed to the procedures driven, as in cap-usage-observation.spec
     return ctx.api as unknown as MutateApi
   }
 
@@ -80,6 +84,16 @@ describe('the UDS parent awaits the command follow-up (D1062)', () => {
     await (await api()).switch.setState.mutate({ deviceId: 7, on: true })
     events.push('answered')
     expect(events).toEqual(['follow-up switch.setState#7 ok', 'follow-up done', 'answered'])
+  })
+
+  it('a timed run is a command too: the device is read again after it', async () => {
+    const { timedRun } = await api()
+    await timedRun.runFor.mutate({ deviceId: 7, duration: 5, unit: 'min' })
+    await timedRun.turnOnFor.mutate({ deviceId: 7, seconds: 300 })
+    expect(events.filter((event) => event !== 'follow-up done')).toEqual([
+      'follow-up timed-run.runFor#7 ok',
+      'follow-up timed-run.turnOnFor#7 ok',
+    ])
   })
 
   it('answers a call that is not a command without a follow-up', async () => {

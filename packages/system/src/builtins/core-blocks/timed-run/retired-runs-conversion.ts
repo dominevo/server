@@ -26,6 +26,7 @@ import {
   prepareRecipeUnits,
   type RecordKindHandle,
   type RecordRow,
+  RETIRED_RUN_REFUSAL,
   resolveCoreBlockEntry,
   type RetiredRunsConversion,
   type UnitResolver,
@@ -118,6 +119,17 @@ export function convertBlockCode(
   }
 }
 
+/**
+ * Why code cannot be saved, or null: its recipe still names a retired action. Only a page opened
+ * before the upgrade writes one, and stored it would fail at its first event (D1315).
+ */
+export function retiredRunSaveRefusal(code: string): string | null {
+  const json = namesRetiredRun(code) ? findRecipeLiteralJson(code) : null
+  if (json === null) return null
+  const { converted, left } = convertRetiredRuns(parsedJson(json))
+  return converted + left > 0 ? RETIRED_RUN_REFUSAL : null
+}
+
 /** Where the bodies are; the handles of `ctx.records`. */
 export interface RetiredRunsStores {
   readonly blocks: RecordKindHandle<CoreBlockRowBody>
@@ -134,8 +146,10 @@ export interface RetiredRunsReport {
   readonly templates: number
   /** Named a retired action and were left as they were. */
   readonly left: number
-  /** False when a kind could not be read: nothing of it was converted, and it is to be tried again. */
-  readonly complete: boolean
+  /** False when the blocks could not be read, or one not written: to be tried again. */
+  readonly blocksComplete: boolean
+  /** The same for the actions, the schedulers and the templates. */
+  readonly rowsComplete: boolean
 }
 
 type StoreName = keyof RetiredRunsStores
@@ -169,10 +183,79 @@ interface Tally {
   complete: boolean
 }
 
-function warnLeft(logger: IScopedLogger, which: StoreName, id: string, reason: string): void {
-  logger.warn('timed turn-on: a retired "Run for" action was left as it was; pick it again', {
-    meta: { which, id, reason },
+/** What a pass says of the rows it could not move: each one once, however often a pass is tried. */
+export class RetiredRunsVoice {
+  private readonly said = new Set<string>()
+
+  constructor(private readonly logger: IScopedLogger) {}
+
+  /** It stays as it is for good: somebody has to pick the action again. */
+  left(which: StoreName, id: string, reason: string): void {
+    this.once('timed turn-on: a retired "Run for" action was left as it was; pick it again', {
+      which,
+      id,
+      reason,
+    })
+  }
+
+  /** It can be moved and the write did not land. */
+  notWritten(which: StoreName, id: string, error: unknown): void {
+    this.once('timed turn-on: a converted action could not be written; tried again shortly', {
+      which,
+      id,
+      reason: errMsg(error),
+    })
+  }
+
+  private once(message: string, meta: Readonly<Record<string, string>>): void {
+    const key = `${message}:${meta['which']}:${meta['id']}`
+    if (this.said.has(key)) return
+    this.said.add(key)
+    this.logger.warn(message, { meta })
+  }
+}
+
+/** One row that breaks the rewriting is that row's problem, never the pass's (D1315). */
+function convertBlockSafely(
+  block: ConvertibleBlock,
+  convert: Convert,
+  units: UnitResolver,
+): BlockCodeConversion {
+  try {
+    return convertBlockCode(block, convert, units)
+  } catch (error: unknown) {
+    return { kind: 'left', reason: `it could not be converted: ${errMsg(error)}` }
+  }
+}
+
+type MovedBody<T> =
+  | { readonly ok: true; readonly body: T }
+  | { readonly ok: false; readonly reason: string }
+
+/** The body of a row after `convert`; null when it names nothing retired. */
+function movedBody<T>(
+  data: T,
+  schema: z.ZodType<T>,
+  convert: Convert,
+  now: () => number,
+): MovedBody<T> | null {
+  let moved: RetiredRunsConversion
+  try {
+    moved = convert(data)
+  } catch (error: unknown) {
+    return { ok: false, reason: `it could not be converted: ${errMsg(error)}` }
+  }
+  if (moved.left > 0) return { ok: false, reason: 'its time cannot be carried over' }
+  if (moved.converted === 0 || !isRecord(moved.value)) return null
+  const before = moved.value['updatedAt']
+  const parsed = schema.safeParse({
+    ...moved.value,
+    // a page open since before the upgrade holds the old stamp: its save is refused, not merged
+    updatedAt: Math.max(now(), typeof before === 'number' ? before + 1 : 0),
   })
+  return parsed.success
+    ? { ok: true, body: parsed.data }
+    : { ok: false, reason: parsed.error.issues[0]?.message ?? 'it does not parse' }
 }
 
 /** Convert the rows of a kind whose body holds the steps as they are (no code). */
@@ -183,35 +266,25 @@ async function convertRows<T>(
   convert: Convert,
   now: () => number,
   logger: IScopedLogger,
+  voice: RetiredRunsVoice,
 ): Promise<Tally> {
   const tally: Tally = { converted: 0, left: 0, complete: true }
   const rows = await allRows(kind, which, logger)
   if (rows === null) return { ...tally, complete: false }
   for (const row of rows) {
-    const moved = convert(row.data)
-    if (moved.left > 0) {
-      tally.left += 1
-      warnLeft(logger, which, row.id, 'its time cannot be carried over')
-      continue
-    }
-    if (moved.converted === 0 || !isRecord(moved.value)) continue
-    const before = moved.value['updatedAt']
-    const parsed = schema.safeParse({
-      ...moved.value,
-      // a page open since before the upgrade holds the old stamp: its save is refused, not merged
-      updatedAt: Math.max(now(), typeof before === 'number' ? before + 1 : 0),
-    })
-    if (!parsed.success) {
-      tally.left += 1
-      warnLeft(logger, which, row.id, parsed.error.issues[0]?.message ?? 'it does not parse')
-      continue
-    }
     try {
-      await kind.put({ id: row.id, data: parsed.data }, { ifRev: row.rev })
+      const next = movedBody(row.data, schema, convert, now)
+      if (next === null) continue
+      if (!next.ok) {
+        tally.left += 1
+        voice.left(which, row.id, next.reason)
+        continue
+      }
+      await kind.put({ id: row.id, data: next.body }, { ifRev: row.rev })
       tally.converted += 1
     } catch (error: unknown) {
       tally.complete = false
-      warnLeft(logger, which, row.id, errMsg(error))
+      voice.notWritten(which, row.id, error)
     }
   }
   return tally
@@ -238,6 +311,7 @@ async function convertBlocks(
   units: UnitResolver,
   now: () => number,
   logger: IScopedLogger,
+  voice: RetiredRunsVoice,
 ): Promise<Tally & { links: number }> {
   const tally = { converted: 0, links: 0, left: 0, complete: true }
   const rows = await allRows(kind, 'blocks', logger)
@@ -246,11 +320,11 @@ async function convertBlocks(
     const raw = row.data.block
     const block = storedBlockOf(raw)
     if (block === null) continue
-    const moved = convertBlockCode(block, convertRetiredRuns, units)
+    const moved = convertBlockSafely(block, convertRetiredRuns, units)
     if (moved.kind === 'unchanged') continue
     if (moved.kind === 'left') {
       tally.left += 1
-      warnLeft(logger, 'blocks', row.id, moved.reason)
+      voice.left('blocks', row.id, moved.reason)
       continue
     }
     const updatedAt = Math.max(now(), row.data.updatedAt + 1)
@@ -277,7 +351,7 @@ async function convertBlocks(
       else tally.converted += 1
     } catch (error: unknown) {
       tally.complete = false
-      warnLeft(logger, 'blocks', row.id, errMsg(error))
+      voice.notWritten('blocks', row.id, error)
     }
   }
   return tally
@@ -290,17 +364,20 @@ export interface RetiredRunsDeps {
   readonly units: UnitResolver
   readonly now: () => number
   readonly logger: IScopedLogger
+  /** The one of this boot, so a pass that is tried again does not repeat itself. */
+  readonly voice?: RetiredRunsVoice
 }
 
 /** The one pass, before anything reads what is stored. Never throws. */
 export async function convertStoredRetiredRuns(deps: RetiredRunsDeps): Promise<RetiredRunsReport> {
   const { stores, units, now, logger } = deps
+  const voice = deps.voice ?? new RetiredRunsVoice(logger)
   const schemas = coreBlocksRecordKinds
   const blocks = deps.withBlocks
-    ? await convertBlocks(stores.blocks, units, now, logger)
+    ? await convertBlocks(stores.blocks, units, now, logger, voice)
     : { converted: 0, links: 0, left: 0, complete: true }
   const rows = <T>(kind: RecordKindHandle<T>, which: StoreName, schema: z.ZodType<T>) =>
-    convertRows(kind, which, schema, convertRetiredRuns, now, logger)
+    convertRows(kind, which, schema, convertRetiredRuns, now, logger, voice)
   const actions = await rows(stores.actions, 'actions', schemas.actions.schema)
   const schedulers = await rows(stores.schedulers, 'schedulers', schemas.schedulers.schema)
   const templates = await rows(stores.templates, 'templates', schemas.templates.schema)
@@ -312,7 +389,8 @@ export async function convertStoredRetiredRuns(deps: RetiredRunsDeps): Promise<R
     schedulers: schedulers.converted,
     templates: templates.converted,
     left: all.reduce((sum, t) => sum + t.left, 0),
-    complete: all.every((t) => t.complete),
+    blocksComplete: blocks.complete,
+    rowsComplete: [actions, schedulers, templates].every((t) => t.complete),
   }
   const moved = blocks.links + all.reduce((sum, t) => sum + t.converted, 0)
   if (moved > 0 || report.left > 0) {
@@ -329,15 +407,62 @@ export interface LiveBlock extends ConvertibleBlock {
   readonly updatedAt: number
 }
 
-export interface FountainRunsDeps {
-  /** Every pet fountain; throws while the device registry does not answer. */
-  readonly fountainIds: () => Promise<readonly number[]>
+/** How a loaded block is rewritten: through the store that holds it, never under it. */
+export interface LiveBlocksDeps {
   readonly blocks: () => readonly LiveBlock[]
   /** The ordinary save of a generated block: refused when it changed since `readAt`. */
   readonly saveCode: (blockId: string, code: string, readAt: number) => Promise<void>
+  readonly units: UnitResolver
+  readonly voice: RetiredRunsVoice
+}
+
+async function convertLiveBlocks(
+  deps: LiveBlocksDeps,
+  convert: Convert,
+  sayLeft: boolean,
+): Promise<Tally> {
+  const { units, voice } = deps
+  const tally: Tally = { converted: 0, left: 0, complete: true }
+  for (const block of deps.blocks()) {
+    const moved = convertBlockSafely(block, convert, units)
+    if (moved.kind === 'unchanged') continue
+    if (moved.kind === 'left') {
+      tally.left += 1
+      if (sayLeft) voice.left('blocks', block.id, moved.reason)
+      continue
+    }
+    try {
+      await deps.saveCode(block.id, moved.code, block.updatedAt)
+      tally.converted += 1
+    } catch (error: unknown) {
+      tally.complete = false
+      voice.notWritten('blocks', block.id, error)
+    }
+  }
+  return tally
+}
+
+/**
+ * The retired runs of the blocks the store ALREADY loaded: their rows could not be read or written
+ * before the load, and the load then worked. False when one is still to be tried again.
+ */
+export async function convertLiveRetiredRuns(
+  deps: LiveBlocksDeps & { readonly logger: IScopedLogger },
+): Promise<boolean> {
+  const tally = await convertLiveBlocks(deps, convertRetiredRuns, true)
+  if (tally.converted > 0) {
+    deps.logger.info('timed turn-on: loaded automations moved to "Turn on" with a time', {
+      meta: { converted: tally.converted, left: tally.left },
+    })
+  }
+  return tally.complete
+}
+
+export interface FountainRunsDeps extends LiveBlocksDeps {
+  /** Every pet fountain; throws while the device registry does not answer. */
+  readonly fountainIds: () => Promise<readonly number[]>
   readonly stores: Pick<RetiredRunsStores, 'actions' | 'schedulers'>
   readonly schedulersChanged: () => Promise<void>
-  readonly units: UnitResolver
   readonly now: () => number
   readonly logger: IScopedLogger
 }
@@ -346,47 +471,26 @@ export interface FountainRunsDeps {
  * The runs of a pet fountain, once the registry can say which devices are one: they ran the pump,
  * which is the fountain's own action. They already run before this pass (the hub drives the pump
  * of a fountain either way); after it their editor offers the action they hold. Throws, having
- * changed nothing, when the registry does not answer.
+ * changed nothing, when the registry does not answer. False when a write is to be tried again.
  */
-export async function convertStoredFountainRuns(deps: FountainRunsDeps): Promise<number> {
-  const { units, now, logger, stores } = deps
+export async function convertStoredFountainRuns(deps: FountainRunsDeps): Promise<boolean> {
+  const { now, logger, stores, voice } = deps
   const fountains = new Set(await deps.fountainIds())
-  if (fountains.size === 0) return 0
+  if (fountains.size === 0) return true
   const convert: Convert = (value) => convertFountainRuns(value, (id) => fountains.has(id))
-  let converted = 0
-  for (const block of deps.blocks()) {
-    const moved = convertBlockCode(block, convert, units)
-    if (moved.kind !== 'converted') continue
-    try {
-      await deps.saveCode(block.id, moved.code, block.updatedAt)
-      converted += 1
-    } catch (error: unknown) {
-      warnLeft(logger, 'blocks', block.id, errMsg(error))
-    }
-  }
   const schemas = coreBlocksRecordKinds
-  const actions = await convertRows(
-    stores.actions,
-    'actions',
-    schemas.actions.schema,
-    convert,
-    now,
-    logger,
-  )
-  const schedulers = await convertRows(
-    stores.schedulers,
-    'schedulers',
-    schemas.schedulers.schema,
-    convert,
-    now,
-    logger,
-  )
+  const blocks = await convertLiveBlocks(deps, convert, false)
+  const rows = <T>(kind: RecordKindHandle<T>, which: StoreName, schema: z.ZodType<T>) =>
+    convertRows(kind, which, schema, convert, now, logger, voice)
+  const actions = await rows(stores.actions, 'actions', schemas.actions.schema)
+  const schedulers = await rows(stores.schedulers, 'schedulers', schemas.schedulers.schema)
   if (schedulers.converted > 0) await deps.schedulersChanged()
-  converted += actions.converted + schedulers.converted
+  const all = [blocks, actions, schedulers]
+  const converted = all.reduce((sum, t) => sum + t.converted, 0)
   if (converted > 0) {
     logger.info('timed turn-on: timed runs of pet fountains now name the pump', {
       meta: { converted },
     })
   }
-  return converted
+  return all.every((t) => t.complete)
 }

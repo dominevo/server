@@ -6,9 +6,9 @@
  */
 import {
   ALL_CAPABILITY_DEFINITIONS,
+  commandIdOf,
   expandCapMethods,
   isCommand,
-  vocabActionIdFor,
   type DeviceCommandSettledEvent,
   type DeviceTransition,
 } from '@dominevo/types'
@@ -62,9 +62,9 @@ export function startDeviceTransitions(deps: DeviceTransitionsDeps): DeviceTrans
   const announce = (row: DeviceTransition): void => {
     if (deps.onCommandSettled === undefined || row.command === undefined) return
     if (row.outcome === 'device') return
-    // A command is named by its vocabulary action id only (D983); the arguments name no single
-    // action: nothing is announced, and the row still records it.
-    const action = vocabActionIdFor(row.capName, row.command.method, row.command.args)
+    // A command is named by its vocabulary action id (D983), or by the id it is only told by
+    // (D1315); the arguments name no single one: nothing is announced, and the row still records it.
+    const action = commandIdOf(row.capName, row.command.method, row.command.args)
     if (action === undefined) {
       deps.logger.debug(
         `device-transitions: ${row.capName}.${row.command.method} names no single vocabulary action; not announced`,

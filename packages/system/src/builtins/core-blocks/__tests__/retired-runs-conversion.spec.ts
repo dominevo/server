@@ -4,77 +4,26 @@ import {
   capUnitResolver,
   codeFingerprint,
   createRecordsAccess,
-  findRecipeLiteralJson,
   generateAutomationBlock,
   LINKED_TRIGGER_TEMPLATE_ID,
   type RecordKindHandle,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
-import { coreBlocksRecordKinds } from '../record-kinds.js'
+import { type CoreBlockRowBody, coreBlocksRecordKinds } from '../record-kinds.js'
 import {
   convertStoredFountainRuns,
   convertStoredRetiredRuns,
   type LiveBlock,
   type RetiredRunsStores,
+  RetiredRunsVoice,
 } from '../timed-run/retired-runs-conversion.js'
 import { recordingLogger } from './fixtures.js'
+import { blockRow, oldCode, recipeOf, run, when } from './retired-code.js'
 
 const NOW = 5_000
+const SCORE = { $var: 'score' }
 const units = capUnitResolver(ALL_CAPABILITY_DEFINITIONS)
-const when = {
-  kind: 'device-becomes',
-  deviceId: 8,
-  cap: 'motion',
-  fieldPath: 'detected',
-  becomes: true,
-}
-
-const run = (ids: readonly number[], duration: number, unit = 'Minutes') => ({
-  kind: 'command',
-  target: { kind: 'devices', ids },
-  actionId: `timedRun.runFor${unit}`,
-  args: { duration },
-})
-
-/** Code as an earlier release generated it: today's text around the recipe in its old shape. */
-function oldCode(name: string, recipe: Readonly<Record<string, unknown>>): string {
-  const code = generateAutomationBlock({
-    name,
-    recipe: AutomationRecipeSchema.parse({
-      when,
-      actions: [{ kind: 'command', target: { kind: 'devices', ids: [4] }, actionId: 'switch.on' }],
-    }),
-  })
-  const json = findRecipeLiteralJson(code)
-  if (json === null) throw new Error('setup: no recipe literal')
-  return code.replace(json, () => JSON.stringify(recipe, null, 2))
-}
-
-function blockRow(name: string, code: string, rest: object = {}) {
-  return {
-    name,
-    enabled: true,
-    updatedAt: 100,
-    block: {
-      name,
-      code,
-      enabled: true,
-      createdAt: 1,
-      updatedAt: 100,
-      createdBy: 'test',
-      generatedHash: codeFingerprint(code),
-      mark: 'kept',
-      ...rest,
-    },
-  }
-}
-
-const recipeOf = (code: unknown): unknown => {
-  const json = typeof code === 'string' ? findRecipeLiteralJson(code) : null
-  return json === null ? null : JSON.parse(json)
-}
-
 async function world() {
   const w = makeRecordsWorld()
   await w.provider.init()
@@ -126,7 +75,7 @@ describe('the stored "Run for" actions are converted once', () => {
 
     const report = await w.convert()
 
-    expect(report).toMatchObject({ automations: 1, links: 0, left: 0, complete: true })
+    expect(report).toMatchObject({ automations: 1, links: 0, left: 0, blocksComplete: true })
     const row = await w.blockAt('b1')
     expect(row?.block).toMatchObject({ mark: 'kept', createdBy: 'test', updatedAt: NOW })
     expect(row?.updatedAt).toBe(NOW)
@@ -165,6 +114,44 @@ describe('the stored "Run for" actions are converted once', () => {
     })
   })
 
+  it('a time bound to a value of the event moves too: such an automation ran, and keeps running', async () => {
+    const w = await world()
+    await w.seed('blocks', 'b1', blockRow('P', oldCode('P', { when, actions: [run([4], SCORE)] })))
+    expect(await w.convert()).toMatchObject({ automations: 1, left: 0 })
+    expect(recipeOf((await w.blockAt('b1'))?.block['code'])).toMatchObject({
+      actions: [{ actionId: 'switch.on', onFor: { seconds: SCORE, unit: 'minutes' } }],
+    })
+  })
+
+  it('a row that breaks the rewriting is left and named; the others move, and nothing throws', async () => {
+    const w = await world()
+    const bad = oldCode('Bad', { when, actions: [run([4], 5), { kind: 'wait', seconds: SCORE }] })
+    await w.seed('blocks', 'a-bad', blockRow('Bad', bad))
+    await w.seed('blocks', 'b-good', blockRow('G', oldCode('G', { when, actions: [run([4], 5)] })))
+    await w.seed('actions', 'a1', action([run([4], 2)]))
+
+    expect(await w.convert()).toMatchObject({
+      automations: 1,
+      actions: 1,
+      left: 1,
+      blocksComplete: true,
+    })
+    expect((await w.blockAt('a-bad'))?.block['code']).toBe(bad)
+    const warned = w.log.lines.filter((l) => l.level === 'warn').map((l) => l.extras?.meta)
+    expect(warned).toEqual([
+      { which: 'blocks', id: 'a-bad', reason: expect.stringContaining('needs an action') },
+    ])
+  })
+
+  it('a block stored before generated code was stamped moves when its text is the generator’s own', async () => {
+    const w = await world()
+    const code = oldCode('Porch', { when, actions: [run([4], 5)] })
+    await w.seed('blocks', 'b1', blockRow('Porch', code, { generatedHash: undefined }))
+    await w.seed('blocks', 'b2', blockRow('P', `${code}\n// mine\n`, { generatedHash: undefined }))
+    expect(await w.convert()).toMatchObject({ automations: 1, left: 1 })
+    expect((await w.blockAt('b1'))?.block['generatedHash']).toBeDefined()
+  })
+
   it('code edited by hand is left byte for byte, and said', async () => {
     const w = await world()
     const edited = `${oldCode('Porch', { when, actions: [run([4], 5)] })}\n// mine\n`
@@ -172,7 +159,7 @@ describe('the stored "Run for" actions are converted once', () => {
     await w.seed('blocks', 'b1', blockRow('Porch', edited, { generatedHash: 'other' }))
     await w.seed('blocks', 'b2', blockRow('Script', script, { generatedHash: undefined }))
 
-    expect(await w.convert()).toMatchObject({ automations: 0, left: 2, complete: true })
+    expect(await w.convert()).toMatchObject({ automations: 0, left: 2, blocksComplete: true })
     expect((await w.blockAt('b1'))?.block['code']).toBe(edited)
     expect((await w.blockAt('b1'))?.updatedAt).toBe(100)
     expect((await w.blockAt('b2'))?.block['code']).toBe(script)
@@ -255,9 +242,39 @@ describe('the stored "Run for" actions are converted once', () => {
 
     const report = await w.convert({ blocks: refusing(w.stores.blocks) })
 
-    expect(report).toMatchObject({ automations: 0, actions: 1, complete: false })
+    expect(report).toMatchObject({
+      automations: 0,
+      actions: 1,
+      blocksComplete: false,
+      rowsComplete: true,
+    })
     expect((await w.blockAt('b1'))?.block['code']).toBe(code)
-    expect(await w.convert()).toMatchObject({ automations: 1, complete: true })
+    expect(await w.convert()).toMatchObject({ automations: 1, blocksComplete: true })
+  })
+
+  it('a write that fails is tried again by the next pass, and said once in its own words', async () => {
+    const w = await world()
+    await w.seed('blocks', 'b1', blockRow('P', oldCode('P', { when, actions: [run([4], 5)] })))
+    const voice = new RetiredRunsVoice(w.log.logger)
+    const full: RecordKindHandle<CoreBlockRowBody> = Object.assign(Object.create(w.stores.blocks), {
+      put: async () => {
+        throw new Error('the disk is full')
+      },
+    })
+    const pass = (blocks: RecordKindHandle<CoreBlockRowBody>) =>
+      convertStoredRetiredRuns({
+        stores: { ...w.stores, blocks },
+        withBlocks: true,
+        units,
+        now: () => NOW,
+        logger: w.log.logger,
+        voice,
+      })
+    expect(await pass(full)).toMatchObject({ automations: 0, left: 0, blocksComplete: false })
+    await pass(full)
+    const warned = w.log.lines.filter((l) => l.level === 'warn')
+    expect(warned.map((l) => l.message)).toEqual([expect.stringContaining('tried again')])
+    expect(await pass(w.stores.blocks)).toMatchObject({ automations: 1, blocksComplete: true })
   })
 
   it('a second page that cannot be read converts nothing of the first', async () => {
@@ -271,7 +288,10 @@ describe('the stored "Run for" actions are converted once', () => {
         return { ...(await w.stores.actions.query(q)), nextCursor: 'more' }
       },
     })
-    expect(await w.convert({ actions: halfRead })).toMatchObject({ actions: 0, complete: false })
+    expect(await w.convert({ actions: halfRead })).toMatchObject({
+      actions: 0,
+      rowsComplete: false,
+    })
     expect((await w.stores.actions.get('a1'))?.data.updatedAt).toBe(100)
   })
 
@@ -285,7 +305,7 @@ describe('the stored "Run for" actions are converted once', () => {
         return found
       },
     })
-    expect(await w.convert({ actions: raced })).toMatchObject({ actions: 0, complete: false })
+    expect(await w.convert({ actions: raced })).toMatchObject({ actions: 0, rowsComplete: false })
     expect((await w.stores.actions.get('a1'))?.data.name).toBe('Renamed')
   })
 })
@@ -323,10 +343,11 @@ describe('the timed runs of a pet fountain name its pump', () => {
       stores: w.stores,
       schedulersChanged: async () => undefined,
       units,
+      voice: new RetiredRunsVoice(w.log.logger),
       now: () => NOW,
       logger: w.log.logger,
     }
-    expect(await convertStoredFountainRuns({ ...deps, fountainIds: async () => [9] })).toBe(1)
+    expect(await convertStoredFountainRuns({ ...deps, fountainIds: async () => [9] })).toBe(true)
     expect(saveCode.mock.calls.map(([id, , readAt]) => [id, readAt])).toEqual([['fountain', 100]])
     expect(recipeOf(saveCode.mock.calls[0]?.[1])).toMatchObject({
       actions: [{ actionId: 'petFountain.pumpOn', onFor: { seconds: 60 } }],
@@ -346,6 +367,7 @@ describe('the timed runs of a pet fountain name its pump', () => {
         stores: w.stores,
         schedulersChanged: async () => undefined,
         units,
+        voice: new RetiredRunsVoice(w.log.logger),
         now: () => NOW,
         logger: w.log.logger,
       }),

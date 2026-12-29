@@ -19,7 +19,8 @@
  *
  * Two doors to the same deadline (D1315): `runFor` is a person's request and always runs;
  * `turnOnFor` is an automation's, and reads the device first, so what a person turned on is not
- * taken off them. Everything that reads or changes ONE device's run waits its turn
+ * taken off them. An automation that holds the device until an area is empty takes a pending
+ * deadline over with `releaseOff`: from then on the off is its own. Everything that reads or changes ONE device's run waits its turn
  * ({@link TimedRunService.inTurn}): two events at the same instant, or an event at the instant of
  * the deadline, are one after the other, never both deciding on the same reading.
  */
@@ -27,6 +28,7 @@ import {
   type IScopedLogger,
   type ITimedRunProvider,
   ON_FOR_SETTLE_MS,
+  type TimedOffRelease,
   type TimedRunActuator,
   type TimedRunLimit,
   type TimedRunResult,
@@ -121,6 +123,8 @@ export class TimedRunService implements ITimedRunProvider {
   private readonly switchedOffAt = new Map<number, number>()
   /** The last request of each device still at work. */
   private readonly turns = new Map<number, Turn>()
+  /** Deadlines released while the stored ones were still being read back: not to be armed by it. */
+  private readonly releasedEarly = new Set<number>()
   /** False until the stored deadlines were read back: before that a device is asked for its row. */
   private reconciled = false
   private timer: PowerSourceTimer | null = null
@@ -266,13 +270,13 @@ export class TimedRunService implements ITimedRunProvider {
       return { outcome: back ? 'turned-on' : 'restarted', activeUntil: body.activeUntil }
     }
     if (on === null) {
+      // "already on" is said only of a device KNOWN to be on
       this.deps.logger.warn(
-        'timed-run: the state could not be read and no off is pending; nothing sent',
+        'timed-run: the state could not be read and no off is pending; turning it on for the time',
         { tags },
       )
-      throw new Error(`the state of device ${deviceId} could not be read, so nothing was sent`)
     }
-    if (on && !this.offNotYetReported(deviceId)) {
+    if (on === true && !this.offNotYetReported(deviceId)) {
       this.deps.logger.info(
         'timed-run: already on with no off pending; nothing sent, and it will not be turned off',
         { tags },
@@ -399,6 +403,25 @@ export class TimedRunService implements ITimedRunProvider {
   cancel: ITimedRunProvider['cancel'] = ({ deviceId }) =>
     this.inTurn(deviceId, () => this.stopRun(deviceId))
 
+  /** The pending off is somebody else's from now on: forgotten, and nothing is sent (D1315). */
+  releaseOff: ITimedRunProvider['releaseOff'] = ({ deviceId }) =>
+    this.inTurn(deviceId, () => this.release(deviceId))
+
+  private async release(deviceId: number): Promise<TimedOffRelease> {
+    const early = !this.reconciled
+    const stored = early ? await this.deps.rows.get(deviceId) : null
+    const ours = this.pending.get(deviceId) ?? this.due.get(deviceId) ?? stored
+    if (ours === null) return { released: false }
+    // The row first, and a failure is the caller's: a row left behind is an off at the next start.
+    await this.deps.rows.remove(deviceId)
+    if (early) this.releasedEarly.add(deviceId)
+    await this.forget(deviceId)
+    this.deps.logger.info('timed-run: the pending off was taken over, it will not be sent', {
+      tags: { deviceId },
+    })
+    return { released: true }
+  }
+
   private async stopRun(deviceId: number): Promise<void> {
     const armed = this.pending.get(deviceId) ?? this.due.get(deviceId)
     if (armed === undefined) {
@@ -492,10 +515,11 @@ export class TimedRunService implements ITimedRunProvider {
     this.reconciled = true
     for (const { deviceId, body } of rows) {
       // armed since the boot: newer than what was read
-      if (this.pending.has(deviceId)) continue
+      if (this.pending.has(deviceId) || this.releasedEarly.has(deviceId)) continue
       if (body.activeUntil <= now) this.queueExpire(deviceId, body)
       else this.pending.set(deviceId, body)
     }
+    this.releasedEarly.clear()
     this.rearm()
     // Every timed-run device, not only the armed ones: a slice published before quickRun
     // existed has none, and a surface hides the one-tap button until the status carries it.

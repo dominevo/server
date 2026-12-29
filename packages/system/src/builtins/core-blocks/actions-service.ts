@@ -292,9 +292,9 @@ export class ActionsService implements IActionsProvider {
   }
 
   async list(): Promise<ActionEntry[]> {
-    const internal = await this.store.list()
+    const { entries, unreadable } = await this.store.read()
     const addon = await this.listSourceEntries()
-    return this.withStatus([...internal, ...addon])
+    return this.withStatus([...entries, ...unreadable, ...addon])
   }
 
   /**
@@ -332,6 +332,16 @@ export class ActionsService implements IActionsProvider {
         lastError: ran ? view.lastError : entry.status.lastError,
       },
     }
+  }
+
+  /** Why an id that names no usable action does not run: its stored steps, or there is none. */
+  private async notRunnable(actionId: string): Promise<ActionError> {
+    const reason = await this.store.unreadableReason(actionId)
+    if (reason === null) return new ActionError('not-found', `no action "${actionId}"`)
+    return new ActionError(
+      'invalid-steps',
+      `the stored steps cannot be read, open the action and save it again: ${reason}`,
+    )
   }
 
   private async find(actionId: string): Promise<ActionEntry | null> {
@@ -438,7 +448,7 @@ export class ActionsService implements IActionsProvider {
     }
     await this.authorize(input.caller, input.actionId, input.deviceId, 'run')
     const entry = await this.find(input.actionId)
-    if (entry === null) throw new ActionError('not-found', `no action "${input.actionId}"`)
+    if (entry === null) throw await this.notRunnable(input.actionId)
     const resolved = resolveActionVariables(entry.variables, input.variables)
     if (!resolved.ok) throw new ActionError('invalid-variables', resolved.error)
     const readable = this.readableDevices(input)

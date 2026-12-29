@@ -517,16 +517,21 @@ describe('TimedRunService', () => {
       expect(result).toEqual({ outcome: 'restarted', activeUntil: T0 + 600_000 })
     })
 
-    it('a state nobody can read, with no off pending: nothing is sent or armed, and the call fails', async () => {
+    it('a state nobody can read, with no off pending: it is turned on, goes off in time, and it is said', async () => {
       const h = harness()
-      await expect(h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })).rejects.toThrow(
-        /state.*could not be read/,
-      )
-      expect(h.commands).toEqual([])
-      expect(h.store.rows.size).toBe(0)
+      const result = await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+      expect(result).toEqual({ outcome: 'turned-on', activeUntil: T0 + 90_000 })
+      expect(h.commands).toEqual([ON])
       expect(
-        h.lines.some((l) => l.level === 'warn' && l.extras?.tags?.['deviceId'] === HEATER),
+        h.lines.some(
+          (l) =>
+            l.level === 'warn' &&
+            l.message.includes('could not be read') &&
+            l.extras?.tags?.['deviceId'] === HEATER,
+        ),
       ).toBe(true)
+      await fireDue(h, T0 + 90_000)
+      expect(h.commands).toEqual([ON, OFF_AGAIN])
     })
 
     it('a state nobody can read, with an off pending: it is turned on and the time starts again', async () => {
@@ -593,6 +598,25 @@ describe('TimedRunService', () => {
       )
     })
 
+    it('turned off and on again by a person within one run: it is theirs, and stays on', async () => {
+      const h = harness({ on: { [HEATER]: false } })
+      await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+      const seen = async (on: boolean, at: number) => {
+        h.clock.now = at
+        h.reported.set(HEATER, on)
+        await h.service.onDeviceState({ deviceId: HEATER, capName: 'switch', slice: { on } })
+      }
+      await seen(true, T0 + 1_000)
+      await seen(false, T0 + 30_000)
+      await seen(true, T0 + 40_000)
+      expect(h.store.rows.size).toBe(0)
+      const next = await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+      expect(next.outcome).toBe('already-on')
+      await fireDue(h, T0 + 90_000)
+      await fireDue(h, T0 + 200_000)
+      expect(h.commands).toEqual([ON])
+    })
+
     it('a failed on leaves no deadline and fails the call', async () => {
       const h = harness({ on: { [HEATER]: false }, failOn: true })
       await expect(h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })).rejects.toThrow(
@@ -651,6 +675,84 @@ describe('TimedRunService', () => {
       await stopped
       expect(h.commands.at(-1)).toEqual(OFF_AGAIN)
       expect(h.store.rows.size).toBe(0)
+    })
+  })
+
+  describe('releaseOff: an area takes the pending off over (D1315)', () => {
+    const row = (activeUntil: number): TimedRunRowBody => ({
+      activeUntil,
+      requestedBy: null,
+      requestedAt: T0 - 1,
+      actuator: 'switch',
+    })
+    const released = (h: ReturnType<typeof harness>) => h.service.releaseOff({ deviceId: HEATER })
+    const later = async (h: ReturnType<typeof harness>) => {
+      h.clock.now = T0 + 3_600_000
+      for (const timer of h.live()) timer.fire()
+      await h.service.settled()
+    }
+
+    it('the deadline is forgotten and nothing is sent, then or later', async () => {
+      const h = harness({ on: { [HEATER]: false } })
+      await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+      expect(await released(h)).toEqual({ released: true })
+      expect(h.store.rows.size).toBe(0)
+      expect(h.published.at(-1)?.status.activeUntil).toBeNull()
+      await later(h)
+      expect(h.commands).toEqual([{ deviceId: HEATER, actuator: 'switch', on: true }])
+    })
+
+    it('with nothing pending says so', async () => {
+      const h = harness()
+      expect(await released(h)).toEqual({ released: false })
+    })
+
+    it('a hub restarted after it has no off left to send', async () => {
+      const h = harness({ on: { [HEATER]: false } })
+      await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+      await released(h)
+      const again = harness({ seed: Object.fromEntries(h.store.rows) })
+      again.clock.now = T0 + 3_600_000
+      await again.service.reconcile()
+      await again.service.settled()
+      expect(again.commands).toEqual([])
+    })
+
+    it('a hub restarted BEFORE it: the stored deadline is found, and is not armed by the late read', async () => {
+      const h = harness({ seed: { [HEATER]: row(T0 + 10_000) } })
+      const all = h.store.api.all
+      let read: () => void = () => undefined
+      const wait = new Promise<void>((resolve) => {
+        read = resolve
+      })
+      Object.assign(h.store.api, {
+        all: async () => {
+          const rows = await all()
+          await wait
+          return rows
+        },
+      })
+      const reading = h.service.reconcile()
+      expect(await released(h)).toEqual({ released: true })
+      read()
+      await reading
+      await later(h)
+      expect(h.commands).toEqual([])
+    })
+
+    it('a deadline that cannot be dropped fails the call and stays pending', async () => {
+      const h = harness({ on: { [HEATER]: false } })
+      await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+      const remove = h.store.api.remove
+      Object.assign(h.store.api, {
+        remove: async () => {
+          throw new Error('the disk is full')
+        },
+      })
+      await expect(released(h)).rejects.toThrow('the disk is full')
+      Object.assign(h.store.api, { remove })
+      await later(h)
+      expect(h.commands.at(-1)).toEqual({ deviceId: HEATER, actuator: 'switch', on: false })
     })
   })
 })

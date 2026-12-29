@@ -372,6 +372,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device picker finds a device by what its kind is called ("contatto porta ingresso"), in any word order and with a typing mistake
 - The hub keeps the pause of a link that was switching back and forth, so a restart does not lose what the link still has to do
 - A timed "Turn on" from a link, an automation, an action or a schedule keeps its switch-off time across a restart, and never switches off a device a person turned on; stored "Run for" actions are converted at the first start.
+- An action whose steps can no longer be read stays in the list and says why, and a light held until an area is empty is no longer turned off by a timer started before.
 
 ### Removed
 
