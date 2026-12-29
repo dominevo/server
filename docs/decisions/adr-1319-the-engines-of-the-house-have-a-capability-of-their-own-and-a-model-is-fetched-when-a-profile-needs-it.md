@@ -56,6 +56,7 @@ a sentence that asks an administrator for something the hub can do itself.
    it tries again; a save or an explicit install tries at once. After a file that was
    not the pinned one no use tries again, because the same address serves the same file.
    A download leaves 5 GiB or 5 % of the volume free, whichever is more.
+   The node downloads the files itself; the hub never sends them.
 8. **Removing a model in use needs a confirmation.** The first answer names the enabled
    profiles that run on it and removes nothing. Once removed it is fetched again only
    when one of those profiles is saved or used, not when the hub starts.
@@ -69,6 +70,9 @@ a sentence that asks an administrator for something the hub can do itself.
   not exist.
 - A caller must expect "not yet" from a model at home. It is not a failure of the
   model, and an automatic choice passes to the next model meanwhile.
+- Each node that runs a model needs internet access to fetch its engine and its models.
+  Without it the preparation fails with the reason `network` or `http`, and waits like any
+  other failure. A model file put in the models folder of the node by hand is used.
 - Saving a profile can use gigabytes of the line and of the disk of a node without
   another question.
 - A model whose files have no pinned digest, one that an administrator named, is
@@ -90,6 +94,9 @@ a sentence that asks an administrator for something the hub can do itself.
   would outlive its callers.
 - **Waiting for the download inside the call.** A model of several gigabytes takes longer
   than every bound a caller has, so the person would read a timeout.
+- **The hub passing the files on to a node that is cut off.** The archive of a model is
+  built and hashed in the memory of the hub, and one of several gigabytes does not fit
+  there. Detection models, which are small, still travel that way, up to 1 GiB.
 - **A guessed memory figure.** It would refuse models that run, or allow ones that do not,
   and read as if somebody had measured it.
 

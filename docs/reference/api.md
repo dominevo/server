@@ -2328,7 +2328,7 @@
 | status | `aiEngineRuntime.status` | query | admin | `{}` | `AiEngineRuntimeStatusSchema` |
 | facts | `aiEngineRuntime.facts` | query | admin | `{}` | `AiNodeFactsSchema` |
 | modelState | `aiEngineRuntime.modelState` | query | admin | `{ model: ManagedModelRefSchema }` | `AiModelPreparationSchema` |
-| installModel | `aiEngineRuntime.installModel` | mutation | admin | `{ model: ManagedModelRefSchema; verifyExisting?: boolean }` | `AiModelPreparationSchema` |
+| installModel | `aiEngineRuntime.installModel` | mutation | admin | `{ model: ManagedModelRefSchema }` | `AiModelPreparationSchema` |
 | deleteModel | `aiEngineRuntime.deleteModel` | mutation | admin | `{ file: string }` | `void` |
 | listLocalModels | `aiEngineRuntime.listLocalModels` | query | admin | `{}` | `LlmNodeModelSchema[]` |
 | getDiskUsage | `aiEngineRuntime.getDiskUsage` | query | admin | `{}` | `AiEngineRuntimeDiskUsageSchema` |
@@ -4689,7 +4689,7 @@
 
 ### `model-distributor` → `modelDistributor.*`
 
-- **Source:** `packages/types/src/capabilities/model-distributor.cap.ts:50`
+- **Source:** `packages/types/src/capabilities/model-distributor.cap.ts:40`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `IModelDistributorProvider`

@@ -221,10 +221,13 @@ in the profile's editor repairs it.
 - Removing a model ends its preparation at once, also while it waits for its turn or for the engine.
 - A model without a pinned digest (one an administrator named by hand) is checked only for having
   arrived whole.
-- A node with no way out to the internet gets the files from the hub through `model-distributor`,
-  when the hub has them; the node then checks them (`verifyExisting`). Files the node already has
-  are not sent, a file the hub lacks is named in the answer and in the log, and the node gives the
-  files their names only when all are unpacked.
+- Each node downloads its own engine and models, so it needs internet access. The hub never sends
+  them: when the node cannot reach the address, the preparation is `failed`, reason `network` or
+  `http`, and waits as in the table. `model-distributor` is for detection models only.
+- A model file can also be put in the models folder of the node (`<dataDir>/models`) by hand. A
+  built-in model is `ready` when its files are there under their names and at their pinned size;
+  their sha256 is not checked. Any other `.gguf` in the folder can be chosen as a file of the node
+  and is used as it is. The engine is still needed: `llama-server` on the PATH, or the download.
 - A node of a version without `ai-engine-runtime` is `needs-update` in the catalogue, `needsUpdate`
   in the list of nodes and `node-outdated` as the reason of a preparation, never just unreachable.
 - `deleteModel` on a model that enabled profiles use answers `in-use` with their names and removes
