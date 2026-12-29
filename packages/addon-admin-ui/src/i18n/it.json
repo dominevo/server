@@ -14997,7 +14997,8 @@
         "unknown-source": "Nessuna sorgente dichiarata ha quel nome.",
         "unbound-step": "Un passaggio di questa sorgente non è associato: {{detail}}",
         "undeclared-channel": "Nessuna sorgente dichiara quel numero di canale.",
-        "press-timeout": "La pressione non è terminata ed è stata abbandonata: {{detail}}"
+        "press-timeout": "La pressione non è terminata ed è stata abbandonata: {{detail}}",
+        "no-transmitter": "Questo telecomando non ha un trasmettitore a infrarossi."
       }
     },
     "import": {
@@ -16415,7 +16416,6 @@
       "size": "Larga {{w}}, alta {{h}}",
       "cells": "{{w}}×{{h}}"
     },
-    "back": "Indietro",
     "loading": "Caricamento delle dashboard",
     "pages": "Pagine",
     "retry": "Riprova",
@@ -17100,7 +17100,6 @@
       "set": "Imposta",
       "history": "Ultime 24 ore",
       "noHistory": "Per questo dispositivo non si conserva uno storico",
-      "needsInput": "{{action}}: serve un codice, da qui non si può",
       "away": "L'hub non è connesso: non si può inviare nulla",
       "reading": "Lettura del dispositivo",
       "less": "{{name}}: meno",
@@ -17110,6 +17109,16 @@
         "from": "Da",
         "to": "A",
         "angle": "Direzione"
+      },
+      "code": {
+        "title": "{{action}}: scrivi il codice",
+        "refused": "Non accettato: controlla il codice e riprova",
+        "unchanged": "L'allarme non è cambiato: controlla il codice e riprova",
+        "sending": "Inviato, in attesa dell'allarme"
+      },
+      "remote": {
+        "title": "Telecomando di {{name}}",
+        "none": "Questo telecomando non ha tasti da premere."
       }
     },
     "large": {

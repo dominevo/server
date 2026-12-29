@@ -24,6 +24,7 @@ vi.mock('../../data/send-now', () => ({
 
 const nothing = (): void => undefined
 const EFFECTS: CommandEffects = {
+  deviceId: 101,
   connected: true,
   replace: nothing,
   settle: nothing,

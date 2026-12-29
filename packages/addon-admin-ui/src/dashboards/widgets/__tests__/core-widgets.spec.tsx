@@ -6,13 +6,14 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportSdkConnectionState } from '../../../lib/connection-health'
 import { widget } from '../../__fixtures__/documents'
 import { button, lampOn, offline, reading, rowAction, scene, tile } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { SectionHeader } from '../SectionHeader'
+import { WidgetTapsContext } from '../Tap'
 import type { DaySeries } from '../use-day-series'
 import { WidgetCell } from '../WidgetCell'
 
@@ -25,9 +26,8 @@ vi.mock('../use-day-series', () => ({ useDaySeries: (): DaySeries => hub.series(
 
 const page = { reload: vi.fn(), replace: vi.fn(), settle: vi.fn() }
 
-function Address() {
-  return <output data-testid="address">{useLocation().pathname}</output>
-}
+const openDevice = vi.fn()
+const TAPS = { pageTitle: () => undefined, openPage: () => undefined, openDevice }
 
 interface PageProps {
   readonly tile: DeviceTile
@@ -45,15 +45,9 @@ function Page({ tile: shown, connected = true, children }: PageProps) {
   return (
     <ConfirmDialogProvider>
       <MemoryRouter>
-        <Address />
-        <Routes>
-          <Route
-            path="*"
-            element={
-              <PageTilesContext.Provider value={tiles}>{children}</PageTilesContext.Provider>
-            }
-          />
-        </Routes>
+        <WidgetTapsContext.Provider value={TAPS}>
+          <PageTilesContext.Provider value={tiles}>{children}</PageTilesContext.Provider>
+        </WidgetTapsContext.Provider>
       </MemoryRouter>
     </ConfirmDialogProvider>
   )
@@ -76,6 +70,7 @@ beforeEach(() => {
   )
   hub.run.mockReset().mockResolvedValue({ status: 'ok', pending: false })
   hub.series.mockReset()
+  openDevice.mockReset()
   for (const mock of Object.values(page)) mock.mockReset()
 })
 afterEach(() => {
@@ -148,7 +143,7 @@ describe('a command', () => {
     expect(off.disabled).toBe(false)
   })
 
-  it('that needs a value opens the page of the device', () => {
+  it('that needs a value opens the detail of the device', () => {
     const asks = tile(101, {
       rowActions: [
         {
@@ -159,7 +154,7 @@ describe('a command', () => {
     })
     draw(plug, asks)
     fireEvent.click(screen.getByRole('button', { name: 'Code' }))
-    expect(screen.getByTestId('address').textContent).toBe('/devices/101')
+    expect(openDevice.mock.calls).toEqual([[101]])
     expect(hub.run).not.toHaveBeenCalled()
   })
 
@@ -210,7 +205,7 @@ describe('a command', () => {
 describe('a tile that comes back', () => {
   it('has its buttons again', () => {
     const { rerender } = draw(plug, offline(101))
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn off' })).toBeNull()
     rerender(
       <Page tile={lampOn(101)}>
         <WidgetCell widget={plug} size={SIZE} />

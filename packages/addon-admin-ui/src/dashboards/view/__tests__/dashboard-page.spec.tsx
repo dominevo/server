@@ -11,7 +11,6 @@ import { lampOff, lampOn, lockLocked, lockUnknown, offline, tile } from '../../_
 import { createFakePort } from '../../data/fake-port'
 import type { DashboardsPort, DashboardVerdict } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
-import { VIEWER_EMBED_FLAG } from '../../../lib/viewer-embed'
 import { openAt } from './view-host'
 import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
@@ -398,24 +397,12 @@ describe('what a rule hides', () => {
   })
 })
 
-describe('the way back on a phone', () => {
-  const PHONE = 390
-  const back = (): HTMLElement | null => screen.queryByRole('button', { name: 'Back' })
-  beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, PHONE, 94),
-    )
-  })
-  afterEach(() => void Reflect.deleteProperty(window, VIEWER_EMBED_FLAG))
-
-  it('is on the page when it has the whole window', async () => {
-    await openWith([tileWidget(101)], [])
-    expect(back()).toBeTruthy()
-  })
-
-  it('is the one of the viewer inside the app', async () => {
-    Reflect.set(window, VIEWER_EMBED_FLAG, true)
-    await openWith([tileWidget(101)], [])
-    expect(back()).toBeNull()
-  })
+it('has no way out to the admin on a phone, where nothing else is around the page', async () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 390, 94),
+  )
+  await openWith([tileWidget(101)], [])
+  // The first button is the title, which opens the list: nothing stands before it.
+  const [first] = within(screen.getByRole('banner')).getAllByRole('button')
+  expect(first?.getAttribute('aria-haspopup')).toBe('dialog')
 })

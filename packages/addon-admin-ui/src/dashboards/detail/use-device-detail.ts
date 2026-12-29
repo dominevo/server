@@ -105,13 +105,14 @@ export function useDeviceDetail(callerId: string, deviceId: number): DetailRead 
   const settle = useOnceLater(reloadIfSeen, SETTLE_MS)
   const effects = useMemo<CommandEffects>(
     () => ({
+      deviceId,
       connected,
       reload,
       settle,
       // The tile is only the head of it: its rows changed too.
       replace: reload,
     }),
-    [connected, reload, settle],
+    [deviceId, connected, reload, settle],
   )
   return useMemo<DetailRead>(() => {
     if (detail) return { status: 'ok', detail, effects }

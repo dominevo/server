@@ -52,7 +52,7 @@ interface RemotePadProps extends Look {
   readonly commands: TileCommands
 }
 
-/** The keys of a remote are on the page of the device. */
+/** The keys of a remote are in the detail of the device. */
 export function RemotePad({ commands, words, quiet, className }: RemotePadProps): ReactNode {
   const { t } = useTranslation()
   return (

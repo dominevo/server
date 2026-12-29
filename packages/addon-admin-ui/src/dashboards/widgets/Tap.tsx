@@ -1,5 +1,5 @@
 /**
- * What pressing a widget does: what was chosen for it, else the card of its device. The controls the
+ * What pressing a widget does: what was chosen for it, else the detail of its device. The controls the
  * widget draws keep working: only a press beside them counts.
  */
 import type { DashboardWidget, DashboardWidgetTap } from '@dominevo/types/client'
@@ -13,7 +13,7 @@ export interface WidgetTaps {
   /** `undefined` for a page this dashboard does not have. */
   readonly pageTitle: (pageId: string) => string | undefined
   readonly openPage: (pageId: string) => void
-  /** The card of a device for administrators, its detail for everyone else. */
+  /** The detail of a device, over the page: the same for everyone. */
   readonly openDevice: (deviceId: number) => void
 }
 

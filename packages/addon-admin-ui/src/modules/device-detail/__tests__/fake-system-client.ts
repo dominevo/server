@@ -3,9 +3,10 @@ import type { SystemTrpcClient } from '@dominevo/ui-library'
 import { createTRPCClient, TRPCClientError, type TRPCLink } from '@trpc/client'
 import { observable } from '@trpc/server/observable'
 
-export type FakeErrorCode = 'FORBIDDEN'
+export type FakeErrorCode = 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR'
 const STATUS: Readonly<Record<FakeErrorCode, { readonly rpc: number; readonly http: number }>> = {
   FORBIDDEN: { rpc: -32003, http: 403 },
+  INTERNAL_SERVER_ERROR: { rpc: -32603, http: 500 },
 }
 
 /** What a stand-in hub says to one call: a value, an error, or nothing ever. */

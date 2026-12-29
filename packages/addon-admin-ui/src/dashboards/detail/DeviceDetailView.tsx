@@ -12,17 +12,20 @@ import {
   type LucideIcon,
   RefreshCw,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CameraPicture } from '../widgets/CameraWidget'
+import { WidgetTapsContext } from '../widgets/Tap'
 import { NotReadLink, UNKNOWN_ICON } from '../widgets/TileCard'
 import { IconTile, toneClass, useIcon } from '../widgets/TileFrame'
 import { mainAction } from '../widgets/tile-controls'
 import { type CommandEffects, type TileCommands, useCommands } from '../widgets/use-tile-commands'
+import { AlarmCode } from './AlarmCode'
 import { DetailControlPart } from './DetailControls'
 import { DetailGroup } from './DetailGroup'
 import { DetailHistory } from './DetailHistory'
 import { DetailOscillation } from './DetailOscillation'
+import { DetailRemote } from './DetailRemote'
 import { drawnDevice, useDeviceDetail } from './use-device-detail'
 
 const BADGE_OF: Readonly<Record<HeroTone, BadgeProps['variant']>> = {
@@ -78,9 +81,9 @@ function stateLine({ stateText, value }: DeviceTile): string {
   return [...new Set(said)].join(' · ')
 }
 
-/** The main action, when no row below offers the same. */
+/** The main action, when no row below offers the same. One that wants a code opens the sheet, where it is typed. */
 function MainAction({ detail, commands }: KnownProps & CommandsProps): ReactNode {
-  const { t } = useTranslation()
+  const taps = useContext(WidgetTapsContext)
   const main = mainAction(detail.tile)
   const Icon = useIcon(main?.icon)
   if (main === null) return null
@@ -88,20 +91,18 @@ function MainAction({ detail, commands }: KnownProps & CommandsProps): ReactNode
     controls.some((one) => one.kind === 'action' && one.label.text === main.label.text),
   )
   if (offered) return null
-  if (main.needsInput) {
-    return (
-      <p className="pb-3 text-sm text-foreground-muted">
-        {t('dashboards.detail.needsInput', { action: main.label.text })}
-      </p>
-    )
-  }
   return (
     <Button
       type="button"
-      disabled={commands.blocked}
+      disabled={commands.blocked || (main.needsInput && taps === null)}
       className="mb-3 min-h-11 w-full"
       onClick={() =>
-        void commands.ask({ command: main.command, label: main.label.text, confirm: main.confirm })
+        void commands.ask({
+          command: main.command,
+          label: main.label.text,
+          confirm: main.confirm,
+          needsInput: main.needsInput,
+        })
       }
     >
       <Icon className="size-4" aria-hidden />
@@ -149,8 +150,12 @@ function Rows({ detail, commands }: KnownProps & CommandsProps): ReactNode {
   )
 }
 
+/** Only an alarm asks for something that is typed. */
+const wantsCode = (tile: DeviceTile): boolean =>
+  tile.kind === 'alarm' && tile.primary?.needsInput === true
+
 function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: CommandEffects }) {
-  const { detail, effects, title, nameHidden = false, callerId, deviceId } = props
+  const { detail, effects, title, nameHidden = false, callerId, deviceId, onClose } = props
   const { t } = useTranslation()
   const { tile, badges } = detail
   // The head already says the value.
@@ -158,6 +163,7 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
   const commands = useCommands(tile, effects)
   const icon = useIcon(tile.icon)
   const [history, setHistory] = useState(false)
+  const drawn = drawnDevice(tile, deviceId)
   const offline = tile.state === 'offline'
   const unknown = tile.state === 'unknown'
   const lit = tile.lit === true && tile.tone !== 'muted'
@@ -181,7 +187,7 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
       {tile.kind === 'camera' && (
         <div className="mb-3 aspect-video overflow-hidden rounded-xl">
           <CameraPicture
-            deviceId={drawnDevice(tile, deviceId)}
+            deviceId={drawn}
             name={title ?? tile.name}
             // The head says it, above the picture: there the button that closes stays readable.
             nameHidden
@@ -195,7 +201,20 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
           {commands.problem ?? t('dashboards.detail.away')}
         </p>
       )}
-      <MainAction detail={detail} commands={usable} />
+      {onClose !== undefined && wantsCode(tile) ? (
+        <AlarmCode tile={tile} deviceId={drawn} effects={effects} away={offline} onDone={onClose} />
+      ) : (
+        <MainAction detail={detail} commands={usable} />
+      )}
+      {onClose !== undefined && tile.remote === true && (
+        // A remote works without the player: an infrared one turns on what cannot be reached.
+        <DetailRemote
+          callerId={callerId}
+          deviceId={drawn}
+          name={tile.name}
+          connected={effects.connected}
+        />
+      )}
       {facts.length + badges.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pb-3">
           {facts.map((fact) => (
@@ -222,7 +241,7 @@ function Known(props: KnownProps & DeviceDetailViewProps & { readonly effects: C
           <ChartLine className="size-4" aria-hidden />
           {t('dashboards.detail.history')}
         </Button>
-        {history && <DetailHistory callerId={callerId} deviceId={drawnDevice(tile, deviceId)} />}
+        {history && <DetailHistory callerId={callerId} deviceId={drawn} />}
       </div>
     </>
   )
@@ -234,6 +253,8 @@ export interface DeviceDetailViewProps {
   /** The name the widget was given on the dashboard. */
   readonly title?: string | undefined
   readonly nameHidden?: boolean
+  /** Only in the sheet: there is room there for the code of an alarm and the keys of a remote. */
+  readonly onClose?: () => void
 }
 
 export function DeviceDetailView(props: DeviceDetailViewProps): ReactNode {

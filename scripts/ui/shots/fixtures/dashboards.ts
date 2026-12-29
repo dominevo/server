@@ -43,7 +43,14 @@ import {
   PLACE_MINE,
   PLACES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/readings'
-import { camera } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/tiles'
+import {
+  alarmWithCode,
+  thermostat,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/controls'
+import {
+  camera,
+  playerPlaying,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/tiles'
 import brokerEn from '../../../../packages/addon-pipeline/i18n/en.json'
 import brokerIt from '../../../../packages/addon-pipeline/i18n/it.json'
 import { streamBrokerWidgets } from '../../../../packages/addon-pipeline/src/stream-broker/widget-catalog'
@@ -55,6 +62,7 @@ import type { DeviceTile, TileText } from '../../../../packages/types/src/index'
 import type { ResolveWidgetItem } from '../../../../packages/types/src/capabilities/device-tiles.cap'
 import { CARD_HANDLERS, cardDetails, dayKept, keptOf } from './_dashboard-cards'
 import { defineFixtures } from './_define'
+import remote from './remote'
 
 const DAY_MS = 86_400_000
 const STEP_MS = 900_000
@@ -175,10 +183,18 @@ function dayOf(
   return { resolution: 'raw', series: [{ scope: '', points, before: null }] }
 }
 
+const CODE_PANEL = {
+  state: 'disarmed',
+  availableModes: ['home', 'away', 'night'],
+  codeRequired: true,
+  lastChangedAt: 0,
+}
+
 /** What only the state of a capability says. */
 const statusOf = ({ deviceId }: { readonly deviceId: number }): unknown =>
   failedAs() ??
   (isComplete() && deviceId === 269 ? ENERGY_STATUS : null) ??
+  (deviceId === 161 ? CODE_PANEL : null) ??
   LARGE_STATUS.get(deviceId) ??
   STYLE_STATUS.get(deviceId) ??
   READING_STATUS.get(deviceId) ??
@@ -263,9 +279,16 @@ const ROOMS = {
     { id: 'living', name: 'Living room', icon: 'sofa', deviceIds: [111, 112, 113, 114, 115] },
     { id: 'hall', name: 'Hall', icon: 'door-open', deviceIds: [101, 116] },
     { id: 'kitchen', name: 'Kitchen', icon: 'utensils', deviceIds: [117, 123] },
+    { id: 'study', name: 'Study', icon: 'lamp-desk', deviceIds: [124] },
   ],
-  containers: [],
+  containers: [{ id: 124, primaryChildId: 125, childIds: [125, 126] }],
 }
+
+/** An appliance made of two devices: its tile is that of the main one, under the name of the whole. */
+const APPLIANCE: readonly (readonly [number, DeviceTile])[] = [
+  [124, { ...thermostat(124, 'heating', 'Appliance'), ref: { kind: 'device', deviceId: 125 } }],
+  [125, thermostat(125, 'heating', 'Cooling')],
+]
 
 /** The pages with rooms on them: that of the rooms, and that of every widget. */
 const ROOM_PAGES: ReadonlySet<string | null> = new Set(['rooms', 'catalogue'])
@@ -457,17 +480,32 @@ const DETAILS = new Map([
   [116, lockDetail(116)],
   [117, lampViewOnly(117)],
   [122, offlineDetail(122)],
+  // `?dashboards=large`: an alarm that asks for a code, and a player with a remote.
+  [161, detailOf(alarmWithCode(161))],
+  [144, detailOf(playerPlaying(144, 'Kitchen'))],
   ...[...LARGE_DETAILS, ...STYLE_DETAILS].map((detail) => [detail.tile.authority, detail] as const),
   ...WHOLE.map((detail) => [detail.tile.authority, detail] as const),
 ])
 
 const TILES = new Map([
   ...DEMO_TILES,
+  ...APPLIANCE,
   ...[...LARGE_TILES, ...STYLE_TILES, ...READING_TILES, ...ROOM_TILES, ...PEOPLE_TILES].map(
     (tile) => [tile.authority, tile] as const,
   ),
   ...WHOLE.map(({ tile }) => [tile.authority, tile] as const),
 ])
+
+/** The remote of the area of the remotes, on whatever player is asked for. */
+const REMOTE_HANDLERS = Object.fromEntries(
+  [
+    'remote.getLayout',
+    'remote.getAssumedStatus',
+    'mediaPlayerCommands.describe',
+    'mut:remote.sendCommand',
+    'mut:remote.sendMediaCommand',
+  ].map((method) => [method, remote.handlers[method]]),
+)
 
 /** The automatic widgets were answered once (`?auto=stale`). */
 let answered = false
@@ -510,6 +548,10 @@ export default defineFixtures({
     'turnProvider.getTurnServers': [],
     'mut:deviceTiles.run': ran,
     'mut:deviceTiles.runControl': ran,
+    // Every code is a wrong one.
+    'mut:alarmPanel.arm': { __error: 'refused', __code: 'INTERNAL_SERVER_ERROR' },
+    'mut:alarmPanel.disarm': { __error: 'refused', __code: 'INTERNAL_SERVER_ERROR' },
+    ...REMOTE_HANDLERS,
     'deviceHistory.listSeries': listSeries,
     'deviceTiles.getDetail': ({ deviceId }: { readonly deviceId: number }) => {
       if (deviceId === 120) return { __hang: true }

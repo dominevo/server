@@ -2,7 +2,6 @@
 import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
 import {
   type DeviceTile,
-  devicePath,
   type TileConfirm,
   type TileRowCommand,
   type TileRunRefusal,
@@ -10,12 +9,12 @@ import {
 } from '@dominevo/types'
 import { heroLang, useConfirm, useTrpcClient } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { usePageTilesContext } from '../data/page-tiles'
 import { sendNow } from '../data/send-now'
 import { askingFirst, isGuarded } from './asks-first'
+import { WidgetTapsContext } from './Tap'
 
 const PROBLEM_SHOWN_MS = 6_000
 
@@ -37,7 +36,7 @@ export interface TileCommands {
   readonly problem: string | null
   /** `true` when the hub said that it ran: not when it was refused, called off, or nobody can tell. */
   readonly ask: (ask: TileAsk) => Promise<boolean>
-  /** The page of the device, for what a tile cannot do. */
+  /** The detail of the device over the page, for what a tile cannot do. Nothing in the editor. */
   readonly openDevice: () => void
 }
 
@@ -126,6 +125,8 @@ export function failureText(error: unknown, t: TFunction): string {
 
 /** What a surface does with the answer of a command. */
 export interface CommandEffects {
+  /** The device the surface was given: a tile can stand for another. */
+  readonly deviceId: number
   readonly connected: boolean
   /** The tile the hub answered. */
   readonly replace: (tile: DeviceTile) => void
@@ -138,7 +139,7 @@ export interface CommandEffects {
 export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommands {
   const { replace, settle, reload, connected } = usePageTilesContext()
   const effects = useMemo<CommandEffects>(
-    () => ({ connected, settle, reload, replace: (next) => replace(deviceId, next) }),
+    () => ({ deviceId, connected, settle, reload, replace: (next) => replace(deviceId, next) }),
     [connected, settle, reload, replace, deviceId],
   )
   return useCommands(tile, effects)
@@ -147,13 +148,12 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
 export function useCommands(tile: DeviceTile, effects: CommandEffects): TileCommands {
   const { t } = useTranslation()
   const confirm = useConfirm()
-  const navigate = useNavigate()
+  const taps = useContext(WidgetTapsContext)
   const send = useSendTo()
-  const { replace, settle, reload, connected } = effects
+  const { deviceId, replace, settle, reload, connected } = effects
   const { text: problem, tell } = useProblem()
   const [running, setRunning] = useState(0)
   const flying = useRef(false)
-  const device = tile.ref.kind === 'device' ? tile.ref.deviceId : tile.authority
 
   const run = useCallback(
     async (ask: TileAsk): Promise<string | null> => {
@@ -180,7 +180,7 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
     [send, tile, t, reload, replace, settle],
   )
 
-  const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])
+  const openDevice = useCallback(() => taps?.openDevice(deviceId), [taps, deviceId])
 
   const ask = useCallback(
     async (given: TileAsk): Promise<boolean> => {

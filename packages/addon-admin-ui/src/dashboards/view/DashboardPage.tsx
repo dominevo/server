@@ -1,10 +1,9 @@
 /** The dashboards app in view mode: the dashboard of the address, else the first of the list. */
 import type { DashboardBreakpoint } from '@dominevo/types/client'
-import { useDeviceQuickDetailOpen } from '@dominevo/ui-library'
+import { DeviceQuickDetailProvider } from '@dominevo/ui-library'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
-import { isEmbeddedByViewer } from '../../lib/viewer-embed'
 import type { Dashboard } from '../data/port'
 import { useDashboardChanges } from '../data/use-dashboard-changes'
 import { useDashboard, useDashboardList } from '../data/use-dashboards'
@@ -53,11 +52,8 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
   const [listed, setListed] = useState(false)
   const close = useCallback(() => setListed(false), [])
   const narrow = breakpoint === 'phone'
-  const isAdmin = useAuth().user?.isAdmin === true
   const sheet = useDeviceDetailSheet()
-  const openCard = useDeviceQuickDetailOpen()
-  // The card reads what the hub gives to administrators only.
-  const openDevice = isAdmin && openCard !== null ? openCard : sheet.open
+  const openDevice = sheet.open
   const taps = useMemo<WidgetTaps>(
     () => ({
       pageTitle: (target) => content.pages.find((one) => one.id === target)?.title,
@@ -84,7 +80,6 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
         titleRef={title}
         content={content}
         narrow={narrow}
-        wayBack={base === '/dashboard' && !isEmbeddedByViewer()}
         onShowList={() => setListed(true)}
         tabs={tabs}
         onEdit={dashboard.access === 'view' ? undefined : openEditor}
@@ -93,13 +88,16 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
       <div className={narrow ? 'px-3.5 pb-6 pt-3' : 'px-5 pb-6 pt-5.5'}>
         {page && (
           <WidgetTapsContext.Provider value={taps}>
-            <PageCanvas
-              key={page.id}
-              callerId={callerId}
-              page={page}
-              breakpoint={breakpoint}
-              onEdit={dashboard.access === 'view' ? undefined : openEditor}
-            />
+            {/* A card of the library opens the detail too, not the card of the admin around it. */}
+            <DeviceQuickDetailProvider open={openDevice}>
+              <PageCanvas
+                key={page.id}
+                callerId={callerId}
+                page={page}
+                breakpoint={breakpoint}
+                onEdit={dashboard.access === 'view' ? undefined : openEditor}
+              />
+            </DeviceQuickDetailProvider>
           </WidgetTapsContext.Provider>
         )}
       </div>

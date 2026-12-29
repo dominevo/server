@@ -6,7 +6,7 @@ import type { DeviceTile } from '@dominevo/types'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { LARGE_DETAILS, LARGE_STATUS, LARGE_TILES } from '../../__fixtures__/demo-large'
@@ -16,6 +16,7 @@ import { forbidden, personClient } from '../../__fixtures__/person-client'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
 import { largeFormFor, largeSizesOf } from '../large/large-form'
+import { WidgetTapsContext } from '../Tap'
 import { unitsOf } from '../tile-controls'
 import { WidgetCell } from '../WidgetCell'
 import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
@@ -49,10 +50,10 @@ function takes(name: 'action' | 'controlId') {
   }
 }
 
-function Address() {
-  const { pathname } = useLocation()
-  if (pathname !== '/') sent.add('opens the device')
-  return null
+const TAPS = {
+  pageTitle: () => undefined,
+  openPage: () => undefined,
+  openDevice: () => void sent.add('opens the device'),
 }
 
 const PLAIN: GridSize = { w: 2, h: 1 }
@@ -71,16 +72,17 @@ async function draw(tile: DeviceTile, size: GridSize): Promise<HTMLElement> {
     <QueryClientProvider client={queries}>
       <ConfirmDialogProvider>
         <MemoryRouter>
-          <Address />
-          <PageTilesContext.Provider value={page}>
-            <WidgetCell
-              widget={{
-                ...widget('tile0001', 'device-tile', [tile.authority]),
-                tap: { kind: 'none' },
-              }}
-              size={size}
-            />
-          </PageTilesContext.Provider>
+          <WidgetTapsContext.Provider value={TAPS}>
+            <PageTilesContext.Provider value={page}>
+              <WidgetCell
+                widget={{
+                  ...widget('tile0001', 'device-tile', [tile.authority]),
+                  tap: { kind: 'none' },
+                }}
+                size={size}
+              />
+            </PageTilesContext.Provider>
+          </WidgetTapsContext.Provider>
         </MemoryRouter>
       </ConfirmDialogProvider>
     </QueryClientProvider>,

@@ -63,11 +63,11 @@ export function resolveFixture(path: string, input: unknown, mutation: boolean):
     const v = area.handlers[key]
     const value = typeof v === 'function' ? (v as (i: unknown) => unknown)(input) : v
     if (value !== null && typeof value === 'object' && '__error' in value) {
-      const forbidden = '__code' in value && value.__code === 'FORBIDDEN'
+      const code = '__code' in value ? value.__code : undefined
       return {
         found: true,
         error: String((value as { __error: unknown }).__error),
-        ...(forbidden && { code: 'FORBIDDEN' as const }),
+        ...((code === 'FORBIDDEN' || code === 'INTERNAL_SERVER_ERROR') && { code }),
       }
     }
     if (value !== null && typeof value === 'object' && '__hang' in value) {

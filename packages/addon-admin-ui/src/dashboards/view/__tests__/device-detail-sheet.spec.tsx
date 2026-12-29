@@ -1,5 +1,9 @@
-/** A press on a device of a dashboard: the card for administrators, the detail for everyone else. */
-import { ConfirmDialogProvider, DeviceQuickDetailProvider } from '@dominevo/ui-library'
+/** A press on a device of a dashboard: its detail over the page, for administrators as for everyone. */
+import {
+  ConfirmDialogProvider,
+  DeviceQuickDetailProvider,
+  useDeviceQuickDetailOpen,
+} from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
@@ -26,9 +30,22 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useOptionalWidgetRegistry: () => null,
 }))
 
+// A card of the library that opens the device of its own accord.
+vi.mock('../../widgets/DeviceCardWidget', () => ({
+  WholeCard: () => null,
+  DeviceCardWidget: () => {
+    const openDevice = useDeviceQuickDetailOpen()
+    return (
+      <button type="button" onClick={() => openDevice?.(101)}>
+        Workload
+      </button>
+    )
+  },
+}))
+
 const openCard = vi.fn()
 
-async function open(): Promise<void> {
+async function open(widgetId = 'device-tile', pressed = 'Open the card of Lamp'): Promise<void> {
   const reach = new Map([[101, { level: 'command', camera: true, chart: true }]] as const)
   const port = createFakePort({ caller: 'alice', people: [{ id: 'alice', reach }] })
   const made = await port.create({
@@ -38,7 +55,7 @@ async function open(): Promise<void> {
         id: 'pagehome',
         title: 'Home',
         sections: [
-          { id: 'kitchen1', title: 'Kitchen', widgets: [widget('tilelamp', 'device-tile', [101])] },
+          { id: 'kitchen1', title: 'Kitchen', widgets: [widget('tilelamp', widgetId, [101])] },
         ],
         layouts: {
           desktop: { sections: [pos('kitchen1', 0, 0, 12, at('tilelamp', 0, 0, 3, 1))] },
@@ -65,7 +82,7 @@ async function open(): Promise<void> {
       </DashboardsPortContext.Provider>
     </QueryClientProvider>,
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Open the card of Lamp' }))
+  fireEvent.click(await screen.findByRole('button', { name: pressed }))
 }
 
 beforeEach(() => {
@@ -82,8 +99,11 @@ afterEach(() => {
   hub.getDetail.mockReset()
 })
 
-it('opens the detail for a person, and Back closes it on the same page', async () => {
-  hub.isAdmin = false
+it.each([
+  ['a person', false],
+  ['an administrator', true],
+] as const)('opens the detail for %s, and Back closes it on the same page', async (_who, isAdmin) => {
+  hub.isAdmin = isAdmin
   await open()
   const sheet = await screen.findByRole('dialog')
   settlePrompt()
@@ -97,10 +117,10 @@ it('opens the detail for a person, and Back closes it on the same page', async (
   expect(screen.getByText('Lamp')).toBeTruthy()
 })
 
-it('opens the card for an administrator, as before', async () => {
+it('opens the detail, not the card of the admin, from a card of the library', async () => {
   hub.isAdmin = true
-  await open()
-  expect(openCard).toHaveBeenCalledWith(101)
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(hub.getDetail).not.toHaveBeenCalled()
+  await open('device-card', 'Workload')
+  expect(await screen.findByRole('dialog')).toBeTruthy()
+  expect(window.location.search).toBe('?detail=101')
+  expect(openCard).not.toHaveBeenCalled()
 })

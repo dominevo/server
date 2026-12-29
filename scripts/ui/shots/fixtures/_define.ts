@@ -30,7 +30,8 @@ export interface Resolved {
   readonly found: boolean
   readonly value?: unknown
   readonly error?: string
-  readonly code?: 'FORBIDDEN'
+  /** What the hub answered (`__code`); without one nobody answered. */
+  readonly code?: 'FORBIDDEN' | 'INTERNAL_SERVER_ERROR'
   /** The call never answers — a request still in flight (`{ __hang: true }`). */
   readonly hang?: boolean
 }

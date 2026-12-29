@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards: the code of an alarm and the keys of a TV remote are in the sheet of the device, and nothing on a dashboard leads to the administration pages any more
+
 ### Fixed
 
 - Dashboards: a section made from a room puts the main child of a container on the page, the operator's own choice first, instead of the container

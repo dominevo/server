@@ -10,9 +10,11 @@ export function fieldOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
 }
 
-export function isNotReady(error: unknown): boolean {
-  return fieldOf(fieldOf(fieldOf(error, 'data'), 'i18n'), 'code') === DASHBOARDS_NOT_READY
-}
+/** The stable code of an error the hub answered, when it gave one. */
+export const hubCodeOf = (error: unknown): unknown =>
+  fieldOf(fieldOf(fieldOf(error, 'data'), 'i18n'), 'code')
+
+export const isNotReady = (error: unknown): boolean => hubCodeOf(error) === DASHBOARDS_NOT_READY
 
 /** The options of a read: only "not ready" is asked again on its own, a few times, further apart. */
 export const NOT_READY_RETRY = {

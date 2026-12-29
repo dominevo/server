@@ -14975,7 +14975,8 @@
         "unknown-source": "No declared source has that name.",
         "unbound-step": "A step of this source is not bound: {{detail}}",
         "undeclared-channel": "No source declares that channel number.",
-        "press-timeout": "The press never finished and was given up: {{detail}}"
+        "press-timeout": "The press never finished and was given up: {{detail}}",
+        "no-transmitter": "This remote has no infrared transmitter."
       }
     },
     "import": {
@@ -16393,7 +16394,6 @@
       "size": "{{w}} wide, {{h}} high",
       "cells": "{{w}}×{{h}}"
     },
-    "back": "Back",
     "loading": "Loading the dashboards",
     "pages": "Pages",
     "retry": "Try again",
@@ -17078,7 +17078,6 @@
       "set": "Set",
       "history": "Last 24 hours",
       "noHistory": "No history is kept for this device",
-      "needsInput": "{{action}}: it needs a code and cannot be done from here",
       "away": "The hub is not connected: nothing can be sent",
       "reading": "Reading the device",
       "less": "{{name}}: less",
@@ -17088,6 +17087,16 @@
         "from": "From",
         "to": "To",
         "angle": "Direction"
+      },
+      "code": {
+        "title": "{{action}}: enter the code",
+        "refused": "Not accepted: check the code and try again",
+        "unchanged": "The alarm has not changed: check the code and try again",
+        "sending": "Sent, waiting for the alarm"
+      },
+      "remote": {
+        "title": "Remote of {{name}}",
+        "none": "This remote has no keys to press."
       }
     },
     "large": {

@@ -1,5 +1,5 @@
 /**
- * What a press on a device opens for whoever is not an administrator. The open device is in the
+ * What a press on a device opens, the same for everyone. The open device is in the
  * address (`?detail=<id>`) with a history entry of its own: Back closes it and stays on the page, in
  * a browser as in the phone app.
  */
@@ -42,7 +42,12 @@ export function DeviceDetailSheet(props: DeviceDetailSheetProps): ReactNode {
         {/* The detail names the device; its first line leaves room for the close button. */}
         <DialogTitle className="sr-only">{t('dashboards.detail.title')}</DialogTitle>
         <DialogBody className="[&_[data-detail-head]]:pr-12">
-          <DeviceDetailView key={deviceId} callerId={callerId} deviceId={deviceId} />
+          <DeviceDetailView
+            key={deviceId}
+            callerId={callerId}
+            deviceId={deviceId}
+            onClose={onClose}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

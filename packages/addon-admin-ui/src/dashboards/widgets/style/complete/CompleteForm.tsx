@@ -293,6 +293,7 @@ export function CompleteForm(props: CompleteFormProps): ReactNode {
     const { connected, settle, reload } = page
     const known: DeviceDetail = { tile, facts: [], badges: [], rows: [] }
     const effects = {
+      deviceId,
       connected,
       settle,
       reload,
