@@ -251,6 +251,30 @@ describe('group face and member live view', () => {
     expect(of('phone-b')?.opensOn).toBe('clip')
   })
 
+  it('names why a member goes without what the notification opens on (planning#1715)', async () => {
+    const lines: { message: string; tags: unknown; meta: unknown }[] = []
+    const log: IScopedLogger = {
+      ...logger,
+      info: (message, extra) => void lines.push({ message, tags: extra?.tags, meta: extra?.meta }),
+    }
+    const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
+    const missed = async (notification: Notification) => {
+      lines.length = 0
+      await run(famiglia.config, { log, notification: { ...notification, deviceId: 101 } })
+      return lines.filter((l) => l.message === 'group member goes without what it opens on')
+    }
+    const clip = await missed({ ...NOTIFICATION, opensOn: 'clip', memberAttachments: onlyA })
+    expect(clip.map((l) => l.meta)).toEqual([
+      expect.objectContaining({ targetId: 'phone-a', opensOnDropped: 'clip', reason: 'no-clip' }),
+      expect.objectContaining({ targetId: 'phone-b', reason: 'no-registered-delivery' }),
+      expect.objectContaining({ targetId: 'chat', reason: 'kind-has-no-opened-view' }),
+    ])
+    expect(clip[0]?.tags).toMatchObject({ groupId: famiglia.id, deviceId: 101 })
+    const live = await missed({ ...NOTIFICATION, opensOn: 'live' })
+    expect(live.map((l) => l.meta)).toEqual([expect.objectContaining({ targetId: 'chat' })])
+    expect(await missed(NOTIFICATION)).toEqual([])
+  })
+
   it('the content path reaches only a member the hub registered a delivery for (planning#1502)', async () => {
     const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
     const sent = await run(famiglia.config, {

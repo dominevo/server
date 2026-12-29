@@ -115,6 +115,7 @@ import {
   deviceDisplayLabel,
   frozenDeviceLabel,
   genericDeviceName,
+  isCameraIdentity,
   type NcDeviceIdentity,
   resolveDeviceDisplayName,
 } from './device-directory.js'
@@ -1683,7 +1684,7 @@ export class NcDispatcher {
         isOwnApp(target) || target.memberIds !== undefined
           ? opensOnField({
               entry,
-              isCamera: (id) => this.deps.deviceIdentity?.(id)?.isCamera,
+              isCamera: (id) => isCameraIdentity(this.deps.deviceIdentity?.(id)),
               attachments:
                 target.memberIds === undefined
                   ? (named.attachments ?? [])

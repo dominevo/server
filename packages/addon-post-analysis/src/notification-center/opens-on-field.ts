@@ -11,8 +11,8 @@ import type { NcOutboxEntry } from './outbox.js'
 
 export interface OpensOnFacts {
   readonly entry: Pick<NcOutboxEntry, 'recordKind' | 'deviceId' | 'payload'>
-  /** `undefined` = nobody describes the device: not known to be a camera. */
-  readonly isCamera: (deviceId: number) => boolean | undefined
+  /** False too for a device nobody describes (`isCameraIdentity`). */
+  readonly isCamera: (deviceId: number) => boolean
   /** What the app is handed: its own list, or for a group the lists of its phones. */
   readonly attachments: readonly Pick<NcNotificationAttachment, 'mediaType'>[]
   /** The push names a review to open. */
@@ -42,5 +42,5 @@ function hasWhatItNames(chosen: NotificationOpensOn, facts: OpensOnFacts): boole
 /** A summary of several cameras is only FILED under the first one: it has no camera to open. */
 function isAboutOneCamera({ entry, isCamera }: OpensOnFacts): boolean {
   if (entry.recordKind === 'ai-summary') return false
-  return isCamera(entry.deviceId) === true
+  return isCamera(entry.deviceId)
 }

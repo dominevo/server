@@ -202,7 +202,7 @@ function notificationForMember(
     // A member the hub registered no delivery for would open a path that answers 404.
     ...(opensPaths && review !== undefined ? { review } : {}),
     ...(opensPaths && reviewCount !== undefined ? { reviewCount } : {}),
-    ...(opensPaths && opensOn !== undefined && (opensOn !== 'clip' || hasClip(own))
+    ...(opensOn !== undefined && opensOnMissOf(opensOn, own, kind, ownCaps) === undefined
       ? { opensOn }
       : {}),
     ...(drawsContent ? { content } : {}),
@@ -210,8 +210,20 @@ function notificationForMember(
   }
 }
 
-function hasClip(attachments: NonNullable<Notification['attachments']>): boolean {
-  return attachments.some(({ mediaType }) => mediaType === 'video' || mediaType === 'gif')
+/** Why a member goes without what the notification opens on. */
+type OpensOnMiss = 'kind-has-no-opened-view' | 'no-registered-delivery' | 'no-clip'
+
+/** `undefined` = this member is handed the choice. `own` is its entry of `memberAttachments`. */
+function opensOnMissOf(
+  opensOn: NonNullable<Notification['opensOn']>,
+  own: NonNullable<Notification['memberAttachments']>[string] | undefined,
+  kind: string,
+  ownCaps: TargetKindCaps | undefined,
+): OpensOnMiss | undefined {
+  if (!isAppKind(kind, ownCaps)) return 'kind-has-no-opened-view'
+  if (own === undefined) return 'no-registered-delivery'
+  const hasClip = own.some(({ mediaType }) => mediaType === 'video' || mediaType === 'gif')
+  return opensOn === 'clip' && !hasClip ? 'no-clip' : undefined
 }
 
 /**
@@ -452,6 +464,28 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       logger.info('group member goes without the group face', {
         tags,
         meta: { groupId: group.id, targetId: member.targetId, kind: target.kind, reason: miss },
+      })
+    }
+    const { opensOn } = notification
+    const opensOnMiss =
+      opensOn === undefined
+        ? undefined
+        : opensOnMissOf(
+            opensOn,
+            notification.memberAttachments?.[member.targetId],
+            target.kind,
+            ownCaps,
+          )
+    if (opensOnMiss !== undefined) {
+      logger.info('group member goes without what it opens on', {
+        tags,
+        meta: {
+          groupId: group.id,
+          targetId: member.targetId,
+          kind: target.kind,
+          opensOnDropped: opensOn,
+          reason: opensOnMiss,
+        },
       })
     }
     const own = notificationForMember(group, member, notification, face, target.kind, ownCaps)

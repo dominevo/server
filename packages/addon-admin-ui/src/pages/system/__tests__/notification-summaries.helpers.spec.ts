@@ -119,6 +119,15 @@ describe('parseSummaryRules', () => {
     expect(parseSummaryRules({ rules: [{ ...WIRE_MOTION, ai: { enabled: 'yes' } }] })).toBeNull()
   })
 
+  it('keeps a rule whose target opens on something this build does not know, without the choice', () => {
+    const targetOverrides = { t1: { priority: 4, opensOn: 'hologram' }, t2: { opensOn: null } }
+    const rules = parseSummaryRules({ rules: [{ ...WIRE_MOTION, targetOverrides }] })
+    expect(rules).toHaveLength(1)
+    expect(rules?.[0]?.targetOverrides?.['t1']?.priority).toBe(4)
+    expect(rules?.[0]?.targetOverrides?.['t1']?.opensOn).toBeUndefined()
+    expect(rules?.[0]?.targetOverrides?.['t2']?.opensOn).toBeNull()
+  })
+
   it('returns null when the hub answered a shape this bundle cannot read', () => {
     expect(parseSummaryRules({ nonsense: true })).toBeNull()
     expect(parseSummaryRules(null)).toBeNull()

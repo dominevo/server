@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clearing a retired delivery setting of a notification rule no longer keeps old command names in the stored rule
 ### Changed
 
-- A rule or a timelapse can say what the opened notification shows first, and one destination may differ; it is sent only when the notification has that view
+- A rule or a timelapse can say what the opened notification shows first, and one destination may differ; it is sent only when the notification has that view, and the log says why when it is not
 
 ## [0.1.120] - 2026-12-28
 

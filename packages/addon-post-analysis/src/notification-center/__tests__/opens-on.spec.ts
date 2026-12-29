@@ -4,7 +4,12 @@
  * a clip or a GIF, `debug` the review of a destination with the debug tools. Else nothing is sent,
  * and the notification opens on its first attachment.
  */
-import type { NcRuleTarget, NcTargetOverrides, NotificationOpensOn } from '@dominevo/types'
+import {
+  DeviceType,
+  type NcRuleTarget,
+  type NcTargetOverrides,
+  type NotificationOpensOn,
+} from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
@@ -15,7 +20,7 @@ import {
 import { NcDeliveryIndex } from '../delivery-index.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
 import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
-import { targetDelivery } from '../target-settings.js'
+import { targetDelivery, targetsInSchedule } from '../target-settings.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import { footageCoverage } from '../timelapse/footage-coverage.js'
 import { buildTimelapseOutboxInputs } from '../timelapse/timelapse-delivery.js'
@@ -23,6 +28,8 @@ import { buildTimelapseOutboxInputs } from '../timelapse/timelapse-delivery.js'
 const T0 = 1_792_593_648_000
 const CAMERA = 101
 const SENSOR = 202
+/** Declared a camera; its streams are not read yet. */
+const UNPROBED = 303
 const TARGET: NcRuleTarget = { targetId: 'phone' }
 
 function frozen(rule: NotificationOpensOn | undefined, own?: NcTargetOverrides[string]) {
@@ -54,6 +61,27 @@ describe('the choice frozen for one destination', () => {
     expect(frozen('debug')).toBeUndefined()
     expect(frozen(undefined, { opensOn: 'debug' })).toBeUndefined()
     expect(frozen('debug', { debugTools: true })).toEqual({ debugTools: true, opensOn: 'debug' })
+  })
+})
+
+it('says which destination asked for the debug tools without having them', () => {
+  const logs: LogLine[] = []
+  const rule = {
+    id: 'r',
+    name: 'Gate',
+    priority: 3,
+    opensOn: 'debug' as const,
+    targetOverrides: { b: { debugTools: true }, c: { opensOn: 'live' as const } },
+  }
+  const targets = [{ targetId: 'a' }, { targetId: 'b' }, { targetId: 'c' }]
+  expect(targetsInSchedule(makeRecordingLogger(logs), rule, targets, T0, CAMERA)).toEqual(targets)
+  expect(logs).toHaveLength(1)
+  expect(logs[0]).toMatchObject({
+    message: 'notification target does not open on what was chosen',
+    extras: {
+      tags: { deviceId: CAMERA },
+      meta: { ruleId: 'r', targetId: 'a', opensOnDropped: 'debug', reason: 'debug-tools-off' },
+    },
   })
 })
 
@@ -166,8 +194,13 @@ async function sent(
     getMediaForOwner: async () => [file],
     getDeviceName: async () => 'Gate',
     deviceIdentity: (deviceId) =>
-      deviceId === CAMERA || deviceId === SENSOR
-        ? { deviceId, type: 'x', name: 'Gate', isCamera: deviceId === CAMERA }
+      deviceId === CAMERA || deviceId === SENSOR || deviceId === UNPROBED
+        ? {
+            deviceId,
+            type: deviceId === UNPROBED ? DeviceType.Camera : 'x',
+            name: 'Gate',
+            isCamera: deviceId === CAMERA,
+          }
         : undefined,
     deliveryIndex: new NcDeliveryIndex(() => T0),
     indexArtifact: async () => ({ artifactId: 'art-0' }),
@@ -193,6 +226,11 @@ describe('what is sent', () => {
   it('live, for a notification about a camera', async () => {
     const { notification } = await sent(entry({ targetSettings: { opensOn: 'live' } }))
     expect(notification?.opensOn).toBe('live')
+  })
+
+  it('live, for a camera whose streams are not read yet', async () => {
+    const row = entry({ targetSettings: { opensOn: 'live' } }, { deviceId: UNPROBED })
+    expect((await sent(row)).notification?.opensOn).toBe('live')
   })
 
   it.each([

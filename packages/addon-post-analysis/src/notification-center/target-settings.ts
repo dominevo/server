@@ -74,7 +74,8 @@ export interface NcTargetDelivery {
  * The targets of this fire that are inside their OWN schedule. A target with
  * none follows the rule (whose own schedule the caller already passed). A
  * target outside its window gets no row and says so (D391); the others of the
- * same fire still deliver.
+ * same fire still deliver. Every row builder passes here, so this is also where a
+ * target that gets a row but loses its opening choice is named.
  */
 export function targetsInSchedule<T extends Pick<NcRuleTarget, 'targetId'>>(
   logger: IScopedLogger,
@@ -84,7 +85,7 @@ export function targetsInSchedule<T extends Pick<NcRuleTarget, 'targetId'>>(
   deviceId: number,
   site?: TimeSite,
 ): readonly T[] {
-  return targets.filter((target) => {
+  const inSchedule = targets.filter((target) => {
     const schedule = rule.targetOverrides?.[target.targetId]?.schedule
     if (schedule === undefined || isScheduleActive(schedule, at, modesOnlySite(site))) return true
     logger.info('notification target skipped: outside its own schedule', {
@@ -99,6 +100,28 @@ export function targetsInSchedule<T extends Pick<NcRuleTarget, 'targetId'>>(
     })
     return false
   })
+  for (const { targetId } of inSchedule) {
+    if (!losesDebugTools(rule, rule.targetOverrides?.[targetId])) continue
+    logger.info('notification target does not open on what was chosen', {
+      tags: { deviceId },
+      meta: {
+        ruleId: rule.id,
+        rule: rule.name,
+        targetId,
+        opensOnDropped: 'debug',
+        reason: 'debug-tools-off',
+      },
+    })
+  }
+  return inSchedule
+}
+
+/** The debug tools open only where they are on; the rule alone does not switch them on. */
+function losesDebugTools(
+  rule: TargetSettingsRule,
+  override: NcTargetOverride | undefined,
+): boolean {
+  return opensOnFor(rule.opensOn, override) === 'debug' && override?.debugTools !== true
 }
 
 function settingsOf(
@@ -106,13 +129,11 @@ function settingsOf(
   override: NcTargetOverride | undefined,
 ): NcOutboxTargetSettings | undefined {
   const opensOn = opensOnFor(rule.opensOn, override)
-  // The debug tools open only where they are on; the rule alone does not switch them on.
-  const isOffered = opensOn !== 'debug' || override?.debugTools === true
   const settings: NcOutboxTargetSettings = {
     ...(override?.attachment !== undefined ? { attachment: override.attachment } : {}),
     ...(override?.actions === false ? { actions: false } : {}),
     ...(override?.debugTools === true ? { debugTools: true } : {}),
-    ...(opensOn !== undefined && isOffered ? { opensOn } : {}),
+    ...(opensOn !== undefined && !losesDebugTools(rule, override) ? { opensOn } : {}),
   }
   return Object.keys(settings).length > 0 ? settings : undefined
 }

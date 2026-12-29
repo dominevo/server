@@ -375,6 +375,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An action whose steps can no longer be read stays in the list and says why, and a light held until an area is empty is no longer turned off by a timer started before.
 - A timer that has just run out, or was not read back yet after a start, is taken over by an area hold too
 - The app's push says what the opened notification shows first; a group hands it to its app members only
+- The app's push says what the opened notification shows first; a group hands it to its app members only and logs why a member goes without
 
 ### Removed
 

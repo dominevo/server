@@ -4712,18 +4712,24 @@ sends one.
   `clear: ['opensOn']`.
 - **Frozen, then judged at send.** `target-settings.ts` freezes the choice of each
   target on the row (`targetSettings.opensOn`), and `debug` only for a target with
-  `debugTools`. `opens-on-field.ts` sends it only when this notification has what
-  it names: `live` a camera (never a summary, which is only filed under the first
+  `debugTools`: another target is named by `notification target does not open on
+  what was chosen` (`reason: debug-tools-off`). `opens-on-field.ts` sends it only when this notification has what
+  it names: `live` a camera (`isCameraIdentity`, so also one whose streams are not
+  read yet; never a summary, which is only filed under the first
   of several), `clip` a video or a GIF among what the target is handed, `debug` a
   review path. Otherwise the field is left out and the `notification delivered`
   line says `opensOnDropped`. It is never an error, nothing waits for it, and no
   camera is read or woken: live connects when the person opens the notification.
 - **Only the hub's own app gets it** (`Notification.opensOn`, then `opensOn` in the
   encrypted push payload, kept until the last shrink step). A group hands it to its
-  app members alone, and `clip` only to one whose own list has a clip.
+  app members alone, and `clip` only to one whose own list has a clip. A member that
+  goes without is named by `group member goes without what it opens on`, with the
+  `reason` (`kind-has-no-opened-view`, `no-registered-delivery`, `no-clip`).
 - **Unknown values.** What a person saves is judged strictly. A stored or sent value
   this version does not know reads as absent, so the rule keeps firing.
-- **Saving.** An editor that does not show the field keeps it. A summary, a calendar
+- **Saving.** An editor that does not show the field keeps it. The assistant's rule
+  tool too: a `schedule` or an `opensOn` left out of an update stays, only its `clear`
+  takes one off, and the preview shows both before and after. A summary, a calendar
   rule and a device report have no `opensOn` of their own; a target's override on
   one of them goes through the same judgement at send.
 
