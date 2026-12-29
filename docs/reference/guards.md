@@ -4,12 +4,12 @@
 
 # Guards
 
-306 repository guards: 301 in `scripts/`,
+307 repository guards: 302 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (290)
+## Enforced by CI checks (291)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 

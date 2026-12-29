@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2081 method paths across 273 capabilities.
+ * Coverage: 2082 method paths across 273 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -741,6 +741,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'featureProbe.getStatus': { capName: "feature-probe", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'filesystemBrowse.browse': { capName: "filesystem-browse", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'filesystemBrowse.createDir': { capName: "filesystem-browse", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'filesystemBrowse.getModelsFolder': { capName: "filesystem-browse", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'filesystemBrowse.listAllowedRoots': { capName: "filesystem-browse", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'flood.getStatus': { capName: "flood", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'gas.getStatus': { capName: "gas", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,

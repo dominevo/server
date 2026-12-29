@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The "Opens on" row reads the shared answer of which choices are possible
+- Storage: the AI models folder of each node has its row, with what the models hold, the free space and how much to keep free; below that the row says that new models are not downloaded
+- Storage: the AI models row of a removed node can be deleted
 
 ## [0.1.210] - 2026-12-29
 
@@ -30,8 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI: a node that runs an earlier version says that it needs an update
 - Dashboards: the "Complete" style puts the controls of a device and its last 24 hours in a widget (for administrators), or its whole card where that has more commands (a workload, a gateway, a notifier, a pet feeder or fountain, a thermostat between two temperatures), and the catalogue has one "Device" entry in place of the separate chart, reading, battery, player and card ones; widgets already placed stay as they are
 - Dashboards: the chart of a device can be of any of its readings (humidity, the battery of a lock or a contact), and a contact, a lock or a camera can have one too
-- Storage: the AI models folder of each node has its row, with what the models hold, the free space and how much to keep free; below that the row says that new models are not downloaded
-- Storage: the AI models row of a removed node can be deleted
 
 ### Fixed
 

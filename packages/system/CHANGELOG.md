@@ -39,7 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Calendar reminders and digests say a near day in words, with the date in brackets: "Tomorrow (Wed, Dec 30), 09:00", "In 2 days (Thu, Dec 31)"
 - An artifact handed over by another addon is read to its end instead of waiting for ever
 - A notification group hands each member its own list of pictures, and only app members the correction bar.
 - The calendar reminder settings report a switched off device, a list of devices that could not be read in full, and a shared device an administrator chose for the person
@@ -380,6 +379,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A model that is too large to be sent to a node is refused in the language of the reader
 - The day and night setting accepts only a light level; when only the sensor changes, the phase in force is kept until the new reading changes it
 - The day and night setting is listed among what uses a device
+- Calendar reminders and digests say a near day in words, with the date in brackets: "Tomorrow (Wed, Dec 30), 09:00", "In 2 days (Thu, Dec 31)"
 
 ### Removed
 

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A coming day has one way to be said in notifications, "Tomorrow (Wed, Dec 30)"; a closed notification says such a heading without its date rather than half of it
 - Which "Opens on" choices a rule can make is answered in one place for every editor
 
+### Added
+
+- One rule for the room a model download needs (modelRoomsFor), and storage types with one location per node that refuse writes when they are full.
+
 ## [0.1.182] - 2026-12-29
 
 ### Changed
@@ -23,9 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that predates a method is recognised as lacking it, not as a failed call; the own AI accounts say whether the person may use the assistant and when a typed key has no credit left
 
 ## [0.1.181] - 2026-12-29
-### Added
-
-- One rule for the room a model download needs (modelRoomsFor), and storage types with one location per node that refuse writes when they are full.
 
 ### Changed
 

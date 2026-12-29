@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1906 shared schemas.**
+**1907 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7114,6 +7114,14 @@ Enum: `"off" \| "on" \| "not-offered" \| "unreachable"`
 - `sha256`: `string`
 - `bytes`: `number`
 - `path`: `string`
+
+### `ModelsFolderSchema`
+
+- `path`: `string`
+- `totalBytes`: `number \| null`
+- `freeBytes`: `number \| null`
+- `volumeId`: `string \| null`
+- `heldBytes`: `number \| null`
 
 ### `ModelSubstitutionSchema`
 

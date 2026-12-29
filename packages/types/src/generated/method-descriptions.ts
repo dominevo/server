@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2066 of 2081 methods.
+ * Coverage: 2067 of 2082 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -716,6 +716,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "featureProbe.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "filesystemBrowse.browse": "Immediate subdirectories of any absolute path + free/total bytes. Read-only.",
   "filesystemBrowse.createDir": "Create a subdirectory (within an allowed root). Returns its absolute path.",
+  "filesystemBrowse.getModelsFolder": "The folder this node keeps its AI models in, the space of its disk and what the models take.",
   "filesystemBrowse.listAllowedRoots": "The roots createDir is sandboxed to on this node. Browsing is not confined to them.",
   "flood.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "gas.getStatus": "The device's current status as reported by this capability; null when unknown.",

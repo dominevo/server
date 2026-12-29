@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue knows the new commands and fields for the space AI models may use on a node.
+
 ## [0.1.116] - 2026-12-29
 
 ### Changed
