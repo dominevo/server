@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The "Opens on" row reads the shared answer of which choices are possible
+
 ## [0.1.210] - 2026-12-29
 
 ### Changed
@@ -17,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit of the secrets shows a refused reveal
 - AI > Providers > Personal accounts: says when the AI addon must be updated, and a failed read can be tried again
 - The rule editor asks which camera leads for each device seen by several cameras, and warns when the chosen one is no longer linked. Linked cameras can follow the hub, whose choice is now in Notifications > Settings together with the live views.
-- The "Opens on" row reads the shared answer of which choices are possible
 
 ## [0.1.209] - 2026-12-29
 

@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The rule editor of the Notifications app has "Opens on", for event rules and timelapses: first attachment, live, clip or GIF, debug tools; a choice that is not possible says why
+
+### Changed
+
+- The calendar digest and the estimated end of a storage drain say a near day in words, with the date in brackets
+
 ## [0.1.123] - 2026-12-29
 
 ### Added
 
 - A rule can name the camera that leads a device linked to several: its picture comes first, and the live view and the controls open on it.
 - A notification with a live view offers the live view of up to two cameras of the device, only of cameras the person may see.
-- The rule editor of the Notifications app has "Opens on", for event rules and timelapses: first attachment, live, clip or GIF, debug tools; a choice that is not possible says why
 
 ### Changed
 
