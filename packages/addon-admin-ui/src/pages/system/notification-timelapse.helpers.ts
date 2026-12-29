@@ -37,7 +37,13 @@
  * box cannot express the first two, which is why `previewTextSet` exists.
  */
 
-import type { KeepInFrontMin, NcRuleTarget, NcSchedule, NcTargetOverrides } from '@dominevo/types'
+import type {
+  KeepInFrontMin,
+  NcRuleTarget,
+  NcSchedule,
+  NcTargetOverrides,
+  NotificationOpensOn,
+} from '@dominevo/types'
 import {
   DEFAULT_TIMELAPSE_PREVIEW_TEXT,
   TIMELAPSE_DENSE_FLOOR_SEC,
@@ -156,6 +162,8 @@ export interface TimelapseFormState {
   readonly reportClasses: readonly string[]
   readonly priority: number
   readonly keepInFrontMin: KeepInFrontMin | undefined
+  /** What the opened notification shows first; `undefined` = its first attachment. */
+  readonly opensOn: NotificationOpensOn | undefined
   readonly targetOverrides: NcTargetOverrides
   /** Operator labels (D1054); `[]` = none. */
   readonly tags: readonly string[]
@@ -181,6 +189,7 @@ export function emptyTimelapseForm(): TimelapseFormState {
     reportClasses: [],
     priority: 3,
     keepInFrontMin: undefined,
+    opensOn: undefined,
     targetOverrides: {},
     tags: [],
   }
@@ -205,6 +214,7 @@ export function timelapseRuleToForm(rule: TimelapseRuleView): TimelapseFormState
     reportClasses: [...(rule.reportClasses ?? [])],
     priority: rule.priority,
     keepInFrontMin: rule.keepInFrontMin,
+    opensOn: rule.opensOn,
     targetOverrides: rule.targetOverrides ?? {},
     tags: [...(rule.tags ?? [])],
   }
@@ -228,6 +238,7 @@ export interface TimelapseRuleInputWire extends TagsWire {
   readonly reportClasses?: readonly string[]
   readonly priority: number
   readonly keepInFrontMin?: KeepInFrontMin
+  readonly opensOn?: NotificationOpensOn
   readonly targetOverrides?: NcTargetOverrides
 }
 
@@ -253,6 +264,7 @@ export interface TimelapseRulePatchWire extends TagsWire {
   readonly reportClasses?: readonly string[]
   readonly priority?: number
   readonly keepInFrontMin?: KeepInFrontMin
+  readonly opensOn?: NotificationOpensOn
   /** Replaces the stored map whole — send every target, never only the edited one. */
   readonly targetOverrides?: NcTargetOverrides
 }
@@ -301,6 +313,7 @@ export function buildTimelapseCreateInput(
     ...(form.reportClasses.length > 0 ? { reportClasses: [...form.reportClasses] } : {}),
     priority: form.priority,
     ...(form.keepInFrontMin !== undefined ? { keepInFrontMin: form.keepInFrontMin } : {}),
+    ...(form.opensOn !== undefined ? { opensOn: form.opensOn } : {}),
     ...(Object.keys(targetOverrides).length > 0 ? { targetOverrides } : {}),
     ...tagsForCreate(form.tags),
   }
@@ -335,6 +348,7 @@ export function buildTimelapsePatch(
     reportClasses?: readonly string[]
     priority?: number
     keepInFrontMin?: KeepInFrontMin
+    opensOn?: NotificationOpensOn
     targetOverrides?: NcTargetOverrides
   } = {}
 
@@ -367,11 +381,23 @@ export function buildTimelapsePatch(
   if (next.keepInFrontMin !== undefined && next.keepInFrontMin !== existing.keepInFrontMin) {
     patch.keepInFrontMin = next.keepInFrontMin
   }
+  if (next.opensOn !== undefined && next.opensOn !== existing.opensOn) patch.opensOn = next.opensOn
   if (!sameShape(next.targetOverrides ?? {}, existing.targetOverrides ?? {})) {
     // The map replaces the stored one whole: every target, untouched ones included.
     patch.targetOverrides = next.targetOverrides ?? {}
   }
   return { ...patch, ...tagsForPatch(form.tags, existing.tags) }
+}
+
+/**
+ * The fields to REMOVE, sent as `clear` beside the patch: a merge keeps a key the patch leaves out.
+ * Only a choice this page read is removed: a word a later hub wrote reads as absent here, and stays.
+ */
+export function timelapseClears(
+  form: Pick<TimelapseFormState, 'opensOn'>,
+  existing: Pick<TimelapseRuleView, 'opensOn'>,
+): readonly 'opensOn'[] {
+  return existing.opensOn !== undefined && form.opensOn === undefined ? ['opensOn'] : []
 }
 
 // ── The arithmetic the operator is actually tuning ───────────────────
@@ -600,6 +626,7 @@ export const NC_TIMELAPSE_TABS: readonly TimelapseTab[] = [
       'targetIds',
       'priority',
       'keepInFrontMin',
+      'opensOn',
       'previewMode',
       'previewText',
       'previewTextSet',

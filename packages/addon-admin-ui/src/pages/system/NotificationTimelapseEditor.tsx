@@ -71,6 +71,8 @@ import type { DeviceFleetView } from './device-fleet-view'
 import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { ScheduleField } from './notification-schedule-field'
+import { timelapseOpensOn } from './opens-on-model'
+import { RuleOpensOnRow } from './OpensOnField'
 import {
   NotificationTargetOverridesField,
   useTargetKinds,
@@ -101,6 +103,7 @@ import {
   type TimelapsePreviewModeChoice,
   type TimelapseRuleView,
   type TimelapseTabKey,
+  timelapseClears,
   timelapseFormProblems,
   timelapseFormWarnings,
   timelapseRuleToForm,
@@ -158,10 +161,15 @@ export function NotificationTimelapseEditor({
 
   const save = useMutation({
     mutationFn: async (): Promise<void> => {
+      const clear = rule === null ? [] : timelapseClears(form, rule)
       const input =
         rule === null
           ? { rule: buildTimelapseCreateInput(form, fieldsOf) }
-          : { ruleId: rule.id, patch: buildTimelapsePatch(form, rule, fieldsOf) }
+          : {
+              ruleId: rule.id,
+              patch: buildTimelapsePatch(form, rule, fieldsOf),
+              ...(clear.length > 0 ? { clear } : {}),
+            }
       await system.trpcClient.addons.custom.mutate({
         addonId: NC_ADDON_ID,
         action: NC_UPSERT_TIMELAPSE_RULE_ACTION,
@@ -175,6 +183,7 @@ export function NotificationTimelapseEditor({
   const problems = timelapseFormProblems(form)
   const warnings = timelapseFormWarnings(form)
   const dense = denseCadenceView(form)
+  const opensOn = timelapseOpensOn(form.deviceIds)
   const passSeconds = denseRangeOutputSeconds(EXAMPLE_PASS_SEC, dense.seconds, form.framerate)
   const activeTab = NC_TIMELAPSE_TABS.some((entry) => entry.key === tab)
     ? tab
@@ -543,6 +552,13 @@ export function NotificationTimelapseEditor({
                     components={{ code: <code /> }}
                   />
                 </p>
+                <RuleOpensOnRow
+                  value={form.opensOn}
+                  rule={opensOn}
+                  debugOn={false}
+                  onChange={(next) => patch({ opensOn: next })}
+                  testId="timelapse-opens-on"
+                />
                 <NotificationTargetOverridesField
                   surface="timelapse"
                   templateFamily="timelapse"
@@ -550,6 +566,7 @@ export function NotificationTimelapseEditor({
                   targets={targets}
                   overrides={form.targetOverrides}
                   rulePriority={form.priority}
+                  opensOn={{ rule: opensOn, value: form.opensOn }}
                   onChange={(next) => patch({ targetOverrides: next })}
                 />
               </DigestSection>

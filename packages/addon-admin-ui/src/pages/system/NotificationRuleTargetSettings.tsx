@@ -16,6 +16,7 @@ import {
   type NcTargetOverrides,
   NcTargetAttachmentSchema,
   type NcTemplateVarDescriptor,
+  type TargetOpensOn,
   type NotificationField,
   type NotificationFieldSupport,
   type Target,
@@ -26,10 +27,13 @@ import { useTranslation } from 'react-i18next'
 import { TemplateField } from '../../components/notifications/TemplateField'
 import { ScheduleField } from './notification-schedule-field'
 import { ParamControl } from './NotificationRuleDeliveryOptions'
+import type { OpensOnOfRule } from './opens-on-model'
+import { DestinationOpensOnSelect } from './OpensOnField'
 import { declaredBy, type DeliveryKindRef } from './rule-form-delivery'
 import { NC_PRIORITY_OPTIONS } from './rule-form-parsers'
 import type { NcTargetParamsMap } from './rule-form-state'
 import {
+  selectionSupportsLiveGrant,
   surfaceAttachmentKinds,
   surfaceShows,
   targetChoicesOf,
@@ -56,6 +60,8 @@ export interface NotificationRuleTargetSettingsProps {
    * that hides the switch is kept. Required: a caller must decide.
    */
   readonly debugToolsOffered: boolean
+  /** What the opened notification can show first, and the rule's own choice; absent = not offered. */
+  readonly opensOn?: OpensOnOfRule
   readonly onOverridesChange: (next: NcTargetOverrides) => void
   readonly onTargetParamsChange?: (next: NcTargetParamsMap) => void
   readonly varsFor: (slot: 'title' | 'body') => readonly NcTemplateVarDescriptor[] | undefined
@@ -158,6 +164,12 @@ function TargetPanel(props: TargetPanelProps) {
     const { debugTools: _old, ...others } = own
     write(on ? { ...others, debugTools: true } : others)
   }
+  const writeOpensOn = (opensOn: TargetOpensOn): void => {
+    const { opensOn: _old, ...others } = own
+    write(opensOn === undefined ? others : { ...others, opensOn })
+  }
+  // Only the app has a view to open, by the declaration the hub sends the choice with.
+  const hasOpenedView = selectionSupportsLiveGrant([targetId], props.targets, props.kinds)
   const declaredChoices = targetChoicesOf(targetId, props.targets, props.kinds)
   const choices =
     declaredChoices === undefined
@@ -280,6 +292,18 @@ function TargetPanel(props: TargetPanelProps) {
               )}
             </p>
           </div>
+        )}
+        {props.opensOn !== undefined && has('attachments') && hasOpenedView && (
+          <FormField label={t('system.notificationRules.opensOn.label')}>
+            <DestinationOpensOnSelect
+              own={own}
+              ofRule={props.opensOn}
+              inherits={surface !== 'summary'}
+              takes={choices?.attachmentKinds}
+              onChange={writeOpensOn}
+              testId={`rule-target-${targetId}-opens-on`}
+            />
+          </FormField>
         )}
         {has('actions') && (
           <Switch

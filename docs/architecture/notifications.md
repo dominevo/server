@@ -4732,6 +4732,14 @@ sends one.
   takes one off, and the preview shows both before and after. A summary, a calendar
   rule and a device report have no `opensOn` of their own; a target's override on
   one of them goes through the same judgement at send.
+- **Admin editor.** The "Opens on" row is on a rule's Advanced tab and on a timelapse's
+  Delivery tab; a target has its own in its panel, only when its notifier has an opened
+  view (it declares `live-grant`). A target starts on "Same as the rule"; under a summary
+  it starts on "First attachment". `opens-on-model.ts` judges the form: a choice that
+  cannot work is disabled, with the reason as its second line. A saved choice that stopped
+  being possible stays saved, with a warning under the row. The form is stricter than the
+  hub on `live`: it asks for a rule about one camera, the hub judges each notification.
+  Going back to "First attachment" sends `clear: ['opensOn']`.
 
 ## Occupancy and timelapse both fire
 

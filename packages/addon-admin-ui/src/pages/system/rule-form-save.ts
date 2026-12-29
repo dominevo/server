@@ -202,7 +202,7 @@ export function scheduleHasWindows(schedule: NcSchedule | undefined): boolean {
  * without them reverted the phone's choice on every admin save (final review
  * I5).
  */
-export type NcRulePreserved = Pick<NcRule, 'confirm' | 'opensOn'> & {
+export type NcRulePreserved = Pick<NcRule, 'confirm'> & {
   readonly media?: NcPreservedMedia
 }
 
@@ -235,7 +235,6 @@ export function rulePreservedFields(rule: NcRule): NcRulePreserved {
   const media = preservedMedia(rule.media)
   return {
     ...(rule.confirm !== undefined ? { confirm: rule.confirm } : {}),
-    ...(rule.opensOn !== undefined ? { opensOn: rule.opensOn } : {}),
     ...(media !== undefined ? { media } : {}),
   }
 }
@@ -421,6 +420,7 @@ export function buildRuleInput(
     groupWithinSec: form.groupWithinSec,
     // Only a pick: a rule that never said follows the default of its kind.
     ...(form.keepInFrontMin !== undefined ? { keepInFrontMin: form.keepInFrontMin } : {}),
+    ...(form.opensOn !== undefined ? { opensOn: form.opensOn } : {}),
     // EMITTED when the operator chose a list, INCLUDING an empty one — `[]` is
     // "no snooze buttons on this rule" and omitting it would hand the rule
     // back the hub's defaults on every save. Absent stays absent.
@@ -434,7 +434,6 @@ export function buildRuleInput(
     // Not authored here, carried verbatim: on an edit the merge would keep
     // them anyway, but a DUPLICATE is a create and would lose them.
     ...(preserve?.confirm !== undefined ? { confirm: preserve.confirm } : {}),
-    ...(preserve?.opensOn !== undefined ? { opensOn: preserve.opensOn } : {}),
     // OMITTED when empty, never `{}` — an empty object is not a meaningful
     // actions value. An edit that empties the actions removes them through
     // `clear`: `buildRuleClears` names `actions` whenever this key is absent.
@@ -474,10 +473,14 @@ export function buildRulePatch(
  * rule, so an omitted key survives the save — the operator empties the
  * template, saves, reopens, and finds it back. Only authored keys: a field the
  * form never shows (`confirm`) is never cleared by it.
+ *
+ * `opened` is the form as it was read. `opensOn` is cleared only when it held a choice: a hub that
+ * reads a word it does not know as absent keeps it.
  */
 export function buildRuleClears(
   form: NcRuleFormState,
   catalog: readonly NcConditionDescriptor[],
+  opened?: Pick<NcRuleFormState, 'opensOn'>,
 ): NcAuthoredClearKey[] {
   const input = buildRuleInput(form, undefined, catalog)
   const authored: readonly NcAuthoredClearKey[] = [
@@ -489,6 +492,7 @@ export function buildRuleClears(
     'groupingSec',
     'replaces',
     'actions',
+    ...(opened?.opensOn !== undefined ? (['opensOn'] as const) : []),
   ]
   return authored.filter((key) => input[key] === undefined)
 }

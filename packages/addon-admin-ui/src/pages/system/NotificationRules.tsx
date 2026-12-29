@@ -106,6 +106,8 @@ import {
 import { NotificationRuleDeviceScope } from './NotificationRuleDevices'
 import { useRuleLastRuns } from './NotificationRuleLastRun'
 import { NotificationRuleReplaces } from './NotificationRuleReplaces'
+import { anyDebugTools, eventRuleOpensOn } from './opens-on-model'
+import { RuleOpensOnRow } from './OpensOnField'
 import { NotificationRuleSnoozeControl } from './NotificationRuleSnoozeControl'
 import { useRuleSnoozes } from './NotificationRuleSnoozeSwitch'
 import { NotificationRuleStatus } from './NotificationRuleStatus'
@@ -915,7 +917,7 @@ function RuleFormDialog({
     mutationFn: async (): Promise<void> => {
       const input = buildRuleInput(form, preserve, catalog, fieldsOf)
       if (isExisting && rule) {
-        const clears = buildRuleClears(form, catalog)
+        const clears = buildRuleClears(form, catalog, opened)
         await system.trpcClient.notificationRules.updateRule.mutate({
           ruleId: rule.id,
           patch: buildRulePatch(input, form, opened),
@@ -1019,6 +1021,12 @@ function RuleFormDialog({
   // handful of `if (delivery === …)` branches. See `@dominevo/types` `rule-kinds.ts`.
   const kind = ruleKindOf(form)
   const kindSpec = ruleKindSpec(kind)
+  // What an opened notification can show first. An unanswered fleet has no camera list yet.
+  const cameraIds = useMemo(
+    () => (fleet.devices === undefined ? undefined : new Set(cameras.map((camera) => camera.id))),
+    [fleet.devices, cameras],
+  )
+  const opensOn = eventRuleOpensOn(form, cameraIds)
   // The picture modes this kind can honour.
   const imageModes = imageModesForKind(kind)
   const imageOptions = NC_IMAGE_OPTIONS.filter((o) => imageModes.includes(o.value))
@@ -1406,6 +1414,7 @@ function RuleFormDialog({
             targetParams={form.targetParams}
             rulePriority={form.priority}
             debugToolsOffered={ruleKindHasPictures(kindSpec)}
+            opensOn={{ rule: opensOn, value: form.opensOn }}
             onOverridesChange={(next) => patch({ targetOverrides: next })}
             onTargetParamsChange={(next) => patch({ targetParams: next })}
             varsFor={varsFor}
@@ -1576,6 +1585,14 @@ function RuleFormDialog({
               </p>
             </div>
           </div>
+
+          <RuleOpensOnRow
+            value={form.opensOn}
+            rule={opensOn}
+            debugOn={anyDebugTools(form.targetIds, form.targetOverrides)}
+            onChange={(next) => patch({ opensOn: next })}
+            testId="rule-opens-on"
+          />
 
           <NotificationRuleReplaces
             form={form}

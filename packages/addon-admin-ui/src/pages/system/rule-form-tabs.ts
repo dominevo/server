@@ -117,6 +117,7 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
       'cooldownSec',
       'cooldownScope',
       'cooldownGranularity',
+      'opensOn',
       'replacesRuleIds',
       'replacesWaitSec',
       'replacesSilenceSec',

@@ -14,6 +14,7 @@ import { useMemo } from 'react'
 import { varsForContext } from '../../components/notifications/template-field.helpers'
 import { useTemplateCatalog } from '../../components/notifications/use-template-catalog'
 import { NotificationRuleTargetSettings } from './NotificationRuleTargetSettings'
+import type { OpensOnOfRule } from './opens-on-model'
 import type { DeliveryKindRef } from './rule-form-delivery'
 import { type TargetSettingsSurface, targetsFromOptions } from './rule-form-target-settings'
 
@@ -24,6 +25,8 @@ export interface NotificationTargetOverridesFieldProps {
   readonly overrides: NcTargetOverrides
   /** The rule's own priority — what a target without an override inherits. */
   readonly rulePriority: number
+  /** What an opened notification of this rule can show first, and what the rule chose. */
+  readonly opensOn: OpensOnOfRule
   readonly onChange: (next: NcTargetOverrides) => void
   /** The template catalog family of this kind. */
   readonly templateFamily: 'summary' | 'timelapse'
@@ -57,6 +60,7 @@ export function NotificationTargetOverridesField(props: NotificationTargetOverri
       overrides={props.overrides}
       rulePriority={props.rulePriority}
       debugToolsOffered={false}
+      opensOn={props.opensOn}
       onOverridesChange={props.onChange}
       varsFor={varsFor}
     />

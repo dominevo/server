@@ -560,7 +560,38 @@
       "replacesWaitHelp": "A replaced rule that matches waits up to this long for this rule to send; if this rule does not send, the notification goes out.",
       "replacesSilence": "Quiet after this rule (seconds)",
       "replacesSilenceHelp": "After this rule has sent, replaced rules stay unsent on that camera for this long.",
-      "replacedBy": "Replaced by:"
+      "replacedBy": "Replaced by:",
+      "opensOn": {
+        "label": "Opens on",
+        "help": "What you see first when you open a notification by holding it. If it is missing, it opens on the first attachment.",
+        "first": "First attachment",
+        "firstLine": "The photo, GIF or clip that comes first.",
+        "firstLineDestination": "The photo, GIF or clip that comes first. Even if the rule says otherwise.",
+        "live": "Live",
+        "liveLine": "It connects when you open the notification, not before. A battery camera wakes up only at that moment.",
+        "clip": "Clip or GIF",
+        "clipLine": "The video of the event.",
+        "debug": "Debug tools",
+        "debugLine": {
+          "rule": "Boxes, zones and corrections. Only where debug tools are on.",
+          "destination": "Boxes, zones and corrections."
+        },
+        "inherit": "Same as the rule ({{value}})",
+        "unknown": "A choice this page does not know",
+        "reason": {
+          "liveMany": "It needs a single camera: this rule has {{count}}.",
+          "liveAll": "It needs a single camera: this rule covers all of them.",
+          "liveNone": "This rule is not about a camera.",
+          "clipOff": "This rule sends neither a clip nor a GIF. Turn them on in the Notification tab.",
+          "clipNever": "These notifications have neither a clip nor a GIF.",
+          "clipDestination": "This destination receives neither a clip nor a GIF.",
+          "debugRule": "No destination of this rule has debug tools on.",
+          "debugDestination": "Turn on debug tools for this destination first.",
+          "debugNothing": "These notifications have no boxes to review."
+        },
+        "warningMany": "The rule now has {{count}} cameras: live needs a single one. Until that changes it opens on the first attachment.",
+        "warning": "{{reason}} Until that changes it opens on the first attachment."
+      }
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simulate an event",

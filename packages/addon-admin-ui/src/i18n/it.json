@@ -560,7 +560,38 @@
       "replacesWaitHelp": "Una regola sostituita che scatta aspetta fino a questo tempo che questa regola invii; se non invia, la notifica parte.",
       "replacesSilence": "Silenzio dopo questa regola (secondi)",
       "replacesSilenceHelp": "Dopo che questa regola ha inviato, le notifiche delle regole sostituite non partono su quella telecamera per questo tempo.",
-      "replacedBy": "Sostituita da:"
+      "replacedBy": "Sostituita da:",
+      "opensOn": {
+        "label": "Si apre su",
+        "help": "Quello che vedi per primo quando apri una notifica tenendola premuta. Se manca, si apre sul primo allegato.",
+        "first": "Primo allegato",
+        "firstLine": "La foto, la GIF o la clip che arriva per prima.",
+        "firstLineDestination": "La foto, la GIF o la clip che arriva per prima. Anche se la regola dice altro.",
+        "live": "Dal vivo",
+        "liveLine": "Si collega quando apri la notifica, non prima. Una telecamera a batteria si sveglia solo in quel momento.",
+        "clip": "Clip o GIF",
+        "clipLine": "Il video dell'evento.",
+        "debug": "Strumenti di debug",
+        "debugLine": {
+          "rule": "Riquadri, zone e correzioni. Solo dove gli strumenti di debug sono accesi.",
+          "destination": "Riquadri, zone e correzioni."
+        },
+        "inherit": "Come la regola ({{value}})",
+        "unknown": "Una scelta che questa pagina non conosce",
+        "reason": {
+          "liveMany": "Vuole una sola telecamera: questa regola ne ha {{count}}.",
+          "liveAll": "Vuole una sola telecamera: questa regola le comprende tutte.",
+          "liveNone": "Questa regola non riguarda una telecamera.",
+          "clipOff": "Questa regola non manda né clip né GIF. Si accendono nella scheda Notifica.",
+          "clipNever": "Queste notifiche non hanno né clip né GIF.",
+          "clipDestination": "Questa destinazione non riceve né clip né GIF.",
+          "debugRule": "Nessuna destinazione di questa regola ha gli strumenti di debug accesi.",
+          "debugDestination": "Accendi prima gli strumenti di debug per questa destinazione.",
+          "debugNothing": "Queste notifiche non hanno riquadri da rivedere."
+        },
+        "warningMany": "Ora la regola ha {{count}} telecamere: il dal vivo ne vuole una sola. Finché è così si apre sul primo allegato.",
+        "warning": "{{reason}} Finché è così si apre sul primo allegato."
+      }
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simula un evento",
