@@ -11,7 +11,7 @@ applies-to:
   - packages/addon-ai/src/apple-profile.ts
   - packages/addon-ai/src/provider.ts
   - packages/addon-ai/src/resolve-profile.ts
-  - packages/types/src/capabilities/llm-runtime.cap.ts
+  - packages/types/src/capabilities/ai-engine-runtime.cap.ts
   - packages/types/src/capabilities/llm.cap.ts
   - packages/types/src/capabilities/llm-shared.ts
 ---

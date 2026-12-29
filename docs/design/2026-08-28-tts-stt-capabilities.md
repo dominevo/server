@@ -38,7 +38,7 @@ Two more defects behind it:
 
 ## 1 · One consumer cap, one internal runtime cap
 
-Mirror `llm` / `llm-runtime` exactly. `llmCapability` (`packages/types/src/capabilities/llm.cap.ts:213`) is system/collection/hub-only; `llmRuntimeCapability` (`packages/types/src/capabilities/llm-runtime.cap.ts:181`) is `internal: true`, on every node, reached with `nodePin`.
+Mirror `llm` / `llm-runtime` exactly. `llmCapability` (`packages/types/src/capabilities/llm.cap.ts:213`) is system/collection/hub-only; `llmRuntimeCapability` (`packages/types/src/capabilities/ai-engine-runtime.cap.ts`) is `internal: true`, on every node, reached with `nodePin`.
 
 TTS and STT are different shapes, but everything a second cap would duplicate is purpose-independent: profile store, secret discipline, defaults chain, usage rollup, derived form editor, managed-model install. `llm` already carries two disjoint purposes gated by one per-profile boolean, **refused never degraded** (`llm.cap.ts:51`). Transfer it:
 

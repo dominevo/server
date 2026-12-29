@@ -12,9 +12,9 @@ the intro and the skill pointers and links here; edit the notes HERE.
 
 ## The hub/agent split decides what exists
 
-Every node running this addon registers `llm-runtime`. **Only the hub** also
+Every node running this addon registers `ai-engine-runtime`. **Only the hub** also
 registers `llm` — profiles, adapters, api keys and usage need outbound internet
-and a settings store. Anything you add that reads `assembly.llmProvider` or
+and a settings store — and `ai-engines`, which manages the engines of every node. Anything you add that reads `assembly.llmProvider` or
 `assembly.store` must therefore handle `undefined` and say so, not throw: on an
 agent those are legitimately absent, and a stack trace there reads as a bug.
 
@@ -133,8 +133,8 @@ in the profile's editor repairs it.
   the other is invisible or unsaveable. The admin editor has no kind branch.
 - **A profile is an `integration-instances` record** (`src/instances.ts`, kind =
   the profile kind, `functionCap: 'llm'`): the cap carries NO profile CRUD or
-  test method any more (`llm` keeps `getDefaults`, `setDefault`, `listModels`
-  and the runtime methods). The admin page is `ai-models/ModelsSection.tsx`, over the same
+  test method any more (`llm` keeps `getDefaults`, `setDefault` and `listModels`;
+  the engines are `ai-engines`). The admin page is `ai-models/ModelsSection.tsx`, over the same
   `useInstancesData('llm')` as every instances table;
   a kind names the parts a form cannot draw as `widgets` (`ai/managed-model`,
   `ai/apple-node`, drawn by `AiProfileLead` from the generic id), and a managed
@@ -172,6 +172,47 @@ in the profile's editor repairs it.
   `/api/show` `capabilities` (`vision`, `tools`) and `*.context_length`, probed
   only when `/api/tags` answers, best-effort, never failing the list.
   Response shapes are pinned as fixtures in `src/__tests__/fixtures/list-models/`.
+
+## Engines and models of the house (`ai-engines`) — [D1319](../../docs/decisions/adr-1319-the-engines-of-the-house-have-a-capability-of-their-own-and-a-model-is-fetched-when-a-profile-needs-it.md)
+
+`llm` asks a model; `ai-engines` (hub, administrators) manages the engines; each node's
+`ai-engine-runtime` does the work. A method of `ai-engines` that touches a node names it
+`targetNodeId`: a field called `nodeId` is a route pin and never reaches the provider.
+
+- **Catalogue.** `src/runtime/llm-model-catalog.ts` holds the built-in models as builds with
+  pinned files. `src/engines/node-catalog.ts` applies it to the facts of one node
+  (`src/runtime/node-facts.ts`) and marks the recommended model of each ability.
+- **Two models never share a file name.** Projectors are often published under one
+  (`mmproj-F16.gguf`), so an entry names its own.
+- **Fit** (`src/runtime/build-fit.ts`) is one rule, read by the hub for the catalogue and by
+  the node before a download. An unknown never refuses. No build has a measured `minRamBytes`
+  today: files larger than the memory available now are refused, nothing else is, on memory.
+- **An engine is a row** of `src/runtime/ensure-engine-binary.ts`: a version and, per platform
+  and accelerator, a release file with its sha256. An engine already on the PATH wins.
+
+**Download.** `src/runtime/model-preparations.ts` on the node owns every rule, and
+`src/engines/model-preparer.ts` on the hub only decides who may start one:
+
+| What happens | Download |
+| --- | --- |
+| A profile that runs at home is created, changed or enabled | starts at once, in the background |
+| A model is used and is missing | starts; the use is answered `preparing` at once |
+| The same after a failure | waits 1 minute, doubling to 1 hour, then starts at the next use |
+| An administrator installs a model | starts, or joins the one running, and waits for the outcome |
+| The hub starts | nothing is fetched: engines start only where the model is already there |
+
+- One download per model on a node, one model at a time. A file is `<name>.part` until its sha256
+  matches, so a restart leaves no half file taken for a good one: the state is then `failed`,
+  reason `interrupted`, and the next use starts over.
+- A model without a pinned digest (one an administrator named by hand) is checked only for having
+  arrived whole.
+- A node with no way out to the internet gets the files from the hub through `model-distributor`,
+  when the hub has them; the node then checks them (`verifyExisting`).
+- `deleteModel` on a model that enabled profiles use answers `in-use` with their names and removes
+  nothing; `confirm: true` removes it.
+- `llm.generate` answers `ok: false`, `code: 'preparing'`, with `preparation.progress`. In
+  `ai-assist` it is `unavailable`, reason `model-preparing`. A model that does not fit, or whose
+  last download failed, is an `unavailable` that carries the reason in `preparation`.
 
 ## Choosing a local model
 
@@ -352,7 +393,7 @@ about a log line — the no-op `makeTestLogger()` cannot prove a drop was report
 ## Apple Foundation Models (`apple-foundation`) — [D639](../../docs/decisions/adr-0639-apple-foundation-models-runs-as-a-supervised-child-behind-llm-runtime.md)
 
 A prebuilt Swift helper, `native/afm/dominevo-afm`, run by THIS node's
-`llm-runtime` as a supervised child on darwin only (`src/runtime/apple/`).
+`ai-engine-runtime` as a supervised child on darwin only (`src/runtime/apple/`).
 Line-delimited JSON over stdio; the Swift source and `afm-protocol.ts` are one
 contract and change together.
 

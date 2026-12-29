@@ -1,6 +1,6 @@
 # AGENTS.md — addon-ai
 
-The `llm` collection provider (hub only) plus the per-node `llm-runtime` managed
+The `llm` collection provider and `ai-engines` (hub only) plus the per-node `ai-engine-runtime` managed
 llama.cpp executor. The hub/agent split lives in `assembly.ts`; `addon.ts` only
 gathers context and wires the seams.
 
@@ -21,5 +21,6 @@ file so root + package `AGENTS.md` fit the 32 KiB Codex reads). Sections:
 - The hub/agent split decides what exists
 - The test chat is a DATA-PLANE STREAM, not a cap method and not a custom action
 - Rules for anything that consumes media here
+- Engines and models of the house (`ai-engines`) — [D1319](../../docs/decisions/adr-1319-the-engines-of-the-house-have-a-capability-of-their-own-and-a-model-is-fetched-when-a-profile-needs-it.md)
 - Testing
 - Apple Foundation Models (`apple-foundation`) — [D639](../../docs/decisions/adr-0639-apple-foundation-models-runs-as-a-supervised-child-behind-llm-runtime.md)

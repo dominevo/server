@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1872 shared schemas.**
+**1886 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -264,6 +264,10 @@ Enum: `"server" \| "table" \| "declared" \| "tested"`
 - `model`: `string`
 - `reason?`: `"wrong-answer"`
 
+### `AiAcceleratorSchema`
+
+Enum: `"apple" \| "cpu"`
+
 ### `AiActionAvailabilitySchema`
 
 - `{ state: "available" }`
@@ -478,7 +482,7 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `{ status: "too-long"; limits: AiAssistLimitsSchema }`
 - `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day"; reason?: "quotas-resting"; retryAt?: number \| null }`
 - `AiAssistConsentNeededSchema`
-- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" \| "model-not-available" }`
+- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" \| "model-not-available" \| "model-preparing"; progress?: number \| null }`
 
 ### `AiAssistHomeConsentAnswerSchema`
 
@@ -581,16 +585,174 @@ Enum: `"hub-local" \| "hub-cloud"`
 - `{ status: "too-long"; limits: AiAssistLimitsSchema }`
 - `{ status: "limit-reached"; retryAfterMs: number \| null; limit?: "runs-per-minute" \| "tokens-per-day"; reason?: "quotas-resting"; retryAt?: number \| null }`
 - `AiAssistConsentNeededSchema`
-- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" \| "model-not-available" }`
+- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" \| "model-not-available" \| "model-preparing"; progress?: number \| null }`
 
 ### `AiAssistVerdictSchema`
 
 - `profiles`: `AiAssistProfileVerdictSchema[]`
 - `servedToPeople`: `boolean`
 
+### `AiBuildFitSchema`
+
+- `{ fits: true; unknown: AiFitUnknownSchema[] }`
+- `{ fits: false; reason: AiFitReasonSchema; needBytes?: number; haveBytes?: number }`
+
+### `AiBuildSpeedSchema`
+
+- `ability`: `string`
+- `value`: `number`
+- `unit`: `string`
+- `at`: `number`
+- `engineVersion`: `string`
+
+### `AiEngineIdSchema`
+
+Enum: `"llama-cpp"`
+
+### `AiEngineRuntimeAppleCompleteInputSchema`
+
+- `addonId?`: `string`
+- `profileId?`: `string`
+- `consumer`: `string`
+- `system?`: `string`
+- `prompt`: `string`
+- `jsonSchema?`: `Record<string, unknown>`
+- `maxTokens?`: `number`
+- `temperature?`: `number`
+- `topP?`: `number`
+- `topK?`: `number`
+- `reasoningEffort?`: `"off" \| "low" \| "medium" \| "high"`
+- `timeoutMs?`: `number`
+- `retry?`: `LlmRetryPolicySchema`
+- `requestId?`: `string`
+- `images?`: `LlmImageSchema[]`
+
+### `AiEngineRuntimeCancelInputSchema`
+
+- `requestId`: `string`
+
+### `AiEngineRuntimeCompleteInputSchema`
+
+- `addonId?`: `string`
+- `profileId?`: `string`
+- `consumer`: `string`
+- `system?`: `string`
+- `prompt`: `string`
+- `jsonSchema?`: `Record<string, unknown>`
+- `maxTokens?`: `number`
+- `temperature?`: `number`
+- `topP?`: `number`
+- `topK?`: `number`
+- `reasoningEffort?`: `"off" \| "low" \| "medium" \| "high"`
+- `timeoutMs?`: `number`
+- `retry?`: `LlmRetryPolicySchema`
+- `requestId?`: `string`
+- `images?`: `LlmImageSchema[]`
+- `runtime`: `ManagedRuntimeConfigSchema`
+
+### `AiEngineRuntimeDiskUsageSchema`
+
+- `nodeId`: `string`
+- `modelsBytes`: `number`
+- `freeBytes?`: `number`
+
+### `AiEngineRuntimeNodeSchema`
+
+- `nodeId`: `string`
+- `reachable`: `boolean`
+- `status?`: `AiEngineRuntimeStatusSchema`
+- `disk?`: `AiEngineRuntimeDiskUsageSchema`
+- `error?`: `string`
+- `apple?`: `AppleFmAvailabilitySchema`
+
+### `AiEngineRuntimeStatusSchema`
+
+- `nodeId`: `string`
+- `state`: `"stopped" \| "downloading" \| "starting" \| "ready" \| "crashed" \| "failed"`
+- `pid?`: `number`
+- `port?`: `number`
+- `modelPath?`: `string`
+- `modelId?`: `string`
+- `downloadProgress?`: `number`
+- `download?`: `LlmDownloadProgressSchema`
+- `lastError?`: `string`
+- `crashesInWindow`: `number`
+- `memoryBytes?`: `number`
+- `vramBytes?`: `number`
+
+### `AiFitReasonSchema`
+
+Enum: `"platform" \| "accelerator" \| "engine" \| "memory" \| "disk"`
+
+### `AiFitUnknownSchema`
+
+Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
+
 ### `AiJsonValueSchema`
 
 `Record<string, unknown>`
+
+### `AiModelCatalogSchema`
+
+- `{ status: "ok"; facts: AiNodeFactsSchema; models: AiNodeModelEntrySchema[] }`
+- `{ status: "not-reachable"; nodeId: string; error: string }`
+
+### `AiModelDeleteResultSchema`
+
+- `{ status: "removed" }`
+- `{ status: "in-use"; profiles: AiModelUserSchema[] }`
+
+### `AiModelPreparationSchema`
+
+- `{ state: "ready" }`
+- `{ state: "missing" }`
+- `{ state: "preparing"; progress: number \| null; download?: LlmDownloadProgressSchema }`
+- `{ state: "failed"; reason: AiPreparationFailureSchema; message: string; retryAfterMs: number }`
+- `{ state: "refused"; reason: AiFitReasonSchema; message: string; needBytes?: number; haveBytes?: number }`
+
+### `AiModelUserSchema`
+
+- `profileId`: `string`
+- `name`: `string`
+
+### `AiNodeBuildSchema`
+
+- `id`: `string`
+- `engine`: `AiEngineIdSchema`
+- `platform`: `string`
+- `accelerator`: `AiAcceleratorSchema`
+- `quantization`: `string`
+- `files`: `ManagedModelFileSchema[]`
+- `minRamBytes?`: `number`
+- `contextSizeDefault?`: `number`
+- `fit`: `AiBuildFitSchema`
+- `speed`: `AiBuildSpeedSchema \| null`
+
+### `AiNodeFactsSchema`
+
+- `nodeId`: `string`
+- `platform`: `string`
+- `arch`: `string`
+- `totalRamBytes`: `number`
+- `availableRamBytes`: `number \| null`
+- `freeDiskBytes`: `number \| null`
+- `accelerators`: `AiAcceleratorSchema[]`
+- `engines`: `({ engine: AiEngineIdSchema; source: "managed" \| "system" })[]`
+
+### `AiNodeModelEntrySchema`
+
+- `id`: `string`
+- `label`: `string`
+- `family`: `string`
+- `abilities`: `string[]`
+- `languages`: `string[] \| null`
+- `license`: `{ weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }`
+- `builds`: `AiNodeBuildSchema[]`
+- `recommendedFor`: `string[]`
+
+### `AiPreparationFailureSchema`
+
+Enum: `"network" \| "http" \| "disk-full" \| "checksum" \| "interrupted" \| "engine" \| "error"`
 
 ### `AiProfileAbilitySchema`
 
@@ -5641,7 +5803,7 @@ Enum: `"missing" \| "disabled" \| "not-served" \| "no-model" \| "no-vision"`
 
 ### `LlmErrorCodeSchema`
 
-Enum: `"timeout" \| "rate-limited" \| "auth" \| "refusal" \| "bad-request" \| "unavailable" \| "no-profile" \| "budget-exceeded" \| "adapter-error"`
+Enum: `"timeout" \| "rate-limited" \| "auth" \| "refusal" \| "bad-request" \| "unavailable" \| "preparing" \| "no-profile" \| "budget-exceeded" \| "adapter-error"`
 
 ### `LlmGenerateBaseInputSchema`
 
@@ -5667,6 +5829,7 @@ Enum: `"timeout" \| "rate-limited" \| "auth" \| "refusal" \| "bad-request" \| "u
 - `message`: `string`
 - `retryAfterMs?`: `number`
 - `refusalSource?`: `LlmRefusalSourceSchema`
+- `preparation?`: `AiModelPreparationSchema`
 
 ### `LlmGenerateOkSchema`
 
@@ -5803,78 +5966,7 @@ Enum: `"guardrail" \| "model"`
 ### `LlmRunAbilityTestResultSchema`
 
 - `{ status: "done"; test: AiAbilityTestSchema; state: AiAbilityStateSchema }`
-- `{ status: "refused"; reason: "confirm-needed" \| "profile-missing" \| "busy" \| "secret-unavailable" \| "model-changed" \| "node-reports-it" \| "unreachable" \| "timeout" \| "model-refused" \| "not-supported" \| "no-answer" \| "error" }`
-
-### `LlmRuntimeAppleCompleteInputSchema`
-
-- `addonId?`: `string`
-- `profileId?`: `string`
-- `consumer`: `string`
-- `system?`: `string`
-- `prompt`: `string`
-- `jsonSchema?`: `Record<string, unknown>`
-- `maxTokens?`: `number`
-- `temperature?`: `number`
-- `topP?`: `number`
-- `topK?`: `number`
-- `reasoningEffort?`: `"off" \| "low" \| "medium" \| "high"`
-- `timeoutMs?`: `number`
-- `retry?`: `LlmRetryPolicySchema`
-- `requestId?`: `string`
-- `images?`: `LlmImageSchema[]`
-
-### `LlmRuntimeCancelInputSchema`
-
-- `requestId`: `string`
-
-### `LlmRuntimeCompleteInputSchema`
-
-- `addonId?`: `string`
-- `profileId?`: `string`
-- `consumer`: `string`
-- `system?`: `string`
-- `prompt`: `string`
-- `jsonSchema?`: `Record<string, unknown>`
-- `maxTokens?`: `number`
-- `temperature?`: `number`
-- `topP?`: `number`
-- `topK?`: `number`
-- `reasoningEffort?`: `"off" \| "low" \| "medium" \| "high"`
-- `timeoutMs?`: `number`
-- `retry?`: `LlmRetryPolicySchema`
-- `requestId?`: `string`
-- `images?`: `LlmImageSchema[]`
-- `runtime`: `ManagedRuntimeConfigSchema`
-
-### `LlmRuntimeDiskUsageSchema`
-
-- `nodeId`: `string`
-- `modelsBytes`: `number`
-- `freeBytes?`: `number`
-
-### `LlmRuntimeNodeSchema`
-
-- `nodeId`: `string`
-- `reachable`: `boolean`
-- `status?`: `LlmRuntimeStatusSchema`
-- `disk?`: `LlmRuntimeDiskUsageSchema`
-- `error?`: `string`
-- `apple?`: `AppleFmAvailabilitySchema`
-
-### `LlmRuntimeStatusSchema`
-
-- `nodeId`: `string`
-- `state`: `"stopped" \| "downloading" \| "starting" \| "ready" \| "crashed" \| "failed"`
-- `pid?`: `number`
-- `port?`: `number`
-- `modelPath?`: `string`
-- `modelId?`: `string`
-- `downloadProgress?`: `number`
-- `download?`: `LlmDownloadProgressSchema`
-- `lastError?`: `string`
-- `crashesInWindow`: `number`
-- `memoryBytes?`: `number`
-- `vramBytes?`: `number`
+- `{ status: "refused"; reason: "confirm-needed" \| "profile-missing" \| "busy" \| "preparing" \| "secret-unavailable" \| "model-changed" \| "node-reports-it" \| "unreachable" \| "timeout" \| "model-refused" \| "not-supported" \| "no-answer" \| "error" }`
 
 ### `LlmSaveProviderInputSchema`
 
@@ -6159,26 +6251,20 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 - `min`: `number`
 - `max`: `number`
 
-### `ManagedModelCatalogEntrySchema`
-
-- `id`: `string`
-- `label`: `string`
-- `family`: `string`
-- `purpose`: `"text" \| "vision"`
-- `url`: `string`
-- `sha256`: `string`
-- `sizeBytes`: `number`
-- `quantization`: `string`
-- `minRamBytes`: `number`
-- `contextSizeDefault`: `number`
-- `mmprojUrl?`: `string`
-
 ### `ManagedModelExtraFileSchema`
 
 - `url`: `string`
 - `filename`: `string`
 - `sizeBytes`: `number`
 - `sha256?`: `string`
+
+### `ManagedModelFileSchema`
+
+- `role`: `"model" \| "projector"`
+- `url`: `string`
+- `filename`: `string`
+- `sizeBytes`: `number`
+- `sha256`: `string`
 
 ### `ManagedModelRefSchema`
 
@@ -6189,7 +6275,7 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 ### `ManagedRuntimeConfigSchema`
 
 - `nodeId`: `string`
-- `engine`: `"llama-cpp"`
+- `engine`: `AiEngineIdSchema`
 - `model`: `ManagedModelRefSchema`
 - `contextSize?`: `number = 4096`
 - `gpuLayers?`: `number = 0`

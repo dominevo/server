@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**272 capabilities · 2069 methods.**
+**273 capabilities · 2071 methods.**
 
 ## Method index
 
@@ -95,6 +95,28 @@
 | `aiAssist.getPolicy` | query | admin | ai-assist |
 | `aiAssist.setPolicy` | mutation | admin | ai-assist |
 | `aiAssist.getPeopleUsage` | query | admin | ai-assist |
+| `aiEngineRuntime.complete` | mutation | admin | ai-engine-runtime |
+| `aiEngineRuntime.ensureStarted` | mutation | admin | ai-engine-runtime |
+| `aiEngineRuntime.stop` | mutation | admin | ai-engine-runtime |
+| `aiEngineRuntime.status` | query | admin | ai-engine-runtime |
+| `aiEngineRuntime.facts` | query | admin | ai-engine-runtime |
+| `aiEngineRuntime.modelState` | query | admin | ai-engine-runtime |
+| `aiEngineRuntime.installModel` | mutation | admin | ai-engine-runtime |
+| `aiEngineRuntime.deleteModel` | mutation | admin | ai-engine-runtime |
+| `aiEngineRuntime.listLocalModels` | query | admin | ai-engine-runtime |
+| `aiEngineRuntime.getDiskUsage` | query | admin | ai-engine-runtime |
+| `aiEngineRuntime.cancel` | mutation | admin | ai-engine-runtime |
+| `aiEngineRuntime.appleAvailability` | query | admin | ai-engine-runtime |
+| `aiEngineRuntime.completeApple` | mutation | admin | ai-engine-runtime |
+| `aiEngines.listModelCatalog` | query | admin | ai-engines |
+| `aiEngines.listRuntimeNodes` | query | admin | ai-engines |
+| `aiEngines.listNodeModels` | query | admin | ai-engines |
+| `aiEngines.resolveModelRef` | mutation | admin | ai-engines |
+| `aiEngines.installModel` | mutation | admin | ai-engines |
+| `aiEngines.deleteModel` | mutation | admin | ai-engines |
+| `aiEngines.getRuntimeStatus` | query | admin | ai-engines |
+| `aiEngines.startRuntime` | mutation | admin | ai-engines |
+| `aiEngines.stopRuntime` | mutation | admin | ai-engines |
 | `airQualitySensor.getStatus` | query | protected | air-quality-sensor (auto) |
 | `alarmPanel.getStatus` | query | protected | alarm-panel (auto) |
 | `alarmPanel.trigger` | mutation | protected | alarm-panel |
@@ -838,26 +860,6 @@
 | `llm.declareAbility` | mutation | admin | llm |
 | `llm.runAbilityTest` | mutation | admin | llm |
 | `llm.getUsage` | query | protected | llm |
-| `llm.listModelCatalog` | query | protected | llm |
-| `llm.listRuntimeNodes` | query | protected | llm |
-| `llm.listNodeModels` | query | protected | llm |
-| `llm.resolveModelRef` | mutation | admin | llm |
-| `llm.installModel` | mutation | admin | llm |
-| `llm.deleteModel` | mutation | admin | llm |
-| `llm.getRuntimeStatus` | query | protected | llm |
-| `llm.startRuntime` | mutation | admin | llm |
-| `llm.stopRuntime` | mutation | admin | llm |
-| `llmRuntime.complete` | mutation | admin | llm-runtime |
-| `llmRuntime.ensureStarted` | mutation | admin | llm-runtime |
-| `llmRuntime.stop` | mutation | admin | llm-runtime |
-| `llmRuntime.status` | query | admin | llm-runtime |
-| `llmRuntime.installModel` | mutation | admin | llm-runtime |
-| `llmRuntime.deleteModel` | mutation | admin | llm-runtime |
-| `llmRuntime.listLocalModels` | query | admin | llm-runtime |
-| `llmRuntime.getDiskUsage` | query | admin | llm-runtime |
-| `llmRuntime.cancel` | mutation | admin | llm-runtime |
-| `llmRuntime.appleAvailability` | query | admin | llm-runtime |
-| `llmRuntime.completeApple` | mutation | admin | llm-runtime |
 | `loadContribution.list` | query | admin | load-contribution |
 | `localNetwork.list` | query | protected | local-network |
 | `localNetwork.getPreferred` | query | protected | local-network |
@@ -2290,7 +2292,7 @@
 
 ### `ai-assist` → `aiAssist.*`
 
-- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:595`
+- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:599`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAiAssistProvider`
@@ -2310,6 +2312,48 @@
 | getPolicy | `aiAssist.getPolicy` | query | admin | `{}` | `AiAssistPolicyViewSchema` |
 | setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ automatic: AiAssistAutomaticSchema; features: Record<string, string[]>; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number \| null; maxInputChars: number; maxOutputChars: number; maxBatch: number; revision: string; onlineDestinations: Record<string, AiAssistDestinationSchema> }` | `AiAssistPolicyWriteResultSchema` |
 | getPeopleUsage | `aiAssist.getPeopleUsage` | query | admin | `{ since?: number; until?: number }` | `AiAssistPeopleUsageRowSchema[]` |
+
+### `ai-engine-runtime` → `aiEngineRuntime.*`
+
+- **Source:** `packages/types/src/capabilities/ai-engine-runtime.cap.ts:240`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** internal
+- **Provider interface:** `IAiEngineRuntimeProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| complete | `aiEngineRuntime.complete` | mutation | admin | `AiEngineRuntimeCompleteInputSchema` | `LlmGenerateResultSchema` |
+| ensureStarted | `aiEngineRuntime.ensureStarted` | mutation | admin | `{ runtime: ManagedRuntimeConfigSchema }` | `AiEngineRuntimeStatusSchema` |
+| stop | `aiEngineRuntime.stop` | mutation | admin | `{}` | `void` |
+| status | `aiEngineRuntime.status` | query | admin | `{}` | `AiEngineRuntimeStatusSchema` |
+| facts | `aiEngineRuntime.facts` | query | admin | `{}` | `AiNodeFactsSchema` |
+| modelState | `aiEngineRuntime.modelState` | query | admin | `{ model: ManagedModelRefSchema }` | `AiModelPreparationSchema` |
+| installModel | `aiEngineRuntime.installModel` | mutation | admin | `{ model: ManagedModelRefSchema; verifyExisting?: boolean }` | `AiModelPreparationSchema` |
+| deleteModel | `aiEngineRuntime.deleteModel` | mutation | admin | `{ file: string }` | `void` |
+| listLocalModels | `aiEngineRuntime.listLocalModels` | query | admin | `{}` | `LlmNodeModelSchema[]` |
+| getDiskUsage | `aiEngineRuntime.getDiskUsage` | query | admin | `{}` | `AiEngineRuntimeDiskUsageSchema` |
+| cancel | `aiEngineRuntime.cancel` | mutation | admin | `AiEngineRuntimeCancelInputSchema` | `void` |
+| appleAvailability | `aiEngineRuntime.appleAvailability` | query | admin | `{}` | `AppleFmAvailabilitySchema` |
+| completeApple | `aiEngineRuntime.completeApple` | mutation | admin | `AiEngineRuntimeAppleCompleteInputSchema` | `LlmGenerateResultSchema` |
+
+### `ai-engines` → `aiEngines.*`
+
+- **Source:** `packages/types/src/capabilities/ai-engines.cap.ts:89`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IAiEnginesProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listModelCatalog | `aiEngines.listModelCatalog` | query | admin | `{ targetNodeId: string }` | `AiModelCatalogSchema` |
+| listRuntimeNodes | `aiEngines.listRuntimeNodes` | query | admin | `{}` | `AiEngineRuntimeNodeSchema[]` |
+| listNodeModels | `aiEngines.listNodeModels` | query | admin | `{ targetNodeId: string }` | `LlmNodeModelSchema[]` |
+| resolveModelRef | `aiEngines.resolveModelRef` | mutation | admin | `{ ref: string; maxBytes?: number }` | `HfModelResolutionSchema` |
+| installModel | `aiEngines.installModel` | mutation | admin | `{ targetNodeId: string; model: ManagedModelRefSchema }` | `AiModelPreparationSchema` |
+| deleteModel | `aiEngines.deleteModel` | mutation | admin | `{ targetNodeId: string; file: string; confirm?: boolean }` | `AiModelDeleteResultSchema` |
+| getRuntimeStatus | `aiEngines.getRuntimeStatus` | query | admin | `{ profileId: string }` | `AiEngineRuntimeStatusSchema` |
+| startRuntime | `aiEngines.startRuntime` | mutation | admin | `{ profileId: string }` | `AiEngineRuntimeStatusSchema` |
+| stopRuntime | `aiEngines.stopRuntime` | mutation | admin | `{ profileId: string }` | `void` |
 
 ### `air-quality-sensor` → `airQualitySensor.*`
 
@@ -4225,7 +4269,7 @@
 
 ### `llm` → `llm.*`
 
-- **Source:** `packages/types/src/capabilities/llm.cap.ts:525`
+- **Source:** `packages/types/src/capabilities/llm.cap.ts:451`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · nodeIdMode: `data` · providerKind: `ai`
 - **Archetypes:** —
 - **Provider interface:** `ILlmProvider`
@@ -4246,36 +4290,6 @@
 | declareAbility | `llm.declareAbility` | mutation | admin | `{ addonId: string; profileId: string; ability: AiProfileAbilitySchema; on: boolean }` | `LlmDeclareAbilityResultSchema` |
 | runAbilityTest | `llm.runAbilityTest` | mutation | admin | `{ addonId: string; profileId: string; ability: AiProfileAbilitySchema; confirmOnline?: boolean }` | `LlmRunAbilityTestResultSchema` |
 | getUsage | `llm.getUsage` | query | protected | `{ since?: number; until?: number; consumer?: string; profileId?: string }` | `LlmUsageRollupSchema[]` |
-| listModelCatalog | `llm.listModelCatalog` | query | protected | `{}` | `ManagedModelCatalogEntrySchema[]` |
-| listRuntimeNodes | `llm.listRuntimeNodes` | query | protected | `{}` | `LlmRuntimeNodeSchema[]` |
-| listNodeModels | `llm.listNodeModels` | query | protected | `{ nodeId: string }` | `LlmNodeModelSchema[]` |
-| resolveModelRef | `llm.resolveModelRef` | mutation | admin | `{ ref: string; maxBytes?: number }` | `HfModelResolutionSchema` |
-| installModel | `llm.installModel` | mutation | admin | `{ nodeId: string; model: ManagedModelRefSchema }` | `void` |
-| deleteModel | `llm.deleteModel` | mutation | admin | `{ nodeId: string; file: string }` | `void` |
-| getRuntimeStatus | `llm.getRuntimeStatus` | query | protected | `{ addonId: string; profileId: string }` | `LlmRuntimeStatusSchema` |
-| startRuntime | `llm.startRuntime` | mutation | admin | `{ addonId: string; profileId: string }` | `LlmRuntimeStatusSchema` |
-| stopRuntime | `llm.stopRuntime` | mutation | admin | `{ addonId: string; profileId: string }` | `void` |
-
-### `llm-runtime` → `llmRuntime.*`
-
-- **Source:** `packages/types/src/capabilities/llm-runtime.cap.ts:250`
-- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
-- **Archetypes:** internal
-- **Provider interface:** `ILlmRuntimeProvider`
-
-| Method | tRPC path | Kind | Auth | Input | Output |
-|---|---|---|---|---|---|
-| complete | `llmRuntime.complete` | mutation | admin | `LlmRuntimeCompleteInputSchema` | `LlmGenerateResultSchema` |
-| ensureStarted | `llmRuntime.ensureStarted` | mutation | admin | `{ runtime: ManagedRuntimeConfigSchema }` | `LlmRuntimeStatusSchema` |
-| stop | `llmRuntime.stop` | mutation | admin | `{}` | `void` |
-| status | `llmRuntime.status` | query | admin | `{}` | `LlmRuntimeStatusSchema` |
-| installModel | `llmRuntime.installModel` | mutation | admin | `{ model: ManagedModelRefSchema }` | `void` |
-| deleteModel | `llmRuntime.deleteModel` | mutation | admin | `{ file: string }` | `void` |
-| listLocalModels | `llmRuntime.listLocalModels` | query | admin | `{}` | `LlmNodeModelSchema[]` |
-| getDiskUsage | `llmRuntime.getDiskUsage` | query | admin | `{}` | `LlmRuntimeDiskUsageSchema` |
-| cancel | `llmRuntime.cancel` | mutation | admin | `LlmRuntimeCancelInputSchema` | `void` |
-| appleAvailability | `llmRuntime.appleAvailability` | query | admin | `{}` | `AppleFmAvailabilitySchema` |
-| completeApple | `llmRuntime.completeApple` | mutation | admin | `LlmRuntimeAppleCompleteInputSchema` | `LlmGenerateResultSchema` |
 
 ### `load-contribution` → `loadContribution.*`
 

@@ -4,7 +4,7 @@
 
 # Capabilities
 
-272 capability definitions in `packages/types/src/capabilities/`.
+273 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (156)
+## System-scoped (157)
 
 Singleton or collection providers, addressed without a device.
 
@@ -159,6 +159,8 @@ Singleton or collection providers, addressed without a device.
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
 | `ai-assist` | 13 | — | — | — | — | `ai` |
+| `ai-engine-runtime` | 13 | — | — | — | ✓ | `ai` |
+| `ai-engines` | 9 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `ai` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
@@ -216,8 +218,7 @@ Singleton or collection providers, addressed without a device.
 | `keychain` | 7 | — | — | — | ✓ | `keychain` |
 | `keychain-admin` | 13 | — | — | — | — | `keychain` |
 | `live-view-link` | 3 | — | — | — | ✓ | — |
-| `llm` | 23 | — | — | — | — | `ai` |
-| `llm-runtime` | 11 | — | — | — | ✓ | `ai` |
+| `llm` | 14 | — | — | — | — | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
 | `local-network` | 27 | — | — | — | — | `local-network` |
 | `lock-guest-access` | 3 | — | — | — | — | `lock-guest-access` |

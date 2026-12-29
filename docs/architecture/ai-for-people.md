@@ -112,6 +112,12 @@ In this order, and nothing reaches the model before the last one passes:
 an `unavailable` answer; the others are statuses of their own. Every one is a
 value, never a throw.
 
+A model that runs at home may still be on its way to its node. The use starts the
+download and the answer is `unavailable` with `reason: 'model-preparing'` and
+`progress` (0 to 1; `null`: not known yet). It is a "not yet", not a fault. An
+automatic choice goes on to the next model, and says `model-preparing` only when
+none answered ([D1319](../decisions/adr-1319-the-engines-of-the-house-have-a-capability-of-their-own-and-a-model-is-fetched-when-a-profile-needs-it.md)).
+
 A model of the list is used as it is: no default chain, no retry, no redirect
 followed, and the hub's own instruction frame.
 The engine's generate path has no tool calling, for anyone.

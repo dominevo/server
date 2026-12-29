@@ -6,7 +6,7 @@ date: 2026-08-15
 supersedes:
 applies-to:
   - packages/addon-ai/src/runtime/hf-ref.ts
-  - packages/addon-ai/src/runtime/model-ops.ts
+  - packages/addon-ai/src/runtime/model-preparations.ts
   - packages/addon-ai/src/runtime/llm-model-catalog.ts
 ---
 
