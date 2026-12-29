@@ -60,6 +60,9 @@ export abstract class HmChildDevice<
 
   private readonly reach: HmReachWatch
 
+  /** Unsubscribe of {@link followLibrary} from the state changes of the session. */
+  private libraryUnsub: (() => void) | null = null
+
   protected constructor(ctx: DeviceContext, schema: S) {
     const persisted = (ctx.persistedConfig ?? {}) as Partial<HmChildConfig>
     const address = persisted.address
@@ -87,6 +90,12 @@ export abstract class HmChildDevice<
       readsForeignDatapoint: (channel, parameter) => this.readsForeignDatapoint(channel, parameter),
     })
     this.reach = new HmReachWatch(this, this.address, this.integrationId)
+    // From the constructor on: the library may arrive before the kernel activates the child.
+    if (this.integrationId !== undefined) {
+      this.libraryUnsub = homematicFacades.onSnapshot(this.integrationId, () =>
+        this.followLibrary(),
+      )
+    }
     void this.updateSourceInfo({ id: this.address, system: 'homematic' })
   }
 
@@ -129,6 +138,15 @@ export abstract class HmChildDevice<
    */
   protected attachValueChangedListener(handle: HmValueHandler): void {
     this.feed.attach(handle)
+  }
+
+  /**
+   * The session changed state: listen on the library it runs now. A child outlives a library (the
+   * CCU was away at the restore, the connection changed) and would otherwise keep an old value
+   * while it reads online (planning#1718). A no-op on the library already listened to.
+   */
+  protected followLibrary(): void {
+    this.feed.reattach()
   }
 
   /**
@@ -193,6 +211,8 @@ export abstract class HmChildDevice<
 
   override async removeDevice(): Promise<void> {
     this.reach.stop()
+    this.libraryUnsub?.()
+    this.libraryUnsub = null
     this.batteryWatchUnsub?.()
     this.batteryWatchUnsub = null
     this.feed.detach()

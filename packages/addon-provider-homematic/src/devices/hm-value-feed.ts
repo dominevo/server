@@ -66,14 +66,18 @@ export class HmValueFeed {
 
   /**
    * Attach a facade `valueChanged` listener filtered to this entity's device address AND —
-   * when it owns one — to its channel. The handler runs only for matching events. No-ops
-   * when no facade is present (the owner reconnects on next reconcile).
+   * when it owns one — to its channel. The handler runs only for matching events. With no
+   * facade present nothing is attached, and a facade the session dropped is let go: the owner
+   * calls {@link reattach} on every state change of the session.
    */
   attach(handle: HmValueHandler): void {
     const { ctx, address } = this.options
     this.valueHandler = handle
     const facade = this.facade
-    if (!facade) return
+    if (!facade) {
+      this.detach()
+      return
+    }
     // Re-attaching onto the same facade is a no-op; onto a new one (the library connected
     // after a restore) the old listeners go first.
     if (this.attachedFacade === facade) return
@@ -116,7 +120,10 @@ export class HmValueFeed {
     this.attachedFacade = null
   }
 
-  /** Attach to the facade that has arrived since the last attach (a restore with the library not yet connected). */
+  /**
+   * Follow the session to the facade it has now: one that arrived after a restore with the CCU
+   * away, or one that replaced the first on a change of connection. Its values are read at once.
+   */
   reattach(): void {
     if (this.valueHandler !== null) this.attach(this.valueHandler)
   }

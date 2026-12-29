@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A lock, door or sensor of a Homematic device keeps following the CCU when the CCU was away at the start or its connection settings changed: before, it could show an old state until the addon restarted
+
 ## [0.1.31] - 2026-12-28
 
 ### Changed

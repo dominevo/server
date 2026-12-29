@@ -350,6 +350,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       void this.reconcileDerived()
       void this.refreshButtonEvents()
     })
+    // The library may have arrived between the constructor and this subscription.
+    this.actuatorFeed?.reattach()
     await this.reconcileDerived()
   }
 

@@ -5,7 +5,7 @@ import {
   type InferNativeProvider,
   type UpdateStatus,
 } from '@dominevo/types'
-import type { HmDevice } from 'nodehomematic'
+import type { HmDevice, Homematic } from 'nodehomematic'
 import { HmChildDevice, hmChildSchema } from './hm-child-device.js'
 import {
   assertFirmwareInstallAllowed,
@@ -58,6 +58,8 @@ function readUpdateStatus(device: HmDevice | null): UpdateStatus {
 export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
   /** Unsubscribes for the firmware re-read triggers (`ready` / `connection`). */
   private firmwareTriggerUnsubs: ReadonlyArray<() => void> = []
+  /** The library those triggers listen on. */
+  private firmwareFacade: Homematic | null = null
 
   /** The bounded poll that follows a moving firmware update; null when idle. */
   private firmwarePollTimer: ReturnType<typeof setInterval> | null = null
@@ -189,7 +191,10 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
    */
   private attachFirmwareRefresh(): void {
     const facade = this.facade
+    if (facade === this.firmwareFacade) return
+    this.detachFirmwareRefresh()
     if (!facade) return
+    this.firmwareFacade = facade
     this.firmwareTriggerUnsubs = [
       facade.on('ready', () => this.seedFirmwareSlice()),
       facade.on('connection', () => this.seedFirmwareSlice()),
@@ -202,10 +207,14 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
     ]
   }
 
-  override async removeDevice(): Promise<void> {
-    this.disposed = true
-    this.stopFirmwarePoll('disposed')
-    clearFirmwareInstallTriggered(this.integrationId, this.address)
+  /** The library of the session changed: listen on the new one and read the firmware from it. */
+  protected override followLibrary(): void {
+    const before = this.firmwareFacade
+    this.attachFirmwareRefresh()
+    if (this.firmwareFacade !== null && this.firmwareFacade !== before) this.refreshFirmwareSlice()
+  }
+
+  private detachFirmwareRefresh(): void {
     for (const unsub of this.firmwareTriggerUnsubs) {
       try {
         unsub()
@@ -214,6 +223,14 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
       }
     }
     this.firmwareTriggerUnsubs = []
+    this.firmwareFacade = null
+  }
+
+  override async removeDevice(): Promise<void> {
+    this.disposed = true
+    this.stopFirmwarePoll('disposed')
+    clearFirmwareInstallTriggered(this.integrationId, this.address)
+    this.detachFirmwareRefresh()
     await super.removeDevice()
   }
 }
