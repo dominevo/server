@@ -4775,7 +4775,8 @@ sends one.
 - **Admin editor.** The "Opens on" row is on a rule's Advanced tab and on a timelapse's
   Delivery tab; a target has its own in its panel, only when its notifier has an opened
   view (it declares `live-grant`). A target starts on "Same as the rule"; under a summary
-  it starts on "First attachment". `opens-on-model.ts` judges the form: a choice that
+  it starts on "First attachment". `opens-on-choices.ts` in `@dominevo/types` judges the rule
+  for every editor (each has a small `opens-on-model.ts` that reads its own form): a choice that
   cannot work is disabled, with the reason as its second line. A saved choice that stopped
   being possible stays saved, with a warning under the row. Like the hub, it
   judges `live` by the device of each notification: a rule on several or all cameras, and
@@ -4783,6 +4784,21 @@ sends one.
   notification can be about a camera (no chosen device or device type is one, or system
   events other than `export-completed`) and under a summary.
   Going back to "First attachment" sends `clear: ['opensOn']`.
+- **Notifications app editor** (`src/rn-app/editor/OpensOnFields.tsx`). The same row in the Advanced
+  tab and, on a timelapse, under the preview choice; a target has none there, and what it stores is
+  kept. A viewer whose kit `SelectRow` does not know `disabled` draws an impossible choice like the
+  others, with its reason, and choosing it changes nothing. A hub that drops the field is reported,
+  the editor stays open, and a rule that was just created is edited from then on.
+
+## A coming day in words
+
+A notification says a day up to six days ahead in words, with the date in brackets: "Tomorrow (Wed,
+Dec 30), 09:00", "In 2 days (Thu, Dec 31)". Further ahead, and in the past, each text keeps its date.
+`comingDay` in `@dominevo/types` is the only place that does it (planning#1740). It counts between
+calendar dates (`calendarDate`, in the zone the text uses), never hours. `today` is the day the
+notification is READ on: a calendar reminder is handed over ahead with `notBefore`, so it counts from
+when it is due. A closed notification has no room for the brackets of a section heading and says its
+words alone (`closedSection` in `notification-blocks.ts`).
 
 ## Occupancy and timelapse both fire
 

@@ -322,6 +322,31 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.cooldownHint':
     'Dopo un avviso, la stessa regola tace per questi secondi. 0 = nessuna pausa.',
   'v2.nc.rules.editor.cooldownLabel': 'Pausa (s)',
+  'v2.nc.rules.editor.opensOn.clip': 'Clip o GIF',
+  'v2.nc.rules.editor.opensOn.clipLine': "Il video dell'evento.",
+  'v2.nc.rules.editor.opensOn.debug': 'Strumenti di debug',
+  'v2.nc.rules.editor.opensOn.debugLine':
+    'Riquadri, zone e correzioni. Solo dove gli strumenti di debug sono accesi.',
+  'v2.nc.rules.editor.opensOn.first': 'Primo allegato',
+  'v2.nc.rules.editor.opensOn.firstLine': 'La foto, la GIF o la clip che arriva per prima.',
+  'v2.nc.rules.editor.opensOn.help':
+    'Quello che vedi per primo quando apri una notifica tenendola premuta. Se manca, si apre sul primo allegato.',
+  'v2.nc.rules.editor.opensOn.label': 'Si apre su',
+  'v2.nc.rules.editor.opensOn.live': 'Dal vivo',
+  'v2.nc.rules.editor.opensOn.liveLine':
+    'Si collega quando apri la notifica, non prima. Una telecamera a batteria si sveglia solo in quel momento.',
+  'v2.nc.rules.editor.opensOn.notKept':
+    'Questo hub non supporta ancora “Si apre su”, quindi la regola è stata salvata senza. Aggiorna il server e salva di nuovo, oppure scegli Primo allegato.',
+  'v2.nc.rules.editor.opensOn.reason.clipNever': 'Queste notifiche non hanno né clip né GIF.',
+  'v2.nc.rules.editor.opensOn.reason.clipOff':
+    'Questa regola non manda né clip né GIF. Si accendono nella scheda Notifica.',
+  'v2.nc.rules.editor.opensOn.reason.debugNothing':
+    'Queste notifiche non hanno riquadri da rivedere.',
+  'v2.nc.rules.editor.opensOn.reason.debugRule':
+    'Nessuna destinazione di questa regola ha gli strumenti di debug accesi.',
+  'v2.nc.rules.editor.opensOn.reason.liveNone': 'Questa regola non riguarda una telecamera.',
+  'v2.nc.rules.editor.opensOn.section': 'Notifica aperta',
+  'v2.nc.rules.editor.opensOn.warning': '{{reason}} Finché è così si apre sul primo allegato.',
   'v2.nc.rules.editor.replacesLabel': 'Sostituisce queste regole',
   'v2.nc.rules.editor.replacesWaitLabel': 'Attesa di questa regola (s)',
   'v2.nc.rules.editor.replacesSilenceLabel': 'Silenzio dopo questa regola (s)',

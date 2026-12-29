@@ -12,7 +12,7 @@
 import React, { useMemo, useState } from 'react'
 
 import { useNcT } from '../use-nc-t.js'
-import { ncErrorText } from '../form/nc-errors.js'
+import { ncErrorText, NcTimelapseOpensOnNotKeptError } from '../form/nc-errors.js'
 import type { NcViewerTimelapseRule } from '../form/nc-wire.js'
 import { saveBlockReason, targetsReadState } from '../form/save-gate.js'
 import { targetSaveContext, unlistedTargetNote } from '../form/target-ownership.js'
@@ -92,7 +92,7 @@ interface TimelapseEditorFormProps {
 }
 
 function TimelapseEditorForm({
-  rule,
+  rule: listed,
   readOnly,
   seed,
   onClose,
@@ -103,6 +103,13 @@ function TimelapseEditorForm({
   const writes = useFamilyWrites()
   // Who is saving decides which stored targets survive; while that is unknown, Save waits.
   const verdict = useAdminVerdict()
+
+  // A hub too old for a part of the rule has stored it without that part. A NEW rule then exists: this
+  // form edits it from now on, so the next Save is never a second create.
+  const [landed, setLanded] = useState<NcViewerTimelapseRule | null>(null)
+  const rule = listed ?? landed
+  // The list behind the editor does not have what landed yet.
+  const leave = landed === null ? onClose : onSaved
 
   const [form, setForm] = useState<TimelapseFormState>(seed)
   const [showInvalid, setShowInvalid] = useState(false)
@@ -147,7 +154,7 @@ function TimelapseEditorForm({
     if (saving || blockReason !== undefined) return
     const request = timelapseSaveRequest(form, rule, { ownTargetIds, isAdmin: verdict === 'admin' })
     if (request.mode === 'unchanged') {
-      onClose()
+      leave()
       return
     }
     setSaving(true)
@@ -160,6 +167,8 @@ function TimelapseEditorForm({
       (error: unknown) => {
         setSaving(false)
         setFailure(error)
+        if (error instanceof NcTimelapseOpensOnNotKeptError)
+          setLanded({ ...error.rule, readOnly: false })
       },
     )
   }
@@ -189,7 +198,7 @@ function TimelapseEditorForm({
         ) : null
       }
       onSave={save}
-      onClose={onClose}
+      onClose={leave}
     >
       <TimelapseFormSections
         form={form}

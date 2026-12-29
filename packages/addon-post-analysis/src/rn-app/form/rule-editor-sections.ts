@@ -54,6 +54,7 @@ export const NC_VIEWER_SECTION_FIELDS: Readonly<
   actions: ['actions'],
   advanced: [
     'cooldownSec',
+    'opensOn',
     'replacesRuleIds',
     'replacesWaitSec',
     'replacesSilenceSec',

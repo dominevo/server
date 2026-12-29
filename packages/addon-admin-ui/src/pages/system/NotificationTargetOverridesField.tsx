@@ -7,14 +7,13 @@
  * (`TARGET_SETTINGS_SURFACES`). The catalog is read with the key the rule
  * editor uses, so opening either shares one answer.
  */
-import type { NcTargetOverrides, NcTemplateVarDescriptor } from '@dominevo/types'
+import type { NcTargetOverrides, NcTemplateVarDescriptor, OpensOnOfRule } from '@dominevo/types'
 import { type NotificationTargetOption, useSystem } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { varsForContext } from '../../components/notifications/template-field.helpers'
 import { useTemplateCatalog } from '../../components/notifications/use-template-catalog'
 import { NotificationRuleTargetSettings } from './NotificationRuleTargetSettings'
-import type { OpensOnOfRule } from './opens-on-model'
 import type { DeliveryKindRef } from './rule-form-delivery'
 import { type TargetSettingsSurface, targetsFromOptions } from './rule-form-target-settings'
 

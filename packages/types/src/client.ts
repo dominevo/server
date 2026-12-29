@@ -135,6 +135,7 @@ export {
   NcZoneConditionSchema,
   NotificationFieldSchema,
   TargetKindAttachmentsCapsSchema,
+  AttachmentMediaTypeSchema,
   TargetKindCapsSchema,
   TargetKindLevelSchema,
   TargetKindTextCapsSchema,
@@ -307,6 +308,15 @@ export {
   installFrameworkCatalog,
 } from './i18n/framework-store.js'
 export { HEX_COLOR_PATTERN, CATEGORY_FACE_IDS } from './notification/face.js'
+// What an opened notification shows first, and which choices a rule can make (planning#1715).
+export {
+  anyDebugTools,
+  eventRuleOpensOn,
+  opensOnDevices,
+  ruleOpensOnBlocks,
+  TIMELAPSE_OPENS_ON,
+} from './notification/opens-on-choices.js'
+export { NOTIFICATION_OPENS_ON } from './notification/opens-on.js'
 export {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORY_SPECS,

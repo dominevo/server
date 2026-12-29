@@ -319,6 +319,31 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.cooldownHint':
     'After a notification, the same rule stays quiet for this many seconds. 0 = no pause.',
   'v2.nc.rules.editor.cooldownLabel': 'Cooldown (s)',
+  'v2.nc.rules.editor.opensOn.clip': 'Clip or GIF',
+  'v2.nc.rules.editor.opensOn.clipLine': 'The video of the event.',
+  'v2.nc.rules.editor.opensOn.debug': 'Debug tools',
+  'v2.nc.rules.editor.opensOn.debugLine':
+    'Boxes, zones and corrections. Only where debug tools are on.',
+  'v2.nc.rules.editor.opensOn.first': 'First attachment',
+  'v2.nc.rules.editor.opensOn.firstLine': 'The photo, GIF or clip that comes first.',
+  'v2.nc.rules.editor.opensOn.help':
+    'What you see first when you open a notification by holding it. If it is missing, it opens on the first attachment.',
+  'v2.nc.rules.editor.opensOn.label': 'Opens on',
+  'v2.nc.rules.editor.opensOn.live': 'Live',
+  'v2.nc.rules.editor.opensOn.liveLine':
+    'It connects when you open the notification, not before. A battery camera wakes up only at that moment.',
+  'v2.nc.rules.editor.opensOn.notKept':
+    'This hub does not keep “Opens on” yet, so the rule was saved without it. Update the server and save again, or choose First attachment.',
+  'v2.nc.rules.editor.opensOn.reason.clipNever':
+    'These notifications have neither a clip nor a GIF.',
+  'v2.nc.rules.editor.opensOn.reason.clipOff':
+    'This rule sends neither a clip nor a GIF. Turn them on in the Notification tab.',
+  'v2.nc.rules.editor.opensOn.reason.debugNothing': 'These notifications have no boxes to review.',
+  'v2.nc.rules.editor.opensOn.reason.debugRule': 'No destination of this rule has debug tools on.',
+  'v2.nc.rules.editor.opensOn.reason.liveNone': 'This rule is not about a camera.',
+  'v2.nc.rules.editor.opensOn.section': 'Opened notification',
+  'v2.nc.rules.editor.opensOn.warning':
+    '{{reason}} Until that changes it opens on the first attachment.',
   'v2.nc.rules.editor.replacesLabel': 'Replaces these rules',
   'v2.nc.rules.editor.replacesWaitLabel': 'Wait for this rule (s)',
   'v2.nc.rules.editor.replacesSilenceLabel': 'Quiet after this rule (s)',

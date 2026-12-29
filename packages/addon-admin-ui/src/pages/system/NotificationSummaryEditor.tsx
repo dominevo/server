@@ -36,7 +36,7 @@
  * here would be a field the next save deletes.
  */
 
-import type { NcTaxonomy } from '@dominevo/types'
+import { type NcTaxonomy, type OpensOnOfRule, SUMMARY_OPENS_ON } from '@dominevo/types'
 import { defaultDelivery, LOCALE_DESCRIPTORS, pickerForCondition } from '@dominevo/types'
 import {
   Button,
@@ -61,7 +61,6 @@ import {
   NotificationTargetOverridesField,
   useTargetKinds,
 } from './NotificationTargetOverridesField'
-import { type OpensOnOfRule, SUMMARY_OPENS_ON } from './opens-on-model'
 import { targetFieldsOf, targetsFromOptions } from './rule-form-target-settings'
 
 import { TemplateField } from '../../components/notifications/TemplateField'

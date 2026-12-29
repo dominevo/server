@@ -2973,6 +2973,24 @@ export {
   StoredOpensOnSchema,
 } from './notification/opens-on.js'
 export type { NotificationOpensOn, TargetOpensOn } from './notification/opens-on.js'
+export {
+  anyDebugTools,
+  destinationOpensOnBlocks,
+  eventRuleOpensOn,
+  opensOnDevices,
+  ruleOpensOnBlocks,
+  SUMMARY_OPENS_ON,
+  TIMELAPSE_OPENS_ON,
+} from './notification/opens-on-choices.js'
+export type {
+  OpensOnBlock,
+  OpensOnBlocks,
+  OpensOnMovingMedia,
+  OpensOnOfRule,
+  OpensOnReason,
+  OpensOnRule,
+  OpensOnSubject,
+} from './notification/opens-on-choices.js'
 export type {
   KeepInFrontField,
   KeepInFrontMin,

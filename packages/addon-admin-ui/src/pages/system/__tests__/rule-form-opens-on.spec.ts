@@ -2,7 +2,16 @@
  * What an opened notification shows first (planning#1715): what each editor saves, and which
  * choices are possible, with the reason of the others.
  */
-import { type NcConditions, type NcRule, NcRuleSchema } from '@dominevo/types'
+import {
+  type NcConditions,
+  type NcRule,
+  NcRuleSchema,
+  destinationOpensOnBlocks,
+  anyDebugTools,
+  ruleOpensOnBlocks,
+  SUMMARY_OPENS_ON,
+  TIMELAPSE_OPENS_ON,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   buildTimelapseCreateInput,
@@ -11,14 +20,7 @@ import {
   timelapseClears,
   timelapseRuleToForm,
 } from '../notification-timelapse.helpers'
-import {
-  destinationOpensOnBlocks,
-  anyDebugTools,
-  eventRuleOpensOn,
-  ruleOpensOnBlocks,
-  SUMMARY_OPENS_ON,
-  TIMELAPSE_OPENS_ON,
-} from '../opens-on-model'
+import { eventRuleOpensOn } from '../opens-on-model'
 import { buildRuleClears, buildRuleInput, rulePreservedFields } from '../rule-form-save'
 import { emptyRuleForm, type NcRuleFormState, ruleToForm } from '../rule-form-state'
 

@@ -14,7 +14,7 @@ import {
   type NcRuleClearableKey,
   type NcViewerRule,
 } from './nc-wire.js'
-import { NcSummaryNotKeptError } from './nc-errors.js'
+import { NcRuleNotKeptError } from './nc-errors.js'
 import { ruleKindOf, ruleKindSpec } from '@dominevo/types/client'
 import type { NcRuleKind } from '@dominevo/types'
 import { splitRuleScopes } from './rule-scope-form.js'
@@ -215,19 +215,19 @@ export interface RuleSaveEffects {
   }) => Promise<NcRule>
   /** Write the draft's AI section onto this STORED rule (a no-op when unchanged). */
   readonly applyAi: (ruleId: string) => Promise<void>
-  /** A create the hub stored although the save failed: the draft edits it from now on. */
-  readonly adopt: (rule: NcRule) => void
+  /** A create the hub stored although the save failed: the draft edits it from now on, and says why. */
+  readonly adopt: (rule: NcRule, noticeKey: string) => void
 }
 
 /**
  * Rule first, then its AI section (which needs the id a create returns).
  *
- * One failure happens AFTER the rule exists: a hub older than D647 stores a
- * summary rule as instant and says success (`NcSummaryNotKeptError`, raised by
- * the mutation). The rule is then real, so a create ADOPTS it — the next Save
- * is an update of that rule, never a second create — and the AI section is
- * still written onto it. The error is re-thrown: the draft stays open and the
- * screen says the rule was kept as Instant.
+ * One failure happens AFTER the rule exists: a hub too old for a part of it
+ * (a summary, "Opens on") stores the rule without that part and says success
+ * (`NcRuleNotKeptError`, raised by the mutation). The rule is then real, so a
+ * create ADOPTS it — the next Save is an update of that rule, never a second
+ * create — and the AI section is still written onto it. The error is
+ * re-thrown: the draft stays open and the screen says what was not kept.
  */
 export async function executeRuleSave(
   request: RuleSaveRequest,
@@ -244,8 +244,8 @@ export async function executeRuleSave(
           })
         : await effects.create(request.input)
   } catch (error) {
-    if (error instanceof NcSummaryNotKeptError) {
-      if (request.mode === 'create') effects.adopt(error.rule)
+    if (error instanceof NcRuleNotKeptError) {
+      if (request.mode === 'create') effects.adopt(error.rule, error.i18nKey)
       await effects.applyAi(error.rule.id)
     }
     throw error

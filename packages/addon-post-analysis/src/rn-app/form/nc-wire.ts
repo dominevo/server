@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 import {
+  AttachmentMediaTypeSchema,
   LocaleSchema,
   StoredKeepInFrontMinSchema,
   StoredNcTargetOverridesSchema,
@@ -1016,7 +1017,19 @@ export type NcSuccessResult = z.infer<typeof NcSuccessResultSchema>
 export const NcTargetsResultSchema = z.object({ targets: z.array(TargetSchema) })
 export type NcTargetsResult = z.infer<typeof NcTargetsResultSchema>
 
-export const NcTargetKindsResultSchema = z.object({ kinds: z.array(TargetKindSchema) })
+/** A media type this build does not know is left out: it must not cost the whole list of kinds. */
+const KnownMediaTypesSchema = z.array(z.string()).transform((types) =>
+  types.flatMap((type) => {
+    const known = AttachmentMediaTypeSchema.safeParse(type)
+    return known.success ? [known.data] : []
+  }),
+)
+const ReadTargetKindSchema = TargetKindSchema.extend({
+  caps: TargetKindCapsSchema.extend({
+    attachments: TargetKindAttachmentsCapsSchema.extend({ mediaTypes: KnownMediaTypesSchema }),
+  }),
+})
+export const NcTargetKindsResultSchema = z.object({ kinds: z.array(ReadTargetKindSchema) })
 export type NcTargetKindsResult = z.infer<typeof NcTargetKindsResultSchema>
 
 export const NcTargetResultSchema = z.object({ target: TargetSchema })

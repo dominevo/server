@@ -29,7 +29,7 @@
  *     `Timelapse {{camera}}`), empty (deliberately no caption), or a string.
  */
 
-import { defaultDelivery } from '@dominevo/types'
+import { defaultDelivery, TIMELAPSE_OPENS_ON } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -71,7 +71,6 @@ import type { DeviceFleetView } from './device-fleet-view'
 import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { ScheduleField } from './notification-schedule-field'
-import { TIMELAPSE_OPENS_ON } from './opens-on-model'
 import { RuleOpensOnRow } from './OpensOnField'
 import {
   NotificationTargetOverridesField,

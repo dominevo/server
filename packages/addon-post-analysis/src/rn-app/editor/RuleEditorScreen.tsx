@@ -38,6 +38,7 @@ import {
   type SummaryContext,
 } from '../form/rule-summary-lines.js'
 import { targetSaveContext } from '../form/target-ownership.js'
+import { NcRuleNotKeptError } from '../form/nc-errors.js'
 import { NEW_RULE_ID } from '../form/rule-draft-source.js'
 import { EditorNotice } from './EditorNotice.js'
 import { PruneBanner } from './PruneBanner.js'
@@ -188,6 +189,8 @@ function EditorPages({
   const editor = useRuleDraft({ id: ruleId, kind: kindParam })
   // The tab lives here, above the sections, so switching never touches the draft (`useRuleDraft`).
   const [tabKey, setTabKey] = useState<NcRuleEditorSectionKey>('rule')
+  // A hub too old for a part of the rule stored it without that part: the save failed, the rule changed.
+  const [landed, setLanded] = useState(false)
   const { draft, kind, rule } = editor
   const dirty = draft !== undefined && isDraftDirty(draft)
 
@@ -217,7 +220,9 @@ function EditorPages({
   const leave = async (): Promise<void> => {
     if (!(await confirmLeave())) return
     editor.discard()
-    onClose()
+    // The list behind the editor does not have what landed yet.
+    if (landed) onSaved()
+    else onClose()
   }
   // A jump to another Settings page leaves this editor, so it asks like a close does.
   const baseJump = useContext(NcJumpContext)
@@ -236,7 +241,8 @@ function EditorPages({
   const save = (): void => {
     editor.save().then(
       () => onSaved(),
-      () => {
+      (error: unknown) => {
+        if (error instanceof NcRuleNotKeptError) setLanded(true)
         // refused: the error or the missing-field list is on screen, and the draft is intact
       },
     )

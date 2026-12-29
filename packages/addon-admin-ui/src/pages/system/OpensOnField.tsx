@@ -9,19 +9,17 @@ import {
   type NcTargetOverride,
   type NotificationOpensOn,
   NotificationOpensOnSchema,
-} from '@dominevo/types'
-import { Select, type SelectOption } from '@dominevo/ui-library'
-import type { TFunction } from 'i18next'
-import { useId } from 'react'
-import { useTranslation } from 'react-i18next'
-import {
   destinationOpensOnBlocks,
   type OpensOnBlock,
   type OpensOnBlocks,
   type OpensOnOfRule,
   type OpensOnRule,
   ruleOpensOnBlocks,
-} from './opens-on-model'
+} from '@dominevo/types'
+import { Select, type SelectOption } from '@dominevo/ui-library'
+import type { TFunction } from 'i18next'
+import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
 
 /** The first attachment is the absence of a choice: this word is the list's own, never saved. */
 const FIRST = 'first'

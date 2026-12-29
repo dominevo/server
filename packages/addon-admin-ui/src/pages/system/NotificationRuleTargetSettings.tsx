@@ -20,6 +20,7 @@ import {
   type NotificationField,
   type NotificationFieldSupport,
   type Target,
+  type OpensOnOfRule,
 } from '@dominevo/types'
 import { CollapsibleCard, FormField, Select, Switch } from '@dominevo/ui-library'
 import { useState } from 'react'
@@ -27,7 +28,6 @@ import { useTranslation } from 'react-i18next'
 import { TemplateField } from '../../components/notifications/TemplateField'
 import { ScheduleField } from './notification-schedule-field'
 import { ParamControl } from './NotificationRuleDeliveryOptions'
-import type { OpensOnOfRule } from './opens-on-model'
 import { DestinationOpensOnSelect } from './OpensOnField'
 import { declaredBy, type DeliveryKindRef } from './rule-form-delivery'
 import { NC_PRIORITY_OPTIONS } from './rule-form-parsers'

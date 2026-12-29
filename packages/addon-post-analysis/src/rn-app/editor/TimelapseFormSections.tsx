@@ -8,7 +8,11 @@
  * `timelapse-form.ts`): the dense cadence and the minimum dwell use the clearable stepper, whose "—" is
  * "automatic" / "no minimum"; an empty caption is the hub's default caption; no counted class is every class.
  */
-import { DEFAULT_TIMELAPSE_PREVIEW_TEXT } from '@dominevo/types/client'
+import {
+  DEFAULT_TIMELAPSE_PREVIEW_TEXT,
+  ruleOpensOnBlocks,
+  TIMELAPSE_OPENS_ON,
+} from '@dominevo/types/client'
 import type { TimelapsePreviewMode } from '@dominevo/types'
 import { Section, ToggleRow } from '@dominevo/viewer-kit'
 import React from 'react'
@@ -49,10 +53,13 @@ import { ScheduleField, TagsInput, TaxonomyMultiSelect } from './ConditionField.
 import { DeviceValueField } from './DeviceValueField.js'
 import { useNcConditionTaxonomy, useNcTemplateCatalog } from './editor-data.js'
 import { LabeledControl, Problem } from './FamilyFormBits.js'
+import { OpensOnFields } from './OpensOnFields.js'
 import { LabeledInput, TargetPicker, type RuleTargetOption } from './RuleFormFields.js'
 import { TemplateField, TemplatePreview } from './TemplateField.js'
 
 const T = 'v2.nc.timelapse'
+/** The debug tools are never possible here, whatever its destinations have on. */
+const OPENS_ON_BLOCKS = ruleOpensOnBlocks(TIMELAPSE_OPENS_ON, false)
 /**
  * The taxonomy picker whose vocabulary is the tracker's MACRO classes (`person`, `vehicle`, `animal`, …) —
  * exactly the names `reportClasses` counts, which is why it is borrowed from the occupancy condition.
@@ -277,6 +284,11 @@ export function TimelapseFormSections({
           options={previewOptions}
           value={form.previewMode}
           onChange={(next) => update({ previewMode: next })}
+        />
+        <OpensOnFields
+          value={form.opensOn}
+          blocks={OPENS_ON_BLOCKS}
+          onChange={(next) => update({ opensOn: next })}
         />
       </View>
 

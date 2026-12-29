@@ -125,6 +125,8 @@ export function useCameras(
 export interface EditorDevice {
   readonly id: number
   readonly name: string
+  /** Absent = the hub did not say. */
+  readonly isCamera?: boolean | undefined
 }
 
 /** A targeted read of just these devices (never the fleet). */
@@ -140,7 +142,13 @@ export function useDevicesByIds(ids: readonly number[]): QueryLike<readonly Edit
       const asked = new Set(sorted)
       return rows
         .filter((row) => asked.has(row.id))
-        .map((row): EditorDevice => ({ id: row.id, name: cameraName(row.id, row.name) }))
+        .map(
+          (row): EditorDevice => ({
+            id: row.id,
+            name: cameraName(row.id, row.name),
+            isCamera: row.isCamera,
+          }),
+        )
     },
   )
   return queryOf(read)

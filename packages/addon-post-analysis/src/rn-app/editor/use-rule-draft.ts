@@ -41,9 +41,9 @@ import { saveBlockReason, targetsReadState, type SaveBlockReason } from '../form
 import { targetSaveContext } from '../form/target-ownership.js'
 import {
   assertClearsLanded,
+  assertOpensOnLanded,
   assertSummaryDeliveryLanded,
   ncErrorKey,
-  NC_SUMMARY_NOT_KEPT_KEY,
 } from '../form/nc-errors.js'
 import { adoptDraftRule, type NcRuleDraft } from '../form/rule-draft.js'
 import {
@@ -267,6 +267,7 @@ export function useRuleDraft(params: RuleDraftParams): UseRuleDraft {
       )
       // A hub older than D647 stores a summary rule as INSTANT and says success.
       assertSummaryDeliveryLanded(input, created)
+      assertOpensOnLanded(input, created)
       return created
     },
     [client],
@@ -291,6 +292,7 @@ export function useRuleDraft(params: RuleDraftParams): UseRuleDraft {
       // A hub that ignored `clear` answers success with the field still set.
       assertClearsLanded(saved, vars.clear)
       assertSummaryDeliveryLanded(vars.patch, saved)
+      assertOpensOnLanded(vars.patch, saved)
       return saved
     },
     [client],
@@ -325,12 +327,12 @@ export function useRuleDraft(params: RuleDraftParams): UseRuleDraft {
           await callNcAction(client, 'nc.setRuleAi', { ruleId, ai: next }, NcSuccessResultSchema)
         },
         // The draft moves under the created rule's key: the next Save is an update of it.
-        adopt: (created) => {
+        adopt: (created, noticeKey) => {
           const moved = adoptDraftRule(
             { [draftKeyValue]: draft },
             draftKeyValue,
             { ...created, readOnly: false },
-            NC_SUMMARY_NOT_KEPT_KEY,
+            noticeKey,
             Date.now(),
           )
           const next = moved[created.id]

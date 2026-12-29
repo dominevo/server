@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A rule can name the camera that leads a device linked to several: its picture comes first, and the live view and the controls open on it.
 - A notification with a live view offers the live view of up to two cameras of the device, only of cameras the person may see.
+- The rule editor of the Notifications app has "Opens on", for event rules and timelapses: first attachment, live, clip or GIF, debug tools; a choice that is not possible says why
 
 ### Changed
 

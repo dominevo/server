@@ -1,11 +1,17 @@
 /** The "Opens on" row (planning#1715), on a rule and on one destination. */
-import type { NcTargetOverride, NcTargetOverrides, Target, TargetKindCaps } from '@dominevo/types'
+import { SUMMARY_OPENS_ON } from '@dominevo/types'
+import type {
+  NcTargetOverride,
+  NcTargetOverrides,
+  Target,
+  TargetKindCaps,
+  OpensOnRule,
+} from '@dominevo/types'
 import { selectOption, selectRows } from '@dominevo/ui-library/testing'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithTemplateHub } from '../../../test-setup/device-template-hub'
 import { NotificationRuleTargetSettings } from '../NotificationRuleTargetSettings'
-import { type OpensOnRule, SUMMARY_OPENS_ON } from '../opens-on-model'
 import { RuleOpensOnRow } from '../OpensOnField'
 
 const FREE: OpensOnRule = { live: undefined, clip: undefined, sends: ['video'], hasBoxes: true }

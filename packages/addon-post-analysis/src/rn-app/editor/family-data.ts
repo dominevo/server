@@ -9,7 +9,11 @@
 import { useCapClient } from '@dominevo/viewer-kit'
 import { useMemo } from 'react'
 import { callNcAction, useNcRead, type NcData } from '../nc-api.js'
-import { assertClearsLanded, NcRuleEnableNotAppliedError } from '../form/nc-errors.js'
+import {
+  assertClearsLanded,
+  assertTimelapseOpensOnLanded,
+  NcRuleEnableNotAppliedError,
+} from '../form/nc-errors.js'
 import {
   NcListSummaryRulesResultSchema,
   NcListTimelapseRulesResultSchema,
@@ -80,6 +84,7 @@ export function useFamilyWrites(): FamilyWrites {
           NcTimelapseRuleResultSchema,
         )
         if (request.mode === 'update') assertClearsLanded(rule, request.clear)
+        assertTimelapseOpensOnLanded(request.mode === 'update' ? request.patch : request.rule, rule)
       },
       saveSummary: async (request) => {
         const call = familyUpsertCall('summary', request)

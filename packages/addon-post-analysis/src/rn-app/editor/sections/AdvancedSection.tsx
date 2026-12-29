@@ -5,6 +5,7 @@
  *  - the detection source and the zone-crossing direction, where the kind
  *    uses them ({@link AdvancedConditionFields}, operator 2026-10-01);
  *  - the cooldown (`throttle.cooldownSec`; scope and granularity ride along);
+ *  - what an opened notification shows first ({@link OpensOnFields});
  *  - the snooze BUTTONS the notification carries, and whether anyone may
  *    snooze the rule for everyone;
  *  - the AI confirm gate (`confirm`) — offered where the rule carries a picture
@@ -27,11 +28,23 @@ import {
   isSnoozeExempt,
 } from '../../form/rule-field-choices.js'
 import { formActionSteps } from '../../form/rule-action-form.js'
-import { useAdminVerdict } from '../editor-data.js'
-import { useActionsList } from '../editor-data.js'
+import { anyDebugTools } from '@dominevo/types/client'
+import {
+  eventRuleOpensOnBlocks,
+  openedViewOf,
+  opensOnDeviceIds,
+} from '../../form/opens-on-model.js'
+import {
+  useActionsList,
+  useAdminVerdict,
+  useDevicesByIds,
+  useNcTargetKinds,
+  useNcTargets,
+} from '../editor-data.js'
 import { SPACING } from '../../nc-tokens.js'
 
 import { Hint } from './SectionHint.js'
+import { OpensOnFields } from '../OpensOnFields.js'
 import { ReplacesFields } from './ReplacesFields.js'
 import { SnoozeButtonsFields } from './SnoozeButtonsFields.js'
 import type { RuleSectionProps } from './section-props.js'
@@ -39,12 +52,16 @@ import type { RuleSectionProps } from './section-props.js'
 const EDITOR = 'v2.nc.rules.editor'
 
 export function AdvancedSection(props: RuleSectionProps) {
-  const { draft, patch } = props
+  const { draft, patch, overrides } = props
   const t = useNcT()
   const form = draft.form
   // Action ids resolve through `actions.list` (admin-only). Without that list
   // a step cannot prove it actuates the panel, as on the admin's list.
   const listedActions = useActionsList(useAdminVerdict() === 'admin').data ?? []
+  // Which "Opens on" choices are possible: the type of the devices, and the debug tools of the notifiers.
+  const devices = useDevicesByIds(opensOnDeviceIds(form)).data
+  const opened = openedViewOf(useNcTargets().data ?? [], useNcTargetKinds().data)
+  const debugOn = anyDebugTools(form.targetIds, overrides, opened)
 
   return (
     <View style={{ gap: SPACING.xl }}>
@@ -61,6 +78,13 @@ export function AdvancedSection(props: RuleSectionProps) {
         />
         <Hint text={t(`${EDITOR}.cooldownHint`)} last />
       </Section>
+
+      <OpensOnFields
+        title={t(`${EDITOR}.opensOn.section`)}
+        value={form.opensOn}
+        blocks={eventRuleOpensOnBlocks(form, devices, debugOn)}
+        onChange={(next) => patch({ opensOn: next })}
+      />
 
       <ReplacesFields {...props} />
 
