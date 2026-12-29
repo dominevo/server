@@ -740,7 +740,73 @@ describe('configure_notification_rule_save', () => {
           classesExclude: ['cat'],
         },
       },
-      clear: ['schedule'],
+    })
+    // Not named: the quiet hours stay.
+    expect(sent).not.toHaveProperty('clear')
+    expect(sent).not.toHaveProperty('patch.schedule')
+    expect(preview.dryRun).toMatchObject({
+      before: { schedule: 'notifies only from 00:00 to 01:00 (Mon)' },
+      after: { schedule: 'notifies only from 00:00 to 01:00 (Mon)' },
+      clears: [],
+    })
+  })
+
+  it('takes the schedule and the opening choice off only when told to', async () => {
+    const stored = {
+      id: 'r1',
+      name: 'old',
+      conditions: {},
+      opensOn: 'live',
+      schedule: { windows: [{ days: [1], startMinute: 0, endMinute: 60 }] },
+    }
+    const { ctx, calls } = fakeHub({
+      ...hubReads,
+      'notificationRules.getRule': { rule: stored },
+      'notificationRules.updateRule': { id: 'r1' },
+    })
+    const writable = withWrites(ctx)
+    const args = { rule: ruleBase, ruleId: 'r1', clear: ['schedule', 'opensOn'] as const }
+    const preview = await saveRule(writable, args, undefined)
+    if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+    expect(preview.dryRun).toMatchObject({
+      before: { opensOn: 'live' },
+      after: { schedule: 'always active', opensOn: 'first attachment' },
+      clears: ['schedule', 'opensOn'],
+    })
+    await saveRule(writable, args, preview.confirm_token)
+    expect(calls.find((c) => c.path === 'notificationRules.updateRule')?.input).toMatchObject({
+      clear: ['schedule', 'opensOn'],
+    })
+  })
+
+  it('refuses to clear on a create, or what the same call sets', async () => {
+    const { ctx } = fakeHub({ ...hubReads, 'notificationRules.getRule': { rule: { id: 'r1' } } })
+    const create = await saveRule(
+      withWrites(ctx),
+      { rule: ruleBase, clear: ['opensOn'] },
+      undefined,
+    )
+    expect(JSON.stringify(create)).toMatch(/nothing to clear/)
+    const both = await saveRule(
+      withWrites(ctx),
+      { rule: { ...ruleBase, opensOn: 'live' }, ruleId: 'r1', clear: ['opensOn'] },
+      undefined,
+    )
+    expect(JSON.stringify(both)).toMatch(/both set and cleared: opensOn/)
+  })
+
+  it('the create preview says what the notification opens on, for the rule and one target', async () => {
+    const { ctx } = fakeHub(hubReads)
+    const rule = {
+      ...ruleBase,
+      opensOn: 'live' as const,
+      targetOverrides: { 'tg-1': { opensOn: null } },
+    }
+    const preview = await saveRule(withWrites(ctx), { rule }, undefined)
+    if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+    expect(preview.dryRun).toMatchObject({
+      opensOn: 'live',
+      targetOverrides: { 'tg-1': { opensOn: null } },
     })
   })
 

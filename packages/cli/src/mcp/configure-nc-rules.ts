@@ -16,6 +16,7 @@ import {
   NcRuleInputSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  StoredOpensOnSchema,
   SunEventSchema,
   describeSystemEventFamilyProblem,
   systemEventFamilyProblems,
@@ -30,6 +31,7 @@ import {
   type NcSchedule,
   type NcSystemEventKind,
   type NcTargetOverrides,
+  type NotificationOpensOn,
   type SunEvent,
   type TimeSpec,
 } from '@dominevo/types'
@@ -399,7 +401,7 @@ async function interviewSystemRule(
       `  at most once every ${parsed.data.throttle.cooldownSec}s`,
     ],
     rule: parsed.data,
-    next: `Call ${SAVE_RULE_TOOL} with { rule } for a preview, then again with the confirm_token to create it. Add ruleId to change an existing rule instead.`,
+    next: `Call ${SAVE_RULE_TOOL} with { rule } for a preview, then again with the confirm_token to create it. Add ruleId to change an existing rule instead: what it has and this one leaves out (schedule, opensOn) stays unless named in clear.`,
   }
 }
 
@@ -597,7 +599,7 @@ async function interviewDetectionRule(
     status: 'ready',
     summary,
     rule: parsed.data,
-    next: `Call ${SAVE_RULE_TOOL} with { rule } for a preview, then again with the confirm_token to create it. Add ruleId to change an existing rule instead.`,
+    next: `Call ${SAVE_RULE_TOOL} with { rule } for a preview, then again with the confirm_token to create it. Add ruleId to change an existing rule instead: what it has and this one leaves out (schedule, opensOn) stays unless named in clear.`,
   }
 }
 
@@ -616,7 +618,13 @@ export interface SaveRuleArgs {
   readonly ruleId?: string
   /** Save a rule that names no target: it is stored but tells nobody. */
   readonly allowNoTargets?: boolean
+  /** Update only: what to take off the stored rule. A field that is only left out is kept. */
+  readonly clear?: readonly ClearableRuleField[]
 }
+
+/** The optional fields an update may take off a rule. */
+const CLEARABLE_RULE_FIELDS = ['schedule', 'opensOn'] as const
+type ClearableRuleField = (typeof CLEARABLE_RULE_FIELDS)[number]
 
 /** The schedule in operator words, as the admin UI reads it: silent in, or notifying only in, a window. */
 export function describeSchedule(schedule: NcSchedule | undefined): string {
@@ -647,6 +655,7 @@ const StoredRuleSchema = z.looseObject({
   name: z.string().optional(),
   conditions: z.record(z.string(), z.unknown()).optional(),
   schedule: z.unknown().optional(),
+  opensOn: StoredOpensOnSchema,
   targetOverrides: z.record(z.string(), z.looseObject({})).optional(),
 })
 
@@ -665,7 +674,7 @@ const AUTHORED_CONDITION_KEYS: readonly string[] = [
 
 export interface UpdatePlan {
   readonly patch: Partial<NcRuleInput>
-  readonly clear: readonly 'schedule'[]
+  readonly clear: readonly ClearableRuleField[]
 }
 
 /**
@@ -687,11 +696,13 @@ function mergedOverrides(
 
 /**
  * The patch an update sends: the FULL conditions (stored keys kept, authored keys replaced), and
- * `opensOn` / `targetOverrides` only when the caller named them: absent keeps the stored value.
+ * the schedule, `opensOn` and `targetOverrides` only when the caller named them: absent keeps the
+ * stored value, and only `clear` takes one off.
  */
 export function planUpdate(
   stored: z.infer<typeof StoredRuleSchema>,
   rule: NcRuleInput,
+  clear: readonly ClearableRuleField[] = [],
 ): UpdatePlan {
   const kept = Object.fromEntries(
     Object.entries(stored.conditions ?? {}).filter(
@@ -711,9 +722,53 @@ export function planUpdate(
       ? { targetOverrides: mergedOverrides(stored, rule.targetOverrides) }
       : {}),
   }
-  const clearSchedule =
-    rule.schedule === undefined && stored.schedule !== undefined && stored.schedule !== null
-  return { patch, clear: clearSchedule ? ['schedule'] : [] }
+  return { patch, clear }
+}
+
+/** Why a `clear` makes no sense beside this rule; `undefined` = it does. */
+function clearProblem(args: SaveRuleArgs): string | undefined {
+  const clear = args.clear ?? []
+  if (clear.length === 0) return undefined
+  if (args.ruleId === undefined) return 'a new rule has nothing to clear: leave the field out'
+  const both = clear.filter((field) => args.rule[field] !== undefined)
+  return both.length > 0 ? `both set and cleared: ${both.join(', ')}` : undefined
+}
+
+/** What the notification opens on, in the words of the preview. */
+function describeOpensOn(opensOn: NotificationOpensOn | undefined): string {
+  return opensOn ?? 'first attachment'
+}
+
+/** A stored schedule this version cannot read is said so: it is there, and it is kept. */
+function describeStoredSchedule(schedule: unknown): string {
+  if (schedule === undefined || schedule === null) return describeSchedule(undefined)
+  const read = NcScheduleSchema.safeParse(schedule)
+  return read.success ? describeSchedule(read.data) : 'a schedule this version cannot read'
+}
+
+/** The rule before and after the update, for the preview. */
+function describeUpdate(before: z.infer<typeof StoredRuleSchema>, plan: UpdatePlan) {
+  const { patch, clear } = plan
+  const keptSchedule = clear.includes('schedule') ? undefined : before.schedule
+  const keptOpensOn = clear.includes('opensOn') ? undefined : before.opensOn
+  const overrides = patch.targetOverrides ?? before.targetOverrides
+  return {
+    before: {
+      name: before.name,
+      conditions: before.conditions,
+      schedule: describeStoredSchedule(before.schedule),
+      opensOn: describeOpensOn(before.opensOn),
+      ...(before.targetOverrides !== undefined ? { targetOverrides: before.targetOverrides } : {}),
+    },
+    after: {
+      name: patch.name,
+      conditions: patch.conditions,
+      schedule: describeStoredSchedule(patch.schedule ?? keptSchedule),
+      opensOn: describeOpensOn(patch.opensOn ?? keptOpensOn),
+      ...(overrides !== undefined ? { targetOverrides: overrides } : {}),
+    },
+    clears: clear,
+  }
 }
 
 export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
@@ -730,6 +785,8 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
           },
         }
       }
+      const unclear = clearProblem(args)
+      if (unclear !== undefined) return { confirmable: false, describe: { problem: unclear } }
       const targets = await readTargets(client)
       if (!targets.ok)
         return {
@@ -780,6 +837,10 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
               ? { systemEventDelivery: stored.systemEventDelivery }
               : {}),
             schedule: describeSchedule(parsed.data.schedule),
+            opensOn: describeOpensOn(stored.opensOn),
+            ...(stored.targetOverrides !== undefined
+              ? { targetOverrides: stored.targetOverrides }
+              : {}),
             targets: parsed.data.targets.length,
             effect:
               parsed.data.targets.length === 0
@@ -807,26 +868,14 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
           confirmable: false,
           describe: { problem: `the hub has no rule ${args.ruleId}` },
         }
-      const plan = planUpdate(before, parsed.data)
+      const plan = planUpdate(before, parsed.data, args.clear)
       return {
         confirmable: true,
         describe: {
           action: 'update notification rule',
           ruleId: args.ruleId,
-          before: {
-            name: before.name,
-            conditions: before.conditions,
-          },
-          after: {
-            name: plan.patch.name,
-            conditions: plan.patch.conditions,
-            ...(plan.patch.opensOn !== undefined ? { opensOn: plan.patch.opensOn } : {}),
-            ...(plan.patch.targetOverrides !== undefined
-              ? { targetOverrides: plan.patch.targetOverrides }
-              : {}),
-          },
-          clears: plan.clear,
-          note: 'the full conditions are sent; keys this interview does not author are kept',
+          ...describeUpdate(before, plan),
+          note: 'the full conditions are sent; keys this interview does not author are kept, and so are the schedule and opensOn unless they are sent or cleared',
         },
       }
     },
@@ -841,7 +890,7 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
       })
       const before = GetRuleAnswerSchema.parse(stored).rule
       if (before === null) throw new Error(`the hub has no rule ${args.ruleId}`)
-      const plan = planUpdate(before, parsed)
+      const plan = planUpdate(before, parsed, args.clear)
       const updated = await client.call('POST', 'notificationRules.updateRule', {
         ruleId: args.ruleId,
         patch: plan.patch,
@@ -1042,7 +1091,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     SAVE_RULE_TOOL,
-    `Create a notification rule (the \`rule\` of a ready questionnaire), or update the one named by ruleId (the full conditions are sent, so keys the interview does not author are kept). ${GATE_HOW}`,
+    `Create a notification rule (the \`rule\` of a ready questionnaire), or update the one named by ruleId (the full conditions are sent, so keys the interview does not author are kept; a schedule or opensOn left out is kept too, and \`clear\` takes it off). ${GATE_HOW}`,
     {
       // Advertised loosely on purpose: the full rule schema holds a `[low, high]` tuple, which JSON
       // Schema draft-07 writes as an `items` array and a strictly validating host refuses, dropping
@@ -1050,16 +1099,22 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
       rule: z
         .record(z.string(), z.unknown())
         .describe(
-          'The `rule` of a ready configure_notification_rule_questionnaire, sent as returned (name, delivery, conditions, schedule, targets, media, throttle, priority). Checked against the hub rule schema before the preview.',
+          'The `rule` of a ready configure_notification_rule_questionnaire, sent as returned (name, delivery, conditions, schedule, targets, media, throttle, priority). Optional: opensOn, what the opened notification shows first (live = the camera live, clip = its clip or GIF, debug = the debug tools; absent = the first attachment), and targetOverrides[targetId].opensOn for one target (null = the first attachment although the rule says something). Checked against the hub rule schema before the preview.',
         ),
       ruleId: z.string().optional(),
       allowNoTargets: z
         .boolean()
         .optional()
         .describe('Save a rule that names no target; it stores but tells nobody.'),
+      clear: z
+        .array(z.enum(CLEARABLE_RULE_FIELDS))
+        .optional()
+        .describe(
+          'Update only: take these off the stored rule. schedule = always active, opensOn = opens on the first attachment.',
+        ),
       confirm_token: ConfirmTokenSchema,
     },
-    async ({ rule, ruleId, allowNoTargets, confirm_token }): Promise<ToolTextResult> => {
+    async ({ rule, ruleId, allowNoTargets, clear, confirm_token }): Promise<ToolTextResult> => {
       const parsed = NcRuleInputSchema.safeParse(rule)
       if (!parsed.success) {
         return text({
@@ -1078,6 +1133,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
             rule: parsed.data,
             ...(ruleId !== undefined ? { ruleId } : {}),
             ...(allowNoTargets !== undefined ? { allowNoTargets } : {}),
+            ...(clear !== undefined ? { clear } : {}),
           },
           confirm_token,
         ),

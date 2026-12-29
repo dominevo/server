@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue has the paused links in the run state of an automation (coreBlocks.reportAutomationRun, coreBlocks.getAutomationRunState)
 - The assistant writes "Turn on" with an optional time after which the device is turned off, instead of two "Run for" actions.
 - The assistant's rule update keeps the conditions the rule already had, and can set what the opened notification shows first
+- The assistant's rule update keeps the conditions and the schedule the rule already had (a schedule goes only when `clear` names it), and can set or clear what the opened notification shows first
 
 ## [0.1.112] - 2026-12-28
 

@@ -9,11 +9,13 @@ import { appRulesContractFixture } from '@dominevo/types/testing'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { createPublicServer } from '../mcp/server.js'
 import {
   interviewNcRule,
   listRules,
   ncRuleQuestionnaire,
+  SAVE_RULE_TOOL,
   saveRule,
 } from '../mcp/configure-nc-rules.js'
 import type { McpContext } from '../mcp/context.js'
@@ -370,6 +372,42 @@ describe('the REGISTERED rules list tool', () => {
     expect(body).toContain('Door')
     expect(body).toContain('package-event')
     expect(body).toContain('always active')
+  })
+})
+
+describe('the REGISTERED save tool', () => {
+  it('advertises what the notification opens on, and passes an explicit clear through', async () => {
+    const { ctx } = fakeHub({
+      ...hubAnswers,
+      'notificationRules.getRule': { rule: { id: 'r1', name: 'old', opensOn: 'live' } },
+    })
+    const server = createPublicServer({
+      toolsets: ['configure'],
+      context: withWrites(ctx),
+      versionPreflight: false,
+    })
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(a)
+    const client = new Client({ name: 'test', version: '0.0.0' })
+    await client.connect(b)
+    const tool = (await client.listTools()).tools.find((t) => t.name === SAVE_RULE_TOOL)
+    expect(JSON.stringify(tool?.inputSchema.properties?.['rule'])).toContain('opensOn')
+    const res = await client.callTool({
+      name: SAVE_RULE_TOOL,
+      arguments: {
+        ruleId: 'r1',
+        rule: {
+          name: 'r',
+          delivery: 'immediate',
+          conditions: { classes: ['person'] },
+          targets: [],
+        },
+        allowNoTargets: true,
+        clear: ['opensOn'],
+      },
+    })
+    const [content] = z.array(z.object({ text: z.string() })).parse(res.content)
+    expect(JSON.parse(content?.text ?? '')).toMatchObject({ dryRun: { clears: ['opensOn'] } })
   })
 })
 
