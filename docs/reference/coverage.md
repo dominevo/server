@@ -14,12 +14,12 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**320 units · 12699 source files · 309 units claimed by at least one document (12658 files).**
+**320 units · 12703 source files · 309 units claimed by at least one document (12662 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
-| `scripts` | 924 | `tooling` | `ui/design-workflow.md` _(covers)_, `architecture/benchmark.md` _(covers)_, `ui/design-inventory.md` _(covers)_, +179 more, 15 ADRs | 2026-12-29 |
+| `scripts` | 925 | `tooling` | `ui/design-workflow.md` _(covers)_, `architecture/benchmark.md` _(covers)_, `ui/design-inventory.md` _(covers)_, +179 more, 15 ADRs | 2026-12-29 |
 | `packages/system/src/builtins` | 870 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `services`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +298 more, 25 ADRs | 2026-12-28 |
 | `packages/addon-admin-ui/src/components` | 826 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +100 more, 3 ADRs | 2026-12-26 |
 | `packages/ui-library/src/composites` | 790 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +72 more, 4 ADRs | 2026-12-23 |
@@ -27,7 +27,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-post-analysis/src/notification-center` | 396 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +130 more, 27 ADRs | 2026-11-12 |
 | `packages/types/src/capabilities` | 327 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +322 more, 43 ADRs | 2026-12-28 |
 | `packages/addon-pipeline/src/stream-broker` | 302 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +77 more, 21 ADRs | 2026-11-26 |
-| `packages/addon-admin-ui/src/pages` | 275 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +56 more, 8 ADRs | 2026-12-28 |
+| `packages/addon-admin-ui/src/pages` | 277 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +56 more, 8 ADRs | 2026-12-28 |
 | `packages/addon-admin-ui/src/dashboards` | 254 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-23 |
 | `packages/addon-post-analysis/src/rn-app` | 253 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
 | `packages/system/src/kernel` | 212 | `alerts-and-health`, `capabilities`, `detection-execution`, `device-model`, `kernel`, `storage`, `transport`, `update-and-release` | `architecture/overview.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +123 more, 21 ADRs | 2026-12-07 |
@@ -129,8 +129,8 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-gree` | 18 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/addon-provider-petkit` | 18 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0959-a-petkit-re-login-is-gated-because-the-account-has-one-session.md`, `decisions/adr-1013-one-instance-model.md`, +1 more, 1 ADR | 2026-11-26 |
 | `packages/addon-provider-rademacher` | 18 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
+| `packages/ui-library/src/selector` | 18 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1146-a-selectors-presentation-is-decided-by-window-size-in-one-function.md`, +3 more | 2026-12-23 |
 | `packages/addon-google-services` | 17 | — | `addons/addon-google-services.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0885-a-critical-alert-is-a-severity-on-the-alert-centre.md`, +1 more | — |
-| `packages/ui-library/src/selector` | 17 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1146-a-selectors-presentation-is-decided-by-window-size-in-one-function.md`, +3 more | 2026-12-23 |
 | `packages/addon-agent-ui` | 16 | `admin-ui` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0839-the-agent-finds-hubs-the-way-the-cli-does-one-shared-mdns-browse-in-develop.md`, `decisions/adr-0841-the-agent-ui-lists-addons-and-their-runners-as-one-joined-list.md` | — |
 | `packages/addon-media-transcode` | 16 | — | `architecture/media-conversion.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md`, +1 more | 2026-12-26 |
 | `packages/addon-net-tools/src/page` | 16 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, `decisions/adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md` | — |

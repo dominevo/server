@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification rules and timelapses have an "Opens on" row: the first attachment, the live camera, the clip or GIF, or the debug tools. A destination can choose its own, and a choice that cannot work says why.
+
 ## [0.1.207] - 2026-12-29
 
 ### Changed
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor shows which commands a rule speaks about, and saving a rule no longer drops its command or addon event filters
 - Saving a notification rule keeps "only known faces" and "any readable plate"; before, the rule was silently widened to everybody and every vehicle
 - Saving or duplicating a rule keeps what its notifications open on, for the rule and for each destination
-- Notification rules and timelapses have an "Opens on" row: the first attachment, the live camera, the clip or GIF, or the debug tools. A destination can choose its own, and a choice that cannot work says why.
 
 ## [0.1.206] - 2026-12-29
 
