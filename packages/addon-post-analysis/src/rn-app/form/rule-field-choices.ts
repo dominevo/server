@@ -13,7 +13,7 @@ import {
   stepActuatesAlarmPanel,
 } from '@dominevo/types/client'
 import type { ActionStep, NcRuleKind } from '@dominevo/types'
-import { type NcConditions } from './nc-wire.js'
+import { type NcConditions, type NcLinkedCameraMode, NcLinkedCameraModeSchema } from './nc-wire.js'
 
 /** The cooldown stepper's ceiling. The hub accepts a day; a phone stepper past
  *  an hour is not a control anybody uses — a stored longer value still shows. */
@@ -36,6 +36,26 @@ export const NC_CLIP_SPEED_CHOICES: readonly number[] = [1, 2, 3, 4, 6, 8]
  */
 export function linkedCamerasApplies(kind: NcRuleKind): boolean {
   return kind === 'sensor'
+}
+
+/** The linked-cameras choice as it is shown: the hub's default is one of the choices. */
+export type NcLinkedCamerasChoice = NcLinkedCameraMode | 'hubDefault'
+
+export const NC_LINKED_CAMERAS_CHOICES: readonly NcLinkedCamerasChoice[] = [
+  'hubDefault',
+  ...NcLinkedCameraModeSchema.options,
+]
+
+/** What a rule shows: one that stored no mode follows the hub's setting. */
+export function linkedCamerasChoice(stored: NcLinkedCameraMode | undefined): NcLinkedCamerasChoice {
+  return stored ?? 'hubDefault'
+}
+
+/** What a choice stores: the hub's default is the ABSENT field, every mode is written as it is. */
+export function linkedCamerasFromChoice(
+  choice: NcLinkedCamerasChoice,
+): NcLinkedCameraMode | undefined {
+  return choice === 'hubDefault' ? undefined : choice
 }
 
 /**

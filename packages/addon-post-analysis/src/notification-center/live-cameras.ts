@@ -16,7 +16,12 @@ export interface NcLiveCamera {
 }
 
 export type NcLiveCameras =
-  | { readonly ok: true; readonly cameras: readonly NcLiveCamera[] }
+  | {
+      readonly ok: true
+      readonly cameras: readonly NcLiveCamera[]
+      /** Who may see the cameras could not be read: this is no list to keep for the owner. */
+      readonly unread?: true
+    }
   | { readonly ok: false; readonly omitted: NcLiveOmittedReason }
 
 export interface NcLiveCamerasDeps {
@@ -63,7 +68,7 @@ export async function liveCamerasOf(
         tags: { deviceId },
         meta: { ...meta, error: String(err) },
       })
-      return asBefore
+      return { ...asBefore, unread: true }
     }
   }
   if (ids.length === 0) return { ok: false, omitted: 'no-camera-access' }

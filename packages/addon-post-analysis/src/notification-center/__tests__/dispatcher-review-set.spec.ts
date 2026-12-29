@@ -448,7 +448,10 @@ describe('one still for a notifier that is not the app (planning#1499)', () => {
   })
 })
 
-const several: NcTargetRef = { ...phone, severalImages: true }
+const several: NcTargetRef = {
+  ...phone,
+  attachmentRoom: { max: 10, mediaTypes: ['image', 'gif', 'video'] },
+}
 
 function names(h: Harness): readonly (string | undefined)[] {
   return (h.sends[0]?.notification.attachments ?? []).map((a) => a.name)

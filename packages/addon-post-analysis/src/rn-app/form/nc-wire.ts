@@ -309,7 +309,8 @@ export type NcMediaImage = z.infer<typeof NcMediaImageSchema>
 /**
  * How a SENSOR notification shows the cameras linked to the sensor (mirrors
  * `NcLinkedCameraModeSchema`): `mosaic` = one composed image, `each` = one
- * image per camera. Absent = `mosaic`, applied by the hub — never a default here.
+ * image per camera where the notifier has room for them all, else the composed one.
+ * Absent = the hub's `linkedCamerasDefault` setting, read by the hub — never a default here.
  */
 export type NcLinkedCameraMode = z.infer<typeof NcLinkedCameraModeSchema>
 

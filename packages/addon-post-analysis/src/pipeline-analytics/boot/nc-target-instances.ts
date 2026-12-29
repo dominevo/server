@@ -30,11 +30,12 @@ export interface NcTargetRead {
   readonly unreadable: readonly NcUnreadableHolder[]
 }
 
-/** Whether one notification to this kind can carry two pictures or more. */
-function takesSeveralImages(kind: NcKindBudgets | undefined): boolean {
-  if (kind === undefined) return false
+/** What one notification to this kind carries, when it takes pictures at all. */
+function attachmentRoomOf(kind: NcKindBudgets | undefined): Pick<NcTargetRef, 'attachmentRoom'> {
+  // A group's own descriptor is no evidence: what it can show is each member's kind.
+  if (kind === undefined || kind.kind === NOTIFIER_GROUP_KIND) return {}
   const { mediaTypes, max } = kind.caps.attachments
-  return mediaTypes.includes('image') && max >= 2
+  return mediaTypes.includes('image') ? { attachmentRoom: { max, mediaTypes } } : {}
 }
 
 /** Whether a tap on this kind never asks for the phone's unlock. An undescribed kind is unknown: no. */
@@ -88,10 +89,7 @@ export async function readNcTargets(
         ? { controlsGrant: true as const }
         : {}),
       ...(kindDiscardsUnlock(declared) ? { discardsUnlock: true as const } : {}),
-      // A group's own descriptor is no evidence: what it can show is each member's kind.
-      ...(kind.id !== NOTIFIER_GROUP_KIND && takesSeveralImages(declared)
-        ? { severalImages: true as const }
-        : {}),
+      ...attachmentRoomOf(declared),
       // A group's members, so a live view is minted per member (planning#1259).
       ...(kind.id === NOTIFIER_GROUP_KIND
         ? { memberIds: groupMembersOf(instance.formValues).members.map((m) => m.targetId) }

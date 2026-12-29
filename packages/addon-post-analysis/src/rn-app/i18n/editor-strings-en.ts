@@ -483,9 +483,10 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.kindSection.sound': 'Sound',
   'v2.nc.rules.editor.kindSection.system': 'Events',
   'v2.nc.rules.editor.linkedCameras.each': 'One per camera',
+  'v2.nc.rules.editor.linkedCameras.hubDefault': 'Hub default',
   'v2.nc.rules.editor.linkedCameras.mosaic': 'Mosaic',
   'v2.nc.rules.editor.linkedCamerasHint':
-    'Every linked camera is photographed the moment the sensor fires; offline cameras are left out, and a sleeping battery camera is woken unless the rule opts out below. Mosaic: one image composed from every linked camera. Each: one image per camera where the notifier accepts several, otherwise the first.',
+    'Every linked camera is photographed the moment the sensor fires; offline cameras are left out, and a sleeping battery camera is woken unless the rule opts out below. Mosaic: one image composed from every linked camera. One per camera: one image each, where the notifier has room for all of them. A notifier that takes one picture always gets the mosaic. Hub default: what the hub settings say.',
   'v2.nc.rules.editor.linkedCamerasLabel': 'Linked cameras',
   'v2.nc.rules.editor.loadError': "Couldn't load this rule. Go back and open it again.",
   'v2.nc.rules.editor.maxDistance': 'Max distance',

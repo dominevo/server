@@ -75,7 +75,9 @@ import {
   type ReviewZoneInput,
 } from './review-set.js'
 import { cappedAppEntries } from './app-entry-cap.js'
+import { confirmPictureOf } from './confirm-picture.js'
 import { liveCamerasOf } from './live-cameras.js'
+import { type NcMemberLists, joinedMemberLists, memberListOf } from './member-attachments.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { opensOnField } from './opens-on-field.js'
 import { reviewFieldOf } from './review-plane.js'
@@ -219,6 +221,7 @@ import {
   type NcSinglePictureMembers,
   recipientPictures,
 } from './recipient-pictures.js'
+import type { NcAttachmentRoom } from './recipient-room.js'
 import { deprecatedPlaceholders, renderTemplate, templatePlaceholders } from './render-template.js'
 import { NC_RULE_AI_TRACK_FRAMES, pickTrackNarrationFrames, ruleAiWordCap } from './rule-ai.js'
 import type {
@@ -356,8 +359,11 @@ export interface NcTargetRef {
    * not the Dominevo app; a group, when that holds for every member. Absent = it asks, or unknown.
    */
   readonly discardsUnlock?: boolean
-  /** The KIND takes two pictures or more in one notification. Absent = no, or unknown; never set on a group. */
-  readonly severalImages?: boolean
+  /**
+   * How much one notification to the KIND carries (`caps.attachments`), when it takes pictures.
+   * Absent = it takes none, or unknown; never set on a group, whose members are judged one by one.
+   */
+  readonly attachmentRoom?: NcAttachmentRoom
   /**
    * A group's members, by target id (`group` kind only). A live view through a group is minted
    * per member, for that member's owner (planning#1259); absent = not a group.
@@ -402,8 +408,8 @@ export interface NcBuiltNotification {
    * these — never the composite, never a second read. `null` on every other row.
    */
   readonly grouped: NcGroupedTileSet | null
-  /** One picture per linked camera, when that is what ships (D1321); empty on every other row. */
-  readonly cameraStills: readonly NcGroupedTileStill[]
+  /** How many linked cameras have a picture of their own here (D1321); 0 on every other row. */
+  readonly cameraPictures: number
   /** The rule asked for a live view and this delivery went without it: why (planning#971). */
   readonly liveOmitted?: NcLiveOmittedReason
   /** The clean frame of a `debugTools` row's picture, for the review set frozen at send (planning#1499). */
@@ -594,14 +600,14 @@ export interface NcResolvedAttachment {
 interface NcResolvedAttachments {
   readonly attachments: readonly NcResolvedAttachment[]
   readonly grouped: NcGroupedTileSet | null
-  readonly cameraStills: readonly NcGroupedTileStill[]
+  readonly cameraPictures: number
   /** The rule asked for a picture, so the bounded wait for one was already spent. */
   readonly stillWaited: boolean
   /** The clean frame of the SHIPPED still, for a `debugTools` row. */
   readonly reviewSource?: NcImageSource
 }
 
-/** The composed picture of a group's members that take one, published. */
+/** The composed picture of the group's members that get it, published. */
 interface NcSinglePicture {
   readonly memberIds: readonly string[]
   readonly attachment: NcNotificationAttachment
@@ -1439,6 +1445,7 @@ export class NcDispatcher {
 
   constructor(private readonly deps: NcDispatcherDeps) {
     this.recipientPicturesHost = {
+      logger: deps.logger,
       defaultMode: () => this.cameraPictures().linkedCamerasDefault,
       resolveTarget: (id) => this.resolveTarget(id),
     }
@@ -1929,6 +1936,7 @@ export class NcDispatcher {
    * policy still otherwise, because that is the order `resolveAttachments`
    * built them in. No second selection ladder: a gate with its own idea of
    * "the best picture" is a gate judging something the recipient never sees.
+   * One picture per camera is judged as their mosaic (`confirm-picture.ts`).
    *
    * A GROUPED row (two or more members) never reaches that path: it is judged
    * on the tiles its mosaic was composed from ({@link judgeGrouped}), and the
@@ -1950,23 +1958,13 @@ export class NcDispatcher {
     const confirm = entry.payload.confirm
     if (gate === undefined || confirm === undefined) return null
     if (built.grouped !== null) return this.judgeGrouped(entry, confirm, built.grouped)
-    // One picture per camera: the change may show on any of them (D1321).
-    if (built.cameraStills.length > 1) return this.judgeTiles(entry, confirm, built.cameraStills)
-    // BYTES, specifically. An attachment may be a URL the centre never held
-    // (the timelapse artifact shape), and a gate cannot judge a link.
-    const image = built.notification.attachments?.find(
-      (a) => a.mediaType === 'image' && a.bytes !== undefined && a.bytes.byteLength > 0,
-    )
-    const bytes = image?.bytes
     try {
-      return await gate(
-        this.confirmInput(
-          entry,
-          confirm,
-          bytes === undefined ? null : { bytes, mime: image?.mime ?? 'image/jpeg' },
-          entry.payload.subject.className,
-        ),
+      const image = await confirmPictureOf(
+        { logger: this.deps.logger, stillOf: (row) => this.resolveAttachment(row, 'any') },
+        entry,
+        built,
       )
+      return await gate(this.confirmInput(entry, confirm, image, entry.payload.subject.className))
     } catch (err) {
       this.deps.logger.warn('confirm gate threw — delivering unjudged', {
         tags: { deviceId: entry.deviceId },
@@ -2917,7 +2915,10 @@ export class NcDispatcher {
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
-      liveCameras: { [target.ownerUserId]: live.cameras.map((c) => c.deviceId) },
+      // An unread list is not kept: the owner's other phone may have been offered the real one.
+      ...(live.unread === true
+        ? {}
+        : { liveCameras: { [target.ownerUserId]: live.cameras.map((c) => c.deviceId) } }),
       media: [],
       ...(entry.payload.mediaLiveTransport !== undefined
         ? { liveTransport: entry.payload.mediaLiveTransport }
@@ -3236,9 +3237,9 @@ export class NcDispatcher {
         meta: { ruleId: entry.ruleId, targetId, kind },
       })
     if (target.memberIds !== undefined) {
-      const { memberAttachments: live, ...groupNotification } = notification
+      const { memberAttachments: own, ...groupNotification } = notification
       const memberAttachments: Record<string, readonly NcNotificationAttachment[]> = {
-        ...live,
+        ...own,
       }
       for (const memberId of target.memberIds) {
         let member: NcTargetRef | null = null
@@ -3258,19 +3259,20 @@ export class NcDispatcher {
         }
         if (member === null || !member.enabled) continue
         if (member.liveGrant !== true || member.ownerUserId === undefined) continue
+        const list = memberListOf(own?.[member.id], groupNotification.attachments)
         const named = nameMediaByDelivery({
           deliveryId: entry.id,
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
           ...askingContentField(entry, await contentOf()),
-          notification: groupNotification,
+          notification: { ...groupNotification, attachments: list.media },
           index,
           onLeftOut: leftOut(member.id),
         })
         memberAttachments[member.id] = this.appEntries(entry, member.id, [
           ...(named.attachments ?? []),
-          ...(live?.[member.id] ?? []),
+          ...list.references,
         ])
       }
       // A group is sent no choice button, so only a question makes its push wait.
@@ -3654,10 +3656,10 @@ export class NcDispatcher {
       ...this.frozenArtifactAttachments(entry),
       ...live.attachments,
     ]
-    const memberAttachments = {
-      ...singlePictureLists(single, attachments),
-      ...live.memberAttachments,
-    }
+    const memberAttachments = joinedMemberLists(
+      singlePictureLists(single, attachments),
+      live.memberAttachments,
+    )
     const params = pickParams(entry.payload.params)
     const delivery = resolveDeliveryParams(target.deliveryParams, entry.payload.params)
     // Default tap target: the camera AT the event instant (operator decision,
@@ -3798,7 +3800,7 @@ export class NcDispatcher {
       deviceName,
       ...(occupancyPlace === '' ? {} : { occupancyPlace }),
       grouped: resolved.grouped,
-      cameraStills: resolved.cameraStills,
+      cameraPictures: resolved.cameraPictures,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
       ...(reviewSource !== undefined ? { reviewSource } : {}),
       // Immutable: a new notification, never a mutated one. The AI pass runs
@@ -3875,7 +3877,7 @@ export class NcDispatcher {
       attachmentRecords: [],
       deviceName: entry.payload.ruleName,
       grouped: null,
-      cameraStills: [],
+      cameraPictures: 0,
       withAiText: () => notification,
     }
   }
@@ -4119,7 +4121,7 @@ export class NcDispatcher {
   }
 
   /**
-   * The composed picture of the members that take one, published like the group's own media. Null
+   * The composed picture of the members that get it, published like the group's own media. Null
    * when no camera's picture landed: those members keep the group's list, which has none either.
    */
   private async singlePicture(
@@ -4350,16 +4352,8 @@ export class NcDispatcher {
     return {
       attachments: out,
       grouped,
-      cameraStills:
-        linkedStills.length === 0
-          ? []
-          : [...(still === null ? [] : [still]), ...linkedStills].map((image) => ({
-              trackId: image.name,
-              className: entry.payload.subject.className,
-              bytes: image.bytes,
-              mime: image.mime,
-              name: image.name,
-            })),
+      cameraPictures:
+        linkedStills.length === 0 ? 0 : linkedStills.length + (still === null ? 0 : 1),
       stillWaited: entry.payload.media !== 'none',
       ...(still?.reviewSource !== undefined ? { reviewSource: still.reviewSource } : {}),
     }
@@ -5686,7 +5680,7 @@ function cameraPictureName(cameraId: number): string {
 function singlePictureLists(
   single: NcSinglePicture | null,
   group: readonly NcNotificationAttachment[],
-): Readonly<Record<string, readonly NcNotificationAttachment[]>> {
+): NcMemberLists {
   if (single === null) return {}
   const list = [single.attachment, ...group.filter((a) => a.mediaType !== 'image')]
   return Object.fromEntries(single.memberIds.map((id) => [id, list] as const))
@@ -5704,7 +5698,10 @@ function withDebugStill(
     return { ...notification, attachments: [...placeDebugStill(own, still, place)] }
   }
   const members = Object.fromEntries(
-    [...place].map(([id, where]) => [id, placeDebugStill(own, still, where)] as const),
+    [...place].map(([id, where]) => {
+      const { media, references } = memberListOf(notification.memberAttachments?.[id], own)
+      return [id, [...placeDebugStill(media, still, where), ...references]] as const
+    }),
   )
   return {
     ...notification,

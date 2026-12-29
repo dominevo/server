@@ -2,7 +2,8 @@
  * The entries one app notification may carry (D1321): the pictures and footage, the live views and
  * the controls reference together. The phone reads the first eight and no more, so past them the
  * hub chooses what goes: the live view of the second camera first (the app reaches that camera from
- * the first), then the pictures from the last one. The first picture, footage, the first live view
+ * the first), then the pictures from the last one. A set of cameras that has no room is sent as its
+ * mosaic before this point (`recipient-room.ts`). The first picture, footage, the first live view
  * and the controls are never given up.
  */
 import type { NcNotificationAttachment } from './dispatcher.js'

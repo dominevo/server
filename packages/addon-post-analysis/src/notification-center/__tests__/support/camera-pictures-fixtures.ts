@@ -62,7 +62,7 @@ export const SEVERAL: NcTargetRef = {
   name: 'takes several',
   kind: 'several-pictures',
   enabled: true,
-  severalImages: true,
+  attachmentRoom: { max: 10, mediaTypes: ['image', 'gif', 'video', 'audio'] },
 }
 
 export function groupOf(...members: readonly NcTargetRef[]): NcTargetRef {
@@ -119,6 +119,33 @@ export function linkedRow(
           : { trackId: MOSAIC }),
       },
       ...payload,
+    },
+  }
+}
+
+/** The owners of `count` linked cameras' photographs, in order. */
+export function ownersOf(count: number): readonly string[] {
+  return Array.from({ length: count }, (_, i) => `nc-linked:x${String(i)}`)
+}
+
+/** The row of a device linked to `count` cameras, 101 onwards. */
+export function rowOfCameras(
+  target: NcTargetRef,
+  count: number,
+  payload: Partial<NcOutboxPayload> = {},
+): NcOutboxEntry {
+  const row = linkedRow(target, undefined, payload)
+  const cameras = ownersOf(count).map((ownerId, i) => ({ ownerId, cameraId: 101 + i }))
+  return {
+    ...row,
+    payload: {
+      ...row.payload,
+      subject: {
+        ...row.payload.subject,
+        linkedCameraIds: cameras.map((c) => c.cameraId),
+        analysisTiles: cameras,
+        linkedMedia: { mosaicOwnerId: MOSAIC, cameras },
+      },
     },
   }
 }

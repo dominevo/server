@@ -4,7 +4,6 @@
  * cameras its owner may see.
  */
 import { describe, expect, it } from 'vitest'
-import { APP_ENTRIES_MAX } from '../app-entry-cap.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import type { NcDispatcherDeps, NcNotificationAttachment, NcTargetRef } from '../dispatcher.js'
 import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
@@ -118,6 +117,9 @@ describe('live views of a device linked to several cameras', () => {
     const ref = String(index.refOf(`rule-1:sev-1:${APP.id}`))
     expect(live).toEqual([{ mediaType: 'live-grant', url: `live/${ref}` }])
     expect(h.lines.some((l) => l.level === 'warn' && l.deviceId === 101)).toBe(true)
+    const found = index.lookup(ref, 'u-one')
+    expect(found.ok).toBe(true)
+    expect(found.ok && found.record.liveCameras).toBeUndefined()
   })
 
   it('are each member’s own in a group', async () => {
@@ -139,6 +141,29 @@ describe('live views of a device linked to several cameras', () => {
     })
   })
 
+  it('keep the list one phone was offered when the read for another phone of its owner fails', async () => {
+    const second: NcTargetRef = { ...APP, id: 'tgt-app-second' }
+    const group = groupOf(APP, second)
+    let reads = 0
+    const { h, index } = await send(linkedRow(group, undefined, LIVE), [group, APP, second], {
+      usersWhoSeeDevice: async (_deviceId, userIds) => {
+        reads += 1
+        // The first phone reads two cameras; the second phone's read fails.
+        if (reads > 2) throw new Error('auth unavailable')
+        return userIds
+      },
+    })
+    const ref = String(index.refOf(`rule-1:sev-1:${group.id}`))
+    const urls = (id: string): readonly (string | undefined)[] =>
+      (h.sends[0]?.notification.memberAttachments?.[id] ?? [])
+        .filter((a) => a.mediaType === 'live-grant')
+        .map((a) => a.url)
+    expect(urls(APP.id)).toEqual([`live/${ref}`, `live/${ref}/2`])
+    expect(urls(second.id)).toEqual([`live/${ref}`])
+    const found = index.lookup(ref, 'u-one')
+    expect(found.ok && found.record.liveCameras).toEqual({ 'u-one': [101, 102] })
+  })
+
   it('of a device with ONE camera are as they were: one reference, no name, no access read', async () => {
     const reads: number[] = []
     const row = linkedRow(APP, undefined, LIVE)
@@ -152,51 +177,5 @@ describe('live views of a device linked to several cameras', () => {
     const ref = String(index.refOf(`rule-1:sev-1:${APP.id}`))
     expect(live).toEqual([{ mediaType: 'live-grant', url: `live/${ref}` }])
     expect(reads).toEqual([])
-  })
-})
-
-describe('the room of the app', () => {
-  it('gives up the second live view first, then the last pictures, and says so', async () => {
-    const cameras = Array.from({ length: 9 }, (_, i) => ({
-      ownerId: `nc-linked:x${String(i)}`,
-      cameraId: 101 + i,
-    }))
-    const row = linkedRow(APP, undefined, LIVE)
-    const many: NcOutboxEntry = {
-      ...row,
-      payload: {
-        ...row.payload,
-        subject: {
-          ...row.payload.subject,
-          linkedCameraIds: cameras.map((c) => c.cameraId),
-          linkedMedia: { mosaicOwnerId: MOSAIC, cameras },
-        },
-      },
-    }
-    const index = new NcDeliveryIndex(() => T0)
-    let next = 0
-    const h = await picturesHarness({
-      targets: [APP],
-      owners: cameras.map((c) => c.ownerId),
-      deps: {
-        deliveryIndex: index,
-        usersWhoSeeDevice: async (_id, userIds) => userIds,
-        indexArtifact: async () => {
-          next += 1
-          return { url: null, artifactId: `art-${String(next)}` }
-        },
-      },
-    })
-    await h.dispatcher.deliver(many)
-    const sent = h.sends[0]?.notification.attachments ?? []
-    expect(sent).toHaveLength(APP_ENTRIES_MAX)
-    expect(sent.filter((a) => a.mediaType === 'live-grant')).toHaveLength(1)
-    expect(h.lines).toContainEqual(
-      expect.objectContaining({
-        msg: 'app notification cut to the entries a push may carry',
-        deviceId: 101,
-        meta: expect.objectContaining({ liveDropped: 1, picturesDropped: 2 }),
-      }),
-    )
   })
 })

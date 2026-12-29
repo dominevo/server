@@ -139,25 +139,68 @@ describe('the picture that leads', () => {
   })
 })
 
-describe('the confirm check on one picture per camera', () => {
-  const confirm = { prompt: 'Is anybody there?' }
+describe('the confirm check of several cameras', () => {
+  const nobody = { expect: { op: '<=' as const, count: 0 } }
 
-  it('sends when any camera confirms, not only the first', async () => {
+  it('asks one question, about the mosaic, and sends one picture per camera', async () => {
     const h = await picturesHarness({
       targets: [SEVERAL],
       owners: ALL,
-      confirmed: (owner) => owner === OWNERS[102],
+      confirmed: (owner) => owner === MOSAIC,
     })
-    await h.dispatcher.deliver(linkedRow(SEVERAL, undefined, { confirm }))
-    expect(h.sends).toHaveLength(1)
-    expect(h.gateCalls.map((c) => h.ownerOf(c.image?.bytes))).toEqual([OWNERS[101], OWNERS[102]])
+    await h.dispatcher.deliver(linkedRow(SEVERAL, undefined, { confirm: {} }))
+    expect(h.gateCalls.map((c) => h.ownerOf(c.image?.bytes))).toEqual([MOSAIC])
+    expect(shippedOwners(h, h.sends[0]?.notification.attachments)).toEqual(EACH)
   })
 
-  it('suppresses when no camera confirms', async () => {
-    const h = await picturesHarness({ targets: [SEVERAL], owners: ALL, confirmed: () => false })
-    await h.dispatcher.deliver(linkedRow(SEVERAL, undefined, { confirm }))
+  it('an at-most condition is not met by one empty camera beside a busy one', async () => {
+    // Camera 101 alone shows nobody; all of them together do not.
+    const h = await picturesHarness({
+      targets: [SEVERAL],
+      owners: ALL,
+      confirmed: (owner) => owner === OWNERS[101],
+    })
+    const result = await h.dispatcher.deliver(linkedRow(SEVERAL, undefined, { confirm: nobody }))
+    expect(result).toMatchObject({ confirm: { decision: 'suppressed' } })
     expect(h.sends).toHaveLength(0)
-    expect(h.gateCalls).toHaveLength(3)
+    expect(h.gateCalls).toHaveLength(1)
+  })
+
+  it.each([
+    ['met', true],
+    ['not met', false],
+  ])('gives a target that takes one and one that takes several the same verdict: %s', async (_, met) => {
+    const group = groupOf(SEVERAL, ONE_PICTURE)
+    const h = await picturesHarness({
+      targets: [ONE_PICTURE, SEVERAL, group],
+      owners: ALL,
+      // Every camera alone answers the opposite of the picture of them all.
+      confirmed: (owner) => (owner === MOSAIC) === met,
+    })
+    for (const target of [ONE_PICTURE, SEVERAL, group]) {
+      await h.dispatcher.deliver(linkedRow(target, undefined, { confirm: nobody }))
+    }
+    expect(h.gateCalls.map((c) => h.ownerOf(c.image?.bytes))).toEqual([MOSAIC, MOSAIC, MOSAIC])
+    expect(h.sends).toHaveLength(met ? 3 : 0)
+  })
+
+  it('without a mosaic asks once with no picture, as a target that takes one does', async () => {
+    const h = await picturesHarness({
+      targets: [ONE_PICTURE, SEVERAL],
+      owners: ALL,
+      missing: [MOSAIC],
+      confirmed: () => true,
+    })
+    for (const target of [ONE_PICTURE, SEVERAL]) {
+      await h.dispatcher.deliver(linkedRow(target, undefined, { confirm: nobody }))
+    }
+    expect(h.gateCalls.map((c) => c.image)).toEqual([null, null])
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({
+        msg: 'confirm check goes without a picture: the mosaic of the cameras has none',
+        deviceId: 101,
+      }),
+    )
   })
 })
 

@@ -363,7 +363,10 @@ describe('a parcel to a notifier that is not the app', () => {
   })
 
   it('keeps the rule picture it would have without the flag', async () => {
-    const twoPictures: NcTargetRef = { ...other, severalImages: true }
+    const twoPictures: NcTargetRef = {
+      ...other,
+      attachmentRoom: { max: 10, mediaTypes: ['image', 'gif', 'video'] },
+    }
     const world = {
       target: twoPictures,
       frames: [await file('keyFrame', GREY, T0 - 300_000)],

@@ -490,9 +490,10 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.kindSection.sound': 'Suono',
   'v2.nc.rules.editor.kindSection.system': 'Eventi',
   'v2.nc.rules.editor.linkedCameras.each': 'Una per telecamera',
+  'v2.nc.rules.editor.linkedCameras.hubDefault': "Predefinito dell'hub",
   'v2.nc.rules.editor.linkedCameras.mosaic': 'Mosaico',
   'v2.nc.rules.editor.linkedCamerasHint':
-    "Tutte le telecamere collegate vengono fotografate nell'istante in cui il sensore scatta; le offline restano fuori e una telecamera a batteria in sospensione viene svegliata, salvo che la regola lo escluda qui sotto. Mosaico: un'immagine composta da tutte le telecamere collegate. Una per telecamera: un'immagine ciascuna dove il notificatore ne accetta più d'una, altrimenti la prima.",
+    "Tutte le telecamere collegate vengono fotografate nell'istante in cui il sensore scatta; le offline restano fuori e una telecamera a batteria in sospensione viene svegliata, salvo che la regola lo escluda qui sotto. Mosaico: un'immagine composta da tutte le telecamere collegate. Una per telecamera: un'immagine ciascuna, dove il notificatore ha posto per tutte. Un notificatore che accetta una sola immagine riceve sempre il mosaico. Predefinito dell'hub: quello che dicono le impostazioni dell'hub.",
   'v2.nc.rules.editor.linkedCamerasLabel': 'Telecamere collegate',
   'v2.nc.rules.editor.loadError': 'Impossibile caricare questa regola. Torna indietro e riaprila.',
   'v2.nc.rules.editor.maxDistance': 'Distanza massima',

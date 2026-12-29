@@ -16,7 +16,7 @@ import {
   type TargetOwnership,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { NcDispatcher } from '../../../notification-center/dispatcher.js'
+import { NcDispatcher, type NcTargetRef } from '../../../notification-center/dispatcher.js'
 import type { NcOutboxEntry } from '../../../notification-center/outbox.js'
 import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import { readNcTargets } from '../nc-target-instances.js'
@@ -162,17 +162,17 @@ describe('readNcTargets', () => {
     expect(await discards([])).toBeUndefined()
   })
 
-  it('says a target takes several pictures from what its kind declares, and not when it is unknown', async () => {
+  it('carries how much one notification to a kind that takes images holds, and nothing when unknown', async () => {
     const withImages = (mediaTypes: ('image' | 'video')[], max: number): TargetKind => ({
       ...TELEGRAM,
       caps: { ...TELEGRAM.caps, attachments: { mediaTypes, mode: 'url', max } },
     })
-    const several = async (kinds: readonly TargetKind[]): Promise<boolean | undefined> =>
-      (await readNcTargets(instanceSourceOverApi(await api()), kinds)).targets[0]?.severalImages
-    expect(await several([withImages(['image'], 2)])).toBe(true)
-    expect(await several([withImages(['image'], 1)])).toBeUndefined()
-    expect(await several([withImages(['video'], 5)])).toBeUndefined()
-    expect(await several([])).toBeUndefined()
+    const room = async (kinds: readonly TargetKind[]): Promise<NcTargetRef['attachmentRoom']> =>
+      (await readNcTargets(instanceSourceOverApi(await api()), kinds)).targets[0]?.attachmentRoom
+    expect(await room([withImages(['image'], 3)])).toEqual({ max: 3, mediaTypes: ['image'] })
+    expect(await room([withImages(['image'], 1)])).toEqual({ max: 1, mediaTypes: ['image'] })
+    expect(await room([withImages(['video'], 5)])).toBeUndefined()
+    expect(await room([])).toBeUndefined()
   })
 
   it('names the holder that cannot be read and still returns the readable targets', async () => {

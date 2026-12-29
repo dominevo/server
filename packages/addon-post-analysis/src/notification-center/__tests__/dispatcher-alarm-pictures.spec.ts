@@ -167,6 +167,13 @@ describe('an alarm several cameras saw', () => {
     expect(sent?.[0]?.name).toBe('mosaic.jpg')
   })
 
+  it('gives a notifier with less room than cameras the mosaic', async () => {
+    const two: NcTargetRef = { ...SEVERAL, attachmentRoom: { max: 2, mediaTypes: ['image'] } }
+    const h = await picturesHarness({ targets: [two], owners: OWNERS_ALL })
+    await h.dispatcher.deliver(alarmRow(two, [detection(201, TRACK_201)]))
+    expect(h.sends[0]?.notification.attachments?.map((a) => a.name)).toEqual(['mosaic.jpg'])
+  })
+
   it('gives each member of a group what it takes', async () => {
     const group = groupOf(SEVERAL, ONE_PICTURE)
     const h = await picturesHarness({ targets: [group, SEVERAL, ONE_PICTURE], owners: OWNERS_ALL })

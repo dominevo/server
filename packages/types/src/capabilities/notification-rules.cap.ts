@@ -1523,8 +1523,8 @@ const NcMediaImageInputSchema = z.preprocess(
  * How a SENSOR notification shows the cameras that link the sensor.
  *
  * `mosaic` — one image composed of every linked camera's photograph, taken at
- * the trigger. `each` — one image per camera where the recipient's kind takes
- * several; a recipient that takes one gets the mosaic (D1321). Either way ONE
+ * the trigger. `each` — one image per camera where the recipient's kind has room
+ * for all of them; any other recipient gets the mosaic (D1321). Either way ONE
  * notification per event. Absent = the cluster default (`linkedCamerasDefault`,
  * `each` unless changed), read by the Notification Center when it sends and
  * deliberately NOT a Zod default (see NcRulePatchSchema: a default
@@ -1675,6 +1675,10 @@ export const NcMediaPolicySchema = z.object({
    * Sensor rules only: the primary camera per device, see {@link NcPrimaryCameraSchema}. A device
    * without an entry leads with its first linked camera. A camera that is no longer linked is
    * ignored and named in the log.
+   *
+   * The primary camera also decides who is notified: the people the rule names (`targetUsers`)
+   * receive it when they may see that camera, as with the first linked camera of a device without
+   * an entry.
    *
    * On an update, `media` WITHOUT this key keeps the stored choices (a client that does not know
    * the field must not erase them); an empty list clears them.

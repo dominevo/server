@@ -423,18 +423,28 @@ What ships is `media.linkedCameras`, a **sensor-rule-only** media field:
 | --- | --- |
 | absent | the cluster setting `linkedCamerasDefault` (`each` unless changed), read when the notification is SENT ([D1321](../decisions/adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md)) |
 | `mosaic` | one image composed from every surviving tile |
-| `each` | one image per camera for a recipient whose notifier takes several; the composed image for a recipient whose notifier takes one |
+| `each` | one image per camera for a recipient whose notifier has room for all of them; the composed image for any other |
 
 The choice between the two pictures is made per RECIPIENT (`recipient-pictures.ts`), also for each
-member of a group: a member that takes one picture is handed a list of its own. A row freezes both
+member of a group: a member that gets the composed picture is handed a list of its own. The room is the
+`max` the kind declares, shared with the other entries the row asks for (`recipient-room.ts`: footage the
+kind takes, the debug still, and in the app the first live view and the controls); without room for every
+camera the composed picture is sent and the log says so (`the mosaic is sent: the notifier has no room for
+one picture per camera`, with `cameras`, `others`, `max`). A row freezes both
 (`subject.linkedMedia`: the mosaic's owner and one owner per camera), and the mosaic is composed on its
 first read, so nobody pays for one nobody is sent. A camera without a picture is skipped and the next
 one leads; the owners are fixed before the capture settles, and the still wait ends when it does.
 
+**The AI confirmation asks one question.** Where one picture per camera is sent it is asked about the
+composed picture (`confirm-picture.ts`), so every recipient of an event is judged on the same picture. No
+composed picture is the ordinary "no picture" case of the rule's policy, and is logged (`confirm check goes
+without a picture: the mosaic of the cameras has none`).
+
 **The rule may choose the primary camera of a device.** `media.primaryCameras` is a list of
 `{deviceId, cameraId}`, one entry per device. `NcPrimaryCameras.subjectFor` moves that camera to the front
 of the linked list for that rule alone, so the first picture, the live view, the controls, `opensOn` and
-the `rule-device` cooldown follow it. A primary without a picture gives the lead of the PICTURES to the
+the `rule-device` cooldown follow it. It also decides WHO is notified: the people a rule names are kept when
+they may see the primary camera (`resolveUserTargets`), as with the first linked camera before. A primary without a picture gives the lead of the PICTURES to the
 next camera; live and controls stay on the primary. A choice whose camera is not shown changes nothing
 and is logged once on the device (`the primary camera a rule chose is not shown: the first one leads`,
 `reason: not-linked | muted`). On an update, an absent list keeps the stored one and `[]` clears it; a
@@ -5439,8 +5449,8 @@ The dispatcher reads that group exactly as it reads a grouped detection row (one
 - **Text.** The sentence stays the source's. Only `{{detectionSummary}}` sees the
   incident.
 - **One picture per camera, where the recipient takes several** ([D1321](../decisions/adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md)). The mosaic above is what a
-  recipient that takes one picture gets, and what everybody gets when the rule or the cluster says
-  `mosaic`. The others get one picture per CAMERA (`alarmCameraTiles`: the source first, each camera
+  recipient without room for a picture of every camera gets, and what everybody gets when the rule or the
+  cluster says `mosaic`. The others get one picture per CAMERA (`alarmCameraTiles`: the source first, each camera
   once, the linked cameras of a sensor included). An incident whose pictures all come from one camera
   keeps the mosaic. The live view stays the source's camera.
 - **Supersede.** The settle also supersedes each follower's still-pending detection
@@ -6632,7 +6642,8 @@ independent of the other, both answered with the phone's device credential again
   first is `live/<dlv>`, the form every app reads. The plaintext's `live` list names their cameras in the
   same order (`[{name}, …]`, only when there are names). A camera its recipient may not see is left out
   before sending (`live view left out: its recipient may not see the camera`; none left is
-  `liveOmitted: no-camera-access`); when that cannot be read, the first reference goes alone and unnamed.
+  `liveOmitted: no-camera-access`); when that cannot be read, the first reference goes alone and unnamed, and
+  no list is registered for its owner.
   The index keeps each owner's own list (`liveCameras`), the exchange reads the caller's and mints for
   THAT camera, so the right to see it is judged again when the view is opened. An ordinal the caller was
   not offered is `unknown`. A row stored without the list has the one camera it names.
@@ -6648,8 +6659,8 @@ independent of the other, both answered with the phone's device credential again
 - Every other method on these paths answers `405 method-not-allowed`.
 
 An app push carries at most eight entries (`APP_ENTRIES_MAX`: pictures, footage, live views, controls).
-Past them the second live view goes first, then the pictures from the last one (`app notification cut to
-the entries a push may carry`). The relay budget follows the same order: `shrinkingSteps` gives up the
+Past them the second live view goes before any picture (`app notification cut to the entries a push may
+carry`); cameras that do not fit beside the first live view and the controls are sent as the mosaic. The relay budget follows the same order: `shrinkingSteps` gives up the
 second live view (`no-second-live`) before any media.
 
 Both refuse with the same vocabulary (`unknown`, `not-owner` answered as `unknown`, `camera-gone`,

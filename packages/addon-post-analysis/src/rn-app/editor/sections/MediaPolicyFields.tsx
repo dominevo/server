@@ -11,7 +11,14 @@ import type { NcRuleKind } from '@dominevo/types'
 import { StepperRow } from '../../ui/StepperRow.js'
 
 import { ChipMultiselect, type ChipOption } from '../../ui/ChipMultiselect.js'
-import { NC_CLIP_SPEED_CHOICES, linkedCamerasApplies } from '../../form/rule-field-choices.js'
+import {
+  NC_CLIP_SPEED_CHOICES,
+  NC_LINKED_CAMERAS_CHOICES,
+  linkedCamerasApplies,
+  linkedCamerasChoice,
+  linkedCamerasFromChoice,
+  type NcLinkedCamerasChoice,
+} from '../../form/rule-field-choices.js'
 import {
   NC_CLIP_ROLL_MAX_SEC,
   NC_CLIP_ROLL_MIN_SEC,
@@ -22,12 +29,7 @@ import {
   type NcMediaProfileValue,
 } from '../../form/rule-editor.js'
 import { imageModesForKind, resolveNcMediaImage } from '../../form/rule-media-image.js'
-import {
-  NcLinkedCameraModeSchema,
-  type NcLinkedCameraMode,
-  type NcMediaImage,
-  type NcMediaPolicy,
-} from '../../form/nc-wire.js'
+import type { NcMediaImage, NcMediaPolicy } from '../../form/nc-wire.js'
 import { Hint } from './SectionHint.js'
 
 import { SPACING } from '../../nc-tokens.js'
@@ -72,8 +74,8 @@ export function MediaPolicyFields({ media, kind, onChange }: MediaPolicyFieldsPr
     }),
   )
 
-  const linkedOptions: readonly SelectOption<NcLinkedCameraMode>[] =
-    NcLinkedCameraModeSchema.options.map((value) => ({
+  const linkedOptions: readonly SelectOption<NcLinkedCamerasChoice>[] =
+    NC_LINKED_CAMERAS_CHOICES.map((value) => ({
       value,
       label: t(`v2.nc.rules.editor.linkedCameras.${value}`),
     }))
@@ -97,17 +99,11 @@ export function MediaPolicyFields({ media, kind, onChange }: MediaPolicyFieldsPr
       <Hint text={t(`v2.nc.rules.editor.imageHint.${image}`)} />
 
       {offersLinkedCameras ? (
-        <SelectRow<NcLinkedCameraMode>
+        <SelectRow<NcLinkedCamerasChoice>
           label={t('v2.nc.rules.editor.linkedCamerasLabel')}
           options={linkedOptions}
-          value={media.linkedCameras ?? 'mosaic'}
-          // `mosaic` is the hub's default: written only when it was stored.
-          onChange={(next) =>
-            patch({
-              linkedCameras:
-                next === 'mosaic' && media.linkedCameras === undefined ? undefined : next,
-            })
-          }
+          value={linkedCamerasChoice(media.linkedCameras)}
+          onChange={(next) => patch({ linkedCameras: linkedCamerasFromChoice(next) })}
         />
       ) : null}
       {offersLinkedCameras ? <Hint text={t('v2.nc.rules.editor.linkedCamerasHint')} /> : null}

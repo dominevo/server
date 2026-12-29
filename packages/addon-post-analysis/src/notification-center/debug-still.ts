@@ -9,13 +9,14 @@
  */
 import type { NcNotificationAttachment, NcTargetRef } from './dispatcher.js'
 import type { NcImageFallbackReason } from './notification-image.js'
+import { takesSeveralImages } from './recipient-room.js'
 
 export type DebugStillPlace = 'second' | 'instead'
 
 /** Null = this target gets no debug still: it is an app, which draws the review itself. */
 export function debugStillPlace(target: NcTargetRef): DebugStillPlace | null {
   if (target.liveGrant === true) return null
-  return target.severalImages === true ? 'second' : 'instead'
+  return takesSeveralImages(target) ? 'second' : 'instead'
 }
 
 /** A still that shows nothing the rule's own picture does not: never sent beside it. */
