@@ -4,7 +4,7 @@ title: An on-demand player is a second VIEWER session, and the instant it opens 
 status: proposed
 date: 2026-09-12
 covers:
-  - viewer/src/recording/viewed-instant.ts
+  - viewer/src/lib/viewed-instant.ts
   - viewer/src/store/reel-highlight.ts
   - viewer/src/store/reel-highlight-store.ts
   - viewer/src/data/use-reel-highlight.ts
@@ -150,7 +150,7 @@ operator's to move.
 computation.** The operator added *«se sono in playback deve rimanere allo
 stesso istante sulla nuova camera»* [if I am in playback it must stay at the same instant on the new camera], so tapping a reel card means "camera B at
 the moment I am looking at" — the same verb as the reel's on-demand entry point.
-`recording/viewed-instant.ts` answers "what moment is the primary showing" once,
+`lib/viewed-instant.ts` answers "what moment is the primary showing" once,
 and the two consumers apply OPPOSITE rules to the degenerate case, correctly:
 the swap carries NOTHING when the primary is live (an `?at=<now>` would open the
 new camera in recorded playback just behind the live edge — a feeder, a seek and

@@ -5,7 +5,7 @@ status: accepted
 date: 2026-09-20
 supersedes:
 applies-to:
-  - viewer/src/clips/clip-still.ts
+  - viewer/src/lib/clip-still.ts
   - viewer/src/clips/use-clip-still.ts
   - viewer/src/components/camera/theater/EventThumb.tsx
   - viewer/src/components/camera/theater/clips-from-clusters.ts
@@ -65,7 +65,7 @@ app in a long time.
 **The viewer keeps its own copy of the ladder, in one module, and a guard reads
 the other copy.**
 
-`dominevo/src/clips/clip-still.ts` holds the header names, the disposition
+`dominevo/src/lib/clip-still.ts` holds the header names, the disposition
 rule, the refusal-code → i18n-key table and `planClipStillRetry` — the same
 four numbers as `packages/ui-library/src/composites/clips/clip-still-retry.ts`
 (4 s base, ×2, ±25 % jitter, 30 s cap, 4 attempts). It is a DELIBERATE
