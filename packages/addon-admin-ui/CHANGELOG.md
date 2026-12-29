@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Customize: a link can start from any device with a two-state reading (a door opens or closes, smoke, a leak, a plug turning on or off), and the row says which state starts it
+- Customize: a link that would make devices switch each other for ever is refused, and the message names them
+- A link that starts from a camera can be limited to areas drawn on that camera, and can switch off a while after the area is empty
+- Customize: a link that may close a circle is not saved until the other links are read, and changing the source device asks again which state starts it
+- Customize: when the other links could not be read, the link dialog has a Try again button that keeps what was picked
+- Dashboards: a thermostat, a sensor and a battery can be drawn in the Chart style (the value with the line of its last 24 hours, or a bar of the battery), from two cells in one row up; the line, like the chart of the catalogue, is offered to whoever may view the device
+- Dashboards: a camera and a player can be drawn in the Image style (the picture of the camera, or the cover of what is playing with its controls); adding a camera as a device starts from its picture
+- Dashboards: changing the style of a camera in its settings now turns its picture into a plain tile and back; in the Simple style a camera shows whether it is online, a sensor names its reading and a player says "Playing"
+- Dashboards: the energy and the weather widgets have the Simple and Chart styles, from one cell up, and the weather always names its source
+- Dashboards: a room and the lights of a room have the Simple and Control styles; the lights go from one cell, where a tap turns them all on or off and a long press opens them one by one
+- Dashboards: a scene or a script keeps its icon, name and state while it runs, when its state is unknown and for who may only look; it was an empty cell
+- Dashboards: a cover in two by two cells has Stop while it moves
+- Dashboards: a player that plays is "In riproduzione" in Italian, the lights of a room say how many are on in the same words at every size, and a state nobody knows is no longer cut in a small chart
+- Dashboards: the numbers of a chart have the decimal comma in Italian, also at the point under the pointer
+- Dashboards: a widget added from the catalogue has a style from the start, and a camera of "Create from a room" its picture
+
 ## [0.1.205] - 2026-12-28
 
 ### Changed
@@ -20,13 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The connection check asks before it calls an online model; Automatic says when home data goes online too, and a provider says when its models can cost money
 - The search of actions, providers, group members and catalogues forgives a typing mistake, and a list of group members that is cut says how many more there are
 - The search of actions, providers, group members and catalogues forgives one typing mistake in a word of five letters or more and two from eight, and a list of group members that is cut says how many more there are
-### Changed
-
-- Customize: a link can start from any device with a two-state reading (a door opens or closes, smoke, a leak, a plug turning on or off), and the row says which state starts it
-- Customize: a link that would make devices switch each other for ever is refused, and the message names them
-- A link that starts from a camera can be limited to areas drawn on that camera, and can switch off a while after the area is empty
-- Customize: a link that may close a circle is not saved until the other links are read, and changing the source device asks again which state starts it
-- Customize: when the other links could not be read, the link dialog has a Try again button that keeps what was picked
 
 ### Fixed
 
@@ -37,18 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation ejected to code with an earlier version does not start (its error is "AUTOMATION_RECIPE is not defined"), because its rule was removed from the code. It cannot be ejected again: make the automation again in the editor, or restore it from a backup made before the eject, and then eject it
 - The form of an automation made from a template warns too, when it is saved or converted to a free automation, that a "Run code" step seems to use a name it can no longer reach
 - The message of a rename that keeps the old code says that the automation will not follow a replaced or removed device until its step is corrected
-### Changed
-
-- Dashboards: a thermostat, a sensor and a battery can be drawn in the Chart style (the value with the line of its last 24 hours, or a bar of the battery), from two cells in one row up; the line, like the chart of the catalogue, is offered to whoever may view the device
-- Dashboards: a camera and a player can be drawn in the Image style (the picture of the camera, or the cover of what is playing with its controls); adding a camera as a device starts from its picture
-- Dashboards: changing the style of a camera in its settings now turns its picture into a plain tile and back; in the Simple style a camera shows whether it is online, a sensor names its reading and a player says "Playing"
-- Dashboards: the energy and the weather widgets have the Simple and Chart styles, from one cell up, and the weather always names its source
-- Dashboards: a room and the lights of a room have the Simple and Control styles; the lights go from one cell, where a tap turns them all on or off and a long press opens them one by one
-- Dashboards: a scene or a script keeps its icon, name and state while it runs, when its state is unknown and for who may only look; it was an empty cell
-- Dashboards: a cover in two by two cells has Stop while it moves
-- Dashboards: a player that plays is "In riproduzione" in Italian, the lights of a room say how many are on in the same words at every size, and a state nobody knows is no longer cut in a small chart
-- Dashboards: the numbers of a chart have the decimal comma in Italian, also at the point under the pointer
-- Dashboards: a widget added from the catalogue has a style from the start, and a camera of "Create from a room" its picture
 
 ## [0.1.204] - 2026-12-28
 

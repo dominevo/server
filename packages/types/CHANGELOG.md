@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
+- Automations: a switch whose state is not known for a moment no longer counts as turned on or off when it is known again
+- An automation that holds a device on for a time can count that time from when an area of a camera is empty
+- Two devices linked to each other: a fast switching back and forth is paused for a minute, then the link follows the state its source has (a link whose result is not known beforehand, such as a toggle, only pauses)
+- Off again when the area is empty: a camera whose count was just rebuilt after a restart is no longer taken as an empty area
+- The contract of the hub proof, with test vectors and what an app checks, address by address; the enrollment link carries the fingerprint of the hub's key
+- A dashboard tile in the Chart style counts as reading the history of its device, like the chart widget, when the hub judges who may save or share it
+- A device tile that says a number beside its unit (21,4 °C) writes it with the decimal sign of the reader's language
+
 ## [0.1.177] - 2026-12-28
 
 ### Changed
@@ -17,22 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The behaviour of an automation made in the app is one library function, runAutomation, and no longer text written into every automation (D1305)
 - A "Run code" step that uses a name the automation can no longer reach gets a warning in the editor, with the step and the name; it can still be saved, and if the name is really missing the step fails when it runs and the log says so
 - The log line of a failed or skipped step also has stepNumber, the number of the step as the editor shows it
-- A "Run code" step that uses a name the automation can no longer reach is refused when the automation is saved, with the step and the name, instead of failing when it runs
-- Automations: a switch whose state is not known for a moment no longer counts as turned on or off when it is known again
-- An automation that holds a device on for a time can count that time from when an area of a camera is empty
-- Two devices linked to each other: a fast switching back and forth is paused for a minute, then the link follows the state its source has (a link whose result is not known beforehand, such as a toggle, only pauses)
-- Off again when the area is empty: a camera whose count was just rebuilt after a restart is no longer taken as an empty area
-- The contract of the hub proof, with test vectors and what an app checks, address by address; the enrollment link carries the fingerprint of the hub's key
 
 ### Fixed
 
 - An automation started by a device event now knows which device it was: a step aimed at "the device that triggered" runs, and the run record names it. An automation saved before this gets it when it is saved again
 - "Eject to code" gives a script that starts and goes on doing what the automation did; before, it stopped at the start with an error
 - One shared search for lists one picks from: words in any order, one typing mistake forgiven in a word of five letters or more and two from eight, the translated type and role, best matches first
-### Changed
-
-- A dashboard tile in the Chart style counts as reading the history of its device, like the chart widget, when the hub judges who may save or share it
-- A device tile that says a number beside its unit (21,4 °C) writes it with the decimal sign of the reader's language
 
 ## [0.1.176] - 2026-12-28
 

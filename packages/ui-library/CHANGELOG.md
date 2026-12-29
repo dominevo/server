@@ -7,15 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart
+- Charts and sparklines write the value under the pointer with the formatter of the chart
+- New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, and changes quality without going black. Used by the app where it is chosen as the live protocol in the Cameras settings.
+- The live player over the hub's own protocol tries again by itself after a failure, keeping the last picture, and says why; it hands over to WebRTC only for what it does not have yet.
+
 ## [0.1.131] - 2026-12-28
 
 ### Changed
 
 - The option lists, tile pickers, add-many dialog and tables find a row with the words in any order and without accents, with one typing mistake in a word of five letters or more and two from eight; a picker lists the best match first, and a table finds a serial or an address by a piece of it
-### Changed
-
-- TimeSeriesChart can leave out the latest value of a single line (hideValue) where it is already written beside the chart
-- Charts and sparklines write the value under the pointer with the formatter of the chart
 
 ## [0.1.130] - 2026-12-28
 
@@ -26,8 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ViewSwitch has a large size, 44 px high on a phone
 - A key held down on the button that opens a question no longer answers the question
 - New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, changes quality without going black, and hands over to WebRTC by itself when it cannot go on. Used by the app behind a switch of the Cameras app.
-- New live player over the hub's own media protocol, without WebRTC: the picture comes up on an open connection, and changes quality without going black. Used by the app where it is chosen as the live protocol in the Cameras settings.
-- The live player over the hub's own protocol tries again by itself after a failure, keeping the last picture, and says why; it hands over to WebRTC only for what it does not have yet.
 
 ## [0.1.129] - 2026-12-28
 
