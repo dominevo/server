@@ -1,5 +1,6 @@
 /** How a stream opened with `auto` goes from one step to the next, and what the page hears (D1316). */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LinkProbe } from '../link-probe.js'
 import { autoRig, DEVICE, type FakeSteps } from './fixtures/auto-rig.js'
 import { LinkTrace } from './fixtures/link-trace.js'
 import { CAMERA_KBPS, shapeOf } from './fixtures/quality-camera.js'
@@ -78,6 +79,51 @@ describe('a stream opened with automatic quality', () => {
     expect(rig.lines('media stream stood still')).toEqual([])
   })
 
+  it('and the camera has its parameter sets in the SDP alone: the first keyframe had them', async () => {
+    const { rig, served } = autoRig('web-socket', link(9_800), (fake) => {
+      const heavy = shapeOf(CAMERA_KBPS.high)
+      const inFirstOnly = (gop: number) => (gop === 0 ? undefined : [])
+      fake.shapeOf = (step) =>
+        step === 'high'
+          ? { ...heavy, keyframeBytes: heavy.keyframeBytes * 2, setsOf: inFirstOnly }
+          : shapeOf(1_000)
+    })
+    await rig.run(12_000, 5)
+    expect(rig.said('ended')).toEqual([])
+    expect(names(served())).toEqual(['low', 'high'])
+    expect(rig.lines('media stream attach').at(-1)?.meta).toMatchObject({ source: 'next-keyframe' })
+    expect(rig.page.media.some(({ header }) => header.run === 2)).toBe(true)
+  })
+
+  it('and its GOP is long: it is waited for, not asked for again', async () => {
+    const { rig, served, steps } = autoRig('web-socket', link(9_800), (fake) => {
+      const heavy = shapeOf(CAMERA_KBPS.high)
+      fake.shapeOf = (step) =>
+        step === 'high'
+          ? { ...heavy, keyframeBytes: heavy.keyframeBytes * 2, gop: 500 }
+          : shapeOf(1_000)
+    })
+    await rig.run(22_000, 5)
+    expect(steps.asked).toEqual(['high'])
+    expect(names(served())).toEqual(['low', 'high'])
+  })
+
+  it('a source that gives nothing yet has as long as a GOP of this camera lasts', async () => {
+    const { rig, served, steps } = autoRig('web-socket', link(20_000), (fake) => {
+      const low = { ...shapeOf(CAMERA_KBPS.low), gop: 450 }
+      fake.shapeOf = (step) => (step === 'low' ? low : { ...low, stepMs: 17_500 })
+      fake.answer = () => ({ ok: false, refusal: { why: 'unavailable' } })
+    })
+    await rig.run(40_000, 5)
+    expect(names(served())).toEqual(['low'])
+    steps.answer = () => null
+    steps.held = 0
+    const before = steps.asked.length
+    await rig.run(55_000, 5)
+    expect(steps.asked.length).toBe(before + 1)
+    expect(names(served())).toHaveLength(2)
+  })
+
   it('a quality that nobody measured and that is too much is not shown', async () => {
     const { rig, served, steps } = autoRig('web-socket', link(10_500), (fake) => {
       fake.held = 40
@@ -152,7 +198,73 @@ describe('the bottom step', () => {
   })
 })
 
+describe('a page that is slow to confirm', () => {
+  it.each([
+    'web-socket',
+    'data-channel',
+  ] as const)('stands still as on every stream, and moves no step, over a %s', async (carrier) => {
+    const { rig, served, steps } = autoRig(carrier, link(1_800))
+    await rig.run(5_000, 5)
+    rig.page.acks = false
+    await rig.run(60_000, 5)
+    expect(rig.said('drop').length).toBeGreaterThan(5)
+    expect(names(served())).toEqual(['low'])
+    expect(steps.asked).toEqual([])
+  })
+
+  it('does not hide a link that is behind', async () => {
+    const { rig, served } = autoRig('web-socket', tooSlow())
+    rig.page.acks = false
+    await rig.run(60_000, 5)
+    expect(names(served()).at(-1)).toBe('smallest')
+    // Pictures it left out for the link are lost, not forgiven.
+    const [line] = rig.lines('media stream: automatic quality wants another step')
+    expect(line?.meta['lossRatio']).toBeGreaterThan(0.1)
+  })
+})
+
+describe('the brake of the conversions', () => {
+  it('lets go: the page hears that nothing is in the way, and the step is taken', async () => {
+    const { rig, served, steps } = autoRig(
+      'web-socket',
+      tooSlow(),
+      refuses('smallest', 'detection-busy'),
+    )
+    while (rig.said('profile').length === 0) await rig.run(100, 5)
+    expect(rig.said('profile')[0]?.auto).toEqual({ step: 'low', why: 'detection-busy' })
+    steps.answer = () => null
+    steps.brakeGoesOff()
+    await rig.run(1_000, 5)
+    expect(rig.said('profile')[1]?.auto).toEqual({ step: 'low', why: 'start' })
+    // Not held back for the rest of the half minute.
+    await rig.run(20_000, 5)
+    expect(names(served()).at(-1)).toBe('smallest')
+  })
+})
+
 describe('a step that cannot be had', () => {
+  it('its pictures cannot be attached: the next one is tried, and the stream goes on', async () => {
+    const { rig, served, steps } = autoRig('web-socket', link(20_000), (fake) => {
+      fake.broken = 'high'
+    })
+    await rig.run(5_000)
+    expect(steps.asked).toEqual(['high', 'mid'])
+    expect(names(served())).toEqual(['low', 'mid'])
+    expect(rig.lines('media stream: a quality could not be opened')).toMatchObject([
+      { deviceId: DEVICE, meta: { step: 'high', error: 'no such broker' } },
+    ])
+  })
+
+  it('its source does not answer: it is waited for 15 s, then the next one is tried', async () => {
+    const { rig, served, steps } = autoRig('web-socket', link(20_000), (fake) => {
+      fake.silent = 'high'
+    })
+    await rig.run(14_000, 5)
+    expect(steps.asked).toEqual(['high'])
+    await rig.run(4_000, 5)
+    expect(names(served())).toEqual(['low', 'mid'])
+  })
+
   it('on the way down, the next lower one is taken', async () => {
     const trace = new LinkTrace(
       [
@@ -184,6 +296,91 @@ describe('a step that cannot be had', () => {
     await rig.run(60_000, 5)
     expect(names(served()).at(-1)).toBe('high')
     expect(rig.said('refused')).toEqual([])
+  })
+})
+
+describe('an answer about codecs', () => {
+  const codec = 'avc1.640033'
+  const asking = () => {
+    let answers = 0
+    const run = autoRig('web-socket', link(20_000), (fake) => {
+      fake.answer = (step) =>
+        step === 'high' ? { ok: false, refusal: { why: 'codec-unasked', codec } } : null
+      fake.onAnswered = () => {
+        answers += 1
+      }
+    })
+    const highs = (): number => run.steps.asked.filter((step) => step === 'high').length
+    return { ...run, highs, answers: () => answers }
+  }
+
+  it('that does not cover the codec that was named changes nothing', async () => {
+    const { rig, highs, answers } = asking()
+    await rig.run(30_000, 5)
+    for (let index = 0; index < 20; index += 1) {
+      rig.page.say({ t: 'accept', stream: 1, yes: [`avc1.6400${10 + index}`], no: [] })
+      await rig.run(2_000, 5)
+    }
+    expect([highs(), answers()]).toEqual([1, 0])
+    expect(rig.said('refused')).toEqual([])
+  })
+
+  it('is taken once for each codec', async () => {
+    const { rig, highs, answers } = asking()
+    await rig.run(30_000, 5)
+    for (let index = 0; index < 20; index += 1) {
+      rig.page.say({ t: 'accept', stream: 1, yes: [codec.toUpperCase()], no: [] })
+      await rig.run(2_000, 5)
+    }
+    expect([highs(), answers()]).toEqual([2, 1])
+  })
+})
+
+describe('the wait after a probe that was too slow', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+  const probesOf = (clock: () => number) => {
+    const asked: { readonly stream: number; readonly at: number }[] = []
+    const ask = LinkProbe.prototype.ask
+    vi.spyOn(LinkProbe.prototype, 'ask').mockImplementation(function (this: LinkProbe, request) {
+      asked.push({ stream: request.stream, at: clock() })
+      return ask.call(this, request)
+    })
+    return asked
+  }
+
+  it('is 15 s, then 30, then a minute', async () => {
+    let now = (): number => 0
+    const asked = probesOf(() => now())
+    const { rig } = autoRig('web-socket', link(1_800))
+    now = () => rig.clock.now()
+    await rig.run(240_000, 5)
+    const gaps = asked.slice(1).map(({ at }, index) => (at - (asked[index]?.at ?? 0)) / 1_000)
+    expect(gaps.length).toBeGreaterThanOrEqual(4)
+    ;[15, 30, 60, 60].forEach((least, index) => {
+      expect(gaps[index]).toBeGreaterThanOrEqual(least)
+      expect(gaps[index]).toBeLessThan(least + 5)
+    })
+  })
+
+  it('is one for all streams of the connection, and so is what was measured', async () => {
+    let now = (): number => 0
+    const asked = probesOf(() => now())
+    const { rig, served, openAnother } = autoRig('web-socket', link(5_400))
+    now = () => rig.clock.now()
+    await rig.run(5_000, 5)
+    const second = openAnother(2)
+    second.answer = () => ({ ok: false, refusal: { why: 'unavailable' } })
+    await rig.run(20_000, 5)
+    second.answer = () => null
+    await rig.run(240_000, 5)
+    // The first one asks for high in vain, and the second goes up on what that shows.
+    expect([names(served(1)).at(-1), names(served(2)).at(-1)]).toEqual(['mid', 'mid'])
+    const late = asked.filter(({ at }) => at > 60_000)
+    const gaps = late.slice(1).map(({ at }, index) => at - (late[index]?.at ?? 0))
+    expect(gaps.length).toBeGreaterThan(1)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(15_000)
   })
 })
 

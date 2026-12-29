@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { encodeMediaFiller, MEDIA_HEADER_BYTES } from '@dominevo/types'
+import { tryBackoffMs } from '../webrtc/try-climb.js'
 import { CARRIER_WAITING_MAX_MS, PIECE_BYTES } from './limits.js'
 import type { LinkMeter } from './link-meter.js'
 import type { MediaScheduler } from './scheduler.js'
@@ -28,12 +29,28 @@ const FIRST_WINDOW_BYTES = 2 * PIECE_BYTES
 /** ...and then so many times what arrived in the last round trip. */
 const WINDOW_GROWS_BY = 2
 
+/** After a probe that was too slow the next one waits, twice as long each time. */
+const AGAIN_MS = 15_000
+const AGAIN_MAX_MS = 60_000
+
+/**
+ * ...and never more than this: a carrier ends a connection that has 1 MB waiting, and a fast link that
+ * answers in one go would ask for more. It is enough for 30 Mbit/s over a path of 200 ms.
+ */
+const WINDOW_MAX_BYTES = 768 * 1024
+
 /** Not compressible, so that nothing on the way makes it look faster than video. */
 const FILLER = randomBytes(PIECE_BYTES - MEDIA_HEADER_BYTES)
 
 interface Mark {
   readonly at: number
   readonly total: number
+}
+
+export interface Measured {
+  /** What the connection confirmed, everything on it together. */
+  readonly kbps: number
+  readonly at: number
 }
 
 interface Running {
@@ -43,6 +60,8 @@ interface Running {
   /** What had arrived, each time something did, the oldest first. */
   marks: readonly Mark[]
   bytes: number
+  /** Where the connection stands after the newest filler. */
+  filledTo: number
   best: number
   /** May be on its way, everything of the connection together. */
   window: number
@@ -60,12 +79,36 @@ interface Running {
 export class LinkProbe {
   private running: Running | null = null
   private waiting: readonly ProbeRequest[] = []
+  private last: Measured | null = null
+  private short = 0
+  private notBefore = 0
 
   constructor(
     private readonly meter: LinkMeter,
     private readonly scheduler: MediaScheduler,
     private readonly clock: SessionClock,
   ) {}
+
+  /** The newest answer. It is about the link, so it is worth as much to every other stream. */
+  get measured(): Measured | null {
+    return this.last
+  }
+
+  /** Whether a stream may ask once more: none is at work, and the wait after a slow one is over. */
+  get mayRepeat(): boolean {
+    return this.running === null && this.clock.now() >= this.notBefore
+  }
+
+  /** Whoever asked says whether that was enough. The wait is one for the whole connection. */
+  judged(isEnough: boolean): void {
+    this.short = isEnough ? 0 : this.short + 1
+    this.notBefore = this.clock.now() + tryBackoffMs(this.short, AGAIN_MS, AGAIN_MAX_MS)
+  }
+
+  /** Something else than the speed was in the way, and is not any more. */
+  repeatNow(): void {
+    this.notBefore = 0
+  }
 
   /** @returns takes it back: `done` is not called any more. */
   ask(request: ProbeRequest): () => void {
@@ -89,15 +132,27 @@ export class LinkProbe {
     const since = here.at - roundTripMs - CARRIER_WAITING_MAX_MS
     const roundTripAgo = running.marks.findLast(({ at }) => at <= since)
     const arrived = here.total - (roundTripAgo ?? running.marks[0] ?? here).total
-    running.window = Math.max(running.window, arrived * WINDOW_GROWS_BY)
+    running.window = Math.min(WINDOW_MAX_BYTES, Math.max(running.window, arrived * WINDOW_GROWS_BY))
     // The path may be known only since the probe began.
     const overMs = Math.max(MEASURED_OVER_MS, MEASURED_OVER_ROUND_TRIPS * roundTripMs)
     const kbps = speedAt(running.marks, here.at, overMs)
+    if (this.isUsedUp) {
+      // Nothing fills the link any more: what arrives from here on is only the streams themselves.
+      running.best = Math.max(running.best, speedAt(running.marks, here.at, 0) ?? 0)
+      return this.finish()
+    }
     if (kbps === null) return
     running.best = Math.max(running.best, kbps)
     if (kbps >= running.request.wantedKbps) return this.finish()
     const before = speedAt(running.marks, here.at - overMs, overMs)
     if (before !== null && kbps < before * GROWS_BY) this.finish()
+  }
+
+  /** All the filler there may be was sent, and is at the other side. */
+  private get isUsedUp(): boolean {
+    const { running } = this
+    if (running === null || running.bytes < PROBE_MAX_BYTES) return false
+    return this.meter.hasArrived(running.filledTo)
   }
 
   private mark(): Mark {
@@ -114,6 +169,7 @@ export class LinkProbe {
       cancelDeadline: this.clock.after(PROBE_MAX_MS, () => this.isLate()),
       marks: [this.mark()],
       bytes: 0,
+      filledTo: 0,
       best: 0,
       window: Math.max(FIRST_WINDOW_BYTES, this.meter.unconfirmedBytes + PIECE_BYTES),
     }
@@ -123,7 +179,10 @@ export class LinkProbe {
         return hasRoom()
       },
       next: () => {
-        if (this.running !== null) this.running.bytes += PIECE_BYTES
+        if (this.running !== null) {
+          this.running.bytes += PIECE_BYTES
+          this.running.filledTo = this.meter.handedBytes + PIECE_BYTES
+        }
         return encodeMediaFiller(request.stream, FILLER)
       },
     })
@@ -150,7 +209,10 @@ export class LinkProbe {
     if (running === null) return
     this.stop()
     const { marks, best, request } = running
-    request.done(best > 0 ? best : (speedAt(marks, this.clock.now(), 0) ?? 0))
+    const now = this.clock.now()
+    const kbps = best > 0 ? best : (speedAt(marks, now, 0) ?? 0)
+    this.last = { kbps, at: now }
+    request.done(kbps)
     this.startNext()
   }
 

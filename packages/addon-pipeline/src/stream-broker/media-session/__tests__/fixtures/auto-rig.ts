@@ -24,6 +24,11 @@ export class FakeSteps implements QualitySteps {
   /** Instead of the pictures of a step. */
   answer: (step: QualityStep) => Extract<StepOpening, { ok: false }> | null = () => null
   onAnswered: () => void = () => {}
+  /** The source of this step neither comes nor fails. */
+  silent: QualityStep | null = null
+  /** The pictures of this step cannot be attached. */
+  broken: QualityStep | null = null
+  private readonly brakeWaits = new Set<(isOver: boolean) => void>()
 
   constructor(
     private readonly clock: () => FakeClock,
@@ -36,6 +41,7 @@ export class FakeSteps implements QualitySteps {
 
   open(step: QualityStep): Promise<StepOpening> {
     this.asked.push(step)
+    if (step === this.silent) return new Promise(() => {})
     return Promise.resolve(this.answer(step) ?? this.picturesOf(step))
   }
 
@@ -43,8 +49,21 @@ export class FakeSteps implements QualitySteps {
     this.onAnswered()
   }
 
+  untilNotBusy(signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.brakeWaits.add(resolve)
+      signal.addEventListener('abort', () => resolve(false))
+    })
+  }
+
+  brakeGoesOff(): void {
+    for (const told of this.brakeWaits) told(true)
+    this.brakeWaits.clear()
+  }
+
   picturesOf(step: QualityStep): Extract<StepOpening, { ok: true }> {
     const attach: Extract<StepOpening, { ok: true }>['pictures']['attach'] = (handlers) => {
+      if (step === this.broken) throw new Error('no such broker')
       const camera = new SyntheticCamera(this.clock(), this.shapeOf(step), this.held)
       this.attached.push(camera)
       return camera.attach(handlers)

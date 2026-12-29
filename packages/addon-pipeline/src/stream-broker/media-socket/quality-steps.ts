@@ -21,6 +21,7 @@ import { WEBRTC_FALLBACK_PROFILE } from '../webrtc/webrtc-fallback-profile.js'
 import { chooseCodec } from './codec-table.js'
 import { type ViewRequests, viewRequestsOf } from './converted-pictures.js'
 import type { HeldSource, SourceHolder } from './held-source.js'
+import { ANSWERS_KEPT_MAX } from './limits.js'
 import type { MediaLiveSources } from './live-sources.js'
 
 const CONVERTED_KBPS = WEBRTC_FALLBACK_PROFILE.video.bitrateKbps ?? null
@@ -78,28 +79,32 @@ const isTile = ({ view }: LiveOpenRequest): boolean =>
 const refused = (refusal: StepRefusal): StepOpening => ({ ok: false, refusal })
 const UNAVAILABLE = refused({ why: 'unavailable' })
 
+/** The newest answers, the ones about a codec that was answered again taken out. */
 const heard = (before: MediaAccept, { yes, no }: MediaAccept): MediaAccept => {
-  const isNew = (codec: string): boolean => ![...yes, ...no].includes(codec)
-  return { yes: [...before.yes.filter(isNew), ...yes], no: [...before.no.filter(isNew), ...no] }
+  const again = new Set([...yes, ...no].map((codec) => codec.toLowerCase()))
+  const kept = (now: readonly string[], older: readonly string[]): string[] =>
+    [...now, ...older.filter((codec) => !again.has(codec.toLowerCase()))].slice(0, ANSWERS_KEPT_MAX)
+  return { yes: kept(yes, before.yes), no: kept(no, before.no) }
 }
 
 /** The steps of one stream that was opened with `auto` (D1316). */
 export function createQualitySteps(
   deps: QualityStepsDeps,
   request: LiveOpenRequest,
-  ladder: QualityLadder,
+  opened: QualityLadder,
   /** What the stream starts with. */
   first: ServedPicture,
 ): QualitySteps {
   const { sources, holder, attribution, viewer, convert } = deps
   const { conversions } = sources
   const { camera: deviceId } = request
-  const lowest = lowestOf(ladder)
-  const steps = isTile(request) ? [lowest] : ladder
+  let ladder = opened
+  const lowest = (): ResolvedTierSlot => lowestOf(ladder)
+  const steps = (): readonly ResolvedTierSlot[] => (isTile(request) ? [lowest()] : ladder)
   let accept: MediaAccept = request.accept
-  /** How each quality is shown, once it was. */
-  const shownAs = new Map<ResolvedTierSlot['profile'], ServedPicture['codecPath']>([
-    [lowest.profile, first.codecPath],
+  /** How each stream of the camera is shown, once it was. */
+  const shownAs = new Map<ResolvedTierSlot['camStreamId'], ServedPicture['codecPath']>([
+    [lowest().camStreamId, first.codecPath],
   ])
 
   const requestsOf = ({ camStreamId }: ResolvedTierSlot): ViewRequests =>
@@ -109,7 +114,7 @@ export function createQualitySteps(
     if (step === 'smallest') return SMALLEST_KBPS
     const slot = ladder.find(({ profile }) => profile === step)
     if (slot === undefined) return null
-    return shownAs.get(step) === 'converted'
+    return shownAs.get(slot.camStreamId) === 'converted'
       ? CONVERTED_KBPS
       : sources.rungKbps(deviceId, slot.camStreamId)
   }
@@ -127,13 +132,16 @@ export function createQualitySteps(
     return UNAVAILABLE
   }
 
-  const openSmallest = async (signal: AbortSignal): Promise<StepOpening> => {
-    const { small } = requestsOf(lowest)
-    const now = kbps(lowest.profile)
+  const openSmallest = async (
+    slot: ResolvedTierSlot,
+    signal: AbortSignal,
+  ): Promise<StepOpening> => {
+    const { small } = requestsOf(slot)
+    const now = kbps(slot.profile)
     // The camera's own lowest quality is as small as the step under it.
     const isSmaller = now === null || now > (SMALLEST_KBPS ?? 0)
     if (!isSmaller) return UNAVAILABLE
-    const served = { served: lowest.profile, codecPath: 'converted', reduced: 'link-slow' } as const
+    const served = { served: slot.profile, codecPath: 'converted', reduced: 'link-slow' } as const
     return converted(small, served, signal)
   }
 
@@ -142,20 +150,20 @@ export function createQualitySteps(
     source: HeldSource,
     signal: AbortSignal,
   ): Promise<StepOpening> => {
-    const { profile } = slot
+    const { profile, camStreamId } = slot
     const choice = chooseCodec(source.codec, accept)
     if (choice.kind === 'as-is') {
-      shownAs.set(profile, 'as-is')
+      shownAs.set(camStreamId, 'as-is')
       const served = { served: profile, codecPath: 'as-is', reduced: null } as const
       return { ok: true, served, pictures: source.pictures(attribution) }
     }
     try {
       if (choice.kind === 'ask') return refused({ why: 'codec-unasked', codec: choice.codec })
       const under = ladder.slice(ladder.indexOf(slot) + 1)
-      const hasLower = under.some((lower) => shownAs.get(lower.profile) === 'as-is')
+      const hasLower = under.some((lower) => shownAs.get(lower.camStreamId) === 'as-is')
       // A stream that is taken as it is, is preferred to a conversion here as in the opener.
       if (choice.kind === 'lower-stream' && hasLower) return refused({ why: 'not-taken' })
-      shownAs.set(profile, 'converted')
+      shownAs.set(camStreamId, 'converted')
       const served = { served: profile, codecPath: 'converted', reduced: null } as const
       return await converted(requestsOf(slot).full, served, signal)
     } finally {
@@ -164,22 +172,31 @@ export function createQualitySteps(
   }
 
   const open = async (step: QualityStep, signal: AbortSignal): Promise<StepOpening> => {
-    const slot = step === 'smallest' ? lowest : steps.find(({ profile }) => profile === step)
+    // Its streams may have been given to other qualities since, or the camera is gone.
+    const now = qualityLadder(await sources.slots(deviceId), deviceId)
+    if (now === null || signal.aborted) return UNAVAILABLE
+    ladder = now
+    const slot = step === 'smallest' ? lowest() : steps().find(({ profile }) => profile === step)
     if (slot === undefined) return UNAVAILABLE
     // Nobody asked for this by hand: a camera that went to sleep is left alone.
     const { camStreamId } = slot
     const admission = await sources.admit({ deviceId, camStreamId, liveIntent: false })
     if (!admission.admit || signal.aborted) return UNAVAILABLE
-    if (step === 'smallest') return openSmallest(signal)
+    if (step === 'smallest') return openSmallest(slot, signal)
     const source = await holder.hold(deviceId, slot, signal)
     return source === null ? UNAVAILABLE : openQuality(slot, source, signal)
   }
 
   return {
-    tiers: steps.map(({ profile }) => profile),
-    start: lowest.profile,
+    get tiers() {
+      return steps().map(({ profile }) => profile)
+    },
+    get start() {
+      return lowest().profile
+    },
     kbps,
     open,
+    untilNotBusy: (signal) => conversions.untilFull(signal),
     answered: (more) => {
       accept = heard(accept, more)
     },

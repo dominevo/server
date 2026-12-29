@@ -121,6 +121,8 @@ export class LiveStream implements MediaStream {
   private held: GopAttachUnit[] | null = null
   private catchUp: CatchUp | null = null
   private readonly standStill = new StandStill()
+  /** It stands still because the link is behind. Else because of the page, or of a picture. */
+  private isLinkBehind = false
   private readonly writer: PictureWriter
   private counts = NOTHING_YET
   private closed = false
@@ -161,6 +163,8 @@ export class LiveStream implements MediaStream {
     let start: GopAttachStart | null = null
     let own: GopAttachHandle | null = null
     let held: readonly GopAttachUnit[] = []
+    /** The keyframe of a start that is not shown. */
+    let passedOver: GopAttachUnit | null = null
     const cancel = (): void => {
       phase = 'given up'
       own?.close()
@@ -180,6 +184,7 @@ export class LiveStream implements MediaStream {
       this.handle = own
       told.changed()
       this.beginRun(begins)
+      if (passedOver !== null) this.units?.learn(passedOver.data)
       this.held = [...held]
       this.startRun(report)
     }
@@ -192,6 +197,7 @@ export class LiveStream implements MediaStream {
         phase = 'before'
         start = begins
         held = []
+        passedOver = null
       },
       onUnit: (unit) => {
         if (phase === 'served') return this.receive(unit)
@@ -207,6 +213,7 @@ export class LiveStream implements MediaStream {
         if (verdict === 'never') return giveUp('its start says that it is too much')
         if (verdict === 'now') return serve(start, report)
         phase = 'at-keyframe'
+        passedOver = held[0] ?? null
         held = []
       },
       onReordering: () => {
@@ -342,7 +349,8 @@ export class LiveStream implements MediaStream {
     if (tooMuch !== null) this.drop(tooMuch)
     const jumped = this.standStill.on
     if (jumped && !(unit.keyframe && this.mayResume())) {
-      if (this.standStill.reason !== 'unreadable picture') this.delivery.lost(1)
+      this.isLinkBehind ||= this.delivery.isLinkBehind(this.context.clock.now())
+      this.notSent([due])
       return this.leaveOut([placed])
     }
     if (jumped) this.resume()
@@ -379,8 +387,25 @@ export class LiveStream implements MediaStream {
   private standsStill(reason: StandStillReason): boolean {
     const { clock, say, stream } = this.context
     if (this.closed) return false
+    const isLinkBehind = this.isOfTheLink(reason)
+    this.isLinkBehind = isLinkBehind || (this.standStill.on && this.isLinkBehind)
     if (this.standStill.begin(reason, clock.now())) say({ t: 'state', stream, state: 'loading' })
     return !this.closed
+  }
+
+  /**
+   * What the page owes is known by its confirmations, and a page that is slow or hidden owes as much
+   * as one at the end of a slow link: there only what the connection confirmed tells them apart.
+   */
+  private isOfTheLink(reason: StandStillReason): boolean {
+    if (reason === 'unreadable picture') return false
+    return reason !== 'page behind' || this.delivery.isLinkBehind(this.context.clock.now())
+  }
+
+  /** For the record: only what the link cost counts as lost. */
+  private notSent(pictures: readonly DuePicture[]): void {
+    if (this.isLinkBehind) this.delivery.lost(pictures)
+    else this.delivery.excuse(pictures)
   }
 
   private movesAgain(): void {
@@ -397,10 +422,11 @@ export class LiveStream implements MediaStream {
    */
   private drop(reason: StandStillReason): void {
     this.counts = { ...this.counts, drops: this.counts.drops + 1 }
+    // Judged before anything is taken out: what waits is what says that the link is behind.
+    if (!this.standsStill(reason)) return
     const gone = this.giveUpWaiting((item) => item.first || item.jumped)
-    this.delivery.lost(gone.filter(({ due }) => due !== null).length)
+    this.notSent(gone.flatMap(({ due }) => (due === null ? [] : [due])))
     this.leaveOut(gone)
-    this.standsStill(reason)
   }
 
   /**

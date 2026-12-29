@@ -1,4 +1,4 @@
-import type { HubMessage, MediaAutoState } from '@dominevo/types'
+import type { HubMessage, MediaAccept, MediaAutoState } from '@dominevo/types'
 import type { GopAttachReport } from '../stream-broker/gop-attach/gop-attachment.js'
 import {
   ADAPTIVE_CONFIG,
@@ -15,7 +15,6 @@ import { capacityBarKbps } from '../webrtc/climb-capacity.js'
 import { describeClimbHold, HoldLogGate } from '../webrtc/climb-hold.js'
 import { deliveryWindowMs } from '../webrtc/delivery-meter.js'
 import { buildStallSample } from '../webrtc/stall-tracker.js'
-import { tryBackoffMs } from '../webrtc/try-climb.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkProbe } from './link-probe.js'
 import type { QualityStep, QualitySteps, ServedPicture, StepRefusal } from './live-source.js'
@@ -35,13 +34,14 @@ export const AUTO_CONFIG: AdaptiveControllerConfig = {
 
 /** What the link proved is believed for so long. */
 const PROVEN_FOR_MS = 10_000
-/** After a probe that was too slow the next one waits, twice as long each time. */
-const PROBE_AGAIN_MS = 15_000
-const PROBE_AGAIN_MAX_MS = 60_000
 /** A step that could not be had is left out for so long. */
 const STEP_AGAIN_MS = 30_000
 /** The source of a step may have to be dialled, or its conversion started. */
 const STEP_WAIT_MS = 15_000
+/** Then a keyframe is waited for: one GOP as it was measured, and never longer than this. */
+const KEYFRAME_WAIT_MAX_MS = 30_000
+/** A keyframe is not on the dot. */
+const GOP_SLACK_MS = 1_000
 /** A start that keeps the link busy for longer waits for a keyframe instead. */
 const START_MAX_MS = 400
 /** The lowest quality was never measured: more than it takes, and little for a link that carries video. */
@@ -91,12 +91,21 @@ export class AutoStream implements MediaStream {
   private readonly withheld = new Map<QualityStep, number>()
   private shown: QualityStep
   private served: ServedPicture
+  /** Why the picture is the one it is... */
+  private placed: MediaAutoState
+  /** ...or, for as long as that lasts, what is in the way of another one. */
   private told: MediaAutoState
+  /** Codecs the page was told to ask its device about, and the steps that wait for the answer. */
+  private readonly unasked = new Map<string, readonly QualityStep[]>()
+  /** One answer is taken for each of them. */
+  private readonly answered = new Set<string>()
+  /** Waits for the brake of the conversions to let go. */
+  private busy: AbortController | null = null
   private move: Move | null = null
   private proof: Proof | null = null
   private cancelProbe: (() => void) | null = null
-  private shortProbes = 0
-  private probeNotBefore = 0
+  /** What was measured until then was too much to believe. */
+  private doubtedAt = -Infinity
   private dueBefore = 0
   private ups = 0
   private downs = 0
@@ -109,7 +118,8 @@ export class AutoStream implements MediaStream {
     const { steps, served, clock } = context
     this.shown = steps.start
     this.served = served
-    this.told = { step: steps.start, why: 'start' }
+    this.placed = { step: steps.start, why: 'start' }
+    this.told = this.placed
     this.controller = new AdaptiveController({
       initialTier: steps.start,
       config: AUTO_CONFIG,
@@ -147,10 +157,23 @@ export class AutoStream implements MediaStream {
 
   command(message: StreamCommand): boolean {
     if (message.t !== 'accept') return this.context.live.command()
-    this.context.steps.answered({ yes: message.yes, no: message.no })
-    for (const [step, until] of this.withheld) if (until === Infinity) this.withheld.delete(step)
-    this.probeNotBefore = 0
+    this.takeAnswer({ yes: message.yes, no: message.no })
     return true
+  }
+
+  /** An answer counts for a codec that was named, and once: nothing else opens a step again. */
+  private takeAnswer(accept: MediaAccept): void {
+    const said = new Set([...accept.yes, ...accept.no].map((codec) => codec.toLowerCase()))
+    const now = [...this.unasked].filter(([codec]) => said.has(codec))
+    if (now.length === 0) return
+    this.context.steps.answered(accept)
+    for (const [codec, steps] of now) {
+      this.unasked.delete(codec)
+      this.answered.add(codec)
+      for (const step of steps) this.withheld.delete(step)
+    }
+    this.context.probe.repeatNow()
+    if (said.has(this.told.codec?.toLowerCase() ?? '')) this.tell(this.placed)
   }
 
   needsKbps(): number {
@@ -162,6 +185,7 @@ export class AutoStream implements MediaStream {
     this.closed = true
     this.cancelTick()
     this.cancelProbe?.()
+    this.busy?.abort()
     this.move?.abort.abort()
     const { shown: step, ups, downs } = this
     return { ...this.context.live.close(), auto: { step, ups, downs } }
@@ -234,11 +258,30 @@ export class AutoStream implements MediaStream {
   private probeWhenDue(now: number): void {
     const hold = this.controller.climbHold
     if (hold === null || this.move !== null || this.cancelProbe !== null) return
-    if (now < this.probeNotBefore) return
     if (this.proof !== null && now - this.proof.at <= PROVEN_FOR_MS / 2) return
     const soon = (hold.requiredHealthyMs ?? 0) - (hold.healthyForMs ?? 0) <= ADAPTIVE_TICK_MS
     const waits = hold.code === 'capacity' || hold.code === 'cooldown' || hold.code === 'warming'
-    if (waits && soon) this.probe(hold.nextTier, () => this.climbIfProven())
+    if (!waits || !soon || this.takeMeasured(now)) return
+    const { probe } = this.context
+    if (probe.mayRepeat) this.probe(hold.nextTier, () => this.climbIfProven())
+  }
+
+  /** What another stream found out about the link is as good as an own probe. */
+  private takeMeasured(now: number): boolean {
+    const { measured } = this.context.probe
+    if (measured === null || now - measured.at > PROVEN_FOR_MS) return false
+    if (measured.at <= Math.max(this.proof?.at ?? -Infinity, this.doubtedAt)) return false
+    this.proven(measured)
+    this.climbIfProven()
+    return true
+  }
+
+  /** @returns what is left for this stream. */
+  private proven({ kbps, at }: Proof): number {
+    const room = Math.max(1, kbps - this.context.othersKbps())
+    this.proof = { kbps: room, at }
+    this.tellCapacity(this.now)
+    return room
   }
 
   /** The step over the lowest quality, where the WebRTC view goes from here too. */
@@ -269,13 +312,8 @@ export class AutoStream implements MediaStream {
       done: (kbps) => {
         this.cancelProbe = null
         if (this.closed) return
-        const now = this.now
-        const room = Math.max(1, kbps - this.context.othersKbps())
-        this.proof = { kbps: room, at: now }
-        this.shortProbes = room >= this.barOf(tier) ? 0 : this.shortProbes + 1
-        this.probeNotBefore =
-          now + tryBackoffMs(this.shortProbes, PROBE_AGAIN_MS, PROBE_AGAIN_MAX_MS)
-        this.tellCapacity(now)
+        const room = this.proven({ kbps, at: this.now })
+        this.context.probe.judged(room >= this.barOf(tier))
         then(room)
       },
     })
@@ -291,7 +329,10 @@ export class AutoStream implements MediaStream {
 
   private decided(step: QualityStep, decision: LadderDecision): void {
     const why = decision.cause === 'healthy' ? 'link-proven' : 'link-behind'
-    if (why === 'link-behind') this.proof = null
+    if (why === 'link-behind') {
+      this.proof = null
+      this.doubtedAt = this.now
+    }
     const { stream, deviceId, logger } = this.context
     logger.info('media stream: automatic quality wants another step', {
       tags: { deviceId },
@@ -326,7 +367,12 @@ export class AutoStream implements MediaStream {
     if ((this.withheld.get(step) ?? 0) > this.now) return this.goOn(step, why, otherwise)
     const move: Move = { step, abort: new AbortController() }
     this.move = move
-    const cancelWait = this.context.clock.after(STEP_WAIT_MS, () => refuse({ why: 'unavailable' }))
+    let cancelWait = (): void => {}
+    const waitFor = (ms: number): void => {
+      cancelWait()
+      cancelWait = this.context.clock.after(ms, () => refuse({ why: 'unavailable' }))
+    }
+    waitFor(STEP_WAIT_MS)
     const over = (): boolean => {
       if (this.move !== move) return false
       cancelWait()
@@ -339,9 +385,10 @@ export class AutoStream implements MediaStream {
       this.context.live.keepPictures()
       this.refused(step, refusal, why, otherwise)
     }
-    move.abort.signal.addEventListener('abort', cancelWait)
-    this.context.steps.open(step, move.abort.signal).then(
-      (opening) => {
+    move.abort.signal.addEventListener('abort', () => cancelWait())
+    this.context.steps
+      .open(step, move.abort.signal)
+      .then((opening) => {
         if (move.abort.signal.aborted) return opening.ok ? opening.pictures.release() : undefined
         if (!opening.ok) return refuse(opening.refusal)
         const climbs = why === 'link-proven'
@@ -349,15 +396,21 @@ export class AutoStream implements MediaStream {
           opening.pictures.release()
           return refuse({ why: 'unavailable' })
         }
+        waitFor(this.keyframeWaitMs)
         this.context.live.changeTo((handlers) => opening.pictures.attach(handlers), {
-          judge: (report) => (climbs ? this.judgeStart(step, report) : 'now'),
+          judge: (report) => {
+            const verdict = climbs ? this.judgeStart(step, report) : 'now'
+            // Its source works: that the next keyframe comes is only a matter of time.
+            if (verdict === 'at-keyframe') waitFor(KEYFRAME_WAIT_MAX_MS)
+            return verdict
+          },
           changed: () => {
             if (over()) this.changed(step, opening.served, why)
           },
           failed: () => refuse({ why: 'unavailable' }),
         })
-      },
-      (err: unknown) => {
+      })
+      .catch((err: unknown) => {
         const { deviceId, logger, stream } = this.context
         const error = err instanceof Error ? err.message : String(err)
         logger.warn('media stream: a quality could not be opened', {
@@ -365,8 +418,13 @@ export class AutoStream implements MediaStream {
           meta: { stream, step, error },
         })
         refuse({ why: 'unavailable' })
-      },
-    )
+      })
+  }
+
+  /** For a source that gave nothing yet: its GOP is taken to be as long as that of the one shown. */
+  private get keyframeWaitMs(): number {
+    const gopMs = this.context.live.delivery.gopMs ?? 0
+    return Math.min(KEYFRAME_WAIT_MAX_MS, Math.max(STEP_WAIT_MS, gopMs + GOP_SLACK_MS))
   }
 
   /** What the step needs may be known only now that it is open. */
@@ -395,7 +453,10 @@ export class AutoStream implements MediaStream {
     else this.downs += 1
     this.shown = step
     this.served = served
-    this.tell({ step, why })
+    this.busy?.abort()
+    this.busy = null
+    this.placed = { step, why }
+    this.tell(this.placed)
   }
 
   private refused(
@@ -411,11 +472,41 @@ export class AutoStream implements MediaStream {
       meta: { stream, step, stays: this.shown, reason: refusal.why },
     })
     this.withheld.set(step, forGood ? Infinity : this.now + STEP_AGAIN_MS)
-    if (refusal.why === 'detection-busy') this.tell({ step: this.shown, why: refusal.why })
+    if (refusal.why === 'detection-busy') {
+      this.tell({ step: this.shown, why: refusal.why })
+      this.waitForBrake(step)
+    }
     if (refusal.why === 'codec-unasked') {
+      const codec = refusal.codec.toLowerCase()
+      if (!this.answered.has(codec)) {
+        this.unasked.set(codec, [...(this.unasked.get(codec) ?? []), step])
+      }
       this.tell({ step: this.shown, why: refusal.why, codec: refusal.codec })
     }
     this.goOn(step, why, otherwise)
+  }
+
+  /** The page was told that detection is slow: it hears too when that is over, and the step is free. */
+  private waitForBrake(step: QualityStep): void {
+    this.busy?.abort()
+    const busy = new AbortController()
+    this.busy = busy
+    this.context.steps
+      .untilNotBusy(busy.signal)
+      .then((isOver) => {
+        if (!isOver || busy.signal.aborted) return
+        this.busy = null
+        if (this.withheld.get(step) !== Infinity) this.withheld.delete(step)
+        if (this.told.why === 'detection-busy') this.tell(this.placed)
+      })
+      .catch((err: unknown) => {
+        const { deviceId, logger, stream } = this.context
+        const error = err instanceof Error ? err.message : String(err)
+        logger.warn('media stream: the end of the slow detection is not known', {
+          tags: { deviceId },
+          meta: { stream, step, error },
+        })
+      })
   }
 
   /** From a step that cannot be had: down to the next one, or the picture stays as it is. */

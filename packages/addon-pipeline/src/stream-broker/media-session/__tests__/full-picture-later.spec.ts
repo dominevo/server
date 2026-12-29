@@ -150,6 +150,7 @@ describe('and the quality is left to the hub', () => {
     )
     const steps: QualitySteps = {
       ...{ tiers: ['high', 'low'], start: 'low', answered: () => {}, open },
+      untilNotBusy: async () => false,
       kbps: () => 1_000,
     }
     const { rig, comes } = await start(5, steps)

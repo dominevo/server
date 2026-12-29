@@ -32,6 +32,32 @@ describe('what was made and what arrived', () => {
     expect(over?.sentKbps).toBeGreaterThan((over?.receivedKbps ?? 0) + 190)
   })
 
+  it('one that was left out while the link was on time is no evidence, but the camera made it', () => {
+    const all = record(() => true, 4_000)
+    all.excuse([all.due(50_000, false, 4_000)])
+    const over = all.over(2_000, 5_000)
+    expect(over?.sentKbps).toBeLessThan(200)
+    expect(over?.receivedKbps).toBe(over?.sentKbps)
+    expect(all.totals.lost).toBe(0)
+    expect(all.needsKbps(4_000)).toBeGreaterThan(280)
+  })
+
+  it('the link is behind when something had its time and is not there, and only then', () => {
+    let arrivedUpTo = Infinity
+    const all = record((index) => index <= arrivedUpTo, 4_000)
+    expect(all.isLinkBehind(4_000)).toBe(false)
+    arrivedUpTo = 90
+    // Picture 91 was made at 3640.
+    expect(all.isLinkBehind(4_140)).toBe(false)
+    expect(all.isLinkBehind(4_141)).toBe(true)
+    arrivedUpTo = Infinity
+    const waits = all.due(1_000, false, 4_200)
+    expect(all.isLinkBehind(4_701)).toBe(true)
+    // Given up, it is not on its way any more.
+    all.lost([waits])
+    expect(all.isLinkBehind(4_701)).toBe(false)
+  })
+
   it('knows nothing of a window that began before it did', () => {
     const all = record(() => true, 4_000)
     expect(all.over(2_000, 2_400)).toBeNull()
@@ -45,7 +71,7 @@ describe('what was made and what arrived', () => {
     const all = record(() => true, 60_000)
     expect(all.over(16_000, 60_000)?.sentKbps).toBeCloseTo(200, 0)
     expect(all.over(18_000, 60_000)?.sentKbps).toBeLessThan(200)
-    all.lost(3)
-    expect(all.totals).toEqual({ due: 1_500, lost: 3 })
+    all.lost([all.due(1, false, 60_000), all.due(1, false, 60_000)])
+    expect(all.totals).toEqual({ due: 1_502, lost: 2 })
   })
 })

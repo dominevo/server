@@ -94,7 +94,9 @@ export {
 export {
   type HubMessage,
   HubMessageSchema,
+  MEDIA_FEATURES,
   type MediaAutoState,
+  type MediaFeature,
   type MediaLimits,
   MediaLimitsSchema,
   type MediaRefusalWord,

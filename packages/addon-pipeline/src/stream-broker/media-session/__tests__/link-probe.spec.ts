@@ -1,5 +1,7 @@
 /** Filler shows what the link carries, and nothing that a page waits for pays for it (D1316). */
 import { describe, expect, it } from 'vitest'
+import { CHANNEL_BUFFER_MAX_BYTES } from '../../media-channel/limits.js'
+import { SOCKET_BUFFER_MAX_BYTES } from '../../media-socket/limits.js'
 import { DataChannelModel, WebSocketModel } from './fixtures/carrier-models.js'
 import { FakeClock } from './fixtures/fake-clock.js'
 import { LinkMeter } from '../link-meter.js'
@@ -64,6 +66,37 @@ describe('the probe of a link', () => {
     const { handedBytes } = meter
     clock.advance(3_000)
     expect(meter.handedBytes).toBe(handedBytes)
+  })
+
+  it('a link that takes all the filler before it was measured is a fast one', () => {
+    const { clock, scheduler, ask } = rig('web-socket', 1_000_000, 2)
+    const { answers } = ask(9_000)
+    // Once the filler is used up the stream is all there is, and says nothing about the link.
+    clock.advance(400)
+    for (let at = 0; at < 1_500; at += 40) {
+      scheduler.text('x'.repeat(1_000))
+      clock.advance(40)
+    }
+    expect(answers[0]?.kbps).toBeGreaterThan(100_000)
+    expect(answers[0]?.at).toBeLessThan(200)
+  })
+
+  it.each([
+    ['web-socket', 2],
+    ['data-channel', 2],
+    ['web-socket', 200],
+    ['data-channel', 200],
+  ] as const)('never has more on its way than a carrier takes: %s, %d ms', (kind, ms) => {
+    const { clock, meter, ask } = rig(kind, 1_000_000, ms)
+    const { answers } = ask(1_000_000)
+    let most = 0
+    for (let at = 0; at < 3_000; at += 1) {
+      clock.advance(1)
+      most = Math.max(most, meter.unconfirmedBytes)
+    }
+    expect(most).toBeGreaterThan(256 * 1024)
+    expect(most).toBeLessThan(Math.min(SOCKET_BUFFER_MAX_BYTES, CHANNEL_BUFFER_MAX_BYTES))
+    expect(answers).toHaveLength(1)
   })
 
   it('text overtakes it: it waits for one round trip of filler at most', () => {

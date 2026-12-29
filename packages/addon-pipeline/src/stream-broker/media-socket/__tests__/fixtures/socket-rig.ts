@@ -190,6 +190,8 @@ export class SocketRig {
   counts: (() => ViewerCounts) | null = null
   addresses: () => readonly string[] = ownAddresses
   shape: CameraShape = LOW
+  /** What every stream of the camera was measured to take. */
+  rungKbps: number | null = null
   plane: AddonDataPlaneServeOptions | null = null
   served: MediaSocketServed | null = null
   private readonly cameraClock = new FakeClock()
@@ -224,7 +226,7 @@ export class SocketRig {
       })),
       releaseUnused: vi.fn<MediaLiveSources['releaseUnused']>(async () => {}),
       viewProfile: () => WEBRTC_FALLBACK_PROFILE,
-      rungKbps: () => null,
+      rungKbps: () => this.rungKbps,
       conversions: new FakeConversions(),
     }
   }

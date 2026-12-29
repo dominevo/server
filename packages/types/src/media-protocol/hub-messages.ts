@@ -20,6 +20,19 @@ import { type MediaTextResult, decodeMediaText } from './message-text.js'
 export const MediaLimitsSchema = z.object({ streams: z.number().int().positive() })
 export type MediaLimits = z.infer<typeof MediaLimitsSchema>
 
+/** What this hub serves beside the first version. A page asks for nothing that is not named here. */
+export const MEDIA_FEATURES = [
+  /** `open` with `profile: 'auto'` for a live picture, with all that belongs to it (D1316). */
+  'auto',
+] as const
+export type MediaFeature = (typeof MEDIA_FEATURES)[number]
+
+/** A word the reader does not know is left out. */
+const KnownFeaturesSchema = z
+  .array(z.string().min(1).max(64))
+  .max(32)
+  .transform((words) => MEDIA_FEATURES.filter((feature) => words.includes(feature)))
+
 /** The words of the live and talk planes, and what only this protocol can refuse. */
 export const MediaRefusalWordSchema = openWordSchema([
   ...WATCH_TALK_REFUSAL_REASONS,
@@ -88,7 +101,12 @@ const SilenceReasonSchema = openWordSchema([
 ])
 
 export const HubMessageSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('welcome'), limits: MediaLimitsSchema }),
+  z.object({
+    t: z.literal('welcome'),
+    limits: MediaLimitsSchema,
+    /** Absent: a hub from before there were any. */
+    features: droppable(KnownFeaturesSchema),
+  }),
   z.object({ t: z.literal('pong'), id: MediaCounter32Schema }),
   MediaByeSchema,
   z.object({

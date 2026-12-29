@@ -6,6 +6,8 @@ export interface DuePicture {
   readonly bytes: number
   /** Where the connection stood when its last piece left; `null` while it waits, or was left out. */
   position: number | null
+  /** `lost`: left out because the link was behind. `excused`: left out for another reason. */
+  fate: 'going' | 'lost' | 'excused'
 }
 
 /** A picture that is not there by then is late: a queue grows in front of the page. */
@@ -18,7 +20,9 @@ const NEEDS_AT_LEAST_MS = 1_000
 
 /**
  * What the camera made for one stream and how much of it arrived, by what the CONNECTION confirmed:
- * the page is not asked (D1316). The start of a run is not in it, only what was made since.
+ * the page is not asked (D1316). The start of a run is not in it, only what was made since, and
+ * neither is a picture that was left out while the link was on time: a page that is slow to confirm,
+ * or hidden, says nothing about the link.
  *
  * Mutable on purpose, like the queues of this folder: a picture passes here at the rate of the video.
  */
@@ -60,7 +64,7 @@ export class DeliveryRecord {
       if (this.keyframeAt !== null) this.lastGopMs = now - this.keyframeAt
       this.keyframeAt = now
     }
-    const picture: DuePicture = { at: now, bytes, position: null }
+    const picture: DuePicture = { at: now, bytes, position: null, fate: 'going' }
     this.dueCount += 1
     this.pictures.push(picture)
     const old = this.pictures.findIndex(({ at }) => now - at <= KEPT_MS)
@@ -68,8 +72,27 @@ export class DeliveryRecord {
     return picture
   }
 
-  lost(pictures: number): void {
-    this.lostCount += pictures
+  /** These are left out: the link was behind. */
+  lost(pictures: readonly DuePicture[]): void {
+    for (const picture of pictures) picture.fate = 'lost'
+    this.lostCount += pictures.length
+  }
+
+  /** These are left out, and the link has no part in it. */
+  excuse(pictures: readonly DuePicture[]): void {
+    for (const picture of pictures) picture.fate = 'excused'
+  }
+
+  /** Something that was to be sent had its time, and is not at the other side. */
+  isLinkBehind(now: number): boolean {
+    return this.pictures.some(
+      ({ at, position, fate }) =>
+        fate === 'going' && now - at > THERE_WITHIN_MS && !this.isThere(position),
+    )
+  }
+
+  private isThere(position: number | null): boolean {
+    return position !== null && this.hasArrived(position)
   }
 
   /** Made against arrived, over the newest `windowMs` that had the time to arrive. */
@@ -77,8 +100,10 @@ export class DeliveryRecord {
     const until = now - THERE_WITHIN_MS
     const from = until - windowMs
     if (from < this.since) return null
-    const made = this.pictures.filter(({ at }) => at >= from && at < until)
-    const arrived = made.filter(({ position }) => position !== null && this.hasArrived(position))
+    const made = this.pictures.filter(
+      ({ at, fate }) => at >= from && at < until && fate !== 'excused',
+    )
+    const arrived = made.filter(({ position }) => this.isThere(position))
     return {
       receivedKbps: bitsOf(arrived) / windowMs,
       sentKbps: bitsOf(made) / windowMs,
@@ -86,7 +111,7 @@ export class DeliveryRecord {
     }
   }
 
-  /** What the pictures of the camera take, `null` while too few were seen. */
+  /** What the pictures of the camera take, those left out included, `null` while too few were seen. */
   needsKbps(now: number): number | null {
     const wanted = Math.min(KEPT_MS, Math.max(NEEDS_OVER_MS, this.lastGopMs ?? 0))
     const span = Math.min(wanted, now - this.since)

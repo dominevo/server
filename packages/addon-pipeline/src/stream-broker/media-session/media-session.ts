@@ -4,6 +4,7 @@ import {
   errMsg,
   type HubMessage,
   type IScopedLogger,
+  MEDIA_FEATURES,
   type MediaByeReason,
   type MediaLimits,
   type MediaReachKind,
@@ -117,7 +118,7 @@ export class MediaSession {
     this.cancelHelloCheck = this.clock.after(HELLO_MAX_MS, () => {
       if (!this.greeted) this.close('protocol-error', 'no hello in time')
     })
-    this.say({ t: 'welcome', limits: deps.limits })
+    this.say({ t: 'welcome', limits: deps.limits, features: [...MEDIA_FEATURES] })
   }
 
   /** @param total bytes of everything sent on this carrier that reached the other side. */

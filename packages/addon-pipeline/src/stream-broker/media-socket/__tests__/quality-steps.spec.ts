@@ -175,6 +175,44 @@ describe('a step of automatic quality', () => {
     expect(await step(steps, 'low')).toMatchObject({ ok: true })
   })
 
+  it('of all the answers of a device the newest are kept', async () => {
+    const steps = await rig(three()).start()
+    for (const round of ['10', '20', '30']) {
+      const others = Array.from({ length: 32 }, (_, index) => `avc1.64${round}${10 + index}`)
+      steps.answered({ yes: others, no: others.map((codec) => codec.replace('avc1', 'hvc1')) })
+    }
+    expect(await step(steps, 'high')).toMatchObject({ refusal: { why: 'codec-unasked' } })
+    steps.answered({ yes: [stringOf(MAIN_4K)], no: [] })
+    expect(await step(steps, 'high')).toMatchObject({ ok: true })
+  })
+
+  it('is looked for in the streams the camera has now', async () => {
+    const streams = three()
+    const { start, sources } = rig(streams)
+    const steps = await start()
+    const [high, mid, low] = await sources.slots(DEVICE)
+    if (high === undefined || mid === undefined || low === undefined) throw new Error('no slots')
+    // The person gave the stream of mid to high, and nothing to mid.
+    vi.mocked(sources.slots).mockResolvedValue([
+      { ...high, sourceCamStreamId: 'cam-mid' },
+      { ...mid, sourceCamStreamId: null },
+      low,
+    ])
+    const opening = await step(steps, 'high')
+    if (opening.ok) opening.pictures.attach(NOTHING)
+    expect([streams.high.viewers, streams.mid.viewers]).toEqual([0, 1])
+    expect([steps.tiers, steps.start]).toEqual([['high', 'low'], 'low'])
+  })
+
+  it('is not there for a camera that was removed, and nothing is dialled for it', async () => {
+    const { start, sources } = rig(three())
+    const steps = await start()
+    vi.mocked(sources.slots).mockResolvedValue([])
+    vi.mocked(sources.broker).mockClear()
+    expect(await step(steps, 'high')).toEqual({ ok: false, refusal: { why: 'unavailable' } })
+    expect(sources.broker).not.toHaveBeenCalled()
+  })
+
   it('knows what it takes: measured, or what the conversion is given', async () => {
     const rungKbps = (_device: number, id: string): number | null =>
       id === 'cam-high' ? 6_000 : null
@@ -240,6 +278,10 @@ describe('a conversion for a step', () => {
       refusal: { why: 'detection-busy' },
     })
     expect(conversions.started).toEqual([])
+    const over = steps.untilNotBusy(new AbortController().signal)
+    conversions.brakeGoesOff()
+    expect(await over).toBe(true)
+    conversions.brakeOn = true
 
     const running = conversions.open(smallOf('cam-low'))
     conversions.arrive()

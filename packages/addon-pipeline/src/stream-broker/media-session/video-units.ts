@@ -86,9 +86,21 @@ export class VideoUnits {
     private readonly onNotRewritten: (reason: string) => void,
   ) {}
 
+  /**
+   * The sets of a keyframe that is not sent. The one the run begins with may come without any: a camera
+   * that has them in its SDP alone gets them on the first picture of an attach, and on no other.
+   */
+  learn(annexB: Buffer): void {
+    const sets = this.setsIn(nalsOfPicture(annexB))
+    if (sets.length === 0) return
+    const complete = this.completed(sets)
+    this.config = this.configOf(complete)
+    if (this.config !== null) this.sets = complete
+  }
+
   take(annexB: Buffer, keyframe: boolean): VideoUnitResult {
     const nals = nalsOfPicture(annexB)
-    const sets = nals.filter((nal) => isParameterSet(nalTypeOf(nal, this.codec), this.codec))
+    const sets = this.setsIn(nals)
     const picture = nals.filter((nal) => !isParameterSet(nalTypeOf(nal, this.codec), this.codec))
     if (picture.length === 0) return { ok: false, reason: 'empty' }
 
@@ -108,6 +120,10 @@ export class VideoUnits {
       this.config,
       keyframe,
     )
+  }
+
+  private setsIn(nals: readonly Buffer[]): readonly Buffer[] {
+    return nals.filter((nal) => isParameterSet(nalTypeOf(nal, this.codec), this.codec))
   }
 
   /** A keyframe may repeat only some of its sets: the kinds it leaves out are still the old ones. */

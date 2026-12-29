@@ -19,7 +19,7 @@ describe('what a page asks', () => {
     rig.page.say({ t: 'ping', id: 7 })
     await rig.run(20)
     expect(rig.page.texts).toEqual([
-      { t: 'welcome', limits: { streams: 1 } },
+      { t: 'welcome', limits: { streams: 1 }, features: ['auto'] },
       { t: 'pong', id: 7 },
     ])
   })

@@ -618,16 +618,22 @@ stays open as long as the connection. A connection leaves the lines `media conne
 `media-session/auto-stream.ts` drives the `AdaptiveController` of the WebRTC view; `media-socket/quality-steps.ts`
 says which steps a camera has and opens them. It starts on the lowest quality.
 
-- **Fed by what arrived** (`delivery-record.ts`), not by the page: of the pictures made, how much had arrived half a
-  second later, and how many were left out because the link was behind.
+- **Only the link moves the steps** (`delivery-record.ts`): of the pictures made, how much had arrived half a second
+  later, and how many were left out because the link was behind. Pictures left out because the PAGE did not confirm
+  (slow, hidden) count only when something had its half second and has not arrived; else they are neither made nor lost.
 - **Up** only when the link has confirmed 1.5 times what the next quality needs, beside the other streams of the
   connection. `link-probe.ts` finds out with filler (binary kind 7), which leaves only when nothing else waits. The first
-  probe goes straight to the best quality it proved. After one that was too slow: 15 s, then up to 60 s.
+  probe goes straight to the best quality it proved. After one that was too slow: 15 s, 30 s, then 60 s, one wait and one
+  measurement for all streams of the connection. A probe never has over 768 KB on its way: a carrier ends the
+  connection at 1 MB.
 - **Down** by the rules of the WebRTC view. Under the lowest quality is the 360-line conversion, the same child as the
-  WebRTC view's. While detection is slow it is not started: the picture stays, with `auto.why: detection-busy`.
-- **A change** is a `profile` and then a new `run`, at a keyframe; the old pictures flow until then.
+  WebRTC view's. While detection is slow it is not started: the picture stays, with `auto.why: detection-busy`
+  until the brake lets go.
+- **A change** is a `profile` and then a new `run`, at a keyframe; the old pictures flow until then. The camera's streams
+  are read again for each.
 - **What the page does:** it sends `view` with the `open` (under 240 pixels the lowest quality is kept), draws `auto.step`, and
-  answers `auto.why: codec-unasked` with `accept { stream, yes, no }`. It ignores filler.
+  answers `auto.why: codec-unasked` with `accept { stream, yes, no }`, once for each codec named. It ignores filler. It asks
+  for `auto` only when `welcome.features` has that word.
 - Log: `media stream: automatic quality wants another step` with the numbers, `… stays, the step cannot be had`,
   `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`.
 

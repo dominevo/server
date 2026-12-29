@@ -68,13 +68,18 @@ export type StepOpening =
 
 /** What a stream opened with `auto` may show (D1316). */
 export interface QualitySteps {
-  /** The qualities it may show, the best first. The last one is where it starts. */
+  /**
+   * The qualities it may show, the best first. The last one is where it starts. Both follow the camera:
+   * its streams are read again each time a step is opened.
+   */
   readonly tiers: readonly Tier[]
   readonly start: Tier
   /** What a step takes, in kbit/s; `null` when nobody measured it. */
   kbps(step: QualityStep): number | null
   /** Never wakes a camera, and never starts a conversion that the brake holds back. */
   open(step: QualityStep, signal: AbortSignal): Promise<StepOpening>
+  /** `true` once a step refused with `detection-busy` may be had again, `false` when `signal` ended it. */
+  untilNotBusy(signal: AbortSignal): Promise<boolean>
   /** The device answered about more codecs. */
   answered(accept: MediaAccept): void
 }

@@ -72,6 +72,7 @@ const PAGE: readonly PageMessage[] = [
 ]
 const HUB: readonly HubMessage[] = [
   { t: 'welcome', limits: { streams: 4 } },
+  { t: 'welcome', limits: { streams: 4 }, features: ['auto'] },
   { t: 'pong', id: 7 },
   { t: 'bye', reason: 'access-changed' },
   {
@@ -260,6 +261,32 @@ describe('text messages', () => {
         codecPath: 'other',
         reduced: 'other',
       },
+    })
+  })
+
+  it('writes the golden text of a welcome, and reads one of an older hub', () => {
+    const golden = '{"t":"welcome","limits":{"streams":4},"features":["auto"]}'
+    const welcome = { t: 'welcome', limits: { streams: 4 }, features: ['auto'] } as const
+    expect(encodeMediaText({ ...welcome, features: ['auto'] })).toBe(golden)
+    expect(decodeHubMessage(golden)).toEqual({ ok: true, value: welcome })
+    const older = decodeHubMessage('{"t":"welcome","limits":{"streams":4}}')
+    expect(older).toEqual({ ok: true, value: { t: 'welcome', limits: { streams: 4 } } })
+  })
+
+  it.each([
+    ['a word it does not know', ['moon', 'auto'], ['auto']],
+    ['none it knows', ['moon'], []],
+    ['as many as there may be', Array.from({ length: 32 }, () => 'm'.repeat(64)), []],
+    ['too many', Array.from({ length: 33 }, () => 'auto'), undefined],
+    ['one that is too long', ['auto', 'm'.repeat(65)], undefined],
+    ['something else', 'auto', undefined],
+  ])('keeps a welcome whose features have %s', (_, features, read) => {
+    const result = decodeHubMessage(
+      JSON.stringify({ t: 'welcome', limits: { streams: 4 }, features }),
+    )
+    expect(result).toEqual({
+      ok: true,
+      value: { t: 'welcome', limits: { streams: 4 }, features: read },
     })
   })
 
