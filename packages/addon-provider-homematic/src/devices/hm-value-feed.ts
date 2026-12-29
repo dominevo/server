@@ -75,7 +75,7 @@ function syntheticEvent(
 export class HmValueFeed {
   private valueUnsubs: ReadonlyArray<() => void> = []
   private attachedFacade: Homematic | null = null
-  /** The values of {@link attachedFacade} were read once. */
+  /** The values of {@link attachedFacade} were read once, from the device it lists now. */
   private seeded = false
   /** {@link entityChannels} of {@link attachedFacade}, until it lists its devices anew. */
   private knownChannels: HmEntityChannels | null = null
@@ -160,6 +160,12 @@ export class HmValueFeed {
     this.seedTriggerUnsubs = [
       facade.on('deviceAdded', () => this.forgetChannels()),
       facade.on('deviceUpdated', () => this.forgetChannels()),
+      // One added at the address later may start with a value nobody tells: it is replayed then.
+      facade.on('deviceRemoved', (event) => {
+        if (event.device !== address) return
+        this.seeded = false
+        this.forgetChannels()
+      }),
       facade.on('ready', () => {
         this.forgetChannels()
         this.seed()

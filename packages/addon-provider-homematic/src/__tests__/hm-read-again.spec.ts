@@ -45,7 +45,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function actuator(kind: 'cover' | 'climate', type: DeviceType): Built {
+function actuator(kind: 'cover' | 'climate' | 'switch', type: DeviceType): Built {
   const h = makeDeviceCtx({
     type,
     config: { address: ADDRESS, integrationId: INTEGRATION_ID, channel: ACTUATOR_CHANNEL, kind },
@@ -169,6 +169,34 @@ describe('a cover lost while it moved', () => {
   })
 })
 
+describe('a cover lost while it moved, its position unread too', () => {
+  it.each([
+    ['position first', ['LEVEL', 'ACTIVITY_STATE']],
+    ['activity first', ['ACTIVITY_STATE', 'LEVEL']],
+  ])('does not rest at the old position (%s)', async (_order, lost) => {
+    const session = await connected([cover(0, 'STABLE')])
+    const built = await join(session, actuator('cover', DeviceType.Cover))
+    last(session).emit(at('ACTIVITY_STATE', 'UP', MOVED_AT))
+    for (const parameter of lost) last(session).unread(ACTUATOR_CHANNEL, parameter)
+    session.tell(RADIO, 'CONNECTED')
+    expect(coverSlice(built)).toMatchObject({ state: 'stopped', lastChangedAt: MOVED_AT })
+    // It rests, but still nobody says where.
+    last(session).emit(at('ACTIVITY_STATE', 'STABLE', READ_AT))
+    expect(coverSlice(built)).toMatchObject({ state: 'stopped', lastChangedAt: MOVED_AT })
+    last(session).emit(at('LEVEL', 1, READ_AT))
+    expect(coverSlice(built)).toMatchObject({ state: 'open', position: 100 })
+  })
+
+  it('nor when only the activity is read again', async () => {
+    const session = await connected([cover(0, 'STABLE')])
+    const built = await join(session, actuator('cover', DeviceType.Cover))
+    last(session).emit(at('ACTIVITY_STATE', 'UP', MOVED_AT))
+    last(session).unread(ACTUATOR_CHANNEL, 'LEVEL')
+    last(session).emit(at('ACTIVITY_STATE', 'STABLE', READ_AT))
+    expect(coverSlice(built)).toMatchObject({ state: 'stopped', lastChangedAt: READ_AT })
+  })
+})
+
 describe('the heat demand of a thermostat', () => {
   const thermostat = (channel: string, parameter: string, demand: HmValue, target: number) =>
     hmDevice({
@@ -239,6 +267,69 @@ describe.each([
     last(session).remove(ADDRESS)
     expect(status(built)).toMatchObject({ online: false })
     last(session).announce('deviceAdded', doorLock('LOCKED'))
+    expectConfirmed(built)
+  })
+})
+
+describe('a device swapped in the CCU, whose first value came before it was listed', () => {
+  const relay = (on: boolean): HmDevice =>
+    hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-PS',
+      channels: [
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'SWITCH_VIRTUAL_RECEIVER',
+          dataPoints: [point(RADIO, ACTUATOR_CHANNEL, 'STATE', on)],
+        },
+      ],
+    })
+  const opened = { state: 'open', position: 50, lastChangedAt: READ_AT }
+
+  it.each([
+    {
+      name: 'cover',
+      build: () => actuator('cover', DeviceType.Cover),
+      cap: 'cover',
+      before: cover(0, 'STABLE'),
+      after: cover(0.5, 'STABLE'),
+      told: opened,
+    },
+    {
+      name: 'lock',
+      build: lockChild,
+      cap: 'lock-control',
+      before: doorLock('LOCKED'),
+      after: doorLock('UNLOCKED'),
+      told: { state: 'unlocked', lastChangedAt: READ_AT },
+    },
+    {
+      name: 'folded lock',
+      build: foldedLock,
+      cap: 'lock-control',
+      before: doorLock('LOCKED'),
+      after: doorLock('UNLOCKED'),
+      told: { state: 'unlocked', lastChangedAt: READ_AT },
+    },
+    {
+      name: 'switch',
+      build: () => actuator('switch', DeviceType.Switch),
+      cap: 'switch',
+      before: relay(false),
+      after: relay(true),
+      told: { on: true },
+    },
+  ])('$name: shows what the library starts with', async ({ build, cap, before, after, told }) => {
+    vi.setSystemTime(MOVED_AT)
+    const session = await connected([before, batteryDevice('OTHER0000000001', RADIO, false)])
+    const built = await join(session, build())
+    const slice = (): unknown => built.h.runtime().getCapState(cap)
+    expect(slice()).not.toMatchObject(told)
+    last(session).remove(ADDRESS)
+    vi.setSystemTime(READ_AT)
+    last(session).announce('deviceAdded', after)
+    expect(slice()).toMatchObject(told)
     expectConfirmed(built)
   })
 })

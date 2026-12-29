@@ -139,7 +139,10 @@ export function decodeCover(
   parameter: string,
   value: HmValue,
   now: number,
+  /** `false` when `previous.position` is from before a read that failed: nothing rests there. */
+  positionKnown = true,
 ): CoverStatus | null {
+  const restingAt = positionKnown ? previous.position : null
   // `LEVEL` only. `LEVEL_STATUS` was in here too and it is NOT a level: read
   // off the live CCU, it is an ENUM whose value list is
   // `NORMAL|UNKNOWN|OVERFLOW|UNDERFLOW|ERROR` and whose `CONTROL` is
@@ -166,17 +169,19 @@ export function decodeCover(
     if (value === null) {
       // Nobody can say whether it still moves, so no movement is shown, and none is dated.
       if (!isMoving(previous.state)) return null
-      return { ...previous, state: restingState(previous.position) }
+      return { ...previous, state: restingState(restingAt) }
     }
     const travel = readTravel(value)
     if (travel === 'unknown') return null
     if (travel === 'opening') return { ...previous, state: 'opening', lastChangedAt: now }
     if (travel === 'closing') return { ...previous, state: 'closing', lastChangedAt: now }
+    // Idle as before, and where is not known: no news.
+    if (!positionKnown && previous.position !== null && !isMoving(previous.state)) return null
     // Idle: the move ENDED. Resolving from the last known position is the only
     // thing that ends it — `previous.state` kept the transient for ever, so a
     // cover that finished closing stayed `closing` until the next unrelated
     // LEVEL arrived, and with the LEVEL branch fixed, never.
-    return { ...previous, state: restingState(previous.position), lastChangedAt: now }
+    return { ...previous, state: restingState(restingAt), lastChangedAt: now }
   }
   return null
 }

@@ -118,6 +118,10 @@ export class HmActuatorBehavior {
   private climateRestoreTargetC: number | null = null
   /** The setpoint description answered since this start (a description with no limit counts). */
   private climateLimitsRead = false
+  /** The cover's `LEVEL` was not lost since it was last told. */
+  private coverPositionKnown = true
+  /** The cover's activity is unread and ended a move: its rest was taken from the position. */
+  private coverRestAssumed = false
   /** The `battery` cap is registered here: LOW_BAT / OPERATING_VOLTAGE are read from the MAINTENANCE channel. */
   private readsMaintenanceBattery = false
 
@@ -420,7 +424,7 @@ export class HmActuatorBehavior {
   private applyCover(parameter: string, value: HmValue, now: number, origin: HmValueOrigin): void {
     const state = this.host.runtimeState
     const prev = state.getCapState<CoverStatus>('cover') ?? COLD_COVER
-    const next = decodeCover(prev, parameter, value, now)
+    const next = this.nextCover(prev, parameter, value, now)
     // A travel datapoint this build cannot read is the ONE thing that
     // silently costs the whole moving state, and for a long time nothing on
     // this path said a word — the value-change route logged nothing at all,
@@ -437,6 +441,26 @@ export class HmActuatorBehavior {
     }
     if (next === null) return
     state.setCapState('cover', stampCover(origin, prev, next))
+  }
+
+  /**
+   * {@link decodeCover}, for a position and an activity that can be lost one after the other, in
+   * either order: a cover lost while it moved does not rest at the position it had before.
+   */
+  private nextCover(
+    prev: CoverStatus,
+    parameter: string,
+    value: HmValue,
+    now: number,
+  ): CoverStatus | null {
+    if (parameter === 'LEVEL') {
+      this.coverPositionKnown = value !== null
+      if (value === null) return this.coverRestAssumed ? { ...prev, state: 'stopped' } : null
+      this.coverRestAssumed = false
+    }
+    const next = decodeCover(prev, parameter, value, now, this.coverPositionKnown)
+    if (parameter !== 'LEVEL' && next !== null) this.coverRestAssumed = value === null
+    return next
   }
 
   private applyLock(parameter: string, value: HmValue, now: number, origin: HmValueOrigin): void {

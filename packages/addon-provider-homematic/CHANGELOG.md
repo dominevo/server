@@ -13,9 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After the CCU was away, a Homematic device reads online only once its values were read again; a lock, switch, cover, thermostat or motion sensor whose state could not be read, or that the CCU reports as unknown, stays not confirmed until the CCU tells it, changed or not. The same goes for its reachability and its sabotage contact
 - When one interface of the CCU (radio, wired, groups) goes down, only its own devices read offline, and they stay offline until that interface is back; a silent interface no longer keeps the integration from starting with the others, and its devices appear once it answers
 - A classic radio lock (HM-Sec) shows whether it is locked: before, it always read unlocked
-- A temperature, humidity (a thermostat's too), brightness, power, signal or battery value that could not be read again after a lost connection reads unknown until the CCU sends it, instead of showing the old number. The same goes for whether a thermostat is heating, and a cover lost while it moved no longer reads as moving
+- A temperature, humidity (a thermostat's too), brightness, power, signal or battery value that could not be read again after a lost connection reads unknown until the CCU sends it, instead of showing the old number. The same goes for whether a thermostat is heating, and a cover lost while it moved no longer reads as moving, nor as closed when its position is not known either
 - An open cover whose position is read again after a lost connection, and did not change, no longer counts as opened now
-- A device removed from the CCU reads offline at once, and one that is added again shows what it says now
+- A device removed from the CCU reads offline at once, and one that is added again shows what it says now, also what it said before the CCU listed it
 - A device fault stays shown while the CCU cannot say whether it is still there: before, losing the value cleared it. The faults are also read again when the connection settings changed or the CCU lists the device late
 
 ## [0.1.31] - 2026-12-28
