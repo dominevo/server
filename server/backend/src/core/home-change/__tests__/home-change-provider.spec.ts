@@ -17,6 +17,7 @@ import {
   type HomeProposal,
   HomeProposalSchema,
   type IScopedLogger,
+  type OnForSpec,
 } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
 import { describe, expect, it } from 'vitest'
@@ -293,6 +294,47 @@ describe('what an Action does, on its card', () => {
         ],
       ])
     expect(await does([command('switch.on', 99)], { facts })).toEqual({ steps: [], more: 1 })
+  })
+
+  it('says when what it turns on goes off again', async () => {
+    const on = (onFor: OnForSpec): ActionStep => ({ ...command('switch.on', 1), onFor })
+    expect(await does([on({ seconds: 300 })])).toMatchObject({
+      steps: ['Turn on Luce tavolo, off again after 5 minutes'],
+    })
+    expect(await does([on({ seconds: 5400 })], { lang: 'it' })).toMatchObject({
+      steps: ['Accendi Luce tavolo, si spegne dopo 1 ora 30 minuti'],
+    })
+    expect(await does([on({ seconds: 60, whenAreaEmpty: true })])).toMatchObject({
+      steps: ['Turn on Luce tavolo, off again after 1 minute, or when the area is empty'],
+    })
+    expect(await does([on({ seconds: { $var: 'm' }, unit: 'minutes' })])).toMatchObject({
+      steps: ['Turn on Luce tavolo, off again after the time set in the action'],
+    })
+    // on for good and on for a time are two things
+    expect(await does([command('switch.on', 1), on({ seconds: 300 })])).toMatchObject({
+      steps: ['Turn on Luce tavolo', 'Turn on Luce tavolo, off again after 5 minutes'],
+    })
+  })
+
+  it('a time does not open what a card may not turn on: a siren, a named way in, a fountain', async () => {
+    const timed = (actionId: string, id: number): ActionStep => ({
+      ...command(actionId, id),
+      onFor: { seconds: 60 },
+    })
+    const reads = homeWith([
+      device(40, 'Cancello', DeviceType.Switch, 'a-garden'),
+      device(41, 'Fontanella', DeviceType.PetFountain, 'a-kitchen'),
+    ])
+    const ask = async (step: ActionStep) =>
+      why(
+        await world({ actions: async () => [actionOf('Prova', [step])] }, reads).ann.run({
+          name: 'Prova',
+        }),
+      )
+    expect(await ask(timed('switch.on', 21))).toBe('by_hand')
+    expect(await ask(timed('switch.on', 40))).toBe('by_hand')
+    expect(await ask(timed('petFountain.pumpOn', 41))).toBe('by_hand')
+    expect(await ask(timed('switch.on', 1))).toBe('proposed')
   })
 
   it('is in the language of the person', async () => {

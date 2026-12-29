@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An app that shows live cameras also gets the cameras its person is given meanwhile, without being opened again
 - The hub has an identity key of its own and proves with it, at each of its addresses, that it is your hub (GET /api/hub-proof, GET /api/hub-identity); auth.getHubIdentity also tells a signed-in app whether calls from home come through a gateway
+- The card of an action asked for in chat says when what it turns on goes off again.
 
 ## [0.1.247] - 2026-12-28
 

@@ -135,7 +135,10 @@ export async function switchableBy(
 async function actionsOf(caller: ChangeCaller, ctx: TrpcContext, reads: HomeReads) {
   if (ctx.user?.isAdmin === true) {
     const all = await caller.actions.list({})
-    return all.map((action): RunnableAction => ({ action, cameraId: null }))
+    // one whose stored steps cannot be read would be shown as "its steps are not known": it does not run
+    return all
+      .filter(({ unreadable }) => unreadable === undefined)
+      .map((action): RunnableAction => ({ action, cameraId: null }))
   }
   const cameras = (await reads.devices()).filter(({ isCamera, disabled }) => isCamera && !disabled)
   const found = new Map<string, RunnableAction>()

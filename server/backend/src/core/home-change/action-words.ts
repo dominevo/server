@@ -5,6 +5,7 @@ import {
   findVocabAction,
   flattenActionSteps,
   type HomeChange,
+  onForCeilingSeconds,
   renderVocabPhrase,
 } from '@dominevo/types'
 import { getCatalogRegistry, SERVER_NAMESPACE } from '@dominevo/server/system'
@@ -52,6 +53,34 @@ function commandWords({ actionId, args }: CommandStep, device: string, lang: Cat
   return renderVocabPhrase(action.phrase, lang, Object.fromEntries(values))
 }
 
+/** A length of time as a person says it: "5 minutes", "1 hour 30 minutes". */
+function timeWords(seconds: number, lang: CatalogLang): string {
+  const whole = Math.round(seconds)
+  const parts: readonly (readonly [number, string])[] = [
+    [Math.floor(whole / 3600), 'hour'],
+    [Math.floor((whole % 3600) / 60), 'minute'],
+    [whole % 60, 'second'],
+  ]
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, unit]) =>
+      new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'long' }).format(count),
+    )
+    .join(' ')
+}
+
+/**
+ * When what a "Turn on" turned on goes off again; null when it stays on. A card starts an Action
+ * without an area, and then the time alone counts: both are said.
+ */
+function offWords({ onFor }: CommandStep, lang: CatalogLang): string | null {
+  if (onFor === undefined) return null
+  if (typeof onFor.seconds !== 'number') return own('home-change.off-after-value', lang)
+  const key = onFor.whenAreaEmpty === true ? 'home-change.off-area' : 'home-change.off-after'
+  const time = timeWords(onForCeilingSeconds(onFor), lang)
+  return own(key, lang).replace('{{time}}', () => time)
+}
+
 /** One thing an Action does. The same command on the same thing is one, however often it is written. */
 interface Doing {
   readonly key: string
@@ -66,10 +95,15 @@ function commandsOf(
   lang: CatalogLang,
 ): readonly Doing[] {
   const { target } = step
-  const what = JSON.stringify([step.actionId, step.args ?? null])
+  const what = JSON.stringify([step.actionId, step.args ?? null, step.onFor ?? null])
+  const off = offWords(step, lang)
+  const said = (name: string): string => {
+    const words = commandWords(step, name, lang)
+    return off === null ? words : `${words}, ${off}`
+  }
   const doing = (on: string, name: string | undefined): Doing => ({
     key: `${what} ${on}`,
-    text: name === undefined ? null : commandWords(step, name, lang),
+    text: name === undefined ? null : said(name),
   })
   if (target.kind === 'devices') return target.ids.map((id) => doing(`${id}`, names.get(id)))
   // The guard lets one such target through: every light, of the house or of an area.
