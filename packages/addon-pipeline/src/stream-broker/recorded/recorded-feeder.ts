@@ -12,6 +12,7 @@ import {
   scrubWarmFillByteBudget,
   scrubWholeSegmentCeilingBytes,
 } from './scrub-read-budget'
+import type { SoundShape } from './segment-sound.js'
 import type { AccessUnit } from './segment-demux'
 import { repairSegmentPts } from './segment-pts-repair.js'
 
@@ -66,6 +67,16 @@ export interface AudioAccessUnit {
   readonly data: Uint8Array
   /** Source presentation time in milliseconds (segment-relative). */
   readonly ptsMs: number
+  /** What it is, for a host that takes it as it was recorded ({@link FeederSink.pushPlacedSound}). */
+  readonly sound?: SoundShape
+}
+
+/** Sound with its place on the timeline of the recording. */
+export interface PlacedSound {
+  readonly data: Uint8Array
+  readonly sound: SoundShape
+  /** When its first sample was heard, in ms of the recording. */
+  readonly epochMs: number
 }
 
 /** One picture with its place on the timeline of the recording. */
@@ -84,6 +95,8 @@ export interface PlacedUnit {
   readonly role: 'play' | 'still' | 'prime' | 'travel'
   /** It does not follow the picture before it: a seek or a step back, or a jump of the finger. */
   readonly cut: 'seek' | 'scrub' | null
+  /** During a drag: the position that was asked for, which this picture is for. */
+  readonly askedMs?: number
 }
 
 /** Sink that accepts re-stamped Annex-B video + (optional) audio units. */
@@ -101,6 +114,11 @@ export interface FeederSink {
    * per feeder — the broker wires exactly one, matching the negotiated codec.
    */
   pushAudioOpus?(opus: Uint8Array, rtpTs48k: number): void
+  /**
+   * In place of the two above, for a host that places sound by its own moment. Like them it is
+   * called at normal speed only, in step with the pictures.
+   */
+  pushPlacedSound?(sound: PlacedSound): void
 }
 
 /** A located segment covering (or starting at) the requested epoch. */
@@ -226,6 +244,8 @@ export interface RecordedFeederDeps {
    * {@link OutstandingPush}). Playback/step positions carry none.
    */
   onPosition(epochMs: number, pushSeq?: number): void
+  /** One {@link RecordedFeeder.stepFrame} was worked off, whether the picture moved or not. */
+  onStepDone?(): void
   /**
    * Diagnostic seam. The scrub sub-mode was DARK server-side: `scrubTick`
    * pushed (or silently swallowed a failure) with no line either way, so a
@@ -242,6 +262,8 @@ export interface RecordedFeederDeps {
   onScrubTierMiss?(miss: ScrubTierMiss): void
   /** Optional: a position of the finger without footage near it, each time. `nextMs`: where it goes on. */
   onScrubNoFootage?(epochMs: number, nextMs: number | null): void
+  /** Optional: a position of the finger that could not be read, each time. The last picture stays. */
+  onScrubFailed?(epochMs: number, reason: string): void
   /** Optional: asked before each read that nobody waits for. Absent: always. */
   mayReadAhead?(): boolean
   /**
@@ -1125,14 +1147,25 @@ export class RecordedFeeder {
 
   /**
    * The negotiated audio sink push fn (Opus preferred, else PCMU), or undefined
-   * for a video-only sink. A feeder is wired with exactly ONE of the two.
+   * for a video-only sink. A feeder is wired with exactly ONE of the two, or with the one that
+   * places sound by its moment.
    */
-  private resolveAudioPush(): ((data: Uint8Array, rtpTs: number) => void) | undefined {
+  private resolveAudioPush(): ((au: AudioAccessUnit, segmentStartMs: number) => void) | undefined {
     const sink = this.deps.sink
+    if (sink.pushPlacedSound !== undefined) {
+      return ({ data, ptsMs, sound }, segmentStartMs) => {
+        if (sound === undefined) return
+        sink.pushPlacedSound?.({ data, sound, epochMs: segmentStartMs + ptsMs })
+      }
+    }
     const opus = sink.pushAudioOpus
-    if (typeof opus === 'function') return (data, rtpTs) => opus.call(sink, data, rtpTs)
+    if (typeof opus === 'function') {
+      return ({ data, ptsMs }) => opus.call(sink, data, this.audioClock.stamp(ptsMs))
+    }
     const pcmu = sink.pushAudioPcmu
-    if (typeof pcmu === 'function') return (data, rtpTs) => pcmu.call(sink, data, rtpTs)
+    if (typeof pcmu === 'function') {
+      return ({ data, ptsMs }) => pcmu.call(sink, data, this.audioClock.stamp(ptsMs))
+    }
     return undefined
   }
 
@@ -2412,6 +2445,7 @@ export class RecordedFeeder {
       // whole-segment read where the provider predates `readGop`), then the
       // demux. Video-only either way.
       let effTarget = target
+      let askedMs = target
       let seg: StepSegment | null = null
       if (this.scrubSegment !== null && fragmentCovers(this.scrubSegment, target)) {
         seg = this.scrubSegment
@@ -2517,6 +2551,8 @@ export class RecordedFeeder {
           // instant the finger is on still deserves its own read.
           effTarget = newest ?? target
         }
+        // Moved to the nearest footage it still answers the position of the finger.
+        if (res.effTarget === res.requested) askedMs = effTarget
         if (effTarget !== res.effTarget) this.scrubStats?.recordRetarget()
         locateCalls = res.locateCalls
         locateMs = res.locateMs
@@ -2644,7 +2680,8 @@ export class RecordedFeeder {
       const cutsAt = mode === 'jump' || rewind ? aus[0] : null
       for (const au of aus) {
         const role = au === lastAu ? 'still' : 'prime'
-        this.push(seg, au, this.clock.stamp(au.ptsMs), role, au === cutsAt ? 'scrub' : null)
+        const cut = au === cutsAt ? 'scrub' : null
+        this.push(seg, au, this.clock.stamp(au.ptsMs), role, cut, askedMs)
       }
       // ONE push, ONE credit, settled by the FIRST ack that names it. `frames`
       // is what went on the wire (a sweep is ~25 AUs, a jump is 1) and is
@@ -2743,11 +2780,13 @@ export class RecordedFeeder {
       // rather than surfacing an error state) — but never silent for the
       // logs: this swallow is exactly where a dark failure would hide.
       this.scrubStats?.recordFailure()
+      const error = err instanceof Error ? err.message : String(err)
       this.deps.onLog?.('scrub-feeder:tick-failed', {
         dragId: this.scrubDragId,
         epochMs: target,
-        error: err instanceof Error ? err.message : String(err),
+        error,
       })
+      if (!this.disposed && gen === this.scrubToken) this.deps.onScrubFailed?.(target, error)
     } finally {
       // Re-arm only while newer moves have arrived AND this tick's generation
       // still owns the mode — a re-entrant `beginScrub` mid-await bumps the
@@ -3404,6 +3443,7 @@ export class RecordedFeeder {
       })
       .finally(() => {
         this.stepInFlight = false
+        this.deps.onStepDone?.()
         this.drainStepQueue()
       })
   }
@@ -3580,6 +3620,7 @@ export class RecordedFeeder {
     rtpTs90k: number,
     role: PlacedUnit['role'],
     cut: PlacedUnit['cut'],
+    askedMs?: number,
   ): void {
     const { sink } = this.deps
     if (sink.pushPlacedUnit === undefined) {
@@ -3587,7 +3628,8 @@ export class RecordedFeeder {
     }
     const { data, codec, keyframe, ptsMs } = au
     const epochMs = seg.startMs + (ptsMs - (seg.aus[0]?.ptsMs ?? ptsMs))
-    sink.pushPlacedUnit({ data, codec, keyframe, epochMs, rate: this.rate, role, cut })
+    const asked = askedMs === undefined ? {} : { askedMs }
+    sink.pushPlacedUnit({ data, codec, keyframe, epochMs, rate: this.rate, role, cut, ...asked })
   }
 
   /**
@@ -3843,7 +3885,7 @@ export class RecordedFeeder {
         this.cursorMs = prepared.startMs + (item.video.ptsMs - firstVideoPtsMs)
       } else if (item.audio) {
         // Guarded above via hasAudioSink, but re-read defensively for the type.
-        if (audioPush) audioPush(item.audio.data, this.audioClock.stamp(item.audio.ptsMs))
+        audioPush?.(item.audio, prepared.startMs)
       }
     }
     if (pushedVideo) this.clockHasAdvanced = true

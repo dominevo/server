@@ -10,6 +10,7 @@ import {
 } from '../aac/aac-encoder-child.js'
 import { AdtsReader } from '../aac/adts-reader.js'
 import { aacLcConfig } from '../aac/audio-config.js'
+import { OggOpusWriter } from '../aac/ogg-opus.js'
 import type { SoundPacket } from '../stream-broker/sound-tap.js'
 import { ENCODED_FRAME_MS, EncoderTimeline } from './encoder-timeline.js'
 import type { SoundFrame } from './sound-frame.js'
@@ -36,14 +37,20 @@ interface Running {
   readonly child: AacEncoderChild
   readonly input: EncoderInput
   readonly timeline: EncoderTimeline
+  /** For Opus packets: ffmpeg takes them from a pipe in this form only. */
+  readonly ogg: OggOpusWriter | null
 }
 
-type PcmPacket = Extract<SoundPacket, { kind: 'pcm' }>
+/** What the encoder is fed: samples, or packets of Opus. */
+export type EncoderFeed = Pick<
+  Extract<SoundPacket, { kind: 'pcm' }>,
+  'data' | 'input' | 'durationMs'
+>
 
 const isSameInput = (a: EncoderInput, b: EncoderInput): boolean =>
   a.encoding === b.encoding && a.sampleRate === b.sampleRate && a.channels === b.channels
 
-/** The one encoder of a camera. It starts with the first packet and ends with {@link stop}. */
+/** The one encoder of a camera, or of a recording that is shown. It starts with the first packet and ends with {@link stop}. */
 export class SharedEncoder {
   private running: Running | null = null
   private failures = 0
@@ -54,11 +61,12 @@ export class SharedEncoder {
   constructor(private readonly deps: SharedEncoderDeps) {}
 
   /** @param heardAtMs when the first sample of the packet was heard. */
-  feed({ data, input, durationMs }: PcmPacket, heardAtMs: number): void {
+  feed({ data, input, durationMs }: EncoderFeed, heardAtMs: number): void {
     if (this.running !== null && !isSameInput(this.running.input, input)) this.stop()
     const running = this.running ?? this.start(input)
     if (running === null) return
-    if (running.child.write(data)) running.timeline.fed(durationMs, heardAtMs)
+    if (running.child.write(running.ogg?.take(data) ?? data))
+      running.timeline.fed(durationMs, heardAtMs)
     else this.leftOut()
   }
 
@@ -108,7 +116,8 @@ export class SharedEncoder {
         onError: (error) => died({ error }),
         onExit: ({ code, signal, stderrTail }) => died({ code, signal, stderrTail }),
       })
-      this.running = { child, input, timeline }
+      const ogg = input.encoding === 'ogg' ? new OggOpusWriter(input.channels) : null
+      this.running = { child, input, timeline, ogg }
     } catch (err) {
       this.failed('the encoder could not be started', { error: errMsg(err) })
       return null

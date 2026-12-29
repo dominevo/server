@@ -4,7 +4,7 @@
 
 # Decisions
 
-1279 architecture decision records. One file per decision, never
+1280 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1294,6 +1294,7 @@ that rots.
 | D1320 | [A person links an AI account of their own, and only their conversations use it](adr-1320-a-person-links-an-ai-account-of-their-own-and-only-their-conversations-use-it.md) | ✅ accepted | 2026-12-29 |
 | D1321 | [A notification about several cameras shows one picture per camera where the recipient takes several, led by the camera the rule chose, with up to two live views](adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md) | ✅ accepted | 2026-12-29 |
 | D1322 | [The models folder is a location per node; its limit refuses downloads and never deletes](adr-1322-the-models-folder-is-a-location-per-node-its-limit-refuses-downloads-and-never-deletes.md) | ✅ accepted | 2026-12-29 |
+| D1324 | [The sound of a relayed camera has a dial of its own, that is there while somebody listens](adr-1324-the-sound-of-a-relayed-camera-has-a-dial-of-its-own-that-is-there-while-somebody-listens.md) | ✅ accepted | 2026-12-29 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

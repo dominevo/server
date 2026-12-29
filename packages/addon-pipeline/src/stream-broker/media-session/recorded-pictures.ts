@@ -4,10 +4,12 @@ import { PICTURE_COUNTS_AT_MOST_MS, RECORDED_AHEAD_MAX_MS } from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
 import type { LivePicture } from './live-stream.js'
-import type { AckMessage } from './media-stream.js'
+import { type AckMessage, numbered } from './media-stream.js'
 import { isUpTo, PictureLedger } from './picture-ledger.js'
-import type { RecordedUnit } from './recorded-source.js'
+import { type RecordedPlace, RecordedSound } from './recorded-sound.js'
+import type { RecordedSoundFrame, RecordedUnit } from './recorded-source.js'
 import type { StreamLane } from './scheduler.js'
+import type { SoundLine } from './sound-line.js'
 import type { StreamLine } from './stream-line.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
 
@@ -19,6 +21,7 @@ export interface RecordedPicturesContext {
   readonly deviceId: number
   readonly lane: StreamLane<LivePicture>
   readonly line: StreamLine
+  readonly soundLine: SoundLine
   readonly meter: LinkMeter
   readonly logger: SessionLog
   readonly say: (message: HubMessage) => void
@@ -72,9 +75,14 @@ export class RecordedPictures {
   private sentPictures = 0
   private sentBytes = 0
   private kbps = 0
+  /** To be said once what waits has left; another position takes it back. */
+  private afterLast: (() => void) | null = null
   private closed = false
+  private readonly sounds: RecordedSound
 
-  constructor(private readonly context: RecordedPicturesContext) {}
+  constructor(private readonly context: RecordedPicturesContext) {
+    this.sounds = new RecordedSound(context.soundLine, (epochMs) => this.soundAt(epochMs))
+  }
 
   take(unit: RecordedUnit): void {
     if (this.closed) return
@@ -90,6 +98,7 @@ export class RecordedPictures {
       fate: { number: null, position: null, gone: false },
     }
     this.lastFate = item.fate
+    if (begins !== null) this.afterLast = null
     if (begins === 'now') this.dropWaiting()
     if (begins !== null) {
       this.giveUpNext()
@@ -98,6 +107,18 @@ export class RecordedPictures {
       else this.start([item])
     } else if (this.next !== null) this.next.push(item)
     else this.send(item, false)
+    this.sounds.goOn()
+  }
+
+  /** The sound that belongs to these pictures. */
+  sound(frame: RecordedSoundFrame): void {
+    if (!this.closed) this.sounds.take(frame)
+  }
+
+  /** The recording ends here. @param say runs when its last picture has left. */
+  end(say: () => void): void {
+    this.afterLast = say
+    this.sayEnd()
   }
 
   /** The pictures since the last position belong to this one. */
@@ -135,8 +156,10 @@ export class RecordedPictures {
   drop(): void {
     this.dropWaiting()
     this.giveUpNext()
+    this.run = null
     this.newest = null
     this.needsKeyframe = true
+    this.kbps = 0
   }
 
   needsKbps(): number {
@@ -148,6 +171,15 @@ export class RecordedPictures {
     this.closed = true
     this.letGoOn()
     return { recordedPictures: this.sentPictures, recordedBytes: this.sentBytes }
+  }
+
+  private soundAt(epochMs: number): RecordedPlace {
+    const { run, newest } = this
+    if (run === null || newest === null || this.next !== null) return 'later'
+    if (run.rate !== 1 || epochMs < run.atMs) return 'never'
+    // Pictures that go on behind a hole begin another run, and their sound may come first.
+    if (epochMs > newest.epochMs + RUN_STEP_MAX_MS) return 'later'
+    return { run: run.number, timeMs: run.ptsBase + epochMs - run.atMs }
   }
 
   private get aheadMs(): number {
@@ -196,13 +228,25 @@ export class RecordedPictures {
     const { stream, line, lane, say } = this.context
     // Text goes before everything: what waits of the old run would leave after the word of the new.
     lane.dropRest()
-    const { rate, epochMs } = first.of
+    this.sounds.gaveUp()
+    const { rate, epochMs, cmd } = first.of
     const atMs = Math.max(0, Math.round(epochMs))
     const run: Run = { number: line.nextRun(), atMs, ptsBase: line.timeline.beginRun(), rate }
     this.run = run
     this.lastTimeMs = run.ptsBase - 1
-    say({ t: 'run', stream, run: run.number, source: 'recorded', atMs, rate, ptsBase: run.ptsBase })
+    const { number, ptsBase } = run
+    say({
+      t: 'run',
+      stream,
+      run: number,
+      source: 'recorded',
+      atMs,
+      rate,
+      ptsBase,
+      ...numbered(cmd),
+    })
     items.forEach((item, index) => this.send(item, index === 0))
+    this.sounds.goOn()
   }
 
   private send({ unit, of, fate }: ReadUnit, opensRun: boolean): void {
@@ -255,10 +299,19 @@ export class RecordedPictures {
     this.ledger.left(number ?? 0, picture.countsMs, position)
     this.sentPictures += 1
     this.sentBytes += picture.bytes
-    if (this.context.lane.waitingPictures > 0 || this.next === null) return
+    if (this.context.lane.waitingPictures > 0) return
+    if (this.next === null) return this.sayEnd()
     const items = this.next
     this.next = null
     this.start(items)
+  }
+
+  private sayEnd(): void {
+    const { afterLast } = this
+    if (afterLast === null || this.next !== null || this.context.lane.waitingPictures > 0) return
+    this.afterLast = null
+    this.kbps = 0
+    afterLast()
   }
 
   /** What playing takes of the link, over about the last second. */
@@ -269,6 +322,7 @@ export class RecordedPictures {
   }
 
   private dropWaiting(): void {
+    this.afterLast = null
     for (const picture of this.context.lane.dropPictures(() => false)) {
       this.ledger.givenUp(picture.countsMs)
       const fate = this.fates.get(picture)
@@ -276,6 +330,7 @@ export class RecordedPictures {
       this.fates.delete(picture)
     }
     this.context.lane.dropRest()
+    this.sounds.drop()
     this.settle()
     this.letGoOn()
   }

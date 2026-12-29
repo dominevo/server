@@ -23,5 +23,12 @@ export const STREAMS_MAX = 4
 /** A client whose own software was not heard for a whole period is gone. It asks every few seconds. */
 export const CHANNEL_SILENCE_CHECK_MS = 15_000
 
+/**
+ * A client that has something on its way to it answers at least a few times a second, however slow its
+ * link is. One that did not for this long is gone, or without a network: it keeps its place until
+ * {@link CHANNEL_SILENCE_CHECK_MS} or the session ends it, unless another connection needs the place.
+ */
+export const CHANNEL_GONE_MS = 5_000
+
 /** After the goodbye was sent the client has this long to take it, then the connection is cut. */
 export const CHANNEL_CLOSE_GRACE_MS = 3_000

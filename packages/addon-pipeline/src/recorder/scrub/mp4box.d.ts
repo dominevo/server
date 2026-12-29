@@ -27,6 +27,8 @@ declare module 'mp4box' {
     readonly data: ArrayBuffer
     readonly cts: number
     readonly timescale: number
+    /** In units of `timescale`. */
+    readonly duration: number
   }
 
   export class DataStream {
@@ -40,9 +42,15 @@ declare module 'mp4box' {
   export interface MP4ConfigBox {
     write(stream: DataStream): void
   }
+  /** A descriptor of an `esds` box, by its tag (ISO/IEC 14496-1). */
+  export interface MP4Descriptor {
+    readonly data?: Uint8Array
+    findDescriptor(tag: number): MP4Descriptor | null
+  }
   export interface SampleEntry {
     readonly hvcC?: MP4ConfigBox
     readonly avcC?: MP4ConfigBox
+    readonly esds?: { readonly esd?: MP4Descriptor }
   }
   export interface Trak {
     readonly mdia?: {

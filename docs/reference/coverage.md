@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**322 units · 12819 source files · 311 units claimed by at least one document (12778 files).**
+**322 units · 12848 source files · 311 units claimed by at least one document (12807 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -25,8 +25,8 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/ui-library/src/composites` | 791 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +72 more, 4 ADRs | 2026-12-29 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 521 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 27 ADRs | 2026-12-02 |
 | `packages/addon-post-analysis/src/notification-center` | 407 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +131 more, 27 ADRs | 2026-11-12 |
+| `packages/addon-pipeline/src/stream-broker` | 331 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +78 more, 21 ADRs | 2026-11-26 |
 | `packages/types/src/capabilities` | 330 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +324 more, 43 ADRs | 2026-12-29 |
-| `packages/addon-pipeline/src/stream-broker` | 302 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +77 more, 21 ADRs | 2026-11-26 |
 | `packages/addon-admin-ui/src/pages` | 282 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +57 more, 8 ADRs | 2026-12-29 |
 | `packages/addon-admin-ui/src/dashboards` | 267 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-29 |
 | `packages/addon-post-analysis/src/rn-app` | 255 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |

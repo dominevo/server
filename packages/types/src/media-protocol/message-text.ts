@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { wrapMediaRun } from './header.js'
 import type { HubMessage } from './hub-messages.js'
 import { MEDIA_TEXT_MAX_CHARS } from './limits.js'
-import { MediaStreamIdSchema, droppable } from './message-fields.js'
+import { droppable, MediaCommandIdSchema, MediaStreamIdSchema } from './message-fields.js'
 import type { PageMessage } from './page-messages.js'
 
 /** `unknown-message` means "skip it": a later version sent it. */
@@ -21,6 +21,8 @@ export interface MediaTextRefused {
   readonly command?: string
   /** Only a valid stream id. */
   readonly stream?: number
+  /** The number the page gave it, when there is a valid one. */
+  readonly cmd?: number
 }
 export interface MediaTextTaken<T> {
   readonly ok: true
@@ -29,7 +31,11 @@ export interface MediaTextTaken<T> {
 export type MediaTextResult<T> = MediaTextTaken<T> | MediaTextRefused
 
 const COMMAND_MAX_CHARS = 64
-const NamedSchema = z.object({ t: z.string().min(1), stream: droppable(MediaStreamIdSchema) })
+const NamedSchema = z.object({
+  t: z.string().min(1),
+  stream: droppable(MediaStreamIdSchema),
+  cmd: MediaCommandIdSchema,
+})
 
 function parseJson(text: string): MediaTextResult<unknown> {
   try {
@@ -50,10 +56,11 @@ export function decodeMediaText<T>(
   if (!json.ok) return json
   const named = NamedSchema.safeParse(json.value)
   if (!named.success) return { ok: false, reason: 'invalid', field: 't' }
-  const { t, stream } = named.data
+  const { t, stream, cmd } = named.data
   const sent = {
     command: t.slice(0, COMMAND_MAX_CHARS),
     ...(stream === undefined ? {} : { stream }),
+    ...(cmd === undefined ? {} : { cmd }),
   }
   if (!names.has(t)) return { ok: false, reason: 'unknown-message', ...sent }
   const parsed = schema.safeParse(json.value)

@@ -24,9 +24,14 @@ describe('off-thread scrub demux wiring (D228)', () => {
     expect(client).toContain("new URL('./demux-worker-child.js', import.meta.url)")
   })
 
-  it('the WebRTC session demux goes through the off-thread wrapper', () => {
-    const server = readFileSync(join(__dirname, '../../webrtc/broker-webrtc-server.ts'), 'utf8')
-    expect(server).toContain('demuxSegmentPreferJsOffThread')
-    expect(server).not.toMatch(/demuxVideo =[\s\S]*demuxSegmentPreferJs\(/)
+  it('both hosts of the timeline demux through the reading that uses the off-thread wrapper', () => {
+    const source = (file: string): string => readFileSync(join(__dirname, '../..', file), 'utf8')
+    const reading = source('recorded/recorded-reading.ts')
+    expect(reading).toContain('demuxSegmentPreferJsOffThread(bytes,')
+    const hosts = ['webrtc/broker-webrtc-server.ts', 'media-recorded/recorded-viewer.ts']
+    for (const host of hosts) expect(source(host)).toContain('createRecordedReading({')
+    for (const file of ['recorded/recorded-reading.ts', ...hosts]) {
+      expect(source(file)).not.toMatch(/demuxSegmentPreferJs\(/)
+    }
   })
 })

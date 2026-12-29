@@ -7,21 +7,23 @@ import type {
   GopAttachUnit,
 } from '../stream-broker/gop-attach/gop-attachment.js'
 import { DeliveryRecord, type DuePicture } from './delivery-record.js'
-import {
-  BURST_DRAIN_MAX_MS,
-  LIVE_RESUME_MS,
-  LIVE_UNCONFIRMED_MAX_MS,
-  STREAM_WAITING_MAX_BYTES,
-} from './limits.js'
+import { BURST_DRAIN_MAX_MS, LIVE_RESUME_MS, LIVE_UNCONFIRMED_MAX_MS } from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
 import type { LiveSound } from './live-source.js'
-import type { AckMessage, MediaStream, StreamCommand, StreamEnd } from './media-stream.js'
+import {
+  type AckMessage,
+  type MediaStream,
+  numbered,
+  type StreamCommand,
+  type StreamEnd,
+} from './media-stream.js'
 import { PictureClock } from './picture-clock.js'
 import { PictureLedger } from './picture-ledger.js'
 import type { OutgoingPicture, StreamLane } from './scheduler.js'
 import type { SessionClock } from './session-clock.js'
 import { StandStill, type StandStillReason } from './stand-still.js'
+import { SoundLine } from './sound-line.js'
 import { StreamLine } from './stream-line.js'
 import { StreamSound } from './stream-sound.js'
 import type { PlacedPicture } from './stream-timeline.js'
@@ -46,6 +48,10 @@ export interface LiveStreamContext {
   readonly sound?: LiveSound
   /** The stream was opened with sound. */
   readonly withSound?: boolean
+  /** What the page wants and was told of sound, when that goes on from another source. */
+  readonly soundLine?: SoundLine
+  /** The number of the command that its first run answers. */
+  readonly answers?: number
 }
 
 /** What the queue and the ledger need to know of a picture besides its bytes. */
@@ -133,17 +139,21 @@ export class LiveStream implements MediaStream {
   private isLinkBehind = false
   private readonly pictures = new PictureClock()
   private readonly sound: StreamSound | null
+  private readonly soundLine: SoundLine
+  private answers: number | undefined
   private counts = NOTHING_YET
   private closed = false
 
   constructor(private readonly context: LiveStreamContext) {
     this.openedAt = context.clock.now()
     this.line = context.line ?? new StreamLine(context.stream)
-    const { sound, withSound = false } = context
+    const { sound, withSound = false, clock, answers } = context
+    this.answers = answers
+    this.soundLine = context.soundLine ?? new SoundLine(context, withSound)
     this.sound =
       sound === undefined
         ? null
-        : new StreamSound({ ...context, sound, pictures: this.pictures }, withSound)
+        : new StreamSound({ clock, sound, pictures: this.pictures, line: this.soundLine })
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
   }
 
@@ -273,7 +283,7 @@ export class LiveStream implements MediaStream {
     this.catchUp = null
     this.handle?.close()
     this.keepPictures()
-    const sound = this.sound?.close() ?? {}
+    this.sound?.close()
     this.context.lane.close()
     const now = this.context.clock.now()
     const openMs = Math.round(now - this.openedAt)
@@ -283,7 +293,7 @@ export class LiveStream implements MediaStream {
       ...stood,
       unconfirmedMs: Math.round(this.ledger.unconfirmedMs),
       openMs,
-      ...sound,
+      ...this.soundLine.facts(),
     }
   }
 
@@ -325,7 +335,9 @@ export class LiveStream implements MediaStream {
     const atMs = Math.max(0, Math.round(clock.wallNow() - newestMs))
     const ptsBase = this.line.timeline.beginRun()
     this.pictures.begin(ptsBase + newestMs, clock.now())
-    say({ t: 'run', stream, run: this.run, source: 'live', atMs, rate: 1, ptsBase })
+    const answers = numbered(this.answers)
+    this.answers = undefined
+    say({ t: 'run', stream, run: this.run, source: 'live', atMs, rate: 1, ptsBase, ...answers })
     say({ t: 'state', stream, state: 'live' })
     // The carrier may break at any message, and then this stream is closed by now.
     if (this.closed) return
@@ -349,7 +361,7 @@ export class LiveStream implements MediaStream {
     const cancelDeadline = clock.after(BURST_DRAIN_MAX_MS, () => this.catchUpFailed())
     this.catchUp = { report, startedAt: clock.now(), cancelDeadline }
     const weighs = items.reduce((sum, item) => sum + item.bytes, 0)
-    if (weighs <= STREAM_WAITING_MAX_BYTES) return lane.pictures(items)
+    if (weighs <= lane.roomBytes) return lane.pictures(items)
     if (!this.standsStill('burst too big')) return
     this.leaveOut(items.slice(1))
     lane.pictures(items.slice(0, 1))
@@ -400,8 +412,7 @@ export class LiveStream implements MediaStream {
 
   private tooMuch(countsMs: number, bytes: number): StandStillReason | null {
     if (this.ledger.unconfirmedMs + countsMs > LIVE_UNCONFIRMED_MAX_MS) return 'page behind'
-    const weighs = this.context.lane.waitingBytes + bytes
-    return weighs > STREAM_WAITING_MAX_BYTES ? 'too heavy' : null
+    return bytes > this.context.lane.roomBytes ? 'too heavy' : null
   }
 
   /** From here to the next keyframe the picture stands still. @returns whether the stream is open. */

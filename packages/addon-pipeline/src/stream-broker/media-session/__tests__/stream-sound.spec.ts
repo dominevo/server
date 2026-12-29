@@ -330,6 +330,8 @@ describe.each(BOTH)('sound over a %s', (carrier) => {
     may = true
     rig.page.say({ t: 'setAudio', stream: 1, on: true })
     await rig.run(100)
+    // The refusal ended nothing: the stream is there, and has its sound now.
+    expect(sound.asked).toBe(1)
     may = false
     rig.page.say({ t: 'setAudio', stream: 1, on: false })
     await rig.run(100)

@@ -101,9 +101,9 @@ export async function serveMediaSocket(
     ...(recordings === undefined
       ? {}
       : {
-          recordedFor: ({ connectionId }) =>
+          recordedFor: ({ connectionId, userId }) =>
             new ConnectionRecordings({
-              ...{ ...recordings, windows, logger, connectionId },
+              ...{ ...recordings, windows, logger, connectionId, person: userId },
               sources: manager.mediaLiveSources(),
             }),
         }),

@@ -44,7 +44,8 @@ const STDERR_TAIL_BYTES = 2_048
 
 /** What the child is fed, named as ffmpeg names it. */
 export interface EncoderInput {
-  readonly encoding: 'f32le' | 'mulaw' | 'alaw'
+  /** `ogg`: Opus packets (`ogg-opus.ts`), which say their rate and channels themselves. */
+  readonly encoding: 'f32le' | 'mulaw' | 'alaw' | 'ogg'
   readonly sampleRate: number
   readonly channels: number
 }
@@ -56,10 +57,11 @@ export interface EncoderInput {
  */
 export function buildAacEncoderArgs(input: EncoderInput, live = false): string[] {
   const { encoding, sampleRate, channels } = input
+  const shape = encoding === 'ogg' ? [] : ['-ar', String(sampleRate), '-ac', String(channels)]
   return [
     ...['-hide_banner', '-loglevel', 'warning'],
     ...(live ? ['-probesize', '32', '-analyzeduration', '0'] : []),
-    ...['-f', encoding, '-ar', String(sampleRate), '-ac', String(channels), '-i', 'pipe:0'],
+    ...['-f', encoding, ...shape, '-i', 'pipe:0'],
     ...['-vn', '-ac', '1', '-ar', String(live ? LIVE_AAC_RATE : AAC_OUTPUT_RATE)],
     ...['-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', AAC_OUTPUT_BITRATE],
     ...(live ? ['-threads', '1', '-flush_packets', '1'] : []),

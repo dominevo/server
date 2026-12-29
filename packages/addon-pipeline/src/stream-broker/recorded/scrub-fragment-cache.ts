@@ -81,6 +81,8 @@ export class ScrubFragmentCache {
   constructor(
     private readonly maxBytes: number = SCRUB_FRAGMENT_CACHE_MAX_BYTES,
     private readonly otherMaxBytes: number = SCRUB_FRAGMENT_CACHE_OTHER_MAX_BYTES,
+    /** Kept of each profile, whatever they weigh. */
+    private readonly minEntries: number = SCRUB_FRAGMENT_CACHE_MIN_ENTRIES,
   ) {}
 
   /** The byte budget for a profile — the scrub profile gets the real one. */
@@ -135,7 +137,7 @@ export class ScrubFragmentCache {
     const prefix = `${profile}|`
     while (
       (this.bytesByProfile.get(profile) ?? 0) > budget &&
-      this.entriesFor(profile) > SCRUB_FRAGMENT_CACHE_MIN_ENTRIES
+      this.entriesFor(profile) > this.minEntries
     ) {
       // Map iteration is insertion order and every hit re-inserts, so the first
       // key of this profile is its least recently used.

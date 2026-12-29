@@ -24,6 +24,7 @@ export type {
   StepOpening,
   StepRefusal,
 } from './live-source.js'
+export { numbered } from './media-stream.js'
 export { MediaSession, type MediaSessionDeps } from './media-session.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'
 export type {
@@ -32,6 +33,7 @@ export type {
   RecordedEvents,
   RecordedPlayer,
   RecordedPlayInput,
+  RecordedSoundFrame,
   RecordedUnit,
   RecordedViewer,
 } from './recorded-source.js'

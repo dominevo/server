@@ -4,6 +4,7 @@ import { WatchLiveIntentSchema } from '../watch-live/watch-live-protocol.js'
 import { MediaByeSchema } from './close.js'
 import {
   MediaCodecStringSchema,
+  MediaCommandIdSchema,
   MediaCounter32Schema,
   MediaDurationSchema,
   MediaPositionSchema,
@@ -53,6 +54,8 @@ export type MediaViewSize = z.infer<typeof MediaViewSizeSchema>
 /** The id the page gives a gesture, so that its lines and the hub's can be joined. */
 const GestureIdSchema = z.string().min(1).max(128)
 const onStream = { stream: MediaStreamIdSchema }
+/** A command of the timeline that is answered by its number. */
+const onTimeline = { ...onStream, cmd: MediaCommandIdSchema }
 
 export const PageMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('hello'), caps: z.array(z.string().min(1).max(64)).max(32) }),
@@ -97,7 +100,7 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('scrubStart'), ...onStream, dragId: droppable(GestureIdSchema) }),
   z.object({
     t: z.literal('scrubTo'),
-    ...onStream,
+    ...onTimeline,
     atMs: MediaPositionSchema,
     /** How the finger was read (jog dial or absolute) and its speed in CSS px/s: for the log. */
     mode: droppable(z.enum(['fine', 'coarse'])),
@@ -105,21 +108,21 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
   }),
   z.object({
     t: z.literal('scrubCommit'),
-    ...onStream,
+    ...onTimeline,
     atMs: MediaPositionSchema,
     dragId: droppable(GestureIdSchema),
   }),
-  z.object({ t: z.literal('seek'), ...onStream, atMs: MediaPositionSchema }),
-  z.object({ t: z.literal('setRate'), ...onStream, rate: MediaRateSchema }),
-  z.object({ t: z.literal('pause'), ...onStream }),
-  z.object({ t: z.literal('resume'), ...onStream }),
+  z.object({ t: z.literal('seek'), ...onTimeline, atMs: MediaPositionSchema }),
+  z.object({ t: z.literal('setRate'), ...onTimeline, rate: MediaRateSchema }),
+  z.object({ t: z.literal('pause'), ...onTimeline }),
+  z.object({ t: z.literal('resume'), ...onTimeline }),
   z.object({
     t: z.literal('step'),
-    ...onStream,
+    ...onTimeline,
     dir: z.union([z.literal(1), z.literal(-1)]),
     stepId: droppable(GestureIdSchema),
   }),
-  z.object({ t: z.literal('goLive'), ...onStream }),
+  z.object({ t: z.literal('goLive'), ...onTimeline }),
   /** `talkSid`: the session the gated talk request opened. */
   z.object({ t: z.literal('talk.start'), ...onStream, talkSid: z.string().min(1).max(128) }),
   z.object({ t: z.literal('talk.stop'), ...onStream }),

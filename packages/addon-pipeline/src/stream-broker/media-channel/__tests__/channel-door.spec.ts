@@ -18,7 +18,12 @@ import {
   pass,
   SocketRig,
 } from '../../media-socket/__tests__/fixtures/socket-rig.js'
-import { CHANNEL_SILENCE_CHECK_MS, SETUPS_IN_TOTAL, SETUPS_PER_PERSON } from '../limits.js'
+import {
+  CHANNEL_GONE_MS,
+  CHANNEL_SILENCE_CHECK_MS,
+  SETUPS_IN_TOTAL,
+  SETUPS_PER_PERSON,
+} from '../limits.js'
 import { ChannelCaller } from './fixtures/channel-client.js'
 
 let rig: SocketRig
@@ -34,6 +39,11 @@ const showsCamera = async (client: ChannelClient): Promise<void> => {
   client.page.say({ t: 'hello', caps: [] })
   client.open(1, 101)
   await vi.waitFor(() => expect(client.page.units(1).length).toBeGreaterThan(3))
+}
+/** The cameras run on real time, whatever the timers of the hub do. */
+const camerasRunFor = async (ms: number): Promise<void> => {
+  const until = Date.now() + ms
+  while (Date.now() < until) await new Promise((done) => setImmediate(done))
 }
 const notOpened = (): string => String(rig.lines('media channel not opened')[0]?.meta?.detail)
 /** An offer whose client never comes. */
@@ -206,6 +216,36 @@ describe('the end', () => {
     else await rig.served?.dispose()
     await vi.waitFor(() => expect(posted.line.ended).toBe(true))
     expect(notOpened()).toBe(detail)
+  })
+
+  it('clients that are gone without a word make room for the next one of their person', async () => {
+    rig.settings = { ...rig.settings, connectionsPerPerson: 2 }
+    fakeTime()
+    const gone = [await rig.dialChannel(), await rig.dialChannel()]
+    for (const client of gone) await showsCamera(client)
+    for (const { caller } of gone) caller.vanish()
+    await camerasRunFor(100)
+    await pass(CHANNEL_GONE_MS - 1_000, 100)
+    // It may only be a phone between two networks.
+    expect((await rig.refused()).status).toBe(429)
+    await pass(1_500, 100)
+    const next = await rig.dialChannel()
+    await showsCamera(next)
+    await vi.waitFor(() => expect(gone.filter(({ line }) => line.ended)).toHaveLength(1))
+    expect(rig.lines('media session ended')).toMatchObject([
+      { meta: { reason: 'carrier-lost', detail: 'gone, and its place is needed' } },
+    ])
+  })
+
+  it('one that is there keeps its place, whether it shows a camera or nothing', async () => {
+    rig.settings = { ...rig.settings, connectionsPerPerson: 2 }
+    fakeTime()
+    const [shows, idle] = [await rig.dialChannel(), await rig.dialChannel()]
+    await showsCamera(shows)
+    idle.page.say({ t: 'hello', caps: [] })
+    await pass(2 * CHANNEL_GONE_MS, 100)
+    expect((await rig.refused()).status).toBe(429)
+    expect([shows.line.ended, idle.line.ended]).toEqual([false, false])
   })
 
   it('the client is gone without a word: noticed, and everything is free', async () => {

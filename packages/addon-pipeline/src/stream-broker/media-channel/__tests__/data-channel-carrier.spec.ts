@@ -10,6 +10,7 @@ import { DataChannelCarrier } from '../data-channel-carrier.js'
 import {
   CHANNEL_BUFFER_MAX_BYTES,
   CHANNEL_CLOSE_GRACE_MS,
+  CHANNEL_GONE_MS,
   CHANNEL_SILENCE_CHECK_MS,
 } from '../limits.js'
 import type { ReliableChannel } from '../reliable-channel.js'
@@ -104,6 +105,45 @@ describe('the data channel carrier', () => {
     carrier.close(null)
     expect(channel.destroyed).toBe(1)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  describe('when its place is needed', () => {
+    it('gives up a client that has not answered to what was sent', () => {
+      const { carrier, channel, events } = make()
+      carrier.send('one')
+      vi.advanceTimersByTime(CHANNEL_GONE_MS - 1)
+      expect(carrier.giveUpIfGone()).toBe(false)
+      vi.advanceTimersByTime(1)
+      expect(carrier.giveUpIfGone()).toBe(true)
+      expect(events.lost).toHaveBeenCalledExactlyOnceWith('gone, and its place is needed')
+      expect(channel.destroyed).toBe(1)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('keeps a slow one that is heard, and a quiet one that was sent nothing or only just now', () => {
+      const slow = make()
+      slow.carrier.send('a picture')
+      const quiet = make()
+      for (let ms = 0; ms < 3 * CHANNEL_GONE_MS; ms += 1_000) {
+        vi.advanceTimersByTime(1_000)
+        slow.carrier.heard()
+      }
+      quiet.carrier.send('the first word for a while')
+      vi.advanceTimersByTime(300)
+      for (const { carrier, channel } of [slow, quiet]) {
+        expect(carrier.giveUpIfGone()).toBe(false)
+        expect(channel.destroyed).toBe(0)
+      }
+    })
+
+    it('does not wait for a goodbye that nobody takes', () => {
+      const { carrier, channel } = make()
+      carrier.send('one')
+      vi.advanceTimersByTime(CHANNEL_GONE_MS)
+      carrier.close('peer-stalled')
+      expect(carrier.giveUpIfGone()).toBe(true)
+      expect(channel.destroyed).toBe(1)
+    })
   })
 
   it('is lost when the client was not heard for a whole period', () => {

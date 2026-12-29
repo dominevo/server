@@ -3,6 +3,7 @@ import type { MediaCarrier, MediaCarrierEvents } from '../media-session/index.js
 import {
   CHANNEL_BUFFER_MAX_BYTES,
   CHANNEL_CLOSE_GRACE_MS,
+  CHANNEL_GONE_MS,
   CHANNEL_SILENCE_CHECK_MS,
 } from './limits.js'
 import type { ChannelEvents, ReliableChannel } from './reliable-channel.js'
@@ -12,6 +13,7 @@ interface SentMessage {
   readonly packet: number
   /** Bytes of everything sent up to and with it. */
   readonly total: number
+  readonly sentAt: number
 }
 
 /**
@@ -29,6 +31,7 @@ export class DataChannelCarrier implements MediaCarrier, ChannelEvents {
   private sent = 0
   private confirmed = 0
   private isHeard = true
+  private heardAt = performance.now()
   private over = false
   /** The goodbye is sent: the channel ends when the client has it. */
   private ending = false
@@ -52,7 +55,7 @@ export class DataChannelCarrier implements MediaCarrier, ChannelEvents {
     }
     const packet = this.channel.send(message)
     this.sent += bytes
-    this.onTheWay.push({ packet, total: this.sent })
+    this.onTheWay.push({ packet, total: this.sent, sentAt: performance.now() })
   }
 
   close(reason: MediaByeReason | null): void {
@@ -63,6 +66,14 @@ export class DataChannelCarrier implements MediaCarrier, ChannelEvents {
     this.ending = true
     setTimeout(() => this.channel.destroy(), CHANNEL_CLOSE_GRACE_MS).unref()
     this.endWhenTaken()
+  }
+
+  giveUpIfGone(): boolean {
+    const since = performance.now() - CHANNEL_GONE_MS
+    const [oldest] = this.onTheWay
+    if (oldest === undefined || oldest.sentAt > since || this.heardAt > since) return false
+    this.cut('gone, and its place is needed')
+    return true
   }
 
   arrived(): void {
@@ -78,6 +89,7 @@ export class DataChannelCarrier implements MediaCarrier, ChannelEvents {
 
   heard(): void {
     this.isHeard = true
+    this.heardAt = performance.now()
   }
 
   text(message: string): void {

@@ -37,4 +37,9 @@ export interface MediaCarrier {
    * did not take a message, so there is nothing to say and it is only to be freed.
    */
   close(reason: MediaByeReason | null): void
+  /**
+   * Its place is needed for another connection. `true`: the client had not answered for so long that
+   * it is given up, and the connection is over now. Absent: the carrier hears of the end by itself.
+   */
+  giveUpIfGone?(): boolean
 }

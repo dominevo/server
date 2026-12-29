@@ -238,6 +238,47 @@ describe('text messages', () => {
     expect(decodeHubMessage(encodeMediaText(answer))).toEqual({ ok: true, value: answer })
   })
 
+  it.each([
+    { t: 'seek', atMs: 5 },
+    { t: 'scrubTo', atMs: 5 },
+    { t: 'scrubCommit', atMs: 5 },
+    { t: 'step', dir: 1 },
+    { t: 'goLive' },
+    { t: 'setRate', rate: 2 },
+    { t: 'pause' },
+    { t: 'resume' },
+  ])('$t has a number that its answer repeats, and does without one', (command) => {
+    const decoded = (cmd: unknown): unknown => {
+      const result = decodePageMessage(JSON.stringify({ ...command, stream: 1, cmd }))
+      return result.ok && 'cmd' in result.value ? result.value.cmd : undefined
+    }
+    expect([0, 7, 0xffff_ffff].map(decoded)).toEqual([0, 7, 0xffff_ffff])
+    // The command counts, whatever the number is.
+    for (const cmd of [-1, 0x1_0000_0000, 1.5, '7', null, undefined]) {
+      expect(decoded(cmd)).toBeUndefined()
+      const text = JSON.stringify({ ...command, stream: 1, cmd })
+      expect(decodePageMessage(text)).toMatchObject({ ok: true, value: command })
+    }
+  })
+
+  it('the four answers carry the number of the command', () => {
+    const answers: readonly HubMessage[] = [
+      { t: 'run', stream: 1, run: 2, source: 'recorded', atMs: 5, rate: 1, ptsBase: 0, cmd: 7 },
+      { t: 'gap', stream: 1, atMs: 5, nextAtMs: null, cmd: 7 },
+      { t: 'ended', stream: 1, reason: 'recording-end', fallback: false, cmd: 7 },
+      { t: 'refused', stream: 1, command: 'seek', reason: 'bad-request', fallback: false, cmd: 7 },
+    ]
+    for (const value of answers) {
+      expect(decodeHubMessage(encodeMediaText(value))).toEqual({ ok: true, value })
+    }
+    // Also a command that cannot be read is answered by its number.
+    expect(decodePageMessage('{"t":"seek","stream":1,"atMs":-1,"cmd":7}')).toMatchObject({
+      ok: false,
+      command: 'seek',
+      cmd: 7,
+    })
+  })
+
   it('ignores fields it does not know', () => {
     expect(decodeHubMessage('{"t":"pong","id":1,"later":true}')).toEqual({
       ok: true,
@@ -299,7 +340,7 @@ describe('text messages', () => {
   })
 
   it('a page from before the recordings leaves their word out and keeps the rest', () => {
-    const golden = '{"t":"welcome","limits":{"streams":4},"features":["auto","recorded"]}'
+    const golden = '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded"]}'
     const features = [...MEDIA_FEATURES]
     expect(encodeMediaText({ t: 'welcome', limits: { streams: 4 }, features })).toBe(golden)
     expect(featuresKnownBy(['auto']).parse(JSON.parse(golden).features)).toEqual(['auto'])

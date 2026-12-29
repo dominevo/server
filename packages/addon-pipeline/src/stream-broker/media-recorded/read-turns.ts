@@ -44,12 +44,8 @@ export class ReadTurns {
     let bytes = 0
     let ms = 0
     let closed = false
-    let refuseAll = (): void => {}
-    const whenClosed = new Promise<never>((_resolve, reject) => {
-      refuseAll = () => reject(new ClosedError())
-    })
-    // Nobody may be waiting when the stream closes.
-    whenClosed.catch(() => {})
+    // One per read that is not back, and gone with it: what was read must not wait here for the end.
+    const refusals = new Set<() => void>()
     return {
       get bytes() {
         return bytes
@@ -58,8 +54,10 @@ export class ReadTurns {
         return Math.round(ms)
       },
       run: (read) =>
-        Promise.race([
-          whenClosed,
+        new Promise((resolve, reject) => {
+          if (closed) return reject(new ClosedError())
+          const refuse = (): void => reject(new ClosedError())
+          refusals.add(refuse)
           this.inTurn(async () => {
             if (closed) throw new ClosedError()
             const from = this.now()
@@ -69,11 +67,14 @@ export class ReadTurns {
             bytes += sizeOf(result)
             ms += took
             return result
-          }),
-        ]),
+          })
+            .then(resolve, reject)
+            .finally(() => refusals.delete(refuse))
+        }),
       close: () => {
         closed = true
-        refuseAll()
+        for (const refuse of refusals) refuse()
+        refusals.clear()
       },
     }
   }

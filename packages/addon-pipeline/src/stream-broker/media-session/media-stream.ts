@@ -8,6 +8,10 @@ export type StreamCommand = Exclude<
   { t: 'hello' | 'ping' | 'bye' | 'open' | 'close' | 'ack' }
 >
 
+/** An answer repeats the number of its command, when the page gave it one. */
+export const numbered = (cmd: number | undefined): { readonly cmd?: number } =>
+  cmd === undefined ? {} : { cmd }
+
 /** Why a stream ended by itself. */
 export interface StreamEnd {
   readonly reason: Extract<HubMessage, { t: 'ended' }>['reason']

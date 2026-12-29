@@ -13,7 +13,8 @@ import {
 } from '../../../media-session/__tests__/fixtures/session-rig.js'
 import type { PathShape } from '../../../media-session/__tests__/fixtures/carrier-models.js'
 import type { ReceivedMedia } from '../../../media-session/__tests__/fixtures/page-model.js'
-import type { StreamGate } from '../../../media-session/index.js'
+import type { AudioChildSpawn } from '../../../aac/aac-encoder-child.js'
+import type { LiveOpener, StreamGate } from '../../../media-session/index.js'
 import { ConnectionRecordings, MemoryWindows } from '../../index.js'
 import { RecordingsModel, demuxFrom, type Footage, T0 } from './recordings-model.js'
 
@@ -27,6 +28,11 @@ export interface RecordedRigOptions {
   readonly path?: PathShape
   readonly gate?: StreamGate
   readonly windows?: MemoryWindows
+  /** Who watches. Absent: somebody else for each rig. */
+  readonly person?: string
+  readonly opener?: LiveOpener
+  /** The encoder of the sound, and an ffmpeg to be it. Absent: there is no ffmpeg. */
+  readonly spawn?: AudioChildSpawn
 }
 
 /** An hour of `high` and `low`. */
@@ -35,6 +41,8 @@ export const HOUR: readonly Footage[] = ['high', 'low'].map((profile) => ({
   from: T0,
   to: T0 + 3_600_000,
 }))
+
+let rigs = 0
 
 export const fakeAllTime = (): void => {
   vi.useFakeTimers({
@@ -57,13 +65,20 @@ export class RecordedRig extends SessionRig {
     const windows = options.windows ?? new MemoryWindows()
     const broker = new FakeBroker(h264('42c01e'))
     const sources = fakeSources({ high: broker, low: broker })
+    const { spawn } = options
+    rigs += 1
+    const connectionId = `c-${String(rigs)}`
+    const person = options.person ?? `p-${String(rigs)}`
     super(options.carrier ?? 'web-socket', options.path ?? HOME, {
       ...(options.gate === undefined ? {} : { gate: options.gate }),
+      ...(options.opener === undefined ? {} : { opener: options.opener }),
       recorded: (logger) =>
         new ConnectionRecordings({
           ...{ access: recorder.access, sources, windows, logger },
-          ffmpegPath: () => null,
-          connectionId: 'c-1',
+          ffmpegPath: () => (spawn === undefined ? null : 'ffmpeg'),
+          ...(spawn === undefined ? {} : { spawn }),
+          connectionId,
+          person,
         }),
     })
     this.recorder = recorder

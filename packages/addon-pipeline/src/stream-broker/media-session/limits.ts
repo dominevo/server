@@ -42,6 +42,9 @@ export const RECORDED_OPENING_MAX_MS = 30_000
 /** What one stream may have waiting, the burst of its attach included. */
 export const STREAM_WAITING_MAX_BYTES = 16 * 1024 * 1024
 
+/** What all the streams of a connection may have waiting together, however many there are. */
+export const CONNECTION_WAITING_MAX_BYTES = 64 * 1024 * 1024
+
 /** Text messages waiting for the carrier. Only a peer that asks and does not read gets here. */
 export const CONTROL_WAITING_MAX = 256
 

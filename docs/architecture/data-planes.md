@@ -554,10 +554,11 @@ the same limits and the same review.
   same ones; a sign-out ends it at once, and ten reviews
   in a row without a complete read end it too. The hub tells the addon on the addon's own listener,
   and cuts the socket itself 5 s later.
-- **Limits.** Settings: 4 streams per connection, 8 connections per person, 64 per hub, 32 streams
+- **Limits.** Settings: 16 streams per connection, 8 connections per person, 64 per hub, 32 streams
   per camera. Over a connection limit the answer is 429, over a stream limit `refused busy`. A
   changed limit holds for the next connection. Fixed: 8 streams of one camera for one person, 64 KB per message, 2000 messages at once and
-  then 500 a second, 1 MB waiting for one client whatever it confirmed, and a client that does not
+  then 500 a second, 1 MB waiting for one client whatever it confirmed, 16 MB of pictures
+  waiting per stream and 64 MB per connection, and a client that does not
   even answer a ping for a whole period of 30 s is cut.
 - **What it serves.** The camera's stream, or a conversion of it (below), with its sound. Recordings as well (below). No talk and
   no clips yet: a start in a clip is refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
@@ -611,6 +612,9 @@ has at most 8 addresses, home and mesh; a question that is not signed with the p
 is not answered; the other end must have the certificate of the offer. The hub's call to the addon
 stays open as long as the connection. A connection leaves the lines `media connection opened` and
 `media session ended` with `carrier: data-channel`, one that never opened `media channel not opened`.
+A client that is gone without a word is noticed when it takes nothing for 10 s (its place is free 3 s later, after the
+goodbye), or after 15 to 30 s when nothing was on its way to it. When the same person needs the place before that, a client that did not answer
+for 5 s to what was sent is given up at once (`carrier-lost`, `gone, and its place is needed`).
 `scripts/bench-media-channel.mts` measures it.
 
 **Recordings on the live protocol** (`stream-broker/media-recorded/`, `media-session/timeline-stream.ts`).
@@ -622,29 +626,41 @@ runs the same actions on both hosts.
   older, which is not a camera without recordings (`opened.recorded: false`).
 - **One stream id, live or recorded.** `open` with `start: recorded` reads the list of qualities and nothing else of the
   camera: it neither dials nor wakes it. `seek`, `scrubStart` and `scrubCommit` take a live stream to the recordings,
-  `goLive` takes it back. What is shown goes on until the first picture of the other is there.
+  `goLive` takes it back. Live pictures go on until the first recorded one is there. On the way back the recording stops at
+  once, its last picture stays until the first live one is there, and its memory is given back. A pause ends with it: a `seek` from live plays.
 - **A `run` per change** of source, position, speed or quality. The moment of a picture is `atMs + (time - ptsBase) * rate`.
   `atMs` is the moment of the first picture sent, a keyframe, and not the position that was asked for: the pictures
   up to that position follow with the flag `burst` (decode, do not show). Nothing of an older run leaves after the word of a new one.
-- **Answers.** A `seek` or a `scrubTo` that is overtaken gets none. A command that is refused always gets its `refused`, and the
-  stream goes on. No footage within two minutes: `gap`, with where it goes on. At the end `ended recording-end`; the stream
+- **Answers.** A `seek` or a `scrubTo` that is overtaken gets none. A command may carry a number of the page, `cmd`: the `run`,
+  `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
+  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A command that is refused always gets its `refused`, and the
+  stream goes on. No footage within two minutes: `gap`, with where it goes on. At the end, after its last picture, `ended recording-end`; the stream
   stays, and `seek` or `goLive` go on with it until the page sends `close`.
 - **A drag** shows one picture per position, with the flag `still`, from `low`; the newest position wins, one in 33 ms goes to the reader,
-  and at most two are on their way unconfirmed.
+  and at most two are on their way unconfirmed. A drag that has shown nothing and cannot read a position is refused once.
 - **The quality.** The first picture comes from `low`, unless the wanted one is in memory; the wanted one follows after 5 s.
-  `auto` stays on `low` here. A recording is never converted: a quality the device cannot play is passed over for one
+  One that cannot be read is tried five times more, after 10 to 60 s, and what is shown goes on meanwhile; the same when the page
+  asked for it, and then `setProfile` is refused. `auto` stays on `low` here. A recording is never converted: a quality the device cannot play is passed over for one
   it can (`codecPath: lower-stream`), and without one the answer is `codec-unsupported` or `codec-unasked` before a byte is sent.
 - **Speeds** from 0.25x to the fastest of the timeline. Backwards is refused with `command-unsupported`, and so is a pause,
   a step or a speed on live pictures.
 - **The right to the recordings** is asked for every command that carries a position. Withdrawn while a recording is shown, the
   stream ends.
-- **What a viewer costs** (`media-recorded/limits.ts`): one read at a time per connection; one full memory window (48 MB) per
-  connection and 4 per hub, the others 8 MB; nothing is read ahead while the median read takes over 600 ms.
+- **What a viewer costs** (`media-recorded/limits.ts`): one read at a time per connection; the memory of a drag is 48 MB for the first stream of
+  a connection, at most 2 of one person and 4 on the hub, then 8 MB for 3 more per connection and 6 per person, and beyond that only the
+  fragment a stream is at. Each has 2 MB beside it for the other qualities; nothing is read ahead while the median read takes over 600 ms.
 - Log: `media stream shows a recording`, `media stream: a recording is refused`, `media stream: nothing was recorded there`, each with
   the command, the reason, the bytes and the time since the command.
 
 **Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always
 AAC, the same on both transports; `welcome.features` has the word `sound`.
+
+- **It belongs to the stream** (`media-session/sound-line.ts`), and is always that of the picture that is shown. What was asked
+  for on live pictures holds in a recording and back on live. While a recording is shown the camera's encoder is let go.
+- **Of a recording** (`media-recorded/sound-reader.ts`): at normal speed only. During another speed, a drag, a step, a pause
+  and at the end there is none (`audio off`, `rate`); it comes back by itself. AAC leaves as it was recorded; Opus goes through one
+  encoder of this stream, which runs over the ends of the segments and only while somebody listens. Each frame is on the moment it was
+  recorded. `opened.audio` of a stream that starts in a recording speaks of that recording.
 
 - **Once per camera.** The first listener taps the broker (`stream-broker/sound-tap.ts`), the last one ends
   it. AAC goes on as the camera sends it. Anything else goes through one ffmpeg child per camera, 32 kHz

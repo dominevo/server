@@ -19,6 +19,10 @@ describe('the settings of the media socket plane', () => {
     expect(mediaSocketSettingsOf(config).connectionsPerHub).toBe(64)
   })
 
+  it('let one connection show a whole wall of cameras', () => {
+    expect(MEDIA_SOCKET_DEFAULTS.streamsPerConnection).toBe(16)
+  })
+
   it('a limit in its range holds', () => {
     const config = { ...MEDIA_SOCKET_CONFIG_DEFAULTS, liveWsStreamsPerCamera: 5 }
     expect(mediaSocketSettingsOf(config).streamsPerCamera).toBe(5)

@@ -1,4 +1,5 @@
-import type { CamProfile, MediaAccept, MediaQuality } from '@dominevo/types'
+import type { AudioConfig, CamProfile, MediaAccept, MediaQuality } from '@dominevo/types'
+import type { SilenceReason } from '../camera-sound/sound-frame.js'
 import type { GopVideoCodec } from '../stream-broker/gop-attach/picture-head.js'
 import type { SessionLog } from './line-budget.js'
 import type { OpenRefusal, ServedPicture } from './live-source.js'
@@ -19,6 +20,16 @@ export interface RecordedUnit {
    * what waits leaves first, so that a slow link shows a drag at its own pace and not nothing.
    */
   readonly begins: 'now' | 'in-turn' | null
+  /** The number of the command that this picture answers, when it begins a run. */
+  readonly cmd?: number
+}
+
+/** One AAC frame of a recording, placed by the moment it was recorded. */
+export interface RecordedSoundFrame {
+  readonly data: Uint8Array
+  readonly config: AudioConfig
+  readonly epochMs: number
+  readonly durationMs: number
 }
 
 /** The commands that move the pointer on the timeline, or change how it moves. */
@@ -34,6 +45,10 @@ export type RecordedAsk = 'open' | 'setProfile' | RecordedCommand['t']
 
 export interface RecordedEvents {
   unit(unit: RecordedUnit): void
+  /** At normal speed only, in step with the pictures. */
+  sound(frame: RecordedSoundFrame): void
+  /** No sound comes for now, and why. `null`: there may be some again; the next frame says so. */
+  silence(reason: SilenceReason | null): void
   /** The pictures since the last one belong to this position of the finger. */
   pushed(seq: number): void
   /** A promise: the page has enough, and the reader waits for it. */
@@ -42,11 +57,11 @@ export interface RecordedEvents {
   /** Said before the first picture of that quality. */
   served(picture: ServedPicture): void
   /** Nothing was recorded near `atMs`. */
-  gap(atMs: number, nextAtMs: number | null): void
+  gap(atMs: number, nextAtMs: number | null, cmd?: number): void
   /** Played to the end of what there is. */
-  ended(): void
-  /** The pointer stays where it was. */
-  refused(command: RecordedAsk, refusal: OpenRefusal): void
+  ended(cmd?: number): void
+  /** The pointer stays where it was. `cmd`: the number of the command that is answered. */
+  refused(command: RecordedAsk, refusal: OpenRefusal, cmd?: number): void
 }
 
 export interface RecordedPlayInput {
@@ -54,6 +69,8 @@ export interface RecordedPlayInput {
   readonly deviceId: number
   readonly profile: MediaQuality
   readonly accept: MediaAccept
+  /** The page wants sound. */
+  readonly sound: boolean
   readonly logger: SessionLog
   readonly events: RecordedEvents
 }
@@ -69,6 +86,9 @@ export interface RecordedPlayer {
   setProfile(profile: MediaQuality): void
   /** The device answered about more codecs. */
   answered(accept: MediaAccept): void
+  setSound(on: boolean): void
+  /** What was read last has sound that can be given. Also `true` while nothing was read. */
+  readonly hasSound: boolean
   /** The page has the pictures of this position, or they are given up. */
   settled(seq: number): void
   /** Stands still and reads nothing, until the next command. */

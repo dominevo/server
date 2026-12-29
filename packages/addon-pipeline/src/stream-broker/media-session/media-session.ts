@@ -5,8 +5,8 @@ import {
   type HubMessage,
   type IScopedLogger,
   MEDIA_FEATURES,
-  type MediaFeature,
   type MediaByeReason,
+  type MediaFeature,
   type MediaLimits,
   type MediaReachKind,
   MediaReassembler,
@@ -40,11 +40,12 @@ import type {
   ServedPicture,
 } from './live-source.js'
 import { type LivePicture, LiveStream } from './live-stream.js'
-import type { MediaStream, StreamCommand, StreamEnd } from './media-stream.js'
+import { type MediaStream, numbered, type StreamCommand, type StreamEnd } from './media-stream.js'
 import type { NotRewrittenLog } from './not-rewritten-log.js'
 import type { RecordedViewer } from './recorded-source.js'
 import { MediaScheduler } from './scheduler.js'
 import { type SessionClock, systemClock } from './session-clock.js'
+import { SoundLine } from './sound-line.js'
 import { reachKindOfStart, reachOfCommand, type StreamGate } from './stream-gate.js'
 import { StreamLine } from './stream-line.js'
 import {
@@ -201,8 +202,9 @@ export class MediaSession {
     // Still on its way when the stream ended: the page knows by now, or will in a moment.
     if (open === undefined && this.usedIds.has(message.stream)) return
     const { stream, t: command } = message
+    const cmd = 'cmd' in message ? message.cmd : undefined
     const refuse = (reason: OpenRefusal['reason']): void =>
-      this.say({ t: 'refused', stream, command, reason, fallback: false })
+      this.say({ t: 'refused', stream, command, reason, fallback: false, ...numbered(cmd) })
     if (open === undefined) return refuse('bad-request')
     const showing = open.media?.showing ?? open.showing
     const { asks, shows } = reachOfCommand(command, showing)
@@ -213,7 +215,8 @@ export class MediaSession {
         tags: { deviceId: open.deviceId },
         meta: { stream, command, asks, reason: 'not-found' },
       })
-      if (asks !== showing) return refuse('not-found')
+      // Sound is only not added to it: whether the picture may go on is judged by what asks for one.
+      if (asks !== showing || message.t === 'setAudio') return refuse('not-found')
       // What it shows now is not for this person any more.
       refuse('not-found')
       if (!this.streams.has(stream)) return
@@ -225,11 +228,11 @@ export class MediaSession {
   }
 
   /** A command of a later version is refused by name; what is no message at all ends the connection. */
-  private notUnderstood({ reason, field, stream, command }: MediaTextRefused): void {
+  private notUnderstood({ reason, field, stream, command, cmd }: MediaTextRefused): void {
     const known = reason === 'invalid'
     if (stream !== undefined && command !== undefined) {
       const word = known ? 'bad-request' : 'command-unsupported'
-      this.say({ t: 'refused', stream, command, reason: word, fallback: false })
+      this.say({ t: 'refused', stream, command, reason: word, fallback: false, ...numbered(cmd) })
     } else if (reason !== 'unknown-message') {
       this.close('protocol-error', known ? `invalid ${field ?? ''}` : reason)
     }
@@ -328,21 +331,21 @@ export class MediaSession {
       ...{ deviceId, media, showing, opening: false, cancelDeadline, abort, leave },
     })
     this.say({ t: 'state', stream, state: 'loading' })
+    media.awaitRecorded()
     const qualities = await recorded.profiles(deviceId)
     if (this.streams.has(stream)) media.startRecorded(atMs, qualities)
   }
 
   private timelineStream(request: OpenRequest, recorded: RecordedViewer): TimelineStream {
     const { stream, camera } = request
+    const lane = this.scheduler.openLane<LivePicture>()
+    const say = (message: HubMessage): void => this.say(message)
+    const { meter, clock, log: logger } = this
+    const sound = { stream, deviceId: camera, lane, meter, logger, say }
     return new TimelineStream({
-      request,
-      recorded,
-      lane: this.scheduler.openLane<LivePicture>(),
+      ...{ request, recorded, lane, meter, clock, logger, say },
       line: new StreamLine(stream),
-      meter: this.meter,
-      clock: this.clock,
-      logger: this.log,
-      say: (message) => this.say(message),
+      soundLine: new SoundLine(sound, request.audio),
       onNotRewritten: (reason) => this.deps.notRewritten.note(camera, reason),
       openLive: (wanted, onWait, signal) => this.deps.live.open(wanted, onWait, signal),
       startLive: (wanted, opening, place) => this.livePart(wanted, opening, place),
@@ -494,7 +497,7 @@ export class MediaSession {
   private liveStream(
     { stream, camera: deviceId, audio: withSound }: LiveOpenRequest,
     sound: LiveSound | undefined,
-    place: Pick<LivePlace, 'lane'> & Partial<Pick<LivePlace, 'line'>>,
+    place: Pick<LivePlace, 'lane'> & Partial<Omit<LivePlace, 'signal'>>,
     onCaughtUp: () => void,
   ): LiveStream {
     return new LiveStream({

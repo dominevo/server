@@ -68,6 +68,8 @@ export class SessionRig {
   readonly cameras = new Map<number, SyntheticCamera>()
   /** By camera. One that has none is opened without. */
   readonly sounds = new Map<number, SyntheticSound>()
+  /** Per opening of a camera: whether its sound was asked for with it. */
+  readonly openedWithSound: boolean[] = []
 
   constructor(
     carrier: CarrierName,
@@ -93,7 +95,10 @@ export class SessionRig {
     )
     this.carrier.onArrived = (message) => this.page.receive(message)
     const opener: LiveOpener = options.opener ?? {
-      open: (request) => Promise.resolve(this.openingOf(request.camera, options.runs ?? true)),
+      open: (request) => {
+        this.openedWithSound.push(request.audio)
+        return Promise.resolve(this.openingOf(request.camera, options.runs ?? true))
+      },
     }
     this.session = new MediaSession({
       carrier: this.carrier,

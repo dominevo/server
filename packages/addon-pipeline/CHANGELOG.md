@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Recordings on the live protocol: seek, scrub, step, speeds and the way back to live on one stream
+- Sound on the live protocol, for live pictures and for recordings at normal speed
+- A recording on the live protocol goes on when a better quality cannot be read, and gives its memory back on the way to live
+- One live connection may show 16 cameras by default instead of 4
+- A page that was killed no longer keeps the next one waiting as busy when the person has no connection left
+
 ## [0.1.47] - 2026-12-29
 
 ### Changed

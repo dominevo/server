@@ -39,6 +39,7 @@ interface Connection {
   readonly caller: MediaConnectionCaller
   /** `null` until the handshake is done. */
   session: MediaSession | null
+  carrier: MediaCarrier | null
 }
 
 /** So many messages at once, then so many a second. */
@@ -78,15 +79,29 @@ export class MediaConnections {
 
   /**
    * Takes a place for a connection, before its handshake. `null` when it has one. The newest is
-   * refused, never an older one ended.
+   * refused, never an older one ended, but for one of the same person whose client is gone.
    */
   reserve(caller: MediaConnectionCaller): NoPlace | null {
+    const none = this.missing(caller)
+    // Nobody makes room for somebody else.
+    const isFree = none === null || this.ownOf(caller).some((own) => this.giveUp(own))
+    if (!isFree) return none
+    this.open.set(caller.connectionId, { caller, session: null, carrier: null })
+    return null
+  }
+
+  private missing(caller: MediaConnectionCaller): NoPlace | null {
     const { connectionsPerHub, connectionsPerPerson } = this.deps.settings()
     if (this.open.size >= connectionsPerHub) return 'hub'
-    const own = [...this.open.values()].filter((c) => c.caller.userId === caller.userId)
-    if (own.length >= connectionsPerPerson) return 'person'
-    this.open.set(caller.connectionId, { caller, session: null })
-    return null
+    return this.ownOf(caller).length >= connectionsPerPerson ? 'person' : null
+  }
+
+  private ownOf({ userId }: MediaConnectionCaller): readonly Connection[] {
+    return [...this.open.values()].filter(({ caller }) => caller.userId === userId)
+  }
+
+  private giveUp({ caller, carrier }: Connection): boolean {
+    return carrier?.giveUpIfGone?.() === true && !this.open.has(caller.connectionId)
   }
 
   /** Its socket is closed: the place is free. */
@@ -129,6 +144,7 @@ export class MediaConnections {
       notRewritten: this.notRewritten,
     })
     connection.session = session
+    connection.carrier = carrier
     logger.info('media connection opened', {
       meta: {
         carrier: carrier.kind,

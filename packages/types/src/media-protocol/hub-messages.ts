@@ -6,6 +6,7 @@ import { MediaByeSchema } from './close.js'
 import {
   droppable,
   MediaCodecStringSchema,
+  MediaCommandIdSchema,
   MediaCounter16Schema,
   MediaCounter32Schema,
   MediaDurationSchema,
@@ -24,7 +25,10 @@ export type MediaLimits = z.infer<typeof MediaLimitsSchema>
 export const MEDIA_FEATURES = [
   /** `open` with `profile: 'auto'` for a live picture, with all that belongs to it (D1316). */
   'auto',
-  /** Sound with a live picture. Without the word `opened.audio` says nothing about the camera. */
+  /**
+   * Sound with a live picture, and with a recording at normal speed. Without the word `opened.audio`
+   * says nothing about the camera.
+   */
   'sound',
   /** A start in a recording, and every command of the timeline. Without it no camera has recordings here. */
   'recorded',
@@ -121,7 +125,10 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     /** The qualities this camera has; one the reader does not know is left out. */
     profiles: KnownProfilesSchema,
     ...servedPicture,
-    /** Is there sound to ask for, can the camera be talked to, are there recordings. */
+    /**
+     * Is there sound to ask for, can the camera be talked to, are there recordings. `audio` speaks of
+     * what the stream starts with, the camera or its recording; later the `audio` message says it.
+     */
     audio: z.boolean(),
     talk: z.boolean(),
     recorded: z.boolean(),
@@ -136,6 +143,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     fallback: z.boolean(),
     /** `codec-unasked` and `codec-unsupported`: which one. */
     codec: droppable(MediaCodecStringSchema),
+    cmd: MediaCommandIdSchema,
     /** `battery-asleep`: an `open` with `intent: 'play'` would wake it. */
     wakeable: droppable(z.boolean()),
     retryAfterS: droppable(z.number().int().positive()),
@@ -166,6 +174,7 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     atMs: MediaPositionSchema,
     rate: MediaRateSchema,
     ptsBase: MediaCounter32Schema,
+    cmd: MediaCommandIdSchema,
   }),
   /** The picture served changed after `opened`. */
   z.object({ t: z.literal('profile'), ...onStream, ...servedPicture }),
@@ -182,12 +191,14 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     ...onStream,
     atMs: MediaPositionSchema,
     nextAtMs: MediaPositionSchema.nullable(),
+    cmd: MediaCommandIdSchema,
   }),
   z.object({
     t: z.literal('ended'),
     ...onStream,
     reason: openWordSchema(['closed', 'clip-end', 'recording-end', 'source-lost', 'failed']),
     fallback: z.boolean(),
+    cmd: MediaCommandIdSchema,
   }),
   z.object({
     t: z.literal('clipInfo'),

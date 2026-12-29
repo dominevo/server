@@ -6,6 +6,8 @@ import type { GopVideoCodec } from '../../../stream-broker/gop-attach/picture-he
 import type { LocateResult } from '../../../recorded/recorded-feeder.js'
 import type { RecordedAccess } from '../../../recorded/recorded-reading.js'
 import type { AccessUnit } from '../../../recorded/segment-demux.js'
+import type { FragmentSilence, FragmentSound } from '../../../recorded/segment-sound.js'
+import { aacLcConfig } from '../../../aac/audio-config.js'
 
 export const SEGMENT_MS = 8_000
 export const GOP_MS = 2_000
@@ -21,7 +23,14 @@ export interface Footage {
   readonly codec?: GopVideoCodec
   readonly sets?: readonly Buffer[]
   readonly pictureBytes?: number
+  /** Absent: this recorder does not say. */
+  readonly sound?: 'aac' | 'opus' | FragmentSilence
 }
+
+/** An AAC frame of these recordings; each says its number, counted from the epoch. */
+export const RECORDED_FRAME_MS = 64
+const RECORDED_SOUND = aacLcConfig({ sampleRate: 16_000, channels: 2 })
+const OPUS_PACKET_MS = 20
 
 export interface ReadOf {
   readonly profile: string
@@ -51,6 +60,8 @@ export class RecordingsModel {
   readMs = 0
   locateMs: (epochMs: number) => number = () => 0
   fails = false
+  /** A read of this quality at this place fails. */
+  failsAt: (profile: string, startMs: number) => boolean = () => false
 
   constructor(public footage: readonly Footage[]) {}
 
@@ -73,7 +84,7 @@ export class RecordingsModel {
     this.mostAtWork = Math.max(this.mostAtWork, this.atWork)
     try {
       if (this.readMs > 0) await new Promise((done) => setTimeout(done, this.readMs))
-      if (this.fails) throw new Error('the disk does not answer')
+      if (this.fails || this.failsAt(profile, startMs)) throw new Error('the disk does not answer')
       this.reads.push({ profile, startMs, durMs })
       return new TextEncoder().encode(JSON.stringify({ profile, startMs, durMs }))
     } finally {
@@ -100,12 +111,45 @@ export class RecordingsModel {
     }
   }
 
-  /** What a demuxer finds in the bytes of a read. */
-  demux(bytes: Uint8Array): AccessUnit[] {
+  private asRead(bytes: Uint8Array): ReadOf & { readonly of: Footage | undefined } {
     const { profile, startMs, durMs } = JSON.parse(new TextDecoder().decode(bytes))
     const of = this.footage.find(
       (f) => f.profile === profile && startMs + durMs > f.from && startMs < f.to,
     )
+    return { profile, startMs, durMs, of }
+  }
+
+  soundOf(bytes: Uint8Array): Footage['sound'] | null {
+    return this.asRead(bytes).of?.sound ?? null
+  }
+
+  /** The packets in the bytes of a read. */
+  packets(bytes: Uint8Array): FragmentSound[] {
+    const { startMs, durMs, of } = this.asRead(bytes)
+    const sound = of?.sound
+    if (sound === undefined || RECORDED_SOUND === null) return []
+    if (sound === 'no-track' || sound === 'unsupported-codec') {
+      return Array.from({ length: durMs / 500 }, (_, at) => ({
+        data: new Uint8Array(0),
+        ptsMs: at * 500,
+        sound: { kind: 'none', reason: sound },
+      }))
+    }
+    const stepMs = sound === 'aac' ? RECORDED_FRAME_MS : OPUS_PACKET_MS
+    const first = Math.ceil(startMs / stepMs)
+    return Array.from({ length: Math.floor(durMs / stepMs) }, (_, at) => ({
+      data: new Uint8Array(100).fill((first + at) & 0xff),
+      ptsMs: (first + at) * stepMs - startMs,
+      sound:
+        sound === 'aac'
+          ? { kind: 'aac', config: RECORDED_SOUND, durationMs: stepMs }
+          : { kind: 'opus', channels: 1, durationMs: stepMs },
+    }))
+  }
+
+  /** What a demuxer finds in the bytes of a read. */
+  demux(bytes: Uint8Array): AccessUnit[] {
+    const { durMs, of } = this.asRead(bytes)
     const { codec = 'h264', sets = PARAMETER_SETS, pictureBytes = 1_000 } = of ?? {}
     const picture = codec === 'h264' ? pictureOf : h265Picture
     return Array.from({ length: durMs / STEP_MS }, (_, index) => {
@@ -127,3 +171,6 @@ export const demuxFrom = (model: RecordingsModel): void => {
 }
 export const demuxOfModel = async (bytes: Uint8Array): Promise<AccessUnit[]> =>
   demuxed?.demux(bytes) ?? []
+export const soundOfModel = (bytes: Uint8Array): Footage['sound'] | null =>
+  demuxed?.soundOf(bytes) ?? null
+export const packetsOfModel = (bytes: Uint8Array): FragmentSound[] => demuxed?.packets(bytes) ?? []

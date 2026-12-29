@@ -13,7 +13,7 @@ export interface MediaSocketSettings {
 
 export const MEDIA_SOCKET_DEFAULTS: MediaSocketSettings = {
   enabled: false,
-  streamsPerConnection: 4,
+  streamsPerConnection: 16,
   connectionsPerPerson: 8,
   connectionsPerHub: 64,
   streamsPerCamera: 32,

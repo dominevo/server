@@ -1,7 +1,12 @@
 /** Live streams over a whole session: real messages, a modelled carrier, a clock moved by hand. */
 import { decodeVideoConfig } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { BURST_DRAIN_MAX_MS, LIVE_UNCONFIRMED_MAX_MS, STREAM_WAITING_MAX_BYTES } from '../limits.js'
+import {
+  BURST_DRAIN_MAX_MS,
+  CONNECTION_WAITING_MAX_BYTES,
+  LIVE_UNCONFIRMED_MAX_MS,
+  STREAM_WAITING_MAX_BYTES,
+} from '../limits.js'
 import { type CarrierName, HOME, SessionRig } from './fixtures/session-rig.js'
 import {
   LOW,
@@ -205,6 +210,23 @@ describe('the start of a stream', () => {
     expect(rig.page.units(1)).toHaveLength(2)
     expect(rig.page.units(1)[1]!.header.flags).toMatchObject({ keyframe: true, burst: false })
     expect(rig.said('drop')).toHaveLength(1)
+  })
+
+  it('of many streams is held only up to what a connection may hold', async () => {
+    const path = { bitsPerSecond: 1e9, roundTripMs: 2 }
+    const rig = new SessionRig('web-socket', path, { streams: 16, runs: false })
+    // 11 MB each: one is under the limit of a stream, all of them are 176 MB.
+    const big = { keyframeBytes: 600_000, pictureBytes: 550_000, gop: 50 }
+    for (let stream = 1; stream <= 16; stream += 1) {
+      await rig.open(stream, 100 + stream, new SyntheticCamera(rig.clock, big, 20))
+    }
+    await rig.run(1_900)
+    const counts = Array.from({ length: 16 }, (_, index) => rig.page.units(index + 1).length)
+    // Every one of them shows a picture; the ones there was no room for only that.
+    expect(new Set(counts)).toEqual(new Set([20, 1]))
+    const bytes = counts.filter((count) => count === 20).length * 20 * big.pictureBytes
+    // What had left while they were opened made room for others: 1.25 MB in the 10 ms of each.
+    expect(bytes).toBeLessThan(CONNECTION_WAITING_MAX_BYTES + 16 * 1_250_000 + 1_000_000)
   })
 
   it('without a held picture says that it loads, and starts at the next keyframe', async () => {

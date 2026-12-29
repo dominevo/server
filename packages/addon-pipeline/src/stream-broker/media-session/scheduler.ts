@@ -1,4 +1,9 @@
-import { SOUND_WAITING_MAX_BYTES, SOUND_WAITING_MAX_MS } from './limits.js'
+import {
+  CONNECTION_WAITING_MAX_BYTES,
+  SOUND_WAITING_MAX_BYTES,
+  SOUND_WAITING_MAX_MS,
+  STREAM_WAITING_MAX_BYTES,
+} from './limits.js'
 import type { LinkMeter } from './link-meter.js'
 
 /** Gives the next number of the stream. Called when a message starts to leave, never before. */
@@ -123,6 +128,8 @@ export interface StreamLane<P extends OutgoingPicture> {
   /** Pictures waiting, the one that is leaving included. */
   readonly waitingPictures: number
   readonly waitingBytes: number
+  /** What more may wait for it: within its own limit, and within that of the connection. */
+  readonly roomBytes: number
   /** Queued together: none leaves before all of them wait. */
   pictures(items: readonly P[]): void
   /**
@@ -206,6 +213,7 @@ export class MediaScheduler {
       number: 0,
     }
     this.lanes = [...this.lanes, lane]
+    const lanes = (): readonly Lane[] => this.lanes
     const push = <T extends Outgoing>(queue: OutgoingQueue<T>, ...items: readonly T[]): void => {
       if (!this.lanes.includes(lane)) return
       for (const item of items) queue.push(item)
@@ -216,7 +224,12 @@ export class MediaScheduler {
         return lane.pictures.length
       },
       get waitingBytes() {
-        return queuesOf(lane).reduce((sum, queue) => sum + queue.bytes, 0)
+        return bytesOf(lane)
+      },
+      get roomBytes() {
+        const inAll = lanes().reduce((sum, other) => sum + bytesOf(other), 0)
+        const own = STREAM_WAITING_MAX_BYTES - bytesOf(lane)
+        return Math.min(own, CONNECTION_WAITING_MAX_BYTES - inAll)
       },
       pictures: (items) => push(pictures, ...items),
       sound: (item) => {
@@ -302,4 +315,5 @@ export class MediaScheduler {
 }
 
 const queuesOf = (lane: Lane): readonly LaneQueue[] => [lane.sound, lane.pictures, lane.stills]
+const bytesOf = (lane: Lane): number => queuesOf(lane).reduce((sum, queue) => sum + queue.bytes, 0)
 const isEmpty = (queue: LaneQueue): boolean => queue.length === 0
