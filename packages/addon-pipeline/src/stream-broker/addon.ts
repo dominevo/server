@@ -78,7 +78,11 @@ import { TalkLeases } from './talk/talk-lease.js'
 import { serveTalk } from './talk/serve-talk.js'
 import type { TalkSessions } from './talk/talk-sessions.js'
 import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
-import { type MediaSocketServed, serveMediaSocket } from './media-socket/serve-media-socket.js'
+import {
+  type MediaRecordings,
+  type MediaSocketServed,
+  serveMediaSocket,
+} from './media-socket/serve-media-socket.js'
 import {
   MEDIA_SOCKET_CONFIG_DEFAULTS,
   type MediaSocketConfig,
@@ -704,6 +708,60 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       }
     }
     const intercomApi = this.ctx.api.intercom
+    // One way to the recordings for both hosts of the timeline: the WebRTC view and the media plane.
+    const recordings: MediaRecordings = {
+      access: {
+        locate: (args) => this.ctx.api.recordingArchive.locateSegment.query({ ...args }),
+        readBytes: async (args) =>
+          (await this.ctx.api.recordingArchive.readSegmentBytes.query({ ...args })).data,
+        // GOP byte-range read (D31 on the feeder path). Version-skew guard: this
+        // broker may be deployed against a recording provider that predates
+        // `readGopBytes` — degrade PER CALL to the whole-segment read (correct
+        // bytes, worse read; never latched, so a transient RPC failure cannot
+        // permanently downgrade the broker) and log the first downgrade; a
+        // silent fallback here would read exactly like the byte-range design
+        // working.
+        readGop: async (args) => {
+          try {
+            return await this.ctx.api.recordingArchive.readGopBytes.query({
+              deviceId: args.deviceId,
+              profile: args.profile,
+              startMs: args.startMs,
+              epochMs: args.epochMs,
+            })
+          } catch (err) {
+            if (!this.gopReadFallbackLogged) {
+              this.gopReadFallbackLogged = true
+              this.ctx.logger.warn(
+                'stream-broker: recording.readGopBytes failed — degrading this scrub read to the whole segment (logged once)',
+                {
+                  tags: { deviceId: args.deviceId },
+                  meta: { error: errMsg(err) },
+                },
+              )
+            }
+            const whole = await this.ctx.api.recordingArchive.readSegmentBytes.query({
+              deviceId: args.deviceId,
+              profile: args.profile,
+              startMs: args.startMs,
+            })
+            return {
+              data: whole.data,
+              gopStartMs: args.startMs,
+              gopDurMs: args.segmentDurMs,
+            }
+          }
+        },
+      },
+      // The demuxers spawn one ffmpeg per fragment — use the operator-configured
+      // binary (the ffmpeg wiring loaded it above, and a re-resolve updates it).
+      ffmpegPath: () => {
+        if (this.ffmpegBinaryPath === null) {
+          this.ffmpegWiring?.request('a recorded-playback demux needed ffmpeg')
+        }
+        return this.ffmpegBinaryPath
+      },
+    }
     const webrtcServer = new BrokerWebrtcServer({
       logger: this.ctx.logger.child('webrtc'),
       // Talk-back (D771): a trusted caller's peer audio → the device speaker,
@@ -815,9 +873,8 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       // Recorded playback over WebRTC: the RecordedFeeder reaches the recording
       // cap over tRPC (the broker runs in its own addon-runner process). Present ⇒
       // each session gets a TimelineSession; the feeder locates + reads segments here.
-      locateRecordedSegment: (args) => this.ctx.api.recordingArchive.locateSegment.query(args),
-      readRecordedSegmentBytes: async (args) =>
-        (await this.ctx.api.recordingArchive.readSegmentBytes.query(args)).data,
+      locateRecordedSegment: recordings.access.locate,
+      readRecordedSegmentBytes: recordings.access.readBytes,
       // CLIP playback over the SAME WebRTC session (D575): one bounded,
       // by-handle fetch of a whole compressed file, then every frame is
       // decoded in this process (D9/D18). `videoclips.readClipBytes` is an
@@ -875,52 +932,8 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
           return dialAnswerFromError(err)
         }
       },
-      // GOP byte-range read (D31 on the feeder path). Version-skew guard: this
-      // broker may be deployed against a recording provider that predates
-      // `readGopBytes` — degrade PER CALL to the whole-segment read (correct
-      // bytes, worse read; never latched, so a transient RPC failure cannot
-      // permanently downgrade the broker) and log the first downgrade; a
-      // silent fallback here would read exactly like the byte-range design
-      // working.
-      readRecordedGopBytes: async (args) => {
-        try {
-          return await this.ctx.api.recordingArchive.readGopBytes.query({
-            deviceId: args.deviceId,
-            profile: args.profile,
-            startMs: args.startMs,
-            epochMs: args.epochMs,
-          })
-        } catch (err) {
-          if (!this.gopReadFallbackLogged) {
-            this.gopReadFallbackLogged = true
-            this.ctx.logger.warn(
-              'stream-broker: recording.readGopBytes failed — degrading this scrub read to the whole segment (logged once)',
-              {
-                tags: { deviceId: args.deviceId },
-                meta: { error: errMsg(err) },
-              },
-            )
-          }
-          const whole = await this.ctx.api.recordingArchive.readSegmentBytes.query({
-            deviceId: args.deviceId,
-            profile: args.profile,
-            startMs: args.startMs,
-          })
-          return {
-            data: whole.data,
-            gopStartMs: args.startMs,
-            gopDurMs: args.segmentDurMs,
-          }
-        }
-      },
-      // The demuxers spawn one ffmpeg per fragment — use the operator-configured
-      // binary (the ffmpeg wiring loaded it above, and a re-resolve updates it).
-      resolveFfmpegPath: () => {
-        if (this.ffmpegBinaryPath === null) {
-          this.ffmpegWiring?.request('a recorded-playback demux needed ffmpeg')
-        }
-        return this.ffmpegBinaryPath
-      },
+      readRecordedGopBytes: recordings.access.readGop,
+      resolveFfmpegPath: recordings.ffmpegPath,
     })
     // Wire the server into the broker manager so it registers/unregisters
     // brokers as camera profiles come and go.
@@ -1052,6 +1065,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       dataPlane: this.ctx.dataPlane,
       manager: this.brokerManager,
       settings: () => mediaSocketSettingsOf(this.config),
+      recordings,
     })
 
     // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the

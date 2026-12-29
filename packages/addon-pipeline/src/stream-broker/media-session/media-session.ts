@@ -40,9 +40,17 @@ import type {
 import { type LivePicture, LiveStream } from './live-stream.js'
 import type { MediaStream, StreamCommand, StreamEnd } from './media-stream.js'
 import type { NotRewrittenLog } from './not-rewritten-log.js'
+import type { RecordedViewer } from './recorded-source.js'
 import { MediaScheduler } from './scheduler.js'
 import { type SessionClock, systemClock } from './session-clock.js'
 import { reachKindOfStart, reachOfCommand, type StreamGate } from './stream-gate.js'
+import { StreamLine } from './stream-line.js'
+import {
+  type LivePart,
+  type LivePlace,
+  type OpenedLive,
+  TimelineStream,
+} from './timeline-stream.js'
 
 export interface MediaSessionDeps {
   readonly carrier: MediaCarrier
@@ -51,6 +59,8 @@ export interface MediaSessionDeps {
   /** Asked for every `open`, before anything is done with the camera. */
   readonly gate: StreamGate
   readonly live: LiveOpener
+  /** The recordings, for this connection. Absent: there are none to be had here. */
+  readonly recorded?: RecordedViewer
   readonly logger: IScopedLogger
   /** One for all sessions: a camera is named once, however many watch it. */
   readonly notRewritten: NotRewrittenLog
@@ -127,6 +137,7 @@ export class MediaSession {
     this.takenAt = this.clock.now()
     this.probe.confirmed()
     this.scheduler.pump()
+    for (const { media } of this.streams.values()) media?.arrived?.()
     if (this.peerOwes) return
     this.cancelStallCheck?.()
     this.cancelStallCheck = null
@@ -191,13 +202,18 @@ export class MediaSession {
     const refuse = (reason: OpenRefusal['reason']): void =>
       this.say({ t: 'refused', stream, command, reason, fallback: false })
     if (open === undefined) return refuse('bad-request')
-    const { asks, shows } = reachOfCommand(command, open.showing)
+    const showing = open.media?.showing ?? open.showing
+    const { asks, shows } = reachOfCommand(command, showing)
     if (asks !== null && !this.deps.gate.mayPlay(open.deviceId, asks)) {
       this.log.info('media stream command refused', {
         tags: { deviceId: open.deviceId },
-        meta: { stream, command, asks },
+        meta: { stream, command, asks, reason: 'not-found' },
       })
-      return refuse('not-found')
+      refuse('not-found')
+      // What it shows now is not for this person any more.
+      if (asks !== showing || !this.streams.has(stream)) return
+      this.endStream(stream, 'access-changed', `not in the ${asks} reach any more`)
+      return this.say({ t: 'ended', stream, reason: 'closed', fallback: false })
     }
     if (open.media?.command(message) !== true) return refuse('command-unsupported')
     if (this.streams.get(stream) === open) this.streams.set(stream, { ...open, showing: shows })
@@ -236,6 +252,10 @@ export class MediaSession {
     }
     const entry = this.deps.gate.enter(request)
     if (!entry.ok) return this.refuse(request, entry.refusal, entry.detail)
+    const { recorded } = this.deps
+    if (request.start.kind === 'recorded' && recorded !== undefined) {
+      return void this.openRecorded(request, request.start.atMs, recorded, () => entry.leave())
+    }
     if (!isLive(request)) {
       entry.leave()
       const refusal = { reason: 'command-unsupported', fallback: true } as const
@@ -275,9 +295,58 @@ export class MediaSession {
     this.streams.delete(stream)
     open.cancelDeadline()
     open.abort.abort()
+    const unfinished = open.media?.unfinished?.() ?? null
     if (open.opening) this.abandoned += 1
-    else open.leave()
+    else if (unfinished === null) open.leave()
+    else {
+      this.abandoned += 1
+      void unfinished.then(() => {
+        this.abandoned -= 1
+        open.leave()
+      })
+    }
     return open
+  }
+
+  private async openRecorded(
+    request: OpenRequest,
+    atMs: number,
+    recorded: RecordedViewer,
+    leave: () => void,
+  ): Promise<void> {
+    const { stream, camera: deviceId } = request
+    const media = this.timelineStream(request, recorded)
+    const abort = new AbortController()
+    const showing = reachKindOfStart(request.start)
+    const cancelDeadline = (): void => {}
+    this.streams.set(stream, {
+      ...{ deviceId, media, showing, opening: false, cancelDeadline, abort, leave },
+    })
+    this.say({ t: 'state', stream, state: 'loading' })
+    const qualities = await recorded.profiles(deviceId)
+    if (this.streams.has(stream)) media.startRecorded(atMs, qualities)
+  }
+
+  private timelineStream(request: OpenRequest, recorded: RecordedViewer): TimelineStream {
+    const { stream, camera } = request
+    return new TimelineStream({
+      request,
+      recorded,
+      lane: this.scheduler.openLane<LivePicture>(),
+      line: new StreamLine(stream),
+      meter: this.meter,
+      clock: this.clock,
+      logger: this.log,
+      say: (message) => this.say(message),
+      onNotRewritten: (reason) => this.deps.notRewritten.note(camera, reason),
+      openLive: (wanted, onWait, signal) => this.deps.live.open(wanted, onWait, signal),
+      startLive: (wanted, opening, place) => this.livePart(wanted, opening, place),
+      refuseOpen: (refusal, detail) => {
+        this.forget(stream)?.media?.close()
+        if (detail === null) this.say({ t: 'refused', stream, command: 'open', ...refusal })
+        else this.refuse(request, refusal, detail)
+      },
+    })
   }
 
   private async openLive(
@@ -319,25 +388,45 @@ export class MediaSession {
       this.forget(stream)
       return this.refuse(request, opening.refusal, 'refused by the opener')
     }
-    const { auto: steps, later } = opening
+    const { auto: steps } = opening
     const starts = steps === undefined ? {} : { auto: { step: steps.start, why: 'start' } as const }
-    this.say({ t: 'opened', stream, ...opening.opened, ...starts })
+    const { recorded: viewer, gate } = this.deps
+    const recorded = viewer !== undefined && gate.mayPlay(request.camera, 'recordings')
+    this.say({ t: 'opened', stream, ...opening.opened, recorded, ...starts })
     // The carrier may break at any message, and then everything is closed by now.
     if (!this.streams.has(stream)) return opening.release()
+    const part =
+      viewer === undefined
+        ? this.livePart(request, opening, { lane: this.scheduler.openLane(), signal })
+        : this.timelineStream(request, viewer).startLive(request, opening)
+    this.streams.set(stream, { ...open, media: part.media, cancelDeadline: () => {} })
+    part.begin()
+  }
+
+  /** The live pictures of a stream: attached by `begin`, once the stream is known by them. */
+  private livePart(
+    request: LiveOpenRequest,
+    opening: OpenedLive,
+    { signal, ...place }: Pick<LivePlace, 'lane' | 'signal'> & Partial<LivePlace>,
+  ): LivePart {
+    const { stream } = request
+    const { auto: steps, later } = opening
     let auto: AutoStream | null = null
     // What comes later is the picture to begin with: it is not taken for a step.
     const onCaughtUp = (): void => (later === undefined ? auto?.begin() : undefined)
-    const live = this.liveStream(stream, request.camera, onCaughtUp)
+    const live = this.liveStream(stream, request.camera, place, onCaughtUp)
     if (steps !== undefined) {
       auto = this.autoStream(request, live, steps, opening.opened)
     }
-    this.streams.set(stream, { ...open, media: auto ?? live, cancelDeadline: () => {} })
-    try {
-      live.attach((handlers) => opening.attach(handlers))
-    } catch (err) {
-      this.streamFailed(stream, { reason: 'failed', fallback: true, detail: errMsg(err) })
+    const begin = (): void => {
+      try {
+        live.attach((handlers) => opening.attach(handlers))
+      } catch (err) {
+        this.streamFailed(stream, { reason: 'failed', fallback: true, detail: errMsg(err) })
+      }
+      if (later !== undefined) void this.followUp(request, live, auto, later, signal)
     }
-    if (later !== undefined) void this.followUp(request, live, auto, later, signal)
+    return { media: auto ?? live, begin }
   }
 
   /** Goes over to the picture that was asked for, when there is one after all. */
@@ -397,11 +486,16 @@ export class MediaSession {
     })
   }
 
-  private liveStream(stream: number, deviceId: number, onCaughtUp: () => void): LiveStream {
+  private liveStream(
+    stream: number,
+    deviceId: number,
+    place: Pick<LivePlace, 'lane'> & Partial<Pick<LivePlace, 'line'>>,
+    onCaughtUp: () => void,
+  ): LiveStream {
     return new LiveStream({
       stream,
       deviceId,
-      lane: this.scheduler.openLane<LivePicture>(),
+      ...place,
       meter: this.meter,
       clock: this.clock,
       logger: this.log,
@@ -493,6 +587,7 @@ export class MediaSession {
     const streams = this.streams.size
     const { unconfirmedBytes, waitingBytes } = this.meter
     for (const stream of this.streams.keys()) this.endStream(stream, end, detail ?? null)
+    this.deps.recorded?.close()
     this.cancelStallCheck?.()
     this.cancelHelloCheck()
     logger.info('media session ended', {

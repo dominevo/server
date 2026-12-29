@@ -3,7 +3,9 @@
  * channel builds one {@link MediaSession} per connection and feeds it what its {@link MediaCarrier}
  * receives.
  */
+
 export type { MediaCarrier, MediaCarrierEvents, MediaCarrierKind } from './carrier.js'
+export { heard } from './device-answers.js'
 export { PIECE_BYTES } from './limits.js'
 export type {
   FullPictureLater,
@@ -23,4 +25,13 @@ export type {
 } from './live-source.js'
 export { MediaSession, type MediaSessionDeps } from './media-session.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'
+export type {
+  RecordedAsk,
+  RecordedCommand,
+  RecordedEvents,
+  RecordedPlayer,
+  RecordedPlayInput,
+  RecordedUnit,
+  RecordedViewer,
+} from './recorded-source.js'
 export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'

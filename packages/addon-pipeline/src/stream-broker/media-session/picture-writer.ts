@@ -10,6 +10,8 @@ interface PictureHeader {
   readonly jumped: boolean
   /** To be decoded, not shown. */
   readonly burst: boolean
+  /** To be shown and to stay: nothing follows it by itself. */
+  readonly still?: boolean
 }
 
 interface WrittenPicture {
@@ -34,6 +36,7 @@ export class PictureWriter {
       keyframe: unit.keyframe,
       discontinuity: header.jumped,
       burst: header.burst,
+      still: header.still === true,
     }
     const { epoch } = this
     const picture = { kind: 'video-unit', stream, flags, seq: number, timeMs, epoch, run } as const

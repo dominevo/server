@@ -24,6 +24,12 @@ export class StreamTimeline {
     return this.lastTimeMs === null ? 0 : Math.round(this.lastTimeMs + this.usualStepMs)
   }
 
+  /** A picture that was placed by its own moment, and not here: the next run begins after it. */
+  reached(timeMs: number): void {
+    this.lastTimeMs = timeMs
+    this.lastMediaMs = null
+  }
+
   /** @param mediaMs on the clock of this run. */
   place(mediaMs: number): PlacedPicture {
     if (this.lastTimeMs === null || this.lastMediaMs === null) {

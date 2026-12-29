@@ -33,6 +33,12 @@ export const PICTURE_COUNTS_AT_MOST_MS = 1_000
 /** The pictures of an attach that did not leave in this time are dropped. */
 export const BURST_DRAIN_MAX_MS = 2_000
 
+/** Recorded pictures a page has not confirmed, in playing time. Over it the reader waits: none is dropped. */
+export const RECORDED_AHEAD_MAX_MS = 2_000
+
+/** A recording that did not open by then is not waited for: a disk may have to start. */
+export const RECORDED_OPENING_MAX_MS = 30_000
+
 /** What one stream may have waiting, the burst of its attach included. */
 export const STREAM_WAITING_MAX_BYTES = 16 * 1024 * 1024
 

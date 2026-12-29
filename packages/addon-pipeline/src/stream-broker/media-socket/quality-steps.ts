@@ -6,14 +6,15 @@ import {
   type ProfileSlot,
 } from '@dominevo/types'
 import type {
-  LivePictures,
   LiveOpenRequest,
+  LivePictures,
   QualityStep,
   QualitySteps,
   ServedPicture,
   StepOpening,
   StepRefusal,
 } from '../media-session/index.js'
+import { heard } from '../media-session/index.js'
 import { VIEWPORT_TILE_MAX_PX } from '../webrtc/adaptive-tier.js'
 import { reduceProfileForTranscodeDown } from '../webrtc/broker-webrtc-server.js'
 import type { ResolvedTierSlot } from '../webrtc/resolve-tier-slot.js'
@@ -21,7 +22,6 @@ import { WEBRTC_FALLBACK_PROFILE } from '../webrtc/webrtc-fallback-profile.js'
 import { chooseCodec } from './codec-table.js'
 import { type ViewRequests, viewRequestsOf } from './converted-pictures.js'
 import type { HeldSource, SourceHolder } from './held-source.js'
-import { ANSWERS_KEPT_MAX } from './limits.js'
 import type { MediaLiveSources } from './live-sources.js'
 
 const CONVERTED_KBPS = WEBRTC_FALLBACK_PROFILE.video.bitrateKbps ?? null
@@ -78,14 +78,6 @@ const isTile = ({ view }: LiveOpenRequest): boolean =>
 
 const refused = (refusal: StepRefusal): StepOpening => ({ ok: false, refusal })
 const UNAVAILABLE = refused({ why: 'unavailable' })
-
-/** The newest answers, the ones about a codec that was answered again taken out. */
-const heard = (before: MediaAccept, { yes, no }: MediaAccept): MediaAccept => {
-  const again = new Set([...yes, ...no].map((codec) => codec.toLowerCase()))
-  const kept = (now: readonly string[], older: readonly string[]): string[] =>
-    [...now, ...older.filter((codec) => !again.has(codec.toLowerCase()))].slice(0, ANSWERS_KEPT_MAX)
-  return { yes: kept(yes, before.yes), no: kept(no, before.no) }
-}
 
 /** The steps of one stream that was opened with `auto` (D1316). */
 export function createQualitySteps(

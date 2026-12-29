@@ -17,17 +17,19 @@ import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
 import type { AckMessage, MediaStream, StreamEnd } from './media-stream.js'
 import { PictureLedger } from './picture-ledger.js'
-import { PictureWriter } from './picture-writer.js'
 import type { OutgoingPicture, StreamLane } from './scheduler.js'
 import type { SessionClock } from './session-clock.js'
 import { StandStill, type StandStillReason } from './stand-still.js'
-import { type PlacedPicture, StreamTimeline } from './stream-timeline.js'
+import { StreamLine } from './stream-line.js'
+import type { PlacedPicture } from './stream-timeline.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
 
 export interface LiveStreamContext {
   readonly stream: number
   readonly deviceId: number
   readonly lane: StreamLane<LivePicture>
+  /** Its runs, times and configs, when they go on from another source. Absent: they begin here. */
+  readonly line?: StreamLine
   readonly meter: LinkMeter
   readonly clock: SessionClock
   readonly logger: SessionLog
@@ -105,7 +107,7 @@ const NOTHING_YET: LiveStreamCounts = {
  * stream gives up what waits and stands still until a keyframe. Other streams do not notice.
  */
 export class LiveStream implements MediaStream {
-  private readonly timeline = new StreamTimeline()
+  private readonly line: StreamLine
   private readonly ledger = new PictureLedger()
   private readonly openedAt: number
   private handle: GopAttachHandle | null = null
@@ -123,13 +125,12 @@ export class LiveStream implements MediaStream {
   private readonly standStill = new StandStill()
   /** It stands still because the link is behind. Else because of the page, or of a picture. */
   private isLinkBehind = false
-  private readonly writer: PictureWriter
   private counts = NOTHING_YET
   private closed = false
 
   constructor(private readonly context: LiveStreamContext) {
     this.openedAt = context.clock.now()
-    this.writer = new PictureWriter(context.stream)
+    this.line = context.line ?? new StreamLine(context.stream)
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
   }
 
@@ -301,12 +302,12 @@ export class LiveStream implements MediaStream {
     this.held = null
     if (this.closed || held === null) return
     const { stream, clock, say, lane } = this.context
-    this.run += 1
+    this.run = this.line.nextRun()
     this.standStill.forgetHole()
     this.delivery.begin(clock.now())
     const newestMs = held.reduce((newest, unit) => Math.max(newest, unit.mediaMs), 0)
     const atMs = Math.max(0, Math.round(clock.wallNow() - newestMs))
-    const ptsBase = this.timeline.beginRun()
+    const ptsBase = this.line.timeline.beginRun()
     say({ t: 'run', stream, run: this.run, source: 'live', atMs, rate: 1, ptsBase })
     say({ t: 'state', stream, state: 'live' })
     // The carrier may break at any message, and then this stream is closed by now.
@@ -314,7 +315,7 @@ export class LiveStream implements MediaStream {
 
     const items: LivePicture[] = []
     for (const unit of held) {
-      const placed = this.timeline.place(unit.mediaMs)
+      const placed = this.line.timeline.place(unit.mediaMs)
       const picture = this.standStill.on ? null : this.read(unit)
       if (picture === null) {
         if (!this.standsStill('unreadable picture')) return
@@ -336,7 +337,7 @@ export class LiveStream implements MediaStream {
   }
 
   private takeLive(unit: GopAttachUnit): void {
-    const placed = this.timeline.place(unit.mediaMs)
+    const placed = this.line.timeline.place(unit.mediaMs)
     const picture = this.read(unit)
     if (picture === null) {
       if (this.standsStill('unreadable picture')) this.leaveOut([placed])
@@ -478,7 +479,7 @@ export class LiveStream implements MediaStream {
         // The keyframe of a run is shown at once; what a newer picture waits behind is not.
         const burst = this.catchUp !== null && !opensRun && context.lane.waitingPictures > 1
         const { timeMs, jumped } = facts
-        const written = this.writer.write(unit, { run, timeMs, jumped, burst }, next)
+        const written = this.line.writer.write(unit, { run, timeMs, jumped, burst }, next)
         number = written.number
         return written.messages
       },

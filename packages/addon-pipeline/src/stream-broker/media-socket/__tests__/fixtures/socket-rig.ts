@@ -36,7 +36,11 @@ import {
 import { WEBRTC_FALLBACK_PROFILE } from '../../../webrtc/webrtc-fallback-profile.js'
 import { MEDIA_SOCKET_DEFAULTS, type MediaSocketSettings } from '../../limits.js'
 import type { MediaLiveSources } from '../../live-sources.js'
-import { type MediaSocketServed, serveMediaSocket } from '../../serve-media-socket.js'
+import {
+  type MediaRecordings,
+  type MediaSocketServed,
+  serveMediaSocket,
+} from '../../serve-media-socket.js'
 import { FakeConversions } from './fake-sources.js'
 
 export const reachOf = (...ids: readonly number[]): MediaReach => ({
@@ -200,7 +204,10 @@ export class SocketRig {
   private ticker: ReturnType<typeof setInterval> | null = null
   private dials = 0
 
-  constructor(readonly carrier: MediaCarrierKind = 'web-socket') {
+  constructor(
+    readonly carrier: MediaCarrierKind = 'web-socket',
+    readonly recordings?: MediaRecordings,
+  ) {
     this.sources = {
       slots: vi.fn<MediaLiveSources['slots']>(async (deviceId) => [
         {
@@ -247,6 +254,7 @@ export class SocketRig {
         },
       },
       settings: () => this.settings,
+      ...(this.recordings === undefined ? {} : { recordings: this.recordings }),
       channel: { werift: realWerift, addresses: () => this.addresses() },
     })
     this.server.on('request', (req, res) => {

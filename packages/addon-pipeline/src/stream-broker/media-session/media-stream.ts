@@ -1,4 +1,4 @@
-import type { HubMessage, PageMessage } from '@dominevo/types'
+import type { HubMessage, MediaReachKind, PageMessage } from '@dominevo/types'
 
 export type AckMessage = Extract<PageMessage, { t: 'ack' }>
 
@@ -25,8 +25,14 @@ export interface MediaStream {
   ack(message: AckMessage): void
   /** `false`: this stream does not serve that command, and the page is told so. */
   command(message: StreamCommand): boolean
+  /** Something the connection sent has arrived at the other side. */
+  arrived?(): void
+  /** What it shows now, when that changes: the question its right is judged by. */
+  readonly showing?: MediaReachKind
   /** What its pictures take of the link, in kbit/s: 0 while nothing is known. */
   needsKbps(): number
+  /** Resolves when nothing works for it any more after {@link close}; `null` when nothing does. */
+  unfinished?(): Promise<void> | null
   /** Frees everything. @returns what it did, for its line in the log. */
   close(): Readonly<Record<string, unknown>>
 }

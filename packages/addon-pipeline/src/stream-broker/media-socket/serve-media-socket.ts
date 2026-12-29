@@ -19,10 +19,12 @@ import {
   mediaConnectionStampOf,
 } from '@dominevo/types'
 import { WebSocketServer } from 'ws'
+import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { type ChannelDoorDeps, createChannelDoor } from '../media-channel/channel-door.js'
 import { ownAddresses } from '../media-channel/own-addresses.js'
+import { ConnectionRecordings, MemoryWindows } from '../media-recorded/index.js'
+import type { RecordedAccess } from '../recorded/recorded-reading.js'
 import { loadWerift } from '../webrtc/session.js'
-import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { type MediaSocketSettings, SOCKET_MESSAGE_MAX_BYTES } from './limits.js'
 import { createLiveOpener } from './live-opener.js'
 import type { MediaLiveSources } from './live-sources.js'
@@ -34,12 +36,20 @@ export interface MediaSocketManagerPort {
   setSessionViewerCounts(plane: string, counts: (() => ViewerCounts) | null): void
 }
 
+/** How this host reads recordings. */
+export interface MediaRecordings {
+  readonly access: RecordedAccess
+  readonly ffmpegPath: () => string | null
+}
+
 export interface ServeMediaSocketInput {
   readonly logger: IScopedLogger
   readonly dataPlane: Pick<AddonDataPlane, 'serve'> | undefined
   readonly manager: MediaSocketManagerPort
   /** Read for every connection: a changed setting holds for the next one. */
   readonly settings: () => MediaSocketSettings
+  /** Absent: a stream shows live pictures only. */
+  readonly recordings?: MediaRecordings
   /** What a data channel is made with. Absent: the WebRTC stack and the addresses of this host. */
   readonly channel?: Pick<ChannelDoorDeps, 'werift' | 'addresses'>
 }
@@ -78,15 +88,25 @@ function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal
 export async function serveMediaSocket(
   input: ServeMediaSocketInput,
 ): Promise<MediaSocketServed | null> {
-  const { dataPlane, manager, settings } = input
+  const { dataPlane, manager, settings, recordings } = input
   const logger = input.logger.child('media-socket')
   if (dataPlane === undefined) {
     logger.warn('media socket: this host has no data plane, the plane is not served')
     return null
   }
+  const windows = new MemoryWindows()
   const connections = new MediaConnections({
     settings,
     logger,
+    ...(recordings === undefined
+      ? {}
+      : {
+          recordedFor: ({ connectionId }) =>
+            new ConnectionRecordings({
+              ...{ ...recordings, windows, logger, connectionId },
+              sources: manager.mediaLiveSources(),
+            }),
+        }),
     openerFor: ({ username, connectionId }) =>
       createLiveOpener({
         sources: manager.mediaLiveSources(),

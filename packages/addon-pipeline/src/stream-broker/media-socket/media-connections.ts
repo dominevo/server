@@ -5,6 +5,7 @@ import {
   type MediaCarrierEvents,
   MediaSession,
   NotRewrittenLog,
+  type RecordedViewer,
 } from '../media-session/index.js'
 import {
   type MediaSocketSettings,
@@ -26,6 +27,8 @@ export interface MediaConnectionsDeps {
   readonly logger: IScopedLogger
   /** The opener of one connection: it names who is asking. */
   readonly openerFor: (caller: MediaConnectionCaller) => LiveOpener
+  /** The recordings, for one connection. Absent: this host reads none. */
+  readonly recordedFor?: (caller: MediaConnectionCaller) => RecordedViewer
 }
 
 export type NoPlace = 'person' | 'hub'
@@ -104,7 +107,7 @@ export class MediaConnections {
       connection.session?.close('protocol-error', 'too many messages')
       return true
     }
-    const { logger, settings, openerFor } = this.deps
+    const { logger, settings, openerFor, recordedFor } = this.deps
     const carrier = carrierOf({
       confirmed: (total) => connection.session?.confirmed(total),
       lost: (detail) => connection.session?.carrierLost(detail),
@@ -121,6 +124,7 @@ export class MediaConnections {
       limits: { streams: settings().streamsPerConnection },
       gate: createReachGate(caller.reach, this.places, caller.userId),
       live: openerFor(caller),
+      ...(recordedFor === undefined ? {} : { recorded: recordedFor(caller) }),
       logger,
       notRewritten: this.notRewritten,
     })

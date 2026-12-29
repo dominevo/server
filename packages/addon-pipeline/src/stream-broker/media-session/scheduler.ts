@@ -136,6 +136,8 @@ export interface StreamLane<P extends OutgoingPicture> {
    * at the reader. @returns those that will not leave whole.
    */
   dropPictures(keep: (item: P) => boolean): readonly P[]
+  /** The stream goes over to another source: its sound and stills of the old one do not leave. */
+  dropRest(): void
   close(): void
 }
 
@@ -225,6 +227,10 @@ export class MediaScheduler {
       },
       still: (item) => push(lane.stills, item),
       dropPictures: (keep) => pictures.clear(keep),
+      dropRest: () => {
+        lane.sound.clear(() => false)
+        lane.stills.clear(() => false)
+      },
       close: () => {
         this.lanes = this.lanes.filter((other) => other !== lane)
       },

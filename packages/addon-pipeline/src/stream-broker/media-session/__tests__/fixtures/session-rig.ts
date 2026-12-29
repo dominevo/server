@@ -1,4 +1,4 @@
-import type { HubMessage, PageMessage } from '@dominevo/types'
+import type { HubMessage, IScopedLogger, PageMessage } from '@dominevo/types'
 import { vi } from 'vitest'
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
 import type { GopAttachHandlers } from '../../../stream-broker/gop-attach/gop-attachment.js'
@@ -6,6 +6,7 @@ import { codecStringOf } from '../../codec-string.js'
 import type { LiveOpener, LiveOpening } from '../../live-source.js'
 import { MediaSession } from '../../media-session.js'
 import { NotRewrittenLog } from '../../not-rewritten-log.js'
+import type { RecordedViewer } from '../../recorded-source.js'
 import type { StreamGate } from '../../stream-gate.js'
 import {
   DataChannelModel,
@@ -72,6 +73,7 @@ export class SessionRig {
       readonly streams?: number
       readonly opener?: LiveOpener
       readonly gate?: StreamGate
+      readonly recorded?: (logger: IScopedLogger) => RecordedViewer
       readonly runs?: boolean
       /** `false`: the page did not introduce itself. */
       readonly hello?: boolean
@@ -95,6 +97,7 @@ export class SessionRig {
       limits: { streams: options.streams ?? 4 },
       gate: options.gate ?? OPEN_GATE,
       live: opener,
+      ...(options.recorded === undefined ? {} : { recorded: options.recorded(this.logger) }),
       logger: this.logger,
       notRewritten: new NotRewrittenLog(this.logger),
       clock: this.clock,

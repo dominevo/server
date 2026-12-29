@@ -9,7 +9,8 @@ interface SentPicture {
 const U32 = 0x1_0000_0000
 
 /** Numbers go round at 32 bits: the shorter way round tells which came first. */
-const isUpTo = (number: number, newest: number): boolean => (newest - number + U32) % U32 < U32 / 2
+export const isUpTo = (number: number, newest: number): boolean =>
+  (newest - number + U32) % U32 < U32 / 2
 
 /**
  * The picture time a stream owes its page: accepted and not confirmed, waiting or sent
