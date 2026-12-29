@@ -54,7 +54,7 @@ const TIMELAPSE = {
   id: 'tl-1',
   name: 'Garden at night',
   enabled: true,
-  deviceIds: [943],
+  deviceIds: [942, 943],
   schedule: {
     windows: [{ days: [1, 2, 3, 4, 5], startMinute: 1260, endMinute: 420 }],
     timezone: 'Europe/Rome',
@@ -65,7 +65,28 @@ const TIMELAPSE = {
   targetOverrides: { [PHONE]: { priority: 3 } },
   previewMode: 'image',
   priority: 3,
-  opensOn: 'clip',
+  opensOn: 'live',
+  createdBy: 'admin',
+  createdAt: NOW - 86_400_000,
+  updatedAt: NOW - 3_600_000,
+  readOnly: false,
+}
+
+const SUMMARY = {
+  id: 'sum-1',
+  name: 'Overnight digest',
+  enabled: true,
+  deviceIds: [941, 942],
+  window: { kind: 'schedule', schedule: TIMELAPSE.schedule },
+  maxTiles: 9,
+  maxAiImages: 6,
+  rank: 'importance',
+  barrierSeconds: 120,
+  targets: [{ targetId: PHONE }],
+  targetOverrides: { [PHONE]: { opensOn: 'live' } },
+  captions: 'none',
+  deliverEmpty: false,
+  priority: 3,
   createdBy: 'admin',
   createdAt: NOW - 86_400_000,
   updatedAt: NOW - 3_600_000,
@@ -146,7 +167,7 @@ export default defineFixtures({
       const action =
         input !== null && typeof input === 'object' && 'action' in input ? input.action : undefined
       if (action === 'nc.listTimelapseRules') return { rules: [TIMELAPSE] }
-      if (action === 'nc.listSummaryRules') return { rules: [], canAuthor: true }
+      if (action === 'nc.listSummaryRules') return { rules: [SUMMARY], canAuthor: true }
       if (action === 'nc.listCalendarEventsRules') return { rules: [] }
       return { ok: true }
     },

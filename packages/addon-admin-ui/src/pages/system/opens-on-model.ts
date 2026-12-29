@@ -22,8 +22,8 @@ import { projectRuleScope } from './rule-scope-model'
 
 /** Why a choice is not possible; each has its sentence in the catalogue. */
 export type OpensOnReason =
-  | 'liveAll'
   | 'liveNone'
+  | 'liveSummary'
   | 'clipOff'
   | 'clipNever'
   | 'clipDestination'
@@ -31,9 +31,9 @@ export type OpensOnReason =
   | 'debugDestination'
   | 'debugNothing'
 
-export type OpensOnBlock =
-  | { readonly reason: OpensOnReason }
-  | { readonly reason: 'liveMany'; readonly count: number }
+export interface OpensOnBlock {
+  readonly reason: OpensOnReason
+}
 
 /** The choices that are not possible, each with its reason. */
 export type OpensOnBlocks = Readonly<Partial<Record<NotificationOpensOn, OpensOnBlock>>>
@@ -58,7 +58,7 @@ export interface OpensOnOfRule {
 
 /** A summary is filed under the first of its cameras and carries one still picture. */
 export const SUMMARY_OPENS_ON: OpensOnRule = {
-  live: { reason: 'liveNone' },
+  live: { reason: 'liveSummary' },
   clip: { reason: 'clipNever' },
   sends: [],
   hasBoxes: false,
@@ -67,17 +67,12 @@ export const SUMMARY_OPENS_ON: OpensOnRule = {
 const CAMERA_TYPE = 'camera'
 const BOTH: readonly MovingMedia[] = ['video', 'gif']
 
-function several(count: number): OpensOnBlock | undefined {
-  return count > 1 ? { reason: 'liveMany', count } : undefined
-}
-
 /** `cameras` undefined = the devices were not read yet: a chosen device may be one. */
 function liveOfChosen(
   chosen: readonly number[],
   cameras: ReadonlySet<number> | undefined,
 ): OpensOnBlock | undefined {
-  const count = chosen.filter((id) => cameras?.has(id) ?? true).length
-  return count === 0 ? { reason: 'liveNone' } : several(count)
+  return chosen.some((id) => cameras?.has(id) ?? true) ? undefined : { reason: 'liveNone' }
 }
 
 type EventRuleForm = Pick<
@@ -85,26 +80,30 @@ type EventRuleForm = Pick<
   'delivery' | 'conditions' | 'deviceScope' | 'mediaGif' | 'mediaClip'
 >
 
+/**
+ * The hub looks at the device of each notification, so a rule on several cameras can open live.
+ * Blocked only when none of its notifications can be about a camera.
+ */
 function liveOfEventRule(
   form: EventRuleForm,
   cameras: ReadonlySet<number> | undefined,
 ): OpensOnBlock | undefined {
   const kind = ruleKindOf(form)
-  if (kind === 'system' || kind === 'alarm' || kind === 'mixed') return { reason: 'liveNone' }
+  const about = form.conditions.systemEvent
+  // An alarm is filed under the camera that set it off; a mixed rule may hear one.
+  if (kind === 'alarm' || kind === 'mixed') return undefined
+  if (kind === 'system') {
+    // An export is filed under its camera; the other system events have none.
+    return about?.kinds?.includes('export-completed') ? undefined : { reason: 'liveNone' }
+  }
   if (kind === 'device-events') {
-    const about = form.conditions.systemEvent
-    if (about?.deviceIds !== undefined) return liveOfChosen(about.deviceIds, cameras)
-    const covers = about?.deviceTypes?.includes(CAMERA_TYPE) ?? true
-    return { reason: covers ? 'liveAll' : 'liveNone' }
+    if (about?.deviceTypes?.includes(CAMERA_TYPE) === false) return { reason: 'liveNone' }
+    return about?.deviceIds === undefined ? undefined : liveOfChosen(about.deviceIds, cameras)
   }
-  const { include, exclude } = projectRuleScope(form.deviceScope)
-  if (include !== undefined) {
-    const block = liveOfChosen(include, cameras)
-    // The camera a sensor is linked to is not on this form.
-    return kind === 'sensor' && block?.reason === 'liveNone' ? undefined : block
-  }
-  if (exclude === undefined || cameras === undefined) return { reason: 'liveAll' }
-  return several([...cameras].filter((id) => !exclude.includes(id)).length)
+  // The camera a sensor is linked to is not on this form.
+  if (kind === 'sensor') return undefined
+  const { include } = projectRuleScope(form.deviceScope)
+  return include === undefined ? undefined : liveOfChosen(include, cameras)
 }
 
 export function eventRuleOpensOn(
@@ -126,9 +125,15 @@ export function eventRuleOpensOn(
   }
 }
 
-/** A timelapse delivers the video it made, whatever its preview is; it has no boxes. */
-export function timelapseOpensOn(deviceIds: readonly number[]): OpensOnRule {
-  return { live: several(deviceIds.length), clip: undefined, sends: ['video'], hasBoxes: false }
+/**
+ * A timelapse sends one notification per camera, with the video it made whatever its preview is;
+ * it has no boxes.
+ */
+export const TIMELAPSE_OPENS_ON: OpensOnRule = {
+  live: undefined,
+  clip: undefined,
+  sends: ['video'],
+  hasBoxes: false,
 }
 
 function blocksOf(
@@ -171,6 +176,11 @@ export function destinationOpensOnBlocks(
   )
 }
 
-export function anyDebugTools(targetIds: readonly string[], overrides: NcTargetOverrides): boolean {
-  return targetIds.some((id) => overrides[id]?.debugTools === true)
+/** Only a destination with an opened view can open on them; others get a drawn picture. */
+export function anyDebugTools(
+  targetIds: readonly string[],
+  overrides: NcTargetOverrides,
+  hasOpenedView: (targetId: string) => boolean,
+): boolean {
+  return targetIds.some((id) => overrides[id]?.debugTools === true && hasOpenedView(id))
 }

@@ -391,7 +391,8 @@ export function buildTimelapsePatch(
 
 /**
  * The fields to REMOVE, sent as `clear` beside the patch: a merge keeps a key the patch leaves out.
- * Only a choice this page read is removed: a word a later hub wrote reads as absent here, and stays.
+ * Only a choice this page read is removed: a word that only a newer hub knows reads as absent here,
+ * and that hub keeps it.
  */
 export function timelapseClears(
   form: Pick<TimelapseFormState, 'opensOn'>,

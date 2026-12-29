@@ -10,7 +10,7 @@ import { RuleOpensOnRow } from '../OpensOnField'
 
 const FREE: OpensOnRule = { live: undefined, clip: undefined, sends: ['video'], hasBoxes: true }
 const TIED: OpensOnRule = {
-  live: { reason: 'liveMany', count: 3 },
+  live: { reason: 'liveNone' },
   clip: { reason: 'clipOff' },
   sends: [],
   hasBoxes: true,
@@ -59,7 +59,7 @@ describe('the row of a rule', () => {
       const option = screen.getByRole('option', { name, description })
       expect(option.getAttribute('aria-disabled')).toBe('true')
     }
-    reason('Live', 'It needs a single camera: this rule has 3.')
+    reason('Live', 'This rule is not about a camera.')
     reason(
       'Clip or GIF',
       'This rule sends neither a clip nor a GIF. Turn them on in the Notification tab.',
@@ -80,8 +80,25 @@ describe('the row of a rule', () => {
     )
     expect(trigger().textContent).toBe('Live')
     expect(screen.getByTestId('rule-opens-on-warning').textContent).toBe(
-      'The rule now has 3 cameras: live needs a single one. Until that changes it opens on the first attachment.',
+      'This rule is not about a camera. Until that changes it opens on the first attachment.',
     )
+  })
+
+  it('describes the field by its help and, when there is one, by its warning', () => {
+    const { rerender } = render(
+      <RuleOpensOnRow value="live" rule={FREE} debugOn onChange={vi.fn()} testId="rule-opens-on" />,
+    )
+    const HELP =
+      'What you see first when you open a notification by holding it. If it is missing, it opens on the first attachment.'
+    expect(screen.getByRole('combobox', { description: HELP })).toBe(trigger())
+    rerender(
+      <RuleOpensOnRow value="live" rule={TIED} debugOn onChange={vi.fn()} testId="rule-opens-on" />,
+    )
+    expect(
+      screen.getByRole('combobox', {
+        description: `${HELP} This rule is not about a camera. Until that changes it opens on the first attachment.`,
+      }),
+    ).toBe(trigger())
   })
 
   it('warns with the reason of any other choice', () => {
@@ -201,5 +218,8 @@ describe('the row of a destination', () => {
     ])
     selectOption(trigger(), 'first')
     expect(onChange).toHaveBeenLastCalledWith({ phone: { priority: 4 } })
+    expect(screen.getByTestId('rule-target-phone-opens-on-warning').textContent).toBe(
+      'A summary is not about one camera. Until that changes it opens on the first attachment.',
+    )
   })
 })

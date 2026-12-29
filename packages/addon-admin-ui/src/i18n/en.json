@@ -579,17 +579,15 @@
         "inherit": "Same as the rule ({{value}})",
         "unknown": "A choice this page does not know",
         "reason": {
-          "liveMany": "It needs a single camera: this rule has {{count}}.",
-          "liveAll": "It needs a single camera: this rule covers all of them.",
           "liveNone": "This rule is not about a camera.",
           "clipOff": "This rule sends neither a clip nor a GIF. Turn them on in the Notification tab.",
           "clipNever": "These notifications have neither a clip nor a GIF.",
           "clipDestination": "This destination receives neither a clip nor a GIF.",
           "debugRule": "No destination of this rule has debug tools on.",
           "debugDestination": "Turn on debug tools for this destination first.",
-          "debugNothing": "These notifications have no boxes to review."
+          "debugNothing": "These notifications have no boxes to review.",
+          "liveSummary": "A summary is not about one camera."
         },
-        "warningMany": "The rule now has {{count}} cameras: live needs a single one. Until that changes it opens on the first attachment.",
         "warning": "{{reason}} Until that changes it opens on the first attachment."
       }
     },

@@ -130,10 +130,10 @@ import {
 } from './notification-summaries.helpers'
 import { Trans, useTranslation } from 'react-i18next'
 
-/** What the two `onFailure` values MEAN, in the operator's terms. */
 /** A summary has no choice of its own (planning#1715). */
 const SUMMARY_OPENING: OpensOnOfRule = { rule: SUMMARY_OPENS_ON, value: undefined }
 
+/** What the two `onFailure` values MEAN, in the operator's terms. */
 const AI_ON_FAILURE_LABELS: Readonly<Record<SummaryAiOnFailure, string>> = {
   'deliver-without-text': 'Deliver the digest anyway, without the text',
   skip: 'Hold the whole digest — deliver nothing',

@@ -474,8 +474,9 @@ export function buildRulePatch(
  * template, saves, reopens, and finds it back. Only authored keys: a field the
  * form never shows (`confirm`) is never cleared by it.
  *
- * `opened` is the form as it was read. `opensOn` is cleared only when it held a choice: a hub that
- * reads a word it does not know as absent keeps it.
+ * `opened` is the form as it was read. `opensOn` is cleared only when it held a choice then:
+ * one that somebody else saved while this form was open is not removed by a save that never
+ * touched it.
  */
 export function buildRuleClears(
   form: NcRuleFormState,

@@ -1589,7 +1589,9 @@ function RuleFormDialog({
           <RuleOpensOnRow
             value={form.opensOn}
             rule={opensOn}
-            debugOn={anyDebugTools(form.targetIds, form.targetOverrides)}
+            debugOn={anyDebugTools(form.targetIds, form.targetOverrides, (id) =>
+              selectionSupportsLiveGrant([id], targets, kinds),
+            )}
             onChange={(next) => patch({ opensOn: next })}
             testId="rule-opens-on"
           />

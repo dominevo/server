@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The history of a device says a timed "Turn on" in words.
+- An option of a Select can carry a second line that wraps: what it does or, when it is disabled, why.
 
 ## [0.1.132] - 2026-12-29
 

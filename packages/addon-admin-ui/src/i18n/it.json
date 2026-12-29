@@ -579,17 +579,15 @@
         "inherit": "Come la regola ({{value}})",
         "unknown": "Una scelta che questa pagina non conosce",
         "reason": {
-          "liveMany": "Vuole una sola telecamera: questa regola ne ha {{count}}.",
-          "liveAll": "Vuole una sola telecamera: questa regola le comprende tutte.",
           "liveNone": "Questa regola non riguarda una telecamera.",
           "clipOff": "Questa regola non manda né clip né GIF. Si accendono nella scheda Notifica.",
           "clipNever": "Queste notifiche non hanno né clip né GIF.",
           "clipDestination": "Questa destinazione non riceve né clip né GIF.",
           "debugRule": "Nessuna destinazione di questa regola ha gli strumenti di debug accesi.",
           "debugDestination": "Accendi prima gli strumenti di debug per questa destinazione.",
-          "debugNothing": "Queste notifiche non hanno riquadri da rivedere."
+          "debugNothing": "Queste notifiche non hanno riquadri da rivedere.",
+          "liveSummary": "Un riepilogo non riguarda una sola telecamera."
         },
-        "warningMany": "Ora la regola ha {{count}} telecamere: il dal vivo ne vuole una sola. Finché è così si apre sul primo allegato.",
         "warning": "{{reason}} Finché è così si apre sul primo allegato."
       }
     },

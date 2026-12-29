@@ -2,7 +2,7 @@
  * What an opened notification shows first (planning#1715): what each editor saves, and which
  * choices are possible, with the reason of the others.
  */
-import { type NcRule, NcRuleSchema } from '@dominevo/types'
+import { type NcConditions, type NcRule, NcRuleSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   buildTimelapseCreateInput,
@@ -13,10 +13,11 @@ import {
 } from '../notification-timelapse.helpers'
 import {
   destinationOpensOnBlocks,
+  anyDebugTools,
   eventRuleOpensOn,
   ruleOpensOnBlocks,
   SUMMARY_OPENS_ON,
-  timelapseOpensOn,
+  TIMELAPSE_OPENS_ON,
 } from '../opens-on-model'
 import { buildRuleClears, buildRuleInput, rulePreservedFields } from '../rule-form-save'
 import { emptyRuleForm, type NcRuleFormState, ruleToForm } from '../rule-form-state'
@@ -121,23 +122,25 @@ describe('the choice of a timelapse, saved', () => {
   })
 })
 
-describe('live: one camera', () => {
+describe('live: judged by the hub on each notification, so blocked only where no camera is possible', () => {
   const live = (
     over: Partial<NcRuleFormState>,
     cameras: ReadonlySet<number> | undefined = CAMERAS,
   ) => ruleOpensOnBlocks(eventRuleOpensOn(form(over), cameras), false).live
+  const NONE = { reason: 'liveNone' }
 
-  it('is possible for a rule on one camera, and says how many there are otherwise', () => {
+  it('is possible for a rule on one camera, on several, and on all of them', () => {
     expect(live(ONLY(1))).toBeUndefined()
-    expect(live(ONLY(1, 2, 3))).toEqual({ reason: 'liveMany', count: 3 })
-    expect(live({})).toEqual({ reason: 'liveAll' })
+    expect(live(ONLY(1, 2, 3))).toBeUndefined()
+    expect(live(ONLY(1, 9))).toBeUndefined()
+    expect(live({})).toBeUndefined()
     expect(
       live({ deviceScope: { mode: 'except', include: [], exclude: [3], legacyBoth: false } }),
-    ).toEqual({ reason: 'liveMany', count: 2 })
+    ).toBeUndefined()
   })
 
-  it('does not call a device "no camera" before the devices are known', () => {
-    expect(live(ONLY(9))).toEqual({ reason: 'liveNone' })
+  it('is not possible when no chosen device is a camera, once the devices are known', () => {
+    expect(live(ONLY(8, 9))).toEqual(NONE)
     expect(
       ruleOpensOnBlocks(eventRuleOpensOn(form(ONLY(9)), undefined), false).live,
     ).toBeUndefined()
@@ -147,16 +150,27 @@ describe('live: one camera', () => {
     expect(live({ ...ONLY(9), delivery: 'device-event' })).toBeUndefined()
   })
 
-  it('reads the devices of a rule about events of the installation', () => {
-    const about = (kinds: ['device-offline'] | ['alarm-triggered'], deviceIds?: number[]) =>
+  it('reads the devices and the device types of a rule about device events', () => {
+    const about = (narrow: { deviceIds?: number[]; deviceTypes?: string[] }) =>
       live({
         delivery: 'system-event',
-        conditions: { systemEvent: { kinds, ...(deviceIds ? { deviceIds } : {}) } },
+        conditions: { systemEvent: { kinds: ['device-offline'], ...narrow } },
       })
-    expect(about(['device-offline'], [1])).toBeUndefined()
-    expect(about(['device-offline'], [1, 2])).toEqual({ reason: 'liveMany', count: 2 })
-    expect(about(['device-offline'])).toEqual({ reason: 'liveAll' })
-    expect(about(['alarm-triggered'])).toEqual({ reason: 'liveNone' })
+    expect(about({})).toBeUndefined()
+    expect(about({ deviceIds: [1, 2] })).toBeUndefined()
+    expect(about({ deviceIds: [9] })).toEqual(NONE)
+    expect(about({ deviceTypes: ['light', 'camera'] })).toBeUndefined()
+    expect(about({ deviceTypes: ['light'] })).toEqual(NONE)
+  })
+
+  it('follows what the other events of the installation are filed under', () => {
+    const on = (kinds: NonNullable<NcConditions['systemEvent']>['kinds']) =>
+      live({ delivery: 'system-event', conditions: { systemEvent: { kinds } } })
+    expect(on(['backup-completed'])).toEqual(NONE)
+    // An export names the camera it was made from; an alarm, the camera that set it off.
+    expect(on(['backup-completed', 'export-completed'])).toBeUndefined()
+    expect(on(['alarm-triggered'])).toBeUndefined()
+    expect(on(['alarm-triggered', 'device-offline'])).toBeUndefined()
   })
 })
 
@@ -204,19 +218,23 @@ describe('clip and debug tools', () => {
     })
   })
 
-  it('a timelapse always has its video, and never boxes', () => {
-    expect(ruleOpensOnBlocks(timelapseOpensOn([1]), true)).toEqual({
+  it('counts the debug tools only of a destination that has an opened view', () => {
+    const overrides = { phone: { debugTools: true }, mail: { debugTools: true } }
+    const opens = (id: string): boolean => id === 'phone'
+    expect(anyDebugTools(['phone', 'mail'], overrides, opens)).toBe(true)
+    expect(anyDebugTools(['mail'], overrides, opens)).toBe(false)
+    expect(anyDebugTools(['phone'], {}, opens)).toBe(false)
+  })
+
+  it('a timelapse is about one camera at a time and has its video, never boxes', () => {
+    expect(ruleOpensOnBlocks(TIMELAPSE_OPENS_ON, true)).toEqual({
       debug: { reason: 'debugNothing' },
-    })
-    expect(ruleOpensOnBlocks(timelapseOpensOn([1, 2]), true).live).toEqual({
-      reason: 'liveMany',
-      count: 2,
     })
   })
 
   it('a summary has none of the three', () => {
     expect(destinationOpensOnBlocks(SUMMARY_OPENS_ON, {}, undefined)).toEqual({
-      live: { reason: 'liveNone' },
+      live: { reason: 'liveSummary' },
       clip: { reason: 'clipNever' },
       debug: { reason: 'debugNothing' },
     })

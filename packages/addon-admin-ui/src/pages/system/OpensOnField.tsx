@@ -12,6 +12,7 @@ import {
 } from '@dominevo/types'
 import { Select, type SelectOption } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   destinationOpensOnBlocks,
@@ -27,15 +28,7 @@ const FIRST = 'first'
 const INHERIT = ''
 
 function reasonText(t: TFunction, block: OpensOnBlock): string {
-  return block.reason === 'liveMany'
-    ? t('system.notificationRules.opensOn.reason.liveMany', { count: block.count })
-    : t(`system.notificationRules.opensOn.reason.${block.reason}`)
-}
-
-function warningText(t: TFunction, block: OpensOnBlock): string {
-  return block.reason === 'liveMany'
-    ? t('system.notificationRules.opensOn.warningMany', { count: block.count })
-    : t('system.notificationRules.opensOn.warning', { reason: reasonText(t, block) })
+  return t(`system.notificationRules.opensOn.reason.${block.reason}`)
 }
 
 /** The name of a choice. A word a later hub wrote is said to be unknown, never shown as another. */
@@ -76,6 +69,9 @@ interface OpensOnSelectProps {
 
 function OpensOnSelect({ value, options, block, onChange, testId }: OpensOnSelectProps) {
   const { t } = useTranslation()
+  const id = useId()
+  const helpId = `${id}-help`
+  const warningId = `${id}-warning`
   return (
     <>
       <Select
@@ -84,14 +80,19 @@ function OpensOnSelect({ value, options, block, onChange, testId }: OpensOnSelec
         placeholder={t('system.notificationRules.opensOn.unknown')}
         options={[...options]}
         onChange={(event) => onChange(event.target.value)}
+        aria-describedby={block === undefined ? helpId : `${helpId} ${warningId}`}
         data-testid={testId}
       />
-      <p className="mt-1 text-caption text-foreground-subtle">
+      <p id={helpId} className="mt-1 text-caption text-foreground-subtle">
         {t('system.notificationRules.opensOn.help')}
       </p>
       {block !== undefined && (
-        <p className="mt-1 text-caption text-warning" data-testid={`${testId}-warning`}>
-          {warningText(t, block)}
+        <p
+          id={warningId}
+          className="mt-1 text-caption text-warning"
+          data-testid={`${testId}-warning`}
+        >
+          {t('system.notificationRules.opensOn.warning', { reason: reasonText(t, block) })}
         </p>
       )}
     </>

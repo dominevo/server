@@ -4737,8 +4737,11 @@ sends one.
   view (it declares `live-grant`). A target starts on "Same as the rule"; under a summary
   it starts on "First attachment". `opens-on-model.ts` judges the form: a choice that
   cannot work is disabled, with the reason as its second line. A saved choice that stopped
-  being possible stays saved, with a warning under the row. The form is stricter than the
-  hub on `live`: it asks for a rule about one camera, the hub judges each notification.
+  being possible stays saved, with a warning under the row. Like the hub, it
+  judges `live` by the device of each notification: a rule on several or all cameras, and
+  a timelapse (one notification per camera), can choose it. It is blocked only where no
+  notification can be about a camera (no chosen device or device type is one, or system
+  events other than `export-completed`) and under a summary.
   Going back to "First attachment" sends `clear: ['opensOn']`.
 
 ## Occupancy and timelapse both fire

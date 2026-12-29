@@ -71,7 +71,7 @@ import type { DeviceFleetView } from './device-fleet-view'
 import { KeepInFrontField, useKeepInFrontSupported } from './KeepInFrontField'
 import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { ScheduleField } from './notification-schedule-field'
-import { timelapseOpensOn } from './opens-on-model'
+import { TIMELAPSE_OPENS_ON } from './opens-on-model'
 import { RuleOpensOnRow } from './OpensOnField'
 import {
   NotificationTargetOverridesField,
@@ -183,7 +183,6 @@ export function NotificationTimelapseEditor({
   const problems = timelapseFormProblems(form)
   const warnings = timelapseFormWarnings(form)
   const dense = denseCadenceView(form)
-  const opensOn = timelapseOpensOn(form.deviceIds)
   const passSeconds = denseRangeOutputSeconds(EXAMPLE_PASS_SEC, dense.seconds, form.framerate)
   const activeTab = NC_TIMELAPSE_TABS.some((entry) => entry.key === tab)
     ? tab
@@ -554,7 +553,7 @@ export function NotificationTimelapseEditor({
                 </p>
                 <RuleOpensOnRow
                   value={form.opensOn}
-                  rule={opensOn}
+                  rule={TIMELAPSE_OPENS_ON}
                   debugOn={false}
                   onChange={(next) => patch({ opensOn: next })}
                   testId="timelapse-opens-on"
@@ -566,7 +565,7 @@ export function NotificationTimelapseEditor({
                   targets={targets}
                   overrides={form.targetOverrides}
                   rulePriority={form.priority}
-                  opensOn={{ rule: opensOn, value: form.opensOn }}
+                  opensOn={{ rule: TIMELAPSE_OPENS_ON, value: form.opensOn }}
                   onChange={(next) => patch({ targetOverrides: next })}
                 />
               </DigestSection>
