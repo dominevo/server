@@ -811,7 +811,7 @@ function setAt(root: unknown, path: TemplatePath, value: unknown): unknown {
 }
 
 const EVENT_FIELDS = ['eventIds', 'sourceIds', 'kinds'] as const
-const ACTION_FIELDS = ['actionId', 'args', 'argUnits'] as const
+const ACTION_FIELDS = ['actionId', 'args', 'argUnits', 'onFor'] as const
 
 function mergeInto(
   current: unknown,

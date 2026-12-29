@@ -49,7 +49,7 @@ const conditionGate: TemplateGateBinding = {
  * D1086: a device is commanded when other devices fire an event. Shown on the
  * commanded device's Customize tab; see `linked-trigger.ts` for the typed
  * parameters. Queued, so two quick presses are two toggles. With a duration the
- * one step is "on for a time": the engine holds the off, outside the run.
+ * one step is "turn on, off after a time": the off is kept outside the run.
  *
  * It replaces the retired `builtin:motion-light` ("motion → light, off after a
  * delay"): a motion source with "on for". An automation made from the retired
@@ -90,9 +90,9 @@ const linkedTrigger: BuiltinAutomationTemplate = {
       {
         kind: 'duration',
         key: LINKED_TRIGGER_ON_FOR_INPUT,
-        label: 'On for (seconds)',
+        label: 'Turn off after (seconds)',
         description:
-          'Turns it on only if it is off, and off again after this long. A new event restarts the time.',
+          'With a turn-on action: turned on only if it is off, and off again after this long. A new event restarts the time.',
         min: 1,
         max: ON_FOR_MAX_SECONDS,
         optional: true,

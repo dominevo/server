@@ -28,6 +28,7 @@ import { ALL_CAPABILITY_DEFINITIONS } from '../../generated/capability-router-ma
 import type { SiteReading } from '../../time/time-spec.js'
 import { ActionInputSchema, numericBindingIssues } from '../action.js'
 import { capUnitResolver } from '../normalize-units.js'
+import { type OnForSpec, onForCeilingSeconds } from '../on-for.js'
 import { prepareRecipeUnits } from '../prepare-units.js'
 import { CurrentAutomationRecipeSchema, validateRecipeBounds } from '../recipe.js'
 import { SchedulerInputSchema, validateSchedulerInput } from '../scheduler.js'
@@ -156,7 +157,7 @@ interface StepLike {
   readonly kind: string
   readonly actionId?: string | undefined
   readonly args?: Readonly<Record<string, unknown>> | undefined
-  readonly onFor?: { readonly seconds: number } | undefined
+  readonly onFor?: OnForSpec | undefined
   readonly target?:
     | {
         readonly kind: string
@@ -190,9 +191,11 @@ function stepIssues(site: DraftSite, step: StepLike, at: string): readonly strin
         )
       } else if (step.onFor !== undefined) {
         const limit = switchRunLimitOf(device.type, device.role).maxSeconds
-        if (step.onFor.seconds > limit) {
+        // a time bound to a variable is known only when it runs, and cut to the limit there
+        const seconds = typeof step.onFor.seconds === 'number' ? onForCeilingSeconds(step.onFor) : 0
+        if (seconds > limit) {
           issues.push(
-            `${at}.onFor: ${step.onFor.seconds} s is over the ${limit} s ${describeDevice(device)} may be held on`,
+            `${at}.onFor: ${seconds} s is over the ${limit} s ${describeDevice(device)} may be held on`,
           )
         }
       }

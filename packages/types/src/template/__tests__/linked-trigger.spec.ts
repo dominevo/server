@@ -341,7 +341,7 @@ describe('the generic action form (planning#1084)', () => {
     ).toThrow(/takes no/)
   })
 
-  it('holds for a time only with switch.on', () => {
+  it('turns off after a time only what a turn-on action turned on', () => {
     const base = { targetDeviceId: 1, sources, onForSeconds: 30 }
     expect(
       linkedTriggerActionParamsOf(
@@ -356,7 +356,7 @@ describe('the generic action form (planning#1084)', () => {
         ...base,
         action: { actionId: 'switch.toggle' },
       }),
-    ).toThrow(/can be held for a time/)
+    ).toThrow(/can be turned off after a time/)
   })
 
   it('a camera limited to areas, off again when they are empty, reads back as written', () => {

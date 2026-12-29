@@ -86,6 +86,43 @@ function parsed(raw: unknown): ActionStep {
   return ActionStepSchema.parse(raw)
 }
 
+describe('"Turn on" with a "Turn off" time in an Action (D1315)', () => {
+  const step = (onFor: object) => ({
+    kind: 'command',
+    target: { kind: 'devices', ids: [1] },
+    actionId: 'switch.on',
+    onFor,
+  })
+  const run = async (raw: unknown, bag: Record<string, unknown> = {}) => {
+    const calls: unknown[] = []
+    const deps = baseDeps({
+      invokeCap: async (call) => {
+        calls.push(call)
+      },
+    })
+    const steps = buildActionSteps([parsed(raw)], bag, deps)
+    const result = await runSteps(steps, options())
+    return { calls, result }
+  }
+  const ask = (seconds: number) => ({
+    deviceId: 1,
+    cap: 'timed-run',
+    method: 'turnOnFor',
+    args: { seconds },
+  })
+
+  it('asks the hub, which keeps the deadline', async () => {
+    expect((await run(step({ seconds: 90 }))).calls).toEqual([ask(90)])
+  })
+
+  it('takes the time from a variable, in its unit; an unusable one sends nothing', async () => {
+    const bound = step({ seconds: { $var: 'm' }, unit: 'minutes' })
+    expect((await run(bound, { m: 0.5 })).calls).toEqual([ask(30)])
+    expect((await run(bound, { m: 5000 })).calls).toEqual([])
+    expect((await run(bound)).calls).toEqual([])
+  })
+})
+
 describe('the step kinds of an Action', () => {
   it('are every kind an automation has, except code: a new kind is offered or refused on purpose', () => {
     const expected = automationKinds()

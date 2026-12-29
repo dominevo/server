@@ -21038,6 +21038,15 @@ export function createCapRouter_timedRun(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.runFor(methodInput as any)
       }),
+    turnOnFor: protectedProcedure
+      .input(timedRunCapability.methods.turnOnFor.input.loose())
+      .output(timedRunCapability.methods.turnOnFor.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('timed-run', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.turnOnFor(methodInput as any)
+      }),
     cancel: protectedProcedure
       .input(timedRunCapability.methods.cancel.input.loose())
       .output(timedRunCapability.methods.cancel.output)

@@ -21,8 +21,9 @@ import { switchRunLimitOf } from '../device/switch-run-limits.js'
  * switches its pump): the binding rule is `bindsWhenDeviceHas: ['switch']` (D1097).
  * What a device may be run for, and for how long at most, is the one table of
  * `switchRunLimitOf` by device type and role ({@link timedRunLimitOf}): the maximum
- * is a safety bound, not a preference, so a request above it is REFUSED with a
- * typed reason, never clamped.
+ * is a safety bound, not a preference, so a person's request above it is REFUSED
+ * with a typed reason, never clamped. `turnOnFor` - the same deadline, asked for by an
+ * automation - cuts the time to it instead (D1315).
  */
 
 export const TimedRunUnitSchema = z.enum(['s', 'min'])
@@ -136,6 +137,21 @@ export const TimedRunResultSchema = z.discriminatedUnion('ok', [
 ])
 export type TimedRunResult = z.infer<typeof TimedRunResultSchema>
 
+/** What {@link timedRunCapability} `turnOnFor` did (D1315). */
+export const TimedTurnOnResultSchema = z.object({
+  outcome: z.enum([
+    /** It was off: it is on now, and its off is armed. */
+    'turned-on',
+    /** An off was already pending: it is due later now. */
+    'restarted',
+    /** It was on with no off pending: somebody else's, left alone. */
+    'already-on',
+  ]),
+  /** Epoch ms the off is due; `null` for `already-on`. */
+  activeUntil: z.number().nullable(),
+})
+export type TimedTurnOnResult = z.infer<typeof TimedTurnOnResultSchema>
+
 export const TimedRunStatusSchema = z.object({
   /** Epoch ms the pending off is due; `null` while nothing is armed. */
   activeUntil: z.number().nullable(),
@@ -211,36 +227,36 @@ export const timedRunCapability = {
       {
         kind: 'mutation',
         auth: 'protected',
-        actions: [
-          {
-            id: 'timedRun.runForMinutes',
-            label: 'Run for minutes',
-            phrase: 'Run {device} for {duration} minutes, then switch it off',
-            icon: 'timer',
-            args: { unit: 'min' },
-            openArgs: [
-              {
-                key: 'duration',
-                label: 'Minutes',
-                offer: { kind: 'number', min: 1, step: 1, unit: 'min' },
-              },
-            ],
-          },
-          {
-            id: 'timedRun.runForSeconds',
-            label: 'Run for seconds',
-            phrase: 'Run {device} for {duration} seconds, then switch it off',
-            icon: 'timer',
-            args: { unit: 's' },
-            openArgs: [
-              {
-                key: 'duration',
-                label: 'Seconds',
-                offer: { kind: 'number', min: 1, step: 1, unit: 's' },
-              },
-            ],
-          },
-        ],
+        notOperatorFacing:
+          'the Run button and the timers of a device card: a person starting a run; in a menu it is "Turn on" with its "Turn off" option (D1315)',
+      },
+    ),
+    /**
+     * "Turn on, and off again after `seconds`": what an automation, a link, an action or a
+     * scheduler asks for (D1315). `runFor` is a PERSON's request and always runs; this one reads
+     * the device first, because what somebody turned on is not taken off them:
+     *
+     *  - off: it is turned on and its off is armed;
+     *  - on, with an off already pending: the time starts again;
+     *  - on, with none pending: nothing is sent and nothing is armed;
+     *  - its state cannot be read: with an off pending it is turned on and the time starts again;
+     *    with none, nothing is sent and the call FAILS. It is never left on with nobody to turn it
+     *    off, and never turned off without knowing who turned it on.
+     *
+     * A time above the device's maximum is cut to it (and logged): nobody is there to be refused.
+     * It THROWS when it could not do what was asked, so the step that called it is traced failed.
+     */
+    turnOnFor: method(
+      z.object({
+        deviceId: z.number().int(),
+        seconds: z.number().positive().finite(),
+      }),
+      TimedTurnOnResultSchema,
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        notOperatorFacing:
+          'how a "Turn on" step with a time runs; the action an operator picks is "Turn on" (D1315)',
       },
     ),
     /** Stop the run: switch the device off (once) and forget the pending off. Nothing armed: nothing is sent. */

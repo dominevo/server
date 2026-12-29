@@ -11,10 +11,10 @@
  * detected), a camera detecting a class (`detection`), or a camera hearing a
  * listed sound or a loud one (`audio`). The action is a plain
  * on, off or toggle of one capability of the target, or (the generic form) any
- * vocabulary action the target offers with its typed args. "On" may be held for a
- * time (`onForSeconds`): the engine turns the target on only if it is off and
- * off again when the time is up, each new event restarting the time
- * (`automation/on-for.ts`). An optional condition tree (time, device states, any mix) limits when it runs. A
+ * vocabulary action the target offers with its typed args. "Turn on" may be turned off
+ * again (`onForSeconds`): after a time, which the hub keeps (`timed-run`, D1315), or that
+ * long after the area that started it is empty, which the link keeps (`automation/on-for.ts`).
+ * Either way the target is turned on only if it is off, and each new event restarts the time. An optional condition tree (time, device states, any mix) limits when it runs. A
  * linked trigger commands the target; it never claims the target's state (that
  * belongs to the target's own provider, D663).
  */
@@ -35,7 +35,7 @@ import {
 } from '../automation/template-link.js'
 import { DeviceFiredMatchSchema, type AutomationWhen } from '../automation/when.js'
 
-export const LINKED_TRIGGER_TEMPLATE_ID = 'builtin:linked-trigger'
+export { LINKED_TRIGGER_TEMPLATE_ID } from './linked-trigger-id.js'
 /** The input key whose value is the commanded device: the read keys on it. */
 export const LINKED_TRIGGER_TARGET_INPUT = 'target'
 export const LINKED_TRIGGER_SOURCES_MAX = 10
@@ -295,8 +295,15 @@ export const LinkedTriggerActionParamsSchema = z
     if (params.onForSeconds !== undefined && onForActionOf(params.action.actionId) === null) {
       ctx.addIssue({
         code: 'custom',
-        message: 'only "switch.on" can be held for a time',
+        message: 'only a turn-on action can be turned off after a time',
         path: ['onForSeconds'],
+      })
+    }
+    if (params.action.onFor !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a link keeps its time beside the action, in onForSeconds',
+        path: ['action', 'onFor'],
       })
     }
     if (params.onForAreaEmpty === true && params.onForSeconds === undefined) {

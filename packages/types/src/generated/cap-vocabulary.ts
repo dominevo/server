@@ -4477,48 +4477,6 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     noun: { key: 'caps:timed-run.noun', en: 'Timed run' },
     actions: [
       {
-        id: 'timedRun.runForMinutes',
-        method: 'runFor',
-        label: { key: 'caps:timed-run.actions.timedRun.runForMinutes.label', en: 'Run for minutes' },
-        phrase: {
-          key: 'caps:timed-run.actions.timedRun.runForMinutes.phrase',
-          en: 'Run {device} for {duration} minutes, then switch it off',
-        },
-        icon: 'timer',
-        args: { unit: 'min' },
-        openArgs: [
-          {
-            key: 'duration',
-            label: {
-              key: 'caps:timed-run.actions.timedRun.runForMinutes.openArgs.duration.label',
-              en: 'Minutes',
-            },
-            offer: { kind: 'number', min: 1, step: 1, unit: 'min' },
-          },
-        ],
-      },
-      {
-        id: 'timedRun.runForSeconds',
-        method: 'runFor',
-        label: { key: 'caps:timed-run.actions.timedRun.runForSeconds.label', en: 'Run for seconds' },
-        phrase: {
-          key: 'caps:timed-run.actions.timedRun.runForSeconds.phrase',
-          en: 'Run {device} for {duration} seconds, then switch it off',
-        },
-        icon: 'timer',
-        args: { unit: 's' },
-        openArgs: [
-          {
-            key: 'duration',
-            label: {
-              key: 'caps:timed-run.actions.timedRun.runForSeconds.openArgs.duration.label',
-              en: 'Seconds',
-            },
-            offer: { kind: 'number', min: 1, step: 1, unit: 's' },
-          },
-        ],
-      },
-      {
         id: 'timedRun.cancel',
         method: 'cancel',
         label: { key: 'caps:timed-run.actions.timedRun.cancel.label', en: 'Cancel the timer' },
@@ -4531,6 +4489,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     ],
     notOperatorFacing: {
       setSettings: 'the one-tap duration next to the Run button — a preference, the run itself is runFor',
+      runFor: 'the Run button and the timers of a device card: a person starting a run; in a menu it is "Turn on" with its "Turn off" option (D1315)',
+      turnOnFor: 'how a "Turn on" step with a time runs; the action an operator picks is "Turn on" (D1315)',
     },
   },
   'do-not-disturb': {

@@ -728,6 +728,8 @@ export {
   TimedRunStatusSchema,
   type TimedRunUnit,
   TimedRunUnitSchema,
+  type TimedTurnOnResult,
+  TimedTurnOnResultSchema,
   timedRunCapability,
   timedRunLimitOf,
   timedRunMaxIn,

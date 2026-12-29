@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The contract of the hub proof, with test vectors and what an app checks, address by address; the enrollment link carries the fingerprint of the hub's key
 - A dashboard tile in the Chart style counts as reading the history of its device, like the chart widget, when the hub judges who may save or share it
 - A device tile that says a number beside its unit (21,4 °C) writes it with the decimal sign of the reader's language
+- "Run for minutes" and "Run for seconds" are one action now: "Turn on", which can turn the device off again after a time or when the area is empty.
 
 ## [0.1.177] - 2026-12-28
 

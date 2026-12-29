@@ -23,6 +23,9 @@ import {
   OnForHolds,
   type OnForSpec,
   type OnForTimers,
+  onForActionOfCap,
+  onForSeconds,
+  timedTurnOnCall,
 } from '../on-for.js'
 import {
   resolveStepArgs,
@@ -39,9 +42,6 @@ type Vars = Record<string, unknown>
 
 /** A timer cannot be armed past 2^31-1 ms; a longer wait re-arms when it wakes. */
 export const MAX_TIMER_MS = 2_000_000_000
-
-/** Where each holdable cap says "on". */
-const ON_FOR_FIELDS: Readonly<Record<string, string>> = { switch: 'on' }
 
 /** `ctx.api` is keyed by the router name: the cap `alarm-panel` is `alarmPanel` there. */
 function capToRouterKey(cap: string): string {
@@ -142,7 +142,9 @@ export class DeviceCommands {
       if (typeof deviceId !== 'number') return
       const hold = this.holds.list().find((h) => h.deviceId === deviceId)
       if (hold === undefined) return
-      void this.reads.field(deviceId, hold.cap, ON_FOR_FIELDS[hold.cap] ?? 'on').then((read) => {
+      const action = onForActionOfCap(hold.cap)
+      if (action === null) return
+      void this.reads.field(deviceId, hold.cap, action.fieldPath).then((read) => {
         if (read.ok && typeof read.value === 'boolean') {
           this.holds.observe(deviceId, hold.cap, read.value)
         }
@@ -177,58 +179,95 @@ export class DeviceCommands {
   }
 
   /**
-   * "On for N": on only if it is off, off again when the time is up, or that long after the area
-   * that started it is empty. The hold outlives the run.
+   * "Turn on" with a "Turn off" option (D1315). After a time: the hub's `timed-run` is asked, and
+   * it keeps the deadline. When the area is empty: held here, outside the run. A device this
+   * automation still holds from before is taken through its own hold, so two offs are never owed.
    */
-  async holdOn(
+  async turnOnWithOff(
     scope: StepScope,
     target: ActionTarget,
     actionId: string,
     onFor: OnForSpec,
     vars: Vars,
   ): Promise<void> {
-    const ms = onFor.seconds * 1000
-    const areas = onFor.whenAreaEmpty === true ? this.startedBy(vars) : []
+    if (onFor.whenAreaEmpty === true) return this.holdOn(scope, target, actionId, onFor, vars)
+    const seconds = onForSeconds(onFor, (name) => vars[name])
     await this.onEachDevice(scope, target, actionId, vars, async (deviceId) => {
-      // started by something without an area while an area holds it: it goes on waiting for that one
-      const untilEmpty =
-        areas.length > 0 || (onFor.whenAreaEmpty === true && this.areas.watching(deviceId))
-      const outcome = await this.holds.trigger(
-        deviceId,
-        actionId,
-        untilEmpty ? await this.longestHoldMs(deviceId) : ms,
-      )
-      if (untilEmpty && this.holds.list().some((hold) => hold.deviceId === deviceId)) {
-        this.areas.watch(deviceId, areas, ms)
+      if (this.isHeld(deviceId)) {
+        await this.holdDevice(scope, deviceId, actionId, seconds * 1000, false, [])
+        return
       }
-      scope.setArgs({ onForMs: ms, outcome, ...(untilEmpty ? { whenAreaEmpty: true } : {}) })
-      const tags = { tags: { deviceId } }
-      const off = `off ${untilEmpty ? `${ms / 1000} s after the area is empty` : `in ${ms / 1000} s`}`
-      switch (outcome) {
-        case 'turned-on':
-          this.log.info(`on-for: turned on, ${off}`, tags)
-          return
-        case 'extended':
-          this.log.info(`on-for: the time restarts, ${off}`, tags)
-          return
-        case 'in-flight':
-          this.log.info(
-            `on-for: the device has not reported the on sent a moment ago — nothing sent again, the time restarts, ${off}`,
-            tags,
-          )
-          return
-        case 'already-on':
-          this.log.info('on-for: already on — nothing sent, and it will not be turned off', tags)
-          return
-        case 'unknown':
-          this.log.warn('on-for: the state could not be read — nothing sent', tags)
-          throw new Error('the device state could not be read')
-        case 'failed':
-          throw new Error('the device could not be turned on')
-        case 'not-holdable':
-          throw new Error(`${actionId} cannot be held on for a time`)
-      }
+      const call = timedTurnOnCall(seconds)
+      scope.setArgs(call.args)
+      await this.callCap(deviceId, call.cap, call.method, call.args)
     })
+  }
+
+  private isHeld(deviceId: number): boolean {
+    return this.holds.list().some((hold) => hold.deviceId === deviceId)
+  }
+
+  /**
+   * On only if it is off, and off again that long after the area that started it is empty; started
+   * by something with no area, after the time alone. The hold outlives the run.
+   */
+  private async holdOn(
+    scope: StepScope,
+    target: ActionTarget,
+    actionId: string,
+    onFor: OnForSpec,
+    vars: Vars,
+  ): Promise<void> {
+    const ms = onForSeconds(onFor, (name) => vars[name]) * 1000
+    const areas = this.startedBy(vars)
+    await this.onEachDevice(scope, target, actionId, vars, (deviceId) =>
+      this.holdDevice(scope, deviceId, actionId, ms, true, areas),
+    )
+  }
+
+  private async holdDevice(
+    scope: StepScope,
+    deviceId: number,
+    actionId: string,
+    ms: number,
+    whenAreaEmpty: boolean,
+    areas: readonly WatchedArea[],
+  ): Promise<void> {
+    // started by something without an area while an area holds it: it goes on waiting for that one
+    const untilEmpty = whenAreaEmpty && (areas.length > 0 || this.areas.watching(deviceId))
+    const outcome = await this.holds.trigger(
+      deviceId,
+      actionId,
+      untilEmpty ? await this.longestHoldMs(deviceId) : ms,
+    )
+    if (untilEmpty && this.isHeld(deviceId)) this.areas.watch(deviceId, areas, ms)
+    scope.setArgs({ onForMs: ms, outcome, ...(untilEmpty ? { whenAreaEmpty: true } : {}) })
+    const tags = { tags: { deviceId } }
+    const off = `off ${untilEmpty ? `${ms / 1000} s after the area is empty` : `in ${ms / 1000} s`}`
+    switch (outcome) {
+      case 'turned-on':
+        this.log.info(`on-for: turned on, ${off}`, tags)
+        return
+      case 'extended':
+        this.log.info(`on-for: the time restarts, ${off}`, tags)
+        return
+      case 'in-flight':
+        this.log.info(
+          `on-for: the device has not reported the on sent a moment ago — nothing sent again, the time restarts, ${off}`,
+          tags,
+        )
+        return
+      case 'already-on':
+        this.log.info('on-for: already on — nothing sent, and it will not be turned off', tags)
+        return
+      case 'unknown':
+        this.log.warn('on-for: the state could not be read — nothing sent', tags)
+        throw new Error('the device state could not be read')
+      case 'failed':
+        throw new Error('the device could not be turned on')
+      case 'not-holdable':
+        throw new Error(`${actionId} cannot be held on for a time`)
+    }
   }
 
   /** The most a device is held on for while its area is not empty: its own limit, at most a day. */
@@ -313,7 +352,7 @@ export class DeviceCommands {
     return new AreaPresence<TimerHandle>({
       timers: this.timers(),
       read: (area) => this.readArea(area),
-      held: (deviceId) => this.holds.list().some((hold) => hold.deviceId === deviceId),
+      held: (deviceId) => this.isHeld(deviceId),
       end: (deviceId, why) => this.endHold(deviceId, why),
     })
   }

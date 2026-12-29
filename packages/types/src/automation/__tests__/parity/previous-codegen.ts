@@ -27,6 +27,7 @@
 import type { TimeSpec, WeekdayKey } from '../../../time/time-spec.js'
 import { collectWhenMirrorSources, hasHoldLeaves, hasTimeLeaves } from '../../condition-eval.js'
 import { holdOf } from '../../hold.js'
+import { onForCeilingSeconds } from '../../on-for.js'
 import type { AutomationAction, AutomationRecipe, AutomationRepeatLoop } from '../../recipe.js'
 import {
   DEFAULT_TRACE_KEEP,
@@ -500,7 +501,7 @@ function emitStepBody(action: Exclude<AutomationAction, { kind: BlockStepKind }>
       if (action.onFor !== undefined) {
         // on only if it is off, off again when the time is up: the hold outlives the run
         return `        await holdTargetOn(scope, ${j(action.target)}, ${j(action.actionId)}, ${j(
-          action.onFor.seconds * 1000,
+          onForCeilingSeconds(action.onFor) * 1000,
         )}, vars)`
       }
       return `        await actuateTarget(scope, ${j(action.target)}, ${j(action.actionId)}, ${j(

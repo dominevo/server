@@ -1,10 +1,12 @@
+import { findVocabAction } from '../../device/cap-vocabulary/action-index.js'
 import { describe, expect, it } from 'vitest'
 import { type OnForHold, OnForHolds, onForActionOf } from '../on-for.js'
 import {
   ActionStepSchema,
+  numericBindingsOf,
   AutomationActionSchema,
   NarrowActionStepSchema,
-  ON_FOR_NEEDS_AUTOMATION,
+  AREA_EMPTY_NEEDS_AUTOMATION,
 } from '../recipe.js'
 
 const LAMP = 7
@@ -328,16 +330,49 @@ describe('where "on for a time" may be written', () => {
     expect(JSON.stringify(refused.error?.issues)).toContain('only a turn-on action can')
   })
 
-  it('an Action or a narrow list refuses it: nothing there outlives the run to turn it off', () => {
+  it('an Action and a narrow list take a time: the hub keeps the deadline, not the run (D1315)', () => {
     for (const schema of [ActionStepSchema, NarrowActionStepSchema]) {
-      const refused = schema.safeParse(step('switch.on'))
-      expect(refused.success).toBe(false)
-      expect(refused.error?.issues.map((issue) => issue.message)).toContain(ON_FOR_NEEDS_AUTOMATION)
+      expect(schema.safeParse(step('switch.on')).success).toBe(true)
+      expect(schema.safeParse(step('switch.off')).success).toBe(false)
     }
-    const nested = ActionStepSchema.safeParse({
-      kind: 'parallel',
-      steps: [step('switch.on'), step('switch.on')],
-    })
-    expect(nested.success).toBe(false)
+  })
+
+  it('they refuse "when the area is empty": nothing there was started by an area', () => {
+    const untilEmpty = { ...step('switch.on'), onFor: { seconds: 60, whenAreaEmpty: true } }
+    expect(AutomationActionSchema.safeParse(untilEmpty).success).toBe(true)
+    for (const schema of [ActionStepSchema, NarrowActionStepSchema]) {
+      const refused = schema.safeParse(untilEmpty)
+      expect(refused.success).toBe(false)
+      expect(refused.error?.issues.map((issue) => issue.message)).toContain(
+        AREA_EMPTY_NEEDS_AUTOMATION,
+      )
+    }
+    expect(
+      ActionStepSchema.safeParse({ kind: 'parallel', steps: [untilEmpty, untilEmpty] }).success,
+    ).toBe(false)
+  })
+
+  it('a pump is turned on for a time; a cover, a lock or a door never is', () => {
+    expect(AutomationActionSchema.safeParse(step('petFountain.pumpOn')).success).toBe(true)
+    for (const id of ['cover.open', 'lock.unlock', 'lock.lock']) {
+      expect(findVocabAction(id)).toBeDefined()
+      expect(AutomationActionSchema.safeParse(step(id)).success).toBe(false)
+    }
+  })
+
+  it('the time may be a variable of an Action, in its unit, and never over a day', () => {
+    const timed = (onFor: unknown) => ({ ...step('switch.on'), onFor })
+    const bound = timed({ seconds: { $var: 'minutes' }, unit: 'minutes' })
+    const parsed = ActionStepSchema.safeParse(bound)
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(numericBindingsOf(parsed.data).map((b) => b.ref.$var)).toEqual(['minutes'])
+    }
+    expect(NarrowActionStepSchema.safeParse(bound).success).toBe(false)
+    expect(ActionStepSchema.safeParse(timed({ seconds: 25, unit: 'hours' })).success).toBe(false)
+    expect(
+      AutomationActionSchema.safeParse(timed({ seconds: { $var: 'm' }, whenAreaEmpty: true }))
+        .success,
+    ).toBe(false)
   })
 })

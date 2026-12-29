@@ -3036,7 +3036,8 @@
         },
         "actionId": "switch.on",
         "onFor": {
-          "seconds": 300
+          "seconds": 300,
+          "whenAreaEmpty": true
         }
       }
     ],

@@ -120,14 +120,15 @@ describe('on for, until the area is empty', () => {
     r.end()
   })
 
-  it('without the choice the time is fixed, whoever is still there', async () => {
+  it('without the choice the hub is asked for the time, and nothing is held here (D1315)', async () => {
     const r = setup()
     const stop = runAutomation(r.host.host(), recipe(false))
     await turn(2_000)
     r.people(1)
     await r.enter('t1')
-    await turn(2 * MIN)
-    expect(r.sent()).toEqual([true, false])
+    await turn(60 * MIN)
+    expect(r.host.inputsOf('timedRun.turnOnFor')).toEqual([{ deviceId: LAMP, seconds: 120 }])
+    expect(r.sent()).toEqual([])
     stop()
     r.end()
   })

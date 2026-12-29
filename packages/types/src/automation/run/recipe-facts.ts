@@ -1,5 +1,6 @@
 /** What a recipe needs from its runtime, read once when it starts. */
 
+import { onForCeilingSeconds } from '../on-for.js'
 import { hasHoldLeaves, hasTimeLeaves } from '../condition-eval.js'
 import type { ServiceValueRef } from '../../service/refs.js'
 import {
@@ -97,8 +98,10 @@ export function recipeFactsOf(recipe: AutomationRecipe): RecipeFacts {
     hasTime: hasTimeLeaves(recipe.when) || conditions.some(({ when }) => hasTimeLeaves(when)),
     hasWaitUntil: steps.some((a) => a.kind === 'wait-until'),
     hasOnFor: holds.length > 0,
-    longestOnForMs: longest(holds.map((h) => h.seconds * 1000)),
-    areaWaitMs: longest(holds.flatMap((h) => (h.whenAreaEmpty === true ? [h.seconds * 1000] : []))),
+    longestOnForMs: longest(holds.map((h) => onForCeilingSeconds(h) * 1000)),
+    areaWaitMs: longest(
+      holds.flatMap((h) => (h.whenAreaEmpty === true ? [onForCeilingSeconds(h) * 1000] : [])),
+    ),
     guardHoldTrees: conditions.filter(({ when }) => hasHoldLeaves(when)),
     serviceRefs: serviceRefsOf([recipe.when, ...conditions.map(({ when }) => when)]),
     eventLeaves: eventLeavesOf(recipe.when),

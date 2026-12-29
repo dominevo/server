@@ -16,6 +16,7 @@ const COMMON: readonly string[] = [
   'A command step names a vocabulary action: {"kind":"command","actionId":"switch.on","target":{"kind":"devices","ids":[1]}}.',
   'The cap, method and fixed args come from the action; add "args" only for the open args the action lists, e.g. brightness.set(level 0-100) -> "args":{"level":40}.',
   'A target is {"kind":"devices","ids":[..]} or {"kind":"domain","deviceType":"light","areaId":"<area id>"} (every such device in that area and its sub-areas).',
+  'On only for a while (a turn-on action, never a cover or a lock): add "onFor":{"seconds":300} to that step; never a wait and a turn-off.',
   'Wait step: {"kind":"wait","seconds":30}. Never invent a device, cap, field, zone or action id.',
 ]
 

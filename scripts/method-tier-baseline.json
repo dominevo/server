@@ -1815,6 +1815,7 @@
   "timedRun.getOptions": "protected",
   "timedRun.runFor": "protected",
   "timedRun.setSettings": "protected",
+  "timedRun.turnOnFor": "protected",
   "toast.onToast": "protected",
   "training.canaryResult": "admin",
   "training.cancelJob": "admin",

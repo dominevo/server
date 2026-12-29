@@ -30,6 +30,7 @@ import {
   AutomationRecipeSchema,
   type LegacyAutomationRecipe,
 } from '../recipe.js'
+import type { OnForSpec } from '../on-for.js'
 import type { AutomationWhen } from '../when.js'
 import type { SystemEvent } from '../../interfaces/event-bus.js'
 
@@ -79,6 +80,8 @@ interface Harness {
   readonly sliceReads: { count: number; unconfirmed: number }
   /** Every `switch.setState` / `switch.toggle` the block sent, in order. */
   readonly switchCalls: Array<{ method: string; input: Record<string, unknown> }>
+  /** Every `timedRun.turnOnFor` the block asked the hub for. */
+  readonly timedCalls: Array<Record<string, unknown>>
   emit(category: string, data: Record<string, unknown>, deviceId?: number): void
   /** `core-blocks.runNow`: the hub keeps the request, then announces it (the event may be lost). */
   request(evaluateConditions: boolean, options?: { readonly announce?: boolean }): void
@@ -163,6 +166,10 @@ interface Options {
   readonly throwOnLog?: string
   /** The notification targets `notificationOutput.send` may address. */
   readonly targets?: readonly Target[]
+  /** `timedRun.turnOnFor` throws this. */
+  readonly timedRunFails?: string
+  /** Devices the ledger says this block still holds on. */
+  readonly holds?: AutomationStateDoc['onForHolds']
   /** What `actions.run` answers. */
   readonly actionOutcome?: { outcome: string; message?: string }
   /** What the hub's template renderer answers per template (D1021). */
@@ -189,7 +196,13 @@ interface Options {
 function start(block: BlockFn, options: Options = {}): Harness {
   const logs: LogLine[] = []
   const handlers: Array<{ category: string; deviceId?: number; handler: Handler }> = []
-  const ledger: Ledger = options.ledger ?? { doc: EMPTY_AUTOMATION_STATE }
+  const ledger: Ledger = options.ledger ?? {
+    doc: {
+      ...EMPTY_AUTOMATION_STATE,
+      ...(options.holds === undefined ? {} : { onForHolds: options.holds }),
+    },
+  }
+  const timedCalls: Array<Record<string, unknown>> = []
   const reports: Array<Record<string, unknown>> = []
   const actionRuns: Array<Record<string, unknown>> = []
   const notificationSends: Array<Record<string, unknown>> = []
@@ -356,6 +369,14 @@ function start(block: BlockFn, options: Options = {}): Harness {
       },
       button: { press: { mutate } },
       switch: { setState: switchCall('setState'), toggle: switchCall('toggle') },
+      timedRun: {
+        turnOnFor: {
+          mutate: async (input: Record<string, unknown>) => {
+            timedCalls.push(input)
+            if (options.timedRunFails !== undefined) throw new Error(options.timedRunFails)
+          },
+        },
+      },
       cover: { open: { mutate } },
       fanControl: { setOscillating: { mutate } },
     },
@@ -370,6 +391,7 @@ function start(block: BlockFn, options: Options = {}): Harness {
     notificationSends,
     sliceReads,
     switchCalls,
+    timedCalls,
     emit: (category, data, deviceId) => {
       for (const h of [...handlers]) {
         if (h.category === category && (h.deviceId === undefined || h.deviceId === deviceId))
@@ -3426,7 +3448,61 @@ describe('linked trigger template (D1086)', () => {
   })
 })
 
-describe('on for a duration (command.onFor)', () => {
+describe('on for a time (command.onFor): the hub keeps the deadline (D1315)', () => {
+  const LAMP = 30
+  const timed = (onFor: OnForSpec): RecipeInput => ({
+    triggers: [MOTION],
+    actions: [
+      { kind: 'command', target: { kind: 'devices', ids: [LAMP] }, actionId: 'switch.on', onFor },
+    ],
+  })
+
+  it('every event asks the hub, and the block neither commands nor stores anything', async () => {
+    const h = start(await load(timed({ seconds: 300 })), {
+      slices: { [`${LAMP}|switch`]: { on: false } },
+    })
+    await settle()
+    for (let i = 0; i < 2; i += 1) {
+      h.emit('motion.on-motion-changed', {})
+      await settle(10 * 60_000)
+    }
+    const ask = { deviceId: LAMP, seconds: 300 }
+    expect(h.timedCalls).toEqual([ask, ask])
+    expect(h.switchCalls).toEqual([])
+    expect(h.ledger.doc.onForHolds ?? []).toEqual([])
+    expect(h.traces().map((t) => t.outcome)).toEqual(['ran', 'ran'])
+  })
+
+  it('a hub that could not do it fails the step, with its reason', async () => {
+    const h = start(await load(timed({ seconds: 300 })), {
+      timedRunFails: 'the state of device 30 could not be read, so nothing was sent',
+    })
+    await settle()
+    h.emit('motion.on-motion-changed', {})
+    await settle()
+    expect(JSON.stringify(h.traces()[0]?.steps)).toContain('could not be read')
+    expect(h.traces()[0]?.outcome).toBe('failed')
+  })
+
+  it('a device this automation still holds from before the change is taken through that hold', async () => {
+    const h = start(await load(timed({ seconds: 300 })), {
+      slices: { [`${LAMP}|switch`]: { on: true } },
+      holds: [{ deviceId: LAMP, cap: 'switch', deadline: Date.now() + 60_000 }],
+    })
+    await settle()
+    h.emit('motion.on-motion-changed', {})
+    await settle(299_000)
+    expect(h.timedCalls).toEqual([])
+    expect(h.switchCalls).toEqual([])
+    await settle(2_000)
+    expect(h.switchCalls).toEqual([{ method: 'setState', input: { deviceId: LAMP, on: false } }])
+    h.emit('motion.on-motion-changed', {})
+    await settle()
+    expect(h.timedCalls).toEqual([{ deviceId: LAMP, seconds: 300 }])
+  })
+})
+
+describe('on until the area is empty, started by no area: held for the time (command.onFor)', () => {
   const LAMP = 30
   const KEY = `${LAMP}|switch`
   const MIN = 60_000
@@ -3437,7 +3513,7 @@ describe('on for a duration (command.onFor)', () => {
         kind: 'command',
         target: { kind: 'devices', ids: [LAMP] },
         actionId: 'switch.on',
-        onFor: { seconds: 300 },
+        onFor: { seconds: 300, whenAreaEmpty: true },
       },
     ],
     runMode: { mode: 'queued', max: 5 },

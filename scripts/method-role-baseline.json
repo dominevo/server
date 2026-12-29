@@ -1850,6 +1850,7 @@
   "timedRun.getStatus": "device",
   "timedRun.runFor": "device",
   "timedRun.setSettings": "device",
+  "timedRun.turnOnFor": "device",
   "toast.onToast": "admin",
   "training.canaryResult": "admin",
   "training.cancelJob": "admin",

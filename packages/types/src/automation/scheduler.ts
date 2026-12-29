@@ -188,6 +188,9 @@ function isVarTarget(step: SchedulerPoint['steps'][number]): boolean {
 /** Why `step` cannot be HELD, or `null` when it can (it leads to a state). */
 export function holdRefusalOf(step: SchedulerPoint['steps'][number]): string | null {
   if (step.kind === 'wait') return 'a wait is not an action and cannot be held'
+  if (step.onFor !== undefined) {
+    return 'a held point keeps its state true, so it cannot also turn it off after a time — use an edge point'
+  }
   if (actionEffect(step.actionId, step.args) === null) {
     return `"${step.actionId}" does not lead to a state (or its value is not set), so there is nothing to keep true — use an edge point`
   }

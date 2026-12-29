@@ -177,7 +177,7 @@ class StepBuilder {
       case 'command':
         return action.onFor === undefined
           ? commands.actuate(scope, action.target, action.actionId, action.args ?? {}, env.vars)
-          : commands.holdOn(scope, action.target, action.actionId, action.onFor, env.vars)
+          : commands.turnOnWithOff(scope, action.target, action.actionId, action.onFor, env.vars)
       case 'action':
         // awaited: the step takes THAT run's outcome
         return runActionBody(action, {

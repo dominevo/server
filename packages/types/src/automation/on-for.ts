@@ -1,13 +1,15 @@
 /**
- * "On for N" — a command step that turns a device on and takes it back off
- * after a while (D1086 amendment, D1092).
+ * "Turn on", with its "Turn off" option (D1315): the shape of the option, and
+ * the hold of a device that is turned off when an AREA is empty.
  *
- * A `command` step carries `onFor: { seconds }`. The step does not wait: it
- * hands the device to {@link OnForHolds}, which lives in the block OUTSIDE any
- * run, so the run mode, a restart of the run and the end of the run do not
- * touch the timer.
+ * A `command` step carries `onFor`. Absent is "never". `{ seconds }` is "after
+ * a time": the step asks the hub's `timed-run` ({@link timedTurnOnCall}), which
+ * stores the deadline and owes the off, whoever asked. `{ seconds, whenAreaEmpty }`
+ * is "when the area is empty": only the automation knows who started it, so it
+ * keeps the hold itself, in {@link OnForHolds}, OUTSIDE any run: the run mode, a
+ * restart of the run and the end of the run do not touch it (D1092, D1312).
  *
- * The rules:
+ * The rules of a hold (`timed-run.turnOnFor` keeps the same ones):
  *  - the device is read at the event. Off: it is turned on and a hold is
  *    taken. On, with no hold: nothing is sent and nothing is taken — what was
  *    on before stays on after;
@@ -28,19 +30,83 @@
  * at once.
  */
 import { z } from 'zod'
+import type { VocabCall } from '../device/cap-vocabulary/action-index.js'
+import {
+  type NumericInput,
+  numericCeiling,
+  numericInput,
+  type NumericRule,
+  type NumericVarReader,
+  resolveNumericInput,
+  WAIT_UNITS,
+  type WaitUnit,
+  waitUnitSeconds,
+} from './numeric-input.js'
 
 /** The longest a device is held on: one day. */
 export const ON_FOR_MAX_SECONDS = 86_400
 
-export const OnForSpecSchema = z.object({
-  seconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS),
+const OnForSpecBaseSchema = z.object({
+  /** How many `unit`s, or the variable holding them (an Action declares it). */
+  seconds: numericInput(z.number().int().min(1).max(ON_FOR_MAX_SECONDS)),
+  /** Absent is seconds, which is what the editors write; a bound variable names the unit it is in. */
+  unit: z.enum(WAIT_UNITS).optional(),
   /**
    * When an area of a camera started it: off `seconds` after that area is EMPTY, not after the
    * event (`area-presence.ts`). A start that names no area holds for the fixed time.
    */
   whenAreaEmpty: z.boolean().optional(),
 })
+
+function onForRule(unit: WaitUnit | undefined): NumericRule {
+  const per = waitUnitSeconds(unit)
+  return {
+    label: 'turn off after',
+    min: 1 / per,
+    max: ON_FOR_MAX_SECONDS / per,
+    integer: false,
+  }
+}
+
+interface OnForTime {
+  readonly seconds: NumericInput
+  readonly unit?: WaitUnit | undefined
+}
+
+/** The most seconds this option can come to: the time as written, a bound one at its bound. */
+export function onForCeilingSeconds(onFor: OnForTime): number {
+  return numericCeiling(onFor.seconds, onForRule(onFor.unit)) * waitUnitSeconds(onFor.unit)
+}
+
+/** The seconds this option comes to in THIS run; a variable that holds no usable time throws. */
+export function onForSeconds(onFor: OnForTime, read: NumericVarReader): number {
+  return (
+    resolveNumericInput(onFor.seconds, onForRule(onFor.unit), read) * waitUnitSeconds(onFor.unit)
+  )
+}
+
+export const OnForSpecSchema = OnForSpecBaseSchema.superRefine((onFor, ctx) => {
+  if (onForCeilingSeconds(onFor) > ON_FOR_MAX_SECONDS) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `a device is turned off after at most ${ON_FOR_MAX_SECONDS} seconds`,
+      path: ['seconds'],
+    })
+  }
+  if (onFor.whenAreaEmpty === true && typeof onFor.seconds !== 'number') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'the time after an area is empty is a number, not a variable',
+      path: ['seconds'],
+    })
+  }
+})
 export type OnForSpec = z.infer<typeof OnForSpecSchema>
+
+/** "Turn on, off after `seconds`" as the device call every runner makes: the hub keeps the deadline. */
+export function timedTurnOnCall(seconds: number): VocabCall {
+  return { cap: 'timed-run', method: 'turnOnFor', args: { seconds } }
+}
 
 /** One device this block turned on and owes an off. */
 export const OnForHoldSchema = z.object({
@@ -65,14 +131,28 @@ export interface OnForAction {
 
 const ON_FOR_ACTIONS: Readonly<Record<string, OnForAction>> = {
   'switch.on': { cap: 'switch', fieldPath: 'on', offActionId: 'switch.off' },
+  'petFountain.pumpOn': {
+    cap: 'pet-fountain',
+    fieldPath: 'pumpRunning',
+    offActionId: 'petFountain.pumpOff',
+  },
 }
 
-/** The way back of an `on` action, or null when the action cannot be held. */
+/**
+ * The way back of an `on` action, or null when it has none: a cover, a lock, a gate or a door is
+ * not in the table, so nothing here ever commands one.
+ */
 export function onForActionOf(actionId: string): OnForAction | null {
   return ON_FOR_ACTIONS[actionId] ?? null
 }
 
-function onForActionOfCap(cap: string): OnForAction | null {
+/** The actions a device call with a time stands for ({@link timedTurnOnCall}); empty for any other. */
+export function timedTurnOnActionIds(cap: string, method: string): readonly string[] {
+  return cap === 'timed-run' && method === 'turnOnFor' ? Object.keys(ON_FOR_ACTIONS) : []
+}
+
+/** The same, for a hold already taken: it stores the cap. */
+export function onForActionOfCap(cap: string): OnForAction | null {
   return Object.values(ON_FOR_ACTIONS).find((a) => a.cap === cap) ?? null
 }
 

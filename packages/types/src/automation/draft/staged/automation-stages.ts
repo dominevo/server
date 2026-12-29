@@ -3,6 +3,7 @@
  * actions. Each stage answers ONE question from a list the code built; the
  * `when` tree and the steps are assembled in code and judged by `validateDraft`.
  */
+import { ON_FOR_MAX_SECONDS, onForActionOf } from '../../on-for.js'
 import { isRecord } from '../draft-json.js'
 import { arr, enumOf, int, lit, obj, OPERATORS, WEEKDAYS, anyOf } from '../draft-schemas.js'
 import type { DraftSite, JsonSchema, SliceAction, SliceDevice } from '../draft-types.js'
@@ -364,6 +365,7 @@ function actionsPrompt(state: AutomationState): StagePrompt {
         actionId: enumOf(actions.map((a) => a.id)),
         deviceIds: { type: 'array', items: enumOf(ids) },
         args: { type: 'object' },
+        offAfterSeconds: int(1, ON_FOR_MAX_SECONDS),
       },
       ['kind', 'actionId'],
     ),
@@ -372,7 +374,7 @@ function actionsPrompt(state: AutomationState): StagePrompt {
   return {
     system: stageSystem(
       SUBJECT,
-      'List the steps in order. A command names an actionId, the deviceIds it applies to (omit for all the picked devices) and its args. Add a wait step only when the request asks for a delay; otherwise start with the command.',
+      'List the steps in order. A command names an actionId, the deviceIds it applies to (omit for all the picked devices) and its args. To turn something on only for a while, put offAfterSeconds on its turn-on command: never a wait and a turn-off. Add a wait step only when the request asks for a delay; otherwise start with the command.',
     ),
     user: [
       `Request: ${state.description}`,
@@ -443,7 +445,9 @@ function stepOf(raw: unknown, index: number, state: AutomationState): StageAccep
       ],
     }
   }
-  const { args, issues } = argsOf(action, fieldOf(raw, 'args'), at)
+  const { args, issues: argIssues } = argsOf(action, fieldOf(raw, 'args'), at)
+  const off = offAfterOf(action, fieldOf(raw, 'offAfterSeconds'), at)
+  const issues = [...argIssues, ...off.issues]
   const picked = idsIn(
     fieldOf(raw, 'deviceIds') ?? [],
     devices.map((d) => d.id),
@@ -472,8 +476,28 @@ function stepOf(raw: unknown, index: number, state: AutomationState): StageAccep
       actionId: action.id,
       target,
       ...(Object.keys(args).length === 0 ? {} : { args }),
+      ...(off.seconds === null ? {} : { onFor: { seconds: off.seconds } }),
     },
   }
+}
+
+/** "Turn it on for N": the "turn off" option of a turn-on action, and of no other. */
+function offAfterOf(
+  action: SliceAction,
+  raw: unknown,
+  at: string,
+): { readonly seconds: number | null; readonly issues: readonly string[] } {
+  if (raw === undefined || raw === null) return { seconds: null, issues: [] }
+  const seconds = intIn(raw, 1, ON_FOR_MAX_SECONDS)
+  if (seconds === undefined) {
+    return {
+      seconds: null,
+      issues: [`${at}: "offAfterSeconds" must be a whole number 1-${ON_FOR_MAX_SECONDS}`],
+    }
+  }
+  return onForActionOf(action.id) === null
+    ? { seconds: null, issues: [`${at}: ${action.id} is not a turn-on, drop "offAfterSeconds"`] }
+    : { seconds, issues: [] }
 }
 
 function actionsAccept(answer: unknown, state: AutomationState): StageAccept<AutomationState> {

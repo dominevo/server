@@ -159,9 +159,9 @@ export const AutomationCommandStepBaseSchema = z.object({
    */
   argUnits: z.record(z.string(), z.string().min(1)).optional(),
   /**
-   * "On for N": the device is turned on only if it is off, and taken back off
-   * after `seconds`; a new run restarts the time (`on-for.ts`). The step does
-   * not wait. Only an action `on-for.ts` knows how to undo carries it.
+   * When a turn-on action is turned off again; absent is never (D1315). The device
+   * is turned on only if it is off, and a new run restarts the time (`on-for.ts`).
+   * The step does not wait. Only an action `on-for.ts` knows how to undo carries it.
    */
   onFor: OnForSpecSchema.optional(),
 })
@@ -181,7 +181,7 @@ function refineKnownAction(
   if (step.onFor !== undefined && onForActionOf(step.actionId) === null) {
     ctx.addIssue({
       code: 'custom',
-      message: `"${step.actionId}" cannot be held on for a time: only a turn-on action can`,
+      message: `"${step.actionId}" cannot be turned off after a time: only a turn-on action can`,
       path: ['onFor'],
     })
   }
@@ -235,9 +235,9 @@ const GuardedCommandStepSchema = AutomationCommandStepBaseSchema.extend(stepGuar
  * no place to nest a block, so it is not offered the rest of an Action's steps.
  * It is a subset of {@link ActionStep}: a runner built for the wide step runs it.
  */
-/** Why "on for a time" is refused outside an automation: the off has to outlive the run that turned it on. */
-export const ON_FOR_NEEDS_AUTOMATION =
-  '"on for a time" is kept by an automation, which turns the device off later — a list that runs once has nothing left to do that'
+/** Why "off when the area is empty" is refused outside an automation: only a trigger names an area. */
+export const AREA_EMPTY_NEEDS_AUTOMATION =
+  'turning off "when the area is empty" needs the automation an area of a camera started: a list that runs on its own turns off after a time'
 
 /** Why a variable binding is refused outside an Action: only an Action declares variables. */
 export const NUMERIC_NEEDS_ACTION =
@@ -246,8 +246,11 @@ export const NUMERIC_NEEDS_ACTION =
 export const NarrowActionStepSchema = z
   .discriminatedUnion('kind', [GuardedWaitStepSchema, GuardedCommandStepSchema])
   .superRefine((step, ctx) => {
-    if (step.kind === 'command' && step.onFor !== undefined) {
-      ctx.addIssue({ code: 'custom', message: ON_FOR_NEEDS_AUTOMATION, path: ['onFor'] })
+    if (step.kind === 'command' && step.onFor?.whenAreaEmpty === true) {
+      ctx.addIssue({ code: 'custom', message: AREA_EMPTY_NEEDS_AUTOMATION, path: ['onFor'] })
+    }
+    if (step.kind === 'command' && isNumericVarRef(step.onFor?.seconds)) {
+      ctx.addIssue({ code: 'custom', message: NUMERIC_NEEDS_ACTION, path: ['onFor', 'seconds'] })
     }
     if (step.if !== undefined && hasTriggeredByLeaves(step.if)) {
       ctx.addIssue({ code: 'custom', message: TRIGGERED_BY_NEEDS_AUTOMATION, path: ['if'] })
@@ -818,8 +821,12 @@ export const ActionStepSchema: z.ZodType<ActionStep, ActionStepInput> =
   AutomationActionSchema.refine((step): step is ActionStep => step.kind !== 'code', {
     message: CODE_NOT_IN_ACTION,
   }).superRefine((step, ctx) => {
-    if ([step, ...nestedStepsOf(step)].some((s) => s.kind === 'command' && s.onFor !== undefined)) {
-      ctx.addIssue({ code: 'custom', message: ON_FOR_NEEDS_AUTOMATION, path: ['onFor'] })
+    if (
+      [step, ...nestedStepsOf(step)].some(
+        (s) => s.kind === 'command' && s.onFor?.whenAreaEmpty === true,
+      )
+    ) {
+      ctx.addIssue({ code: 'custom', message: AREA_EMPTY_NEEDS_AUTOMATION, path: ['onFor'] })
     }
     for (const condition of stepConditionsOf(step)) {
       if (hasTriggeredByLeaves(condition.when)) {
@@ -1006,6 +1013,8 @@ function ownNumericBindings(step: AutomationAction): NumericBindingRef[] {
         return boundIn('seconds', step.seconds)
       case 'wait-until':
         return boundIn('timeoutS', step.timeoutS)
+      case 'command':
+        return boundIn('onFor.seconds', step.onFor?.seconds)
       case 'probe':
         return [
           ...boundIn('port', step.port),

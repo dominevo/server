@@ -323,7 +323,7 @@ function withoutAddedRoles(cap: string, entry: unknown): unknown {
 /** Methods declared after the snapshot with an excuse (`notOperatorFacing`), by cap. */
 const ADDED_EXCUSES: Readonly<Record<string, readonly string[]>> = {
   switch: ['powerCycle'],
-  'timed-run': ['setSettings'],
+  'timed-run': ['setSettings', 'runFor', 'turnOnFor'],
   'pipeline-analytics': ['setTrackFavourite'],
 }
 
@@ -461,6 +461,20 @@ function withoutAdditions(cap: string, current: unknown, before: unknown): unkno
   }
 }
 
+/** Actions the snapshot has and the vocabulary no longer offers, by cap (D1315: one "Turn on"). */
+const REMOVED_ACTIONS: Readonly<Record<string, readonly string[]>> = {
+  'timed-run': ['timedRun.runForMinutes', 'timedRun.runForSeconds'],
+}
+
+/** The snapshot's entry with the listed removals taken out. */
+function withoutRemovals(cap: string, entry: unknown): unknown {
+  const removed = REMOVED_ACTIONS[cap]
+  if (removed === undefined || !isRecord(entry)) return entry
+  const kept = actionsOf(entry).filter((a) => !removed.includes(String(a['id'])))
+  const { actions: _a, ...rest } = entry
+  return { ...rest, ...(kept.length > 0 ? { actions: kept } : {}) }
+}
+
 function deviceCaps(map: JsonRecord): readonly string[] {
   return Object.entries(map)
     .filter(([, entry]) => isRecord(entry) && entry['scope'] === 'device')
@@ -484,8 +498,15 @@ describe('the generated cap vocabulary', () => {
         entry: withoutAdditions(cap, now[cap], before[cap]),
       }).toEqual({
         cap,
-        entry: before[cap],
+        entry: withoutRemovals(cap, before[cap]),
       })
+    }
+  })
+
+  it('offers none of the removed actions', () => {
+    for (const [cap, ids] of Object.entries(REMOVED_ACTIONS)) {
+      const offered = actionsOf(now[cap]).map((a) => String(a['id']))
+      expect(offered.filter((id) => ids.includes(id))).toEqual([])
     }
   })
 

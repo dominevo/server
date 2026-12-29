@@ -141,7 +141,8 @@ const STEP_LISTS: readonly (readonly AutomationAction[])[] = [
       kind: 'command',
       target: { kind: 'devices', ids: [20, 21, 22] },
       actionId: 'switch.on',
-      onFor: { seconds: 30 },
+      // started by no area: held for the fixed time, as the previous block held every one of them
+      onFor: { seconds: 30, whenAreaEmpty: true },
     },
   ],
   [press('{{ state(7, "contact.open") }} {{vars.kind}}'), press('last')],

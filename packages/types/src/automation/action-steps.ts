@@ -11,6 +11,7 @@
  */
 import { vocabCall } from '../device/cap-vocabulary/action-index.js'
 import { resolveNumericInput, waitUnitSeconds } from './numeric-input.js'
+import { onForSeconds, timedTurnOnCall } from './on-for.js'
 import {
   type ActionStep,
   type AutomationBodyStep,
@@ -151,8 +152,11 @@ async function runCommand(
     return
   }
   // the one place the action id becomes a cap method (baked args win)
-  const call = vocabCall(step.actionId, args)
-  scope.setArgs(args)
+  const call =
+    step.onFor === undefined
+      ? vocabCall(step.actionId, args)
+      : timedTurnOnCall(onForSeconds(step.onFor, (name) => bag[name]))
+  scope.setArgs(step.onFor === undefined ? args : call.args)
   const [only] = target.deviceIds
   if (target.deviceIds.length === 1 && only !== undefined) {
     scope.setDeviceId(only)

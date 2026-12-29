@@ -13,6 +13,7 @@
  */
 import { z } from 'zod'
 import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
+import { OnForSpecSchema } from './on-for.js'
 import { AutomationConditionSchema, DeviceIsLeafSchema, TimeIsWindowSchema } from './when.js'
 
 /** An `event` input's value: the same three narrowing lists a `device-fired` row takes. */
@@ -35,6 +36,8 @@ export const TemplateActionValueSchema = z.object({
   args: z.record(z.string(), z.unknown()).optional(),
   /** The unit each quantity arg was picked in (`args` holds the bare number). */
   argUnits: z.record(z.string(), z.string()).optional(),
+  /** With a turn-on action: when it is turned off again. A linked trigger has its own input for it. */
+  onFor: OnForSpecSchema.optional(),
 })
 export type TemplateActionValue = z.infer<typeof TemplateActionValueSchema>
 

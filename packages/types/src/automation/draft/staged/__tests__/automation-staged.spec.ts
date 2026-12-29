@@ -67,6 +67,27 @@ describe('staged automation draft', () => {
     ])
   })
 
+  it('"for five minutes" is the turn-off option of the turn-on, and of no other action', async () => {
+    const step = { ...ACTIONS.steps[0], offAfterSeconds: 300 }
+    const model = scripted([
+      INTENT,
+      DEVICES,
+      TRIGGER,
+      { steps: [{ ...step, actionId: 'switch.off' }] },
+      { steps: [step] },
+    ])
+    const result = await runAutomationDraft({
+      site: SITE,
+      description: `${DOORBELL} per cinque minuti`,
+      generate: model.generate,
+    })
+    expect(result.valid).toBe(true)
+    expect(result.draft).toMatchObject({
+      actions: [{ actionId: 'switch.on', onFor: { seconds: 300 } }],
+    })
+    expect(result.steps.at(-1)).toMatchObject({ stage: 'actions', attempt: 1 })
+  })
+
   it('asks every stage with no reasoning, near-greedy sampling and a small budget', async () => {
     const model = scripted([INTENT, DEVICES, TRIGGER, ACTIONS])
     await runAutomationDraft({ site: SITE, description: DOORBELL, generate: model.generate })

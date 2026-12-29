@@ -184,7 +184,7 @@ export {
   ACTION_STEP_KINDS,
   CODE_NOT_IN_ACTION,
   NarrowActionStepSchema,
-  ON_FOR_NEEDS_AUTOMATION,
+  AREA_EMPTY_NEEDS_AUTOMATION,
   AutomationActionSchema,
   AutomationCommandStepBaseSchema,
   AutomationCommandStepSchema,
@@ -379,12 +379,21 @@ export type {
 export {
   ON_FOR_HOLDS_MAX,
   ON_FOR_MAX_SECONDS,
+  ON_FOR_SETTLE_MS,
   OnForHoldSchema,
   OnForHolds,
   OnForHoldsSchema,
   OnForSpecSchema,
   onForActionOf,
+  onForCeilingSeconds,
+  timedTurnOnActionIds,
 } from './on-for.js'
+export type { RetiredRunsConversion } from './retired-timed-runs.js'
+export {
+  convertFountainRuns,
+  convertRetiredRuns,
+  namesRetiredRun,
+} from './retired-timed-runs.js'
 export { AREA_UNREAD_LIMIT_MS } from './area-presence.js'
 export type { LinkPause } from './link-pause.js'
 export { LINK_PAUSES_MAX, LinkPauseSchema, LinkPausesSchema } from './link-pause.js'

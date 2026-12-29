@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2052 of 2067 methods.
+ * Coverage: 2053 of 2068 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1916,6 +1916,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "timedRun.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "timedRun.runFor": "Turn the device on and arm its off. A run already armed is replaced (the new deadline wins). Refuses with a typed reason above the type's maximum.",
   "timedRun.setSettings": "The one-tap run of this device, set from the control next to the Run button. A duration above the type's maximum is REFUSED (thrown), like runFor: the maximum is a safety bound.",
+  "timedRun.turnOnFor": "\"Turn on, and off again after seconds\": what an automation, a link, an action or a scheduler asks for (D1315). runFor is a PERSON's request and always runs; this one reads the device first, because what somebody turned on is not taken off them:",
   "toast.onToast": "Stream toast notifications from the hub to the admin UI.",
   "training.canaryResult": "Pin the registered model on these accelerators, remembering what it replaced.",
   "training.cancelJob": "Cancel a training job.",

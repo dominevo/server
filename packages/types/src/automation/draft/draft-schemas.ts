@@ -12,6 +12,7 @@
  * The schema is a first filter, never the verdict: `validateDraft` still parses
  * with the real Zod schemas and the kind's own validator.
  */
+import { ON_FOR_MAX_SECONDS } from '../on-for.js'
 import { compositionTargetCaps } from './composition-caps.js'
 import type { DraftKind, JsonSchema, VocabularySlice } from './draft-types.js'
 
@@ -180,6 +181,7 @@ function steps(ids: Ids, slice: VocabularySlice, max: number): JsonSchema {
       actionId: enumOf(ids.actionIds),
       target,
       args: { type: 'object' },
+      onFor: obj({ seconds: int(1, ON_FOR_MAX_SECONDS) }, ['seconds']),
     },
     ['kind', 'actionId', 'target'],
   )
