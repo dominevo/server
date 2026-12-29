@@ -7,13 +7,16 @@ import {
   type ModelCatalogEntry,
   type ModelDistributeInput,
   readErrorI18n,
+  type StorageLocation,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  type AgentModelPayload,
   buildModelDistributorProvider,
   distributeModelWith,
   MAX_MODEL_ARCHIVE_BYTES,
   type ModelDistributorSeam,
+  modelsLimitOf,
   tarModelFiles,
 } from '../model-distributor.js'
 
@@ -45,6 +48,7 @@ function baseSeam(over: Partial<ModelDistributorSeam> = {}): ModelDistributorSea
       bytes: 3,
     }),
     callAgent: async () => ({ path: '/data/models' }),
+    keepFreeBytesOf: async () => 7,
     reportAbsent: () => undefined,
     ...over,
   }
@@ -70,6 +74,18 @@ const input: ModelDistributeInput = {
 }
 
 describe('distributeModelWith', () => {
+  it('tells the node how much must stay free and what the archive unpacks to', async () => {
+    const callAgent = vi.fn(async (_nodeId: string, _payload: AgentModelPayload) => ({}))
+    await distributeModelWith(baseSeam({ callAgent, bytesOf: () => 50 }), input)
+    expect(callAgent.mock.calls[0]?.[1]).toMatchObject({ keepFreeBytes: 7, unpackedBytes: 100 })
+  })
+
+  it('names no limit when it could not be read: the node uses its default', async () => {
+    const callAgent = vi.fn(async (_nodeId: string, _payload: AgentModelPayload) => ({}))
+    await distributeModelWith(baseSeam({ callAgent, keepFreeBytesOf: async () => null }), input)
+    expect(callAgent.mock.calls[0]?.[1]).not.toHaveProperty('keepFreeBytes')
+  })
+
   it('no-ops for the hub target (already resident)', async () => {
     const callAgent = vi.fn()
     const res = await distributeModelWith(baseSeam({ callAgent }), {
@@ -100,6 +116,8 @@ describe('distributeModelWith', () => {
       modelId: 'ov-model',
       format: 'openvino',
       source: expect.objectContaining({ sha256: 'abc', bytes: 3 }),
+      unpackedBytes: 2,
+      keepFreeBytes: 7,
     })
     expect(res).toEqual({
       ok: true,
@@ -169,6 +187,7 @@ describe('the size of a model on the disk of the hub', () => {
       null,
       { createLogger: () => makeSilentLogger() },
       async () => 'http://hub.example:4443',
+      () => null,
     )
     await expect(
       provider.distributeModel({
@@ -182,6 +201,37 @@ describe('the size of a model on the disk of the hub', () => {
         },
       }),
     ).rejects.toThrow(/2\.01 GiB/)
+  })
+})
+
+describe('modelsLimitOf', () => {
+  const row = (nodeId: string, minFreeGb: number): StorageLocation => ({
+    id: `models:${nodeId}`,
+    type: 'models',
+    displayName: nodeId,
+    providerId: 'filesystem-storage',
+    nodeId,
+    config: { minFreeGb },
+    isSystem: true,
+    createdAt: 0,
+    updatedAt: 0,
+  })
+
+  it('is the limit of the row of that node, not of the hub', async () => {
+    const storage = { listLocations: async () => [row('hub', 5), row('agent-a', 20)] }
+    expect(await modelsLimitOf('agent-a', storage, makeSilentLogger())).toBe(20 * 1024 ** 3)
+  })
+
+  it('is null, and says so, without a row or without an answer', async () => {
+    const logger = { warn: vi.fn() }
+    expect(await modelsLimitOf('agent-a', { listLocations: async () => [] }, logger)).toBeNull()
+    const failing = {
+      listLocations: async () => {
+        throw new Error('no answer')
+      },
+    }
+    expect(await modelsLimitOf('agent-a', failing, logger)).toBeNull()
+    expect(logger.warn).toHaveBeenCalledTimes(2)
   })
 })
 

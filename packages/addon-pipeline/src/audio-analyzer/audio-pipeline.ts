@@ -15,6 +15,7 @@ import * as fs from 'node:fs'
 import { errMsg } from '@dominevo/types'
 // eslint-disable-next-line no-restricted-imports -- `ensureModel` is a build-time dep, the same waiver detection-pipeline and the embedding encoder use for the shared model downloader in `@dominevo/server/system`.
 import { ensureModel } from '@dominevo/server/system/addon-utils'
+import type { ModelRoom } from '@dominevo/types/node'
 import { AUDIO_CLASSIFIER_MODELS } from '../detection-pipeline/registry/model-catalogs.js'
 import { AudioSubprocessChannel, parseClassifyReply } from './audio-subprocess-channel.js'
 
@@ -65,6 +66,8 @@ export interface AudioPipelineOptions {
    * requirements before the YAMNet subprocess is spawned.
    */
   readonly installPythonRequirements?: (requirementsFile: string) => Promise<void>
+  /** The free space rule of the models folder, for the model the backend loads (D1322). */
+  readonly room?: (modelId: string) => ModelRoom
 }
 
 // ---------------------------------------------------------------------------
@@ -101,6 +104,7 @@ export async function createAudioPipeline(
     logger,
     options.pythonPath,
     options.installPythonRequirements,
+    options.room?.(YAMNET_MODEL_ID),
   )
 }
 
@@ -121,12 +125,12 @@ const YAMNET_MODEL_ID = 'yamnet-onnx'
  * through `ensureModel` — the one download path every hosted artefact takes,
  * so a copy the mirror replaced in place is fetched again (D743, D744).
  */
-export async function ensureYamnetFiles(modelsDir: string): Promise<YamnetFiles> {
+export async function ensureYamnetFiles(modelsDir: string, room?: ModelRoom): Promise<YamnetFiles> {
   const entry = AUDIO_CLASSIFIER_MODELS.find((m) => m.id === YAMNET_MODEL_ID)
   if (entry === undefined) throw new Error(`audio catalog has no ${YAMNET_MODEL_ID} entry`)
   const labels = entry.extraFiles?.[0]
   if (labels === undefined) throw new Error(`${YAMNET_MODEL_ID} declares no labels file`)
-  const modelPath = await ensureModel(modelsDir, entry, 'onnx')
+  const modelPath = await ensureModel(modelsDir, entry, 'onnx', undefined, room)
   return { modelPath, labelsPath: path.join(modelsDir, labels.filename) }
 }
 
@@ -175,6 +179,7 @@ class YamnetPythonPipeline implements IAudioPipeline {
     logger: IScopedLogger,
     private readonly pythonPath: string,
     private readonly installPythonRequirements?: (requirementsFile: string) => Promise<void>,
+    private readonly room?: ModelRoom,
   ) {
     this.log = logger
     this.channel = new AudioSubprocessChannel('YAMNet Python', logger)
@@ -183,7 +188,7 @@ class YamnetPythonPipeline implements IAudioPipeline {
   async initialize(): Promise<void> {
     // Fetches the model + labels when absent or not at the mirror's revision;
     // a no-op for a current copy.
-    const { modelPath, labelsPath } = await ensureYamnetFiles(this.modelsDir)
+    const { modelPath, labelsPath } = await ensureYamnetFiles(this.modelsDir, this.room)
     this.log.info('YAMNet model ready', {
       meta: { modelPath, sizeBytes: fs.statSync(modelPath).size },
     })

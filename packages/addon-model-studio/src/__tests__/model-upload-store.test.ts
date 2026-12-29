@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -24,20 +24,32 @@ describe('ModelUploadStore', () => {
   let stagingDir: string
   let modelsDir: string
   let store: ModelUploadStore
+  let ensure: ReturnType<typeof vi.fn<(needBytes: number) => Promise<void>>>
 
   beforeEach(() => {
     stagingDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-staging-'))
     modelsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-models-'))
-    store = new ModelUploadStore({ stagingDir, modelsDir })
+    ensure = vi.fn(async () => undefined)
+    store = new ModelUploadStore({ stagingDir, modelsDir, roomOf: () => ({ ensure }) })
   })
   afterEach(() => {
     fs.rmSync(stagingDir, { recursive: true, force: true })
     fs.rmSync(modelsDir, { recursive: true, force: true })
   })
 
+  it('asks for the declared bytes, and writes nothing when they do not fit', async () => {
+    ensure.mockRejectedValueOnce(new Error('no room'))
+    await expect(store.begin({ filename: 'big.onnx', totalBytes: 100 })).rejects.toThrow('no room')
+    expect(ensure).toHaveBeenCalledWith(100)
+    expect(fs.readdirSync(stagingDir)).toEqual([])
+  })
+
   it('assembles chunks and lands the file in modelsDir with a matching sha256', async () => {
     const payload = Buffer.from('not-a-real-onnx-but-bytes-are-bytes'.repeat(1000))
-    const { uploadId } = store.begin({ filename: 'test-model.onnx', totalBytes: payload.length })
+    const { uploadId } = await store.begin({
+      filename: 'test-model.onnx',
+      totalBytes: payload.length,
+    })
 
     const chunkSize = 4096
     for (let offset = 0; offset < payload.length; offset += chunkSize) {
@@ -55,15 +67,15 @@ describe('ModelUploadStore', () => {
     expect(result.sha256).toBe(expectedSha)
   })
 
-  it('refuses to exceed the declared totalBytes', () => {
-    const { uploadId } = store.begin({ filename: 'small.onnx', totalBytes: 10 })
+  it('refuses to exceed the declared totalBytes', async () => {
+    const { uploadId } = await store.begin({ filename: 'small.onnx', totalBytes: 10 })
     expect(() =>
       store.append({ uploadId, chunkBase64: Buffer.alloc(50).toString('base64') }),
     ).toThrow(/exceeds/i)
   })
 
-  it('refuses commit when bytes are missing', () => {
-    const { uploadId } = store.begin({ filename: 'short.onnx', totalBytes: 100 })
+  it('refuses commit when bytes are missing', async () => {
+    const { uploadId } = await store.begin({ filename: 'short.onnx', totalBytes: 100 })
     store.append({ uploadId, chunkBase64: Buffer.alloc(10).toString('base64') })
     expect(() => store.commit({ uploadId })).toThrow(/incomplete/i)
   })
@@ -72,17 +84,17 @@ describe('ModelUploadStore', () => {
     expect(() => store.append({ uploadId: 'nope', chunkBase64: 'AA==' })).toThrow(/unknown/i)
   })
 
-  it('abort removes the staged file', () => {
-    const { uploadId } = store.begin({ filename: 'gone.onnx', totalBytes: 4 })
+  it('abort removes the staged file', async () => {
+    const { uploadId } = await store.begin({ filename: 'gone.onnx', totalBytes: 4 })
     store.append({ uploadId, chunkBase64: Buffer.alloc(4).toString('base64') })
     store.abort({ uploadId })
     expect(fs.readdirSync(stagingDir)).toEqual([])
     expect(() => store.commit({ uploadId })).toThrow(/unknown/i)
   })
 
-  it('enforces the global size cap at begin', () => {
-    expect(() =>
+  it('enforces the global size cap at begin', async () => {
+    await expect(
       store.begin({ filename: 'huge.onnx', totalBytes: 10 * 1024 * 1024 * 1024 }),
-    ).toThrow(/too large/i)
+    ).rejects.toThrow(/too large/i)
   })
 })

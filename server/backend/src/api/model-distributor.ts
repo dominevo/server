@@ -4,12 +4,15 @@ import * as path from 'node:path'
 import { collectModelFiles, isModelDownloaded } from '@dominevo/server/system'
 import {
   type IModelDistributorProvider,
+  type IScopedLogger,
+  type IStorageCapProvider,
   type ModelCatalogEntry,
   type ModelDistributeInput,
   type ModelDistributeResult,
   type ModelFormat,
   userError,
 } from '@dominevo/types'
+import { keepFreeBytesOfRow, MODELS_LOCATION_TYPE } from '@dominevo/types/node'
 import type { LoggingService } from '../core/logging/logging.service'
 import type { MoleculerService } from '../core/moleculer/moleculer.service'
 import { buildHubHttpSource } from './addon-upload.js'
@@ -62,6 +65,17 @@ export function tarModelFiles(cwd: string, files: readonly string[]): Promise<Bu
   })
 }
 
+/** What the node is told to fetch, and the room it has to keep while it does (D1322). */
+export interface AgentModelPayload {
+  readonly modelId: string
+  readonly format: ModelFormat
+  readonly source: unknown
+  /** What the archive unpacks to. */
+  readonly unpackedBytes: number
+  /** The limit of the node's models folder; absent = it could not be read, the node uses the default. */
+  readonly keepFreeBytes?: number
+}
+
 /** Injectable seam — lets the orchestration be unit-tested without fs/tar/broker. */
 export interface ModelDistributorSeam {
   readonly modelsDir: string
@@ -70,10 +84,9 @@ export interface ModelDistributorSeam {
   bytesOf(rel: string): number | null
   tar(files: readonly string[]): Promise<Buffer>
   stage(buffer: Buffer): Promise<{ url: string; token: string; sha256: string; bytes: number }>
-  callAgent(
-    nodeId: string,
-    payload: { modelId: string; format: ModelFormat; source: unknown },
-  ): Promise<{ path?: string }>
+  callAgent(nodeId: string, payload: AgentModelPayload): Promise<{ path?: string }>
+  /** The free space limit of the models folder of a node; `null` = it could not be read. */
+  keepFreeBytesOf(nodeId: string): Promise<number | null>
   /** Files of the model that are not sent, because the hub does not have them. */
   reportAbsent(files: readonly string[]): void
 }
@@ -120,8 +133,36 @@ export async function distributeModelWith(
   if (total > MAX_MODEL_ARCHIVE_BYTES) throw tooLarge(modelId, total)
   const tgz = await seam.tar(files)
   const source = await seam.stage(tgz)
-  const res = await seam.callAgent(targetNodeId, { modelId, format, source })
+  const keepFreeBytes = await seam.keepFreeBytesOf(targetNodeId)
+  const res = await seam.callAgent(targetNodeId, {
+    modelId,
+    format,
+    source,
+    unpackedBytes: total,
+    ...(keepFreeBytes !== null ? { keepFreeBytes } : {}),
+  })
   return { ok: true, sha256: source.sha256, bytes: source.bytes, path: res.path ?? '' }
+}
+
+/** The free space limit the hub's `models` row of a node carries; `null` = there is none to read. */
+export async function modelsLimitOf(
+  nodeId: string,
+  storage: Pick<IStorageCapProvider, 'listLocations'> | null,
+  logger: Pick<IScopedLogger, 'warn'>,
+): Promise<number | null> {
+  try {
+    const rows = await storage?.listLocations({ type: MODELS_LOCATION_TYPE })
+    const row = rows?.find((candidate) => candidate.nodeId === nodeId)
+    if (row !== undefined) return keepFreeBytesOfRow(row)
+    logger.warn('The models folder of a node has no row yet: it keeps the default free', {
+      meta: { nodeId },
+    })
+  } catch (err) {
+    logger.warn('The free space limit of a node could not be read: it keeps the default free', {
+      meta: { nodeId, error: err instanceof Error ? err.message : String(err) },
+    })
+  }
+  return null
 }
 
 /**
@@ -135,6 +176,8 @@ export function buildModelDistributorProvider(
   loggingService: Pick<LoggingService, 'createLogger'>,
   /** The `local-network` cap's cluster address (`hub-cluster-url.ts`). */
   resolveClusterBaseUrl: ClusterBaseUrlResolver,
+  /** The hub's storage, whose `models` row of a node carries that node's limit. */
+  storage: () => Pick<IStorageCapProvider, 'listLocations'> | null,
 ): IModelDistributorProvider {
   const logger = loggingService.createLogger('model-distributor')
   const modelsDir = hubModelsDir()
@@ -153,6 +196,7 @@ export function buildModelDistributorProvider(
       })
       return (raw ?? {}) as { path?: string }
     },
+    keepFreeBytesOf: (nodeId) => modelsLimitOf(nodeId, storage(), logger),
     reportAbsent: (files) =>
       logger.warn('Model files the hub does not have were not sent', { meta: { files } }),
   }

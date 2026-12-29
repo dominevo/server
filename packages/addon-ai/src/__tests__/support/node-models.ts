@@ -1,4 +1,5 @@
 /** Doubles for the node side of the models: what a node says of itself, and its files. */
+import { DEFAULT_MODELS_KEEP_FREE_BYTES, type ModelRooms } from '@dominevo/types/node'
 import type { AiNodeFacts, ManagedModelRef } from '@dominevo/types'
 import type { NodePreparations } from '../../runtime/runtime-provider.js'
 
@@ -45,3 +46,12 @@ export function fakePreparations(overrides: Partial<NodePreparations> = {}): Fak
   }
   return { preparations, removed, installed }
 }
+
+/** The disk of the models: `freeBytes` of it free (`null` = unreadable), under the given limit. */
+export const roomsOf = (
+  freeBytes: number | null,
+  keepFreeBytes: number = DEFAULT_MODELS_KEEP_FREE_BYTES,
+): Pick<ModelRooms, 'disk' | 'keepFreeBytes'> => ({
+  disk: async () => (freeBytes === null ? null : { freeBytes, totalBytes: null }),
+  keepFreeBytes: async () => keepFreeBytes,
+})

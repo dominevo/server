@@ -1,6 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { DEFAULT_MODELS_KEEP_FREE_BYTES } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyModelDistribution,
@@ -13,6 +14,8 @@ const params: DistributeModelParams = {
   format: 'openvino',
   source: { url: 'https://hub/api/addons/deploy-bundle/x', token: 't', sha256: 'abc', bytes: 3 },
 }
+
+const GB = 1024 ** 3
 
 let modelsDir: string
 beforeEach(() => {
@@ -29,6 +32,9 @@ function seam(
 ): ModelDistributionSeam {
   return {
     modelsDir,
+    nodeId: 'agent-a',
+    logger: { warn: () => undefined },
+    disk: async () => ({ freeBytes: 100 * GB, totalBytes: 200 * GB }),
     fetchBundle: async () => Buffer.from('tgz'),
     extract: async (_tgz, destDir) => {
       for (const [name, body] of Object.entries(files)) {
@@ -43,6 +49,50 @@ function seam(
 const read = (name: string): string => fs.readFileSync(path.join(modelsDir, name), 'utf8')
 
 describe('applyModelDistribution', () => {
+  const withFree = (freeBytes: number) => {
+    const fetchBundle = vi.fn(async () => Buffer.from('tgz'))
+    const bundle = seam(
+      { 'a.gguf': 'A' },
+      {
+        fetchBundle,
+        disk: async () => ({ freeBytes, totalBytes: 200 * GB }),
+      },
+    )
+    return { bundle, fetchBundle }
+  }
+
+  it('refuses a model that does not fit above the limit, before it touches the folder', async () => {
+    const { bundle, fetchBundle } = withFree(12 * GB)
+    const big = { ...params, source: { ...params.source, bytes: GB }, unpackedBytes: 2 * GB }
+    await expect(
+      applyModelDistribution(bundle, { ...big, keepFreeBytes: 10 * GB }),
+    ).rejects.toThrow(/no room for ov-model on node agent-a/)
+    expect(fetchBundle).not.toHaveBeenCalled()
+    expect(fs.existsSync(modelsDir)).toBe(false)
+    await expect(
+      applyModelDistribution(bundle, { ...big, keepFreeBytes: 9 * GB }),
+    ).resolves.toMatchObject({ success: true })
+  })
+
+  it('keeps the default free when the hub names no limit', async () => {
+    const { bundle } = withFree(DEFAULT_MODELS_KEEP_FREE_BYTES)
+    await expect(applyModelDistribution(bundle, params)).rejects.toThrow(/no room/)
+  })
+
+  it.each([
+    -1,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    '5',
+    null,
+  ])('refuses %s as a limit', async (keepFreeBytes) => {
+    const { bundle, fetchBundle } = withFree(100 * GB)
+    await expect(applyModelDistribution(bundle, { ...params, keepFreeBytes })).rejects.toThrow(
+      /keepFreeBytes is not a number of bytes/,
+    )
+    expect(fetchBundle).not.toHaveBeenCalled()
+  })
+
   it('lands the files under their names, leaves nothing else and reports success', async () => {
     const res = await applyModelDistribution(seam({ 'a.xml': 'A', 'a.bin': 'B' }), params)
     expect(fs.readdirSync(modelsDir).sort()).toEqual(['a.bin', 'a.xml'])

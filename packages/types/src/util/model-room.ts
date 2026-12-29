@@ -7,6 +7,7 @@
  */
 import { mkdir, statfs } from 'node:fs/promises'
 import { nodePin, toNodeId, type NodePinnedRequestOptions } from '../cap-call-context.js'
+import type { AddonContext } from '../interfaces/addon.js'
 import type { IScopedLogger } from '../interfaces/logging.js'
 import { gbToBytes } from '../interfaces/storage-location.js'
 
@@ -235,4 +236,22 @@ export function createModelRooms(deps: ModelRoomsDeps): ModelRooms {
   const disk = deps.disk ?? (() => readModelsDisk(deps.modelsDir, nodeId, deps.logger))
   const roomDeps: ModelRoomDeps = { nodeId, logger: deps.logger, disk, keepFreeBytes }
   return { keepFreeBytes, disk, of: (use, model) => createModelRoom(roomDeps, use, model) }
+}
+
+/** What an addon's context gives to {@link modelRoomsFor}. */
+export interface ModelRoomsContext {
+  readonly api: Pick<AddonContext['api'], 'storage'>
+  readonly kernel?: Pick<AddonContext['kernel'], 'localNodeId'>
+  readonly logger: Pick<IScopedLogger, 'warn'>
+}
+
+/** The rooms of an addon: the limit comes from the hub's row of the node the addon runs on. */
+export function modelRoomsFor(ctx: ModelRoomsContext, modelsDir: string): ModelRooms {
+  return createModelRooms({
+    modelsDir,
+    nodeId: ctx.kernel?.localNodeId ?? 'hub',
+    logger: ctx.logger,
+    locations: (options) =>
+      ctx.api.storage.listLocations.query({ type: MODELS_LOCATION_TYPE }, options),
+  })
 }

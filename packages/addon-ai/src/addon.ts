@@ -19,7 +19,7 @@ import {
   nodePin,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { readAppEntry, resolveModelsDir } from '@dominevo/types/node'
+import { modelRoomsFor, readAppEntry, resolveModelsDir } from '@dominevo/types/node'
 import { CHAT_APP_READY, CHAT_HOST_API, createChatAppSource } from './app-source.js'
 import { assembleAi } from './assembly.js'
 import { CHAT_PREFIX } from './assist/chat-contract.js'
@@ -179,6 +179,7 @@ export class AiAddon extends BaseAddon<AiConfig> {
       isHub,
       logger,
       modelsDir,
+      rooms: modelRoomsFor(ctx, modelsDir),
       ...(records !== undefined ? { records } : {}),
       ...(ctx.secrets !== undefined ? { secrets: ctx.secrets } : {}),
       ...(isHub && api !== undefined

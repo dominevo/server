@@ -741,6 +741,7 @@ Enum: `"memory-needed" \| "memory-available" \| "disk-free"`
 - `availableRamBytes`: `number \| null`
 - `freeDiskBytes`: `number \| null`
 - `totalDiskBytes`: `number \| null`
+- `keepFreeBytes?`: `number`
 - `accelerators`: `AiAcceleratorSchema[]`
 - `engines`: `({ engine: AiEngineIdSchema; source: "managed" \| "system" })[]`
 

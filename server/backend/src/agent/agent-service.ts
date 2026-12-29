@@ -24,6 +24,7 @@ import type { AgentHealth, IMetricsProvider, IScopedLogger } from '@dominevo/typ
 /** What `$agent.status` and `$agent.health` read from the metrics provider. */
 export type StatusMetricsSource = Pick<IMetricsProvider, 'getCached'>
 import { hasUnit, integratedGpuOfUnits, npuOfUnits, unitsOfSlots } from '@dominevo/types'
+import { readModelsDisk } from '@dominevo/types/node'
 import type { Context, ServiceBroker, ServiceSchema } from 'moleculer'
 import { Errors } from 'moleculer'
 import { applyDeployedBundle } from './agent-deploy-swap.js'
@@ -724,6 +725,8 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             modelId: string
             format: string
             source: Extract<AddonDeploySource, { kind: 'hub-http' }>
+            unpackedBytes?: unknown
+            keepFreeBytes?: unknown
           }>,
         ) => {
           const params = ctx.params
@@ -731,8 +734,12 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
           const { promisify } = await import('node:util')
           const execFileAsync = promisify(execFile)
           const modelsDir = path.join(deps.dataDir, 'models')
+          const nodeId = ctx.broker.nodeID
           const seam: ModelDistributionSeam = {
             modelsDir,
+            nodeId,
+            logger: deploySwapLogger,
+            disk: () => readModelsDisk(modelsDir, nodeId, deploySwapLogger),
             fetchBundle: (s) => fetchBundleFromHub(s),
             extract: async (tgz, destDir) => {
               // `destDir` is the relay's own staging folder, removed whole on a failure.

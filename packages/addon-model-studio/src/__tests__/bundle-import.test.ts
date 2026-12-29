@@ -19,7 +19,7 @@ import type {
   PeerBytesOpenResult,
 } from '@dominevo/types'
 import { create } from 'tar'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type BundleImportDeps, importModelBundle } from '../bundle/bundle-import.js'
 
 const dirs: string[] = []
@@ -170,6 +170,7 @@ async function world(opts: { tamperTar?: boolean; tamperFile?: string } = {}): P
     },
     deps: {
       modelsDir,
+      roomOf: () => ({ ensure: async () => undefined }),
       stagingDir: await tempDir(),
       openTicket: open,
       listModels: async () => registered,
@@ -186,6 +187,22 @@ async function world(opts: { tamperTar?: boolean; tamperFile?: string } = {}): P
 }
 
 describe('importModelBundle', () => {
+  it('asks for the tar and its files before it takes them, and leaves nothing behind', async () => {
+    const w = await world()
+    const openTicket = vi.fn(w.deps.openTicket)
+    const ensure = vi.fn(async (_needBytes: number): Promise<void> => {
+      throw new Error('no room')
+    })
+    await expect(
+      importModelBundle(w.input, { ...w.deps, openTicket, roomOf: () => ({ ensure }) }),
+    ).rejects.toThrow('no room')
+    const files = w.input.files.reduce((sum, file) => sum + file.bytes, 0)
+    expect(ensure).toHaveBeenCalledWith(w.input.bundle.bytes + files)
+    expect(openTicket).not.toHaveBeenCalled()
+    expect(await readdir(w.deps.stagingDir)).toEqual([])
+    expect(w.registered).toEqual([])
+  })
+
   it('places every file flat, writes revision records and registers both rows', async () => {
     const w = await world()
     const result = await importModelBundle(w.input, w.deps)

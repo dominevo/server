@@ -66,7 +66,13 @@ import {
   sleep,
   YAMNET_TO_MACRO,
 } from '@dominevo/types'
-import { readProcessCost } from '@dominevo/types/node'
+import {
+  isModelFolderFullError,
+  type ModelRooms,
+  type ModelUse,
+  modelRoomsFor,
+  readProcessCost,
+} from '@dominevo/types/node'
 import { buildSubtreeCanRun } from '../pipeline-runner/device-jump.js'
 import { localFrameRegistry } from '../session-decode/local-frame-registry.js'
 import { ClusterModelSource } from '../shared/cluster-model-source.js'
@@ -680,6 +686,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
 
   /** Addon context — ctx.api resolves lazily (direct caller created after boot) */
   private addonCtx: AddonContext | null = null
+  /** Whether a download still leaves the disk its free space (D1322); set with the context. */
+  private modelRooms: ModelRooms | null = null
 
   /**
    * Short-lived cache of custom models pulled from the `custom-model-registry`
@@ -1095,6 +1103,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
   /** Store the addon context. ctx.api is a lazy getter resolved at call time. */
   async setApi(addonCtx: unknown): Promise<void> {
     this.addonCtx = addonCtx as AddonContext
+    this.modelRooms = modelRoomsFor(this.addonCtx, this.modelsDir)
     // The engine provisioner's real effects need `ctx.deps` (pip install)
     // and the python dir, so it can only be built once the context is
     // wired. Build it lazily here and kick off provisioning for the
@@ -1493,7 +1502,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       const modelEntry = await this.resolveModelEntry(step.addonId, step.modelId)
       if (!modelEntry) continue
       if (isModelDownloaded(this.modelsDir, modelEntry, format)) continue
-      await this.downloadWithRetry(modelEntry, format, 3)
+      await this.downloadWithRetry(modelEntry, format, 3, 'running')
     }
   }
 
@@ -2139,7 +2148,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
 
     const startMs = Date.now()
     try {
-      await this.downloadWithRetry(modelEntry, format, 3, onProgress)
+      // Asked for by hand or by Auto tune: nothing stops without it, so the limit holds in full.
+      await this.downloadWithRetry(modelEntry, format, 3, 'requested', onProgress)
       const durationMs = Date.now() - startMs
 
       const urlParts = formatEntry.url.split('/')
@@ -3490,7 +3500,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
         if (resolved === undefined) continue
         const entry = factory.entryForPool(loaded.stepId, resolved)
         if (!isModelDownloaded(this.modelsDir, entry, format))
-          await this.downloadWithRetry(entry, format, 3)
+          await this.downloadWithRetry(entry, format, 3, 'running')
       }
       const reloaded = await factory.reloadChangedModelFiles()
       if (reloaded.length > 0) {
@@ -3846,25 +3856,31 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       this.log.info('Downloading model for step', {
         meta: { modelId: step.modelId, format, step: step.addonId },
       })
-      await this.downloadWithRetry(modelEntry, format, 3)
+      await this.downloadWithRetry(modelEntry, format, 3, 'running')
     }
   }
 
-  /** Download a model with retry + exponential backoff */
+  /**
+   * Download a model with retry + exponential backoff. A full folder is not retried here: seconds
+   * do not free a disk, and the per-model back-off of the caller asks again later (D1322).
+   */
   private async downloadWithRetry(
     entry: import('@dominevo/types').ModelCatalogEntry,
     format: import('@dominevo/types').ModelFormat,
     maxRetries: number,
+    use: ModelUse,
     onProgress?: import('@dominevo/server/system').DownloadProgressCallback,
   ): Promise<void> {
+    const room = this.modelRooms?.of(use, entry.id)
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        await ensureModel(this.modelsDir, entry, format, onProgress)
+        await ensureModel(this.modelsDir, entry, format, onProgress, room)
         this.log.info('Model downloaded successfully', {
           meta: { modelId: entry.id },
         })
         return
       } catch (err: unknown) {
+        if (isModelFolderFullError(err)) throw err
         const msg = errMsg(err)
         if (attempt < maxRetries) {
           const delayMs = 2000 * Math.pow(2, attempt - 1) // 2s, 4s, 8s

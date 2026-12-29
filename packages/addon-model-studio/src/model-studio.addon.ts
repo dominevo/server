@@ -17,7 +17,13 @@ import type {
   ImportModelBundleResult,
   ProviderRegistration,
 } from '@dominevo/types'
-import { resolveModelsDir } from '@dominevo/types/node'
+import {
+  modelRoomsFor,
+  resolveModelsDir,
+  roomBeforeWrite,
+  type ModelRoom,
+  type ModelRooms,
+} from '@dominevo/types/node'
 import {
   addonPagesSourceCapability,
   BaseAddon,
@@ -229,6 +235,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
   private importedNamesState: DurableState<ImportedNames> | null = null
   /** Lazily-built chunked-upload store (hub only) — see `upload/model-upload-store.ts`. */
   private uploadStore: ModelUploadStore | null = null
+  private modelRooms: ModelRooms | null = null
 
   /**
    * Module-Federation page declaration surfaced via the `addon-pages-source`
@@ -294,6 +301,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
   private makeConvertDeps(): ModelConvertProviderDeps {
     return {
       modelsDir: () => resolveModelsDir(this.ctx.nodeDataDir),
+      roomOf: (dir, model) => this.roomOf(dir, model),
       pythonPath: async () => {
         const py = await this.ctx.deps.ensurePython()
         if (py === null) {
@@ -305,10 +313,10 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
         const pythonDir = resolveAddonPythonDir()
         await this.ctx.deps.installPythonRequirements(path.join(pythonDir, 'requirements.txt'))
       },
-      downloadOnnx: async (url: string, destDir: string, modelId: string) => {
+      downloadOnnx: async (url, destDir, modelId, room) => {
         const filename = `dominevo-${modelId}.onnx`
         const destPath = path.join(destDir, filename)
-        return downloadFile(url, destPath)
+        return downloadFile(url, destPath, { beforeWrite: roomBeforeWrite(room) })
       },
       writeJob: async (job: unknown) => {
         const tmpDir = this.ctx.dataDir ?? os.tmpdir()
@@ -568,8 +576,18 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
     if (this.uploadStore) return this.uploadStore
     const modelsDir = await resolveModelsDir(this.ctx.nodeDataDir)
     const stagingDir = path.join(this.ctx.dataDir ?? os.tmpdir(), 'model-uploads')
-    this.uploadStore = new ModelUploadStore({ stagingDir, modelsDir })
+    this.uploadStore = new ModelUploadStore({
+      stagingDir,
+      modelsDir,
+      roomOf: (model) => this.roomOf(modelsDir, model),
+    })
     return this.uploadStore
+  }
+
+  /** Everything Model Studio writes was asked for by a person: the limit holds in full (D1322). */
+  private roomOf(modelsDir: string, model: string): ModelRoom {
+    this.modelRooms ??= modelRoomsFor(this.ctx, modelsDir)
+    return this.modelRooms.of('requested', model)
   }
 
   private get state_(): DurableState<CustomModelDescriptor[]> {
@@ -915,7 +933,9 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
     const filename = `${modelId}${decode.extension}`
     const modelsDir = await resolveModelsDir(this.ctx.nodeDataDir)
     const destPath = path.join(modelsDir, filename)
-    await downloadFile(downloadUrl, destPath)
+    await downloadFile(downloadUrl, destPath, {
+      beforeWrite: roomBeforeWrite(this.roomOf(modelsDir, modelId)),
+    })
     const bytes = (await fs.promises.stat(destPath)).size
     if (bytes < 10_000) {
       await fs.promises.rm(destPath, { force: true })
@@ -1087,6 +1107,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
     const nodeId = this.ctx.kernel?.localNodeId ?? 'hub'
     const result = await importModelBundle(input, {
       modelsDir,
+      roomOf: (model) => this.roomOf(modelsDir, model),
       stagingDir: path.join(this.ctx.dataDir ?? os.tmpdir(), 'model-bundles'),
       openTicket: (ticket) => peerBytes.open(ticket),
       listModels: async () => this.state_.get(),

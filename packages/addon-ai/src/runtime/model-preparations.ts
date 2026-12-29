@@ -11,8 +11,9 @@
  *
  * ## The disk is never filled
  *
- * A download leaves `keepFreeOf` free: judged before it starts, when the server says how large the
- * file is, and again while it is written, because others write to the same disk.
+ * A download leaves the limit of the models folder free (D1322): judged before it starts, when the
+ * server says how large the file is, and again while it is written, because others write to the
+ * same disk.
  *
  * ## Never in a tight loop
  *
@@ -35,10 +36,15 @@ import type {
   LlmDownloadProgress,
   ManagedModelRef,
 } from '@dominevo/types'
-import { keepFreeOf, planFit } from './build-fit.js'
+import {
+  createModelRoom,
+  isModelFolderFullError,
+  type ModelRooms,
+  roomBeforeWrite,
+} from '@dominevo/types/node'
+import { planFit } from './build-fit.js'
 import { ModelAdoption } from './model-adoption.js'
 import { catalogPlanOfFile, type ModelPlan, type PlannedFile, planOf } from './model-plan.js'
-import type { DiskSpace } from './node-facts.js'
 import { orStop } from './or-stop.js'
 import { fileSha256 as defaultFileSha256 } from './sha256.js'
 
@@ -47,7 +53,6 @@ const PART = '.part'
 const PART_SUFFIXES = [PART, `${PART}.downloading`]
 /** Beside the file that was fetched and refused; its content is the sha256 that was pinned. */
 const REJECTED = '.rejected'
-const DISK_CHECK_EVERY_BYTES = 64 * 1024 * 1024
 const FIRST_WAIT_MS = 60_000
 const LONGEST_WAIT_MS = 60 * 60_000
 
@@ -70,8 +75,8 @@ export interface ModelPreparationsDeps {
   /** `signal`: nobody waits for it any more. */
   readonly ensureEngine: (engine: AiEngineId, signal: AbortSignal) => Promise<string>
   readonly facts: () => Promise<AiNodeFacts>
-  /** The volume of the models now; `null` = it could not be read, which refuses nothing. */
-  readonly disk: () => Promise<DiskSpace | null>
+  /** The volume of the models now, and what a download leaves free on it (D1322). */
+  readonly rooms: Pick<ModelRooms, 'disk' | 'keepFreeBytes'>
   readonly fetchFile?: FetchFile
   readonly fileSha256?: (filePath: string) => Promise<string>
   readonly now?: () => number
@@ -131,6 +136,7 @@ function codeOf(err: unknown): string | undefined {
 
 function reasonOf(err: unknown): AiPreparationFailure {
   if (err instanceof PreparationError) return err.reason
+  if (isModelFolderFullError(err)) return 'disk-full'
   if (isModelDownloadHttpError(err)) return 'http'
   const code = codeOf(err)
   if (code === 'ENOSPC' || code === 'EDQUOT') return 'disk-full'
@@ -406,25 +412,11 @@ export class ModelPreparations {
     }
   }
 
-  /** Ends a download that would leave less than `keepFreeOf` on the volume. */
+  /** Ends a download that would leave less free than the limit of the models folder. */
   private diskGuard({ filename, sizeBytes }: PlannedFile): FetchFileOptions['beforeWrite'] {
-    const every = this.deps.diskCheckEveryBytes ?? DISK_CHECK_EVERY_BYTES
-    let nextCheck = 0
-    return async (written, announced) => {
-      if (written < nextCheck) return
-      nextCheck = written + every
-      const disk = await this.deps.disk()
-      if (disk === null) return
-      const total = announced ?? sizeBytes
-      const remaining = total === null ? 0 : Math.max(0, total - written)
-      const keepFree = keepFreeOf(disk.totalBytes)
-      if (remaining + keepFree <= disk.freeBytes) return
-      const room = roomOf(remaining, keepFree, disk.freeBytes)
-      throw new PreparationError(
-        'disk-full',
-        `no room for ${filename} on node ${this.deps.nodeId}: ${room}`,
-      )
-    }
+    const { nodeId, logger, rooms } = this.deps
+    const room = createModelRoom({ nodeId, logger, ...rooms }, 'requested', filename)
+    return roomBeforeWrite(room, sizeBytes, this.deps.diskCheckEveryBytes)
   }
 
   private async checkPart(

@@ -65,8 +65,10 @@ export const AiNodeFactsSchema = z.object({
   /** What a model could get now, counting what a running engine would give back when it is replaced. */
   availableRamBytes: z.number().nullable(),
   freeDiskBytes: z.number().nullable(),
-  /** The size of the volume the models are on: how much of it stays free depends on it. */
+  /** The size of the volume the models are on. */
   totalDiskBytes: z.number().nullable(),
+  /** What a download leaves free there: the administrator's limit for the node. Absent = the default. */
+  keepFreeBytes: z.number().nonnegative().optional(),
   accelerators: z.array(AiAcceleratorSchema),
   /**
    * The engines it can run. `managed`: the hub's own pinned files exist for this platform.

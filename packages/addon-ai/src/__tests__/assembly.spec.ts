@@ -16,6 +16,7 @@ import type { LlmCallRequest, LlmClient } from '../client/llm-client.js'
 import { ProfileStore, SEED_PROFILE_ID } from '../profile-store.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { LlamaSupervisor } from '../runtime/llama-supervisor.js'
+import { roomsOf } from './support/node-models.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeTestLogger } from './support/logger.js'
 import { makeProfile, SEES, TEXT_ONLY } from './support/profile.js'
@@ -39,6 +40,7 @@ function baseDeps(isHub: boolean) {
     isHub,
     logger: makeTestLogger(),
     modelsDir,
+    rooms: roomsOf(500_000_000_000),
     supervisor: makeSupervisor(),
     ensureEngine: async () => '/bin/llama-server',
     availableRamBytes: async () => null,

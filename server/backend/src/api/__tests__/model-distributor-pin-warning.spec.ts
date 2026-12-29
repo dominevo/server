@@ -63,6 +63,7 @@ describe('model distribution stages an https source (planning#1170)', () => {
       null,
       { createLogger: () => logger },
       async () => 'https://hub.example:4443',
+      () => null,
     )
     await provider
       .distributeModel({ targetNodeId: 'agent-a', modelId: 'ov-model', format: 'openvino', entry })

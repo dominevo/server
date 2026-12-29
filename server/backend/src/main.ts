@@ -60,6 +60,7 @@ import {
   type deviceStateCapability,
   type InferProvider,
   type ILocalNetworkProvider,
+  type IStorageCapProvider,
   type INotificationGroupsProvider,
   type IUserManagementProvider,
   EventCategory,
@@ -1211,6 +1212,7 @@ async function bootstrap() {
       clusterBaseUrlResolver(() =>
         capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network'),
       ),
+      () => capabilityRegistry.getSingleton<IStorageCapProvider>('storage'),
     ),
   )
 

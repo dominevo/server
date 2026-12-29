@@ -18,6 +18,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { createHash, randomUUID, type Hash } from 'node:crypto'
+import type { ModelRoom } from '@dominevo/types/node'
 
 /** plus catalog artifacts top out around ~100 MB (YOLO-NAS S ≈ 50 MB). */
 export const MODEL_UPLOAD_MAX_BYTES = 512 * 1024 * 1024
@@ -64,6 +65,8 @@ export interface ModelUploadStoreOptions {
   readonly stagingDir: string
   /** The node's shared models directory — commit's destination. */
   readonly modelsDir: string
+  /** The room of the models folder this lands in (D1322). */
+  readonly roomOf: (model: string) => Pick<ModelRoom, 'ensure'>
   /** Override for tests; defaults to {@link MODEL_UPLOAD_MAX_BYTES}. */
   readonly maxBytes?: number
 }
@@ -78,7 +81,7 @@ export class ModelUploadStore {
     this.maxBytes = opts.maxBytes ?? MODEL_UPLOAD_MAX_BYTES
   }
 
-  begin(input: { filename: string; totalBytes: number }): { uploadId: string } {
+  async begin(input: { filename: string; totalBytes: number }): Promise<{ uploadId: string }> {
     const filename = sanitizeModelFilename(input.filename)
     if (!Number.isFinite(input.totalBytes) || input.totalBytes <= 0) {
       throw new Error('totalBytes must be a positive number')
@@ -88,6 +91,7 @@ export class ModelUploadStore {
         `Upload too large: ${input.totalBytes} bytes exceeds the ${this.maxBytes}-byte cap`,
       )
     }
+    await this.opts.roomOf(filename).ensure(input.totalBytes)
     fs.mkdirSync(this.opts.stagingDir, { recursive: true })
     const uploadId = randomUUID()
     const stagingPath = path.join(this.opts.stagingDir, `${uploadId}-${filename}`)

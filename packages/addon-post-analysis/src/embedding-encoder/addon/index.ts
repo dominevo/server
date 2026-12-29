@@ -8,7 +8,7 @@ import type {
   PoolMemoryTelemetry,
   ProviderRegistration,
 } from '@dominevo/types'
-import { resolveModelsDir } from '@dominevo/types/node'
+import { modelRoomsFor, resolveModelsDir } from '@dominevo/types/node'
 import {
   BaseAddon,
   PoolMemoryWatchdog,
@@ -216,7 +216,14 @@ export default class EmbeddingEncoderAddon
     // the text tower (`siglip2-b16-224-text`), surfaced by `searchObjectEvents`
     // → `encodeText`, and leaves the image tower (`siglip2-b16-224`) equally
     // unresolvable from this source.
-    this.models = new ModelDownloadService(modelsDir, [...CLIP_IMAGE_MODELS, ...CLIP_TEXT_MODELS])
+    const rooms = modelRoomsFor(this.ctx, modelsDir)
+    this.models = new ModelDownloadService(
+      modelsDir,
+      [...CLIP_IMAGE_MODELS, ...CLIP_TEXT_MODELS],
+      undefined,
+      // Loaded because an index or a search needs it now.
+      (modelId) => rooms.of('running', modelId),
+    )
 
     // RSS bound + periodic `pool memory` line for the two Python engines
     // (see the field doc). Sweeps no-op while an engine is not spawned.

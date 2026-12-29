@@ -1,5 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import type { IScopedLogger } from '@dominevo/types'
+import {
+  createModelRoom,
+  DEFAULT_MODELS_KEEP_FREE_BYTES,
+  type DiskSpace,
+  isKeepFreeBytes,
+} from '@dominevo/types/node'
 
 /**
  * Agent-side model distribution (P2): pull a staged model tarball from the hub
@@ -26,10 +33,18 @@ export interface DistributeModelParams {
     readonly sha256: string
     readonly bytes: number
   }
+  /** What the archive unpacks to; a hub before D1322 does not say. Checked, as it is sent. */
+  readonly unpackedBytes?: unknown
+  /** The free space limit of this node's models folder; absent = the default. Checked, as it is sent. */
+  readonly keepFreeBytes?: unknown
 }
 
 export interface ModelDistributionSeam {
   readonly modelsDir: string
+  readonly nodeId: string
+  readonly logger: Pick<IScopedLogger, 'warn'>
+  /** The volume of `modelsDir`; `null` = it could not be read. */
+  disk(): Promise<DiskSpace | null>
   /** Pull + verify (bytes + sha256) the staged tgz. */
   fetchBundle(source: DistributeModelParams['source']): Promise<Buffer>
   /** Untar the gzip buffer into destDir. */
@@ -48,6 +63,7 @@ export async function applyModelDistribution(
   params: DistributeModelParams,
 ): Promise<DistributeModelResult> {
   const { modelsDir } = seam
+  await ensureRoom(seam, params)
   const buffer = await seam.fetchBundle(params.source)
   fs.mkdirSync(modelsDir, { recursive: true })
   removeLeftovers(modelsDir)
@@ -63,6 +79,28 @@ export async function applyModelDistribution(
     inUse.delete(staging)
   }
   return { success: true, modelId: params.modelId, format: params.format, path: modelsDir }
+}
+
+/** Nothing is fetched and no folder is made when the model does not fit (D1322). */
+async function ensureRoom(
+  { disk, logger, nodeId }: ModelDistributionSeam,
+  { modelId, source, unpackedBytes, keepFreeBytes }: DistributeModelParams,
+): Promise<void> {
+  const limit = bytesOr(DEFAULT_MODELS_KEEP_FREE_BYTES, 'keepFreeBytes', keepFreeBytes)
+  const unpacked = bytesOr(source.bytes, 'unpackedBytes', unpackedBytes)
+  const room = createModelRoom(
+    { nodeId, logger, disk, keepFreeBytes: async () => limit },
+    'requested',
+    modelId,
+  )
+  // The archive and what comes out of it are on the disk together.
+  await room.ensure(source.bytes + unpacked)
+}
+
+function bytesOr(fallback: number, name: string, value: unknown): number {
+  if (value === undefined) return fallback
+  if (isKeepFreeBytes(value)) return value
+  throw new Error(`distributeModel: ${name} is not a number of bytes`)
 }
 
 /** A file is replaced by the rename itself; a folder that is not empty has to go first. */

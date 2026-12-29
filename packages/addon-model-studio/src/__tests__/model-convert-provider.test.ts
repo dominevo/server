@@ -24,6 +24,7 @@ it('downloads onnx, runs convert, builds an entry with validated artifacts', asy
   }))
   const provider = buildModelConvertProvider({
     modelsDir: async () => '/data/models',
+    roomOf: () => ({ ensure: async () => undefined }),
     pythonPath: async () => '/py/bin/python',
     ensureRequirements: async () => {},
     runConvert,
@@ -49,6 +50,7 @@ it('preserves metadata.classMap on the converted catalog entry', async () => {
   } as const
   const provider = buildModelConvertProvider({
     modelsDir: async () => '/data/models',
+    roomOf: () => ({ ensure: async () => undefined }),
     pythonPath: async () => '/py/bin/python',
     ensureRequirements: async () => {},
     runConvert: async () => ({
@@ -76,6 +78,7 @@ it('preserves metadata.classMap on the converted catalog entry', async () => {
 it('omits a format whose artifacts came back empty (validation dropped it)', async () => {
   const provider = buildModelConvertProvider({
     modelsDir: async () => '/data/models',
+    roomOf: () => ({ ensure: async () => undefined }),
     pythonPath: async () => '/py',
     ensureRequirements: async () => {},
     runConvert: async () => ({ artifacts: [] }),
@@ -89,4 +92,25 @@ it('omits a format whose artifacts came back empty (validation dropped it)', asy
   })
   expect(result.entry.formats.coreml).toBeUndefined()
   expect(result.artifacts).toHaveLength(0)
+})
+
+it('does not start a conversion once the source has used the room up', async () => {
+  const runConvert = vi.fn(async () => ({ artifacts: [] }))
+  const provider = buildModelConvertProvider({
+    modelsDir: async () => '/data/models',
+    roomOf: () => ({
+      ensure: async () => {
+        throw new Error('no room')
+      },
+    }),
+    pythonPath: async () => '/py',
+    ensureRequirements: async () => {},
+    runConvert,
+    downloadOnnx: async () => '/data/models/src.onnx',
+    writeJob: async () => '/tmp/job.json',
+  })
+  await expect(
+    provider.convert({ sourceUrl: 'https://x/m.onnx', metadata, targets: [{ format: 'coreml' }] }),
+  ).rejects.toThrow('no room')
+  expect(runConvert).not.toHaveBeenCalled()
 })

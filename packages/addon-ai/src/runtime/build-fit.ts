@@ -6,16 +6,8 @@
  * judged on what is certain: files larger than the memory available now cannot be loaded.
  */
 import type { AiBuildFit, AiFitUnknown, AiNodeFacts, ManagedModelBuild } from '@dominevo/types'
+import { DEFAULT_MODELS_KEEP_FREE_BYTES, hasRoomFor } from '@dominevo/types/node'
 import type { ModelPlan, PlannedFile } from './model-plan.js'
-
-/** What a download leaves free on the volume: this much, or this share of it when that is more. */
-export const MIN_FREE_DISK_BYTES = 5 * 1024 ** 3
-export const MIN_FREE_DISK_SHARE = 0.05
-
-/** `null` = the size of the volume is not known. */
-export function keepFreeOf(totalDiskBytes: number | null): number {
-  return Math.max(MIN_FREE_DISK_BYTES, Math.ceil((totalDiskBytes ?? 0) * MIN_FREE_DISK_SHARE))
-}
 
 type SizedFile = Pick<PlannedFile, 'filename' | 'sizeBytes'>
 
@@ -43,11 +35,11 @@ function sizeFit({ files, missing, minRamBytes }: SizeNeed, facts: AiNodeFacts):
     return { fits: false, reason: 'memory', needBytes: ram, haveBytes: availableRamBytes }
   }
   const missingBytes = sumOf(missing)
-  const keepFreeBytes = keepFreeOf(facts.totalDiskBytes)
+  const keepFreeBytes = facts.keepFreeBytes ?? DEFAULT_MODELS_KEEP_FREE_BYTES
   if (
     missing.length > 0 &&
     freeDiskBytes !== null &&
-    missingBytes + keepFreeBytes > freeDiskBytes
+    !hasRoomFor(missingBytes, keepFreeBytes, freeDiskBytes)
   ) {
     return {
       fits: false,

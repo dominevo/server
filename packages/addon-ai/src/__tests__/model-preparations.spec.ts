@@ -20,7 +20,6 @@ import * as path from 'node:path'
 import { resolveFormatRevision } from '@dominevo/server/system/addon-utils'
 import type { AiModelPreparation, AiNodeFacts, ManagedModelRef } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MIN_FREE_DISK_BYTES } from '../runtime/build-fit.js'
 import { entryForRef, LLM_MODEL_CATALOG } from '../runtime/llm-model-catalog.js'
 import {
   type FetchFile,
@@ -28,7 +27,8 @@ import {
   type ModelPreparationsDeps,
 } from '../runtime/model-preparations.js'
 import { createTestLogger } from './support/logger.js'
-import { roomyNode } from './support/node-models.js'
+import { DEFAULT_MODELS_KEEP_FREE_BYTES } from '@dominevo/types/node'
+import { roomsOf, roomyNode } from './support/node-models.js'
 
 const MAIN = Buffer.alloc(64 * 1024, 7)
 const PROJECTOR = Buffer.alloc(16 * 1024, 9)
@@ -132,7 +132,7 @@ function world(
       return '/bin/engine'
     },
     facts: async () => roomyNode(),
-    disk: async () => ({ freeBytes: 500_000_000_000, totalBytes: 1_000_000_000_000 }),
+    rooms: roomsOf(500_000_000_000),
     now: () => clock.now,
     ...overrides,
   })
@@ -349,7 +349,7 @@ describe('no fit, no download', () => {
       {
         reason: 'disk',
         needBytes: MAIN.length + PROJECTOR.length,
-        keepFreeBytes: MIN_FREE_DISK_BYTES,
+        keepFreeBytes: DEFAULT_MODELS_KEEP_FREE_BYTES,
         haveBytes: 1000,
       },
     ],
@@ -497,7 +497,7 @@ describe('remove', () => {
 describe('room on the disk', () => {
   it('the refusal says what is fetched, what is kept free and what there is', async () => {
     const w = world({
-      facts: async () => roomyNode({ freeDiskBytes: 6_000_000_000, totalDiskBytes: 200e9 }),
+      facts: async () => roomyNode({ freeDiskBytes: 6_000_000_000, keepFreeBytes: 10_000_000_000 }),
     })
     expect(await w.models.install(pinned())).toMatchObject({
       state: 'refused',
@@ -506,15 +506,15 @@ describe('room on the disk', () => {
   })
 
   it('a size nobody pinned counts from what the server announces, before a byte is written', async () => {
-    const free = MIN_FREE_DISK_BYTES + MAIN.length - 1
+    const free = DEFAULT_MODELS_KEEP_FREE_BYTES + MAIN.length - 1
     const w = world({
       facts: async () => roomyNode({ freeDiskBytes: free, totalDiskBytes: null }),
-      disk: async () => ({ freeBytes: free, totalBytes: null }),
+      rooms: roomsOf(free),
     })
     expect(await w.models.install(unpinned())).toMatchObject({
       state: 'failed',
       reason: 'disk-full',
-      message: expect.stringContaining('kept free'),
+      message: expect.stringContaining('5.0 GB must stay free'),
     })
     expect(mainRequests).toBe(1)
     expect(files()).toEqual([])
@@ -522,26 +522,41 @@ describe('room on the disk', () => {
 
   it('a size nobody says is judged on the space kept free, before and while it is written', async () => {
     const model: ManagedModelRef = { kind: 'url', url: `${base}/unsaid.gguf` }
-    const answers = [MIN_FREE_DISK_BYTES, MIN_FREE_DISK_BYTES - 1]
+    const answers = [DEFAULT_MODELS_KEEP_FREE_BYTES, DEFAULT_MODELS_KEEP_FREE_BYTES - 1]
     const w = world({
       diskCheckEveryBytes: 1024,
-      disk: async () => ({
-        freeBytes: answers.shift() ?? MIN_FREE_DISK_BYTES - 1,
-        totalBytes: null,
-      }),
+      rooms: {
+        ...roomsOf(null),
+        disk: async () => ({
+          freeBytes: answers.shift() ?? DEFAULT_MODELS_KEEP_FREE_BYTES - 1,
+          totalBytes: null,
+        }),
+      },
     })
     expect(await w.models.install(model)).toMatchObject({ state: 'failed', reason: 'disk-full' })
     expect(answers).toEqual([])
     expect(files()).toEqual([])
 
     const roomy = world({
-      disk: async () => ({ freeBytes: MIN_FREE_DISK_BYTES, totalBytes: null }),
+      rooms: roomsOf(DEFAULT_MODELS_KEEP_FREE_BYTES),
     })
     expect(await roomy.models.install(model)).toEqual({ state: 'ready' })
   })
 
+  it('the limit an administrator set holds while a file is fetched', async () => {
+    const limit = 20 * 1024 ** 3
+    const tight = world({ rooms: roomsOf(limit + MAIN.length - 1, limit) })
+    expect(await tight.models.install(unpinned())).toMatchObject({
+      state: 'failed',
+      reason: 'disk-full',
+      message: expect.stringContaining('20.0 GB must stay free'),
+    })
+    const wide = world({ rooms: roomsOf(MAIN.length, 0) })
+    expect(await wide.models.install(unpinned())).toEqual({ state: 'ready' })
+  })
+
   it('a disk that cannot be read refuses nothing', async () => {
-    const w = world({ disk: async () => null })
+    const w = world({ rooms: roomsOf(null) })
     expect(await w.models.install(unpinned())).toEqual({ state: 'ready' })
   })
 

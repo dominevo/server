@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { CustomModelDescriptor, ModelCatalogEntry, ModelFormat } from '@dominevo/types'
+import type { ModelRoom } from '@dominevo/types/node'
 import {
   normalizePluginCatalogDrift,
   type PluginCatalogCatalogDrift,
@@ -38,6 +39,8 @@ const SIZE_TOLERANCE = 0.01
 export interface PluginCatalogImportDeps {
   readonly stagingDir: string
   readonly modelsDir: string
+  /** The room of the models folder this lands in (D1322). */
+  readonly roomOf: (model: string) => Pick<ModelRoom, 'ensure'>
   readonly maxFileBytes?: number
   driftFor(manifestId: string): Promise<PluginCatalogCatalogDrift>
   downloadFile(url: string, destPath: string): Promise<string>
@@ -249,6 +252,8 @@ export async function importPluginCatalogCatalogModel(
       `importPluginCatalogCatalogModel: entry "${entry.id}" is blocked by drift (${drift.status}${drift.details ? `: ${drift.details}` : ''})`,
     )
   }
+
+  await deps.roomOf(entry.id).ensure(entry.files.reduce((sum, file) => sum + file.size, 0))
 
   fs.mkdirSync(deps.stagingDir, { recursive: true })
   fs.mkdirSync(deps.modelsDir, { recursive: true })

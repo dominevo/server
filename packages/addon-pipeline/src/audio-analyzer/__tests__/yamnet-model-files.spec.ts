@@ -1,6 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { ModelFolderFullError } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // eslint-disable-next-line no-restricted-imports -- the revision rule is the downloader's (build-time dep, as in audio-pipeline.ts)
 import { resolveFormatRevision } from '@dominevo/server/system/addon-utils'
@@ -63,5 +64,20 @@ describe('YAMNet model files ride the catalog download path', () => {
     await ensureYamnetFiles(modelsDir)
     expect(asked).toEqual([])
     expect(fs.readFileSync(onnx(), 'utf8')).toBe('CURRENT')
+  })
+
+  it('asks whether there is room before it fetches', async () => {
+    const asked = serve()
+    const full = new ModelFolderFullError({
+      model: 'yamnet-onnx',
+      nodeId: 'hub',
+      needBytes: 1,
+      keepFreeBytes: 1,
+      freeBytes: 0,
+    })
+    const room = { ensure: async () => Promise.reject(full), keptOldCopy: () => {} }
+    await expect(ensureYamnetFiles(modelsDir, room)).rejects.toBe(full)
+    expect(asked.filter((u) => u.endsWith('.onnx'))).toEqual([])
+    expect(fs.readdirSync(modelsDir)).toEqual([])
   })
 })

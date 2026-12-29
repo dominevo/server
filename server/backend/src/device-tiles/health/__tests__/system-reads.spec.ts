@@ -216,6 +216,13 @@ describe('the system at a glance', () => {
     expect(storage).toMatchObject({ state: 'fine', count: 0, usedPercent: 91, worst: [] })
   })
 
+  it('leaves the models folders out: one of a node that is off is not a disk nobody read', async () => {
+    const calm = { ...low, pressure: { band: 'ok' as const, floorPercent: 5 } }
+    const models = location('models:agent', 'models', { capacity: null })
+    const { storage } = await summary({ locations: [calm, models] })
+    expect(storage).toMatchObject({ state: 'fine', count: 0, unread: 0 })
+  })
+
   it('counts one disk once, however many locations share it', async () => {
     const other = { ...low, id: 'low', type: 'recordingsLow' }
     const { storage } = await summary({ locations: [low, other] })

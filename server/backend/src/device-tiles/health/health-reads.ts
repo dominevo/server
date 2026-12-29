@@ -19,6 +19,7 @@ import {
   SYSTEM_SUMMARY_WORST_MAX,
   SYSTEM_WIDGET_ROWS_MAX,
 } from '@dominevo/types'
+import { MODELS_LOCATION_TYPE } from '@dominevo/types/node'
 import type { FleetSnapshot } from '../fleet-snapshot.js'
 import type { SharedReadClock } from '../shared-read.js'
 import {
@@ -101,10 +102,12 @@ export function healthReads(deps: HealthReadsDeps): HealthReads {
   const { directory } = ports
   const storage = held('storage', async () => {
     const port = present(ports.storage(), 'storage')
-    const [locations, declarations] = await Promise.all([
+    const [rows, declarations] = await Promise.all([
       port.listLocations({}),
       port.listLocationDeclarations(),
     ])
+    // One row per node on disks the other classes already tell, and one that is offline is no unread.
+    const locations = rows.filter(({ type }) => type !== MODELS_LOCATION_TYPE)
     const names = new Map(declarations.map(({ id, displayName }) => [id, displayName]))
     return { locations, classes: storageClasses(locations, names) }
   })

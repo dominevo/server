@@ -8,6 +8,7 @@ import type {
   ModelConvertMetadata,
 } from '@dominevo/types'
 import { ConvertArtifactSchema } from '@dominevo/types'
+import type { ModelRoom } from '@dominevo/types/node'
 
 // ---------------------------------------------------------------------------
 // Progress
@@ -34,9 +35,16 @@ export const ConvertResultLineSchema = z.object({
 
 export interface ModelConvertProviderDeps {
   modelsDir(): Promise<string>
+  /** The room of the models folder at `dir`, which the source and the results land in (D1322). */
+  roomOf(dir: string, model: string): Pick<ModelRoom, 'ensure'>
   pythonPath(): Promise<string>
   ensureRequirements(): Promise<void>
-  downloadOnnx(url: string, destDir: string, modelId: string): Promise<string>
+  downloadOnnx(
+    url: string,
+    destDir: string,
+    modelId: string,
+    room: Pick<ModelRoom, 'ensure'>,
+  ): Promise<string>
   writeJob(job: unknown): Promise<string>
   runConvert(
     jobPath: string,
@@ -120,7 +128,10 @@ export function buildModelConvertProvider(deps: ModelConvertProviderDeps): IMode
       await deps.ensureRequirements()
       const dir = await deps.modelsDir()
       const py = await deps.pythonPath()
-      const onnxPath = await deps.downloadOnnx(input.sourceUrl, dir, input.metadata.id)
+      const room = deps.roomOf(dir, input.metadata.id)
+      const onnxPath = await deps.downloadOnnx(input.sourceUrl, dir, input.metadata.id, room)
+      // How much the conversion writes is not known: it starts only while the limit still holds.
+      await room.ensure(0)
       const jobPath = await deps.writeJob({
         onnxPath,
         outDir: dir,

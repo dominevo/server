@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
-import { readUsableMemory } from '@dominevo/types/node'
+import { createModelRooms, readUsableMemory } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { residentBytesOf } from '../runtime/engine-memory.js'
 import { readNodeFacts } from '../runtime/node-facts.js'
@@ -58,10 +58,17 @@ describe('the facts of a node', () => {
   })
   afterEach(() => rmSync(modelsDir, { recursive: true, force: true }))
 
+  const modelRooms = () =>
+    createModelRooms({
+      modelsDir,
+      nodeId: 'agent-1',
+      logger: createTestLogger().logger,
+      locations: async () => [{ nodeId: 'agent-1', config: { minFreeGb: 40 } }],
+    })
   const facts = (available: number | null, held: number | null) =>
     readNodeFacts({
       nodeId: 'agent-1',
-      modelsDir,
+      rooms: modelRooms(),
       logger: createTestLogger().logger,
       availableRamBytes: async () => available,
       engineMemoryBytes: async () => held,
@@ -80,5 +87,9 @@ describe('the facts of a node', () => {
   it('knows the volume, not only what is free of it', async () => {
     const { freeDiskBytes, totalDiskBytes } = await facts(GB, 0)
     expect(totalDiskBytes).toBeGreaterThanOrEqual(freeDiskBytes ?? Infinity)
+  })
+
+  it('carries the limit of the administrator, for whoever judges the node from afar', async () => {
+    expect((await facts(GB, 0)).keepFreeBytes).toBe(40 * GB)
   })
 })

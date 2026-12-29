@@ -21,6 +21,7 @@ import {
   type RecordsAccess,
   type SecretsAccess,
 } from '@dominevo/types'
+import type { ModelRooms } from '@dominevo/types/node'
 import { migrateToAbilities } from './abilities/migrate.js'
 import { AppleNodeMirror } from './apple-node-mirror.js'
 import { createAiAssistProvider } from './assist/assist-provider.js'
@@ -48,7 +49,7 @@ import { residentBytesOf } from './runtime/engine-memory.js'
 import type { LlamaSupervisor } from './runtime/llama-supervisor.js'
 import { LLM_MODEL_CATALOG } from './runtime/llm-model-catalog.js'
 import { ModelPreparations } from './runtime/model-preparations.js'
-import { readDiskSpace, readNodeFacts } from './runtime/node-facts.js'
+import { readNodeFacts } from './runtime/node-facts.js'
 import { createAiEngineRuntimeProvider } from './runtime/runtime-provider.js'
 import { createRuntimeClient, type RuntimeApi } from './runtime-client.js'
 import { ChatStore } from './test-chat/chat-store.js'
@@ -59,6 +60,8 @@ export interface AiAssemblyDeps {
   readonly isHub: boolean
   readonly logger: IScopedLogger
   readonly modelsDir: string
+  /** The free space limit of the models folder of this node. */
+  readonly rooms: Pick<ModelRooms, 'disk' | 'keepFreeBytes'>
   /** The hub's `ctx.records`, with the AI kinds already declared. Required on the hub; agents carry none. */
   readonly records?: Pick<RecordsAccess, 'kind' | 'owner'>
   /** The hub's keychain door, which also removes the keys of people's own accounts. Required on the hub. */
@@ -107,7 +110,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   // built per profile inside it.
   const client = deps.client ?? createLlmClient()
   const runtimeLogger = deps.logger.child('ai-engine-runtime')
-  const machine = { nodeId: deps.nodeId, modelsDir: deps.modelsDir, logger: runtimeLogger }
+  const machine = { nodeId: deps.nodeId, logger: runtimeLogger, rooms: deps.rooms }
   const facts = () =>
     readNodeFacts({
       ...machine,
@@ -125,9 +128,9 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     facts,
     preparations: new ModelPreparations({
       ...machine,
+      modelsDir: deps.modelsDir,
       ensureEngine: deps.ensureEngine,
       facts,
-      disk: () => readDiskSpace(machine),
     }),
     client,
     logger: runtimeLogger,

@@ -11,7 +11,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { modelStudioActions } from '../model-studio-actions.js'
 import {
   hashFileSha256,
@@ -75,6 +75,7 @@ function makeHarness(opts?: {
   const deps: PluginCatalogImportDeps = {
     stagingDir,
     modelsDir,
+    roomOf: () => ({ ensure: async () => undefined }),
     maxFileBytes: opts?.maxFileBytes,
     driftFor: async (manifestId) =>
       opts?.drift?.find((row) => row.manifestId === manifestId) ?? { manifestId, status: 'ok' },
@@ -249,7 +250,12 @@ describe('importPluginCatalogCatalogModel', () => {
   it('registers a descriptor with labels, identity classMap and hub-local artifact', async () => {
     const entry = entryBy('onnx')
     seedOkPayloads(harness, entry)
-    const descriptor = await importPluginCatalogCatalogModel({ manifestId: entry.id }, harness.deps)
+    const ensure = vi.fn(async () => undefined)
+    const descriptor = await importPluginCatalogCatalogModel(
+      { manifestId: entry.id },
+      { ...harness.deps, roomOf: () => ({ ensure }) },
+    )
+    expect(ensure).toHaveBeenCalledWith(entry.files.reduce((sum, file) => sum + file.size, 0))
     expect(descriptor.stepId).toBe('object-detection')
     expect(descriptor.entry.id).toBe(entry.model.id)
     expect(descriptor.entry.id).not.toMatch(/-(onnx|openvino|coreml|tflite)/)

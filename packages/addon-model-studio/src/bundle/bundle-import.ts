@@ -30,6 +30,7 @@ import {
   type PeerBytesOpenResult,
   type PeerBytesTicket,
 } from '@dominevo/types'
+import type { ModelRoom } from '@dominevo/types/node'
 import { extractBundleTar } from './bundle-tar.js'
 
 const LOCAL_SCHEME = 'dominevo-local://'
@@ -44,6 +45,8 @@ export interface DistributionOutcome {
 
 export interface BundleImportDeps {
   readonly modelsDir: string
+  /** The room of the models folder this lands in (D1322). */
+  readonly roomOf: (model: string) => Pick<ModelRoom, 'ensure'>
   /** A private scratch directory; created and cleaned by the importer. */
   readonly stagingDir: string
   readonly openTicket: (ticket: PeerBytesTicket) => Promise<PeerBytesOpenResult>
@@ -139,6 +142,12 @@ export async function importModelBundle(
   }
   if (fresh.length === 0)
     return { kind: 'imported', modelIds: input.entries.map((e) => e.id), distributed: [] }
+
+  // The tar and what comes out of it are on the disk together until the staging is cleaned.
+  const unpackedBytes = input.files.reduce((sum, file) => sum + file.bytes, 0)
+  await deps
+    .roomOf(fresh.map((entry) => entry.id).join(', '))
+    .ensure(input.bundle.bytes + unpackedBytes)
 
   const work = path.join(deps.stagingDir, `bundle-${deps.newId()}`)
   await mkdir(work, { recursive: true })

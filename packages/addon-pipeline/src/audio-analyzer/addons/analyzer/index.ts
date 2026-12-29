@@ -10,7 +10,7 @@ import type {
   ScopedSettingsScope,
   ProviderRegistration,
 } from '@dominevo/types'
-import { resolveModelsDir } from '@dominevo/types/node'
+import { modelRoomsFor, resolveModelsDir } from '@dominevo/types/node'
 import {
   AUDIO_BACKEND_CHOICES,
   BaseAddon,
@@ -1231,10 +1231,12 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
     })
     const pythonPath =
       backend === 'yamnet-onnx' ? ((await this.ctx.deps.ensurePython()) ?? undefined) : undefined
+    const rooms = modelRoomsFor(this.ctx, modelsDir)
     const p = await createAudioPipeline(modelsDir, logger, {
       backend,
       pythonPath,
       installPythonRequirements: (f) => this.ctx.deps.installPythonRequirements(f),
+      room: (modelId) => rooms.of('running', modelId),
     })
     await p.initialize()
     return p
