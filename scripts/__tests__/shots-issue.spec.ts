@@ -6,8 +6,7 @@ import {
   foreignFiles,
   commitMessage,
   parseIssueArgs,
-  resolveLiveHub,
-  resolvePlanningDir,
+  resolveDesignDir,
   shotsArgv,
   targetDir,
   type IssueArgs,
@@ -38,6 +37,16 @@ describe('parseIssueArgs', () => {
       args(['12', '--label', 'baseline', '--route', '/a', '--fixtures', 'access']).passthrough,
     ).toEqual(['--route', '/a', '--fixtures', 'access'])
     expect(parseIssueArgs(['12', '--label', 'x', '--out', '/tmp'])).toMatch(/--out/)
+  })
+})
+
+describe('pictures of a real hub', () => {
+  it.each([
+    ['--live'],
+    ['--hub', 'https://hub.example'],
+    ['--hub=https://hub.example'],
+  ])('are refused: %s', (...flags) => {
+    expect(parseIssueArgs(['12', '--label', 'final', ...flags])).toMatch(/made-up data/)
   })
 })
 
@@ -78,26 +87,21 @@ describe('foreignFiles', () => {
 })
 
 describe('settings come from flag, then config, then an error naming the setup', () => {
-  it('planning dir', () => {
+  it('design dir', () => {
     expect(
-      resolvePlanningDir(args(['1', '--label', 'a', '--planning-dir', '/flag']), {
-        planningDir: '/cfg',
+      resolveDesignDir(args(['1', '--label', 'a', '--design-dir', '/flag']), {
+        designDir: '/cfg',
       }),
     ).toEqual({ ok: true, value: '/flag' })
-    expect(resolvePlanningDir(args(['1', '--label', 'a']), { planningDir: '/cfg' })).toEqual({
+    expect(resolveDesignDir(args(['1', '--label', 'a']), { designDir: '/cfg' })).toEqual({
       ok: true,
       value: '/cfg',
     })
-    const r = resolvePlanningDir(args(['1', '--label', 'a']), {})
+    const r = resolveDesignDir(args(['1', '--label', 'a']), {})
     expect(r.ok ? '' : r.error).toContain('design:setup')
   })
-  it('the hub is used only for --live or --hub, and the viewports default from the config', () => {
+  it('the viewports default from the config', () => {
     const plain = args(['1', '--label', 'a', '--route', '/r'])
-    expect(resolveLiveHub(plain, { hubUrl: 'https://h:1' })).toBeNull()
-    expect(shotsArgv(plain, { hubUrl: 'https://h:1' }, '/o')).not.toContain('--hub')
-    const live = args(['1', '--label', 'a', '--live'])
-    expect(shotsArgv(live, { hubUrl: 'https://h:1' }, '/o')).toContain('https://h:1')
-    expect(resolveLiveHub(live, {})).toMatchObject({ ok: false })
     expect(shotsArgv(plain, { defaultViewports: ['1280x720'] }, '/o')).toEqual(
       expect.arrayContaining(['--viewport', '1280x720']),
     )
@@ -112,13 +116,13 @@ describe('settings come from flag, then config, then an error naming the setup',
 })
 
 describe('layout and body', () => {
-  it('lands under design/<issue>/<label>/ of the planning clone', () => {
+  it('lands under design/<issue>/<label>/ of the design clone', () => {
     expect(targetDir('/p', 12, 'baseline')).toBe('/p/design/12/baseline')
-    expect(commitMessage(12, 'baseline')).toContain('planning#12')
+    expect(commitMessage(12, 'baseline')).toContain('(#12)')
   })
   it('embeds repo-relative blob URLs, desktop and phone side by side per theme', () => {
     expect(blobUrl(12, 'baseline', 'system-access--desktop-dark.png')).toBe(
-      'https://github.com/dominevo/planning/blob/main/design/12/baseline/system-access--desktop-dark.png?raw=true',
+      'https://github.com/dominevo/design/blob/main/design/12/baseline/system-access--desktop-dark.png?raw=true',
     )
     const body = commentBody(12, 'baseline', FILES)
     expect(body).toContain('| desktop | phone |')

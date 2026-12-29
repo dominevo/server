@@ -1,13 +1,13 @@
 /**
  * `npm run ui:shots:issue -- <issue> --label <name> [ui:shots args]`: the pure
  * parts. The shots themselves come from `ui:shots` (run by the CLI); this file
- * decides where they land in the planning clone, what the issue comment says,
+ * decides where they land in the design clone, what the issue comment says,
  * and which side effects the flags allow (`--push`, `--comment`: never implied).
  */
 import * as path from 'node:path'
 import { type DesignConfig, resolveSetting, type Resolved } from '../../design/config.js'
 
-export const BLOB_BASE = 'https://github.com/dominevo/planning/blob/main/design'
+export const BLOB_BASE = 'https://github.com/dominevo/design/blob/main/design'
 
 export interface IssueArgs {
   readonly issue: number
@@ -16,27 +16,23 @@ export interface IssueArgs {
   readonly push: boolean
   readonly comment: boolean
   readonly replace: boolean
-  readonly live: boolean
-  readonly planningDir?: string
-  readonly hub?: string
+  readonly designDir?: string
   /** everything else, handed to ui:shots untouched */
   readonly passthrough: readonly string[]
 }
 
-const SWITCHES = new Set(['--commit', '--push', '--comment', '--live', '--replace'])
+const SWITCHES = new Set(['--commit', '--push', '--comment', '--replace'])
 
 export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
   const [first, ...rest] = argv
   if (first === undefined || !/^[1-9]\d*$/.test(first))
     return 'the first argument must be the issue number'
   let label: string | undefined
-  let planningDir: string | undefined
-  let hub: string | undefined
+  let designDir: string | undefined
   let commit = false
   let replace = false
   let push = false
   let comment = false
-  let live = false
   const passthrough: string[] = []
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i] ?? ''
@@ -44,22 +40,22 @@ export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
       if (arg === '--push') push = true
       else if (arg === '--commit') commit = true
       else if (arg === '--replace') replace = true
-      else if (arg === '--comment') comment = true
-      else live = true
+      else comment = true
       continue
     }
     const eq = arg.indexOf('=')
     const flag = eq === -1 ? arg : arg.slice(0, eq)
-    if (flag === '--label' || flag === '--planning-dir' || flag === '--hub') {
+    if (flag === '--label' || flag === '--design-dir') {
       const value = eq === -1 ? rest[++i] : arg.slice(eq + 1)
       if (value === undefined) return `${flag} needs a value`
       if (flag === '--label') label = value
-      else if (flag === '--planning-dir') planningDir = value
-      else hub = value
+      else designDir = value
       continue
     }
-    if (flag === '--out')
-      return '--out is chosen by this command; the PNGs go to the planning clone'
+    // A real hub shows a real home, and dominevo/design is read from outside.
+    if (flag === '--live' || flag === '--hub')
+      return `${flag} is refused: only pictures of made-up data go to dominevo/design`
+    if (flag === '--out') return '--out is chosen by this command; the PNGs go to the design clone'
     passthrough.push(arg)
   }
   if (label === undefined) return '--label is required (baseline | final | …)'
@@ -72,15 +68,13 @@ export function parseIssueArgs(argv: readonly string[]): IssueArgs | string {
     replace,
     push,
     comment,
-    live,
-    planningDir,
-    hub,
+    designDir,
     passthrough,
   }
 }
 
-export function targetDir(planningDir: string, issue: number, label: string): string {
-  return path.join(planningDir, 'design', String(issue), label)
+export function targetDir(designDir: string, issue: number, label: string): string {
+  return path.join(designDir, 'design', String(issue), label)
 }
 
 export function scratchDir(root: string, issue: number, label: string): string {
@@ -94,18 +88,11 @@ export function shotsArgv(args: IssueArgs, config: DesignConfig, out: string): s
     (a) => a === '--viewport' || a.startsWith('--viewport='),
   )
   if (!hasViewport) for (const v of config.defaultViewports ?? []) argv.push('--viewport', v)
-  const hub = args.hub ?? (args.live ? config.hubUrl : undefined)
-  if (hub !== undefined) argv.push('--hub', hub)
   return argv
 }
 
-export function resolvePlanningDir(args: IssueArgs, config: DesignConfig): Resolved<string> {
-  return resolveSetting('planningDir', args.planningDir, config.planningDir)
-}
-
-export function resolveLiveHub(args: IssueArgs, config: DesignConfig): Resolved<string> | null {
-  if (args.hub === undefined && !args.live) return null
-  return resolveSetting('hubUrl', args.hub, config.hubUrl)
+export function resolveDesignDir(args: IssueArgs, config: DesignConfig): Resolved<string> {
+  return resolveSetting('designDir', args.designDir, config.designDir)
 }
 
 export interface Actions {
@@ -115,7 +102,7 @@ export interface Actions {
 }
 
 /**
- * Every side effect in the planning clone is opt-in: without `--commit` the PNGs
+ * Every side effect in the design clone is opt-in: without `--commit` the PNGs
  * are only written; `--push` needs a commit to push, so it implies `--commit`.
  */
 export function actionsFor(args: IssueArgs): Actions {
@@ -138,10 +125,10 @@ const SHOT_NAME = /^(.+)--(.+)-(dark|light)\.png$/
 
 export function parseShots(files: readonly string[]): ShotFile[] {
   const out: ShotFile[] = []
-  for (const file of [...files].sort()) {
-    const m = SHOT_NAME.exec(file)
-    if (!m) continue
-    out.push({ file, route: m[1], viewport: m[2], theme: m[3] === 'light' ? 'light' : 'dark' })
+  for (const file of files.toSorted()) {
+    const [, route, viewport, theme] = SHOT_NAME.exec(file) ?? []
+    if (route === undefined || viewport === undefined) continue
+    out.push({ file, route, viewport, theme: theme === 'light' ? 'light' : 'dark' })
   }
   return out
 }
@@ -182,10 +169,10 @@ export function commentBody(issue: number, label: string, files: readonly string
     }
   }
   if (routes.length === 0) lines.push('_No snapshots were produced._', '')
-  lines.push(`Files: \`design/${issue}/${label}/\` in dominevo/planning.`)
+  lines.push(`Files: \`design/${issue}/${label}/\` in dominevo/design.`)
   return `${lines.join('\n')}\n`
 }
 
 export function commitMessage(issue: number, label: string): string {
-  return `design: ${label} snapshots for issue ${issue} (planning#${issue})`
+  return `design: ${label} snapshots for issue ${issue} (#${issue})`
 }

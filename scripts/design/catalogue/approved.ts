@@ -68,7 +68,7 @@ export function readApproved(root: string): readonly ApprovedDrawing[] {
     })
 }
 
-/** Those the code draws by now: they leave the planning clone, and the entry stays. */
+/** Those the code draws by now: they leave the design clone, and the entry stays. */
 export function builtDrawings(
   drawings: readonly ApprovedDrawing[],
   entryIds: ReadonlySet<string>,

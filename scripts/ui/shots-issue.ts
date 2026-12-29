@@ -1,20 +1,20 @@
 #!/usr/bin/env tsx
 /**
- * npm run ui:shots:issue -- <issue> --label <baseline|final|…> [--planning-dir <dir>]
- *     [--live | --hub <url>] [--commit] [--push] [--comment] [--replace] [ui:shots args]
+ * npm run ui:shots:issue -- <issue> --label <baseline|final|…> [--design-dir <dir>]
+ *     [--commit] [--push] [--comment] [--replace] [ui:shots args]
  *
  * Runs `ui:shots` (desktop + phone, dark + light by default), copies the PNGs to
- * `<planningDir>/design/<issue>/<label>/` and prints the issue comment. Every
- * further side effect is opt-in: --commit commits in the planning clone, --push
+ * `<designDir>/design/<issue>/<label>/` and prints the issue comment. Every
+ * further side effect is opt-in: --commit commits in the design clone, --push
  * pushes (and implies --commit), --comment posts. A label directory that holds
  * files this tool did not produce is refused unless --replace.
- * planningDir and the hub come from flags, else `~/.dominevo/design.json`
- * (`npm run design:setup`).
+ * designDir comes from its flag, else `~/.dominevo/design.json` (`npm run design:setup`).
+ * The pictures are of made-up data only: dominevo/design is read from outside.
  */
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { designConfigPath, expandPath, loadDesignConfig, PLANNING_REPO } from '../design/config.js'
+import { DESIGN_REPO, designConfigPath, expandPath, loadDesignConfig } from '../design/config.js'
 import {
   actionsFor,
   commentBody,
@@ -22,8 +22,7 @@ import {
   commitMessage,
   parseIssueArgs,
   parseShots,
-  resolveLiveHub,
-  resolvePlanningDir,
+  resolveDesignDir,
   scratchDir,
   shotsArgv,
   targetDir,
@@ -55,15 +54,13 @@ function main(): void {
   if (typeof args === 'string') fail(args)
   const loaded = loadDesignConfig(designConfigPath())
   if (!loaded.ok) fail(loaded.error)
-  const planning = resolvePlanningDir(args, loaded.value)
-  if (!planning.ok) fail(planning.error)
-  const hub = resolveLiveHub(args, loaded.value)
-  if (hub !== null && !hub.ok) fail(hub.error)
-  const planningDir = expandPath(planning.value)
-  if (!fs.existsSync(path.join(planningDir, '.git')))
-    fail(`${planningDir} is not a git clone of ${PLANNING_REPO}`)
+  const clone = resolveDesignDir(args, loaded.value)
+  if (!clone.ok) fail(clone.error)
+  const designDir = expandPath(clone.value)
+  if (!fs.existsSync(path.join(designDir, '.git')))
+    fail(`${designDir} is not a git clone of ${DESIGN_REPO}`)
 
-  const dest = targetDir(planningDir, args.issue, args.label)
+  const dest = targetDir(designDir, args.issue, args.label)
   const foreign = fs.existsSync(dest) ? foreignFiles(fs.readdirSync(dest)) : []
   if (foreign.length > 0 && !args.replace) {
     fail(
@@ -82,19 +79,19 @@ function main(): void {
   process.stdout.write(`wrote ${files.length} file(s) to ${dest}\n`)
 
   const actions = actionsFor(args)
-  const rel = path.relative(planningDir, dest)
+  const rel = path.relative(designDir, dest)
   const message = commitMessage(args.issue, args.label)
   if (actions.commit) {
-    must('git', ['add', '--', rel], planningDir)
-    must('git', ['commit', '-m', message, '--', rel], planningDir)
+    must('git', ['add', '--', rel], designDir)
+    must('git', ['commit', '-m', message, '--', rel], designDir)
   } else {
     process.stdout.write(
-      `(not committed: pass --commit)\nwould run in ${planningDir}: git add -- ${rel} && git commit -m "${message}" -- ${rel}\n`,
+      `(not committed: pass --commit)\nwould run in ${designDir}: git add -- ${rel} && git commit -m "${message}" -- ${rel}\n`,
     )
   }
-  if (actions.push && !run('git', ['push'], planningDir)) {
+  if (actions.push && !run('git', ['push'], designDir)) {
     process.stderr.write(
-      `ui:shots:issue: push failed; the commit is kept locally. Retry: git -C ${planningDir} push\n`,
+      `ui:shots:issue: push failed; the commit is kept locally. Retry: git -C ${designDir} push\n`,
     )
     process.exitCode = 1
   }
@@ -109,7 +106,7 @@ function main(): void {
     }
     must(
       'gh',
-      ['issue', 'comment', String(args.issue), '--repo', PLANNING_REPO, '--body-file', '-'],
+      ['issue', 'comment', String(args.issue), '--repo', DESIGN_REPO, '--body-file', '-'],
       ROOT,
       body,
     )

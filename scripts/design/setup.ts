@@ -2,7 +2,7 @@
 /**
  * `npm run design:setup`: write `~/.dominevo/design.json`, then check the
  * credentials the design tools use. Every prompt has a flag, so it also runs
- * without a terminal: --planning-dir, --hub, --figma-file, --viewport (repeatable),
+ * without a terminal: --design-dir, --figma-file, --viewport (repeatable),
  * --yes (accept the current values, ask nothing).
  */
 import * as readline from 'node:readline/promises'
@@ -18,8 +18,7 @@ import {
 import { realProbes } from './probes.js'
 
 interface SetupFlags {
-  readonly planningDir?: string
-  readonly hubUrl?: string
+  readonly designDir?: string
   readonly figmaFileUrl?: string
   readonly viewports: readonly string[]
   readonly yes: boolean
@@ -40,12 +39,11 @@ export function parseSetupFlags(argv: readonly string[]): SetupFlags | string {
     const value = eq === -1 ? argv[++i] : arg.slice(eq + 1)
     if (value === undefined) return `${flag} needs a value`
     if (flag === '--viewport') viewports.push(value)
-    else if (['--planning-dir', '--hub', '--figma-file'].includes(flag)) values[flag] = value
+    else if (['--design-dir', '--figma-file'].includes(flag)) values[flag] = value
     else return `unknown flag ${flag}`
   }
   return {
-    planningDir: values['--planning-dir'],
-    hubUrl: values['--hub'],
+    designDir: values['--design-dir'],
     figmaFileUrl: values['--figma-file'],
     viewports,
     yes,
@@ -79,15 +77,10 @@ async function main(): Promise<void> {
     question: string,
     cur: string | undefined,
   ): Promise<string | undefined> => flag ?? (rl ? await ask(rl, question, cur) : cur)
-  const planningDir = await pick(
-    flags.planningDir,
-    'Path of your clone of dominevo/planning',
-    current.planningDir,
-  )
-  const hubUrl = await pick(
-    flags.hubUrl,
-    'Hub URL for live shots (blank for fixture shots only)',
-    current.hubUrl,
+  const designDir = await pick(
+    flags.designDir,
+    'Path of your clone of dominevo/design',
+    current.designDir,
   )
   const figmaFileUrl = await pick(
     flags.figmaFileUrl,
@@ -110,8 +103,7 @@ async function main(): Promise<void> {
     process.exit(2)
   }
   const next: DesignConfig = {
-    ...(planningDir ? { planningDir: expandPath(planningDir) } : {}),
-    ...(hubUrl ? { hubUrl } : {}),
+    ...(designDir ? { designDir: expandPath(designDir) } : {}),
     ...(figmaFileUrl ? { figmaFileUrl } : {}),
     ...(defaultViewports ? { defaultViewports } : {}),
   }

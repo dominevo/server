@@ -33,7 +33,7 @@ const USAGE = `usage: npm run design:catalogue -- --out <dir> [options]
   --viewer <dir>      the viewer whose render tests draw the native pictures (default: ./viewer)
   --native <dir>      native pictures already drawn, instead of drawing them
   --dashboard <dir>   dashboard pictures already taken, instead of taking them
-  --approved <dir>    <issue>/approved/ folders (default: design/ of the planning clone)
+  --approved <dir>    <issue>/approved/ folders (default: design/ of the clone of dominevo/design)
   --update-manifest   write the dashboard manifest again from the code`
 
 const log = (line: string): void => console.log(line)
@@ -43,14 +43,14 @@ function updateManifest(): void {
   log(`design:catalogue: ${DASHBOARD_MANIFEST_FILE} written from the code`)
 }
 
-/** The flag, or `design/` of the planning clone `npm run design:setup` was told about. */
+/** The flag, or `design/` of the clone of dominevo/design `npm run design:setup` was told about. */
 function approvedDir(flag: string | undefined): string {
   if (flag !== undefined) return expandPath(flag)
   const config = loadDesignConfig(designConfigPath())
   if (!config.ok) throw new Error(config.error)
-  const planning = resolveSetting('planningDir', undefined, config.value.planningDir)
-  if (!planning.ok) throw new Error(`${planning.error}; or give the drawings with --approved <dir>`)
-  return path.join(expandPath(planning.value), 'design')
+  const clone = resolveSetting('designDir', undefined, config.value.designDir)
+  if (!clone.ok) throw new Error(`${clone.error}; or give the drawings with --approved <dir>`)
+  return path.join(expandPath(clone.value), 'design')
 }
 
 function refuseBuilt(approved: readonly ApprovedDrawing[], ids: readonly string[]): void {

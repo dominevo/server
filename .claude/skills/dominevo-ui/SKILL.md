@@ -149,7 +149,7 @@ block, or a `ui:check` you did not run, means not done.
 `catalogue:` is the design catalogue (`docs/ui/design-workflow.md`, "The design
 catalogue"): a widget, style, size or state that is new, changed or gone, on any
 system, changes its entry in the same commit, and an approved drawing the code now
-draws leaves `design/<issue>/approved/` of the planning clone. Name the entries, and
+draws leaves `design/<issue>/approved/` of the `dominevo/design` clone. Name the entries, and
 paste the line of `npx tsx scripts/check-design-catalogue.ts`. No line, not done.
 
 ## 6. Tools without the MCP

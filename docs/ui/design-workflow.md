@@ -1,6 +1,6 @@
 ---
 title: Design workflow (Figma, tokens, snapshots)
-last-verified: 2026-12-28
+last-verified: 2026-12-29
 covers:
   - scripts/ui/lib/figma-tokens.ts
   - scripts/ui/gen-figma-tokens.ts
@@ -14,11 +14,16 @@ covers:
 
 # Design workflow
 
-A UI change is planned in Figma, and each plan lives as an issue on the design
-board (`dominevo/planning`, project 2). The server repo supplies three tools:
+A UI change is planned in Figma, and each plan lives as an issue in
+`dominevo/design`, on the design board (project 2). The server repo supplies three tools:
 a token export, a Figma plugin that imports it, and a command that puts
 design snapshots on the issue. Nothing here assumes one person's machine:
-every path, hub and file is set per user (next section).
+every path and file is set per user (next section).
+
+**`dominevo/design` is read from outside**, by people who see none of our other
+private repositories. Nothing about security, homes, people or addresses goes
+there, and no picture of a real hub: the pictures are of made-up data. The
+`dominevo-designer` skill has the whole rule.
 
 ## First-time setup on your machine
 
@@ -32,8 +37,7 @@ committed, paths and URLs only):
 
 | Key | Flag | Meaning |
 | --- | --- | --- |
-| `planningDir` | `--planning-dir` | your clone of `dominevo/planning` |
-| `hubUrl` | `--hub` | the hub used for live shots (any hub: a dev hub, your own) |
+| `designDir` | `--design-dir` | your clone of `dominevo/design` |
 | `figmaFileUrl` | `--figma-file` | the team library file |
 | `defaultViewports` | `--viewport` (repeat) | `WxH`, default `1440x900` and `390x844` |
 
@@ -44,9 +48,8 @@ when it is missing:
 
 | Credential | How you get it | Check |
 | --- | --- | --- |
-| GitHub | your own `gh auth login`, with read access to `dominevo/planning` | `gh auth status`, `gh repo view` |
-| Planning clone | `git clone https://github.com/dominevo/planning.git <dir>` | the directory is a git clone |
-| Hub | `dominevo login <hubUrl>` (the session `scripts/hub/hub.mjs` uses) | a session file for the hub |
+| GitHub | your own `gh auth login`, with access to `dominevo/design` | `gh auth status`, `gh repo view` |
+| Design clone | `git clone https://github.com/dominevo/design.git <dir>` | the directory is a git clone |
 | Figma | the Figma MCP's own sign-in inside your Claude Code (below) | `claude mcp list` shows a Figma server |
 
 ## Board stages and what goes up
@@ -80,7 +83,7 @@ npx tsx scripts/check-design-catalogue.ts [--native <dir>]
 | `--viewer <dir>` | `viewer/`: its render tests (`WidgetRenderTests`, on a Mac) draw the native pictures |
 | `--native <dir>` | none: pictures those tests already wrote |
 | `--dashboard <dir>` | none: dashboard pictures of an earlier run |
-| `--approved <dir>` | `design/` of `planningDir` |
+| `--approved <dir>` | `design/` of `designDir` |
 
 The site and its pictures are generated output and are never committed. A run that
 lacks a picture still writes the site, says so in its place and on the terminal, and
@@ -98,7 +101,7 @@ All of them are in `scripts/design/catalogue/`. `check-design-catalogue` names
 every dashboard variant the manifest lacks and every one the code no longer has;
 the native ones it can only compare with the pictures of a run.
 
-**An approved drawing** is filed in the planning clone, `design/<issue>/approved/`:
+**An approved drawing** is filed in the design clone, `design/<issue>/approved/`:
 its PNGs, at two pixels for one, and a JSON beside them.
 
 ```json
@@ -126,29 +129,29 @@ removes it in the same piece of work.
 
 ```bash
 npm run ui:shots:issue -- <issue> --label baseline --route "/system/access?tab=access" --fixtures access
-npm run ui:shots:issue -- <issue> --label final --route /addon/<id>/<page> --live
+npm run ui:shots:issue -- <issue> --label final --route "/system/access?tab=access" --fixtures access
 ```
 
 It runs `ui:shots` (desktop 1440x900 and phone 390x844, dark and light, unless
 your `defaultViewports` or `--viewport` say otherwise), writes the PNGs to
-`<planningDir>/design/<issue>/<label>/` and prints a Markdown comment that
+`<designDir>/design/<issue>/<label>/` and prints a Markdown comment that
 embeds the images by blob URL, desktop and phone side by side per theme.
 Everything beyond writing those files is opt-in:
 
 | Flag | Effect |
 | --- | --- |
 | (none) | files written, the git commands that would commit them printed |
-| `--commit` | `git add` and `git commit` in the planning clone, message referencing `planning#<issue>` |
-| `--push` | pushes the planning clone; implies `--commit` |
+| `--commit` | `git add` and `git commit` in the design clone, message referencing `#<issue>` |
+| `--push` | pushes the design clone; implies `--commit` |
 | `--comment` | posts the body with `gh issue comment` (push first, or the image links do not resolve yet) |
 | `--replace` | wipes the label directory first |
-| `--live` / `--hub <url>` | shoot a real hub instead of fixtures |
-| `--planning-dir <dir>` | override the config (use a temp dir to try it) |
+| `--live`, `--hub <url>` | refused: a real hub shows a real home (`ui:shots --hub` keeps its pictures on your machine) |
+| `--design-dir <dir>` | override the config (use a temp dir to try it) |
 
 A label directory that holds files this tool did not produce (anything that is
 not a `<route>--<viewport>-<theme>.png`) is refused unless `--replace` is
 passed. If `--push` fails, the local commit is kept and the command prints the
-retry line, `git -C <planningDir> push`.
+retry line, `git -C <designDir> push`.
 
 ## Tokens: `figma-tokens.json`
 

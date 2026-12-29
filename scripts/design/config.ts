@@ -1,8 +1,7 @@
 /**
  * The per-user design config, `~/.dominevo/design.json`. It lives outside the
- * repo and holds paths and URLs only, never a credential: hub auth is the
- * `dominevo login` session, GitHub is `gh auth`, Figma is the Figma MCP's own
- * sign-in. Every design command resolves a setting as flag > file > an error
+ * repo and holds paths and URLs only, never a credential: GitHub is
+ * `gh auth`, Figma is the Figma MCP's own sign-in. Every design command resolves a setting as flag > file > an error
  * that names `npm run design:setup`.
  */
 import * as fs from 'node:fs'
@@ -11,11 +10,11 @@ import * as path from 'node:path'
 import { z } from 'zod'
 
 export const SETUP_COMMAND = 'npm run design:setup'
-export const PLANNING_REPO = 'dominevo/planning'
+/** Where design proposals live. People who see none of our other private repositories read it. */
+export const DESIGN_REPO = 'dominevo/design'
 
 export const designConfigSchema = z.object({
-  planningDir: z.string().min(1).optional(),
-  hubUrl: z.string().min(1).optional(),
+  designDir: z.string().min(1).optional(),
   figmaFileUrl: z.string().min(1).optional(),
   defaultViewports: z.array(z.string().regex(/^\d+x\d+$/)).optional(),
 })
@@ -81,10 +80,8 @@ export function resolveSetting<T>(
 
 export function flagName(name: SettingName): string {
   switch (name) {
-    case 'planningDir':
-      return 'planning-dir'
-    case 'hubUrl':
-      return 'hub'
+    case 'designDir':
+      return 'design-dir'
     case 'figmaFileUrl':
       return 'figma-file'
     case 'defaultViewports':

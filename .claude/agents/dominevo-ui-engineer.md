@@ -74,7 +74,7 @@ Hard rules:
 - The design catalogue follows the code: a new or changed widget, style, size or
   state (dashboard, iPhone, Watch, Android, expanded notification) updates its
   catalogue entry in the same commit, and an approved drawing you built leaves
-  the planning clone's `design/<issue>/approved/`. How:
+  `design/<issue>/approved/` of the `dominevo/design` clone. How:
   `docs/ui/design-workflow.md`, "The design catalogue". Guard
   `check-design-catalogue`; the done-gate has a `catalogue:` line, and without it
   the work is not done.
